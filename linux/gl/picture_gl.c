@@ -16,6 +16,9 @@
 //   for, unlike the Mac's 4: a GPU in a PC's processor pays for it, where Apple's does not (4x took a 1080p menu
 //   from about 165 frames a second to 80 on a Ryzen 5 PRO 4650GE's Radeon).
 //
+// Adv Display Settings changes the two as the game runs (rs_system_gl_set_switch): a texture takes the new least
+// anisotropy when it is next bound, and a twin of another sample count is made again.
+//
 // RS_GL_FBO_LOG=1 logs the framebuffers the game makes and what is attached to them (a look at the game's targets).
 #include <EGL/egl.h>
 #include <math.h>
@@ -40,46 +43,115 @@ void *rs_system_gl_find(const char *name);
 #endif
 
 // --- anisotropic filtering ---
+// The textures bound, unit by unit (glActiveTexture and glBindTexture below keep them)
+static GLenum g_active = GL_TEXTURE0;
+static GLuint g_bound_2d[32], g_bound_cube[32];
+
+static int g_aniso = -1;           // the least anisotropy (RS_METAL_ANISO; Adv Display Settings sets it); -1 unread
+static unsigned g_aniso_gen = 1;   // changes with it: a texture is set again when next bound
+
+static int aniso_value(const char *e) {
+  MESA_FN(get_floatv, void (*)(GLenum, GLfloat *), "glGetFloatv");
+  static float most = -1;
+  if (most < 0) get_floatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &most);
+  int n = e && *e ? atoi(e) : 16;
+  n = n < 1 ? 1 : n > 16 ? 16 : n;
+  if (most >= 1 && n > most) n = (int)most;
+  return n;
+}
+
 static int aniso_min(void) {
-  static int v = -1;
-  if (v < 0) {
-    MESA_FN(get_floatv, void (*)(GLenum, GLfloat *), "glGetFloatv");
-    const char *e = getenv("RS_METAL_ANISO");
-    int n = e && *e ? atoi(e) : 16;
-    v = n < 1 ? 1 : n > 16 ? 16 : n;
-    float most = 1;
-    get_floatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &most);
-    if (most >= 1 && v > most) v = (int)most;
-    if (v > 1) fprintf(stderr, "[rs-gl] anisotropic filtering: at least %dx on mipmapped textures (RS_METAL_ANISO)\n", v);
+  if (g_aniso < 0) {
+    g_aniso = aniso_value(getenv("RS_METAL_ANISO"));
+    if (g_aniso > 1) fprintf(stderr, "[rs-gl] anisotropic filtering: at least %dx on mipmapped textures (RS_METAL_ANISO)\n", g_aniso);
   }
-  return v;
+  return g_aniso;
+}
+
+// What the game set of a texture: whether it is filtered linearly between mipmaps, its own anisotropy, and the
+// setting it was last given for
+typedef struct {
+  unsigned char mip;
+  float own;
+  unsigned gen;
+} aniso_rec;
+static aniso_rec *g_ar;
+static GLuint g_nar;
+
+static aniso_rec *aniso_of(GLuint t, int make) {
+  if (!t) return NULL;
+  if (t >= g_nar) {
+    if (!make) return NULL;
+    GLuint n = t + 256;
+    aniso_rec *m = realloc(g_ar, n * sizeof *m);
+    if (!m) return NULL;
+    for (GLuint i = g_nar; i < n; i++) m[i].mip = 0, m[i].own = 1, m[i].gen = 0;
+    g_ar = m, g_nar = n;
+  }
+  return &g_ar[t];
 }
 
 static int linear_mipmapped(GLint f) { return f == GL_LINEAR_MIPMAP_LINEAR || f == GL_LINEAR_MIPMAP_NEAREST; }
 static int aniso_target(GLenum t) { return t == GL_TEXTURE_2D || t == GL_TEXTURE_CUBE_MAP; }
 
-// The min filter set: a linearly mipmapped texture is raised to the least anisotropy, if it has less
+static GLuint bound_of(GLenum target) {
+  GLuint unit = g_active - GL_TEXTURE0;
+  if (unit >= 32) return 0;
+  return target == GL_TEXTURE_2D ? g_bound_2d[unit] : target == GL_TEXTURE_CUBE_MAP ? g_bound_cube[unit] : 0;
+}
+
+// The anisotropy a texture should have: the game's own, and on a linearly mipmapped one no less than the least
+static float aniso_want(const aniso_rec *r) {
+  int least = aniso_min();
+  return r->mip && least > 1 ? fmaxf(r->own, (float)least) : r->own;
+}
+
+static void aniso_apply(GLenum target, aniso_rec *r) {
+  MESA_FN(set_param, void (*)(GLenum, GLenum, GLfloat), "glTexParameterf");
+  set_param(target, GL_TEXTURE_MAX_ANISOTROPY, aniso_want(r));
+  r->gen = g_aniso_gen;
+}
+
+// The min filter set: a linearly mipmapped texture gets the anisotropy it should have (and one that no longer is,
+// its own again)
 EXPORT void glTexParameteri(GLenum target, GLenum pname, GLint param) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLint), "glTexParameteri");
   real(target, pname, param);
-  if (pname != GL_TEXTURE_MIN_FILTER || !aniso_target(target) || !linear_mipmapped(param) || aniso_min() <= 1) return;
-  MESA_FN(get_param, void (*)(GLenum, GLenum, GLfloat *), "glGetTexParameterfv");
-  MESA_FN(set_param, void (*)(GLenum, GLenum, GLfloat), "glTexParameterf");
-  float now = 1;
-  get_param(target, GL_TEXTURE_MAX_ANISOTROPY, &now);
-  if (now < (float)aniso_min()) set_param(target, GL_TEXTURE_MAX_ANISOTROPY, (float)aniso_min());
+  if (pname != GL_TEXTURE_MIN_FILTER || !aniso_target(target)) return;
+  aniso_rec *r = aniso_of(bound_of(target), 1);
+  if (!r) return;
+  int was = r->mip;
+  r->mip = linear_mipmapped(param);
+  if (r->mip || was) aniso_apply(target, r);
 }
 
-// The game's own anisotropy: no less than the least, on a linearly mipmapped texture
+// The game's own anisotropy: kept, and no less than the least on a linearly mipmapped texture
 EXPORT void glTexParameterf(GLenum target, GLenum pname, GLfloat param) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLfloat), "glTexParameterf");
-  if (pname == GL_TEXTURE_MAX_ANISOTROPY && aniso_target(target) && aniso_min() > 1) {
-    MESA_FN(get_param, void (*)(GLenum, GLenum, GLint *), "glGetTexParameteriv");
-    GLint min_filter = 0;
-    get_param(target, GL_TEXTURE_MIN_FILTER, &min_filter);
-    if (linear_mipmapped(min_filter)) param = fmaxf(param, (float)aniso_min());
+  aniso_rec *r = pname == GL_TEXTURE_MAX_ANISOTROPY && aniso_target(target) ? aniso_of(bound_of(target), 1) : NULL;
+  if (r) {
+    r->own = param;
+    r->gen = g_aniso_gen;
+    param = aniso_want(r);
   }
   real(target, pname, param);
+}
+
+EXPORT void glActiveTexture(GLenum unit) {
+  MESA_FN(real, void (*)(GLenum), "glActiveTexture");
+  g_active = unit;
+  real(unit);
+}
+
+// A texture bound: one set for another least anisotropy (Adv Display Settings) is set again
+EXPORT void glBindTexture(GLenum target, GLuint texture) {
+  MESA_FN(real, void (*)(GLenum, GLuint), "glBindTexture");
+  GLuint unit = g_active - GL_TEXTURE0;
+  if (unit < 32 && target == GL_TEXTURE_2D) g_bound_2d[unit] = texture;
+  if (unit < 32 && target == GL_TEXTURE_CUBE_MAP) g_bound_cube[unit] = texture;
+  real(target, texture);
+  aniso_rec *r = aniso_target(target) ? aniso_of(texture, 0) : NULL;
+  if (r && r->mip && r->gen != g_aniso_gen) aniso_apply(target, r);
 }
 
 // --- a look at the game's targets (RS_GL_FBO_LOG=1) ---
@@ -122,31 +194,33 @@ static GLuint bound_fbo(void) {
 // The game's state that decides a clear covers a whole target, kept as it sets it (no glGet in a frame)
 static GLboolean g_scissor, g_color_mask[4] = {1, 1, 1, 1}, g_depth_mask = 1;
 static GLuint g_stencil_mask = ~0u;
-static GLenum g_active = GL_TEXTURE0;
-static GLuint g_bound_2d[32];
+static int g_msaa = -1;  // the samples (RS_METAL_MSAA; Adv Display Settings sets it); -1 unread
+
+static int msaa_value(const char *e) {
+  int n = e && *e ? atoi(e) : 1;
+  n = n >= 8 ? 8 : n >= 4 ? 4 : n >= 2 ? 2 : 1;
+  MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
+  static GLint most = -1;
+  if (most < 0) get_integerv(GL_MAX_SAMPLES, &most);
+  while (n > 1 && n > most) n >>= 1;
+  return n;
+}
+
+static void msaa_say(int n, const char *how) {
+  fprintf(stderr, "[rs-gl] %s (RS_METAL_MSAA%s)\n", n > 1 ? "multisampling on the game's 3D picture" : "multisampling off", how);
+  if (n > 1) fprintf(stderr, "[rs-gl]   %dx on its render-sized targets with depth\n", n);
+}
 
 static int msaa_samples(void) {
-  static int v = -1;
-  if (v < 0) {
-    const char *e = getenv("RS_METAL_MSAA");
-    int n = e && *e ? atoi(e) : 1;
-    n = n >= 8 ? 8 : n >= 4 ? 4 : n >= 2 ? 2 : 1;
-    MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
-    GLint most = 0;
-    get_integerv(GL_MAX_SAMPLES, &most);
-    while (n > 1 && n > most) n >>= 1;
-    v = n;
-    fprintf(stderr, "[rs-gl] %s (RS_METAL_MSAA)\n", n > 1 ? "multisampling on the game's 3D picture" : "multisampling off");
-    if (n > 1) fprintf(stderr, "[rs-gl]   %dx on its render-sized targets with depth\n", n);
-  }
-  return v;
+  if (g_msaa < 0) msaa_say(g_msaa = msaa_value(getenv("RS_METAL_MSAA")), "");
+  return g_msaa;
 }
 
 // A texture the game attaches: its size and format as last specified, and its multisampled twin
 typedef struct {
   GLint w, h, format;  // level 0 (format: the internal format asked for, 0 unknown)
   GLuint twin;         // renderbuffer, 0 none
-  GLint twin_w, twin_h, twin_format;
+  GLint twin_w, twin_h, twin_format, twin_samples;
   int valid;           // the twin holds what the texture last had drawn to it
 } tex_rec;
 
@@ -234,14 +308,14 @@ static fbo_rec *twinnable(GLuint f) {
   MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
   int n = msaa_samples();
   for (tex_rec *t = c; t; t = t == c ? d : NULL) {
-    if (t->twin && t->twin_w == w && t->twin_h == h && t->twin_format == t->format) continue;
+    if (t->twin && t->twin_w == w && t->twin_h == h && t->twin_format == t->format && t->twin_samples == n) continue;
     GLint was = 0;
     get_integerv(GL_RENDERBUFFER_BINDING, &was);
     if (!t->twin) gen_rb(1, &t->twin);
     bind_rb(GL_RENDERBUFFER, t->twin);
     storage(GL_RENDERBUFFER, n, (GLenum)t->format, w, h);
     bind_rb(GL_RENDERBUFFER, (GLuint)was);
-    t->twin_w = w, t->twin_h = h, t->twin_format = t->format, t->valid = 0;
+    t->twin_w = w, t->twin_h = h, t->twin_format = t->format, t->twin_samples = n, t->valid = 0;
   }
   if (!r->twin || r->twin_color != c->twin || r->twin_depth != d->twin) {
     MESA_FN(gen_fb, void (*)(GLsizei, GLuint *), "glGenFramebuffers");
@@ -447,18 +521,6 @@ EXPORT void glTexImage2D(GLenum target, GLint level, GLint internal, GLsizei w, 
   if (t) t->w = w, t->h = h, t->format = 0, t->valid = 0;
 }
 
-EXPORT void glActiveTexture(GLenum unit) {
-  MESA_FN(real, void (*)(GLenum), "glActiveTexture");
-  g_active = unit;
-  real(unit);
-}
-
-EXPORT void glBindTexture(GLenum target, GLuint texture) {
-  MESA_FN(real, void (*)(GLenum, GLuint), "glBindTexture");
-  GLuint unit = g_active - GL_TEXTURE0;
-  if (target == GL_TEXTURE_2D && unit < 32) g_bound_2d[unit] = texture;
-  real(target, texture);
-}
 
 // The state a clear depends on, kept as the game sets it
 EXPORT void glEnable(GLenum cap) {
@@ -496,4 +558,21 @@ int rs_picture_gl_binding(GLenum pname, GLint *data) {
   if (!g_on_twin || (pname != GL_FRAMEBUFFER_BINDING && pname != GL_READ_FRAMEBUFFER_BINDING)) return 0;
   *data = (GLint)g_bound;
   return 1;
+}
+
+// A switch changed as the game runs (Adv Display Settings, through the shell's rsp_live_switch): RS_METAL_MSAA and
+// RS_METAL_ANISO from the next frame on. 1 when taken.
+EXPORT int rs_system_gl_set_switch(const char *name, const char *value) {
+  if (!name) return 0;
+  if (!strcmp(name, "RS_METAL_MSAA")) {
+    msaa_say(g_msaa = msaa_value(value), ", from the next frame on");
+    return 1;
+  }
+  if (!strcmp(name, "RS_METAL_ANISO")) {
+    g_aniso = aniso_value(value);
+    g_aniso_gen++;
+    fprintf(stderr, "[rs-gl] anisotropic filtering: at least %dx, from the next frame on (RS_METAL_ANISO)\n", g_aniso);
+    return 1;
+  }
+  return 0;
 }

@@ -7,6 +7,7 @@
 // native object or function is one the game can call too.
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "rc.h"
 #include "rc_ov.h"
@@ -35,10 +36,23 @@ void rs_crypto_dsa_verify(rc_ctx *c) { rsl_sng_verify_original(c); }
 // is, as there is one, and the fixes' settings menu shows its renderer row locked.
 int rsp_renderer_env_given(void) { return 1; }
 
-// The Mac shell's way to hand a changed switch on as the game runs (rsp_present.h), which is for its Metal
-// presentation and renderer: 0, the switch is read as the process starts. Linux's own rows are that kind.
+// The Mac shell's way to hand a changed switch on as the game runs (rsp_present.h, Adv Display Settings): 1 when it
+// takes effect at once. Here low-latency presentation (the shell's upscale.c), and the anti-aliasing and texture
+// filtering of libRSSystemGL (linux/gl/picture_gl.c: rs_system_gl_set_switch); the rest are read as the process
+// starts, as their rows say.
+// (the shell's, upscale.c: none in a build without it, nor in a test of this file)
+__attribute__((weak)) void rsl_set_low_latency(int on);
+__attribute__((weak)) int rsl_gl_set_switch(const char *name, const char *value);
+
 int rsp_live_switch(const char *name, const char *value) {
-  (void)name, (void)value;
+  const char *v = value ? value : "";
+  if (!name) return 0;
+  if (!strcmp(name, "RS_METAL_DRAWABLES")) {
+    if (!rsl_set_low_latency) return 0;
+    rsl_set_low_latency(atoi(v) == 2);
+    return 1;
+  }
+  if (!strcmp(name, "RS_METAL_MSAA") || !strcmp(name, "RS_METAL_ANISO")) return rsl_gl_set_switch ? rsl_gl_set_switch(name, v) : 0;
   return 0;
 }
 

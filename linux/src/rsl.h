@@ -72,6 +72,8 @@ void rsl_picture_grade_run(int width, int height);
 double rsl_render_scale(void);
 void rsl_upscale_run(int width, int height);
 void rsl_after_swap(int vsync);
+void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
+int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);
 

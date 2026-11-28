@@ -10,9 +10,12 @@
 // RS_METAL_DRAWABLES=2, with vertical sync: after each swap the shell waits for the GPU to finish that frame before it
 // starts the next, so no frame is queued behind the one on its way to the screen and the next one is made from
 // input that much newer (the Mac: two drawables in place of three). Without it, or 3, the driver's own queue.
+#include <dlfcn.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 #include "gl_pass.h"
 #include "rsl.h"
@@ -94,14 +97,41 @@ void rsl_upscale_run(int width, int height) {
 }
 
 // --- low-latency presentation ---
+static int g_low_latency = -1;  // -1: as the process started (RS_METAL_DRAWABLES); Adv Display Settings sets it
+
 static int low_latency(void) {
-  static int on = -1;
-  if (on < 0) {
+  if (g_low_latency < 0) {
     const char *e = getenv("RS_METAL_DRAWABLES");
-    on = e && atoi(e) == 2;
-    if (on) fprintf(stderr, "[rs-rearmed] low-latency presentation (RS_METAL_DRAWABLES=2): each frame finished before the next\n");
+    g_low_latency = e && atoi(e) == 2;
+    if (g_low_latency) fprintf(stderr, "[rs-rearmed] low-latency presentation (RS_METAL_DRAWABLES=2): each frame finished before the next\n");
   }
-  return on;
+  return g_low_latency;
+}
+
+// A switch of libRSSystemGL's (linux/gl/picture_gl.c: anti-aliasing, texture filtering) changed as the game runs:
+// handed to the library the renderer's library loaded, beside this program. 1 when taken.
+int rsl_gl_set_switch(const char *name, const char *value) {
+  static int (*set)(const char *, const char *);
+  static int tried;
+  if (!tried++) {
+    char exe[4096], path[4200];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    if (n > 0) {
+      exe[n] = 0;
+      char *slash = strrchr(exe, '/');
+      if (slash) *slash = 0;
+      snprintf(path, sizeof path, "%s/libRSSystemGL.so", exe);
+      void *lib = dlopen(path, RTLD_NOW | RTLD_NOLOAD);  // (only the one already loaded)
+      if (lib) set = (int (*)(const char *, const char *))dlsym(lib, "rs_system_gl_set_switch");
+    }
+    if (!set) fprintf(stderr, "[rs-rearmed] the OpenGL library takes no switch as the game runs\n");
+  }
+  return set ? set(name, value) : 0;
+}
+
+void rsl_set_low_latency(int on) {  // (the game's thread, as the frames are)
+  g_low_latency = on != 0;
+  fprintf(stderr, "[rs-rearmed] low-latency presentation %s, from the next frame on\n", on ? "on" : "off");
 }
 
 void rsl_after_swap(int vsync) {

@@ -7,13 +7,15 @@ libRSOpenGL asks the system's OpenGL for each function of its table by name. App
 libglvnd's libOpenGL exports the core names and not every older alias (glDrawArraysInstancedARB). So each name is
 a function here that finds the driver's the first time it is called: in libOpenGL, else through
 eglGetProcAddress, else by the name without its ARB or EXT ending. The CGL calls and the few functions
-system_gl.c answers itself are left out.
+system_gl.c and picture_gl.c answer themselves are left out.
 """
 import re
 import sys
 
 ENTRY = re.compile(r"^RS_GL_(FN|VOID)\((.*)\)\s*$")
-OWN = {"glGetString", "glGetIntegerv", "glBindVertexArrayAPPLE", "glGenVertexArraysAPPLE", "glDeleteVertexArraysAPPLE"}
+OWN = {"glGetString", "glGetIntegerv", "glBindVertexArrayAPPLE", "glGenVertexArraysAPPLE", "glDeleteVertexArraysAPPLE",
+       # picture_gl.c's: the picture's options (anisotropic filtering, and a look at the game's targets)
+       "glTexParameteri", "glTexParameterf", "glFramebufferTexture2D", "glFramebufferRenderbuffer"}
 
 
 def entries(text):

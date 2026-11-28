@@ -129,25 +129,25 @@ OPTIONS = (
            "Renders every pixel, about 4x the GPU work. Off: scaled up with MetalFX.", toggle(False), PICTURE, False, "no"),
     Option("RS_METAL_SCALE", "Render scale",
            "Less GPU work for a softer picture, menus and text too; scaled up with MetalFX.",
-           choice(("Default (100%)", ""), ("90%", "90"), ("75%", "75"), ("50%", "50")), PICTURE, True, "no"),
+           choice(("Default (100%)", ""), ("90%", "90"), ("75%", "75"), ("50%", "50")), PICTURE, True, "yes"),
     Option("RS_METAL_UPSCALE", "MetalFX upscaling",
            "Off: a softer picture on a Retina screen for clearly less GPU work (a plain bilinear scale).", toggle(True),
-           PICTURE, False, "no"),
+           PICTURE, False, "yes"),
     Option("RS_METAL_COLORS", "Colour", "Vivid leaves the picture untagged: more saturated on wide-colour screens.",
            choice(("Default (sRGB)", ""), ("Vivid", "vivid")), PICTURE, True, "no"),
     Option("RS_METAL_ANISO", "Texture filtering", "Least anisotropic filtering, 1-16; 1 keeps the game's.",
            choice(("Default (16x)", ""), ("1x (the game's)", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8"), ("16x", "16")),
-           PICTURE, True, "no"),
+           PICTURE, True, "yes"),
     Option("RS_METAL_MSAA", "Anti-aliasing", "MSAA on the game's 3D picture.",
            choice(("Default (4x)", ""), ("Off", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8")), PICTURE, False, "no"),
     Option("RS_METAL_SHARPEN", "Sharpening", "Sharpens the picture on the screen, after any upscaling: 0-100%.",
            choice(("Off", ""), ("Low (30%)", "30"), ("Medium (60%)", "60"), ("High (100%)", "100")), PICTURE, False, "no"),
     Option("RS_METAL_DRAWABLES", "Low-latency presentation",
            "2 frames queued instead of 3: each one shows a refresh sooner, a late one as a repeat.",
-           choice(("Default (3 with vsync)", ""), ("On (2)", "2")), PICTURE, True, "no"),
+           choice(("Default (3 with vsync)", ""), ("On (2)", "2")), PICTURE, True, "yes"),
     Option("RS_METAL_HUD", "Performance overlay",
            "Apple's Metal HUD over the game (macOS 13 and later): frame rate, frame times, GPU memory.", toggle(False),
-           PICTURE, False, "no"),
+           PICTURE, False, "yes"),
     Option("RS_FULLSCREEN", "Window mode", "Whatever the game's setting, or forced.",
            choice(("Default (the game's setting)", ""), ("Window", "0"), ("Full screen", "1")), PICTURE, False, "yes"),
     Option("RS_D3D9_DISPLAY", "Desktop size", "As in 1920x1080. Empty: the screen's.",
@@ -174,8 +174,21 @@ OPTIONS = (
     Option("RS_FILE_LOG", "Log files mods serve", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
 )
 
+# The Metal renderer's switches Linux has too, with the same meaning: done by the shell and libRSSystemGL on OpenGL
+# (linux/src/upscale.c, linux/gl/picture_gl.c, install/rs_install.py's start).
+LINUX_PICTURE = ("RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES", "RS_METAL_HUD")
+# Where a title names a Mac thing: Linux's for the same switch.
+LINUX_TITLE = {
+    "RS_METAL_UPSCALE": "Sharper upscaling",
+}
 # Where a detail's words are the Mac's: the same switch in Linux's.
 LINUX_DETAIL = {
+    "RS_METAL_SCALE": "Less GPU work for a softer picture, menus and text too; scaled up to the window's size.",
+    "RS_METAL_UPSCALE": "With a render scale below 100%: a bicubic scale. Off: a plain bilinear one, softer.",
+    "RS_METAL_DRAWABLES": "On: each frame is finished before the next is begun, so none waits in a queue: the picture "
+                          "is a little newer, with a little less room for a slow frame. With vertical sync.",
+    "RS_METAL_HUD": "MangoHud over the game, where it is installed: frame rate, frame times, the processor's and the "
+                    "GPU's load.",
     "RS_REARMED": "Off: the game's own title logo.",
     "RS_AUDIO_FRAMES": "Frames per callback asked of PipeWire, which may give another size. Default 256.",
     "RS_WINDOW_ANY_SHAPE": "Off: a window keeps 16:9, as the original game's.",
@@ -191,6 +204,11 @@ GROUPS = (AUDIO, PICTURE, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in OPTIONS}
 SOON = "Not in the Linux build yet."
+
+
+def title(option):
+    """An option's or a mod's name on this page."""
+    return LINUX_TITLE.get(option.key, option.title)
 
 
 def detail(option):

@@ -45,7 +45,7 @@ class TheMacsLists(unittest.TestCase):
         editions = dict(re.findall(r'OptionSpec\(key: "(\w+)".*?editions: "(\w+)"', self.swift, re.S))
         for o in rs_settings.OPTIONS:
             if o.key.startswith(("RS_METAL_", "RS_D3D9_")):
-                self.assertEqual(o.linux, "no", o.key)
+                self.assertEqual(o.linux, "yes" if o.key in rs_settings.LINUX_PICTURE else "no", o.key)
             if editions[o.key] == "lp" and o.key != "RS_FULLSCREEN":  # (Linux has a window mode to choose too)
                 self.assertEqual(o.linux, "no", o.key)
 
@@ -64,12 +64,14 @@ class Lists(unittest.TestCase):
         self.assertEqual(len({o.key for o in rs_settings.OPTIONS}), len(rs_settings.OPTIONS))
         self.assertTrue(all(o.linux != "no" for o in rs_settings.shown()))
         self.assertIn("RS_AUDIO_FRAMES", [o.key for o in rs_settings.shown()])
-        self.assertNotIn("RS_METAL_HUD", [o.key for o in rs_settings.shown()])
+        self.assertNotIn("RS_METAL_RETINA", [o.key for o in rs_settings.shown()])
+        self.assertIn("RS_METAL_HUD", [o.key for o in rs_settings.shown()])  # (MangoHud's, on Linux)
 
     def test_no_detail_shown_names_the_macs_things(self):
         for o in rs_settings.shown():
             for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple"):
                 self.assertNotIn(word, rs_settings.detail(o), o.key)
+                self.assertNotIn(word, rs_settings.title(o), o.key)
 
     def test_the_values_an_option_takes(self):
         v, o = rs_settings.valid, rs_settings.OPTION

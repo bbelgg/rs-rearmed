@@ -222,13 +222,13 @@ class SettingsPage(Gtk.Dialog):
         tip = "%s in %s" % (o.key, rs_settings.options_file(self.home))
         kind = o.kind
         if kind[0] == "toggle":
-            control = Gtk.CheckButton(label=o.title)
+            control = Gtk.CheckButton(label=rs_settings.title(o))
             control.set_active(value == "1" if value else kind[1])
             self.controls[o.key] = control
             control.set_tooltip_text(tip)
             return self.row(control, text, there)
         line = Gtk.Box(spacing=8)
-        name = label(o.title)
+        name = label(rs_settings.title(o))
         name.set_margin_start(26)
         self.names.add_widget(name)
         line.pack_start(name, False, False, 0)
@@ -295,7 +295,7 @@ class SettingsPage(Gtk.Dialog):
                 return False
             off, values, bad = self.read()
             if bad:
-                alert(self, "That %s isn't valid" % bad.title.lower(), rs_settings.detail(bad))
+                alert(self, "That %s isn't valid" % rs_settings.title(bad).lower(), rs_settings.detail(bad))
                 continue
             try:
                 rs_settings.save_mods_off(self.home, off)

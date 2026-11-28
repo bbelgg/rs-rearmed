@@ -5,41 +5,38 @@ page is what to do about it, in what order, and what has been done. The editions
 
 ## Status
 
-- **Investigated** (2026-11-26, from 1.20.0), **and begun on x86-64** (2026-11-28): a loader builds there and runs
-  the game's 3,487 initializers and then the game itself, as it is, in a window: the intro, the title screen,
-  and, past the sign-in that the offline services replace, the menus, with sound out, the videos, and the Real
-  Tone Cable heard at the calibration screen ([X1](#x1-the-games-initializers-run), [X2](#x2-a-picture),
-  [X3](#x3-sound-and-the-guitar)). Every import but the 98 that nothing should call has an answer. A player
-  has calibrated and played a song with the cable (2026-11-28): no crackle, the notes detected, the latency as
-  good as they know it. The built-in fixes module runs whole, at hook points and mid points. The game's files are
-  set up from the player's Steam, and the game started from them, by `install/rs_install.py`
-  ([X4](#x4-install-and-play)). The title logo is made there too, the window goes full screen, and an interface's
-  channels are inputs of their own. A mod is loaded and has what the Mac's has: hook points, mid points, edit
-  groups, the files it serves. `rearmed-mods` builds for Linux and loads, Seven-String Guitar's edits and mid points with it. Not there: the
-  mods written against a Mac framework, the mods' settings app, anything for arm64.
-- **In the tree**: the findings, this plan, the table of the Mac game's 681 imports with what a Linux build does
-  about each (`darwin-imports.tsv`), the tool that reads them from the image and checks the table
-  (`import_census.py`, ctest `linux.imports`), the first run (`first_run.py`), and the x86-64 build: the loader
-  (`src`), the Darwin layer's first functions (`darwin`), a `Makefile` and their tests.
-- **Checked so far**: the translated game's C passes a compile check for arm64 Linux unchanged; the import table
-  matches the image and a build's thunk report; which imports only the replaced parts of the game call
-  ([how](FINDINGS.md#how-this-was-found)).
-- **The game**: the Mac game first. Learn & Play is step 6, and would be written without a run: it is not owned
-  where this work is done.
+- **x86-64: played** (2026-11-28, Bazzite on an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45,
+  glibc 2.44, Mesa 26.3.1, PipeWire 1.6.11). The Mac game's own code runs as it is, under a loader and a Darwin
+  layer of the project's ([X1](#x1-the-games-initializers-run) to [X5](#x5-fixes-and-mods)). A player has played
+  songs, official and custom, from a library of about 2,000, with the Real Tone Cable and with a 12-channel USB interface: menus,
+  videos, full screen, the tuner and calibration, note detection, no crackle.
+- **Sound**: the game's Core Audio calls are PipeWire streams, each channel of an interface an input of its own,
+  inputs that come and go told to the game, the engine's thread real-time. From the interface's input to its
+  output, through the game, by a cable loop: 25.4 ms on the interface's Pro Audio profile at 128 frames, 22.7 ms
+  with the lean input queue (`RS_AUDIO_INPUT_LEAN=1`), about 20 ms with that at 64 frames; the Mac on the same
+  interface is within a millisecond ([the Log](#log), 2026-11-28).
+- **Fixes and mods**: the built-in fixes whole (hook points, mid points, edit groups); the overlay API; mods load
+  as `.so` files. `rearmed-mods` builds for Linux from its own sources, with its settings app in GTK (a fork's
+  `port/linux` branch), and has all its mods but those that need the Metal renderer (note and highway colours)
+  or a helper that is a Mac program (Song Stems, Tone Host). Sunlight's picture grade is the Linux shell's own
+  (`rs_picture_grade`).
+- **Install**: `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot, the DLC, the
+  first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
+  (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
+  has. The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
+- **Not yet**: a second machine (a Steam Deck is next), Steam installed as a Flatpak, a copy of the game on
+  another drive than the home folder, the picture's extras that are the Metal renderer's on the Mac (render scale,
+  MSAA, anisotropic filtering, sharpening, the render API: on OpenGL, [arm64's step 5](#5-parity-and-performance)),
+  Learn & Play, and arm64 ([the steps](#arm64-the-steps)).
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
-- **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from; for arm64
-  an Apple silicon Mac with Fedora Asahi Remix. The Bazzite PC is at hand since 2026-11-28 (an AMD Ryzen 5 PRO
-  4650GE with its integrated Radeon graphics; Bazzite 45, glibc 2.44, Mesa 26.3.1, PipeWire 1.6.11); the Mac is
-  not yet.
-- **The first run** (2026-11-28): `first_run.py` maps the image, answers its imports and runs its 3,487 static
-  initializers in a Python process, with nothing built. In an Intel process on a Mac, against macOS's own
-  libraries, all of them run, and they call 16 imports: 11 the table has as `same`, and five more
-  (`pthread_mutexattr_settype`, `sched_get_priority_min` and `max`, `__bzero`, `pthread_key_create`), which
-  have stand-ins in the script. **On Bazzite the same**: 3,487 of 3,487, the same 16 imports, against glibc and
-  the system's libstdc++ ([X0](#x0-the-first-run-with-nothing-built)).
-- **x86-64** (2026-11-26): the Mac game's code can run there as it is, and the translated C also passes a compile
-  check for it ([X86-64.md](X86-64.md)). Proposed to come first ([below](#two-hosts-one-order)).
+- **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
+  Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix, not yet at hand.
+- **In the tree**: the findings, this plan, the table of the Mac game's 681 imports with what the Linux build does
+  about each (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run
+  (`first_run.py`), the x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`,
+  the shell, the OpenGL and Bink libraries) and its tests, the install (`install/`), and the latency tools
+  (`latency_test.py`, `tools/latency`).
 
 ## Two hosts, one order
 
@@ -237,8 +234,8 @@ root, Lua, `Rocksmith.ini`, the display settings, the file system with `cache.ps
 - **Videos play**: the Bink library builds from `shims/bink/bink_shim.c` as `libBink2.so` (`make -C linux bink`),
   over the same FFmpeg 7.1.2 with the same Bink 2 patch; `linux/bink/build-ffmpeg.sh` reads the version and
   the checksum from the Mac's script. The calibration screen's tutorial video is drawn.
-- **Next**: a song started (the note highway); the three functions in the place of the engine's Objective-C
-  when a run reaches them; full screen; the render thread; hook points, for the built-in fixes.
+- **Since then** (2026-11-28): songs played (the note highway), full screen, and the built-in fixes at hook points
+  ([X5](#x5-fixes-and-mods)).
 
 ### X3. Sound and the guitar
 
@@ -257,9 +254,9 @@ identifier, channels, name, maker, buffer range, rate and formats, sets a 128-fr
 procedure and starts it; that opens a capture stream on the node asking for 128 frames, and PipeWire gives 128
 (2.7 ms) on the Bazzite PC. The game opened the cable and the PC's own analog input, and at the calibration
 screen its meter follows the cable. The FFT its note detection runs is `dw_accelerate.c` (vDSP's
-`vDSP_fft_zop`, radix 2, vDSP's scaling). Not done: devices coming and going while the game runs (the list is
-read again when the game asks, and no listener is told), each channel of an interface as an input of its own
-and the rest of the app's device policy (`shims/coreaudio`, the `audio` override module), and real-time
+`vDSP_fft_zop`, radix 2, vDSP's scaling). Done since (the Log, 2026-11-28 and 29): devices coming and going while
+the game runs, each channel of an interface as an input of its own and the rest of the app's device policy
+(`shims/coreaudio`, the `audio` override module), and real-time
 scheduling for the game's audio thread.
 
 **The input's level** (2026-11-28, from a player's first calibration on Linux). The game sets a level from 0 to 1
@@ -336,14 +333,18 @@ through PyGObject (on the Bazzite host as on most desktops; Tk and the Qt bindin
 What differs from the Mac's window is what Linux has no use for: no build folder, no renderer choice, no second
 game. Settings and switches is the Mac's page from the Mac's lists (`install/rs_settings.py`, which a test holds
 to the Swift source: keys, titles, details, groups, defaults), each option with whether the Linux build has it.
-**What the page shows greyed is the list of what is still to do**: the guitar input's channel, gain and list
-(`RS_AUDIO_INPUT*`), the frame rate (`RS_FPS`), the window's shape and mode (`RS_WINDOW_ANY_SHAPE`,
-`RS_FULLSCREEN`), mods at startup (`RS_LOAD_MODS`), the file log. `RS_AUDIO_FRAMES` came with it: the output's
-buffer asked of PipeWire (128 frames were granted: 2.7 ms). Install puts the game in the applications menu.
+The page greyed what was still to do; nothing is greyed now (the guitar input's channel, gain and list, the
+frame rate, the window's shape and mode, mods at startup, the file log all came since). `RS_AUDIO_FRAMES` is the
+output's buffer asked of PipeWire. Install puts the game in the applications menu. The window takes the Mac
+installer's look since 2026-11-29: its proportions, quiet fields, a darker inset log, the sheet's title and
+button strip, Advanced as a section that opens.
 
-Not done: the account's ticket-based choice when
-several accounts use one Steam (the library's own choice, the last signed in, stands), the RS1 DLC asked of
-Steam (the package cache answers), a copy on another drive than the home folder.
+**The account** a copy plays as: Steam for Linux keeps no ownership tickets in `localconfig.vdf`, and the Mac game
+is not installed in it, so the Mac's ways to choose find nothing; the account Steam last signed in
+(`loginusers.vdf`, as the offline Steam layer plays as) is taken then, and recorded. Several accounts on one Steam
+with no tickets: still that one. **The first Rocksmith's DLC** are not asked of Steam on Linux (the question needs
+Valve's library, which Steam for Linux does not ship); Steam's package cache answers, and on the PC it gives what
+the Mac's question gave (3 of 141). Not done: a copy on another drive than the home folder; Steam as a Flatpak.
 
 ### X5. Fixes and mods
 
@@ -618,14 +619,21 @@ Proposed; none is final before the step that tests it.
 
 ## For the maintainer
 
-- **Mods.** rearmed-mods, RS Companion and rearmed-songbridge are Mach-O libraries with Mac apps beside them. On a
-  Linux build none loads; each would need a Linux build from its own project. Nothing changes for a Mac player. What
-  those builds would rest on is unchanged: the headers, the names, the `rc_ctx` layout, the folders and the process
+- **Mods.** A Linux build loads `.so` mods. rearmed-mods has a Linux build in a fork (`port/linux`: its sources
+  as they are, a compat folder, the settings app in GTK); RS Companion and rearmed-songbridge have none. What
+  those builds rest on is unchanged: the headers, the names, the `rc_ctx` layout, the folders and the process
   name ([mods](FINDINGS.md#built-in-fixes-and-mods)).
-- **Shared code.** Changed on this branch so far: a test's registration (`CMakeLists.txt`,
-  `tools/release/scope.py`, `docs/mac/TESTING.md`), a line in each plan, and one branch in
-  `shims/steam/src/shim.cpp`, inside `#if defined(__linux__)`, for the folder Steam for Linux keeps its files in.
-  The Mac's library compiles the same code as before.
+- **Shared code.** Changed on this branch outside `linux/` (2026-11-29): the tests' registration
+  (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in each plan;
+  `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
+  `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a
+  `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), with
+  `tools/play-native/cache_overlay.py`'s Linux menu; the title logo's tools (`tools/loadscreen`); and three
+  that reach the Mac: the input queue's log report and the lean queue (`overrides/src/audio_in.c`, off by
+  default), its switch in the installers' list (`tools/installer/RSReARMedInstaller.swift`, `docs/mac/INSTALL.md`),
+  and in `tools/play-native/gamefiles.py` the account from `loginusers.vdf` when nothing else names one and a
+  plainer line when Steam can't be asked. The Mac's builds compile the same code as before apart from those
+  three, which change nothing for a Mac player who leaves the switch off.
 
 ## Log
 
@@ -868,4 +876,16 @@ Proposed; none is final before the step that tests it.
   ordinary thread, as the original. Seen granted where PipeWire's own threads are; in a session RTKit turns
   away (a remote login) both stay ordinary. To do: the game's ten inputs are ten PipeWire loops, each with a
   real-time thread of its own, of the 25 RTKit gives a user; one loop for all streams would do.
-
+- **2026-11-28 and 29, the three mods of a Mac framework, and a colour grade.** Override Input Volume runs the
+  Mac's source as it is: its Core Audio calls reach the program's own layer (exported as `dw_AudioObject…`), so
+  it sees the inputs by the game's names and sets the level the game's calibration sets. Secondary Monitor moves
+  SDL's window: full screen goes to the chosen screen, a window moves there on X11 (Wayland places windows
+  itself). Sunlight hands its colour cube to the shell, which grades the shown frame after the overlay
+  (`src/picture_grade.c`, `rs_picture_grade`: the frame copied to a texture and drawn back through a 3D one, the
+  game's state written back; the overlay's own OpenGL keeps to the game's calls, for the Mac's Metal core, and a
+  3D texture is not one of them). Checked in the game on a copy of the player's folder: the input kept at 40%, full
+  screen sent to the screen at 0, 0, the main menu lifted by Sunlight's bright and back as it was with its key.
+- **2026-11-29, the installer.** Its window follows the Mac installer's look (see [X4](#x4-install-and-play));
+  `rs_gui.py` asks for GTK 3's Gdk itself, as PyGObject 3.58 otherwise loads Gdk 4 first when the window is
+  started on its own. The account a copy plays as comes from `loginusers.vdf` where Steam for Linux has nothing
+  else, and the setup says plainly that Steam is not asked about the first Rocksmith's DLC on Linux.

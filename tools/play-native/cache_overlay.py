@@ -756,13 +756,26 @@ LP_MENU_OPTIONS = [o[:4] + (o[4].replace(AT_ONCE, AT_START).replace(HUD_AT_ONCE,
 
 
 # On Linux the Mac game runs untranslated on OpenGL alone (linux/): its list has the switches that are not Metal's,
-# without the renderer's choice, and the OpenGL engine's row is Mesa's own there (menu_options_common.c leaves the
-# same out; linux/src/shell.c has the three).
-LINUX_OPTIONS = ("rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL")
+# without the renderer's choice, and the OpenGL engine's row is Mesa's own there; and the Metal renderer's switches
+# the Linux build has on OpenGL (LINUX_PICTURE: linux/src/upscale.c, linux/gl/picture_gl.c, the launcher's MangoHud),
+# in Linux's words where the Mac's name a Mac thing (menu_options_common.c has the same list: linux_has).
+LINUX_PICTURE = ("rsLowLatency", "rsMetalFXUpscaling", "rsRenderScale", "rsAntiAliasing", "rsTextureFiltering",
+                 "rsPerformanceOverlay")
+LINUX_OPTIONS = ("rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL") + LINUX_PICTURE
+LINUX_LABEL = {"rsMetalFXUpscaling": "SHARPER UPSCALING"}
 LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's drawing calls are carried out on a thread "
-                                   "of the driver's own. Takes effect the next time the game starts."}
-LINUX_MENU_OPTIONS = [(o[0], o[1], o[2], o[3], LINUX_TEXT.get(o[0], o[4]), o[5]) for o in MENU_OPTIONS
-                      if o[0] in LINUX_OPTIONS]
+                                   "of the driver's own. Takes effect the next time the game starts.",
+              "rsLowLatency": "Finishes each frame before the next is begun{C} so none waits in a queue for the "
+                              "screen. At the display's rate. Takes effect at once.",
+              "rsMetalFXUpscaling": "Scales a lower render scale up to the screen with a sharper filter. Disabling "
+                                    "this uses a plain scale. Takes effect the next time the game starts.",
+              "rsAntiAliasing": "Smooths the edges of the 3D scene with MSAA. Costly with graphics built into the "
+                                "processor: lower settings improve performance. Takes effect at once.",
+              "rsPerformanceOverlay": "Shows MangoHud over the game where it is installed: frame rate{C} frame times "
+                                      "and the processor's and graphics' load. Takes effect the next time the game "
+                                      "starts."}
+LINUX_MENU_OPTIONS = [(o[0], o[1], LINUX_LABEL.get(o[0], o[2]), o[3], LINUX_TEXT.get(o[0], o[4]), o[5])
+                      for o in MENU_OPTIONS if o[0] in LINUX_OPTIONS]
 # Which system's list the Mac game gets: this one's (a test sets it).
 HOST = "linux" if sys.platform.startswith("linux") else "mac"
 

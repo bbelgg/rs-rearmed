@@ -907,13 +907,16 @@ class Overlay(TmpDir):
                  for x in co.SevenZip(ps.read(n)).names()}
         ps.close()
         options = inner[co.OPTIONS].decode()
-        self.assertEqual([o[0] for o in co.LINUX_MENU_OPTIONS], ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL"])
+        self.assertEqual([o[0] for o in co.LINUX_MENU_OPTIONS],
+                         ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
+                          "rsRenderScale", "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay"])
         for o in co.MENU_OPTIONS:
             self.assertEqual('"%s":' % o[0] in options, o[0] in co.LINUX_OPTIONS, o[0])
         text = inner[co.NOTICES].decode()
         self.assertEqual(inner[co.NOTICES], co.edit_maingame(NOTICES, co.LINUX_MENU_OPTIONS).encode())
         self.assertIn("38918,Mesa's multithreaded OpenGL", text)
-        for word in ("Metal", "METAL", "Apple", "Retina"):
+        self.assertIn("38901,SHARPER UPSCALING", text)
+        for word in ("Metal", "METAL", "MetalFX", "Apple", "Retina"):
             self.assertNotIn(word, text[text.index("38911,"):], word)  # in the rows it adds
 
     def test_the_linux_list_is_the_native_tables_without_metal(self):
@@ -923,9 +926,13 @@ class Overlay(TmpDir):
         table = src[src.index("rs_menu_option rs_menu_opts[] = {"):]
         rows = re.findall(r'^\s*\{"(rs\w+)", (NULL|"\w+"), \d, (\w+),', table[:table.index("};")], re.M)
         self.assertEqual(len(rows), len(co.MENU_OPTIONS))
-        # (rs_menu_opt_here: on Linux, not Metal's and not the renderer's choice, which has no switch)
-        self.assertEqual(tuple(i for i, env, only in rows if only != "METAL" and env != "NULL"), co.LINUX_OPTIONS)
-        self.assertIn("if (LINUX_LIST && (o->only == METAL || !o->env)) return 0;", src)
+        # (rs_menu_opt_here: on Linux, not Metal's but for what Linux has of it, and not the renderer's choice, which
+        # has no switch)
+        self.assertEqual(tuple(i for i, env, only in rows if (only != "METAL" or i in co.LINUX_PICTURE) and env != "NULL"),
+                         co.LINUX_OPTIONS)
+        self.assertIn("if (LINUX_LIST && ((o->only == METAL && !linux_has(o)) || !o->env)) return 0;", src)
+        has = re.search(r"static int linux_has\(.*?\{(.*?)\};", src, re.S).group(1)
+        self.assertEqual(tuple(re.findall(r'"(rs\w+)"', has)), co.LINUX_PICTURE)
 
     def test_learn_play_options(self):
         """Learn & Play's overlay: the same edits, with its own list of RS Re-ARMed's options in Adv Display Settings

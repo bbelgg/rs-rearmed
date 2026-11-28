@@ -166,6 +166,69 @@ static struct {
 
 static void copy(char *to, size_t n, const char *from) { snprintf(to, n, "%s", from ? from : ""); }
 
+// Every word of NAME (but "USB", and those under three letters) in TEXT, in any letter case
+static int words_in(const char *name, const char *text) {
+  char word[64];
+  int n = 0, found = 0;
+  for (const char *p = name;; p++) {
+    if (*p && *p != ' ' && n < (int)sizeof word - 1) {
+      word[n++] = *p;
+      continue;
+    }
+    word[n] = 0;
+    if (n >= 3 && strcasecmp(word, "USB")) {
+      if (!strcasestr(text, word)) return 0;
+      found++;
+    }
+    n = 0;
+    if (!*p) break;
+  }
+  return found > 0;
+}
+
+// The sound card an input is of, when its node does not say (SteamOS hands the game a loopback device of its own in
+// the place of each ALSA input, "alsa_loopback_device.alsa_input...", described as "Rocksmith Guitar Adapter Mono"):
+// from /proc/asound/cards, the card whose name's words are all in the node's description, with its long name, and
+// a USB card's ids from its usbid. 1 when found.
+typedef struct {
+  int number;
+  char name[256], longname[256];
+  unsigned vendor, product;  // 0 when not a USB card
+} proc_card;
+
+static int card_of(const char *description, proc_card *out) {
+  FILE *f = description ? fopen("/proc/asound/cards", "r") : NULL;
+  if (!f) return 0;
+  char line[256];
+  int found = 0;
+  while (!found && fgets(line, sizeof line, f)) {
+    int number;
+    const char *dash = strstr(line, " - ");
+    if (sscanf(line, " %d [", &number) != 1 || !dash) continue;
+    proc_card c = {number, "", "", 0, 0};
+    copy(c.name, sizeof c.name, dash + 3);
+    c.name[strcspn(c.name, "\r\n")] = 0;
+    if (fgets(line, sizeof line, f)) {
+      const char *l = line;
+      while (*l == ' ') l++;
+      copy(c.longname, sizeof c.longname, l);
+      c.longname[strcspn(c.longname, "\r\n")] = 0;
+    }
+    if (!words_in(c.name, description)) continue;
+    char path[64];
+    snprintf(path, sizeof path, "/proc/asound/card%d/usbid", number);
+    FILE *u = fopen(path, "r");
+    if (u) {
+      if (fscanf(u, "%4x:%4x", &c.vendor, &c.product) != 2) c.vendor = c.product = 0;
+      fclose(u);
+    }
+    *out = c;
+    found = 1;
+  }
+  fclose(f);
+  return found;
+}
+
 static void node_info(void *data, const struct pw_node_info *info) {
   int i = (int)(intptr_t)data;
   if (!info || !info->props || e.nodes[i].have) return;
@@ -183,11 +246,21 @@ static void node_info(void *data, const struct pw_node_info *info) {
   if (only && *only && !strstr(uid, only)) return;
   dw_audio_input *in = &e.nodes[i].input;
   const char *card = spa_dict_lookup(p, "api.alsa.card.name"), *nick = spa_dict_lookup(p, "node.nick");
-  const char *name = card ? card : nick ? nick : spa_dict_lookup(p, "node.description");
+  if (!card) card = spa_dict_lookup(p, "alsa.card_name");
+  const char *description = spa_dict_lookup(p, "node.description");
+  const char *name = card ? card : nick ? nick : description;
   const char *longname = spa_dict_lookup(p, "alsa.long_card_name"), *ids = spa_dict_lookup(p, "alsa.components");
   const char *channels = spa_dict_lookup(p, "audio.channels"), *bus = spa_dict_lookup(p, "device.bus");
   const char *alsa_card = spa_dict_lookup(p, "api.alsa.pcm.card");
+  if (!alsa_card) alsa_card = spa_dict_lookup(p, "alsa.card");
   in->card = alsa_card ? atoi(alsa_card) : -1;
+  // A node that does not say which card it is of (SteamOS's loopback devices): the card its description names
+  proc_card pc;
+  int from_proc = !card && card_of(description ? description : nick, &pc);
+  if (from_proc) {
+    name = pc.name, longname = pc.longname, in->card = pc.number;
+    if (pc.vendor && !bus) bus = "usb";
+  }
   copy(in->name, sizeof in->name, name ? name : uid);
   copy(in->uid, sizeof in->uid, uid);
   in->maker[0] = 0;
@@ -200,8 +273,22 @@ static void node_info(void *data, const struct pw_node_info *info) {
     in->maker[n] = 0;
   }
   in->model[0] = 0;
-  unsigned vendor, product;
+  unsigned vendor = 0, product = 0;
+  const char *vid = spa_dict_lookup(p, "device.vendor.id"), *pid = spa_dict_lookup(p, "device.product.id");
   if (ids && sscanf(ids, "USB%4x:%4x", &vendor, &product) == 2) {
+  } else if (vid && pid) {
+    vendor = (unsigned)strtoul(vid, NULL, 0), product = (unsigned)strtoul(pid, NULL, 0);
+  } else if (from_proc && pc.vendor) {
+    vendor = pc.vendor, product = pc.product;
+  }
+  // The Real Tone Cable, whatever the system calls it, by the name the game looks for ("Rocksmith USB", as on the
+  // Mac and in ALSA's own name for it)
+  if (vendor == 0x12ba && product == 0x00ff) {
+    copy(in->name, sizeof in->name, "Rocksmith USB Guitar Adapter");
+    if (!in->maker[0] && longname && strstr(longname, "Hercules")) copy(in->maker, sizeof in->maker, "Hercules");
+    name = in->name;
+  }
+  if (vendor || product) {
     char model[sizeof in->model];
     snprintf(model, sizeof model, "%s:%04X:%04X", name ? name : uid, vendor, product);
     copy(in->model, sizeof in->model, model);

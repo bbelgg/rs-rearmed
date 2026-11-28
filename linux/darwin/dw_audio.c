@@ -152,7 +152,8 @@ int rs_audio_channels(AudioObjectID dev, AudioObjectPropertyScope scope) { retur
 
 static int cable_named(const dw_audio_input *in) {
   const char *vid = strcasestr(in->model, ":12BA:");  // "<product>:<VID>:<PID>": 12BA makes other game hardware too
-  return strstr(in->name, "Rocksmith USB Guitar Adapter") || (vid && strtoul(vid + 6, NULL, 16) == 0xff);
+  return strstr(in->name, "Rocksmith USB Guitar Adapter") || (vid && strtoul(vid + 6, NULL, 16) == 0xff) ||
+         (strcasestr(in->name, "Rocksmith") && strcasestr(in->name, "Guitar Adapter"));  // (another system's name)
 }
 
 // Where a device goes in the list, as the Mac ranks it: the cable, an interface (a USB device that plays as well

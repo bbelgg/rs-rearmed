@@ -14,8 +14,11 @@ import sys
 
 ENTRY = re.compile(r"^RS_GL_(FN|VOID)\((.*)\)\s*$")
 OWN = {"glGetString", "glGetIntegerv", "glBindVertexArrayAPPLE", "glGenVertexArraysAPPLE", "glDeleteVertexArraysAPPLE",
-       # picture_gl.c's: the picture's options (anisotropic filtering, and a look at the game's targets)
-       "glTexParameteri", "glTexParameterf", "glFramebufferTexture2D", "glFramebufferRenderbuffer"}
+       # picture_gl.c's: the picture's options (anisotropic filtering, multisampling, a look at the game's targets)
+       "glTexParameteri", "glTexParameterf", "glFramebufferTexture2D", "glFramebufferRenderbuffer",
+       "glBindFramebuffer", "glClear", "glReadPixels", "glGetFramebufferAttachmentParameteriv", "glDeleteFramebuffers",
+       "glDeleteTextures", "glTexImage2D", "glActiveTexture", "glBindTexture", "glEnable", "glDisable", "glColorMask",
+       "glDepthMask", "glStencilMask"}
 
 
 def entries(text):

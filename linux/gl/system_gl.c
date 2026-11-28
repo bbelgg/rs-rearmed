@@ -336,8 +336,11 @@ EXPORT const GLubyte *glGetString(GLenum name) {
 }
 
 // A legacy 2.1 context has no numbered version; the count of extensions is the list's above.
+int rs_picture_gl_binding(GLenum pname, GLint *data);  // picture_gl.c: the game's framebuffer while its twin is bound
+
 EXPORT void glGetIntegerv(GLenum pname, GLint *data) {
   MESA(void (*)(GLenum, GLint *), glGetIntegerv);
+  if (rs_picture_gl_binding(pname, data)) return;
   if (pname == GL_NUM_EXTENSIONS && CGLGetCurrentContext()) {
     identity();
     *data = g_nextensions;

@@ -704,9 +704,19 @@ def run(args):
         for fd in lost:
             os.dup2(log, fd)
         os.close(log)
+    argv = [exe, "--image", image, "--run", game] + list(args.rest)
+    # RS_METAL_HUD=1 (the Performance overlay): on Linux MangoHud's, the desktops' usual one (frame rate, frame times,
+    # the processor's and the GPU's load), around the game. Its --dlsym: SDL opens EGL as the game runs.
+    if env.get("RS_METAL_HUD") == "1":
+        hud = shutil.which("mangohud", path=env.get("PATH"))
+        if hud:
+            argv = [hud, "--dlsym"] + argv
+            notes.append("the performance overlay: MangoHud (RS_METAL_HUD=1)")
+        else:
+            notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
     for line in notes:
         os.write(2, (line + "\n").encode())
-    os.execve(exe, [exe, "--image", image, "--run", game] + list(args.rest), env)
+    os.execve(argv[0], argv, env)
 
 
 def status(args, out=sys.stdout):

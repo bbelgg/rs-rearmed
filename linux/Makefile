@@ -133,7 +133,7 @@ SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-
     -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP)
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
     $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/picture_grade.o \
-    $(OUT)/shell/gl_pass.o
+    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library.)
 SDL_LIBS += -lOpenGL
 ALL_CFLAGS_EXTRA = -DRSL_HAVE_SHELL
@@ -160,7 +160,7 @@ endif
 $(OUT)/shell/shell.o: src/shell.c src/rsl.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
-$(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/gl_pass.h
+$(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/gl_pass.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 $(OUT)/shell/seam_platform.o: $(APP)/seam_platform.c $(OUT)/target/rc_target_names.h

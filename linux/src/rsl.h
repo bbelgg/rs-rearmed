@@ -67,6 +67,11 @@ int rsl_shell_run(const rsl_shell_options *opt);  // the window, the game's star
 // rs_picture_grade is the call mods make (by dlsym: it is exported, as the overlay's calls are).
 int rs_picture_grade(const float *cube, int size);
 void rsl_picture_grade_run(int width, int height);
+// The render scale (RS_METAL_SCALE, 1 without it), its frame scaled up to the window's W x H after the game's frame,
+// and low-latency presentation after the swap (upscale.c)
+double rsl_render_scale(void);
+void rsl_upscale_run(int width, int height);
+void rsl_after_swap(int vsync);
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);
 

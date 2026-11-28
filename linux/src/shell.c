@@ -254,6 +254,8 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   // The window's mode: the engine's own setting, read from its Rocksmith.ini at the start; RS_FULLSCREEN's; a
   // window for a scripted run, whose pictures are of the size it asked for.
   int scripted = opt->frames > 0 || opt->width > 0, forced = window_mode_forced();
+  // RS_METAL_SCALE: the engine renders at that fraction of the window, and upscale.c scales each frame up to it
+  if (rsl_render_scale() < 1.0) rsp_set_render_scale(rsl_render_scale());
   rsp_set_display_mode(forced >= 0 ? forced : scripted ? 0 : rsp_is_fullscreen(), w, h);
 
   int done = 0, in_fullscreen = 0, swap = -1, pointer = 1;
@@ -332,6 +334,12 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     play_script(frame + 1);
     done = rsp_game_frame();
     frame++;
+    // The render scale's frame to the window's size (upscale.c), before the overlay, so the mods' text stays sharp
+    if (!done && rsl_render_scale() < 1.0) {
+      int w = 0, h = 0;
+      SDL_GetWindowSizeInPixels(window, &w, &h);
+      rsl_upscale_run(w, h);
+    }
     // The mods' drawing over the frame (shims/include/rs_overlay.h, the Mac shell's own rsp_overlay.c), before it
     // is shown or saved.
     if (!done && rsp_overlay_active()) {
@@ -353,6 +361,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
       save_picture(window, opt->picture);
     }
     SDL_GL_SwapWindow(window);
+    rsl_after_swap(swap == 1);  // low-latency presentation (upscale.c: RS_METAL_DRAWABLES=2)
     // One frame a refresh. Where the swap does not wait for one (no display, a compositor that does not hold
     // it, vertical sync off in the game), the loop keeps to the display's rate itself: the game's clock is the
     // real one. A fixed rate (RS_FPS) has waited for its frame's start already.

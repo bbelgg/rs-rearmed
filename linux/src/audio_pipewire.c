@@ -143,9 +143,14 @@ static void stop(void) {
 // class Audio/Source with their properties. An ALSA device is named as its card is ("Rocksmith USB Guitar
 // Adapter": the name the game knows the cable by), its maker is what the card's long name has in front of that
 // ("Hercules"), and its model is the name with the USB ids, as CoreAudio's model identifier is.
+//
+// It never waits long: PipeWire has ASK_LIMIT to answer each round, and an error on the connection ends it; the
+// game then has the inputs that had answered (a Steam Deck kept the game on its white screen, waiting for good).
 #define MAX_FOUND 48  // sources and sinks
+#define ASK_LIMIT 2   // seconds
 static struct {
   struct pw_main_loop *loop;
+  int failed, timed_out;  // the connection's error; a round PipeWire did not finish in time
   struct pw_core *core;
   struct pw_registry *registry;
   int pending;
@@ -228,7 +233,22 @@ static void core_done(void *data, uint32_t id, int seq) {
   if (id == PW_ID_CORE && seq == e.pending) pw_main_loop_quit(e.loop);
 }
 
-static const struct pw_core_events k_core_events = {PW_VERSION_CORE_EVENTS, .done = core_done};
+// An error on the connection itself ends the listing (one on a node's proxy is that node's alone)
+static void core_error(void *data, uint32_t id, int seq, int res, const char *message) {
+  (void)data, (void)seq;
+  if (id != PW_ID_CORE) return;
+  fprintf(stderr, "[audio] PipeWire: the connection failed while listing the inputs: %s (%d)\n", message ? message : "", res);
+  e.failed = 1;
+  pw_main_loop_quit(e.loop);
+}
+
+static const struct pw_core_events k_core_events = {PW_VERSION_CORE_EVENTS, .done = core_done, .error = core_error};
+
+static void timed_out(void *data, uint64_t expirations) {
+  (void)data, (void)expirations;
+  e.timed_out = 1;
+  pw_main_loop_quit(e.loop);
+}
 
 static int inputs(dw_audio_input *list, int max) {
   pw_init(NULL, NULL);
@@ -242,10 +262,22 @@ static int inputs(dw_audio_input *list, int max) {
     pw_core_add_listener(e.core, &core_listener, &k_core_events, NULL);
     e.registry = pw_core_get_registry(e.core, PW_VERSION_REGISTRY, 0);
     pw_registry_add_listener(e.registry, &registry_listener, &k_registry_events, NULL);
-    for (int round = 0; round < 2; round++) {  // the nodes, then what each says of itself
+    struct pw_loop *loop = pw_main_loop_get_loop(e.loop);
+    struct spa_source *timer = pw_loop_add_timer(loop, timed_out, NULL);
+    for (int round = 0; round < 2 && !e.failed && !e.timed_out; round++) {  // the nodes, then what each says of itself
+      struct timespec limit = {ASK_LIMIT, 0};
+      if (timer) pw_loop_update_timer(loop, timer, &limit, NULL, false);
       e.pending = pw_core_sync(e.core, PW_ID_CORE, 0);
       pw_main_loop_run(e.loop);
+      if (e.timed_out) {
+        int silent = 0;
+        for (int i = 0; i < e.n; i++) silent += !e.nodes[i].have;
+        fprintf(stderr, "[audio] PipeWire did not finish answering in %d s (%s; %d audio nodes, %d of them silent): the "
+                "inputs that answered are listed\n", ASK_LIMIT, round ? "each device's details" : "the list of devices",
+                e.n, silent);
+      }
     }
+    if (timer) pw_loop_destroy_source(loop, timer);
     for (int i = 0; i < e.n; i++) {
       if (e.nodes[i].have > 0 && n < max) {
         list[n] = e.nodes[i].input;

@@ -234,7 +234,7 @@ class SettingsPage(Gtk.Dialog):
         line.pack_start(name, False, False, 0)
         if kind[0] == "choice":
             control = Gtk.ComboBoxText()
-            for title, v in kind[1]:
+            for title, v in rs_settings.choices(o):
                 control.append(v or "default", title)
             control.set_active_id(value or "default")
             if control.get_active() < 0:

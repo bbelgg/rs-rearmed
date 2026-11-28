@@ -66,6 +66,8 @@ class Lists(unittest.TestCase):
         self.assertIn("RS_AUDIO_FRAMES", [o.key for o in rs_settings.shown()])
         self.assertNotIn("RS_METAL_RETINA", [o.key for o in rs_settings.shown()])
         self.assertIn("RS_METAL_HUD", [o.key for o in rs_settings.shown()])  # (MangoHud's, on Linux)
+        for key, offered in rs_settings.LINUX_CHOICES.items():  # Linux's own default, and otherwise the Mac's values
+            self.assertEqual({v for _, v in offered} - {""}, {v for _, v in rs_settings.OPTION[key].kind[1]} - {"", "1"}, key)
 
     def test_no_detail_shown_names_the_macs_things(self):
         for o in rs_settings.shown():

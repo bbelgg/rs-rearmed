@@ -139,7 +139,7 @@ OPTIONS = (
            choice(("Default (16x)", ""), ("1x (the game's)", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8"), ("16x", "16")),
            PICTURE, True, "yes"),
     Option("RS_METAL_MSAA", "Anti-aliasing", "MSAA on the game's 3D picture.",
-           choice(("Default (4x)", ""), ("Off", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8")), PICTURE, False, "no"),
+           choice(("Default (4x)", ""), ("Off", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8")), PICTURE, False, "yes"),
     Option("RS_METAL_SHARPEN", "Sharpening", "Sharpens the picture on the screen, after any upscaling: 0-100%.",
            choice(("Off", ""), ("Low (30%)", "30"), ("Medium (60%)", "60"), ("High (100%)", "100")), PICTURE, False, "no"),
     Option("RS_METAL_DRAWABLES", "Low-latency presentation",
@@ -176,7 +176,12 @@ OPTIONS = (
 
 # The Metal renderer's switches Linux has too, with the same meaning: done by the shell and libRSSystemGL on OpenGL
 # (linux/src/upscale.c, linux/gl/picture_gl.c, install/rs_install.py's start).
-LINUX_PICTURE = ("RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES", "RS_METAL_HUD")
+LINUX_PICTURE = ("RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_MSAA", "RS_METAL_DRAWABLES",
+                 "RS_METAL_HUD")
+# Where Linux's default is another than the Mac's: the choices as this page offers them (the values are the Mac's).
+LINUX_CHOICES = {
+    "RS_METAL_MSAA": (("Default (off)", ""), ("2x", "2"), ("4x", "4"), ("8x", "8")),
+}
 # Where a title names a Mac thing: Linux's for the same switch.
 LINUX_TITLE = {
     "RS_METAL_UPSCALE": "Sharper upscaling",
@@ -187,6 +192,8 @@ LINUX_DETAIL = {
     "RS_METAL_UPSCALE": "With a render scale below 100%: a bicubic scale. Off: a plain bilinear one, softer.",
     "RS_METAL_DRAWABLES": "On: each frame is finished before the next is begun, so none waits in a queue: the picture "
                           "is a little newer, with a little less room for a slow frame. With vertical sync.",
+    "RS_METAL_MSAA": "Smoother edges on the game's 3D picture. Costly on a GPU built into the processor: 4x halved "
+                     "the frame rate of a 1080p menu on one.",
     "RS_METAL_HUD": "MangoHud over the game, where it is installed: frame rate, frame times, the processor's and the "
                     "GPU's load.",
     "RS_REARMED": "Off: the game's own title logo.",
@@ -209,6 +216,11 @@ SOON = "Not in the Linux build yet."
 def title(option):
     """An option's or a mod's name on this page."""
     return LINUX_TITLE.get(option.key, option.title)
+
+
+def choices(option):
+    """A choice option's (title, value) pairs on this page."""
+    return LINUX_CHOICES.get(option.key, option.kind[1])
 
 
 def detail(option):

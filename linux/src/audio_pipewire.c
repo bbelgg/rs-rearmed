@@ -192,7 +192,7 @@ static int words_in(const char *name, const char *text) {
 // a USB card's ids from its usbid. 1 when found.
 typedef struct {
   int number;
-  char name[256], longname[256];
+  char name[128], longname[256];  // (an input's name is 128 bytes: dw.h; the long name, a line of the file)
   unsigned vendor, product;  // 0 when not a USB card
 } proc_card;
 

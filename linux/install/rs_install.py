@@ -749,6 +749,34 @@ def desktop_quote(arg):
     return '"%s"' % "".join("\\" + c if c in '"`$\\' else c for c in arg).replace("%", "%%")
 
 
+def hybrid_laptop(sysfs="/sys"):
+    """A laptop with more than one graphics card: built-in graphics drive its screen and a dedicated card is there
+    for games. Then the menu's entry asks the desktop to start the game on the card that is not its default
+    (PrefersNonDefaultGPU), the dedicated one. Not on a desktop computer, whose default card is the one its monitor
+    is on: with two dedicated cards, the hint would send the game to the other one, and every frame across to the
+    first. A laptop is a computer with a battery of its own (a mouse's or a controller's is a device's)."""
+    gpus = set()
+    for card in glob.glob(os.path.join(sysfs, "class", "drm", "card[0-9]*")):
+        if "-" in os.path.basename(card):  # (card1-HDMI-A-1: a connector)
+            continue
+        try:
+            with open(os.path.join(card, "device", "class"), encoding="ascii") as f:
+                if f.read().strip().startswith("0x03"):  # (a display controller)
+                    gpus.add(os.path.realpath(os.path.join(card, "device")))
+        except OSError:
+            continue
+    battery = False
+    for supply in glob.glob(os.path.join(sysfs, "class", "power_supply", "*")):
+        def word(name):
+            try:
+                with open(os.path.join(supply, name), encoding="ascii") as f:
+                    return f.read().strip()
+            except OSError:
+                return ""
+        battery |= word("type") == "Battery" and word("scope") != "Device"
+    return battery and len(gpus) > 1
+
+
 def menu_entry(home):
     """RS Re-ARMed in the desktop's applications menu, as the Mac install puts the game in ~/Applications: a
     desktop entry and the icon in XDG's data folder. Started from an AppImage, a copy of it is kept in the home
@@ -779,12 +807,13 @@ def menu_entry(home):
     apps = os.path.join(data, "applications")
     os.makedirs(apps, exist_ok=True)
     entry = os.path.join(apps, "rs-rearmed.desktop")
+    discrete = "PrefersNonDefaultGPU=true\nX-KDE-RunOnDiscreteGpu=true\n" if hybrid_laptop() else ""
     with open(entry + ".new", "w", encoding="utf-8") as f:
         f.write("[Desktop Entry]\nType=Application\nName=RS Re-ARMed\nGenericName=Rocksmith 2014\n"
                 "Comment=Rocksmith 2014, from your own Steam copy of the game\nExec=%s\nIcon=rs-rearmed\n"
                 "Terminal=false\nCategories=Game;Music;\nKeywords=rocksmith;guitar;bass;\nStartupWMClass=rs-rearmed\n"
-                "Actions=installer;\n\n[Desktop Action installer]\nName=Installer and Settings\nExec=%s installer\n"
-                % (command, command))
+                "%sActions=installer;\n\n[Desktop Action installer]\nName=Installer and Settings\nExec=%s installer\n"
+                % (command, discrete, command))
     os.replace(entry + ".new", entry)
     for tool in ("update-desktop-database",):
         if shutil.which(tool):

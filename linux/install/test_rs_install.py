@@ -595,6 +595,42 @@ class Menu(Base):
                 rs_install.start(args)
             self.assertEqual((window.call_count, game.call_count), (1, 2))
 
+    def sysfs(self, gpus, supplies):
+        """A made-up /sys: GPUS PCI devices with a card each (and a connector), SUPPLIES (type, scope) power supplies."""
+        root = os.path.join(self.tmp, "sys")
+        for i in range(gpus):
+            dev = os.path.join(root, "devices", "pci0000:00", "0000:0%d:00.0" % (i + 1))
+            write(os.path.join(dev, "class"), "0x030000\n")
+            os.makedirs(os.path.join(root, "class", "drm"), exist_ok=True)
+            os.makedirs(os.path.join(root, "class", "drm", "card%d" % i))
+            os.symlink(dev, os.path.join(root, "class", "drm", "card%d" % i, "device"))
+            os.makedirs(os.path.join(root, "class", "drm", "card%d-HDMI-A-1" % i))
+        for i, (kind, scope) in enumerate(supplies):
+            write(os.path.join(root, "class", "power_supply", "s%d" % i, "type"), kind + "\n")
+            if scope:
+                write(os.path.join(root, "class", "power_supply", "s%d" % i, "scope"), scope + "\n")
+        return root
+
+    def test_a_laptop_with_two_cards_is_told_apart(self):
+        self.assertTrue(rs_install.hybrid_laptop(self.sysfs(2, [("Mains", ""), ("Battery", "")])))
+
+    def test_a_desktop_with_two_cards_is_not_a_laptop(self):
+        # (a wireless mouse's battery is a device's, not the computer's)
+        self.assertFalse(rs_install.hybrid_laptop(self.sysfs(2, [("Battery", "Device")])))
+
+    def test_a_laptop_with_one_card_has_nothing_to_choose(self):
+        self.assertFalse(rs_install.hybrid_laptop(self.sysfs(1, [("Battery", "")])))
+
+    def test_the_entry_asks_for_the_dedicated_card_on_such_a_laptop(self):
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        entry = os.path.join(self.tmp, "data", "applications", "rs-rearmed.desktop")
+        with mock.patch.object(rs_install, "hybrid_laptop", return_value=True):
+            rs_install.menu_entry(self.home)
+        self.assertIn("\nPrefersNonDefaultGPU=true\nX-KDE-RunOnDiscreteGpu=true\n", read(entry))
+        with mock.patch.object(rs_install, "hybrid_laptop", return_value=False):
+            rs_install.menu_entry(self.home)
+        self.assertNotIn("PrefersNonDefaultGPU", read(entry))
+
     def test_an_argument_of_an_exec_line(self):
         self.assertEqual(rs_install.desktop_quote("/a b/c"), '"/a b/c"')
         self.assertEqual(rs_install.desktop_quote('a"b$c`d\\e%f'), '"a\\"b\\$c\\`d\\\\e%%f"')

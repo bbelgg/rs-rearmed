@@ -151,10 +151,14 @@ ALSA_LIBS := $(shell pkg-config --libs alsa 2>/dev/null)
 ifneq ($(ALSA_LIBS),)
 PW_ALSA_FLAG = -DRSL_HAVE_ALSA
 PW_LIBS += $(ALSA_LIBS)
-SHELL_OBJ += $(OUT)/shell/audio_alsa.o
+SHELL_OBJ += $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o
 $(OUT)/shell/audio_alsa.o: src/audio_alsa.c src/rsl.h
 	@mkdir -p $(OUT)/shell
 	$(CC) -std=gnu11 -Wall -Wextra -pthread $(CFLAGS) $(shell pkg-config --cflags alsa) -Isrc -c -o $@ $<
+# Exclusive mode: the cards opened for the game alone through ALSA, PipeWire's backend keeping the rest
+$(OUT)/shell/audio_exclusive.o: src/audio_exclusive.c src/rsl.h darwin/dw.h
+	@mkdir -p $(OUT)/shell
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -pthread $(CFLAGS) $(shell pkg-config --cflags alsa) -Isrc -Idarwin -c -o $@ $<
 endif
 endif
 $(OUT)/shell/shell.o: src/shell.c src/rsl.h $(OUT)/target/rc_target_names.h

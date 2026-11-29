@@ -620,4 +620,15 @@ static int realtime(void) {
 
 static const dw_audio_backend k_backend = {"PipeWire", start, stop, inputs, capture_start, capture_stop, level_get, level_set, changes, realtime};
 
-void rsl_audio_pipewire(void) { dw_audio_set_backend(&k_backend); }
+// PipeWire's, or with exclusive mode (audio_exclusive.c, where the build has ALSA) the cards opened for the game
+// alone, PipeWire keeping the rest
+void rsl_audio_pipewire(void) {
+#ifdef RSL_HAVE_ALSA
+  extern const dw_audio_backend *rsl_audio_exclusive(const dw_audio_backend *pipewire);
+  if (rsl_audio_exclusive_wanted()) {
+    dw_audio_set_backend(rsl_audio_exclusive(&k_backend));
+    return;
+  }
+#endif
+  dw_audio_set_backend(&k_backend);
+}

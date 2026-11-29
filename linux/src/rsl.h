@@ -73,6 +73,9 @@ double rsl_render_scale(void);
 void rsl_upscale_run(int width, int height);
 void rsl_after_swap(int vsync);
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
+// Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode),
+// and the backend that opens the cards through ALSA, keeping PIPEWIRE's for the rest
+int rsl_audio_exclusive_wanted(void);
 int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);

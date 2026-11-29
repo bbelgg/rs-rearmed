@@ -1,0 +1,606 @@
+// Exclusive mode: the game's sound and its inputs straight to and from the sound cards through ALSA, without PipeWire
+// in between, as the Windows game's ExclusiveMode has its device to itself (WASAPI's exclusive mode). On with
+// RS_AUDIO_EXCLUSIVE=1 (the installer's Exclusive mode), or ExclusiveMode=1 in Rocksmith.ini's [Audio], the Windows
+// game's own line.
+//
+// A card PipeWire holds is asked of it first, the way JACK does: the device reservation of D-Bus
+// (org.freedesktop.ReserveDevice1.Audio<card>), whose owner, WirePlumber, lets the card go to a program of a higher
+// priority and takes it back when that program's name goes, which it does when the game ends, or stops for any
+// reason, with its connection to the bus. Then the card is opened through ALSA's plug layer (plughw: the device
+// itself, with the conversion of the format and channels done as the samples are written; no buffer of its own).
+//
+// The output is a thread of real-time priority that asks the game for a period at a time and writes it, two
+// periods to the card's buffer: the game's frames (128, or RS_AUDIO_FRAMES's 64). An input has eight periods' room,
+// which costs no delay: each is handed on as it comes. Its card: RS_AUDIO_EXCLUSIVE_OUTPUT
+// (a card's number, or a part of its name), else an audio interface the game has as an input (a card that plays as
+// well as records), else the first card that plays and is not a display's (HDMI, DisplayPort). An input is read the
+// same way, from its card, by one thread for the card whatever the number of the game's entries of it (an
+// interface's channels are an entry each). Device lists, the cable's level control, devices coming and going and
+// real-time priority stay PipeWire's (audio_pipewire.c). What cannot be had for itself goes through PipeWire as
+// before, said in the log.
+#include <alsa/asoundlib.h>
+#include <dlfcn.h>
+#include <errno.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "dw.h"
+#include "rsl.h"
+
+static const dw_audio_backend *g_pw;  // PipeWire's backend, for what is not exclusive
+
+// --- when it is on ---
+static int ini_says_exclusive(void) {
+  const char *home = getenv("RS_NATIVE_HOME");
+  char path[1024];
+  if (!home || !*home) return 0;
+  snprintf(path, sizeof path, "%s/game/Rocksmith.ini", home);
+  FILE *f = fopen(path, "r");
+  if (!f) return 0;
+  char line[256];
+  int audio = 0, on = 0;
+  while (fgets(line, sizeof line, f)) {
+    if (line[0] == '[') audio = !strncasecmp(line, "[Audio]", 7);
+    else if (audio && !strncasecmp(line, "ExclusiveMode", 13)) {
+      const char *eq = strchr(line, '=');
+      on = eq && atoi(eq + 1) == 1;
+    }
+  }
+  fclose(f);
+  return on;
+}
+
+int rsl_audio_exclusive_wanted(void) {
+  const char *e = getenv("RS_AUDIO_EXCLUSIVE");
+  if (e && *e) return *e == '1';
+  return ini_says_exclusive();
+}
+
+// --- the device reservation, over the session's D-Bus (libdbus, found as the program runs) ---
+// One connection of the program's own holds the cards' names, and a thread of its own answers on it: the server
+// asks the holder to let a card go as soon as it has lost it (RequestRelease), and the answer, no, is what makes it
+// wait for the name to come free and then take the card back. A name asked of it and not answered leaves it waiting
+// for good (a card the desktop no longer had after the game).
+typedef struct DBusConnection DBusConnection;
+typedef struct DBusMessage DBusMessage;
+enum {
+  BUS_SESSION = 0, NAME_ALLOW_REPLACEMENT = 1, NAME_REPLACE_EXISTING = 2, NAME_DO_NOT_QUEUE = 4,
+  REPLY_PRIMARY_OWNER = 1, REPLY_EXISTS = 3, REPLY_ALREADY_OWNER = 4,
+  TYPE_INVALID = 0, TYPE_INT32 = 'i', TYPE_BOOLEAN = 'b',
+  HANDLED = 0, NOT_YET_HANDLED = 1,
+};
+#define PRIORITY 100  // above WirePlumber's own (-20): a game asking for its card
+
+typedef int (*dbus_filter)(DBusConnection *, DBusMessage *, void *);
+static struct {
+  int (*threads_init)(void);
+  DBusConnection *(*get_private)(int, void *);
+  int (*request_name)(DBusConnection *, const char *, unsigned, void *);
+  int (*release_name)(DBusConnection *, const char *, void *);
+  DBusMessage *(*new_call)(const char *, const char *, const char *, const char *);
+  DBusMessage *(*new_return)(DBusMessage *);
+  int (*append_args)(DBusMessage *, int, ...);
+  DBusMessage *(*send_block)(DBusConnection *, DBusMessage *, int, void *);
+  int (*send)(DBusConnection *, DBusMessage *, uint32_t *);
+  int (*get_args)(DBusMessage *, void *, int, ...);
+  int (*is_call)(DBusMessage *, const char *, const char *);
+  void (*unref)(DBusMessage *);
+  void (*set_exit)(DBusConnection *, int);
+  int (*add_filter)(DBusConnection *, dbus_filter, void *, void (*)(void *));
+  int (*dispatch)(DBusConnection *, int);
+  void (*error_init)(void *);
+  void (*error_free)(void *);
+  int ready;
+} dbus;
+
+static int dbus_load(void) {
+  if (dbus.ready) return dbus.ready > 0;
+  void *lib = dlopen("libdbus-1.so.3", RTLD_NOW | RTLD_LOCAL);
+  dbus.ready = -1;
+  if (!lib) return 0;
+#define F(field, name) (dbus.field = (__typeof__(dbus.field))dlsym(lib, name)) != NULL
+  if (F(threads_init, "dbus_threads_init_default") && F(get_private, "dbus_bus_get_private") &&
+      F(request_name, "dbus_bus_request_name") && F(release_name, "dbus_bus_release_name") &&
+      F(new_call, "dbus_message_new_method_call") && F(new_return, "dbus_message_new_method_return") &&
+      F(append_args, "dbus_message_append_args") && F(send_block, "dbus_connection_send_with_reply_and_block") &&
+      F(send, "dbus_connection_send") && F(get_args, "dbus_message_get_args") &&
+      F(is_call, "dbus_message_is_method_call") && F(unref, "dbus_message_unref") &&
+      F(set_exit, "dbus_connection_set_exit_on_disconnect") && F(add_filter, "dbus_connection_add_filter") &&
+      F(dispatch, "dbus_connection_read_write_dispatch") && F(error_init, "dbus_error_init") &&
+      F(error_free, "dbus_error_free"))
+    dbus.ready = 1;
+#undef F
+  return dbus.ready > 0;
+}
+
+// A request to let a card go: no, it is the game's while it runs (the other methods: libdbus's own "unknown method")
+static int answer(DBusConnection *bus, DBusMessage *message, void *data) {
+  (void)data;
+  if (!dbus.is_call(message, "org.freedesktop.ReserveDevice1", "RequestRelease")) return NOT_YET_HANDLED;
+  DBusMessage *reply = dbus.new_return(message);
+  uint32_t no = 0;
+  if (reply && dbus.append_args(reply, TYPE_BOOLEAN, &no, TYPE_INVALID)) dbus.send(bus, reply, NULL);
+  if (reply) dbus.unref(reply);
+  return HANDLED;
+}
+
+static void *answering(void *arg) {
+  DBusConnection *bus = arg;
+  while (dbus.dispatch(bus, 500)) {
+  }
+  return NULL;
+}
+
+static DBusConnection *g_bus;  // the program's own connection, for as long as it runs; NULL: none to be had
+static struct {
+  int card, users;
+} g_reserved[16];
+static pthread_mutex_t g_reserve_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static DBusConnection *bus_of_program(void) {
+  static int tried;
+  if (tried++ || !dbus_load()) return g_bus;
+  dbus.threads_init();  // (the answering thread and the game's share the connection)
+  uint64_t error[8];
+  dbus.error_init(error);
+  g_bus = dbus.get_private(BUS_SESSION, error);
+  dbus.error_free(error);
+  if (!g_bus) return NULL;
+  dbus.set_exit(g_bus, 0);
+  dbus.add_filter(g_bus, answer, NULL, NULL);
+  pthread_t t;
+  if (!pthread_create(&t, NULL, answering, g_bus)) pthread_detach(t);
+  return g_bus;
+}
+
+// A card asked of whoever holds it (WirePlumber): its name held by the program's connection while it is in use.
+// 1 held (or nobody to ask: tried as it is), 0 refused.
+static int reserve(int card) {
+  pthread_mutex_lock(&g_reserve_lock);
+  int slot = -1;
+  for (int i = 0; i < 16; i++) {
+    if (g_reserved[i].users && g_reserved[i].card == card) {
+      g_reserved[i].users++;
+      pthread_mutex_unlock(&g_reserve_lock);
+      return 1;
+    }
+    if (!g_reserved[i].users && slot < 0) slot = i;
+  }
+  DBusConnection *bus = bus_of_program();
+  if (slot < 0 || !bus) {
+    pthread_mutex_unlock(&g_reserve_lock);
+    return slot >= 0;
+  }
+  char name[64], path[64];
+  snprintf(name, sizeof name, "org.freedesktop.ReserveDevice1.Audio%d", card);
+  snprintf(path, sizeof path, "/org/freedesktop/ReserveDevice1/Audio%d", card);
+  // Taken over where its holder allows it (WirePlumber does, below a higher priority): it then removes the card as
+  // it does for any program that takes it, and makes it again when the name comes free. (Asked to let it go
+  // instead, it keeps the card's node names, and makes the card again under new ones: "analog-stereo.2".)
+  uint64_t error[8];
+  dbus.error_init(error);
+  int r = dbus.request_name(bus, name, NAME_DO_NOT_QUEUE | NAME_REPLACE_EXISTING, error);
+  dbus.error_free(error);
+  int held = r == REPLY_PRIMARY_OWNER || r == REPLY_ALREADY_OWNER;
+  if (r == REPLY_EXISTS) {  // a holder that does not allow it: asked to let it go, then taken
+    DBusMessage *call = dbus.new_call(name, path, "org.freedesktop.ReserveDevice1", "RequestRelease");
+    int32_t priority = PRIORITY;
+    int released = 0;
+    if (call && dbus.append_args(call, TYPE_INT32, &priority, TYPE_INVALID)) {
+      dbus.error_init(error);
+      DBusMessage *reply = dbus.send_block(bus, call, 5000, error);
+      dbus.error_free(error);
+      if (reply) {
+        uint32_t yes = 0;  // (a D-Bus boolean is 32 bits)
+        dbus.error_init(error);
+        if (dbus.get_args(reply, error, TYPE_BOOLEAN, &yes, TYPE_INVALID)) released = yes != 0;
+        dbus.error_free(error);
+        dbus.unref(reply);
+      }
+    }
+    if (call) dbus.unref(call);
+    if (released) {
+      dbus.error_init(error);
+      r = dbus.request_name(bus, name, NAME_DO_NOT_QUEUE | NAME_REPLACE_EXISTING, error);
+      dbus.error_free(error);
+      held = r == REPLY_PRIMARY_OWNER || r == REPLY_ALREADY_OWNER;
+    }
+    fprintf(stderr, "[audio] exclusive mode: card %d %s\n", card,
+            held ? "let go by the desktop's sound server" : "not let go by the program that holds it");
+  }
+  if (held) {
+    g_reserved[slot].card = card, g_reserved[slot].users = 1;
+    if (r != REPLY_EXISTS) fprintf(stderr, "[audio] exclusive mode: card %d reserved for the game\n", card);
+  }
+  pthread_mutex_unlock(&g_reserve_lock);
+  return held;
+}
+
+// A card given back: when its last user goes, its name goes, and the desktop's sound server takes the card again
+static void unreserve(int card) {
+  pthread_mutex_lock(&g_reserve_lock);
+  for (int i = 0; i < 16; i++)
+    if (g_reserved[i].users && g_reserved[i].card == card && !--g_reserved[i].users && g_bus) {
+      char name[64];
+      snprintf(name, sizeof name, "org.freedesktop.ReserveDevice1.Audio%d", card);
+      uint64_t error[8];
+      dbus.error_init(error);
+      dbus.release_name(g_bus, name, error);
+      dbus.error_free(error);
+    }
+  pthread_mutex_unlock(&g_reserve_lock);
+}
+
+// --- the device list: PipeWire's, and the inputs of the cards the game holds ---
+// PipeWire has no more of a card the game holds: its inputs would go from the list, and the game would lose its
+// guitar (an interface plays the game's sound and has the guitar too). So every input PipeWire has said is
+// remembered, and one of a card the game holds stays in the list as it was, under the same identity.
+static dw_audio_input g_known[32];
+static int g_nknown;
+static pthread_mutex_t g_known_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static int card_held(int card) {
+  int held = 0;
+  pthread_mutex_lock(&g_reserve_lock);
+  for (int i = 0; i < 16; i++) held |= g_reserved[i].users && g_reserved[i].card == card;
+  pthread_mutex_unlock(&g_reserve_lock);
+  return held;
+}
+
+static int inputs(dw_audio_input *list, int max) {
+  int n = g_pw->inputs ? g_pw->inputs(list, max) : 0;
+  pthread_mutex_lock(&g_known_lock);
+  for (int i = 0; i < n; i++) {
+    if (list[i].card < 0) continue;
+    int k = 0;
+    while (k < g_nknown && strcmp(g_known[k].uid, list[i].uid)) k++;
+    if (k == g_nknown && g_nknown < 32) g_nknown++;
+    if (k < 32) g_known[k] = list[i];
+  }
+  for (int k = 0; k < g_nknown && n < max; k++) {
+    int there = 0;
+    for (int i = 0; i < n && !there; i++) there = !strcmp(list[i].uid, g_known[k].uid);
+    if (!there && card_held(g_known[k].card)) list[n++] = g_known[k];
+  }
+  pthread_mutex_unlock(&g_known_lock);
+  return n;
+}
+
+// --- a card opened through ALSA ---
+// The card's PCM for STREAM, float samples of CHANNELS at RATE, periods of FRAMES, two of them: NULL when it cannot
+// be had (still held by another program a second after it was asked for)
+static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels, unsigned rate, snd_pcm_uframes_t frames) {
+  char dev[32];
+  snprintf(dev, sizeof dev, "plughw:%d,0", card);
+  snd_pcm_t *pcm = NULL;
+  int err = -EBUSY;
+  for (int tries = 0; tries < 20 && err == -EBUSY; tries++) {  // (the server closes it as it lets it go)
+    err = snd_pcm_open(&pcm, dev, stream, 0);
+    if (err == -EBUSY) {
+      struct timespec t = {0, 50000000};
+      nanosleep(&t, NULL);
+    }
+  }
+  if (err < 0) {
+    fprintf(stderr, "[audio] exclusive mode: card %d's %s could not be opened: %s\n", card,
+            stream == SND_PCM_STREAM_PLAYBACK ? "output" : "input", snd_strerror(err));
+    return NULL;
+  }
+  snd_pcm_hw_params_t *hw;
+  snd_pcm_hw_params_alloca(&hw);
+  // the output's buffer is its delay: two periods; an input's is only room for a late read, each period handed on
+  // as it comes: eight
+  snd_pcm_uframes_t period = frames, buffer = frames * (stream == SND_PCM_STREAM_PLAYBACK ? 2 : 8);
+  unsigned r = rate;
+  int dir = 0;
+  if ((err = snd_pcm_hw_params_any(pcm, hw)) < 0 ||
+      (err = snd_pcm_hw_params_set_access(pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED)) < 0 ||
+      (err = snd_pcm_hw_params_set_format(pcm, hw, SND_PCM_FORMAT_FLOAT_LE)) < 0 ||
+      (err = snd_pcm_hw_params_set_channels(pcm, hw, channels)) < 0 ||
+      (err = snd_pcm_hw_params_set_rate_near(pcm, hw, &r, &dir)) < 0 ||
+      (err = snd_pcm_hw_params_set_period_size_near(pcm, hw, &period, &dir)) < 0 ||
+      (err = snd_pcm_hw_params_set_buffer_size_near(pcm, hw, &buffer)) < 0 || (err = snd_pcm_hw_params(pcm, hw)) < 0) {
+    fprintf(stderr, "[audio] exclusive mode: card %d takes no %u channels at %u Hz: %s\n", card, channels, rate,
+            snd_strerror(err));
+    snd_pcm_close(pcm);
+    return NULL;
+  }
+  snd_pcm_sw_params_t *sw;
+  snd_pcm_sw_params_alloca(&sw);
+  snd_pcm_sw_params_current(pcm, sw);
+  snd_pcm_sw_params_set_start_threshold(pcm, sw, stream == SND_PCM_STREAM_PLAYBACK ? buffer : 1);
+  snd_pcm_sw_params_set_avail_min(pcm, sw, period);
+  snd_pcm_sw_params(pcm, sw);
+  fprintf(stderr, "[audio] exclusive mode: card %d's %s opened, %u channels at %u Hz, periods of %lu frames (%.1f ms), "
+          "a buffer of %lu\n", card, stream == SND_PCM_STREAM_PLAYBACK ? "output" : "input", channels, r,
+          (unsigned long)period, 1000.0 * period / r, (unsigned long)buffer);
+  return pcm;
+}
+
+// A run of xruns told now and then, not on each (the thread is a real-time one)
+static void xrun(const char *what, int card, atomic_ulong *count) {
+  unsigned long n = atomic_fetch_add(count, 1) + 1;
+  if (n <= 5 || n % 100 == 0) fprintf(stderr, "[audio] exclusive mode: card %d's %s ran %s (%lu so far)\n", card, what,
+                                      strcmp(what, "output") ? "over" : "dry", n);
+}
+
+// --- the output ---
+static struct {
+  snd_pcm_t *pcm;
+  int card;
+  pthread_t thread;
+  atomic_int run;
+  atomic_ulong xruns;
+  dw_audio_render render;
+  void *ctx;
+  uint32_t frames;
+  int on_pw;  // the output went to PipeWire after all
+} g_out;
+
+// The calling thread real-time, as PipeWire's are (PipeWire's backend asks the scheduler, the portal or RTKit)
+static void realtime(const char *what, int card) {
+  int ok = g_pw->realtime && !g_pw->realtime();
+  if (getenv("RS_AUDIO_LOG") || !ok)
+    fprintf(stderr, "[audio] exclusive mode: card %d's %s thread %s\n", card, what, ok ? "real-time" : "not made real-time");
+}
+
+static void *play(void *arg) {
+  (void)arg;
+  realtime("output", g_out.card);
+  uint32_t n = g_out.frames;
+  float *left = calloc(n, sizeof *left), *right = calloc(n, sizeof *right), *both = calloc(2 * n, sizeof *both);
+  if (left && right && both) {
+    while (atomic_load(&g_out.run)) {
+      g_out.render(g_out.ctx, left, right, n);
+      for (uint32_t i = 0; i < n; i++) both[2 * i] = left[i], both[2 * i + 1] = right[i];
+      snd_pcm_sframes_t w = snd_pcm_writei(g_out.pcm, both, n);
+      if (w == -EPIPE || w == -ESTRPIPE) {
+        xrun("output", g_out.card, &g_out.xruns);
+        snd_pcm_recover(g_out.pcm, (int)w, 1);
+      } else if (w < 0 && snd_pcm_recover(g_out.pcm, (int)w, 1) < 0) {
+        fprintf(stderr, "[audio] exclusive mode: the output stopped: %s\n", snd_strerror((int)w));
+        break;
+      }
+    }
+  }
+  free(left), free(right), free(both);
+  return NULL;
+}
+
+// A card's number from RS_AUDIO_EXCLUSIVE_OUTPUT (its number, or a part of its name in /proc/asound/cards), or -1
+static int card_named(const char *want) {
+  char *end;
+  long n = strtol(want, &end, 10);
+  if (!*end && n >= 0) return (int)n;
+  FILE *f = fopen("/proc/asound/cards", "r");
+  char line[256];
+  int found = -1;
+  while (f && found < 0 && fgets(line, sizeof line, f)) {
+    int number;
+    if (sscanf(line, " %d [", &number) == 1 && strcasestr(line, want)) found = number;
+  }
+  if (f) fclose(f);
+  return found;
+}
+
+// The first card that plays and is not a display's, from /proc/asound/pcm ("01-00: ALC897 Analog : ... : playback 1")
+static int first_playing_card(void) {
+  FILE *f = fopen("/proc/asound/pcm", "r");
+  char line[256];
+  int found = -1;
+  while (f && found < 0 && fgets(line, sizeof line, f)) {
+    int card, dev;
+    if (sscanf(line, "%d-%d:", &card, &dev) == 2 && dev == 0 && strstr(line, "playback") && !strcasestr(line, "HDMI") &&
+        !strcasestr(line, "DisplayPort") && !strcasestr(line, " DP"))
+      found = card;
+  }
+  if (f) fclose(f);
+  return found;
+}
+
+static int output_card(void) {
+  const char *want = getenv("RS_AUDIO_EXCLUSIVE_OUTPUT");
+  if (want && *want) {
+    int c = card_named(want);
+    if (c < 0) fprintf(stderr, "[audio] exclusive mode: no card \"%s\" (RS_AUDIO_EXCLUSIVE_OUTPUT)\n", want);
+    return c;
+  }
+  dw_audio_input list[32];
+  int n = inputs(list, 32);
+  for (int i = 0; i < n; i++)
+    if (list[i].outputs && list[i].card >= 0) return list[i].card;  // an interface: it plays what it records
+  return first_playing_card();
+}
+
+static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx) {
+  if (frames < 16 || frames > 4096) return -1;
+  g_out.render = render, g_out.ctx = ctx, g_out.frames = frames, g_out.on_pw = 0;
+  g_out.card = output_card();
+  if (g_out.card >= 0 && reserve(g_out.card)) {
+    g_out.pcm = open_card(g_out.card, SND_PCM_STREAM_PLAYBACK, 2, (unsigned)rate, frames);
+    if (g_out.pcm) {
+      atomic_store(&g_out.run, 1);
+      if (!pthread_create(&g_out.thread, NULL, play, NULL)) return 0;
+      snd_pcm_close(g_out.pcm);
+      g_out.pcm = NULL;
+    }
+    unreserve(g_out.card);
+  }
+  fprintf(stderr, "[audio] exclusive mode: the output goes through PipeWire\n");
+  g_out.on_pw = 1;
+  return g_pw->start(rate, frames, render, ctx);
+}
+
+static void stop(void) {
+  if (g_out.on_pw) {
+    g_pw->stop();
+    g_out.on_pw = 0;
+    return;
+  }
+  if (!g_out.pcm) return;
+  atomic_store(&g_out.run, 0);
+  pthread_join(g_out.thread, NULL);
+  snd_pcm_drop(g_out.pcm);
+  snd_pcm_close(g_out.pcm);
+  g_out.pcm = NULL;
+  unreserve(g_out.card);
+}
+
+// --- the inputs: one reader of a card for all the game's entries of it ---
+#define MAX_LISTENERS 32
+typedef struct reader {
+  int card, channels;
+  snd_pcm_t *pcm;
+  pthread_t thread;
+  atomic_int run;
+  atomic_ulong xruns;
+  uint32_t frames;
+  pthread_mutex_t lock;  // the listeners
+  struct {
+    dw_audio_capture capture;
+    void *ctx;
+  } listener[MAX_LISTENERS];
+  int nlisteners;
+} reader;
+
+static reader *g_readers[16];
+static pthread_mutex_t g_readers_lock = PTHREAD_MUTEX_INITIALIZER;
+
+typedef struct {
+  int exclusive;  // a listener of a reader here; else PipeWire's handle
+  reader *r;
+  int slot;
+  void *pw;
+} capture_handle;
+
+static void *read_card(void *arg) {
+  reader *r = arg;
+  realtime("input", r->card);
+  float *buf = calloc((size_t)r->frames * (size_t)r->channels, sizeof *buf);
+  while (buf && atomic_load(&r->run)) {
+    snd_pcm_sframes_t got = snd_pcm_readi(r->pcm, buf, r->frames);
+    if (got == -EPIPE || got == -ESTRPIPE) {
+      xrun("input", r->card, &r->xruns);
+      snd_pcm_recover(r->pcm, (int)got, 1);
+      snd_pcm_start(r->pcm);
+      continue;
+    }
+    if (got < 0) {
+      if (snd_pcm_recover(r->pcm, (int)got, 1) < 0) {
+        fprintf(stderr, "[audio] exclusive mode: card %d's input stopped: %s\n", r->card, snd_strerror((int)got));
+        break;
+      }
+      continue;
+    }
+    pthread_mutex_lock(&r->lock);
+    for (int i = 0; i < MAX_LISTENERS; i++)
+      if (r->listener[i].capture) r->listener[i].capture(r->listener[i].ctx, buf, (uint32_t)got);
+    pthread_mutex_unlock(&r->lock);
+  }
+  free(buf);
+  return NULL;
+}
+
+static void *capture_start(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture capture, void *ctx) {
+  capture_handle *h = calloc(1, sizeof *h);
+  if (!h) return NULL;
+  reader *r = NULL;
+  if (input->card >= 0) {
+    pthread_mutex_lock(&g_readers_lock);
+    for (int i = 0; i < 16 && !r; i++)
+      if (g_readers[i] && g_readers[i]->card == input->card) r = g_readers[i];
+    if (!r && reserve(input->card)) {
+      snd_pcm_t *pcm = open_card(input->card, SND_PCM_STREAM_CAPTURE, (unsigned)input->channels, (unsigned)rate, frames);
+      int slot = -1;
+      for (int i = 0; i < 16 && slot < 0; i++)
+        if (!g_readers[i]) slot = i;
+      if (pcm && slot >= 0 && (r = calloc(1, sizeof *r))) {
+        r->card = input->card, r->channels = input->channels, r->pcm = pcm, r->frames = frames;
+        pthread_mutex_init(&r->lock, NULL);
+        atomic_store(&r->run, 1);
+        snd_pcm_start(pcm);
+        if (pthread_create(&r->thread, NULL, read_card, r)) {
+          free(r);
+          r = NULL;
+        } else {
+          g_readers[slot] = r;
+        }
+      }
+      if (!r) {
+        if (pcm) snd_pcm_close(pcm);
+        unreserve(input->card);
+      }
+    }
+    if (r) {
+      pthread_mutex_lock(&r->lock);
+      for (int i = 0; i < MAX_LISTENERS && !h->exclusive; i++)
+        if (!r->listener[i].capture) {
+          r->listener[i].capture = capture, r->listener[i].ctx = ctx;
+          r->nlisteners++;
+          h->exclusive = 1, h->r = r, h->slot = i;
+        }
+      pthread_mutex_unlock(&r->lock);
+    }
+    pthread_mutex_unlock(&g_readers_lock);
+  }
+  if (h->exclusive) return h;
+  fprintf(stderr, "[audio] exclusive mode: input \"%s\" goes through PipeWire\n", input->name);
+  h->pw = g_pw->capture_start(input, rate, frames, capture, ctx);
+  if (!h->pw) {
+    free(h);
+    return NULL;
+  }
+  return h;
+}
+
+static void capture_stop(void *handle) {
+  capture_handle *h = handle;
+  if (!h) return;
+  if (!h->exclusive) {
+    g_pw->capture_stop(h->pw);
+    free(h);
+    return;
+  }
+  reader *r = h->r;
+  pthread_mutex_lock(&g_readers_lock);
+  pthread_mutex_lock(&r->lock);
+  r->listener[h->slot].capture = NULL;
+  int left = --r->nlisteners;
+  pthread_mutex_unlock(&r->lock);
+  if (!left) {  // the card's last entry closed: its reader goes, and the card back to the desktop
+    atomic_store(&r->run, 0);
+    snd_pcm_drop(r->pcm);  // (wakes a read that waits)
+    pthread_join(r->thread, NULL);
+    snd_pcm_close(r->pcm);
+    for (int i = 0; i < 16; i++)
+      if (g_readers[i] == r) g_readers[i] = NULL;
+    unreserve(r->card);
+    pthread_mutex_destroy(&r->lock);
+    free(r);
+  }
+  pthread_mutex_unlock(&g_readers_lock);
+  free(h);
+}
+
+// --- the backend ---
+static dw_audio_backend g_backend;
+
+const dw_audio_backend *rsl_audio_exclusive(const dw_audio_backend *pipewire) {
+  g_pw = pipewire;
+  g_backend = *pipewire;  // the device list, the level, the changes and real-time priority: PipeWire's
+  g_backend.name = "ALSA (exclusive mode)";
+  g_backend.inputs = inputs;
+  g_backend.start = start;
+  g_backend.stop = stop;
+  g_backend.capture_start = capture_start;
+  g_backend.capture_stop = capture_stop;
+  fprintf(stderr, "[audio] exclusive mode: the sound cards are opened for the game alone, through ALSA\n");
+  return &g_backend;
+}

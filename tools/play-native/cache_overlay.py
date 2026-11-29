@@ -759,14 +759,17 @@ LP_MENU_OPTIONS = [o[:4] + (o[4].replace(AT_ONCE, AT_START).replace(HUD_AT_ONCE,
 # without the renderer's choice, and the OpenGL engine's row is Mesa's own there; and the Metal renderer's switches
 # the Linux build has on OpenGL (LINUX_PICTURE: linux/src/upscale.c, linux/gl/picture_gl.c, the launcher's MangoHud),
 # in Linux's words where the Mac's name a Mac thing (menu_options_common.c has the same list: linux_has).
-LINUX_PICTURE = ("rsLowLatency", "rsMetalFXUpscaling", "rsRenderScale", "rsSharpening", "rsAntiAliasing",
-                 "rsTextureFiltering", "rsPerformanceOverlay")
+LINUX_PICTURE = ("rsLowLatency", "rsMetalFXUpscaling", "rsFullRetina", "rsRenderScale", "rsSharpening",
+                 "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay")
 LINUX_OPTIONS = ("rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL") + LINUX_PICTURE
-LINUX_LABEL = {"rsMetalFXUpscaling": "SHARPER UPSCALING"}
+LINUX_LABEL = {"rsMetalFXUpscaling": "SHARPER UPSCALING", "rsFullRetina": "FULL RESOLUTION"}
 LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's drawing calls are carried out on a thread "
                                    "of the driver's own. Takes effect the next time the game starts.",
               "rsLowLatency": "Finishes each frame before the next is begun{C} so none waits in a queue for the "
                               "screen. At the display's rate. Takes effect at once.",
+              "rsFullRetina": "Draws every pixel of a scaled desktop's screen{C} for the sharpest picture. Enabling "
+                              "this takes up to four times the graphics work. Takes effect the next time the game "
+                              "starts.",
               "rsMetalFXUpscaling": "Scales a lower render scale up to the screen with a sharper filter. Disabling "
                                     "this uses a plain scale. Takes effect the next time the game starts.",
               "rsAntiAliasing": "Smooths the edges of the 3D scene with MSAA. Costly with graphics built into the "

@@ -190,6 +190,15 @@ static int window_any_shape(void) {
   return !(e && *e && strchr("0nNfF", e[0]));
 }
 
+// RS_METAL_RETINA=1 (Adv Display Settings' Full Resolution), as the Mac's Full Retina: on a desktop scaled above 100%
+// (a high-resolution screen at 150% or 200%), the window's surface has every pixel of the screen and the game renders
+// at them. Off, as the original: the surface has the desktop's points, and the desktop enlarges the picture. The
+// same either way on a desktop at 100%.
+static int full_resolution(void) {
+  const char *e = getenv("RS_METAL_RETINA");
+  return e && !strcmp(e, "1");
+}
+
 // RS_FULLSCREEN (the installer's Window mode): 0 a window, 1 full screen, whatever the game's setting; -1 without.
 static int window_mode_forced(void) {
   const char *e = getenv("RS_FULLSCREEN");
@@ -228,13 +237,20 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   int w = opt->width > 0 ? opt->width : 1280, h = opt->height > 0 ? opt->height : 720;
   // The title says which Rocksmith this is: the game itself shows no sign of it until the built-in fixes and the
   // title logo are in (linux/PLAN.md, X5).
-  SDL_Window *window = SDL_CreateWindow("Rocksmith 2014 (RS Re-ARMed)", w, h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+  SDL_Window *window = SDL_CreateWindow("Rocksmith 2014 (RS Re-ARMed)", w, h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
+                                        (full_resolution() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
   SDL_GLContext context = window ? SDL_GL_CreateContext(window) : NULL;
   if (!context || !SDL_GL_MakeCurrent(window, context)) {
     fprintf(stderr, "[rs-rearmed] no window with an OpenGL compatibility context: %s\n", SDL_GetError());
     return 1;
   }
   SDL_SetWindowMinimumSize(window, 800, 600);
+  // (the size the game is told is the surface's pixels: the window's points times its pixel density)
+  SDL_GetWindowSizeInPixels(window, &w, &h);
+  float density = SDL_GetWindowPixelDensity(window);
+  if (density > 1.01f)
+    fprintf(stderr, "[rs-rearmed] full resolution (RS_METAL_RETINA): the desktop is scaled %.0f%%, the game draws at its "
+            "%dx%d pixels\n", density * 100, w, h);
   if (!window_any_shape()) SDL_SetWindowAspectRatio(window, 16.0f / 9.0f, 16.0f / 9.0f);
   tell_display_modes(window);
 
@@ -309,10 +325,14 @@ int rsl_shell_run(const rsl_shell_options *opt) {
           }
           post_key(e.key.scancode, e.key.mod, e.type == SDL_EVENT_KEY_DOWN);
           break;
-        case SDL_EVENT_MOUSE_MOTION:
+        case SDL_EVENT_MOUSE_MOTION: {
           last_input = (double)SDL_GetTicksNS() / 1e9;
-          rsp_post_input(RSP_EV_MOUSEMOVE, rsp_mouse_engine_coord(e.motion.x), rsp_mouse_engine_coord((double)h - e.motion.y));
+          double d = SDL_GetWindowPixelDensity(window);  // (the pointer is in points, the engine's size in pixels)
+          if (d <= 0) d = 1;
+          rsp_post_input(RSP_EV_MOUSEMOVE, rsp_mouse_engine_coord(e.motion.x * d),
+                         rsp_mouse_engine_coord((double)h - e.motion.y * d));
           break;
+        }
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
           if (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT)

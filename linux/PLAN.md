@@ -26,8 +26,9 @@ page is what to do about it, in what order, and what has been done. The editions
   has. The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
 - **Not yet**: a second machine (a Steam Deck is next), Steam installed as a Flatpak, a copy of the game on
   another drive than the home folder, the Metal renderer's colour choice, Learn & Play, and arm64
-  ([the steps](#arm64-the-steps)). The render scale (50 to 200%, supersampling above 100), sharpening, MSAA,
-  anisotropic filtering, low-latency presentation and the performance overlay are done on OpenGL.
+  ([the steps](#arm64-the-steps)). The render scale (50 to 200%, supersampling above 100), sharpening, full
+  resolution on a scaled desktop, MSAA, anisotropic filtering, low-latency presentation and the performance overlay
+  are done on OpenGL.
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
@@ -915,3 +916,9 @@ Proposed; none is final before the step that tests it.
   (`src/upscale.c`, the Mac's `rsm_sharpen_fs` in GLSL: each pixel moved away from its four neighbours' mean by the
   percent / 200, kept within their range). At 100% on the Bazzite PC, 1080p: 6 points more of the GPU's time, the
   edges and lettering visibly harder.
+- **2026-11-29, full resolution.** `RS_METAL_RETINA=1` (the Mac's Full Retina; the installer's and Adv Display
+  Settings' Full Resolution, from the next start): on a desktop scaled above 100% the window asks for every pixel of
+  the screen (SDL's high pixel density), the game is told the window's size in pixels, and the pointer's points are
+  turned into them. Off, as before: the desktop enlarges the game's points. The upscaling row stays the render
+  scale's alone. Checked on a virtual KWin screen at 200% (its own settings folder): a 1280 x 720 window drew at
+  1280 x 674 off and 2560 x 1348 on. Not yet checked: the pointer on a real scaled desktop.

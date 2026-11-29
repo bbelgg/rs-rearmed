@@ -54,8 +54,8 @@ enum { LINUX_LIST = 0 };
 // The Metal renderer's switches the Linux build has on OpenGL (linux/src/upscale.c, linux/gl/picture_gl.c, the
 // launcher's MangoHud): in its list, and open there (cache_overlay.py LINUX_PICTURE, in the same order)
 static int linux_has(const option *o) {
-  static const char *const ids[] = {"rsLowLatency", "rsMetalFXUpscaling", "rsRenderScale", "rsSharpening",
-                                    "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay"};
+  static const char *const ids[] = {"rsLowLatency", "rsMetalFXUpscaling", "rsFullRetina", "rsRenderScale",
+                                    "rsSharpening", "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay"};
   for (size_t i = 0; i < sizeof ids / sizeof *ids; i++)
     if (!strcmp(o->id, ids[i])) return 1;
   return 0;
@@ -297,8 +297,8 @@ const char *rs_menu_locked(const option *o) {
   // (one whose switch has a value it has no choice for, RS_METAL_DRAWABLES=3, stays open: the row is the way to
   // take it out)
   if (!strcmp(o->id, "rsLowLatency") && o->now >= 0 && fixed_rate(fps)) return "DISPLAY RATE ONLY";
-  // (Linux has no Full Retina: there the upscaling is the render scale's alone)
-  if (!strcmp(o->id, "rsMetalFXUpscaling") && (retina ? rs_menu_choice(retina) == 1 : LINUX_LIST) && !upscaled(scale))
+  // (on Linux the upscaling is the render scale's alone: a scaled desktop's points are enlarged by the desktop)
+  if (!strcmp(o->id, "rsMetalFXUpscaling") && (LINUX_LIST || (retina && rs_menu_choice(retina) == 1)) && !upscaled(scale))
     return "NOT UPSCALING";
   return o->session ? RS_MENU_SESSION : NULL;
 }

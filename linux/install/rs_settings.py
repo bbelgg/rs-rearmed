@@ -126,7 +126,7 @@ OPTIONS = (
     Option("RS_GL_MTENGINE", "Multithreaded GL engine", "OpenGL only, off by default. On: Apple's multithreaded engine.",
            toggle(False), PICTURE, True, "yes"),
     Option("RS_METAL_RETINA", "Full Retina resolution",
-           "Renders every pixel, about 4x the GPU work. Off: scaled up with MetalFX.", toggle(False), PICTURE, False, "no"),
+           "Renders every pixel, about 4x the GPU work. Off: scaled up with MetalFX.", toggle(False), PICTURE, False, "yes"),
     Option("RS_METAL_SCALE", "Render scale",
            "Below 100%: less GPU work for a softer picture, menus and text too. Above: more pixels for a cleaner "
            "picture and more GPU work, scaled down with Full Retina or on a non-Retina screen.",
@@ -178,8 +178,8 @@ OPTIONS = (
 
 # The Metal renderer's switches Linux has too, with the same meaning: done by the shell and libRSSystemGL on OpenGL
 # (linux/src/upscale.c, linux/gl/picture_gl.c, install/rs_install.py's start).
-LINUX_PICTURE = ("RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_MSAA", "RS_METAL_SHARPEN",
-                 "RS_METAL_DRAWABLES", "RS_METAL_HUD")
+LINUX_PICTURE = ("RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_MSAA",
+                 "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_METAL_HUD")
 # Where Linux's default is another than the Mac's: the choices as this page offers them (the values are the Mac's).
 LINUX_CHOICES = {
     "RS_METAL_MSAA": (("Default (off)", ""), ("2x", "2"), ("4x", "4"), ("8x", "8")),
@@ -198,10 +198,13 @@ ALL_OPTIONS = OPTIONS + LINUX_ONLY
 
 # Where a title names a Mac thing: Linux's for the same switch.
 LINUX_TITLE = {
+    "RS_METAL_RETINA": "Full resolution",
     "RS_METAL_UPSCALE": "Sharper upscaling",
 }
 # Where a detail's words are the Mac's: the same switch in Linux's.
 LINUX_DETAIL = {
+    "RS_METAL_RETINA": "On a desktop scaled above 100% (a high-resolution screen at 150% or 200%): every pixel of the "
+                       "screen, up to 4x the GPU work. Off: the desktop enlarges the picture. The same at 100%.",
     "RS_METAL_SCALE": "Below 100%: less GPU work for a softer picture, menus and text too, scaled up to the window. "
                       "Above: more pixels for a cleaner picture, scaled down to the window, for much more GPU work "
                       "(at 1080p, 150% doubled a Ryzen 5 PRO 4650GE's Radeon's load; 200% kept it fully busy).",

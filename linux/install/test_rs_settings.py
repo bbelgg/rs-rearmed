@@ -64,7 +64,8 @@ class Lists(unittest.TestCase):
         self.assertEqual(len({o.key for o in rs_settings.OPTIONS}), len(rs_settings.OPTIONS))
         self.assertTrue(all(o.linux != "no" for o in rs_settings.shown()))
         self.assertIn("RS_AUDIO_FRAMES", [o.key for o in rs_settings.shown()])
-        self.assertNotIn("RS_METAL_RETINA", [o.key for o in rs_settings.shown()])
+        self.assertNotIn("RS_METAL_COLORS", [o.key for o in rs_settings.shown()])
+        self.assertIn("RS_METAL_RETINA", [o.key for o in rs_settings.shown()])  # (full resolution, on Linux)
         self.assertIn("RS_METAL_HUD", [o.key for o in rs_settings.shown()])  # (MangoHud's, on Linux)
         for key, offered in rs_settings.LINUX_CHOICES.items():  # Linux's own default, and otherwise the Mac's values
             self.assertEqual({v for _, v in offered} - {""}, {v for _, v in rs_settings.OPTION[key].kind[1]} - {"", "1"}, key)

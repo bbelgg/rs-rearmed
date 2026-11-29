@@ -172,6 +172,8 @@ def main(argv=None):
     p.add_argument("--wait", type=float, default=52, help="seconds from the game's start to the first click")
     p.add_argument("--keep", action="store_true", help="keep the copy and the recording")
     p.add_argument("--interface", help="a part of a real interface's name: measure through it and a cable, not made-up devices")
+    p.add_argument("--exclusive", action="store_true", help="with --interface: the game in exclusive mode, with the card "
+                   "to itself: the game's backend plays the clicks and records the loop (RS_AUDIO_EXCLUSIVE_TEST)")
     p.add_argument("--loop", default="3,4", help="with --interface: the two channels the cable comes back on (default %(default)s)")
     p.add_argument("--fps", type=int, default=60, help="the frame rate the copy runs at (RS_FPS; the keys' frames are for 60 and follow)")
     p.add_argument("--plucks", action="store_true", help="with --interface: no clicks; the copy hears the interface as a played game does, "
@@ -219,6 +221,9 @@ def main(argv=None):
             env.pop("RS_LOAD_MODS")
         if a.interface and not a.plucks:
             env["RS_AUDIO_INPUT_CHANNEL"] = str(left)  # the game's one input: the loop's left channel
+        if a.exclusive:  # the card the game's alone: its backend clicks on the left and records the loop's two channels
+            env.update(RS_AUDIO_EXCLUSIVE="1", RS_AUDIO_EXCLUSIVE_TEST=os.path.join(work, "recording.wav"),
+                       RS_AUDIO_EXCLUSIVE_TEST_LOOP=a.loop, RS_AUDIO_EXCLUSIVE_TEST_AFTER=str(a.wait))
         env.pop("PIPEWIRE_NODE", None)
         log = open(os.path.join(work, "game.log"), "w")
         frames = int((a.wait + (CLICKS + 3) * GAP + 6) * a.fps)
@@ -233,6 +238,25 @@ def main(argv=None):
                                 stdout=log, stderr=subprocess.STDOUT, env=env, cwd=os.path.dirname(os.path.abspath(a.program)))
         started.append(game)
         print("the game is starting; %d seconds to the first click" % a.wait)
+        if a.exclusive:  # the game's backend clicks and records (RS_AUDIO_EXCLUSIVE_TEST): only to wait for its end
+            game.wait()
+            recording = os.path.join(work, "recording.wav")
+            if not os.path.exists(recording):
+                raise SystemExit("latency_test: no recording from the game's exclusive mode (%s)" % os.path.join(work, "game.log"))
+            delays, said = measure(recording, 0, 1)
+            print(said)
+            with open(os.path.join(work, "game.log"), errors="replace") as f:
+                for l in f:
+                    if "exclusive mode" in l or "Wwise thread" in l or "[rs-audio] output:" in l:
+                        print("  " + l.strip())
+            if len(delays) < CLICKS // 2:
+                print("NOT MEASURED: the game answered too few clicks. The recording: %s" % recording)
+                a.keep = True
+                return 1
+            ms = sorted(d * 1000.0 / RATE for d in delays)
+            print("\nfrom the interface's input to its output, through the game in exclusive mode: %.1f ms (the middle of "
+                  "%d clicks; %.1f to %.1f)" % (ms[len(ms) // 2], len(ms), ms[0], ms[-1]))
+            return 0
         time.sleep(a.wait)
         if game.poll() is not None:
             raise SystemExit("latency_test: the game ended early (%s)" % os.path.join(work, "game.log"))

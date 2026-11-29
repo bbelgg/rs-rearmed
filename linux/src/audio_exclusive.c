@@ -18,9 +18,16 @@
 // interface's channels are an entry each). Device lists, the cable's level control, devices coming and going and
 // real-time priority stay PipeWire's (audio_pipewire.c). What cannot be had for itself goes through PipeWire as
 // before, said in the log.
+//
+// Measured with an interface (a 12-channel USB mixer, a cable from its output to an input, linux/latency_test.py
+// --exclusive): at 64 frames 22.0 to 25.3 ms from its input to its output through the game, as through PipeWire on
+// the interface's Pro Audio profile (20 to 22.7); at 128 frames 28 to 29.7, two whole periods in the card's buffer
+// where PipeWire keeps about one, so 64 frames go with it (RS_AUDIO_FRAMES=64). Periods of half the game's buffer
+// ran dry all along; the input read on the output's thread (as JACK does) varied from click to click.
 #include <alsa/asoundlib.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -331,6 +338,78 @@ static void xrun(const char *what, int card, atomic_ulong *count) {
                                       strcmp(what, "output") ? "over" : "dry", n);
 }
 
+// --- a measure of the delay in exclusive mode (linux/latency_test.py --exclusive) ---
+// The card is the game's, so the test cannot play or record on it through PipeWire: this does both, as the test does
+// through PipeWire otherwise. RS_AUDIO_EXCLUSIVE_TEST=FILE: from RS_AUDIO_EXCLUSIVE_TEST_AFTER seconds after the
+// output starts, twelve clicks on the output's left, 0.75 s apart (latency_test.py's: a kilohertz for 15 ms, its first
+// sample loud), the game's own left silent all along, so what it plays never comes back to what it hears; and the
+// two channels a cable from that output comes back on (RS_AUDIO_EXCLUSIVE_TEST_LOOP, "3,4") recorded from its card's
+// input, written to FILE as a WAV of two channels when the clicks are done.
+#define TEST_CLICKS 12
+#define TEST_GAP 0.75
+static struct {
+  const char *file;
+  int left, right;          // the loop's channels, from 0
+  double after;             // seconds from the output's start to the first click
+  uint64_t played;          // the output's frames so far
+  uint64_t start, end;      // the clicks' frames on the output's clock
+  int16_t *rec;             // the recording: its frames, two channels
+  size_t nrec, room;
+  int written;
+} g_test;
+
+static void test_init(unsigned rate) {
+  const char *f = getenv("RS_AUDIO_EXCLUSIVE_TEST"), *loop = getenv("RS_AUDIO_EXCLUSIVE_TEST_LOOP");
+  const char *after = getenv("RS_AUDIO_EXCLUSIVE_TEST_AFTER");
+  if (!f || !*f) return;
+  int l = 3, r = 4;
+  if (loop) sscanf(loop, "%d,%d", &l, &r);
+  g_test.file = f, g_test.left = l - 1, g_test.right = r - 1;
+  g_test.after = after ? atof(after) : 10;
+  g_test.start = (uint64_t)(g_test.after * rate);
+  g_test.end = g_test.start + (uint64_t)((TEST_CLICKS + 1) * TEST_GAP * rate);
+  g_test.room = (size_t)((TEST_CLICKS + 3) * TEST_GAP * rate);
+  g_test.rec = calloc(g_test.room * 2, sizeof *g_test.rec);
+  fprintf(stderr, "[audio] exclusive mode test: clicks from %.0f s on the output's left, channels %d and %d recorded to %s\n",
+          g_test.after, l, r, f);
+}
+
+// The output's left for frame N of the output (the game's own left is not played in a test)
+static float test_click(uint64_t n, unsigned rate) {
+  if (n < g_test.start || n >= g_test.end) return 0;
+  uint64_t gap = (uint64_t)(TEST_GAP * rate), t = (n - g_test.start) % gap;
+  if (n - g_test.start < gap || t >= (uint64_t)(0.015 * rate)) return 0;  // (the first gap silent, as the WAV's)
+  if (t == 0) return 0.8f;
+  return 0.8f * sinf(2 * 3.14159265f * 1000 * (float)t / (float)rate) * expf(-(float)t / (0.004f * (float)rate));
+}
+
+static void test_write(void) {
+  if (g_test.written++ || !g_test.rec) return;
+  FILE *f = fopen(g_test.file, "wb");
+  if (!f) return;
+  uint32_t data = (uint32_t)(g_test.nrec * 4), rate = 48000;
+  uint8_t h[45] = "RIFF____WAVEfmt \x10\0\0\0\x01\0\x02\0________\x04\0\x10\0data____";  // (44, and the string's end)
+  uint32_t riff = 36 + data, byte_rate = rate * 4;
+  memcpy(h + 4, &riff, 4), memcpy(h + 24, &rate, 4), memcpy(h + 28, &byte_rate, 4), memcpy(h + 40, &data, 4);
+  fwrite(h, 1, 44, f);
+  fwrite(g_test.rec, 4, g_test.nrec, f);
+  fclose(f);
+  fprintf(stderr, "[audio] exclusive mode test: %zu frames recorded\n", g_test.nrec);
+}
+
+// What the card's input brought (the output's card), kept while the clicks are played and a little after
+static void test_record(const float *buf, uint32_t frames, int channels) {
+  if (!g_test.rec || g_test.written || g_test.right >= channels || g_test.left >= channels) return;
+  if (g_test.played + 4800 < g_test.start) return;  // (from a tenth of a second before the first click's gap)
+  for (uint32_t i = 0; i < frames && g_test.nrec < g_test.room; i++) {
+    float l = buf[(size_t)i * channels + g_test.left], r = buf[(size_t)i * channels + g_test.right];
+    g_test.rec[2 * g_test.nrec] = (int16_t)(fmaxf(-1, fminf(1, l)) * 32767);
+    g_test.rec[2 * g_test.nrec + 1] = (int16_t)(fmaxf(-1, fminf(1, r)) * 32767);
+    g_test.nrec++;
+  }
+  if (g_test.nrec >= g_test.room) test_write();
+}
+
 // --- the output ---
 static struct {
   snd_pcm_t *pcm;
@@ -359,6 +438,9 @@ static void *play(void *arg) {
   if (left && right && both) {
     while (atomic_load(&g_out.run)) {
       g_out.render(g_out.ctx, left, right, n);
+      if (g_test.file)
+        for (uint32_t i = 0; i < n; i++) left[i] = test_click(g_test.played + i, 48000);
+      g_test.played += n;
       for (uint32_t i = 0; i < n; i++) both[2 * i] = left[i], both[2 * i + 1] = right[i];
       snd_pcm_sframes_t w = snd_pcm_writei(g_out.pcm, both, n);
       if (w == -EPIPE || w == -ESTRPIPE) {
@@ -422,6 +504,7 @@ static int output_card(void) {
 static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx) {
   if (frames < 16 || frames > 4096) return -1;
   g_out.render = render, g_out.ctx = ctx, g_out.frames = frames, g_out.on_pw = 0;
+  if (!g_test.file) test_init((unsigned)rate);
   g_out.card = output_card();
   if (g_out.card >= 0 && reserve(g_out.card)) {
     g_out.pcm = open_card(g_out.card, SND_PCM_STREAM_PLAYBACK, 2, (unsigned)rate, frames);
@@ -439,6 +522,7 @@ static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx
 }
 
 static void stop(void) {
+  if (g_test.file) test_write();
   if (g_out.on_pw) {
     g_pw->stop();
     g_out.on_pw = 0;
@@ -469,6 +553,7 @@ typedef struct reader {
   } listener[MAX_LISTENERS];
   int nlisteners;
 } reader;
+static void deliver(reader *r, const float *buf, uint32_t got);
 
 static reader *g_readers[16];
 static pthread_mutex_t g_readers_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -499,13 +584,18 @@ static void *read_card(void *arg) {
       }
       continue;
     }
-    pthread_mutex_lock(&r->lock);
-    for (int i = 0; i < MAX_LISTENERS; i++)
-      if (r->listener[i].capture) r->listener[i].capture(r->listener[i].ctx, buf, (uint32_t)got);
-    pthread_mutex_unlock(&r->lock);
+    deliver(r, buf, (uint32_t)got);
   }
   free(buf);
   return NULL;
+}
+
+static void deliver(reader *r, const float *buf, uint32_t got) {
+  pthread_mutex_lock(&r->lock);
+  for (int i = 0; i < MAX_LISTENERS; i++)
+    if (r->listener[i].capture) r->listener[i].capture(r->listener[i].ctx, buf, got);
+  pthread_mutex_unlock(&r->lock);
+  if (g_test.file && r->card == g_out.card) test_record(buf, got, r->channels);
 }
 
 static void *capture_start(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture capture, void *ctx) {
@@ -524,8 +614,7 @@ static void *capture_start(const dw_audio_input *input, double rate, uint32_t fr
       if (pcm && slot >= 0 && (r = calloc(1, sizeof *r))) {
         r->card = input->card, r->channels = input->channels, r->pcm = pcm, r->frames = frames;
         pthread_mutex_init(&r->lock, NULL);
-        atomic_store(&r->run, 1);
-        snd_pcm_start(pcm);
+        atomic_store(&r->run, 1);  // (the input starts with its thread's first read: none overruns before it)
         if (pthread_create(&r->thread, NULL, read_card, r)) {
           free(r);
           r = NULL;

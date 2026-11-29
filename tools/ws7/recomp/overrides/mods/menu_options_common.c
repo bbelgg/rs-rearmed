@@ -54,8 +54,8 @@ enum { LINUX_LIST = 0 };
 // The Metal renderer's switches the Linux build has on OpenGL (linux/src/upscale.c, linux/gl/picture_gl.c, the
 // launcher's MangoHud): in its list, and open there (cache_overlay.py LINUX_PICTURE, in the same order)
 static int linux_has(const option *o) {
-  static const char *const ids[] = {"rsLowLatency", "rsMetalFXUpscaling", "rsRenderScale", "rsAntiAliasing",
-                                    "rsTextureFiltering", "rsPerformanceOverlay"};
+  static const char *const ids[] = {"rsLowLatency", "rsMetalFXUpscaling", "rsRenderScale", "rsSharpening",
+                                    "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay"};
   for (size_t i = 0; i < sizeof ids / sizeof *ids; i++)
     if (!strcmp(o->id, ids[i])) return 1;
   return 0;

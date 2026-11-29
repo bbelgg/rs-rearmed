@@ -340,12 +340,14 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     }
     done = rsp_game_frame();
     frame++;
-    // The render scale's frame to the window's size (upscale.c), before the overlay, so the mods' text stays sharp
-    if (!done && rsl_render_scale() != 1.0) {
+    // The render scale's frame to the window's size (upscale.c), before the overlay, so the mods' text stays sharp;
+    // then sharpened (RS_METAL_SHARPEN), after any scaling
+    if (!done) {
       int w = 0, h = 0;
       SDL_GetWindowSizeInPixels(window, &w, &h);
       if (rsl_render_scale() < 1.0) rsl_upscale_run(w, h);
-      else rsl_supersample_end(w, h);
+      else if (rsl_render_scale() > 1.0) rsl_supersample_end(w, h);
+      rsl_sharpen_run(w, h);
     }
     // The mods' drawing over the frame (shims/include/rs_overlay.h, the Mac shell's own rsp_overlay.c), before it
     // is shown or saved.

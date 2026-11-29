@@ -759,8 +759,8 @@ LP_MENU_OPTIONS = [o[:4] + (o[4].replace(AT_ONCE, AT_START).replace(HUD_AT_ONCE,
 # without the renderer's choice, and the OpenGL engine's row is Mesa's own there; and the Metal renderer's switches
 # the Linux build has on OpenGL (LINUX_PICTURE: linux/src/upscale.c, linux/gl/picture_gl.c, the launcher's MangoHud),
 # in Linux's words where the Mac's name a Mac thing (menu_options_common.c has the same list: linux_has).
-LINUX_PICTURE = ("rsLowLatency", "rsMetalFXUpscaling", "rsRenderScale", "rsAntiAliasing", "rsTextureFiltering",
-                 "rsPerformanceOverlay")
+LINUX_PICTURE = ("rsLowLatency", "rsMetalFXUpscaling", "rsRenderScale", "rsSharpening", "rsAntiAliasing",
+                 "rsTextureFiltering", "rsPerformanceOverlay")
 LINUX_OPTIONS = ("rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL") + LINUX_PICTURE
 LINUX_LABEL = {"rsMetalFXUpscaling": "SHARPER UPSCALING"}
 LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's drawing calls are carried out on a thread "

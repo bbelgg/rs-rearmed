@@ -12,6 +12,10 @@
 //   pixel the mean of its footprint in linear light, from four bilinear samples at the middles of the footprint's
 //   quarters (at 2:1 exactly its four pixels), as the Mac's rsm_downscale_fs. A cleaner picture for more GPU work.
 //
+// RS_METAL_SHARPEN=N (0 to 100; Adv Display Settings' Sharpening, at once): the frame shown is sharpened by N%, after
+// any scaling and before the overlay, with the Mac's filter (rsm_sharpen_fs): each pixel moved away from its four
+// neighbours' mean by N/200, kept within their range, so an edge gets steeper and never rings.
+//
 // RS_METAL_DRAWABLES=2, with vertical sync: after each swap the shell waits for the GPU to finish that frame before it
 // starts the next, so no frame is queued behind the one on its way to the screen and the next one is made from
 // input that much newer (the Mac: two drawables in place of three). Without it, or 3, the driver's own queue.
@@ -71,6 +75,20 @@ static const char *k_downscale =
     "         + pow(texture2D(u_frame, uv + vec2(q.x, -q.y)).rgb, vec3(2.2))\n"
     "         + pow(texture2D(u_frame, uv + vec2(-q.x, q.y)).rgb, vec3(2.2));\n"
     "  gl_FragColor = vec4(pow(c * 0.25, vec3(1.0 / 2.2)), 1.0);\n"
+    "}\n";
+
+static const char *k_sharpen =
+    "#version 120\n"
+    "uniform sampler2D u_frame;\n"
+    "uniform vec2 u_px;\n"
+    "uniform float u_k;\n"
+    "varying vec2 v_uv;\n"
+    "void main() {\n"
+    "  vec3 c = texture2D(u_frame, v_uv).rgb;\n"
+    "  vec3 n = texture2D(u_frame, v_uv + vec2(0.0, u_px.y)).rgb, s = texture2D(u_frame, v_uv - vec2(0.0, u_px.y)).rgb;\n"
+    "  vec3 e = texture2D(u_frame, v_uv + vec2(u_px.x, 0.0)).rgb, w = texture2D(u_frame, v_uv - vec2(u_px.x, 0.0)).rgb;\n"
+    "  vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));\n"
+    "  gl_FragColor = vec4(clamp(c + u_k * (4.0 * c - n - s - e - w), lo, hi), 1.0);\n"
     "}\n";
 
 static const char *k_bilinear =
@@ -206,6 +224,50 @@ void rsl_supersample_end(int width, int height) {
     p_glBindTexture(GL_TEXTURE_2D, g_screen_tex);
     p_glUseProgram(program);
     p_glUniform2f(u_px, 1.0f / (float)width, 1.0f / (float)height);
+    rsl_gl_draw_over(width, height);
+  }
+  rsl_gl_restore(&s);
+}
+
+// --- sharpening ---
+static int g_sharpen = -1;  // percent: as the process started (RS_METAL_SHARPEN); Adv Display Settings sets it
+
+static int sharpen_value(const char *e) {
+  int n = e && *e ? atoi(e) : 0;
+  return n < 0 ? 0 : n > 100 ? 100 : n;
+}
+
+void rsl_set_sharpen(const char *value) {  // (the game's thread, as the frames are)
+  int n = sharpen_value(value);
+  if (n != g_sharpen) fprintf(stderr, "[rs-rearmed] sharpening %d%% (RS_METAL_SHARPEN), from the next frame on\n", n);
+  g_sharpen = n;
+}
+
+void rsl_sharpen_run(int width, int height) {
+  static GLuint program;
+  static GLint u_px, u_k;
+  static int made;
+  if (g_sharpen < 0) {
+    g_sharpen = sharpen_value(getenv("RS_METAL_SHARPEN"));
+    if (g_sharpen) fprintf(stderr, "[rs-rearmed] sharpening %d%% (RS_METAL_SHARPEN)\n", g_sharpen);
+  }
+  if (!g_sharpen || width <= 0 || height <= 0 || !rsl_gl_calls("sharpening")) return;
+  rsl_gl_saved s;
+  rsl_gl_save(&s);
+  if (!made++) {
+    program = rsl_gl_program("sharpening", k_sharpen);
+    if (program) {
+      p_glUseProgram(program);
+      p_glUniform1i(p_glGetUniformLocation(program, "u_frame"), RSL_UNIT_FRAME);
+      u_px = p_glGetUniformLocation(program, "u_px");
+      u_k = p_glGetUniformLocation(program, "u_k");
+    }
+  }
+  if (program) {
+    rsl_gl_copy_frame(width, height, GL_NEAREST);
+    p_glUseProgram(program);
+    p_glUniform2f(u_px, 1.0f / (float)width, 1.0f / (float)height);
+    p_glUniform1f(u_k, (float)g_sharpen / 200.0f);
     rsl_gl_draw_over(width, height);
   }
   rsl_gl_restore(&s);

@@ -25,9 +25,9 @@ page is what to do about it, in what order, and what has been done. The editions
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
   has. The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
 - **Not yet**: a second machine (a Steam Deck is next), Steam installed as a Flatpak, a copy of the game on
-  another drive than the home folder, the Metal renderer's sharpening and its colour choice, Learn & Play, and
-  arm64 ([the steps](#arm64-the-steps)). The render scale (50 to 200%, supersampling above 100), MSAA, anisotropic
-  filtering, low-latency presentation and the performance overlay are done on OpenGL.
+  another drive than the home folder, the Metal renderer's colour choice, Learn & Play, and arm64
+  ([the steps](#arm64-the-steps)). The render scale (50 to 200%, supersampling above 100), sharpening, MSAA,
+  anisotropic filtering, low-latency presentation and the performance overlay are done on OpenGL.
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
@@ -910,3 +910,8 @@ Proposed; none is final before the step that tests it.
   PRO 4650GE), 1920 x 1080, the Tone Designer at 60 frames a second: the GPU busy 36% at 100%, 72% at 150% (2880 x
   1620) and 99% at 200% (3840 x 2160); its pictures show the edges' steps gone at 150% and the fine textures kept.
   `test_loader.py`'s picture tests pass at 200% and 50%, the test mod's overlay read back from the window.
+- **2026-11-29, sharpening.** `RS_METAL_SHARPEN` (the installer's Sharpening, and its row in Adv Display
+  Settings, at once through `rsp_live_switch`): the shown frame sharpened after any scaling and before the overlay
+  (`src/upscale.c`, the Mac's `rsm_sharpen_fs` in GLSL: each pixel moved away from its four neighbours' mean by the
+  percent / 200, kept within their range). At 100% on the Bazzite PC, 1080p: 6 points more of the GPU's time, the
+  edges and lettering visibly harder.

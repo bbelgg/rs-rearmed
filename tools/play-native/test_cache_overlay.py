@@ -909,7 +909,8 @@ class Overlay(TmpDir):
         options = inner[co.OPTIONS].decode()
         self.assertEqual([o[0] for o in co.LINUX_MENU_OPTIONS],
                          ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
-                          "rsRenderScale", "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay"])
+                          "rsRenderScale", "rsSharpening", "rsAntiAliasing", "rsTextureFiltering",
+                          "rsPerformanceOverlay"])
         for o in co.MENU_OPTIONS:
             self.assertEqual('"%s":' % o[0] in options, o[0] in co.LINUX_OPTIONS, o[0])
         text = inner[co.NOTICES].decode()

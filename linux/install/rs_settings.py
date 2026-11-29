@@ -143,7 +143,7 @@ OPTIONS = (
     Option("RS_METAL_MSAA", "Anti-aliasing", "MSAA on the game's 3D picture.",
            choice(("Default (4x)", ""), ("Off", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8")), PICTURE, False, "yes"),
     Option("RS_METAL_SHARPEN", "Sharpening", "Sharpens the picture on the screen, after any upscaling: 0-100%.",
-           choice(("Off", ""), ("Low (30%)", "30"), ("Medium (60%)", "60"), ("High (100%)", "100")), PICTURE, False, "no"),
+           choice(("Off", ""), ("Low (30%)", "30"), ("Medium (60%)", "60"), ("High (100%)", "100")), PICTURE, False, "yes"),
     Option("RS_METAL_DRAWABLES", "Low-latency presentation",
            "2 frames queued instead of 3: each one shows a refresh sooner, a late one as a repeat.",
            choice(("Default (3 with vsync)", ""), ("On (2)", "2")), PICTURE, True, "yes"),
@@ -178,8 +178,8 @@ OPTIONS = (
 
 # The Metal renderer's switches Linux has too, with the same meaning: done by the shell and libRSSystemGL on OpenGL
 # (linux/src/upscale.c, linux/gl/picture_gl.c, install/rs_install.py's start).
-LINUX_PICTURE = ("RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_MSAA", "RS_METAL_DRAWABLES",
-                 "RS_METAL_HUD")
+LINUX_PICTURE = ("RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_MSAA", "RS_METAL_SHARPEN",
+                 "RS_METAL_DRAWABLES", "RS_METAL_HUD")
 # Where Linux's default is another than the Mac's: the choices as this page offers them (the values are the Mac's).
 LINUX_CHOICES = {
     "RS_METAL_MSAA": (("Default (off)", ""), ("2x", "2"), ("4x", "4"), ("8x", "8")),

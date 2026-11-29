@@ -27,6 +27,11 @@
 // rest of the session. Measured on Linux with a Blender on Pro Audio: 25.4 to 22.7 ms from the interface's
 // input to its output, and no empty reads in three quarters of an hour of songs.
 //
+// An input layer that hands over its sound in larger pieces than a slot (Linux's PulseAudio: a fragment of 256
+// frames and more, two slots at once) says the largest in rs_audio_input_burst_frames, and the trim keeps room for
+// one more such piece: the reads and the pieces come in bursts each, and a queue cut to a burst's need runs empty
+// between them. 0, as the Mac and PipeWire have it: a slot at a time.
+//
 // With RS_AUDIO_LOG the queue's level goes to the log about every five seconds when it changes, and once a
 // minute: the slots waiting when the engine reads, how long that sound had waited (where the platform's input
 // layer stamps each buffer's arrival, as Linux's does), and the trims and empty reads so far.
@@ -50,6 +55,7 @@ static inline void flag_clear(uint8_t *q, unsigned i) { __atomic_store_n(Q_FLAG(
 static inline uint16_t next_slot(uint16_t i) { return (uint16_t)((i + 1u) % Q_SLOTS); }
 
 static atomic_ulong g_trims, g_dropped, g_empty;
+_Atomic uint32_t rs_audio_input_burst_frames;
 // The slots kept beyond what a burst needs: 1, or 0 with the lean queue until a start's timing misses too often.
 // These and the rest below are the Wwise thread's alone, the one reader.
 static int g_spare = -1;
@@ -97,7 +103,14 @@ static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
     g_spare = rs_audio_env_on("RS_AUDIO_INPUT_LEAN", 0) ? 0 : 1;
     if (!g_spare) rs_audio_log("input queue: lean, no spare slot (RS_AUDIO_INPUT_LEAN)");
   }
-  return per_block * blocks + (unsigned)g_spare;
+  unsigned burst = atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed);
+  unsigned burst_slots = burst > slot_frames ? (burst + slot_frames - 1) / slot_frames : 1;
+  static unsigned told;
+  if (burst_slots > 1 && burst_slots != told) {
+    told = burst_slots;
+    rs_audio_log("input queue: the input comes %u slots at a time: room kept for %u more", burst_slots, burst_slots - 1);
+  }
+  return per_block * blocks + (unsigned)g_spare + burst_slots - 1;
 }
 
 // Drops all but the newest `limit` of the filled run that starts at the read index (offset 0).

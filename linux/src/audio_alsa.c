@@ -123,6 +123,16 @@ int rsl_alsa_inputs(dw_audio_input *list, int max) {
   return n;
 }
 
+// Whether card CARD's input can be opened now (no other program has it: a JACK server's card cannot)
+int rsl_alsa_input_free(int card) {
+  char dev[32];
+  snprintf(dev, sizeof dev, "hw:%d,0", card);
+  snd_pcm_t *pcm = NULL;
+  if (snd_pcm_open(&pcm, dev, SND_PCM_STREAM_CAPTURE, SND_PCM_NONBLOCK) < 0) return 0;
+  snd_pcm_close(pcm);
+  return 1;
+}
+
 // A count that goes up when /proc/asound/cards reads otherwise than it did (a card plugged in or out), looked at a
 // few times a second while the game listens for its device list's changes
 unsigned rsl_alsa_changes(void) {

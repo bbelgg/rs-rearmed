@@ -36,6 +36,7 @@ void rsl_audio_name_input(dw_audio_input *in, const char *name, const char *long
 // The cards' inputs as ALSA has them: a card that records is an input of its channels
 int rsl_alsa_inputs(dw_audio_input *list, int max);
 unsigned rsl_alsa_changes(void);  // a count that goes up when a card comes or goes
+int rsl_alsa_input_free(int card);  // 1 when the card's input can be opened now (no other program has it)
 // A card's capture level, 0 to 1 over its control's range: 1 when the card has the control
 int rsl_alsa_level_get(int card, float *level);
 int rsl_alsa_level_set(int card, float level);

@@ -166,6 +166,12 @@ AUDIO_MODULES += $(OUT)/libRSAudioPulse.so
 $(OUT)/libRSAudioPulse.so: src/audio_pulse.c src/rsl_audio.h darwin/dw.h
 	$(AUDIO_MODULE) $(shell pkg-config --cflags libpulse) -o $@ $< $(PULSE_LIBS)
 endif
+JACK_LIBS := $(shell pkg-config --libs jack 2>/dev/null)
+ifneq ($(JACK_LIBS),)
+AUDIO_MODULES += $(OUT)/libRSAudioJack.so
+$(OUT)/libRSAudioJack.so: src/audio_jack.c src/rsl_audio.h darwin/dw.h
+	$(AUDIO_MODULE) $(shell pkg-config --cflags jack) -o $@ $< $(JACK_LIBS)
+endif
 endif
 $(OUT)/shell/shell.o: src/shell.c src/rsl.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell

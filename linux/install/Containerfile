@@ -4,13 +4,13 @@
 # 2.35, which is what Ubuntu 22.04, Debian 12, Fedora 36, SteamOS 3 and their successors have or pass.
 #
 # What it has beyond the compilers: the headers of what the program takes from the system as it runs (ALSA, OpenGL
-# and EGL, and the sound servers each of its audio modules is for: PipeWire, PulseAudio), what SDL 3 is built with, and SDL 3 itself from its source, which this system has no
+# and EGL, and the sound servers each of its audio modules is for: PipeWire, PulseAudio, JACK), what SDL 3 is built with, and SDL 3 itself from its source, which this system has no
 # package of: a fixed release, checked against its SHA-256. The AppImage carries that SDL beside the program.
 FROM docker.io/library/ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake ninja-build pkg-config python3 curl ca-certificates xz-utils patch file \
-        libasound2-dev libpipewire-0.3-dev libpulse-dev libgl-dev libegl-dev libopengl-dev libgles-dev zlib1g-dev \
+        libasound2-dev libpipewire-0.3-dev libpulse-dev libjack-jackd2-dev libgl-dev libegl-dev libopengl-dev libgles-dev zlib1g-dev \
         libwayland-dev wayland-protocols libxkbcommon-dev libdecor-0-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev \
         libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev libibus-1.0-dev \
     && rm -rf /var/lib/apt/lists/*

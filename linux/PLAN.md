@@ -892,5 +892,11 @@ Proposed; none is final before the step that tests it.
 - **2026-11-29, exclusive mode.** As the Windows game's ExclusiveMode: with `RS_AUDIO_EXCLUSIVE=1` (the installer's
   Exclusive mode) or `ExclusiveMode=1` in Rocksmith.ini, the sound cards the game uses are opened through ALSA for
   it alone (`src/audio_exclusive.c`), taken from WirePlumber by the D-Bus device reservation and given back when the
-  game ends. The output's period is the game's frames, two of them in the card's buffer. Checked on the PC's own
-  card; the latency through an interface in this mode is not measured yet.
+  game ends. The output's period is the game's frames, two of them in the card's buffer. Measured through the
+  12-channel mixer and its cable loop (`latency_test.py --exclusive`: the game's backend clicks and records, the card
+  being the game's): at 64 frames 22.0 to 25.3 ms over four starts, as through PipeWire on the Pro Audio profile
+  (20.0 to 22.7); at 128 frames 28.0 to 29.7, two whole periods in the card where PipeWire keeps about one. So on
+  Linux exclusive mode is the Windows game's feature, not a quicker path than Pro Audio; it may be one where the
+  desktop puts more in the way (SteamOS's loopback devices, a default profile's separate clocks). Tried and left out:
+  periods of half the game's buffer (the output ran dry all along), and the card's input read on the output's
+  thread, as JACK does (the delay then varied from click to click).

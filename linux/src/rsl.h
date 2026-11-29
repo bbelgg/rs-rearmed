@@ -71,6 +71,8 @@ void rsl_picture_grade_run(int width, int height);
 // and low-latency presentation after the swap (upscale.c)
 double rsl_render_scale(void);
 void rsl_upscale_run(int width, int height);
+void rsl_supersample_begin(int width, int height);  // before the game's frame: its 0 at the render size (above 100%)
+void rsl_supersample_end(int width, int height);    // after it: scaled down to the window
 void rsl_after_swap(int vsync);
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
 // Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode),

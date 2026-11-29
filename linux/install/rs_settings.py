@@ -128,8 +128,10 @@ OPTIONS = (
     Option("RS_METAL_RETINA", "Full Retina resolution",
            "Renders every pixel, about 4x the GPU work. Off: scaled up with MetalFX.", toggle(False), PICTURE, False, "no"),
     Option("RS_METAL_SCALE", "Render scale",
-           "Less GPU work for a softer picture, menus and text too; scaled up with MetalFX.",
-           choice(("Default (100%)", ""), ("90%", "90"), ("75%", "75"), ("50%", "50")), PICTURE, True, "yes"),
+           "Below 100%: less GPU work for a softer picture, menus and text too. Above: more pixels for a cleaner "
+           "picture and more GPU work, scaled down with Full Retina or on a non-Retina screen.",
+           choice(("Default (100%)", ""), ("200%", "200"), ("150%", "150"), ("90%", "90"), ("75%", "75"), ("50%", "50")),
+           PICTURE, True, "yes"),
     Option("RS_METAL_UPSCALE", "MetalFX upscaling",
            "Off: a softer picture on a Retina screen for clearly less GPU work (a plain bilinear scale).", toggle(True),
            PICTURE, False, "yes"),
@@ -200,7 +202,9 @@ LINUX_TITLE = {
 }
 # Where a detail's words are the Mac's: the same switch in Linux's.
 LINUX_DETAIL = {
-    "RS_METAL_SCALE": "Less GPU work for a softer picture, menus and text too; scaled up to the window's size.",
+    "RS_METAL_SCALE": "Below 100%: less GPU work for a softer picture, menus and text too, scaled up to the window. "
+                      "Above: more pixels for a cleaner picture, scaled down to the window, for much more GPU work "
+                      "(at 1080p, 150% doubled a Ryzen 5 PRO 4650GE's Radeon's load; 200% kept it fully busy).",
     "RS_METAL_UPSCALE": "With a render scale below 100%: a bicubic scale. Off: a plain bilinear one, softer.",
     "RS_METAL_DRAWABLES": "On: each frame is finished before the next is begun, so none waits in a queue: the picture "
                           "is a little newer, with a little less room for a slow frame. With vertical sync.",

@@ -1,11 +1,16 @@
 // The render scale and low-latency presentation on Linux: the Mac's switches (the installer's Picture group), done by
 // the shell around the game's frame.
 //
-// RS_METAL_SCALE=N (50 to 100; shims/platform/include/rsp_scale.h): the game renders at N% of the window's size in
-// each direction (the engine is told that size: rsp_set_render_scale), into the bottom left of the back buffer, and
-// this scales that part up to the whole window before the overlay is drawn, so the mods' text stays sharp. Less GPU
-// work for a softer picture. RS_METAL_UPSCALE=0 scales it bilinearly, as the Mac does without MetalFX; else with a
-// Catmull-Rom (bicubic) filter, sharper than bilinear, in nine bilinear taps, its overshoot clamped.
+// RS_METAL_SCALE=N (50 to 200; shims/platform/include/rsp_scale.h): the game renders at N% of the window's size in
+// each direction (the engine is told that size: rsp_set_render_scale).
+// - Below 100 it draws into the bottom left of the back buffer, and this scales that part up to the whole window
+//   before the overlay is drawn, so the mods' text stays sharp. Less GPU work for a softer picture.
+//   RS_METAL_UPSCALE=0 scales it bilinearly, as the Mac does without MetalFX; else with a Catmull-Rom (bicubic)
+//   filter, sharper than bilinear, in nine bilinear taps, its overshoot clamped.
+// - Above 100 (supersampling) it draws into a texture of that size that stands in for the window (libRSSystemGL's
+//   rs_system_gl_screen, linux/gl/picture_gl.c), and this scales it down to the window before the overlay: each
+//   pixel the mean of its footprint in linear light, from four bilinear samples at the middles of the footprint's
+//   quarters (at 2:1 exactly its four pixels), as the Mac's rsm_downscale_fs. A cleaner picture for more GPU work.
 //
 // RS_METAL_DRAWABLES=2, with vertical sync: after each swap the shell waits for the GPU to finish that frame before it
 // starts the next, so no frame is queued behind the one on its way to the screen and the next one is made from
@@ -54,6 +59,18 @@ static const char *k_bicubic =
     "         + texture2D(u_frame, vec2(t12.x, t3.y)).rgb * w12.x * w3.y\n"
     "         + texture2D(u_frame, vec2(t3.x, t3.y)).rgb * w3.x * w3.y;\n"
     "  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);\n"
+    "}\n";
+
+static const char *k_downscale =
+    "#version 120\n"
+    "uniform sampler2D u_frame;\n"
+    "uniform vec2 u_px;\n"  // one pixel of the window, in the texture's coordinates
+    "void main() {\n"
+    "  vec2 uv = gl_FragCoord.xy * u_px, q = u_px * 0.25;\n"
+    "  vec3 c = pow(texture2D(u_frame, uv - q).rgb, vec3(2.2)) + pow(texture2D(u_frame, uv + q).rgb, vec3(2.2))\n"
+    "         + pow(texture2D(u_frame, uv + vec2(q.x, -q.y)).rgb, vec3(2.2))\n"
+    "         + pow(texture2D(u_frame, uv + vec2(-q.x, q.y)).rgb, vec3(2.2));\n"
+    "  gl_FragColor = vec4(pow(c * 0.25, vec3(1.0 / 2.2)), 1.0);\n"
     "}\n";
 
 static const char *k_bilinear =
@@ -108,10 +125,10 @@ static int low_latency(void) {
   return g_low_latency;
 }
 
-// A switch of libRSSystemGL's (linux/gl/picture_gl.c: anti-aliasing, texture filtering) changed as the game runs:
-// handed to the library the renderer's library loaded, beside this program. 1 when taken.
-int rsl_gl_set_switch(const char *name, const char *value) {
-  static int (*set)(const char *, const char *);
+// A function of libRSSystemGL's (linux/gl/picture_gl.c), the library the renderer's library loaded, beside this
+// program; NULL without it.
+static void *gl_lib_fn(const char *name) {
+  static void *lib;
   static int tried;
   if (!tried++) {
     char exe[4096], path[4200];
@@ -121,12 +138,77 @@ int rsl_gl_set_switch(const char *name, const char *value) {
       char *slash = strrchr(exe, '/');
       if (slash) *slash = 0;
       snprintf(path, sizeof path, "%s/libRSSystemGL.so", exe);
-      void *lib = dlopen(path, RTLD_NOW | RTLD_NOLOAD);  // (only the one already loaded)
-      if (lib) set = (int (*)(const char *, const char *))dlsym(lib, "rs_system_gl_set_switch");
+      lib = dlopen(path, RTLD_NOW | RTLD_NOLOAD);  // (only the one already loaded)
     }
+  }
+  return lib ? dlsym(lib, name) : NULL;
+}
+
+// A switch of libRSSystemGL's (anti-aliasing, texture filtering) changed as the game runs. 1 when taken.
+int rsl_gl_set_switch(const char *name, const char *value) {
+  static int (*set)(const char *, const char *);
+  static int tried;
+  if (!tried++) {
+    set = (int (*)(const char *, const char *))gl_lib_fn("rs_system_gl_set_switch");
     if (!set) fprintf(stderr, "[rs-rearmed] the OpenGL library takes no switch as the game runs\n");
   }
   return set ? set(name, value) : 0;
+}
+
+// --- supersampling ---
+static GLuint (*g_screen_fn)(int, int);
+static void (*g_hold_fn)(int);
+static GLuint g_screen_tex;  // the game's frame at the render size, 0 none
+
+static int supersample_ready(void) {
+  static int ready = -1;
+  if (ready < 0) {
+    g_screen_fn = (GLuint(*)(int, int))gl_lib_fn("rs_system_gl_screen");
+    g_hold_fn = (void (*)(int))gl_lib_fn("rs_system_gl_screen_hold");
+    ready = g_screen_fn && g_hold_fn && rsl_gl_calls("supersampling");
+    if (!ready) fprintf(stderr, "[rs-rearmed] supersampling: not to be had with this OpenGL library\n");
+  }
+  return ready;
+}
+
+void rsl_supersample_begin(int width, int height) {
+  double scale = rsl_render_scale();
+  if (scale <= 1.0 || width <= 0 || height <= 0 || !supersample_ready()) return;
+  // the engine's size, as rsp_set_display_mode makes it (rsp_engine.c: to_engine)
+  int ew = (int)lround(width * scale), eh = (int)lround(height * scale);
+  static int said;
+  GLuint tex = g_screen_fn(ew, eh);
+  if (tex && !said++)
+    fprintf(stderr, "[rs-rearmed] render scale %.0f%% (RS_METAL_SCALE): %dx%d scaled down to %dx%d (supersampling)\n",
+            scale * 100, ew, eh, width, height);
+  g_screen_tex = tex;
+  g_hold_fn(0);
+}
+
+void rsl_supersample_end(int width, int height) {
+  static GLuint program;
+  static GLint u_px;
+  static int made;
+  if (!g_screen_tex || width <= 0 || height <= 0) return;
+  g_hold_fn(1);  // (the window is the game's 0 again, for this pass, the overlay and the grade)
+  rsl_gl_saved s;
+  rsl_gl_save(&s);
+  if (!made++) {
+    program = rsl_gl_program("supersampling", k_downscale);
+    if (program) {
+      p_glUseProgram(program);
+      p_glUniform1i(p_glGetUniformLocation(program, "u_frame"), RSL_UNIT_FRAME);
+      u_px = p_glGetUniformLocation(program, "u_px");
+    }
+  }
+  if (program) {
+    p_glActiveTexture(GL_TEXTURE0 + RSL_UNIT_FRAME);
+    p_glBindTexture(GL_TEXTURE_2D, g_screen_tex);
+    p_glUseProgram(program);
+    p_glUniform2f(u_px, 1.0f / (float)width, 1.0f / (float)height);
+    rsl_gl_draw_over(width, height);
+  }
+  rsl_gl_restore(&s);
 }
 
 void rsl_set_low_latency(int on) {  // (the game's thread, as the frames are)

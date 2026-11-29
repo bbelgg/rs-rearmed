@@ -19,6 +19,11 @@
 // Adv Display Settings changes the two as the game runs (rs_system_gl_set_switch): a texture takes the new least
 // anisotropy when it is next bound, and a twin of another sample count is made again.
 //
+// Supersampling (RS_METAL_SCALE above 100, the shell's upscale.c): the game's framebuffer 0 is a texture of ours at the
+// render size, larger than the window, bound wherever the game binds 0 (rs_system_gl_screen); the shell scales it down
+// to the window after each frame. The game sees 0 bound, as it set it. The shell's passes and the mods' overlay draw
+// to the window itself, the texture held back while they do (rs_system_gl_screen_hold).
+//
 // RS_GL_FBO_LOG=1 logs the framebuffers the game makes and what is attached to them (a look at the game's targets).
 #include <EGL/egl.h>
 #include <math.h>
@@ -28,6 +33,8 @@
 
 #include <GL/gl.h>
 #include <GL/glext.h>
+
+#include "rsp_scale.h"
 
 #define EXPORT __attribute__((visibility("default")))
 
@@ -240,6 +247,14 @@ static GLuint g_nfbo;
 static GLuint g_bound;    // the game's framebuffer, as it bound it (GL_FRAMEBUFFER)
 static int g_on_twin;     // its twin is bound in its place
 
+// --- supersampling: framebuffer 0 at the render size ---
+static GLuint g_screen, g_screen_tex, g_screen_depth;  // ours, 0 none (the window is the game's 0)
+static GLint g_screen_w, g_screen_h;
+static int g_held;  // the shell's passes are drawing: 0 is the window's own
+
+// What the game's framebuffer FB is in the driver: ours for 0 while there is one and it is not held
+static GLuint target_of(GLuint fb) { return !fb && g_screen && !g_held ? g_screen : fb; }
+
 static tex_rec *tex_of(GLuint t, int make) {
   if (!t) return NULL;
   if (t >= g_ntex) {
@@ -275,12 +290,7 @@ static void render_size(GLint *w, GLint *h) {
     eglQuerySurface(d, s, EGL_WIDTH, &sw);
     eglQuerySurface(d, s, EGL_HEIGHT, &sh);
   }
-  static double scale = -1;
-  if (scale < 0) {
-    const char *e = getenv("RS_METAL_SCALE");
-    long v = e && *e ? strtol(e, NULL, 10) : 100;
-    scale = v >= 50 && v <= 100 ? v / 100.0 : 1.0;
-  }
+  double scale = rsp_metal_scale();
   *w = (GLint)lround(sw * scale), *h = (GLint)lround(sh * scale);
 }
 
@@ -365,7 +375,7 @@ static void leave_twin(void) {
   resolve(g_bound);
   g_on_twin = 0;
   MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
-  bind_fb(GL_FRAMEBUFFER, g_bound);
+  bind_fb(GL_FRAMEBUFFER, target_of(g_bound));
 }
 
 // What a framebuffer's textures get drawn through: anything but the twin puts the twins out of date
@@ -381,7 +391,7 @@ EXPORT void glBindFramebuffer(GLenum target, GLuint framebuffer) {
   MESA_FN(real, void (*)(GLenum, GLuint), "glBindFramebuffer");
   if (target != GL_FRAMEBUFFER) {  // (the game binds both at once; anything else goes past, from the game's own)
     leave_twin();
-    real(target, framebuffer);
+    real(target, target_of(framebuffer));
     return;
   }
   if (g_on_twin && framebuffer == g_bound) return;
@@ -401,7 +411,7 @@ EXPORT void glBindFramebuffer(GLenum target, GLuint framebuffer) {
     g_on_twin = 1;
     return;
   }
-  real(GL_FRAMEBUFFER, framebuffer);
+  real(GL_FRAMEBUFFER, target_of(framebuffer));
   outdate(framebuffer);
 }
 
@@ -555,9 +565,85 @@ EXPORT void glStencilMask(GLuint mask) {
 
 // The framebuffer bound, as the game bound it (system_gl.c's glGetIntegerv asks here first): 1 when answered
 int rs_picture_gl_binding(GLenum pname, GLint *data) {
-  if (!g_on_twin || (pname != GL_FRAMEBUFFER_BINDING && pname != GL_READ_FRAMEBUFFER_BINDING)) return 0;
+  if (pname != GL_FRAMEBUFFER_BINDING && pname != GL_READ_FRAMEBUFFER_BINDING) return 0;
+  if (!g_on_twin && target_of(g_bound) == g_bound) return 0;
   *data = (GLint)g_bound;
   return 1;
+}
+
+// The shell's (upscale.c): the game's framebuffer 0 is W x H from now on, a texture the shell scales down to the window;
+// 0 x 0 gives the game the window back. Made again at a new size. The texture's name, or 0 (none, or not to be had).
+EXPORT GLuint rs_system_gl_screen(int w, int h) {
+  MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
+  if (w > 0 && h > 0 && g_screen && w == g_screen_w && h == g_screen_h) return g_screen_tex;
+  MESA_FN(gen_fb, void (*)(GLsizei, GLuint *), "glGenFramebuffers");
+  MESA_FN(del_fb, void (*)(GLsizei, const GLuint *), "glDeleteFramebuffers");
+  MESA_FN(gen_tex, void (*)(GLsizei, GLuint *), "glGenTextures");
+  MESA_FN(del_tex, void (*)(GLsizei, const GLuint *), "glDeleteTextures");
+  MESA_FN(bind_tex, void (*)(GLenum, GLuint), "glBindTexture");
+  MESA_FN(tex_image, void (*)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *), "glTexImage2D");
+  MESA_FN(tex_param, void (*)(GLenum, GLenum, GLint), "glTexParameteri");
+  MESA_FN(gen_rb, void (*)(GLsizei, GLuint *), "glGenRenderbuffers");
+  MESA_FN(del_rb, void (*)(GLsizei, const GLuint *), "glDeleteRenderbuffers");
+  MESA_FN(bind_rb, void (*)(GLenum, GLuint), "glBindRenderbuffer");
+  MESA_FN(storage, void (*)(GLenum, GLenum, GLsizei, GLsizei), "glRenderbufferStorage");
+  MESA_FN(attach_tex, void (*)(GLenum, GLenum, GLenum, GLuint, GLint), "glFramebufferTexture2D");
+  MESA_FN(attach_rb, void (*)(GLenum, GLenum, GLenum, GLuint), "glFramebufferRenderbuffer");
+  MESA_FN(status, GLenum (*)(GLenum), "glCheckFramebufferStatus");
+  MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
+  int was_ours = target_of(g_bound) != g_bound && !g_on_twin;  // (ours is bound now: the game's 0)
+  if (g_screen) {
+    if (was_ours) bind_fb(GL_FRAMEBUFFER, 0);
+    del_fb(1, &g_screen), del_tex(1, &g_screen_tex), del_rb(1, &g_screen_depth);
+    g_screen = g_screen_tex = g_screen_depth = 0, g_screen_w = g_screen_h = 0;
+  }
+  if (w <= 0 || h <= 0) return 0;
+  GLint tex_was = 0, rb_was = 0, fb_was = 0;
+  get_integerv(GL_TEXTURE_BINDING_2D, &tex_was);
+  get_integerv(GL_RENDERBUFFER_BINDING, &rb_was);
+  get_integerv(GL_DRAW_FRAMEBUFFER_BINDING, &fb_was);
+  gen_tex(1, &g_screen_tex);
+  bind_tex(GL_TEXTURE_2D, g_screen_tex);
+  tex_image(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+  tex_param(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);  // (the shell's downscale samples it bilinearly)
+  tex_param(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  tex_param(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  tex_param(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  bind_tex(GL_TEXTURE_2D, (GLuint)tex_was);
+  gen_rb(1, &g_screen_depth);  // the window's depth and stencil (24 and 8 bits: the shell's context asks for them)
+  bind_rb(GL_RENDERBUFFER, g_screen_depth);
+  storage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+  bind_rb(GL_RENDERBUFFER, (GLuint)rb_was);
+  gen_fb(1, &g_screen);
+  bind_fb(GL_DRAW_FRAMEBUFFER, g_screen);
+  attach_tex(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_screen_tex, 0);
+  attach_rb(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, g_screen_depth);
+  GLenum ok = status(GL_DRAW_FRAMEBUFFER);
+  bind_fb(GL_DRAW_FRAMEBUFFER, was_ours ? 0 : (GLuint)fb_was);
+  if (ok != GL_FRAMEBUFFER_COMPLETE) {
+    fprintf(stderr, "[rs-gl] supersampling: a %dx%d framebuffer is not complete (0x%x): the window is drawn to as it is\n",
+            w, h, ok);
+    del_fb(1, &g_screen), del_tex(1, &g_screen_tex), del_rb(1, &g_screen_depth);
+    g_screen = g_screen_tex = g_screen_depth = 0;
+    return 0;
+  }
+  g_screen_w = w, g_screen_h = h;
+  fprintf(stderr, "[rs-gl] supersampling: the game draws at %dx%d\n", w, h);
+  if (!g_on_twin && !g_bound && !g_held) bind_fb(GL_FRAMEBUFFER, g_screen);
+  return g_screen_tex;
+}
+
+// The shell's passes (HELD 1): the game's 0 is the window until they are done (0), when the game's binding is put
+// back as it set it.
+EXPORT void rs_system_gl_screen_hold(int held) {
+  MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
+  held = held != 0;
+  if (held == g_held) return;
+  int was_ours = target_of(g_bound) != g_bound && !g_on_twin;
+  g_held = held;
+  if (!g_screen || g_bound || g_on_twin) return;
+  if (held && was_ours) bind_fb(GL_FRAMEBUFFER, 0);
+  else if (!held) bind_fb(GL_FRAMEBUFFER, g_screen);
 }
 
 // A switch changed as the game runs (Adv Display Settings, through the shell's rsp_live_switch): RS_METAL_MSAA and

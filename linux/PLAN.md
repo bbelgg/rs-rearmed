@@ -25,9 +25,9 @@ page is what to do about it, in what order, and what has been done. The editions
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
   has. The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
 - **Not yet**: a second machine (a Steam Deck is next), Steam installed as a Flatpak, a copy of the game on
-  another drive than the home folder, the picture's extras that are the Metal renderer's on the Mac (render scale,
-  MSAA, anisotropic filtering, sharpening, the render API: on OpenGL, [arm64's step 5](#5-parity-and-performance)),
-  Learn & Play, and arm64 ([the steps](#arm64-the-steps)).
+  another drive than the home folder, the Metal renderer's sharpening and its colour choice, Learn & Play, and
+  arm64 ([the steps](#arm64-the-steps)). The render scale (50 to 200%, supersampling above 100), MSAA, anisotropic
+  filtering, low-latency presentation and the performance overlay are done on OpenGL.
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
@@ -900,3 +900,13 @@ Proposed; none is final before the step that tests it.
   desktop puts more in the way (SteamOS's loopback devices, a default profile's separate clocks). Tried and left out:
   periods of half the game's buffer (the output ran dry all along), and the card's input read on the output's
   thread, as JACK does (the delay then varied from click to click).
+- **2026-11-29, supersampling.** The render scale goes up to 200% on Linux too, as on the Mac (the shared
+  `rsp_scale.h`, merged from the Mac's change): above 100% the game's framebuffer 0 is a texture of ours at the
+  render size with a depth and stencil buffer (`gl/picture_gl.c`: `rs_system_gl_screen`, bound wherever the game
+  binds 0, the game told 0 when it asks), and the shell scales it down to the window before the overlay
+  (`src/upscale.c`, the Mac's `rsm_downscale_fs` in GLSL: each pixel the mean of its footprint in linear light). The
+  shell's passes, the mods' overlay and the colour grade draw to the window itself, the texture held back while
+  they do (`rs_system_gl_screen_hold`). MSAA's twins follow the render size. On the Bazzite PC's Radeon (Ryzen 5
+  PRO 4650GE), 1920 x 1080, the Tone Designer at 60 frames a second: the GPU busy 36% at 100%, 72% at 150% (2880 x
+  1620) and 99% at 200% (3840 x 2160); its pictures show the edges' steps gone at 150% and the fine textures kept.
+  `test_loader.py`'s picture tests pass at 200% and 50%, the test mod's overlay read back from the window.

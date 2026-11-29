@@ -254,8 +254,9 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   // The window's mode: the engine's own setting, read from its Rocksmith.ini at the start; RS_FULLSCREEN's; a
   // window for a scripted run, whose pictures are of the size it asked for.
   int scripted = opt->frames > 0 || opt->width > 0, forced = window_mode_forced();
-  // RS_METAL_SCALE: the engine renders at that fraction of the window, and upscale.c scales each frame up to it
-  if (rsl_render_scale() < 1.0) rsp_set_render_scale(rsl_render_scale());
+  // RS_METAL_SCALE: the engine renders at that fraction of the window, and upscale.c scales each frame to it (up
+  // below 100%, down above it)
+  if (rsl_render_scale() != 1.0) rsp_set_render_scale(rsl_render_scale());
   rsp_set_display_mode(forced >= 0 ? forced : scripted ? 0 : rsp_is_fullscreen(), w, h);
 
   int done = 0, in_fullscreen = 0, swap = -1, pointer = 1;
@@ -332,13 +333,19 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     else if (act > 0) SDL_ShowCursor();
     if (fps) rsp_fps_wait(&fps_next, 1000000000ull / (uint64_t)fps);
     play_script(frame + 1);
+    if (rsl_render_scale() > 1.0) {  // supersampling: the game's frame drawn at the render size, off the window
+      int w = 0, h = 0;
+      SDL_GetWindowSizeInPixels(window, &w, &h);
+      rsl_supersample_begin(w, h);
+    }
     done = rsp_game_frame();
     frame++;
     // The render scale's frame to the window's size (upscale.c), before the overlay, so the mods' text stays sharp
-    if (!done && rsl_render_scale() < 1.0) {
+    if (!done && rsl_render_scale() != 1.0) {
       int w = 0, h = 0;
       SDL_GetWindowSizeInPixels(window, &w, &h);
-      rsl_upscale_run(w, h);
+      if (rsl_render_scale() < 1.0) rsl_upscale_run(w, h);
+      else rsl_supersample_end(w, h);
     }
     // The mods' drawing over the frame (shims/include/rs_overlay.h, the Mac shell's own rsp_overlay.c), before it
     // is shown or saved.

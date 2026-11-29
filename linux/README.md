@@ -86,8 +86,25 @@ the decrypted image ([PLAN.md](PLAN.md#x0-the-first-run-with-nothing-built) says
 ## Set up and play (x86-64)
 
 What it needs: Steam for Linux, signed in with an account that owns Rocksmith 2014 Edition - Remastered (a Steam
-purchase has the Windows and the Mac edition both); Python 3; PipeWire; an OpenGL driver (Mesa). The build is
-below; on Bazzite it happens in a distrobox, and the game then runs on the host.
+purchase has the Windows and the Mac edition both); Python 3; a sound system (PipeWire, JACK, PulseAudio, or none:
+ALSA); an OpenGL driver (Mesa). The build is below; on Bazzite it happens in a distrobox, and the game then runs on
+the host.
+
+**Sound** goes through the first that is running of PipeWire, JACK and PulseAudio, else straight to the sound cards
+through ALSA (`RS_AUDIO_BACKEND=pipewire|jack|pulse|alsa`, the installer's Sound system, chooses one). Each server's
+part is a library of its own beside the program (`libRSAudioPipeWire.so`, `libRSAudioJack.so`,
+`libRSAudioPulse.so`), used where that server's library is installed, so the game starts on any of them; the log
+says which it used.
+
+| Sound system | Delay, guitar to sound (the test's made-up devices, 64 frames) | Notes |
+|---|---|---|
+| PipeWire | 15.6 ms; 20 to 22.7 ms through an interface and a cable, on its Pro Audio profile | recommended |
+| JACK | the server's own period | the cards JACK does not have (the Real Tone Cable, mostly) are read through ALSA beside it; the server must run at 48,000 Hz |
+| PulseAudio | 31.6 ms (PipeWire's PulseAudio service) | works; its buffers hold more |
+| ALSA | as exclusive mode: 22 to 25 ms through an interface | no server: other programs have no sound on the game's cards while it runs |
+
+Exclusive mode (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini) opens the game's cards through
+ALSA on any of them, taken from the server for as long as the game runs.
 
 ```sh
 python3 linux/install/rs_install.py setup     # once: the game from Steam, its DLC, RS Re-ARMed's copy, its code
@@ -191,8 +208,8 @@ SDL_VIDEODRIVER=offscreen build/linux/rs-rearmed --run GAME --frames 600 --pictu
 #   --keys 1300:return,1500:down           keys typed by a script, each at its frame
 #   F11, Alt+Enter                         full screen and back; the game's own Windowed Mode setting is followed
 #   RS_FULLSCREEN=0|1  RS_FPS=N  RS_WINDOW_ANY_SHAPE=0  RS_GL_MTENGINE=1    the installer's Picture switches
-#   RS_AUDIO=silent                        the game's sound asked for and dropped (PipeWire is used where it was
-#                                          there to build with); RS_AUDIO_LOG=1 logs the audio layer's questions
+#   RS_AUDIO=silent                        the game's sound asked for and dropped; RS_AUDIO_LOG=1 logs the audio
+#                                          layer's questions; RS_AUDIO_BACKEND=pipewire|jack|pulse|alsa a sound system
 python3 linux/test_loader.py               # its test (ctest: linux.loader)
 ```
 

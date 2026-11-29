@@ -922,3 +922,12 @@ Proposed; none is final before the step that tests it.
   turned into them. Off, as before: the desktop enlarges the game's points. The upscaling row stays the render
   scale's alone. Checked on a virtual KWin screen at 200% (its own settings folder): a 1280 x 720 window drew at
   1280 x 674 off and 2560 x 1348 on. Not yet checked: the pointer on a real scaled desktop.
+- **2026-11-29, every sound system.** A desktop on PulseAudio had a silent game with no inputs (the program was linked
+  to PipeWire and found no daemon). Now each sound server's backend is a module beside the program
+  (`libRSAudioPipeWire.so`, `libRSAudioJack.so`, `libRSAudioPulse.so`, each linked to its server's library alone), and
+  `src/audio_select.c` takes the installer's Sound system (`RS_AUDIO_BACKEND`), else the first that answers of
+  PipeWire (only where it has sound), JACK (at 48,000 Hz) and PulseAudio, else ALSA itself, the cards opened as
+  exclusive mode opens them with ALSA's own device list. On the Bazzite PC, the latency test's made-up devices at 64
+  frames: PipeWire 15.6 ms; PulseAudio (PipeWire's service) 31.6 ms, with the input queue's room for its 256-frame
+  fragments (no empty reads); JACK (PipeWire's JACK library) and ALSA ran the game with sound and inputs. Not yet run
+  on a PulseAudio daemon or a jackd server: the first is a player's Arch PC.

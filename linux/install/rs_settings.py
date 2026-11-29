@@ -186,13 +186,21 @@ LINUX_CHOICES = {
 }
 # Linux's own options, which the Mac has not got, shown with the Mac's in their groups (after them).
 LINUX_ONLY = (
+    Option("RS_AUDIO_BACKEND", "Sound system",
+           "Which of the system's sound servers the game uses. Automatic: the first that is running of PipeWire, JACK "
+           "and PulseAudio, else the sound cards directly (ALSA). PipeWire gives the least delay and is recommended; "
+           "PulseAudio works, with more delay; with ALSA directly, other programs have no sound on the game's cards "
+           "while it runs.",
+           choice(("Automatic", ""), ("PipeWire", "pipewire"), ("JACK", "jack"), ("PulseAudio", "pulse"),
+                  ("ALSA directly", "alsa")), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE", "Exclusive mode",
-           "The game has its sound cards to itself, through ALSA without PipeWire, as the Windows game's exclusive mode "
-           "has. Other programs have no sound on those cards while it runs. Off: through PipeWire.", toggle(False),
-           AUDIO, False, "yes"),
-    Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "Exclusive mode's output",
-           "The card the game plays on in exclusive mode: its number or a part of its name. Empty: the audio interface "
-           "the guitar is on, else the computer's own.", text(None, "card"), AUDIO, True, "yes"),
+           "The game has its sound cards to itself, through ALSA without the sound server, as the Windows game's "
+           "exclusive mode has. Other programs have no sound on those cards while it runs. Off: through the sound "
+           "server.", toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "ALSA output",
+           "The card the game plays on through ALSA (exclusive mode, or ALSA as the sound system): its number or a "
+           "part of its name. Empty: the audio interface the guitar is on, else the computer's own.",
+           text(None, "card"), AUDIO, True, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
 

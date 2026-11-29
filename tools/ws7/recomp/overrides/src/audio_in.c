@@ -15,7 +15,9 @@
 // burst needs (output buffer / 256, at least 1) Wwise blocks of 256 frames; with the output buffer
 // unknown or 512 frames and up the limit is 5 slots, and nothing is ever dropped (the original behaviour).
 // When the queue is full and the writer has overwritten the read slot, the order is already mixed up in
-// the original; the trim then drops from the read index as well.
+// the original; the trim then drops from the read index as well. A trim is a jump in the guitar's sound (a slot,
+// 2.7 ms at 128 frames, gone at once), which clicks: the read after it fades from the sound that would have come
+// next (the oldest slot dropped, kept for it) into the newest kept, over a slot's length, with a raised cosine.
 //
 // The lean queue (RS_AUDIO_INPUT_LEAN=1; off by default): no slot kept beyond what a burst needs, 2.7 ms less
 // delay at 128 frames a slot. Where the input and the output run on one clock (a Linux interface's Pro Audio
@@ -28,6 +30,7 @@
 // With RS_AUDIO_LOG the queue's level goes to the log about every five seconds when it changes, and once a
 // minute: the slots waiting when the engine reads, how long that sound had waited (where the platform's input
 // layer stamps each buffer's arrival, as Linux's does), and the trims and empty reads so far.
+#include <math.h>
 #include <pthread.h>
 #include <time.h>
 
@@ -53,6 +56,20 @@ static int g_spare = -1;
 static int g_flowing;      // the last read found a slot: the input is running, and a wait is worth it
 static unsigned g_missed;  // waits that ended with nothing
 #define MISSES_BEFORE_SPARE 8
+
+// The crossfade after a trim: the dropped sound that would have come next, and how far into it the reads are
+#define FADE_MAX 1024  // samples (mono float): a slot of up to 4 KB
+static float g_fade_from[FADE_MAX];
+static unsigned g_fade_len, g_fade_pos;  // g_fade_pos == g_fade_len: no fade under way
+
+// The samples just read (DST, N bytes) faded in from the dropped sound, where a fade is under way
+static void fade_in(void *dst, unsigned n) {
+  float *s = (float *)dst;
+  for (unsigned k = 0; k < n / 4 && g_fade_pos < g_fade_len; k++, g_fade_pos++) {
+    float w = 0.5f - 0.5f * cosf(3.14159265f * ((float)g_fade_pos + 0.5f) / (float)g_fade_len);
+    s[k] = g_fade_from[g_fade_pos] * (1.0f - w) + s[k] * w;
+  }
+}
 
 // Waits up to three tenths of an output buffer's time for the read slot to be filled.
 static int wait_for_slot(uint8_t *q) {
@@ -90,6 +107,11 @@ static void trim(uint8_t *q, unsigned limit) {
   unsigned n = 0;
   while (n < Q_SLOTS && flag_ld(q, (rd + n) % Q_SLOTS) == 1) n++;
   unsigned drop = n > limit ? n - limit : 0;
+  if (drop) {  // (the oldest dropped is the sound that follows what was read last: the fade starts from it)
+    unsigned len = Q_SIZE(q) / 4 < FADE_MAX ? Q_SIZE(q) / 4 : FADE_MAX;
+    memcpy(g_fade_from, Q_BUF(q, rd), len * 4);
+    g_fade_len = len, g_fade_pos = 0;
+  }
   for (unsigned k = 0; k < drop; k++) {
     flag_clear(q, rd);
     rd = next_slot(rd);
@@ -100,8 +122,8 @@ static void trim(uint8_t *q, unsigned limit) {
   unsigned long t = atomic_fetch_add_explicit(&g_trims, 1, memory_order_relaxed) + 1;
   unsigned long d = atomic_fetch_add_explicit(&g_dropped, drop, memory_order_relaxed) + drop;
   if (t <= 10 || t % 100 == 0)
-    rs_audio_log("input queue: dropped %u stale slot(s) of %u (limit %u); %lu trims, %lu slots so far", drop, n,
-                 limit, t, d);
+    rs_audio_log("input queue: dropped %u stale slot(s) of %u (limit %u), crossfaded; %lu trims, %lu slots so far", drop,
+                 n, limit, t, d);
 }
 
 // When the input's last buffer was handed to the game (CLOCK_MONOTONIC, ns), where the platform's input layer is
@@ -188,6 +210,7 @@ static uint16_t rs_queue_read(uint8_t *q, void *dst, uint16_t req, unsigned limi
   pthread_mutex_lock(Q_LOCK(q));
   memcpy(dst, Q_BUF(q, Q_RD(q)) + Q_OFF(q), n);
   pthread_mutex_unlock(Q_LOCK(q));
+  if (g_fade_pos < g_fade_len) fade_in(dst, n);
   Q_OFF(q) = (uint16_t)(Q_OFF(q) + n);
   if (n != avail16) return n;
   pthread_mutex_lock(Q_LOCK(q));

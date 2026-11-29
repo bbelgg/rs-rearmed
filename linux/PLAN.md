@@ -889,3 +889,8 @@ Proposed; none is final before the step that tests it.
   `rs_gui.py` asks for GTK 3's Gdk itself, as PyGObject 3.58 otherwise loads Gdk 4 first when the window is
   started on its own. The account a copy plays as comes from `loginusers.vdf` where Steam for Linux has nothing
   else, and the setup says plainly that Steam is not asked about the first Rocksmith's DLC on Linux.
+- **2026-11-29, exclusive mode.** As the Windows game's ExclusiveMode: with `RS_AUDIO_EXCLUSIVE=1` (the installer's
+  Exclusive mode) or `ExclusiveMode=1` in Rocksmith.ini, the sound cards the game uses are opened through ALSA for
+  it alone (`src/audio_exclusive.c`), taken from WirePlumber by the D-Bus device reservation and given back when the
+  game ends. The output's period is the game's frames, two of them in the card's buffer. Checked on the PC's own
+  card; the latency through an interface in this mode is not measured yet.

@@ -34,8 +34,13 @@ set(CMAKE_OBJC_FLAGS_RELWITHDEBINFO "-O2 -g" CACHE STRING "" FORCE)
 file(STRINGS "${CMAKE_SOURCE_DIR}/VERSION" RS_VERSION LIMIT_COUNT 1)
 project(rs_rearmed VERSION ${RS_VERSION} LANGUAGES C CXX OBJC)
 
-# Warnings are errors
-add_compile_options(-Werror)
+# Opt-in warnings as errors (development builds). Off for the installer's build: it runs
+# on each player's Mac, with whatever Apple clang that Mac has, so a warning a newer or
+# older compiler adds must not stop an install.
+option(RS_WERROR "Treat compiler warnings as errors (development builds)" OFF)
+if(RS_WERROR)
+  add_compile_options(-Werror)
+endif()
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)

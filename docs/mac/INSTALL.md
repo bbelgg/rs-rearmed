@@ -169,7 +169,9 @@ make -C shims/steam                # the offline Steam layer: shims/steam/build/
 tools/ws8/netguard/build.sh        # the network guard: build/ws8/libnetguard.dylib
 ```
 
-Use `build` in the repository root: the later steps look there.
+Use `build` in the repository root: the later steps look there. For development, configure with
+`-DRS_WERROR=ON` to treat compiler warnings as errors; the installer leaves it off, so a warning
+a newer or older compiler adds can't stop an install.
 
 ### 5. The app
 

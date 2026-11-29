@@ -25,6 +25,9 @@
 
 #include "rc_target_names.h"  // the game's addresses by name: tools/targets/mac-x64, through targets.py
 #include "rsl.h"
+#ifdef RSL_HAVE_AUDIO
+#include "rsl_audio.h"
+#endif
 
 static double now(void) {
   struct timespec t;
@@ -126,9 +129,9 @@ int main(int argc, char **argv, char **envp) {
   if (run) {
 #ifdef RSL_HAVE_SHELL
     fflush(stdout);
-#ifdef RSL_HAVE_PIPEWIRE
+#ifdef RSL_HAVE_AUDIO
     const char *audio = getenv("RS_AUDIO");  // RS_AUDIO=silent: the game's sound is asked for and dropped
-    if (!(audio && !strcmp(audio, "silent"))) rsl_audio_pipewire();
+    if (!(audio && !strcmp(audio, "silent"))) rsl_audio_choose();
 #endif
     rsl_shell_options opt = {run, width, height, frames, survey, picture, picture_frame, picture_every, keys};
     int status = rsl_shell_run(&opt);

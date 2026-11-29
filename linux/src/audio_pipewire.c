@@ -1,4 +1,5 @@
-// The game's sound to PipeWire: the backend of the Darwin layer's audio graph (linux/darwin/dw_audio.c).
+// The game's sound to PipeWire: the backend of the Darwin layer's audio graph (linux/darwin/dw_audio.c), a module
+// of its own (libRSAudioPipeWire.so, linked to PipeWire's library: rsl_audio.h), which audio_select.c loads.
 //
 // One playback stream, stereo 32-bit float at the graph's rate, asking for the graph's buffer (256 frames at
 // 48,000 Hz: 5.3 ms) as its latency; PipeWire gives what the rest of its graph allows. Its process callback runs on
@@ -24,7 +25,7 @@
 #include <unistd.h>
 
 #include "dw.h"
-#include "rsl.h"
+#include "rsl_audio.h"
 
 static struct {
   struct pw_thread_loop *loop;
@@ -166,69 +167,6 @@ static struct {
 
 static void copy(char *to, size_t n, const char *from) { snprintf(to, n, "%s", from ? from : ""); }
 
-// Every word of NAME (but "USB", and those under three letters) in TEXT, in any letter case
-static int words_in(const char *name, const char *text) {
-  char word[64];
-  int n = 0, found = 0;
-  for (const char *p = name;; p++) {
-    if (*p && *p != ' ' && n < (int)sizeof word - 1) {
-      word[n++] = *p;
-      continue;
-    }
-    word[n] = 0;
-    if (n >= 3 && strcasecmp(word, "USB")) {
-      if (!strcasestr(text, word)) return 0;
-      found++;
-    }
-    n = 0;
-    if (!*p) break;
-  }
-  return found > 0;
-}
-
-// The sound card an input is of, when its node does not say (SteamOS hands the game a loopback device of its own in
-// the place of each ALSA input, "alsa_loopback_device.alsa_input...", described as "Rocksmith Guitar Adapter Mono"):
-// from /proc/asound/cards, the card whose name's words are all in the node's description, with its long name, and
-// a USB card's ids from its usbid. 1 when found.
-typedef struct {
-  int number;
-  char name[128], longname[256];  // (an input's name is 128 bytes: dw.h; the long name, a line of the file)
-  unsigned vendor, product;  // 0 when not a USB card
-} proc_card;
-
-static int card_of(const char *description, proc_card *out) {
-  FILE *f = description ? fopen("/proc/asound/cards", "r") : NULL;
-  if (!f) return 0;
-  char line[256];
-  int found = 0;
-  while (!found && fgets(line, sizeof line, f)) {
-    int number;
-    const char *dash = strstr(line, " - ");
-    if (sscanf(line, " %d [", &number) != 1 || !dash) continue;
-    proc_card c = {number, "", "", 0, 0};
-    copy(c.name, sizeof c.name, dash + 3);
-    c.name[strcspn(c.name, "\r\n")] = 0;
-    if (fgets(line, sizeof line, f)) {
-      const char *l = line;
-      while (*l == ' ') l++;
-      copy(c.longname, sizeof c.longname, l);
-      c.longname[strcspn(c.longname, "\r\n")] = 0;
-    }
-    if (!words_in(c.name, description)) continue;
-    char path[64];
-    snprintf(path, sizeof path, "/proc/asound/card%d/usbid", number);
-    FILE *u = fopen(path, "r");
-    if (u) {
-      if (fscanf(u, "%4x:%4x", &c.vendor, &c.product) != 2) c.vendor = c.product = 0;
-      fclose(u);
-    }
-    *out = c;
-    found = 1;
-  }
-  fclose(f);
-  return found;
-}
-
 static void node_info(void *data, const struct pw_node_info *info) {
   int i = (int)(intptr_t)data;
   if (!info || !info->props || e.nodes[i].have) return;
@@ -255,24 +193,13 @@ static void node_info(void *data, const struct pw_node_info *info) {
   if (!alsa_card) alsa_card = spa_dict_lookup(p, "alsa.card");
   in->card = alsa_card ? atoi(alsa_card) : -1;
   // A node that does not say which card it is of (SteamOS's loopback devices): the card its description names
-  proc_card pc;
-  int from_proc = !card && card_of(description ? description : nick, &pc);
+  rsl_proc_card pc;
+  int from_proc = !card && rsl_audio_proc_card(description ? description : nick, &pc);
   if (from_proc) {
     name = pc.name, longname = pc.longname, in->card = pc.number;
     if (pc.vendor && !bus) bus = "usb";
   }
-  copy(in->name, sizeof in->name, name ? name : uid);
   copy(in->uid, sizeof in->uid, uid);
-  in->maker[0] = 0;
-  const char *at = longname && name ? strstr(longname, name) : NULL;
-  if (at > longname) {  // "Hercules Rocksmith USB Guitar Adapter at usb-...": what is in front of the name
-    size_t n = (size_t)(at - longname);
-    while (n && longname[n - 1] == ' ') n--;
-    if (n >= sizeof in->maker) n = sizeof in->maker - 1;
-    memcpy(in->maker, longname, n);
-    in->maker[n] = 0;
-  }
-  in->model[0] = 0;
   unsigned vendor = 0, product = 0;
   const char *vid = spa_dict_lookup(p, "device.vendor.id"), *pid = spa_dict_lookup(p, "device.product.id");
   if (ids && sscanf(ids, "USB%4x:%4x", &vendor, &product) == 2) {
@@ -281,18 +208,7 @@ static void node_info(void *data, const struct pw_node_info *info) {
   } else if (from_proc && pc.vendor) {
     vendor = pc.vendor, product = pc.product;
   }
-  // The Real Tone Cable, whatever the system calls it, by the name the game looks for ("Rocksmith USB", as on the
-  // Mac and in ALSA's own name for it)
-  if (vendor == 0x12ba && product == 0x00ff) {
-    copy(in->name, sizeof in->name, "Rocksmith USB Guitar Adapter");
-    if (!in->maker[0] && longname && strstr(longname, "Hercules")) copy(in->maker, sizeof in->maker, "Hercules");
-    name = in->name;
-  }
-  if (vendor || product) {
-    char model[sizeof in->model];
-    snprintf(model, sizeof model, "%s:%04X:%04X", name ? name : uid, vendor, product);
-    copy(in->model, sizeof in->model, model);
-  }
+  rsl_audio_name_input(in, name, longname, vendor, product);
   in->channels = channels ? atoi(channels) : 1;
   if (in->channels < 1) in->channels = 1;
   if (in->channels > DW_AUDIO_MAX_CHANNELS) in->channels = DW_AUDIO_MAX_CHANNELS;
@@ -471,14 +387,9 @@ static void capture_stop(void *handle) {
   free(c);
 }
 
-// The input's own level: its ALSA card's capture control.
-#ifdef RSL_HAVE_ALSA
+// The input's own level: its ALSA card's capture control (the program's: audio_alsa.c).
 static int level_get(const dw_audio_input *input, float *level) { return rsl_alsa_level_get(input->card, level); }
 static int level_set(const dw_audio_input *input, float level) { return rsl_alsa_level_set(input->card, level); }
-#else
-#define level_get NULL
-#define level_set NULL
-#endif
 
 // --- inputs that come and go ---
 // A connection kept for the registry alone: every audio node that appears or goes raises a count, which the layer
@@ -534,101 +445,65 @@ static unsigned changes(void) {
   return atomic_load(&w.count);
 }
 
-// The calling thread real-time, as PipeWire's own audio threads are: by the scheduler itself where the user may ask
-// it (a limit on real-time priority above none), else through RTKit, the system service a desktop has for it, which
-// gives round robin at up to 20 to a thread whose process has a limit on its real-time run time and that gives the
-// policy up on a fork. (PipeWire's own helper for this serves only threads it made itself.) As PipeWire does, the
-// desktop's portal is asked first (the session's D-Bus: it speaks to RTKit for the session's programs, also one
-// started from another session, which RTKit itself turns away), then RTKit on the system's D-Bus; with the D-Bus
-// library every system with PipeWire has, loaded when it is first wanted.
-static int rtkit_realtime(int system_bus, const char *service, const char *path, const char *interface, pid_t tid, unsigned priority) {
-  static void *lib;
-  static void *(*bus_get_private)(int, void *), *(*message_new)(const char *, const char *, const char *, const char *);
-  static int (*append_args)(void *, int, ...);
-  static void *(*send_and_block)(void *, void *, int, void *);
-  static void (*message_unref)(void *), (*connection_close)(void *), (*connection_unref)(void *), (*error_init)(void *),
-      (*error_free)(void *), (*set_exit)(void *, int);
-  if (!lib) {
-    lib = dlopen("libdbus-1.so.3", RTLD_NOW | RTLD_LOCAL);
-    if (!lib) return -ENOENT;
-    bus_get_private = dlsym(lib, "dbus_bus_get_private"), message_new = dlsym(lib, "dbus_message_new_method_call");
-    append_args = dlsym(lib, "dbus_message_append_args"), send_and_block = dlsym(lib, "dbus_connection_send_with_reply_and_block");
-    message_unref = dlsym(lib, "dbus_message_unref"), connection_close = dlsym(lib, "dbus_connection_close");
-    connection_unref = dlsym(lib, "dbus_connection_unref"), error_init = dlsym(lib, "dbus_error_init");
-    error_free = dlsym(lib, "dbus_error_free"), set_exit = dlsym(lib, "dbus_connection_set_exit_on_disconnect");
-  }
-  if (!bus_get_private || !message_new || !append_args || !send_and_block || !message_unref || !connection_close ||
-      !connection_unref || !error_init || !error_free)
-    return -ENOSYS;
-  uint64_t error[8];  // a DBusError, with room to spare
-  error_init(error);
-  void *bus = bus_get_private(system_bus ? 1 : 0, error);
-  if (!bus) {
-    error_free(error);
-    return -ECONNREFUSED;
-  }
-  if (set_exit) set_exit(bus, 0);
-  int r = -EIO;
-  void *call = message_new(service, path, interface, "MakeThreadRealtimeWithPID");
-  if (call) {
-    uint64_t process = (uint64_t)getpid(), thread = (uint64_t)tid;
-    uint32_t prio = priority;
-    if (append_args(call, 't', &process, 't', &thread, 'u', &prio, 0)) {
-      void *reply = send_and_block(bus, call, 2000, error);
-      if (reply) {
-        message_unref(reply);
-        r = 0;
-      } else {
-        const char *name = ((const char **)error)[0], *message = ((const char **)error)[1];  // (a DBusError's first two)
-        if (getenv("RS_AUDIO_LOG"))
-          fprintf(stderr, "[audio] %s, priority %u: %s (%s)\n", service, prio, message ? message : "refused", name ? name : "no reason given");
-        r = -EPERM;
-      }
-    }
-    message_unref(call);
-  }
-  error_free(error);
-  connection_close(bus);
-  connection_unref(bus);
-  return r;
-}
-
-static int realtime(void) {
-  struct sched_param none = {0}, rr = {.sched_priority = 20};
-  struct rlimit limit;
-  if (!sched_setscheduler(0, SCHED_RR | SCHED_RESET_ON_FORK, &rr)) return 0;  // the user may ask the scheduler itself
-  // RTKit's conditions: the policy given up on a fork, and a limit on the process's real-time run time (200 ms,
-  // PipeWire's own figure, where there is none or a longer one).
-  sched_setscheduler(0, SCHED_OTHER | SCHED_RESET_ON_FORK, &none);
-  if (!getrlimit(RLIMIT_RTTIME, &limit) && (limit.rlim_max == RLIM_INFINITY || limit.rlim_max > 200000)) {
-    limit.rlim_cur = limit.rlim_max = 200000;  // (both: RTKit looks at the hard one; PipeWire sets the same two)
-    setrlimit(RLIMIT_RTTIME, &limit);
-  }
-  pid_t tid = (pid_t)syscall(SYS_gettid);
-  if (getenv("RS_AUDIO_LOG")) {
-    getrlimit(RLIMIT_RTTIME, &limit);
-    fprintf(stderr, "[audio] asking for a real-time thread %d: run-time limit %lld/%lld us, policy 0x%x\n", (int)tid,
-            (long long)limit.rlim_cur, (long long)limit.rlim_max, sched_getscheduler(0));
-  }
-  int r = -1;
-  for (unsigned priority = 20; priority >= 5 && r; priority /= 2) {
-    r = rtkit_realtime(0, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Realtime", tid, priority);
-    if (r) r = rtkit_realtime(1, "org.freedesktop.RealtimeKit1", "/org/freedesktop/RealtimeKit1", "org.freedesktop.RealtimeKit1", tid, priority);
-  }
-  return r;
-}
+static int realtime(void) { return rsl_audio_realtime(); }  // (the program's: audio_common.c)
 
 static const dw_audio_backend k_backend = {"PipeWire", start, stop, inputs, capture_start, capture_stop, level_get, level_set, changes, realtime};
 
-// PipeWire's, or with exclusive mode (audio_exclusive.c, where the build has ALSA) the cards opened for the game
-// alone, PipeWire keeping the rest
-void rsl_audio_pipewire(void) {
-#ifdef RSL_HAVE_ALSA
-  extern const dw_audio_backend *rsl_audio_exclusive(const dw_audio_backend *pipewire);
-  if (rsl_audio_exclusive_wanted()) {
-    dw_audio_set_backend(rsl_audio_exclusive(&k_backend));
-    return;
-  }
-#endif
-  dw_audio_set_backend(&k_backend);
+// --- the module ---
+// PipeWire answers, and has sound: a node of audio (a desktop on PulseAudio may run PipeWire for its screen alone).
+// Asked of its registry within RUNNING_LIMIT.
+#define RUNNING_LIMIT 1  // second
+static struct {
+  struct pw_main_loop *loop;
+  int pending, audio, done;
+} r;
+
+static void running_global(void *data, uint32_t id, uint32_t permissions, const char *type, uint32_t version,
+                           const struct spa_dict *props) {
+  (void)data, (void)id, (void)permissions, (void)version;
+  const char *cls = props ? spa_dict_lookup(props, "media.class") : NULL;
+  if (!strcmp(type, PW_TYPE_INTERFACE_Node) && cls && !strncmp(cls, "Audio/", 6)) r.audio++;
 }
+static const struct pw_registry_events k_running_events = {PW_VERSION_REGISTRY_EVENTS, .global = running_global};
+static void running_done(void *data, uint32_t id, int seq) {
+  (void)data;
+  if (id == PW_ID_CORE && seq == r.pending) pw_main_loop_quit(r.loop);
+}
+static void running_error(void *data, uint32_t id, int seq, int res, const char *message) {
+  (void)data, (void)seq, (void)res, (void)message;
+  if (id == PW_ID_CORE) pw_main_loop_quit(r.loop);
+}
+static const struct pw_core_events k_running_core = {PW_VERSION_CORE_EVENTS, .done = running_done, .error = running_error};
+static void running_timeout(void *data, uint64_t expirations) {
+  (void)data, (void)expirations;
+  pw_main_loop_quit(r.loop);
+}
+
+__attribute__((visibility("default"))) int rs_audio_module_running(void) {
+  pw_init(NULL, NULL);
+  memset(&r, 0, sizeof r);
+  r.loop = pw_main_loop_new(NULL);
+  struct pw_context *context = r.loop ? pw_context_new(pw_main_loop_get_loop(r.loop), NULL, 0) : NULL;
+  struct pw_core *core = context ? pw_context_connect(context, NULL, 0) : NULL;
+  if (core) {
+    struct spa_hook core_listener, registry_listener;
+    pw_core_add_listener(core, &core_listener, &k_running_core, NULL);
+    struct pw_registry *registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
+    pw_registry_add_listener(registry, &registry_listener, &k_running_events, NULL);
+    struct pw_loop *loop = pw_main_loop_get_loop(r.loop);
+    struct spa_source *timer = pw_loop_add_timer(loop, running_timeout, NULL);
+    struct timespec limit = {RUNNING_LIMIT, 0};
+    if (timer) pw_loop_update_timer(loop, timer, &limit, NULL, false);
+    r.pending = pw_core_sync(core, PW_ID_CORE, 0);
+    pw_main_loop_run(r.loop);
+    if (timer) pw_loop_destroy_source(loop, timer);
+    pw_proxy_destroy((struct pw_proxy *)registry);
+    pw_core_disconnect(core);
+  }
+  if (context) pw_context_destroy(context);
+  if (r.loop) pw_main_loop_destroy(r.loop);
+  if (core && !r.audio) fprintf(stderr, "[audio] PipeWire answers, but has no sound devices (it runs for something else here)\n");
+  return core && r.audio;
+}
+
+__attribute__((visibility("default"))) const dw_audio_backend *rs_audio_module_backend(void) { return &k_backend; }

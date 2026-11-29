@@ -77,19 +77,13 @@ void rsl_sharpen_run(int width, int height);        // RS_METAL_SHARPEN, after a
 void rsl_set_sharpen(const char *value);            // Adv Display Settings' SHARPENING, as the game runs
 void rsl_after_swap(int vsync);
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
-// Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode),
-// and the backend that opens the cards through ALSA, keeping PIPEWIRE's for the rest
+// Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)
 int rsl_audio_exclusive_wanted(void);
 int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);
 
-// --- sound (audio_pipewire.c, where PipeWire is there to build with) ---
-void rsl_audio_pipewire(void);  // the game's sound goes to PipeWire from the next start of its audio graph
-// An ALSA card's capture level, 0 to 1 over its control's range (audio_alsa.c, where ALSA is there to build
-// with). Each returns 1 when the card has the control.
-int rsl_alsa_level_get(int card, float *level);
-int rsl_alsa_level_set(int card, float level);
+// --- sound: rsl_audio.h (the backends, and the choice of one: rsl_audio_choose) ---
 
 // --- native functions in the place of game functions (patch.c) ---
 struct rc_ctx;

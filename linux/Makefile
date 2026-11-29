@@ -137,28 +137,28 @@ SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_e
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library.)
 SDL_LIBS += -lOpenGL
 ALL_CFLAGS_EXTRA = -DRSL_HAVE_SHELL
-# Sound, where PipeWire is there to build with: the game's audio graph to a PipeWire stream.
-PW_LIBS := $(shell pkg-config --libs libpipewire-0.3 2>/dev/null)
-ifneq ($(PW_LIBS),)
-ALL_CFLAGS_EXTRA += -DRSL_HAVE_PIPEWIRE
-SHELL_OBJ += $(OUT)/shell/audio_pipewire.o
-$(OUT)/shell/audio_pipewire.o: src/audio_pipewire.c src/rsl.h darwin/dw.h
-	@mkdir -p $(OUT)/shell
-	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -fno-strict-aliasing -pthread $(CFLAGS) $(shell pkg-config --cflags libpipewire-0.3) \
-	    $(PW_ALSA_FLAG) -Isrc -Idarwin -c -o $@ $<
-# The cable's level, where ALSA is there to build with: its card's capture control.
+# Sound (src/rsl_audio.h): ALSA's backend and the choice of a sound system are the program's; each sound server's
+# backend is a module beside it, linked to that server's library alone, built where its headers are here, so that a
+# system without the library still starts the game.
 ALSA_LIBS := $(shell pkg-config --libs alsa 2>/dev/null)
 ifneq ($(ALSA_LIBS),)
-PW_ALSA_FLAG = -DRSL_HAVE_ALSA
-PW_LIBS += $(ALSA_LIBS)
-SHELL_OBJ += $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o
-$(OUT)/shell/audio_alsa.o: src/audio_alsa.c src/rsl.h
+ALL_CFLAGS_EXTRA += -DRSL_HAVE_AUDIO
+AUDIO_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -fno-strict-aliasing -pthread $(CFLAGS) \
+    $(shell pkg-config --cflags alsa) -Isrc -Idarwin
+AUDIO_LIBS = $(ALSA_LIBS) -ldl
+SHELL_OBJ += $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_select.o
+$(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o $(OUT)/shell/audio_select.o: \
+    $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_audio.h darwin/dw.h
 	@mkdir -p $(OUT)/shell
-	$(CC) -std=gnu11 -Wall -Wextra -pthread $(CFLAGS) $(shell pkg-config --cflags alsa) -Isrc -c -o $@ $<
-# Exclusive mode: the cards opened for the game alone through ALSA, PipeWire's backend keeping the rest
-$(OUT)/shell/audio_exclusive.o: src/audio_exclusive.c src/rsl.h darwin/dw.h
-	@mkdir -p $(OUT)/shell
-	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -pthread $(CFLAGS) $(shell pkg-config --cflags alsa) -Isrc -Idarwin -c -o $@ $<
+	$(CC) $(AUDIO_CFLAGS) -c -o $@ $<
+# A module: the program's functions (audio_common.c, audio_alsa.c) found in it when it is loaded (-rdynamic)
+AUDIO_MODULE = $(CC) $(AUDIO_CFLAGS) -fPIC -shared -fvisibility=hidden
+AUDIO_MODULES =
+PW_LIBS := $(shell pkg-config --libs libpipewire-0.3 2>/dev/null)
+ifneq ($(PW_LIBS),)
+AUDIO_MODULES += $(OUT)/libRSAudioPipeWire.so
+$(OUT)/libRSAudioPipeWire.so: src/audio_pipewire.c src/rsl_audio.h darwin/dw.h
+	$(AUDIO_MODULE) $(shell pkg-config --cflags libpipewire-0.3) -o $@ $< $(PW_LIBS)
 endif
 endif
 $(OUT)/shell/shell.o: src/shell.c src/rsl.h $(OUT)/target/rc_target_names.h
@@ -177,7 +177,7 @@ $(OUT)/shell/rsp_%.o: $(PLATFORM)/src/rsp_%.c $(wildcard $(PLATFORM)/include/*.h
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 endif
 
-all: $(OUT)/rs-rearmed $(OUT)/libsteam_api.so
+all: $(OUT)/rs-rearmed $(OUT)/libsteam_api.so $(AUDIO_MODULES)
 
 # The renderer's libraries need OpenGL's and EGL's headers (on Bazzite: in a distrobox): `make -C linux gl`.
 gl: $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so
@@ -185,7 +185,7 @@ gl: $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so
 # (The run path: a packaged build has its own SDL 3 beside the program, for a system without one. -rdynamic: the
 # mods the program loads call its functions: the hook points, the game's names, calls into the game.)
 $(OUT)/rs-rearmed: $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ)
-	$(CC) $(LDFLAGS) -rdynamic -o $@ $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) $(LIBS) $(SDL_LIBS) $(PW_LIBS) -Wl,-rpath,'$$ORIGIN'
+	$(CC) $(LDFLAGS) -rdynamic -o $@ $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
 # A mod, as the mods folder holds them: a shared library that names the game's points (runtime/rc_mod.h) and finds
 # the program's functions when it is loaded (the program is linked to offer them: -rdynamic). The test's own.
@@ -337,14 +337,15 @@ check: $(OUT)/rs-rearmed $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test ch
 # `make -C linux appdir`: the program, its libraries and the setup (install/rs_install.py with the Mac's tools it
 # uses) as one relocatable folder, laid out as an AppImage's: usr/bin/rs-rearmed is the command (install/launch.sh),
 # usr/lib/rs-rearmed the program with its libraries beside it (and the build system's SDL 3: the one library a
-# system may lack; PipeWire's, ALSA's and OpenGL's are the system's own), usr/share/rs-rearmed the setup.
+# system may lack; ALSA's, OpenGL's and the sound servers' are the system's own: a sound server's module is used
+# only where its library is there), usr/share/rs-rearmed the setup.
 # `make -C linux appimage` makes the AppImage of it with appimagetool, downloaded once (install/appimage.sh).
 # Nothing of the game is in either: the setup gets the game from the user's own Steam.
 APPDIR = $(OUT)/AppDir
 APPLIB = $(APPDIR)/usr/lib/rs-rearmed
 APPSHARE = $(APPDIR)/usr/share/rs-rearmed
 APP_VERSION := $(shell cat ../VERSION)
-APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so libBink2.so
+APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so libBink2.so $(notdir $(AUDIO_MODULES))
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
 appdir: all gl bink
 	rm -rf $(APPDIR)
@@ -376,7 +377,7 @@ appimage: appdir
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
 	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
-	    $(APPDIR)
+	    $(OUT)/libRSAudio*.so $(APPDIR)
 
 .PHONY: all gl bink check check-steam check-gl appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d

@@ -120,6 +120,19 @@ class Files(unittest.TestCase):
         rs_settings.save_options(self.home, {})
         self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
 
+    def test_linux_only_options(self):
+        """Linux's own (exclusive mode): keys the Mac's list has not got, on the page, written and read as the others."""
+        mac = {o.key for o in rs_settings.OPTIONS}
+        for o in rs_settings.LINUX_ONLY:
+            self.assertNotIn(o.key, mac)
+            self.assertIn(o, rs_settings.shown())
+            self.assertIn(o.group, rs_settings.GROUPS)
+        rs_settings.save_options(self.home, {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
+        self.assertEqual(rs_settings.read_options(self.home),
+                         {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual(env.get("RS_AUDIO_EXCLUSIVE"), "1")
+
     def test_the_options_file_as_the_launchers_read_it(self):
         self.write("options.env", "# a note\n  RS_STEAM_PERSONA = A Name With Spaces  \nRS_MODS_LOG=yes\nRS_AUDIO_LOG=1\n"
                                   "RS_AUDIO_LOG=0\nRS_FPS=\nRS_UNKNOWN=1\nRS_METAL_HUD=1\n")

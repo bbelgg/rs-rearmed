@@ -182,6 +182,18 @@ LINUX_PICTURE = ("RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_MET
 LINUX_CHOICES = {
     "RS_METAL_MSAA": (("Default (off)", ""), ("2x", "2"), ("4x", "4"), ("8x", "8")),
 }
+# Linux's own options, which the Mac has not got, shown with the Mac's in their groups (after them).
+LINUX_ONLY = (
+    Option("RS_AUDIO_EXCLUSIVE", "Exclusive mode",
+           "The game has its sound cards to itself, through ALSA without PipeWire, as the Windows game's exclusive mode "
+           "has. Other programs have no sound on those cards while it runs. Off: through PipeWire.", toggle(False),
+           AUDIO, False, "yes"),
+    Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "Exclusive mode's output",
+           "The card the game plays on in exclusive mode: its number or a part of its name. Empty: the audio interface "
+           "the guitar is on, else the computer's own.", text(None, "card"), AUDIO, True, "yes"),
+)
+ALL_OPTIONS = OPTIONS + LINUX_ONLY
+
 # Where a title names a Mac thing: Linux's for the same switch.
 LINUX_TITLE = {
     "RS_METAL_UPSCALE": "Sharper upscaling",
@@ -209,7 +221,7 @@ LINUX_DETAIL = {
 }
 GROUPS = (AUDIO, PICTURE, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
-OPTION = {o.key: o for o in OPTIONS}
+OPTION = {o.key: o for o in ALL_OPTIONS}
 SOON = "Not in the Linux build yet."
 
 
@@ -230,7 +242,7 @@ def detail(option):
 
 def shown():
     """The options the page shows: all but those about what Linux has not got."""
-    return [o for o in OPTIONS if o.linux != "no"]
+    return [o for o in ALL_OPTIONS if o.linux != "no"]
 
 
 def valid(option, value):
@@ -321,7 +333,7 @@ def save_options(home, values):
     os.makedirs(home, exist_ok=True)
     _write(path, "# The options set in the RS Re-ARMed Installer (Settings and switches…) and read at every\n# start of "
                  "the game. Each line is KEY=value; the switches are in docs/mac/INSTALL.md, \"Settings and switches\".\n"
-           + "".join("%s=%s\n" % (o.key, values[o.key]) for o in OPTIONS if o.key in values))
+           + "".join("%s=%s\n" % (o.key, values[o.key]) for o in ALL_OPTIONS if o.key in values))
 
 
 def _write(path, content):
@@ -336,7 +348,7 @@ def start_environment(home, env):
     env, notes = dict(env), []
     from_settings = [(k, "0" if k in read_mods_off(home) else None) for k in MOD_KEYS]
     for name, pairs in (("settings", [(k, v) for k, v in from_settings if v is not None]),
-                        ("options", [(o.key, read_options(home)[o.key]) for o in OPTIONS if o.key in read_options(home)])):
+                        ("options", [(o.key, read_options(home)[o.key]) for o in ALL_OPTIONS if o.key in read_options(home)])):
         for key, value in pairs:
             if key in env and env[key] != value:
                 notes.append("[%s] %s=%s not used: the environment has %s=%s" % (name, key, value, key, env[key]))

@@ -119,9 +119,14 @@ from a terminal, and `settings.env` and `options.env` hold the switches as on th
 
 ```sh
 linux/install/container-build.sh              # build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage (3 MB)
-./RS_Re-ARMed-1.21.0-x86_64.AppImage          # the game, after the setup when there has been none
-./RS_Re-ARMed-1.21.0-x86_64.AppImage status   # and setup, refresh, run -- ARGS, as above
+./RS_Re-ARMed-1.21.0-x86_64.AppImage          # the installer's window, or the setup when there is no desktop
+./RS_Re-ARMed-1.21.0-x86_64.AppImage run      # the game
+./RS_Re-ARMed-1.21.0-x86_64.AppImage status   # and setup, refresh, installer, as above
 ```
+
+The AppImage as downloaded opens the installer's window, as the Mac's installer app does, and the applications
+menu's copy in `app/` becomes that version: a newer AppImage opened once is the one the menu starts. The menu's
+entry starts the game; its action opens the window.
 
 Started from a terminal it says what it does there; started from the desktop, the setup's progress and Steam's
 steps are in a window (zenity), and the game's output is in `logs/last-run.log`. `make -C linux appdir` makes the

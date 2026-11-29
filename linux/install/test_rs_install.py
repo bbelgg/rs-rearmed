@@ -5,6 +5,7 @@ runs on any machine: what only Linux has (clones by FICLONE, /proc) is checked f
 
     python3 linux/install/test_rs_install.py
 """
+import argparse
 import io
 import os
 import shutil
@@ -572,6 +573,27 @@ class Menu(Base):
         os.environ["APPIMAGE"] = keep  # started from the kept one: nothing to copy
         rs_install.menu_entry(self.home)
         self.assertEqual(read(keep), "the app")
+
+    def test_a_download_opened_opens_the_installer_and_becomes_the_menus(self):
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        keep = os.path.join(self.home, "app", "RS_Re-ARMed.AppImage")
+        write(keep, b"the old app")
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the new app")
+        args = argparse.Namespace(home=self.home, steam=None)
+        with mock.patch.object(rs_install, "set_up", return_value=True), \
+                mock.patch.object(rs_install, "have_window", return_value=True), \
+                mock.patch.object(rs_install, "installer", return_value=0) as window, \
+                mock.patch.object(rs_install, "run", return_value=0) as game:
+            self.assertEqual(rs_install.start(args), 0)
+            self.assertEqual((window.call_count, game.call_count), (1, 0))
+            self.assertEqual(read(keep), "the new app")  # (the menu starts this version from now on)
+            os.environ["APPIMAGE"] = keep  # the menu's copy: the game
+            rs_install.start(args)
+            self.assertEqual((window.call_count, game.call_count), (1, 1))
+            os.environ["APPIMAGE"] = os.path.join(self.tmp, "Downloads", "RS.AppImage")
+            with mock.patch.object(rs_install, "have_window", return_value=False):  # no desktop: the game
+                rs_install.start(args)
+            self.assertEqual((window.call_count, game.call_count), (1, 2))
 
     def test_an_argument_of_an_exec_line(self):
         self.assertEqual(rs_install.desktop_quote("/a b/c"), '"/a b/c"')

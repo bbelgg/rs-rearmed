@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """RS Re-ARMed on Linux: the game's files set up once, and the game started from them.
 
-    rs_install.py                    start the game, after a setup when there has been none (what the app does)
+    rs_install.py                    start the game, after a setup when there has been none (what the app does);
+                                     an AppImage opened as downloaded (not the applications menu's copy of it)
+                                     opens the installer's window, as the Mac's installer app does, and the menu's
+                                     copy becomes that version
     rs_install.py setup              find the Mac game, or have Steam download it, with the account's DLC; copy it;
                                      decrypt its code
         --game DIR                   the Mac game's folder, when it is not in Steam's downloads
@@ -892,9 +895,24 @@ def setup_in_window(argv, child=None):
     return (130 if cancelled else code), "\n".join(said[-3:])
 
 
+def opened_download(home):
+    """The AppImage this is, when it is not the copy the applications menu starts (app/): a download opened, a
+    newer one perhaps. None otherwise."""
+    appimage = os.environ.get("APPIMAGE")
+    if not appimage or not os.path.isfile(appimage):
+        return None
+    keep = os.path.join(home, "app", "RS_Re-ARMed.AppImage")
+    return None if os.path.exists(keep) and os.path.samefile(appimage, keep) else appimage
+
+
 def start(args):
-    """What the app does: the game, after a setup when there has been none."""
+    """What the app does: the game, after a setup when there has been none. An AppImage opened as downloaded, with
+    the game set up, opens the installer's window (Play, Refresh Game Files, Settings and switches), and makes the
+    applications menu's copy this version."""
     home = home_folder(args.home)
+    if set_up(home) and opened_download(home) and have_window():
+        menu_entry(home)
+        return installer(args)
     if not set_up(home):
         argv = (["--home", home] if args.home else []) + (["--steam", args.steam] if args.steam else [])
         if not on_terminal() and have_window():

@@ -160,6 +160,12 @@ AUDIO_MODULES += $(OUT)/libRSAudioPipeWire.so
 $(OUT)/libRSAudioPipeWire.so: src/audio_pipewire.c src/rsl_audio.h darwin/dw.h
 	$(AUDIO_MODULE) $(shell pkg-config --cflags libpipewire-0.3) -o $@ $< $(PW_LIBS)
 endif
+PULSE_LIBS := $(shell pkg-config --libs libpulse 2>/dev/null)
+ifneq ($(PULSE_LIBS),)
+AUDIO_MODULES += $(OUT)/libRSAudioPulse.so
+$(OUT)/libRSAudioPulse.so: src/audio_pulse.c src/rsl_audio.h darwin/dw.h
+	$(AUDIO_MODULE) $(shell pkg-config --cflags libpulse) -o $@ $< $(PULSE_LIBS)
+endif
 endif
 $(OUT)/shell/shell.o: src/shell.c src/rsl.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell

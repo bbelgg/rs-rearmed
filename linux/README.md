@@ -6,8 +6,8 @@ virtual machine and gets the same translated code as on macOS; and an x86-64 des
 run as it is.
 
 **On x86-64 the game plays**: the Mac game's own code, as it is, in a window, with its sound and the guitar's
-input through PipeWire and its videos (on Bazzite, 2026-11-28: a player calibrated a Real Tone Cable and played a
-song), and the Mac app's built-in fixes module whole (no intro screens, the batched DLC mounting, the frame-rate
+input through PipeWire and its videos (first played 2026-11-28: a Real Tone Cable calibrated and a song played),
+and the Mac app's built-in fixes module whole (no intro screens, the batched DLC mounting, the frame-rate
 fixes). The game's files come from the player's own Steam: `install/rs_install.py` has Steam download the Mac
 game and the account's DLC, makes RS Re-ARMed's copy and starts the game ([below](#set-up-and-play-x86-64)).
 An audio interface's channels are listed as inputs of their own, as on the Mac. Mods load (a `.so` in the home
@@ -30,6 +30,26 @@ The work is on the branches `port/linux-arm64` and, on top of it, `port/linux-x8
 | `install` | the installer's window (`rs_gui.py`) and its settings (`rs_settings.py`); the setup and the start: `rs_install.py`, over the Mac's install tools (`tools/play-native/gamefiles.py`, `tools/steamless/decrypt.py`); and the packaged build's launcher, desktop entry, icon and AppImage step |
 | `compat` | the few macOS functions and header names the project's shared code uses, for Linux, so that `shims/` builds from its own sources |
 | `gl` | `libRSSystemGL.so`: Mesa as the renderer's OpenGL backend expects Apple's OpenGL (CGL over EGL, Apple's identity) |
+
+## Try it (x86-64)
+
+You need an x86-64 Linux PC with a desktop; Steam, signed in with an account that owns Rocksmith 2014 Edition -
+Remastered (a Steam purchase includes the Mac edition this runs); Python 3 with GTK, which most desktops have; and,
+for the build, git and podman or docker. The script below gets the source of this branch and builds the AppImage
+in a container, so nothing else needs installing:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/bbelgg/rs-rearmed/port/linux-x86_64/linux/install/build-from-git.sh
+sh build-from-git.sh            # the source in ./rs-rearmed; run it again later to update and rebuild
+```
+
+It ends by naming the AppImage. Open it: the installer's window sets the game up from your Steam copy (Steam
+downloads the Mac edition and your DLC; about 7 GB), then Play starts it. Nothing of the game is in the source or
+the AppImage.
+
+When reporting how it went, the useful details are your distribution, graphics card and sound system (PipeWire,
+PulseAudio or JACK), your guitar input (the Real Tone Cable or an audio interface), and the two logs in
+`~/.local/share/rs-rearmed/logs/`: `installer.log` from the setup and `last-run.log` from the game.
 
 ## In short
 
@@ -87,8 +107,8 @@ the decrypted image ([PLAN.md](PLAN.md#x0-the-first-run-with-nothing-built) says
 
 What it needs: Steam for Linux, signed in with an account that owns Rocksmith 2014 Edition - Remastered (a Steam
 purchase has the Windows and the Mac edition both); Python 3; a sound system (PipeWire, JACK, PulseAudio, or none:
-ALSA); an OpenGL driver (Mesa). The build is below; on Bazzite it happens in a distrobox, and the game then runs on
-the host.
+ALSA); an OpenGL driver (Mesa). The build is below; on an image-based system such as Bazzite or SteamOS it
+happens in a container (`install/container-build.sh`) or a distrobox, and the game then runs on the host.
 
 **Sound** goes through the first that is running of PipeWire, JACK and PulseAudio, else straight to the sound cards
 through ALSA (`RS_AUDIO_BACKEND=pipewire|jack|pulse|alsa`, the installer's Sound system, chooses one). Each server's
@@ -96,15 +116,19 @@ part is a library of its own beside the program (`libRSAudioPipeWire.so`, `libRS
 `libRSAudioPulse.so`), used where that server's library is installed, so the game starts on any of them; the log
 says which it used.
 
-| Sound system | Delay, guitar to sound (the test's made-up devices, 64 frames) | Notes |
+| Sound system | Delay, guitar to sound, on one test PC (`latency_test.py`) | Notes |
 |---|---|---|
-| PipeWire | 15.6 ms; 20 to 22.7 ms through an interface and a cable, on its Pro Audio profile | recommended |
+| PipeWire | 15.6 ms through the game alone; 20 to 22.7 ms through an interface and a cable, on its Pro Audio profile | recommended |
 | JACK | the server's own period | the cards JACK does not have (the Real Tone Cable, mostly) are read through ALSA beside it; the server must run at 48,000 Hz |
 | PulseAudio | 31.6 ms (PipeWire's PulseAudio service) | works; its buffers hold more |
 | ALSA | as exclusive mode: 22 to 25 ms through an interface | no server: other programs have no sound on the game's cards while it runs |
 
 Exclusive mode (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini) opens the game's cards through
 ALSA on any of them, taken from the server for as long as the game runs.
+
+Systems differ. On a Steam Deck, the same interface measured 37.5 ms as SteamOS ships, whose PipeWire works in
+blocks of at least 256 frames and offers no Pro Audio profile for it, and 24.5 ms in exclusive mode at 64 frames
+(`RS_AUDIO_EXCLUSIVE=1`, `RS_AUDIO_FRAMES=64`).
 
 ```sh
 python3 linux/install/rs_install.py setup     # once: the game from Steam, its DLC, RS Re-ARMed's copy, its code
@@ -198,7 +222,7 @@ build/linux/rs-rearmed --boot GAME         # and the game's start, with GAME the
 build/linux/rs-rearmed --boot GAME --frames 3 --survey   # what its first frames ask for that nothing answers yet
 make -C linux check                        # the Darwin layer's own test, the Steam library's, and --init-only
 
-# with SDL 3's, EGL's and OpenGL's headers (on Bazzite: in a distrobox), the renderer and the shell as well:
+# with SDL 3's, EGL's and OpenGL's headers (on an image-based system: in a distrobox), the renderer and the shell as well:
 make -C linux all gl                       # libRSSystemGL.so, libRSOpenGL.so, libCg.so; rs-rearmed with the shell
 make -C linux check-gl                     # the renderer's offscreen test and the Cg library's render test
 make -C linux bink                         # libBink2.so, for the videos: downloads and builds FFmpeg (curl, patch, xz)

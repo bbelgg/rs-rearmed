@@ -27,6 +27,7 @@
 // the interface's Pro Audio profile (20 to 22.7); at 128 frames 28 to 29.7, two whole periods in the card's buffer
 // where PipeWire keeps about one, so 64 frames go with it (RS_AUDIO_FRAMES=64). Periods of half the game's buffer
 // ran dry all along; the input read on the output's thread (as JACK does) varied from click to click.
+#define _GNU_SOURCE  // (strcasestr)
 #include <alsa/asoundlib.h>
 #include <dlfcn.h>
 #include <errno.h>

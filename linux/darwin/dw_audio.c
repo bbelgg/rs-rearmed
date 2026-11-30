@@ -164,10 +164,16 @@ static int rank_of(const dw_audio_input *in) {
   return in->outputs ? RS_AUDIO_RANK_INTERFACE : RS_AUDIO_RANK_OTHER;
 }
 
+// One listing at a time: the game asks for its devices while the watch below lists them after a change, and a
+// backend's listing is not made for two at once (PipeWire's keeps its state in one place: a second listing over it
+// crashed in PipeWire). The captures of devices gone stop after it, outside it.
+static pthread_mutex_t g_refresh_lock = PTHREAD_MUTEX_INITIALIZER;
+
 static void refresh_inputs(void) {
   if (!g_backend || !g_backend->inputs) return;
   enum { MAX_DEVICES = 16 };
   dw_audio_input list[MAX_DEVICES];
+  pthread_mutex_lock(&g_refresh_lock);
   int n = g_backend->inputs(list, MAX_DEVICES);
   if (n > MAX_DEVICES) n = MAX_DEVICES;
   // The entries: (device, channel or -1), in the order the game is to list them.
@@ -228,6 +234,7 @@ static void refresh_inputs(void) {
   for (int i = 0; i < g_ninputs; i++)
     if (!g_inputs[i].present && g_inputs[i].capture) gone[ngone++] = g_inputs[i].capture, g_inputs[i].capture = NULL;
   pthread_mutex_unlock(&g_inputs_lock);
+  pthread_mutex_unlock(&g_refresh_lock);
   for (int i = 0; i < ngone; i++) g_backend->capture_stop(gone[i]);
 }
 

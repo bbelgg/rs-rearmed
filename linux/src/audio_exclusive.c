@@ -306,6 +306,19 @@ static int inputs(dw_audio_input *list, int max) {
   return n;
 }
 
+// An output's delay: PERIODS kept queued in its buffer. It starts with them written, and its thread wakes when no
+// more than one fewer is left (play()). 1 set, 0 when the buffer has no room for them.
+static int keep_queued(snd_pcm_t *pcm, unsigned periods) {
+  snd_pcm_uframes_t buffer = 0, period = 0;
+  if (snd_pcm_get_params(pcm, &buffer, &period) < 0 || !period || buffer < periods * period) return 0;
+  snd_pcm_sw_params_t *sw;
+  snd_pcm_sw_params_alloca(&sw);
+  snd_pcm_sw_params_current(pcm, sw);
+  snd_pcm_sw_params_set_start_threshold(pcm, sw, periods * period);
+  snd_pcm_sw_params_set_avail_min(pcm, sw, buffer - (periods - 1) * period);
+  return snd_pcm_sw_params(pcm, sw) == 0;
+}
+
 // --- a card opened through ALSA ---
 // The card's PCM for STREAM, float samples of CHANNELS at RATE, periods of FRAMES, two of them: NULL when it cannot
 // be had (still held by another program a second after it was asked for)
@@ -365,11 +378,14 @@ static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels
 // A run of xruns told now and then, not on each (the thread is a real-time one), with when: seconds since the sound
 // started, to put beside what the player heard
 static struct timespec g_began;
-static void xrun(const char *what, int card, atomic_ulong *count) {
-  unsigned long n = atomic_fetch_add(count, 1) + 1;
+static double seconds_in(void) {
   struct timespec now;
   clock_gettime(CLOCK_MONOTONIC, &now);
-  double at = (double)(now.tv_sec - g_began.tv_sec) + (double)(now.tv_nsec - g_began.tv_nsec) / 1e9;
+  return (double)(now.tv_sec - g_began.tv_sec) + (double)(now.tv_nsec - g_began.tv_nsec) / 1e9;
+}
+static void xrun(const char *what, int card, atomic_ulong *count) {
+  unsigned long n = atomic_fetch_add(count, 1) + 1;
+  double at = seconds_in();
   if (n <= 5 || n % 100 == 0)
     fprintf(stderr, "[audio] %s: card %d's %s ran %s (%lu so far), %.1f s into the sound\n", g_what, card, what,
             strcmp(what, "output") ? "over" : "dry", n, at);
@@ -458,6 +474,7 @@ static struct {
   void *ctx;
   uint32_t frames;
   int on_pw;  // the output went to PipeWire after all
+  int more;   // three periods queued, not two, since a dropout (play())
 } g_out;
 
 // The calling thread real-time, as a sound server's are (the scheduler, the portal or RTKit: audio_common.c)
@@ -489,6 +506,14 @@ static void *play(void *arg) {
       if (w == -EPIPE || w == -ESTRPIPE) {
         xrun("output", g_out.card, &g_out.xruns);
         snd_pcm_recover(g_out.pcm, (int)w, 1);
+        // One dropout and the output keeps a period more queued for the rest of the run: a period's delay, paid only
+        // where the game's sound was once late (on a Steam Deck at 128 frames, once in a song or two). Not for one in
+        // the first seconds, while the game starts and every start can have one.
+        if (!g_out.more && seconds_in() > 5.0 && keep_queued(g_out.pcm, 3)) {
+          g_out.more = 1;
+          fprintf(stderr, "[audio] %s: card %d's output keeps three periods queued from here (%.1f ms more delay)\n",
+                  g_what, g_out.card, 1000.0 * n / 48000.0);
+        }
       } else if (w < 0 && snd_pcm_recover(g_out.pcm, (int)w, 1) < 0) {
         fprintf(stderr, "[audio] %s: the output stopped: %s\n", g_what, snd_strerror((int)w));
         break;
@@ -546,7 +571,7 @@ static int output_card(void) {
 
 static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx) {
   if (frames < 16 || frames > 4096) return -1;
-  g_out.render = render, g_out.ctx = ctx, g_out.frames = frames, g_out.on_pw = 0;
+  g_out.render = render, g_out.ctx = ctx, g_out.frames = frames, g_out.on_pw = 0, g_out.more = 0;
   clock_gettime(CLOCK_MONOTONIC, &g_began);
   if (!g_test.file) test_init((unsigned)rate);
   g_out.card = output_card();

@@ -143,11 +143,24 @@ static int answer(DBusConnection *bus, DBusMessage *message, void *data) {
   return HANDLED;
 }
 
+// One thread at a time on the connection: libdbus's blocking calls (a name asked for or given back, from the game's
+// threads) and a read in another thread can wait on each other for good, and did: the game's end stopped in
+// dbus_bus_release_name while this thread sat in its read. So this thread only looks in now and then, without
+// waiting, under the lock the calls take; a request to let a card go waits at most a tick for its answer.
+static pthread_mutex_t g_bus_lock = PTHREAD_MUTEX_INITIALIZER;
+#define ANSWER_TICK_NS 20000000  // 20 ms
+
 static void *answering(void *arg) {
   DBusConnection *bus = arg;
-  while (dbus.dispatch(bus, 500)) {
+  for (;;) {
+    pthread_mutex_lock(&g_bus_lock);
+    int connected = 1;
+    for (int i = 0; i < 8 && connected; i++) connected = dbus.dispatch(bus, 0);  // (a message each, none waited for)
+    pthread_mutex_unlock(&g_bus_lock);
+    if (!connected) return NULL;
+    struct timespec tick = {0, ANSWER_TICK_NS};
+    nanosleep(&tick, NULL);
   }
-  return NULL;
 }
 
 static DBusConnection *g_bus;  // the program's own connection, for as long as it runs; NULL: none to be had
@@ -197,11 +210,12 @@ static int reserve(int card) {
   // it does for any program that takes it, and makes it again when the name comes free. (Asked to let it go
   // instead, it keeps the card's node names, and makes the card again under new ones: "analog-stereo.2".)
   uint64_t error[8];
+  pthread_mutex_lock(&g_bus_lock);  // (the connection is this thread's until the card is had or refused)
   dbus.error_init(error);
   int r = dbus.request_name(bus, name, NAME_DO_NOT_QUEUE | NAME_REPLACE_EXISTING, error);
   dbus.error_free(error);
-  int held = r == REPLY_PRIMARY_OWNER || r == REPLY_ALREADY_OWNER;
-  if (r == REPLY_EXISTS) {  // a holder that does not allow it: asked to let it go, then taken
+  int held = r == REPLY_PRIMARY_OWNER || r == REPLY_ALREADY_OWNER, asked = r == REPLY_EXISTS;
+  if (asked) {  // a holder that does not allow it: asked to let it go, then taken
     DBusMessage *call = dbus.new_call(name, path, "org.freedesktop.ReserveDevice1", "RequestRelease");
     int32_t priority = PRIORITY;
     int released = 0;
@@ -224,12 +238,14 @@ static int reserve(int card) {
       dbus.error_free(error);
       held = r == REPLY_PRIMARY_OWNER || r == REPLY_ALREADY_OWNER;
     }
+  }
+  pthread_mutex_unlock(&g_bus_lock);
+  if (asked)
     fprintf(stderr, "[audio] %s: card %d %s\n", g_what, card,
             held ? "let go by the desktop's sound server" : "not let go by the program that holds it");
-  }
   if (held) {
     g_reserved[slot].card = card, g_reserved[slot].users = 1;
-    if (r != REPLY_EXISTS) fprintf(stderr, "[audio] %s: card %d reserved for the game\n", g_what, card);
+    if (!asked) fprintf(stderr, "[audio] %s: card %d reserved for the game\n", g_what, card);
   }
   pthread_mutex_unlock(&g_reserve_lock);
   return held;
@@ -243,9 +259,11 @@ static void unreserve(int card) {
       char name[64];
       snprintf(name, sizeof name, "org.freedesktop.ReserveDevice1.Audio%d", card);
       uint64_t error[8];
+      pthread_mutex_lock(&g_bus_lock);
       dbus.error_init(error);
       dbus.release_name(g_bus, name, error);
       dbus.error_free(error);
+      pthread_mutex_unlock(&g_bus_lock);
     }
   pthread_mutex_unlock(&g_reserve_lock);
 }

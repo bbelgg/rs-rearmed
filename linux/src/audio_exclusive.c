@@ -14,8 +14,9 @@
 // buffer of its own).
 //
 // The output is a thread of real-time priority that asks the game for a period at a time and writes it, two
-// periods to the card's buffer: the game's frames (128, or RS_AUDIO_FRAMES's 64). An input has eight periods' room,
-// which costs no delay: each is handed on as it comes. Its card: RS_AUDIO_EXCLUSIVE_OUTPUT
+// periods kept queued in the card's buffer: the game's frames (128, or RS_AUDIO_FRAMES's 64). Each has eight
+// periods' room, which costs no delay: an input's period is handed on as it comes, and the output's room is for the
+// input of an interface that ties the two together (open_card). Its card: RS_AUDIO_EXCLUSIVE_OUTPUT
 // (a card's number, or a part of its name), else an audio interface the game has as an input (a card that plays as
 // well as records), else the first card that plays and is not a display's (HDMI, DisplayPort). An input is read the
 // same way, from its card, by one thread for the card whatever the number of the game's entries of it (an
@@ -327,9 +328,11 @@ static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels
   }
   snd_pcm_hw_params_t *hw;
   snd_pcm_hw_params_alloca(&hw);
-  // the output's buffer is its delay: two periods; an input's is only room for a late read, each period handed on
-  // as it comes: eight
-  snd_pcm_uframes_t period = frames, buffer = frames * (stream == SND_PCM_STREAM_PLAYBACK ? 2 : 8);
+  // Room for eight periods either way. An input's is only room for a late read, each period handed on as it comes.
+  // The output keeps two periods in it, its delay (play() waits for the second to be begun before it writes the
+  // next): the rest is there because an interface whose input is clocked by its output's (implicit feedback, as a
+  // USB mixer's) gives the input the output's buffer, and two periods of input overran whenever a read was late.
+  snd_pcm_uframes_t period = frames, buffer = frames * 8;
   unsigned r = rate;
   int dir = 0;
   if ((err = snd_pcm_hw_params_any(pcm, hw)) < 0 ||
@@ -347,20 +350,29 @@ static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels
   snd_pcm_sw_params_t *sw;
   snd_pcm_sw_params_alloca(&sw);
   snd_pcm_sw_params_current(pcm, sw);
-  snd_pcm_sw_params_set_start_threshold(pcm, sw, stream == SND_PCM_STREAM_PLAYBACK ? buffer : 1);
-  snd_pcm_sw_params_set_avail_min(pcm, sw, period);
+  int playback = stream == SND_PCM_STREAM_PLAYBACK;
+  snd_pcm_uframes_t queued = buffer < 2 * period ? buffer : 2 * period;  // the output's delay: what it keeps queued
+  // (the output starts with its two periods written, and its thread wakes when no more than one is left)
+  snd_pcm_sw_params_set_start_threshold(pcm, sw, playback ? queued : 1);
+  snd_pcm_sw_params_set_avail_min(pcm, sw, playback ? buffer - queued + period : period);
   snd_pcm_sw_params(pcm, sw);
   fprintf(stderr, "[audio] %s: card %d's %s opened, %u channels at %u Hz, periods of %lu frames (%.1f ms), "
-          "a buffer of %lu\n", g_what, card, stream == SND_PCM_STREAM_PLAYBACK ? "output" : "input", channels, r,
-          (unsigned long)period, 1000.0 * period / r, (unsigned long)buffer);
+          "a buffer of %lu%s\n", g_what, card, playback ? "output" : "input", channels, r,
+          (unsigned long)period, 1000.0 * period / r, (unsigned long)buffer, playback ? ", two periods queued" : "");
   return pcm;
 }
 
-// A run of xruns told now and then, not on each (the thread is a real-time one)
+// A run of xruns told now and then, not on each (the thread is a real-time one), with when: seconds since the sound
+// started, to put beside what the player heard
+static struct timespec g_began;
 static void xrun(const char *what, int card, atomic_ulong *count) {
   unsigned long n = atomic_fetch_add(count, 1) + 1;
-  if (n <= 5 || n % 100 == 0) fprintf(stderr, "[audio] %s: card %d's %s ran %s (%lu so far)\n", g_what, card, what,
-                                      strcmp(what, "output") ? "over" : "dry", n);
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  double at = (double)(now.tv_sec - g_began.tv_sec) + (double)(now.tv_nsec - g_began.tv_nsec) / 1e9;
+  if (n <= 5 || n % 100 == 0)
+    fprintf(stderr, "[audio] %s: card %d's %s ran %s (%lu so far), %.1f s into the sound\n", g_what, card, what,
+            strcmp(what, "output") ? "over" : "dry", n, at);
 }
 
 // --- a measure of the delay in exclusive mode (linux/latency_test.py --exclusive) ---
@@ -467,7 +479,13 @@ static void *play(void *arg) {
         for (uint32_t i = 0; i < n; i++) left[i] = test_click(g_test.played + i, 48000);
       g_test.played += n;
       for (uint32_t i = 0; i < n; i++) both[2 * i] = left[i], both[2 * i + 1] = right[i];
-      snd_pcm_sframes_t w = snd_pcm_writei(g_out.pcm, both, n);
+      // No more than one period left queued before the next is written, as with a buffer of two (its room is the
+      // input's, open_card); the wait gives up now and then so that a stop is seen
+      int ready;
+      do ready = snd_pcm_wait(g_out.pcm, 200);
+      while (ready == 0 && atomic_load(&g_out.run));
+      if (ready == 0) break;
+      snd_pcm_sframes_t w = ready < 0 ? ready : snd_pcm_writei(g_out.pcm, both, n);
       if (w == -EPIPE || w == -ESTRPIPE) {
         xrun("output", g_out.card, &g_out.xruns);
         snd_pcm_recover(g_out.pcm, (int)w, 1);
@@ -529,6 +547,7 @@ static int output_card(void) {
 static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx) {
   if (frames < 16 || frames > 4096) return -1;
   g_out.render = render, g_out.ctx = ctx, g_out.frames = frames, g_out.on_pw = 0;
+  clock_gettime(CLOCK_MONOTONIC, &g_began);
   if (!g_test.file) test_init((unsigned)rate);
   g_out.card = output_card();
   if (g_out.card >= 0 && reserve(g_out.card)) {

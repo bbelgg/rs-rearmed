@@ -244,6 +244,15 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     fprintf(stderr, "[rs-rearmed] no window with an OpenGL compatibility context: %s\n", SDL_GetError());
     return 1;
   }
+  // Which graphics card and driver draw the game, and through which window system: the driver's own words (the game
+  // itself is told Apple's: linux/gl/system_gl.c), for a report from a machine with several cards or an odd setup
+  const unsigned char *(*gl_string)(unsigned) = (const unsigned char *(*)(unsigned))SDL_GL_GetProcAddress("glGetString");
+  if (gl_string) {
+    const unsigned char *vendor = gl_string(0x1F00), *renderer = gl_string(0x1F01), *version = gl_string(0x1F02);
+    fprintf(stderr, "[rs-rearmed] graphics: %s, by %s (OpenGL %s); the window through %s\n",
+            renderer ? (const char *)renderer : "?", vendor ? (const char *)vendor : "?", version ? (const char *)version : "?",
+            SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?");
+  }
   SDL_SetWindowMinimumSize(window, 800, 600);
   // (the size the game is told is the surface's pixels: the window's points times its pixel density)
   SDL_GetWindowSizeInPixels(window, &w, &h);

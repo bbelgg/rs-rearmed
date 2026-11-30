@@ -76,6 +76,11 @@ class Lists(unittest.TestCase):
                 self.assertNotIn(word, rs_settings.detail(o), o.key)
                 self.assertNotIn(word, rs_settings.title(o), o.key)
 
+    def test_no_detail_shown_is_about_one_machine(self):  # (what one test machine measured is for the notes)
+        for o in rs_settings.shown():
+            for word in ("Ryzen", "Radeon", "GeForce", "Intel", "Bazzite", "Steam Deck", "Blender"):
+                self.assertNotIn(word, rs_settings.detail(o), o.key)
+
     def test_the_values_an_option_takes(self):
         v, o = rs_settings.valid, rs_settings.OPTION
         self.assertTrue(v(o["RS_AUDIO_FRAMES"], "128") and v(o["RS_AUDIO_FRAMES"], "0") and v(o["RS_AUDIO_FRAMES"], ""))

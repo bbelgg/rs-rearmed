@@ -187,19 +187,20 @@ LINUX_CHOICES = {
 # Linux's own options, which the Mac has not got, shown with the Mac's in their groups (after them).
 LINUX_ONLY = (
     Option("RS_AUDIO_BACKEND", "Sound system",
-           "Which of the system's sound servers the game uses. Automatic: the first that is running of PipeWire, JACK "
-           "and PulseAudio, else the sound cards directly (ALSA). PipeWire gives the least delay and is recommended; "
-           "PulseAudio works, with more delay; with ALSA directly, other programs have no sound on the game's cards "
-           "while it runs.",
+           "Which sound system the game uses. Automatic picks the first one that is running: PipeWire, then JACK, "
+           "then PulseAudio, and otherwise the sound cards directly (ALSA). PipeWire gives the least delay and is "
+           "recommended. PulseAudio works, with more delay. With ALSA directly, other programs have no sound on the "
+           "game's sound cards while it runs.",
            choice(("Automatic", ""), ("PipeWire", "pipewire"), ("JACK", "jack"), ("PulseAudio", "pulse"),
                   ("ALSA directly", "alsa")), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE", "Exclusive mode",
-           "The game has its sound cards to itself, through ALSA without the sound server, as the Windows game's "
-           "exclusive mode has. Other programs have no sound on those cards while it runs. Off: through the sound "
-           "server.", toggle(False), AUDIO, False, "yes"),
+           "The game takes its sound cards for itself, through ALSA instead of the sound system, like the Windows "
+           "game's exclusive mode. This can lower the delay. Other programs have no sound on those cards while the "
+           "game runs. Off: through the sound system.", toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "ALSA output",
-           "The card the game plays on through ALSA (exclusive mode, or ALSA as the sound system): its number or a "
-           "part of its name. Empty: the audio interface the guitar is on, else the computer's own.",
+           "The sound card the game plays through when it uses ALSA (in exclusive mode, or with ALSA as the sound "
+           "system): its number or part of its name. Empty: the audio interface the guitar is plugged into, "
+           "otherwise the computer's own sound card.",
            text(None, "card"), AUDIO, True, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
@@ -211,28 +212,39 @@ LINUX_TITLE = {
 }
 # Where a detail's words are the Mac's: the same switch in Linux's.
 LINUX_DETAIL = {
-    "RS_METAL_RETINA": "On a desktop scaled above 100% (a high-resolution screen at 150% or 200%): every pixel of the "
-                       "screen, up to 4x the GPU work. Off: the desktop enlarges the picture. The same at 100%.",
-    "RS_METAL_SCALE": "Below 100%: less GPU work for a softer picture, menus and text too, scaled up to the window. "
-                      "Above: more pixels for a cleaner picture, scaled down to the window, for much more GPU work "
-                      "(at 1080p, 150% doubled a Ryzen 5 PRO 4650GE's Radeon's load; 200% kept it fully busy).",
-    "RS_METAL_UPSCALE": "With a render scale below 100%: a bicubic scale. Off: a plain bilinear one, softer.",
-    "RS_METAL_DRAWABLES": "On: each frame is finished before the next is begun, so none waits in a queue: the picture "
-                          "is a little newer, with a little less room for a slow frame. With vertical sync.",
-    "RS_METAL_MSAA": "Smoother edges on the game's 3D picture. Costly on a GPU built into the processor: 4x halved "
-                     "the frame rate of a 1080p menu on one.",
-    "RS_METAL_HUD": "MangoHud over the game, where it is installed: frame rate, frame times, the processor's and the "
-                    "GPU's load.",
-    "RS_REARMED": "Off: the game's own title logo.",
-    "RS_AUDIO_FRAMES": "Frames per callback asked of PipeWire, which may give another size. Default 256.",
-    "RS_WINDOW_ANY_SHAPE": "Off: a window keeps 16:9, as the original game's.",
-    "RS_AUDIO_RT": "The game's audio engine thread runs real-time, as PipeWire's own threads do. Off: as the original.",
-    "RS_AUDIO_INPUT_LEAN": "No spare buffer of guitar input: 2.7 ms less delay. Best with the interface's Pro Audio "
-                           "profile, where its input and output share one clock. Off: one spare.",
-    "RS_AUDIO_INPUT_FILE": "Another per-device Channel and GainDb file. Empty: guitar-input.ini in RS Re-ARMed's folder.",
-    "RS_GL_MTENGINE": "Off by default. On: Mesa's multithreaded OpenGL, the drawing calls on a thread of the driver's.",
-    "RS_FULLSCREEN": "Whatever the game's Windowed Mode setting, or forced at each start. F11 or Alt+Enter changes it "
-                     "while the game runs.",
+    "RS_METAL_RETINA": "On a desktop scaled above 100% (for example a high-resolution screen at 150% or 200%), the "
+                       "game draws every pixel of the screen, which can take up to four times the graphics work. Off: "
+                       "the desktop enlarges the picture. At 100% this makes no difference.",
+    "RS_METAL_SCALE": "Below 100%, the game draws fewer pixels and scales the picture up to the window: less graphics "
+                      "work, and a softer picture, menus and text included. Above 100%, it draws more pixels and "
+                      "scales them down: a cleaner picture for much more graphics work, about twice as much at 150% "
+                      "and four times as much at 200%.",
+    "RS_METAL_UPSCALE": "Used when the render scale is below 100%. On: a sharper (bicubic) scale. Off: a plain "
+                        "bilinear scale, which is softer.",
+    "RS_METAL_DRAWABLES": "On: each frame is finished before the next one starts, so no frame waits in a queue. The "
+                          "picture is slightly more up to date, with a little less room for a slow frame. Works with "
+                          "vertical sync.",
+    "RS_METAL_MSAA": "Smooths the edges of the game's 3D scene. Higher settings take more graphics work, which "
+                     "matters most with graphics built into the processor: lower it if the frame rate drops.",
+    "RS_METAL_HUD": "Shows MangoHud over the game, if it is installed: frame rate, frame times, and the processor's "
+                    "and graphics' load.",
+    "RS_REARMED": "Off: the game's original title logo.",
+    "RS_AUDIO_FRAMES": "The size of each block of sound the game hands to the sound system, in frames (48,000 make a "
+                       "second). Smaller means less delay, with more risk of crackles. Default: 256, or 128 when the "
+                       "game's LatencyBuffer is 1, its usual setting. The sound system may use a larger size than asked.",
+    "RS_WINDOW_ANY_SHAPE": "Off: the window keeps the original game's 16:9 shape.",
+    "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
+                   "other programs are less likely to interrupt it. Off: normal priority, as in the original game.",
+    "RS_AUDIO_INPUT_LEAN": "Keeps no spare buffer of guitar input, for less delay: one buffer, 2.7 ms at 128 frames. "
+                           "It works best where the guitar input and the sound output share one clock, as on an "
+                           "audio interface in PipeWire's Pro Audio profile or in exclusive mode. Off: one spare "
+                           "buffer.",
+    "RS_AUDIO_INPUT_FILE": "A different file of per-device Channel and GainDb settings. Empty: guitar-input.ini in "
+                           "RS Re-ARMed's folder.",
+    "RS_GL_MTENGINE": "On: Mesa's multithreaded OpenGL, which runs the game's drawing calls on a separate thread of "
+                      "the driver's. Off by default.",
+    "RS_FULLSCREEN": "Follows the game's Windowed Mode setting, or forces a window or full screen at every start. "
+                     "F11 or Alt+Enter switches while the game runs.",
 }
 GROUPS = (AUDIO, PICTURE, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)

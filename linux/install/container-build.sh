@@ -14,8 +14,12 @@ engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman ||
 image=rs-rearmed-linux-build
 out=build/linux-release
 "$engine" build -t "$image" -f "$root/linux/install/Containerfile" "$root/linux/install"
+# Docker's containers run as the real root, so the build runs as the caller there, and the files it makes are the
+# caller's; podman's root is the caller already (rootless).
+as_caller=
+case "$(basename "$engine")" in docker*) as_caller="--user $(id -u):$(id -g) -e HOME=/tmp" ;; esac
 # (label=disable: a system with SELinux lets the container read the tree without relabelling it)
-"$engine" run --rm --security-opt label=disable -v "$root":/src -w /src/linux "$image" \
+"$engine" run --rm --security-opt label=disable $as_caller -v "$root":/src -w /src/linux "$image" \
     make OUT=../$out all gl bink check appimage
 "$engine" run --rm --security-opt label=disable -v "$root":/src -w /src "$image" sh -c '
     need=$(for f in '"$out"'/AppDir/usr/lib/rs-rearmed/*; do objdump -T "$f" 2>/dev/null; done | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -1)

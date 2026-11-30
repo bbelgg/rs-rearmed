@@ -39,7 +39,9 @@ echo "$sha256  $tarball" | sha256sum -c - >/dev/null
 src="$prefix/src/ffmpeg-$version"
 rm -rf "$src" "$prefix/lib" "$prefix/include"
 mkdir -p "$src"
-tar -xf "$tarball" -C "$src" --strip-components=1
+# (--no-same-owner: as root in a build container, tar would keep the archive's own owners, which outside a rootless
+# container are users the builder isn't, and the files could not be deleted)
+tar -xf "$tarball" -C "$src" --strip-components=1 --no-same-owner
 patch -d "$src" -p1 --quiet < "$patch"
 (cd "$src" && ./configure \
   --prefix="$prefix" --cc="${CC:-cc}" --extra-cflags=-fPIC \

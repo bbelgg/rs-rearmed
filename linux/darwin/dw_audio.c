@@ -115,6 +115,7 @@ typedef struct {
   void *capture;    // the backend's handle while it runs
   float *heard;     // room for a buffer of what the game hears, when that is not what was captured as it is
   double sample;
+  rs_audio_input_stats stats;  // what the game heard, for the log's report (RS_AUDIO_LOG)
 } input_device;
 static input_device g_inputs[MAX_INPUTS];
 static int g_ninputs;
@@ -662,6 +663,12 @@ static void input_captured(void *ctx, const float *samples, uint32_t frames) {
   } else if (gain != 1.0f) {
     for (uint32_t i = 0; i < frames * channels; i++) heard[i] = rs_audio_input_apply(samples[i], gain, &peak, &clips);
     samples = heard;
+  }
+  // The loudest the game heard each second, and the samples clipped, as the Mac's log has them (the level's gain
+  // included: calibration's work is seen in it)
+  if (samples == heard) {
+    rs_audio_input_note(&d->stats, peak, clips, frames);
+    rs_audio_input_report(&d->stats, 48000, d->name);
   }
   struct { uint32_t count; audio_buffer buffer; } input = {1, {shown, frames * 4u * shown, (void *)(uintptr_t)samples}};
   struct { uint32_t count; audio_buffer buffer; } output = {0, {0, 0, NULL}};

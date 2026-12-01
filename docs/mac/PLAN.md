@@ -276,11 +276,11 @@ Being looked into, with no promise of if or when:
   rate and the GPU's time by pass in Learn & Play; a check of the GPU's heat before a run; the guitar input from a
   file, so that notes are hit and no interface is needed; draws and passes a frame, to see that two runs drew the same;
   and a loop of songs that watches the memory for leaks.
-- **Linux, arm64 and x86-64**: investigated, and begun on x86-64 ([linux](../../linux/README.md)). The translated game compiles
-  for both as it is, and on x86-64 the game's own code runs untranslated: a loader there runs its 3,487
-  initializers. What it calls does not exist there. This game imports 681 symbols from macOS's libraries, of which a
-  Linux build would take 421 from Linux's own or the project's shims, write about 160 and stub the rest; the shell,
-  the renderer's context and the audio devices need Linux forms ([its plan](../../linux/PLAN.md)).
+- **Linux, arm64 and x86-64**: on x86-64 this game plays, on the branch `port/linux-x86_64`
+  ([linux](../../linux/README.md)): the game's own code runs untranslated, with a Darwin layer for the 681 symbols it
+  imports from macOS's libraries, a shell on SDL 3, the renderer's OpenGL path on Mesa, sound through PipeWire,
+  PulseAudio, JACK or ALSA, the built-in fixes and mods, and an AppImage whose setup takes the game from the player's
+  Steam. arm64 is investigated only: the translated game compiles for it as it is ([its plan](../../linux/PLAN.md)).
 - **One code base for both games**: shared today are the recompiler with its two front ends, the renderer, CoreAudio,
   the offline Steam behaviour, the mod loader with its hook points and ABI, the per-game tables, the built-in fixes
   that need nothing of one game alone, the installer app, the game-file copy and Steam download, the measured runs and

@@ -321,11 +321,15 @@ static void *capture_start(const dw_audio_input *input, double rate, uint32_t fr
   if (!c) return NULL;
   c->capture = capture, c->ctx = ctx, c->frames = frames, c->channels = (uint32_t)input->channels;
   pa_sample_spec spec = {PA_SAMPLE_FLOAT32LE, (uint32_t)rate, (uint8_t)c->channels};
+  // A layout for any number of channels: PulseAudio's own goes up to eight, and a stream of more without one (an
+  // interface of twelve) is refused. The rest are aux channels; the stream takes the source's by their number anyway.
+  pa_channel_map map;
+  pa_channel_map_init_extend(&map, (unsigned)c->channels, PA_CHANNEL_MAP_DEFAULT);
   pa_threaded_mainloop_lock(g_loop);
   pa_proplist *props = pa_proplist_new();
   pa_proplist_sets(props, PA_PROP_MEDIA_ROLE, "game");
   pa_proplist_sets(props, "node.name", "rs-rearmed-input");
-  c->stream = pa_stream_new_with_proplist(g_ctx, "Rocksmith 2014 guitar input", &spec, NULL, props);
+  c->stream = pa_stream_new_with_proplist(g_ctx, "Rocksmith 2014 guitar input", &spec, &map, props);
   pa_proplist_free(props);
   int ok = 0;
   if (c->stream) {

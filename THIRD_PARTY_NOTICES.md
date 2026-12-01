@@ -10,7 +10,8 @@ included.
 | libpng | 1.5.13 (altered) | https://github.com/pnggroup/libpng, tag v1.5.13 | libpng licence | `shims/game/third_party/libpng-1.5.13` |
 | libjpeg | IJG 8d (15-Jan-2012) | https://www.ijg.org/files/jpegsrc.v8d.tar.gz | IJG licence | `shims/game/third_party/jpeg-8d` |
 | FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch` |
-| SDL 3 (the Linux package only) | the build system's (3.4.20 in the build of 2026-11-28) | https://libsdl.org | zlib licence | not in this repo: `make -C linux appdir` copies the build system's `libSDL3.so.0` into the packaged Linux build, unchanged |
+| SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
+| AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
 | rs-mac-fixes (behaviour only) | commit `2a05c31` | https://github.com/glebb/rs-mac-fixes | MIT; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `mods_shared.c` beside it, `win-x86/shims/win32_overrides.c` |
 | RSMods (behaviour only: the Direct Connect, Enumerate and Exit Game menu entries) | — | https://github.com/Lovrom8/RSMods | upstream has no licence file; no upstream code or resources are included | `tools/play-native/cache_overlay.py`, `shims/steam/src/enumerate.h` |
 | RSBypass (behaviour only) | — | https://github.com/aik002/RSBypass | upstream has no licence file; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `win-x86/shims/win32_overrides.c` |
@@ -51,6 +52,14 @@ and its source is not altered: the Linux build links the build system's SDL 3 dy
 the window, the keyboard and the mouse), and the packaged build (`make -C linux appdir`, the AppImage) carries a
 copy of that library beside the program for systems that have none. The Mac and Learn & Play builds do not use
 it.
+
+## AppImage runtime (the Linux AppImage)
+
+Copyright (c) 2004-23 probonopd. MIT licence (https://github.com/AppImage/type2-runtime/blob/main/LICENSE; that
+project lists the libraries its build includes). It is not stored in this repo and is not altered:
+`linux/install/appimage.sh` downloads a fixed release, checked against its SHA-256, and appimagetool puts it in
+front of the AppImage, the part that mounts the image and starts the program. appimagetool itself is used only to
+make the AppImage and is not part of it.
 
 ## FFmpeg 7.1.2 + Bink 2 decoder
 

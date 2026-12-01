@@ -38,6 +38,7 @@ SUITES = {
     "settings":      ("settings.env", "cmd", "{py} tools/play-native/test_settings.py"),
     "update":        ("the installer replacing itself with a newer release", "cmd", "tools/installer/test_update.sh"),
     "logo":          ("the title logo without Pillow", "cmd", "{py} tools/loadscreen/test_logo.py"),
+    "latency":       ("the cable's delay measure", "cmd", "{py} tools/latency/test_loop_test.py"),
     "decrypt":       ("the Mac image's decryption", "cmd", "{py} tools/steamless/test_decrypt.py"),
     "targets":       ("the per-game tables", "cmd",
                       "{py} tools/targets/check.py && {py} tools/targets/test_targets.py"),
@@ -103,6 +104,8 @@ RULES = {
     ".github/": NOTHING, ".claude/": NOTHING, ".gitignore": NOTHING, "requirements.txt": NOTHING,
     "tools/release/": rule(suites=["release"]),
     "tools/perf/": rule(suites=["perf"]),
+    # (the delay from a string to the game's sound, measured with a cable on either system: in neither app)
+    "tools/latency/": rule(suites=["latency"]),
     "tools/ws8/keyfifo/": NOTHING,
     # The title logo: the Mac's and Learn & Play's build.sh is run by their installs; logo.py, the same with the
     # standard library alone, is the Linux setup's (linux/install/rs_install.py).

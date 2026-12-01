@@ -931,3 +931,19 @@ Proposed; none is final before the step that tests it.
   frames: PipeWire 15.6 ms; PulseAudio (PipeWire's service) 31.6 ms, with the input queue's room for its 256-frame
   fragments (no empty reads); JACK (PipeWire's JACK library) and ALSA ran the game with sound and inputs. Not yet run
   on a PulseAudio daemon or a jackd server: the first is a player's Arch PC.
+- **2026-11-30, a Steam Deck.** SteamOS 3.9 (PipeWire 1.6.8, clock.min-quantum 256, a loopback in front of every
+  input, and no Pro Audio profile for a 12-channel USB mixer) with the mixer and a loop cable: 37.5 ms as SteamOS
+  ships, 33.9 to 36.2 without the loopback, 29.2 at a minimum quantum of 128, 26.5 at 64; exclusive mode 30.2 at 128
+  frames and 24.5 at 64. Found there: the device watch and the game listed the inputs at once and PipeWire crashed in
+  its listing (the listings take turns now); `latency_test.py` needs the copy's profile in Direct Connect
+  (`InputMode` 3, `DirectConnectDefaultInput` the device's name), as its made-up and named devices are no cable.
+- **2026-12-01, exclusive mode on the Deck and on PulseAudio.** The game's end could hang in D-Bus (a blocking
+  release of the card's name while the answering thread read the same connection): the two take turns now. The
+  mixer's input, whose buffer the kernel ties to its output's (implicit feedback), overran with two periods: the
+  output now has eight periods' room and keeps two queued (27.9 ms at 128 frames, no dropout in the test), and one
+  more after a dropout. On an Arch desktop with a PulseAudio daemon: its record stream refused twelve channels
+  without a channel map, and exclusive mode played on the computer's own card (an interface must be a USB card now).
+  A newer Steam there keeps its app info in `appcache/appinfo/appinfo_00.vdf` to `_ff.vdf` (version 0x2a), and the
+  setup found no DLC until it read them. The log has the guitar's loudest sample each second and each dropout's
+  time. Seen, not yet understood: a blank second before the main menu's room, a cabinet texture missing on the Deck
+  and the Arch desktop, and once a crash of the Deck's PipeWire daemon.

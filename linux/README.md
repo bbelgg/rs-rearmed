@@ -124,11 +124,24 @@ says which it used.
 | ALSA | as exclusive mode: 22 to 25 ms through an interface | no server: other programs have no sound on the game's cards while it runs |
 
 Exclusive mode (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini) opens the game's cards through
-ALSA on any of them, taken from the server for as long as the game runs.
+ALSA on any of them, taken from the server for as long as the game runs (PipeWire, PulseAudio and JACK all let
+them go). It plays on the audio interface the guitar is on (a USB card that records and plays), else on the
+computer's own card; `RS_AUDIO_EXCLUSIVE_OUTPUT` names another. Where the sound server offers no Pro Audio profile
+for an interface (PulseAudio has none, and SteamOS's PipeWire hides it for some), exclusive mode is the way to the
+same low delay.
 
 Systems differ. On a Steam Deck, the same interface measured 37.5 ms as SteamOS ships, whose PipeWire works in
-blocks of at least 256 frames and offers no Pro Audio profile for it, and 24.5 ms in exclusive mode at 64 frames
-(`RS_AUDIO_EXCLUSIVE=1`, `RS_AUDIO_FRAMES=64`).
+blocks of at least 256 frames; in exclusive mode 27.9 ms at 128 frames, and 24.5 ms at 64 frames, where its output
+ran dry now and then (`RS_AUDIO_EXCLUSIVE=1`, `RS_AUDIO_FRAMES=64`). After a dropout past its first seconds,
+exclusive mode keeps one more period queued for the rest of the run; the log says when.
+
+**Known issues**, being looked into:
+
+- For about a second before the main menu's room appears, the screen can be white or black. Mesa's multithreaded
+  OpenGL (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also seen without it.
+- On some machines a part of the main menu's speaker cabinets is drawn without its texture.
+- The TC-Helicon Blender records only silence on Linux until it is sent the sampling rate it already has, which
+  Linux's driver leaves out; it then works as any interface. A fix for it is not part of this branch.
 
 ```sh
 python3 linux/install/rs_install.py setup     # once: the game from Steam, its DLC, RS Re-ARMed's copy, its code

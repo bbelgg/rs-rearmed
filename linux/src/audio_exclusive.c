@@ -26,7 +26,8 @@
 // Measured with an interface (a 12-channel USB mixer, a cable from its output to an input, linux/latency_test.py
 // --exclusive): at 64 frames 22.0 to 25.3 ms from its input to its output through the game, as through PipeWire on
 // the interface's Pro Audio profile (20 to 22.7); at 128 frames 28 to 29.7, two whole periods in the card's buffer
-// where PipeWire keeps about one, so 64 frames go with it (RS_AUDIO_FRAMES=64). Periods of half the game's buffer
+// where PipeWire keeps about one, so 64 frames go with it (RS_AUDIO_FRAMES=64) where the machine keeps up: a Steam
+// Deck's output ran dry now and then at 64 (24.5 ms) and kept up at 128 (27.9). Periods of half the game's buffer
 // ran dry all along; the input read on the output's thread (as JACK does) varied from click to click.
 #define _GNU_SOURCE  // (strcasestr)
 #include <alsa/asoundlib.h>

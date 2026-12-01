@@ -17,7 +17,7 @@
 // periods kept queued in the card's buffer: the game's frames (128, or RS_AUDIO_FRAMES's 64). Each has eight
 // periods' room, which costs no delay: an input's period is handed on as it comes, and the output's room is for the
 // input of an interface that ties the two together (open_card). Its card: RS_AUDIO_EXCLUSIVE_OUTPUT
-// (a card's number, or a part of its name), else an audio interface the game has as an input (a card that plays as
+// (a card's number, or a part of its name), else an audio interface the game has as an input (a USB card that plays as
 // well as records), else the first card that plays and is not a display's (HDMI, DisplayPort). An input is read the
 // same way, from its card, by one thread for the card whatever the number of the game's entries of it (an
 // interface's channels are an entry each). In exclusive mode what cannot be had for itself goes through the server as
@@ -564,8 +564,10 @@ static int output_card(void) {
   }
   dw_audio_input list[32];
   int n = inputs(list, 32);
+  // an interface: a USB device that plays what it records (a computer's own card plays and records too, and a
+  // server may list it first: PulseAudio did, and the game's sound went there and not to the interface)
   for (int i = 0; i < n; i++)
-    if (list[i].outputs && list[i].card >= 0) return list[i].card;  // an interface: it plays what it records
+    if (list[i].outputs && list[i].usb && list[i].card >= 0) return list[i].card;
   return first_playing_card();
 }
 

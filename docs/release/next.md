@@ -5,6 +5,10 @@ change, in the words the release notes will use: the bold lead says what is now 
 like before. Say which edition when it isn't both. tools/release/bump.py moves these entries into the release
 notes and empties this file. -->
 
+- **A game file locked in Steam's folder no longer stops the install.** The copy of the game files clones each file,
+  and a clone keeps the Finder's Locked: the copy stopped at a locked file (Packaging, or Refresh Game Files) with
+  "Operation not permitted", and every Try Again after it at the part file it left. The copy's files are now never
+  locked, Steam's are left as they are, and such a leftover is removed. (Both editions: the same copy.)
 - **The branding switch names the app too.** `RS_REARMED` (Settings and switches…: RS Re-ARMed branding) shows the
   Re-ARMed title logo and app name, in the Dock, the menu, the window title and the launcher's icon; off shows
   the game's own title (`Rocksmith 2014`, `Rocksmith 2014 Learn & Play`). The logo and the window title change at

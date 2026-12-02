@@ -11,6 +11,7 @@ import io
 import json
 import os
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -573,6 +574,36 @@ class Sync(Base):
         self.assertEqual(c.stats["cloned"], 0)
         self.assertEqual(c.stats["copied"], 10)
         self.assertEqual(self.read("dlc/song_m.psarc"), b"mac song")
+
+    def locked(self, path):
+        os.chflags(path, stat.UF_IMMUTABLE)  # the Finder's Locked
+        self.addCleanup(lambda: os.path.lexists(path) and os.chflags(path, 0))  # (before the folder goes)
+
+    def test_a_locked_game_file_is_copied_unlocked(self):
+        # A clone keeps its source's flags: the copy stopped at a file locked in Steam's folder ("Operation not
+        # permitted" at its part file), and so did every run after it.
+        self.mac_game()
+        song = os.path.join(self.src, "dlc", "song_m.psarc")
+        self.locked(song)
+        c = self.copier()
+        c.run()
+        self.assertTrue(gamefiles.check(self.dest)[0])
+        self.assertEqual(self.read("dlc/song_m.psarc"), b"mac song")
+        self.assertEqual(os.lstat(os.path.join(self.dest, "dlc", "song_m.psarc")).st_flags & gamefiles.LOCKS, 0)
+        self.assertTrue(os.lstat(song).st_flags & stat.UF_IMMUTABLE)  # Steam's file is left as it is
+        if self._clones_here():
+            self.assertEqual(c.stats["cloned"], 10)
+
+    def test_a_locked_part_file_of_an_earlier_run_goes(self):
+        self.mac_game()
+        self.copier().run()
+        write(os.path.join(self.src, "dlc", "song_m.psarc"), b"mac song 2")
+        part = write(os.path.join(self.dest, "dlc", "song_m.psarc" + gamefiles.TMP_SUFFIX), b"half")
+        self.locked(part)
+        self.copier().run()
+        self.assertTrue(gamefiles.check(self.dest)[0])
+        self.assertEqual(self.read("dlc/song_m.psarc"), b"mac song 2")
+        self.assertFalse(os.path.lexists(part))
 
     def test_progress_lines(self):
         self.mac_game()

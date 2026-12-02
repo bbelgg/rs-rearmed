@@ -9,6 +9,14 @@ notes and empties this file. -->
   and a clone keeps the Finder's Locked: the copy stopped at a locked file (Packaging, or Refresh Game Files) with
   "Operation not permitted", and every Try Again after it at the part file it left. The copy's files are now never
   locked, Steam's are left as they are, and such a leftover is removed. (Both editions: the same copy.)
+- **When macOS refuses a file, the installer says which, and what to do when the installer isn't in the list.** Its
+  message names the path. For a folder no privacy setting covers (its own, Steam's) it says the file is locked or
+  another user's; elsewhere, if the installer is not in Files & Folders' list (macOS lists only the apps it has
+  asked, and has no + button there), it says to add it under Full Disk Access instead, and for a path inside an app,
+  App Management too. The launcher and Learn & Play say the same about themselves. Before, the installer sent you to
+  Files & Folders without a path, and showed that message after any failure once any step had printed "Operation not
+  permitted", in place of the failure's own reason; now it looks only at the step that failed, and a Refresh Game
+  Files stopped by macOS says it too.
 - **The branding switch names the app too.** `RS_REARMED` (Settings and switches…: RS Re-ARMed branding) shows the
   Re-ARMed title logo and app name, in the Dock, the menu, the window title and the launcher's icon; off shows
   the game's own title (`Rocksmith 2014`, `Rocksmith 2014 Learn & Play`). The logo and the window title change at

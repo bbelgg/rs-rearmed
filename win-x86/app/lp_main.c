@@ -318,11 +318,13 @@ static int installed_defaults(void) {
     if (game_copy_missing(getenv("LP_GAME_DIR"), why, sizeof why)) fail_alert(why);
     snprintf(meta, sizeof meta, "%s/.rearmed", getenv("LP_GAME_DIR"));
     snprintf(m, sizeof m, "%s/manifest.json", meta);
-    // macOS's privacy answer for a folder or a drive reads as "not permitted", not as a missing file
+    // macOS's privacy answer for a folder or a drive reads as "not permitted", not as a missing file. Files &
+    // Folders lists only the apps macOS has asked; one it never asked is added under Full Disk Access.
     if (access(m, F_OK) != 0 && (errno == EPERM || errno == EACCES))
       fail_alert("macOS is not letting RS Re-ARMed Learn & Play read the game files. In System Settings, open "
                  "Privacy & Security, then Files & Folders, turn on Removable Volumes (or the folder) for RS "
-                 "Re-ARMed Learn & Play, and start it again.");
+                 "Re-ARMed Learn & Play, and start it again. If it is not in that list, add it under Full Disk "
+                 "Access with the + button instead (it is in Applications in your home folder).");
     if (access(m, F_OK) != 0)
       fail_alert(access(meta, F_OK) == 0
                      ? "The copy of the game files is incomplete (a copy or refresh was stopped). Open the RS "

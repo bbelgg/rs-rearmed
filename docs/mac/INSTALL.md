@@ -40,6 +40,13 @@ still, look for one; after two minutes without news the installer says so too.
 The game does not use your Documents, Desktop or Downloads folders, so it never asks for them. If you put the build
 folder in one of those, macOS asks the installer once.
 
+Files & Folders lists only the apps macOS has asked, and you can't add one there. If the installer or the game says
+macOS refused a folder and its app is not in that list, add the app under **Full Disk Access** with the **+** button
+instead, then quit it and open it again: the installer is where you keep it (Downloads, say), the launcher and Learn &
+Play are in Applications in your home folder. The installer's message names the path macOS refused; for one inside an
+app, it can be App Management's too, in the same place. In a folder no privacy setting covers (the install's own, or
+Steam's) the file is locked instead (the Finder's File, Get Info, Locked), and the message says so.
+
 ## Install with the installer
 
 Download `RS.Re-ARMed.Installer.app.zip` from the [Releases](https://github.com/bbelgg/rs-rearmed/releases) page and

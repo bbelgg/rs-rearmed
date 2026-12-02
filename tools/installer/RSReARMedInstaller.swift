@@ -61,10 +61,44 @@ func bundledSeed() -> [String: String] {
 // RS_XCODE_SELECT: a stand-in, to test the walk through Apple's installer.
 let xcodeSelect = ProcessInfo.processInfo.environment["RS_XCODE_SELECT"] ?? "/usr/bin/xcode-select"
 let xcodeBuild = ProcessInfo.processInfo.environment["RS_XCODEBUILD"] ?? "/usr/bin/xcodebuild"
-// What a macOS privacy question looks like from here: a file that can't be read, with the reason macOS gives.
+// What a macOS privacy answer looks like from here: a file that can't be used, with the reason macOS gives.
 let deniedByMacOS = "Operation not permitted"
-let deniedHelp = "macOS is not letting the installer use that folder. In System Settings, open Privacy & Security, "
-    + "then Files & Folders, and turn on the folder or Removable Volumes for RS Re-ARMed Installer. Then click Try Again."
+// The path in a line that says so: Python's "[Errno 1] Operation not permitted: 'PATH'", or a command's
+// "cp: PATH: Operation not permitted". "" for such a line without one, nil for any other line.
+func refusedPath(_ line: Substring) -> String? {
+    guard let at = line.range(of: deniedByMacOS) else { return nil }
+    let after = line[at.upperBound...]
+    if after.hasPrefix(": "), let quote = after.dropFirst(2).first, quote == "'" || quote == "\"" {
+        let rest = after.dropFirst(3)
+        if let end = rest.firstIndex(of: quote) { return String(rest[..<end]) }
+    }
+    let before = line[..<at.lowerBound]
+    if before.hasSuffix(": "), let slash = before.firstIndex(of: "/") { return String(before[slash...].dropLast(2)) }
+    return ""
+}
+// What to do about it. Files & Folders lists only the apps macOS has asked, and has no + button: an app it never
+// asked goes under Full Disk Access, which covers every folder and drive once the app is opened again. A path in an
+// app's bundle can be App Management's too, which keeps apps from changing other apps.
+// In a folder no privacy setting covers (the install's own, Steam's, the build's, Applications) it is the file's own:
+// locked (the Finder's Locked; a clone of a locked file was locked too) or another user's.
+func deniedHelp(_ path: String, again: String) -> String {
+    let what = path.isEmpty ? "that folder" : (path as NSString).abbreviatingWithTildeInPath
+    let inApp = path.contains(".app/") || path.hasSuffix(".app") || path.contains("/Contents/MacOS/")
+    let home = NSHomeDirectory()
+    let unguarded = [nativeHome, home + "/Library/Application Support/Steam", home + "/Library/Caches",
+                     home + "/Applications"].contains { path.hasPrefix($0 + "/") }
+    if unguarded && !inApp {
+        return "macOS did not let the installer change \(what). No privacy setting covers that folder, so Full Disk "
+            + "Access does not help: the file is locked (in the Finder, File > Get Info, Locked) or belongs to another "
+            + "user. Unlock it, then click Try Again."
+    }
+    return "macOS is not letting the installer use \(what). In System Settings, open Privacy & Security, then "
+        + "Files & Folders, turn on the folder or Removable Volumes for RS Re-ARMed Installer, and click Try Again. "
+        + "If the installer is not in that list, add it under Full Disk Access with the + button instead, then quit "
+        + "the installer, open it again and click \(again)."
+        + (inApp ? " That is inside an app: if it stops there again, add RS Re-ARMed Installer under App Management "
+            + "too, in the same place." : "")
+}
 // Seconds without any output before the box says macOS may be waiting for an answer.
 let quietAfter = 120.0
 let steamBundleID = "com.valvesoftware.steam"
@@ -262,6 +296,7 @@ final class BuildRunner {
     var lastActivity = Date()  // a command's last output: long silence may mean macOS is asking something
     var stopRequested = false
     var lastError = ""  // the last "error: ..." line of a command: what the failure alert says
+    var refused: String?  // the step's last path macOS refused (refusedPath), "" if its line named none
     var notes: [String] = []  // "note: ..." lines of a command: said again when the run is done
     var lpStopped = ""  // Learn & Play: why the run stopped before the build (no code image yet), "" if it did not
     var lpUnpinned = false  // Learn & Play: the code image is a capture's, which can differ from the pin
@@ -330,6 +365,7 @@ final class BuildRunner {
                     let text = line.dropFirst("error: ".count)
                     lastError = text.prefix(1).uppercased() + text.dropFirst()
                 }
+                if let path = refusedPath(line) { refused = path }
                 rest.append(line)
             }
         }
@@ -493,6 +529,7 @@ final class BuildRunner {
         log = ""
         stopRequested = false
         lastError = ""
+        refused = nil
         notes = []
         setGuide("", "", "")
         openLogFile()
@@ -551,6 +588,7 @@ final class BuildRunner {
                 stepFraction = 0
                 stepDetail = ""
                 lastError = ""  // the reason a step gives is its own, not an earlier step's
+                refused = nil
                 progressLog.reset()
                 stepStart = Date()
                 progress = Double(i) / Double(steps.count)
@@ -2194,8 +2232,11 @@ class InstallerWindow: NSWindow {
         if runner.failed, let error = runner.failure {
             if error is CancellationError { return }
             if case InstallerError.userCancelled = error { return }
-            let why = runner.log.contains(deniedByMacOS) && !runner.refreshOnly ? deniedHelp
-                : runner.lastError.isEmpty ? error.localizedDescription : runner.lastError
+            // macOS's refusal in the step that failed, else the step's own reason
+            var why = runner.lastError.isEmpty ? error.localizedDescription : runner.lastError
+            if let path = runner.refused {
+                why = deniedHelp(path, again: runner.refreshOnly ? "Refresh Game Files" : "Build & Install")
+            }
             result = runner.refreshOnly
                 ? RunResult(good: false, title: "The game files could not be refreshed",
                             text: "\(why)\n\nFiles copied so far are kept, and Try Again continues from there.",
@@ -2274,6 +2315,11 @@ class InstallerWindow: NSWindow {
             runner.failure = InstallerError.commandFailed("ninja", 1)
             runner.stepTitle = "Building the game"
             runner.lastError = "The build stopped: no space left on the disk."
+        case "denied":
+            runner.failed = true
+            runner.failure = InstallerError.commandFailed("tools/play-native/install.sh", 64)
+            runner.stepTitle = "Packaging"
+            runner.refused = "/Volumes/Games/SteamLibrary/steamapps/common/Rocksmith2014/songs.psarc"
         case "update":
             showUpdate(Update(tag: "v99.0.0", page: repoWebURL + "/releases"))
             return

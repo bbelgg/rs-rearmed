@@ -32,7 +32,8 @@ Guitarcade, Session Mode, Nonstop Play, lessons and the window modes work; what 
 
 The windows that come from macOS, and what to answer, are in the
 [Mac edition's table](../mac/INSTALL.md#what-macos-will-ask). One differs: at the game's first start with its
-files on another disk, macOS asks once, for the game, as this edition has no launcher.
+files on another disk, macOS asks once, for the game, as this edition has no launcher. An app macOS refused that is
+not in Files & Folders' list goes under Full Disk Access, as there.
 
 ### Without the seed: the one-time capture
 

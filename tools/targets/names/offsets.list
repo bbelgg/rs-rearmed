@@ -253,6 +253,7 @@ seven_nextgrid_time
 seven_nextgrid_size
 detection_lowest_open
 detection_tuning
+detection_open6
 detector_matcher
 matcher_detection
 matcher_tuning

@@ -245,6 +245,7 @@ seven_nextgrid_time         0xd1c   # next-note grid: time[8][26] (row 0x68), be
 seven_nextgrid_size         0x105c  # next-note grid: bytes (the game's 0xd1c); it lives at ebp-0x1060 of the neck targets' Update
 detection_lowest_open       0x11f8  # detection: s32, the lowest open MIDI note (Play_Detector_SetTuning 0x1063230)
 detection_tuning            0x1340  # detection: int16[6], the tuning offsets (0x1063208; 0x13f5281 passes it to 0x13f3d60)
+detection_open6             0x134c  # detection: int16[6], the open MIDI notes (Play_Detector_SetTuning 0x1063230 writes them after the tuning; rs7string's +0x134C, its RsxrPitch_BassDetector writes 4 / 5 of an extended bass)
 detector_matcher            0x8     # Play_DetectInput: its matcher (Play_DetectInput_Init 0x106ba82)
 matcher_detection           0x4     # matcher: the detection (0x106ba4f)
 matcher_tuning              0x44    # matcher: int16[6], the tuning offsets (Play_Matcher_SetTuning 0x106923b)

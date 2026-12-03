@@ -239,6 +239,7 @@ seven_nextgrid_time          0x17c0  # next-note grid: time[8][26] (rows 0x68) b
 seven_nextgrid_size          0x1b00  # next-note grid: bytes (the game's 0x17c0); at rbp-0x1b30 of the neck targets' Update 0x10043baf0 (frame 0x1b18)
 detection_lowest_open        0x130c  # [0x11f8] detection: s32 lowest open MIDI note (Play_Detector_SetTuning 0x100227c1e/0x100227c5a, Reset 0x10021bdc2)
 detection_tuning             0x14c0  # [0x1340] detection: int16[6] (SetTuning 0x100227b9a..; PUBAN passes det + 0x14c0 to 0x10017aa60 at 0x10010fa2d)
+detection_open6              0x14cc  # [0x134c] detection: int16[6], the open MIDI notes (SetTuning 0x100227c24..0x100227c99)
 detector_matcher             0x10  # [0x8] Play_DetectInput: its matcher (Init 0x10023484b; 0x100231a36)
 matcher_detection            0x8  # [0x4] matcher: the detection (ctor 0x10022a436 from Init's rdx = [input+8]; SetTuning 0x100230c4c)
 matcher_tuning               0x4c  # [0x44] matcher: int16[6] (ctor zeroes +0x4c qword and +0x54 dword; SetTuning 0x100230b6f..0x100230c36; PUBCL 0x10010f770..)

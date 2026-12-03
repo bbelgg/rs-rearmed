@@ -37,6 +37,11 @@ seven_cmbuild
 seven_cmuv
 seven_cmix
 seven_cmfall
+seven_cbuv
+seven_cbrgb
+seven_cbstr
+seven_cbget
+seven_cbgetv
 seven_f1
 seven_f1_bar
 seven_f1_scale
@@ -124,6 +129,9 @@ seven_dgs
 seven_tp13
 seven_tj
 seven_tj_ret
+seven_tsum
+seven_tsum_ret
+seven_tflt
 seven_tut
 seven_tu_ret
 seven_tn_ret
@@ -177,6 +185,8 @@ seven_pubfa
 seven_pubgf
 seven_pubbc_scale
 seven_pubbc_setscale
+seven_pubgf_span
+seven_pubbc_clip
 # tuner camera pan (rs7string beta.4)
 seven_tf2
 # wave2 P3 eight-string chords: the marker that says the tables' loops cover eight strings

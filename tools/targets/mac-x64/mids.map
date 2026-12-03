@@ -7,6 +7,11 @@ seven_cmbuild  0x1006eabbb (void *manager@r14)  # CMBUILD
 seven_cmuv     none the build stores a single-V kind's value itself; the edits CMUV* widen those stores to columns 6 and 7
 seven_cmix     none kind 14's six stores are inlined in the build and moved by edits; columns 6 and 7 are set by the publish at seven_cmbuild
 seven_cmfall   none no per-string 0xRRGGBB function: the chord diagram's two six-loops (0x1007d67d0, 0x1007d6a70) read GetColour, which the edits widen
+seven_cbuv     none the Mac reads every colour through GetColour / GetV (seven_cbget, seven_cbgetv), which take the kind
+seven_cbrgb    none the Mac reads every colour through GetColour / GetV (seven_cbget, seven_cbgetv), which take the kind
+seven_cbstr    none the Mac reads every colour through GetColour / GetV (seven_cbget, seven_cbgetv), which take the kind
+seven_cbget    0x1006eac80 (int player@rsi, int kind@rdx, int string@rcx)  # GetColour entry (rdi manager, r8 out): a kind's colour pointer of a player's string (kinds 1 / 2 the string lines, 15 / 16 / 17 the notes: Learn & Play's CBSTR / CBRGB)
+seven_cbgetv   0x1006eace0 (int player@rsi, int kind@rdx, int string@rcx)  # GetV entry (rdi manager, r8 out): a kind's V of a player's string (kinds 15 / 17: Learn & Play's CBUV)
 
 # grid
 seven_f1                  0x10019c9ce  (void *grid@r14)  # F1 after the first loop wrote the bars' world ends, before the second: the shift and scale of this run
@@ -99,6 +104,9 @@ seven_cs1_build 0x10010d49f  (void *eval@rbx)  # CS1 in Play_Eval_Build
 # names
 seven_tj             0x10020e544  (void *raw@rdi, void *display@rsi, void *tuning@[rdx+0x0], int cents@rcx, uint64_t sp@rbp)  # TJ the entry (after `mov rbp,rsp`)
 seven_tj_ret         0x10020f424  (uint64_t sp@rbp)  # TJ every way out, after the outputs are written (a jump target of the paths that skip the last copy: once per call)
+seven_tsum           0x10020f474  (void *tuning@[rdi+0x0], int *sum@rsi, void *key@rdx, uint64_t sp@rbp)  # TSUM the song-row tuning sum and key writer 0x10020f470 (called after TJ by the row builders 0x1007fb633, 0x1007fcbd7 and 0x100872068), after `mov rbp,rsp`
+seven_tsum_ret       0x10020f6b5  (uint64_t sp@rbp)  # TSUM every way out, past the stack check (the early outs join at 0x10020f6af and write nothing)
+seven_tflt           0x1000397b2  (uint8_t differ@rax, void *tuning@[rbp-0x30])  # TFLT the tuning filter 0x100039710, after its call of the string0..5 compare 0x10053ba20 (AL 0: the song matches; it reads CentOffset and CapoFret first, as Learn & Play)
 seven_tut            0x10020d8ac  (void *tuning@[rbp-0x1d0], void *attributes@[rbp-0x100], void *out@[rbp-0x1c0], uint64_t frame@rbp)  # TUT
 seven_tu_ret         0x10020e454  (void *out@rax, uint64_t sp@rsp)  # TU its one return (`ret`: rsp is the entry's)
 seven_tn_ret         0x10053ce7a  (void *out@r15, const int *offsets@[rbp-0x178])  # TN its end (before `mov rax,r15`): the 7-string name
@@ -184,9 +192,11 @@ seven_native_psarc  0x1001617d6  (uint32_t magic@rax, uint32_t stored@[rbp-0x48]
 seven_native_json   0x1001052c0  (void *cursor@rdx)  # JM1 the JSON parser's entry 0x1001052c0 (LP 0x1408a90; SysV: the output, 0, the address of the text pointer): a text with native arrangements is rewritten, the text pointer moved to the new text
 seven_native_sng    0x1001eb928  (const void *body@[rbp-0x98], uint32_t size@[rbp-0x8c]) -> fail=0x1001ebcce  # XI1 SNG_Song_Load 0x1001eb6a0 (LP 0x10d9f80) after its inflate checks (cmp eax, [rbp-0xc0]; jne), before the first section's parser: the inflated body's memory stream (at [rbp-0xb8]); fail is the loader's own failure exit (result 0), the target of that jne
 # barre markers over all strings (rs7string PUBFA, PUBGF, PUBBC; Learn & Play's 0x110e4b0 / 0x110e680 / 0x110dd80 are the Mac's 0x100197f70 / inlined into it / 0x100197570)
-seven_pubfa          0x100197f86  (uint32_t string@r15, void *template@rdx)  # PUBFA the neck's finger marker 0x100197f70 (LP 0x110e4b0; only caller 0x100197436 in the marker loop 0x100197310), before it stores the string at [rbx+0x35]: r15 = the string the loop found, rdx = the template (a T8); the finger's anchor becomes its lowest string (FG4 reads frets[r15] next)
+seven_pubfa          0x100197f86  (uint32_t string@r15, void *template@rdx, void *owner@r14)  # PUBFA the neck's finger marker 0x100197f70 (LP 0x110e4b0; only caller 0x100197436 in the marker loop 0x100197310), before it stores the string at [rbx+0x35]: r15 = the string the loop found, rdx = the template (a T8); the finger's anchor becomes its lowest string (FG4 reads frets[r15] next)
 seven_pubgf          none  the Mac's finger span is unrolled into the marker function 0x100197f70: the edit FG5M (0x100197f92) counts the physical ranks over T8 fingers[8]
 seven_pubbc_scale    none  the Mac calls Entity_SetScale from the C (seven_pubbc_setscale): no injected call
+seven_pubgf_span     0x10019804b  (void *owner@r14, void *template@rdx, uint8_t finger@[rbx+0x34], int32_t span@[rbx+0x2c])  # the marker function 0x100197f70 after FG5M's span (rbx = the marker, its span stored at +0x2c, r14 the owner, rdx the template): on at the Wwise query
+seven_pubbc_clip     0x1001978b7  (void *owner@r14, int32_t span@[r13+0x2c], float duration@xmm2)  # PUBBC the finger marker update 0x100197570 (r13 = the marker, r14 its owner), the span changed: the barre clip's length (xmm2, 0 without a clip) before the inlined seek clamp((span - 1) / 5, 0, 1) * length (0x1001978da)
 seven_pubbc_setscale 0x10019790b  (void *owner@r14, int32_t span@[r13+0x2c], void *entity1@[r13+0x8], void *entity2@[r13+0x10])  # PUBBC the finger marker update 0x100197570 (LP 0x110dd80; r13 = the marker, r14 its owner), the span changed (inlined seek 0x1001978b7): at the state store `mov [r13+0x24], 1` after both capsules' clip time is set: Entity_SetScale(entity, 1, k) on both capsules
 # tuner camera pan (rs7string beta.4)
 seven_tf2           0x10052a1e0  (void *session@r14, uint8_t lefty@[rbp-0x58], float y@[rbp-0x38])  # TF2 the tuner camera pose 0x10052a000 (TF1's), the overview offset table's path (table 0x101954ac0; [rax+0x84] == 0, 0x10052a1d1 jumps here): the camera's world y along the neck, before the table's addps

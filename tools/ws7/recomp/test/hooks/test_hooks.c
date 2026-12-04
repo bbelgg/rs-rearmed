@@ -24,14 +24,15 @@
     fprintf(stderr, "FAIL %s:%d: %s = 0x%llx, not 0x%llx\n", __FILE__, __LINE__, #a, (unsigned long long)a_, \
             (unsigned long long)b_); exit(1); } } while (0)
 
-enum { MIX, TWO, OBJ, FAST, REG, FLT, MANY, FOLD, HIDE, RATIO, NPOINTS, UNSAID = NPOINTS, WRONG, OTHER };
+enum { MIX, TWO, OBJ, FAST, REG, FLT, MANY, FOLD, HIDE, RATIO, NPOINTS, UNSAID = NPOINTS, WRONG, OTHER, REGS };
 #define ADDR(k) (0x401000u + 0x100u * (k))
 const char rc_target_id[] = "test";
 
 // --- the target's tables
 const rc_target_value rc_target_offsets[] = {{"fld", 0x48}, {"fn_slot", 3}, {0, 0}};
 #ifdef RC_GUEST32
-const rc_target_value rc_target_symbols[] = {{"glob", 0x500000, -1}, {"obj_thiscall", ADDR(OBJ), RC_CC_THISCALL}, {0, 0}};
+const rc_target_value rc_target_symbols[] = {{"glob", 0x500000, -1}, {"obj_thiscall", ADDR(OBJ), RC_CC_THISCALL},
+                                             {"regs_custom", ADDR(REGS), RC_CC_CUSTOM}, {0, 0}};
 const rc_hook_name rc_target_hooks[] = {
     {"mix_cdecl", ADDR(MIX), 1, 0, RC_CC_CDECL, 'i', 0, 7,
      {{'p', 0}, {'b', 1}, {'h', 2}, {'i', 3}, {'q', 4}, {'f', 6}, {'d', 7}}},
@@ -181,6 +182,14 @@ static void o_many(rc_ctx *c) {
   for (int k = 0; k < 8; k++) got[k] = rd(ARG(k));
   c->r[0] = (uint32_t)orig_result;
   ret_n(c, 0);
+}
+// A `custom` function: eax, ecx, esi and edi as it finds them, two words on the stack; al 1, `ret 8`
+static void o_regs(rc_ctx *c) {
+  BEGIN();
+  got[0] = (uint32_t)c->r[0]; got[1] = (uint32_t)c->r[6]; got[2] = (uint32_t)c->r[1]; got[3] = (uint32_t)c->r[7];
+  got[4] = rd(ARG(0)); got[5] = rd(ARG(1));
+  c->r[0] = 0xffffff01u;
+  ret_n(c, 8);
 }
 // Only the pointer is there: the compiler folded the other two away
 static void o_fold(rc_ctx *c) {
@@ -534,13 +543,18 @@ static void by_name(void) {
   CHECK_EQ(cg_dbl, 0x40200000);
   rc_call_name("obj_thiscall", f, 3);
   CHECK_EQ(cg_nint, 3);
+  // register arguments are a 32-bit game's: refused here, nothing called
+  uint64_t regs[8] = {1};
+  cg_fn = 0;
+  CHECK_EQ(rc_call_name_regs("obj_thiscall", f, 3, regs, 1), 0);
+  CHECK_EQ(cg_fn, 0);
   CHECK_EQ(cg_ndbl, 0);
   CHECK(rc_guest_alloc(64));
 }
 #else
 // rc32_call and rc_call_name (no image registry here: the lookup is the test's)
 rc_fn rc32_lookup(uint32_t g) {
-  return g == ADDR(OBJ) ? o_obj : 0;
+  return g == ADDR(OBJ) ? o_obj : g == ADDR(REGS) ? o_regs : 0;
 }
 int rc32_tls_images(const rc32_tls_image **out) {
   *out = 0;
@@ -575,6 +589,22 @@ static void by_name(void) {
   uint64_t in[3] = {block_host(), (uint64_t)(uintptr_t)g, 1};
   rc_call_name("obj_thiscall", in, 3);
   CHECK_EQ((uint64_t)(uintptr_t)RC32_H((uint32_t)got[1]), (uint64_t)(uintptr_t)g);
+  // a `custom` function: the registers asked for set (a host pointer as the guest's), the others as they were
+  uint64_t regs[8] = {7, 9, 0, 0, 0, 0, block_host(), 0}, st[2] = {21, 22};
+  ctx->r[7] = 0x77;
+  CHECK_EQ(rc_call_name("regs_custom", st, 2), 0);  // by its convention: refused
+  CHECK_EQ(rc_call_name_regs("regs_custom", st, 2, regs, 1u << 0 | 1u << 1 | 1u << 6) & 0xff, 1);
+  CHECK_EQ(got[0], 7);
+  CHECK_EQ(got[1], block);
+  CHECK_EQ(got[2], 9);
+  CHECK_EQ(got[3], 0x77);
+  CHECK_EQ(got[4], 21);
+  CHECK_EQ(got[5], 22);
+  CHECK_EQ(ctx->r[4], esp0 - 1024);  // the stack as before the call
+  got[0] = 0;
+  CHECK_EQ(rc_call_name_regs("regs_custom", st, 2, regs, 1u << 4), 0);  // esp: refused, not called
+  CHECK_EQ(got[0], 0);
+  CHECK_EQ(rc_call_name_regs("no_such_function", st, 2, regs, 1), 0);
 }
 
 // rc_args on the guest's own context, as an override reads it (OV_ARGS_CC; rc_hook.h shows the hooks SysV)

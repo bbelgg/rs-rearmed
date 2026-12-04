@@ -92,7 +92,8 @@ what a mod asks for by name, and for its built-in fixes.
 - **Mods.** `runtime/rc_mod.h` is what a mod includes, one source and one arm64 dylib for both editions:
   `RC_OFF`, `RC_SLOT`, `RC_ADDR` and `RC_GA` look the name up when the mod runs (`rc_off`, `rc_addr`, from the
   tables in `rc_target.c`), a guest pointer is read with `rc_mod_ptr` and `RC_HOST`, and `OV_GUEST`
-  calls by the game's convention (`rc_call_name`; `rc_call_name_f` with a float among the arguments). What the
+  calls by the game's convention (`rc_call_name`; `rc_call_name_f` with a float among the arguments;
+  `rc_call_name_regs` a Learn & Play `custom` function, with the registers it takes its arguments in). What the
   game is given has to be its own memory: `rc_guest_alloc`, malloc on the Mac, the guest's arena on a 32-bit
   guest; a pointer it can't see reaches it as null, with a log line. `runtime/rc_mods.c` is the `mods/` folder
   for both apps.

@@ -30,5 +30,8 @@ void rc32_view_result_out(rc32_view *w, const rc_hook_name *h, rc_ctx *c);
 void rc32_trace_in(const char *name, int n, rc_ctx *c);
 void rc32_trace_out(const char *name, int n, rc_ctx *c);
 uint64_t rc32_call_cc(uint32_t g, int cc, const char *name, const uint64_t *ints, int nint);
+// rc_call_name_regs: regs[k] into register k for each bit k of mask (esp refused), then the stack's words
+uint64_t rc32_call_regs(uint32_t g, const char *name, const uint64_t *args, int nargs, const uint64_t regs[8],
+                        uint32_t mask);
 
 #endif

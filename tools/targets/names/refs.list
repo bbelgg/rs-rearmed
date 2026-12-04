@@ -503,6 +503,15 @@ tuning_store_guitarcade3
 # wave2 P2 extended bass
 tuner_bass_open_midi  # int32[6]: the tuner's bass open notes (28 33 38 43 0 0): the low B / high C slots take 23 / 48
 # --- Seven-String Guitar: end
+# --- Extended tones (a mod's: rearmed-mods' Seven-String, after rs-extended-range 1.0.0-beta.7's tones26):
+# an arrangement's Tone_E..Tone_Z played, on both games
+tone_apply_def        # (manager, player, kind): applies a tone definition to a player (Learn & Play: the definition's pointer in esi)
+tone_register_def     # (manager, definition, slot): loads a tone definition's resources into the manager's store (Learn & Play: the player in eax)
+tone_resources_free   # (end, begin): frees a range of the tone store's records (Learn & Play)
+tone_record_free      # (record): frees one of the tone store's records (the Mac: it has no range free)
+tone_manager          # the tone system (tone_change's self): a pointer
+tone_context          # the profile service the tone code reads a player's custom tones from: a pointer
+# --- Extended tones: end
 # --- Adv Display Settings' own options (built in: overrides/mods/menu_options.c)
 menu_current_setting      # const char *: the setting Edit Setting edits, the fixed string a press sets
 menu_ads_vtable           # AdvancedDisplaySettings' vtable

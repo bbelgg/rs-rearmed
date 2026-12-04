@@ -241,6 +241,26 @@ uint64_t rc32_call_cc(uint32_t g, int cc, const char *name, const uint64_t *ints
   return rc32_call(rc32_thread_ctx(), g, a, n, ecx, edx, 0);
 }
 
+uint64_t rc32_call_regs(uint32_t g, const char *name, const uint64_t *args, int nargs, const uint64_t regs[8],
+                        uint32_t mask) {
+  uint32_t a[16], ecx = 0, edx = 0;
+  if (nargs > 16 || nargs < 0 || mask & ~0xefu || (mask && !regs)) {
+    fprintf(stderr, "[rc] call %s: %s\n", name, nargs > 16 || nargs < 0 ? "more than 16 arguments"
+                                                                        : "esp, or a register past edi, asked for");
+    return 0;
+  }
+  for (int k = 0; k < nargs; k++) a[k] = guest_word(args[k]);
+  rc_ctx *c = rc32_thread_ctx();
+  for (int k = 0; k < 8; k++) {
+    if (!(mask >> k & 1)) continue;
+    const uint32_t w = guest_word(regs[k]);
+    if (k == 1) ecx = w;
+    else if (k == 2) edx = w;
+    else c->r[k] = w;
+  }
+  return rc32_call(c, g, a, nargs, ecx, edx, 0);
+}
+
 // The Mac runtime's calls a mod can link. A guest function given by address has no convention to go by:
 // arguments on the stack, cdecl and stdcall; rc_call_name knows the others.
 uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *dbls, int ndbl,

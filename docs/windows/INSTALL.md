@@ -445,7 +445,8 @@ only with the network guard in the process, which logs to `logs/netguard.log`. H
 - Mods: 20 of the 21 hook points, the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point
-  arguments to `rc_call_guest` (`rc_call_name_f` can); call a function that takes its own registers by name; give
+  arguments to `rc_call_guest` (`rc_call_name_f` can; `rc_call_name_regs` calls a function that takes its own
+  registers); give
   the game a pointer to the mod's own memory (the game gets null, with a line in the log; `rc_guest_alloc` gives
   memory it can have); or quit by `game_frame`'s result (not taken, with a line in the log; a pre hook still
   skips the tick). A field this game doesn't have gives `RC_NO_OFF`: test `RC_HAS_OFF`.

@@ -1322,6 +1322,13 @@ tuning_store_song_select3    0x011c6474 code -  # as tuning_store_song_select2
 tuning_store_guitarcade3     0x01187cac code -  # the Mac's third copy; here the one of tuning_store_guitarcade
 # wave2 P2 extended bass
 tuner_bass_open_midi           0x01d19c54  data      int32_t[6]  # rs7string's 0x1199CA4 (X_TBASS: 28 33 38 43 0 0; ApplyTuning 0x1130767, ResetStandard, GetTolerance): the bass tuning's open notes; [4] / [5] are 0, the low B / high C take 23 / 48
+# extended tones (rs-extended-range 1.0.0-beta.7's tones26)
+tone_apply_def                                                   0x013547d0  custom    bool(void *manager, int player, int kind)  # esi = a pointer to the definition (read [esi] at 0x13547e4); stack manager, player, kind (the stock call 0xfe56c9 passes 3), `ret 0xc`, al; Sept 0x7D3D50
+tone_register_def                                                0x01357760  custom    void(void *manager, void *definition, int slot)  # eax = the player (< 2), slot < 5; the record [[manager+0x1a4]+8] + 12 * (8 + 5 * player + slot); `ret 0xc`; Sept 0x7D6CE0
+tone_resources_free                                              0x0112a4d0  cdecl     void(void *end, void *begin)  # the records' destroy loop (0x1129d4d's call, `add esp, 8`); Sept 0x5A8EF0
+tone_record_free                                                 unsupported  Learn & Play frees the records as a range (tone_resources_free)
+tone_manager                                                     0x01ee142c  data      void *  # read at 0xfe56bf for the stock apply and 0x136a4f9 for the registration; Sept 0x136042C
+tone_context                                                     0x01ee14cc  data      void *  # read at 0x136a51d (+0x14, then the player's profile); Sept ToneContext
 # --- Seven-String Guitar: end
 # --- Adv Display Settings' own options (built in: overrides/mods/menu_options.c; here win-x86/shims/win32_menu_options.c)
 menu_current_setting                                             0x1e6958c    data      const char *  # the edited setting's name: the press 0x117c9c0 stores "Brightness" (0x117ca23), Edit Setting's build interns it as the control's key (0x117d871) and compares it (0x13e72e0)

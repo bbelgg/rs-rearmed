@@ -63,6 +63,12 @@ uint64_t rc_call_name(const char *name, const uint64_t *ints, int nint);
 // The same with floats among the arguments: bit k of `floats` says args[k] is a float's bits, which go where this
 // target's convention has them (xmm, or a word on the stack in its place).
 uint64_t rc_call_name_f(const char *name, const uint64_t *args, int nargs, uint32_t floats);
+// A `custom` function (win-x86's own register arguments, its symbols.map comment says which): regs[k] goes in the
+// guest's register k (x86 order: 0 eax, 1 ecx, 2 edx, 3 ebx, 5 ebp, 6 esi, 7 edi; never 4, esp) for each bit k of
+// `mask`, the others are left as they are; args are the stack's words, the first on top (the function pops them, or
+// not, as its code says). A guest pointer may be given as a host pointer. Returns eax. 0 with a log line for a name
+// this target doesn't have, and on a 64-bit guest (whose functions take the SysV registers: rc_call_name).
+uint64_t rc_call_name_regs(const char *name, const uint64_t *args, int nargs, const uint64_t regs[8], uint32_t mask);
 // Memory the game can be given, never freed: a string or a result of a call into it. A mod's own memory is out of
 // a 32-bit guest's reach. A host pointer; 0 when there is none.
 void *rc_guest_alloc(size_t size);

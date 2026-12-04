@@ -203,6 +203,18 @@ seven_gkp
 # wave3 coop local co-op: player 1's guitar or bass rebuilt through the game's own rebuild
 seven_gkr
 # --- Seven-String Guitar: end
+# --- Extended tones (a mod's: rearmed-mods' Seven-String, after rs-extended-range 1.0.0-beta.7's tones26):
+# an arrangement's Tone_E..Tone_Z played, on both games
+seven_tone_load          # the manifest reader, at an arrangement's Attributes.Tones: the collection, the arrangement and its identity
+seven_tone_auto          # the song's tone timeline lookup as play goes on, after it: the session, the answer and the tone it found
+seven_tone_setup         # the same lookup when the song's tones are set up (Learn & Play's copy of the refresh's; the Mac calls the refresh)
+seven_tone_seek          # the same after a seek (the tone refresh's lookup)
+seven_tone_resume        # the same on resume
+seven_tone_override      # the same after a tone override
+seven_tone_refresh       # the tone refresh's entry: the session and whether it is forced
+seven_tone_refresh_ret   # the tone refresh's return: the session
+seven_tone_register      # after the session's tone registration: the session
+# --- Extended tones: end
 # --- Frame rate (built in: tools/ws7/recomp/overrides/mods/framerate.c): what the game counts in frames, as at 60 Hz
 fps_calib_window      # calibration's start: its averaging window, before it is stored
 fps_calib_step_play   # calibration, strings played: the level's step of this frame, before it is added

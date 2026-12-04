@@ -209,6 +209,21 @@ uint64_t rc_call_name_f(const char *name, const uint64_t *args, int nargs, uint3
 
 uint64_t rc_call_name(const char *name, const uint64_t *ints, int nint) { return rc_call_name_f(name, ints, nint, 0); }
 
+uint64_t rc_call_name_regs(const char *name, const uint64_t *args, int nargs, const uint64_t regs[8], uint32_t mask) {
+  const rc_target_value *v = find_name(rc_target_symbols, name);
+  if (!v || v->cc < 0) {
+    fprintf(stderr, "[rc] call %s: no such function on this game (%s)\n", name ? name : "(null)", rc_target());
+    return 0;
+  }
+#ifdef RC_GUEST32
+  return rc32_call_regs((uint32_t)v->value, name, args, nargs, regs, mask);
+#else
+  (void)args; (void)nargs; (void)regs; (void)mask;
+  fprintf(stderr, "[rc] call %s: register arguments are a 32-bit game's (rc_call_name here)\n", name);
+  return 0;
+#endif
+}
+
 #ifndef RC_GUEST32
 void *rc_guest_alloc(size_t size) { return malloc(size); }
 #endif

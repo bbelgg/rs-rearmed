@@ -64,7 +64,8 @@ let xcodeBuild = ProcessInfo.processInfo.environment["RS_XCODEBUILD"] ?? "/usr/b
 // What a macOS privacy answer looks like from here: a file that can't be used, with the reason macOS gives.
 let deniedByMacOS = "Operation not permitted"
 // The path in a line that says so: Python's "[Errno 1] Operation not permitted: 'PATH'", or a command's
-// "cp: PATH: Operation not permitted". "" for such a line without one, nil for any other line.
+// "cp: PATH: Operation not permitted" (the shell's own "/…/install.sh: line 12: PATH: …" too: the part just before
+// the reason). "" for such a line without one, nil for any other line.
 func refusedPath(_ line: Substring) -> String? {
     guard let at = line.range(of: deniedByMacOS) else { return nil }
     let after = line[at.upperBound...]
@@ -73,8 +74,10 @@ func refusedPath(_ line: Substring) -> String? {
         if let end = rest.firstIndex(of: quote) { return String(rest[..<end]) }
     }
     let before = line[..<at.lowerBound]
-    if before.hasSuffix(": "), let slash = before.firstIndex(of: "/") { return String(before[slash...].dropLast(2)) }
-    return ""
+    guard before.hasSuffix(": ") else { return "" }
+    let head = before.dropLast(2)
+    let last = head.range(of: ": ", options: .backwards).map { head[$0.upperBound...] } ?? head
+    return last.hasPrefix("/") ? String(last) : ""
 }
 // What to do about it. Files & Folders lists only the apps macOS has asked, and has no + button: an app it never
 // asked goes under Full Disk Access, which covers every folder and drive once the app is opened again. A path in an

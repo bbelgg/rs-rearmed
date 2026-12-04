@@ -37,6 +37,9 @@ mkdir -p "$out"
 ov=$root/tools/ws7/recomp/overrides
 export RC_LTO_CACHE=${RC_LTO_CACHE:-$out/lto-cache} RC_PGO_DIR=${RC_PGO_DIR:-$out/pgo}
 export RC_TARGET=${RC_TARGET:-mac-x64}
+# The game folder as the install finds it (tools/rs-env.sh): Steam's library, else Steam's download
+RS_GAME_DIR=${RS_GAME_DIR:-$(bash -c '. "$1" && printf %s "$RS_GAME_DIR"' _ "$root/tools/rs-env.sh")}
+export RS_GAME_DIR
 echo "build: ${RC_OPT:--O2}${RC_LTO:+ lto=$RC_LTO}${RC_PGO:+ pgo=$RC_PGO}${RC_O1:+ o1=$RC_O1} target=$RC_TARGET"
 # The target's names and tables: rc_target_names.h, rc_target.c and the skip lists (OUTDIR/target/skip)
 "${RC_PY:-${RS_BUILD_DIR:-$root/build}/venv/bin/python}" -I "$root/tools/targets/targets.py" gen "$out/target" > "$out/target.log" 2>&1 ||

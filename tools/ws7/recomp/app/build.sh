@@ -133,7 +133,7 @@ cp "$here/Info.plist" "$app/Contents/Info.plist"
 mkdir -p "$app/Contents/Resources/en.lproj"
 cp "$here/en.lproj/InfoPlist.strings" "$app/Contents/Resources/en.lproj/"
 # the original app's icon (CFBundleIconFile RS2014.icns), so the Dock shows it
-game_res="${RS_GAME_DIR:-$HOME/Library/Application Support/Steam/steamapps/common/Rocksmith2014}/Rocksmith2014.app/Contents/Resources"
+game_res="${RS_GAME_DIR:-$(bash -c '. "$1" && printf %s "$RS_GAME_DIR"' _ "$root/tools/rs-env.sh")}/Rocksmith2014.app/Contents/Resources"
 [ -f "$game_res/RS2014.icns" ] && cp "$game_res/RS2014.icns" "$app/Contents/Resources/" || echo "warning: no RS2014.icns in $game_res" >&2
 printf 'APPL????' > "$app/Contents/PkgInfo"
 [ -n "$shim_steam" ] && cp "$shim_steam" "$app/Contents/MacOS/libsteam_api.dylib" || echo "warning: no arm64 libsteam_api.dylib" >&2

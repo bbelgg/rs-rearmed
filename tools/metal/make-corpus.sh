@@ -21,7 +21,8 @@
 #
 # env: RC_IMAGE        the game image (default build/steamless/Rocksmith2014_x64_decrypted; required
 #                      with --learn-play)
-#      RS_GAME_DIR     the game folder (default: the Steam library's)
+#      RS_GAME_DIR     the game folder (default as tools/rs-env.sh finds it: the Steam library's, else
+#                      Steam's download)
 #      MSL_VERIFY      msl_verify       (default build/shims/opengl/msl_verify)
 #      CG_CORPUS_LOAD  cg_corpus_load   (default build/shims/cg/cg_corpus_load)
 #      LP_SHADERS      lp_shaders       (--learn-play; default build/win-x86/lp/obj/lp_shaders)
@@ -39,7 +40,7 @@ if [ "$learn_play" = 1 ]; then
 else
   img=${RC_IMAGE:-$root/build/steamless/Rocksmith2014_x64_decrypted}
 fi
-game=${RS_GAME_DIR:-$HOME/Library/Application Support/Steam/steamapps/common/Rocksmith2014}
+game=${RS_GAME_DIR:-$(bash -c '. "$1" && printf %s "$RS_GAME_DIR"' _ "$root/tools/rs-env.sh")}
 verify=${MSL_VERIFY:-$root/build/shims/opengl/msl_verify}
 cgload=${CG_CORPUS_LOAD:-$root/build/shims/cg/cg_corpus_load}
 lpshaders=${LP_SHADERS:-$root/build/win-x86/lp/obj/lp_shaders}

@@ -60,7 +60,14 @@ into the notes as it stands. -->
   with the test input in place of a guitar (both editions: start-up, a stock song and bass, the pause menu, Score
   Attack, a Guitarcade game, ADV DISPLAY SETTINGS, quitting and the next start, and rearmed-mods' 7- and 8-string guitar
   and 5-string bass charts); the game's tuner reads a perfectly tuned test tone 12 to 14 cents sharp, as players report
-  of the first game's tuner too.
+  of the first game's tuner too. New in 1.22.0 and not tried: a locked file in a real Steam folder during an install
+  (the copy's tests lock files of their own), the installer's new messages when macOS refuses a file (their wording
+  and choice have tests; no install was refused for real), the app's new name in the Dock and menu after an install,
+  a render scale above 100% in the Mac edition by us (its author played it; Learn & Play was run at 150% with Full
+  Retina and with a larger back buffer), and a real RS Extended Range song with extended tones played with a guitar.
+  The runs for 1.22.0 were rearmed-mods' game tests with the test input in place of a guitar, in both editions:
+  start-up, a stock song and bass, the pause menu, Song Bridge, a 7-string chart, quitting and the next start, and a
+  made-up song changing to Tone_E and Tone_F, every tone applied and Tone_E again after the pause menu's tuner.
 - In Multiplayer each player chooses their input through their own profile, not on the Multiplayer screen.
 
 **Mac**

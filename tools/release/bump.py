@@ -14,13 +14,13 @@ In the tree:
   docs/release/next.md                    emptied, once its lines are in the notes
 
 In OUT ($RS_RELEASE_OUT, else build/release under $RS_BUILD_DIR or the repository):
-  notes-1.13.0.md     the release notes: What's new from docs/release/next.md, Known issues from
-                      docs/release/known-issues.md, Install from docs/release/install.md
+  notes-1.13.0.md     the release notes: What's new from docs/release/next.md, Install from
+                      docs/release/install.md
   commit-1.13.0.txt   the release commit's message to finish: the subject's words and the "Since" paragraph are
                       yours, the "Checked for the release" paragraph comes from check.py's checks.json
 
-Before it: bring docs/release/known-issues.md up to date (what this release closes, what it was not tested
-with), and README.md's comparison and both PLAN.md files if the release changes what an edition supports.
+Before it: bring README.md's comparison, the Known issues of README.md and both INSTALL.md files, and both PLAN.md
+files up to date if the release changes what an edition supports or what a player meets.
 """
 import argparse
 import json
@@ -33,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 PLANS = ("docs/mac/PLAN.md", "docs/windows/PLAN.md")
 TEMPLATE = ".github/ISSUE_TEMPLATE/bug_report.md"
-NEXT, KNOWN, INSTALL = "docs/release/next.md", "docs/release/known-issues.md", "docs/release/install.md"
+NEXT, INSTALL = "docs/release/next.md", "docs/release/install.md"
 NOT_RELEASED = re.compile(r"\((?:after \d+\.\d+\.\d+, )?not released\)")
 EXAMPLE = re.compile(r"(<!-- e\.g\. )\d+\.\d+\.\d+(\. Finder)")
 COMMENT = re.compile(r"<!--.*?-->\n?", re.S)
@@ -58,8 +58,7 @@ def notes(root, version, next_text=None):
     new = body(read(root, NEXT) if next_text is None else next_text)
     if not re.search(r"^- \S", new, re.M):
         raise SystemExit("error: %s has no entry: a release needs something new to say" % NEXT)
-    parts = ["## What's new", new, "## Known issues", body(read(root, KNOWN)),
-             "## Install", body(read(root, INSTALL)).replace("{version}", version)]
+    parts = ["## What's new", new, "## Install", body(read(root, INSTALL)).replace("{version}", version)]
     return "\n\n".join(parts) + "\n"
 
 

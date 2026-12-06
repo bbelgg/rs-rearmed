@@ -26,8 +26,8 @@ Start `tools/release/check.py` in the background, then:
 
 - `docs/release/next.md`: compare with `git log v<last>..HEAD`. Every change a player or mod author notices has
   an entry; add the missing ones in the notes' voice (what is now true, then what it was like).
-- `docs/release/known-issues.md`: remove what this release fixes, add what it opens, and rewrite the
-  "Not tested yet" entry for this release.
+- The Known issues of `README.md` and both `INSTALL.md` files: remove what this release fixes, add what it opens.
+  The notes have no Known issues section; what this release left untested goes in the commit's "Checked" paragraph.
 - `README.md`'s "Mac and Windows compared" and the Status sections of both `PLAN.md` files, if what an edition
   supports changed. Unreleased entries carry `(not released)`; `bump.py` turns them into `(new in X.Y.Z)`.
 
@@ -39,8 +39,7 @@ Start `tools/release/check.py` in the background, then:
   (in the background, it takes a while) only if `scope.py` names the edition under "Game builds" and the test
   build is older than the change. Look at the last snapshot yourself.
 - If a run can't be made here (no test build, no route command, no game files), don't work around it: ask
-  whether the maintainer plays it by hand or the release goes out saying so, and record the answer in
-  known-issues.md and the commit.
+  whether the maintainer plays it by hand or the release goes out saying so, and record the answer in the commit.
 
 ## 4. The release commit
 

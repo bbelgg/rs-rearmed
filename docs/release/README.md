@@ -6,11 +6,11 @@ release, not by habit. With Claude Code, `/release` walks through all of it and 
 
 ## Between releases
 
-Two files here are kept up to date as work lands, so a release doesn't have to reconstruct them:
-
-- [next.md](next.md): an entry for each change a player or a mod's author will notice, written in the same piece of
-  work as the change. It becomes the notes' "What's new".
-- [known-issues.md](known-issues.md): the notes' "Known issues", edited when an issue opens or closes.
+[next.md](next.md) is kept up to date as work lands, so a release doesn't have to reconstruct it: an entry for each
+change a player or a mod's author will notice, written in the same piece of work as the change. It becomes the notes'
+"What's new". The notes carry no "Known issues": those are in the Known issues of [README.md](../../README.md#known-issues)
+and of each edition's INSTALL.md ([Mac](../mac/INSTALL.md#known-issues),
+[Learn & Play](../windows/INSTALL.md#known-issues)), edited when an issue opens or closes.
 
 In both `PLAN.md` files, mark an entry that isn't out yet with `(not released)` or `(after 1.12.0, not released)`;
 the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
@@ -43,8 +43,7 @@ reaches both editions too: the Steam layer's sources (`shims/steam/src`), the sh
 counts as everything and is listed, so give a new directory its rule in the same change. `--all` is there for a
 release you want checked whole.
 
-What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph, and in
-known-issues.md's "Not tested yet" entry when a player could meet it.
+What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 
 ### Game runs
 

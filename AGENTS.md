@@ -164,7 +164,8 @@ One release covers both editions; the steps and their scripts (`tools/release`) 
 [docs/release/README.md](docs/release/README.md), and Claude Code's `/release` follows them.
 
 - As work lands: a change a player or a mod's author will notice gets its entry in `docs/release/next.md`, and an
-  issue opened or closed changes `docs/release/known-issues.md`, in the same piece of work. An entry in a `PLAN.md`
+  issue opened or closed changes the Known issues of `README.md` and the edition's `INSTALL.md`, in the same piece of
+  work (the release notes carry no Known issues section). An entry in a `PLAN.md`
   that isn't out yet says `(not released)`.
 - A release checks what its changes call for (`tools/release/scope.py`), and says what it left unrun. A new
   directory or test suite gets its rule there.

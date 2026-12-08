@@ -144,8 +144,9 @@ def device_figures():
     return sorted(out, key=lambda d: d[1])
 
 
-def interface_nodes(part):
-    """(source node, its channels, sink node) of the interface whose nodes' names have PART."""
+def interface_nodes(part, sink=True):
+    """(source node, its channels, sink node) of the interface whose nodes' names have PART (SINK false: no sink
+    looked for, None in its place: an input alone, as the Real Tone Cable is)."""
     def find(kind):
         for line in tool("pactl", "list", "short", kind).stdout.splitlines():
             f = line.split("\t")
@@ -153,7 +154,7 @@ def interface_nodes(part):
                 return f[1], int(f[3].split("ch")[0].split()[-1])
         raise SystemExit("latency_test: no %s named like %s (pactl list short %s)" % (kind[:-1], part, kind))
     source, channels = find("sources")
-    return source, channels, find("sinks")[0]
+    return source, channels, find("sinks")[0] if sink else None
 
 
 def game_stream():
@@ -177,6 +178,9 @@ def main(argv=None):
     p.add_argument("--interface", help="a part of a real interface's name: measure through it and a cable, not made-up devices")
     p.add_argument("--exclusive", action="store_true", help="with --interface: the game in exclusive mode, with the card "
                    "to itself: the game's backend plays the clicks and records the loop (RS_AUDIO_EXCLUSIVE_TEST)")
+    p.add_argument("--hears", help="with --interface: a part of the name of another input the game hears instead of the "
+                   "loop's first channel (a Real Tone Cable): a splitter takes the click to it and to that channel, which "
+                   "the test records as before; the game's profile has to be on that input (the cable: InputMode 0)")
     p.add_argument("--loop", default="3,4", help="with --interface: the two channels the cable comes back on (default %(default)s)")
     p.add_argument("--fps", type=int, default=60, help="the frame rate the copy runs at (RS_FPS; the keys' frames are for 60 and follow)")
     p.add_argument("--plucks", action="store_true", help="with --interface: no clicks; the copy hears the interface as a played game does, "
@@ -222,7 +226,9 @@ def main(argv=None):
             env.pop("SDL_VIDEODRIVER")
         if a.mods:
             env.pop("RS_LOAD_MODS")
-        if a.interface and not a.plucks:
+        if a.interface and a.hears:  # the game hears that input alone, every channel of it
+            env["RS_AUDIO_ONLY_INPUT"] = interface_nodes(a.hears, sink=False)[0]
+        elif a.interface and not a.plucks:
             env["RS_AUDIO_INPUT_CHANNEL"] = str(left)  # the game's one input: the loop's left channel
         if a.exclusive:  # the card the game's alone: its backend clicks on the left and records the loop's two channels
             env.update(RS_AUDIO_EXCLUSIVE="1", RS_AUDIO_EXCLUSIVE_TEST=os.path.join(work, "recording.wav"),

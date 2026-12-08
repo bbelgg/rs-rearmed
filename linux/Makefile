@@ -341,7 +341,8 @@ check: $(OUT)/rs-rearmed $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test ch
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
-	@if [ -f "$(IMAGE)" ]; then $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only; \
+	@if [ -f "$(IMAGE)" ]; then rm -rf $(OUT)/check-home && mkdir -p $(OUT)/check-home && \
+	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only; \
 	 else echo "no image at $(IMAGE): the game's initializers not run"; fi
 
 # --- the packaged build -------------------------------------------------------------------------------------
@@ -389,7 +390,7 @@ appimage: appdir
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
 	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
-	    $(OUT)/libRSAudio*.so $(APPDIR)
+	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR)
 
 .PHONY: all gl bink check check-steam check-gl appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d

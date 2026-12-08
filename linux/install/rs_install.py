@@ -878,6 +878,15 @@ def prepare(home, steam, base=None):
     # language, the account): each for a key the environment does not have already.
     import rs_settings
     env, notes = rs_settings.start_environment(home, env)
+    # Steady latency for USB audio: with WirePlumber's rule in place, the render in the output's callback unless that
+    # is set either way (through an interface on Pro Audio the two together are a period sooner; PERFORMANCE.md)
+    if env.get(rs_settings.USB_RULE_KEY) == "1":
+        if not rs_settings.usb_rule_installed(env):
+            notes.append("[options] %s=1, but WirePlumber's rule is not in %s: save Settings and switches again"
+                         % (rs_settings.USB_RULE_KEY, rs_settings.usb_rule_path(env)))
+        elif "RS_AUDIO_ONE_CALLBACK" not in env:
+            env["RS_AUDIO_ONE_CALLBACK"] = "1"
+            notes.append("[options] RS_AUDIO_ONE_CALLBACK=1, with %s" % rs_settings.USB_RULE_KEY)
     for k, v in read_env(os.path.join(game, ".rearmed", "steam.env")).items():
         env.setdefault(k, v)
     env["RS_NATIVE_HOME"] = home

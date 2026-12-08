@@ -297,6 +297,15 @@ class SettingsPage(Gtk.Dialog):
             except OSError as e:
                 alert(self, "The settings could not be saved", str(e))
                 continue
+            # Steady latency for USB audio: WirePlumber's rule written or removed as the switch is saved (nothing
+            # when it is already so)
+            on = values.get(rs_settings.USB_RULE_KEY) == "1"
+            try:
+                _, note = rs_settings.apply_usb_rule(on)
+            except OSError as e:
+                note = "The rule for USB audio could not be %s: %s" % ("written" if on else "removed", e)
+            if note:
+                alert(self, rs_settings.title(rs_settings.OPTION[rs_settings.USB_RULE_KEY]), note, Gtk.MessageType.WARNING)
             return True
 
 

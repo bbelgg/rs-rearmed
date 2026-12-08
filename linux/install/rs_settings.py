@@ -18,6 +18,7 @@ counts, a toggle is 0 or 1, and the environment wins over both.
 import collections
 import os
 import re
+import subprocess
 
 Mod = collections.namedtuple("Mod", "key title detail")
 Option = collections.namedtuple("Option", "key title detail kind group advanced linux")
@@ -204,9 +205,18 @@ LINUX_ONLY = (
            text(None, "card"), AUDIO, True, "yes"),
     Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
            "The game's sound engine makes each block of sound just as the sound system asks for it, with the newest "
-           "guitar input, instead of one block ahead on a thread of its own. A trial: it lowered the delay in "
-           "tests without an audio interface, not yet with one. If the guitar ticks or drops out, switch it off. "
-           "Off: as the original game.",
+           "guitar input, instead of one block ahead on a thread of its own: 2.7 ms less delay at 128 frames. Through "
+           "an audio interface on PipeWire's Pro Audio profile it needs Steady latency for USB audio as well, and is "
+           "on by default with it. A trial: if the guitar ticks or drops out, switch it off. Off: as the original "
+           "game.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
+           "PipeWire runs USB audio devices (audio interfaces, the Real Tone Cable) on its timer, so that the delay is "
+           "the same, lower one at every start: on an interface in PipeWire's Pro Audio profile, most starts otherwise "
+           "have 2.7 ms more at 128 frames. A WirePlumber setting, so it applies to every program using those "
+           "devices: saving restarts WirePlumber, which stops other sound for a moment, and it needs WirePlumber 0.5 "
+           "or later. Also turns on Render sound when it is needed, unless that is switched off. If sound crackles or "
+           "drops out, switch it off. Off: PipeWire's own settings.",
            toggle(False), AUDIO, False, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
@@ -389,3 +399,91 @@ def start_environment(home, env):
                 env[key] = value
                 notes.append("[%s] %s=%s" % (name, key, value))
     return env, notes
+
+# --- Steady latency for USB audio: WirePlumber's rule -------------------------------------------------------------
+# The WirePlumber rule behind "Steady latency for USB audio" (RS_AUDIO_USB_STEADY), which the installer's Settings and
+# switches page writes when the switch is saved on and removes when it is saved off.
+#
+# On an audio interface in PipeWire's Pro Audio profile PipeWire drives the card by its interrupts, and how much sound it
+# keeps queued for the card's output is set by where a start happens to fall: one period more in some starts than in
+# others, for the whole of that start (2.7 ms at 128 frames). Driven by PipeWire's timer, without its handling of USB's
+# batch transfers, every start has the lower of the two (docs/linux/PERFORMANCE.md, "Where the period is"). The rule says
+# that for every USB audio device's nodes, the Real Tone Cable's included. It is WirePlumber's, so every program using
+# those devices has it, and it takes effect when WirePlumber makes the devices' nodes again: apply_usb_rule() restarts it, which
+# stops other sound for a moment.
+#
+# The rule is in WirePlumber 0.5's form (wireplumber.conf.d); an older WirePlumber (0.4, with its Lua files) is told
+# apart, and nothing is written for it.
+
+USB_RULE_KEY = "RS_AUDIO_USB_STEADY"
+USB_RULE_NAME = "51-rs-rearmed-usb-audio.conf"
+USB_RULE = """\
+# Written by the RS Re-ARMed installer: "Steady latency for USB audio" in Settings and switches. PipeWire drives USB audio
+# devices by its timer, without its handling of USB's batch transfers, so that an interface on the Pro Audio profile has
+# the same, lower delay at every start. Switch it off there to remove this file (or delete it and restart WirePlumber).
+monitor.alsa.rules = [
+  {
+    matches = [ { node.name = "~alsa_(input|output)[.]usb-.*" } ]
+    actions = { update-props = { api.alsa.disable-tsched = false, api.alsa.disable-batch = true } }
+  }
+]
+"""
+
+
+def usb_rule_path(env=None):
+    """Where the rule goes: WirePlumber's folder in the user's configuration."""
+    env = os.environ if env is None else env
+    base = env.get("XDG_CONFIG_HOME") or os.path.join(env.get("HOME") or os.path.expanduser("~"), ".config")
+    return os.path.join(base, "wireplumber", "wireplumber.conf.d", USB_RULE_NAME)
+
+
+def usb_rule_installed(env=None):
+    """The rule is in place, as this installer writes it."""
+    try:
+        with open(usb_rule_path(env), encoding="utf-8") as f:
+            return f.read() == USB_RULE
+    except OSError:
+        return False
+
+
+def wireplumber_version(run=subprocess.run):
+    """WirePlumber's version as a tuple of numbers, or None when it is not there or doesn't say."""
+    try:
+        r = run(["wireplumber", "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"libwireplumber\s+([0-9]+)\.([0-9]+)(?:\.([0-9]+))?", (r.stdout or "") + (r.stderr or ""))
+    return tuple(int(x) for x in m.groups(default="0")) if m else None
+
+
+def apply_usb_rule(on, env=None, run=subprocess.run):
+    """Writes the rule (ON) or removes it, and restarts WirePlumber when that changed anything. (changed, what to tell the
+    player or None). Nothing is written for a WirePlumber older than 0.5, or none."""
+    path = usb_rule_path(env)
+    if on:
+        if usb_rule_installed(env):
+            return False, None
+        version = wireplumber_version(run)
+        if version is None:
+            return False, ("WirePlumber was not found, so the rule for USB audio was not written. It needs PipeWire with "
+                           "WirePlumber 0.5 or later.")
+        if version < (0, 5):
+            return False, ("This system has WirePlumber %s, and the rule for USB audio needs 0.5 or later, so it was not "
+                           "written." % ".".join(str(x) for x in version))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".new", "w", encoding="utf-8") as f:
+            f.write(USB_RULE)
+        os.replace(path + ".new", path)
+    else:
+        if not os.path.exists(path):
+            return False, None
+        os.unlink(path)
+    try:
+        r = run(["systemctl", "--user", "try-restart", "wireplumber.service"], capture_output=True, text=True, timeout=30)
+        restarted = r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        restarted = False
+    if restarted:
+        return True, None
+    return True, ("WirePlumber could not be restarted, so the change to USB audio takes effect when the devices are "
+                  "plugged in again or after logging in again.")

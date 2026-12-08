@@ -20,6 +20,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rs_install  # noqa: E402
+import rs_settings  # noqa: E402
 
 APP = 221680
 
@@ -475,6 +476,20 @@ class Start(Base):
         self.assertEqual((env["RS_STEAM_DLC"], env["RS_STEAM_LANGUAGE"]), ("1,2", "french"))
         self.assertEqual(env["RS_NATIVE_HOME"], self.home)
         self.assertEqual(env["RS_STEAM_DATA_DIR"], os.path.join(self.home, "steam"))
+
+    def test_steady_usb_audio_turns_the_render_in_the_callback_on_with_its_rule(self):
+        self.made()
+        config = os.path.join(self.tmp, "config")
+        write(os.path.join(self.home, "options.env"), "RS_AUDIO_USB_STEADY=1\n")
+        env, notes = rs_install.prepare(self.home, self.steam, {"XDG_CONFIG_HOME": config})
+        self.assertNotIn("RS_AUDIO_ONE_CALLBACK", env)  # no rule in place: said, and nothing else
+        self.assertTrue(any("rule is not in" in n for n in notes))
+        write(rs_settings.usb_rule_path({"XDG_CONFIG_HOME": config}), rs_settings.USB_RULE)
+        env, notes = rs_install.prepare(self.home, self.steam, {"XDG_CONFIG_HOME": config})
+        self.assertEqual(env["RS_AUDIO_ONE_CALLBACK"], "1")
+        self.assertIn("[options] RS_AUDIO_ONE_CALLBACK=1, with RS_AUDIO_USB_STEADY", notes)
+        env, _ = rs_install.prepare(self.home, self.steam, {"XDG_CONFIG_HOME": config, "RS_AUDIO_ONE_CALLBACK": "0"})
+        self.assertEqual(env["RS_AUDIO_ONE_CALLBACK"], "0")  # set either way: kept
 
     def test_the_ini_is_offline_and_keeps_what_the_game_saved(self):
         game = self.made()

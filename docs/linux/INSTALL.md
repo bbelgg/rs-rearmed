@@ -388,9 +388,16 @@ applications menu's entry asks the desktop to start the game on the dedicated on
    use 2. The game's default is 4.
 2. Listen through headphones or an audio interface.
 3. Use PipeWire, with an audio interface on its **Pro Audio** profile (in the desktop's sound settings), and turn on
-   **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN=1`) in Settings and switches. **Render sound when it is needed
-   (trial)** (`RS_AUDIO_ONE_CALLBACK=1`) is a trial: it took a buffer off on made-up devices, nothing yet through an
-   interface; switch it off if the guitar ticks or drops out.
+   **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN=1`) in Settings and switches.
+4. For a USB interface, turn on **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY=1`) as well. Saving it writes a
+   WirePlumber rule, `~/.config/wireplumber/wireplumber.conf.d/51-rs-rearmed-usb-audio.conf`, that runs USB audio
+   devices on PipeWire's timer without its handling of USB's batch transfers, and restarts WirePlumber (other sound
+   stops for a moment); saving it off removes the rule. On Pro Audio, PipeWire otherwise queues a period more for the
+   interface's output in most starts (2.7 ms at 128 frames). It needs WirePlumber 0.5 or later, and applies to every
+   program using those devices. With the rule in place each start turns on **Render sound when it is needed (trial)**
+   (`RS_AUDIO_ONE_CALLBACK=1`) unless that is set: together they took the Blender's 22.7 ms to 20.1 in every start
+   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Switch them off if the guitar ticks or drops out. Measured with
+   one interface on one PC; a Steam Deck and the Real Tone Cable are not yet.
 
 The setting is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer in steps of 256 frames
 (5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound
@@ -459,8 +466,9 @@ Installer and Settings), except `RS_NATIVE_HOME` and `RS_MODS_PATH`, and the dia
 [TESTING.md](TESTING.md#diagnostics). The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../linux/install/rs_settings.py), which a test holds to the Mac installer's
 source), without the ones about something Linux has not got (Metal's colour choice, CoreAudio's device scan,
-Learn & Play's desktop size), and with four of Linux's own: **Sound system**, **Exclusive mode**, **ALSA
-output** and **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`). Two have Linux's names: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
+Learn & Play's desktop size), and with five of Linux's own: **Sound system**, **Exclusive mode**, **ALSA
+output**, **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`) and **Steady latency for USB audio**
+(`RS_AUDIO_USB_STEADY`), which also writes or removes a WirePlumber rule as it is saved ([Audio latency](#audio-latency)). Two have Linux's names: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
 (`RS_METAL_UPSCALE`). **Reset to Defaults** sets every control on the page back to its default; **Save** writes the
 files.
 
@@ -539,7 +547,8 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_AUDIO_RT=0` | on | the game's audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames; best where the input and the output share one clock (an interface on Pro Audio, or exclusive mode). A start whose timing keeps finding the buffer late keeps the spare for that session |
-| `RS_AUDIO_ONE_CALLBACK=1` | off | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay on made-up devices at 128 frames, none through an audio interface on Pro Audio ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
+| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
+| `RS_AUDIO_USB_STEADY=1` | off | Steady latency for USB audio: saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber; off removes it. The same, lower delay at every start on an interface on Pro Audio ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |

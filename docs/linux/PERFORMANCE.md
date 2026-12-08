@@ -319,7 +319,10 @@ the game's sound. The timer alone (batch handling on) put every start at 11.5 ms
 as well, hundreds of errors a start. So with the rule the render in the output's callback is a period sooner than the
 engine's thread through the interface too. 64 frames on the rule: the streams alone 8.7 ms, the game 18.7 to 20.1, with
 dozens of errors and dropped clicks a start: little to gain, as the game's 128-frame input slots and 256-frame blocks
-stay. Not tried: other interfaces, the Real Tone Cable, a Steam Deck, and a played session of songs.
+stay. Not tried: other interfaces, the Real Tone Cable, a Steam Deck, and a played session of songs. The installer has
+the rule as **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`, [INSTALL.md](INSTALL.md#audio-latency)), for every
+USB audio device's nodes (`alsa_input.usb-…`, `alsa_output.usb-…`), and with it in place a start renders in the output's
+callback unless `RS_AUDIO_ONE_CALLBACK` is set.
 
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no

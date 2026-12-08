@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import sys
+import subprocess
 import tempfile
 import unittest
 
@@ -152,6 +153,63 @@ class Files(unittest.TestCase):
         self.assertEqual(env, {"RS_MODS_LOG": "0", "HOME": "/h", "RS_MODS_INTRO": "0", "RS_AUDIO_FRAMES": "128"})
         self.assertEqual(notes, ["[settings] RS_MODS_INTRO=0", "[options] RS_AUDIO_FRAMES=128",
                                  "[options] RS_MODS_LOG=1 not used: the environment has RS_MODS_LOG=0"])
+
+
+class UsbRule(unittest.TestCase):
+    """Steady latency for USB audio: WirePlumber's rule, written and removed with a stand-in for the commands."""
+    def setUp(self):
+        self.config = tempfile.mkdtemp(prefix="rs-settings-test-")
+        self.addCleanup(shutil.rmtree, self.config, True)
+        self.env = {"XDG_CONFIG_HOME": self.config, "HOME": "/nowhere"}
+        self.calls, self.version, self.restart = [], "Compiled with libwireplumber 0.5.18\n", 0
+
+    def run_(self, argv, **kw):
+        self.calls.append(argv[0])
+        if argv[0] == "wireplumber":
+            if self.version is None:
+                raise FileNotFoundError(argv[0])
+            return subprocess.CompletedProcess(argv, 0, self.version, "")
+        return subprocess.CompletedProcess(argv, self.restart, "", "")
+
+    def test_on_writes_the_rule_and_restarts_wireplumber_once(self):
+        path = rs_settings.usb_rule_path(self.env)
+        self.assertEqual(path, os.path.join(self.config, "wireplumber", "wireplumber.conf.d", "51-rs-rearmed-usb-audio.conf"))
+        self.assertEqual(rs_settings.apply_usb_rule(True, self.env, self.run_), (True, None))
+        self.assertEqual(read(path), rs_settings.USB_RULE)
+        self.assertTrue(rs_settings.usb_rule_installed(self.env))
+        self.assertEqual(self.calls, ["wireplumber", "systemctl"])
+        self.assertEqual(rs_settings.apply_usb_rule(True, self.env, self.run_), (False, None))  # already so: nothing
+        self.assertEqual(self.calls, ["wireplumber", "systemctl"])
+
+    def test_off_removes_it(self):
+        rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertEqual(rs_settings.apply_usb_rule(False, self.env, self.run_), (True, None))
+        self.assertFalse(os.path.exists(rs_settings.usb_rule_path(self.env)))
+        self.calls = []
+        self.assertEqual(rs_settings.apply_usb_rule(False, self.env, self.run_), (False, None))
+        self.assertEqual(self.calls, [])
+
+    def test_no_rule_for_an_older_wireplumber_or_none(self):
+        self.version = "wireplumber\nCompiled with libwireplumber 0.4.8\nLinked with libwireplumber 0.4.8\n"
+        changed, note = rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertFalse(changed)
+        self.assertIn("0.4.8", note)
+        self.version = None
+        changed, note = rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertFalse(changed)
+        self.assertIn("not found", note)
+        self.assertFalse(os.path.exists(rs_settings.usb_rule_path(self.env)))
+
+    def test_a_wireplumber_that_did_not_restart_is_said(self):
+        self.restart = 1
+        changed, note = rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertTrue(changed)
+        self.assertIn("plugged in again", note)
+
+    def test_the_rule_is_for_usb_nodes(self):
+        self.assertIn('node.name = "~alsa_(input|output)[.]usb-.*"', rs_settings.USB_RULE)
+        self.assertIn("api.alsa.disable-tsched = false", rs_settings.USB_RULE)
+        self.assertIn("api.alsa.disable-batch = true", rs_settings.USB_RULE)
 
 
 if __name__ == "__main__":

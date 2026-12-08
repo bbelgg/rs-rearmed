@@ -1312,6 +1312,8 @@ To decide:
   on meanwhile (`rs_install.py`: `wifi_awake`, `restore_wifi`; the wait is the PipeWire helper's, `wait_for_game`).
   Without steamos-manager, or with power saving off already, the log says so and nothing changes. It applies on the
   desktop as in Game Mode: the cause is the driver's, and Game Mode only made it busier. Tried on the Deck with its
-  steamos-manager, from a stand-in for the game: off at the start, on again at its end. Not yet in a played session.
+  steamos-manager, from a stand-in for the game: off at the start, on again at its end. Then played in Game Mode from
+  the AppImage of e0f31fc, with Steam's setting on: off through the songs, which played clean, and on again (and
+  PipeWire's minimum back to 256) once the game had ended.
   The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
   PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.

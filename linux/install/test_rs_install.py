@@ -258,6 +258,12 @@ class Tools(Base):
             for word in ("this Mac", "⌘", "Click", "click Stop", "Try Again", "installer", "Applications"):
                 self.assertNotIn(word, title + " " + text, code)
 
+    def test_an_account_without_the_mac_game_is_told_what_learn_and_play_can_do(self):
+        title, text = self.tools().GUIDE["wrong-account-mac"]
+        self.assertIn("Learn & Play", text)
+        self.assertIn("stop the setup", text)  # (it waits for another account: the window's Stop, zenity's Cancel)
+        self.assertNotIn("has both", text)
+
     def test_a_clone_is_tried_across_device_numbers(self):
         gamefiles = self.tools()
         src = self.game(os.path.join(self.tmp, "game"))

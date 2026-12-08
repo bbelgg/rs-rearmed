@@ -34,7 +34,8 @@ The work is on the branches `port/linux-arm64` and, on top of it, `port/linux-x8
 ## Try it (x86-64)
 
 You need an x86-64 Linux PC with a desktop; Steam, signed in with an account that owns Rocksmith 2014 Edition -
-Remastered (a Steam purchase includes the Mac edition this runs); Python 3 with GTK, which most desktops have; and,
+Remastered (the setup has Steam download its Mac edition, which is what this runs; Learn & Play, which Steam sells for
+Windows only, has no Mac download and can't be used on Linux yet); Python 3 with GTK, which most desktops have; and,
 for the build, git and podman or docker. The script below gets the source of this branch and builds the AppImage
 in a container, so nothing else needs installing:
 
@@ -106,10 +107,13 @@ the decrypted image ([PLAN.md](PLAN.md#x0-the-first-run-with-nothing-built) says
 
 ## Set up and play (x86-64)
 
-What it needs: Steam for Linux, signed in with an account that owns Rocksmith 2014 Edition - Remastered (a Steam
-purchase has the Windows and the Mac edition both); Python 3; a sound system (PipeWire, JACK, PulseAudio, or none:
-ALSA); an OpenGL driver (Mesa). The build is below; on an image-based system such as Bazzite or SteamOS it
-happens in a container (`install/container-build.sh`) or a distrobox, and the game then runs on the host.
+What it needs: Steam for Linux, signed in with an account that owns Rocksmith 2014 Edition - Remastered. The game is
+one app on Steam with a Windows and a Mac edition, and the setup has Steam download the Mac one; if Steam says the
+account can't, the setup says so and waits for another account to sign in (or to be stopped). Whether every account
+that bought the game for Windows can download the Mac edition is for Steam to say. Learn & Play, which Steam sells
+for Windows only, has no Mac download, so it can't be used here yet. Also: Python 3; a sound system (PipeWire, JACK,
+PulseAudio, or none: ALSA); an OpenGL driver (Mesa). The build is below; on an image-based system such as Bazzite or
+SteamOS it happens in a container (`install/container-build.sh`) or a distrobox, and the game then runs on the host.
 
 **Sound** goes through the first that is running of PipeWire, JACK and PulseAudio, else straight to the sound cards
 through ALSA (`RS_AUDIO_BACKEND=pipewire|jack|pulse|alsa`, the installer's Sound system, chooses one). Each server's

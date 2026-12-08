@@ -354,12 +354,13 @@ GUIDE = {
     "steam-offline": ("Steam lost its connection",
                       "Steam isn't connected right now. Check that this computer is on the internet. Steam "
                       "reconnects by itself, and the setup goes on when it has."),
-    "wrong-account-mac": ("This Steam account doesn't have the game",
+    "wrong-account-mac": ("This Steam account doesn't have the Mac game",
                           "Steam is signed in as %(name)s, and Steam says that account can't download %(game)s for "
-                          "Mac, which is the edition RS Re-ARMed runs (a Steam purchase of the game has both the "
-                          "Windows and the Mac edition). In Steam, open the Steam menu, choose Change Account…, and "
-                          "sign in with the account that owns the game. Steam restarts, and the setup goes on by "
-                          "itself."),
+                          "Mac, the edition RS Re-ARMed runs. If another account owns the game, open the Steam menu "
+                          "in Steam, choose Change Account…, and sign in with it: Steam restarts, and the setup goes "
+                          "on by itself. Learn & Play, the edition Steam sells for Windows only, has no Mac download, "
+                          "and RS Re-ARMed can't use it on Linux yet: if that is what this account has, stop the "
+                          "setup."),
     "wrong-account": ("This Steam account doesn't have the game",
                       "Steam is signed in as %(name)s, and Steam says that account doesn't own %(game)s. In Steam, "
                       "open the Steam menu, choose Change Account…, and sign in with the account that owns it. Steam "

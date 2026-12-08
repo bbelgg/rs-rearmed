@@ -146,6 +146,14 @@ To do before a release, and after it, with no promise of when:
   delay or a lighter picture in their groups, and a long description behind an information button; the Mac's sheet,
   Learn & Play's too, keeps them under Advanced, with its own short lines. Moving them there is a change to
   `optionSpecs`, and this page's `LINUX_NOT_ADVANCED` would follow it.
+- **32 frames**, the launcher's least (18.0 ms on the Arch desktop in exclusive mode): the game still takes the guitar
+  in slots of 128 frames, and the lean queue waits for a late slot three tenths of the output's buffer, 0.2 ms at 32,
+  where a slot comes every 2.7 ms. A played session there missed eight times early on and kept the spare from then
+  (`audio_in.c`, `wait_for_slot`): below a slot's size the wait, or the lean queue itself, wants another rule, within
+  what the output's callback can spend waiting. The card's input has room for eight periods, 5.3 ms at 32; that
+  session, with `RS_AUDIO_LOG` (whose writes are on the audio threads), ran over twice, and one without it did not.
+  More room at small periods, measured for the delay it may add where the input follows the output's buffer (implicit
+  feedback). Until then Lower guitar latency off is the advice at 32.
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** says "or not on Metal" (`src/mod_colors.c`, the shared source), which
   on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's settings app has the colours'

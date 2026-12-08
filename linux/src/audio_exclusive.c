@@ -541,7 +541,9 @@ static int card_named(const char *want) {
   return found;
 }
 
-// The first card that plays and is not a display's, from /proc/asound/pcm ("01-00: ALC897 Analog : ... : playback 1")
+// The first card that plays and is not a display's, from /proc/asound/pcm ("01-00: ALC897 Analog : ... : playback 1"),
+// nor one that plays nowhere: ALSA's loopback card (snd-aloop, "Loopback PCM"), whose sound comes back on its own
+// capture side, which an Arch desktop had as card 0 and the game played to, and the dummy card ("Dummy PCM")
 static int first_playing_card(void) {
   FILE *f = fopen("/proc/asound/pcm", "r");
   char line[256];
@@ -549,7 +551,8 @@ static int first_playing_card(void) {
   while (f && found < 0 && fgets(line, sizeof line, f)) {
     int card, dev;
     if (sscanf(line, "%d-%d:", &card, &dev) == 2 && dev == 0 && strstr(line, "playback") && !strcasestr(line, "HDMI") &&
-        !strcasestr(line, "DisplayPort") && !strcasestr(line, " DP"))
+        !strcasestr(line, "DisplayPort") && !strcasestr(line, " DP") && !strstr(line, "Loopback PCM") &&
+        !strstr(line, "Dummy PCM"))
       found = card;
   }
   if (f) fclose(f);

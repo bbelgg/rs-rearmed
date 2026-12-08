@@ -1332,7 +1332,13 @@ To decide:
   exclusive mode at 128 before the render moved into the callback; at 64 frames 20.0 ms (19.9 to 20.1), as low as
   PipeWire's Pro Audio path with both of the installer's latency switches on the Bazzite PC, with the input running
   over once (its eight periods' room, 10.7 ms, gone) a second after the clicks. Then played there at 64: songs
-  without a dropout, and no output run dry or input run over in the log. Run from the installed AppImage, unpacked, on a
+  without a dropout, and no output run dry or input run over in the log.
+- **2026-12-08, exclusive mode's own choice of card** (not released). With no audio interface plugged in and
+  `RS_AUDIO_EXCLUSIVE_OUTPUT` empty, exclusive mode plays on the first card that plays and is no display's. On the Arch
+  desktop that was card 0, ALSA's loopback card (snd-aloop), whose sound comes back on its own capture side and reaches
+  no speaker. That card and the dummy card are passed over now, by the names their drivers give their PCM
+  ("Loopback PCM", "Dummy PCM"; `audio_exclusive.c`, `first_playing_card`). Built and `make check` on the Bazzite PC,
+  which has no loopback card: not run with one. Run from the installed AppImage, unpacked, on a
   home of copies and links (the game's archives linked), with `latency_test.py --interface Blender --exclusive`, which
   now names the game's input by the interface's part of the name, so that ALSA's list has it.
   The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the

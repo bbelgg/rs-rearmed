@@ -136,9 +136,9 @@ To do before a release, and after it, with no promise of when:
   interfaces and a played session of songs. With the cable, in the output's callback, the lean queue keeps a second
   slot of the cable's sound (the cable is a clock of its own): whether it can be taken off without empty reads.
 - **Steam as a Flatpak**: the setup run with it.
-- **The colours in rearmed-mods' settings app**: the fork's app (`linux/gui/catalog.py`, `NOT_ON_LINUX` and
-  `LINUX_FOOTNOTES`) lists the note and highway colours as the Metal renderer's and shows none of their settings,
-  and the library's line for a missing API says "or not on Metal". Both are the fork's to change.
+- **rearmed-mods' line for a missing render API** says "or not on Metal" (`src/mod_colors.c`, the shared source), which
+  on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's settings app has the colours'
+  pages since its 7860095.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user (the Log, 2026-11-29).

@@ -256,12 +256,21 @@ period; none took half of it, and nothing ran dry. With the lean queue the callb
 input queue in about a minute, the thread's none.
 
 Through the interface on Pro Audio (`latency_test.py --interface`, `RS_AUDIO_INPUT_LEAN=1`, the same day), it took
-nothing off: the thread 22.7 and 25.4 ms in two starts, the callback 22.7 and 22.7. The interface's input and output
-come in one cycle of PipeWire's, but as two streams of the game's that PipeWire runs side by side: the output's callback
-mostly comes before that cycle's input has been handed on, and renders with the cycle before's, as the thread would.
-With the made-up devices the input came first. What would take the period off there is one node with both, the input
-and the output in one call (a `pw_filter`, as a JACK client has it), the block rendered from the input just handed in.
-Not yet measured on a Steam Deck (whose PipeWire runs at 256 frames and more), nor played for long.
+nothing off: 22.7 ms in nearly every start of either (eighteen starts; a start now and then 20.1 or 25.4, of
+either, as PipeWire places the game's streams in its cycle). With the made-up devices PipeWire's own path is another,
+and the period showed there alone.
+
+**Where the game's share goes** (`RS_AUDIO_EDGE_TRACE=1`, [TESTING.md](TESTING.md#measured-runs)): from a click's edge
+reaching the game's input procedure to its first loud sample in the output's callback, 9.7 to 14.3 ms with the engine's
+thread and 7.8 to 11.6 with the render in the callback, by where the click falls in the blocks. What the engine reads
+of the input had come 0.1 ms before (the queue's own log). The rest of the 22.7 ms, about 10 to 12, is PipeWire's and
+the interface's at 128 frames: a click round the cable through PipeWire alone took 10.3. The game's part is Wwise's: it
+works in blocks of 256 frames, compiled in, and holds about one block more (its voices, or the tone's effects); its
+engine at one refill a voice (`RS_AUDIO_RING_SPLIT=0`) held the same. Tried and taken out, none taking anything off
+through the interface (2026-12-08): one PipeWire node for the game's output and inputs (a `pw_filter`, as a JACK client
+is one, so that a cycle's input is handed in before its output is asked for: 22.7 ms, and the desktop's volume for the
+game lost with the stream), and the lean queue waiting for a slot due within the wait (the engine's read already had
+the newest).
 
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no

@@ -278,10 +278,10 @@ Being looked into, with no promise of if or when:
   AES instructions too (ARMv8's); whether a song's start would notice is not measured.
 - **The engine's render in the output's callback**: on Linux `RS_AUDIO_ONE_CALLBACK=1` has Wwise render in the
   output's own callback, a block when the output needs it, where its thread renders a period ahead: 2.7 ms less at
-  128 frames on made-up devices, nothing through an interface (the input there comes on a stream of its own, after
-  the output's callback), a render taking about 0.1 ms of the 2.67 ms period
+  128 frames on made-up devices and nothing through an interface, where the game's own share is Wwise's blocks
+  (a render taking about 0.1 ms of the 2.67 ms period)
   ([Linux](../linux/PERFORMANCE.md#audio-latency); `linux/src/audio_glue.c`). Here the same would be done in
-  `audio_out.c`'s LEngine thread and the sink's HAL callback, with its workgroup; not tried.
+  `audio_out.c`'s LEngine thread and the sink's HAL callback, with its workgroup; not tried, and on Linux's figures not worth it.
 - **Measured runs** (`tools/perf`, [TESTING.md](TESTING.md#measured-runs)), for both editions. Left: the free frame
   rate and the GPU's time by pass in Learn & Play; a check of the GPU's heat before a run; the guitar input from a
   file, so that notes are hit and no interface is needed; draws and passes a frame, to see that two runs drew the same;

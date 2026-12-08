@@ -74,11 +74,17 @@ static void trace_output(void) {
   int64_t in = atomic_load_explicit(&rs_audio_input_arrived_ns, memory_order_relaxed);
   struct pw_time pt;
   memset(&pt, 0, sizeof pt);
+  unsigned long long buffered = 0;
+#if PW_CHECK_VERSION(0, 3, 50)  // the call with the size, and buffered, are 0.3.50's (Ubuntu 22.04, the AppImage's, has 0.3.48)
   pw_stream_get_time_n(g.stream, &pt, sizeof pt);
+  buffered = pt.buffered;
+#else
+  pw_stream_get_time(g.stream, &pt);
+#endif
   double delay_ms = pt.rate.denom ? 1000.0 * (double)pt.delay * pt.rate.num / pt.rate.denom : -1;
   fprintf(stderr, "[audio] cycle: the output's callback %.2f ms after the input's; PipeWire's delay to the device %.2f ms "
           "(%lld at %u/%u), queued %llu, buffered %llu\n", in ? (double)(t - in) / 1e6 : -1.0, delay_ms, (long long)pt.delay,
-          pt.rate.num, pt.rate.denom, (unsigned long long)pt.queued, (unsigned long long)pt.buffered);
+          pt.rate.num, pt.rate.denom, (unsigned long long)pt.queued, buffered);
 }
 
 static void on_process(void *data) {

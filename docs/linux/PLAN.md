@@ -23,14 +23,16 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Sound** (not released): the game's Core Audio calls go to PipeWire, JACK or PulseAudio, each a module beside the
   program, else to the sound cards through ALSA itself (`src/audio_select.c`: the installer's Sound system,
   `RS_AUDIO_BACKEND`, else the first that answers); exclusive mode (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in
-  Rocksmith.ini) opens the game's cards through ALSA for it alone. On PipeWire the game's calls are PipeWire
-  streams, each channel of an interface an input of its own, inputs that come and go told to the game, the engine's
-  thread real-time. From the interface's input to its output, through the game, by a cable loop: 25.4 ms on the
-  interface's Pro Audio profile at 128 frames, 22.7 ms with the lean input queue (`RS_AUDIO_INPUT_LEAN=1`); 64 frames
-  took nothing more off. The Mac on the same interface is within a millisecond ([the Log](#log), 2026-11-28), and
-  Windows with ASIO measured 21.5 ms through the game at 128 frames (RSModsPlus issue 81). What is left is mostly the
-  game's own blocks: its 128-frame input slots, its 256-frame engine block and its output ring. The other sound
-  systems, exclusive mode and the Steam Deck are measured in the Log (2026-11-29 to 2026-12-01).
+  Rocksmith.ini) opens the game's cards through ALSA for it alone. On PipeWire the game's calls are PipeWire streams,
+  each channel of an interface an input of its own, inputs that come and go told to the game, the engine's thread
+  real-time. From the interface's input to its output, through the game, by a cable loop: 25.4 ms on the interface's Pro
+  Audio profile at 128 frames, 22.7 ms with the lean input queue (`RS_AUDIO_INPUT_LEAN=1`), 20.1 ms with the installer's
+  Steady latency for USB audio (`RS_AUDIO_USB_STEADY`, a rule for WirePlumber) and the engine's render in the output's
+  callback, which that switch turns on; 64 frames took nothing more off. The Mac on the same interface measured 22.9 ms
+  ([the Log](#log), 2026-11-28), and Windows with ASIO measured 21.5 ms through the game at 128 frames
+  (RSModsPlus issue 81). What is left is mostly the game's own blocks: its 128-frame input slots, its 256-frame engine
+  block and its output ring. The other sound systems, exclusive mode and the Steam Deck are measured in the Log
+  (2026-11-29 to 2026-12-01).
 - **Picture** (not released): the renderer's OpenGL path on Mesa through EGL, in a window of SDL 3's. The render
   scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA, anisotropic
   filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are done on
@@ -129,6 +131,10 @@ To do before a release, and after it, with no promise of when:
 - **The blank second on a real display**: offscreen it does not show, and on a real display the profile's settings
   could change the window as they load. The frames there want a second reader beside the game's own: `--picture`
   saves what the program drew, read back before the frame is shown, not what the screen showed.
+- **Steady latency for USB audio by default** (`RS_AUDIO_USB_STEADY`, off now): measured with the Blender and the
+  Real Tone Cable on the Bazzite PC; first the Steam Deck (whose PipeWire keeps 256 frames at least), other
+  interfaces and a played session of songs. With the cable, in the output's callback, the lean queue keeps a second
+  slot of the cable's sound (the cable is a clock of its own): whether it can be taken off without empty reads.
 - **Steam as a Flatpak**: the setup run with it.
 - **The colours in rearmed-mods' settings app**: the fork's app (`linux/gui/catalog.py`, `NOT_ON_LINUX` and
   `LINUX_FOOTNOTES`) lists the note and highway colours as the Metal renderer's and shows none of their settings,
@@ -1180,6 +1186,27 @@ To decide:
   as before, and the desktop's volume for the game lost. What is left at 128 frames is PipeWire's and the interface's
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The Mac and Learn & Play have the same thread, and
   have it as open work in their plans.
+- **2026-12-08, steady latency for USB audio** (not released). The render in the output's callback came out 20.1 ms
+  through the Blender in some starts and 22.7 in most, and the streams alone 10.1 or 12.8: in a slow start PipeWire
+  keeps a period more queued for the interface's output (the kernel's `delay` for it, 384 to 496 frames against 288 to
+  352), which on Pro Audio, where PipeWire drives a card by its interrupts, stays where the start put it. Measured
+  inside the game first (a capture of what the engine read and wrote, not kept): the engine holds 366 frames from its
+  read of the input to its write of the output in every start, a block of 256 and 110 more, so the variation is not the
+  game's. A rule for WirePlumber 0.5 that drives USB nodes by PipeWire's timer with USB's batch handling off
+  (`api.alsa.disable-tsched = false`, `api.alsa.disable-batch = true`) put every start at the fast figure: the streams
+  alone 10.1 ms in 7 of 7, the game with the render in the callback 20.1 in 5 of 5, on the engine's thread 22.7. The
+  timer alone gave 11.5 ms; the card's periods, the callbacks' order and the streams' buffers changed nothing; 64
+  frames gave the game 18.7 to 20.1 ms with errors and dropped clicks. The installer's Settings and switches has the
+  rule as **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`, off by default): saved on, it writes the rule to
+  `~/.config/wireplumber/wireplumber.conf.d/51-rs-rearmed-usb-audio.conf` and restarts WirePlumber, saved off it takes
+  it away, and an older WirePlumber, or none, is said rather than written for (`install/rs_settings.py`,
+  `apply_usb_rule`). With the rule in place a start renders in the output's callback, unless `RS_AUDIO_ONE_CALLBACK` is
+  set. `latency_test.py --hears PART` has the game hear another input than the interface's channel, such as the Real
+  Tone Cable fed from one of the interface's outputs. Through the cable with the rule, put on and taken off by the
+  installer's code: 21.0 ms in the callback (2 starts) and 23.0 on the thread, against 23.0 and 23.7 without it; in
+  the callback the lean queue held two slots of the cable's sound, the cable being a clock of its own
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Not tried: the Steam Deck, other interfaces, a played session. The
+  Mac and Learn & Play have no PipeWire; nothing to carry over.
 - **2026-12-08, the render API on OpenGL** (not released). rearmed-mods' note and highway colours need the render API
   (`shims/include/rs_render.h`), which was the Metal core's alone. It is on the OpenGL path now: `gl/render_gl.c`, in
   `libRSSystemGL.so`, keeps the rules, finds a texture's rule at its upload by the hash of the same bytes the Metal

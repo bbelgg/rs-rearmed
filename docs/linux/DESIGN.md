@@ -375,11 +375,11 @@ Mac's alone are compiled as they are:
   in the game: `input_queue_read` and `ak_sink_ring_init`.
 - **The engine's thread** (`ak_lengine_thread`, the module's third function, Linux's own in `linux/src/audio_glue.c`:
   the Mac's runs it in the output device's workgroup). As the game has it, it renders what the output's ring has room
-  for and waits for the output to take some. With `RS_AUDIO_ONE_CALLBACK=1` (off by default, a trial) the render is
-  made in the output's own callback instead, whatever the backend, just before the game's sink reads the ring
-  (`dw_audio_before_render`, `linux/darwin/dw_audio.c`): a block is made when it is needed, with the input that has
-  come by then, not a period ahead. The thread then only waits for the stop, and lets a render begun end before the
-  engine goes. With `RS_AUDIO_LOG=1` the log has each five seconds' renders and their time
+  for and waits for the output to take some. With `RS_AUDIO_ONE_CALLBACK=1` (off by default, on with the installer's
+  Steady latency for USB audio) the render is made in the output's own callback instead, whatever the backend, just
+  before the game's sink reads the ring (`dw_audio_before_render`, `linux/darwin/dw_audio.c`): a block is made when it
+  is needed, with the input that has come by then, not a period ahead. The thread then only waits for the stop, and lets
+  a render begun end before the engine goes. With `RS_AUDIO_LOG=1` the log has each five seconds' renders and their time
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
 - **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, compiled as
   it is: the Real Tone Cable first, each channel of an interface (a device that plays and records) an input of its
@@ -594,10 +594,14 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   and the menu overlay. `refresh` fetches new DLC and checks the copy; `status` says what is set up.
 - **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's: Install, Refresh Game
   Files, and Settings and switches, from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the
-  Swift source), each option marked with whether the Linux build has it. The work is `rs_install.py`'s commands, run
-  as a child that writes progress lines. Without a terminal or GTK the setup's progress and Steam's steps are in
-  zenity's window. The setup's and refresh's output goes to `logs/installer.log` (the one before kept as
-  `previous-installer.log`); each log starts with the version, and the commit where the package's `BUILD` names it.
+  Swift source), each option marked with whether the Linux build has it. One of Linux's own reaches outside the game's
+  folders: Steady latency for USB audio (`RS_AUDIO_USB_STEADY`), when saved, puts a rule for WirePlumber 0.5 in
+  `~/.config/wireplumber/wireplumber.conf.d/` that runs USB sound devices on PipeWire's timer rather than the card's
+  interrupts, takes it away when switched off, and restarts WirePlumber either way
+  ([INSTALL.md](INSTALL.md#audio-latency)). The work is `rs_install.py`'s commands, run as a child that writes progress
+  lines. Without a terminal or GTK the setup's progress and Steam's steps are in zenity's window. The setup's and
+  refresh's output goes to `logs/installer.log` (the one before kept as `previous-installer.log`); each log starts with
+  the version, and the commit where the package's `BUILD` names it.
 - **The applications menu** (`rs_install.py menu`): a desktop entry (`rs-rearmed.desktop`) and the icon in XDG's data
   folder, with an action that opens the installer's window, and on a laptop with two GPUs the dedicated one asked for
   (`PrefersNonDefaultGPU`). Started from an AppImage it keeps a copy at `<home>/app/RS_Re-ARMed.AppImage`, which the

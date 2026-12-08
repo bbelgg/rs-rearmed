@@ -299,10 +299,12 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
   click on the left comes back on the loop's first channel as it reaches the interface, the game's sound on the second
   as it leaves it, through one converter. `--exclusive`: the game's own backend plays the clicks and records the loop
   (`RS_AUDIO_EXCLUSIVE_TEST`, `RS_AUDIO_EXCLUSIVE_TEST_LOOP`, `RS_AUDIO_EXCLUSIVE_TEST_AFTER`). `--hears PART`: the
-  game hears another input (a Real Tone Cable), which a splitter on the loop's first channel takes the click to as
-  well; the recording is the interface's as before, so the delay is the cable's input, the game and the interface's
-  output, and the copy's profile has to be on that input (the cable: `InputMode` 0). `--plucks`: no clicks,
-  a player plucks for twenty seconds. `--window`, `--mods` and `--launcher` (started through `rs_install.py run`, with
+  game hears another input (a Real Tone Cable), which the click reaches as well: from another of the interface's
+  outputs given the same mix (the cable's plug in a stereo adapter takes the left side), or by a splitter on the
+  loop's first channel; the recording is the interface's as before, so the delay is the cable's input, the game and
+  the interface's output, and the copy's profile has to be on that input (the cable: `InputMode` 0). With the profile
+  on the cable, a run without `--hears` hears its clicks on the interface's channel and answers none. `--plucks`: no
+  clicks, a player plucks for twenty seconds. `--window`, `--mods` and `--launcher` (started through `rs_install.py run`, with
   the home's own settings) make the copy more like a played game.
 - **Separate starts**: on an interface's default profile PipeWire runs its input and output on two timers, and where
   they fall is set again at each start, so measure several starts; on the Pro Audio profile nearly every start measures

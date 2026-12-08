@@ -319,7 +319,19 @@ the game's sound. The timer alone (batch handling on) put every start at 11.5 ms
 as well, hundreds of errors a start. So with the rule the render in the output's callback is a period sooner than the
 engine's thread through the interface too. 64 frames on the rule: the streams alone 8.7 ms, the game 18.7 to 20.1, with
 dozens of errors and dropped clicks a start: little to gain, as the game's 128-frame input slots and 256-frame blocks
-stay. Not tried: other interfaces, the Real Tone Cable, a Steam Deck, and a played session of songs. The installer has
+stay.
+
+Through the Real Tone Cable (`latency_test.py --hears Rocksmith`: one of the Blender's outputs into the cable, the game
+on the cable and the profile in cable mode, the rest as above), the rule on the cable's node as well:
+
+| The cable into the game, the Blender out | as PipeWire has it | with the rule |
+|---|---|---|
+| the game, the render in the output's callback | 23.0 ms, 1 start | 21.0 ms, 2 starts of 2 |
+| the game, the engine's thread | 23.7 ms, 1 start | 23.0 ms, 2 starts of 2 |
+
+The cable is a second clock beside the interface's, and in the output's callback the lean queue held two slots of the
+cable's sound when the engine read (5.3 ms), with the rule or without; on the engine's thread one to two (1.0 to 1.4 on average). Not
+tried: other interfaces, a Steam Deck, and a played session of songs. The installer has
 the rule as **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`, [INSTALL.md](INSTALL.md#audio-latency)), for every
 USB audio device's nodes (`alsa_input.usb-…`, `alsa_output.usb-…`), and with it in place a start renders in the output's
 callback unless `RS_AUDIO_ONE_CALLBACK` is set.

@@ -842,6 +842,38 @@ static void test_accelerate(void) {
   CHECK(fabsf(yr[0] - 1) < 1e-5f && fabsf(yi[N / 4] + 1) < 1e-4f && fabsf(yr[N / 2] + 1) < 1e-4f);
   FN(void (*)(void *), "_vDSP_destroy_fftsetup")(setup);
 
+  // Against a plain DFT in doubles: the game's size (8,192, PFFFT's path), forward and inverse, with a stride of 2
+  // and the output over the input; and 8 points (below PFFFT's 16: the radix-2 path).
+  setup = create(13, 0);
+  CHECK(setup != NULL);
+  static const unsigned sizes[] = {13, 3};
+  for (unsigned t = 0; t < 2; t++)
+    for (int dir = 1; dir >= -1; dir -= 2) {
+      unsigned log2n = sizes[t];
+      long n = 1L << log2n;
+      float *re = malloc(2 * n * sizeof(float)), *im = malloc(2 * n * sizeof(float));
+      double *wr = malloc(n * sizeof(double)), *wi = malloc(n * sizeof(double));
+      for (long i = 0; i < n; i++) {
+        wr[i] = sin(0.37 * (double)i) + 0.25 * cos(1.9 * (double)i), wi[i] = 0.5 * sin(0.011 * (double)(i * i));
+        re[2 * i] = (float)wr[i], im[2 * i] = (float)wi[i];
+      }
+      struct split io = {re, im};
+      fft(setup, &io, 2, &io, 2, log2n, dir);
+      double worst = 0, big = 0;
+      for (long k = 0; k < n; k += (n > 64 ? 97 : 1)) {  // every point of the small one, a spread of the large
+        double sr = 0, si = 0;
+        for (long i = 0; i < n; i++) {
+          double a = -dir * 2.0 * M_PI * (double)((i * k) % n) / (double)n;
+          sr += wr[i] * cos(a) - wi[i] * sin(a), si += wr[i] * sin(a) + wi[i] * cos(a);
+        }
+        worst = fmax(worst, fmax(fabs(re[2 * k] - sr), fabs(im[2 * k] - si)));
+        big = fmax(big, fmax(fabs(sr), fabs(si)));
+      }
+      CHECK(worst < 1e-5 * (big + 1) * log2n);
+      free(re), free(im), free(wr), free(wi);
+    }
+  FN(void (*)(void *), "_vDSP_destroy_fftsetup")(setup);
+
   float four[4] = {0.0f, 1.0f, 2.0f, 3.0f}, two[4] = {2.0f, 2.0f, 2.0f, 2.0f}, out[4];
   _mm_storeu_ps(out, FN(__m128 (*)(__m128, __m128), "_vpowf")(_mm_loadu_ps(four), _mm_loadu_ps(two)));
   CHECK(out[0] == 0.0f && out[1] == 1.0f && out[2] == 4.0f && out[3] == 9.0f);

@@ -126,6 +126,16 @@ $(OUT)/darwin/dw_audio.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 OBJ += $(POLICY_OBJ)
 LAYER_OBJ += $(POLICY_OBJ)
 
+# PFFFT (third_party/pffft, as it is): the FFT under vDSP's (darwin/dw_accelerate.c), built with its own flags.
+PFFFT = third_party/pffft
+PFFFT_OBJ = $(OUT)/darwin/pffft.o
+$(PFFFT_OBJ): $(PFFFT)/pffft.c $(PFFFT)/pffft.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O2 -g $(CFLAGS) -c -o $@ $<
+$(OUT)/darwin/dw_accelerate.o: ALL_CFLAGS += -I$(PFFFT)
+OBJ += $(PFFFT_OBJ)
+LAYER_OBJ += $(PFFFT_OBJ)
+
 # The shell (the window, the frame loop, input) is in the program where SDL 3 is there to build with: the Mac
 # shell's C half and the app's seam from their own sources, and src/shell.c.
 SDL_LIBS := $(shell pkg-config --libs sdl3 2>/dev/null)

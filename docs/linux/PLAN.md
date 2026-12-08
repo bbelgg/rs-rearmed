@@ -469,7 +469,7 @@ identifier, channels, name, maker, buffer range, rate and formats, sets a 128-fr
 procedure and starts it; that opens a capture stream on the node asking for 128 frames, and PipeWire gives 128
 (2.7 ms) on the Bazzite PC. The game opened the cable and the PC's own analog input, and at the calibration
 screen its meter follows the cable. The FFT its note detection runs is `dw_accelerate.c` (vDSP's
-`vDSP_fft_zop`, radix 2, vDSP's scaling). Done since (the Log, 2026-11-28 and 29): devices coming and going while
+`vDSP_fft_zop`, vDSP's scaling; radix 2 then, PFFFT since 2026-12-08). Done since (the Log, 2026-11-28 and 29): devices coming and going while
 the game runs, each channel of an interface as an input of its own and the rest of the app's device policy
 (`shims/coreaudio`, the `audio` override module), and real-time
 scheduling for the game's audio thread.
@@ -704,7 +704,8 @@ Needs the machine, and an interface or the cable.
 - **The audio layer on PipeWire**: the device list with each channel, the output graph and its mixer, the input
   callbacks at 128 frames, a real-time thread, the default output followed
   ([Audio](ARM64.md#audio)). About 1,500 lines.
-- **The FFT** behind the note detection and the tuner (`vDSP_fft_zop`), if step 1 has not needed it yet.
+- **The FFT** behind the note detection and the tuner (`vDSP_fft_zop`), if step 1 has not needed it yet. The
+  x86-64 build's is PFFFT, which has a NEON form for arm64 (not built there yet).
 - **Latency measured**, against the Mac app's figures on the same hardware
   ([Mac install](../mac/INSTALL.md#audio-latency)).
 
@@ -1128,3 +1129,16 @@ To decide:
   Known issues in INSTALL.md. The Steam Deck, given the same 1,987 archives, mounted them all and listed 2,088: one of
   the game's own songs fewer (Sabaka's Monochromic). Its own copy of the profile, last written on 2026-12-02, doesn't
   show that song. With a copy of the PC's profile it listed the PC's 2,089, the same keys from the same sources.
+- **2026-12-08, vDSP's FFT by PFFFT** (not released). The layer's `vDSP_fft_zop` was a plain radix-2 transform in C;
+  it is now PFFFT's (Julien Pommier's, FFTPACK's licence, `linux/third_party/pffft` as it is, its notice in
+  THIRD_PARTY_NOTICES.md, which the AppImage carries), not FFTW, whose GPL the project's MIT licence can't take.
+  Measured alone, a call with its copies is 5 to 6 times as fast: 8,192 points in 22.6 us on the Bazzite PC and
+  42.0 us on the Steam Deck, against 136.9 and 238.2 ([PERFORMANCE.md](PERFORMANCE.md#where-the-cpu-goes)). The
+  layer test checks it against a DFT in doubles, forward and inverse, with a stride and the output over the input,
+  and the radix-2 path below 16 points the same way (which, as the old code was, did not allow the output over the
+  input: fixed). One PFFFT setup a size serves the run, as the game makes new vDSP setups for each song and destroys
+  none. In the game (offscreen, a copy of the PC's home, no mods): at the tuner, a 110 Hz tone into a made-up input
+  named as the Real Tone Cable gave `vDSP_fft_zop: 4096 points, by PFFFT` and "Loosen the String!" on the low E at
+  +507 cents, as the radix-2 build gave on the same run ([TESTING.md](TESTING.md#unattended-runs)). Not played with
+  a guitar yet. The Mac edition has Apple's Accelerate and Learn & Play an FFT of its own, so neither has a
+  counterpart.

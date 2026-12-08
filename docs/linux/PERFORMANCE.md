@@ -81,9 +81,22 @@ and a profile would show it:
 - **An import is a call**, with no thunk between: the host's own function for the C library, libm, libgcc and GNU
   libstdc++ (the `same` rows of `linux/darwin-imports.tsv`), else the Darwin layer's or one of the project's libraries
   (the renderer's, Cg's, Bink's, Steam's).
-- **vDSP's FFT** (`vDSP_fft_zop`), which the game calls, is the layer's own radix-2 transform in C
-  (`linux/darwin/dw_accelerate.c`), where the Mac edition's calls go to Apple's Accelerate. The game's own FFT
-  (`dsp_fft`, the Mac edition's largest cost on the note detection thread) runs as it is.
+- **vDSP's FFT** (`vDSP_fft_zop`), which the game calls, is PFFFT's (`linux/darwin/dw_accelerate.c` over
+  `linux/third_party/pffft`), where the Mac edition's calls go to Apple's Accelerate. Against the plain radix-2
+  transform in C it replaced (2026-12-08), a call with its copies in and out, measured alone (a benchmark outside the
+  tree, the two on the same data, forward):
+
+  | Points | Bazzite PC, radix 2 | PFFFT | Steam Deck, radix 2 | PFFFT |
+  |---|---|---|---|---|
+  | 1,024 | 13.7 us | 2.4 us | 23.4 us | 4.1 us |
+  | 2,048 | 29.5 us | 5.1 us | 51.1 us | 9.4 us |
+  | 4,096 | 63.0 us | 10.6 us | 109.3 us | 20.7 us |
+  | 8,192 | 136.9 us | 22.6 us | 238.2 us | 42.0 us |
+
+  The results differ by a float's rounding (3e-5 on values of about 100). The game's call is 4,096 points at the
+  tuner (the log's `[darwin] vDSP_fft_zop: 4096 points, by PFFFT`); how often it calls, and what the change takes
+  off the note detection thread as a whole, are not measured. The game's own FFT (`dsp_fft`, the Mac edition's
+  largest cost on the note detection thread) runs as it is.
 - **The audio threads**: the game's audio engine thread asks for real-time scheduling as it starts, round robin as
   PipeWire's own threads have it, from the scheduler, the desktop's portal or RTKit (`linux/src/audio_glue.c`,
   `linux/src/audio_common.c`; `RS_AUDIO_RT=0` leaves it an ordinary thread). On PipeWire each input the game opens is a

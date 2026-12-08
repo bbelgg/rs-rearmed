@@ -60,6 +60,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   installs them)
 - `compat/` — the few macOS functions and header names the shared code uses, so that `shims/` builds from its own
   sources; `rs_linux.h` is included first (`-include`) in most of the shared code built for Linux
+- `third_party/pffft/` — PFFFT (`pffft.c`, `pffft.h`, unchanged; FFTPACK's licence), the FFT under
+  `darwin/dw_accelerate.c`'s vDSP
 - `bink/build-ffmpeg.sh` — the FFmpeg in `libBink2.so`, with the Mac build's version, checksum and Bink 2 patch
 - `install/` — `rs_install.py` (the setup and the start, over the Mac's tools: `tools/play-native/gamefiles.py`,
   `tools/steamless/decrypt.py`), `rs_gui.py` (the installer's window, GTK 3), `rs_settings.py` (Settings and

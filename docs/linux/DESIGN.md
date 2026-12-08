@@ -197,8 +197,11 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
 - **CoreFoundation and the displays** (`dw_cf.c`, `dw_display.c`): strings (the image's own constant strings among
   them), arrays, UUIDs, the locale; one display whose modes the shell gives; IOKit's registry, answering that there is
   no Ethernet interface.
-- **Accelerate and simd** (`dw_accelerate.c`, `dw_simd.c`): vDSP's radix-2 `vDSP_fft_zop` with vDSP's scaling, which
-  the note detection runs, `vcosf` and `vpowf`, and simd's 4 x 4 identity and inverse (`__invert_f4`).
+- **Accelerate and simd** (`dw_accelerate.c`, `dw_simd.c`): vDSP's `vDSP_fft_zop` with vDSP's scaling, which the
+  note detection and the tuner run, done by PFFFT (`linux/third_party/pffft`, unchanged: SSE, one setup a size for
+  the run, the split-complex data copied in and out through a buffer of the thread's; a radix-2 transform of the
+  layer's own below PFFFT's 16 points); `vcosf` and `vpowf`; and simd's 4 x 4 identity and inverse
+  (`__invert_f4`).
 - **The network** (`dw_net.c`): the game's fifteen socket and name imports, refused as on a machine with no network,
   without calling the host's ([Online services](#online-services)).
 - **The audio devices and graph** (`dw_audio.c`): [Audio](#audio).

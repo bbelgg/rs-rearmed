@@ -29,7 +29,7 @@ tables hold addresses and counts, none of the game's bytes.
 
 | Area | Tests | What they check |
 |---|---|---|
-| Darwin layer | `make -C linux check` (`linux/test/layer_test.c`) | each of the layer's functions called as the game calls it, with Darwin's layouts and numbers: `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc, the files, the network refused, CoreFoundation's strings, the display's modes, the 4x4 inverse, the audio devices and graph (silent, with a made-up backend, the cable's level control, a made-up interface's channels and one pulled out while its input runs), vDSP's FFT |
+| Darwin layer | `make -C linux check` (`linux/test/layer_test.c`) | each of the layer's functions called as the game calls it, with Darwin's layouts and numbers: `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc, the files, the network refused, CoreFoundation's strings, the display's modes, the 4x4 inverse, the audio devices and graph (silent, with a made-up backend, the cable's level control, a made-up interface's channels and one pulled out while its input runs), vDSP's FFT (PFFFT's at 8,192 points and the radix-2 one at 8, against a DFT in doubles, forward and inverse, the output over the input) |
 | Calls into the game | `make -C linux check` (`linux/test/call_test.c`) | the calls native code makes into the game's code (`linux/src/direct.c`): integer arguments in the six registers and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, a virtual call; on functions of the test's own |
 | Patches | `make -C linux check` (`linux/test/patch_test.c`) | what `linux/src/patch.c` writes into code, on code of the test's own: an edit group's four forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, a mid point by a jump, by a breakpoint and at an instruction an edit moved |
 | Network guard | `make -C linux check` (`linux/test/netguard_host.c`, `tools/ws8/netguard/netguard_test.c`) | the guard linked into a program as it is into `rs-rearmed`, and the Mac's self-test built as a library and loaded as a mod is: every refusal in the log, 14 of them (the Mac's 12 less `getipnodebyname`, which glibc has not got, and Linux's `sendmmsg`, `gethostbyname_r` and `xdg-open`), and the log's start line in block mode ([Offline checks](#offline-checks)) |
@@ -226,6 +226,20 @@ Enter at 1300 leads to the profiles' menu by frame 1800. To look for a short fla
 that showed no blank frame before the room (the profile's loading panel goes straight into the room's fade), so an
 offscreen run can't show the blank second fixed; it may want a real display ([PLAN.md](PLAN.md), its Log,
 2026-12-08).
+
+**To the tuner, with a tone on a made-up cable** (2026-12-08, the Bazzite PC, a copy of its home made by
+`latency_test.py --keep`, `RS_LOAD_MODS=0`, offscreen). Without rearmed-mods (its `ForceProfileLoad`) the start
+waits at the profile list, so the keys are `1300:return` (the title), `1800:return` (the profile), `2700:return`
+(LEARN A SONG), `3300:return` (the first song, its page), `3900:return` (Play Song); the tuner is up by 4200, its
+song's first string (low E) asked for. The tuner wants the cable: on an input of another name it shows "It sounds
+like your cable is unplugged". A PipeWire source described as the cable is taken for it (`dw_audio.c`'s test of the
+name): `pw-loopback --capture-props 'media.class=Audio/Sink node.name=rs-latency-feed audio.position=[MONO]'
+--playback-props 'media.class=Audio/Source node.name=rs-latency-in node.description="Rocksmith USB Guitar Adapter"
+audio.position=[MONO]'`, the game started with `RS_AUDIO_ONLY_INPUT=rs-latency-in`, and a tone played into it with
+`pw-play --target rs-latency-feed FILE.wav`. A 110 Hz sine there reads "Loosen the String!" at +507 cents (the A
+string's pitch on the E string), behind "Volume Too High. Please Calibrate." even at a quarter of full scale; the
+log has `[darwin] vDSP_fft_zop: 4096 points, by PFFFT` when the detection's FFT first runs. Skip Tuner
+(`delete`) is not reached while that notice is up (not tried further).
 
 **The song list against the Mac's.** With the same game files the Mac and Linux list the same songs, but for custom
 songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)). To check, a small mod hooked on

@@ -34,8 +34,8 @@ PipeWire, PipeWire's PulseAudio service and exclusive mode, on two machines) and
   24.5 ms at 64 frames and 27.9 ms at 128; 21.1 ms with the installer's Steady latency for USB audio, the render in the
   output's callback and a minimum quantum of 128, and 25.5 ms with SteamOS's minimum left as it is
   ([Audio latency](#audio-latency)).
-- **The Arch desktop**: in exclusive mode with the render in the output's callback, 24.0 ms at 128 frames and 20.0 ms
-  at 64 ([Exclusive mode](#audio-latency)).
+- **The Arch desktop**: in exclusive mode with the render in the output's callback, 24.0 ms at 128 frames, 20.0 ms
+  at 64 and 18.0 ms at 32, the launcher's least ([Exclusive mode](#audio-latency)).
 - **The start**: the title is up in 5 s with the built-in fixes' skip of the intro screens, in 17 s without
   ([Start-up and first play](#start-up-and-first-play)).
 - **Patches**: every hook point is a jump to a stub on each call, and five mid points of Seven-String Guitar a
@@ -418,6 +418,11 @@ game's cards through ALSA for it alone, measured through the mixer and its cable
 | 128 frames | 28.0 to 29.7 ms |
 | 128 frames, the render in the output's callback (`RS_AUDIO_ONE_CALLBACK=1`), the Arch desktop (2026-12-08) | 24.0 ms (23.8 to 24.0 over twelve clicks; one start) |
 | 64 frames, the render in the output's callback, the Arch desktop (2026-12-08) | 20.0 ms (19.9 to 20.1; one start; the input ran over once, after the clicks); then played without a dropout |
+| 32 frames, the render in the output's callback, the Arch desktop (2026-12-08) | 18.0 ms (18.0 over twelve clicks; one start); not played |
+
+On the Arch desktop each halving of the period took three periods off: 4 ms from 128 to 64, 2 ms from 64 to 32. The
+three figures are 16 ms and three periods, so below 32 there is little left to gain from the period: the 16 ms are the
+rest of the way, which the period does not change.
 
 At 64 frames that is as through PipeWire on the Pro Audio profile; at 128 the card holds two whole periods where
 PipeWire keeps about one. So on Linux exclusive mode is the Windows game's feature, not a quicker path than Pro Audio. It

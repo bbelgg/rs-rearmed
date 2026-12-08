@@ -1319,6 +1319,8 @@ To decide:
   steamos-manager, from a stand-in for the game: off at the start, on again at its end. Then played in Game Mode from
   the AppImage of e0f31fc, with Steam's setting on: off through the songs, which played clean, and on again (and
   PipeWire's minimum back to 256) once the game had ended.
+  The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
+  PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.
 - **2026-12-08, the Performance overlay on NVIDIA** (not released). On the Arch desktop (an RTX 2080 Ti, NVIDIA's open
   kernel module 595.71.05, X11) the main menu hitched about once a second. Not the mods (`RS_LOAD_MODS=0`), the frame
   pacing (`RS_FPS=144`) or NVIDIA's queue of frames (`__GL_MaxFramesAllowed=1`); gone with the overlay off
@@ -1336,7 +1338,9 @@ To decide:
   exclusive mode at 128 before the render moved into the callback; at 64 frames 20.0 ms (19.9 to 20.1), as low as
   PipeWire's Pro Audio path with both of the installer's latency switches on the Bazzite PC, with the input running
   over once (its eight periods' room, 10.7 ms, gone) a second after the clicks. Then played there at 64: songs
-  without a dropout, and no output run dry or input run over in the log.
+  without a dropout, and no output run dry or input run over in the log. At 32 frames, the launcher's least, 18.0 ms
+  (18.0 over twelve clicks): each halving took three periods off, so the three figures are 16 ms and three periods,
+  and below 32 little is left to gain from the period. Not played at 32.
 - **2026-12-08, exclusive mode's own choice of card** (not released). With no audio interface plugged in and
   `RS_AUDIO_EXCLUSIVE_OUTPUT` empty, exclusive mode plays on the first card that plays and is no display's. On the Arch
   desktop that was card 0, ALSA's loopback card (snd-aloop), whose sound comes back on its own capture side and reaches
@@ -1345,8 +1349,6 @@ To decide:
   which has no loopback card: not run with one. Run from the installed AppImage, unpacked, on a
   home of copies and links (the game's archives linked), with `latency_test.py --interface Blender --exclusive`, which
   now names the game's input by the interface's part of the name, so that ALSA's list has it.
-  The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
-  PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.
 - **2026-12-08, the settings page tidied** (not released). The page had grown paragraphs under Linux's own options
   and those in Linux's words, up to 600 characters each, and a few switches took half the window. Each option now has
   one line of at most 100 characters, what it is for and whether to use it (`rs_settings.LINUX_BRIEF`), and an ⓘ

@@ -31,14 +31,8 @@ TITLE = "RS Re-ARMed Installer"
 STEAM_PAGE = "https://store.steampowered.com/about/"
 
 
-def version():
-    for p in (os.path.join(rs_install.HERE, "VERSION"), os.path.join(rs_install.HERE, "..", "..", "VERSION")):
-        try:
-            with open(p) as f:
-                return f.read().strip()
-        except OSError:
-            pass
-    return ""
+def version(build=False):
+    return rs_install.version(build)
 
 
 # The look, after the Mac installer's (AppKit's proportions in GTK, with the desktop's own theme and colours): labels
@@ -338,7 +332,7 @@ class Installer(Gtk.Window):
 
         head = Gtk.Box(spacing=10)
         head.pack_start(label(TITLE, bold=True, big=True), False, False, 0)
-        v = label("v%s" % version(), dim=True)
+        v = label("v%s" % version(build=True), dim=True)
         v.set_valign(Gtk.Align.END)
         v.set_margin_bottom(4)
         head.pack_start(v, False, False, 0)
@@ -566,8 +560,7 @@ class Installer(Gtk.Window):
             return
         self.what, self.stopped = what, False
         self.hide_guide()
-        os.makedirs(os.path.dirname(self.log_path()), exist_ok=True)
-        self.log_file = open(self.log_path(), "w", encoding="utf-8")
+        self.log_file = rs_install.installer_log(self.home, what)  # (the one before kept as previous-installer.log)
         self.set_log("")
         self.bar.set_fraction(0.0)
         self.step.set_text("Starting…")
@@ -632,6 +625,8 @@ class Installer(Gtk.Window):
 
     def finished(self, code, said):
         if self.log_file:
+            if self.stopped:
+                self.log_file.write("Stopped: what is done is kept, and the next run goes on from there.\n")
             self.log_file.close()
             self.log_file = None
         self.hide_guide()

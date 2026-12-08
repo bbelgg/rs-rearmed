@@ -39,5 +39,5 @@ Built: $image
 
 Open it to set up and play (the setup has Steam download the Mac edition of the game and your DLC):
   $image
-Its messages from the game are in ~/.local/share/rs-rearmed/logs/last-run.log.
+The logs are in ~/.local/share/rs-rearmed/logs: last-run.log has the game's messages, installer.log the setup's.
 END

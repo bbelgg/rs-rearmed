@@ -37,6 +37,9 @@ static double now(void) {
 }
 
 int main(int argc, char **argv, char **envp) {
+  // A line at a time where the output is a file or a pipe (logs/last-run.log, the installer's copy of it to a
+  // terminal), as on a terminal: what the game said last before it ended is there.
+  setvbuf(stdout, NULL, _IOLBF, 0);
   const char *path = getenv("RC_IMAGE");
   const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL;
   int width = 0, height = 0;

@@ -19,8 +19,10 @@ out=build/linux-release
 as_caller=
 case "$(basename "$engine")" in docker*) as_caller="--user $(id -u):$(id -g) -e HOME=/tmp" ;; esac
 # (label=disable: a system with SELinux lets the container read the tree without relabelling it)
+# The commit built, for the package's BUILD (the container has no git).
+build=$(git -C "$root" describe --always --dirty 2>/dev/null || true)
 "$engine" run --rm --security-opt label=disable $as_caller -v "$root":/src -w /src/linux "$image" \
-    make OUT=../$out all gl bink check appimage
+    make OUT=../$out APP_BUILD="$build" all gl bink check appimage
 "$engine" run --rm --security-opt label=disable -v "$root":/src -w /src "$image" sh -c '
     need=$(for f in '"$out"'/AppDir/usr/lib/rs-rearmed/*; do objdump -T "$f" 2>/dev/null; done | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -1)
     echo "the packaged build asks for $need at most; this system has $(ldd --version | head -1 | grep -o "[0-9.]*$")"'

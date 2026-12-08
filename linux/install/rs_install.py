@@ -30,7 +30,8 @@ laid out as the Mac app's home is:
                  update, an uninstall or a cleared download cannot break it. Custom songs go in game/dlc.
     image/       the game's decrypted code (tools/steamless/decrypt.py), which rs-rearmed loads
     steam/       the saves (the offline Steam library's), started from Steam's own copy of them
-    logs/        last-run.log when the game's output would go nowhere
+    logs/        last-run.log, the game's output (on a terminal as well), and previous-run.log, the run before's;
+                 installer.log and previous-installer.log, the setup's and refresh's; netguard.log, seed.log
     settings.env, options.env    the built-in mods switched off, and the options set (rs_settings.py; the
                  installer's Settings and switches page writes them); the environment wins
     app/         a copy of the AppImage, which the applications menu's entry starts
@@ -44,12 +45,16 @@ import fcntl
 import glob
 import os
 import re
+import select
 import shutil
+import signal
 import stat
 import struct
 import subprocess
 import sys
 import threading
+import time
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -79,6 +84,20 @@ class Failure(Exception):
 
 
 # --- folders -------------------------------------------------------------------------------------------------
+
+def version(build=True):
+    """This build's version, and with BUILD the commit it was built from when its build said (the package's BUILD,
+    which container-build.sh has written): "1.22.0 (e45c95e)"."""
+    def first(*parts):
+        try:
+            with open(os.path.join(HERE, *parts), encoding="utf-8") as f:
+                return f.read().strip()
+        except OSError:
+            return ""
+    v = first("VERSION") or first("..", "..", "VERSION") or "unknown"
+    stamp = first("BUILD") if build else ""
+    return "%s (%s)" % (v, stamp) if stamp else v
+
 
 def home_folder(given=None):
     if given:
@@ -689,6 +708,147 @@ def program():
     raise Failure("rs-rearmed is not built (make -C linux all gl bink), and RS_REARMED_BIN does not name it", 2)
 
 
+# --- the logs: the Mac's names in logs/, each run's file new and the one before kept ---------------------------
+
+def fresh_log(name, previous):
+    """logs/NAME started anew, open to write, with the run before's kept as logs/PREVIOUS (as the Mac's launcher and
+    Learn & Play keep last-run.log)."""
+    os.makedirs(os.path.dirname(name), exist_ok=True)
+    try:
+        os.replace(name, previous)
+    except FileNotFoundError:
+        pass
+    # (appended to: the game and keep_output's helper may both write it)
+    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_APPEND, 0o644)
+    return os.fdopen(fd, "w", encoding="utf-8", errors="replace")
+
+
+def installer_log(home, what):
+    """logs/installer.log for a setup or a refresh (WHAT), the one before kept as previous-installer.log. It starts as
+    the Mac installer's does: the version, the time, the folder."""
+    logs = os.path.join(home, "logs")
+    f = fresh_log(os.path.join(logs, "installer.log"), os.path.join(logs, "previous-installer.log"))
+    f.write("RS Re-ARMed Installer v%s on Linux — %s, %s\nHome: %s\n\n"
+            % (version(), what, time.strftime("%Y-%m-%d %H:%M:%S"), home))
+    f.flush()
+    return f
+
+
+class _Both:
+    """A stream's writes, into the log as well; the status line a terminal shows (the Mac tool's Progress, rewritten
+    in place with a carriage return) is the terminal's alone."""
+
+    def __init__(self, stream, log):
+        self.stream, self.log, self.status = stream, log, False
+
+    def write(self, s):
+        if s.startswith("\r"):
+            self.status = True
+        elif not (self.status and s == "\n"):  # (the line end that ends a status line)
+            self.log.write(s)
+            self.log.flush()
+            self.status = False
+        else:
+            self.status = False
+        return self.stream.write(s)
+
+    def __getattr__(self, name):  # flush, isatty, fileno: the stream's
+        return getattr(self.stream, name)
+
+
+class Logged:
+    """A setup or a refresh that no window shows (a terminal's, or one whose output goes to a file): what it writes
+    goes where it went and into installer.log too, and so does the error it ends with. A window that runs one
+    (--progress-lines) writes the log itself."""
+
+    def __init__(self, home, what):
+        self.home, self.what = home, what
+
+    def __enter__(self):
+        self.log = installer_log(self.home, self.what)
+        self.saved = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = _Both(sys.stdout, self.log), _Both(sys.stderr, self.log)
+        return self
+
+    def __exit__(self, kind, e, tb):
+        sys.stdout, sys.stderr = self.saved
+        if isinstance(e, Failure):
+            self.log.write("rs-rearmed: %s\n" % e)
+        elif kind is KeyboardInterrupt:
+            self.log.write("stopped: what is done is kept\n")
+        elif e is not None:
+            self.log.write("".join(traceback.format_exception(kind, e, tb)))
+        self.log.close()
+        return False
+
+
+def write_all(fd, data):
+    while data:
+        data = data[os.write(fd, data):]
+
+
+def keep_output(log, fds):
+    """What the game writes to FDS (of 1 and 2, those that go somewhere: a terminal, a file, a pipe) goes there and
+    into LOG as well. A helper (copy_output) copies it from a pipe until the game and all it started have closed it,
+    which is when they end; the game keeps this process (its lock, its name). FDS that go to one place (a terminal)
+    share one pipe, which keeps their order. False when the helper could not be started: the output is left as it
+    was."""
+    places = {}
+    for fd in fds:
+        st = os.fstat(fd)
+        places.setdefault((st.st_dev, st.st_ino, st.st_rdev), []).append(fd)
+    pipes = [os.pipe() + (group,) for group in places.values()]
+    # The helper's stdin is the first pipe, copied to its stdout (where the first group went); a second pipe, if
+    # any, is passed by its number and copied to its stderr (where the second went).
+    first, second = pipes[0], pipes[1] if len(pipes) > 1 else None
+    argv = [sys.executable, "-I", os.path.abspath(__file__), "--copy-output", log] + ([str(second[0])] if second else [])
+    try:
+        subprocess.Popen(argv, stdin=first[0], stdout=first[2][0], stderr=(second or first)[2][0],
+                         pass_fds=(second[0],) if second else (), close_fds=True)
+    except OSError:
+        for r, w, _ in pipes:
+            os.close(r)
+            os.close(w)
+        return False
+    for r, w, group in pipes:
+        for fd in group:
+            os.dup2(w, fd)
+        os.close(r)
+        os.close(w)
+    return True
+
+
+def copy_output(argv):
+    """keep_output's helper: rs_install.py --copy-output LOG [FD]. Its stdin to its stdout, FD (if given) to its
+    stderr, each into LOG as well, until both are closed. ^C, a closed terminal or a session's end that stops the
+    game does not stop it before the game has said its last."""
+    for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):
+        signal.signal(s, signal.SIG_IGN)
+    log = os.open(argv[0], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    copies = {0: 1}
+    if len(argv) > 1:
+        copies[int(argv[1])] = 2
+    while copies:
+        for fd in select.select(list(copies), [], [])[0]:
+            try:
+                data = os.read(fd, 65536)
+            except OSError:
+                data = b""
+            if not data:
+                del copies[fd]
+                continue
+            try:
+                write_all(log, data)
+            except OSError:
+                pass
+            if copies[fd] is not None:
+                try:
+                    write_all(copies[fd], data)
+                except OSError:
+                    copies[fd] = None  # the terminal is gone: the log still takes it
+    return 0
+
+
 def goes_nowhere(fd):
     """Output on fd is lost or is not ours to fill: closed, /dev/null, or a socket (a desktop's journal)."""
     try:
@@ -753,12 +913,18 @@ def run(args):
     except OSError:
         raise Failure("RS Re-ARMed is already running.")
     os.set_inheritable(lock, True)
-    lost = [fd for fd in (1, 2) if goes_nowhere(fd)]
-    if lost:
-        log = os.open(os.path.join(home, "logs", "last-run.log"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-        for fd in lost:
-            os.dup2(log, fd)
-        os.close(log)
+    # The game's output in logs/last-run.log, the run before's kept as previous-run.log: all of it where it would
+    # go nowhere (a start from the desktop), and a copy of what goes to a terminal or a file.
+    last = os.path.join(home, "logs", "last-run.log")
+    with fresh_log(last, os.path.join(home, "logs", "previous-run.log")) as log:
+        log.write("RS Re-ARMed v%s on Linux — %s\n" % (version(), time.strftime("%Y-%m-%d %H:%M:%S")))
+        log.flush()
+        for fd in (1, 2):
+            if goes_nowhere(fd):
+                os.dup2(log.fileno(), fd)
+        shown = [fd for fd in (1, 2) if not os.path.samestat(os.fstat(fd), os.fstat(log.fileno()))]
+        if shown:
+            keep_output(last, shown)
     argv = [exe, "--image", image, "--run", game] + list(args.rest)
     # RS_METAL_HUD=1 (the Performance overlay): on Linux MangoHud's, the desktops' usual one (frame rate, frame times,
     # the processor's and the GPU's load), around the game. Its --dlsym: SDL opens EGL as the game runs.
@@ -923,11 +1089,12 @@ def tell(text, error=True):
                 pass
 
 
-def setup_in_window(argv, child=None):
+def setup_in_window(argv, child=None, home=None):
     """The setup as a child that writes progress lines (CHILD: its command, for the tests), shown by zenity's
-    progress window: the bar, the step, and under it what the user has to do (Steam's steps). Cancel stops the
-    setup; what is done is kept. Returns the setup's exit status (130: cancelled) and what it said last (the
-    error's text)."""
+    progress window: the bar, the step, and under it what the user has to do (Steam's steps); with HOME, what it
+    says in its installer.log, as the installer's window keeps it. Cancel stops the setup; what is done is kept.
+    Returns the setup's exit status (130: cancelled) and what it said last (the error's text)."""
+    log = installer_log(home, "setup") if home else None
     child = subprocess.Popen(child or [sys.executable, "-I", os.path.abspath(__file__), "setup", "--progress-lines"] + argv,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     bar = subprocess.Popen(["zenity", "--progress", "--title", "RS Re-ARMed", "--width", "560", "--auto-close",
@@ -962,11 +1129,20 @@ def setup_in_window(argv, child=None):
         elif line.startswith("guide\t"):
             parts = line.split("\t")
             todo = "" if len(parts) < 4 else "%s. %s" % (parts[2], parts[3])
+            if todo and log:
+                log.write("== %s\n%s\n" % (parts[2], parts[3]))
             show()
         elif line.strip():
             said.append(line)
             sys.stderr.write(line + "\n")
+            if log:
+                log.write(line + "\n")
+                log.flush()
     code = child.wait()
+    if log:
+        if cancelled:
+            log.write("Stopped: what is done is kept, and the next run goes on from there.\n")
+        log.close()
     try:
         bar.stdin.write("100\n")
         bar.stdin.close()
@@ -1000,9 +1176,10 @@ def start(args):
             return installer(args)  # the installer's window: Install there, then Play
         if on_terminal() or not shutil.which("zenity"):
             args.game, args.no_download, args.no_dlc, args.progress_lines = None, False, False, False
-            setup(args)
+            with Logged(home, "setup"):
+                setup(args)
         else:
-            code, said = setup_in_window(argv)
+            code, said = setup_in_window(argv, home=home)
             if code == 130:
                 return code
             if code:
@@ -1011,6 +1188,9 @@ def start(args):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--copy-output"]:  # keep_output's helper
+        return copy_output(argv[1:])
     ap = argparse.ArgumentParser(description="RS Re-ARMed on Linux: set up the game's files, and start the game.")
     ap.add_argument("--home")
     ap.add_argument("--steam")
@@ -1040,10 +1220,11 @@ def main(argv=None):
     sub.add_parser("menu")
     a = ap.parse_args(argv)
     try:
-        if a.cmd == "setup":
-            return setup(a)
-        if a.cmd == "refresh":
-            return refresh(a)
+        if a.cmd in ("setup", "refresh"):
+            if a.progress_lines:  # a window's run: the window keeps the log
+                return (setup if a.cmd == "setup" else refresh)(a)
+            with Logged(home_folder(a.home), a.cmd):
+                return (setup if a.cmd == "setup" else refresh)(a)
         if a.cmd == "status":
             return status(a)
         if a.cmd == "installer":

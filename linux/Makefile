@@ -374,6 +374,9 @@ APPDIR = $(OUT)/AppDir
 APPLIB = $(APPDIR)/usr/lib/rs-rearmed
 APPSHARE = $(APPDIR)/usr/share/rs-rearmed
 APP_VERSION := $(shell cat ../VERSION)
+# The commit built, in the package's BUILD (the installer and the logs say it after the version): container-build.sh
+# passes it, as the build container has no git; a build from a checkout finds it itself.
+APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
 APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so libBink2.so $(notdir $(AUDIO_MODULES))
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
 appdir: all gl bink
@@ -386,6 +389,7 @@ appdir: all gl bink
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
+	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py ../tools/play-native/psarc_key.py \
 	    $(APPSHARE)/tools/play-native/
 	install -m 644 ../tools/steamless/decrypt.py $(APPSHARE)/tools/steamless/

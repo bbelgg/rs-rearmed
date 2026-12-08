@@ -306,7 +306,11 @@ with Linux's answers set from outside, so the Mac's code and its tests are untou
   check does: btrfs gives each subvolume its own. 312 files, 7.7 GB, cloned in eight seconds.
 - **The start** is the Mac launcher's, in Python: `settings.env` and `options.env`, the copy's `steam.env`, the
   offline keys in `Rocksmith.ini`, the saves seeded from Steam's without `crd`, one game at a time (a lock the
-  game's process holds), the output to `logs/last-run.log` when it would go nowhere.
+  game's process holds), the output to `logs/last-run.log` (a copy of it where it goes to a terminal or a file),
+  the run before's kept as `previous-run.log`, as the Mac's and Learn & Play's are. The setup's and refresh's
+  output is in `logs/installer.log` however they run (the window, zenity's, a terminal), the one before kept as
+  `previous-installer.log`. Each log starts with the version and the commit built (the package's `BUILD`, which
+  `container-build.sh` writes).
 - **With no terminal** the setup's progress and Steam's steps are in a window (zenity), and so is what went
   wrong.
 

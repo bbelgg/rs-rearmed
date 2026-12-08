@@ -49,7 +49,8 @@ the AppImage.
 
 When reporting how it went, the useful details are your distribution, graphics card and sound system (PipeWire,
 PulseAudio or JACK), your guitar input (the Real Tone Cable or an audio interface), and the two logs in
-`~/.local/share/rs-rearmed/logs/`: `installer.log` from the setup and `last-run.log` from the game.
+`~/.local/share/rs-rearmed/logs/`: `installer.log` from the setup and `last-run.log` from the game. Each starts with
+the version and build; the run before each is kept as `previous-installer.log` and `previous-run.log`.
 
 ## In short
 
@@ -183,7 +184,8 @@ menu's copy in `app/` becomes that version: a newer AppImage opened once is the 
 entry starts the game; its action opens the window.
 
 Started from a terminal it says what it does there; started from the desktop, the setup's progress and Steam's
-steps are in a window (zenity), and the game's output is in `logs/last-run.log`. `make -C linux appdir` makes the
+steps are in a window (zenity). Either way the game's output is in `logs/last-run.log` and the setup's in
+`logs/installer.log`. `make -C linux appdir` makes the
 same thing as a folder (`build/linux/AppDir`), which runs from wherever it is: `AppDir/AppRun`. It carries the
 build system's SDL 3 and uses the system's Python 3, C and C++ libraries, PipeWire, ALSA and OpenGL.
 
@@ -214,7 +216,7 @@ another place), laid out as the Mac app's home:
 | `app/` | a copy of the AppImage, which the applications menu's entry starts |
 | `mods/` | mods, each a shared library built against `tools/ws7/recomp/runtime/rc_mod.h` (`linux/test/mods/test_mod.c` is one, with its build line), loaded in name order before the game starts; `RS_LOAD_MODS=0` loads none, `RS_MODS_PATH` names another folder or one library |
 | `guitar-input.ini` | per device, by its name: `[HX Stomp]`, `Channel=5`, `GainDb=0` ([the Mac's file](../docs/mac/INSTALL.md), read by the same code); yours to write. Without it the game lists each channel of an interface as an input of its own |
-| `logs/` | `last-run.log`, when the game is started with no terminal |
+| `logs/` | `last-run.log` (the game's output, also when it goes to a terminal), `installer.log` (the setup's or the refresh's), the run before each as `previous-run.log` and `previous-installer.log`, `netguard.log` (the network guard's refusals), `seed.log` |
 
 **Each start** does what the Mac launcher does: the game stays offline (`[Net] AutoLogin=0` and no browser, forced
 in the game's `Rocksmith.ini`, which otherwise keeps what the game saved), the DLC the copy recorded counts as

@@ -328,6 +328,32 @@ class Setup(Base):
             self.assertNotEqual(self.setup("--game", self.tmp, "--no-download"), 0)
         self.assertIn("not the Mac game's folder", err.getvalue())
         self.assertFalse(rs_install.set_up(self.home))
+        # and the log says it too, as the error the setup ended with
+        self.assertIn("not the Mac game's folder", read(os.path.join(self.home, "logs", "installer.log")))
+
+    def test_a_setup_from_a_terminal_keeps_its_log_and_the_one_before(self):
+        self.tools()
+        src = self.game(os.path.join(self.tmp, "game"))
+        with mock.patch("sys.stderr", io.StringIO()):
+            self.assertNotEqual(self.setup("--game", self.tmp, "--no-download"), 0)
+        self.assertEqual(self.setup("--game", src, "--no-download"), 0)
+        logs = os.path.join(self.home, "logs")
+        log = read(os.path.join(logs, "installer.log"))
+        self.assertTrue(log.startswith("RS Re-ARMed Installer v%s on Linux — setup, " % rs_install.version()), log)
+        self.assertIn("The Mac game: %s" % src, log)
+        self.assertIn("not the Mac game's folder", read(os.path.join(logs, "previous-installer.log")))
+        self.assertIn("The Mac game: %s" % src, sys.stdout.getvalue())  # what it said is where it went as well
+
+    def test_a_terminals_status_line_is_not_the_logs(self):
+        class Terminal(io.StringIO):
+            def isatty(self):
+                return True
+        out, log = Terminal(), io.StringIO()
+        progress = rs_install.the_tools()[0].Progress(stream=rs_install._Both(out, log))
+        progress(0.5, "Copying… 1 of 2")
+        progress.say("Copied")
+        self.assertEqual(out.getvalue(), "\r\033[KCopying… 1 of 2\nCopied\n")
+        self.assertEqual(log.getvalue(), "Copied\n")
 
     def test_no_game_and_nothing_asked_of_steam(self):
         gamefiles = self.tools()
@@ -564,13 +590,39 @@ class Start(Base):
         self.assertIn("already running", second.stderr)
         write(said + ".end")
         self.assertEqual(first.wait(timeout=20), 0)
-        # output that went nowhere is in the log
-        self.assertIn("args: --image", read(os.path.join(self.home, "logs", "last-run.log")))
-        # and with the first one over, the app's own start (no command) runs the game
+        # output that went nowhere is in the log, after the version
+        logs = os.path.join(self.home, "logs")
+        first_log = read(os.path.join(logs, "last-run.log"))
+        self.assertTrue(first_log.startswith("RS Re-ARMed v%s on Linux — " % rs_install.version()), first_log)
+        self.assertIn("args: --image", first_log)
+        # and with the first one over, the app's own start (no command) runs the game; its output goes where it went
+        # (here a pipe, as a terminal's would) and into the log too, the first run's kept
         os.unlink(said)
         third = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=20)
         self.assertEqual(third.returncode, 0, third.stderr)
         self.assertIn("args: --image", third.stdout)
+        third_log = read(os.path.join(logs, "last-run.log"))
+        self.assertIn("args: --image", third_log)
+        self.assertNotIn("--frames", third_log)
+        self.assertEqual(read(os.path.join(logs, "previous-run.log")), first_log)
+
+    def test_the_copy_of_two_outputs_to_their_places_and_the_log(self):
+        log = os.path.join(self.tmp, "last-run.log")
+        write(log, "head\n")
+        out, err = os.path.join(self.tmp, "out"), os.path.join(self.tmp, "err")
+        script = ("import os, sys\nsys.stdout.write('to out\\n'); sys.stdout.flush()\n"
+                  "sys.stderr.write('to err\\n'); sys.stderr.flush()\n")
+        code = ("import os, sys, runpy\nsys.path.insert(0, %r)\nimport rs_install\n"
+                "assert rs_install.keep_output(%r, [1, 2])\nos.execv(sys.executable, [sys.executable, '-c', %r])\n"
+                % (HERE, log, script))
+        with open(out, "w") as o, open(err, "w") as e:
+            subprocess.run([sys.executable, "-I", "-c", code], stdout=o, stderr=e, timeout=20, check=True)
+        for _ in range(100):  # (the helper ends just after the program)
+            if read(log).count("\n") == 3:
+                break
+            time.sleep(0.05)
+        self.assertEqual((read(out), read(err)), ("to out\n", "to err\n"))
+        self.assertEqual(sorted(read(log).splitlines()), ["head", "to err", "to out"])
 
 
 class Isolated(Base):
@@ -711,6 +763,19 @@ class Window(Base):
         with mock.patch("sys.stderr", io.StringIO()):
             code, said = rs_install.setup_in_window([], self.child(["progress 0.1000 Looking", "error: no room"], 3))
         self.assertEqual((code, said), (3, "error: no room"))
+
+    def test_what_it_says_is_in_the_log(self):
+        self.zenity("cat > /dev/null\n")
+        write(os.path.join(self.home, "logs", "installer.log"), "the one before\n")
+        with mock.patch("sys.stderr", io.StringIO()):
+            rs_install.setup_in_window([], self.child([
+                "progress 0.1000 Looking",
+                "guide\\tsign-in\\tSign in to Steam\\tSteam is open but nobody is signed in.",
+                "error: no room"], 3), home=self.home)
+        log = read(os.path.join(self.home, "logs", "installer.log")).splitlines()
+        self.assertTrue(log[0].startswith("RS Re-ARMed Installer v"), log)
+        self.assertEqual(log[3:], ["== Sign in to Steam", "Steam is open but nobody is signed in.", "error: no room"])
+        self.assertEqual(read(os.path.join(self.home, "logs", "previous-installer.log")), "the one before\n")
 
     def test_cancel_stops_the_setup(self):
         self.zenity("exit 1\n")  # the window closed at once

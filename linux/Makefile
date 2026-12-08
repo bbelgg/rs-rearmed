@@ -262,6 +262,7 @@ $(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(GLDIR)/gl_api.inc
 # minutes the first time. It needs curl, patch and xz beside the compiler.
 BINK = ../shims/bink
 FFMPEG = $(OUT)/ffmpeg
+FFMPEG_VERSION := $(shell sed -n 's/^version=//p' $(BINK)/build-ffmpeg.sh)
 $(FFMPEG)/lib/libavcodec.a: bink/build-ffmpeg.sh $(BINK)/build-ffmpeg.sh $(BINK)/third_party/ffmpeg-bink2.patch
 	CC=$(CC) bink/build-ffmpeg.sh $(FFMPEG)
 
@@ -390,6 +391,7 @@ appdir: all gl bink
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
+	install -m 644 $(FFMPEG)/src/ffmpeg-$(FFMPEG_VERSION)/COPYING.LGPLv2.1 $(APPSHARE)/  # (FFmpeg's, in libBink2.so)
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py ../tools/play-native/psarc_key.py \
 	    $(APPSHARE)/tools/play-native/
 	install -m 644 ../tools/steamless/decrypt.py $(APPSHARE)/tools/steamless/
@@ -404,8 +406,11 @@ appdir: all gl bink
 	ln -s rs-rearmed.svg $(APPDIR)/.DirIcon
 	ln -s usr/bin/rs-rearmed $(APPDIR)/AppRun
 
+# Beside the AppImage, the source of the FFmpeg in its libBink2.so, as the LGPL asks: FFmpeg's release and the Bink 2
+# patch, to publish with it (THIRD_PARTY_NOTICES.md).
 appimage: appdir
 	sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-x86_64.AppImage $(OUT)/appimagetool
+	cp $(FFMPEG)/src/ffmpeg-$(FFMPEG_VERSION).tar.xz $(BINK)/third_party/ffmpeg-bink2.patch $(OUT)/
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \

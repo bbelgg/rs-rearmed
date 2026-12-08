@@ -4,6 +4,9 @@
 #
 #   linux/install/container-build.sh            ->  build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage
 #
+# with, beside it, the source of the FFmpeg in it (ffmpeg-<version>.tar.xz and ffmpeg-bink2.patch), which a release
+# of the AppImage carries too (THIRD_PARTY_NOTICES.md).
+#
 # It needs podman or docker (CONTAINER_ENGINE names another), and the network for the first run: the base image,
 # its packages, SDL 3's source and, by the build itself, FFmpeg's source and appimagetool, each a fixed release
 # checked against its SHA-256. The source tree is the one this script is in, used as it is; the build's files go to
@@ -26,4 +29,4 @@ build=$(git -C "$root" describe --always --dirty 2>/dev/null || true)
 "$engine" run --rm --security-opt label=disable -v "$root":/src -w /src "$image" sh -c '
     need=$(for f in '"$out"'/AppDir/usr/lib/rs-rearmed/*; do objdump -T "$f" 2>/dev/null; done | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -1)
     echo "the packaged build asks for $need at most; this system has $(ldd --version | head -1 | grep -o "[0-9.]*$")"'
-ls -l "$root/$out"/*.AppImage
+ls -l "$root/$out"/*.AppImage "$root/$out"/ffmpeg-*.tar.xz "$root/$out"/ffmpeg-bink2.patch

@@ -11,7 +11,7 @@ included.
 | libjpeg | IJG 8d (15-Jan-2012) | https://www.ijg.org/files/jpegsrc.v8d.tar.gz | IJG licence | `shims/game/third_party/jpeg-8d` |
 | FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch` |
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
-| AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
+| AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains libfuse (LGPL-2.1), musl libc, squashfuse, zstd and zlib under their own licences | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
 | rs-mac-fixes (behaviour only) | commit `2a05c31` | https://github.com/glebb/rs-mac-fixes | MIT; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `mods_shared.c` beside it, `win-x86/shims/win32_overrides.c` |
 | RSMods (behaviour only: the Direct Connect, Enumerate and Exit Game menu entries) | — | https://github.com/Lovrom8/RSMods | upstream has no licence file; no upstream code or resources are included | `tools/play-native/cache_overlay.py`, `shims/steam/src/enumerate.h` |
 | RSBypass (behaviour only) | — | https://github.com/aik002/RSBypass | upstream has no licence file; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `win-x86/shims/win32_overrides.c` |
@@ -61,6 +61,11 @@ project lists the libraries its build includes). It is not stored in this repo a
 front of the AppImage, the part that mounts the image and starts the program. appimagetool itself is used only to
 make the AppImage and is not part of it.
 
+The runtime is one static program with code from musl libc, libfuse (LGPL-2.1), squashfuse 0.5.2, zstd and zlib
+1.3.1 in it, each under its own licence. The runtime lists them with where each licence is, and says where its
+source is (https://github.com/AppImage/type2-runtime): `RS_Re-ARMed-<version>-x86_64.AppImage --appimage-help`
+prints that list.
+
 ## FFmpeg 7.1.2 + Bink 2 decoder
 
 FFmpeg is not stored in this repo. `shims/bink/build-ffmpeg.sh` downloads the 7.1.2 release tarball
@@ -71,7 +76,8 @@ The patch is the unmerged ffmpeg-devel Bink 2 decoder (Copyright (c) 2014 Konsta
 FFmpeg 7.1.2.
 
 Licence: GNU Lesser General Public License, version 2.1 or later,
-https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. The Linux AppImage carries its text, FFmpeg's own
+`COPYING.LGPLv2.1`, in `usr/share/rs-rearmed/`.
 
 FFmpeg is linked only into the Bink shim, `libBink2Macx64.dylib`, a separate dynamic library. You
 can rebuild it against a modified FFmpeg (edit `build-ffmpeg.sh` or the patch, then rebuild the
@@ -80,7 +86,18 @@ translates the game's own `bink2w32.dll`.
 
 The Linux build is the same: FFmpeg is linked only into `libBink2.so` (`make -C linux bink`, with
 `linux/bink/build-ffmpeg.sh`, which takes the version, the checksum and the patch from the Mac's script), a
-separate library beside the program in the packaged build too, where it can be replaced the same way.
+separate library beside the program.
+
+The Linux AppImage is the first build of this project that is handed out compiled, with FFmpeg in it. So:
+
+- **The source of that FFmpeg goes with it.** `linux/install/container-build.sh` (`make -C linux appimage`) leaves
+  FFmpeg's release tarball (`ffmpeg-7.1.2.tar.xz`) and the patch (`ffmpeg-bink2.patch`) beside the AppImage. A
+  release of the AppImage carries both, in the same place as the AppImage.
+- **`libBink2.so` can be replaced.** Build it against your modified FFmpeg (`make -C linux bink`, after editing
+  `linux/bink/build-ffmpeg.sh` or the patch). Then unpack the AppImage with
+  `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract`, which makes `squashfs-root/`. Put your library at
+  `squashfs-root/usr/lib/rs-rearmed/libBink2.so` and start `squashfs-root/AppRun`. A build from source
+  (`make -C linux appdir`) is the same folder, `build/linux/AppDir`.
 
 ## rs-mac-fixes
 

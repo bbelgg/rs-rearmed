@@ -272,6 +272,10 @@ Being looked into, with no promise of if or when:
   input list is hard-wired to Player 1, and SWAP CABLE ASSIGNMENT could open it for Player 2.
 - **Performance**: what the profile found to work on, `dsp_fft` and the two Vorbis functions still fenced first
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)).
+- **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference
+  algorithm here; on x86-64 Linux the same file uses AES-NI, which decrypts the songs' files 5 times and the archives'
+  tables 7 times as fast as the game's own Crypto++ ([Linux](../linux/PERFORMANCE.md#zlib-and-aes)). Apple silicon has
+  AES instructions too (ARMv8's); whether a song's start would notice is not measured.
 - **Measured runs** (`tools/perf`, [TESTING.md](TESTING.md#measured-runs)), for both editions. Left: the free frame
   rate and the GPU's time by pass in Learn & Play; a check of the GPU's heat before a run; the guitar input from a
   file, so that notes are hit and no interface is needed; draws and passes a frame, to see that two runs drew the same;

@@ -3,12 +3,112 @@
 // the game's copy is 0x100001b40-0x100002df0), the Crypto++ HexDecoder rules,
 // and the CTR and CFB modes of Crypto++'s wrappers 0x101376328/0x101376f8f.
 // The T-tables are built once from the S-box instead of being spelled out.
+//
+// On x86-64 Linux the blocks are done by the processor's AES instructions (AES-NI) where it has them, as the game's
+// own Crypto++ does not: the reference algorithm's round keys, each word's bytes turned around, are the instructions'
+// round keys, for decryption too (key_setup_dec's are the equivalent inverse cipher's), so the same key schedules
+// serve both, and CTR and CFB decryption take four blocks at once. The Mac's builds keep the reference code.
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "crypto_internal.h"
 #include "rs_crypto.h"
+
+#if defined(__x86_64__) && defined(__linux__)
+#define RS_AESNI 1
+#include <immintrin.h>
+
+static int aesni(void) {
+  static int on = -1;
+  if (on < 0) on = __builtin_cpu_supports("aes") && __builtin_cpu_supports("ssse3");
+  return on;
+}
+
+// The reference algorithm's round keys (big-endian words) as the instructions' (bytes in order)
+__attribute__((target("aes,ssse3"))) static void ni_keys(const uint32_t *rk, int nr, __m128i *k) {
+  const __m128i swap = _mm_set_epi8(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3);
+  int i = 0;  // (a do: k[0] always, which GCC otherwise can't tell)
+  do k[i] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(rk + 4 * i)), swap);
+  while (++i <= nr);
+}
+
+__attribute__((target("aes,ssse3"))) static __m128i ni_encrypt(const __m128i *k, int nr, __m128i b) {
+  b = _mm_xor_si128(b, k[0]);
+  for (int i = 1; i < nr; i++) b = _mm_aesenc_si128(b, k[i]);
+  return _mm_aesenclast_si128(b, k[nr]);
+}
+
+// Four blocks at once: the instructions' latency overlapped
+__attribute__((target("aes,ssse3"))) static void ni_encrypt4(const __m128i *k, int nr, __m128i b[4]) {
+  for (int j = 0; j < 4; j++) b[j] = _mm_xor_si128(b[j], k[0]);
+  for (int i = 1; i < nr; i++)
+    for (int j = 0; j < 4; j++) b[j] = _mm_aesenc_si128(b[j], k[i]);
+  for (int j = 0; j < 4; j++) b[j] = _mm_aesenclast_si128(b[j], k[nr]);
+}
+
+__attribute__((target("aes,ssse3"))) static void ni_block(const uint32_t rk[], int nr, const uint8_t in[16], uint8_t out[16],
+                                                         int decrypt) {
+  __m128i k[15];
+  ni_keys(rk, nr, k);
+  __m128i b = _mm_xor_si128(_mm_loadu_si128((const __m128i *)in), k[0]);
+  for (int i = 1; i < nr; i++) b = decrypt ? _mm_aesdec_si128(b, k[i]) : _mm_aesenc_si128(b, k[i]);
+  _mm_storeu_si128((__m128i *)out, decrypt ? _mm_aesdeclast_si128(b, k[nr]) : _mm_aesenclast_si128(b, k[nr]));
+}
+
+// CTR: the counter is the first 16 bytes, counted as one big-endian number
+__attribute__((target("aes,ssse3"))) static void ni_ctr(const uint32_t rk[], int nr, uint8_t ctr[16], const uint8_t *in,
+                                                       uint8_t *out, uint32_t m) {
+  __m128i k[15];
+  ni_keys(rk, nr, k);
+  uint32_t i = 0;
+  for (; m - i >= 64; i += 64) {
+    __m128i b[4];
+    for (int j = 0; j < 4; j++) {
+      b[j] = _mm_loadu_si128((const __m128i *)ctr);
+      for (int x = 15; x >= 0 && ++ctr[x] == 0; x--) {
+      }
+    }
+    ni_encrypt4(k, nr, b);
+    for (int j = 0; j < 4; j++)
+      _mm_storeu_si128((__m128i *)(out + i + 16 * j),
+                       _mm_xor_si128(b[j], _mm_loadu_si128((const __m128i *)(in + i + 16 * j))));
+  }
+  for (; i < m; i += 16) {
+    uint8_t ks[16];
+    _mm_storeu_si128((__m128i *)ks, ni_encrypt(k, nr, _mm_loadu_si128((const __m128i *)ctr)));
+    for (int x = 15; x >= 0 && ++ctr[x] == 0; x--) {
+    }
+    uint32_t c = m - i < 16 ? m - i : 16;
+    for (uint32_t j = 0; j < c; j++) out[i + j] = in[i + j] ^ ks[j];
+  }
+}
+
+// CFB decryption: each block's key stream is the block before encrypted (the IV's for the first). The blocks are
+// read before any is written, so `in` may be `out`.
+__attribute__((target("aes,ssse3"))) static void ni_cfb_decrypt(const uint32_t rk[], int nr, const uint8_t iv[16],
+                                                               const uint8_t *in, uint8_t *out, uint32_t len) {
+  __m128i k[15];
+  ni_keys(rk, nr, k);
+  __m128i prev = _mm_loadu_si128((const __m128i *)iv);
+  uint32_t i = 0;
+  for (; len - i >= 64; i += 64) {
+    __m128i c[4], b[4];
+    for (int j = 0; j < 4; j++) c[j] = _mm_loadu_si128((const __m128i *)(in + i + 16 * j));
+    b[0] = prev, b[1] = c[0], b[2] = c[1], b[3] = c[2];
+    ni_encrypt4(k, nr, b);
+    for (int j = 0; j < 4; j++) _mm_storeu_si128((__m128i *)(out + i + 16 * j), _mm_xor_si128(b[j], c[j]));
+    prev = c[3];
+  }
+  for (; i < len; i += 16) {
+    uint8_t ks[16];
+    _mm_storeu_si128((__m128i *)ks, ni_encrypt(k, nr, prev));
+    uint32_t c = len - i < 16 ? len - i : 16;
+    if (c == 16) prev = _mm_loadu_si128((const __m128i *)(in + i));
+    for (uint32_t j = 0; j < c; j++) out[i + j] = in[i + j] ^ ks[j];
+  }
+}
+#endif
 
 static uint32_t Te0[256], Te1[256], Te2[256], Te3[256], Te4[256];
 static uint32_t Td0[256], Td1[256], Td2[256], Td3[256], Td4[256];
@@ -148,6 +248,12 @@ int rsg_rijndael_key_setup_dec(uint32_t rk[], const uint8_t key[], int key_bits)
 }
 
 void rsg_rijndael_encrypt(const uint32_t rk[], int nr, const uint8_t pt[16], uint8_t ct[16]) {
+#ifdef RS_AESNI
+  if ((nr == 10 || nr == 12 || nr == 14) && aesni()) {
+    ni_block(rk, nr, pt, ct, 0);
+    return;
+  }
+#endif
   tables();
   uint32_t s0 = GETU32(pt) ^ rk[0], s1 = GETU32(pt + 4) ^ rk[1], s2 = GETU32(pt + 8) ^ rk[2],
            s3 = GETU32(pt + 12) ^ rk[3], t0, t1, t2, t3;
@@ -177,6 +283,12 @@ void rsg_rijndael_encrypt(const uint32_t rk[], int nr, const uint8_t pt[16], uin
 }
 
 void rsg_rijndael_decrypt(const uint32_t rk[], int nr, const uint8_t ct[16], uint8_t pt[16]) {
+#ifdef RS_AESNI
+  if ((nr == 10 || nr == 12 || nr == 14) && aesni()) {
+    ni_block(rk, nr, ct, pt, 1);
+    return;
+  }
+#endif
   tables();
   uint32_t s0 = GETU32(ct) ^ rk[0], s1 = GETU32(ct + 4) ^ rk[1], s2 = GETU32(ct + 8) ^ rk[2],
            s3 = GETU32(ct + 12) ^ rk[3], t0, t1, t2, t3;
@@ -244,6 +356,13 @@ bool rsg_cryptopp_aes_ctr_decrypt(const uint8_t *data, uint64_t len, const char 
   uint32_t n = (uint32_t)(len - 16);  // as the original: 32-bit length
   uint32_t m = n < out_len ? n : out_len;  // ArraySink keeps what fits
   const uint8_t *in = data + 16;
+#ifdef RS_AESNI
+  if (aesni()) {
+    ni_ctr(rk, nr, ctr, in, out, m);
+    memset(rk, 0, sizeof rk);
+    return true;
+  }
+#endif
   for (uint32_t i = 0; i < m; i += 16) {
     rsg_rijndael_encrypt(rk, nr, ctr, ks);
     for (int b = 15; b >= 0 && ++ctr[b] == 0; b--) {
@@ -261,6 +380,13 @@ bool rsg_cryptopp_aes_cfb_decrypt(const uint8_t *in, uint32_t len, const char *k
   int nr = aes_key_from_hex(key_hex, key_hex_len, rk);
   if (!nr) return false;
   uint8_t reg[16], ks[16];
+#ifdef RS_AESNI
+  if (aesni()) {
+    ni_cfb_decrypt(rk, nr, iv, in, out, len);
+    memset(rk, 0, sizeof rk);
+    return true;
+  }
+#endif
   memcpy(reg, iv, 16);
   for (uint32_t i = 0; i < len; i += 16) {
     rsg_rijndael_encrypt(rk, nr, reg, ks);

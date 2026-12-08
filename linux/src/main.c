@@ -116,7 +116,7 @@ int main(int argc, char **argv, char **envp) {
   if (!no_overrides && info.hi - info.lo > 0x1000000) {
     int n = rsl_install_overrides();
     if (n < 0) return 1;
-    printf("replaced: %d game functions with native ones (the online services, offline; the audio's two; the built-in fixes)\n", n);
+    printf("replaced: %d game functions with native ones (the online services, offline; the audio's two; zlib's; AES; the built-in fixes)\n", n);
     int hooks = rsl_install_hooks();
     // The mods: every .so of <home>/mods in name order, or RS_MODS_PATH (a folder or one library); RS_LOAD_MODS=0
     // loads none (runtime/rc_mods.c, the Mac app's). A mod's constructor asks for its hooks now that the image is

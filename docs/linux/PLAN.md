@@ -227,7 +227,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   (`loop_test.py`, the same measure on a Mac and on Linux);
   `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
   `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a
-  `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), with
+  `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), an `#if` of x86-64 Linux in
+  `shims/game/src/crypto_aes.c` (AES-NI: the Mac's builds compile without it), with
   `tools/play-native/cache_overlay.py`'s Linux menu; the title logo's tools (`tools/loadscreen`); the network
   guard's rules moved into `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test
   builds on Linux too); and what reaches the Mac:
@@ -1147,3 +1148,16 @@ To decide:
   `cosf` and `powf`. They are glibc's vector functions now (libmvec, a part of glibc on x86-64): 4 to 5 times and 1.5
   times as fast, within 2 and 0.6 units in the last place of double precision (the layer test holds them to vForce's
   4). The Mac has Accelerate's vForce itself, so there is no counterpart.
+- **2026-12-08, zlib-ng and AES-NI** (not released). Two more of the native library swaps. The game's zlib (its own
+  zlib 1.2, plain C) is answered by zlib-ng 2.3.3, through the Mac's `zlib` override module, all eight functions;
+  built static from its release (checked against its SHA-256, which matches Fedora's record of the same file), its
+  names `rs_z_*` and kept out of the program's exported names. Its AES (the game's Crypto++ has no AES-NI) by the
+  processor's instructions, through four functions of the Mac's `crypto` module: a new path of
+  `shims/game/src/crypto_aes.c`, for x86-64 Linux alone. The new `linux/test/crypto_test.c` runs the shared crypto
+  cases and every block of 49 archives through the game's functions and the replacements: 140,848 checks the same.
+  Inflating is 1.9 times as fast, AES-CTR 5 and CFB 7. Mounting the library did not change measurably. In the game
+  (offscreen, a copy of the PC's home): the tuner read the 110 Hz tone as before (+507 cents), and the song started,
+  played and was heard. No mod names these functions (rearmed-mods, RS Companion and rearmed-songbridge checked).
+  FFmpeg's x86 assembly, also on the list, was tried and left out: no difference to the Bink decoder
+  ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)). The Mac's rewrites are these same modules; its
+  AES is the reference algorithm, and ARMv8's AES instructions are recorded as open work in its plan.

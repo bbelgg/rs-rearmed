@@ -13,6 +13,7 @@ included.
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
 | AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains libfuse (LGPL-2.1), musl libc, squashfuse, zstd and zlib under their own licences | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
 | PFFFT (the Linux build only) | commit `67a4a6a` (2026-10-16) | https://bitbucket.org/jpommier/pffft | FFTPACK licence (BSD-style) | `linux/third_party/pffft`, unchanged |
+| zlib-ng (the Linux build only) | 2.3.3 | https://github.com/zlib-ng/zlib-ng, tag 2.3.3 (downloaded at build time) | zlib licence | not in this repo: `linux/zlib/build-zlib-ng.sh` downloads it (checked against its SHA-256) and builds it unchanged into the Linux program |
 | rs-mac-fixes (behaviour only) | commit `2a05c31` | https://github.com/glebb/rs-mac-fixes | MIT; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `mods_shared.c` beside it, `win-x86/shims/win32_overrides.c` |
 | RSMods (behaviour only: the Direct Connect, Enumerate and Exit Game menu entries) | — | https://github.com/Lovrom8/RSMods | upstream has no licence file; no upstream code or resources are included | `tools/play-native/cache_overlay.py`, `shims/steam/src/enumerate.h` |
 | RSBypass (behaviour only) | — | https://github.com/aik002/RSBypass | upstream has no licence file; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `win-x86/shims/win32_overrides.c` |
@@ -107,6 +108,36 @@ EXEMPLARY, OR CONSEQUENTIAL DAMAGES OR OTHER LIABILITY, WHETHER IN AN
 ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
 SOFTWARE.
+```
+
+## zlib-ng (the Linux build)
+
+zlib-ng 2.3.3, (C) 1995-2024 Jean-loup Gailly and Mark Adler, and the zlib-ng contributors. zlib licence. It is not
+stored in this repo and is not altered: `linux/zlib/build-zlib-ng.sh` downloads its release, checked against its
+SHA-256, and builds it as a static library (zlib's interface, its names prefixed `rs_z_` by its own configure
+option) that the Linux program links: the game's zlib functions are answered by it. The Mac and Learn & Play builds
+do not use it. Its licence:
+
+```
+(C) 1995-2024 Jean-loup Gailly and Mark Adler
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
 ```
 
 ## FFmpeg 7.1.2 + Bink 2 decoder

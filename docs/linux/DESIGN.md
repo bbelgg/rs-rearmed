@@ -312,8 +312,16 @@ driver compiles the game's programs as it loads them.
 ## Libraries
 
 The game's statically linked libraries (zlib, libpng, libjpeg, Lua, its crypto, `efd`, the DSP code) run as the
-original's: the Mac app's native rewrites of them (override modules `zlib`, `png`, `jpeg`, `lua`, `crypto`, `efd`,
-`dsp`) are not applied, as nothing is translated. The game's C++ library is the system's GNU libstdc++ (the 93 imports
+original's, as nothing is translated, but for two, taken for speed. Its zlib is answered by the Mac app's `zlib`
+override module, all eight functions, over zlib-ng (`linux/zlib/build-zlib-ng.sh`: 2.3.3, downloaded and checked,
+static, its SIMD chosen as it runs; its names are `rs_z_*` and are not offered to the libraries in the process, so
+the system's libz, which Mesa and SDL load, is never met). The AES of its crypto is four functions of the `crypto`
+module (a block either way, and Crypto++'s CTR and CFB decryption: the songs' files and the archives' tables) on the
+processor's AES instructions (`shims/game/src/crypto_aes.c`, the reference algorithm where there are none). The
+game's own zlib 1.2 and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites (`png`,
+`jpeg`, `lua`, `efd`, `dsp`, the DSA check and the key unpacker of `crypto`) would put native code in the place of
+native code, and are not applied. `linux/test/crypto_test.c` holds the two against the game's own
+([TESTING.md](TESTING.md)). The game's C++ library is the system's GNU libstdc++ (the 93 imports
 of `libstdc++.6.dylib` are `same` rows), as the Mac app takes Apple's copy of it; `shims/libstdcxx`, the Mac's link
 stub, is not used. The differential harness (`shims/game/harness`) is the Mac's ([TESTING.md](../mac/TESTING.md)).
 

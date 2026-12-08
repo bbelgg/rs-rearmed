@@ -59,9 +59,10 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   `khronos_headers.py` (the build runs them: libRSSystemGL's forwarders, and OpenGL's headers from Khronos's as Mesa
   installs them)
 - `compat/` — the few macOS functions and header names the shared code uses, so that `shims/` builds from its own
-  sources; `rs_linux.h` is included first (`-include`) in most of the shared code built for Linux
+  sources (CommonCrypto's SHA-1 among them); `rs_linux.h` is included first (`-include`) in most of the shared code built for Linux
 - `third_party/pffft/` — PFFFT (`pffft.c`, `pffft.h`, unchanged; FFTPACK's licence), the FFT under
   `darwin/dw_accelerate.c`'s vDSP
+- `zlib/build-zlib-ng.sh` — the zlib-ng under the game's zlib (the `zlib` override module), with its release's checksum
 - `bink/build-ffmpeg.sh` — the FFmpeg in `libBink2.so`, with the Mac build's version, checksum and Bink 2 patch
 - `install/` — `rs_install.py` (the setup and the start, over the Mac's tools: `tools/play-native/gamefiles.py`,
   `tools/steamless/decrypt.py`), `rs_gui.py` (the installer's window, GTK 3), `rs_settings.py` (Settings and
@@ -69,8 +70,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   `rs-rearmed.svg`, `appimage.sh`, `container-build.sh` and `Containerfile` (the AppImage built on Ubuntu 22.04),
   `build-from-git.sh`; `test_rs_install.py`
 - `test/` — `layer_test.c` (the Darwin layer), `call_test.c` (calls into the game), `patch_test.c` (edits and mid
-  points), `netguard_host.c` (the network guard, with the Mac's self-test loaded as a mod is), `mods/test_mod.c` (a
-  small mod, with its build line)
+  points), `netguard_host.c` (the network guard, with the Mac's self-test loaded as a mod is), `crypto_test.c` (the
+  zlib and AES put in the game's place, against the game's own), `mods/test_mod.c` (a small mod, with its build line)
 - `first_run.py` — the game's initializers in a Python process, with nothing built: the first thing to run on an
   x86-64 Linux machine (and, under Rosetta, on a Mac for reference)
 - `import_census.py`, `darwin-imports.tsv` — every import of the image, with what the Linux build does about it;
@@ -83,7 +84,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
 
 From the shared tree the build compiles, as they are: the runtime's `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`
 and the Mac target's tables (`tools/targets/mac-x64`), the built-in fixes (`tools/ws7/recomp/overrides/mods`), the
-`online` override module and the `audio` module's input queue and ring, the guitar input's policy
+`online` override module, the `zlib` module and the AES of `crypto` (with `shims/game`'s crypto), and the `audio`
+module's input queue and ring, the guitar input's policy
 (`shims/coreaudio/rs_audio_input.c`), the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`), and
 `shims/steam`, `shims/opengl`, `shims/cg` and `shims/bink`.
 
@@ -94,8 +96,9 @@ The AppImage, for players: `install/build-from-git.sh`, or `install/container-bu
 
 ```sh
 make -C linux all gl bink                  # build/linux: rs-rearmed (the shell where SDL 3's headers are), its libraries
-make -C linux check check-gl               # the layer, calls, patches, network guard and Steam tests, --init-only on
-                                           # the image when it is there; the renderer's offscreen and Cg render tests
+make -C linux check check-gl               # the layer, calls, patches, network guard and Steam tests, --init-only and
+                                           # the zlib and AES against the game's on the image when it is there
+                                           # (RS_GAME_DIR: with the game's folder); the renderer's offscreen and Cg tests
 make -C linux appimage                     # build/linux/RS_Re-ARMed-<version>-x86_64.AppImage (appdir: the folder)
 build/linux/rs-rearmed --bind-only         # who answers each of the image's 681 imports
 build/linux/rs-rearmed --init-only --count # the initializers run, and the imports they called

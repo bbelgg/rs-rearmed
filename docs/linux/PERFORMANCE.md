@@ -74,9 +74,11 @@ and a profile would show it:
   Mac edition's translated code fences its accesses, except in the functions it relaxes
   ([Mac](../mac/PERFORMANCE.md#build-options)); in Learn & Play the fences cost about 1 ms a frame
   ([Windows](../windows/PERFORMANCE.md#memory-order)).
-- **The Mac edition's native builds of the game's libraries are not used**: its override modules `zlib`, `png`, `jpeg`,
-  `lua`, `crypto`, `efd` and `dsp` ([Mac](../mac/DESIGN.md#libraries)). The game's own code for them runs. What the
-  Linux build replaces is the `online` module's functions, two of the `audio` module's three and the built-in fixes'
+- **Of the Mac edition's native builds of the game's libraries two are used**, for speed: its `zlib` override module,
+  over zlib-ng, and the AES of `crypto`, on AES-NI ([zlib and AES](#zlib-and-aes)). The others (`png`, `jpeg`, `lua`,
+  `efd`, `dsp`, the DSA check) are not ([Mac](../mac/DESIGN.md#libraries)): the game's own code for them runs. What
+  the Linux build replaces is the `online` module's functions, two of the `audio` module's three, zlib's eight, four
+  of AES and the built-in fixes'
   (`linux/src/patch.c`: `rsl_install_overrides`).
 - **An import is a call**, with no thunk between: the host's own function for the C library, libm, libgcc and GNU
   libstdc++ (the `same` rows of `linux/darwin-imports.tsv`), else the Darwin layer's or one of the project's libraries
@@ -163,6 +165,21 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
   room more likely ([PLAN.md](PLAN.md#open-issues)).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
   GPU to finish that frame before it starts the next (`linux/src/upscale.c`).
+
+### zlib and AES
+
+The game's zlib and AES against the Linux build's (zlib-ng; AES-NI), in `linux/test/crypto_test.c` on the Bazzite
+PC, 2026-12-08, each side on the same inputs and giving the same results:
+
+| | The game's | The Linux build's |
+|---|---|---|
+| Inflating 68,014 blocks, 3.7 GB (49 of the game's archives and made-up streams) | 7.91 s | 4.12 s |
+| AES-CTR, 4 MB (the songs' files) | 19.9 ms | 4.0 ms |
+| AES-CFB, 4 MB (the archives' tables) | 18.1 ms | 2.5 ms |
+
+What it changes in a run is small: mounting the 1,987 archives of the PC's library took 3.30 and 3.58 s, against
+4.16 and 3.48 s before (two runs each, offscreen, `RS_MODS_LOG=1`), within what runs differ by; little of the
+mounting is zlib or AES. A song's start inflates and decrypts more (its sound banks, its arrangements); not timed.
 
 ### Shader preparation
 
@@ -359,7 +376,7 @@ past the image, or a breakpoint where no jump can be written. What each costs on
 
 | Patch | On each call | Where |
 |---|---|---|
-| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, the built-in fixes' |
+| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the built-in fixes' |
 | A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 21, with a hook on them or not |
 | A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
 | A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 199 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
@@ -431,7 +448,10 @@ Nothing on the CPU has been measured, so the order rests on the latency figures 
 7. **The FFT setups** through the built-in fix that keeps one of each size ([A long run](#a-long-run)): memory only,
    and little.
 
-Tried, no gain: a 64-frame output buffer on the Pro Audio profile; in exclusive mode, periods of half the game's buffer
+Tried, no gain: FFmpeg's x86 assembly in the Bink library (2026-12-08: two of the game's videos decoded in the same
+time with it and without, built by one compiler, 8.96 and 6.16 s against 8.97 and 6.21; the Bink 2 decoder is the
+patch's own C, and decodes 1024x576 at 291 frames a second where a video wants 24); a 64-frame output buffer on the
+Pro Audio profile; in exclusive mode, periods of half the game's buffer
 and the input read on the output's thread ([Audio latency](#audio-latency)).
 
 ## Reproducing

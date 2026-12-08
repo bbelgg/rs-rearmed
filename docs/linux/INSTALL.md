@@ -158,8 +158,8 @@ A program runs on systems whose C library is as new as the one it was built with
 built on an old system: a container (podman, else docker) of Ubuntu 22.04 (`linux/install/Containerfile`: glibc
 2.35, with SDL 3.4.20 built from its source). The script runs the build and its tests there
 (`make … all gl bink check appimage`) and says which C library the result asks for. The first run needs the network,
-for the base image, its packages, SDL 3's source, FFmpeg's source and appimagetool with its runtime; the last four
-are fixed releases, each checked against its SHA-256. The AppImage is about 3 MB. Beside it is the source of the
+for the base image, its packages, SDL 3's source, zlib-ng's source, FFmpeg's source and appimagetool with its
+runtime; the last five are fixed releases, each checked against its SHA-256. The AppImage is about 3 MB. Beside it is the source of the
 FFmpeg in it (`ffmpeg-<version>.tar.xz` and `ffmpeg-bink2.patch`), which a release of the AppImage carries too
 ([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)).
 
@@ -176,7 +176,7 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 
 | Target | Needs |
 |---|---|
-| `all` | a C and C++ compiler, `make` and Python 3; SDL 3's headers for the window (without them `rs-rearmed` is built without it, and `--run` says so and stops), ALSA's for the sound (with SDL 3's), and PipeWire's, PulseAudio's and JACK's for each of their modules, built where its headers are |
+| `all` | a C and C++ compiler, `make`, Python 3 and `curl` (zlib-ng's source is downloaded once and checked); SDL 3's headers for the window (without them `rs-rearmed` is built without it, and `--run` says so and stops), ALSA's for the sound (with SDL 3's), and PipeWire's, PulseAudio's and JACK's for each of their modules, built where its headers are |
 | `gl` | OpenGL's and EGL's headers |
 | `bink` | `curl`, `patch` and `xz`: it downloads FFmpeg's source, checks it, and builds it (a few minutes the first time) |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |

@@ -37,7 +37,7 @@ NATIVE_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-funct
 NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_glue.o $(OUT)/native/online.o \
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
-    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o \
+    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(ZLIB_OBJ) $(CRYPTO_OBJ) \
     $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
@@ -84,6 +84,39 @@ $(OUT)/target/overrides_online.inc: $(TARGET)/names/overrides/online.list
 $(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\(input_queue_read\|ak_sink_ring_init\)[ \t].*/OV(\1)/p' $< > $@
+# Override modules `zlib` and `crypto`, as the Mac's are (tools/ws7/recomp/overrides: the adapters, and shims/game's
+# crypto), for speed: the game's zlib 1.2 and Crypto++ here are its own x86-64 code, plain C with no SIMD. zlib's
+# functions go to zlib-ng (zlib/build-zlib-ng.sh: its SIMD, chosen as it runs; static, its names rs_z_*), all eight
+# of them, as on the Mac; of the crypto, the AES that the processor's instructions do (shims/game/src/crypto_aes.c:
+# AES-NI), the single blocks and the CTR and CFB decryption of the songs' files and the archives' tables. The DSA
+# check and the key unpacker are the game's own here: native already, with nothing faster to put in their place.
+ZLIBNG = $(OUT)/zlib-ng
+$(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
+	CC=$(CC) zlib/build-zlib-ng.sh $(ZLIBNG)
+ZLIB_OBJ = $(OUT)/native/zlib.o
+CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/crypto_aes.o $(OUT)/native/crypto_bn.o \
+    $(OUT)/native/crypto_dsa.o $(OUT)/native/crypto_game.o
+$(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list
+	@mkdir -p $(OUT)/target
+	sed -n 's/^\([a-z][a-zA-Z0-9_]*\).*/OV(\1)/p' $< > $@
+$(OUT)/target/overrides_crypto.inc: $(TARGET)/names/overrides/crypto.list
+	@mkdir -p $(OUT)/target
+	sed -n 's/^\(rsg_rijndael_encrypt\|rsg_rijndael_decrypt\|rsg_cryptopp_aes_ctr_decrypt\|rsg_cryptopp_aes_cfb_decrypt\)[ \t]*$$/OV(\1)/p' $< > $@
+$(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
+# (The DSA check's adapter under another name, as the Mac's fixes build has it: its address is the fixes' sng_verify,
+# which here runs the game's own check, src/direct.c. Nothing calls this one.)
+$(OUT)/native/crypto.o: $(OVERRIDES)/gen/crypto.c $(GAME)/include/rs_crypto.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -DRC_FN_rsg_cryptopp_dsa_sha1_verify=rsl_crypto_dsa_rewrite -c -o $@ $<
+$(OUT)/native/crypto_glue.o: $(OVERRIDES)/src/crypto_glue.c $(GAME)/include/rs_crypto.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
+$(OUT)/native/crypto_%.o: $(GAME)/src/crypto_%.c $(GAME)/src/crypto_internal.h $(GAME)/include/rs_crypto.h $(ZLIBNG)/lib/libz.a \
+    $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -O2 -c -o $@ $<
 $(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I../shims/coreaudio -c -o $@ $<
@@ -100,7 +133,7 @@ $(OUT)/native/direct.o: src/direct.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
-    $(OUT)/target/overrides_audio.inc \
+    $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc \
     $(OUT)/target/mids.inc $(OUT)/target/edits.inc
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -213,8 +246,10 @@ gl: $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so
 
 # (The run path: a packaged build has its own SDL 3 beside the program, for a system without one. -rdynamic: the
 # mods the program loads call its functions: the hook points, the game's names, calls into the game.)
-$(OUT)/rs-rearmed: $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ)
-	$(CC) $(LDFLAGS) -rdynamic -o $@ $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
+# (--exclude-libs: zlib-ng's names stay the program's own, not offered to the libraries loaded into it.)
+$(OUT)/rs-rearmed: $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) $(ZLIBNG)/lib/libz.a
+	$(CC) $(LDFLAGS) -rdynamic -o $@ $(OBJ) $(NATIVE_OBJ) $(SHELL_OBJ) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
+	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
 
 # A mod, as the mods folder holds them: a shared library that names the game's points (runtime/rc_mod.h) and finds
 # the program's functions when it is loaded (the program is linked to offer them: -rdynamic). The test's own.
@@ -330,6 +365,16 @@ check-gl: gl
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+# The zlib and AES the program puts in the game's place, against the game's own on the same inputs (the image
+# loaded as the program loads it; RS_GAME_DIR, the game's folder, adds its archives and songs).
+CRYPTO_TEST_CFLAGS = -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(GAME)/test -Wno-sign-compare -Wno-unused-variable
+$(OUT)/test/crypto_test.o: test/crypto_test.c $(GAME)/test/crypto_cases.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CRYPTO_TEST_CFLAGS) -O2 -c -o $@ $<
+$(OUT)/crypto_test: $(OUT)/test/crypto_test.o $(filter-out $(OUT)/src/main.o,$(OBJ)) $(NATIVE_OBJ) $(SHELL_OBJ) $(ZLIBNG)/lib/libz.a
+	$(CC) $(LDFLAGS) -rdynamic -o $@ $(filter-out $(ZLIBNG)/lib/libz.a,$^) -Wl,--exclude-libs,libz.a $(ZLIBNG)/lib/libz.a \
+	    $(LIBS) $(SDL_LIBS) $(AUDIO_LIBS) -Wl,-rpath,'$$ORIGIN'
+
 # The calls native code makes into the game's code (src/direct.c), on functions of the test's own.
 $(OUT)/call_test: test/call_test.c $(OUT)/native/direct.o
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $^ $(LIBS)
@@ -364,14 +409,15 @@ $(OUT)/%.o: %.c
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
 check: $(OUT)/rs-rearmed $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
-    $(OUT)/test/netguard_test.so check-steam
+    $(OUT)/test/netguard_test.so $(OUT)/crypto_test check-steam
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
 	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 	@if [ -f "$(IMAGE)" ]; then rm -rf $(OUT)/check-home && mkdir -p $(OUT)/check-home && \
-	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only; \
-	 else echo "no image at $(IMAGE): the game's initializers not run"; fi
+	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only && \
+	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR); \
+	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib and AES against the game's"; fi
 
 # --- the packaged build -------------------------------------------------------------------------------------
 #

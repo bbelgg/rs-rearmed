@@ -1,0 +1,228 @@
+// What the Linux build puts in place of the game's zlib and AES (the `zlib` override module over zlib-ng; the AES of
+// `crypto`, shims/game/src/crypto_aes.c on AES-NI), against the game's own functions on the same inputs, in this
+// process: the game's image loaded and its initializers run as the program does it, nothing of it replaced.
+//
+//   crypto_test IMAGE [GAME_DIR]
+//
+// - AES: the shared crypto cases (shims/game/test/crypto_cases.h) that reach it, each run twice, once on the game's
+//   functions and once on the Linux build's mix (the game's key setup, DSA check and key unpacker; the replaced
+//   block, CTR and CFB functions), with the two transcripts compared: rijndael, ctr, cfb and preview, and with the
+//   game's folder its archives' tables (psarc) and songs (sng).
+// - zlib: made-up streams, and with the game's folder every compressed block of some of its archives, each inflated
+//   by the game's uncompress and by zlib-ng's, the results compared; crc32 on the same bytes.
+// - The time each side takes, for the record (PERFORMANCE.md).
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <zlib.h>
+
+#include "crypto_cases.h"
+#include "rsl.h"
+
+static int failures, checks;
+#define CHECK(cond, ...)                                    \
+  do {                                                      \
+    checks++;                                               \
+    if (!(cond) && failures++ < 20) {                       \
+      fprintf(stderr, "FAILED: " __VA_ARGS__);              \
+      fprintf(stderr, "\n");                                \
+    }                                                       \
+  } while (0)
+
+#define GAME(T, name) ((T)(uintptr_t)RC_ADDR_##name)  // (pasted: zlib.h makes zlib's names rs_z_*)
+static const uint8_t *image_at(uint64_t vm) { return (const uint8_t *)(uintptr_t)vm; }  // loaded at its own address
+static double now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+
+// --- the two sides ----------------------------------------------------------------------------------------------
+typedef void (*block_fn)(const uint32_t *, int, const uint8_t *, uint8_t *);
+typedef int (*setup_fn)(uint32_t *, const uint8_t *, int);
+typedef bool (*cfb_fn)(const uint8_t *, uint32_t, const char *, uint32_t, uint8_t *);
+
+static block_fn g_preview_dec;
+static void preview_ecb(uint8_t *b, size_t n) {  // the game's block loop (0x100a2aeb0), on either side's decrypt
+  uint32_t rk[60];
+  int nr = GAME(setup_fn, rsg_rijndael_key_setup_dec)(rk, ck.preview, 256);
+  for (size_t i = 0; i + 16 <= n; i += 16) {
+    uint8_t t[16];
+    memcpy(t, b + i, 16);
+    g_preview_dec(rk, nr, t, b + i);
+  }
+}
+static bool linux_cfb(const uint8_t *in, uint32_t len, const char *hex, uint32_t hl, uint8_t *out) {
+  return rsg_cryptopp_aes_cfb_decrypt(in, len, hex, hl, out, ck.psarc_iv);
+}
+
+static crypto_api game_api(void) {
+  crypto_api a = {
+      .ks_enc = GAME(setup_fn, rsg_rijndael_key_setup_enc),
+      .ks_dec = GAME(setup_fn, rsg_rijndael_key_setup_dec),
+      .enc = GAME(block_fn, rsg_rijndael_encrypt),
+      .dec = GAME(block_fn, rsg_rijndael_decrypt),
+      .bpe = GAME(int (*)(const uint8_t *, int, uint8_t *), rsg_bpe_expand),
+      .ctr = GAME(bool (*)(const uint8_t *, uint64_t, const char *, uint32_t, uint8_t *, uint32_t), rsg_cryptopp_aes_ctr_decrypt),
+      .cfb = GAME(cfb_fn, rsg_cryptopp_aes_cfb_decrypt),
+      .dsa = GAME(bool (*)(const uint8_t *, uint32_t, const char *), rsg_cryptopp_dsa_sha1_verify),
+      .preview_ecb = preview_ecb,
+  };
+  return a;
+}
+static crypto_api linux_api(void) {  // what the program installs (linux/Makefile: overrides_crypto.inc)
+  crypto_api a = game_api();
+  a.enc = rsg_rijndael_encrypt, a.dec = rsg_rijndael_decrypt;
+  a.ctr = rsg_cryptopp_aes_ctr_decrypt, a.cfb = linux_cfb;
+  return a;
+}
+
+static void aes_cases(void) {
+  static const int groups[] = {CR_RIJNDAEL, CR_CTR, CR_CFB, CR_PSARC, CR_SNG, CR_PREVIEW};
+  crypto_api game = game_api(), mine = linux_api();
+  char *tx = NULL;
+  size_t cap = 0;
+  for (size_t gi = 0; gi < sizeof groups / sizeof *groups; gi++) {
+    int g = groups[gi], cases = crypto_group_cases(g), differ = 0;
+    double t_game = 0, t_mine = 0;
+    for (int i = 0; i < cases; i++) {
+      double t0 = now();
+      g_preview_dec = game.dec;
+      crypto_run_case(&game, g, i);
+      double t1 = now();
+      if (cap < efd_tx_len + 1) tx = realloc(tx, cap = efd_tx_len + 1);
+      memcpy(tx, efd_tx, efd_tx_len + 1);
+      g_preview_dec = mine.dec;
+      crypto_run_case(&mine, g, i);
+      t_game += t1 - t0, t_mine += now() - t1;
+      int same = strcmp(tx, efd_tx) == 0;
+      differ += !same;
+      CHECK(same, "crypto %s case %d: the Linux build's AES and the game's differ", crypto_group_names[g], i);
+    }
+    printf("AES %-9s %5d cases, %d differ; the game's %.3f s, the Linux build's %.3f s\n", crypto_group_names[g], cases,
+           differ, t_game, t_mine);
+  }
+  free(tx);
+}
+
+// --- zlib -------------------------------------------------------------------------------------------------------
+typedef int (*uncompress_fn)(uint8_t *, unsigned long *, const uint8_t *, unsigned long);
+typedef unsigned long (*crc32_fn)(unsigned long, const uint8_t *, unsigned);
+static double z_game, z_mine;
+static uint64_t z_bytes, z_blocks;
+
+static void inflate_both(const uint8_t *z, uint32_t zn, uint32_t want, const char *what) {
+  uint8_t *a = malloc(want + 64), *b = malloc(want + 64);
+  unsigned long an = want, bn = want;
+  double t0 = now();
+  int ra = GAME(uncompress_fn, uncompress)(a, &an, z, zn);
+  double t1 = now();
+  int rb = uncompress(b, &bn, z, zn);
+  z_game += t1 - t0, z_mine += now() - t1, z_bytes += want, z_blocks++;
+  // (on an error, the same error: how much of the output was written by then is zlib's own business, and differs)
+  CHECK(ra == rb && (ra != Z_OK || (an == bn && !memcmp(a, b, an))), "zlib: %s: the game's uncompress gives %d (%lu bytes), "
+        "zlib-ng's %d (%lu)", what, ra, an, rb, bn);
+  if (ra == Z_OK) CHECK(GAME(crc32_fn, crc32)(0, a, (unsigned)an) == crc32(0, a, (uInt)an), "zlib: %s: crc32 differs", what);
+  free(a), free(b);
+}
+
+static void zlib_made_up(void) {
+  srand(11);
+  for (int i = 0; i < 400; i++) {
+    uint32_t n = (uint32_t)(rand() % 200000) + 1;
+    uint8_t *raw = malloc(n);
+    int kind = i % 4;  // text-like, runs, random, a mix
+    for (uint32_t k = 0; k < n; k++)
+      raw[k] = kind == 0 ? (uint8_t)("the quick brown fox "[(k * 7 + k / 13) % 20]) : kind == 1 ? (uint8_t)(k / 300)
+             : kind == 2 ? (uint8_t)rand() : (uint8_t)((k % 1000 < 500) ? rand() : 'a' + k % 5);
+    unsigned long zn = compressBound(n);
+    uint8_t *z = malloc(zn);
+    CHECK(compress2(z, &zn, raw, n, i % 10) == Z_OK, "zlib: compress2");
+    char what[64];
+    snprintf(what, sizeof what, "made-up stream %d", i);
+    inflate_both(z, (uint32_t)zn, n, what);
+    if (i % 25 == 0) inflate_both(z, (uint32_t)zn / 2, n, "a cut stream");  // both fail the same way
+    free(raw), free(z);
+  }
+}
+
+// Every compressed block of an archive, in order, inflated by both
+static void zlib_archive(const char *path) {
+  cr_psarc a;
+  if (cr_psarc_open(path, &a)) return;
+  FILE *f = fopen(path, "rb");
+  uint8_t *blk = malloc(a.bsize + 16);
+  for (uint32_t e = 0; f && e < a.nent; e++) {
+    const uint8_t *t = a.toc + e * a.esize;
+    uint32_t zi = be32(t + 16);
+    uint64_t n = be40(t + 20), off = be40(t + 25), got = 0;
+    fseeko(f, (off_t)off, SEEK_SET);
+    while (got < n && zi < a.nz) {
+      uint32_t z = a.zs[zi++];
+      if (z == 0) z = a.bsize;
+      if (fread(blk, 1, z, f) != z) break;
+      uint32_t want = n - got < a.bsize ? (uint32_t)(n - got) : a.bsize;
+      if (z != want) inflate_both(blk, z, want, path);
+      got += want;
+    }
+  }
+  if (f) fclose(f);
+  free(blk);
+  cr_psarc_close(&a);
+}
+
+static void zlib_cases(void) {
+  zlib_made_up();
+  int archives = 0;
+  for (int i = 0; i < cr_npsarcs; i++) {  // the game's own archives, and one DLC archive in fifty
+    const char *p = cr_psarcs[i].path;
+    if (strstr(p, "/dlc/") && i % 50) continue;
+    zlib_archive(p), archives++;
+  }
+  printf("zlib: %llu blocks, %.1f MB inflated (made-up, and %d archives); the game's %.3f s, zlib-ng's %.3f s\n",
+         (unsigned long long)z_blocks, (double)z_bytes / 1e6, archives, z_game, z_mine);
+}
+
+// --- the time of the AES modes alone --------------------------------------------------------------------------
+static void aes_times(void) {
+  const uint32_t n = 4 << 20;
+  uint8_t *in = malloc(n + 16), *out = malloc(n);
+  for (uint32_t i = 0; i < n + 16; i++) in[i] = (uint8_t)(i * 2654435761u >> 24);
+  crypto_api game = game_api(), mine = linux_api();
+  double t0 = now();
+  game.ctr(in, n + 16, ck.psarc_hex, 0x41, out, n);
+  double t1 = now();
+  mine.ctr(in, n + 16, ck.psarc_hex, 0x41, out, n);
+  double t2 = now();
+  game.cfb(in, n, ck.psarc_hex, 0x41, out);
+  double t3 = now();
+  mine.cfb(in, n, ck.psarc_hex, 0x41, out);
+  double t4 = now();
+  printf("AES on 4 MB: CTR the game's %.1f ms, the Linux build's %.1f ms; CFB %.1f ms, %.1f ms\n", (t1 - t0) * 1e3,
+         (t2 - t1) * 1e3, (t3 - t2) * 1e3, (t4 - t3) * 1e3);
+  free(in), free(out);
+}
+
+int main(int argc, char **argv, char **envp) {
+  if (argc < 2) {
+    fprintf(stderr, "usage: crypto_test IMAGE [GAME_DIR]\n");
+    return 2;
+  }
+  setenv("RS_DARWIN_LOG", "0", 1);
+  rsl_info info;
+  if (rsl_load(argv[1], 0, &info)) return 1;
+  rsl_direct_image(info.lo, info.hi);
+  rsl_run_initializers(argc, argv, envp);
+  CHECK(info.unwind, "the image's unwind tables are not registered: Crypto++'s exceptions would end the process");
+  crypto_keys_load(image_at);
+  crypto_real_init(argc > 2 ? argv[2] : NULL);
+  printf("crypto test: the game's folder %s: %d archives, %d songs' files\n", argc > 2 ? argv[2] : "not given",
+         cr_npsarcs, cr_nsngs);
+  aes_cases();
+  aes_times();
+  zlib_cases();
+  if (failures) printf("crypto test: %d of %d checks failed\n", failures, checks);
+  else printf("crypto test: all %d checks passed\n", checks);
+  return failures != 0;
+}

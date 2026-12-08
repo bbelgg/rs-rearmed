@@ -306,7 +306,10 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
   back and waits until WirePlumber has written them (`~/.local/state/wireplumber/stream-properties`), and says so if it
   has not. A restart of WirePlumber in that second, as switching Steady latency for USB audio does, once left a Steam
   Deck's game on the right side alone (2026-12-08). `--exclusive`: the game's own backend plays the clicks and records
-  the loop (`RS_AUDIO_EXCLUSIVE_TEST`, `RS_AUDIO_EXCLUSIVE_TEST_LOOP`, `RS_AUDIO_EXCLUSIVE_TEST_AFTER`). `--hears PART`:
+  the loop (`RS_AUDIO_EXCLUSIVE_TEST`, `RS_AUDIO_EXCLUSIVE_TEST_LOOP`, `RS_AUDIO_EXCLUSIVE_TEST_AFTER`), and the game's
+  input is the one with the interface's part of the name (`RS_AUDIO_ONLY_INPUT`), which every sound system's list has:
+  with PulseAudio and `RS_AUDIO_BACKEND=alsa` in the environment, the list is ALSA's, as a player's can be (PipeWire's
+  tools are not needed there; `pactl` is, to find the interface). `--hears PART`:
   the game hears another input (a Real Tone Cable), which the click reaches as well: from another of the interface's
   outputs given the same mix (the cable's plug in a stereo adapter takes the left side), or by a splitter on the loop's
   first channel; the recording is the interface's as before, so the delay is the cable's input, the game and the

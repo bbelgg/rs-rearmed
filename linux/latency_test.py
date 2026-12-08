@@ -247,6 +247,12 @@ def main(argv=None):
         if a.exclusive:  # the card the game's alone: its backend clicks on the left and records the loop's two channels
             env.update(RS_AUDIO_EXCLUSIVE="1", RS_AUDIO_EXCLUSIVE_TEST=os.path.join(work, "recording.wav"),
                        RS_AUDIO_EXCLUSIVE_TEST_LOOP=a.loop, RS_AUDIO_EXCLUSIVE_TEST_AFTER=str(a.wait))
+            # The game's one input by the interface's part of the name, as the server's name has it, rather than by
+            # that name: the list the game takes it from can be ALSA's (RS_AUDIO_BACKEND=alsa), whose names are the
+            # card's, and every sound system's list has the part (each matches a part of a name, case and all).
+            at = source.lower().find(a.interface.lower()) if a.interface and not a.hears else -1
+            if at >= 0:
+                env["RS_AUDIO_ONLY_INPUT"] = source[at:at + len(a.interface)]
         env.pop("PIPEWIRE_NODE", None)
         log = open(os.path.join(work, "game.log"), "w")
         frames = int((a.wait + (CLICKS + 3) * GAP + 6) * a.fps)

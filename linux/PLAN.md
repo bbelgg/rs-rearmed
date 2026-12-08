@@ -13,8 +13,10 @@ page is what to do about it, in what order, and what has been done. The editions
 - **Sound**: the game's Core Audio calls are PipeWire streams, each channel of an interface an input of its own,
   inputs that come and go told to the game, the engine's thread real-time. From the interface's input to its
   output, through the game, by a cable loop: 25.4 ms on the interface's Pro Audio profile at 128 frames, 22.7 ms
-  with the lean input queue (`RS_AUDIO_INPUT_LEAN=1`), about 20 ms with that at 64 frames; the Mac on the same
-  interface is within a millisecond ([the Log](#log), 2026-11-28).
+  with the lean input queue (`RS_AUDIO_INPUT_LEAN=1`); 64 frames took nothing more off. The Mac on the same
+  interface is within a millisecond ([the Log](#log), 2026-11-28), and Windows with ASIO measured 21.5 ms through the
+  game at 128 frames (RSModsPlus issue 81). What is left is mostly the game's own blocks: its 128-frame input slots,
+  its 256-frame engine block and its output ring.
 - **Fixes and mods**: the built-in fixes whole (hook points, mid points, edit groups); the overlay API; mods load
   as `.so` files. `rearmed-mods` builds for Linux from its own sources, with its settings app in GTK (a fork's
   `port/linux` branch), and has all its mods but those that need the Metal renderer (note and highway colours)
@@ -245,7 +247,8 @@ backend of `dw_audio.c`; the silent clock stays for a build or a machine without
 The stream asks for the game's buffer, 256 frames at 48,000 Hz, as its latency, and on the Bazzite PC PipeWire
 gives it: 256 frames a call, 5.3 ms. The game is asked in buffers of its own size and PipeWire's requests are
 met from a small queue between. The intro and the title play (the loudest sample of each five seconds is
-logged with `RS_AUDIO_LOG=1`). Not measured yet: the latency end to end, and underruns under load.
+logged with `RS_AUDIO_LOG=1`). Not measured yet: the latency end to end, and underruns under load (both since
+measured: [the Log](#log), 2026-11-28).
 
 **The Real Tone Cable is heard** (2026-11-28). The inputs are PipeWire's capture devices (`Audio/Source` nodes),
 each a CoreAudio device to the game: named as its ALSA card is, which for the cable is "Rocksmith USB Guitar
@@ -624,21 +627,53 @@ Proposed; none is final before the step that tests it.
 
 ## For the maintainer
 
-- **Mods.** A Linux build loads `.so` mods. rearmed-mods has a Linux build in a fork (`port/linux`: its sources
-  as they are, a compat folder, the settings app in GTK); RS Companion and rearmed-songbridge have none. What
-  those builds rest on is unchanged: the headers, the names, the `rc_ctx` layout, the folders and the process
-  name ([mods](FINDINGS.md#built-in-fixes-and-mods)).
-- **Shared code.** Changed on this branch outside `linux/` (2026-11-29): the tests' registration
-  (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in each plan;
+- **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
+  fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK); RS Companion and
+  rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the same as the Mac's. What a
+  mod finds is not all the same ([mods](FINDINGS.md#built-in-fixes-and-mods)):
+  - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
+    `~/Library/Application Support/RS Re-ARMed`; mods are in its `mods/` (`RS_MODS_PATH` and `RS_LOAD_MODS` as on
+    the Mac), the game's files in `game/`;
+  - the process is `rs-rearmed`, not `Rocksmith2014`;
+  - the game's image is at its own addresses, so `rc_slide` is 0 for the whole run (`src/direct.c`);
+  - there is no `game-dir` file and no `libnetguard.dylib`: the network guard is linked into the program;
+  - `rs_picture_grade` is an export of the Linux program's alone (`src/rsl.h`), which the fork's Sunlight uses.
+
+  A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. A
+  change to any of these is a change to what the fork's build rests on.
+- **The network guard.** Mods load only behind it, as Learn & Play's rule has it: the Mac's rules
+  (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
+  (`netguard_linux.c`), whose `connect`, `sendto`, `sendmsg`, name lookups, `system` and `popen` take the place of
+  the C library's for every library loaded after it. Refusals go to `logs/netguard.log`.
+- **Shared code.** Changed on this branch outside `linux/`: the tests' registration (`CMakeLists.txt`,
+  `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in each plan;
   `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
   `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a
   `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), with
-  `tools/play-native/cache_overlay.py`'s Linux menu; the title logo's tools (`tools/loadscreen`); and three
-  that reach the Mac: the input queue's log report and the lean queue (`overrides/src/audio_in.c`, off by
-  default), its switch in the installers' list (`tools/installer/RSReARMedInstaller.swift`, `docs/mac/INSTALL.md`),
-  and in `tools/play-native/gamefiles.py` the account from `loginusers.vdf` when nothing else names one and a
-  plainer line when Steam can't be asked. The Mac's builds compile the same code as before apart from those
-  three, which change nothing for a Mac player who leaves the switch off.
+  `tools/play-native/cache_overlay.py`'s Linux menu; the title logo's tools (`tools/loadscreen`); the network
+  guard's rules moved into `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test
+  builds on Linux too); and what reaches the Mac:
+  - in `overrides/src/audio_in.c`: the input queue's log report and the lean queue (off by default), with its
+    switch in the installers' lists (`tools/installer/RSReARMedInstaller.swift`, `tools/play-native/launch.sh`,
+    `docs/mac/INSTALL.md`); room for an input that comes in pieces larger than a slot (0 on the Mac, so nothing
+    changes there); and **the crossfade after a trim**, below;
+  - in `tools/play-native/gamefiles.py`: the account from `loginusers.vdf` when nothing else names one, and a
+    plainer line when Steam can't be asked.
+
+  The lean switch changes nothing for a Mac player who leaves it off. The crossfade does.
+- **To come back to: the crossfade after a trim** (not released). A trim drops a slot of the guitar's sound at once
+  (2.7 ms at 128 frames), which can click; since `396fa12` the read after a trim fades from the dropped sound into
+  what is kept, over a slot, with a raised cosine (`audio_in.c`: `trim`, `fade_in`, and the call in
+  `rs_queue_read`). It is shared code with the trim on by default (`RS_AUDIO_INPUT_TRIM`), so it reaches every Mac
+  player, and it has never been built or heard on a Mac. Before it lands on `main`, either build the Mac app and
+  listen with a guitar through some trims (`RS_AUDIO_LOG=1` counts them), or put it under `#ifdef __linux__` for
+  now; and give Learn & Play's trim (`win-x86/shims/audio/wa_com.c`, which has no fade) the same or record it in
+  `docs/windows/PLAN.md`. Linux's sessions show 300 and more trims each, so whether a trim is heard matters there.
+- **JACK, to check.** `src/audio_jack.c` never sets `rs_audio_input_burst_frames` (PulseAudio's backend does):
+  a JACK server at a period above 128 frames hands the input over in pieces of several slots, and with the lean
+  queue the input could run empty. PipeWire's JACK library at 64 or 128 frames is not affected. Its latency has
+  never been measured (`latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is
+  `Rocksmith 2014`).
 
 ## Log
 

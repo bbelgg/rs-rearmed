@@ -123,8 +123,8 @@ says which it used.
 
 | Sound system | Delay, guitar to sound, on one test PC (`latency_test.py`) | Notes |
 |---|---|---|
-| PipeWire | 15.6 ms through the game alone; 20 to 22.7 ms through an interface and a cable, on its Pro Audio profile | recommended |
-| JACK | the server's own period | the cards JACK does not have (the Real Tone Cable, mostly) are read through ALSA beside it; the server must run at 48,000 Hz |
+| PipeWire | 15.6 ms through the game alone; through an interface and a cable, on its Pro Audio profile, 25.4 ms, and 22.7 ms with Lower guitar latency (`RS_AUDIO_INPUT_LEAN=1`) | recommended |
+| JACK | not measured: PipeWire's JACK library runs the game on the same graph as PipeWire, so expect the same; a JACK server of its own may keep a period or two more at its usual settings (asynchronous mode, three periods) | the cards JACK does not have (the Real Tone Cable, mostly) are read through ALSA beside it, on their own clock; the server must run at 48,000 Hz |
 | PulseAudio | 31.6 ms (PipeWire's PulseAudio service) | works; its buffers hold more |
 | ALSA | as exclusive mode: 22 to 25 ms through an interface | no server: other programs have no sound on the game's cards while it runs |
 

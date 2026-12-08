@@ -21,8 +21,8 @@
 Accelerate	_vDSP_create_fftsetup	call	emulate	see vDSP_fft_zop (the built-in fix keeps one setup a size)
 Accelerate	_vDSP_destroy_fftsetup	call	emulate	see vDSP_fft_zop
 Accelerate	_vDSP_fft_zop	call	emulate	an FFT with vDSP's scaling and split-complex layout, by PFFFT (third_party/pffft)
-Accelerate	_vcosf	call	emulate	four cosf
-Accelerate	_vpowf	call	emulate	four powf
+Accelerate	_vcosf	call	emulate	four cosf at once, by libmvec
+Accelerate	_vpowf	call	emulate	four powf at once, by libmvec
 AppKit	_NSApplicationMain	call	stub	called only by the game's own main, which the app's main replaces
 AppKit	_NSPasteboardTypeString	data	stub	a placeholder: named by the game's main, its shell classes and the overridden functions alone
 AppKit	_NSViewGlobalFrameDidChangeNotification	data	stub	a placeholder: named by the game's main, its shell classes and the overridden functions alone

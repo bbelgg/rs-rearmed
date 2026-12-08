@@ -15,7 +15,8 @@ endif
 
 # -fno-strict-aliasing: the layer reads and writes the game's objects through its own types.
 ALL_CFLAGS = -std=gnu11 -Wall -Wextra -fno-strict-aliasing -pthread $(CFLAGS) $(ALL_CFLAGS_EXTRA) -Isrc -Idarwin -I$(OUT) -I$(OUT)/target
-LIBS = -ldl -lm -pthread -lstdc++
+# libmvec: glibc's vector maths (vForce's vcosf and vpowf, darwin/dw_accelerate.c), a part of glibc on x86-64
+LIBS = -ldl -lmvec -lm -pthread -lstdc++
 
 LAYER = $(sort $(wildcard darwin/*.c))
 SRC = src/main.c src/loader.c src/imports.c $(LAYER)

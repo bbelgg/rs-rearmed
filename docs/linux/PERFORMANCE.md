@@ -97,6 +97,12 @@ and a profile would show it:
   tuner (the log's `[darwin] vDSP_fft_zop: 4096 points, by PFFFT`); how often it calls, and what the change takes
   off the note detection thread as a whole, are not measured. The game's own FFT (`dsp_fft`, the Mac edition's
   largest cost on the note detection thread) runs as it is.
+- **vForce's `vcosf` and `vpowf`** are called far more: at the tuner (2026-12-08, `--count`, 6,000 frames) 13.9
+  million and 3.6 million times, 140,000 and 36,000 a second. They are glibc's vector functions (libmvec), SSE's four
+  lanes, where they were four calls of `cosf` and `powf`: a call takes 4.3 and 15.5 ns on the Bazzite PC (21.9 and
+  24.9 before), 8.6 and 31.5 ns on the Steam Deck (34.8 and 46.1), about 2.3 ms of a second at those rates on the
+  Deck against 6.5. Within 2 units in the last place (cos) and 0.6 (pow) of double precision, where the scalar
+  functions are within 0.6; vForce's bound is 4.
 - **The audio threads**: the game's audio engine thread asks for real-time scheduling as it starts, round robin as
   PipeWire's own threads have it, from the scheduler, the desktop's portal or RTKit (`linux/src/audio_glue.c`,
   `linux/src/audio_common.c`; `RS_AUDIO_RT=0` leaves it an ordinary thread). On PipeWire each input the game opens is a

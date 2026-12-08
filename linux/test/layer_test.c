@@ -879,6 +879,21 @@ static void test_accelerate(void) {
   CHECK(out[0] == 0.0f && out[1] == 1.0f && out[2] == 4.0f && out[3] == 9.0f);
   _mm_storeu_ps(out, FN(__m128 (*)(__m128), "_vcosf")(_mm_loadu_ps(four)));
   CHECK(out[0] == 1.0f && fabsf(out[1] - cosf(1.0f)) < 1e-6f);
+  // libmvec's, against double precision: within 4 units in the last place (vForce's bound), over a wide range
+  double worst_cos = 0, worst_pow = 0;
+  for (int i = 0; i < 4000; i += 4) {
+    float x[4], y[4], c[4], p[4];
+    for (int k = 0; k < 4; k++) x[k] = (float)(i + k - 2000) * 0.37f, y[k] = (float)((i + k) % 97) / 24.0f - 1.0f;
+    _mm_storeu_ps(c, FN(__m128 (*)(__m128), "_vcosf")(_mm_loadu_ps(x)));
+    for (int k = 0; k < 4; k++) x[k] = fabsf(x[k]) + 0.01f;
+    _mm_storeu_ps(p, FN(__m128 (*)(__m128, __m128), "_vpowf")(_mm_loadu_ps(x), _mm_loadu_ps(y)));
+    for (int k = 0; k < 4; k++) {
+      double rc = cos((double)((float)(i + k - 2000) * 0.37f)), rp = pow((double)x[k], (double)y[k]);
+      worst_cos = fmax(worst_cos, fabs(c[k] - rc) / fabs((double)nextafterf((float)rc, INFINITY) - (float)rc));
+      worst_pow = fmax(worst_pow, fabs(p[k] - rp) / fabs((double)nextafterf((float)rp, INFINITY) - (float)rp));
+    }
+  }
+  CHECK(worst_cos <= 4 && worst_pow <= 4);
 }
 
 int main(void) {

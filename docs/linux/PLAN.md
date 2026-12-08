@@ -1142,3 +1142,8 @@ To decide:
   +507 cents, as the radix-2 build gave on the same run ([TESTING.md](TESTING.md#unattended-runs)). Not played with
   a guitar yet. The Mac edition has Apple's Accelerate and Learn & Play an FFT of its own, so neither has a
   counterpart.
+- **2026-12-08, vForce by libmvec** (not released). The game calls vForce's `vcosf` and `vpowf` tens of thousands of
+  times a second at the tuner (13.9 and 3.6 million calls in 6,000 frames); the layer did each as four calls of
+  `cosf` and `powf`. They are glibc's vector functions now (libmvec, a part of glibc on x86-64): 4 to 5 times and 1.5
+  times as fast, within 2 and 0.6 units in the last place of double precision (the layer test holds them to vForce's
+  4). The Mac has Accelerate's vForce itself, so there is no counterpart.

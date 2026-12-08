@@ -1,5 +1,5 @@
 // Accelerate, as much of it as the game uses: vDSP's complex FFT, which its note detection and tuner run on the
-// guitar's signal, and two of vForce's four-at-once functions.
+// guitar's signal, and two of vForce's four-at-once functions (by libmvec, at the end).
 //
 // vDSP_fft_zop is the out-of-place complex transform on split-complex data (the real parts in one array, the
 // imaginary in another, each with a stride), of 2^log2n points, with vDSP's scaling: none in either direction, so
@@ -153,20 +153,15 @@ void dw_vDSP_fft_zop(const fft_setup *s, const split_complex *in, long in_stride
 }
 DW_FUNCTION("_vDSP_fft_zop", dw_vDSP_fft_zop);
 
-// vForce's vcosf and vpowf: four floats at once.
-__m128 dw_vcosf(__m128 x) {
-  float v[4];
-  _mm_storeu_ps(v, x);
-  for (int i = 0; i < 4; i++) v[i] = cosf(v[i]);
-  return _mm_loadu_ps(v);
-}
+// vForce's vcosf and vpowf: four floats at once, by glibc's vector functions (libmvec: SSE's four lanes, within 4
+// units in the last place, as vForce is not exact either). The game calls them often (about 140,000 and 36,000
+// times a second at the tuner): libmvec's are 4 to 5 times as fast as four calls of cosf, and half again as fast as
+// four of powf (on the Steam Deck 8.6 and 31.5 ns a call, against 34.8 and 46.1).
+__m128 _ZGVbN4v_cosf(__m128 x);
+__m128 _ZGVbN4vv_powf(__m128 x, __m128 y);
+
+__m128 dw_vcosf(__m128 x) { return _ZGVbN4v_cosf(x); }
 DW_FUNCTION("_vcosf", dw_vcosf);
 
-__m128 dw_vpowf(__m128 x, __m128 y) {
-  float a[4], b[4];
-  _mm_storeu_ps(a, x);
-  _mm_storeu_ps(b, y);
-  for (int i = 0; i < 4; i++) a[i] = powf(a[i], b[i]);
-  return _mm_loadu_ps(a);
-}
+__m128 dw_vpowf(__m128 x, __m128 y) { return _ZGVbN4vv_powf(x, y); }
 DW_FUNCTION("_vpowf", dw_vpowf);

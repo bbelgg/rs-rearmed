@@ -272,6 +272,16 @@ is one, so that a cycle's input is handed in before its output is asked for: 22.
 game lost with the stream), and the lean queue waiting for a slot due within the wait (the engine's read already had
 the newest).
 
+**The render's own time** (the Blender, lean queue, 128 frames, 2026-12-08): 0.09 to 0.13 ms a render on average in
+either mode, the worst 0.5 to 0.8 ms, against the output's 2.67 ms; none took over half. Timed with what the slowest
+waited for: no lock of the layer's held it (0.007 ms in five seconds at most), page faults only in the first seconds (20
+in the worst then, none from disk), and it was not put off the processor for another thread. Its worst are the lean
+queue's own waits for the guitar's next slot, in 40 µs naps up to 0.3 of the output's buffer (0.8 ms at 128 frames).
+Rendering faster takes nothing off: the time goes to Wwise's blocks, not to the work in them. A start of 20.1 ms instead
+of 22.7 (only with the render in the callback: 8 of 28 starts, none of 13 on the engine's thread) is not the interface
+waking: with the Blender held open by other streams the starts still varied (one of six at 20.1 in the callback, one of
+six at 25.4 on the thread).
+
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
 empty reads. On a PulseAudio daemon (the Arch desktop) the game has run; its delay has not been measured.

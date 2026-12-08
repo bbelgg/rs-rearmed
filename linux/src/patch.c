@@ -874,7 +874,7 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
 #include "rc_ov.h"
 #define OV(name) void RC_FN_##name(rc_ctx *);
 #include "overrides_online.inc"
-#include "overrides_audio.inc"  // the audio module's two that are not the Mac's alone (src/audio_glue.c)
+#include "overrides_audio.inc"  // the audio module's three (src/audio_glue.c)
 #include "overrides_zlib.inc"
 #include "overrides_crypto.inc"  // the AES ones (Makefile)
 #undef OV

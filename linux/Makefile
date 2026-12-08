@@ -79,11 +79,11 @@ $(OUT)/native/mods_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h) 
 $(OUT)/target/overrides_online.inc: $(TARGET)/names/overrides/online.list
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
-# The `audio` override module's functions that are not the Mac's alone: the input queue's reader and the sink's
-# ring (its third, the engine thread's real-time policy in the device's workgroup, is macOS's).
-$(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list
+# The `audio` override module's three: the input queue's reader and the sink's ring, the Mac's own code, and the
+# sound engine's thread, Linux's (src/audio_glue.c: the Mac's runs it in the output device's workgroup).
+$(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list Makefile
 	@mkdir -p $(OUT)/target
-	sed -n 's/^\(input_queue_read\|ak_sink_ring_init\)[ \t].*/OV(\1)/p' $< > $@
+	sed -n 's/^\(input_queue_read\|ak_sink_ring_init\|ak_lengine_thread\)[ \t].*/OV(\1)/p' $< > $@
 # Override modules `zlib` and `crypto`, as the Mac's are (tools/ws7/recomp/overrides: the adapters, and shims/game's
 # crypto), for speed: the game's zlib 1.2 and Crypto++ here are its own x86-64 code, plain C with no SIMD. zlib's
 # functions go to zlib-ng (zlib/build-zlib-ng.sh: its SIMD, chosen as it runs; static, its names rs_z_*), all eight
@@ -99,7 +99,7 @@ CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/cr
 $(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\([a-z][a-zA-Z0-9_]*\).*/OV(\1)/p' $< > $@
-$(OUT)/target/overrides_crypto.inc: $(TARGET)/names/overrides/crypto.list
+$(OUT)/target/overrides_crypto.inc: $(TARGET)/names/overrides/crypto.list Makefile
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\(rsg_rijndael_encrypt\|rsg_rijndael_decrypt\|rsg_cryptopp_aes_ctr_decrypt\|rsg_cryptopp_aes_cfb_decrypt\)[ \t]*$$/OV(\1)/p' $< > $@
 $(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h

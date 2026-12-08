@@ -353,8 +353,15 @@ Mac's alone are compiled as they are:
 - **Input buffers.** The Mac's `audio_in.c` and `audio_ring.c`, compiled as they are: stale guitar audio dropped
   (`RS_AUDIO_INPUT_TRIM`), with a fade after a trim; the lean queue (`RS_AUDIO_INPUT_LEAN=1`, off by default), which keeps
   no spare slot; room for an input that comes in pieces larger than a slot, as PulseAudio's do. Two overrides put them
-  in the game: `input_queue_read` and `ak_sink_ring_init` (the module's third function, the engine thread's real-time
-  policy in the device's workgroup, is macOS's).
+  in the game: `input_queue_read` and `ak_sink_ring_init`.
+- **The engine's thread** (`ak_lengine_thread`, the module's third function, Linux's own in `linux/src/audio_glue.c`:
+  the Mac's runs it in the output device's workgroup). As the game has it, it renders what the output's ring has room
+  for and waits for the output to take some. With `RS_AUDIO_ONE_CALLBACK=1` (off by default, a trial) the render is
+  made in the output's own callback instead, whatever the backend, just before the game's sink reads the ring
+  (`dw_audio_before_render`, `linux/darwin/dw_audio.c`): a block is made when it is needed, with the input that has
+  come by then, not a period ahead. The thread then only waits for the stop, and lets a render begun end before the
+  engine goes. With `RS_AUDIO_LOG=1` the log has each five seconds' renders and their time
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
 - **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, compiled as
   it is: the Real Tone Cable first, each channel of an interface (a device that plays and records) an input of its
   own, then the rest, ten at most; `guitar-input.ini` in the home folder or `RS_AUDIO_INPUT_CHANNEL` for one channel;

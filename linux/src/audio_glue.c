@@ -3,13 +3,20 @@
 // (at LatencyBuffer 1 the engine keeps two refills and only the output's ring has one) are compiled as they are.
 // What they ask of the module's Mac half is here: the output's buffer as it started, which the layer tells
 // (linux/darwin/dw_audio.c), and the cap the Mac's audio_out.c has on that buffer, half the ring, so that a call
-// never asks the ring for more than it can hold.
+// never asks the ring for more than it can hold. The module's third function, the sound engine's thread, is
+// Linux's own here (below).
+#include <pthread.h>
+#include <stdio.h>
+#include <time.h>
+
 #include "audio.h"
 
 extern uint32_t (*dw_audio_output_cap)(void);
 extern void (*dw_audio_output_started)(uint32_t frames);
 extern int (*dw_thread_special)(void *(*start)(void *));
 extern void (*dw_thread_begins)(void *(*start)(void *));
+extern void (*dw_audio_before_render)(uint32_t frames);
+int dw_semaphore_wait(unsigned port);
 int dw_audio_thread_realtime(void);
 
 _Atomic uint32_t rs_audio_out_frames;
@@ -25,10 +32,16 @@ static void started(uint32_t frames) {
                rs_audio_ring_refills());
 }
 
-// The module's third function, the sound engine's thread (ak_lengine_thread), which the Mac runs real-time in the
-// output device's workgroup: here the thread asks the audio backend for real-time scheduling as it starts, as that
-// backend's own threads have it (RS_AUDIO_RT=0: as the original, an ordinary thread). The thread fills the output's
-// ring; late, and the sound crackles.
+// The sound engine's thread (ak_lengine_thread), as the game has it: render what the sink's ring has room for, then
+// wait for the output to take some (the sink's callback signals the semaphore). It asks the audio backend for
+// real-time scheduling as it starts, as that backend's own threads have it (RS_AUDIO_RT=0: as the original, an
+// ordinary thread); late, and the sound crackles.
+//
+// RS_AUDIO_ONE_CALLBACK=1 (off by default; a trial): the render is made on the output's own thread instead, in its
+// callback, just before the game's sink callback reads the ring (dw_audio_before_render), and this thread only waits
+// for the stop. A block is then rendered when the output needs it, with the input that has come by then, where the
+// thread renders it as soon as there is room, a period or more ahead of its playing. Its cost is the render inside
+// the output's deadline: the log (RS_AUDIO_LOG=1) has each five seconds' renders, their time and the worst.
 static int engine_thread(void *(*start)(void *)) { return (uint64_t)(uintptr_t)start == RC_ADDR(ak_lengine_thread); }
 static void engine_thread_begins(void *(*start)(void *)) {
   (void)start;
@@ -37,9 +50,71 @@ static void engine_thread_begins(void *(*start)(void *)) {
   rs_audio_log("Wwise thread: %s", r == 0 ? "real-time" : "not made real-time (the audio backend could not)");
 }
 
+static int g_one_callback;          // RS_AUDIO_ONE_CALLBACK, as the thread started
+static _Atomic int g_rendering;     // the output's thread is in a render (the stop waits it out)
+static _Atomic int g_engine_live;   // the engine thread runs: a render may be made
+
+static int64_t now_ns(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+
+// One render, timed: each five seconds the count, the mean and the worst, against the output's period
+static void render_timed(const char *where, uint32_t frames) {
+  static int64_t since, sum, worst;
+  static unsigned count, late;
+  int64_t t0 = now_ns();
+  OV_GUEST(ak_render_loop, RC_LD(uint64_t, RC_GA(ak_render_engine)));
+  if (!rs_audio_log_on()) return;
+  int64_t took = now_ns() - t0, period = (int64_t)frames * 1000000000 / 48000;
+  sum += took, count++;
+  if (took > worst) worst = took;
+  if (frames && took > period / 2) late++;
+  if (!since) since = t0;
+  if (t0 - since >= 5000000000LL) {
+    rs_audio_log("render (%s): %u in 5 s, %.3f ms each, the worst %.3f ms; %u took over half the output's %.2f ms", where,
+                 count, (double)sum / count / 1e6, (double)worst / 1e6, late, (double)period / 1e6);
+    since = t0, sum = 0, worst = 0, count = 0, late = 0;
+  }
+}
+
+static void before_render(uint32_t frames) {
+  if (!atomic_load_explicit(&g_engine_live, memory_order_acquire)) return;
+  atomic_store_explicit(&g_rendering, 1, memory_order_seq_cst);
+  if (atomic_load_explicit(&g_engine_live, memory_order_seq_cst)) render_timed("in the output's callback", frames);
+  atomic_store_explicit(&g_rendering, 0, memory_order_release);
+}
+
+void RC_FN(ak_lengine_thread)(rc_ctx *c) {
+  OV_ARGS_OF(ak_lengine_thread, a, c);
+  uint8_t *self = OV_PTR(a, uint8_t);  // +0 mach semaphore, +4 stop flag
+  RC_ST(uint64_t, RC_GA(ak_lengine_thread_id), (uint64_t)(uintptr_t)pthread_self());
+  RC_ST(uint32_t, RC_GA(ak_lengine_start_time), (uint32_t)time(NULL));
+  g_one_callback = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", 0);
+  if (g_one_callback) {
+    rs_audio_log("Wwise renders in the output's callback (RS_AUDIO_ONE_CALLBACK)");
+    atomic_store(&g_engine_live, 1);
+    do dw_semaphore_wait(RC_LD(uint32_t, self));
+    while (!RC_LD(uint8_t, self + RC_OFF(ak_lengine_stop)));
+    atomic_store_explicit(&g_engine_live, 0, memory_order_seq_cst);
+    while (atomic_load_explicit(&g_rendering, memory_order_seq_cst)) {  // a render begun goes on to its end
+      struct timespec t = {0, 100000};
+      nanosleep(&t, NULL);
+    }
+  } else {
+    do {
+      render_timed("on the engine's thread", atomic_load(&rs_audio_out_frames));
+      dw_semaphore_wait(RC_LD(uint32_t, self));
+    } while (!RC_LD(uint8_t, self + RC_OFF(ak_lengine_stop)));
+  }
+  ov_ret_u32(c, 0);
+}
+
 __attribute__((constructor)) static void audio_glue_init(void) {
   dw_audio_output_cap = cap;
   dw_audio_output_started = started;
   dw_thread_special = engine_thread;
   dw_thread_begins = engine_thread_begins;
+  dw_audio_before_render = before_render;
 }

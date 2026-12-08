@@ -241,6 +241,21 @@ program built in the Ubuntu 22.04 container; 15.6 ms at 64 frames (2026-11-29). 
 sound system there: the game's Core Audio calls are PipeWire streams. PipeWire's own figures for the interface (a buffer
 and 64 frames each way) add 8 ms, for 23.6 ms, with the converters and USB besides; the plucks then gave 23.3 and 23.8 ms.
 
+**The render in the output's callback** (`RS_AUDIO_ONE_CALLBACK=1`, a trial, [DESIGN.md](DESIGN.md#audio); the Bazzite
+PC, made-up devices, PipeWire at 128 frames, `LatencyBuffer=1`, 2026-12-08, `latency_test.py --cable`): the game's
+sound engine renders a block when the output asks for it, with the input that has come by then, where its own thread
+renders one as soon as the ring has room, a period ahead of its playing. One period less, in either input queue:
+
+| through the game, twelve clicks | the engine's thread | the output's callback |
+|---|---|---|
+| the input queue as it is | 15.7 ms (15.7 to 15.8) | 13.0 ms (13.0 to 13.1) |
+| `RS_AUDIO_INPUT_LEAN=1` | 13.0 ms (13.0 to 13.1) | 10.3 ms (10.3 to 10.5) |
+
+A render took 0.09 to 0.14 ms on the average and 0.8 ms at the worst, on either thread, against the output's 2.67 ms
+period; none took half of it, and nothing ran dry. With the lean queue the callback's runs had 3 empty reads of the
+input queue in about a minute, the thread's none. Not yet measured through an interface, nor on a Steam Deck (whose
+PipeWire runs at 256 frames and more), nor played.
+
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
 empty reads. On a PulseAudio daemon (the Arch desktop) the game has run; its delay has not been measured.

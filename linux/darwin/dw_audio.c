@@ -76,6 +76,9 @@ static uint32_t g_frames = 256;  // the device's buffer: the Mac's default
 // ring (128 at LatencyBuffer 1), as the Mac's module caps it: a call for more than the ring holds would run dry.
 uint32_t (*dw_audio_output_cap)(void);
 void (*dw_audio_output_started)(uint32_t frames);
+// Called on the output's thread before the game's callbacks are asked for a buffer (linux/src/audio_glue.c: the
+// sound engine's render, where RS_AUDIO_ONE_CALLBACK has it there).
+void (*dw_audio_before_render)(uint32_t frames);
 static uint32_t out_frames(void) {
   const char *e = getenv("RS_AUDIO_FRAMES");
   long n = e && *e ? strtol(e, NULL, 10) : 0;
@@ -763,6 +766,7 @@ static void graph_render(void *ctx, float *left, float *right, uint32_t frames) 
   graph *g = ctx;
   static __thread float scratch[MAX_BUSES][4096 * 2];
   if (frames > 4096) frames = 4096;
+  if (dw_audio_before_render) dw_audio_before_render(frames);
   memset(left, 0, frames * sizeof(float));
   memset(right, 0, frames * sizeof(float));
   struct timespec now;

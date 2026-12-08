@@ -1161,3 +1161,12 @@ To decide:
   FFmpeg's x86 assembly, also on the list, was tried and left out: no difference to the Bink decoder
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)). The Mac's rewrites are these same modules; its
   AES is the reference algorithm, and ARMv8's AES instructions are recorded as open work in its plan.
+- **2026-12-08, the engine's render in the output's callback** (not released; a trial, off by default). The engine's
+  thread (`ak_lengine_thread`) is Linux's own now, as the Mac's is (`linux/src/audio_glue.c`): as the game has it, and
+  with `RS_AUDIO_LOG=1` each five seconds' renders timed. With `RS_AUDIO_ONE_CALLBACK=1` the render is made in the
+  output's callback (`dw_audio_before_render`, every backend), so a block is made when it is needed rather than a
+  period ahead. Through the game on made-up devices at 128 frames: 15.7 ms to 13.0, and with the lean input queue 13.0
+  to 10.3, a render about 0.1 ms of the 2.67 ms period ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
+  `latency_test.py --cable` names its input as the cable, for a profile on the cable. Left: through an interface, on
+  the Deck, and played; then whether it should be on by default. The Mac and Learn & Play have the same thread, and
+  have it as open work in their plans.

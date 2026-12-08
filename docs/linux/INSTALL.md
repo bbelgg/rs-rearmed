@@ -398,8 +398,9 @@ applications menu's entry asks the desktop to start the game on the dedicated on
    profiles are not Pro Audio, it is the batch handling that adds the most. It needs WirePlumber 0.5 or later, and
    applies to every program using those devices. With the rule in place each start turns on **Render sound when it is
    needed (trial)** (`RS_AUDIO_ONE_CALLBACK=1`) unless that is set. Together they took the Blender's 22.7 ms to 20.1
-   in every start on a PC, and on a Steam Deck 34.1 ms to 25.5, or to 21.1 with step 5
-   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Switch them off if the guitar ticks or drops out.
+   in every start on a PC, and on a Steam Deck 34.1 ms to 25.5, or to 21.1 with step 5; the Real Tone Cable on the
+   Deck 32.5 ms to 24.5, or to 22.2 with step 5 ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Switch them off if
+   the guitar ticks or drops out.
 5. On a Steam Deck, lower PipeWire's smallest block from SteamOS's 256 frames to 128:
    `pw-metadata -n settings 0 clock.min-quantum 128` in a terminal, before starting the game. It lasts until PipeWire
    restarts (a reboot), and applies to every program.
@@ -441,7 +442,8 @@ Systems differ. On a Steam Deck (SteamOS 3.9, whose PipeWire works in blocks of 
 Audio profile for the mixer), the same mixer and cable measured 37.5 ms as SteamOS ships, 29.2 ms at a smallest
 block of 128 frames and 26.5 ms at 64; in exclusive mode 30.2 ms at 128 frames and 24.5 ms at 64, and 27.9 ms at
 128 after a change to exclusive mode's buffer the next day. With Steady latency for USB audio and the render in the
-output's callback (steps 4 and 5): 25.5 ms at SteamOS's 256 frames, and 21.1 ms at 128.
+output's callback (steps 4 and 5): 25.5 ms at SteamOS's 256 frames, and 21.1 ms at 128; through the Real Tone Cable
+24.5 and 22.2 ms, against 32.5 ms as SteamOS ships.
 
 ### Guitar input
 

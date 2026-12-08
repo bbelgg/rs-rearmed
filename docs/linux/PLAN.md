@@ -131,11 +131,13 @@ To do before a release, and after it, with no promise of when:
 - **The blank second on a real display**: offscreen it does not show, and on a real display the profile's settings
   could change the window as they load. The frames there want a second reader beside the game's own: `--picture`
   saves what the program drew, read back before the frame is shown, not what the screen showed.
-- **Steady latency for USB audio by default** (`RS_AUDIO_USB_STEADY`, off now): measured with the Blender and the
-  Real Tone Cable on the Bazzite PC, and with the Blender on the Steam Deck (21.1 ms at a minimum quantum of 128 and
-  25.5 at SteamOS's 256, against 23.8 to 26.8 and 34.1 to 38.5 without); then other interfaces and a played session of
-  songs. On the Deck the installer could offer SteamOS's minimum quantum of 256 lowered too. With the cable, in the output's callback, the lean queue keeps a second
-  slot of the cable's sound (the cable is a clock of its own): whether it can be taken off without empty reads.
+- **Steady latency for USB audio by default** (`RS_AUDIO_USB_STEADY`, off now): measured with the Blender and the Real
+  Tone Cable on the Bazzite PC and on the Steam Deck (the Blender 21.1 ms at a minimum quantum of 128 and 25.5 at
+  SteamOS's 256, against 23.8 to 26.8 and 34.1 to 38.5 without; the cable 22.2 and 24.5, against 27.2 and 32.5); then
+  other interfaces and a played session of songs. The installer's window suggests it while a USB audio device is plugged
+  in. On the Deck the installer could offer SteamOS's minimum quantum of 256 lowered too. With the cable, in the
+  output's callback, the lean queue keeps a second slot of the cable's sound (the cable is a clock of its own): whether
+  it can be taken off without empty reads.
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** says "or not on Metal" (`src/mod_colors.c`, the shared source), which
   on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's settings app has the colours'
@@ -1212,8 +1214,10 @@ To decide:
 - **2026-12-08, the Steam Deck with steady latency** (not released). The Blender and its loop on the Deck, with the
   container's AppImage of 7d6746e run from a copy (`latency_test.py --program`, a home of copies and links: the Deck's
   ext4 has no clones), the lean queue: as SteamOS ships 38.5 ms on the engine's thread and 34.1 in the callback; at a
-  minimum quantum of 128, 29.5 and 23.8 to 26.8; with the installer's rule as well, 23.8 and 21.1 to 22.1; with the
-  rule at SteamOS's 256, 25.5. No dropout, and PipeWire counted no errors on the USB nodes or their loopbacks. The
+  minimum quantum of 128, 29.5 and 23.8 to 26.8; with the installer's rule as well, 23.8 and 21.1 to 22.1; with the rule
+  at SteamOS's 256, 25.5. Through the Real Tone Cable (`--hears`): 37.9 and 32.5 as SteamOS ships, 24.5 in the callback
+  with the rule at 256, 25.5 and 22.2 to 23.2 with it at 128, where the cable's input ran empty for the engine 1 to 8
+  times a run in the callback. No dropout, and PipeWire counted no errors on the USB nodes or their loopbacks. The
   Deck's profiles drive the mixer by PipeWire's timer already, so there the rule's part is USB's batch handling, which
   it turns off. The rule was put on and taken off by the installer's code, and the Deck left at SteamOS's minimum
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The AppImage's build had stopped at RS_AUDIO_EDGE_TRACE's newer

@@ -376,6 +376,20 @@ minimum of 128 the Deck is within a millisecond or two of the Bazzite PC on Pro 
 SteamOS's minimum as it is, 25.5 ms against 34.1 to 38.5. What is left on the Deck is that minimum, which the player
 sets (`pw-metadata -n settings 0 clock.min-quantum 128`, or a file of PipeWire's), not the game.
 
+Through the Real Tone Cable on the Deck (`--hears Rocksmith`, one of the mixer's outputs into the cable, the game's
+profile in cable mode, the game hearing SteamOS's loopback of the cable as a player's game does):
+
+| The cable into the game on a Steam Deck, the mixer out | the engine's thread | the render in the output's callback |
+|---|---|---|
+| As SteamOS ships (a minimum quantum of 256) | 37.9 ms | 32.5 ms |
+| A minimum quantum of 128 | | 27.2 ms |
+| The rule, SteamOS's minimum of 256 | | 24.5 ms |
+| The rule, a minimum quantum of 128 | 25.5 ms | 22.2 and 23.2 ms |
+
+No dropout in any. In the output's callback at 128 the cable's input ran empty for the engine now and then (1 to 8
+reads a run, with the rule and without), where at 256 with the rule it did not: the cable is a clock of its own beside
+the mixer's. With the cable, the rule alone at SteamOS's minimum comes within 2 ms of the rule at 128.
+
 **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini; the Bazzite PC, 2026-11-29): the
 game's cards through ALSA for it alone, measured through the mixer and its cable loop with
 `latency_test.py --interface NAME --exclusive`, the game's own backend playing the clicks and recording.
@@ -551,8 +565,9 @@ Nothing on the CPU has been measured, so the order rests on the latency figures 
    that CPU, frames and memory can be set beside the Mac edition's. What the CPU's opportunities are waits for it.
 2. **The Steam Deck's sound**: 37.5 ms as SteamOS ships, against 26.5 ms at a minimum quantum of 64, and in exclusive
    mode 24.5 ms at 64 frames (the output running dry now and then) and 27.9 ms at 128. With the installer's rule for
-   USB audio and the render in the output's callback, 25.5 ms at SteamOS's minimum of 256 and 21.1 at 128: what is
-   left is that minimum, which the installer could offer to lower as it offers the rule.
+   USB audio and the render in the output's callback, 25.5 ms at SteamOS's minimum of 256 and 21.1 at 128, and through
+   the Real Tone Cable 24.5 and 22.2: what is left is that minimum, which the installer could offer to lower as it
+   offers the rule.
 3. **JACK's latency and its input pieces**: measured first through PipeWire's JACK library, then a jackd server, with
    `latency_test.py` taught the client's name; the backend's input pieces told to the trim, as PulseAudio's are
    ([JACK](#jack), [PLAN.md](PLAN.md#next-work)).

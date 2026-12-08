@@ -278,10 +278,10 @@ Being looked into, with no promise of if or when:
   AES instructions too (ARMv8's); whether a song's start would notice is not measured.
 - **The engine's render in the output's callback**: on Linux `RS_AUDIO_ONE_CALLBACK=1` has Wwise render in the
   output's own callback, a block when the output needs it, where its thread renders a period ahead: 2.7 ms less at
-  128 frames on made-up devices and nothing through an interface, where the game's own share is Wwise's blocks
-  (a render taking about 0.1 ms of the 2.67 ms period)
+  128 frames on made-up devices, and 2.6 through an interface (22.7 ms to 20.1) once PipeWire is kept from queueing a
+  period more for the interface, a render taking about 0.1 ms of the 2.67 ms period
   ([Linux](../linux/PERFORMANCE.md#audio-latency); `linux/src/audio_glue.c`). Here the same would be done in
-  `audio_out.c`'s LEngine thread and the sink's HAL callback, with its workgroup; not tried, and on Linux's figures not worth it.
+  `audio_out.c`'s LEngine thread and the sink's HAL callback, with its workgroup; not tried.
 - **The render API on the OpenGL renderer**: the note and highway colours are Metal's alone here; a Mac without Metal,
   or the fallback, has `rs_render_api_version` 0. The Linux edition has the API on OpenGL, in its system OpenGL
   library (`linux/gl/render_gl.c`: the rule found at upload, the mod's pixels in a texture of its own bound for the

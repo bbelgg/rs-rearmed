@@ -1175,17 +1175,18 @@ To decide:
 - **2026-12-08, the engine's render in the output's callback** (not released; a trial, off by default). The engine's
   thread (`ak_lengine_thread`) is Linux's own now, as the Mac's is (`linux/src/audio_glue.c`): as the game has it, and
   with `RS_AUDIO_LOG=1` each five seconds' renders timed. With `RS_AUDIO_ONE_CALLBACK=1` the render is made in the
-  output's callback (`dw_audio_before_render`, every backend), so a block is made when it is needed rather than a
-  period ahead. Through the game on made-up devices at 128 frames: 15.7 ms to 13.0, and with the lean input queue 13.0
-  to 10.3, a render about 0.1 ms of the 2.67 ms period ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
-  `latency_test.py --cable` names its input as the cable, for a profile on the cable. Through the interface on Pro
-  Audio it took nothing off (22.7 ms either way): the game's input and output are two streams that PipeWire runs side
-  by side. Then measured inside the game (`RS_AUDIO_EDGE_TRACE`): what the engine reads had come 0.1 ms before, and
-  the game's share, 8 to 14 ms, is Wwise's blocks of 256 frames and about one block more of its own, which one refill a
-  voice does not change. One PipeWire node for the output and the inputs (`pw_filter`) was tried and taken out: 22.7 ms
-  as before, and the desktop's volume for the game lost. What is left at 128 frames is PipeWire's and the interface's
-  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The Mac and Learn & Play have the same thread, and
-  have it as open work in their plans.
+  output's callback (`dw_audio_before_render`, every backend), so a block is made when it is needed rather than a period
+  ahead. Through the game on made-up devices at 128 frames: 15.7 ms to 13.0, and with the lean input queue 13.0 to 10.3,
+  a render about 0.1 ms of the 2.67 ms period ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). `latency_test.py
+  --cable` names its input as the cable, for a profile on the cable. Through the interface on Pro Audio it took nothing
+  off (22.7 ms either way), which was put down to the game's input and output being two streams that PipeWire runs side
+  by side; the entry below has the cause, PipeWire's fill of the interface's output, and a period off with a rule. Then
+  measured inside the game (`RS_AUDIO_EDGE_TRACE`): what the engine reads had come 0.1 ms before, and the game's share,
+  8 to 14 ms, is Wwise's blocks of 256 frames and about one block more of its own, which one refill a voice does not
+  change. One PipeWire node for the output and the inputs (`pw_filter`) was tried and taken out: 22.7 ms as before, and
+  the desktop's volume for the game lost. What is left at 128 frames is PipeWire's and the interface's
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The Mac and Learn & Play have the same thread, and have it as open
+  work in their plans.
 - **2026-12-08, steady latency for USB audio** (not released). The render in the output's callback came out 20.1 ms
   through the Blender in some starts and 22.7 in most, and the streams alone 10.1 or 12.8: in a slow start PipeWire
   keeps a period more queued for the interface's output (the kernel's `delay` for it, 384 to 496 frames against 288 to

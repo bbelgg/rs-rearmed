@@ -83,7 +83,9 @@ class Base(unittest.TestCase):
         env = mock.patch.dict(os.environ)
         env.start()
         self.addCleanup(env.stop)
-        for k in [k for k in os.environ if k.startswith(("RS_", "LP_"))] + ["XDG_DATA_HOME"]:
+        # no desktop either: run without a terminal (systemd-run, an IDE), a test would otherwise open real zenity
+        # dialogs or the installer's window and wait for a click; the tests that want a window stand in for it
+        for k in [k for k in os.environ if k.startswith(("RS_", "LP_"))] + ["XDG_DATA_HOME", "DISPLAY", "WAYLAND_DISPLAY"]:
             os.environ.pop(k, None)
         os.environ["RS_GAME_PROCESS"] = "rs-rearmed-test-none"  # a game that runs on this machine is not this test's
         os.environ["RS_DLC_FETCH"] = "0"

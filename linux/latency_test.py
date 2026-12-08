@@ -276,7 +276,8 @@ def main(argv=None):
             print(said)
             with open(os.path.join(work, "game.log"), errors="replace") as f:
                 for l in f:
-                    if "exclusive mode" in l or "Wwise thread" in l or "[rs-audio] output:" in l:
+                    if ("exclusive mode" in l or "Wwise thread" in l or "[rs-audio] output:" in l
+                            or "input queue:" in l):  # (the queue's, with RS_AUDIO_LOG)
                         print("  " + l.strip())
             if len(delays) < CLICKS // 2:
                 print("NOT MEASURED: the game answered too few clicks. The recording: %s" % recording)

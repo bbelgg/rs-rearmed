@@ -388,9 +388,9 @@ applications menu's entry asks the desktop to start the game on the dedicated on
    use 2. The game's default is 4.
 2. Listen through headphones or an audio interface.
 3. Use PipeWire, with an audio interface on its **Pro Audio** profile (in the desktop's sound settings), and turn on
-   **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN=1`) in Settings and switches. A trial takes off one more output
-   buffer (2.7 ms at 128 frames): **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK=1`); switch it
-   off if the guitar ticks or drops out.
+   **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN=1`) in Settings and switches. **Render sound when it is needed
+   (trial)** (`RS_AUDIO_ONE_CALLBACK=1`) is a trial: it took a buffer off on made-up devices, nothing yet through an
+   interface; switch it off if the guitar ticks or drops out.
 
 The setting is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer in steps of 256 frames
 (5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound
@@ -539,7 +539,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_AUDIO_RT=0` | on | the game's audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames; best where the input and the output share one clock (an interface on Pro Audio, or exclusive mode). A start whose timing keeps finding the buffer late keeps the spare for that session |
-| `RS_AUDIO_ONE_CALLBACK=1` | off | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
+| `RS_AUDIO_ONE_CALLBACK=1` | off | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay on made-up devices at 128 frames, none through an audio interface on Pro Audio ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |

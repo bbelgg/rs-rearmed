@@ -264,8 +264,8 @@ Being looked into, with no promise of if or when:
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).
-- **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it (2.7 ms less at
-  128 frames there; the [Mac plan](../mac/PLAN.md#next-work) has it too): here the Windows game's Wwise renders on its
+- **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it (2.7 ms less on
+  made-up devices there, nothing yet through an interface; the [Mac plan](../mac/PLAN.md#next-work) has it too): here the Windows game's Wwise renders on its
   own thread into WASAPI's buffer (`win-x86/shims/audio`); not looked into.
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them: their
   rows take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game

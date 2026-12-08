@@ -253,8 +253,15 @@ renders one as soon as the ring has room, a period ahead of its playing. One per
 
 A render took 0.09 to 0.14 ms on the average and 0.8 ms at the worst, on either thread, against the output's 2.67 ms
 period; none took half of it, and nothing ran dry. With the lean queue the callback's runs had 3 empty reads of the
-input queue in about a minute, the thread's none. Not yet measured through an interface, nor on a Steam Deck (whose
-PipeWire runs at 256 frames and more), nor played.
+input queue in about a minute, the thread's none.
+
+Through the interface on Pro Audio (`latency_test.py --interface`, `RS_AUDIO_INPUT_LEAN=1`, the same day), it took
+nothing off: the thread 22.7 and 25.4 ms in two starts, the callback 22.7 and 22.7. The interface's input and output
+come in one cycle of PipeWire's, but as two streams of the game's that PipeWire runs side by side: the output's callback
+mostly comes before that cycle's input has been handed on, and renders with the cycle before's, as the thread would.
+With the made-up devices the input came first. What would take the period off there is one node with both, the input
+and the output in one call (a `pw_filter`, as a JACK client has it), the block rendered from the input just handed in.
+Not yet measured on a Steam Deck (whose PipeWire runs at 256 frames and more), nor played for long.
 
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no

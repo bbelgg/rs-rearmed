@@ -257,7 +257,8 @@ LINUX_DETAIL = {
     "RS_METAL_MSAA": "Smooths the edges of the game's 3D scene. Higher settings take more graphics work, which "
                      "matters most with graphics built into the processor: lower it if the frame rate drops.",
     "RS_METAL_HUD": "Shows MangoHud over the game, if it is installed: frame rate, frame times, and the processor's "
-                    "and graphics' load.",
+                    "and graphics' load. With NVIDIA's driver, without the graphics' load: reading it there makes the "
+                    "picture hitch once a second.",
     "RS_REARMED": "Off: the game's original title logo.",
     "RS_AUDIO_FRAMES": "The size of each block of sound the game hands to the sound system, in frames (48,000 make a "
                        "second). Smaller means less delay, with more risk of crackles. Default: 256, or 128 when the "

@@ -49,7 +49,8 @@ PipeWire, PipeWire's PulseAudio service and exclusive mode, on two machines) and
 - **The GPU's load**: the plan's figures at each render scale and with sharpening. The Log does not say what read it.
 - **On the screen**: `RS_METAL_HUD=1`, the installer's Performance overlay, starts the game under MangoHud where it is
   installed (`mangohud --dlsym`, from `linux/install/rs_install.py`): the frame rate, frame times, and the processor's
-  and the GPU's load.
+  and the GPU's load. With NVIDIA's driver it leaves the GPU's load out (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`):
+  MangoHud's reading of it held a frame up about once a second, which its own frame-time graph showed as a spike.
 - **Noise**: not established for CPU. In the latency figures the starts of the game on the interface's default profile
   spread over 3 ms (27.1 to 30.2), and on its Pro Audio profile agree: measure several starts.
 

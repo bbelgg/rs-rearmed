@@ -971,6 +971,25 @@ def restore_quantum(argv, run=subprocess.run, out=2):
     return 0
 
 
+NVIDIA_DRIVER = "/proc/driver/nvidia/version"
+
+
+def hud_settings(env, notes, nvidia=NVIDIA_DRIVER):
+    """MangoHud's settings for the Performance overlay. With NVIDIA's driver, MangoHud reads the GPU's load, clocks and
+    temperature (NVML) at each of its samples, which held the game's frame up there: the picture hitched once a second,
+    and not without them. So, on NVIDIA's driver, MANGOHUD_CONFIG=read_cfg,gpu_stats=0: the player's own MangoHud.conf
+    (read_cfg), without the GPU's readings. A MANGOHUD_CONFIG of the player's is left as it is."""
+    if not os.path.exists(nvidia):
+        return
+    if "MANGOHUD_CONFIG" in env:
+        notes.append("the performance overlay: MANGOHUD_CONFIG is set, so MangoHud reads the GPU as it says; with "
+                     "NVIDIA's driver its readings can make the picture hitch once a second (gpu_stats=0 stops them)")
+        return
+    env["MANGOHUD_CONFIG"] = "read_cfg,gpu_stats=0"
+    notes.append("the performance overlay without the GPU's readings, which make the picture hitch once a second with "
+                 "NVIDIA's driver (MANGOHUD_CONFIG=read_cfg,gpu_stats=0)")
+
+
 def wifi_awake(env, notes, run=subprocess.run, keep=None):
     """RS_WIFI_POWER_SAVE_OFF=1 (Settings and switches): Wi-Fi power saving off for the run, where it is on, and KEEP()
     started to switch it on again when the game ends (keep_wifi, for this process once it is the game's program).
@@ -1108,6 +1127,7 @@ def run(args):
         if hud:
             argv = [hud, "--dlsym"] + argv
             notes.append("the performance overlay: MangoHud (RS_METAL_HUD=1)")
+            hud_settings(env, notes)
         else:
             notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
     lower_quantum(game, env, notes)

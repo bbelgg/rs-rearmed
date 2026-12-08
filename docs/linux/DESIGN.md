@@ -234,7 +234,10 @@ the copy's `steam.env`, seeds the offline Steam saves once, removes any stored c
 the menu overlay when its tool has changed, holds one game at a time (a lock on `logs/running.lock` the game's process
 keeps), writes the game's output to `logs/last-run.log` (the run before's kept as `previous-run.log`), and then
 replaces itself with `rs-rearmed --image <home>/image/Rocksmith2014_x64_decrypted --run <home>/game`. With
-`RS_METAL_HUD=1` it starts the game under MangoHud (`mangohud --dlsym`) where MangoHud is installed.
+`RS_METAL_HUD=1` it starts the game under MangoHud (`mangohud --dlsym`) where MangoHud is installed; with NVIDIA's
+driver (`/proc/driver/nvidia/version`) without the GPU's readings, `MANGOHUD_CONFIG=read_cfg,gpu_stats=0`, unless
+`MANGOHUD_CONFIG` is set: MangoHud's reading of an NVIDIA GPU (NVML) at each of its samples made the picture hitch
+once a second.
 
 ### Screen and window
 

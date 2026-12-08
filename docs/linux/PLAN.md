@@ -1315,5 +1315,15 @@ To decide:
   steamos-manager, from a stand-in for the game: off at the start, on again at its end. Then played in Game Mode from
   the AppImage of e0f31fc, with Steam's setting on: off through the songs, which played clean, and on again (and
   PipeWire's minimum back to 256) once the game had ended.
+- **2026-12-08, the Performance overlay on NVIDIA** (not released). On the Arch desktop (an RTX 2080 Ti, NVIDIA's open
+  kernel module 595.71.05, X11) the main menu hitched about once a second. Not the mods (`RS_LOAD_MODS=0`), the frame
+  pacing (`RS_FPS=144`) or NVIDIA's queue of frames (`__GL_MaxFramesAllowed=1`); gone with the overlay off
+  (`RS_METAL_HUD=0`), and with it on without MangoHud's GPU readings (`MANGOHUD_CONFIG=gpu_stats=0`): MangoHud reads an
+  NVIDIA GPU's load, clocks and temperature through NVML at each of its samples, and the game's frame waited for it.
+  With NVIDIA's driver loaded (`/proc/driver/nvidia/version`) the launcher now starts MangoHud with
+  `MANGOHUD_CONFIG=read_cfg,gpu_stats=0` (the player's own MangoHud.conf, without the GPU's readings; MangoHud's
+  `read_cfg` reads the file first and the variable's options over it), unless `MANGOHUD_CONFIG` is set, which the log
+  then says (`rs_install.py`, `hud_settings`). Not yet run there with the launcher's setting. The Mac edition and
+  Learn & Play show Metal's overlay; nothing to carry over.
   The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
   PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.

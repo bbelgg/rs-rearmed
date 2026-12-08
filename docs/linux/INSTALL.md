@@ -590,7 +590,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_METAL_MSAA=N` | 1 (off) | MSAA on the game's 3D picture: 2, 4 or 8. Off by default on Linux, unlike the Mac's 4: graphics built into the processor pay for it |
 | `RS_METAL_SHARPEN=N` | 0 | sharpen the picture on the screen by N%, 0-100, after any scaling (at 100% on the Bazzite PC at 1080p, 6 points more of the GPU's time) |
 | `RS_METAL_DRAWABLES=2` | the driver's own queue | low-latency presentation: with vsync, each frame is finished before the next one starts, so none waits in a queue |
-| `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load |
+| `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load; with NVIDIA's driver without the graphics' readings, which make the picture hitch once a second there (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`: MangoHud's own settings file, without them), unless `MANGOHUD_CONFIG` is set |
 | `RS_WINDOW_ANY_SHAPE=0` | on | a window keeps 16:9, as in the original ([Window modes](#window-modes)) |
 | `RS_FULLSCREEN=1`, or `0` | the game's setting | full screen, or a window, at every start |
 | `RS_FPS=N` | the display's rate | a fixed frame rate, a whole number from 1 to 1000, with vsync off |
@@ -702,6 +702,7 @@ audio setup do.
 | `[audio] no sound server answered (PipeWire, JACK, PulseAudio)` | The game has the sound cards through ALSA, and other programs have no sound on them while it runs. Start the sound server, or choose one under **Sound system**. |
 | `[audio] RS_AUDIO_BACKEND=…: … did not answer, so the first that does` | The sound system chosen isn't running here (a JACK server not at 48,000 Hz is passed over too): choose Automatic, or start that one. |
 | `the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here` | Install MangoHud, or turn the overlay off. |
+| `the performance overlay: MANGOHUD_CONFIG is set, so MangoHud reads the GPU as it says` | With NVIDIA's driver, if the picture hitches once a second, add `gpu_stats=0` to your `MANGOHUD_CONFIG`, or turn the overlay off. |
 | `[rs-rearmed] the game called …, which has no answer yet` | The game reached something the Linux build doesn't answer yet. Open an issue with `last-run.log`. |
 | Other programs have no sound while the game runs | Exclusive mode, or ALSA as the sound system, has their cards: turn it off, or choose PipeWire. |
 | No guitar sound | Check the INPUT setting in the game (Real Tone cable, microphone, DIRECT CONNECT), and that the input is in its list; with `RS_AUDIO_LOG=1` the log has the inputs and each level set. |

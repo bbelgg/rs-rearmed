@@ -671,6 +671,35 @@ class WifiPowerSave(unittest.TestCase):
         self.assertEqual(read(value), "1")
 
 
+class Overlay(unittest.TestCase):
+    """The Performance overlay's MangoHud settings: without the GPU's readings on NVIDIA's driver."""
+    def setUp(self):
+        folder = tempfile.mkdtemp(prefix="rs-hud-test-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.nvidia = os.path.join(folder, "version")
+
+    def settings(self, env):
+        notes = []
+        rs_install.hud_settings(env, notes, self.nvidia)
+        return notes
+
+    def test_nothing_without_nvidias_driver(self):
+        env = {"PATH": "/bin"}
+        self.assertEqual((self.settings(env), env), ([], {"PATH": "/bin"}))
+
+    def test_no_gpu_readings_with_nvidias_driver_over_the_players_own_file(self):
+        write(self.nvidia, "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  595.71.05\n")
+        env = {}
+        self.assertIn("without the GPU's readings", self.settings(env)[0])
+        self.assertEqual(env, {"MANGOHUD_CONFIG": "read_cfg,gpu_stats=0"})
+
+    def test_a_players_own_mangohud_config_is_left_as_it_is(self):
+        write(self.nvidia, "NVRM version: NVIDIA\n")
+        env = {"MANGOHUD_CONFIG": "fps,gpu_stats"}
+        self.assertIn("gpu_stats=0 stops them", self.settings(env)[0])
+        self.assertEqual(env, {"MANGOHUD_CONFIG": "fps,gpu_stats"})
+
+
 class Start(Base):
     def made(self):
         self.tools()

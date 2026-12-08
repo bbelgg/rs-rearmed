@@ -388,7 +388,9 @@ applications menu's entry asks the desktop to start the game on the dedicated on
    use 2. The game's default is 4.
 2. Listen through headphones or an audio interface.
 3. Use PipeWire, with an audio interface on its **Pro Audio** profile (in the desktop's sound settings), and turn on
-   **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN=1`) in Settings and switches.
+   **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN=1`) in Settings and switches. A trial takes off one more output
+   buffer (2.7 ms at 128 frames): **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK=1`); switch it
+   off if the guitar ticks or drops out.
 
 The setting is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer in steps of 256 frames
 (5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound
@@ -457,8 +459,8 @@ Installer and Settings), except `RS_NATIVE_HOME` and `RS_MODS_PATH`, and the dia
 [TESTING.md](TESTING.md#diagnostics). The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../linux/install/rs_settings.py), which a test holds to the Mac installer's
 source), without the ones about something Linux has not got (Metal's colour choice, CoreAudio's device scan,
-Learn & Play's desktop size), and with three of Linux's own: **Sound system**, **Exclusive mode** and **ALSA
-output**. Two have Linux's names: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
+Learn & Play's desktop size), and with four of Linux's own: **Sound system**, **Exclusive mode**, **ALSA
+output** and **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`). Two have Linux's names: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
 (`RS_METAL_UPSCALE`). **Reset to Defaults** sets every control on the page back to its default; **Save** writes the
 files.
 
@@ -537,7 +539,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_AUDIO_RT=0` | on | the game's audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames; best where the input and the output share one clock (an interface on Pro Audio, or exclusive mode). A start whose timing keeps finding the buffer late keeps the spare for that session |
-| `RS_AUDIO_ONE_CALLBACK=1` | off | a trial: the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
+| `RS_AUDIO_ONE_CALLBACK=1` | off | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |

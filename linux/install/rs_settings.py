@@ -202,6 +202,11 @@ LINUX_ONLY = (
            "system): its number or part of its name. Empty: the audio interface the guitar is plugged into, "
            "otherwise the computer's own sound card.",
            text(None, "card"), AUDIO, True, "yes"),
+    Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
+           "The game's sound engine makes each block of sound just as the sound system asks for it, with the newest "
+           "guitar input, instead of one block ahead on a thread of its own: 2.7 ms less delay at 128 frames. A "
+           "trial: if the guitar ticks or drops out, switch it off. Off: as the original game.",
+           toggle(False), AUDIO, False, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
 

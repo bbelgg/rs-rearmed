@@ -135,7 +135,11 @@ python3 linux/install/rs_install.py installer --home DIR --run install --screens
 a display and GTK 3 for Python; without them `installer` says so, and that `setup`, `refresh` and `run` do the same
 from a terminal. Its work is `rs_install.py`'s own commands, run as a child with `--progress-lines`. Run on the Bazzite PC
 under a display of its own: an install into a test folder to "RS Re-ARMed is installed", and the settings page with the
-Mac's switches ([PLAN.md](PLAN.md), its Log, 2026-11-28).
+Mac's switches ([PLAN.md](PLAN.md), its Log, 2026-11-28). The box that suggests Steady latency for USB audio was
+checked by a script of the window's own calls in the rs-dev container under `xvfb-run` (2026-12-08), with stand-ins
+for the USB audio devices plugged in, for WirePlumber's version (the container has no `wireplumber`; a script there
+that asks for it finds none) and for the rule: the box when the window opens and at an install's end before the
+install's own, Turn On, No Thanks, no box once answered, and the settings page keeping No Thanks.
 
 ## Game runs
 

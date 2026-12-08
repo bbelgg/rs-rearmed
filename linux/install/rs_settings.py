@@ -211,12 +211,12 @@ LINUX_ONLY = (
            "game.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
-           "PipeWire runs USB audio devices (audio interfaces, the Real Tone Cable) on its timer, so that the delay is "
-           "the same, lower one at every start: on an interface in PipeWire's Pro Audio profile, most starts otherwise "
-           "have 2.7 ms more at 128 frames. A WirePlumber setting, so it applies to every program using those "
-           "devices: saving restarts WirePlumber, which stops other sound for a moment, and it needs WirePlumber 0.5 "
-           "or later. Also turns on Render sound when it is needed, unless that is switched off. If sound crackles or "
-           "drops out, switch it off. Off: PipeWire's own settings.",
+           "Recommended with an audio interface or the Real Tone Cable. PipeWire runs USB audio devices on its timer, "
+           "without the room it otherwise keeps for USB, so that the delay from the guitar to the sound is lower, often "
+           "by several milliseconds, and the same at every start. A WirePlumber setting, so it applies to every "
+           "program using those devices: saving restarts WirePlumber, which stops other sound for a moment, and it "
+           "needs WirePlumber 0.5 or later. Also turns on Render sound when it is needed, unless that is switched off. "
+           "If sound crackles or drops out, switch it off. Off: PipeWire's own settings.",
            toggle(False), AUDIO, False, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
@@ -487,3 +487,26 @@ def apply_usb_rule(on, env=None, run=subprocess.run):
         return True, None
     return True, ("WirePlumber could not be restarted, so the change to USB audio takes effect when the devices are "
                   "plugged in again or after logging in again.")
+
+
+def usb_audio_devices(cards="/proc/asound/cards"):
+    """The names of the USB audio devices plugged in, as ALSA lists its cards."""
+    try:
+        with open(cards, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return []
+    return re.findall(r"^\s*\d+\s+\[[^]]*\]:\s*USB-Audio\s+-\s+(.+?)\s*$", text, re.M)
+
+
+def usb_rule_suggested(home, env=None, run=subprocess.run, cards="/proc/asound/cards"):
+    """The USB audio devices to name in suggesting Steady latency for USB audio, or none: when the player has chosen
+    either way (the key in the options file), the rule is in place, no USB audio device is plugged in, or there is no
+    WirePlumber 0.5 to take the rule."""
+    if USB_RULE_KEY in read_options(home) or usb_rule_installed(env):
+        return []
+    names = usb_audio_devices(cards)
+    if not names:
+        return []
+    version = wireplumber_version(run)
+    return names if version is not None and version >= (0, 5) else []

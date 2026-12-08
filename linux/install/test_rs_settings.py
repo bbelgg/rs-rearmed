@@ -206,6 +206,45 @@ class UsbRule(unittest.TestCase):
         self.assertTrue(changed)
         self.assertIn("plugged in again", note)
 
+    CARDS = (" 0 [Generic        ]: HDA-Intel - HD-Audio Generic\n"
+             "                      HD-Audio Generic at 0x803c0000 irq 68\n"
+             " 2 [Adapter        ]: USB-Audio - Rocksmith USB Guitar Adapter\n"
+             "                      Hercules Rocksmith USB Guitar Adapter at usb-0000:04:00.3-1.2, full speed\n"
+             " 3 [Blender        ]: USB-Audio - Blender\n"
+             "                      TC-Helicon Blender at usb-0000:04:00.3-1.3, high speed\n")
+
+    def cards(self, text):
+        path = os.path.join(self.config, "cards")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    def test_the_usb_audio_devices_plugged_in(self):
+        self.assertEqual(rs_settings.usb_audio_devices(self.cards(self.CARDS)), ["Rocksmith USB Guitar Adapter", "Blender"])
+        self.assertEqual(rs_settings.usb_audio_devices(self.cards("--- no soundcards ---\n")), [])
+        self.assertEqual(rs_settings.usb_audio_devices(os.path.join(self.config, "none")), [])
+
+    def test_suggested_while_a_usb_device_is_in_and_the_player_has_not_chosen(self):
+        home = tempfile.mkdtemp(prefix="rs-settings-home-")
+        self.addCleanup(shutil.rmtree, home, True)
+        cards = self.cards(self.CARDS)
+        suggested = lambda: rs_settings.usb_rule_suggested(home, self.env, self.run_, cards)  # noqa: E731
+        self.assertEqual(suggested(), ["Rocksmith USB Guitar Adapter", "Blender"])
+        self.version = "Compiled with libwireplumber 0.4.8\n"
+        self.assertEqual(suggested(), [])
+        self.version = None
+        self.assertEqual(suggested(), [])
+        self.version = "Compiled with libwireplumber 0.5.18\n"
+        rs_settings.save_options(home, {rs_settings.USB_RULE_KEY: "0"})  # the window's No Thanks
+        self.assertEqual(suggested(), [])
+        rs_settings.save_options(home, {})
+        rs_settings.apply_usb_rule(True, self.env, self.run_)  # in place already
+        self.assertEqual(suggested(), [])
+        rs_settings.apply_usb_rule(False, self.env, self.run_)
+        self.assertEqual(suggested(), ["Rocksmith USB Guitar Adapter", "Blender"])
+        self.cards(self.CARDS.split(" 2 [")[0])
+        self.assertEqual(suggested(), [])
+
     def test_the_rule_is_for_usb_nodes(self):
         self.assertIn('node.name = "~alsa_(input|output)[.]usb-.*"', rs_settings.USB_RULE)
         self.assertIn("api.alsa.disable-tsched = false", rs_settings.USB_RULE)

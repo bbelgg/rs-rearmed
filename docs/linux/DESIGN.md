@@ -598,10 +598,13 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   folders: Steady latency for USB audio (`RS_AUDIO_USB_STEADY`), when saved, puts a rule for WirePlumber 0.5 in
   `~/.config/wireplumber/wireplumber.conf.d/` that runs USB sound devices on PipeWire's timer rather than the card's
   interrupts, takes it away when switched off, and restarts WirePlumber either way
-  ([INSTALL.md](INSTALL.md#audio-latency)). The work is `rs_install.py`'s commands, run as a child that writes progress
-  lines. Without a terminal or GTK the setup's progress and Steam's steps are in zenity's window. The setup's and
-  refresh's output goes to `logs/installer.log` (the one before kept as `previous-installer.log`); each log starts with
-  the version, and the commit where the package's `BUILD` names it.
+  ([INSTALL.md](INSTALL.md#audio-latency)). While a USB audio device is plugged in (`/proc/asound/cards`), WirePlumber
+  0.5 is there, the rule is not, and the options file has no answer, the window's box suggests it when the window opens
+  and at an install's end, with Turn On and No Thanks; either answer goes in the options file as the switch's value, so
+  it is asked once (`rs_settings.usb_rule_suggested`). The work is `rs_install.py`'s commands, run as a child that
+  writes progress lines. Without a terminal or GTK the setup's progress and Steam's steps are in zenity's window. The
+  setup's and refresh's output goes to `logs/installer.log` (the one before kept as `previous-installer.log`); each log
+  starts with the version, and the commit where the package's `BUILD` names it.
 - **The applications menu** (`rs_install.py menu`): a desktop entry (`rs-rearmed.desktop`) and the icon in XDG's data
   folder, with an action that opens the installer's window, and on a laptop with two GPUs the dedicated one asked for
   (`PrefersNonDefaultGPU`). Started from an AppImage it keeps a copy at `<home>/app/RS_Re-ARMed.AppImage`, which the

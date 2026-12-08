@@ -259,13 +259,16 @@ class SettingsPage(Gtk.Dialog):
         """(mods switched off, the options' values that are not the default, the first option whose value is not
         one it takes or None). An option the page does not show keeps the line it had."""
         off = {k for k, check in self.mods.items() if not check.get_active()}
-        values = {k: v for k, v in rs_settings.read_options(self.home).items() if k not in self.controls}
+        before = rs_settings.read_options(self.home)
+        values = {k: v for k, v in before.items() if k not in self.controls}
         for key, control in self.controls.items():
             o = rs_settings.OPTION[key]
             kind = o.kind
             if kind[0] == "toggle":
                 if control.get_active() != kind[1]:
                     values[key] = "1" if control.get_active() else "0"
+                elif key == rs_settings.USB_RULE_KEY and key in before:
+                    values[key] = "0"  # an answer to the window's suggestion, which it then makes no more
             elif kind[0] == "choice":
                 v = control.get_active_id()
                 if v and v != "default":
@@ -328,6 +331,7 @@ class Installer(Gtk.Window):
         self.stopped = False
         self.guide_code = ""
         self.result_action = None
+        self.result_second = None  # the box's second button when nothing runs, if not Show Log File
         self.log_file = None
         self.set_default_size(720, 640)
         self.set_icon_name("rs-rearmed")
@@ -463,6 +467,7 @@ class Installer(Gtk.Window):
         self.update_buttons()
         # the first button with something to do has the focus, not the folder field (whose hint then shows)
         (self.play if self.play.get_visible() else self.install).grab_focus()
+        self.suggest_usb_steady()
 
     # --- what is there, and the buttons that follow from it
 
@@ -527,7 +532,7 @@ class Installer(Gtk.Window):
         self.guide_action.get_parent().show()
 
     def hide_guide(self):
-        self.guide_code, self.result_action = "", None
+        self.guide_code, self.result_action, self.result_second = "", None, None
         self.guide.hide()
 
     def guide_clicked(self, _):
@@ -547,9 +552,50 @@ class Installer(Gtk.Window):
 
     def second_clicked(self, _):
         if self.child is None:
-            self.reveal(self.log_path())
+            if self.result_second:
+                self.result_second()
+            else:
+                self.reveal(self.log_path())
         else:
             self.stop()
+
+    # --- Steady latency for USB audio, suggested while a USB audio device is plugged in and the player hasn't chosen
+
+    def suggest_usb_steady(self, then=None):
+        """True when the box suggests it; THEN, after the player's answer."""
+        if self.child is not None or not self.is_set_up():
+            return False
+        try:
+            names = rs_settings.usb_rule_suggested(self.home)
+        except OSError:
+            return False
+        if not names:
+            return False
+        title = rs_settings.title(rs_settings.OPTION[rs_settings.USB_RULE_KEY])
+        self.show_guide(
+            "%s is recommended" % title,
+            "%s %s plugged in. With %s, PipeWire gives USB audio devices a lower delay from the guitar to the sound, "
+            "often by several milliseconds, and the same at every start. It is a WirePlumber setting, so it applies to "
+            "every program using USB audio, and turning it on restarts WirePlumber, which stops other sound for a "
+            "moment. Settings and switches can change it later." % (" and ".join(names), "is" if len(names) == 1 else "are", title),
+            "Turn On", "No Thanks")
+        self.result_action = lambda: self.choose_usb_steady(True, then)
+        self.result_second = lambda: self.choose_usb_steady(False, then)
+        return True
+
+    def choose_usb_steady(self, on, then=None):
+        self.hide_guide()
+        values = rs_settings.read_options(self.home)
+        values[rs_settings.USB_RULE_KEY] = "1" if on else "0"
+        try:
+            rs_settings.save_options(self.home, values)
+            note = rs_settings.apply_usb_rule(True)[1] if on else None
+        except OSError as e:
+            note = "The setting could not be saved: %s" % e
+        if note:
+            alert(self, rs_settings.title(rs_settings.OPTION[rs_settings.USB_RULE_KEY]), note, Gtk.MessageType.WARNING)
+        if then:
+            then()
 
     # --- a run
 
@@ -660,10 +706,14 @@ class Installer(Gtk.Window):
                 except OSError as e:
                     note = "\nThe applications menu entry could not be written: %s" % e
             self.step.set_text("Done")
-            self.show_guide("The game files are up to date" if self.what == "refresh" else "RS Re-ARMed is installed",
-                            ("Custom songs go in %s." % os.path.join(self.home, "game", "dlc")) + note, "Play",
-                            "Show Log File")
-            self.result_action = self.start_game
+
+            def done():
+                self.show_guide("The game files are up to date" if self.what == "refresh" else "RS Re-ARMed is installed",
+                                ("Custom songs go in %s." % os.path.join(self.home, "game", "dlc")) + note, "Play",
+                                "Show Log File")
+                self.result_action = self.start_game
+            if self.what != "install" or not self.suggest_usb_steady(then=done):
+                done()
         self.update_buttons()
 
     # --- the rest

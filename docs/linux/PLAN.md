@@ -1331,7 +1331,8 @@ To decide:
   interface's input to its output (23.8 to 24.0 over twelve clicks), against 28.0 to 29.7 ms on the Bazzite PC in
   exclusive mode at 128 before the render moved into the callback; at 64 frames 20.0 ms (19.9 to 20.1), as low as
   PipeWire's Pro Audio path with both of the installer's latency switches on the Bazzite PC, with the input running
-  over once (its eight periods' room, 10.7 ms, gone) a second after the clicks. Not yet played at 64 there. Run from the installed AppImage, unpacked, on a
+  over once (its eight periods' room, 10.7 ms, gone) a second after the clicks. Then played there at 64: songs
+  without a dropout, and no output run dry or input run over in the log. Run from the installed AppImage, unpacked, on a
   home of copies and links (the game's archives linked), with `latency_test.py --interface Blender --exclusive`, which
   now names the game's input by the interface's part of the name, so that ALSA's list has it.
   The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the

@@ -417,7 +417,7 @@ game's cards through ALSA for it alone, measured through the mixer and its cable
 | 64 frames (`RS_AUDIO_FRAMES=64`) | 22.0 to 25.3 ms over four starts |
 | 128 frames | 28.0 to 29.7 ms |
 | 128 frames, the render in the output's callback (`RS_AUDIO_ONE_CALLBACK=1`), the Arch desktop (2026-12-08) | 24.0 ms (23.8 to 24.0 over twelve clicks; one start) |
-| 64 frames, the render in the output's callback, the Arch desktop (2026-12-08) | 20.0 ms (19.9 to 20.1; one start; the input ran over once, after the clicks) |
+| 64 frames, the render in the output's callback, the Arch desktop (2026-12-08) | 20.0 ms (19.9 to 20.1; one start; the input ran over once, after the clicks); then played without a dropout |
 
 At 64 frames that is as through PipeWire on the Pro Audio profile; at 128 the card holds two whole periods where
 PipeWire keeps about one. So on Linux exclusive mode is the Windows game's feature, not a quicker path than Pro Audio. It

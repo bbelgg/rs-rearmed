@@ -294,6 +294,33 @@ streams following). So the period a start gains or loses is PipeWire's and the i
 join, and not the engine's: 20.1 is 10.1 and 10.0, 22.7 is 12.8 and 9.9. The game can't see which it got (PipeWire's
 delays read the same) and can't move it.
 
+**Where the period is, and a setting that takes it off** (the same PC and Blender, 2026-12-08): the kernel's figures for
+the interface's output (`/proc/asound/cardN/pcm0p/sub0/status`, `delay`) held 288 to 352 frames in the starts of 10.1
+ms and 384 to 496 in those of 12.8, with the input's alike in both: in a slow start PipeWire keeps a period more queued
+for the interface's output. On Pro Audio PipeWire drives a card by its interrupts (`api.alsa.disable-tsched`), and the
+output's fill stays where the start put it. Neither the game's streams (no buffer left waiting in either, no async link)
+nor the card's periods (2 in place of 3) made a difference. Driven by PipeWire's timer with USB's batch handling off, a
+WirePlumber rule for the interface's two nodes:
+
+    monitor.alsa.rules = [ { matches = [ { node.name = "~alsa_.*Blender.*" } ]
+                             actions = { update-props = { api.alsa.disable-tsched = false
+                                                          api.alsa.disable-batch = true } } } ]
+
+| Blender on Pro Audio, `RS_AUDIO_INPUT_LEAN=1`, 128 frames | as PipeWire has it | with the rule |
+|---|---|---|
+| the game's streams alone (the engine passed by) | 10.1 ms in 7 starts of 20, 12.8 in 13 | 10.1 ms, 7 starts of 7 |
+| the game, the render in the output's callback | 20.1 ms in some starts, 22.7 in most | 20.1 ms, 5 starts of 5 (\*) |
+| the game, the engine's thread | 22.7 ms in most starts | 22.7 ms, 2 starts of 2 (\*) |
+
+(\*) With `api.alsa.headroom = 0` in the rule as well; the streams alone gave 10.1 ms with it and without it.
+
+PipeWire's error count for the interface grew by 3 or 4 a start, as without the rule, and not at all in two minutes of
+the game's sound. The timer alone (batch handling on) put every start at 11.5 ms, between the two; with its headroom 0
+as well, hundreds of errors a start. So with the rule the render in the output's callback is a period sooner than the
+engine's thread through the interface too. 64 frames on the rule: the streams alone 8.7 ms, the game 18.7 to 20.1, with
+dozens of errors and dropped clicks a start: little to gain, as the game's 128-frame input slots and 256-frame blocks
+stay. Not tried: other interfaces, the Real Tone Cable, a Steam Deck, and a played session of songs.
+
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
 empty reads. On a PulseAudio daemon (the Arch desktop) the game has run; its delay has not been measured.

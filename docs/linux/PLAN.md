@@ -1285,3 +1285,21 @@ To decide:
   either app to Steam as a non-Steam game had the same; their tests (the Mac's `make test`, `win-x86`'s) were not run
   here. The rest of Game Mode is being tried: Steam's overlay in `LD_PRELOAD` (its 32-bit library is refused by the
   64-bit program, six harmless lines in the log), the window through gamescope's X11, the controls.
+- **2026-12-08, sound in Game Mode** (not released). Played in the Deck's Game Mode with the settings of "On a Steam
+  Deck", the sound dropped out, more than on the desktop; Steam's overlay, the game's logs, a fixed GPU clock, tearing
+  and a fixed memory clock made no difference. A thread at the game's audio priority (round-robin 20 from rtkit),
+  woken every 2.67 ms (`systemd-run --user`: rtkit refuses an SSH session), woke 1 to 4 ms late 2 to 8 times a minute
+  in Game Mode and never on the desktop. A kernel trace (`trace-cmd`, scheduler and workqueue events) found each late
+  wake-up inside the Wi-Fi driver's work (`rtw88_8822ce`: `rtw_tx_work`, `rtw_c2h_work`), which keeps a processor
+  for 1.4 to 3.7 ms without preemption; Wi-Fi power management is on in SteamOS (`wifi.powersave=3`), and Steam's
+  library keeps the network busy in Game Mode. With power management off (`iw dev wlan0 set power_save off`), 3
+  minutes in Game Mode woke no later than 0.35 ms. Steam's developer switch Enable Wi-Fi Power Management, off, has
+  steamos-manager write `wifi.powersave=2` into NetworkManager's settings
+  (`/etc/NetworkManager/conf.d/99-valve-wifi-backend.conf`), which last. With it off, the song that had dropped out
+  played in Game Mode without a glitch.
+  INSTALL.md says so under "On a Steam Deck", with the performance overlay: gamescope gives MangoHud a configuration
+  that hides it (`no_display`), so `RS_METAL_HUD` shows nothing there and Steam's overlay is the one to use. Also
+  found, on the desktop: with rearmed-mods 7860095's highway colours (Custom Highway Colors, Rainbow Notes and
+  Strings) and Prevent Buggy Tones on, the sound dropped out; with them off it played clean. Prevent Buggy Tones
+  never acted in that run, so the colours are the likelier; not narrowed down further, and rearmed-mods' to look at.
+  Nothing to carry over: the Mac and Learn & Play have neither this driver nor gamescope.

@@ -497,6 +497,19 @@ The picture settings are the ones that session used; its frame rate was not meas
 with one mixer and the cable. If the sound crackles or drops out, turn off Lower PipeWire's minimum buffer while
 playing first, then Render sound when it is needed.
 
+In Game Mode, with the game added to Steam as a non-Steam game, the same settings hold, and two things differ:
+
+- **Wi-Fi power management off.** With it on, as SteamOS has it, the driver of the LCD model's Wi-Fi (Realtek's,
+  `rtw88`) holds a processor for up to 4 ms at a time while it sends, and the game's sound threads, which have to run
+  every 2.7 ms, wait for it. In Game Mode, where Steam keeps the network busier than on the desktop, a thread like
+  theirs was held up 16 times by more than 1 ms in 3 minutes, and the sound dropped out; with power management off,
+  not once by more than 0.35 ms, and the same song played without a glitch. Turn it off in Steam: Settings, System, Enable Developer Mode; then Settings,
+  Developer, Enable Wi-Fi Power Management off. SteamOS keeps that in NetworkManager's settings, so it holds after a
+  restart. Not tried: the OLED model, whose Wi-Fi is another maker's.
+- **The performance overlay is Steam's.** Under gamescope, Performance overlay (`RS_METAL_HUD`) shows nothing:
+  gamescope gives MangoHud a configuration that hides it, for Steam's own overlay. Use the Performance Overlay Level
+  in the Quick Access menu instead.
+
 ## Settings and switches
 
 Every `RS_*` switch below is set in the installer (**Settings and switches…**, also the applications menu's

@@ -164,7 +164,7 @@ RULES = {
     # (rs_overlay.h and rs_render.h are a mod's headers: the hooks tests compile with them)
     "shims/include/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
     # (the Mac game has it on every launch, Learn & Play whenever it loads a mod: win-x86/app/lp_main.c)
-    "tools/ws8/netguard/": rule(BOTH, build=[LP], run=BOTH, suites=["netguard"]),
+    "tools/ws8/netguard/": rule(BOTH, build=[LP], run=BOTH, suites=["netguard", "linux"]),
     # (Learn & Play's Steam face compiles the Mac layer's state and answers: win-x86/shims/steam/Makefile)
     "shims/steam/src/": rule(BOTH, build=BOTH, run=BOTH, suites=["steam", "lp.steam"]),
 

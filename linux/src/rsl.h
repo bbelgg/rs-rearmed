@@ -103,6 +103,9 @@ int rsl_mid_breakpoints(void);
 // The mods of HOME/mods (or RS_MODS_PATH), loaded from the game's folder GAME (NULL: where the program is):
 // between the hook points and the mid points (direct.c, with the runtime's rc_mods.c). How many there were to try.
 int rsl_load_mods(const char *home, const char *game);
+// The network guard (tools/ws8/netguard/netguard_linux.c), in the program from its start: its log file (RS_NETGUARD_LOG
+// wins) and the line that says it is on. A mod loads only with it there, as on every edition.
+void rs_netguard_start(const char *default_log);
 uint64_t rsl_image_end(void);  // the end of the loaded image (loader.c)
 void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for where the image is (direct.c)
 

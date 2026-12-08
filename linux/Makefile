@@ -36,7 +36,7 @@ NATIVE_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-funct
 NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_glue.o $(OUT)/native/online.o \
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
-    $(OUT)/native/rc_file.o \
+    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o \
     $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
@@ -89,6 +89,12 @@ $(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h $(O
 $(OUT)/native/audio_glue.o: src/audio_glue.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -I../shims/coreaudio -c -o $@ $<
+# The network guard (tools/ws8/netguard): the Mac's rules, in its Linux form, linked into the program, whose exported
+# names the libraries loaded into it (a mod) find before the C library's. On every start, as the Mac's is.
+NETGUARD = ../tools/ws8/netguard
+$(OUT)/native/netguard.o: $(NETGUARD)/netguard_linux.c $(NETGUARD)/netguard_rules.h
+	@mkdir -p $(OUT)/native
+	$(CC) -std=gnu11 -Wall -Wextra -pthread $(CFLAGS) -c -o $@ $<
 $(OUT)/native/direct.o: src/direct.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -316,6 +322,14 @@ $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
 $(OUT)/call_test: test/call_test.c $(OUT)/native/direct.o
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -o $@ $^ $(LIBS)
 
+# The network guard as a mod meets it: the Mac's self-test, built as a library and loaded by a program the guard is
+# linked into (test/netguard_host.c).
+$(OUT)/test/netguard_test.so: $(NETGUARD)/netguard_test.c
+	@mkdir -p $(OUT)/test
+	$(CC) -std=gnu11 -Wall -O1 -fPIC -shared -D_GNU_SOURCE -Dmain=netguard_test_main -o $@ $<
+$(OUT)/netguard_test: test/netguard_host.c $(OUT)/native/netguard.o
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -rdynamic -o $@ $^ -ldl -pthread
+
 # What the program writes into the game's code (src/patch.c: edits, mid points), on code of the test's own.
 $(OUT)/patch_test: test/patch_test.c src/patch.c src/rsl.h
 	$(CC) $(NATIVE_CFLAGS) -o $@ $<
@@ -337,10 +351,12 @@ $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
-check: $(OUT)/rs-rearmed $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test check-steam
+check: $(OUT)/rs-rearmed $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
+    $(OUT)/test/netguard_test.so check-steam
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
+	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 	@if [ -f "$(IMAGE)" ]; then rm -rf $(OUT)/check-home && mkdir -p $(OUT)/check-home && \
 	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only; \
 	 else echo "no image at $(IMAGE): the game's initializers not run"; fi
@@ -389,7 +405,7 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
+	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR)
 
 .PHONY: all gl bink check check-steam check-gl appdir appimage clean

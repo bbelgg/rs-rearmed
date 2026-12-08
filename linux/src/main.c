@@ -20,6 +20,7 @@
 #define _GNU_SOURCE
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -80,6 +81,16 @@ int main(int argc, char **argv, char **envp) {
   snprintf(dir, sizeof dir, "%s/guitar-input.ini", home);
   setenv("RS_AUDIO_INPUT_FILE", dir, 0);
   setenv("RS_NATIVE_HOME", home, 0);  // (where the level's "calibration has run" mark is kept)
+  // The network guard is in the program (linked, not injected); its log is the Mac's, <home>/logs/netguard.log.
+  snprintf(dir, sizeof dir, "%s/logs", home);
+  mkdir(home, 0755), mkdir(dir, 0755);
+  snprintf(dir, sizeof dir, "%s/logs/netguard.log", home);
+  rs_netguard_start(dir);
+  {
+    const char *m = getenv("RS_NETGUARD"), *log = getenv("RS_NETGUARD_LOG");
+    printf("network guard: %s; refusals logged in %s\n",
+           m && !strcmp(m, "log") ? "log only (RS_NETGUARD=log), nothing refused" : "on", log && *log ? log : dir);
+  }
   // The renderer's library on OpenGL (its Metal backend is the Mac's), and the Cg library's cache of program
   // pairs out of the Mac's ~/Library.
   setenv("RS_GL_BACKEND", "gl", 1);

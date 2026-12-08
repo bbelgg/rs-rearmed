@@ -934,6 +934,9 @@ def restore_quantum(argv, run=subprocess.run, out=2):
     for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
     pid, lowered, was = (int(x) for x in argv[:3])
+    # Before the wait: started from an AppImage (Steam starts one so, in Game Mode too), this file's folder is its
+    # mount, which goes when the game ends.
+    import rs_settings
     try:
         fd = os.pidfd_open(pid)
     except (AttributeError, OSError):  # an older Python or kernel, or the game is gone already
@@ -943,7 +946,6 @@ def restore_quantum(argv, run=subprocess.run, out=2):
     else:
         while os.getppid() == pid:  # started by the game's process: another parent once it has ended
             time.sleep(1)
-    import rs_settings
     if rs_settings.min_quantum(run) != lowered:
         return 0
     done = rs_settings.set_min_quantum(was, run)

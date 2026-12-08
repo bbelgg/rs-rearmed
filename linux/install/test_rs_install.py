@@ -542,6 +542,42 @@ class MinQuantum(unittest.TestCase):
         rs_install.restore_quantum([str(ended.pid), "128", "256"], self.run_, out.fileno())
         self.assertEqual(self.value, 64)
 
+    @unittest.skipUnless(hasattr(os, "pidfd_open") and os.path.isdir("/proc/self/fd"), "waits on a pidfd (Linux)")
+    def test_the_helper_needs_none_of_its_files_once_waiting(self):
+        """Started from an AppImage (Steam starts one so), the helper's folder is the AppImage's mount, which goes when
+        the game ends: Game Mode's first start left PipeWire's minimum lowered."""
+        mount, value = os.path.join(self.game, "mount"), os.path.join(self.game, "value")
+        for f in ("rs_install.py", "rs_settings.py"):
+            write(os.path.join(mount, f), open(os.path.join(HERE, f), "rb").read())
+        write(value, "128")
+        fake = write(os.path.join(self.game, "bin", "pw-metadata"),
+                     "#!/bin/sh\nv=%s\nif [ $# -eq 2 ]; then printf \"update: id:0 key:'clock.min-quantum' "
+                     "value:'%%s' type:''\\n\" \"$(cat \"$v\")\"; else printf %%s \"$5\" > \"$v\"; fi\n" % value)
+        os.chmod(fake, 0o755)
+        game = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE)
+        helper = subprocess.Popen([sys.executable, "-I", os.path.join(mount, "rs_install.py"), "--restore-quantum",
+                                   str(game.pid), "128", "256"], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                  env=dict(os.environ, PATH=os.path.dirname(fake) + os.pathsep + os.environ["PATH"]))
+        for p in (game, helper):  # the helper ignores SIGTERM
+            self.addCleanup(lambda p=p: (p.poll() is None and p.kill(), p.wait()))
+        self.addCleanup(helper.stderr.close)
+
+        def waiting():  # its pidfd open: past everything it does before the game ends
+            fds = "/proc/%d/fd" % helper.pid
+            try:
+                return any("pidfd" in os.readlink(os.path.join(fds, n)) for n in os.listdir(fds))
+            except OSError:
+                return False
+        deadline = time.monotonic() + 30
+        while not waiting() and helper.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertIsNone(helper.poll())
+        shutil.rmtree(mount)
+        game.stdin.close()
+        game.wait()
+        self.assertEqual(helper.communicate(timeout=30)[1], b"[audio] PipeWire's minimum buffer back to 256 frames\n")
+        self.assertEqual(open(value).read(), "256")
+
 
 class Start(Base):
     def made(self):

@@ -1271,7 +1271,9 @@ To decide:
   game's through PipeWire's settings metadata, and a helper started before the game's program waits on its process and
   puts the minimum back when it ends, unless it was set again meanwhile (`install/rs_install.py`, `lower_quantum`,
   `restore_quantum`). The log says both. Played on the Deck in the session above: lowered from 256 to 128 at the
-  start, 256 again after. INSTALL.md has the settings of that session under "On a Steam Deck". The Mac and Learn &
+  start, 256 again after. The first start from Game Mode left it at 128: the helper loaded `rs_settings` only once the
+  game had ended, and the AppImage Steam started had taken its mount (the helper's folder) away by then. It loads it
+  before it waits now, and a test runs it from a copy that is deleted while it waits. INSTALL.md has the settings of that session under "On a Steam Deck". The Mac and Learn &
   Play have no PipeWire; nothing to carry over.
 - **2026-12-08, a start from Steam as a non-Steam game** (not released). Added to Steam and started in the Steam
   Deck's Game Mode, the game asked for a new profile: Steam gives such a program the shortcut's number as

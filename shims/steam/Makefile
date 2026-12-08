@@ -66,6 +66,8 @@ test: build/test_shim build/test_vtables build/test_enumerate build/test_auto bu
 	$(TEST_ENV) $(NO_STEAM) RS_STEAM_DLC=all arch -arm64 build/test_shim
 	$(TEST_ENV) $(NO_STEAM) RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=all arch -arm64 build/test_shim
 	$(TEST_ENV) $(NO_STEAM) arch -arm64 build/test_shim
+	@# Started as a non-Steam shortcut (a Steam Deck's Game Mode does): Steam's number for it is passed over.
+	$(TEST_ENV) $(NO_STEAM) SteamAppId=3688439090 RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=206166,222041 arch -arm64 build/test_shim
 	@# Mode "auto" with a library whose Init fails: the listeners registered before it are the stub's.
 	$(TEST_ENV) $(NO_STEAM) RS_STEAM_MODE=auto RS_STEAM_REAL_LIB=$(CURDIR)/build/libfake_real.dylib arch -arm64 build/test_auto
 	@# The native launcher's stage: symlinks to an install in another Steam library (e.g. on an external

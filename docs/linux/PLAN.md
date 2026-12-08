@@ -1273,3 +1273,13 @@ To decide:
   `restore_quantum`). The log says both. Played on the Deck in the session above: lowered from 256 to 128 at the
   start, 256 again after. INSTALL.md has the settings of that session under "On a Steam Deck". The Mac and Learn &
   Play have no PipeWire; nothing to carry over.
+- **2026-12-08, a start from Steam as a non-Steam game** (not released). Added to Steam and started in the Steam
+  Deck's Game Mode, the game asked for a new profile: Steam gives such a program the shortcut's number as
+  `SteamAppId` (3688439090 there), and the offline Steam layer took it for the game's, so the saves, the stats and the
+  appmanifest were looked for under `steam/<account>/3688439090/`, empty. A shortcut's number has the top bit set,
+  which no Steam app's has; the layer now passes it over and keeps 221680 (`shims/steam/src/shim.cpp`, `load_config`),
+  and its tests run once more as a shortcut starts them (`make check-steam`, the Mac's `make test`): with the layer as
+  it was, four checks fail. Shared: the Mac edition and Learn & Play have the same layer, and a player who added
+  either app to Steam as a non-Steam game had the same; their tests (the Mac's `make test`, `win-x86`'s) were not run
+  here. The rest of Game Mode is being tried: Steam's overlay in `LD_PRELOAD` (its 32-bit library is refused by the
+  64-bit program, six harmless lines in the log), the window through gamescope's X11, the controls.

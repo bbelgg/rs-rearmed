@@ -31,6 +31,7 @@
 // Config
 
 static ShimConfig g_cfg;
+static std::string g_shortcut_id;  // SteamAppId when it was a non-Steam shortcut's (load_config), for the log
 static pthread_once_t g_cfg_once = PTHREAD_ONCE_INIT;
 
 static std::string dirname_of(const std::string &p) {
@@ -203,12 +204,20 @@ static void load_config() {
     c.mode = opt("RS_STEAM_MODE", "mode");
     if (c.mode != "real" && c.mode != "stub") c.mode = "auto";
 
-    if (!(v = opt("SteamAppId", "app_id")).empty()) {
-        c.app_id = (AppId_t)strtoul(v.c_str(), nullptr, 10);
-    } else {
-        std::string a = trim(read_file(exe_dir + "/steam_appid.txt"));
-        if (!a.empty()) c.app_id = (AppId_t)strtoul(a.c_str(), nullptr, 10);
-    }
+    // The app: SteamAppId, as Steam sets it for the game it starts, else the ini's app_id, else steam_appid.txt
+    // beside the program, else this game's. A non-Steam shortcut's number is passed over: a game added to Steam as a
+    // program of its own (as a Steam Deck's Game Mode starts it) is given the shortcut's, which has the top bit set,
+    // as no Steam app's has, and the saves, the stats and the appmanifest would be looked for under it.
+    auto app_number = [](const std::string &s) -> AppId_t {
+        AppId_t a = s.empty() ? 0 : (AppId_t)strtoul(s.c_str(), nullptr, 10);
+        return a & 0x80000000u ? 0 : a;
+    };
+    const char *steam_app = getenv("SteamAppId");
+    AppId_t app_id = app_number(steam_app ? steam_app : "");
+    if (!app_id && steam_app && *steam_app) g_shortcut_id = steam_app;
+    if (!app_id && ini.count("app_id")) app_id = app_number(ini["app_id"]);
+    if (!app_id) app_id = app_number(trim(read_file(exe_dir + "/steam_appid.txt")));
+    if (app_id) c.app_id = app_id;
 
     load_login_user(c.steam_root, &c.steam_id, &c.persona);
     if (!(v = opt("RS_STEAM_ID", "steam_id")).empty()) c.steam_id = strtoull(v.c_str(), nullptr, 10);
@@ -499,6 +508,8 @@ S_EXPORT bool SteamAPI_Init() {
         g_init_counter++;
     }
     shim_stub_init();
+    if (!g_shortcut_id.empty())
+        shim_log("SteamAppId %s is a non-Steam shortcut's, not the game's: app %u", g_shortcut_id.c_str(), c.app_id);
     shim_log("stub SteamAPI_Init: app %u, user %llu (%s), language %s, DLC owned: %s, other apps owned: %s", c.app_id,
              (unsigned long long)c.steam_id, c.persona.c_str(), c.language.c_str(),
              c.dlc_all ? "all" : std::to_string(c.dlc.size()).c_str(),

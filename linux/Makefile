@@ -350,6 +350,10 @@ check-steam: $(OUT)/libsteam_api.so
 	env -u RS_STEAM_LANGUAGE -u RS_STEAM_ID -u RS_STEAM_PERSONA -u RS_STEAM_LOG -u RS_STEAM_REAL_LIB -u SteamAppId \
 	    RS_STEAM_MODE=stub RS_STEAM_DATA_DIR=$(abspath $(OUT))/shims/data HOME=$(abspath $(OUT))/shims/home \
 	    RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=206166,222041 $(OUT)/shims/test_shim
+	@rm -rf $(OUT)/shims/data && mkdir -p $(OUT)/shims/data  # started as a non-Steam shortcut: Steam's number for it passed over
+	env -u RS_STEAM_LANGUAGE -u RS_STEAM_ID -u RS_STEAM_PERSONA -u RS_STEAM_LOG -u RS_STEAM_REAL_LIB SteamAppId=3688439090 \
+	    RS_STEAM_MODE=stub RS_STEAM_DATA_DIR=$(abspath $(OUT))/shims/data HOME=$(abspath $(OUT))/shims/home \
+	    RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=206166,222041 $(OUT)/shims/test_shim
 
 # The renderer's own tests that need no window (shims/opengl/test, shims/cg/tests), as the Mac's ctest runs them:
 # an offscreen context drawn into and read back with exact pixels, and the Cg library's hand-written programs on

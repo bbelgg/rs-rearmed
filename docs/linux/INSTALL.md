@@ -5,7 +5,8 @@ Linux: the game's own x86-64 code, untranslated, under RS Re-ARMed's loader and 
 drawn with OpenGL on Mesa. The program is an AppImage that holds nothing of the game; its setup gets the game from
 your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes from your copy
 may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics), and has
-been checked on a Steam Deck and on an Arch desktop with a PulseAudio daemon; what hasn't been tested is under
+been checked on a Steam Deck ([its settings](#on-a-steam-deck)) and on an Arch desktop with a PulseAudio daemon;
+what hasn't been tested is under
 [Known issues](#known-issues). arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
 
 Rocksmith 2014 **Learn & Play**, which Steam sells for Windows only, has no Mac download, so it can't be used on
@@ -445,7 +446,8 @@ Audio profile for the mixer), the same mixer and cable measured 37.5 ms as Steam
 block of 128 frames and 26.5 ms at 64; in exclusive mode 30.2 ms at 128 frames and 24.5 ms at 64, and 27.9 ms at
 128 after a change to exclusive mode's buffer the next day. With Steady latency for USB audio and the render in the
 output's callback (steps 4 and 5): 25.5 ms at SteamOS's 256 frames, and 21.1 ms at 128; through the Real Tone Cable
-24.5 and 22.2 ms, against 32.5 ms as SteamOS ships.
+24.5 and 22.2 ms, against 32.5 ms as SteamOS ships. The settings for a Deck are under
+[On a Steam Deck](#on-a-steam-deck).
 
 ### Guitar input
 
@@ -468,6 +470,32 @@ Played with a Real Tone cable and with a 12-channel USB mixer, which the game li
 ### Two players
 
 As in the Mac edition ([Two players](../mac/INSTALL.md#two-players)), from the same code. Not played on Linux yet.
+
+### On a Steam Deck
+
+These are the settings of a session played on a Steam Deck (SteamOS 3.9) through a 12-channel USB mixer, which
+played as well as on a PC. On that Deck the delay from the guitar to the sound measured 21.1 ms through the mixer and
+22.2 to 23.2 ms through the Real Tone Cable, against 34 to 38 ms and 32.5 to 37.9 ms as SteamOS ships
+([Audio latency](#audio-latency)).
+
+In the game, set the audio engine setting to 1 ([Audio latency](#audio-latency), step 1). In Settings and switches:
+
+| Setting | Value | Why |
+|---|---|---|
+| Output device buffer (`RS_AUDIO_FRAMES`) | 128 | smaller blocks of sound, less delay |
+| Lower guitar latency (`RS_AUDIO_INPUT_LEAN`) | On | no spare buffer of guitar input |
+| Steady latency for USB audio (`RS_AUDIO_USB_STEADY`) | On | with an audio interface or the Real Tone Cable; it turns on the next one too |
+| Render sound when it is needed (trial) (`RS_AUDIO_ONE_CALLBACK`) | On | each block of sound made with the newest guitar input |
+| Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) | On | SteamOS keeps PipeWire's buffers at 256 frames or more; this lowers the minimum to the game's 128 while the game runs |
+| Render scale (`RS_METAL_SCALE`) | 75% | less graphics work |
+| Sharper upscaling (`RS_METAL_UPSCALE`) | Off | |
+| Low-latency presentation (`RS_METAL_DRAWABLES`) | On (2) | |
+| Multithreaded GL engine (`RS_GL_MTENGINE`) | On | |
+| Performance overlay (`RS_METAL_HUD`) | as you like | MangoHud's frame rate and load, which SteamOS has |
+
+The picture settings are the ones that session used; its frame rate was not measured. They come from one Deck,
+with one mixer and the cable. If the sound crackles or drops out, turn off Lower PipeWire's minimum buffer while
+playing first, then Render sound when it is needed.
 
 ## Settings and switches
 

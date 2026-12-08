@@ -136,8 +136,8 @@ To do before a release, and after it, with no promise of when:
   SteamOS's 256, against 23.8 to 26.8 and 34.1 to 38.5 without; the cable 22.2 and 24.5, against 27.2 and 32.5); then
   other interfaces and a played session of songs. The installer's window suggests it while a USB audio device is plugged
   in. Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) is a switch for SteamOS's 256, off; the
-  window could suggest it where the minimum is above the game's buffer, after a played session of songs at 128 on the
-  Deck. With the cable, in the
+  window could suggest it where the minimum is above the game's buffer, now that a session of songs has played well at
+  128 on the Deck; more sessions and other Decks first. With the cable, in the
   output's callback, the lean queue keeps a second slot of the cable's sound (the cable is a clock of its own): whether
   it can be taken off without empty reads.
 - **Steam as a Flatpak**: the setup run with it.
@@ -1251,7 +1251,10 @@ To decide:
   its one writer. `RS_AUDIO_TEST_STALL=MS[,SECONDS]` holds a render to try it ([TESTING.md](TESTING.md#measured-runs)).
   On made-up devices with the lean queue: 10.3 ms as before, and with a render held 30 ms every five seconds the output
   went on without it each time, 13.0 ms against the engine's thread's 15.7 held the same way
-  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Not yet played on the Deck again. The Mac and Learn & Play render on
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Then played on the Deck, about 15 minutes of songs through the
+  Blender: the slowest render 2.2 ms, the output without 2 blocks in all, no dropout. Early in the session the lean
+  queue ran empty a few times and kept its spare slot for the rest of it (the guitar's sound 3.6 ms old when read,
+  against 1.5 before): about 2 ms that a played start can still lose. The Mac and Learn & Play render on
   the engine's thread, as the game does; their plans' entries for the render in the callback say to ask it of the thread.
 - **2026-12-08, PipeWire's minimum buffer lowered while playing** (not released). SteamOS keeps PipeWire's minimum
   quantum at 256 frames, so the game's 128 runs at 256 and the Deck measured 25.5 ms against 21.1 at 128; lowering it
@@ -1260,5 +1263,6 @@ To decide:
   game's buffer (`RS_AUDIO_FRAMES`, at most 128 a step of `LatencyBuffer`, as `dw_audio.c` works it out) sets it to the
   game's through PipeWire's settings metadata, and a helper started before the game's program waits on its process and
   puts the minimum back when it ends, unless it was set again meanwhile (`install/rs_install.py`, `lower_quantum`,
-  `restore_quantum`). The log says both. Not yet run on the Deck. The Mac and Learn & Play have no PipeWire; nothing to
-  carry over.
+  `restore_quantum`). The log says both. Played on the Deck in the session above: lowered from 256 to 128 at the
+  start, 256 again after. INSTALL.md has the settings of that session under "On a Steam Deck". The Mac and Learn &
+  Play have no PipeWire; nothing to carry over.

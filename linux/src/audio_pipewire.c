@@ -57,8 +57,33 @@ static uint64_t requested_of(const struct pw_buffer *b) {
   return has ? newer->requested : 0;
 }
 
+extern _Atomic int64_t rs_audio_input_arrived_ns;  // for the input queue's report (overrides/src/audio_in.c)
+
+// RS_AUDIO_EDGE_TRACE=1: once a second, where the output's callback falls against the input's in PipeWire's cycle (the
+// time since the input last came) and how long PipeWire says the sound just handed it takes to reach the device
+static void trace_output(void) {
+  static int on = -1;
+  static int64_t last;
+  if (on < 0) on = getenv("RS_AUDIO_EDGE_TRACE") && *getenv("RS_AUDIO_EDGE_TRACE") == '1';
+  if (!on) return;
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  int64_t t = (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+  if (t - last < 1000000000) return;
+  last = t;
+  int64_t in = atomic_load_explicit(&rs_audio_input_arrived_ns, memory_order_relaxed);
+  struct pw_time pt;
+  memset(&pt, 0, sizeof pt);
+  pw_stream_get_time_n(g.stream, &pt, sizeof pt);
+  double delay_ms = pt.rate.denom ? 1000.0 * (double)pt.delay * pt.rate.num / pt.rate.denom : -1;
+  fprintf(stderr, "[audio] cycle: the output's callback %.2f ms after the input's; PipeWire's delay to the device %.2f ms "
+          "(%lld at %u/%u), queued %llu, buffered %llu\n", in ? (double)(t - in) / 1e6 : -1.0, delay_ms, (long long)pt.delay,
+          pt.rate.num, pt.rate.denom, (unsigned long long)pt.queued, (unsigned long long)pt.buffered);
+}
+
 static void on_process(void *data) {
   (void)data;
+  trace_output();
   struct pw_buffer *b = pw_stream_dequeue_buffer(g.stream);
   if (!b) return;
   struct spa_data *d = &b->buffer->datas[0];
@@ -300,7 +325,6 @@ static int inputs(dw_audio_input *list, int max) {
 // --- an open input: a capture stream on that node ---
 // As for the sound out: PipeWire hands over what it has, in counts of its own, and the game's input procedure is
 // called with buffers of the size the game set on the device, so the frames wait in a queue between.
-extern _Atomic int64_t rs_audio_input_arrived_ns;  // for the input queue's report (overrides/src/audio_in.c)
 
 struct capture {
   struct pw_thread_loop *loop;

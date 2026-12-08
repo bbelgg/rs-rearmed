@@ -288,8 +288,12 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
   a player plucks for twenty seconds. `--window`, `--mods` and `--launcher` (started through `rs_install.py run`, with
   the home's own settings) make the copy more like a played game.
 - **Separate starts**: on an interface's default profile PipeWire runs its input and output on two timers, and where
-  they fall is set again at each start, so measure several starts; on the Pro Audio profile every start measured the
-  same.
+  they fall is set again at each start, so measure several starts; on the Pro Audio profile nearly every start measures
+  the same (eighteen starts of 2026-12-08: 22.7 ms, with one now and then a period less or more).
+- **The game's own share** (`RS_AUDIO_EDGE_TRACE=1` in the environment the test passes on): the log has, for each
+  click, the time from its edge reaching the game's input procedure to its first loud sample in the output's callback
+  (`[audio] edge: …`), and once a second where the output's callback falls against the input's and PipeWire's delay to
+  the device (`[audio] cycle: …`). With the clicks of the test alone: a guitar would set it off at every note.
 
 **`tools/latency/loop_test.py`**: the whole delay from the string to the game's sound, the same way on a Mac and on
 Linux. A cable goes from an output of the interface that carries the game's sound to a spare input; start the game, go

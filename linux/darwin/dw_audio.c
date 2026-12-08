@@ -79,6 +79,24 @@ void (*dw_audio_output_started)(uint32_t frames);
 // Called on the output's thread before the game's callbacks are asked for a buffer (linux/src/audio_glue.c: the
 // sound engine's render, where RS_AUDIO_ONE_CALLBACK has it there).
 void (*dw_audio_before_render)(uint32_t frames);
+
+// RS_AUDIO_EDGE_TRACE=1: for a measurement with clicks (latency_test.py), the time from a click's edge reaching the
+// game's input procedure to the first loud sample the game hands the output's callback: the game's own share of the
+// delay, without the sound system's and the hardware's. Logged a click at a time.
+static int g_edge_trace = -1;
+static _Atomic int64_t g_edge_in;  // when the last edge came (ns), 0: none waiting for its output
+static int64_t edge_now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+static int edge_trace(void) {
+  if (g_edge_trace < 0) {
+    const char *e = getenv("RS_AUDIO_EDGE_TRACE");
+    g_edge_trace = e && *e == '1';
+  }
+  return g_edge_trace;
+}
 static uint32_t out_frames(void) {
   const char *e = getenv("RS_AUDIO_FRAMES");
   long n = e && *e ? strtol(e, NULL, 10) : 0;
@@ -673,6 +691,15 @@ static void input_captured(void *ctx, const float *samples, uint32_t frames) {
     rs_audio_input_note(&d->stats, peak, clips, frames);
     rs_audio_input_report(&d->stats, 48000, d->name);
   }
+  if (edge_trace()) {
+    static int64_t last;
+    int64_t t = edge_now();
+    for (uint32_t i = 0; i < frames && t - last > 300000000; i++)
+      if (samples[i * shown] > 0.1f || samples[i * shown] < -0.1f) {
+        last = t;
+        atomic_store(&g_edge_in, t);
+      }
+  }
   struct { uint32_t count; audio_buffer buffer; } input = {1, {shown, frames * 4u * shown, (void *)(uintptr_t)samples}};
   struct { uint32_t count; audio_buffer buffer; } output = {0, {0, 0, NULL}};
   proc(DEVICE_IN(d - g_inputs), &when, &input, &when, &output, &when, d->client);
@@ -800,6 +827,18 @@ static void graph_render(void *ctx, float *left, float *right, uint32_t frames) 
         for (uint32_t i = 0; i < frames; i++) left[i] += d[i * channels], right[i] += d[i * channels + (channels > 1)];
       }
     }
+  int64_t edge = edge_trace() ? atomic_load(&g_edge_in) : 0;
+  if (edge) {
+    int64_t t = edge_now();
+    for (uint32_t i = 0; i < frames; i++)
+      if (left[i] > 0.02f || left[i] < -0.02f || right[i] > 0.02f || right[i] < -0.02f) {
+        fprintf(stderr, "[audio] edge: %.2f ms from the input's procedure to the output's callback (sample %u of %u)\n",
+                (double)(t - edge) / 1e6, i, frames);
+        atomic_store(&g_edge_in, 0);
+        break;
+      }
+    if (t - edge > 200000000) atomic_store(&g_edge_in, 0);  // (no answer)
+  }
   g->sample += frames;
   if (audio_log()) {  // the loudest sample of each five seconds, to see that the game plays something
     float peak = g->peak;

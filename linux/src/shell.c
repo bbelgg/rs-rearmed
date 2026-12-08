@@ -267,6 +267,12 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   rsp_set_hooks(rcapp_seam_hooks());
   void *(*current_context)(void) = (void *(*)(void))rsl_shim_function("OpenGL", "CGLGetCurrentContext");
   if (rsp_hooks()->gl_context && current_context) rsp_hooks()->gl_context(rsp_hooks()->ctx, current_context());
+  // Each frame starts black, as the game's own drawView starts it on the Mac (shims/platform/src/rsp_shell.m), through
+  // the game's OpenGL (the renderer's library, whose state it is): a frame the game draws nothing in, as it loads, is
+  // black and not what the buffer held before.
+  void (*clear_color)(float, float, float, float) =
+      (void (*)(float, float, float, float))rsl_shim_function("OpenGL", "glClearColor");
+  void (*clear)(unsigned) = (void (*)(unsigned))rsl_shim_function("OpenGL", "glClear");
 
   read_script(opt->keys);
   rsl_survey(opt->survey);
@@ -366,6 +372,10 @@ int rsl_shell_run(const rsl_shell_options *opt) {
       int w = 0, h = 0;
       SDL_GetWindowSizeInPixels(window, &w, &h);
       rsl_supersample_begin(w, h);
+    }
+    if (clear_color && clear) {  // (after supersampling's start: the game's frame is off the window then)
+      clear_color(0.0f, 0.0f, 0.0f, 1.0f);
+      clear(0x4500);  // the colour, the depth and the stencil
     }
     done = rsp_game_frame();
     frame++;

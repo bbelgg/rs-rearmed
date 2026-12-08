@@ -951,3 +951,16 @@ Proposed; none is final before the step that tests it.
   setup found no DLC until it read them. The log has the guitar's loudest sample each second and each dropout's
   time. Seen, not yet understood: a blank second before the main menu's room, a cabinet texture missing on the Deck
   and the Arch desktop, and once a crash of the Deck's PipeWire daemon.
+- **2026-12-08, upstream 1.22.0, and what a release asks for.** Merged 1.22.0 (13 new hook and mid points, each
+  found and patched). The network guard is in the program now (`tools/ws8/netguard/netguard_linux.c`, the Mac's
+  rules from `netguard_rules.h`): its `connect`, name lookups and `system` win over the C library's for every mod,
+  and it logs to `logs/netguard.log` as the Mac's does; `make check` has a mod-like library try what the Mac's test
+  tries (14 refusals). The logs are written on every run, the run before kept; the AppImage carries FFmpeg's licence
+  and its build leaves FFmpeg's source beside it; an account Steam won't give the Mac depot is told that Learn &
+  Play can't be used yet. Each frame now starts black, as the game's own drawView starts it on the Mac (a clear
+  through the renderer's library before the game's frame, after supersampling's start). Tried against the blank
+  second before the main menu's room: offscreen, with and without the clear, every fifth frame from the start to
+  the room shows none (the profile's loading panel goes straight into the room's fade), so it is not shown fixed;
+  it may want a real display, where the profile's settings could change the window as they load. What the clear
+  did change offscreen: a frame drawn smaller than the window (a scripted `--size`) no longer has the buffer's old
+  contents around it.

@@ -597,8 +597,12 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   and the menu overlay. `refresh` fetches new DLC and checks the copy; `status` says what is set up.
 - **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's: Install, Refresh Game
   Files, and Settings and switches, from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the
-  Swift source), each option marked with whether the Linux build has it. One of Linux's own reaches outside the game's
-  folders: Steady latency for USB audio (`RS_AUDIO_USB_STEADY`), when saved, puts a rule for WirePlumber 0.5 in
+  Swift source), each option marked with whether the Linux build has it. Two of Linux's own reach outside the game's
+  folders. Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) sets PipeWire's `clock.min-quantum`
+  to the game's buffer at a start where it is larger, through PipeWire's settings metadata, and a helper started before
+  the game's program (`rs_install.py --restore-quantum`, which waits on the game's process) puts it back when the game
+  ends, unless it was set again meanwhile; nothing is written to a file. Steady latency for USB audio
+  (`RS_AUDIO_USB_STEADY`), when saved, puts a rule for WirePlumber 0.5 in
   `~/.config/wireplumber/wireplumber.conf.d/` that runs USB sound devices on PipeWire's timer rather than the card's
   interrupts, takes it away when switched off, and restarts WirePlumber either way
   ([INSTALL.md](INSTALL.md#audio-latency)). While a USB audio device is plugged in (`/proc/asound/cards`), WirePlumber

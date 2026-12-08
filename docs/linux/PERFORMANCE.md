@@ -383,7 +383,8 @@ No dropout in the game's log in any of them, and PipeWire's error count (`pw-top
 0 for the mixer's nodes, the cable's and their loopbacks, in a run with the rule and one without. With the rule and a
 minimum of 128 the Deck is within a millisecond or two of the Bazzite PC on Pro Audio (20.1 ms); with the rule alone,
 SteamOS's minimum as it is, 25.5 ms against 34.1 to 38.5. What is left on the Deck is that minimum, which the player
-sets (`pw-metadata -n settings 0 clock.min-quantum 128`, or a file of PipeWire's), not the game.
+sets: the installer's **Lower PipeWire's minimum buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) lowers it to the
+game's buffer for each start and puts it back after, as `pw-metadata -n settings 0 clock.min-quantum 128` does by hand.
 
 Through the Real Tone Cable on the Deck (`--hears Rocksmith`, one of the mixer's outputs into the cable, the game's
 profile in cable mode, the game hearing SteamOS's loopback of the cable as a player's game does):
@@ -575,8 +576,9 @@ Nothing on the CPU has been measured, so the order rests on the latency figures 
 2. **The Steam Deck's sound**: 37.5 ms as SteamOS ships, against 26.5 ms at a minimum quantum of 64, and in exclusive
    mode 24.5 ms at 64 frames (the output running dry now and then) and 27.9 ms at 128. With the installer's rule for
    USB audio and the render in the output's callback, 25.5 ms at SteamOS's minimum of 256 and 21.1 at 128, and through
-   the Real Tone Cable 24.5 and 22.2: what is left is that minimum, which the installer could offer to lower as it
-   offers the rule.
+   the Real Tone Cable 24.5 and 22.2: what is left is that minimum, which the installer's Lower PipeWire's minimum
+   buffer while playing lowers for each start. Its window could suggest it where the minimum is above the game's
+   buffer, as it suggests the rule.
 3. **JACK's latency and its input pieces**: measured first through PipeWire's JACK library, then a jackd server, with
    `latency_test.py` taught the client's name; the backend's input pieces told to the trim, as PulseAudio's are
    ([JACK](#jack), [PLAN.md](PLAN.md#next-work)).

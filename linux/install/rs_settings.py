@@ -218,6 +218,13 @@ LINUX_ONLY = (
            "needs WirePlumber 0.5 or later. Also turns on Render sound when it is needed, unless that is switched off. "
            "If sound crackles or drops out, switch it off. Off: PipeWire's own settings.",
            toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_MIN_QUANTUM", "Lower PipeWire's minimum buffer while playing",
+           "Some systems keep PipeWire's buffers larger than the game's own (Output device buffer), which adds to the "
+           "delay from the guitar to the sound. With this on, PipeWire's minimum is lowered to the game's buffer when "
+           "the game starts, and put back when it ends. Other programs playing at the same time can use the smaller "
+           "buffers too, for a little more processor time. Where the minimum is no larger than the game's buffer "
+           "already, nothing changes. If sound crackles or drops out, switch it off. Off: PipeWire's own minimum.",
+           toggle(False), AUDIO, False, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
 
@@ -510,3 +517,34 @@ def usb_rule_suggested(home, env=None, run=subprocess.run, cards="/proc/asound/c
         return []
     version = wireplumber_version(run)
     return names if version is not None and version >= (0, 5) else []
+
+# --- PipeWire's minimum buffer while the game runs (RS_AUDIO_MIN_QUANTUM) -----------------------------------------
+# PipeWire runs its devices at the smallest buffer (quantum) their streams ask for, but not below its minimum,
+# clock.min-quantum: 32 frames as PipeWire ships it, and more on some systems (SteamOS: 256), where a game asking for
+# 128 has buffers of 256 at every step from the guitar to the sound (docs/linux/PERFORMANCE.md). With the switch on,
+# the launcher lowers the minimum to the game's buffer through PipeWire's settings metadata (as pw-metadata -n settings
+# 0 clock.min-quantum N does), and a helper of its puts it back when the game ends (rs_install.py). The metadata lasts
+# until PipeWire restarts: no file is written.
+
+MIN_QUANTUM_KEY = "RS_AUDIO_MIN_QUANTUM"
+
+
+def min_quantum(run=subprocess.run):
+    """PipeWire's minimum buffer in frames (its settings' clock.min-quantum), or None without PipeWire's pw-metadata or
+    an answer from it."""
+    try:
+        r = run(["pw-metadata", "-n", "settings"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"key:'clock\.min-quantum' value:'([0-9]+)'", r.stdout or "")
+    return int(m.group(1)) if m and r.returncode == 0 else None
+
+
+def set_min_quantum(frames, run=subprocess.run):
+    """PipeWire's minimum buffer set to FRAMES, until PipeWire restarts or it is set again; whether it took."""
+    try:
+        run(["pw-metadata", "-n", "settings", "0", "clock.min-quantum", str(frames)], capture_output=True, text=True,
+            timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return min_quantum(run) == frames

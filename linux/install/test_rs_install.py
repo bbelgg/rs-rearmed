@@ -9,6 +9,7 @@ import argparse
 import io
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -454,6 +455,92 @@ class Ini(unittest.TestCase):
         self.assertEqual(rs_install.offline_ini("[Audio]\nLatencyBuffer=4\nEnableMicrophone=0\n", 2),
                          "[Audio]\nLatencyBuffer=2\nEnableMicrophone=0\n[Net]\nAutoLogin=0\n[Renderer.MacOS]\n"
                          "DisableBrowser=1\n")
+
+
+class MinQuantum(unittest.TestCase):
+    """Lower PipeWire's minimum buffer while playing (RS_AUDIO_MIN_QUANTUM), with a stand-in for pw-metadata."""
+    LISTING = ("Found \"settings\" metadata 31\nupdate: id:0 key:'clock.rate' value:'48000' type:''\n"
+               "update: id:0 key:'clock.min-quantum' value:'%d' type:''\nupdate: id:0 key:'clock.max-quantum' "
+               "value:'2048' type:''\n")
+
+    def setUp(self):
+        self.game = tempfile.mkdtemp(prefix="rs-quantum-test-")
+        self.addCleanup(shutil.rmtree, self.game, True)
+        self.value, self.missing, self.kept = 256, False, []
+
+    def run_(self, argv, **kw):
+        if self.missing:
+            raise FileNotFoundError(argv[0])
+        if argv == ["pw-metadata", "-n", "settings"]:
+            return subprocess.CompletedProcess(argv, 0, self.LISTING % self.value, "")
+        self.assertEqual(argv[:5], ["pw-metadata", "-n", "settings", "0", "clock.min-quantum"])
+        self.value = int(argv[5])
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    def ini(self, text):
+        write(os.path.join(self.game, "Rocksmith.ini"), text)
+
+    def lower(self, env, keep=True):
+        notes = []
+        rs_install.lower_quantum(self.game, env, notes, self.run_, lambda *a: self.kept.append(a) or keep)
+        return notes
+
+    def test_the_games_buffer(self):
+        frames = lambda **env: rs_install.game_frames(self.game, env)  # noqa: E731
+        self.assertEqual(frames(), 256)  # no ini: the game's 256
+        self.ini("[Audio]\nLatencyBuffer=1\n")
+        self.assertEqual((frames(), frames(RS_AUDIO_FRAMES="64"), frames(RS_AUDIO_FRAMES="512")), (128, 64, 128))
+        self.ini("[Audio]\nLatencyBuffer=4\n")
+        self.assertEqual((frames(RS_AUDIO_FRAMES="8"), frames(RS_AUDIO_FRAMES="9000"), frames(RS_AUDIO_FRAMES="-5")),
+                         (32, 512, 256))
+        self.assertEqual((frames(RS_AUDIO_FRAMES="0"), frames(RS_AUDIO_FRAMES="x")), (None, None))  # the game's own
+        self.ini("[Other]\nLatencyBuffer=1\n[Audio]\nLatencyBuffer=99\n")
+        self.assertEqual(frames(), 256)
+
+    def test_lowered_for_the_run_and_the_helper_started(self):
+        self.ini("[Audio]\nLatencyBuffer=1\n")
+        notes = self.lower({"RS_AUDIO_MIN_QUANTUM": "1"})
+        self.assertEqual((self.value, self.kept), (128, [(128, 256)]))
+        self.assertEqual(notes, ["[audio] PipeWire's minimum buffer lowered from 256 frames to the game's 128 until the "
+                                 "game ends (RS_AUDIO_MIN_QUANTUM=1)"])
+
+    def test_nothing_without_the_switch_a_larger_minimum_or_pipewire(self):
+        self.ini("[Audio]\nLatencyBuffer=4\n")
+        self.assertEqual(self.lower({}), [])
+        self.assertEqual(self.lower({"RS_AUDIO_MIN_QUANTUM": "1"}), [
+            "[audio] PipeWire's minimum buffer, 256 frames, is no larger than the game's 256: left as it is "
+            "(RS_AUDIO_MIN_QUANTUM=1)"])
+        self.ini("[Audio]\nLatencyBuffer=1\n")
+        self.value = 32
+        notes = self.lower({"RS_AUDIO_MIN_QUANTUM": "1"})
+        self.assertEqual(notes, ["[audio] PipeWire's minimum buffer, 32 frames, is no larger than the game's 128: left "
+                                 "as it is (RS_AUDIO_MIN_QUANTUM=1)"])
+        self.assertTrue("leaves the buffer to the game" in self.lower({"RS_AUDIO_MIN_QUANTUM": "1",
+                                                                       "RS_AUDIO_FRAMES": "0"})[0])
+        self.missing = True
+        self.assertTrue("were not found" in self.lower({"RS_AUDIO_MIN_QUANTUM": "1"})[0])
+        self.assertEqual((self.value, self.kept), (32, []))
+
+    def test_put_back_at_once_when_the_helper_cannot_start(self):
+        notes = self.lower({"RS_AUDIO_MIN_QUANTUM": "1", "RS_AUDIO_FRAMES": "128"}, keep=False)
+        self.assertEqual((self.value, self.kept), (256, [(128, 256)]))
+        self.assertIn("could not be started", notes[0])
+
+    def test_the_helper_puts_it_back_when_the_game_has_ended(self):
+        for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):  # the helper ignores them
+            self.addCleanup(signal.signal, s, signal.getsignal(s))
+        ended = subprocess.Popen([sys.executable, "-c", "pass"])
+        ended.wait()
+        out = tempfile.TemporaryFile()
+        self.addCleanup(out.close)
+        self.value = 128
+        self.assertEqual(rs_install.restore_quantum([str(ended.pid), "128", "256"], self.run_, out.fileno()), 0)
+        self.assertEqual(self.value, 256)
+        out.seek(0)
+        self.assertEqual(out.read(), b"[audio] PipeWire's minimum buffer back to 256 frames\n")
+        self.value = 64  # set again while the game ran: left so
+        rs_install.restore_quantum([str(ended.pid), "128", "256"], self.run_, out.fileno())
+        self.assertEqual(self.value, 64)
 
 
 class Start(Base):

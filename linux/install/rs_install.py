@@ -663,6 +663,36 @@ def write_ini(game, env):
         os.replace(path + ".new", path)
 
 
+def game_frames(game, env):
+    """The buffer the game asks of the sound system, in frames, as linux/darwin/dw_audio.c works it out: RS_AUDIO_FRAMES
+    (kept within 32 and 4096), else 256, and at most half the game's ring, 128 frames for each step of LatencyBuffer in
+    the copy's Rocksmith.ini (as write_ini left it). None for RS_AUDIO_FRAMES=0, or another value that is not a number:
+    the game's own, as it sets it."""
+    value = env.get("RS_AUDIO_FRAMES", "")
+    try:
+        n = int(value) if value else -1
+    except ValueError:
+        return None
+    if n == 0:
+        return None
+    frames = 256 if n < 0 else min(max(n, 32), 4096)
+    section = None
+    try:
+        with open(os.path.join(game, "Rocksmith.ini"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    section = line
+                elif section == "[Audio]" and line.startswith("LatencyBuffer="):
+                    steps = line.partition("=")[2].strip()
+                    if re.match(r"([1-9]|1[0-6])$", steps):
+                        frames = min(frames, 128 * int(steps))
+                    break
+    except OSError:
+        pass
+    return frames
+
+
 def seed_saves(home, steam, log):
     """The first start: the offline saves begin as a copy of Steam's own (every account with Rocksmith saves),
     without `crd`, the stored Ubisoft sign-in, which never reaches the game. Steam's folder is never written."""
@@ -850,6 +880,81 @@ def copy_output(argv):
     return 0
 
 
+def lower_quantum(game, env, notes, run=subprocess.run, keep=None):
+    """RS_AUDIO_MIN_QUANTUM=1 (Settings and switches): PipeWire's minimum buffer lowered to the game's for the run,
+    where it is larger, and KEEP(lowered, was) started to put it back when the game ends (keep_quantum, for this process
+    once it is the game's program). Nothing without the switch, PipeWire's pw-metadata, or a minimum above the game's
+    buffer. What it did, or why not, in NOTES."""
+    import rs_settings
+    key = rs_settings.MIN_QUANTUM_KEY
+    if env.get(key) != "1":
+        return
+    frames = game_frames(game, env)
+    if frames is None:
+        notes.append("[audio] %s=1, but RS_AUDIO_FRAMES=%s leaves the buffer to the game: PipeWire's minimum buffer is "
+                     "left as it is" % (key, env.get("RS_AUDIO_FRAMES")))
+        return
+    was = rs_settings.min_quantum(run)
+    if was is None:
+        notes.append("[audio] %s=1, but PipeWire's settings were not found (pw-metadata): its minimum buffer is left as "
+                     "it is" % key)
+        return
+    if was <= frames:
+        notes.append("[audio] PipeWire's minimum buffer, %d frames, is no larger than the game's %d: left as it is (%s=1)"
+                     % (was, frames, key))
+        return
+    if not rs_settings.set_min_quantum(frames, run):
+        notes.append("[audio] PipeWire's minimum buffer could not be lowered from %d frames to the game's %d (%s=1)"
+                     % (was, frames, key))
+        return
+    if not (keep or keep_quantum)(frames, was):
+        rs_settings.set_min_quantum(was, run)
+        notes.append("[audio] PipeWire's minimum buffer is left at %d frames: the helper that puts it back when the game "
+                     "ends could not be started (%s=1)" % (was, key))
+        return
+    notes.append("[audio] PipeWire's minimum buffer lowered from %d frames to the game's %d until the game ends (%s=1)"
+                 % (was, frames, key))
+
+
+def keep_quantum(lowered, was):
+    """lower_quantum's helper (restore_quantum) started for this process; whether it was. It writes to this process's
+    output, which keep_output has taken to the log."""
+    argv = [sys.executable, "-I", os.path.abspath(__file__), "--restore-quantum", str(os.getpid()), str(lowered), str(was)]
+    try:
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, close_fds=True)
+    except OSError:
+        return False
+    return True
+
+
+def restore_quantum(argv, run=subprocess.run, out=2):
+    """keep_quantum's helper: rs_install.py --restore-quantum PID LOWERED WAS. When PID (the game) has ended, PipeWire's
+    minimum buffer back to WAS, unless it is no longer LOWERED (set again meanwhile, or PipeWire restarted). ^C, a
+    closed terminal or a session's end that stops the game does not stop it first."""
+    for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):
+        signal.signal(s, signal.SIG_IGN)
+    pid, lowered, was = (int(x) for x in argv[:3])
+    try:
+        fd = os.pidfd_open(pid)
+    except (AttributeError, OSError):  # an older Python or kernel, or the game is gone already
+        fd = None
+    if fd is not None:
+        select.select([fd], [], [])
+    else:
+        while os.getppid() == pid:  # started by the game's process: another parent once it has ended
+            time.sleep(1)
+    import rs_settings
+    if rs_settings.min_quantum(run) != lowered:
+        return 0
+    done = rs_settings.set_min_quantum(was, run)
+    try:
+        os.write(out, ("[audio] PipeWire's minimum buffer %s %d frames\n"
+                       % ("back to" if done else "could not be put back to", was)).encode())
+    except OSError:
+        pass
+    return 0
+
+
 def goes_nowhere(fd):
     """Output on fd is lost or is not ours to fill: closed, /dev/null, or a socket (a desktop's journal)."""
     try:
@@ -945,6 +1050,7 @@ def run(args):
             notes.append("the performance overlay: MangoHud (RS_METAL_HUD=1)")
         else:
             notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
+    lower_quantum(game, env, notes)
     for line in notes:
         os.write(2, (line + "\n").encode())
     os.execve(argv[0], argv, env)
@@ -1201,6 +1307,8 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["--copy-output"]:  # keep_output's helper
         return copy_output(argv[1:])
+    if argv[:1] == ["--restore-quantum"]:  # lower_quantum's helper
+        return restore_quantum(argv[1:])
     ap = argparse.ArgumentParser(description="RS Re-ARMed on Linux: set up the game's files, and start the game.")
     ap.add_argument("--home")
     ap.add_argument("--steam")

@@ -217,6 +217,7 @@ a route.
 | Loading profile | 360 | |
 | the main menu's room, fading in | 390 | |
 | the main menu | by 460 | `1300:return` opens Learn a Song |
+| the song list (LearnASong_Songs) | from 1300, the Return; 1,987 archives were mounted by 500 (in 56 frames, 3.6 s; the Steam Deck's took 102 frames, 7 s) | `1800:down` moves the highlight: the menu's `menu_focus_step_down` mid point, its `page` the list |
 
 A home without a profile goes another way, which is not recorded screen by screen yet. What `test_loader.py` checks of
 one (a home of its own, the program started directly): the title screen is up by frame 600 with the intro skip, and
@@ -225,6 +226,13 @@ Enter at 1300 leads to the profiles' menu by frame 1800. To look for a short fla
 that showed no blank frame before the room (the profile's loading panel goes straight into the room's fade), so an
 offscreen run can't show the blank second fixed; it may want a real display ([PLAN.md](PLAN.md), its Log,
 2026-12-08).
+
+**The song list against the Mac's.** With the same game files the Mac and Linux list the same songs, but for custom
+songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)). To check, a small mod hooked on
+`menu_focus_step_down` can write out the list's songs when Down is pressed on it (the list's layout is not in this
+repository); on the Mac the same mod, or the search's `N Matches` (`/` on the list), gives the other side. Compare the
+keys, not the counts alone, and use copies of the same profile: one of the game's own songs showed with one copy and
+not with another ([PLAN.md](PLAN.md), its Log, 2026-12-08).
 
 ### Measured runs
 

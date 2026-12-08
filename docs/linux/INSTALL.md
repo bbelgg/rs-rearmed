@@ -600,6 +600,9 @@ build: [Known issues](#known-issues).
 - The guitar's input is trimmed of stale sound 300 and more times in a session on Linux. A trim drops a slot of the
   guitar's sound at once (2.7 ms at 128 frames), with a crossfade over the next; whether that is heard is not known
   yet ([PLAN.md](PLAN.md)).
+- Of two custom songs that share an arrangement ID, a different one can be missing here than on the Mac. The archive
+  later in `game/dlc`'s listing keeps the ID, and the listing is the file system's: APFS's on the Mac, and on Linux
+  one that depends on the file system and on the order the files were put there.
 - Mods need a Linux build. rearmed-mods has one in a fork (the fork's `port/linux` branch, with its settings app in
   GTK), with all its mods but those that need the Metal renderer (the note and highway colours) or a helper that is
   a Mac program (Song Stems, Tone Host). RS Companion and rearmed-songbridge have no Linux build. The render API

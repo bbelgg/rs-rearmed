@@ -1107,3 +1107,24 @@ To decide:
   it may want a real display, where the profile's settings could change the window as they load. What the clear
   did change offscreen: a frame drawn smaller than the window (a scripted `--size`) no longer has the buffer's old
   contents around it.
+- **2026-12-08, the song list against the Mac's.** The Bazzite PC's copy and the Mac's have the same 1,987 archives
+  (names and sizes), an identical `songs.psarc`, and the same three of the first Rocksmith's DLC owned
+  (`RS_STEAM_OWNED`). Their `RS_STEAM_DLC` differ (220 AppIDs against 188, the Mac's all in the PC's), which changes
+  nothing shown: during a mount the built-in CDLC signature skip has every archive of `dlc/` count as owned, whatever
+  AppID it carries. The AppImage of this branch, offscreen, mounted the 1,987 and listed 2,089: 62 of the game's own
+  songs, 52 of the first Rocksmith, the 3 of its DLC owned, 1,301 from archives without the custom song toolkit's
+  mark (official DLC), 668 from archives with it, and 3 keys that both kinds give. The Mac listed 2,090: the same
+  keys and one more, Nine Inch Nails' HYPERPOWER!, a custom song. Its one arrangement, a Lead, has the ID of another
+  custom song's Lead (the same band's Only, which also has a Bass). The game keeps one arrangement an ID: of two
+  archives that give it, the one later in the folder's listing keeps it (the DLC install step takes the list from its
+  end, so that one is mounted first). The listing is the host's, unsorted (`rc_file_readdir`, `dw_readdir`): APFS's
+  on the Mac, where Only comes first, and on the PC the order the files were written in, where HYPERPOWER! comes
+  first. Recomputed from every archive's manifests, the shared IDs account for the whole difference. They also hide
+  one song on both, Linkin Park's Given Up, whose two arrangements share their IDs with Somewhere I Belong's. And two
+  custom songs give the same song key (TheDownwardSpiral: Hurt and March of the Pigs), so one of them is listed:
+  Hurt on the PC, March of the Pigs on the Steam Deck. As far as the code shows this is not a port bug: the port hands
+  the game the folder's names in the host's order, and what is kept is the game's own doing (not checked with the
+  original game under Rosetta, nor in Learn & Play). New IDs for one song of a pair should end the clash (not tried).
+  Known issues in INSTALL.md. The Steam Deck, given the same 1,987 archives, mounted them all and listed 2,088: one of
+  the game's own songs fewer (Sabaka's Monochromic). Its own copy of the profile, last written on 2026-12-02, doesn't
+  show that song. With a copy of the PC's profile it listed the PC's 2,089, the same keys from the same sources.

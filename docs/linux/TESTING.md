@@ -36,7 +36,7 @@ tables hold addresses and counts, none of the game's bytes.
 | Steam library | `make -C linux check-steam` (also in `check`) | `shims/steam`'s own three tests built for Linux, as its `Makefile` runs them on the Mac: the interfaces' vtable slots, the DLC folder's listing, and the library's behaviour in stub mode with a home and a data folder of their own |
 | The game's initializers | `make -C linux check`, with the image | `rs-rearmed --init-only` in a home of its own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`): the image mapped and bound, the game's functions replaced, every initializer run. Without the image its line says they were not run |
 | zlib and AES | `make -C linux check`, with the image; `RS_GAME_DIR=` the game's folder adds its archives and songs | `linux/test/crypto_test.c`: the image loaded as the program loads it, nothing replaced, and what the program puts in the place of the game's zlib (zlib-ng) and AES (AES-NI) run against the game's own on the same inputs. The shared crypto cases (`shims/game/test/crypto_cases.h`) that reach the AES, each run on the game's functions and on the Linux build's mix and the transcripts compared: rijndael, ctr, cfb and preview, and with the game's folder every archive's table and the songs' files; every compressed block of the game's own archives and of one DLC archive in fifty, and made-up streams, inflated by both (an error the same error), with `crc32`; and the time each side took. On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files |
-| Renderer | `make -C linux check-gl` | `shims/opengl`'s offscreen test with every call checked for an OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends, built for Linux over `libRSSystemGL.so`. They draw: a GPU or Mesa's software renderer, and no display |
+| Renderer | `make -C linux check-gl` | `shims/opengl`'s offscreen test with every call checked for an OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends, built for Linux over `libRSSystemGL.so`. They draw: a GPU or Mesa's software renderer, and no display. The offscreen test's render API cases run here on OpenGL (`linux/gl/render_gl.c`): a texture replaced, hidden and given back, on another unit, from a mipmapped texture, and a compressed one, with the game's binding, active unit and pixel-store state (an unpack buffer bound) found as they were |
 | Import table | `python3 linux/test_import_census.py` (ctest `linux.imports`) | the census on a made-up Mach-O, the table's form, and with the image that `linux/darwin-imports.tsv` names exactly its imports (`python3 linux/import_census.py --check` does that last part by itself) |
 | First run | `python3 linux/test_first_run.py` (ctest `linux.first_run`) | the game's code run untranslated in the Python process: a made-up image's initializer and its counted import, an unanswered import named, and with the image its 3,487 initializers; on arm64 only its tables |
 | Loader | `python3 linux/test_loader.py` (ctest `linux.loader`) | on any machine: the C table made from the import table, the mid points' and the edits' tables as the build takes them, `latency_test.py`'s reading of a recording, and that the layer answers only what the table gives it. On x86-64 Linux with `make` and a C compiler: the build into a folder of its own with no warning, `check`'s layer, call and patch tests and the Steam library's, a made-up image (an initializer's import counted, `--bind-only`, an unanswered import named, a file that is no image refused), with the image its initializers and their counts, and with `RS_GAME_DIR` the game's start (`--boot`). Where `pkg-config` finds SDL 3, EGL and OpenGL: `check-gl`, and with `RS_GAME_DIR` the game run with no display: its first screens, a fixed frame rate with the window's switches, a mod from the mods folder (its hook, its edit group, its drawing read back through the overlay API), every edit and mid point of the tables put in, and Enter on the title screen leading to the profiles past the sign-in, with the intro skip |
@@ -242,6 +242,20 @@ string's pitch on the E string), behind "Volume Too High. Please Calibrate." eve
 log has `[darwin] vDSP_fft_zop: 4096 points, by PFFFT` when the detection's FFT first runs. Skip Tuner
 (`delete`) is not reached while that notice is up (not tried further).
 
+**The render API in a game** (2026-12-08, the Bazzite PC, the same copy and made-up cable, nothing played into it).
+`shims/opengl/test/render_mod.c` built for Linux (`cc -shared -fPIC -O2 shims/opengl/test/render_mod.c -o
+render_mod.so -lm -pthread`), alone in a folder named by `RS_MODS_PATH`, turns the hues of the notes' two ramps once a
+second, and `RS_GL_TEX_MARK=4ae52dfb26944aa1,8e9db6ea2385c04a,a2d05469a96005e4` draws the highway's lanes, gutters
+and fret numbers magenta. The keys are the tuner's above, then `4500:delete,4800:delete` (Skip Tuner) into the song,
+with a picture every 300 frames to 7,200. The log has `[render_mod] on mac-x64, API 1` and five `[rs-gl] render: a
+rule found its texture` lines, with the Mac edition's hashes; from frame 6,000 the notes change colour from picture to
+picture, the lanes and the fret numbers are magenta, and nothing else is changed. With rearmed-mods' library in the
+folder instead, and in the copy's `RSMods.ini` `ForceProfileLoad = off` (to keep the profile step of the keys),
+`SeparateNoteColors = on`, `SeparateNoteColorsMode = 2`, `note0_N` to `note5_N` in a `[String Colors]` section, and
+`CustomHighwayColors = on` with its colours: `[rsmods] colors: custom note colors`, and the notes, lanes and fret
+numbers in those colours. No draw of the song's first minute used the gutters' palette (neither the mark's colour nor
+the mod's showed).
+
 **The song list against the Mac's.** With the same game files the Mac and Linux list the same songs, but for custom
 songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)). To check, a small mod hooked on
 `menu_focus_step_down` can write out the list's songs when Down is pressed on it (the list's layout is not in this
@@ -371,6 +385,7 @@ environment alone. All off unless set.
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or did not know (on unless `0`) |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes and what is attached to them (`linux/gl/picture_gl.c`) |
+| `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format, with the seconds since the start where the Mac's lines have the frame, and no `FILE.draws`; each content saved to DIR; textures of those hashes drawn as solid magenta |
 | `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit, an OpenGL error check after every call (`check-gl` runs with it), counts, the load and every first error, the sources handed to `glShaderSource` |
 | `RS_CG_LOG=1`, `RS_BINK_DEBUG=1` | the Cg library's and the Bink library's own logs |
 | `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |

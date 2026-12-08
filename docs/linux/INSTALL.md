@@ -616,10 +616,10 @@ build: [Known issues](#known-issues).
   later in `game/dlc`'s listing keeps the ID, and the listing is the file system's: APFS's on the Mac, and on Linux
   one that depends on the file system and on the order the files were put there.
 - Mods need a Linux build. rearmed-mods has one in a fork (the fork's `port/linux` branch, with its settings app in
-  GTK), with all its mods but those that need the Metal renderer (the note and highway colours) or a helper that is
-  a Mac program (Song Stems, Tone Host). RS Companion and rearmed-songbridge have no Linux build. The render API
-  (`shims/include/rs_render.h`) is the Metal renderer's, so a mod finds it absent here, as on the Mac's OpenGL
-  renderer.
+  GTK), with all its mods but those with a helper that is a Mac program (Song Stems, Tone Host). Its note and highway
+  colours run (the render API, `shims/include/rs_render.h`, is here on OpenGL), but its settings app lists them as
+  the Metal renderer's and shows none of their settings, which are set in `RSMods.ini` in the game folder for now. RS
+  Companion and rearmed-songbridge have no Linux build.
 
 ## Troubleshooting
 

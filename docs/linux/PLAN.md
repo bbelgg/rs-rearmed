@@ -37,11 +37,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   OpenGL. Adv Display Settings lists eleven of the picture switches, the Mac's thirteen without RENDERER and COLOR
   (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
 - **Fixes and mods** (not released): the built-in fixes whole (hook points, mid points, edit groups); the overlay
-  API; mods load as `.so` files, behind the network guard linked into the program
-  (`tools/ws8/netguard/netguard_linux.c`). `rearmed-mods` builds for Linux from its own sources, with its settings
-  app in GTK (a fork's `port/linux` branch), and has all its mods but those that need the Metal renderer (note and
-  highway colours) or a helper that is a Mac program (Song Stems, Tone Host). Sunlight's picture grade is the Linux
-  shell's own (`rs_picture_grade`).
+  API, and the render API on OpenGL with the Mac edition's hashes; mods load as `.so` files, behind the network
+  guard linked into the program (`tools/ws8/netguard/netguard_linux.c`). `rearmed-mods` builds for Linux from its
+  own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but those with a
+  helper that is a Mac program (Song Stems, Tone Host); its note and highway colours run with the render API, while
+  its settings app still lists them as the Metal renderer's. Sunlight's picture grade is the Linux shell's own
+  (`rs_picture_grade`).
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
@@ -82,8 +83,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   any interface. That is the system's to fix (a request at plug-in, or a quirk in the kernel's driver), not the
   port's, and no fix is part of this branch (the Log, 2026-11-28).
 - **What needs the Metal renderer or macOS**: no renderer choice and no COLOR row (the Metal renderer's colour
-  choice). The render API (`rs_render.h`) is absent, as on the Mac's OpenGL renderer, so rearmed-mods' note and
-  highway colours do not run; nor do its helpers that are Mac programs (Song Stems, Tone Host).
+  choice), and rearmed-mods' helpers that are Mac programs (Song Stems, Tone Host) do not run. The render API
+  (`rs_render.h`) is here on OpenGL ([DESIGN.md](DESIGN.md#renderer)); unlike the Metal core's, it counts every
+  texture unit, so a hidden texture left bound to a unit the draw's program doesn't sample hides that draw too.
 
 **Not tested or not done yet**
 
@@ -128,6 +130,9 @@ To do before a release, and after it, with no promise of when:
   could change the window as they load. The frames there want a second reader beside the game's own: `--picture`
   saves what the program drew, read back before the frame is shown, not what the screen showed.
 - **Steam as a Flatpak**: the setup run with it.
+- **The colours in rearmed-mods' settings app**: the fork's app (`linux/gui/catalog.py`, `NOT_ON_LINUX` and
+  `LINUX_FOOTNOTES`) lists the note and highway colours as the Metal renderer's and shows none of their settings,
+  and the library's line for a missing API says "or not on Metal". Both are the fork's to change.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user (the Log, 2026-11-29).
@@ -1175,3 +1180,21 @@ To decide:
   as before, and the desktop's volume for the game lost. What is left at 128 frames is PipeWire's and the interface's
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The Mac and Learn & Play have the same thread, and
   have it as open work in their plans.
+- **2026-12-08, the render API on OpenGL** (not released). rearmed-mods' note and highway colours need the render API
+  (`shims/include/rs_render.h`), which was the Metal core's alone. It is on the OpenGL path now: `gl/render_gl.c`, in
+  `libRSSystemGL.so`, keeps the rules, finds a texture's rule at its upload by the hash of the same bytes the Metal
+  core hashes (with the same function, now shared: `shims/opengl/src/rs_hash.h`), and at a draw with that texture bound
+  skips the draw or binds a texture of its own with the mod's pixels to that unit, then puts the game's binding back
+  ([DESIGN.md](DESIGN.md#renderer)). libRSOpenGL's `rs_render_*` take these on its OpenGL backend, and the program
+  offers them to the mods, as the renderer's library is loaded to itself. `check-gl` runs the offscreen test's render
+  API cases on OpenGL (82 checks), with what the API must leave as it was: the binding, the active unit, the
+  pixel-store state and the unpack buffer, which Mesa's `glPopClientAttrib` does not put back. In the game
+  ([TESTING.md](TESTING.md#unattended-runs)) all five of rearmed-mods' palettes were found by their Mac hashes, and
+  the pictures show the test mod's turning notes and rearmed-mods' note and highway colours. The first run had the
+  test mod's colours on the full-screen background as well: the Cg library's OpenGL calls went to the system's
+  `libOpenGL` (the program has it for the overlay, and the program's libraries are searched before a library's own),
+  passing the renderer by, so its record of what was bound to each unit was stale and the swap put the wrong texture
+  back. The Cg library is now loaded with its own libraries first (`RTLD_DEEPBIND`, `src/imports.c`), and its calls
+  reach the renderer as on the Mac; the renderer's record of the program in use and `RS_GL_CHECK`'s checks had missed
+  them too. Not checked: the gutters' colour, which no draw of the run used, and Mesa's `glthread`. The Mac's OpenGL
+  renderer still has no render API; the same rules would go in front of Apple's OpenGL ([its plan](../mac/PLAN.md)).

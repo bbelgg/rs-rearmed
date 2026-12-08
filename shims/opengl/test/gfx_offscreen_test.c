@@ -37,7 +37,15 @@
 #define GL_TEXTURE_MIN_FILTER 0x2801
 #define GL_TEXTURE_MAG_FILTER 0x2800
 #define GL_NEAREST 0x2600
+#define GL_LINEAR_MIPMAP_LINEAR 0x2703
 #define GL_TEXTURE0 0x84C0
+#define GL_TEXTURE1 0x84C1
+#define GL_ACTIVE_TEXTURE 0x84E0
+#define GL_TEXTURE_BINDING_2D 0x8069
+#define GL_UNPACK_ALIGNMENT 0x0CF5
+#define GL_PIXEL_UNPACK_BUFFER 0x88EC
+#define GL_PIXEL_UNPACK_BUFFER_BINDING 0x88EF
+#define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
 
 enum { W = 64, H = 48 };
 
@@ -231,11 +239,14 @@ static void render_api(void) {
     static const unsigned char white[16] = {255, 255, 255, 255, 255, 255, 255, 255,
                                             255, 255, 255, 255, 255, 255, 255, 255};
     static const unsigned char green[4] = {0, 255, 0, 255}, yellow[4] = {255, 255, 0, 255};
+#ifdef __APPLE__
+    // Apple's OpenGL has none (Linux's OpenGL library has: linux/gl/render_gl.c)
     if (rs_gfx_backend() != RS_GFX_METAL) {
         check(rs_render_api_version() == 0, "render API: no version on GL");
         check(rs_render_match(2, 2, 1) == NULL, "render API: no rules on GL");
         return;
     }
+#endif
     check(rs_render_api_version() == RS_RENDER_API_VERSION, "render API: version");
     uint64_t hash = rs_render_hash(red, sizeof red);
     check(rs_render_hash(white, sizeof white) != hash, "render API: hash tells contents apart");
@@ -273,8 +284,46 @@ static void render_api(void) {
     check(px_eq(px, 255, 0, 0, 255), "render API: a rule alone changes nothing");
 
     rs_render_replace(rule, 1, 1, green);
+    // The pixels made into a texture at the draw: the game's unpack state is its own after it
+    GLuint pbo;
+    glGenBuffers(1, &pbo);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     draw_texture(px);
     check(px_eq(px, 0, 255, 0, 255), "render API: replaced");
+    GLint got = -1, active = -1, unpack = -1;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &got);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+    check(got == 1 && unpack == (GLint)pbo, "render API: the unpack state kept");
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glDeleteBuffers(1, &pbo);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &got);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    check(got == (GLint)own && active == GL_TEXTURE0, "render API: the game's binding kept");
+
+    // On another unit than the active one; a filter between mipmaps on a texture that has none
+    glUniform1i(glGetUniformLocation(prog, "tex"), 1);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, own);
+    glActiveTexture(GL_TEXTURE0);
+    draw_texture(px);
+    check(px_eq(px, 0, 255, 0, 255), "render API: replaced on another unit");
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    check(active == GL_TEXTURE0, "render API: the active unit kept");
+    glActiveTexture(GL_TEXTURE1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glActiveTexture(GL_TEXTURE0);
+    draw_texture(px);
+    check(px_eq(px, 0, 255, 0, 255), "render API: drawn without mip levels");
+    glActiveTexture(GL_TEXTURE1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &got);
+    check(got == (GLint)own, "render API: the other unit's binding kept");
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glUniform1i(glGetUniformLocation(prog, "tex"), 0);
+
     glBindTexture(GL_TEXTURE_2D, other);
     draw_texture(px);
     check(px_eq(px, 255, 255, 255, 255), "render API: another content is left alone");
@@ -320,6 +369,23 @@ static void render_api(void) {
     draw_texture(px);
     check(px_eq(px, 0, 255, 0, 255), "render API: the first content again finds it");
     rs_render_replace(rule, 0, 0, NULL);
+
+    // A compressed upload: its blocks, a 4x4 DXT1 one of solid red
+    static const unsigned char block[8] = {0x00, 0xF8, 0x00, 0xF8, 0, 0, 0, 0};
+    rs_tex_rule *dxt = rs_render_match(4, 4, rs_render_hash(block, sizeof block));
+    rs_render_replace(dxt, 1, 1, green);
+    GLuint packed;
+    glGenTextures(1, &packed);
+    glBindTexture(GL_TEXTURE_2D, packed);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, 4, 4, 0, sizeof block, block);
+    draw_texture(px);
+    check(px_eq(px, 0, 255, 0, 255), "render API: a compressed texture replaced");
+    rs_render_replace(dxt, 0, 0, NULL);
+    draw_texture(px);
+    check(px_eq(px, 255, 0, 0, 255), "render API: a compressed texture back");
+    glDeleteTextures(1, &packed);
 
     glDeleteTextures(1, &own);
     glDeleteTextures(1, &other);

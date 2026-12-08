@@ -283,9 +283,11 @@ GL_CFLAGS = -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter
 $(GLDIR)/system_gl_table.c: $(GLDIR)/gl_api.inc gl/gen_system_gl.py
 	$(PYTHON) gl/gen_system_gl.py $(GLDIR)/gl_api.inc $@
 
-$(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c $(GLDIR)/system_gl_table.c $(COMPAT_H) $(PLATFORM)/include/rsp_scale.h
-	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Icompat -I$(PLATFORM)/include -shared -o $@ gl/system_gl.c gl/picture_gl.c $(GLDIR)/system_gl_table.c \
-	    -lOpenGL -lEGL -ldl -pthread
+# (render_gl.c, the render API for mods: the shared texture hash, rs_hash.h, and the API's header, rs_render.h)
+$(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c $(COMPAT_H) \
+    $(PLATFORM)/include/rsp_scale.h $(OGL)/src/rs_hash.h ../shims/include/rs_render.h
+	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Icompat -I$(PLATFORM)/include -I$(OGL)/src -I../shims/include -shared -o $@ \
+	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c -lOpenGL -lEGL -ldl -pthread
 
 # The wrapper table and the enum names, by the Mac build's own generators, from Khronos's headers.
 $(GLDIR)/headers/gl.h: gl/khronos_headers.py $(wildcard compat/OpenGL/*.h)

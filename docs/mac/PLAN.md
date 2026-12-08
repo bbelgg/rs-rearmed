@@ -282,6 +282,11 @@ Being looked into, with no promise of if or when:
   (a render taking about 0.1 ms of the 2.67 ms period)
   ([Linux](../linux/PERFORMANCE.md#audio-latency); `linux/src/audio_glue.c`). Here the same would be done in
   `audio_out.c`'s LEngine thread and the sink's HAL callback, with its workgroup; not tried, and on Linux's figures not worth it.
+- **The render API on the OpenGL renderer**: the note and highway colours are Metal's alone here; a Mac without Metal,
+  or the fallback, has `rs_render_api_version` 0. The Linux edition has the API on OpenGL, in its system OpenGL
+  library (`linux/gl/render_gl.c`: the rule found at upload, the mod's pixels in a texture of its own bound for the
+  draw, [Linux](../linux/DESIGN.md#renderer)). Here the same would go in front of Apple's OpenGL, in `rsgl.c`'s GL
+  backend or a library like Linux's; `rs_gfx.c` already takes the API from the system library where it has one.
 - **Measured runs** (`tools/perf`, [TESTING.md](TESTING.md#measured-runs)), for both editions. Left: the free frame
   rate and the GPU's time by pass in Learn & Play; a check of the GPU's heat before a run; the guitar input from a
   file, so that notes are hit and no interface is needed; draws and passes a frame, to see that two runs drew the same;

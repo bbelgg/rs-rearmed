@@ -14,8 +14,9 @@
 //   int (*ver)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "rs_render_api_version");
 //   if (ver && ver() >= 1) { ...dlsym the functions below... }
 //
-// The API is on the Metal renderer alone: on OpenGL (a Mac without Metal, or the fallback) rs_render_api_version
-// returns 0, and rs_render_match NULL.
+// The API is on the Metal renderer, and on the Linux edition's OpenGL (linux/gl/render_gl.c), which runs the Mac game
+// and takes the Mac's hashes. On a Mac's OpenGL (a Mac without Metal, or the fallback) rs_render_api_version returns
+// 0, and rs_render_match NULL.
 //
 // Version 1: everything in this header.
 #ifndef RS_RENDER_H

@@ -300,9 +300,28 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   processor). Supersampling's framebuffer 0 is here too. `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
 - **The Cg shim** (`shims/cg`, built as `libCg.so`) runs on its `arb` backend, the default on OpenGL: the game's ARB
   programs go to the driver's own (`RS_CG_BACKEND=glsl` translates them to GLSL instead). `main.c` turns the Cg
-  library's pair cache off (`RS_CG_PAIR_CACHE=0`), as its default is in the Mac's `~/Library`.
-- Not here: the Metal core's copy for draws that sample their own target, the render API (`rs_render.h`), and Metal's
-  shader preparation.
+  library's pair cache off (`RS_CG_PAIR_CACHE=0`), as its default is in the Mac's `~/Library`. The program loads it
+  with its own libraries first (`RTLD_DEEPBIND`, `linux/src/imports.c`), so its OpenGL calls reach `libRSOpenGL`, as
+  the Mac's two-level names bind them, and not the system's `libOpenGL`, which the program has for the overlay: a bind
+  of the Cg library's that passed the renderer by left its record of what is bound behind.
+- **The render API for mods** (`shims/include/rs_render.h`, [METAL.md](../mac/METAL.md#render-api-shimsincluders_renderh);
+  `linux/gl/render_gl.c`, in the same library): the Metal core's rules on OpenGL, so rearmed-mods' note and highway
+  colours run here. An upload of level 0 of a 2D texture (`glTexImage2D`, `glCompressedTexImage2D`, a
+  `glTexSubImage2D` of the whole level) finds its rule by size and by the hash of the same bytes, with the same
+  function (`shims/opengl/src/rs_hash.h`), so the hashes a mod lists for the Mac edition are this edition's
+  (`rc_target()` is `mac-x64`). A draw (`glDrawArrays`, `glDrawElements` and the instanced forms the game calls) with
+  a rule's texture bound to a unit is skipped when the rule hides it; with the mod's pixels, a texture of the
+  library's own that holds them is bound to that unit for the draw, sampled with the filter and wrap the game gave
+  its texture on one level, and the game's binding and active unit are put back after. Pixels a mod gives from any
+  thread are made into that texture at the next such draw, with the client's pixel-store state and the unpack
+  buffer's binding kept. A draw with no rule's texture bound costs one test, as does an upload with no rule made.
+  Unlike the Metal core, which knows the units a draw's program samples, every unit counts here: a hidden texture
+  left bound to a unit the program doesn't sample hides the draw too. libRSOpenGL's `rs_render_*` take these
+  (`rs_system_gl_render_*`) on its OpenGL backend, and the program offers them to the mods, as the renderer's
+  library is loaded to itself here (`linux/src/imports.c`). The texture log is the Metal core's
+  (`RS_GL_TEX_LOG`, `RS_GL_TEX_DUMP`, `RS_GL_TEX_MARK`), with the seconds since the start in its lines where the Mac's
+  have the frame, and without its kinds of draw (`<file>.draws`).
+- Not here: the Metal core's copy for draws that sample their own target, and Metal's shader preparation.
 
 ### Shader corpus
 
@@ -510,7 +529,8 @@ program exports the runtime (`-rdynamic`), and `rc_mod.h` is what a mod includes
   `opendir`, `readdir` and `closedir` call `rc_file_*`, which ask a mod's provider first. `rc_file.c` uses glibc's
   `fopencookie` where macOS has `funopen`. `RS_FILE_LOG=1` logs each served open.
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`, the Mac shell's `rsp_overlay.c`) draws over each frame
-  with the system's OpenGL in the window's context. The render API (`rs_render.h`) is Metal's and isn't here.
+  with the system's OpenGL in the window's context. The render API (`rs_render.h`) is libRSSystemGL's
+  ([Renderer](#renderer)), offered by the program, with the Mac edition's hashes.
 - **A colour grade** (`linux/src/picture_grade.c`), the Linux program's own export:
   `int rs_picture_grade(const float *cube, int size);` takes a colour cube of `size` cubed RGBA floats (2 to 64, red
   fastest, in the layout of Core Image's colour cube, in sRGB values), from any thread, and every pixel of the frame is

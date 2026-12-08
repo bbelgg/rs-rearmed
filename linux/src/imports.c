@@ -9,6 +9,7 @@
 
 #include "dw.h"
 #include "rsl.h"
+#include "../../shims/include/rs_render.h"
 
 #include "imports_table.inc"  // rsl_rows[], rsl_classes[]: linux/darwin-imports.tsv, through gen_import_table.py
 
@@ -33,14 +34,19 @@ static const char *const k_libs[] = {"libm.so.6", "libstdc++.so.6", "libgcc_s.so
 
 // The project's replacement libraries, each built for Linux as a shared library beside this program and answering
 // the imports of one of the Mac game's libraries. One that is not there leaves its imports without an answer.
+// The Cg library's OpenGL calls go to the renderer's library it is linked with, as on the Mac, where they are bound to
+// that library by name: loaded with its own libraries first (RTLD_DEEPBIND), or they would find the system's libOpenGL,
+// which the program has for the overlay, and pass the renderer by (its record of what is bound, the render API's
+// swap, its call checks). Of what the Cg library asks for, only those names are found in both places.
 static struct {
   const char *library, *file;
+  int flags;
   void *handle;
   int tried;
-} g_shims[] = {{"libsteam_api", "libsteam_api.so", NULL, 0},
-              {"OpenGL", "libRSOpenGL.so", NULL, 0},
-              {"Cg", "libCg.so", NULL, 0},
-              {"libBink2Macx64", "libBink2.so", NULL, 0}};
+} g_shims[] = {{"libsteam_api", "libsteam_api.so", 0, NULL, 0},
+              {"OpenGL", "libRSOpenGL.so", 0, NULL, 0},
+              {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0},
+              {"libBink2Macx64", "libBink2.so", 0, NULL, 0}};
 
 static void *shim_symbol(const char *library, const char *symbol) {
   for (size_t i = 0; i < sizeof g_shims / sizeof *g_shims; i++) {
@@ -54,7 +60,7 @@ static void *shim_symbol(const char *library, const char *symbol) {
       char *slash = strrchr(path, '/');
       if (!slash || (size_t)(slash - path) + 2 + strlen(g_shims[i].file) > sizeof path) return NULL;
       strcpy(slash + 1, g_shims[i].file);
-      if (access(path, R_OK) == 0 && !(g_shims[i].handle = dlopen(path, RTLD_NOW | RTLD_LOCAL)))
+      if (access(path, R_OK) == 0 && !(g_shims[i].handle = dlopen(path, RTLD_NOW | RTLD_LOCAL | g_shims[i].flags)))
         fprintf(stderr, "[rs-rearmed] %s\n", dlerror());
     }
     return g_shims[i].handle ? dlsym(g_shims[i].handle, symbol + (symbol[0] == '_')) : NULL;
@@ -63,6 +69,38 @@ static void *shim_symbol(const char *library, const char *symbol) {
 }
 
 void *rsl_shim_function(const char *library, const char *name) { return shim_symbol(library, name); }
+
+// libRSOpenGL's render API for mods (shims/include/rs_render.h), offered by the program as the overlay API is: a mod
+// finds it with dlsym(RTLD_DEFAULT, ...), which on the Mac sees every library's names, and here the renderer's library
+// is loaded to itself. Without the library, version 0 and no rules.
+#define RENDER_FN(var, type, name) \
+  static __typeof__(type) var;     \
+  if (!var) var = (__typeof__(type))shim_symbol("OpenGL", name)
+
+int rs_render_api_version(void) {
+  RENDER_FN(f, int (*)(void), "rs_render_api_version");
+  return f ? f() : 0;
+}
+
+rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
+  RENDER_FN(f, rs_tex_rule *(*)(int, int, uint64_t), "rs_render_match");
+  return f ? f(w, h, hash) : NULL;
+}
+
+int rs_render_replace(rs_tex_rule *rule, int w, int h, const void *rgba) {
+  RENDER_FN(f, int (*)(rs_tex_rule *, int, int, const void *), "rs_render_replace");
+  return f ? f(rule, w, h, rgba) : -1;
+}
+
+int rs_render_hide(rs_tex_rule *rule, int on) {
+  RENDER_FN(f, int (*)(rs_tex_rule *, int), "rs_render_hide");
+  return f ? f(rule, on) : -1;
+}
+
+uint64_t rs_render_hash(const void *data, size_t bytes) {
+  RENDER_FN(f, uint64_t (*)(const void *, size_t), "rs_render_hash");
+  return f ? f(data, bytes) : 0;
+}
 
 void rsl_imports_begin(int count_calls) {
   g_count = count_calls;

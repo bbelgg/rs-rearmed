@@ -220,6 +220,12 @@ EXPORT CGLContextObj CGLGetCurrentContext(void) {
 
 EXPORT CGLShareGroupObj CGLGetShareGroup(CGLContextObj ctx) { return ctx ? (CGLShareGroupObj)ctx->group : NULL; }
 
+// The share group of the context that is current, NULL with none (render_gl.c: whose objects its own textures are)
+void *rs_system_gl_group(void) {
+  CGLContextObj c = CGLGetCurrentContext();
+  return c ? c->group : NULL;
+}
+
 // The shell says which of its contexts share objects: CONTEXT with WITH (their EGL handles).
 EXPORT void rs_system_gl_share(void *context, void *with) {
   struct _CGLContextObject *a = NULL, *b = NULL;

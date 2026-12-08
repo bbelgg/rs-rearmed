@@ -1,6 +1,7 @@
 // Metal core: context, command buffers, transient memory, rs_gfx, CGL, strings
 // and errors (docs/mac/METAL.md "Metal core").
 #include "mtl_internal.h"
+#include "rs_hash.h"
 
 #include <ImageIO/ImageIO.h>
 #include <mach/mach_time.h>
@@ -87,21 +88,8 @@ void rsm_names_clear(rsm_names *t) {
 }
 
 // --- Hash map ---------------------------------------------------------------------
-uint64_t rsm_hash(const void *p, size_t n) {
-    const uint8_t *b = p;
-    uint64_t h = 1469598103934665603ull;
-    size_t i = 0;
-    for (; i + 8 <= n; i += 8) {
-        uint64_t v;
-        memcpy(&v, b + i, 8);
-        h = (h ^ v) * 1099511628211ull;
-        h ^= h >> 29;
-    }
-    for (; i < n; i++)
-        h = (h ^ b[i]) * 1099511628211ull;
-    h ^= h >> 32;
-    return h ? h : 1;
-}
+// rs_hash.h's, which Linux's OpenGL hashes textures with too (the render API's hashes are the same there).
+uint64_t rsm_hash(const void *p, size_t n) { return rs_hash(p, n); }
 
 void rsm_map_init(rsm_map *m, uint32_t key_size) {
     memset(m, 0, sizeof *m);

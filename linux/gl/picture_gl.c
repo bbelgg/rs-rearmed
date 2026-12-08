@@ -49,10 +49,17 @@ void *rs_system_gl_find(const char *name);
 #define GL_MAX_TEXTURE_MAX_ANISOTROPY 0x84FF
 #endif
 
+// The render API's (render_gl.c), told of the game's textures here
+void rs_render_gl_image(GLuint texture, GLint internal, GLsizei w, GLsizei h, GLenum format, GLenum type, const void *data);
+void rs_render_gl_bound(GLuint unit, GLuint texture);
+void rs_render_gl_param(GLuint texture, GLenum pname, GLint param);
+void rs_render_gl_deleted(GLsizei n, const GLuint *list);
+
 // --- anisotropic filtering ---
-// The textures bound, unit by unit (glActiveTexture and glBindTexture below keep them)
-static GLenum g_active = GL_TEXTURE0;
-static GLuint g_bound_2d[32], g_bound_cube[32];
+// The textures bound, unit by unit (glActiveTexture and glBindTexture below keep them; render_gl.c reads them too)
+GLenum g_active = GL_TEXTURE0;
+GLuint g_bound_2d[32];
+static GLuint g_bound_cube[32];
 
 static int g_aniso = -1;           // the least anisotropy (RS_METAL_ANISO; Adv Display Settings sets it); -1 unread
 static unsigned g_aniso_gen = 1;   // changes with it: a texture is set again when next bound
@@ -124,6 +131,7 @@ static void aniso_apply(GLenum target, aniso_rec *r) {
 EXPORT void glTexParameteri(GLenum target, GLenum pname, GLint param) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLint), "glTexParameteri");
   real(target, pname, param);
+  if (target == GL_TEXTURE_2D) rs_render_gl_param(bound_of(target), pname, param);
   if (pname != GL_TEXTURE_MIN_FILTER || !aniso_target(target)) return;
   aniso_rec *r = aniso_of(bound_of(target), 1);
   if (!r) return;
@@ -135,6 +143,7 @@ EXPORT void glTexParameteri(GLenum target, GLenum pname, GLint param) {
 // The game's own anisotropy: kept, and no less than the least on a linearly mipmapped texture
 EXPORT void glTexParameterf(GLenum target, GLenum pname, GLfloat param) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLfloat), "glTexParameterf");
+  if (target == GL_TEXTURE_2D) rs_render_gl_param(bound_of(target), pname, (GLint)param);
   aniso_rec *r = pname == GL_TEXTURE_MAX_ANISOTROPY && aniso_target(target) ? aniso_of(bound_of(target), 1) : NULL;
   if (r) {
     r->own = param;
@@ -154,7 +163,7 @@ EXPORT void glActiveTexture(GLenum unit) {
 EXPORT void glBindTexture(GLenum target, GLuint texture) {
   MESA_FN(real, void (*)(GLenum, GLuint), "glBindTexture");
   GLuint unit = g_active - GL_TEXTURE0;
-  if (unit < 32 && target == GL_TEXTURE_2D) g_bound_2d[unit] = texture;
+  if (unit < 32 && target == GL_TEXTURE_2D) g_bound_2d[unit] = texture, rs_render_gl_bound(unit, texture);
   if (unit < 32 && target == GL_TEXTURE_CUBE_MAP) g_bound_cube[unit] = texture;
   real(target, texture);
   aniso_rec *r = aniso_target(target) ? aniso_of(texture, 0) : NULL;
@@ -516,19 +525,27 @@ EXPORT void glDeleteTextures(GLsizei n, const GLuint *list) {
       if (t->twin) del_rb(1, &t->twin);
       memset(t, 0, sizeof *t);
     }
+    for (int u = 0; list[i] && u < 32; u++) {  // (a bound texture deleted leaves 0 bound in its place)
+      if (g_bound_2d[u] == list[i]) g_bound_2d[u] = 0;
+      if (g_bound_cube[u] == list[i]) g_bound_cube[u] = 0;
+    }
   }
+  rs_render_gl_deleted(n, list);
   real(n, list);
 }
 
-// A texture specified again: its size and format as given (a twin of another size is made again)
+// A texture specified again: its size and format as given (a twin of another size is made again), and the render
+// API's rule found again
 EXPORT void glTexImage2D(GLenum target, GLint level, GLint internal, GLsizei w, GLsizei h, GLint border, GLenum format,
                          GLenum type, const void *data) {
   MESA_FN(real, void (*)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *), "glTexImage2D");
   real(target, level, internal, w, h, border, format, type, data);
   if (target != GL_TEXTURE_2D || level) return;
   GLuint unit = g_active - GL_TEXTURE0;
-  tex_rec *t = unit < 32 ? tex_of(g_bound_2d[unit], 0) : NULL;
+  if (unit >= 32) return;
+  tex_rec *t = tex_of(g_bound_2d[unit], 0);
   if (t) t->w = w, t->h = h, t->format = 0, t->valid = 0;
+  rs_render_gl_image(g_bound_2d[unit], internal, w, h, format, type, data);
 }
 
 

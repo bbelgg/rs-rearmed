@@ -7,7 +7,7 @@ libRSOpenGL asks the system's OpenGL for each function of its table by name. App
 libglvnd's libOpenGL exports the core names and not every older alias (glDrawArraysInstancedARB). So each name is
 a function here that finds the driver's the first time it is called: in libOpenGL, else through
 eglGetProcAddress, else by the name without its ARB or EXT ending. The CGL calls and the few functions
-system_gl.c and picture_gl.c answer themselves are left out.
+system_gl.c, picture_gl.c and render_gl.c answer themselves are left out.
 """
 import re
 import sys
@@ -18,7 +18,10 @@ OWN = {"glGetString", "glGetIntegerv", "glBindVertexArrayAPPLE", "glGenVertexArr
        "glTexParameteri", "glTexParameterf", "glFramebufferTexture2D", "glFramebufferRenderbuffer",
        "glBindFramebuffer", "glClear", "glReadPixels", "glGetFramebufferAttachmentParameteriv", "glDeleteFramebuffers",
        "glDeleteTextures", "glTexImage2D", "glActiveTexture", "glBindTexture", "glEnable", "glDisable", "glColorMask",
-       "glDepthMask", "glStencilMask"}
+       "glDepthMask", "glStencilMask",
+       # render_gl.c's: the render API for mods (uploads find a texture's rule, draws take the mod's pixels)
+       "glCompressedTexImage2D", "glTexSubImage2D", "glDrawArrays", "glDrawArraysInstancedARB", "glDrawElements",
+       "glDrawElementsInstanced", "glDrawElementsInstancedARB"}
 
 
 def entries(text):

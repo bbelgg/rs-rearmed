@@ -2,7 +2,8 @@
 """The RS Re-ARMed Installer's window on Linux, after the Mac installer's (tools/installer/RSReARMedInstaller.swift):
 the game folder, Settings and switches, Install with its progress, what the user has to do in Steam in a box of
 its own, the log, and Refresh Game Files; the settings page with the built-in mods and the options in their
-groups, the rest under Advanced.
+groups, the rest under Advanced, each with a short line under it and its whole description behind an information
+button.
 
     rs_install.py installer        opens it (and a start with no setup yet, from the desktop)
 
@@ -11,7 +12,7 @@ is not, rs_install.py keeps to the terminal, or to zenity's progress window. The
 commands, run as a child that writes progress lines (--progress-lines), as the Mac installer runs its scripts.
 
 For a test with no person at hand: --screenshot FILE draws the window, saves a picture of it and ends; with
---page settings it is the settings page's.
+--page settings it is the settings page's (advanced: with Advanced open; info: with the first option's information).
 """
 import os
 import signal
@@ -53,6 +54,10 @@ CSS = """
 .rs-buttons { border-top: 1px solid alpha(@theme_fg_color, 0.10); }
 .rs-bar trough, .rs-bar progress { min-height: 4px; border-radius: 2px; }
 .rs-bar trough { border: none; background-color: alpha(@theme_fg_color, 0.12); }
+.rs-info { padding: 2px 4px; min-height: 0; min-width: 0; color: alpha(@theme_fg_color, 0.55); }
+.rs-info:hover, .rs-info:checked { color: @theme_fg_color; }
+.rs-info label { font-family: serif; font-weight: bold; font-size: 0.75em; border: 1.5px solid currentColor;
+                 border-radius: 9999px; min-width: 13px; min-height: 13px; padding: 0; }
 """
 
 
@@ -134,9 +139,9 @@ class SettingsPage(Gtk.Dialog):
             box.pack_start(self.row(check, rs_settings.detail(mod)), False, False, 0)
 
         values = rs_settings.read_options(home)
-        options = rs_settings.shown()
+        self.infos = []
         for group in rs_settings.GROUPS:
-            rows = [o for o in options if o.group == group and not o.advanced]
+            rows = rs_settings.in_group(group)
             if rows:
                 box.pack_start(self.heading(group), False, False, 0)
                 for o in rows:
@@ -146,7 +151,7 @@ class SettingsPage(Gtk.Dialog):
         self.advanced_check = Gtk.Expander()
         self.advanced_check.set_label_widget(styled(label("Advanced"), "rs-section"))
         self.advanced_check.set_margin_top(12)
-        self.advanced_check.connect("notify::expanded", lambda w, _: self.advanced.set_visible(w.get_expanded()))
+        self.advanced_check.connect("notify::expanded", lambda w, _: self.open_advanced(w.get_expanded()))
         box.pack_start(self.advanced_check, False, False, 0)
         self.advanced = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.advanced.set_no_show_all(True)
@@ -154,11 +159,11 @@ class SettingsPage(Gtk.Dialog):
             "These turn off fixes or change how the game is run. Leave them alone unless you are tracking down a "
             "problem. The defaults are what RS Re-ARMed is tested with: Reset to Defaults before reporting one.",
             dim=True, small=True, wrap=True), False, False, 0)
-        for o in options:
-            if o.advanced:
-                self.advanced.pack_start(self.option_row(o, values), False, False, 0)
+        under = [o for group in rs_settings.GROUPS for o in rs_settings.in_group(group, True)]
+        for o in under:
+            self.advanced.pack_start(self.option_row(o, values), False, False, 0)
         box.pack_start(self.advanced, False, False, 0)
-        if any(o.advanced and o.key in values for o in options):
+        if any(o.key in values for o in under):
             self.advanced_check.set_expanded(True)
 
         scroll = Gtk.ScrolledWindow()
@@ -192,6 +197,11 @@ class SettingsPage(Gtk.Dialog):
         self.advanced.set_visible(self.advanced_check.get_expanded())
         save.grab_focus()
 
+    def open_advanced(self, shown):
+        self.advanced.set_visible(shown)
+        for name in self.names.get_widgets():  # (the names' column measured again: it was measured without these)
+            name.queue_resize()
+
     @staticmethod
     def heading(text):
         w = styled(label(text), "rs-section")
@@ -199,9 +209,14 @@ class SettingsPage(Gtk.Dialog):
         return w
 
     @staticmethod
-    def row(control, detail, sensitive=True):
-        """A control with what it does under it, in smaller, dimmer letters."""
+    def row(control, detail, sensitive=True, info=None):
+        """A control with what it does under it, in smaller, dimmer letters, and after it INFO, if there is one."""
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        if info:
+            line = Gtk.Box(spacing=2)
+            line.pack_start(control, False, False, 0)
+            line.pack_start(info, False, False, 0)
+            control = line
         b.pack_start(control, False, False, 0)
         d = styled(label(detail, dim=True, wrap=True), "rs-hint")
         d.set_margin_start(26)
@@ -209,18 +224,46 @@ class SettingsPage(Gtk.Dialog):
         b.set_sensitive(sensitive)
         return b
 
+    def info(self, text, where):
+        """The information button after an option: its whole description, on hover and, at a click or a touch, in a
+        bubble that stays open until the next click."""
+        button = styled(Gtk.MenuButton(), "rs-info")
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.set_valign(Gtk.Align.CENTER)
+        button.set_focus_on_click(False)
+        button.add(Gtk.Label(label="i"))  # (in a ring, drawn by the style sheet: the themes' icons for it differ)
+        button.set_tooltip_text(text)
+        bubble = Gtk.Popover()
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        for side in ("start", "end", "top", "bottom"):
+            getattr(words, "set_margin_" + side)(12)
+        about = label(text, wrap=True)
+        about.set_max_width_chars(56)
+        words.pack_start(about, False, False, 0)
+        words.pack_start(styled(label(where, dim=True, wrap=True), "rs-hint"), False, False, 0)
+        words.show_all()
+        bubble.add(words)
+        button.set_popover(bubble)
+        # (no tooltip over the bubble while it is open)
+        bubble.connect("show", lambda _: button.set_has_tooltip(False))
+        bubble.connect("closed", lambda _: button.set_has_tooltip(True))
+        self.infos.append(button)
+        return button
+
     def option_row(self, o, values):
         value = values.get(o.key, "")
         there = o.linux == "yes"
-        text = rs_settings.detail(o) + ("" if there else " " + rs_settings.SOON)
+        text = rs_settings.brief(o) + ("" if there else " " + rs_settings.SOON)
         tip = "%s in %s" % (o.key, rs_settings.options_file(self.home))
+        more = rs_settings.detail(o)
+        info = self.info(more, tip) if more != rs_settings.brief(o) else None
         kind = o.kind
         if kind[0] == "toggle":
             control = Gtk.CheckButton(label=rs_settings.title(o))
             control.set_active(value == "1" if value else kind[1])
             self.controls[o.key] = control
             control.set_tooltip_text(tip)
-            return self.row(control, text, there)
+            return self.row(control, text, there, info)
         line = Gtk.Box(spacing=8)
         name = label(rs_settings.title(o))
         name.set_margin_start(26)
@@ -241,6 +284,8 @@ class SettingsPage(Gtk.Dialog):
         control.set_tooltip_text(tip)
         self.controls[o.key] = control
         line.pack_start(control, False, False, 0)
+        if info:
+            line.pack_start(info, False, False, 0)
         return self.row(line, text, there)
 
     def reset(self):
@@ -787,12 +832,14 @@ def main(argv=None):
         sys.stderr.write("rs-rearmed: no display to open the installer's window on\n")
         return 1
     win = Installer(a.home, a.steam)
-    if a.page in ("settings", "advanced"):
+    if a.page in ("settings", "advanced", "info"):
         page = SettingsPage(win, win.home)
-        if a.page == "advanced":
-            page.advanced_check.set_expanded(True)
+        if a.page in ("advanced", "info"):
+            page.advanced_check.set_expanded(a.page == "advanced")
             page.set_default_size(680, 1500)
             page.resize(680, 1500)
+        if a.page == "info":  # (the first option's bubble, open)
+            GLib.timeout_add(300, lambda: page.infos[0].set_active(True) and False)
         if a.screenshot:
             screenshot(page, a.screenshot)
         GLib.idle_add(lambda: page.run_page() and False)

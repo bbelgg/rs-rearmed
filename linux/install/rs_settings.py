@@ -11,6 +11,10 @@ the Swift source. What Linux adds to each option is whether the Linux build has 
             plain sight
     no      it is about something Linux has not got (Metal, Apple's OpenGL, Direct3D): the page leaves it out
 
+The page's layout is Linux's own (LINUX_BRIEF, LINUX_NOT_ADVANCED, LINUX_ORDER): a short line under each option, its
+whole words behind an information button, and the switches tried for less delay or a lighter picture in their groups
+rather than under Advanced.
+
 The files are the Mac's, line for line: settings.env holds the built-in mods switched off (KEY=0), options.env the
 options set to something other than their default (KEY=value). No file is every default. The first line of a key
 counts, a toggle is 0 or 1, and the environment wins over both.
@@ -273,10 +277,59 @@ LINUX_DETAIL = {
     "RS_AUDIO_INPUT_FILE": "A different file of per-device Channel and GainDb settings. Empty: guitar-input.ini in "
                            "RS Re-ARMed's folder.",
     "RS_GL_MTENGINE": "On: Mesa's multithreaded OpenGL, which runs the game's drawing calls on a separate thread of "
-                      "the driver's. Off by default.",
+                      "the driver's. Off by default. NVIDIA's own driver is not Mesa: with it, this changes nothing.",
     "RS_FULLSCREEN": "Follows the game's Windowed Mode setting, or forces a window or full screen at every start. "
                      "F11 or Alt+Enter switches while the game runs.",
 }
+# The page's own layout, which the Mac's lists leave as they are. Each option's line under it is short: what it is for
+# and whether to use it. Where its words are longer, they are behind the row's information button, and the line is
+# here. No line over BRIEF_MAX.
+BRIEF_MAX = 100
+LINUX_BRIEF = {
+    "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
+    "RS_AUDIO_EXCLUSIVE": "Less delay: the game takes its sound cards for itself, and other programs go quiet on them.",
+    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Only for exclusive mode or ALSA, if the game picks the wrong card. Empty: the "
+                                 "guitar's interface.",
+    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles. Empty: 128 or 256 frames.",
+    "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
+    "RS_AUDIO_INPUT_LEAN": "2.7 ms less delay from the guitar at 128 frames. Try it; switch it off if the guitar "
+                           "crackles.",
+    "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
+    "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
+    "RS_AUDIO_ONE_CALLBACK": "A trial of 2.7 ms less delay at 128 frames. Switch it off again if the guitar ticks or "
+                             "drops out.",
+    "RS_AUDIO_RT": "The game's sound comes before other programs, against dropouts. Leave it on.",
+    "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
+    "RS_AUDIO_MIN_QUANTUM": "If the delay is high: PipeWire's buffers no larger than the game's while you play.",
+    "RS_WIFI_POWER_SAVE_OFF": "If sound drops out on Wi-Fi: power saving off while you play. Needs steamos-manager.",
+    "RS_FULLSCREEN": "A window or full screen at every start. Default: the game's setting; F11 switches.",
+    "RS_METAL_RETINA": "Only for a desktop scaled above 100%: every pixel of the screen drawn, for up to 4x the work.",
+    "RS_METAL_SCALE": "Below 100% for speed on slow graphics, above for a cleaner picture on fast ones.",
+    "RS_METAL_UPSCALE": "A sharper picture when the render scale is below 100%. Leave it on.",
+    "RS_METAL_MSAA": "Smoother edges in 3D. Lower it if the frame rate drops.",
+    "RS_METAL_ANISO": "Sharper textures seen at an angle, as on the note highway. Lower it only on slow graphics.",
+    "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
+    "RS_GL_MTENGINE": "Mesa's drawing on a thread of its own. Off by default; no effect with NVIDIA's driver.",
+    "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
+    "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
+    "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",
+}
+# What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
+# sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's.
+LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT_LEVEL",
+                      "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO",
+                      "RS_METAL_DRAWABLES")
+# A group's order on this page, where the list's is not it; the rest follow in the list's order.
+LINUX_ORDER = (
+    # the sound system and its buffers, the guitar's input, then what steadies the sound
+    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
+    "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
+    "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_RT", "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM",
+    "RS_WIFI_POWER_SAVE_OFF",
+    # the window and its frame rate, how much is drawn, how it is smoothed, then the rest
+    "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
+    "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
+)
 GROUPS = (AUDIO, PICTURE, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
@@ -298,9 +351,27 @@ def detail(option):
     return LINUX_DETAIL.get(option.key, option.detail)
 
 
+def brief(option):
+    """An option's or a mod's line on this page. Its detail, where that is another, is behind the row's information
+    button."""
+    return LINUX_BRIEF.get(option.key, detail(option))
+
+
+def advanced(option):
+    """Whether this page keeps an option under Advanced."""
+    return option.advanced and option.key not in LINUX_NOT_ADVANCED
+
+
 def shown():
     """The options the page shows: all but those about what Linux has not got."""
     return [o for o in ALL_OPTIONS if o.linux != "no"]
+
+
+def in_group(group, under_advanced=False):
+    """The options the page shows in GROUP, or with UNDER_ADVANCED those of it under Advanced, in the page's order."""
+    place = {k: i for i, k in enumerate(LINUX_ORDER)}
+    rows = [o for o in shown() if o.group == group and advanced(o) == under_advanced]
+    return sorted(rows, key=lambda o: place.get(o.key, len(place)))  # (sorted keeps the rest in the list's order)
 
 
 def valid(option, value):

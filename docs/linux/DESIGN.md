@@ -602,8 +602,12 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   and the menu overlay. `refresh` fetches new DLC and checks the copy; `status` says what is set up.
 - **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's: Install, Refresh Game
   Files, and Settings and switches, from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the
-  Swift source), each option marked with whether the Linux build has it. Three of Linux's own reach outside the game's
-  folders. Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) sets PipeWire's `clock.min-quantum`
+  Swift source), each option marked with whether the Linux build has it. The page's layout is Linux's own, over the
+  Mac's lists: a line of at most 100 characters under each option (`LINUX_BRIEF`), its whole description behind an
+  information button (a popover, with the description as its tooltip too), the switches tried for less delay or a
+  lighter picture shown in their groups (`LINUX_NOT_ADVANCED`), and an order of its own within a group
+  (`LINUX_ORDER`). Three of Linux's own reach outside the game's folders. Lower PipeWire's minimum buffer while
+  playing (`RS_AUDIO_MIN_QUANTUM`) sets PipeWire's `clock.min-quantum`
   to the game's buffer at a start where it is larger, through PipeWire's settings metadata, and a helper started before
   the game's program (`rs_install.py --restore-quantum`, which waits on the game's process, having loaded all it needs
   first: an AppImage's mount goes when its game ends) puts it back when the game ends, unless it was set again

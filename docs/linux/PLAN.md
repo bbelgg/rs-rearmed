@@ -142,6 +142,10 @@ To do before a release, and after it, with no promise of when:
   the cable, in the
   output's callback, the lean queue keeps a second slot of the cable's sound (the cable is a clock of its own): whether
   it can be taken off without empty reads.
+- **The settings page's layout on the Mac** (the maintainer's to say): this page shows the switches tried for less
+  delay or a lighter picture in their groups, and a long description behind an information button; the Mac's sheet,
+  Learn & Play's too, keeps them under Advanced, with its own short lines. Moving them there is a change to
+  `optionSpecs`, and this page's `LINUX_NOT_ADVANCED` would follow it.
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** says "or not on Metal" (`src/mod_colors.c`, the shared source), which
   on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's settings app has the colours'
@@ -1343,3 +1347,17 @@ To decide:
   now names the game's input by the interface's part of the name, so that ALSA's list has it.
   The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
   PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.
+- **2026-12-08, the settings page tidied** (not released). The page had grown paragraphs under Linux's own options
+  and those in Linux's words, up to 600 characters each, and a few switches took half the window. Each option now has
+  one line of at most 100 characters, what it is for and whether to use it (`rs_settings.LINUX_BRIEF`), and an ⓘ
+  after it with the whole description: on hover as a tooltip, and at a click or a touch in a bubble with the option's
+  key and file (`rs_gui.py`, `info`). The ⓘ is drawn by the style sheet, the themes' information icons being
+  different things (one a light bulb). The switches tried for less delay or a lighter picture are shown in their
+  groups, not under Advanced (`LINUX_NOT_ADVANCED`: ALSA output, Calibration boost, Lower guitar latency, Drop stale
+  guitar input, Real-time audio thread; Render scale, Texture filtering, Low-latency presentation, Multithreaded GL
+  engine), and a group has an order of its own (`LINUX_ORDER`: the sound system and its buffers, the guitar's input,
+  then what steadies the sound). The Mac's lists, which a test holds to the Swift source, are as they were.
+  Multithreaded GL engine's description says that NVIDIA's driver, not being Mesa, ignores it. The names' column is
+  measured again when Advanced opens, where a long name could be cut. Drawn in the rs-dev container under `xvfb-run`
+  (`--page settings`, `advanced`, and the new `info`); not yet opened on a desktop or the Deck. The Mac's and Learn &
+  Play's sheet: [Next work](#next-work).

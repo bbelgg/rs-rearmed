@@ -528,6 +528,14 @@ resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
 (`RS_METAL_UPSCALE`). **Reset to Defaults** sets every control on the page back to its default; **Save** writes the
 files.
 
+Under each option is one line: what it is for, and whether to use it. The ⓘ after it has the whole description, on
+hover, or at a click or a touch in a bubble that also names the option's key and file. The groups are the Mac's, with
+the switches tried for less delay or a lighter picture in them rather than under Advanced, where the Mac keeps them:
+**ALSA output**, **Calibration boost**, **Lower guitar latency**, **Drop stale guitar input** and **Real-time audio
+thread** in Audio and guitar input, **Render scale**, **Texture filtering**, **Low-latency presentation** and
+**Multithreaded GL engine** in Picture. Advanced has the rest: the guitar input's file and list, the Steam account's
+settings and the logs.
+
 The page writes the built-in mods to `settings.env` and every other switch to `options.env` in
 `~/.local/share/rs-rearmed/` (or the home folder it was opened with), which every start reads; without the files
 everything is the game's own setting. The files are the Mac's, line for line: lines of `KEY=0` or `KEY=1` for the

@@ -75,12 +75,46 @@ class Lists(unittest.TestCase):
         for o in rs_settings.shown():
             for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple"):
                 self.assertNotIn(word, rs_settings.detail(o), o.key)
+                self.assertNotIn(word, rs_settings.brief(o), o.key)
                 self.assertNotIn(word, rs_settings.title(o), o.key)
 
     def test_no_detail_shown_is_about_one_machine(self):  # (what one test machine measured is for the notes)
         for o in rs_settings.shown():
             for word in ("Ryzen", "Radeon", "GeForce", "Intel", "Bazzite", "Steam Deck", "Blender"):
                 self.assertNotIn(word, rs_settings.detail(o), o.key)
+                self.assertNotIn(word, rs_settings.brief(o), o.key)
+
+
+class Page(unittest.TestCase):
+    """The page's own layout: a short line for each option, the rest behind its information button, and the groups."""
+    def test_every_line_under_an_option_is_short(self):
+        for o in rs_settings.shown() + list(rs_settings.MODS):
+            self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX, o.key)
+        shown = {o.key for o in rs_settings.shown()}
+        for key, line in rs_settings.LINUX_BRIEF.items():
+            self.assertIn(key, shown)
+            self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
+
+    def test_every_option_once_in_its_group_or_under_advanced(self):
+        rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a)]
+        self.assertEqual(sorted(rows), sorted(o.key for o in rs_settings.shown()))
+        for g in rs_settings.GROUPS:
+            self.assertTrue(all(o.group == g for o in rs_settings.in_group(g) + rs_settings.in_group(g, True)))
+        for key in rs_settings.LINUX_NOT_ADVANCED:  # (the Mac's Advanced, which this page shows in the group)
+            self.assertTrue(rs_settings.OPTION[key].advanced, key)
+        self.assertEqual(len(set(rs_settings.LINUX_ORDER)), len(rs_settings.LINUX_ORDER))
+        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()})
+
+    def test_the_switches_tried_for_delay_or_the_picture_are_in_their_groups(self):
+        groups = {g: [o.key for o in rs_settings.in_group(g)] for g in rs_settings.GROUPS}
+        for key in ("RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES"):
+            self.assertIn(key, groups[rs_settings.PICTURE])
+        for key in ("RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_RT",
+                    "RS_AUDIO_INPUT_LEVEL"):
+            self.assertIn(key, groups[rs_settings.AUDIO])
+        self.assertEqual(groups[rs_settings.AUDIO][:3], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
+                                                         "RS_AUDIO_EXCLUSIVE_OUTPUT"])
+        self.assertIn("RS_AUDIO_LOG", [o.key for o in rs_settings.in_group(rs_settings.STARTUP, True)])
 
     def test_the_values_an_option_takes(self):
         v, o = rs_settings.valid, rs_settings.OPTION

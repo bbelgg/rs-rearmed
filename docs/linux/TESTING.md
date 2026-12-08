@@ -131,7 +131,8 @@ python3 linux/install/rs_install.py installer --home DIR --page settings --scree
 python3 linux/install/rs_install.py installer --home DIR --run install --screenshot end.png # Install at once, the picture at its end
 ```
 
-`--page advanced` is the settings page with Advanced open, and `--run refresh` is Refresh Game Files. The window needs
+`--page advanced` is the settings page with Advanced open, `--page info` with the first option's information bubble
+open, and `--run refresh` is Refresh Game Files. The window needs
 a display and GTK 3 for Python; without them `installer` says so, and that `setup`, `refresh` and `run` do the same
 from a terminal. Its work is `rs_install.py`'s own commands, run as a child with `--progress-lines`. Run on the Bazzite PC
 under a display of its own: an install into a test folder to "RS Re-ARMed is installed", and the settings page with the

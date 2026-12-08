@@ -371,7 +371,9 @@ Mac's alone are compiled as they are:
   RTKit, as PipeWire does.
 - **Input buffers.** The Mac's `audio_in.c` and `audio_ring.c`, compiled as they are: stale guitar audio dropped
   (`RS_AUDIO_INPUT_TRIM`), with a fade after a trim; the lean queue (`RS_AUDIO_INPUT_LEAN=1`, off by default), which keeps
-  no spare slot; room for an input that comes in pieces larger than a slot, as PulseAudio's do. Two overrides put them
+  no spare slot, takes it back after eight reads that wait for nothing, and gives it up again once half a minute has
+  passed with it full at every block's read (a miss in the ten seconds after takes it back, and doubles the wait); room
+  for an input that comes in pieces larger than a slot, as PulseAudio's do. Two overrides put them
   in the game: `input_queue_read` and `ak_sink_ring_init`.
 - **The engine's thread** (`ak_lengine_thread`, the module's third function, Linux's own in `linux/src/audio_glue.c`:
   the Mac's runs it in the output device's workgroup). As the game has it, it renders what the output's ring has room

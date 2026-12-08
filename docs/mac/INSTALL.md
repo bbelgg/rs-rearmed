@@ -574,7 +574,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_LATENCY_BUFFER=N` | the game's setting | the game's `LatencyBuffer`, 1-16, which the launcher then writes ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
-| `RS_AUDIO_INPUT_LEAN=1` | off | no spare buffer of guitar input, 2.7 ms less delay; if a session's timing keeps finding the buffer late, the spare comes back for that session |
+| `RS_AUDIO_INPUT_LEAN=1` | off | no spare buffer of guitar input, 2.7 ms less delay; if a session's timing keeps finding the buffer late, the spare comes back until it has gone unneeded for half a minute |
 | `RS_AUDIO_STABLE_UIDS=0`, `RS_AUDIO_INPUTS_FIRST=0` | on | the game's own device scan, which loses an interface when another device, such as a webcam, fails to open |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
 | `RS_AUDIO_FAKE_INPUT=…`, `RS_AUDIO_FAKE_GAIN_DB=N` | none | for tests: an input device that isn't there, "RS Re-ARMed Test Input", whose channels play WAV files, tones or silence ([TESTING.md](TESTING.md#unattended-runs)) |

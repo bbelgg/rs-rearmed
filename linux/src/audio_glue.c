@@ -79,22 +79,26 @@ static int64_t now_ns(void) {
   return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
-// RS_AUDIO_TEST_STALL=MS[,SECONDS]: a render held MS milliseconds before it begins, once each SECONDS (default 5), as
-// a slow render at a song's start is, for a test of what the output does meanwhile
+// RS_AUDIO_TEST_STALL=MS[,SECONDS[,COUNT]]: a render held MS milliseconds before it begins, once each SECONDS
+// (default 5), COUNT times (default: for the whole run), as a slow render at a song's start is, for a test of what
+// the output and the input queue do meanwhile and after
 static void test_stall(void) {
-  static int ms = -1, every = 5;
+  static int ms = -1, every = 5, count = -1;
   static int64_t last;
   if (ms < 0) {
-    const char *v = getenv("RS_AUDIO_TEST_STALL");
+    const char *v = getenv("RS_AUDIO_TEST_STALL"), *c = v ? strchr(v, ',') : NULL;
     ms = v ? atoi(v) : 0;
-    if (v && strchr(v, ',')) every = atoi(strchr(v, ',') + 1);
-    if (ms > 0) rs_audio_log("test: a render held %d ms each %d s (RS_AUDIO_TEST_STALL)", ms, every);
+    if (c) every = atoi(c + 1), c = strchr(c + 1, ',');
+    if (c) count = atoi(c + 1);
+    if (ms > 0) rs_audio_log("test: a render held %d ms each %d s, %d times (RS_AUDIO_TEST_STALL; -1: throughout)", ms,
+                             every, count);
   }
-  if (ms <= 0) return;
+  if (ms <= 0 || count == 0) return;
   int64_t t = now_ns();
   if (!last) last = t;
   if (t - last < (int64_t)every * 1000000000) return;
   last = t;
+  if (count > 0) count--;
   struct timespec d = {ms / 1000, (long)(ms % 1000) * 1000000};
   nanosleep(&d, NULL);
 }

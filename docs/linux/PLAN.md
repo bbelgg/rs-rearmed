@@ -264,6 +264,13 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   listen with a guitar through some trims (`RS_AUDIO_LOG=1` counts them), or put it under `#ifdef __linux__` for
   now; and give Learn & Play's trim (`win-x86/shims/audio/wa_com.c`, which has no fade) the same or record it in
   `docs/windows/PLAN.md`. Linux's sessions show 300 and more trims each, so whether a trim is heard matters there.
+- **To come back to: the lean queue's way back** (not released). In the same shared file, the lean queue
+  (`RS_AUDIO_INPUT_LEAN`, off by default on both) used to keep its spare slot for the rest of a session after eight
+  missed reads; it now gives it up again once the slot has gone unneeded for half a minute (`lean_again`). It reaches
+  Mac players who have Lower guitar latency on, and has been compiled for the Mac (a syntax check against a Mac
+  build's names) but not built or played there. With the crossfade: a Mac build and a session with the switch on and
+  `RS_AUDIO_LOG=1` (`lean again` and `the spare slot is kept` in the log), or `#ifdef __linux__`. Learn & Play has no
+  lean queue.
 - **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
   ([Next work](#next-work)).
 

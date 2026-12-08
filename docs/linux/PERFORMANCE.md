@@ -224,7 +224,10 @@ the game:
   input (2.7 ms at 128 frames), and a read that finds the next slot not there yet waits up to three tenths of an output
   buffer (0.8 ms) for it (`tools/ws7/recomp/overrides/src/audio_in.c`). Without the wait it read the queue empty
   hundreds of times a start. A player's three quarters of an hour of songs on Pro Audio with it: no empty reads in the
-  queue's log, nothing heard.
+  queue's log, nothing heard. Eight waits that end with nothing take the spare slot back; it is given up again once
+  half a minute has passed with it full at every block's read, never needed. Before that, a Steam Deck's session
+  kept it from a start's first seconds to the end, and the queue stood a slot higher for most of it: the sound read
+  3.6 ms old, where it had been 1.5.
 - **Clicks against plucks.** Clicks read about 2 ms more than plucks: a click's edge is sharp, a pluck's is not.
 - **A smaller buffer** (`RS_AUDIO_FRAMES=64`) took nothing more off on Pro Audio. What is left is mostly the game's own
   blocks: its 128-frame input slots, its 256-frame engine block and its output ring.

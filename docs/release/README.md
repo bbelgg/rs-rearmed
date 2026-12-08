@@ -25,7 +25,7 @@ the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the not
 | 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the plans' marks, `next.md` emptied; the notes and a commit message draft |
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
-| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes and the zip; sends nothing |
+| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip and the account it would act as; sends nothing |
 | 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip and its signature, the upload compared by download, then published |
 
 Step 4 edits the tree. Everything else the steps write (logs, `checks.json`, the notes, the commit message draft,
@@ -83,6 +83,11 @@ installers already out keep trusting the old one, for what GitHub serves them as
 `publish.sh` creates the release as a draft and publishes it only when the uploaded zip downloads with the
 SHA-256 `package.sh` wrote and the uploaded signature verifies on it. If it stops after the push, `publish.sh 1.13.0 --yes --resume` goes on from the tag
 that is there. A zip rebuilt later has another checksum: publish the one that was checked.
+
+`publish.sh` acts as the account that owns the repository (`origin`'s owner), never as whichever account `gh` has
+active: on a Mac signed in to several GitHub accounts it takes the owner's token from `gh` when `GH_TOKEN` is not
+set, and it stops unless both `gh` and git's credential for github.com answer as the owner. On GitHub the
+workflow's own token makes the release.
 
 ### On GitHub
 

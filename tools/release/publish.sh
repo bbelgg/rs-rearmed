@@ -5,6 +5,8 @@
 # Ask the maintainer before --yes (AGENTS.md: any push, tag or release). It needs, from the steps before it:
 #   the release commit at HEAD of main ("Release 1.13.0: ..."), a clean tree, VERSION saying 1.13.0
 #   OUT/notes-1.13.0.md (bump.py), OUT/RS.Re-ARMed.Installer.app.zip, its .sig and OUT/package.txt (package.sh)
+#   gh and git acting as the account that owns the repository (origin's owner), whichever account gh has active
+#   (it takes the owner's token from gh when GH_TOKEN is not set)
 # With --yes, in this order, stopping at the first thing that fails:
 #   1. the annotated tag v1.13.0, in UTC
 #   2. push main, then the tag
@@ -57,6 +59,28 @@ if [[ -s $zip && -s $sig ]] && rel_signed "$zip" "$sig"; then
     ok "the zip is signed with the key the installer trusts"
 else
     no "no signature of the zip by the installer's key at $sig (package.sh with RS_UPDATE_KEY)"
+fi
+# The release goes out as the account that owns the repository, never as whichever account gh has active: gh
+# ignores the repository's git credential, and a machine signed in to several accounts may have another one active.
+# On GitHub the workflow's own token makes it (github-actions), which is the repository's too.
+owner=$(g remote get-url origin | sed -nE 's#^(https://github\.com/|git@github\.com:)([^/]+)/.*#\2#p')
+if [[ -z $owner ]]; then
+    no "origin is not a GitHub repository: $(g remote get-url origin)"
+elif [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    ok "on GitHub Actions: the workflow's token makes the release"
+else
+    if [[ -z ${GH_TOKEN:-} ]]; then
+        GH_TOKEN=$(gh auth token -u "$owner" 2>/dev/null) || GH_TOKEN=""
+        export GH_TOKEN
+    fi
+    who=$( [[ -n $GH_TOKEN ]] && gh api user --jq .login 2>/dev/null || true)
+    [[ $who == "$owner" ]] && ok "gh acts as $owner, the repository's owner" \
+        || no "gh would act as ${who:-nobody}, not $owner (gh auth login as $owner, or GH_TOKEN of $owner)"
+    # The push: what git's credential for github.com answers here, the username only (the token is not shown).
+    pusher=$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 g credential fill 2>/dev/null \
+        | sed -n 's/^username=//p' || true)
+    [[ $pusher == "$owner" ]] && ok "git pushes as $owner" \
+        || no "git would push as ${pusher:-nobody}, not $owner (this repository's credential.https://github.com.helper)"
 fi
 have_tag=0
 if g rev-parse -q --verify "refs/tags/$tag" >/dev/null; then

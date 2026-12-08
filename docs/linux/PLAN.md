@@ -1241,3 +1241,13 @@ To decide:
   reach the renderer as on the Mac; the renderer's record of the program in use and `RS_GL_CHECK`'s checks had missed
   them too. Not checked: the gutters' colour, which no draw of the run used, and Mesa's `glthread`. The Mac's OpenGL
   renderer still has no render API; the same rules would go in front of Apple's OpenGL ([its plan](../mac/PLAN.md)).
+- **2026-12-08, the render asked of the engine's thread** (not released). Played on the Steam Deck with the render in
+  the output's callback, the sound broke up for a few seconds at a song's start: a render there took 31 ms, and in the
+  callback it held PipeWire's cycle that long, the input and every stream with it. The callback now asks the engine's
+  thread (`ak_lengine_thread`) for the render and waits three quarters of its period at most, and does not ask while a
+  render is still going: a slow render costs the output the periods it lasts, not PipeWire's cycle. Wwise's ring keeps
+  its one writer. `RS_AUDIO_TEST_STALL=MS[,SECONDS]` holds a render to try it ([TESTING.md](TESTING.md#measured-runs)).
+  On made-up devices with the lean queue: 10.3 ms as before, and with a render held 30 ms every five seconds the output
+  went on without it each time, 13.0 ms against the engine's thread's 15.7 held the same way
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Not yet played on the Deck again. The Mac and Learn & Play render on
+  the engine's thread, as the game does; their plans' entries for the render in the callback say to ask it of the thread.

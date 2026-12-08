@@ -376,11 +376,14 @@ Mac's alone are compiled as they are:
 - **The engine's thread** (`ak_lengine_thread`, the module's third function, Linux's own in `linux/src/audio_glue.c`:
   the Mac's runs it in the output device's workgroup). As the game has it, it renders what the output's ring has room
   for and waits for the output to take some. With `RS_AUDIO_ONE_CALLBACK=1` (off by default, on with the installer's
-  Steady latency for USB audio) the render is made in the output's own callback instead, whatever the backend, just
-  before the game's sink reads the ring (`dw_audio_before_render`, `linux/darwin/dw_audio.c`): a block is made when it
-  is needed, with the input that has come by then, not a period ahead. The thread then only waits for the stop, and lets
-  a render begun end before the engine goes. With `RS_AUDIO_LOG=1` the log has each five seconds' renders and their time
-  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
+  Steady latency for USB audio) the output's own callback asks the thread for the render instead, whatever the backend,
+  just before the game's sink reads the ring (`dw_audio_before_render`, `linux/darwin/dw_audio.c`): a block is made
+  when it is needed, with the input that has come by then, not a period ahead. The callback waits for it three quarters
+  of its period at most, and does not ask while a render is still going, so a slow render (31 ms at a song's start on a
+  Steam Deck) costs the output a period or a few of the game's sound and not the sound server's cycle, with every other
+  stream and the input in it. Asked and answered through two counters and a futex each way; the render stays on the one
+  thread, as Wwise's ring has one writer. With `RS_AUDIO_LOG=1` the log has each five seconds' renders and their time,
+  and how many the output went on without ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
 - **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, compiled as
   it is: the Real Tone Cable first, each channel of an interface (a device that plays and records) an input of its
   own, then the rest, ten at most; `guitar-input.ini` in the home folder or `RS_AUDIO_INPUT_CHANNEL` for one channel;

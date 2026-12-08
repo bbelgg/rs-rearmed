@@ -5,9 +5,15 @@
 // (linux/darwin/dw_audio.c), and the cap the Mac's audio_out.c has on that buffer, half the ring, so that a call
 // never asks the ring for more than it can hold. The module's third function, the sound engine's thread, is
 // Linux's own here (below).
+#include <limits.h>
+#include <linux/futex.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/syscall.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "audio.h"
 
@@ -37,11 +43,14 @@ static void started(uint32_t frames) {
 // real-time scheduling as it starts, as that backend's own threads have it (RS_AUDIO_RT=0: as the original, an
 // ordinary thread); late, and the sound crackles.
 //
-// RS_AUDIO_ONE_CALLBACK=1 (off by default; a trial): the render is made on the output's own thread instead, in its
-// callback, just before the game's sink callback reads the ring (dw_audio_before_render), and this thread only waits
-// for the stop. A block is then rendered when the output needs it, with the input that has come by then, where the
-// thread renders it as soon as there is room, a period or more ahead of its playing. Its cost is the render inside
-// the output's deadline: the log (RS_AUDIO_LOG=1) has each five seconds' renders, their time and the worst.
+// RS_AUDIO_ONE_CALLBACK=1 (off by default, on with Steady latency for USB audio): the output's callback asks this
+// thread for the render just before the game's sink callback reads the ring (dw_audio_before_render), and waits for
+// it, three quarters of its period at most. A block is then rendered when the output needs it, with the input that
+// has come by then, where the thread renders it as soon as there is room, a period or more ahead of its playing. A
+// render that takes longer (31 ms at a song's start on a Steam Deck, where they take a quarter of a millisecond)
+// goes on here while the output plays on without its block, a dropout as the game's own thread has, where a render
+// in the callback itself held up the sound server's whole cycle, the input with it. The log (RS_AUDIO_LOG=1) has each
+// five seconds' renders, their time, the worst, and those the output went on without.
 static int engine_thread(void *(*start)(void *)) { return (uint64_t)(uintptr_t)start == RC_ADDR(ak_lengine_thread); }
 static void engine_thread_begins(void *(*start)(void *)) {
   (void)start;
@@ -51,8 +60,18 @@ static void engine_thread_begins(void *(*start)(void *)) {
 }
 
 static int g_one_callback;          // RS_AUDIO_ONE_CALLBACK, as the thread started
-static _Atomic int g_rendering;     // the output's thread is in a render (the stop waits it out)
-static _Atomic int g_engine_live;   // the engine thread runs: a render may be made
+static _Atomic int g_engine_live;   // the engine thread runs: a render may be asked of it
+static _Atomic uint32_t g_asked;    // renders the output's callback has asked for, and those made: equal when idle
+static _Atomic uint32_t g_made;
+static _Atomic uint32_t g_ask_frames;  // the asking callback's frames, for the log's measure of a render
+static _Atomic unsigned g_missed;   // renders not done within the wait, and callbacks that found one still going
+static _Atomic unsigned g_busy;
+
+static void futex_wait(_Atomic uint32_t *word, uint32_t was, int64_t ns) {
+  struct timespec t = {(time_t)(ns / 1000000000), (long)(ns % 1000000000)};
+  syscall(SYS_futex, (uint32_t *)word, FUTEX_WAIT_PRIVATE, was, &t, NULL, 0);
+}
+static void futex_wake(_Atomic uint32_t *word) { syscall(SYS_futex, (uint32_t *)word, FUTEX_WAKE_PRIVATE, INT_MAX, NULL, NULL, 0); }
 
 static int64_t now_ns(void) {
   struct timespec t;
@@ -60,11 +79,32 @@ static int64_t now_ns(void) {
   return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
+// RS_AUDIO_TEST_STALL=MS[,SECONDS]: a render held MS milliseconds before it begins, once each SECONDS (default 5), as
+// a slow render at a song's start is, for a test of what the output does meanwhile
+static void test_stall(void) {
+  static int ms = -1, every = 5;
+  static int64_t last;
+  if (ms < 0) {
+    const char *v = getenv("RS_AUDIO_TEST_STALL");
+    ms = v ? atoi(v) : 0;
+    if (v && strchr(v, ',')) every = atoi(strchr(v, ',') + 1);
+    if (ms > 0) rs_audio_log("test: a render held %d ms each %d s (RS_AUDIO_TEST_STALL)", ms, every);
+  }
+  if (ms <= 0) return;
+  int64_t t = now_ns();
+  if (!last) last = t;
+  if (t - last < (int64_t)every * 1000000000) return;
+  last = t;
+  struct timespec d = {ms / 1000, (long)(ms % 1000) * 1000000};
+  nanosleep(&d, NULL);
+}
+
 // One render, timed: each five seconds the count, the mean and the worst, against the output's period
 static void render_timed(const char *where, uint32_t frames) {
   static int64_t since, sum, worst;
   static unsigned count, late;
   int64_t t0 = now_ns();
+  test_stall();
   OV_GUEST(ak_render_loop, RC_LD(uint64_t, RC_GA(ak_render_engine)));
   if (!rs_audio_log_on()) return;
   int64_t took = now_ns() - t0, period = (int64_t)frames * 1000000000 / 48000;
@@ -73,17 +113,41 @@ static void render_timed(const char *where, uint32_t frames) {
   if (frames && took > period / 2) late++;
   if (!since) since = t0;
   if (t0 - since >= 5000000000LL) {
-    rs_audio_log("render (%s): %u in 5 s, %.3f ms each, the worst %.3f ms; %u took over half the output's %.2f ms", where,
-                 count, (double)sum / count / 1e6, (double)worst / 1e6, late, (double)period / 1e6);
+    unsigned missed = atomic_exchange(&g_missed, 0), busy = atomic_exchange(&g_busy, 0);
+    if (g_one_callback)
+      rs_audio_log("render (%s): %u in 5 s, %.3f ms each, the worst %.3f ms; %u took over half the output's %.2f ms; "
+                   "the output went on without %u, and %u more while one went on", where, count, (double)sum / count / 1e6,
+                   (double)worst / 1e6, late, (double)period / 1e6, missed, busy);
+    else
+      rs_audio_log("render (%s): %u in 5 s, %.3f ms each, the worst %.3f ms; %u took over half the output's %.2f ms", where,
+                   count, (double)sum / count / 1e6, (double)worst / 1e6, late, (double)period / 1e6);
     since = t0, sum = 0, worst = 0, count = 0, late = 0;
   }
 }
 
+// The output's callback, before the game's sink reads the ring: a render asked of the engine thread, and waited for
+// three quarters of the callback's period at most. One still going from before is not waited for: the sink reads
+// what the ring has, as it does when the game's own thread is late.
 static void before_render(uint32_t frames) {
   if (!atomic_load_explicit(&g_engine_live, memory_order_acquire)) return;
-  atomic_store_explicit(&g_rendering, 1, memory_order_seq_cst);
-  if (atomic_load_explicit(&g_engine_live, memory_order_seq_cst)) render_timed("in the output's callback", frames);
-  atomic_store_explicit(&g_rendering, 0, memory_order_release);
+  uint32_t made = atomic_load_explicit(&g_made, memory_order_acquire);
+  if (atomic_load_explicit(&g_asked, memory_order_relaxed) != made) {
+    atomic_fetch_add_explicit(&g_busy, 1, memory_order_relaxed);
+    return;
+  }
+  uint32_t ask = made + 1;
+  atomic_store_explicit(&g_ask_frames, frames, memory_order_relaxed);
+  atomic_store_explicit(&g_asked, ask, memory_order_release);
+  futex_wake(&g_asked);
+  int64_t deadline = now_ns() + (int64_t)frames * 1000000000 / 48000 * 3 / 4;
+  while ((made = atomic_load_explicit(&g_made, memory_order_acquire)) != ask) {
+    int64_t left = deadline - now_ns();
+    if (left <= 0) {
+      atomic_fetch_add_explicit(&g_missed, 1, memory_order_relaxed);
+      return;
+    }
+    futex_wait(&g_made, made, left);
+  }
 }
 
 void RC_FN(ak_lengine_thread)(rc_ctx *c) {
@@ -93,15 +157,22 @@ void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   RC_ST(uint32_t, RC_GA(ak_lengine_start_time), (uint32_t)time(NULL));
   g_one_callback = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", 0);
   if (g_one_callback) {
-    rs_audio_log("Wwise renders in the output's callback (RS_AUDIO_ONE_CALLBACK)");
+    // each render when the output's callback asks for it; the stop flag looked at every 20 ms besides (the game sets
+    // it and signals the semaphore, which this thread no longer waits on)
+    rs_audio_log("Wwise renders when the output's callback asks (RS_AUDIO_ONE_CALLBACK)");
     atomic_store(&g_engine_live, 1);
-    do dw_semaphore_wait(RC_LD(uint32_t, self));
-    while (!RC_LD(uint8_t, self + RC_OFF(ak_lengine_stop)));
-    atomic_store_explicit(&g_engine_live, 0, memory_order_seq_cst);
-    while (atomic_load_explicit(&g_rendering, memory_order_seq_cst)) {  // a render begun goes on to its end
-      struct timespec t = {0, 100000};
-      nanosleep(&t, NULL);
+    for (;;) {
+      uint32_t asked = atomic_load_explicit(&g_asked, memory_order_acquire);
+      if (asked != atomic_load_explicit(&g_made, memory_order_relaxed)) {
+        render_timed("asked by the output's callback", atomic_load_explicit(&g_ask_frames, memory_order_relaxed));
+        atomic_store_explicit(&g_made, asked, memory_order_release);
+        futex_wake(&g_made);
+        continue;
+      }
+      if (RC_LD(uint8_t, self + RC_OFF(ak_lengine_stop))) break;
+      futex_wait(&g_asked, asked, 20000000);
     }
+    atomic_store_explicit(&g_engine_live, 0, memory_order_release);
   } else {
     do {
       render_timed("on the engine's thread", atomic_load(&rs_audio_out_frames));

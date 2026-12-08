@@ -257,6 +257,15 @@ A render took 0.09 to 0.14 ms on the average and 0.8 ms at the worst, on either 
 period; none took half of it, and nothing ran dry. With the lean queue the callback's runs had 3 empty reads of the
 input queue in about a minute, the thread's none.
 
+A render can take longer than a period: on a Steam Deck one took 31 ms at a song's start, and while the render was in
+the callback it held PipeWire's cycle as long, so the input and every stream with it ran late, and the sound broke up
+for a few seconds while the input queue settled. The callback now asks the engine's thread for the render and waits
+three quarters of its period at most. With a render held 30 ms every five seconds (`RS_AUDIO_TEST_STALL=30`,
+[TESTING.md](TESTING.md#measured-runs); made-up devices, the lean queue, 2026-12-08): the output went on without the
+held render and the 11 or 12 periods it lasted, each time, and through the game it measured 13.0 ms (10.5 to 13.0)
+where the engine's thread held the same way measured 15.7 (13.1 to 15.7). Without the test's holds, 10.3 ms, as when
+the render was in the callback.
+
 Through the interface on Pro Audio (`latency_test.py --interface`, `RS_AUDIO_INPUT_LEAN=1`, the same day), it took
 nothing off: 22.7 ms in nearly every start of either (eighteen starts; a start now and then 20.1 or 25.4, of
 either, as PipeWire places the game's streams in its cycle). With the made-up devices PipeWire's own path is another,

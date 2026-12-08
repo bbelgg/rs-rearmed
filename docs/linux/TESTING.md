@@ -321,6 +321,10 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
   click, the time from its edge reaching the game's input procedure to its first loud sample in the output's callback
   (`[audio] edge: …`), and once a second where the output's callback falls against the input's and PipeWire's delay to
   the device (`[audio] cycle: …`). With the clicks of the test alone: a guitar would set it off at every note.
+- **A slow render** (`RS_AUDIO_TEST_STALL=MS[,SECONDS]` in the environment the test passes on): one render of the
+  sound engine's held MS milliseconds every SECONDS (default 5), as a song's start can take one, to see what the output
+  does then. With `RS_AUDIO_LOG=1` the log's renders say how many the output went on without (`RS_AUDIO_ONE_CALLBACK=1`).
+  For a test only: the sound drops out each time.
 
 **`tools/latency/loop_test.py`**: the whole delay from the string to the game's sound, the same way on a Mac and on
 Linux. A cable goes from an output of the interface that carries the game's sound to a spare input; start the game, go

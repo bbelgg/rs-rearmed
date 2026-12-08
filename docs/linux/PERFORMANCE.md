@@ -3,10 +3,11 @@
 Measurements of the Linux build (not released), where the Mac game's own x86-64 code runs untranslated. Most were made
 on the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa 26.3.1, PipeWire
 1.6.11), the sound through a 12-channel USB mixer (a TC-Helicon Blender) with a cable from one of its outputs back to
-one of its inputs; the rest on a Steam Deck (SteamOS 3.9, PipeWire 1.6.8). An Arch desktop with a PulseAudio daemon has
-run the game, with nothing measured there. The measured figures are the plan's ([PLAN.md](PLAN.md): its Log, and the
-steps X0 to X5), each with the conditions it gives there; figures from outside the project are marked as such. The
-other editions': [Mac performance](../mac/PERFORMANCE.md), [Windows performance](../windows/PERFORMANCE.md).
+one of its inputs; the rest on a Steam Deck (SteamOS 3.9, PipeWire 1.6.8) and, in exclusive mode through the same mixer,
+an Arch desktop with a PulseAudio daemon (an Intel Core i7-6850K). The measured figures are the plan's
+([PLAN.md](PLAN.md): its Log, and the steps X0 to X5), each with the conditions it gives there; figures from outside the
+project are marked as such. The other editions': [Mac performance](../mac/PERFORMANCE.md), [Windows
+performance](../windows/PERFORMANCE.md).
 
 ## Summary
 
@@ -33,6 +34,8 @@ PipeWire, PipeWire's PulseAudio service and exclusive mode, on two machines) and
   24.5 ms at 64 frames and 27.9 ms at 128; 21.1 ms with the installer's Steady latency for USB audio, the render in the
   output's callback and a minimum quantum of 128, and 25.5 ms with SteamOS's minimum left as it is
   ([Audio latency](#audio-latency)).
+- **The Arch desktop**: 24.0 ms in exclusive mode at 128 frames, with the render in the output's callback
+  ([Exclusive mode](#audio-latency)).
 - **The start**: the title is up in 5 s with the built-in fixes' skip of the intro screens, in 17 s without
   ([Start-up and first play](#start-up-and-first-play)).
 - **Patches**: every hook point is a jump to a stub on each call, and five mid points of Seven-String Guitar a
@@ -353,7 +356,8 @@ USB audio** (`RS_AUDIO_USB_STEADY`, [INSTALL.md](INSTALL.md#audio-latency)), for
 
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
-empty reads. On a PulseAudio daemon (the Arch desktop) the game has run; its delay has not been measured.
+empty reads. On a PulseAudio daemon (the Arch desktop) the player plays in exclusive mode, measured there under
+Exclusive mode below; through PulseAudio itself the delay has not been measured.
 
 **A Steam Deck** (2026-11-30 and 2026-12-01): SteamOS 3.9 with PipeWire 1.6.8, a minimum quantum of 256 frames, a
 loopback in front of every input, and no Pro Audio profile for the mixer. The same 12-channel mixer and a loop cable,
@@ -412,6 +416,7 @@ game's cards through ALSA for it alone, measured through the mixer and its cable
 |---|---|
 | 64 frames (`RS_AUDIO_FRAMES=64`) | 22.0 to 25.3 ms over four starts |
 | 128 frames | 28.0 to 29.7 ms |
+| 128 frames, the render in the output's callback (`RS_AUDIO_ONE_CALLBACK=1`), the Arch desktop (2026-12-08) | 24.0 ms (23.8 to 24.0 over twelve clicks; one start) |
 
 At 64 frames that is as through PipeWire on the Pro Audio profile; at 128 the card holds two whole periods where
 PipeWire keeps about one. So on Linux exclusive mode is the Windows game's feature, not a quicker path than Pro Audio. It

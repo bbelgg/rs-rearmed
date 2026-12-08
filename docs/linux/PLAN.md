@@ -1323,7 +1323,14 @@ To decide:
   With NVIDIA's driver loaded (`/proc/driver/nvidia/version`) the launcher now starts MangoHud with
   `MANGOHUD_CONFIG=read_cfg,gpu_stats=0` (the player's own MangoHud.conf, without the GPU's readings; MangoHud's
   `read_cfg` reads the file first and the variable's options over it), unless `MANGOHUD_CONFIG` is set, which the log
-  then says (`rs_install.py`, `hud_settings`). Not yet run there with the launcher's setting. The Mac edition and
-  Learn & Play show Metal's overlay; nothing to carry over.
+  then says (`rs_install.py`, `hud_settings`). Then played there with the launcher's setting and the
+  overlay on, without the hitch. The Mac edition and Learn & Play show Metal's overlay; nothing to carry over.
+- **2026-12-08, the Arch desktop's delay** (not released). Measured for the first time, as the player plays there: the
+  Blender in exclusive mode at 128 frames, the card list from ALSA (`RS_AUDIO_BACKEND=alsa`, the PulseAudio daemon's
+  own path not being used), Lower guitar latency and the render in the output's callback on. 24.0 ms from the
+  interface's input to its output (23.8 to 24.0 over twelve clicks), against 28.0 to 29.7 ms on the Bazzite PC in
+  exclusive mode at 128 before the render moved into the callback. Run from the installed AppImage, unpacked, on a
+  home of copies and links (the game's archives linked), with `latency_test.py --interface Blender --exclusive`, which
+  now names the game's input by the interface's part of the name, so that ALSA's list has it.
   The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
   PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.

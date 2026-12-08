@@ -579,7 +579,8 @@ build: [Known issues](#known-issues).
 
 - As in the [Mac edition](../mac/INSTALL.md#known-issues): no online features, progress made in RS Re-ARMed is not
   copied back to your Steam saves, only the one Steam macOS build of the game is supported, the game lists 10 inputs
-  at most, and a calibration stopped partway still counts as run.
+  at most, a calibration stopped partway still counts as run, and two custom songs that share an arrangement ID or a
+  song key can't both be listed.
 - The Linux edition is not released yet, and has been checked on three machines ([PLAN.md](PLAN.md#status)).
 - For about a second before the main menu's room appears, the screen can be blank. Mesa's multithreaded OpenGL
   (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also seen without it.

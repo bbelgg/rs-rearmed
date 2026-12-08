@@ -428,6 +428,8 @@ only with the network guard in the process, which logs to `logs/netguard.log`. H
 
 - As in the [Mac edition](../mac/INSTALL.md#known-issues): no online features, progress is not copied back to
   your Steam saves, the game lists 10 inputs at most, and a calibration stopped partway still counts as run.
+- As in the [Mac edition](../mac/INSTALL.md#known-issues), two custom songs that share an arrangement ID or a song key
+  can't both be listed (seen with the Mac game; not checked in Learn & Play).
 - Only the one pinned build of the Windows game is supported.
 - It has had far less testing than the Mac edition. Not tested yet: the Workshop beyond the tone designer, the
   DLC preview ([PLAN.md](PLAN.md#status)).

@@ -22,6 +22,10 @@ into the notes as it stands. -->
 - The game lists 10 inputs at most. Two interfaces can fill that, and then the built-in microphone isn't listed. A
   `Channel` in `guitar-input.ini` makes an interface one entry, which leaves room.
 - Stopped partway, calibration still counts as run, so the level saved before it comes back until you run it to the end.
+- Two custom songs that give an arrangement the same ID share it: the archive later in the `dlc` folder's listing keeps
+  it, and a song left with no arrangement of its own is not listed. Two that give the same song key are listed as one.
+  Seen in the Mac edition; not checked in Learn & Play. A tool for custom songs that gives one of them new IDs (or a
+  new key) should end it.
 - **Not played yet:** the frame rate fixes, which make calibration and the tuner run above 60 Hz as they do at 60 Hz,
   have not been played with a guitar on a display faster than 60 Hz, in either edition, and their hooks have no test
   of their own (the arithmetic has). Above 100 frames a second calibration's average covers less than the second it

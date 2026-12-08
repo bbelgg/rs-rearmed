@@ -282,6 +282,18 @@ of 22.7 (only with the render in the callback: 8 of 28 starts, none of 13 on the
 waking: with the Blender held open by other streams the starts still varied (one of six at 20.1 in the callback, one of
 six at 25.4 on the thread).
 
+**Inside the engine, and outside it** (the Blender, lean queue, render in the callback, 2026-12-08; a capture outside
+the tree of every frame the engine read and every frame the output played, with the render each belonged to): from the
+engine's read of a click to that click in its output, 366 frames (7.6 ms), one block of 256 and 110 more, the same in
+every click of every start: the starts of 20.1 ms and of 22.7, with `RS_AUDIO_RING_SPLIT=0`, and with the test's
+tone's rack and loop pedal taken out (367 to 368; the Tone Designer keeps an amp and a cabinet, so whether the 110 are
+theirs is not known). With the engine passed by (the output's callback playing the newest input, the game's own
+streams), PipeWire and the interface took 10.1 ms in 7 starts of 20 and 12.8 in 13, with the Blender held open too (1
+of 6 at 10.1), and PipeWire's graph alike in both (the interface's input driving, its output and the game's two
+streams following). So the period a start gains or loses is PipeWire's and the interface's, decided as the streams
+join, and not the engine's: 20.1 is 10.1 and 10.0, 22.7 is 12.8 and 9.9. The game can't see which it got (PipeWire's
+delays read the same) and can't move it.
+
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
 empty reads. On a PulseAudio daemon (the Arch desktop) the game has run; its delay has not been measured.

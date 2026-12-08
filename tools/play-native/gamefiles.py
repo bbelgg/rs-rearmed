@@ -194,11 +194,34 @@ def clonefile(src, dst):
     if not _libc:
         return False
     if _libc.clonefile(os.fsencode(src), os.fsencode(dst), CLONE_NOOWNERCOPY) == 0:
+        unlock(dst)
         return True
     e = ctypes.get_errno()
     if e in (errno.EXDEV, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS, errno.EINVAL):
         return False
     raise OSError(e, os.strerror(e), dst)
+
+
+# The Finder's Locked (chflags uchg) and append-only: a clone keeps its source's flags, and a locked file can't be
+# given its times, replaced or removed ("Operation not permitted"), so a game file locked in Steam's folder stopped
+# the copy, and every run after it at the part file it left.
+LOCKS = stat.UF_IMMUTABLE | stat.UF_APPEND
+
+
+def unlock(path):
+    """PATH without the lock flags, if it has any (a file of the copy's: the game's own file stays as it is)."""
+    try:
+        flags = os.lstat(path).st_flags
+    except (OSError, AttributeError):
+        return
+    if flags & LOCKS:
+        os.chflags(path, flags & ~LOCKS, follow_symlinks=False)
+
+
+def remove(path):
+    """os.unlink, also of a part file an earlier run left locked."""
+    unlock(path)
+    os.unlink(path)
 
 
 def copy_data(src, dst, on_bytes, chunk=8 << 20):
@@ -936,7 +959,7 @@ def _move(old, new, clone, device, free, progress):
             if cloned:
                 break
             if os.path.lexists(dst):
-                os.unlink(dst)
+                remove(dst)
         if not cloned:
             copy_data(p, dst, on_bytes)
             shutil.copymode(p, dst)
@@ -1174,7 +1197,7 @@ class Copier:
             subdirs[:] = [s for s in subdirs if not os.path.islink(os.path.join(d, s))]
             for f in files:
                 if f.endswith(TMP_SUFFIX):
-                    os.unlink(os.path.join(d, f))
+                    remove(os.path.join(d, f))
 
     def _clone_works(self, src_st, src):
         """Whether files of src's volume clone into DEST (tried once per volume, with a real file)."""
@@ -1185,13 +1208,13 @@ class Copier:
                 probe = os.path.join(self.dest, META, "probe" + TMP_SUFFIX)
                 try:
                     if os.path.lexists(probe):
-                        os.unlink(probe)
+                        remove(probe)
                     ok = self.clone(os.path.realpath(src), probe)
                 except OSError:
                     ok = False
                 finally:
                     if os.path.lexists(probe):
-                        os.unlink(probe)
+                        remove(probe)
             self._clone_ok[key] = ok
         return self._clone_ok[key]
 
@@ -1412,7 +1435,7 @@ class Copier:
             self._guard(dst)
             tmp = dst + TMP_SUFFIX
             if os.path.lexists(tmp):
-                os.unlink(tmp)
+                remove(tmp)
             real = os.path.realpath(src)
             cloned = False
             if self._clone_works(st, src):
@@ -1421,7 +1444,7 @@ class Copier:
                 except OSError:
                     cloned = False
                 if not cloned and os.path.lexists(tmp):
-                    os.unlink(tmp)
+                    remove(tmp)
             if cloned:
                 done[0] += st.st_size
                 self.stats["cloned"] += 1

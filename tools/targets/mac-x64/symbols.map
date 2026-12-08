@@ -1265,6 +1265,12 @@ tuning_store_song_select3    0x10085a9a5 code -  # another copy, from Score Atta
 tuning_store_guitarcade3     0x10054c649 code -  # GUESS: 0x10054c590 from the Guitarcade tuner 0x100546e30 (LP: = guitarcade)
 # wave2 P2 extended bass
 tuner_bass_open_midi           0x1013ed0c0 data int32_t[6]  # the same table (ApplyTuning 0x100528f70's r9 at 0x100528fd0, GetTolerance 0x100529159); the guitar's follows at 0x1013ed0e0
+tone_apply_def                                                   0x1002c1150  sysv  bool(void *manager, int player, int kind, void **definition)  # the definition's place last (Learn & Play's esi); the stock call 0x100432321 (through the thunk 0x1002c1140) passes kind 3; reads Key, Name, NameSeparator, ToneDescriptors
+tone_register_def                                                0x1002c73d0  sysv  void(void *manager, void **definition, int player, int slot)  # the store [manager+0x270], then 0x1007f6580: player < 2, slot < 5, the record [[store]+0x10] + 24 * (8 + 5 * player + slot); the caller keeps its reference (Learn & Play's callee takes one)
+tone_resources_free                                              unsupported  the Mac frees one record at a time (tone_record_free)
+tone_record_free                                                 0x1007f2d70  sysv  void(void *record)  # a record's destructor: releases its resources, frees its buffer (the store's clear 0x1007f63c5..)
+tone_manager                                                     0x1018ee510  data  void *  # the getter 0x1002be480 (thunk 0x1002bcdb0), which the stock apply's caller and the registration call
+tone_context                                                     0x1018e2410  data  void *  # the getter 0x100099a20; the registration reads its +0x28 for the player's custom tones (0x100431294)
 # --- Seven-String Guitar: end
 # --- Learn & Play's built-in fixes (names/refs.list, win-x86/shims/win32_overrides.c): what that game has as a function
 # or global of its own

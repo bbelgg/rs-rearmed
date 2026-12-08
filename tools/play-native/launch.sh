@@ -51,9 +51,10 @@ if [[ -L $stage && ! -e $stage ]]; then
     fi
     fail "The game files on the other drive are gone ($target is not there). Run the RS Re-ARMed Installer again for a new copy."
 fi
-# macOS's privacy answer for a folder or a drive: "not permitted", not a missing file.
+# macOS's privacy answer for a folder or a drive: "not permitted", not a missing file. Files & Folders lists only
+# the apps macOS has asked; one it never asked is added under Full Disk Access (the installer says the same).
 ls "$stage/.rearmed" 2>&1 | grep -q "not permitted" &&
-    fail "macOS is not letting RS Re-ARMed read the game files. In System Settings, open Privacy & Security, then Files & Folders, turn on Removable Volumes (or the folder) for RS Re-ARMed, and start it again."
+    fail "macOS is not letting RS Re-ARMed read the game files. In System Settings, open Privacy & Security, then Files & Folders, turn on Removable Volumes (or the folder) for RS Re-ARMed, and start it again. If RS Re-ARMed is not in that list, add it under Full Disk Access with the + button instead (it is in Applications in your home folder)."
 [[ -x "$stage/Rocksmith2014.app/Contents/MacOS/Rocksmith2014" ]] ||
     fail "The native build is not installed. Run tools/play-native/install.sh in the RS Re-ARMed repository."
 [[ -f "$HOME_DIR/libnetguard.dylib" ]] || fail "libnetguard.dylib is missing; refusing to start without it."

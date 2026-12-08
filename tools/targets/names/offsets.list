@@ -253,6 +253,7 @@ seven_nextgrid_time
 seven_nextgrid_size
 detection_lowest_open
 detection_tuning
+detection_open6
 detector_matcher
 matcher_detection
 matcher_tuning
@@ -431,6 +432,25 @@ detection_floor
 # wave2 P2 extended bass
 sng_note_string
 # --- Seven-String Guitar: end
+# --- Extended tones (a mod's: rearmed-mods' Seven-String, after rs-extended-range 1.0.0-beta.7's tones26):
+# an arrangement's Tone_E..Tone_Z played, on both games
+json_node_string_slot     # JSON value vtable: its string object, or null (its text a game string json_string_text points to)
+json_node_unwrap_slot     # JSON value vtable: an array item's wrapped value, or null
+json_string_text          # JSON string object: a pointer to its text, a game string
+json_wrapped_ref          # an unwrapped array item: a reference, or null (the node at its json_ref_node)
+json_ref_node             # the reference: its node
+json_wrapped_node         # an unwrapped array item without a reference: its node
+tone_session_player       # a player's tone session: the player, 32 bits
+tone_session_arrangement  # the arrangement's identity, 16 bytes
+tone_session_song         # its SNG_Song
+tone_session_keys         # Tone_Base, Tone_A..D's keys: five game strings (efd_str_inline + a pointer apart)
+tone_session_defs         # their definitions: five pointers
+tone_session_time         # the song's time, a float
+tone_manager_store        # the tone system: its resource store, a pointer
+tone_store_records        # the store: its records, a pointer (three pointers each: begin, end, capacity)
+tone_context_profiles     # the tone context: its profile list
+tone_profiles_root        # the profile list: the JSON root a player's CustomTone is under
+# --- Extended tones: end
 # --- Frame rate (built in: overrides/mods/framerate.c)
 service_holder_frame_dt           # ServiceManager holder: float, this frame's time in seconds
 # --- Adv Display Settings' own options (built in: overrides/mods/menu_options.c)

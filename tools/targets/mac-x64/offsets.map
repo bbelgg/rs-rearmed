@@ -239,6 +239,7 @@ seven_nextgrid_time          0x17c0  # next-note grid: time[8][26] (rows 0x68) b
 seven_nextgrid_size          0x1b00  # next-note grid: bytes (the game's 0x17c0); at rbp-0x1b30 of the neck targets' Update 0x10043baf0 (frame 0x1b18)
 detection_lowest_open        0x130c  # [0x11f8] detection: s32 lowest open MIDI note (Play_Detector_SetTuning 0x100227c1e/0x100227c5a, Reset 0x10021bdc2)
 detection_tuning             0x14c0  # [0x1340] detection: int16[6] (SetTuning 0x100227b9a..; PUBAN passes det + 0x14c0 to 0x10017aa60 at 0x10010fa2d)
+detection_open6              0x14cc  # [0x134c] detection: int16[6], the open MIDI notes (SetTuning 0x100227c24..0x100227c99)
 detector_matcher             0x10  # [0x8] Play_DetectInput: its matcher (Init 0x10023484b; 0x100231a36)
 matcher_detection            0x8  # [0x4] matcher: the detection (ctor 0x10022a436 from Init's rdx = [input+8]; SetTuning 0x100230c4c)
 matcher_tuning               0x4c  # [0x44] matcher: int16[6] (ctor zeroes +0x4c qword and +0x54 dword; SetTuning 0x100230b6f..0x100230c36; PUBCL 0x10010f770..)
@@ -416,6 +417,22 @@ fxpiece_entity              0x18    # a glow piece: its entity (0x100654d53, 0x1
 detection_floor             0x1308  # [0x11f4] detection: s32 raw candidate floor MIDI, 0x18 from Play_Detector_Reset (0x10021bda7); read at 0x100221fe5, 0x10022244b, 0x10022519f
 # wave2 P2 extended bass
 sng_note_string                0x10    # SNG note: u8, the string (Rnd_Note_UpdateInProgress 0x10043a687's [note + 0x10])
+json_node_string_slot     0x19    # JSON value vtable +0xc8: its string object (json_get_string 0x100105ee0 at 0x100105f1c)
+json_node_unwrap_slot     0xc     # +0x60: an array item's wrapped value (the item getter 0x1000ee960 at 0x1000ee98a)
+json_string_text          0x10    # the string object: a pointer to its game string (0x100105800: +0x10, then 0x1000f5a00's text)
+json_wrapped_ref          0x18    # (0x1000f21b0: [[wrapped+0x18]+0x10], else [wrapped+0x20])
+json_ref_node             0x10
+json_wrapped_node         0x20
+tone_session_player       0xc     # (the registration 0x100431298: [r12+0xc])
+tone_session_arrangement  0x80    # 16 bytes, right before the song (0x100432550 copies them as the arrangement's key, 0x1004325bd)
+tone_session_song         0x90    # (0x10042fd09: [rsi+0x90], the lookup's rdi)
+tone_session_keys         0x220   # five game strings, 0x20 each: Base, A..D (0x1004344d3; the record at +0xa8 has them at +0x178)
+tone_session_defs         0x2e0   # five pointers: Base, A..D (0x1004345a5; the record's +0x238)
+tone_session_time         0x4dc   # (0x1005848ca, the lookup's xmm0)
+tone_manager_store        0x270   # (0x1002c73e0)
+tone_store_records        0x10    # (0x1007f6597)
+tone_context_profiles     0x28    # (0x100431294)
+tone_profiles_root        0x40    # (0x1002b494a: CustomTone/<player> under it)
 # --- Seven-String Guitar: end
 # --- Frame rate (built in: overrides/mods/framerate.c)
 service_holder_frame_dt      0x16c  # the frame tick 0x1000e0330 stores min((ms now - ms before) / 1000, 1/15) here (movss at 0x1000e0520); its getter is 0x1000dd0c0

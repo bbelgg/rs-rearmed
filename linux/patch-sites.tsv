@@ -26,6 +26,8 @@ song_list_name	0x1005dd8d0	6	yes
 ak_src_submit	0x100b0e6a0	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	
+seven_cbget	0x1006eac80	6	yes	
+seven_cbgetv	0x1006eace0	7	yes	
 seven_f1	0x10019c9ce	7	yes	
 seven_f1_bar	0x10019ca5b	5	yes	
 seven_f1_setscale	0x10019ca60	7	yes	
@@ -94,6 +96,15 @@ seven_cs1_ctor	0x10010d0fd	7	yes
 seven_cs1_build	0x10010d49f	7	yes	
 seven_tj	0x10020e544	6	yes	
 seven_tj_ret	0x10020f424	6	yes	
+seven_tsum	0x10020f474	6	yes	
+seven_tsum_ret	0x10020f6b5	10	yes	
+seven_tflt	0x1000397b2	5	yes	
+seven_tone_load	0x1002033d6	7	yes	
+seven_tone_auto	0x10058490f	10	yes	
+seven_tone_seek	0x100432221	5	yes	
+seven_tone_refresh	0x100432150	6	yes	
+seven_tone_refresh_ret	0x10043252d	5	yes	
+seven_tone_register	0x100431151	8	yes	
 seven_tut	0x10020d8ac	7	yes	
 seven_tu_ret	0x10020e454	8	no	something in the function goes inside
 seven_tn_ret	0x10053ce7a	10	yes	
@@ -150,6 +161,8 @@ seven_native_psarc	0x1001617d6	5	yes
 seven_native_json	0x1001052c0	6	yes	
 seven_native_sng	0x1001eb928	7	yes	
 seven_pubfa	0x100197f86	9	yes	
+seven_pubgf_span	0x10019804b	7	yes	
+seven_pubbc_clip	0x1001978b7	7	yes	
 seven_pubbc_setscale	0x10019790b	8	yes	
 seven_tf2	0x10052a1e0	11	yes	
 plain_pp_sngd	0x1001eb84a	5	yes	

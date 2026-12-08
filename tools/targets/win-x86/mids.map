@@ -38,6 +38,11 @@ seven_cmix     0x01099714 (int kind@edx, int entry@eax, void *manager@ecx, uint3
 seven_cminit   0x01098f8d (void *manager@esi)  # CMINIT
 seven_cmbuild  0x0109a0dc (void *manager@esi)  # CMBUILD
 seven_cmfall   0x012d8e2a (int string@edx, uint32_t rgb@eax) -> skip=0x012d8e2e  # CMFALL
+seven_cbuv     0x013293d0 (int player@eax, uint8_t string@ecx)  # CBUV Rnd_Gem_GetColorUV entry (Steam 0x7A8590; notes, sustains, neck targets, chord notes): the Vs of kinds 15 / 17
+seven_cbrgb    0x013292d0 (int player@ecx, uint8_t string@[esp+0x8])  # CBRGB Rnd_Gem_GetColorRGB entry (Steam 0x7A8490): the colour pointers of kinds 15 / 16 / 17
+seven_cbstr    0x011194f0 (int player@eax, uint8_t string@ecx)  # CBSTR Rnd_GuitarString_GetStateColor entry (Steam 0x598120; the string lines): the colour pointers of kinds 1 / 2
+seven_cbget    none Learn & Play reads those kinds in three getters of their own: seven_cbuv, seven_cbrgb, seven_cbstr
+seven_cbgetv   none Learn & Play reads those kinds in three getters of their own: seven_cbuv, seven_cbrgb, seven_cbstr
 
 # grid
 seven_f1          0x01111284  (void *grid@edi)  # F1 Rnd_FretBars_ApplyTransforms, after the bars' world ends are written: the shift and scale of this run
@@ -141,6 +146,18 @@ seven_tp13   0x012d8398  (void *template@eax, void *templates@edx, uint32_t id@[
 # names
 seven_tj             0x010ee100  (void *raw@ecx, void *display@edx, void *tuning@[esp+0x4], int cents@[esp+0x8], uint32_t sp@esp)  # TJ the manifest resolver's entry: the 7-string key and the six offsets, before the Tuning is released
 seven_tj_ret         0x010ee85f  (uint32_t sp@esp)  # TJ its return: the raw token and the display text of a 7-string tuning
+seven_tsum           0x010ee860  (void *tuning@[esp+0x4], int *sum@[esp+0x8], void *key@[esp+0xc], uint32_t sp@esp)  # TSUM the song-row tuning sum and key writer 0x10ee860 (rs7string 1.0.0-beta.7, Sept 0x56D0B0): the Tuning, before the function releases it
+seven_tsum_ret       0x010eea78  (uint32_t sp@esp)  # TSUM its return once the sum (row +0x180) and key (+0x168) are written (the early outs write nothing and leave at 0x10eea92)
+seven_tflt           0x0106e26c  (uint8_t differ@eax, void *tuning@[ebp-0x4])  # TFLT the tuning filter 0x106e1b0, after its call of the string0..5 compare 0x1138000 (AL 0: the song matches the filter entry; Sept 0x4ED667)
+seven_tone_load          0x010e8f7c  (void *tones@eax, void *arrangement@[ebp+0xc], uint32_t id0@[ebp-0x3a0], uint32_t id1@[ebp-0x39c], uint32_t id2@[ebp-0x398], uint32_t id3@[ebp-0x394])  # ToneLoad (rs-extended-range 1.0.0-beta.7, Sept 0x56774C) the manifest reader, after the call that gives an arrangement's Attributes.Tones (eax, then stored at [ebp-0x3a4]); [ebp+0xc] the arrangement, [ebp-0x3a0] its 16-byte identity
+seven_tone_auto          0x00fe4f54  (void *session@esi, uint32_t found@eax, uint32_t id@[esp+0x1c])  # ToneAuto (Sept 0x464ADD) after the call of the tone timeline lookup 0x10db160 (eax = the song; stdcall time and &id, `ret 8`): al 1 when an event was found, the id at [esp+0x1c] (the `lea edx, [esp+0x1c]` before the pushes); esi the session
+seven_tone_setup         0x0135fba4  (void *session@ebx, uint32_t found@eax, uint32_t id@[esp+0x18])  # ToneSetup (Sept 0x7DF1CF) the same lookup's call in the tone setup 0x135f9c0 (ebx the session)
+seven_tone_seek          0x0135fe5a  (void *session@ebx, uint32_t found@eax, uint32_t id@[esp+0x18])  # ToneSeek (Sept 0x7DF485) the same in the tone refresh 0x135fdd0
+seven_tone_resume        0x00fee70c  (void *session@ebx, uint32_t found@eax, uint32_t id@[esp+0x18])  # ToneResume (Sept 0x7ECAB7 by its pattern; here 0xfee707's call)
+seven_tone_override      0x00ff57c3  (void *session@ebx, uint32_t found@eax, uint32_t id@[esp+0x18])  # ToneOverride (Sept 0x474BCE by its pattern; here 0xff57be's call)
+seven_tone_refresh       0x0135fdd0  (void *session@[esp+0x4], uint8_t force@[esp+0x8])  # the tone refresh's entry (stdcall session, force; force skips the lookup and applies Tone_Base)
+seven_tone_refresh_ret   0x01360067  (void *session@[esp+0x4])  # ToneRefresh (Sept 0x7DF400) the tone refresh 0x135fdd0 (stdcall session, force), its one `ret 8`; it never writes its arguments (the flag: seven_tone_refresh, as on the Mac)
+seven_tone_register      0x0135dbbb  (void *session@edi)  # ToneRegister (Sept 0x7E9AF0): after the one call (0x135dbb6) of the session's tone registration 0x136a4e0 (stdcall session, `ret 4`; it reuses its argument's slot, so the caller's edi, the session it pushed)
 seven_tut            0x010edbb8  (void *tuning@edi, void *attributes@[ebp-0x88], void *out@[ebp-0x94], uint32_t frame@ebp)  # TUT the arrangement's Tuning and Attributes (CentOffset) and the output, for its return
 seven_tu_ret         0x010ee036  (void *out@eax, uint32_t sp@esp)  # TU its return: the display text of a 7-string tuning
 seven_tn_ret         0x01138ffe  (void *out@eax, const int *offsets@[esp+0x8])  # TN its return with a matched name: the 7-string name
@@ -198,10 +215,12 @@ seven_frg2_setscale   none  Learn & Play injects the scale call itself (seven_fr
 seven_frg2b_setscale  none  Learn & Play injects the scale call itself (seven_frg2b_scale)
 seven_frg3_setscale   none  Learn & Play injects the scale call itself (seven_frg3_scale)
 # barre markers over all strings (rs7string PUBFA, PUBGF, PUBBC; the finger marker update 0x110dd80 / its marker 0x110e4b0 / span 0x110e680 are the Steam exe's 0x58c690 / 0x58cdc0 / 0x58cf90)
-seven_pubfa          0x0110e4b0  (uint32_t string@eax, void *template@ecx)  # PUBFA the neck's finger marker 0x110e4b0 (only caller 0x110e44f in the marker loop 0x110e370), its entry before `push ebp`: eax = the string the loop found (al), ecx = the template (a T8); the finger's anchor becomes its lowest string
+seven_pubfa          0x0110e4b0  (uint32_t string@eax, void *template@ecx, void *owner@[esp+0x4])  # PUBFA the neck's finger marker 0x110e4b0 (only caller 0x110e44f in the marker loop 0x110e370), its entry before `push ebp`: eax = the string the loop found (al), ecx = the template (a T8); the finger's anchor becomes its lowest string
 seven_pubgf          0x0110e6ab  (void *template@[ebp+0x8], uint32_t finger@edi, uint32_t lo@edx, uint32_t hi@ecx)  # PUBGF the finger span 0x110e680 (only caller 0x110e4d3; stdcall (template, span out), edi = the finger), after its scan of fingers[0..5]: dl = the lowest string, cl = the highest, before `movzx edx, dl`; the span is hi - lo + 1
 seven_pubbc_scale    0x0110df49  (void *owner@[ebp+0x8], int32_t span@[ebx+0x1c], void *entity1@[ebx+0x4], void *entity2@[ebx+0x8], uint32_t scale_bits@ecx)  # PUBBC the finger marker update 0x110dd80 (ebx = the marker, [ebp+8] its owner), the span changed: after the clip is seeked, at the state store `mov [ebx+0x14], 1`; the edit there calls Entity_SetScale(entity, scale_bits) on both capsules unless scale_bits is 0
 seven_pubbc_setscale none  Learn & Play injects the scale call itself (seven_pubbc_scale)
+seven_pubgf_span     none  Learn & Play's span function has its own point after its scan (seven_pubgf: lo / hi)
+seven_pubbc_clip     0x0110decc  (void *owner@[ebp+0x8], int32_t span@[ebx+0x1c], float duration@[esp+0x14])  # PUBBC (rs7string's site, Steam 0x58C7DC) the finger marker update 0x110dd80, the span changed: the barre clip's length found ([esp+0x14], 0 without a clip), before its seek clamp((span - 1) / 5, 0, 1) * length (0x110df0c)
 # tuner camera pan (rs7string beta.4)
 seven_tf2           0x01133e85  (void *session@edi, uint8_t lefty@[ebp-0x44], float y@[ebp-0x24])  # TF2 (Steam 0x5B297F) the tuner camera pose 0x1133ba0 (TF1's), the start of the overview offset table's path (table 0x1e70c68; the other, 0x1e70de8, is the [edx+0x58] path): the camera's world y along the neck, before that table's offset is added
 

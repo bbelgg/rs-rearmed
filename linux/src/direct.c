@@ -1,4 +1,4 @@
-// The recompiler runtime's functions where nothing is translated (linux/X86-64.md).
+// The recompiler runtime's functions where nothing is translated (docs/linux/DESIGN.md).
 //
 // The app's native code that touches the game (the seam, the override modules, later the fixes) is written against
 // the runtime's headers: tools/ws7/recomp/runtime's rc.h, rc_abi.h, rc_rt.h, and overrides/rc_ov.h. Those compile

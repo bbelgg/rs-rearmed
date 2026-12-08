@@ -1,4 +1,4 @@
-# The x86-64 Linux build: the Mac game's own code, loaded and run as it is (X86-64.md, PLAN.md's X1).
+# The x86-64 Linux build: the Mac game's own code, loaded and run as it is (docs/linux/DESIGN.md, docs/linux/PLAN.md's X1).
 #
 #   make -C linux           build/linux/rs-rearmed
 #   make -C linux check     the Darwin layer's own test; and the game's initializers, when the image is there

@@ -1,0 +1,569 @@
+# How the Linux port works
+
+The Linux port runs the x86-64 Steam build of Rocksmith 2014 for macOS on an x86-64 Linux PC. The Mac edition
+translates that code to C for arm64; here the CPU is the one the code was built for, so it runs as it is, untranslated,
+under a loader and a Darwin layer of the project's (`linux/`). The parts of the game that tie it to macOS, Steam,
+Ubisoft's services and the Mac's system libraries are answered as the Mac app answers them, mostly from the Mac app's
+own sources. On an arm64 Linux machine the game would be translated as the Mac edition does it; [ARM64.md](ARM64.md)
+has that analysis. The edition is not released ([PLAN.md](PLAN.md#status)). User side: [INSTALL.md](INSTALL.md).
+Status: [PLAN.md](PLAN.md). Builder's notes: [linux/README.md](../../linux/README.md).
+
+## Overview
+
+```
+the Mac game's depot (221682) and the DLC depots, downloaded by your Steam (download_depot)
+   |  linux/install/rs_install.py setup: tools/play-native/gamefiles.py (the copy), tools/steamless/decrypt.py
+   v
+~/.local/share/rs-rearmed/game/  (the game's files)   +   ~/.local/share/rs-rearmed/image/Rocksmith2014_x64_decrypted
+   |  rs_install.py (the start): settings, steam.env, saves, Rocksmith.ini; then exec
+   v
+rs-rearmed --image <image> --run <game>
+   loader (the image at its own address) + imports (linux/darwin-imports.tsv: the host, the Darwin layer, the libraries)
+   + patches (overrides, hook points, mid points, edits) + mods + shell (SDL 3) + audio + network guard
+   beside it: libsteam_api.so, libRSOpenGL.so over libRSSystemGL.so, libCg.so, libBink2.so, libRSAudio*.so
+```
+
+At run time the program (`linux/src/main.c`) maps the decrypted image at its own address, binds its imports, writes
+the overrides and the hook points, loads the mods (an edit group is written when a mod switches it on), writes the mid
+points that have a hook, runs the image's 3,487 static initializers, chooses the sound system and opens the window.
+The game's code is the original's from then on; native code runs where the game calls an import or reaches a patch.
+
+| | Mac edition | Linux edition |
+|---|---|---|
+| CPU | arm64 (Apple silicon) | x86-64 |
+| The game's code | translated to C at build time ([recompiler](../recompiler/README.md)) | the original x86-64 code, mapped and run |
+| The game's imports | thunks to native replacements | bound by name: the host's own, the Darwin layer's, or one of the project's libraries |
+| Native code at game functions | made while translating | patches written into the loaded code (`linux/src/patch.c`) |
+| Renderer | `libRSOpenGL` on Metal by default, or Apple's OpenGL | `libRSOpenGL` on the system's OpenGL through EGL |
+| Shell | `shims/platform` (Cocoa) | the Mac shell's C half and `linux/src/shell.c` (SDL 3) |
+| Audio | CoreAudio | the Darwin layer's CoreAudio device model, on PipeWire, JACK, PulseAudio or ALSA |
+| Network guard | `libnetguard.dylib`, inserted at launch | linked into the program |
+| Package | an app built on the player's Mac | an AppImage, built once, with no game code in it |
+| Home | `~/Library/Application Support/RS Re-ARMed/` | `~/.local/share/rs-rearmed/` |
+
+Learn & Play is not part of this edition: when Steam says the signed-in account can't download the Mac game, the setup
+says that Learn & Play can't be used on Linux yet. What a port of it would need: [ARM64.md](ARM64.md#learn--play).
+
+## Getting the game image
+
+As on the Mac, on the Linux machine itself. Steam for Linux installs the Windows game, but downloads the Mac game's
+depot when its console is asked to (`download_depot` with the app, depot and manifest of
+`tools/targets/mac-x64/target.toml`). `rs_install.py setup` has Steam do that (`gamefiles.py`'s `mac_game`, with
+Steam's command line in the place of the Mac's), then runs `tools/steamless/decrypt.py` on the game's program, which
+undoes SteamStub's XOR with the key it finds in the player's own binary and checks the result against the pin. The
+image goes to `<home>/image/Rocksmith2014_x64_decrypted`, which every start loads. Decrypted on Linux it is the same
+image as the Mac's (PLAN.md's Log, 2026-11-28). The setup decrypts when it runs, not at each start. No capture is
+needed: [CAPTURE.md](CAPTURE.md). See [tools/steamless/README.md](../../tools/steamless/README.md).
+
+## Translation
+
+Not applicable on x86-64: the game's code runs as it is. It can, because what the recompiler changes on the way to
+arm64 is the CPU, and here the CPU is the game's:
+
+- **The same calling convention.** macOS on x86-64 and Linux both use System V AMD64. An import is bound to the
+  function itself, the game's callbacks are called straight back, and native code calls a game function with a plain
+  call (`rsl_call_with` in `linux/src/direct.c`).
+- **Nothing in the image asks for the kernel.** Its code makes no system call, touches no segment register and uses
+  no AVX; its segments are aligned to 4 KB; it has DWARF unwind tables (read from the image, PLAN.md's Log,
+  2026-11-26). The game reaches the system only through its 681 imports.
+- **The C library is the difference**, as it is for arm64: Darwin's layouts and numbers at the imports. The Darwin
+  layer answers those ([Platform](#platform)).
+
+What the recompiler gives besides translation does not come with it, so this edition has its own form of each:
+
+| The recompiler and its runtime, on the Mac | Here |
+|---|---|
+| The game's functions translated to C | the original's code, at 0x100000000 (`linux/src/loader.c`) |
+| Import thunks between the conventions | none: an import's address is the function's |
+| The file imports bound to `rc_file_*` | the Darwin layer's file functions call `rc_file_*` ([Built-in fixes and mods](#built-in-fixes-and-mods)) |
+| The audio import thunks (devices, I/O procedures, the graph) | the Darwin layer's CoreAudio (`linux/darwin/dw_audio.c`) |
+| An override: a function left out of the translation and defined natively | a 5-byte jump at the function's entry ([Runtime](#runtime)) |
+| Hook points, mid points and edits, made while translating | patches written into the loaded code ([Runtime](#runtime)) |
+| `setjmp` across translated frames (`rc_setjmp`) | glibc's `_setjmp`, which writes 68 bytes of the 148 the game has for Darwin's `jmp_buf`, and its `longjmp` |
+| Calls between native and translated code (`rc_call_guest`, trampolines) | calls (`linux/src/direct.c`) |
+| The native rewrites of the game's libraries | not applied: the original's run ([Libraries](#libraries)) |
+
+The game could be translated on x86-64 too: the generated C of a 1.20.0 build passed a compile check for x86-64 Linux
+with no diagnostic (243 parts, PLAN.md's Log, 2026-11-26). The original's code was chosen instead, behind the same
+`rc_*` interface, so the overrides, the fixes and the mods stay one source, and a fault can only be the layer's or the
+shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game would be translated as on the Mac:
+[ARM64.md](ARM64.md#translation).
+
+## Per-game tables
+
+The Mac target's tables are used as they are: `tools/targets/targets.py gen --target mac-x64` makes the game's
+addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`, and the native code uses names only
+([tools/targets/README.md](../../tools/targets/README.md)). Three tables of this edition's own, in `linux/`:
+
+| Table | What | Made and checked by |
+|---|---|---|
+| `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables (199: 21 hook points, 178 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
+
+The classes of `darwin-imports.tsv`:
+
+| Class | Imports | What answers |
+|---|---|---|
+| `same` | 257 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
+| `shim` | 162 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg, Bink) |
+| `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run |
+| `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) |
+| `adapt` | 32 | a function of the layer's with Darwin's prototype over the host's |
+| `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph |
+| `refuse` | 15 | the network, answered as with no network at all |
+| `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's |
+
+`check_patch_sites.py` reads each site's whole function as the recompiler does (its discovery, which follows a switch's
+table, with the target's edits and mid points in), because whether a branch lands inside the covered bytes can't be
+told from the bytes at the site. Of the 199 sites a jump can't be written at five, all of the Seven-String mod's
+(`seven_s3`, `seven_pubwu`, `seven_pubgb`, `seven_tu_ret`, `seven_al1`); a jump can be written at all 153 longer
+edits. The tables hold addresses and counts, none of the game's bytes. The build makes the mid points' and the edits'
+tables of the program from them and the Mac tables (`gen_mids.py`, `gen_edits.py`).
+
+## Runtime
+
+`linux/src`, against the recompiler's own headers (the runtime's `rc.h`, `rc_abi.h`, `rc_rt.h`, `rc_hook.h` and
+`rc_mid.h`, the overrides' `rc_ov.h`, and `rc_mod.h`, which a mod includes), which compile on Linux as they are:
+
+- **The loader** (`loader.c`, after `shims/game/harness/rsimage.c`): the image mapped at its own address,
+  0x100000000, with `MAP_FIXED_NOREPLACE`. Nothing is rebased: the image is there or the run stops (exit status 1).
+  Each segment gets the protection the file asks, and is writable as well, since the fixes and the mods write the
+  game's code and constants as they do where the image is translated data. dyld's bind opcodes are run, and the image's
+  `__eh_frame` is registered with the unwinder the host's libstdc++ throws through (libgcc's `__register_frame`, looked
+  up at run time).
+- **The imports** (`imports.c`): an import is the Darwin layer's where it has one; else, for a `same` row, the host's
+  own (looked up across the process, with `libm.so.6`, `libstdc++.so.6` and `libgcc_s.so.1` loaded first); else, for a
+  `shim` row, the library of its name beside the program (`libsteam_api.so`; `libRSOpenGL.so` for OpenGL; `libCg.so`;
+  `libBink2.so` for `libBink2Macx64`). Every other import gets an address of its own in a region with no access: its
+  first call, or read for an object, stops the run with its name, its class, where it was called from and in which
+  initializer (exit status 3). A name the table lacks is never bound by accident.
+- **The runtime where nothing is translated** (`direct.c`): `rc_slide` is 0 for the whole run, so an image address is
+  the address; `rc_call_guest` and its forms are calls with the argument registers loaded (six integer, eight SSE, the
+  rest on the stack); `ov_vcall_n` is a call through the object's vtable; the adapters between game functions and
+  native ones (`ov_native_vtable`, `ov_fn`, `ov_alias_add`) do nothing, as the game can call a native function already.
+  `__Znwm` and `__ZdlPv`, the C++ allocator as Mach-O names it in the fixes' sources, forward to the host's.
+- **Patches** (`patch.c`). The first five bytes of a function become a jump to a stub in a region just past the image,
+  within reach of a 32-bit displacement both ways:
+  - An **override** (`rc_ov.h`) takes the function's place: the stub puts the CPU's registers into an `rc_ctx` (whose
+    layout a static assertion holds to the stub's offsets), calls the native function and returns `rax`, `rdx`, `xmm0`
+    and `xmm1` to the game's caller. None of the function's instructions run.
+  - A **hook point** (`rc_hook.h`) makes the same context and calls the runtime's own `rc_hook_call`, whose `orig`
+    runs the function from the context: the argument registers loaded, eight words of stack arguments copied, the
+    instructions the jump covered moved behind the stubs, then a jump to the rest.
+  - A **mid point** (`rc_mid.h`) steps over the 128 bytes below the stack pointer a function may use, saves the flags
+    and every register (`xmm0` to `xmm15` included), calls the runtime's own `rc_mid_call`, takes them back, and goes
+    on to the moved instruction or to the continuation a hook chose. A continuation that lands among covered
+    instructions goes to their moved copy. Only a point that has a hook when the mods have loaded is written.
+  - An **edit group** (`rc_edit_enable`, wrapping the runtime's own check) is written when a mod switches it on, from the
+    highest address down: bytes in place, or new instructions that fit the range padded with no-ops; longer ones go to
+    a stub, corrected for where they are, and the range becomes a jump to them, covering the instructions after it too
+    when the range is under five bytes. The game's bytes are checked against the edit's check, and the program's own
+    reading of what a jump covers against `patch-edits.tsv`; if one edit of a group can't be written, those written
+    are taken back and the group is refused, as on a game that hasn't got it.
+  - **Moving instructions** is the risk. The mover reads the kinds a function starts with or a point sits at (pushes,
+    moves, arithmetic, compares, calls, branches, some SSE), corrects a displacement from the instruction pointer and a
+    branch's or call's distance, gives a short branch its long form, and refuses anything else with a line naming the
+    site. Where `patch-sites.tsv` or `patch-edits.tsv` says no jump can be written (five mid points, no hook point and
+    no edit, [Per-game tables](#per-game-tables)), the site gets a breakpoint (`int3`), whose signal handler goes on at
+    the stub with every register as it was; it costs a signal each time it is reached.
+- **Runtime files compiled as they are**: `rc_hook.c` and `rc_mid.c` (at `-O0`: gcc reads a weak constant default
+  where it is used, and the tables would be empty), `rc_mods.c`, `rc_file.c` and the target's `rc_target.c`.
+- **Faults and switches.** A fault in the game's code is reported with its address; one outside it with its library
+  and function (exit status 4). `--count` puts a counter in front of every called import and lists the calls;
+  `--survey` (with `--boot`) notes a function with no answer, returns 0 and goes on, to list what a stage asks for;
+  `--no-overrides` leaves every game function as it is. Only an image of the game's size is patched, so the tests'
+  made-up images run plain. The switches and exit statuses are listed at the top of `linux/src/main.c`.
+
+## Platform
+
+`linux/darwin` is the Darwin layer: the functions and objects that answer the game's `adapt`, `emulate`, `layer` and
+`refuse` imports and its eleven `runtime` ones (the nine file functions, `setjmp` and `longjmp`, in `dw_file.c`), each
+registered under its import's name where it is defined (`DW_FUNCTION`, `DW_DATA`), gathered by the linker. `[darwin]`
+lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` silences them).
+
+- **The C library's differences** (`dw.c`, `dw_errno.c`, `dw_rune.c`, `dw_file.c`, `dw_libc.c`): the stack guard,
+  the three standard streams, the task port; Darwin's `errno`, kept per thread, the host's moved into it and its
+  numbers translated at each look; the rune table and the C locale; `open`'s flags, Darwin's `struct stat` and
+  `struct dirent`, `fcntl`, `poll`, `select`, `sem_open`; `__bzero`, `memset_pattern16`, `__exp10`.
+- **Names in any letter case.** The game lower-cases the paths it builds, which macOS's file system forgives. The
+  layer's `dw_path` finds a path that is not there as written by looking for each missing part under another case.
+- **Threads** (`dw_pthread.c`): Darwin's static initializers made on first use, Darwin's error numbers, scheduling
+  accepted and not applied, a stack of 1 MB at the least, and joining or detaching a handle of 0 answered `ESRCH`, as
+  on macOS.
+- **Mach and the machine** (`dw_mach.c`, `dw_sysctl.c`): `mach_absolute_time` in nanoseconds with a timebase of 1/1,
+  semaphores, the port type, the `OSAtomic` calls; `sysctl` for the fourteen names and the one numbered question the
+  game asks, answered as an Intel Mac, which is what the game's code was written against.
+- **CoreFoundation and the displays** (`dw_cf.c`, `dw_display.c`): strings (the image's own constant strings among
+  them), arrays, UUIDs, the locale; one display whose modes the shell gives; IOKit's registry, answering that there is
+  no Ethernet interface.
+- **Accelerate and simd** (`dw_accelerate.c`, `dw_simd.c`): vDSP's radix-2 `vDSP_fft_zop` with vDSP's scaling, which
+  the note detection runs, `vcosf` and `vpowf`, and simd's 4 x 4 identity and inverse (`__invert_f4`).
+- **The network** (`dw_net.c`): the game's fifteen socket and name imports, refused as on a machine with no network,
+  without calling the host's ([Online services](#online-services)).
+- **The audio devices and graph** (`dw_audio.c`): [Audio](#audio).
+
+`linux/compat` has headers with the macOS names the shared sources include (CoreAudio, OpenGL and CGL, Mach's clock,
+`mach-o/dyld.h`, `os/lock.h`, `os/workgroup.h`, `sys/sysctl.h`, `copyfile.h`, `removefile.h`, `xlocale.h`), `compat.c`
+with the macOS functions they call (`copyfile`, `removefile`, `_NSGetExecutablePath`, `sysctl` for the boot time,
+`sysctlbyname` for the open-file limit), and `rs_linux.h`, included first in every shared file built here (`-include`):
+it sends a `dlopen` of `OpenGL.framework` to `libRSSystemGL.so` beside the library that asks, has a `dlsym` of the whole
+process ask `libRSOpenGL.so` too (on Linux a library's names are not every library's), and gives Darwin's nanosecond
+clock call ([Renderer](#renderer)). `_NSGetExecutablePath` answers the game's own program in the game's folder
+(`<game>/Rocksmith2014.app/Contents/MacOS/Rocksmith2014`, which `main.c` sets as `RS_MAC_EXECUTABLE`), so a library that
+finds the game by the program's place finds it.
+
+The shell stands on the Mac shell's C half (`shims/platform/src`: `rsp_engine.c`, `rsp_logic.c`, `rsp_paths.c`,
+`rsp_config.c`, `rsp_overlay.c`) and the app's seam (`tools/ws7/recomp/app/seam_platform.c`), compiled as they are, with
+`linux/src/shell.c` in the place of the Cocoa half. The engine sits behind the same function-pointer hooks as on the
+Mac, and the seam's calls into `GameBootstrap` and `GameFrame` are plain calls. The game's folder is the copy in
+`<home>/game`, given with `--run`.
+
+The engine's own Objective-C (the clipboard's text, the alert `MessageBox`, a folder's listing for Gamebryo's shader
+libraries; [ARM64.md](ARM64.md#objective-c-libobjc-foundation-appkit-62)) has no native replacement in this build: the
+Objective-C imports are `stub` rows, so a call would stop the run naming the import. Which of the three play reaches:
+not checked.
+
+The start (`rs_install.py`'s `prepare` and `run`, the Mac launcher's work in Python) checks the copy is complete, links
+`static.psarc` to the title logo or the original, keeps the game's `Rocksmith.ini` offline
+([Online services](#online-services)), reads `settings.env` and `options.env` (a value in the environment wins), passes
+the copy's `steam.env`, seeds the offline Steam saves once, removes any stored credentials (`crd`) from them, remakes
+the menu overlay when its tool has changed, holds one game at a time (a lock on `logs/running.lock` the game's process
+keeps), writes the game's output to `logs/last-run.log` (the run before's kept as `previous-run.log`), and then
+replaces itself with `rs-rearmed --image <home>/image/Rocksmith2014_x64_decrypted --run <home>/game`. With
+`RS_METAL_HUD=1` it starts the game under MangoHud (`mangohud --dlsym`) where MangoHud is installed.
+
+### Screen and window
+
+`linux/src/shell.c`, on SDL 3:
+
+- **The window and context.** SDL is made to use EGL on X11 and Wayland alike (`SDL_HINT_VIDEO_FORCE_EGL`), with the
+  application id `rs-rearmed`. The context is a compatibility one (the game's stream has the alpha test and fixed
+  function calls), RGBA 8 bits, depth 24, stencil 8. The window is "Rocksmith 2014 (RS Re-ARMed)", 1280 x 720 unless
+  `--size` says otherwise, resizable, at least 800 x 600. A line in the log names the graphics card, the driver,
+  its OpenGL version and the window system. The display's modes (each size once, from 800 x 600) are the
+  renderer's list of resolutions (`dw_display_set_modes`).
+- **One thread** makes the context, starts the game and runs its frames; the Mac has a render thread of its own.
+- **Full screen.** The window follows the engine's own setting, which it reads from `Rocksmith.ini`; F11 and
+  Alt+Enter turn it over and are not passed to the game; the desktop's own way into and out of full screen is told to
+  the engine. `RS_FULLSCREEN=0` or `1` forces a window or full screen at the start. A scripted run (`--frames` or
+  `--size`) starts as a window.
+- **The window's shape.** Any shape, the game following it, as on the Mac; `RS_WINDOW_ANY_SHAPE=0` keeps it at 16:9.
+- **The frame rate.** The swap waits for the display (interval 1) unless the game's vertical sync is off or `RS_FPS`
+  fixes a rate on a clock of the shell's own (`rsp_fps_wait`, the shared `rsp_fps.h`). Where a swap doesn't wait (no
+  display, a compositor that doesn't hold it, the game's vertical sync off), the loop keeps to the display's refresh
+  rate itself, 60 where the display doesn't say.
+- **Full resolution.** `RS_METAL_RETINA=1` asks SDL for every pixel of a scaled desktop's screen
+  (`SDL_WINDOW_HIGH_PIXEL_DENSITY`): the engine is told the window's size in pixels and the pointer's points are turned
+  into them. Off, the desktop enlarges the game's points.
+- **The render scale** (`RS_METAL_SCALE`, 50 to 200, the shared `rsp_scale.h`; `linux/src/upscale.c`). Below 100 the game
+  draws into the bottom left of the back buffer and the shell scales that up to the window with a Catmull-Rom filter
+  in nine bilinear taps (`RS_METAL_UPSCALE=0`: bilinear). Above 100 the game's framebuffer 0 is a texture of that size
+  (libRSSystemGL's `rs_system_gl_screen`), which the shell scales down in linear light with the Mac's filter
+  (`rsm_downscale_fs`). On the Bazzite PC's Radeon at 1920 x 1080, in the Tone Designer at 60 frames a second, the GPU
+  was busy 36% of the time at 100%, 72% at 150% and 99% at 200% (PLAN.md's Log, 2026-11-29).
+- **Sharpening** (`RS_METAL_SHARPEN`, 0 to 100), after any scaling, with the Mac's filter (`rsm_sharpen_fs`).
+- **Low-latency presentation** (`RS_METAL_DRAWABLES=2`, with vertical sync): after each swap the shell waits for the
+  GPU to finish that frame, so none is queued behind the one on its way to the screen.
+- **Multithreaded GL Engine** (`RS_GL_MTENGINE=1`): Mesa's own thread for the OpenGL calls (`mesa_glthread`).
+- **A frame**: a black clear (colour, depth and stencil, through the game's OpenGL, as the Mac's `drawView` starts each
+  frame), the game's frame, the render scale's pass, sharpening, the mods' overlay, a mod's colour grade, a test's
+  picture (`--picture`), the swap, the low-latency wait. Sharpening, low latency, MSAA and texture filtering change at
+  once from Adv Display Settings (`rsp_live_switch` in `direct.c`); the others are read as the program starts.
+- **The pointer** hides when it rests and comes back when it moves, as on the Mac (`rsp_cursor_policy`).
+- **The screen saver**: the shell sets nothing for it and leaves it to SDL. Whether the screen saver and display
+  sleep stay off while the game is open: not checked.
+
+## Renderer
+
+The game draws OpenGL 2.1 with Cg programs (Gamebryo) and GLSL 1.20 (Scaleform). Everything goes through `libRSOpenGL`
+(`shims/opengl`, built as `libRSOpenGL.so`) on its OpenGL backend: `main.c` sets `RS_GL_BACKEND=gl`, as Metal is the
+Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/METAL.md#layers)'s.
+
+- **`libRSSystemGL.so`** (`linux/gl/system_gl.c`) is the system's OpenGL as that backend expects Apple's framework to
+  be; `rs_linux.h` sends `libRSOpenGL`'s `dlopen` of `OpenGL.framework` to it. It answers CGL over EGL (an offscreen
+  context is an EGL context on Mesa's surfaceless display; the current context is whatever EGL context is current, the
+  shell's included), reports Apple's legacy identity (version 2.1, GLSL 1.20, the extension list the Metal core
+  answers, with the ARB assembly programs where the driver has them) and Apple's names for vertex array objects. Its
+  forwarder for each name of `libRSOpenGL`'s table finds the function once (`libOpenGL.so.0`, else `libGL.so.1`, then
+  `eglGetProcAddress`, then the name without an ARB or EXT ending), since libglvnd does not export every older alias.
+  The table is made by the Mac build's generator (`shims/opengl/tools/gen-gl-api.py`) from Khronos's headers as Mesa
+  installs them, put in the form it reads by `linux/gl/khronos_headers.py`; `linux/gl/gen_system_gl.py` writes the
+  forwarders. Checked on Mesa; other drivers: not checked.
+- **The picture's options** that are the Metal renderer's on the Mac (`linux/gl/picture_gl.c`, in the same library):
+  anisotropic filtering of the textures the game filters between mipmaps (`RS_METAL_ANISO`, 1 to 16, default 16), and
+  MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8 through a multisampled twin of each framebuffer, resolved
+  into the game's own textures; 1, off, is the default here, where the Mac's is 4, for the cost on a GPU in the
+  processor). Supersampling's framebuffer 0 is here too. `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
+- **The Cg shim** (`shims/cg`, built as `libCg.so`) runs on its `arb` backend, the default on OpenGL: the game's ARB
+  programs go to the driver's own (`RS_CG_BACKEND=glsl` translates them to GLSL instead). `main.c` turns the Cg
+  library's pair cache off (`RS_CG_PAIR_CACHE=0`), as its default is in the Mac's `~/Library`.
+- Not here: the Metal core's copy for draws that sample their own target, the render API (`rs_render.h`), and Metal's
+  shader preparation.
+
+### Shader corpus
+
+Not applicable: the corpus and its warm-up are for Metal ([METAL.md](../mac/METAL.md#shader-translation)). On OpenGL the
+driver compiles the game's programs as it loads them.
+
+## Libraries
+
+The game's statically linked libraries (zlib, libpng, libjpeg, Lua, its crypto, `efd`, the DSP code) run as the
+original's: the Mac app's native rewrites of them (override modules `zlib`, `png`, `jpeg`, `lua`, `crypto`, `efd`,
+`dsp`) are not applied, as nothing is translated. The game's C++ library is the system's GNU libstdc++ (the 93 imports
+of `libstdc++.6.dylib` are `same` rows), as the Mac app takes Apple's copy of it; `shims/libstdcxx`, the Mac's link
+stub, is not used. The differential harness (`shims/game/harness`) is the Mac's ([TESTING.md](../mac/TESTING.md)).
+
+## Audio
+
+The game's Wwise engine and its guitar input talk to CoreAudio. Here `linux/darwin/dw_audio.c` is CoreAudio's device
+model and the audio graph, over a sound system, and the parts of the Mac's `audio` override module that are not the
+Mac's alone are compiled as they are:
+
+- **Output.** One output device, stereo at 48,000 Hz. The game's graph is kept as it made it, and its callbacks are
+  called on the backend's thread for each buffer, their sound summed and played. The buffer is the game's, 256 frames
+  (`RS_AUDIO_FRAMES`, 32 to 4096, at most half the game's ring: 128 at `LatencyBuffer=1`). Without a backend
+  (`RS_AUDIO=silent`, or a build without ALSA) a silent clock calls the graph and drops the sound.
+- **The sound system** (`linux/src/audio_select.c`): `RS_AUDIO_BACKEND` (`pipewire`, `jack`, `pulse`, `alsa`, `auto`),
+  else the first that answers of PipeWire, JACK and PulseAudio, else ALSA itself. Each server's backend is a module
+  beside the program (`libRSAudioPipeWire.so`, `libRSAudioJack.so`, `libRSAudioPulse.so`), linked to that server's
+  library alone, so a system without the library still starts the game. On PipeWire the output stream asks for the
+  game's buffer as its latency and each input is a capture stream of its own; JACK's client runs at 48,000 Hz or is
+  passed over, and reads the sound cards JACK hasn't got through ALSA beside it; PulseAudio has a playback stream of two
+  game buffers and a record stream per input.
+- **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in `Rocksmith.ini`; `linux/src/audio_exclusive.c`): the
+  game's sound cards opened through ALSA for it alone, over whichever server answered, taken from the desktop by
+  D-Bus device reservation and given back when the game ends. The output card is `RS_AUDIO_EXCLUSIVE_OUTPUT`, else the
+  interface the game has as an input, else the first that isn't a display's.
+- **Real-time threads** (`linux/src/audio_common.c`, `audio_glue.c`). The Wwise engine's thread (`ak_lengine_thread`,
+  as it starts; `RS_AUDIO_RT=0` leaves it ordinary), the ALSA backend's threads and PulseAudio's stream thread ask for
+  round-robin scheduling: from the scheduler where the user may ask it, else from the desktop's portal, else from
+  RTKit, as PipeWire does.
+- **Input buffers.** The Mac's `audio_in.c` and `audio_ring.c`, compiled as they are: stale guitar audio dropped
+  (`RS_AUDIO_INPUT_TRIM`), with a fade after a trim; the lean queue (`RS_AUDIO_INPUT_LEAN=1`, off by default), which keeps
+  no spare slot; room for an input that comes in pieces larger than a slot, as PulseAudio's do. Two overrides put them
+  in the game: `input_queue_read` and `ak_sink_ring_init` (the module's third function, the engine thread's real-time
+  policy in the device's workgroup, is macOS's).
+- **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, compiled as
+  it is: the Real Tone Cable first, each channel of an interface (a device that plays and records) an input of its
+  own, then the rest, ten at most; `guitar-input.ini` in the home folder or `RS_AUDIO_INPUT_CHANNEL` for one channel;
+  `RS_AUDIO_INPUT=0` lists the devices as they are. The layer hands the game's input the entry's one channel with the
+  gain applied, kept within -1 and 1, so the game's I/O function (the hook point `si_io`) and a mod's hook on it get
+  that buffer, as on the Mac ([Mac design](../mac/DESIGN.md#audio)).
+- **An input's level.** The cable's level is its ALSA capture control, the game's level being the control's place in
+  its range (`linux/src/audio_alsa.c`). Any other input's is a gain of the layer's: 0.375, where the game starts a
+  device, is unity, and 1 is +24 dB; a level saved before counts once calibration has run (`input-level-calibrated` in
+  the home folder). `RS_AUDIO_INPUT_LEVEL=0` applies none.
+- **Devices that come and go.** The backend counts its changes; a watcher looks a few times a second and calls the
+  game's listeners. One listing at a time.
+- **Not here**: the Mac's test input (`RS_AUDIO_FAKE_INPUT`).
+
+`RS_AUDIO_LOG=1` logs the setup and every question the game asks once. Measured on the Bazzite PC at audio engine
+setting 1 with PipeWire at 128 frames: 15.6 ms from the game's input to its output between made-up devices, and 22.7 ms
+from an interface's input to its output through the game on the interface's Pro Audio profile with the lean queue
+(PLAN.md's Log, 2026-11-28). The rest: [PERFORMANCE.md](PERFORMANCE.md).
+
+### Your own plug-in
+
+Not yet: rearmed-mods' ToneHost add-on hosts its Audio Unit in a Mac program of its own, which has no Linux build. The
+game's side would be as on the Mac: the hook point `ak_set_rtpc_name` is written here like every hook point.
+
+## Video (Bink)
+
+The game plays its videos with Bink 2 (`libBink2Macx64.dylib`). `shims/bink/bink_shim.c` is built as `libBink2.so`
+over the same minimal static FFmpeg 7.1.2 with the same Bink 2 patch: `linux/bink/build-ffmpeg.sh` reads the version and
+the checksum from the Mac's script, and enables only the Bink demuxer, the `bink` and `bink2` video decoders and both
+Bink audio decoders, with no protocols, programs or assembly. The library exports only the Bink functions (a version
+script from `shims/bink/exports.txt`).
+
+## Steam
+
+`shims/steam`, the Mac app's sources, built as `libsteam_api.so` beside the program, with `linux/compat` for its macOS
+calls. It runs in stub mode, which `main.c` sets unless the environment says otherwise: no Steam client, Steam Cloud as
+a local folder (`<home>/steam/<account>/221680/remote`, `RS_STEAM_DATA_DIR`, seeded once from Steam's saves without
+`crd`), the identity from `loginusers.vdf`, the DLC as owned as on the Mac ([Mac design](../mac/DESIGN.md#steam)). A
+`__linux__` branch in `shim.cpp` says where Steam for Linux keeps its files: the first of
+`~/.local/share/Steam`, `~/.steam/steam` and the Flatpak's `~/.var/app/com.valvesoftware.Steam/.local/share/Steam` that
+has a `steamapps` folder. The game's folder is found from `_NSGetExecutablePath` ([Platform](#platform)).
+
+`gamefiles.py` writes the copy's `steam.env` as on the Mac. The DLC the account owns come from its ownership ticket as
+on the Mac, and where Steam for Linux has none, from Steam's caches: the apps of the licenses in `packageinfo.vdf`
+that `appinfo.vdf` (on a newer Steam, the files of `appcache/appinfo/`) gives the game as their parent (`cached_dlc` in
+`rs_install.py`).
+
+## Online services
+
+The game never reaches the network. Four layers see to it: the offline Steam layer ([Steam](#steam)), the online stub,
+the Darwin layer's refused network imports, and the network guard.
+
+**The online stub.** The Mac app's `online` override module, compiled as it is (`tools/ws7/recomp/overrides/src/online_glue.c`,
+its generated `online.c`, `shims/game/src/online_stub.cpp`), as jumps at the entries of its nine functions: no login is
+started, Enter on the title screen goes to the profiles, and requests get the answers the game gives when Ubisoft's
+servers are unreachable. `crd` is never read.
+
+**The refused imports.** The game's fifteen network imports (`socket`, `connect`, `send`, `gethostbyname`,
+`getifaddrs` and the rest) are the Darwin layer's (`dw_net.c`): no socket is made, as on a machine with no network, and
+nothing in that file calls the host's socket functions.
+
+**The network guard** (`tools/ws8/netguard/netguard_linux.c`), linked into the program. Its rules are the Mac's, from the
+header both builds share (`netguard_rules.h`): every connection and datagram that isn't local refused (`connect`,
+`sendto`, `sendmsg`, `sendmmsg`: -1 with `ENETUNREACH`; local is `AF_UNIX` and loopback, on Linux also netlink and
+`AF_UNSPEC`, a disconnect; a send with no address, on a socket whose `connect` was checked, passes), every name lookup
+but `localhost`'s and a literal loopback address (`gethostbyname`, `gethostbyname2` and their `_r` forms: no host;
+`getaddrinfo`: `EAI_NONAME`), the reverse lookups for an address that isn't this machine's (`gethostbyaddr` and its `_r`
+form, `getnameinfo`, which answers with the number), and `system` and `popen` of a command that opens a web page (a
+URL, a `www.` address, `open`, and on Linux `xdg-open` and `kde-open`). The program exports its functions
+(`-rdynamic`), so every library loaded into the process, a mod above all, finds the guard's forms first, and each calls
+the C library's own after the check. It replaces the Mac's `libnetguard.dylib`, inserted at launch, and
+the Mac app's restart to insert it (`netguard_start` in `rc_main.c`): the guard is in the process from the start, on
+every start. `main.c` starts its log at `<home>/logs/netguard.log` (`RS_NETGUARD_LOG` names another) and says so in the
+game's log; each refusal is a line with the call and its caller. `RS_NETGUARD=log` logs without refusing, and
+`RS_NETGUARD_BT=1` adds each refused call's backtrace. As on the Mac, it doesn't cover a raw system call or the
+resolver's own library. Its test (`linux/test/netguard_host.c`) loads the Mac's own self-test as a mod is loaded and
+finds 14 refusals in the log.
+
+**What the start passes.** The start gives the game every key of `game/.rearmed/steam.env` that the environment
+doesn't set already; it doesn't hold the file to the Mac launcher's four keys. The game's `Rocksmith.ini` is the one it
+saved itself (the first time, the copy of the install's), with `[Net] AutoLogin=0` and `[Renderer.MacOS]
+DisableBrowser=1` forced at every start, also in a file that lacks the key or its section, and `[Audio] LatencyBuffer`
+from `RS_LATENCY_BUFFER` (1 to 16) when it is set.
+
+## Input
+
+The shell hands key, pointer and focus events to the engine through the Mac shell's C half (`rsp_post_input`,
+`rsp_set_focus`), which reaches the game's own input function and `SetAppFocus` as on the Mac (the hook points
+`input_sink` and `set_app_focus`):
+
+- **Keys.** SDL's scancodes, the key's place, become macOS virtual key codes, which the game's key table is indexed by,
+  with the character Cocoa would report: what was typed; Cocoa's own code points for the arrows, Home, End, Page Up,
+  Page Down, Delete and the function keys; and the control characters Cocoa gives Return, keypad Enter, Backspace, Tab
+  and Escape. The Super key counts as Command. The keys the game's own table lacks come from the built-in fixes, as on
+  the Mac ([INSTALL.md](INSTALL.md#keys)).
+- **The pointer.** Its position from the bottom left, times the window's pixel density, in the engine's coordinates
+  (`rsp_mouse_engine_coord`); the left and right buttons; the wheel (`rsp_scroll_event`).
+- **Focus** gained and lost.
+- **Keys from a script**: `--keys 600:return,900:down` types each key at its frame (down, then up four frames later):
+  `return`, `enter`, `escape`, the arrows, `space`, `tab`, `backspace`, `delete`, `a` to `z` and `1` to `9`.
+
+**Quitting.** Closing the window, or the desktop's quit, asks the engine to quit (`rsp_request_quit`), as EXIT GAME does.
+The frames go on while the services shut down; when the engine says it is done the loop ends and the program exits.
+The game's shutdown (`game_shutdown`, which the Mac's frame thread runs) is not run on Linux, so its last check, of the
+game's JSON tables, is never reached here.
+
+## Built-in fixes and mods
+
+The fixes are the Mac app's, one source: every file of `tools/ws7/recomp/overrides/mods` is compiled as it is
+([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) has what each does), and they start from `mods.c`'s constructor
+(`rs_mods_start`), as on the Mac. The switches are the Mac's ([INSTALL.md](INSTALL.md#settings-and-switches));
+`RS_MODS_LOG=1` logs what they apply. How they get into the game:
+
+- The thirteen functions of `tools/targets/names/overrides/mods.list` are overrides, jumps at their entries. One is
+  special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
+  through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`, where the Mac calls its native
+  verifier).
+- The rest are hooks on the 21 hook points of `tools/targets/names/hooks.list` and on the mid points of the Mac's
+  `mids.map`, written as [Runtime](#runtime) has it.
+
+What differs from the Mac:
+
+- **The FFT setups**: the fix (`fftsetup.c`) is compiled, but nothing asks it. The game's `vDSP_create_fftsetup` is the
+  Darwin layer's, which makes each setup anew, as the original game does.
+- **A clean quit while the gear loads**: the two replacements (`num_table_free`, `json_key_table_free`) are written,
+  but the shutdown that calls them isn't run ([Input](#input)).
+- **Adv Display Settings** has eleven of RS Re-ARMed's options, not the Mac's thirteen (`menu_options_common.c` under
+  `#ifdef __linux__`, `cache_overlay.py`'s `LINUX_MENU_OPTIONS`): frame rate, any window shape, the multithreaded GL
+  engine, low latency, sharper upscaling, full resolution, render scale, sharpening, anti-aliasing (off by default
+  here), texture filtering and the performance overlay. The renderer's choice and the Metal renderer's options that
+  have no OpenGL form (COLOR) are left out.
+- **The menu overlay and the title logo** are made at setup and refresh, as on the Mac, and the start remakes the
+  overlay when `cache_overlay.py` has changed (`.rearmed/overlay-tool` records the one that made it). The title logo is
+  `tools/loadscreen/logo.py`, with Python's standard library and `openssl` alone, putting the tag
+  (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
+
+**Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, the Mac app's loader): every `.so` in `<home>/mods/`, in name order, is
+loaded at startup with `dlopen` (`RS_MODS_PATH` names another folder or one library, `RS_LOAD_MODS=0` loads none), each
+logged as `[rc] mod loaded: NAME`. They load after the hook points are written and before the image's initializers run,
+from the game's folder, where a mod looks for its settings; the mid points with a hook are written after them. The
+program exports the runtime (`-rdynamic`), and `rc_mod.h` is what a mod includes, as on the Mac; `rc_target()` returns
+`mac-x64`. What a mod has:
+
+- **Hook points, edits and mid points** by name, the Mac target's.
+- **Files** (`rc_file_provide`, `rc_file.h`): the Darwin layer's `open`, `close`, `read`, `fstat`, `stat`, `fopen`,
+  `opendir`, `readdir` and `closedir` call `rc_file_*`, which ask a mod's provider first. `rc_file.c` uses glibc's
+  `fopencookie` where macOS has `funopen`. `RS_FILE_LOG=1` logs each served open.
+- **Drawing.** The overlay API (`shims/include/rs_overlay.h`, the Mac shell's `rsp_overlay.c`) draws over each frame
+  with the system's OpenGL in the window's context. The render API (`rs_render.h`) is Metal's and isn't here.
+- **A colour grade** (`linux/src/picture_grade.c`), the Linux program's own export:
+  `int rs_picture_grade(const float *cube, int size);` takes a colour cube of `size` cubed RGBA floats (2 to 64, red
+  fastest, in the layout of Core Image's colour cube, in sRGB values), from any thread, and every pixel of the frame is
+  looked up in it after the overlay; NULL takes it away. It is what a Core Image filter on the window's layer does on
+  the Mac (rearmed-mods' Sunlight).
+
+**What a mod finds different on Linux.** The headers, the names and the `rc_ctx` layout are the Mac's. The rest:
+
+| | Mac edition | Linux edition |
+|---|---|---|
+| The home | `~/Library/Application Support/RS Re-ARMed/` | `~/.local/share/rs-rearmed/` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), with `mods/` and `game/` in it |
+| A mod's file | `.dylib`, arm64 | `.so`, x86-64 |
+| The process | `Rocksmith2014` | `rs-rearmed` |
+| `rc_slide` | the offset of the mapped image from the original's addresses (`rc.h`) | 0 for the whole run: the image is at its own addresses (`direct.c`) |
+| `game-dir` | written by the install | not there |
+| The network guard | `libnetguard.dylib` in the home | linked into the program; no library |
+| `rs_picture_grade` | not there | the Linux program's export (`linux/src/rsl.h`) |
+
+A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods
+builds for Linux in a fork (its `port/linux` branch); RS Companion and rearmed-songbridge have no Linux build
+([PLAN.md](PLAN.md)). `linux/test/mods/test_mod.c` is the tests' own mod.
+
+## Installer and build
+
+```
+make -C linux all gl bink check appimage, in install/container-build.sh's container (Ubuntu 22.04)
+   v
+RS_Re-ARMed-<version>-x86_64.AppImage: rs-rearmed and its libraries, the setup and the Mac's tools; no game code
+   v  opened: rs_install.py (the installer's window; without GTK, zenity's progress or a terminal)
+setup → the Mac game (the folder given, else Steam's download) → decrypt → the DLC → the copy → title logo → overlay
+   v
+start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home>/image/… --run <home>/game
+```
+
+- **The build** (`linux/Makefile`, x86-64 Linux alone; [linux/README.md](../../linux/README.md) has how to run it):
+  `make -C linux` builds `build/linux/rs-rearmed` and `libsteam_api.so` with C and C++ compilers, make and Python; the
+  shell goes in where SDL 3 is there to build with, the audio where ALSA's headers are (with the shell), and each sound
+  server's module where its headers are. `gl` builds `libRSSystemGL.so`, `libRSOpenGL.so` and `libCg.so`; `bink` builds
+  FFmpeg and `libBink2.so`; `check`, `check-steam` and `check-gl` run the tests ([TESTING.md](TESTING.md)). The program
+  is linked with `-rdynamic` and finds its libraries beside it (`$ORIGIN`).
+- **The AppImage.** `make -C linux appdir` lays out the program and its libraries in `usr/lib/rs-rearmed` (with the
+  build system's SDL 3, the one library a system may lack), the setup in `usr/share/rs-rearmed` (`rs_install.py`,
+  `rs_settings.py`, `rs_gui.py`, the version, the commit built, the licences, and the Mac tools it uses: `gamefiles.py`,
+  `cache_overlay.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`, `psarc_pack.py`, `logo.py` with `tag.png`,
+  `targets.py` with `mac-x64/target.toml`), and `usr/bin/rs-rearmed` as the command (`install/launch.sh`, which runs the
+  setup with the system's Python 3, and says so in a window when there is none). `make -C linux appimage` packs it with
+  appimagetool 1.9.1 and the type 2 runtime of 2025-11-08, each downloaded once and checked against its SHA-256, and
+  puts FFmpeg's source and the Bink 2 patch beside it, as the LGPL asks. The system's C library, libstdc++, OpenGL and
+  sound servers are used, not carried.
+- **The container build** (`install/container-build.sh`, podman or docker): Ubuntu 22.04 with SDL 3 built from its
+  source (checked against its SHA-256) and the headers of ALSA, PipeWire, PulseAudio, JACK, OpenGL and EGL, so the
+  AppImage runs on glibc 2.35 and newer. It writes `build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage` and
+  says which C library the result asks for.
+- **The setup** (`rs_install.py setup`). The Mac's tools run as they are, with Linux's answers set from outside
+  (`the_tools`): Steam's folder (`RS_STEAM_DIR`, else the first of the usual places with a library: the native, the
+  Flatpak's, the snap's), its downloads under `*/steamapps/content`, a command for the running Steam on `steam`'s own
+  command line (`steam://open/console` with the command on the clipboard when it is not taken), clones by `FICLONE`
+  tried on a real file, and the process name `rs-rearmed`. Then: the Mac game, its image decrypted, the account's DLC
+  fetched one depot at a time (`RS_DLC_FETCH=0` skips them), the copy in `<home>/game` with its manifest
+  (`gamefiles.py`, [Mac design](../mac/DESIGN.md#installer-and-build)), the archives' key from the image, the title logo
+  and the menu overlay. `refresh` fetches new DLC and checks the copy; `status` says what is set up.
+- **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's: Install, Refresh Game
+  Files, and Settings and switches, from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the
+  Swift source), each option marked with whether the Linux build has it. The work is `rs_install.py`'s commands, run
+  as a child that writes progress lines. Without a terminal or GTK the setup's progress and Steam's steps are in
+  zenity's window. The setup's and refresh's output goes to `logs/installer.log` (the one before kept as
+  `previous-installer.log`); each log starts with the version, and the commit where the package's `BUILD` names it.
+- **The applications menu** (`rs_install.py menu`): a desktop entry (`rs-rearmed.desktop`) and the icon in XDG's data
+  folder, with an action that opens the installer's window, and on a laptop with two GPUs the dedicated one asked for
+  (`PrefersNonDefaultGPU`). Started from an AppImage it keeps a copy at `<home>/app/RS_Re-ARMed.AppImage`, which the
+  entry starts; an AppImage opened as downloaded, with the game set up, opens the installer's window and becomes that
+  copy.
+- Not yet: the installer asks no server for a newer release, and no release step builds the AppImage
+  ([PLAN.md](PLAN.md#next-work)).

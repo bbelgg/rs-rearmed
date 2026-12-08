@@ -110,7 +110,7 @@ RULES = {
     # The title logo: the Mac's and Learn & Play's build.sh is run by their installs; logo.py, the same with the
     # standard library alone, is the Linux setup's (linux/install/rs_install.py).
     "tools/loadscreen/": rule(suites=["logo", "linux"]),
-    # The Linux port (linux/README.md): its notes, the table of what the Mac game imports from macOS, and the
+    # The Linux port (docs/linux, linux/README.md): its notes, the table of what the Mac game imports from macOS, and the
     # x86-64 Linux build's loader and Darwin layer, none of which reaches either edition's app.
     "linux/": rule(suites=["linux"]),
 

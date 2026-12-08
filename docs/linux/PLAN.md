@@ -1,45 +1,254 @@
 # Linux: status and plan
 
-What the port needs and why is in [FINDINGS.md](FINDINGS.md) for arm64 and [X86-64.md](X86-64.md) for x86-64; this
-page is what to do about it, in what order, and what has been done. The editions' own plans: [Mac](../docs/mac/PLAN.md), [Learn & Play](../docs/windows/PLAN.md).
+The other editions' plans: [Mac plan](../mac/PLAN.md), [Windows plan](../windows/PLAN.md). How things are checked is in
+[TESTING.md](TESTING.md), the measurements in [PERFORMANCE.md](PERFORMANCE.md). What the port needs and why is in
+[DESIGN.md](DESIGN.md) for x86-64 and [ARM64.md](ARM64.md) for arm64; this page is what to do about it, in what order,
+and what has been done, with what was measured and how in [the Log](#log). A path here that starts with `src/`,
+`darwin/`, `gl/`, `compat/`, `install/` or `test/` is under `linux/`; one that starts with `runtime/`, `overrides/`
+or `thunks/` is the recompiler's, under `tools/ws7/recomp`.
 
 ## Status
 
-- **x86-64: played** (2026-11-28, Bazzite on an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45,
-  glibc 2.44, Mesa 26.3.1, PipeWire 1.6.11). The Mac game's own code runs as it is, under a loader and a Darwin
-  layer of the project's ([X1](#x1-the-games-initializers-run) to [X5](#x5-fixes-and-mods)). A player has played
-  songs, official and custom, from a library of about 2,000, with the Real Tone Cable and with a 12-channel USB interface: menus,
-  videos, full screen, the tuner and calibration, note detection, no crackle.
-- **Sound**: the game's Core Audio calls are PipeWire streams, each channel of an interface an input of its own,
-  inputs that come and go told to the game, the engine's thread real-time. From the interface's input to its
-  output, through the game, by a cable loop: 25.4 ms on the interface's Pro Audio profile at 128 frames, 22.7 ms
-  with the lean input queue (`RS_AUDIO_INPUT_LEAN=1`); 64 frames took nothing more off. The Mac on the same
-  interface is within a millisecond ([the Log](#log), 2026-11-28), and Windows with ASIO measured 21.5 ms through the
-  game at 128 frames (RSModsPlus issue 81). What is left is mostly the game's own blocks: its 128-frame input slots,
-  its 256-frame engine block and its output ring.
-- **Fixes and mods**: the built-in fixes whole (hook points, mid points, edit groups); the overlay API; mods load
-  as `.so` files. `rearmed-mods` builds for Linux from its own sources, with its settings app in GTK (a fork's
-  `port/linux` branch), and has all its mods but those that need the Metal renderer (note and highway colours)
-  or a helper that is a Mac program (Song Stems, Tone Host). Sunlight's picture grade is the Linux shell's own
-  (`rs_picture_grade`).
-- **Install**: `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot, the DLC, the
-  first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
+What the edition does today. What has not been tested or done is under [Open issues](#open-issues).
+
+- **Released**: not yet. The edition is on the branch `port/linux-x86_64`, not on `main`, and an entry here says
+  (not released) until a release has it. No release step builds the AppImage yet ([Next work](#next-work)).
+- **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
+  26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop with a
+  PulseAudio daemon ([the Log](#log), 2026-11-28 to 2026-12-01).
+- **x86-64: played** (not released; 2026-11-28, on the Bazzite PC). The Mac game's own code runs as it is, under a
+  loader and a Darwin layer of the project's ([X1](#x1-the-games-initializers-run) to [X5](#x5-fixes-and-mods)). A
+  player has played songs, official and custom, from a library of about 2,000, with the Real Tone Cable and with a
+  12-channel USB interface: menus, videos, full screen, the tuner and calibration, note detection, no crackle.
+- **Sound** (not released): the game's Core Audio calls go to PipeWire, JACK or PulseAudio, each a module beside the
+  program, else to the sound cards through ALSA itself (`src/audio_select.c`: the installer's Sound system,
+  `RS_AUDIO_BACKEND`, else the first that answers); exclusive mode (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in
+  Rocksmith.ini) opens the game's cards through ALSA for it alone. On PipeWire the game's calls are PipeWire
+  streams, each channel of an interface an input of its own, inputs that come and go told to the game, the engine's
+  thread real-time. From the interface's input to its output, through the game, by a cable loop: 25.4 ms on the
+  interface's Pro Audio profile at 128 frames, 22.7 ms with the lean input queue (`RS_AUDIO_INPUT_LEAN=1`); 64 frames
+  took nothing more off. The Mac on the same interface is within a millisecond ([the Log](#log), 2026-11-28), and
+  Windows with ASIO measured 21.5 ms through the game at 128 frames (RSModsPlus issue 81). What is left is mostly the
+  game's own blocks: its 128-frame input slots, its 256-frame engine block and its output ring. The other sound
+  systems, exclusive mode and the Steam Deck are measured in the Log (2026-11-29 to 2026-12-01).
+- **Picture** (not released): the renderer's OpenGL path on Mesa through EGL, in a window of SDL 3's. The render
+  scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA, anisotropic
+  filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are done on
+  OpenGL. Adv Display Settings lists eleven of the picture switches, the Mac's thirteen without RENDERER and COLOR
+  (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
+- **Fixes and mods** (not released): the built-in fixes whole (hook points, mid points, edit groups); the overlay
+  API; mods load as `.so` files, behind the network guard linked into the program
+  (`tools/ws8/netguard/netguard_linux.c`). `rearmed-mods` builds for Linux from its own sources, with its settings
+  app in GTK (a fork's `port/linux` branch), and has all its mods but those that need the Metal renderer (note and
+  highway colours) or a helper that is a Mac program (Song Stems, Tone Host). Sunlight's picture grade is the Linux
+  shell's own (`rs_picture_grade`).
+- **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
+  the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
   has. The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
-- **Not yet**: a second machine (a Steam Deck is next), Steam installed as a Flatpak, a copy of the game on
-  another drive than the home folder, the Metal renderer's colour choice, Learn & Play, and arm64
-  ([the steps](#arm64-the-steps)). The render scale (50 to 200%, supersampling above 100), sharpening, full
-  resolution on a scaled desktop, MSAA, anisotropic filtering, low-latency presentation and the performance overlay
-  are done on OpenGL.
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
   Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix, not yet at hand.
-- **In the tree**: the findings, this plan, the table of the Mac game's 681 imports with what the Linux build does
-  about each (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run
-  (`first_run.py`), the x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`,
-  the shell, the OpenGL and Bink libraries) and its tests, the install (`install/`), and the latency tools
-  (`latency_test.py`, `tools/latency`).
+- **In the tree** (not released): in `docs/linux`, the edition's pages, the arm64 findings ([ARM64.md](ARM64.md))
+  and this plan; in `linux/`, the table of the Mac game's 681 imports with what the Linux build does about each
+  (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run (`first_run.py`), the
+  x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`, the shell, the OpenGL and
+  Bink libraries) and its tests, the install (`install/`), and the latency tools (`latency_test.py`, with
+  `tools/latency/loop_test.py` beside it).
+
+## Open issues
+
+**Faults and limits**
+
+- **A blank second before the main menu's room**: for about a second before the room appears, the screen can be
+  white or black. Mesa's multithreaded OpenGL (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also
+  seen without it. Not understood. Offscreen, with and without the clear to black that each frame now starts with,
+  every fifth frame from the start to the room shows none, so it is not shown fixed ([the Log](#log), 2026-12-08).
+- **A cabinet texture missing**: on some machines a part of the main menu's speaker cabinets is drawn without its
+  texture. Seen on the Steam Deck and the Arch desktop (the Log, 2026-12-01); not understood.
+- **The Steam Deck's PipeWire daemon crashed once** (the Log, 2026-12-01); not understood. An earlier crash there, in
+  PipeWire's listing when the device watch and the game listed the inputs at once, is fixed: the listings take turns
+  (2026-11-30).
+- **JACK's input in pieces** (found by reading, not seen): `src/audio_jack.c` never sets
+  `rs_audio_input_burst_frames` (PulseAudio's backend does): a JACK server at a period above 128 frames hands the
+  input over in pieces of several slots, and with the lean queue the input could run empty. PipeWire's JACK library
+  at 64 or 128 frames is not affected.
+- **Trims of the guitar input**: Linux's sessions show 300 and more trims each. A trim drops a slot of the guitar's
+  sound at once (2.7 ms at 128 frames), which can click, so whether a trim is heard matters here; the crossfade that
+  now follows one is shared code with a decision waiting ([For the maintainer](#for-the-maintainer)).
+- **The TC-Helicon Blender** records only silence on Linux until it is sent the request that sets its sampling
+  frequency, which Linux's USB audio driver leaves out for a device that already reports the rate; it then works as
+  any interface. That is the system's to fix (a request at plug-in, or a quirk in the kernel's driver), not the
+  port's, and no fix is part of this branch (the Log, 2026-11-28).
+- **What needs the Metal renderer or macOS**: no renderer choice and no COLOR row (the Metal renderer's colour
+  choice). The render API (`rs_render.h`) is absent, as on the Mac's OpenGL renderer, so rearmed-mods' note and
+  highway colours do not run; nor do its helpers that are Mac programs (Song Stems, Tone Host).
+
+**Not tested or not done yet**
+
+- **Steam as a Flatpak**: the setup looks for its folder (`~/.var/app/com.valvesoftware.Steam`) and starts it with
+  `flatpak run`, a command on its command line as for any Steam; not tried.
+- **A copy of the game on another drive** than the home folder: not done.
+- **Learn & Play**: not on Linux. Its Steam license has no Mac download; where Steam won't give an account the Mac
+  depot, the setup says that Learn & Play can't be used on Linux yet ([open question 14](#open-questions)).
+- **arm64**: investigated only ([the steps](#arm64-the-steps)).
+- **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
+  not been run, and JACK's latency has not been measured.
+- **A cable plugged in and pulled out by hand** while the game runs: a virtual input made to appear was told to the
+  game, and the layer's test pulls out a made-up interface (the Log, 2026-11-29).
+- **Full resolution's pointer on a real scaled desktop**: checked on a virtual KWin screen only (the Log,
+  2026-11-29).
+- **The AppImage on a desktop as old as its base** (Ubuntu 22.04), with a display and a graphics driver: built and
+  tested in the container, and run on the Bazzite host (the Log, 2026-11-28).
+- **A throw through the game's code** ([open question 15](#open-questions)).
+
+## Next work
+
+To do before a release, and after it, with no promise of when:
+
+- **A release step for the AppImage** (not decided). One release covers the editions
+  ([docs/release](../release/README.md)), and none builds this one yet: the AppImage comes from
+  `linux/install/container-build.sh`, in a container of Ubuntu 22.04, and the release workflow
+  (`.github/workflows/release.yml`) builds on macOS. Likely a Linux build in that workflow. `tools/release/bump.py`
+  turns "(not released)" into "(new in ...)" in docs/mac's and docs/windows' plans only.
+- **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `known-issues.md`, `next.md`)
+  and in the issue template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac
+  model). The repository's README.md names the Mac and Windows editions only, its comparison table included.
+- **Against Proton on the same PC**: the Windows game under Proton on the Bazzite PC, measured as this edition was,
+  with plucks through a cable loop: `tools/latency/loop_test.py` records whatever game is running, and
+  `linux/latency_test.py --interface --plucks` measures this edition's copy the same way.
+- **JACK's latency**, first through PipeWire's JACK library (`pw-jack`), then a jackd server of its own.
+  `latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is `Rocksmith 2014`. With it,
+  the JACK backend telling the trim the size of its input's pieces, as PulseAudio's does
+  ([Open issues](#open-issues)).
+- **The crossfade after a trim, before `main`**: heard on a Mac, or kept to Linux for now, and Learn & Play's trim
+  given the same or recorded in its plan ([For the maintainer](#for-the-maintainer)).
+- **The blank second on a real display**: offscreen it does not show, and on a real display the profile's settings
+  could change the window as they load. The frames there want a second reader beside the game's own: `--picture`
+  saves what the program drew, read back before the frame is shown, not what the screen showed.
+- **Steam as a Flatpak**: the setup run with it.
+- **A copy of the game on another drive** than the home folder.
+- **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
+  its own, of the 25 RTKit gives a user (the Log, 2026-11-29).
+- **Left from X1**: the test programs built as x86-64 Mach-O, and `shims/libstdcxx`'s ABI test against the system's
+  library ([X1](#x1-the-games-initializers-run)).
+- **Learn & Play**: on arm64, [step 6](#6-learn--play); on x86-64 nothing is planned, Proton running the Windows game
+  ([Decisions](#decisions)).
+- **arm64**: [the steps](#arm64-the-steps), from step 0 on the Mac; the Asahi machine is not at hand.
+
+## Risks
+
+1. **The OpenGL driver** on arm64 (question 1). The Cg shim's `glsl` mode already covers a driver without ARB
+   programs; a driver without a compatibility profile is the expensive case. Not a question on a desktop GPU.
+2. **Audio latency**: a desktop sound server where the Mac app talks to the device. Measured in step 3; ALSA is the
+   way out.
+3. **A stub that is reached** through a pointer the call graph did not show. It names itself in the log and stops,
+   so it costs a run, not a search. Step 0 is there to find these on the Mac first.
+4. **Differences no prototype shows**: glibc's locale, `printf` and `strtod` corners, another `rand` sequence, the
+   order `qsort` leaves equal items in. The check is the same session on the Mac app and the Linux one.
+5. **Tile-based GPU and draws that sample their own target** (the tuner's glow), undefined in OpenGL: the Metal
+   core needed a copy for it.
+6. **An external display on a MacBook Air** needs DisplayPort over USB-C, which Asahi lists as in progress.
+7. **Memory**: the build and the game on an 8 GB machine. The game takes about 1.2 GB on the Mac; ThinLTO's link is
+   the peak of the build.
+8. **A third host to keep in step.** Every change to shared code would have Linux to consider beside the two
+   editions. The port's answer is a small footprint: the Darwin layer and the shell in their own folder.
+9. **Steam updating the Mac build**: as for the Mac edition; `import_census.py --check` says at once when the
+   imports changed.
+10. **x86-64: moved instructions.** A patch over a short instruction takes its neighbours along; one that is a
+    branch target, or misplaces a `rip`-relative operand, is a silent fault. The plan is made and checked at build
+    time from the translator's own knowledge of each function, and a site that cannot take a jump gets a
+    breakpoint; translating on x86-64 avoids the question.
+11. **x86-64: a second mechanism.** Running the original code is not how the other hosts work, so a change to
+    hooks, mid points or edits would have two forms to keep alike. The `rc_*` interface is the line between them.
+
+## Decisions
+
+Proposed at the start, none final before the step that tests it; the x86-64 steps
+([X0](#x0-the-first-run-with-nothing-built) to [X5](#x5-fixes-and-mods)) have tested those they reach.
+
+- **The Mac game first.** Learn & Play is the smaller port, and upstream's iPhone port began with it for that
+  reason; this one begins with the game it can run. The shell, the renderer's window, the audio layer and the
+  install are written for both.
+- **A Darwin layer of our own**, a table made from `darwin-imports.tsv`, and not an existing macOS layer for
+  Linux: the game needs a few hundred functions, most of them libc's, linked into an ELF program.
+- **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
+- **No Objective-C runtime**: the engine's four functions become native.
+- **OpenGL on Mesa.** No Vulkan backend is planned: Mesa's OpenGL is not going away as Apple's is, and a Vulkan
+  backend is the Metal core written again.
+- **CoreAudio's device model as the audio seam**, as upstream's iPhone port has it, so the audio policy stays one
+  source for every host.
+- **The game's own contracts stay the Mac's**: macOS key codes at the input sink, Darwin's layouts at the imports,
+  the Mac target's names and tables, the folder layout and the process name. A Linux build of the Mac game is the
+  Mac target on another host.
+- **Offline by construction**: the game's network imports refuse; the guard is for mods.
+- **On arm64, built on the player's machine from their own copy**, with Fedora's clang, lld and Python; nothing of
+  the game is shipped, and nothing of Apple's headers is copied.
+- **The Mac edition unchanged**: what Linux needs in shared code is compiled out on the Mac. What of this branch
+  does reach the Mac is under [For the maintainer](#for-the-maintainer).
+- **On x86-64 the game's code runs as it is**, behind the same `rc_*` interface, so overrides, fixes and mods stay
+  one source; translation there stays possible and is checked to compile.
+- **x86-64 before arm64**, as the proving ground for what both share.
+- **No Vulkan backend on either CPU**; Zink is the way out where a driver lacks the compatibility profile.
+- **The Mac game on Linux too, not the Windows one.** The tables, hook points and fixes are this image's; its code
+  is 64-bit and runs on an x86-64 Linux as it is; what it asks of the system is mostly the C library. The Windows
+  games are 32-bit programs that ask for Windows, which is Wine's work, and Proton does it today.
+- **x86-64 ships as an AppImage** made from a folder that runs anywhere, with none of the game in it.
+- **The x86-64 build is a `Makefile`** (`linux/Makefile`), not part of the Mac's CMake project: Bazzite has `make`
+  and `gcc` on the host and no CMake, and the loader and the layer need the C library's headers alone. What
+  needs more (EGL, SDL, PipeWire) builds in a distrobox.
+- **An import with no answer is an address with no access**, not a function that logs: a read of an object is
+  caught as a call is, and nothing is generated per import.
+
+## For the maintainer
+
+- **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
+  fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK); RS Companion and
+  rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the same as the Mac's. What a
+  mod finds is not all the same ([mods](ARM64.md#built-in-fixes-and-mods)):
+  - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
+    `~/Library/Application Support/RS Re-ARMed`; mods are in its `mods/` (`RS_MODS_PATH` and `RS_LOAD_MODS` as on
+    the Mac), the game's files in `game/`;
+  - the process is `rs-rearmed`, not `Rocksmith2014`;
+  - the game's image is at its own addresses, so `rc_slide` is 0 for the whole run (`src/direct.c`);
+  - there is no `game-dir` file and no `libnetguard.dylib`: the network guard is linked into the program;
+  - `rs_picture_grade` is an export of the Linux program's alone (`src/rsl.h`), which the fork's Sunlight uses.
+
+  A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. A
+  change to any of these is a change to what the fork's build rests on.
+- **The network guard.** Mods load only behind it, as Learn & Play's rule has it: the Mac's rules
+  (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
+  (`netguard_linux.c`), whose `connect`, `sendto`, `sendmsg`, `sendmmsg`, name lookups, `system` and `popen` take
+  the place of the C library's for every library loaded after it. Refusals go to `logs/netguard.log`.
+- **Shared code** (not released). Changed on this branch outside `linux/`: this edition's docs (`docs/linux`); the
+  tests' registration (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in
+  each plan; `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3, its runtime and FFmpeg); `tools/latency`
+  (`loop_test.py`, the same measure on a Mac and on Linux);
+  `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
+  `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a
+  `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), with
+  `tools/play-native/cache_overlay.py`'s Linux menu; the title logo's tools (`tools/loadscreen`); the network
+  guard's rules moved into `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test
+  builds on Linux too); and what reaches the Mac:
+  - in `overrides/src/audio_in.c`: the input queue's log report and the lean queue (off by default), with its
+    switch in the installers' lists (`tools/installer/RSReARMedInstaller.swift`, `tools/play-native/launch.sh`,
+    `docs/mac/INSTALL.md`); room for an input that comes in pieces larger than a slot (0 on the Mac, so nothing
+    changes there); and **the crossfade after a trim**, below;
+  - in `tools/play-native/gamefiles.py`: the account from `loginusers.vdf` when nothing else names one, and a
+    plainer line when Steam can't be asked.
+
+  The lean switch changes nothing for a Mac player who leaves it off. The crossfade does.
+- **To come back to: the crossfade after a trim** (not released). A trim drops a slot of the guitar's sound at once
+  (2.7 ms at 128 frames), which can click; since `396fa12` the read after a trim fades from the dropped sound into
+  what is kept, over a slot, with a raised cosine (`audio_in.c`: `trim`, `fade_in`, and the call in
+  `rs_queue_read`). It is shared code with the trim on by default (`RS_AUDIO_INPUT_TRIM`), so it reaches every Mac
+  player, and it has never been built or heard on a Mac. Before it lands on `main`, either build the Mac app and
+  listen with a guitar through some trims (`RS_AUDIO_LOG=1` counts them), or put it under `#ifdef __linux__` for
+  now; and give Learn & Play's trim (`win-x86/shims/audio/wa_com.c`, which has no fade) the same or record it in
+  `docs/windows/PLAN.md`. Linux's sessions show 300 and more trims each, so whether a trim is heard matters there.
+- **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
+  ([Next work](#next-work)).
 
 ## Two hosts, one order
 
@@ -47,7 +256,8 @@ Both ports need the same four pieces around the game: the Darwin layer that answ
 renderer's OpenGL path and the audio layer, with the install. They differ in what runs the game's code: on x86-64
 the code itself, on arm64 its translation with the thunks and the runtime in front of the layer.
 
-Proposed: **x86-64 first, running the original code**, then arm64.
+Proposed, and taken on 2026-11-28 when a Linux build was asked for: **x86-64 first, running the original code**,
+then arm64.
 
 - It needs the least to boot: a loader the project already has in its test harness, and the layer. No recompiler
   work, no thunks.
@@ -62,7 +272,7 @@ be put off, or avoided by translating there too.
 
 ## x86-64
 
-[What differs](X86-64.md). Each step ends in something that runs.
+[What differs](DESIGN.md). Each step ends in something that runs.
 
 ### X0. The first run, with nothing built
 
@@ -147,7 +357,7 @@ all 3,487 initializers (a millisecond; the load takes 18).
 As [arm64's step 2](#2-a-picture) on a desktop GPU: the OpenGL path on EGL, the shims built as x86-64 libraries,
 the shell, a silent audio layer. The seam's calls into the game are plain calls. The three functions in the place
 of the engine's Objective-C and the online stub's nine go in as jumps at their functions' entries, the first of
-[the patches](X86-64.md#running-the-original-code).
+[the patches](DESIGN.md).
 
 Done when: the title screen, the menus, and a song's note highway without sound.
 
@@ -204,9 +414,10 @@ root, Lua, `Rocksmith.ini`, the display settings, the file system with `cache.ps
   (one frame a refresh, or 60 a second where the swap does not wait), keys as macOS key codes with Cocoa's
   characters, the pointer, the wheel, focus, the window's size as the engine's resolution, the display's modes
   for the renderer's list. It stands on the Mac shell's C half (`rsp_engine.c`, `rsp_logic.c`, `rsp_paths.c`,
-  `rsp_config.c`) and the app's seam (`seam_platform.c`), compiled as they are against `linux/direct`: the
-  runtime's `rc.h`, `rc_abi.h` and `rc_rt.h` with the meaning they have where nothing is translated (an image
-  address is the address; calling the game is a call). So far one thread makes the context, starts the game and
+  `rsp_config.c`) and the app's seam (`seam_platform.c`), compiled as they are against the runtime's `rc.h`,
+  `rc_abi.h` and `rc_rt.h` with the meaning they have where nothing is translated (an image address is the
+  address; calling the game is a call): at first shadow copies in `linux/direct`, since the runtime's own headers
+  with `src/direct.c` (below). So far one thread makes the context, starts the game and
   runs its frames, and the window is never full screen.
 - **The audio layer's silent form** (`dw_audio.c`): one output device and the game's graph, its callback called
   on the clock and the sound dropped.
@@ -284,11 +495,12 @@ against the same machine's Proton route as well.
 layer, the shell, the shims and the tools. So unlike a translated app it can be a download, made once, and the
 player's part is the game's files from their own Steam. It is built as a folder that runs from wherever it is
 (its libraries beside it, nothing installed), and the AppImage is that folder packed; a plain archive of the
-same folder serves a system without FUSE, or one that drops AppImages. The host's C library, libstdc++, OpenGL
-driver and PipeWire are used, not carried. On an image-based system such as Bazzite the build itself happens in
-a container (distrobox), since the host has no compiler.
+same folder would serve a system without FUSE, or one that drops AppImages (none is made yet). The host's C
+library, libstdc++, OpenGL driver and PipeWire are used, not carried. On an image-based system such as Bazzite
+the build itself happens in a container (distrobox), since the host has no compiler.
 
-**Done (2026-11-28): the setup and the start**, `install/rs_install.py` ([README](README.md#set-up-and-play-x86-64)).
+**Done (2026-11-28): the setup and the start**, `install/rs_install.py`
+([INSTALL.md](INSTALL.md#install-with-the-installer)).
 The Mac's install tools run as they are (`tools/play-native/gamefiles.py`: the depot's download with Steam's
 steps and progress, the DLC, the copy with its manifest and checks; `tools/steamless/decrypt.py`: the image),
 with Linux's answers set from outside, so the Mac's code and its tests are untouched:
@@ -449,10 +661,10 @@ Needs: the Mac, the game, a guitar, one build. No Linux.
 No window and no sound: any arm64 Linux does, a virtual machine on the Mac included.
 
 - **A build for Linux**: a driver under `linux/` that runs the same generators with Linux's tools
-  ([the table](FINDINGS.md#installer-and-build)); everything of ours compiled with `-fsigned-char` and frame
+  ([the table](ARM64.md#installer-and-build)); everything of ours compiled with `-fsigned-char` and frame
   pointers. The shared sources have no platform conditional today; the port adds them in as few files as it can.
 - **The runtime**: its dozen Darwin calls, the two assembly files, the `va_list`, the `jmp_buf` size, the main
-  thread's stack, `.so` mods ([the table](FINDINGS.md#runtime)). About 150 lines in 10 files.
+  thread's stack, `.so` mods ([the table](ARM64.md#runtime)). About 150 lines in 10 files.
 - **Thunks without the macOS SDK**: the Darwin layer's own header as `sigs.py`'s source of prototypes, and
   `import_census.py`'s reader in the place of `xcrun objdump`.
 - **The Darwin layer, first cut**: the table from `darwin-imports.tsv`; the `same` rows; the `adapt` and `emulate`
@@ -474,12 +686,12 @@ would do for correctness).
 - **First, an hour on the machine**: what Mesa offers there (`eglinfo`, `glxinfo`): a compatibility profile, the ARB
   programs, S3TC. The renderer's route depends on it.
 - **libRSOpenGL's OpenGL path on EGL**: the context (a window's and a surfaceless one), the loader, the CGL names,
-  Apple's legacy identity reported, OpenGL as the default ([Renderer](FINDINGS.md#renderer)). 500-800 lines. Its
+  Apple's legacy identity reported, OpenGL as the default ([Renderer](ARM64.md#renderer)). 500-800 lines. Its
   offscreen test and the 44 GL sequences then run on Mesa.
 - **The shims built for Linux**: Cg (in its `glsl` mode), Bink (FFmpeg for Linux), Steam (its folders), the
   game's libraries.
 - **The shell**: a window, the frame clock, input in the game's terms, the display's modes
-  ([Platform](FINDINGS.md#platform)). About 1,500 lines.
+  ([Platform](ARM64.md#platform)). About 1,500 lines.
 - **A silent audio layer**: CoreAudio's device model with one output and no input, its callback on a timer, so
   that Wwise runs.
 
@@ -491,37 +703,39 @@ Needs the machine, and an interface or the cable.
 
 - **The audio layer on PipeWire**: the device list with each channel, the output graph and its mixer, the input
   callbacks at 128 frames, a real-time thread, the default output followed
-  ([Audio](FINDINGS.md#audio)). About 1,500 lines.
+  ([Audio](ARM64.md#audio)). About 1,500 lines.
 - **The FFT** behind the note detection and the tuner (`vDSP_fft_zop`), if step 1 has not needed it yet.
 - **Latency measured**, against the Mac app's figures on the same hardware
-  ([Mac install](../docs/mac/INSTALL.md#audio-latency)).
+  ([Mac install](../mac/INSTALL.md#audio-latency)).
 
 Done when: the tuner hears a string, calibration finishes, and a song is played with a guitar.
 
 ### 4. Install and play, from a clean machine
 
 - **The game's files** with `gamefiles.py`: Steam's Linux folders, a reflink copy, and the route for the Mac depot
-  that works on Asahi ([the routes](FINDINGS.md#installer-and-build)).
+  that works on Asahi ([the routes](ARM64.md#installer-and-build)).
 - **Install and start**: the program and its libraries under `~/.local/share/rs-rearmed`, a launcher script with
   the launch rules of `launch.sh`, a `.desktop` file, the logs, the settings files written by a command.
-- **Offline**: the guard's Linux form for a process with mods.
+- **Offline**: the guard's Linux form for a process with mods (on x86-64: `tools/ws8/netguard/netguard_linux.c`,
+  linked into the program).
 - **Mods**: the `.so` loader. The mods players have need Linux builds from their own projects
   ([for the maintainer](#for-the-maintainer)).
-- **This folder's README** becomes the port's page for a player: requirements, build, where things are, playing.
+- **The player's pages** ([README.md](README.md), [INSTALL.md](INSTALL.md), written for x86-64) take in arm64:
+  requirements, build, where things are, playing.
 
 Done when: the documented commands take a fresh Fedora Asahi Remix from a clone to a song.
 
 ### 5. Parity and performance
 
 Each on its own, as wanted: the picture's extras on OpenGL (render scale, MSAA, anisotropic filtering, the overlay
-through MangoHud); measured runs (`tools/perf` reads macOS's process tables today); the optimised
+through MangoHud; done on x86-64); measured runs (`tools/perf` reads macOS's process tables today); the optimised
 build (ThinLTO and PGO with lld); the fences against the kernel's x86 memory order on Apple silicon; the tests'
 rules in `tools/release/scope.py` and both `TESTING.md` pages; the editions' comparison table.
 
 ### 6. Learn & Play
 
 Its window on the shell, its audio engine on the audio layer, Direct3D 9 with a window on the OpenGL path, and
-about 50 lines of small replacements ([Learn & Play](FINDINGS.md#learn--play)). Written and built, not run here.
+about 50 lines of small replacements ([Learn & Play](ARM64.md#learn--play)). Written and built, not run here.
 
 ## Open questions
 
@@ -532,10 +746,13 @@ To find out:
    (or Zink under it).
 2. **The Mac game's files on Asahi**: does `download_depot` work in the Steam that runs there, and where do its
    files land on the host? Else which other route.
-3. **128 frames through PipeWire** with a USB interface: clean, or is a direct ALSA device needed?
+3. **128 frames through PipeWire** with a USB interface: clean, or is a direct ALSA device needed? (On x86-64:
+   PipeWire gives the game's inputs 128 frames on the Bazzite PC, and songs play with no crackle;
+   [X3](#x3-sound-and-the-guitar).)
 4. **Which imports a session reaches** (step 0), and whether the two locale calls and the Ethernet address read
    are among them.
-5. **The cable's name** as ALSA gives it, against the name the game looks for.
+5. **The cable's name** as ALSA gives it, against the name the game looks for. (Answered: "Rocksmith USB Guitar
+   Adapter", the name the game knows it by; [X3](#x3-sound-and-the-guitar).)
 6. **x86-64**: can LLVM's Mach-O linker make the test programs with no macOS SDK; how fast is the translated game
    there against the original. (Answered on Bazzite, 2026-11-28: 0x100000000 is free in a Linux process, and
    memory may be made executable.)
@@ -546,134 +763,24 @@ To find out:
 14. **Who can download the Mac depot.** The game on Steam is one app with a Windows and a Mac depot, and an
     account that has it for the Mac has both; whether every account that bought it for Windows does is for the
     console to say (`missing license for depot`). Learn & Play's license has no Mac download
-    ([Windows install](../docs/windows/INSTALL.md)), so its owners are not served by this port.
+    ([Windows install](../windows/INSTALL.md)), so its owners are not served by this port.
 
 To decide:
 
-7. **Which host first.** Proposed: x86-64 ([above](#two-hosts-one-order)).
-8. **On x86-64, patches or translation** for the fixes and mods ([X5](#x5-fixes-and-mods)).
+7. **Which host first.** Proposed: x86-64 ([above](#two-hosts-one-order)). (Decided 2026-11-28: x86-64.)
+8. **On x86-64, patches or translation** for the fixes and mods ([X5](#x5-fixes-and-mods)). (Decided: patches.)
 9. **Where the Linux code lives.** Upstream's iPhone port has a folder of its own (`ios/app`, `ios/compat`) and
    compiled-out changes in the shared code. The same here: `linux/` for the build, the loader, the shell and the
-   Darwin layer.
+   Darwin layer. (So it is, with the docs in `docs/linux`.)
 10. **SDL 3, or Wayland and EGL by hand**, for the shell. SDL 3 is proposed: it is the smaller shell and brings X11.
-11. **PipeWire's own API or its JACK face** for the audio layer.
+    (Decided on x86-64: SDL 3, `src/shell.c`.)
+11. **PipeWire's own API or its JACK face** for the audio layer. (Decided on x86-64: PipeWire's own API,
+    `src/audio_pipewire.c`, with JACK a backend of its own beside it, `src/audio_jack.c`.)
 12. **Whether the Mac edition takes any of it**: the three native functions in the place of the engine's
     Objective-C, and the game's socket imports refused at the import as Learn & Play's are, would each work on the
     Mac as well. AGENTS.md asks that the editions stay alike; that is the maintainer's call.
 13. **Whether upstream wants a Linux port**, and when to ask. Until then the branch keeps its changes to shared
     code small and compiled out on the Mac.
-
-## Risks
-
-1. **The OpenGL driver** on arm64 (question 1). The Cg shim's `glsl` mode already covers a driver without ARB
-   programs; a driver without a compatibility profile is the expensive case. Not a question on a desktop GPU.
-2. **Audio latency**: a desktop sound server where the Mac app talks to the device. Measured in step 3; ALSA is the
-   way out.
-3. **A stub that is reached** through a pointer the call graph did not show. It names itself in the log and stops,
-   so it costs a run, not a search. Step 0 is there to find these on the Mac first.
-4. **Differences no prototype shows**: glibc's locale, `printf` and `strtod` corners, another `rand` sequence, the
-   order `qsort` leaves equal items in. The check is the same session on the Mac app and the Linux one.
-5. **Tile-based GPU and draws that sample their own target** (the tuner's glow), undefined in OpenGL: the Metal
-   core needed a copy for it.
-6. **An external display on a MacBook Air** needs DisplayPort over USB-C, which Asahi lists as in progress.
-7. **Memory**: the build and the game on an 8 GB machine. The game takes about 1.2 GB on the Mac; ThinLTO's link is
-   the peak of the build.
-8. **A third host to keep in step.** Every change to shared code would have Linux to consider beside the two
-   editions. The port's answer is a small footprint: the Darwin layer and the shell in their own folder.
-9. **Steam updating the Mac build**: as for the Mac edition; `import_census.py --check` says at once when the
-   imports changed.
-10. **x86-64: moved instructions.** A patch over a short instruction takes its neighbours along; one that is a
-    branch target, or misplaces a `rip`-relative operand, is a silent fault. The plan is made and checked at build
-    time from the translator's own knowledge of each function, and a site that cannot take a jump gets a
-    breakpoint; translating on x86-64 avoids the question.
-11. **x86-64: a second mechanism.** Running the original code is not how the other hosts work, so a change to
-    hooks, mid points or edits would have two forms to keep alike. The `rc_*` interface is the line between them.
-
-## Decisions
-
-Proposed; none is final before the step that tests it.
-
-- **The Mac game first.** Learn & Play is the smaller port, and upstream's iPhone port began with it for that
-  reason; this one begins with the game it can run. The shell, the renderer's window, the audio layer and the
-  install are written for both.
-- **A Darwin layer of our own**, a table made from `darwin-imports.tsv`, and not an existing macOS layer for
-  Linux: the game needs a few hundred functions, most of them libc's, linked into an ELF program.
-- **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
-- **No Objective-C runtime**: the engine's four functions become native.
-- **OpenGL on Mesa.** No Vulkan backend is planned: Mesa's OpenGL is not going away as Apple's is, and a Vulkan
-  backend is the Metal core written again.
-- **CoreAudio's device model as the audio seam**, as upstream's iPhone port has it, so the audio policy stays one
-  source for every host.
-- **The game's own contracts stay the Mac's**: macOS key codes at the input sink, Darwin's layouts at the imports,
-  the Mac target's names and tables, the folder layout and the process name. A Linux build of the Mac game is the
-  Mac target on another host.
-- **Offline by construction**: the game's network imports refuse; the guard is for mods.
-- **Built on the player's machine from their own copy**, with Fedora's clang, lld and Python; nothing of the game
-  is shipped, and nothing of Apple's headers is copied.
-- **The Mac edition unchanged**: what Linux needs in shared code is compiled out on the Mac.
-- **On x86-64 the game's code runs as it is**, behind the same `rc_*` interface, so overrides, fixes and mods stay
-  one source; translation there stays possible and is checked to compile.
-- **x86-64 before arm64**, as the proving ground for what both share.
-- **No Vulkan backend on either CPU**; Zink is the way out where a driver lacks the compatibility profile.
-- **The Mac game on Linux too, not the Windows one.** The tables, hook points and fixes are this image's; its code
-  is 64-bit and runs on an x86-64 Linux as it is; what it asks of the system is mostly the C library. The Windows
-  games are 32-bit programs that ask for Windows, which is Wine's work, and Proton does it today.
-- **x86-64 ships as an AppImage** made from a folder that runs anywhere, with none of the game in it.
-- **The x86-64 build is a `Makefile`** (`linux/Makefile`), not part of the Mac's CMake project: Bazzite has `make`
-  and `gcc` on the host and no CMake, and the loader and the layer need the C library's headers alone. What
-  needs more (EGL, SDL, PipeWire) builds in a distrobox.
-- **An import with no answer is an address with no access**, not a function that logs: a read of an object is
-  caught as a call is, and nothing is generated per import.
-
-## For the maintainer
-
-- **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
-  fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK); RS Companion and
-  rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the same as the Mac's. What a
-  mod finds is not all the same ([mods](FINDINGS.md#built-in-fixes-and-mods)):
-  - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
-    `~/Library/Application Support/RS Re-ARMed`; mods are in its `mods/` (`RS_MODS_PATH` and `RS_LOAD_MODS` as on
-    the Mac), the game's files in `game/`;
-  - the process is `rs-rearmed`, not `Rocksmith2014`;
-  - the game's image is at its own addresses, so `rc_slide` is 0 for the whole run (`src/direct.c`);
-  - there is no `game-dir` file and no `libnetguard.dylib`: the network guard is linked into the program;
-  - `rs_picture_grade` is an export of the Linux program's alone (`src/rsl.h`), which the fork's Sunlight uses.
-
-  A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. A
-  change to any of these is a change to what the fork's build rests on.
-- **The network guard.** Mods load only behind it, as Learn & Play's rule has it: the Mac's rules
-  (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
-  (`netguard_linux.c`), whose `connect`, `sendto`, `sendmsg`, name lookups, `system` and `popen` take the place of
-  the C library's for every library loaded after it. Refusals go to `logs/netguard.log`.
-- **Shared code.** Changed on this branch outside `linux/`: the tests' registration (`CMakeLists.txt`,
-  `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in each plan;
-  `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
-  `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a
-  `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), with
-  `tools/play-native/cache_overlay.py`'s Linux menu; the title logo's tools (`tools/loadscreen`); the network
-  guard's rules moved into `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test
-  builds on Linux too); and what reaches the Mac:
-  - in `overrides/src/audio_in.c`: the input queue's log report and the lean queue (off by default), with its
-    switch in the installers' lists (`tools/installer/RSReARMedInstaller.swift`, `tools/play-native/launch.sh`,
-    `docs/mac/INSTALL.md`); room for an input that comes in pieces larger than a slot (0 on the Mac, so nothing
-    changes there); and **the crossfade after a trim**, below;
-  - in `tools/play-native/gamefiles.py`: the account from `loginusers.vdf` when nothing else names one, and a
-    plainer line when Steam can't be asked.
-
-  The lean switch changes nothing for a Mac player who leaves it off. The crossfade does.
-- **To come back to: the crossfade after a trim** (not released). A trim drops a slot of the guitar's sound at once
-  (2.7 ms at 128 frames), which can click; since `396fa12` the read after a trim fades from the dropped sound into
-  what is kept, over a slot, with a raised cosine (`audio_in.c`: `trim`, `fade_in`, and the call in
-  `rs_queue_read`). It is shared code with the trim on by default (`RS_AUDIO_INPUT_TRIM`), so it reaches every Mac
-  player, and it has never been built or heard on a Mac. Before it lands on `main`, either build the Mac app and
-  listen with a guitar through some trims (`RS_AUDIO_LOG=1` counts them), or put it under `#ifdef __linux__` for
-  now; and give Learn & Play's trim (`win-x86/shims/audio/wa_com.c`, which has no fade) the same or record it in
-  `docs/windows/PLAN.md`. Linux's sessions show 300 and more trims each, so whether a trim is heard matters there.
-- **JACK, to check.** `src/audio_jack.c` never sets `rs_audio_input_burst_frames` (PulseAudio's backend does):
-  a JACK server at a period above 128 frames hands the input over in pieces of several slots, and with the lean
-  queue the input could run empty. PipeWire's JACK library at 64 or 128 frames is not affected. Its latency has
-  never been measured (`latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is
-  `Rocksmith 2014`).
 
 ## Log
 
@@ -685,8 +792,9 @@ Proposed; none is final before the step that tests it.
 - **2026-11-26, x86-64.** Branch `port/linux-x86_64` on top of the arm64 one. Checked the generated C for x86-64
   Linux (243 parts, no diagnostics, through the runtime's per-lane helpers); read the image's load commands and
   counted its instructions (no system call, segment register or AVX; 4 KB segments; DWARF unwind tables); read the
-  harness's loader; counted the edits and mid points by form and the overrides by purpose. Wrote `X86-64.md` and
-  the x86-64 steps here. Next, if x86-64 goes first: X1's loader and the layer's first cut, with a script to run it.
+  harness's loader; counted the edits and mid points by form and the overrides by purpose. Wrote `X86-64.md` (now
+  [DESIGN.md](DESIGN.md)) and the x86-64 steps here. Next, if x86-64 goes first: X1's loader and the layer's
+  first cut, with a script to run it.
 - **2026-11-28.** A Linux build was asked for (issue 18: Bazzite, an AppImage), so x86-64 goes first. Wrote
   `first_run.py` and its test: the image mapped, bound and its initializers run in a Python process, each import
   counted; and `--machine`, the report of what the plan asks of a machine. Run on a Mac in an Intel process:
@@ -805,8 +913,8 @@ Proposed; none is final before the step that tests it.
   longer in a range under five bytes, so the detour takes the next instructions too (5 of those run into
   another edit's range, to be made one detour); 3 lie under a mid point's jump (in-place ones, to be applied
   before the mid points are written). No branch lands inside any of the ranges. With the 5 mid points a jump
-  cannot be written at ([patch-sites.tsv](patch-sites.tsv), all Seven-String's), that is the work Seven-String
-  needs here; Plain Packages needs its two edits.
+  cannot be written at ([patch-sites.tsv](../../linux/patch-sites.tsv), all Seven-String's), that is the work
+  Seven-String needs here; Plain Packages needs its two edits.
 - **2026-11-28, edit groups and the last five mid points.** `rc_edit_enable` writes a group into the game's code
   (`src/patch.c`), and a mid point where no jump can be written has a breakpoint. `check_patch_sites.py` now reads
   each function with the recompiler's own discovery and makes `patch-edits.tsv` beside `patch-sites.tsv`;

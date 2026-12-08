@@ -16,7 +16,7 @@
 # The classes are a reading of the import list, the sources and the translated game's call graph, made before any
 # Linux build exists: nothing here has run. A `stub` says who the only callers are (the game's own main, its Cocoa
 # shell classes, the ARC support code linked into it), from the call sites in a build's generated C; a call through a
-# pointer would not show there, so a run of the Mac app with its imports counted is still the proof (linux/PLAN.md,
+# pointer would not show there, so a run of the Mac app with its imports counted is still the proof (docs/linux/PLAN.md,
 # step 0). linux/import_census.py checks this file against an image and counts it.
 Accelerate	_vDSP_create_fftsetup	call	emulate	see vDSP_fft_zop (the built-in fix keeps one setup a size)
 Accelerate	_vDSP_destroy_fftsetup	call	emulate	see vDSP_fft_zop

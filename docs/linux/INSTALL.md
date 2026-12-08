@@ -1,0 +1,639 @@
+# Installing the Linux port
+
+The Linux edition (not released) runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with
+Linux: the game's own x86-64 code, untranslated, under RS Re-ARMed's loader and Darwin layer, in an SDL 3 window,
+drawn with OpenGL on Mesa. The program is an AppImage that holds nothing of the game; its setup gets the game from
+your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes from your copy
+may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics), and has
+been checked on a Steam Deck and on an Arch desktop with a PulseAudio daemon; what hasn't been tested is under
+[Known issues](#known-issues). arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
+
+Rocksmith 2014 **Learn & Play**, which Steam sells for Windows only, has no Mac download, so it can't be used on
+Linux yet. Rocksmith 2014 Edition - Remastered is one app on Steam with a Windows and a Mac edition, and the setup
+has Steam download the Mac one. Whether every account that bought the game for Windows can download the Mac edition
+is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the-steps)).
+
+## Requirements
+
+- An x86-64 PC with Linux and a desktop (Wayland or X11), with a C library as new as glibc 2.35, Ubuntu 22.04's,
+  or newer. The AppImage is built on Ubuntu 22.04 for that reason; a desktop that old has not been tried yet.
+- **Steam** for Linux, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. The game
+  doesn't have to be installed in Steam: the setup has Steam download its Mac edition (6.9 GB) and each DLC the
+  account owns into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what
+  to do when it isn't.
+- A Real Tone cable, or an audio interface or another input the game accepts.
+- An OpenGL driver that gives a compatibility context through EGL: Mesa's. Played with Mesa on the Bazzite PC's
+  Radeon graphics and on a Steam Deck; other graphics drivers: not checked.
+- A sound system: PipeWire (recommended), JACK, PulseAudio, or none, with the game on the sound cards through ALSA
+  ([Audio latency](#audio-latency)). The AppImage carries SDL 3 and uses the system's own C and C++ libraries, ALSA,
+  OpenGL and sound servers.
+- Python 3, which the setup and every start run, and `openssl`, with which the setup's tools read the game's
+  archives (the AppIDs of the DLC, the menu overlay, the title logo). For the installer's window, GTK 3 for Python
+  (PyGObject); without it the setup runs in a terminal, or in a progress window of `zenity` where that is installed.
+- FUSE for the AppImage ([What the desktop will ask](#what-the-desktop-will-ask)).
+- An internet connection for Steam's downloads; to build the AppImage, for the build's own downloads as well
+  ([Build by hand](#build-by-hand)).
+- Room for Steam's download, 6.9 GB plus the DLC, and for RS Re-ARMed's copy of the game files
+  ([Game files](#game-files)): none extra on btrfs or XFS, where the copy is clones, when Steam's folder is on the
+  same file system as your home folder; else a real copy (the Bazzite PC's: 312 files, 7.7 GB).
+- A few minutes for the setup with the game already downloaded, and as long as Steam's download takes otherwise. The
+  DLC take a few seconds apiece: 187 in about eight minutes on the Bazzite PC.
+
+### What the desktop will ask
+
+RS Re-ARMed asks the desktop for no permission of its own: the guitar's input is a capture stream of the sound
+system, as any recording program has. What it needs from the desktop, and what happens without it:
+
+| When | What | If it isn't there |
+|---|---|---|
+| Opening the AppImage | FUSE: the AppImage's runtime mounts the image with it (`/dev/fuse` and `fusermount3`; the Bazzite PC has both). Nothing to answer. | Not checked on a desktop. The runtime can unpack the AppImage instead: `--appimage-extract` makes `squashfs-root/`, whose `AppRun` starts the same program ([TESTING.md](TESTING.md)). |
+| Any start | Python 3 (`python3`) | A message (started from the desktop, in a window where `zenity` or `kdialog` is installed), and nothing starts. Install Python 3 with your distribution's package manager. |
+| The installer's window | a display, and GTK 3 for Python | The setup runs in the terminal, or in `zenity`'s progress window, and the switches are set by hand in `settings.env` and `options.env` ([Settings and switches](#settings-and-switches)). |
+| The setup, at Steam's steps | Steam open and signed in, with the account that owns the game | The box above the log says what to do ([The steps](#the-steps)); the setup waits and goes on by itself. |
+| The game's sound starts | a real-time thread for the game's audio: from the scheduler where your limits allow it, else from the desktop's portal, which asks RTKit for the session's programs (RTKit itself turns away one started from another session), else from RTKit on the system's D-Bus. Nothing to answer. | An ordinary thread, as in the original game. |
+| Exclusive mode | the sound cards, from the sound server that holds them (D-Bus's device reservation), given back when the game ends | What can't be had goes through the sound server, as without exclusive mode, and the log says so. |
+
+## Install with the installer
+
+There is no release of the Linux edition yet, so there is no AppImage to download: make one from git
+([From git, in one step](#from-git-in-one-step)). Then open it, `RS_Re-ARMed-<version>-x86_64.AppImage`, from the file
+manager. With nothing set up yet, it opens **RS Re-ARMed Installer**, the Linux counterpart of the Mac installer's
+window: the game folder, **Settings and switches…**, **Install** with its progress, what Steam needs from you in a
+box of its own, and the log.
+
+Leave **Mac game folder** empty and click **Install**. Whenever the setup needs you, the box above the log says what
+to do, with a button for it, and the setup goes on by itself when that is done. **Stop** in the box ends the run;
+what is done is kept, and the next run goes on from there.
+
+From a terminal (`./RS_Re-ARMed-<version>-x86_64.AppImage`) with nothing set up, the AppImage runs the setup in the
+terminal instead, then starts the game. Started from the desktop without GTK for Python, it shows the setup's
+progress and Steam's steps in a `zenity` window (Cancel stops it), then starts the game.
+
+### The steps
+
+1. **Downloading the Mac game.** The setup looks for the Mac game in Steam's download folder and in each Steam
+   library; where it isn't, it has Steam download it, with your own account, without installing it
+   (`download_depot 221680 221682 2035751420671775739`, the build RS Re-ARMed is made for, sent on Steam's own
+   command line: nothing is typed). Steam puts it in `steamapps/content/app_221680/depot_221682` under the folder
+   its client runs in (on the Bazzite PC, `~/.local/share/Steam/steamrt64/`). Steam's own window doesn't show this
+   download; the progress is in the installer. What can come up:
+
+   | The box says | What to do |
+   |---|---|
+   | **Install Steam** | Click Get Steam (Steam's website opens), install Steam (your distribution has it too), open it and sign in. |
+   | **Steam is starting** | Wait: Steam may update itself first. If it asks you to sign in, use the account that owns the game. |
+   | **Sign in to Steam** | Sign in, in Steam's window, with the account that owns the game. In Offline Mode, open the Steam menu and choose Go Online…. |
+   | **This Steam account doesn't have the Mac game** | Steam says the signed-in account can't download the Mac edition. If another account owns the game, open the Steam menu, choose Change Account…, and sign in with it: Steam restarts, and the setup goes on by itself. If what the account has is Learn & Play, click Stop: it can't be used on Linux yet. |
+   | **This Steam account doesn't have the game** | Open the Steam menu, choose Change Account…, and sign in with the account that owns it. |
+   | **Steam is downloading the game**, **Steam is downloading your DLC** | Nothing: leave Steam open. If the setup is stopped, the next one continues from where it was. |
+   | **Steam lost its connection**, **The download has stopped moving**, **Steam couldn't download the game** | Check the PC's internet connection, and that Steam is open and signed in. It goes on by itself; for the last two, Try Again starts the download again at once. |
+   | **One step in Steam, please** | Rare: Steam didn't start the download by itself. Its console is open, and the command is on the clipboard where `wl-copy`, `xclip` or `xsel` is installed: click in the box at the bottom of the console window, paste or type the command the box names, and press Enter. |
+
+2. **The game's code** is read from Steam's copy on disk and decrypted into the home folder's `image/`. The game
+   isn't started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops.
+3. **Downloading your DLC.** Steam for Linux doesn't install the Mac game, so nothing installs its DLC: the setup
+   has Steam fetch each DLC your account owns, a depot of its own each, one after another ("12 of 187"). The list
+   of what the account owns is its ownership ticket where Steam wrote one, else Steam's caches (the licenses in its
+   package cache whose app info names the game as their parent). One that fails doesn't stop the setup: Refresh Game
+   Files gets it later.
+4. **Copying the game files**: RS Re-ARMed's own copy of the game, `~/.local/share/rs-rearmed/game`
+   ([Game files](#game-files)), with the [title logo](#the-title-logo) and the menu overlay. On btrfs the Bazzite
+   PC's 312 files, 7.7 GB, were cloned in eight seconds.
+5. **The applications menu**: an entry for RS Re-ARMed, when **Add RS Re-ARMed to the applications menu** is on.
+
+- **Mac game folder** stays empty for Steam's download; choose a folder (**Browse…**) only for a game that is
+  somewhere else, such as a copy from a Mac.
+- **Settings and switches…** sets the game's switches ([Settings and switches](#settings-and-switches)). A change
+  takes effect the next time the game starts, with nothing to reinstall.
+- **Download my DLC with Steam** is on by default; off, the setup leaves the DLC, and a refresh with it on fetches
+  them later.
+- **Refresh Game Files** (shown once the game is set up) has Steam fetch DLC you bought since, and syncs the copy
+  with Steam's folders again ([Game files](#game-files)).
+- **Show Log File** opens the `logs` folder, with `installer.log`. Every setup and refresh writes it, the one before
+  kept as `previous-installer.log`.
+- Closing the window while it works asks first (**Stop and Close** or **Keep Going**).
+- The Linux installer doesn't look for a newer release ([Update and uninstall](#update-and-uninstall)).
+
+When a run ends, the box above the log says how: **RS Re-ARMed is installed**, with **Play** and **Show Log File**
+and the folder for [custom songs](#how-the-game-finds-dlc); or that the install did not finish, with **Try Again**
+and **Show Log File**. **Install** becomes **Install Again**. **Close** ends the installer. Later, start
+**RS Re-ARMed** from the applications menu; its action **Installer and Settings** opens this window again. With the
+menu's entry, a copy of the AppImage is kept in the home folder's `app/`, and the entry starts that, so the file you
+opened can be moved or deleted.
+
+## Build by hand
+
+The AppImage is built from git. Nothing of the game is in the source or the AppImage. The build is for x86-64
+Linux alone.
+
+### From git, in one step
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/bbelgg/rs-rearmed/port/linux-x86_64/linux/install/build-from-git.sh
+sh build-from-git.sh            # the source in ./rs-rearmed; run it again later to update and rebuild
+```
+
+It needs git, and podman or docker, and says which is missing. It gets the source of the Linux branch
+(`port/linux-x86_64`) into `rs-rearmed` (or the folder you name), builds the AppImage in a container (step 2
+below), and ends by naming it. The first build downloads the build system and its tools and can take 15 minutes or
+more. Run again, it updates the source (`git pull --ff-only`) and builds again. `REPO` and `BRANCH` name another
+repository or branch, `CONTAINER_ENGINE` another container tool.
+
+### 1. Clone
+
+```sh
+git clone --branch port/linux-x86_64 https://github.com/bbelgg/rs-rearmed.git
+cd rs-rearmed
+```
+
+All commands below run from the repository root.
+
+### 2. The build, in a container
+
+```sh
+linux/install/container-build.sh      # build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage
+```
+
+A program runs on systems whose C library is as new as the one it was built with, so the AppImage to hand out is
+built on an old system: a container (podman, else docker) of Ubuntu 22.04 (`linux/install/Containerfile`: glibc
+2.35, with SDL 3.4.20 built from its source). The script runs the build and its tests there
+(`make … all gl bink check appimage`) and says which C library the result asks for. The first run needs the network,
+for the base image, its packages, SDL 3's source, FFmpeg's source and appimagetool with its runtime; the last four
+are fixed releases, each checked against its SHA-256. The AppImage is about 3 MB. Beside it is the source of the
+FFmpeg in it (`ffmpeg-<version>.tar.xz` and `ffmpeg-bink2.patch`), which a release of the AppImage carries too
+([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)).
+
+### 3. The build on the system at hand
+
+```sh
+make -C linux all gl bink      # build/linux: rs-rearmed and its libraries
+make -C linux check check-gl   # the build's tests
+make -C linux appimage         # build/linux/RS_Re-ARMed-<version>-x86_64.AppImage
+make -C linux appdir           # or the same as a folder, build/linux/AppDir, whose AppRun starts it
+```
+
+An AppImage made this way asks for this system's C library or a newer one. What the targets need:
+
+| Target | Needs |
+|---|---|
+| `all` | a C and C++ compiler, `make` and Python 3; SDL 3's headers for the window (without them `rs-rearmed` is built without it, and `--run` says so and stops), ALSA's for the sound (with SDL 3's), and PipeWire's, PulseAudio's and JACK's for each of their modules, built where its headers are |
+| `gl` | OpenGL's and EGL's headers |
+| `bink` | `curl`, `patch` and `xz`: it downloads FFmpeg's source, checks it, and builds it (a few minutes the first time) |
+| `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
+
+`linux/install/Containerfile` lists Ubuntu's packages for all of them. On an image-based system such as Bazzite or
+SteamOS the host has no headers to build with: build in a distrobox, or with `container-build.sh`, and run the game
+on the host.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OUT` | `build/linux` | where `make -C linux` puts the build |
+| `CFLAGS` | `-O2 -g` | the compiler's flags |
+| `PYTHON` | `python3` | the Python the build's generators run with |
+| `RC_IMAGE` | `build/steamless/Rocksmith2014_x64_decrypted` | the game's decrypted code, for `make check`'s run of the game's initializers (skipped without it) |
+| `CONTAINER_ENGINE` | podman, else docker | the container tool of `container-build.sh` and `build-from-git.sh` |
+
+### 4. Set up and play
+
+From a clone, after step 3's `make -C linux all gl bink`, the setup and the start are `linux/install/rs_install.py`:
+
+```sh
+python3 linux/install/rs_install.py           # the game, after the setup when there has been none
+python3 linux/install/rs_install.py setup     # once: the game from Steam, its DLC, RS Re-ARMed's copy, its code
+python3 linux/install/rs_install.py refresh   # later: DLC bought since, and the copy checked
+python3 linux/install/rs_install.py status    # what is set up, and where
+python3 linux/install/rs_install.py run -- --size 1920x1080   # the game, with arguments for rs-rearmed
+python3 linux/install/rs_install.py installer # the installer's window
+python3 linux/install/rs_install.py menu      # RS Re-ARMed in the applications menu
+```
+
+The AppImage takes the same commands: `./RS_Re-ARMed-<version>-x86_64.AppImage status`. `setup --game DIR` takes the
+Mac game from a folder (a copy from a Mac, say); `--no-download` asks nothing of Steam; `--no-dlc` leaves the DLC.
+`--home DIR` (before the command) uses another home folder.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RS_NATIVE_HOME` | `$XDG_DATA_HOME/rs-rearmed`, else `~/.local/share/rs-rearmed` | the home folder ([Where things are](#where-things-are)) |
+| `RS_STEAM_DIR` | the first of `~/.local/share/Steam`, `~/.steam/steam`, the Flatpak's and the Snap's folder that has a `steamapps` folder | Steam's folder |
+| `RS_STEAM_EXE` | `steam` on the `PATH`, else the Flatpak | how Steam is started and told a command |
+| `RS_DLC_FETCH` | on | `0`: no DLC asked of Steam |
+| `RS_REARMED_BIN` | the AppImage's, else the clone's `build/linux/rs-rearmed` | the program to start |
+
+## Game files
+
+The game reads only its own copy, `~/.local/share/rs-rearmed/game/`, so a Steam update, an uninstall or a cleared
+download can't break it. The setup makes it with the Mac's tool, as it is (`tools/play-native/gamefiles.py`), from
+Steam's download of the Mac game: the game's archives and folders, `metadata`, `Rocksmith.ini`, and from the DLC
+downloads the Mac archives, `*_m.psarc`. It also records in `game/.rearmed/steam.env` the DLC the account owns and
+the account the game plays as (and the language, where Steam's record of an install of the game names one).
+
+The copy is made as the Mac edition makes one from [Steam's download](../mac/INSTALL.md#game-files) of a game that
+isn't installed in Steam (or from the folder given to the setup), with what differs on Linux:
+
+- **The account.** Steam writes the game's ownership ticket when the game is started through it, which the Mac game
+  never is on Linux, and the Mac game is not installed in Steam. Without a ticket or an install (of the Windows
+  edition, say) to choose by, as the Mac edition chooses, the copy takes the account Steam last signed in
+  (`loginusers.vdf`, which the offline Steam layer plays as too) and records it. To choose another, set `RS_STEAM_ID`
+  (a SteamID64 or the number in `Steam/userdata/<number>`) for a refresh:
+  `RS_STEAM_ID=<number> ./RS_Re-ARMed-<version>-x86_64.AppImage refresh`.
+- **The language** is English, unless `RS_STEAM_LANGUAGE` says otherwise, or Steam's record of an install of the game
+  in its own library (`steamapps/appmanifest_221680.acf`, which an install of the Windows edition leaves) names
+  another.
+- **The saves** are copied once, at the first start, from Steam's own, `userdata/<account>/221680/remote`, for each
+  account that has them there, without `crd`. Otherwise the game starts with a new profile.
+
+Each copy or refresh also makes the **Direct Connect overlay**, `game/Update/patcharchives.psarc`, as in the
+[Mac edition](../mac/INSTALL.md#game-files), with the Linux list of Adv Display Settings
+([Settings and switches](#settings-and-switches)). The first start of a version whose overlay tool
+(`cache_overlay.py`) has changed makes it again, where the Mac installer's Build & Install would have.
+
+- **Disk use.** Where the file system has clones (btrfs, XFS) and Steam's folder is on the same one, every file is a
+  clone, made by the kernel's own call: seconds, and no extra space, though `du` counts the full size. Elsewhere the
+  copy is a real one, after a check for room.
+- **A Steam library on another drive.** The copy is always in the home folder: a real copy when the drive is another
+  file system. Keeping the copy on the game's drive, as the Mac's **Game files** choice does: not yet.
+- **Refresh** after new DLC or custom songs: **Refresh Game Files** in the installer, or `refresh`. It has Steam fetch
+  the DLC bought since (Steam open and signed in; otherwise it says so and goes on), copies new and changed files,
+  removes what the sources no longer have, touches nothing else, and makes the title logo again if a new
+  `static.psarc` came. With Steam's download gone the copy keeps the game's files and still takes new DLC.
+- **Stopped copies** continue on the next run. `game/.rearmed/manifest.json`, written last, marks a copy complete;
+  until then a start says the copy is incomplete and asks for the setup again.
+
+### How the game finds DLC
+
+The game looks in one place only, the `dlc` folder of its own copy (`~/.local/share/rs-rearmed/game/dlc`), when it
+starts, as in the [Mac edition](../mac/INSTALL.md#how-the-game-finds-dlc). The same five points, with what differs
+here:
+
+1. **What gets into `game/dlc`.** The setup has Steam download each DLC your account owns as a download of its own
+   ([the steps](#the-steps)). A copy or a refresh then takes every `*_m.psarc`, in subfolders too, from those
+   downloads and from the `dlc` folder of `steamapps/common/Rocksmith2014` in each Steam library, and nothing else:
+   the PC archives, `*_p.psarc`, stay behind. A file the sources no longer have is removed from the copy at the next
+   refresh.
+2. **Which archives the game shows.** As in the Mac edition, from `game/.rearmed/steam.env`: the DLC your account
+   owns, and the AppID of every archive in `game/dlc`.
+3. **Custom songs** need the built-in CDLC signature skip, which is on unless you switched it off in Settings and
+   switches…. Put them straight into `game/dlc`, as the Mac version, `_m.psarc`: every setup ends by naming that
+   folder, the game has them at its next start, whatever AppID they carry, and no refresh removes a song you put
+   there. Songs in the `dlc` folder of `steamapps/common/Rocksmith2014` in a Steam library work too: a copy or a
+   refresh brings them over.
+4. **Songs of the first Rocksmith.** The game shows the ones whose DLC you own, as in the Mac edition. Steam itself
+   is not asked on Linux, as Steam for Linux comes without Valve's library to ask it with: Steam's files answer
+   (that account's ownership tickets, Steam's package cache, and the first Rocksmith installed by Steam with the DLC),
+   and the installer's log says so. On the Bazzite PC the package cache gave what the Mac edition's question to
+   Steam gave (3 of 141). `game/.rearmed/rs1-dlc.txt` lists every such DLC with its AppID, its songs and whether it
+   counts.
+5. **New songs.** **ENUMERATE** in the main menu, which on the Mac takes new archives in while you play, is the same
+   code here; not checked on Linux. DLC bought since, and changed or removed songs, need a refresh.
+
+The design, with the game's own calls, is in [DESIGN.md](DESIGN.md#steam).
+
+### The title logo
+
+The setup makes RS Re-ARMed's logo once, in the copy (`game/static.psarc.rearmed`), with Python and `openssl` alone
+(`tools/loadscreen/logo.py`, about four seconds); if it can't, the game shows its own. Each start links
+`game/static.psarc` to it, or to the game's own (`static.psarc.original`). A refresh that brings a new
+`static.psarc` makes it again. `RS_REARMED=0` (or the branding off in the installer's Settings and switches…) shows
+the game's own title logo. The window's title (`Rocksmith 2014 (RS Re-ARMed)`) and the applications menu's name
+(`RS Re-ARMed`) stay as they are. More on the logo: [tools/loadscreen](../../tools/loadscreen/README.md).
+
+## Where things are
+
+In the table, `…` is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed` where that is set; `RS_NATIVE_HOME`
+or `--home` for another place), laid out as the Mac app's home is.
+
+| Where | What |
+|---|---|
+| `~/.local/share/applications/rs-rearmed.desktop` | the applications menu's entry, with its action Installer and Settings |
+| `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg` | its icon |
+| `…/app/RS_Re-ARMed.AppImage` | the copy of the AppImage the menu's entry starts |
+| `…/game/` | the game folder the game reads: RS Re-ARMed's own copy of the game files ([Game files](#game-files)) and its `Rocksmith.ini`, with the offline keys forced at every start |
+| `…/game/dlc/` | the songs the game has: your DLC, and the place for custom songs ([How the game finds DLC](#how-the-game-finds-dlc)) |
+| `…/game/.rearmed/` | the copy's manifest (written last), where it comes from (`source.json`), the Steam facts (`steam.env`: the DLC, the first Rocksmith's DLC found as owned, the language, the account), the first Rocksmith's DLC with their songs (`rs1-dlc.txt`), the setup's `Rocksmith.ini`, and the mark of the version that made the menu overlay (`overlay-tool`) |
+| `…/game/static.psarc` | a link each start sets: to `static.psarc.original`, the game's own, or `static.psarc.rearmed`, the [title logo](#the-title-logo) |
+| `…/image/Rocksmith2014_x64_decrypted` | the game's code, decrypted, which `rs-rearmed` loads |
+| `…/steam/<account>/221680/remote/` | your profiles and progress |
+| `…/logs/` | `last-run.log` and `previous-run.log` (the game's), `installer.log` and `previous-installer.log` (the setup's and the refresh's), `netguard.log` (the network guard's refusals), `seed.log` (the saves copied from Steam's) |
+| `…/mods/` | mods loaded at startup |
+| `…/settings.env` | if you switched any off: the built-in mods switched off ([Settings and switches](#settings-and-switches)) |
+| `…/options.env` | if you set any: every other switch set ([Settings and switches](#settings-and-switches)) |
+| `…/guitar-input.ini` | if you made one: the guitar input's channel and gain ([Guitar input](#guitar-input)) |
+| `…/input-level-calibrated` | made by the game's first calibration: the level saved in your profile counts from then on; delete it to start over ([Guitar input](#guitar-input)) |
+| `…/dlc-fetched.json` | the DLC already fetched from Steam, or found to have nothing to fetch, which the next setup or refresh skips |
+
+On the first start your Steam saves are copied once into `steam/`, without `crd` (stored Ubisoft credentials).
+RS Re-ARMed never writes your Steam saves.
+
+Every start of the game writes `logs/last-run.log` (all of the game's output; a copy of it where the output goes to a
+terminal), and every setup or refresh writes `logs/installer.log`, however it runs. Each starts with the version and,
+in a packaged build, the commit it was built from (`RS Re-ARMed v<version> (<commit>) on Linux`; the installer's
+`RS Re-ARMed Installer v<version> (<commit>) on Linux`), and the run before each is kept as `previous-run.log` and
+`previous-installer.log`.
+
+## Playing
+
+Start **RS Re-ARMed** from the applications menu. It runs offline: no Steam client, no Ubisoft login, no network.
+Enter on the title screen goes straight to the profile list. Custom songs (CDLC) load as they are, in their Mac
+version, `*_m.psarc`: put them in `game/dlc` ([How the game finds DLC](#how-the-game-finds-dlc)). Changed or removed
+songs and new DLC need a [refresh](#game-files).
+
+One game runs at a time. Each start forces `[Net] AutoLogin=0` and no browser in the copy's `Rocksmith.ini`, which
+otherwise keeps what the game saved.
+
+### Keys
+
+The game takes the keyboard as on the Mac: each key by its place, as the Mac's key there, with the character your
+layout types. Space, Enter, Esc, Tab, Backspace, Delete, the arrows, F1-F12, Home, End, Page Up, Page Down, the
+letters, digits, punctuation and the keypad reach the game, and the mouse's left and right buttons and its wheel.
+The window must be in front. F11 and Alt+Enter are the window's ([Window modes](#window-modes)), not the game's.
+
+| Game prompt | Press |
+|---|---|
+| ENTER | Enter |
+| ESC | Esc |
+| DELETE (for example "Skip Tuner") | **Delete** (not Backspace) |
+| SPACE / TAB | the same keys |
+
+From the title to a song: Enter (title), Enter (profile, or New profile), Enter (LEARN A SONG), Enter (the song),
+Enter (Play Song), then tune, or skip with Delete and Enter on "Yes, continue without tuning".
+
+### Window modes
+
+F11 or Alt+Enter switches between full screen and a window, as Shift-Command-F does on the Mac, and so does the
+desktop's own way into full screen (its shortcut or a window rule): the game is told either way. The game's own
+Windowed Mode setting (Visual Settings) is followed at the start; `RS_FULLSCREEN=1` or `0` forces full screen or a
+window at every start. Full screen covers the display the window is on.
+
+The window starts at 1280 x 720 and can't be made smaller than 800 x 600. Drag the edges to resize: the new size, in
+pixels, becomes the game's resolution, and the window takes any shape (`RS_WINDOW_ANY_SHAPE=0` keeps it at 16:9). The
+game follows the shape itself, as in the [Mac edition](../mac/INSTALL.md#window-modes). The pointer hides when it
+rests and comes back when it moves.
+
+### Renderer
+
+OpenGL only: the renderer's library (`libRSOpenGL`, the Mac's OpenGL path) on the system's OpenGL through EGL,
+which answers the game as every Mac's OpenGL does (version 2.1, with Apple's list of extensions), so the game takes
+the paths it takes on a Mac. There is no Metal renderer, so no choice, no fallback and no `renderer` file. The
+Metal renderer's picture switches are done on OpenGL here (render scale, sharper upscaling, sharpening, full
+resolution, anti-aliasing, texture filtering, low-latency presentation, and the performance overlay as MangoHud),
+but not its colour choice ([Settings and switches](#settings-and-switches)).
+
+`logs/last-run.log` names the graphics card, its driver and the window system
+(`[rs-rearmed] graphics: …, by … (OpenGL …); the window through …`). On a laptop with two graphics cards, the
+applications menu's entry asks the desktop to start the game on the dedicated one (`PrefersNonDefaultGPU`).
+
+### Audio latency
+
+1. In the game's Audio settings, set the audio engine setting to 1, then restart the game. If the sound crackles,
+   use 2. The game's default is 4.
+2. Listen through headphones or an audio interface.
+3. Use PipeWire, with an audio interface on its **Pro Audio** profile (in the desktop's sound settings), and turn on
+   **Lower guitar latency** (`RS_AUDIO_INPUT_LEAN=1`) in Settings and switches.
+
+The setting is `LatencyBuffer` in the copy's `Rocksmith.ini`: the game's output buffer in steps of 256 frames
+(5.3 ms). Each start keeps it, and sets it to `RS_LATENCY_BUFFER` when that is set. The buffer asked of the sound
+system is `RS_AUDIO_FRAMES` (default 256; 128 at `LatencyBuffer=1`); the sound system may use a larger one.
+
+**Sound** goes through the first of PipeWire, JACK and PulseAudio that is running, else straight to the sound cards
+through ALSA; **Sound system** in Settings and switches (`RS_AUDIO_BACKEND=pipewire`, `jack`, `pulse` or `alsa`)
+chooses one. Each server's part is a library of its own beside the program, used where that server's library is
+installed, so the game starts on any of them; `logs/last-run.log` says which it used (`[audio] sound through …`).
+
+| Sound system | Delay, measured on the Bazzite PC | Notes |
+|---|---|---|
+| PipeWire | 15.6 ms through the game alone; through a 12-channel USB mixer and a cable from its output to an input: 27.1 to 30.2 ms on the mixer's default profile, 25.4 ms on its Pro Audio profile, 22.7 ms on Pro Audio with Lower guitar latency | recommended |
+| JACK | not measured | the server must run at 48,000 Hz, or the game goes on to the next sound system; the cards JACK doesn't have (the Real Tone cable, mostly) are read through ALSA beside it, on their own clock |
+| PulseAudio | 31.6 ms through the game alone (PipeWire's PulseAudio service, at 64 frames) | works, with more delay |
+| ALSA (exclusive mode) | through the same mixer and cable: 22.0 to 25.3 ms at 64 frames, 28.0 to 29.7 ms at 128 | other programs have no sound on the game's cards while it runs |
+
+"Through the game alone" is `linux/latency_test.py`: a second copy of the game between two made-up PipeWire devices,
+at audio engine setting 1. The figures through the mixer are clicks sent round the cable, a separate start of the
+game each; on the default profile PipeWire runs the interface's input and output on two clocks, and where they fall
+against each other changes at each start. A player's delay, pluck to sound, through the same mixer in the Tone
+Designer (`tools/latency/loop_test.py`): 23.3 ms on Linux on the Pro Audio profile, and 22.9 ms on the Mac edition.
+How they were measured: [PERFORMANCE.md](PERFORMANCE.md).
+
+**Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, the installer's Exclusive mode, or `ExclusiveMode=1` in the
+`[Audio]` section of the copy's `Rocksmith.ini`, the Windows game's own line) opens the game's cards through ALSA on
+any sound system, taken from the sound server for as long as the game runs (PipeWire, PulseAudio and JACK all let
+them go). It plays on the audio interface the guitar is on (a USB card that records and plays), else on the
+computer's own card; `RS_AUDIO_EXCLUSIVE_OUTPUT` (the installer's ALSA output) names another, by its number or a part
+of its name. At 128 frames it keeps two periods in the card where PipeWire keeps about one; at 64
+(`RS_AUDIO_FRAMES=64`) it comes out as PipeWire on Pro Audio. It is a way to a low delay where the sound system
+offers no Pro Audio profile for the interface. After a dropout past its first seconds, exclusive mode keeps one
+more period queued for the rest of the run; the log says when.
+
+Systems differ. On a Steam Deck (SteamOS 3.9, whose PipeWire works in blocks of at least 256 frames and had no Pro
+Audio profile for the mixer), the same mixer and cable measured 37.5 ms as SteamOS ships, 29.2 ms at a smallest
+block of 128 frames and 26.5 ms at 64; in exclusive mode 30.2 ms at 128 frames and 24.5 ms at 64, and 27.9 ms at
+128 after a change to exclusive mode's buffer the next day.
+
+### Guitar input
+
+As in the Mac edition ([Guitar input](../mac/INSTALL.md#guitar-input)), from the same code
+(`shims/coreaudio/rs_audio_input.c`): the list with each channel of an audio interface as an input of its own, the
+calibration that can boost a quiet input, the per-device `Channel` and `GainDb`, and the `RS_AUDIO_INPUT…` switches.
+What differs on Linux:
+
+- The file is `guitar-input.ini` in the home folder, `~/.local/share/rs-rearmed/guitar-input.ini`, not the Mac's.
+- A device's name, the section's in the file, is its sound card's, as ALSA names it; the game lists it as
+  `<name> channel 5`. The Real Tone cable is "Rocksmith USB Guitar Adapter", the name the game knows it by.
+- An audio interface is a USB card that plays as well as records. A USB microphone is not one.
+- The level the game sets: the cable's is its own capture control, as on the Mac; any other input's is a gain of
+  RS Re-ARMed's, which counts once calibration has run (`input-level-calibrated` in the home folder).
+- With PipeWire, an input that comes or goes while the game runs is told to the game.
+
+Played with a Real Tone cable and with a 12-channel USB mixer, which the game lists as "Blender channel 1" to
+"channel 10".
+
+### Two players
+
+As in the Mac edition ([Two players](../mac/INSTALL.md#two-players)), from the same code. Not played on Linux yet.
+
+## Settings and switches
+
+Every `RS_*` switch below is set in the installer (**Settings and switches…**, also the applications menu's
+Installer and Settings), except `RS_NATIVE_HOME` and `RS_MODS_PATH`, and the diagnostics switches in
+[TESTING.md](TESTING.md#diagnostics). The page has the Mac installer's switches, keys, titles and groups
+([linux/install/rs_settings.py](../../linux/install/rs_settings.py), which a test holds to the Mac installer's
+source), without the ones about something Linux has not got (Metal's colour choice, CoreAudio's device scan,
+Learn & Play's desktop size), and with three of Linux's own: **Sound system**, **Exclusive mode** and **ALSA
+output**. Two have Linux's names: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
+(`RS_METAL_UPSCALE`). **Reset to Defaults** sets every control on the page back to its default; **Save** writes the
+files.
+
+The page writes the built-in mods to `settings.env` and every other switch to `options.env` in
+`~/.local/share/rs-rearmed/` (or the home folder it was opened with), which every start reads; without the files
+everything is the game's own setting. The files are the Mac's, line for line: lines of `KEY=0` or `KEY=1` for the
+built-in mods and the other on/off switches, and `KEY=value` for the rest, `#` for a comment, the first line of a key
+counting. Other keys are ignored; a switch the Linux build has not got is passed on and does nothing. The top of
+`logs/last-run.log` says what was used (`[settings] …`, `[options] …`).
+
+```
+RS_MODS_INTRO=0
+RS_REARMED=0
+```
+
+```
+RS_AUDIO_BACKEND=pipewire
+RS_AUDIO_INPUT_LEAN=1
+```
+
+Every switch is an environment variable, and a start passes on the environment it was started with: a variable set
+there wins over both files (and the log says so, `… not used: the environment has …`):
+
+```sh
+RS_FPS=30 ./RS_Re-ARMed-<version>-x86_64.AppImage run
+```
+
+**In the game.** OPTIONS → ADV DISPLAY SETTINGS lists eleven of the switches after the game's own rows: FRAME RATE,
+ANY WINDOW SHAPE, MULTITHREADED GL ENGINE, LOW LATENCY, SHARPER UPSCALING, FULL RESOLUTION, RENDER SCALE, SHARPENING,
+ANTI-ALIASING, TEXTURE FILTERING and PERFORMANCE OVERLAY (the Mac edition's thirteen without RENDERER and COLOR, two of
+them under Linux's names). A change is written to `options.env`, as the installer writes it. LOW LATENCY, SHARPENING,
+ANTI-ALIASING and TEXTURE FILTERING take effect at once, the others the next time the game starts. A switch the
+environment sets to another value than `options.env` shows that value, greyed, with SET FOR THIS SESSION; LOW LATENCY
+is greyed at a fixed FRAME RATE, and SHARPER UPSCALING with the render scale at 100% or more. They come with the menu
+overlay, so not with `RS_MODS_OVERLAY=0`.
+
+Each row is a switch set away from its default, and what that does on Linux.
+
+| Switch | Default | What |
+|---|---|---|
+| `RS_MODS_BYPASS=0` | on | the CDLC signature skip, a rewrite of [RSBypass](https://github.com/aik002/RSBypass), off: custom songs are not listed |
+| `RS_MODS_FIXES=0` | on | the [rs-mac-fixes](https://github.com/glebb/rs-mac-fixes) behaviours off: large song libraries load more slowly, and the extra keyboard keys, the End key in menus and the higher open-file limit go |
+| `RS_MODS_BUDGET_MS=N` | 50 | the time per frame for mounting DLC archives, in ms; 0 mounts one per frame and asks every file question of the whole file system, as the game does |
+| `RS_MODS_INTRO=0` | on | the intro screens play |
+| `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
+| `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and no rows of RS Re-ARMed's in Adv Display Settings ([Game files](#game-files)) |
+| `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
+| `RS_REARMED=0` | on | the game's own title logo ([The title logo](#the-title-logo)); set for a setup or refresh, no logo is made |
+| `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
+| `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
+| `RS_MODS_MENU_RETRY=0` | on | a menu asked for before the game's file index has its file is not asked for again, as in the original: the screen can stay white for good |
+| `RS_MODS_ARRANGEMENTS=0` | on | Learn a Song's page fills a slot for every arrangement of a song, as in the original: a song with more than five crashes it |
+| `RS_MODS_LOG=1` | off | log what the built-in fixes apply to `logs/last-run.log` |
+| `RS_STEAM_DLC=LIST`, or `none` | your DLC, and the AppID of every archive in the copy's `dlc/` | only these AppIDs (or none) count as the game's DLC, in place of the list the copy keeps. For tests ([How the game finds DLC](#how-the-game-finds-dlc)) |
+| `RS_STEAM_ID=N` | the account the copy recorded: on Linux mostly the one Steam last signed in | the Steam account the game plays as ([Game files](#game-files)) |
+| `RS_STEAM_LANGUAGE=NAME` | English, or Steam's record of an install of the game | the game's language, as Steam names it (`german`; [Game files](#game-files)) |
+| `RS_STEAM_OWNED=LIST` | none | AppIDs of the first Rocksmith's DLC that count as owned beside the ones a copy or refresh found. For tests |
+| `RS_STEAM_PERSONA=NAME` | the name of the account Steam last logged in, else `Player` | the player name the game gets from Steam |
+| `RS_METAL_RETINA=1` | off | Full resolution: on a desktop scaled above 100%, the game draws every pixel of the screen, which can take up to four times the graphics work; off, the desktop enlarges the picture. At 100% it makes no difference |
+| `RS_METAL_SCALE=N` | 100 | the game renders at N% of the window's size, 50-200. Below 100 each frame is scaled up to the window: less graphics work for a softer picture, menus and text too. Above 100 it is drawn larger and scaled down (supersampling): a cleaner picture for more graphics work. On the Bazzite PC's Radeon at 1920 x 1080, the Tone Designer at 60 frames a second kept the GPU busy 36% of the time at 100%, 72% at 150% and 99% at 200% |
+| `RS_METAL_UPSCALE=0` | on | Sharper upscaling off: below a render scale of 100%, a plain bilinear scale instead of a bicubic one |
+| `RS_METAL_ANISO=N` | 16 | the least anisotropic filtering of mipmapped textures, 1-16 (at most what the driver has); 1 keeps the game's own |
+| `RS_METAL_MSAA=N` | 1 (off) | MSAA on the game's 3D picture: 2, 4 or 8. Off by default on Linux, unlike the Mac's 4: graphics built into the processor pay for it |
+| `RS_METAL_SHARPEN=N` | 0 | sharpen the picture on the screen by N%, 0-100, after any scaling (at 100% on the Bazzite PC at 1080p, 6 points more of the GPU's time) |
+| `RS_METAL_DRAWABLES=2` | the driver's own queue | low-latency presentation: with vsync, each frame is finished before the next one starts, so none waits in a queue |
+| `RS_METAL_HUD=1` | off | MangoHud over the game, where it is installed: the frame rate, frame times, and the processor's and graphics' load |
+| `RS_WINDOW_ANY_SHAPE=0` | on | a window keeps 16:9, as in the original ([Window modes](#window-modes)) |
+| `RS_FULLSCREEN=1`, or `0` | the game's setting | full screen, or a window, at every start |
+| `RS_FPS=N` | the display's rate | a fixed frame rate, a whole number from 1 to 1000, with vsync off |
+| `RS_GL_MTENGINE=1` | off | Mesa's multithreaded OpenGL: the game's drawing calls carried out on a thread of the driver's |
+| `RS_AUDIO_BACKEND=NAME` | the first that is running | the sound system: `pipewire`, `jack`, `pulse` or `alsa` ([Audio latency](#audio-latency)) |
+| `RS_AUDIO_EXCLUSIVE=1` | off, or `ExclusiveMode` in `Rocksmith.ini` | exclusive mode: the game takes its sound cards through ALSA ([Audio latency](#audio-latency)) |
+| `RS_AUDIO_EXCLUSIVE_OUTPUT=CARD` | the interface the guitar is on, else the computer's own card | the card the game plays through with ALSA: its number, or a part of its name |
+| `RS_AUDIO_FRAMES=N` | 256; 128 at `LatencyBuffer=1` | the buffer asked of the sound system, in frames (32-4096); 0: the game's own ([Audio latency](#audio-latency)) |
+| `RS_LATENCY_BUFFER=N` | the game's setting | the game's `LatencyBuffer`, 1-16, which each start then writes ([Audio latency](#audio-latency)) |
+| `RS_AUDIO_RT=0` | on | the game's audio thread is not a real-time thread |
+| `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
+| `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames; best where the input and the output share one clock (an interface on Pro Audio, or exclusive mode). A start whose timing keeps finding the buffer late keeps the spare for that session |
+| `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
+| `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
+| `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
+| `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.so` in `mods/` | no mods; another folder of mods, or one library (in the environment only) |
+| `RS_NATIVE_HOME=DIR` | `~/.local/share/rs-rearmed` | another folder for the game files, settings, saves, logs and `guitar-input.ini`, as `--home DIR` |
+
+Not in the Linux build: `RS_METAL_COLORS` (the Metal renderer's colour choice), `RS_GL_BACKEND` (OpenGL is the only
+renderer), `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES`, `RS_AUDIO_STABLE_UIDS` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's
+device scan), `RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input), and `RS_D3D9_DISPLAY`
+(Learn & Play's).
+
+Without a switch: the offline Steam layer (`libsteam_api` with no client, saves in `steam/`), the game's own network
+calls refused, the network guard in the program, the Uplay sign-in prompt skipped, and the offline keys in
+`Rocksmith.ini`. Diagnostics switches: [TESTING.md](TESTING.md#diagnostics).
+
+Mods: every `.so` in `~/.local/share/rs-rearmed/mods/` is loaded at startup, in name order, and survives a new
+version (`RS_LOAD_MODS=0` starts without them; `RS_MODS_PATH` loads another folder or one library). A mod is a shared
+library built against `tools/ws7/recomp/runtime/rc_mod.h`, with the same names and hook points as on the Mac, but a
+Linux build of its own: a Mac `.dylib` does not load here. `linux/test/mods/test_mod.c` is a small one, with its build
+line. Mods load only behind the network guard, which is linked into the program and logs its refusals to
+`logs/netguard.log`. How mods hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a Linux
+build: [Known issues](#known-issues).
+
+## Update and uninstall
+
+- **Update**: the Linux installer doesn't look for a newer release. Build again (`sh build-from-git.sh` updates the
+  source and builds), then open the new AppImage once: with the game set up it opens the installer's window, and the
+  applications menu's copy in `app/` becomes that version (from a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage
+  menu`). Its first start makes the copy's menu overlay again where the tool for it changed
+  ([Game files](#game-files)). Your saves and the game files are kept.
+- **New DLC or custom songs**: a [refresh](#game-files).
+- **Uninstall**: delete `~/.local/share/rs-rearmed` (back up `steam/` first to keep your progress),
+  `~/.local/share/applications/rs-rearmed.desktop` and `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`.
+  Steam's download of the Mac game stays in Steam's download folder (`steamapps/content/app_221680`, under the folder
+  Steam's client runs in), with the DLC downloads beside it (a `depot_<number>` folder each, in `app_221680` or in
+  an `app_<number>` folder of its own); delete them there if you want the space back. Where the copy is clones of
+  them (btrfs, XFS), that frees nothing until the copy goes too.
+
+## Known issues
+
+- As in the [Mac edition](../mac/INSTALL.md#known-issues): no online features, progress made in RS Re-ARMed is not
+  copied back to your Steam saves, only the one Steam macOS build of the game is supported, the game lists 10 inputs
+  at most, and a calibration stopped partway still counts as run.
+- The Linux edition is not released yet, and has been checked on three machines ([PLAN.md](PLAN.md#status)).
+- For about a second before the main menu's room appears, the screen can be blank. Mesa's multithreaded OpenGL
+  (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also seen without it.
+- On some machines a part of the main menu's speaker cabinets is drawn without its texture (seen on the Steam Deck
+  and the Arch desktop).
+- The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
+- The TC-Helicon Blender records only silence on Linux until it is sent the sampling rate it already has, which
+  Linux's USB audio driver leaves out for a device that already reports its rate. RS Re-ARMed doesn't send it; once
+  the device has it, it works as any interface.
+- Not yet: Steam installed as a Flatpak (the setup looks for it, but it has not been tried), a copy of the game on
+  another drive than the home folder ([Game files](#game-files)), the Metal renderer's colour choice, Learn & Play,
+  and arm64.
+- Not tried yet: a JACK server of its own (jackd), and JACK's delay; a cable plugged in or pulled out by hand while
+  the game runs; Full resolution's pointer on a real scaled desktop; a desktop as old as glibc 2.35, with a display
+  and a graphics driver. No run of two players is recorded on Linux. Not checked: ENUMERATE, and the AppImage on a
+  desktop without FUSE.
+- The guitar's input is trimmed of stale sound 300 and more times in a session on Linux. A trim drops a slot of the
+  guitar's sound at once (2.7 ms at 128 frames), with a crossfade over the next; whether that is heard is not known
+  yet ([PLAN.md](PLAN.md)).
+- Mods need a Linux build. rearmed-mods has one in a fork (the fork's `port/linux` branch, with its settings app in
+  GTK), with all its mods but those that need the Metal renderer (the note and highway colours) or a helper that is
+  a Mac program (Song Stems, Tone Host). RS Companion and rearmed-songbridge have no Linux build. The render API
+  (`shims/include/rs_render.h`) is the Metal renderer's, so a mod finds it absent here, as on the Mac's OpenGL
+  renderer.
+
+## Troubleshooting
+
+Logs: `~/.local/share/rs-rearmed/logs/` (`last-run.log`, `previous-run.log`, `installer.log`,
+`previous-installer.log`, `netguard.log`). `RS_MODS_LOG=1` and `RS_AUDIO_LOG=1` add what the built-in fixes and the
+audio setup do.
+
+| Message | What to do |
+|---|---|
+| `RS Re-ARMed needs Python 3, which is not on this system` | Install Python 3 with your distribution's package manager, then start RS Re-ARMed again. |
+| `The installer's window needs a desktop and GTK 3 for Python` | Install the package the message names (`python3-gobject`, or `python3-gi` with `gir1.2-gtk-3.0`), or do the same from a terminal: `setup`, `refresh` and `run`, with the switches in `settings.env` and `options.env`. |
+| `RS Re-ARMed has no copy of the game's files in … yet: run setup first` | Open the installer and click Install, or run `setup`. |
+| `The copy of the game's files is incomplete (a setup or refresh was stopped)` | Run the setup again: what is copied is kept. |
+| `RS Re-ARMed is already running`, `RS Re-ARMed is running: quit the game first` | One game runs at a time, and a setup or refresh doesn't run while the game does: quit the game first. |
+| `this copy of the game is a different build from the one RS Re-ARMed is made for` | The game folder you chose has another build. Leave **Mac game folder** empty (no `--game`): Steam's download is the build RS Re-ARMed is made for. |
+| `Rocksmith2014.app is not in …: that is not the Mac game's folder` | The folder you chose must be the Mac game's, with `Rocksmith2014.app` in it; or leave it empty for Steam's download. |
+| `not enough free space for the game files` | The copy can't be clones here (another file system than btrfs or XFS, or Steam's folder on another one), so it is a real copy: free the space it names and run it again (what is copied is kept), or set another home folder on a drive with room (`--home`, `RS_NATIVE_HOME`). |
+| `note: Steam isn't signed in, so no DLC was downloaded`, `Steam hasn't saved this account's list of DLC yet` | Open Steam, sign in with the account that owns the game, then **Refresh Game Files**. |
+| `rs-rearmed is not built (make -C linux all gl bink)` | From a clone: build first ([3. The build on the system at hand](#3-the-build-on-the-system-at-hand)). |
+| `[rs-rearmed] no display` | The game was started outside a desktop session: start it from the desktop, or from a terminal in it. |
+| `[rs-rearmed] no window with an OpenGL compatibility context` | The OpenGL driver gives no compatibility context through EGL. Open an issue with `last-run.log`, naming the graphics card and driver. |
+| `[audio] no sound server answered (PipeWire, JACK, PulseAudio)` | The game has the sound cards through ALSA, and other programs have no sound on them while it runs. Start the sound server, or choose one under **Sound system**. |
+| `[audio] RS_AUDIO_BACKEND=…: … did not answer, so the first that does` | The sound system chosen isn't running here (a JACK server not at 48,000 Hz is passed over too): choose Automatic, or start that one. |
+| `the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here` | Install MangoHud, or turn the overlay off. |
+| `[rs-rearmed] the game called …, which has no answer yet` | The game reached something the Linux build doesn't answer yet. Open an issue with `last-run.log`. |
+| Other programs have no sound while the game runs | Exclusive mode, or ALSA as the sound system, has their cards: turn it off, or choose PipeWire. |
+| No guitar sound | Check the INPUT setting in the game (Real Tone cable, microphone, DIRECT CONNECT), and that the input is in its list; with `RS_AUDIO_LOG=1` the log has the inputs and each level set. |
+| The game crashes | Open an issue with `last-run.log` and `previous-run.log`. |
+
+When you report how it went, the useful details are your distribution, graphics card and sound system (PipeWire,
+PulseAudio or JACK), your guitar input (the Real Tone cable or an audio interface), and the two logs in
+`~/.local/share/rs-rearmed/logs/`: `installer.log` from the setup and `last-run.log` from the game. Each starts with
+the version and build; the run before each is kept as `previous-installer.log` and `previous-run.log`.

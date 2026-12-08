@@ -1,4 +1,4 @@
-// rs-rearmed for x86-64 Linux: the Mac game's image loaded and run as it is. See rsl.h and linux/X86-64.md.
+// rs-rearmed for x86-64 Linux: the Mac game's image loaded and run as it is. See rsl.h and docs/linux/DESIGN.md.
 //
 //   rs-rearmed [--image FILE] --bind-only    map and bind, say who answers the imports
 //   rs-rearmed [--image FILE] --init-only    and run the static initializers

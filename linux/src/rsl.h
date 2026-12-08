@@ -1,4 +1,4 @@
-// rsl: the Mac game's image in an x86-64 Linux process, run as it is (linux/X86-64.md).
+// rsl: the Mac game's image in an x86-64 Linux process, run as it is (docs/linux/DESIGN.md).
 //
 // The game is an x86-64 program with the calling convention Linux has too, and its code makes no system call of its
 // own: everything it wants of a system it asks through 681 imports. rsl_load() maps the decrypted image

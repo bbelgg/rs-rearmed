@@ -1,0 +1,424 @@
+# Testing the Linux port
+
+What this repository can test of the Linux edition, how to run it, and how the game is run unattended and by hand.
+The edition is not released ([PLAN.md](PLAN.md#status)). The Mac edition's tests: [Mac testing](../mac/TESTING.md);
+Learn & Play's: [Windows testing](../windows/TESTING.md).
+
+## Tests in the repository
+
+The x86-64 build is `linux/Makefile`, not the root CMake build, and it builds on x86-64 Linux alone: anywhere else
+`make -C linux` stops with a line that says so. Its own tests are targets of that `Makefile`. The Python tests run
+with `python3` on any machine, and the root CMake build on a Mac registers them as CTest tests
+(`ctest --test-dir build -R '^linux\.'`), where what needs x86-64 Linux skips. Build output goes to `build/linux`
+(`OUT=DIR` for another folder).
+
+```sh
+make -C linux check            # the Darwin layer, calls into the game, the patches, the network guard, Steam, the initializers
+make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
+python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
+```
+
+`check` and `check-steam` need a C and a C++ compiler; `check-gl` needs OpenGL's and EGL's headers too, and the
+program gets its shell where `pkg-config` finds SDL 3. On the Bazzite PC the host had `gcc`, `make` and the C library's
+headers, enough for the loader and the layer, and what needs more built in a distrobox.
+
+None of these needs the game. With the decrypted image (`RC_IMAGE`, else `build/steamless/Rocksmith2014_x64_decrypted`;
+a set-up home has it as `image/Rocksmith2014_x64_decrypted`) and the game's folder (`RS_GAME_DIR`), more of them run;
+without, those parts skip or say they were not run. Nothing derived from the game is in the repository: the patch
+tables hold addresses and counts, none of the game's bytes.
+
+| Area | Tests | What they check |
+|---|---|---|
+| Darwin layer | `make -C linux check` (`linux/test/layer_test.c`) | each of the layer's functions called as the game calls it, with Darwin's layouts and numbers: `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc, the files, the network refused, CoreFoundation's strings, the display's modes, the 4x4 inverse, the audio devices and graph (silent, with a made-up backend, the cable's level control, a made-up interface's channels and one pulled out while its input runs), vDSP's FFT |
+| Calls into the game | `make -C linux check` (`linux/test/call_test.c`) | the calls native code makes into the game's code (`linux/src/direct.c`): integer arguments in the six registers and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, a virtual call; on functions of the test's own |
+| Patches | `make -C linux check` (`linux/test/patch_test.c`) | what `linux/src/patch.c` writes into code, on code of the test's own: an edit group's four forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, a mid point by a jump, by a breakpoint and at an instruction an edit moved |
+| Network guard | `make -C linux check` (`linux/test/netguard_host.c`, `tools/ws8/netguard/netguard_test.c`) | the guard linked into a program as it is into `rs-rearmed`, and the Mac's self-test built as a library and loaded as a mod is: every refusal in the log, 14 of them (the Mac's 12 less `getipnodebyname`, which glibc has not got, and Linux's `sendmmsg`, `gethostbyname_r` and `xdg-open`), and the log's start line in block mode ([Offline checks](#offline-checks)) |
+| Steam library | `make -C linux check-steam` (also in `check`) | `shims/steam`'s own three tests built for Linux, as its `Makefile` runs them on the Mac: the interfaces' vtable slots, the DLC folder's listing, and the library's behaviour in stub mode with a home and a data folder of their own |
+| The game's initializers | `make -C linux check`, with the image | `rs-rearmed --init-only` in a home of its own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`): the image mapped and bound, the game's functions replaced, every initializer run. Without the image its line says they were not run |
+| Renderer | `make -C linux check-gl` | `shims/opengl`'s offscreen test with every call checked for an OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends, built for Linux over `libRSSystemGL.so`. They draw: a GPU or Mesa's software renderer, and no display |
+| Import table | `python3 linux/test_import_census.py` (ctest `linux.imports`) | the census on a made-up Mach-O, the table's form, and with the image that `linux/darwin-imports.tsv` names exactly its imports (`python3 linux/import_census.py --check` does that last part by itself) |
+| First run | `python3 linux/test_first_run.py` (ctest `linux.first_run`) | the game's code run untranslated in the Python process: a made-up image's initializer and its counted import, an unanswered import named, and with the image its 3,487 initializers; on arm64 only its tables |
+| Loader | `python3 linux/test_loader.py` (ctest `linux.loader`) | on any machine: the C table made from the import table, the mid points' and the edits' tables as the build takes them, `latency_test.py`'s reading of a recording, and that the layer answers only what the table gives it. On x86-64 Linux with `make` and a C compiler: the build into a folder of its own with no warning, `check`'s layer, call and patch tests and the Steam library's, a made-up image (an initializer's import counted, `--bind-only`, an unanswered import named, a file that is no image refused), with the image its initializers and their counts, and with `RS_GAME_DIR` the game's start (`--boot`). Where `pkg-config` finds SDL 3, EGL and OpenGL: `check-gl`, and with `RS_GAME_DIR` the game run with no display: its first screens, a fixed frame rate with the window's switches, a mod from the mods folder (its hook, its edit group, its drawing read back through the overlay API), every edit and mid point of the tables put in, and Enter on the title screen leading to the profiles past the sign-in, with the intro skip |
+| Setup | `python3 linux/install/test_rs_install.py` (ctest `linux.install`) | [Installer tests](#installer-tests) |
+| Installer's settings | `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`) | [Installer tests](#installer-tests) |
+| Title logo | `python3 tools/loadscreen/test_logo.py` (ctest `loadscreen.logo`) | the tag put on a made-up texture with the standard library alone, as the Linux setup does it, and `tag.png` against what `rearmed.py` draws where Pillow, numpy and the Mac's font are |
+| The cable's delay measure | `python3 tools/latency/test_loop_test.py` | `tools/latency/loop_test.py`'s reading of made-up recordings ([Measured runs](#measured-runs)) |
+
+The network guard's test is in `make -C linux check` alone; `test_loader.py` builds and runs the other test programs.
+Of the shared tests in the Mac's CTest run, `play-native.cache_overlay` has the Linux menu's list of options (no
+renderer's choice, and of Metal's rows only those the Linux build has), and `play-native.gamefiles` the account Steam
+last signed in, where Steam for Linux keeps no ticket.
+
+### The recompiler
+
+Not applicable on x86-64: nothing is translated, the game's own code runs. The recompiler's tests are in
+[its README](../recompiler/README.md#tests); an arm64 Linux port would translate the game as the Mac does
+([ARM64.md](ARM64.md#tests)).
+
+What the x86-64 build takes from the recompiler is its reading of the game. `linux/check_patch_sites.py` reads the
+function of each hook point, mid point and longer edit with the recompiler's disassembler and discovery (the target's
+edits and mid points in, so that an edit's branches and a mid point's continuations count), and checks
+`linux/patch-sites.tsv` and `linux/patch-edits.tsv`, from which the build makes its tables (`linux/gen_mids.py`,
+`linux/gen_edits.py`): where a 5-byte jump can be written, and where a breakpoint has to be. It needs the decrypted
+image, `objdump`, and a Python with capstone (`$PY` below): the build's venv (`build/venv/bin/python`, made as in
+[step 2 of the Mac's manual build](../mac/INSTALL.md#2-python-environment)), or any with `capstone>=5,<6`.
+
+```sh
+"$PY" linux/check_patch_sites.py            # the tables against the image
+"$PY" linux/check_patch_sites.py --write    # written again from the image; read the difference
+```
+
+**After a merge from upstream**, whose hook points, mid points or edits in `tools/targets/mac-x64` may be new or moved:
+the tables checked and written again, then `make -C linux check`, and `test_loader.py` with `RS_GAME_DIR`, which puts
+every edit and every mid point of the tables into the game. A site the tool marks `no` gets a breakpoint, which works
+and costs a signal each time it is reached. 1.21.0's merge made the tables again (186 sites, five by a breakpoint, 153
+longer edits), and 1.22.0's brought 13 new hook and mid points ([PLAN.md](PLAN.md), its Log). When Steam updates the
+Mac game, `python3 linux/import_census.py --check` says whether its imports changed.
+
+## Installer tests
+
+The setup and the start (`linux/install/rs_install.py`) and the settings page's lists and files
+(`linux/install/rs_settings.py`) have unit tests, on made-up Steam folders and a made-up game. Nothing in them asks the
+real Steam for anything, and they run on any machine. From `linux/install`:
+
+```sh
+cd linux/install && python3 -m unittest test_rs_install test_rs_settings
+```
+
+- **`test_rs_install.py`** (ctest `linux.install`): where Steam's downloads are, the Mac's install tools with Linux's
+  answers (no step worded for the Mac app), the DLC list from Steam's caches and the ticket's precedence, a setup from
+  a folder and from Steam's download with the DLC depots' archives, the offline keys in `Rocksmith.ini`, the saves
+  seeded without the stored sign-in, one game at a time, and the progress window's lines. It takes `DISPLAY`,
+  `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_` and `LP_` variable out of its environment, so started without a
+  terminal (by `systemd-run`, from an editor) it opens no zenity dialog and no installer window; the tests that want a
+  window have a stand-in for zenity.
+- **`test_rs_settings.py`** (ctest `linux.settings`): the page's built-in mods and options against the Mac installer's
+  lists in `tools/installer/RSReARMedInstaller.swift` (keys, titles, order, defaults; skipped where that source is not
+  there, as in a packaged build), the values an option takes, and `settings.env` and `options.env` read and written as
+  the launchers have them.
+
+By hand, the commands a player's setup runs, with a test home and stand-ins that keep the real Steam and the player's
+folder out of it:
+
+| Stand-in | What it does |
+|---|---|
+| `--home DIR` (or `RS_NATIVE_HOME`) | RS Re-ARMed's folder: everything the setup makes and a start writes goes there |
+| `--steam DIR` (or `RS_STEAM_DIR`) | Steam's folder |
+| `RS_STEAM_EXE=PROGRAM` | how Steam is started and handed a command (`+download_depot ...` on its command line); a script can stand in for it |
+| `LP_STEAM_PROCESS=NAME` | the process that counts as Steam running |
+| `RS_GAME_PROCESS=NAME` | the process that counts as the game running: a setup refuses while one runs, in any home |
+| `RS_DLC_FETCH=0` | the account's DLC not asked of Steam |
+| `setup --game DIR`, `--no-download`, `--no-dlc` | a game folder from elsewhere; nothing asked of Steam; the game without its DLC |
+| `RS_NATIVE_SEED=0` | a start copies nothing of Steam's saves into `steam/`, for a prepared one |
+
+Run on the Bazzite PC: a full setup into a test folder, with the game found in Steam's download, 187 DLC fetched through
+the running Steam in about eight minutes, the copy cloned and the image decrypted, then the game started from that
+folder to its profile screen ([PLAN.md](PLAN.md), its Log, 2026-11-28). Not yet: Steam installed as a Flatpak, and a
+copy of the game on another drive than the home folder.
+
+### The installer app
+
+The Linux installer is a window of its own (`linux/install/rs_gui.py`, GTK 3 through PyGObject), after the Mac
+installer's; the Mac app's screens, launch options and stand-ins
+([Windows testing](../windows/TESTING.md#the-installer-app)) are not this window's. It has no automated test, but it
+draws itself for a test with no person at hand:
+
+```sh
+python3 linux/install/rs_install.py installer --home DIR                                    # the window
+python3 linux/install/rs_install.py installer --home DIR --screenshot window.png            # drawn, saved as a PNG, closed
+python3 linux/install/rs_install.py installer --home DIR --page settings --screenshot s.png # Settings and switches
+python3 linux/install/rs_install.py installer --home DIR --run install --screenshot end.png # Install at once, the picture at its end
+```
+
+`--page advanced` is the settings page with Advanced open, and `--run refresh` is Refresh Game Files. The window needs
+a display and GTK 3 for Python; without them `installer` says so, and that `setup`, `refresh` and `run` do the same
+from a terminal. Its work is `rs_install.py`'s own commands, run as a child with `--progress-lines`. Run on the Bazzite PC
+under a display of its own: an install into a test folder to "RS Re-ARMed is installed", and the settings page with the
+Mac's switches ([PLAN.md](PLAN.md), its Log, 2026-11-28).
+
+## Game runs
+
+The game is tested in a home of its own, never the player's: `--home DIR` for `rs_install.py`, `RS_NATIVE_HOME` for
+the program started directly. A copy of a set-up home keeps its game files as clones on btrfs and XFS:
+`cp -a --reflink=auto ~/.local/share/rs-rearmed DIR`, as `latency_test.py` makes its copy. Keep a copy of the test
+home's `steam/`: a run that goes astray can change or delete the profile. Before reporting a game bug, check whether
+the Mac game does the same (the Mac edition, or the original under Rosetta): the same session on both is the check for
+what no prototype shows, such as glibc's locale or `printf` corners.
+
+```sh
+# as a player's start does it: settings.env and options.env, the copy's steam.env, the offline keys in Rocksmith.ini,
+# the saves seeded, the menu overlay, the title logo's link, the output in logs/last-run.log; the arguments after --
+# go to rs-rearmed
+RS_REARMED_BIN=$PWD/build/linux/rs-rearmed python3 linux/install/rs_install.py --home DIR run -- --frames 1500
+
+# the program alone, on a set-up home's game and image: none of the above
+RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_decrypted --run DIR/game
+```
+
+- **`RS_REARMED_BIN`** names the program `rs_install.py` starts, whichever `rs_install.py` it is: the tree's, or the
+  AppImage's (`./RS_Re-ARMed-<version>-x86_64.AppImage run -- ARGS`). Without it, the tree's takes
+  `build/linux/rs-rearmed` and a packaged one its own, so the switch is for a build in another folder (`OUT=DIR`,
+  `build/linux-release`) or for the AppImage's setup starting a build of the tree. The program finds its libraries
+  beside it: `make -C linux all gl bink` builds what a run needs.
+- **One game at a time**: `run` holds `logs/running.lock` of its home while the game runs, and a second start in that
+  home is refused ("RS Re-ARMed is already running.").
+- **Seen, not yet understood** ([PLAN.md](PLAN.md#open-issues)): a blank second before the main menu's room, and on some
+  machines a part of the main menu's speaker cabinets drawn without its texture.
+
+### Unattended runs
+
+The program plays its own script: no keyfifo and no input device. What a run has:
+
+- **No display**: `SDL_VIDEODRIVER=offscreen`, SDL's driver without a screen; the OpenGL context still comes through
+  EGL. Nothing is shown, so pictures are the way to see the run. With no display the loop keeps 60 frames a second, so a
+  frame number is a sixtieth of a second; `RS_FPS=N` sets another rate.
+- **`--frames N`**: the run ends after N frames, with `[rs-rearmed] N frames` on stderr and exit status 0. A scripted
+  run (`--frames` or `--size`) is a window of `--size WxH` (1280x720 without it), unless `RS_FULLSCREEN` forces a mode;
+  through `rs_install.py run` the home's `options.env` can set that.
+- **`--keys FRAME:KEY,...`**: each key goes down at its frame and up four frames later. The names: `return` (or
+  `enter`), `escape`, `up`, `down`, `left`, `right`, `space`, `tab`, `backspace`, `delete`, a letter `a` to `z`, a digit
+  `1` to `9`. `delete` is the Mac's forward delete (keyfifo's `fwddelete`: Skip Tuner at a tuner, and on the profile
+  list it deletes the profile); `backspace` is the Mac's Delete. A name it doesn't know is skipped with
+  `[rs-rearmed] --keys: no key called NAME`, an entry without `FRAME:` ends the list, and the list holds 256 at most.
+  The keys carry no modifier, and there is no `/` or `0`: Path/Input (Ctrl) and the song search (`/`) can't be reached
+  from a script yet.
+- **`--picture FILE`**: with `--picture-every N`, every Nth frame as `FILE.NNNNNN.ppm` (the frame number in six
+  digits); with `--picture-frame N`, frame N as `FILE` (frame 1 without either). A picture is the window as shown, after the render scale's
+  scaling, the sharpening, the mods' overlay and colour grade, as a PPM, each with a line
+  `[rs-rearmed] frame saved: PATH (W x H)`.
+- **No sound**: `RS_AUDIO=silent` asks no sound system; the game's sound is asked for and dropped on the layer's own
+  clock.
+- **Real sound, not on the speakers**: a null sink, as `latency_test.py` makes its output, through PipeWire's
+  PulseAudio service: `pactl load-module module-null-sink sink_name=NAME channel_map=stereo rate=48000` (it prints the
+  module's number), the game started with `RS_AUDIO_OUTPUT_NODE=NAME`, and `pactl unload-module NUMBER` after.
+  `RS_AUDIO_OUTPUT_NODE` names the output's node (PipeWire), its sink (PulseAudio), or a part of its ports' names
+  (JACK); PipeWire's own
+  `PIPEWIRE_NODE` is not the way, as it sends the inputs' streams there too and the game hears itself.
+  `RS_AUDIO_ONLY_INPUT=PART` lists one input, by a part of its node's name.
+- **Mods**: `make -C linux ../build/linux/test/mods/test_mod.so` builds the loader test's mod; in `<home>/mods/` it
+  logs `[rc] mod loaded: test_mod.so` and `[test-mod]` lines (its hook on the game's frame, the edit groups
+  `RS_TEST_MOD_EDITS` names, `plain_packages` when it is not set, the mid points `RS_TEST_MOD_MIDS` names, its drawing over the frame with
+  `RS_TEST_MOD_OVERLAY=1`). `RS_LOAD_MODS=0` loads none and `RS_MODS_PATH` names another folder or one library. A mod
+  of the other projects: rearmed-mods builds for Linux in a fork's `port/linux` branch, and RS Companion and
+  rearmed-songbridge have no Linux build ([PLAN.md](PLAN.md), For the maintainer). With `rearmed-mods.so` in `mods/`
+  the log must have `[rc] mod loaded: rearmed-mods.so` and no `[rc] mod not loaded` or `[rc] dlopen` line.
+
+**The screens by frame**, from runs on 2026-12-08 on the Bazzite PC: a home with an existing profile,
+`SDL_VIDEODRIVER=offscreen`, no `--size`, the player's render scale of 75%. Their pictures were 1024x768, not the
+1280x720 of a scripted run's window; the window mode those runs had is not recorded (not checked). The numbers move
+from run to run by tens of frames: send a key well after its screen is up, and look at the pictures before counting on
+a route.
+
+| Screen | Frame, about | Keys |
+|---|---|---|
+| the intro's logo | the first 60 or so | |
+| black | to 120 | |
+| the profile list (Select a profile) | to 340 | |
+| Loading profile | 360 | |
+| the main menu's room, fading in | 390 | |
+| the main menu | by 460 | `1300:return` opens Learn a Song |
+
+A home without a profile goes another way, which is not recorded screen by screen yet. What `test_loader.py` checks of
+one (a home of its own, the program started directly): the title screen is up by frame 600 with the intro skip, and
+Enter at 1300 leads to the profiles' menu by frame 1800. To look for a short flash, take a picture every fifth frame
+(`--picture-every 5`) from the start to the room. Offscreen, with and without the black clear at each frame's start,
+that showed no blank frame before the room (the profile's loading panel goes straight into the room's fade), so an
+offscreen run can't show the blank second fixed; it may want a real display ([PLAN.md](PLAN.md), its Log,
+2026-12-08).
+
+### Measured runs
+
+`tools/perf/run.py` is not for Linux yet: it sends its keys through keyfifo and measures with macOS's tools. What is
+measured on Linux is the guitar's delay, with two tools. Results are in [PERFORMANCE.md](PERFORMANCE.md) (Audio
+latency) and in [PLAN.md](PLAN.md)'s Log.
+
+**`linux/latency_test.py`**: the delay from the game's input to its output, with no one to play. It copies the home
+(`--home`, default the installed one) into `~/.cache/rs-latency-*`, makes two PipeWire devices of its own (with
+`pw-loopback`, a sink whose sound comes out of a source, which is the game's one input; a null sink, which is its
+output), and starts a windowless copy of the game on the copy: offscreen, at `RS_FPS=60` (`--fps`), with
+`RS_AUDIO_LOG=1` and no mods. Its keys take the game into the Tone Designer's Edit Tone, where the guitar is heard through a tone; then
+it plays twelve clicks into the input, 0.75 s apart, and records the input and what the game plays on one clock. It
+prints the middle of the clicks' delays, and the delay with PipeWire's figures for the desktop's default devices added.
+
+```sh
+python3 linux/latency_test.py                          # the made-up devices
+python3 linux/latency_test.py --interface PART         # a real interface, with a cable from an output to an input (--loop 3,4)
+python3 linux/latency_test.py --interface PART --exclusive   # the game with the card to itself (exclusive mode)
+```
+
+- **What it needs**: the game not running (`pgrep -x rs-rearmed`), PipeWire's tools (`pw-loopback`, `pw-record`,
+  `pw-play`, `pw-link`, `pactl`), and a set-up home with a profile. The copy's profile has to be on Direct
+  Connect (`InputMode` 3, `DirectConnectDefaultInput` the device's name), as the made-up devices are no cable (found on
+  a Steam Deck, PLAN.md's Log, 2026-11-30). Nothing of the player's folder is changed.
+- **Its keys** (`--keys`; its default is its `TONE_DESIGNER`): Enter at 1300 on the title, Enter at 1700 on the first
+  profile, seven Downs from 2050 to 2230 to TONE DESIGNER, Enter at 2330, Enter at 2600 on EDIT TONE, at 60 frames a
+  second. They are for a start that waits at the title screen and the profile list; for a home whose start reaches the
+  main menu with no key, as the runs above did, pass a route of its own (whether the test's copy, which loads no mods,
+  starts that way is not checked). `--pictures` (with `--keep`) saves a picture
+  every five seconds to show where the keys took it.
+- **With an interface** (`--interface`): the game hears the loop's first channel and plays on the right side alone; a
+  click on the left comes back on the loop's first channel as it reaches the interface, the game's sound on the second
+  as it leaves it, through one converter. `--exclusive`: the game's own backend plays the clicks and records the loop
+  (`RS_AUDIO_EXCLUSIVE_TEST`, `RS_AUDIO_EXCLUSIVE_TEST_LOOP`, `RS_AUDIO_EXCLUSIVE_TEST_AFTER`). `--plucks`: no clicks,
+  a player plucks for twenty seconds. `--window`, `--mods` and `--launcher` (started through `rs_install.py run`, with
+  the home's own settings) make the copy more like a played game.
+- **Separate starts**: on an interface's default profile PipeWire runs its input and output on two timers, and where
+  they fall is set again at each start, so measure several starts; on the Pro Audio profile every start measured the
+  same.
+
+**`tools/latency/loop_test.py`**: the whole delay from the string to the game's sound, the same way on a Mac and on
+Linux. A cable goes from an output of the interface that carries the game's sound to a spare input; start the game, go
+where the guitar is heard (the Tone Designer, a song, the tuner), then run
+`python3 tools/latency/loop_test.py --device PART --seconds 20` and pluck a muted string once a second. The time from
+each pluck on the guitar's channel to its sound on the cable's is the delay a player hears. Both editions were measured
+so through the same 12-channel USB mixer, within a millisecond of each other. The first Linux run read 12 ms more:
+the USB audio driver still had a `quirk_flags` switch set (PLAYBACK_FIRST) from earlier work on that mixer, and a
+restart cleared it. A reading far above the last one is worth that look ([PLAN.md](PLAN.md), its Log, 2026-11-28).
+
+### Long runs
+
+Not yet: `tools/perf/soak.py` samples with macOS's tools, and no long run has been sampled on Linux. The longest
+recorded are a player's three quarters of an hour of songs on PipeWire's Pro Audio profile with the lean input queue,
+with no empty reads in the queue's log, and a scripted run of 9,900 frames without a fault ([PLAN.md](PLAN.md), its
+Log).
+
+### Shaders of a run
+
+Not applicable as on the Mac: there is no Metal and no shader corpus here. The game's Cg programs go to Mesa as ARB
+programs: the Cg library takes its `arb` backend when libRSOpenGL runs on OpenGL, which the program sets
+(`RS_GL_BACKEND=gl`). `RS_CG_LOG=1` logs each program made, compiled and linked, with its time. The stalls of a first
+play have not been measured on Linux.
+
+### By hand and with computer use
+
+- **By hand**: menus, a song, Session Mode, lessons, Guitarcade, full screen and back (F11, Alt+Enter), quitting. The
+  keys are in [INSTALL.md](INSTALL.md#playing). Played on the Bazzite PC, a Steam Deck and an Arch desktop with a
+  PulseAudio daemon. `RS_METAL_HUD=1`, in a start through `rs_install.py run`, shows MangoHud over the game where it is
+  installed, for the frame rate and the loads by eye.
+- **The window's modes**: checked on a virtual X display with a window manager (1600x900 full screen, a 1280x720
+  window), and Full resolution (`RS_METAL_RETINA=1`) on a virtual KWin screen at 200%: a 1280x720 window drew at
+  1280x674 off and 2560x1348 on ([PLAN.md](PLAN.md), its Log, 2026-11-28 and 29). Not yet checked: the pointer on a
+  real scaled desktop.
+- **An interface's channel and gain**: `RS_AUDIO_LOG=1`, with `guitar-input.ini` in the home (`RS_AUDIO_INPUT_FILE`
+  for a test one). Each channel of an interface is an input of its own, `NAME channel N`; a 12-channel USB mixer listed
+  ten and opened them at 128 frames each.
+- **Inputs that come and go**: a virtual input made to appear in PipeWire while the game ran, and the game was told.
+  Not yet tried by hand: a cable plugged in and pulled out.
+- **Two players**, **the output device changed during a song**, **full screen on a second display** (beyond
+  rearmed-mods' Secondary Monitor, which sent full screen to the chosen screen, and moves a window on X11): no run is
+  recorded on Linux.
+- **Computer use**: no run with screen-control tools is recorded on Linux; scripted keys and pictures are the way so
+  far.
+
+### The capture VM
+
+Not applicable: the Mac game is not packed, and the setup decrypts it on the Linux machine ([CAPTURE.md](CAPTURE.md)).
+See [Learn & Play's notes](../windows/TESTING.md#the-capture-vm).
+
+## Diagnostics
+
+Logs are in `<home>/logs/` (`~/.local/share/rs-rearmed/logs`; `$XDG_DATA_HOME/rs-rearmed`, `RS_NATIVE_HOME` or
+`--home` for another home): `last-run.log` and `previous-run.log` (the game's output, on a terminal as well when it has
+one), `installer.log` and `previous-installer.log` (the setup's and the refresh's), `netguard.log`, `seed.log`. A
+start's `last-run.log` begins with the version (with the commit, in a packaged build) and the time, a line for each key
+of `settings.env` and `options.env` it used or did not use (`[settings] RS_MODS_INTRO=0`, or `not used: the environment
+has ...`), then what the program says: the network guard, the image's load, the functions replaced and the hook and mid
+points, the graphics card and driver (`[rs-rearmed] graphics: ...`), the sound system (`[audio] sound through ...`).
+
+A switch for the game goes in the environment of `rs_install.py run` (or of the AppImage), which wins over the files,
+or in `options.env` through the installer's Settings and switches ([INSTALL.md](INSTALL.md#settings-and-switches));
+the four logs are under Advanced there. The files take only the page's keys, so the other switches below come from the
+environment alone. All off unless set.
+
+| Switch | What |
+|---|---|
+| `RS_MODS_LOG=1` | what the built-in fixes apply and the DLC mounting's end, in lines that start `[rs-mods] `, as on the Mac |
+| `RS_AUDIO_LOG=1` | the audio layer's answers to the game (the devices' properties it asks for, the graph, each input's level, start and stop: `[audio] `), the guitar input's policy (`[rs-audio] `), why each sound system before the one used was passed over, the real-time thread's request |
+| `RS_STEAM_LOG=1` | the offline Steam library's calls (`[steam-shim]`) |
+| `RS_FILE_LOG=1` | each open a mod's file provider served and each folder listing it added names to (`[rc] file:`); here also each path found under another letter case and each `fopen` that failed (`[file]`) |
+| `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
+| `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or did not know (on unless `0`) |
+| `RS_GL_FBO_LOG=1` | the framebuffers the game makes and what is attached to them (`linux/gl/picture_gl.c`) |
+| `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit, an OpenGL error check after every call (`check-gl` runs with it), counts, the load and every first error, the sources handed to `glShaderSource` |
+| `RS_CG_LOG=1`, `RS_BINK_DEBUG=1` | the Cg library's and the Bink library's own logs |
+| `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |
+| `RS_AUDIO=silent` | no sound system: the game's sound asked for and dropped |
+| `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](INSTALL.md#settings-and-switches) |
+| `--count` | each import's calls counted, and listed at the end |
+| `--survey` | with `--boot` or `--run`: a function with no answer is noted and returns 0, and the run goes on, to list what a stage asks for; what follows such a call proves nothing |
+| `--bind-only`, `--init-only`, `--boot DIR` | who answers each of the image's imports, then stop; and the initializers run; and the game's `GameBootstrap` with `--frames N` calls of its frame |
+| `--no-overrides` | every game function left as it is, the online services too, and no hook point, mid point or mod (Enter on the title then opens the Uplay sign-in dialog; the network imports are refused all the same) |
+| `--picture`, `--picture-every`, `--picture-frame`, `--keys`, `--frames`, `--size` | [Unattended runs](#unattended-runs) |
+
+The program's exit status: 0; 1 for an image that cannot be loaded, or with `--run` no display, no OpenGL window or a
+game that did not start; 2 for what is not written yet, or arguments it doesn't take; 3 when the game reached an import with no answer (named, with its class, where it was called from and
+in which initializer); 4 for a fault. For a report from a new machine, `python3 linux/first_run.py --machine` says what
+the machine has of what the port needs (the image's address free, the host's libraries for the `same` imports, the
+OpenGL context EGL gives and the game's extensions, PipeWire and its clock, Steam's folders, FUSE for an AppImage, what
+there is to build with), and `rs_install.py status` what is set up and where.
+
+## Offline checks
+
+The game must never call home.
+
+- **The game's own network imports** are the Darwin layer's (`linux/darwin/dw_net.c`): fifteen functions that make no
+  socket and reach nothing. `make -C linux check`'s layer test calls `socket` and `gethostbyname` and checks both
+  refused.
+- **The network guard**, for what is loaded into the program (a mod): the Mac's rules (`netguard_rules.h`) linked into
+  `rs-rearmed` (`tools/ws8/netguard/netguard_linux.c`), on every start. `make -C linux check` runs its test: a mod-like
+  library tries what the Mac's test tries, and the log must have 14 refusals and the start line in block mode. The guard
+  does not cover a raw system call or the resolver's own library, as the Mac's does not.
+- **In a game run**, the program's output says `network guard: on; refusals logged in PATH`, and each start adds a line
+  `I netguard pid=N mode=block`, after its count of milliseconds, to `logs/netguard.log` (the file is added to, not
+  started anew). After a run from the title to a song, that run's part of the file should be its start line alone; a
+  `B` line is a refusal.
+- **Never `RS_NETGUARD=log`** unless the maintainer asks: it lets everything through, the program says `log only
+  (RS_NETGUARD=log), nothing refused` and the start line says `mode=log-only`. `settings.env` and `options.env` take
+  no `RS_NETGUARD` line; only the environment can set it.
+- **The Steam library** runs in stub mode, as the Mac's launcher has it: the program sets `RS_STEAM_MODE=stub` before
+  any library loads, where the environment has no mode. `crd` is never in `steam/`: the saves are seeded without it,
+  and `rs_install.py` deletes any before each start.
+- **The online services** are replaced by the offline ones (the `online` override module's nine functions): Enter on
+  the title screen leads to the profiles, not to a sign-in dialog (`test_loader.py`).
+
+## Release checks
+
+The Linux edition is in no release yet. `tools/release/scope.py` gives `linux/` no edition, no build and no game run,
+only the `linux` suite: `test_import_census.py`, `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and
+`test_rs_settings.py`. Changes to `tools/loadscreen/`, `tools/installer/`, `tools/play-native/gamefiles.py`,
+`tools/targets/mac-x64/target.toml` and `tools/ws8/netguard/` call for it as well. `tools/release/check.py` runs it on
+the machine at hand, and on a Mac the x86-64 builds and the game's runs skip: a change for Linux gets its run on x86-64
+Linux. The shared sources the Linux build compiles as they are (`shims/steam/src`, `shims/opengl`, `shims/cg`,
+`shims/bink`, `shims/coreaudio`, `shims/platform`, `shims/game`'s online stub, the runtime, overrides and seam in
+`tools/ws7/recomp`, and `tools/targets` apart from `mac-x64/target.toml`) do not call for the `linux` suite in
+`scope.py`: after a change there, run `make -C linux check` and `check-gl` on Linux by hand.
+
+The AppImage to hand out is built in a container of an old system, so that it runs there and on everything newer:
+
+```sh
+linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for another); the network the first time
+```
+
+- **The build and its tests**: it builds the image of `linux/install/Containerfile` (Ubuntu 22.04, glibc 2.35, SDL
+  3.4.20 from its source, checked against its SHA-256) and runs `make all gl bink check appimage` there into
+  `build/linux-release`. `check` runs the game's initializers only where the tree has the image at `build/steamless`;
+  otherwise `check`'s last line says they were not run. The setup's tests passed on that system's Python 3.10
+  ([PLAN.md](PLAN.md), its Log, 2026-11-28); to run them there again, run `python3 linux/install/test_rs_install.py` in
+  the same image (`rs-rearmed-linux-build`).
+- **The C library**: the line `the packaged build asks for GLIBC_2.NN at most; this system has 2.35`, near the end,
+  must name 2.35 or lower.
+- **What the AppImage carries**, in `usr/share/rs-rearmed/` beside the setup: `BUILD` (the commit, from `git describe
+  --always --dirty`: one that ends in `-dirty` was built from uncommitted changes), `COPYING.LGPLv2.1` (FFmpeg's
+  licence, for the FFmpeg in `libBink2.so`), `LICENSE`, `THIRD_PARTY_NOTICES.md` and `VERSION`. Nothing of the game.
+- **Beside it** in `build/linux-release`: `ffmpeg-7.1.2.tar.xz` and `ffmpeg-bink2.patch`, the source of that FFmpeg,
+  which go wherever the AppImage is published ([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)).
+- **It starts**: on a host with FUSE, `./RS_Re-ARMed-<version>-x86_64.AppImage status`; without FUSE (a container),
+  `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract` unpacks it into `squashfs-root/`, and
+  `squashfs-root/AppRun status` must run (`ls squashfs-root/usr/share/rs-rearmed` shows the files above). On the
+  Bazzite host the AppImage's `status` ran, and the program of that build went through the menus into the Tone Designer
+  with the same 15.6 ms from input to output as before ([PLAN.md](PLAN.md), its Log, 2026-11-28). Not tried: a desktop
+  as old as the build's system, with a display and a graphics driver.
+
+`make -C linux appimage` builds one on the system at hand, for that system and newer; `make -C linux appdir` makes the
+same folder unpacked (`build/linux/AppDir`, started as `AppDir/AppRun`). The builder's notes are in
+[linux/README.md](../../linux/README.md).

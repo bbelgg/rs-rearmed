@@ -15,6 +15,11 @@ RS Re-ARMed builds a native arm64 Mac app from either of two games:
 | Docs | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) |
 | Installs as | `RS Re-ARMed.app` | `RS Re-ARMed Learn & Play.app` |
 
+A third, Linux, is on the `port/linux-x86_64` branch and not released: the Mac game's x86-64 code run as it is on
+x86-64 Linux, under a loader and a Darwin layer, packaged as an AppImage. Its code is in `linux/` and its docs in
+[docs/linux](docs/linux/README.md). It runs the Mac game, so keep it consistent with the Mac edition as the two
+editions are kept consistent with each other.
+
 Shared by both: the recompiler (`tools/ws7/recomp`, 64-bit and 32-bit PE front ends,
 [docs/recompiler](docs/recompiler/README.md)), the renderer (`shims/opengl`, libRSOpenGL with its Metal
 backend; Learn & Play's D3D9 layer draws through it), the shader corpus tools (`tools/metal`), CoreAudio
@@ -60,8 +65,9 @@ structure in either half of the code and docs. So every change has to consider t
 
 `docs/mac` and `docs/windows` have the same set of files (README, INSTALL, CAPTURE, DESIGN, PERFORMANCE,
 PLAN, TESTING; Mac also has METAL) with **the same headings where the topics match**, so they can be read side
-by side. When you add or change a section in one, add or adjust the matching section in the other, even
-if it only says "not yet" or "not applicable". Recompiler material goes in `docs/recompiler`, not in
+by side; on the Linux branch `docs/linux` has them too (and ARM64, the arm64 findings). When you add or change a
+section in one, add or adjust the matching section in the other, even if it only says "not yet" or "not
+applicable". Recompiler material goes in `docs/recompiler`, not in
 either edition's docs. What a release needs (the notes' entries, the known issues, the steps) goes in
 `docs/release`, once for both.
 

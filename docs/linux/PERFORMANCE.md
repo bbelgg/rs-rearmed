@@ -1,0 +1,434 @@
+# Performance of the Linux port
+
+Measurements of the Linux build (not released), where the Mac game's own x86-64 code runs untranslated. Most were made
+on the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa 26.3.1, PipeWire
+1.6.11), the sound through a 12-channel USB mixer (a TC-Helicon Blender) with a cable from one of its outputs back to
+one of its inputs; the rest on a Steam Deck (SteamOS 3.9, PipeWire 1.6.8). An Arch desktop with a PulseAudio daemon has
+run the game, with nothing measured there. The measured figures are the plan's ([PLAN.md](PLAN.md): its Log, and the
+steps X0 to X5), each with the conditions it gives there; figures from outside the project are marked as such. The
+other editions': [Mac performance](../mac/PERFORMANCE.md), [Windows performance](../windows/PERFORMANCE.md).
+
+## Summary
+
+Of what the Mac edition's [measured runs](../mac/PERFORMANCE.md#measured-runs) give, CPU by thread, frame times and
+memory, nothing has been measured on Linux yet. What has been measured is the guitar's delay through the game (through
+PipeWire, PipeWire's PulseAudio service and exclusive mode, on two machines) and the GPU's load at the picture's options.
+
+| | Linux | |
+|---|---|---|
+| Guitar to sound | 22.7 ms | from the interface's input to its output through the game: its Pro Audio profile, the lean input queue, PipeWire at 128 frames ([Audio latency](#audio-latency)) |
+| The game alone | 15.6 ms | between made-up PipeWire devices, at 128 frames and at 64 |
+| Frame rate | not measured | one frame a refresh of the display; `RS_FPS=N` fixes a rate |
+| CPU | not measured yet | |
+| Memory | not measured yet | |
+| GPU | 36% busy | the Tone Designer at 1920x1080 and 60 fps; 72% at a 150% render scale, 99% at 200% ([Renderer](#renderer)) |
+
+- **Against the Mac edition**: from the string to the game's sound, through the same mixer and cable, 23.3 ms on the
+  Pro Audio profile and 22.9 ms on the Mac, within a millisecond ([Against Rosetta](#against-rosetta)). CPU, frames and
+  memory have not been compared.
+- **Against the Windows game under Proton**: not measured.
+- **The other sound paths**: PipeWire's PulseAudio service 31.6 ms where PipeWire's own takes 15.6, between made-up
+  devices; exclusive mode 22.0 to 25.3 ms at 64 frames through the mixer; JACK not measured ([JACK](#jack)).
+- **A Steam Deck**: 37.5 ms as SteamOS ships, 26.5 ms with PipeWire's minimum quantum at 64; in exclusive mode
+  24.5 ms at 64 frames and 27.9 ms at 128 ([Audio latency](#audio-latency)).
+- **The start**: the title is up in 5 s with the built-in fixes' skip of the intro screens, in 17 s without
+  ([Start-up and first play](#start-up-and-first-play)).
+- **Patches**: every hook point is a jump to a stub on each call, and five mid points of Seven-String Guitar a
+  breakpoint; none has been timed ([Hook points](#hook-points)).
+- **Build options**: none for the game, whose code is not compiled ([Build options](#build-options)).
+
+## Method
+
+- **Measured runs**: none yet ([Measured runs](#measured-runs), [TESTING.md](TESTING.md#measured-runs)). `tools/perf`,
+  the script both other editions are measured with, reads macOS's process tables (`tools/perf/proc.py`: `libproc`), and
+  does not run on Linux.
+- **Audio latency**: a recording of a sound at the game's input beside the game's sound at its output, on one clock,
+  by `linux/latency_test.py` or `tools/latency/loop_test.py` ([Audio latency](#audio-latency) says how).
+- **The GPU's load**: the plan's figures at each render scale and with sharpening. The Log does not say what read it.
+- **On the screen**: `RS_METAL_HUD=1`, the installer's Performance overlay, starts the game under MangoHud where it is
+  installed (`mangohud --dlsym`, from `linux/install/rs_install.py`): the frame rate, frame times, and the processor's
+  and the GPU's load.
+- **Noise**: not established for CPU. In the latency figures the starts of the game on the interface's default profile
+  spread over 3 ms (27.1 to 30.2), and on its Pro Audio profile agree: measure several starts.
+
+## Measured runs
+
+Not measured yet: no run of the Mac's bench (a song at pinned settings, three runs of each edition, CPU by thread, frame
+intervals, memory, the GPU; [Mac](../mac/PERFORMANCE.md#measured-runs)) has been made on Linux. It needs `tools/perf` to
+read a Linux process, and frame times. The program has no log of its own for them: the Mac's `RS_GL_FRAMETIMES` is
+written by the Mac shell and the Mac's OpenGL hooks (`shims/platform/src/rsp_shell.m`, `shims/opengl/src/nsgl_hook.m`),
+which the Linux build does not compile.
+
+**Frame pacing**, as the shell does it (`linux/src/shell.c`): one frame a refresh, the swap waiting for it. Where the
+swap does not wait (no display, a compositor that does not hold it, vertical sync off in the game), the loop keeps to the
+display's own rate itself; until 2026-11-28 it kept to 60 there, which held a 144 Hz screen to 60. `RS_FPS=N` starts
+frames on a clock of the shell's. Checked without a display: 600 frames took 20 s at `RS_FPS=30` and 10 s at the default
+(the plan's Log, 2026-11-28).
+
+## Where the CPU goes
+
+Not measured yet: no profiler has been run on the Linux build. Not all that runs here is what runs on the Mac edition,
+and a profile would show it:
+
+- **The game's code is the original's**, as built for the Mac, with nothing translated and no memory-order fences. The
+  Mac edition's translated code fences its accesses, except in the functions it relaxes
+  ([Mac](../mac/PERFORMANCE.md#build-options)); in Learn & Play the fences cost about 1 ms a frame
+  ([Windows](../windows/PERFORMANCE.md#memory-order)).
+- **The Mac edition's native builds of the game's libraries are not used**: its override modules `zlib`, `png`, `jpeg`,
+  `lua`, `crypto`, `efd` and `dsp` ([Mac](../mac/DESIGN.md#libraries)). The game's own code for them runs. What the
+  Linux build replaces is the `online` module's functions, two of the `audio` module's three and the built-in fixes'
+  (`linux/src/patch.c`: `rsl_install_overrides`).
+- **An import is a call**, with no thunk between: the host's own function for the C library, libm, libgcc and GNU
+  libstdc++ (the `same` rows of `linux/darwin-imports.tsv`), else the Darwin layer's or one of the project's libraries
+  (the renderer's, Cg's, Bink's, Steam's).
+- **vDSP's FFT** (`vDSP_fft_zop`), which the game calls, is the layer's own radix-2 transform in C
+  (`linux/darwin/dw_accelerate.c`), where the Mac edition's calls go to Apple's Accelerate. The game's own FFT
+  (`dsp_fft`, the Mac edition's largest cost on the note detection thread) runs as it is.
+- **The audio threads**: the game's audio engine thread asks for real-time scheduling as it starts, round robin as
+  PipeWire's own threads have it, from the scheduler, the desktop's portal or RTKit (`linux/src/audio_glue.c`,
+  `linux/src/audio_common.c`; `RS_AUDIO_RT=0` leaves it an ordinary thread). On PipeWire each input the game opens is a
+  stream with a loop and a real-time thread of its own (`linux/src/audio_pipewire.c`): ten with the mixer's channels.
+- **Hook points** go through a stub on every call ([Hook points](#hook-points)).
+
+## Results
+
+### Against Rosetta
+
+Not applicable: Rosetta is the Mac's. On Linux the Mac game's x86-64 code runs on an x86-64 CPU as it is, so there is no
+translation to weigh against the original. The comparisons in its place follow.
+
+**Against the Mac edition**: CPU, frames and memory not measured. The guitar's delay from the string to the game's
+sound, through the same 12-channel mixer and the same cable, the game in its Tone Designer at audio engine setting 1
+(plucks, `tools/latency/loop_test.py`; the plan's Log, 2026-11-28):
+
+| | from the string to the game's sound |
+|---|---|
+| The Mac edition (Apple silicon, macOS) | 22.9 ms (22.0 to 24.1 of ten plucks); 38 ms at setting 4 |
+| Linux (the Bazzite PC, PipeWire at 128 frames, the interface's default profile) | 23.8 ms (23.1 to 26.0 of eleven) |
+| Linux, the interface's Pro Audio profile | 23.3 ms (21.9 to 25.0 of nine) |
+
+The two are within a millisecond. On the default profile a start can come out several milliseconds worse
+([Audio latency](#audio-latency)): the 23.8 ms was a good start.
+
+**Against the Windows game under Proton**: not measured, on any machine. It is in the plan's next work
+([PLAN.md](PLAN.md#next-work)): the Windows game under Proton on the Bazzite PC, measured with plucks through the same
+cable loop. What outside sources say of its low-latency route is under [JACK](#jack).
+
+**Against Windows**: 21.5 ms through the game at 128 frames with ASIO, a figure from outside the project (RSModsPlus
+issue 81), not measured here.
+
+### Renderer
+
+OpenGL only: the renderer's library runs its OpenGL path on Mesa through EGL (`libRSSystemGL.so`; the program sets
+`RS_GL_BACKEND=gl`), and there is no Metal on Linux to set beside it ([Mac](../mac/PERFORMANCE.md#renderer) has the two
+side by side). Its CPU per frame is not measured.
+
+The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, the Tone Designer at 60 frames a second
+(the plan's Log, 2026-11-29):
+
+| Render scale (`RS_METAL_SCALE`) | The GPU busy |
+|---|---|
+| 100% | 36% |
+| 150% (2880x1620, scaled down to the window) | 72% |
+| 200% (3840x2160) | 99% |
+
+Sharpening at 100% (`RS_METAL_SHARPEN=100`) took 6 points more of the GPU's time at 1080p. The plan's Log has no figure
+for a render scale below 100%, MSAA, anisotropic filtering, low-latency presentation or Mesa's multithreaded OpenGL. The
+switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
+
+- **MSAA** (`RS_METAL_MSAA`) is off by default on Linux, where the Mac's default is 4x: a GPU in a PC's processor pays
+  for it, where Apple's does not (`linux/gl/picture_gl.c`).
+- **Anisotropic filtering** (`RS_METAL_ANISO`) is 16x by default, as on the Mac: the least a texture the game filters
+  between mipmaps gets (`linux/gl/picture_gl.c`).
+- **Mesa's multithreaded OpenGL** (`RS_GL_MTENGINE=1`, off by default) makes the blank second before the main menu's
+  room more likely ([PLAN.md](PLAN.md#open-issues)).
+- **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
+  GPU to finish that frame before it starts the next (`linux/src/upscale.c`).
+
+### Shader preparation
+
+Not applicable: there is no shader corpus and no warm-up at install. On OpenGL the Cg library hands the game's ARB
+assembly programs to the driver, as NVIDIA's runtime does (its `arb` backend, the default off Metal;
+`shims/cg/src/cg_shim.cpp`), and Mesa compiles them. The Cg library's pair cache, which serves its GLSL backend, is off
+(`RS_CG_PAIR_CACHE=0`, set by `linux/src/main.c`). Stalls at a first play: not measured. Whether Mesa's own shader cache
+keeps the programs between runs: not checked.
+
+### Against the Windows port
+
+Not applicable: Learn & Play does not run on Linux ([Learn & Play's route](#learn--plays-route)). The Windows game under
+Proton, not measured, is under [Against Rosetta](#against-rosetta).
+
+## Audio latency
+
+The delay a player hears: from a sound at the guitar's input to the game's sound at the output, the game hearing the
+input through a tone. All at 48,000 Hz, in the Tone Designer, from the plan's Log. The runs of 2026-11-28 were at the
+game's audio engine setting 1 (`LatencyBuffer=1`: the output 128 frames a call, its ring 256); the later entries do not
+give the setting. A figure is the middle of a run's clicks or plucks, as the tools print it; a range is the spread the
+Log gives, of plucks in one run or of starts. What a player sets for it: [INSTALL.md](INSTALL.md#audio-latency); how the
+audio layer works: [DESIGN.md](DESIGN.md#audio).
+
+**Through an interface and a cable** (the Bazzite PC, 2026-11-28; `latency_test.py --interface`): the mixer's cable from
+one of its stereo outputs to a stereo input. The game hears the loop's left channel and plays on the right alone, a
+click is played on the left, and the interface records both through one converter. Each figure is a separate start of
+the game:
+
+| Linux, audio engine setting 1, PipeWire at 128 frames | from the interface's input to its output |
+|---|---|
+| the interface's default profile | 27.1, 28.2, 29.0, 29.0, 30.2 ms |
+| the default profile, `RS_AUDIO_INPUT_LEAN=1` | 26.1 ms, three starts of three |
+| the Pro Audio profile | 25.4 ms, five starts of five |
+| the Pro Audio profile, `RS_AUDIO_INPUT_LEAN=1` | 22.7 ms, eight starts of eight |
+
+- **The profile.** On the default profile PipeWire drives the interface's input and output as two devices, each on its
+  own timer, and where the two fall against each other is set again at each start. On Pro Audio they share one clock,
+  and every start is the same.
+- **The lean input queue** (`RS_AUDIO_INPUT_LEAN=1`, the installer's Lower guitar latency) keeps no spare slot of guitar
+  input (2.7 ms at 128 frames), and a read that finds the next slot not there yet waits up to three tenths of an output
+  buffer (0.8 ms) for it (`tools/ws7/recomp/overrides/src/audio_in.c`). Without the wait it read the queue empty
+  hundreds of times a start. A player's three quarters of an hour of songs on Pro Audio with it: no empty reads in the
+  queue's log, nothing heard.
+- **Clicks against plucks.** Clicks read about 2 ms more than plucks: a click's edge is sharp, a pluck's is not.
+- **A smaller buffer** (`RS_AUDIO_FRAMES=64`) took nothing more off on Pro Audio. What is left is mostly the game's own
+  blocks: its 128-frame input slots, its 256-frame engine block and its output ring.
+
+**From the string** (plucks, `tools/latency/loop_test.py`): the table is under [Against Rosetta](#against-rosetta). The
+first Linux run of it said 35.7 ms. The 12 ms more were the USB audio driver's: a switch still set from finding out why
+this mixer was silent (`quirk_flags`, PLAYBACK_FIRST, which has the driver send its whole queue of output packets ahead
+of the sound). A click sent round the cable through a bare PipeWire link, with no game, showed it: 22.9 ms a trip at 128
+frames with the switch, 13.9 ms without. A restart cleared it. Worth knowing for anyone who tries that switch on a device
+with implicit feedback.
+
+**The game alone** (`latency_test.py` without `--interface`): a second, windowless copy of the game between two made-up
+PipeWire devices, a loopback pair as its input and a null sink as its output. 15.6 ms from its input to its output at
+PipeWire's 128 frames, the same for every click (15.6 to 15.8 of twelve, three runs; 2026-11-28); the same with the
+program built in the Ubuntu 22.04 container; 15.6 ms at 64 frames (2026-11-29). No layer stands between the game and the
+sound system there: the game's Core Audio calls are PipeWire streams. PipeWire's own figures for the interface (a buffer
+and 64 frames each way) add 8 ms, for 23.6 ms, with the converters and USB besides; the plucks then gave 23.3 and 23.8 ms.
+
+**PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
+service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
+empty reads. On a PulseAudio daemon (the Arch desktop) the game has run; its delay has not been measured.
+
+**A Steam Deck** (2026-11-30 and 2026-12-01): SteamOS 3.9 with PipeWire 1.6.8, a minimum quantum of 256 frames, a
+loopback in front of every input, and no Pro Audio profile for the mixer. The same 12-channel mixer and a loop cable,
+through `latency_test.py`. Found there: the test's copy of the game needs its profile on Direct Connect (`InputMode` 3,
+`DirectConnectDefaultInput` the device's name), as the test's devices are no cable.
+
+| A Steam Deck | from the interface's input to its output |
+|---|---|
+| As SteamOS ships | 37.5 ms |
+| Without the loopback | 33.9 to 36.2 ms |
+| PipeWire's minimum quantum at 128 | 29.2 ms |
+| PipeWire's minimum quantum at 64 | 26.5 ms |
+| Exclusive mode, 128 frames | 30.2 ms; 27.9 ms with the output's room of 2026-12-01, no dropout in the test |
+| Exclusive mode, 64 frames | 24.5 ms, the output running dry now and then |
+
+The Log does not say whether the two rows of the minimum quantum kept the loopback out.
+
+**Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini; the Bazzite PC, 2026-11-29): the
+game's cards through ALSA for it alone, measured through the mixer and its cable loop with
+`latency_test.py --interface NAME --exclusive`, the game's own backend playing the clicks and recording.
+
+| Exclusive mode, the Bazzite PC | from the interface's input to its output |
+|---|---|
+| 64 frames (`RS_AUDIO_FRAMES=64`) | 22.0 to 25.3 ms over four starts |
+| 128 frames | 28.0 to 29.7 ms |
+
+At 64 frames that is as through PipeWire on the Pro Audio profile; at 128 the card holds two whole periods where
+PipeWire keeps about one. So on Linux exclusive mode is the Windows game's feature, not a quicker path than Pro Audio. It
+may be one where the system puts more in the way: SteamOS's loopbacks, a default profile's separate clocks, a sound
+server with no Pro Audio profile for the interface (PulseAudio has none). After a dropout past its first five seconds the
+output keeps a third period queued for the rest of the run, a period's more delay, and says so in the log
+(`linux/src/audio_exclusive.c`). Tried and left out: periods of half the game's buffer (the output ran dry all along),
+and the card's input read on the output's thread, as JACK does (the delay then varied from click to click).
+
+**How it is measured.**
+
+- `linux/latency_test.py` runs a second, windowless copy of the game on a copy of RS Re-ARMed's folder (cloned where the
+  file system can), takes it into the Tone Designer with scripted keys, plays twelve clicks 0.75 s apart into its input
+  and records what the game hears beside what it plays, on one clock. It needs the game not to be running, PipeWire's
+  tools (`pw-loopback`, `pw-record`, `pw-play`, `pw-link`, `pactl`) and a set-up game with a profile; nothing of the
+  player's own folder is changed. `--interface NAME` measures through a real interface and a cable (`--loop` names the
+  two channels the cable comes back on, 3,4 by default), `--exclusive` in exclusive mode, `--plucks` with a player
+  plucking for twenty seconds. The copy runs without mods unless `--mods`. For its devices the game is given
+  `RS_AUDIO_ONLY_INPUT` (the one input listed) and `RS_AUDIO_OUTPUT_NODE` (the output's node).
+- `tools/latency/loop_test.py` measures the whole delay from the string, the same way on a Mac and on Linux: a cable from
+  an output of the interface that carries the game's sound to a spare input, and a muted string plucked about once a
+  second while the game runs where the guitar is heard. The interface records the guitar and the game's sound side by
+  side (`pw-record` on Linux).
+- `RS_AUDIO_LOG=1` puts the input queue's level in the game's log about every five seconds when it changes, and once a
+  minute: the slots waiting when the engine reads, how long that sound had waited, and the trims and empty reads so far.
+
+### JACK
+
+This edition's JACK backend (`libRSAudioJack.so`, from `linux/src/audio_jack.c`) has not been measured. It has run the
+game with sound and inputs through PipeWire's JACK library on the Bazzite PC (2026-11-29); a JACK server of its own
+(jackd) has not been run. `latency_test.py` cannot measure it as it is: it finds the game's stream by the node name
+`rs-rearmed`, and the JACK client is `Rocksmith 2014`.
+
+From its source: one client; the server must run at 48,000 Hz, or JACK is passed over for the next sound system; the
+cards JACK does not have (the Real Tone Cable, mostly, as JACK holds one card) are read through ALSA beside it, on their
+own clock, so input and output are on two clocks, as on PipeWire's default profile; and the size of the pieces it hands
+the input over in is not told to the trim, so at a server period above 128 frames, with the lean queue, the input could
+run empty ([PLAN.md](PLAN.md#open-issues)).
+
+What research of 2026-12-08 found in outside sources, not measured here (some sources could not be read):
+
+- **The Windows game under Proton.** The low-latency route Linux players take for it runs JACK, WineASIO and RS_ASIO
+  (the linux-rocksmith guide, on Codeberg, which says the route has less delay and sounds better than the plain ALSA
+  route). What it gains comes from skipping Wine's WASAPI emulation rather than from JACK: Wine's PulseAudio driver
+  refuses exclusive mode and keeps three periods of ten times the server's least request queued (`winepulse.drv/pulse.c`
+  in Wine's source), and its ALSA driver defaults to 10 ms periods (`winealsa.drv/alsa.c`). The same guide now lists
+  PipeASIO first, a fork of WineASIO that talks to PipeWire with no JACK, and notes that WineASIO does not build on
+  Wine 10.2 and later. Its setups use 256-frame buffers. No measured figure for the route from input to output was found.
+- **PipeWire's JACK library** runs JACK programs on PipeWire's own graph and quantum, so this edition's JACK backend on
+  it is expected to give what its PipeWire backend gives. PipeWire's wiki measured PipeWire and a JACK server alike with
+  `jack_iodelay` and a loopback cable on a USB interface at 48 kHz: round trips of 19.64 ms on PipeWire 0.3.81 against
+  19.39 ms on JACK 1.9.22 at 128 frames, 6.51 against 6.64 at 32
+  ([its Performance page](https://gitlab.freedesktop.org/pipewire/pipewire/-/wikis/Performance#latency)). Since 0.3.81
+  PipeWire's Pro Audio profile schedules a device of one capture and one playback PCM as JACK does, which its FAQ says
+  gives the same latency.
+- **A JACK server of its own** at its usual settings can keep more: its default asynchronous mode adds a period
+  (`jack_iodelay`'s manual), and three periods are the recommendation for a USB device (`jackd`'s manual).
+
+So JACK is not expected to lower this edition's delay: the game's Core Audio calls are PipeWire streams already, run on
+PipeWire's real-time thread (`PW_STREAM_FLAG_RT_PROCESS`, `linux/src/audio_pipewire.c`), with no Wine between. What a
+measurement of the JACK backend would settle is whether it matches the PipeWire backend.
+
+## Start-up and first play
+
+Not measured as the Mac's is (the title up, the archives mounted, a first play's stalls, quitting). What the plan's steps
+have:
+
+| Start | Linux |
+|---|---|
+| The image mapped and bound | 18 ms (`--init-only`, the Bazzite PC; the plan's X1) |
+| The game's 3,487 initializers | a millisecond (the same run) |
+| The title up | 5 s with the built-in fixes' skip of the intro screens, 17 s without (the plan's X5) |
+| Mounting the archives, a first play, quitting | not measured |
+
+Each start writes two of these times to `logs/last-run.log`: `image: ... loaded in` and `... initializers ran in`. The
+second counts from the end of the load, so it holds the patches and the mods' loading as well, which X1's run had not. A
+blank second before the main menu's room is an open issue of the picture, not a measured stall
+([PLAN.md](PLAN.md#open-issues)). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
+
+## A long run
+
+Not measured yet: `tools/perf/soak.py`, the other editions' thirty-minute run ([Mac](../mac/PERFORMANCE.md#a-long-run)),
+reads macOS's process tables. What there is:
+
+- **Sound**: a player's three quarters of an hour of songs on the Pro Audio profile with the lean input queue, with no
+  empty reads in the queue's log and nothing heard (the plan's Log, 2026-11-28).
+- **The FFT setups**, read from the code, not measured. The built-in fix that keeps one FFT setup of each size
+  (`tools/ws7/recomp/overrides/mods/fftsetup.c`) is asked by the Mac's import thunks, and the Linux layer's
+  `vDSP_create_fftsetup` (`linux/darwin/dw_accelerate.c`) does not ask it. So each setup the game makes stays for the
+  run, as in the original. A setup here is the sines and cosines of half its points, 4 bytes a point, where Apple's on
+  the Mac are about 0.6 MB each.
+
+## Learn & Play's route
+
+Not applicable: Learn & Play does not run on Linux. Its Steam license has no Mac download, and this edition runs the Mac
+game alone; on x86-64 nothing is planned for it, Proton running the Windows game ([PLAN.md](PLAN.md#open-issues),
+[its next work](PLAN.md#next-work)).
+
+## Hook points
+
+Not the Mac's: there the hook table is built into the translated code, and a function without hooks is called as before
+([Mac](../mac/PERFORMANCE.md#hook-points)). Here the game's code is patched once it is loaded, before its initializers
+run (`linux/src/patch.c`; [DESIGN.md](DESIGN.md#built-in-fixes-and-mods)): a 5-byte jump at the place, to a stub just
+past the image, or a breakpoint where no jump can be written. What each costs on a call:
+
+| Patch | On each call | Where |
+|---|---|---|
+| An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, the built-in fixes' |
+| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 21, with a hook on them or not |
+| A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
+| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 199 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
+| An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
+| An edit longer than its range | a jump to the new instructions in a stub, and a jump back | 153 (`linux/patch-edits.tsv`), all with a jump |
+
+None of these has been timed per call, and no run has been compared without them. The plan's X5 counts the five
+breakpoints together at 125 times in the game's first hundred frames; should one prove hot in play, the faster forms are
+a two-byte jump to five free bytes nearby, or the instructions before the point moved as well. `rc_hook.c` and
+`rc_mid.c`, which every hook point and hooked mid point pass through, are compiled at `-O0`
+([Build options](#build-options)). How often a song calls two of the hook points is measured in Learn & Play
+([Windows](../windows/PERFORMANCE.md#hook-points)).
+
+## The build: memory and time
+
+Nothing of the game is compiled or translated, so the Mac's build of the game and its shader warm-up have no
+counterpart. `make -C linux all` compiles the program (the loader, the Darwin layer, the program's native code, and the
+shell where SDL 3's headers are), the Steam library and the sound modules; `make -C linux gl bink` the renderer's,
+Cg's and the videos' libraries, with FFmpeg built once (`linux/bink/build-ffmpeg.sh`). The AppImage to hand out is
+built in a container of Ubuntu 22.04 (`linux/install/container-build.sh`); the first AppImage was 3.2 MB (the plan's
+X4). The build's time and memory: not measured.
+
+On a player's machine the setup takes the place of the Mac's build. Its steps on the Bazzite PC (the plan's X4):
+
+| Step | Time |
+|---|---|
+| The Mac depot from Steam, 6.9 GB | not recorded |
+| The account's DLC, 187 depots | about eight minutes |
+| RS Re-ARMed's copy of the game, 312 files and 7.7 GB, cloned on btrfs | eight seconds |
+| The image decrypted | not recorded |
+| The title logo (`tools/loadscreen/logo.py`) | four seconds |
+| Preparing shaders | none |
+
+On a file system without clones the copy is a real one of 7.7 GB, its time not measured. Memory: not measured.
+
+## Build options
+
+Not applicable to the game: its code is not compiled, so the Mac's `RC_LTO`, `RC_PGO`, `RC_OPT` and `RC_RELAXED`
+([Mac](../mac/PERFORMANCE.md#build-options)) have nothing to work on, and there are no fences to relax. What
+`linux/Makefile` compiles:
+
+- **`CFLAGS`** (default `-O2 -g`) for the program and the sound modules; the renderer's, Cg's, Bink's and Steam's
+  libraries take `-O2 -g` of their own. The AppImage's copies have their debug information stripped.
+- **`rc_hook.c` and `rc_mid.c` at `-O0`**: each has weak, constant defaults for tables another file gives it, and gcc,
+  optimising, reads a default's value where it is used, so that the hook points would number none.
+- **No LTO or PGO**: not tried. The optimised build in the plan is arm64's (its step 5, [PLAN.md](PLAN.md)).
+
+Switches at run time that change the work: `RS_GL_MTENGINE=1` (Mesa's multithreaded OpenGL, its calls made on a thread
+of the driver's), `RS_AUDIO_RT=0` (an ordinary audio engine thread, as the original's), `RS_FPS`, and the picture's
+`RS_METAL_*` switches ([Renderer](#renderer)).
+
+## Opportunities, by expected payoff
+
+Nothing on the CPU has been measured, so the order rests on the latency figures and the code.
+
+1. **Measured runs on Linux**: `tools/perf` able to read a Linux process, and frame times from the shell or MangoHud, so
+   that CPU, frames and memory can be set beside the Mac edition's. What the CPU's opportunities are waits for it.
+2. **The Steam Deck's sound**: 37.5 ms as SteamOS ships, against 26.5 ms at a minimum quantum of 64, and in exclusive
+   mode 24.5 ms at 64 frames (the output running dry now and then) and 27.9 ms at 128.
+3. **JACK's latency and its input pieces**: measured first through PipeWire's JACK library, then a jackd server, with
+   `latency_test.py` taught the client's name; the backend's input pieces told to the trim, as PulseAudio's are
+   ([JACK](#jack), [PLAN.md](PLAN.md#next-work)).
+4. **One PipeWire loop for the inputs**: the game's ten inputs on the mixer are ten PipeWire loops, each with a
+   real-time thread of its own, of the 25 RTKit gives a user ([PLAN.md](PLAN.md#next-work)).
+5. **The breakpoints**, should one prove hot: a two-byte jump to five free bytes nearby, or the instructions before the
+   point moved as well ([Hook points](#hook-points)).
+6. **`rc_hook.c` and `rc_mid.c` optimised**, with another way to keep gcc from reading their weak defaults: every hook
+   point and hooked mid point passes through one of them. What `-O0` costs is not measured.
+7. **The FFT setups** through the built-in fix that keeps one of each size ([A long run](#a-long-run)): memory only,
+   and little.
+
+Tried, no gain: a 64-frame output buffer on the Pro Audio profile; in exclusive mode, periods of half the game's buffer
+and the input read on the output's thread ([Audio latency](#audio-latency)).
+
+## Reproducing
+
+```sh
+python3 linux/latency_test.py                                  # the game alone, between made-up PipeWire devices
+python3 linux/latency_test.py --interface NAME [--loop 3,4]    # through an interface and a cable back into it
+python3 linux/latency_test.py --interface NAME --exclusive     # the same, the game in exclusive mode
+python3 linux/latency_test.py --interface NAME --plucks        # the same, a player plucking for twenty seconds
+python3 tools/latency/loop_test.py --device NAME               # with the game being played: from the string to its sound
+```
+
+NAME is a part of the interface's name. `latency_test.py` runs the program at `build/linux/rs-rearmed` (`--program` names
+another) on a copy of the installed home (`RS_NATIVE_HOME`, else `rs-rearmed` under `$XDG_DATA_HOME` or
+`~/.local/share`; `--home` names another), and `--keep` keeps the copy and the recording. Measure several starts: on an
+interface's default profile they differ. Before a figure through an interface, check that the USB audio driver has no
+`quirk_flags` left set ([Audio latency](#audio-latency)). The input queue's log: `RS_AUDIO_LOG=1`. On the screen:
+`RS_METAL_HUD=1`, with MangoHud installed, for a start through the launcher (`linux/install/rs_install.py`). The start's
+two times are in `logs/last-run.log`. No command here measures CPU, frames or memory yet.

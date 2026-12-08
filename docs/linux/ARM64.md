@@ -1,12 +1,14 @@
-# What a Linux port needs
+# arm64 Linux: what a port there needs
 
-What each part of RS Re-ARMed takes from macOS today, and what arm64 Linux has in its place. Read from the tree at
-1.20.0 on 2026-11-26. The headings follow [how the Mac port works](../docs/mac/DESIGN.md), so the two can be read side
-by side; the steps that come out of it are in [PLAN.md](PLAN.md). It is written for arm64, where the game's code is
-translated; what differs on x86-64, where it can run as it is, is in [X86-64.md](X86-64.md).
+What each part of RS Re-ARMed takes from macOS, and what arm64 Linux has in its place, where the game's code would be
+translated as the Mac edition translates it. Read from the tree at 1.20.0 on 2026-11-26, before the x86-64 edition
+ran: the x86-64 edition, which runs the game's code as it is, is in [DESIGN.md](DESIGN.md), and much of what this page
+proposes for the ring around the game (the Darwin layer, the shell, the renderer on EGL, the sound on PipeWire, the
+install) has been built there since. The headings follow [how the Mac port works](../mac/DESIGN.md), so the two can be
+read side by side; the steps that come out of it are in [PLAN.md](PLAN.md).
 
-Nothing in this file has run on Linux. What was measured, and how, is [at the end](#how-this-was-found); a statement
-that rests on general knowledge of Linux and not on this tree says "to check".
+Nothing in this file has run on arm64 Linux. What was measured, and how, is [at the end](#how-this-was-found); a
+statement that rests on general knowledge of Linux and not on this tree says "to check".
 
 ## Overview
 
@@ -78,7 +80,7 @@ files come from on Linux is under [Installer and build](#installer-and-build).
   ([Installer and build](#installer-and-build)).
 - **Memory order, later.** Asahi's kernel can switch a process to the CPU's own x86 memory order (what FEX uses; to
   check). With it the fences could go on Apple silicon, which macOS does not allow an ordinary process. Not needed
-  for a port; a possible gain once it runs ([PERFORMANCE.md](../docs/mac/PERFORMANCE.md#where-the-cpu-goes)).
+  for a port; a possible gain once it runs ([PERFORMANCE.md](../mac/PERFORMANCE.md#where-the-cpu-goes)).
 
 ## Per-game tables
 
@@ -137,9 +139,9 @@ The thunks themselves carry over: the universal bridge (`rc_native_call`) passes
 ## The Mac game's imports
 
 This is the largest finding. The Mac app maps the game's image and binds its imports to **macOS's own arm64
-libraries** through the thunks ([Mac design](../docs/mac/DESIGN.md#overview)). The image imports 681 symbols from
+libraries** through the thunks ([Mac design](../mac/DESIGN.md#overview)). The image imports 681 symbols from
 19 libraries: 597 it calls and 84 it holds as data (variables, classes, vtables, function pointers).
-[darwin-imports.tsv](darwin-imports.tsv) has a row for each with what a Linux build does about it;
+[darwin-imports.tsv](../../linux/darwin-imports.tsv) has a row for each with what a Linux build does about it;
 `import_census.py` counts it:
 
 | Library | Call | Data | same | adapt | emulate | runtime | shim | layer | refuse | stub |
@@ -211,7 +213,7 @@ libc's.
   (POSIX semaphores behind port numbers), `sysctl` and `sysctlbyname` for the fourteen names in the image (`hw.memsize`,
   `hw.logicalcpu`, `hw.cachelinesize`, `hw.optional.sse2`, `kern.osrelease`, ...), each answered as an Apple silicon Mac
   answers it, since that is what the Mac app is tested with (on x86-64, where the game's own code runs, as an
-  Intel Mac answers: [X86-64.md](X86-64.md)); the rune table the C library's `isalpha` family reads inline
+  Intel Mac answers: [DESIGN.md](DESIGN.md)); the rune table the C library's `isalpha` family reads inline
   (`_DefaultRuneLocale`, `__maskrune`), `__stderrp` and its two siblings, `__stack_chk_guard`, `memset_pattern16`,
   `__sincosf_stret`, `__invert_f4`, `__exp10`, and `tcgetattr`, which answers that there is no terminal.
 - **Refuse, 15.** `socket`, `connect`, `gethostbyname` and the rest answer as a machine with no network. The Mac

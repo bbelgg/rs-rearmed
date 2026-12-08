@@ -38,6 +38,8 @@ import wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 RATE = 48000
 FEED, INPUT, OUTPUT, RECORDER = "rs-latency-feed", "rs-latency-in", "rs-latency-out", "rs-latency-rec"
+# The made-up input's name: its own, or with --cable the cable's, which the game takes for the cable (dw_audio.c)
+INPUT_NAME, CABLE_NAME = "RS-latency-input", "Rocksmith USB Guitar Adapter"
 CLICKS, GAP = 12, 0.75  # how many clicks, and seconds from one to the next
 # Enter on the title, Enter on the first profile, seven down the main menu to TONE DESIGNER, Enter, Enter on EDIT TONE
 TONE_DESIGNER = "1300:return,1700:return,2050:down,2080:down,2110:down,2140:down,2170:down,2200:down,2230:down,2330:return,2600:return"
@@ -170,6 +172,7 @@ def main(argv=None):
     p.add_argument("--keys", default=TONE_DESIGNER, help="the keys that take the game to where the guitar is heard "
                    "(default: past the title and the profiles, down the main menu to Tone Designer, into Edit Tone)")
     p.add_argument("--wait", type=float, default=52, help="seconds from the game's start to the first click")
+    p.add_argument("--cable", action="store_true", help="the made-up input named as the Rocksmith cable, for a profile on the cable (InputMode 0) rather than Direct Connect")
     p.add_argument("--keep", action="store_true", help="keep the copy and the recording")
     p.add_argument("--interface", help="a part of a real interface's name: measure through it and a cable, not made-up devices")
     p.add_argument("--exclusive", action="store_true", help="with --interface: the game in exclusive mode, with the card "
@@ -206,7 +209,7 @@ def main(argv=None):
         # the made-up devices: a sink whose sound comes out of a source (the game's input), and a sink it plays to
         if not a.interface:
           started.append(subprocess.Popen(["pw-loopback", "--capture-props", "media.class=Audio/Sink node.name=%s node.description=RS-latency-feed audio.position=[MONO]" % FEED,
-                                         "--playback-props", "media.class=Audio/Source node.name=%s node.description=RS-latency-input audio.position=[MONO]" % INPUT],
+                                         "--playback-props", "media.class=Audio/Source node.name=%s node.description=\"%s\" audio.position=[MONO]" % (INPUT, INPUT_NAME if not a.cable else CABLE_NAME)],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
           r = tool("pactl", "load-module", "module-null-sink", "sink_name=%s" % OUTPUT, "channel_map=stereo", "rate=%d" % RATE)
           module = r.stdout.strip() if r.returncode == 0 else None

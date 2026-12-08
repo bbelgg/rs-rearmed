@@ -32,7 +32,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   ([the Log](#log), 2026-11-28), and Windows with ASIO measured 21.5 ms through the game at 128 frames
   (RSModsPlus issue 81). What is left is mostly the game's own blocks: its 128-frame input slots, its 256-frame engine
   block and its output ring. The other sound systems, exclusive mode and the Steam Deck are measured in the Log
-  (2026-11-29 to 2026-12-01).
+  (2026-11-29 to 2026-12-08).
 - **Picture** (not released): the renderer's OpenGL path on Mesa through EGL, in a window of SDL 3's. The render
   scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA, anisotropic
   filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are done on
@@ -132,8 +132,9 @@ To do before a release, and after it, with no promise of when:
   could change the window as they load. The frames there want a second reader beside the game's own: `--picture`
   saves what the program drew, read back before the frame is shown, not what the screen showed.
 - **Steady latency for USB audio by default** (`RS_AUDIO_USB_STEADY`, off now): measured with the Blender and the
-  Real Tone Cable on the Bazzite PC; first the Steam Deck (whose PipeWire keeps 256 frames at least), other
-  interfaces and a played session of songs. With the cable, in the output's callback, the lean queue keeps a second
+  Real Tone Cable on the Bazzite PC, and with the Blender on the Steam Deck (21.1 ms at a minimum quantum of 128 and
+  25.5 at SteamOS's 256, against 23.8 to 26.8 and 34.1 to 38.5 without); then other interfaces and a played session of
+  songs. On the Deck the installer could offer SteamOS's minimum quantum of 256 lowered too. With the cable, in the output's callback, the lean queue keeps a second
   slot of the cable's sound (the cable is a clock of its own): whether it can be taken off without empty reads.
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** says "or not on Metal" (`src/mod_colors.c`, the shared source), which
@@ -1208,6 +1209,16 @@ To decide:
   the callback the lean queue held two slots of the cable's sound, the cable being a clock of its own
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Not tried: the Steam Deck, other interfaces, a played session. The
   Mac and Learn & Play have no PipeWire; nothing to carry over.
+- **2026-12-08, the Steam Deck with steady latency** (not released). The Blender and its loop on the Deck, with the
+  container's AppImage of 7d6746e run from a copy (`latency_test.py --program`, a home of copies and links: the Deck's
+  ext4 has no clones), the lean queue: as SteamOS ships 38.5 ms on the engine's thread and 34.1 in the callback; at a
+  minimum quantum of 128, 29.5 and 23.8 to 26.8; with the installer's rule as well, 23.8 and 21.1 to 22.1; with the
+  rule at SteamOS's 256, 25.5. No dropout, and PipeWire counted no errors on the USB nodes or their loopbacks. The
+  Deck's profiles drive the mixer by PipeWire's timer already, so there the rule's part is USB's batch handling, which
+  it turns off. The rule was put on and taken off by the installer's code, and the Deck left at SteamOS's minimum
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The AppImage's build had stopped at RS_AUDIO_EDGE_TRACE's newer
+  PipeWire calls, which Ubuntu 22.04 lacks (7d6746e); the checks every change runs use the system's PipeWire, so the
+  container's build is the only one to catch that.
 - **2026-12-08, the render API on OpenGL** (not released). rearmed-mods' note and highway colours need the render API
   (`shims/include/rs_render.h`), which was the Metal core's alone. It is on the OpenGL path now: `gl/render_gl.c`, in
   `libRSSystemGL.so`, keeps the rules, finds a texture's rule at its upload by the hash of the same bytes the Metal

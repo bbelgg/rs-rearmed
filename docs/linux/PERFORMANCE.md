@@ -30,7 +30,9 @@ PipeWire, PipeWire's PulseAudio service and exclusive mode, on two machines) and
 - **The other sound paths**: PipeWire's PulseAudio service 31.6 ms where PipeWire's own takes 15.6, between made-up
   devices; exclusive mode 22.0 to 25.3 ms at 64 frames through the mixer; JACK not measured ([JACK](#jack)).
 - **A Steam Deck**: 37.5 ms as SteamOS ships, 26.5 ms with PipeWire's minimum quantum at 64; in exclusive mode
-  24.5 ms at 64 frames and 27.9 ms at 128 ([Audio latency](#audio-latency)).
+  24.5 ms at 64 frames and 27.9 ms at 128; 21.1 ms with the installer's Steady latency for USB audio, the render in the
+  output's callback and a minimum quantum of 128, and 25.5 ms with SteamOS's minimum left as it is
+  ([Audio latency](#audio-latency)).
 - **The start**: the title is up in 5 s with the built-in fixes' skip of the intro screens, in 17 s without
   ([Start-up and first play](#start-up-and-first-play)).
 - **Patches**: every hook point is a jump to a stub on each call, and five mid points of Seven-String Guitar a
@@ -319,7 +321,7 @@ the game's sound. The timer alone (batch handling on) put every start at 11.5 ms
 as well, hundreds of errors a start. So with the rule the render in the output's callback is a period sooner than the
 engine's thread through the interface too. 64 frames on the rule: the streams alone 8.7 ms, the game 18.7 to 20.1, with
 dozens of errors and dropped clicks a start: little to gain, as the game's 128-frame input slots and 256-frame blocks
-stay.
+stay. On a Steam Deck the rule takes off more (A Steam Deck, below).
 
 Through the Real Tone Cable (`latency_test.py --hears Rocksmith`: one of the Blender's outputs into the cable, the game
 on the cable and the profile in cable mode, the rest as above), the rule on the cable's node as well:
@@ -330,11 +332,11 @@ on the cable and the profile in cable mode, the rest as above), the rule on the 
 | the game, the engine's thread | 23.7 ms, 1 start | 23.0 ms, 2 starts of 2 |
 
 The cable is a second clock beside the interface's, and in the output's callback the lean queue held two slots of the
-cable's sound when the engine read (5.3 ms), with the rule or without; on the engine's thread one to two (1.0 to 1.4 on average). Not
-tried: other interfaces, a Steam Deck, and a played session of songs. The installer has
-the rule as **Steady latency for USB audio** (`RS_AUDIO_USB_STEADY`, [INSTALL.md](INSTALL.md#audio-latency)), for every
-USB audio device's nodes (`alsa_input.usb-…`, `alsa_output.usb-…`), and with it in place a start renders in the output's
-callback unless `RS_AUDIO_ONE_CALLBACK` is set.
+cable's sound when the engine read (5.3 ms), with the rule or without; on the engine's thread one to two (1.0 to 1.4 on
+average). Not tried: other interfaces, and a played session of songs. The installer has the rule as **Steady latency for
+USB audio** (`RS_AUDIO_USB_STEADY`, [INSTALL.md](INSTALL.md#audio-latency)), for every USB audio device's nodes
+(`alsa_input.usb-…`, `alsa_output.usb-…`), and with it in place a start renders in the output's callback unless
+`RS_AUDIO_ONE_CALLBACK` is set.
 
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
 service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
@@ -355,6 +357,24 @@ through `latency_test.py`. Found there: the test's copy of the game needs its pr
 | Exclusive mode, 64 frames | 24.5 ms, the output running dry now and then |
 
 The Log does not say whether the two rows of the minimum quantum kept the loopback out.
+
+On 2026-12-08, with that day's build (7d6746e), the lean input queue, the loopbacks in place and the game's profile on
+Direct Connect, the mixer's channel 3, the render on the engine's thread and in the output's callback, and the installer's rule for USB
+audio (above). The Deck's profiles are not Pro Audio, so PipeWire drives the mixer by its timer already, and the rule
+changes only USB's batch handling, which it turns off:
+
+| A Steam Deck, 2026-12-08, the lean queue | the engine's thread | the render in the output's callback |
+|---|---|---|
+| As SteamOS ships (a minimum quantum of 256) | 38.5 ms (the clicks 26.8 to 38.5) | 34.1 ms (25.9 to 34.1) |
+| A minimum quantum of 128 | 29.5 ms | 26.8, 26.8 and 23.8 ms |
+| The rule, a minimum quantum of 128 | 23.8 ms | 21.1, 21.1 and 22.1 ms |
+| The rule, SteamOS's minimum of 256 | | 25.5 ms |
+
+No dropout in the game's log in any of them, and PipeWire's error count (`pw-top`, every ten seconds of a run) stayed at
+0 for the mixer's nodes, the cable's and their loopbacks, in a run with the rule and one without. With the rule and a
+minimum of 128 the Deck is within a millisecond or two of the Bazzite PC on Pro Audio (20.1 ms); with the rule alone,
+SteamOS's minimum as it is, 25.5 ms against 34.1 to 38.5. What is left on the Deck is that minimum, which the player
+sets (`pw-metadata -n settings 0 clock.min-quantum 128`, or a file of PipeWire's), not the game.
 
 **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini; the Bazzite PC, 2026-11-29): the
 game's cards through ALSA for it alone, measured through the mixer and its cable loop with
@@ -530,7 +550,9 @@ Nothing on the CPU has been measured, so the order rests on the latency figures 
 1. **Measured runs on Linux**: `tools/perf` able to read a Linux process, and frame times from the shell or MangoHud, so
    that CPU, frames and memory can be set beside the Mac edition's. What the CPU's opportunities are waits for it.
 2. **The Steam Deck's sound**: 37.5 ms as SteamOS ships, against 26.5 ms at a minimum quantum of 64, and in exclusive
-   mode 24.5 ms at 64 frames (the output running dry now and then) and 27.9 ms at 128.
+   mode 24.5 ms at 64 frames (the output running dry now and then) and 27.9 ms at 128. With the installer's rule for
+   USB audio and the render in the output's callback, 25.5 ms at SteamOS's minimum of 256 and 21.1 at 128: what is
+   left is that minimum, which the installer could offer to lower as it offers the rule.
 3. **JACK's latency and its input pieces**: measured first through PipeWire's JACK library, then a jackd server, with
    `latency_test.py` taught the client's name; the backend's input pieces told to the trim, as PulseAudio's are
    ([JACK](#jack), [PLAN.md](PLAN.md#next-work)).

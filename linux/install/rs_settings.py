@@ -225,6 +225,13 @@ LINUX_ONLY = (
            "buffers too, for a little more processor time. Where the minimum is no larger than the game's buffer "
            "already, nothing changes. If sound crackles or drops out, switch it off. Off: PipeWire's own minimum.",
            toggle(False), AUDIO, False, "yes"),
+    Option("RS_WIFI_POWER_SAVE_OFF", "Wi-Fi power saving off while playing",
+           "With power saving on, some Wi-Fi drivers keep a processor busy for milliseconds at a time while they "
+           "send, and the game's sound drops out, more so while other programs use the network. With this on, Wi-Fi "
+           "power saving is switched off when the game starts and on again when it ends. It needs steamos-manager, "
+           "as SteamOS has (the switch behind Steam's developer setting Enable Wi-Fi Power Management); without it, "
+           "or with power saving off already, nothing changes. Off: as the system has it.",
+           toggle(False), AUDIO, False, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
 
@@ -548,3 +555,35 @@ def set_min_quantum(frames, run=subprocess.run):
     except (OSError, subprocess.SubprocessError):
         return False
     return min_quantum(run) == frames
+
+# --- Wi-Fi power saving off while the game runs (RS_WIFI_POWER_SAVE_OFF) ------------------------------------------
+# With power saving on, a Wi-Fi driver can keep a processor for milliseconds at a time as it sends, without
+# preemption, and the game's real-time audio threads wait for it: the Realtek driver rtw88 held one for up to 4 ms, and
+# the sound dropped out (docs/linux/PLAN.md). With the switch on, the launcher turns power saving off through
+# steamos-manager's service on the session's bus, as Steam's developer setting Enable Wi-Fi Power Management does (no
+# root), and a helper of its turns it on again when the game ends (rs_install.py). steamos-manager keeps the state in
+# NetworkManager's settings: a machine that stops while the game runs keeps it off.
+
+WIFI_KEY = "RS_WIFI_POWER_SAVE_OFF"
+WIFI_PROPERTY = ["com.steampowered.SteamOSManager1", "/com/steampowered/SteamOSManager1",
+                 "com.steampowered.SteamOSManager1.WifiPowerManagement1", "WifiPowerManagementState"]
+
+
+def wifi_power_save(run=subprocess.run):
+    """Whether Wi-Fi power saving is on, as steamos-manager has it; None without steamos-manager or its answer."""
+    try:
+        r = run(["busctl", "--user", "get-property"] + WIFI_PROPERTY, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.fullmatch(r"u ([01])\s*", r.stdout or "")
+    return m.group(1) == "1" if m and r.returncode == 0 else None
+
+
+def set_wifi_power_save(on, run=subprocess.run):
+    """Wi-Fi power saving switched on or off through steamos-manager; whether it took."""
+    try:
+        run(["busctl", "--user", "set-property"] + WIFI_PROPERTY + ["u", "1" if on else "0"], capture_output=True,
+            text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return wifi_power_save(run) == on

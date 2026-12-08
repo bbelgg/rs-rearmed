@@ -137,7 +137,9 @@ To do before a release, and after it, with no promise of when:
   other interfaces and a played session of songs. The installer's window suggests it while a USB audio device is plugged
   in. Lower PipeWire's minimum buffer while playing (`RS_AUDIO_MIN_QUANTUM`) is a switch for SteamOS's 256, off; the
   window could suggest it where the minimum is above the game's buffer, now that a session of songs has played well at
-  128 on the Deck; more sessions and other Decks first. With the cable, in the
+  128 on the Deck; more sessions and other Decks first. Wi-Fi power saving off while playing (`RS_WIFI_POWER_SAVE_OFF`)
+  is off too: the window could suggest it where steamos-manager has power saving on; one Deck's Wi-Fi so far. With
+  the cable, in the
   output's callback, the lean queue keeps a second slot of the cable's sound (the cable is a clock of its own): whether
   it can be taken off without empty reads.
 - **Steam as a Flatpak**: the setup run with it.
@@ -1303,3 +1305,13 @@ To decide:
   Strings) and Prevent Buggy Tones on, the sound dropped out; with them off it played clean. Prevent Buggy Tones
   never acted in that run, so the colours are the likelier; not narrowed down further, and rearmed-mods' to look at.
   Nothing to carry over: the Mac and Learn & Play have neither this driver nor gamescope.
+- **2026-12-08, Wi-Fi power saving off while playing** (not released). A switch in Settings and switches
+  (`RS_WIFI_POWER_SAVE_OFF`, off by default) for a player who keeps power saving on otherwise: a start where
+  steamos-manager has it on switches it off through steamos-manager's service on the session's bus, as Steam's
+  developer setting does, without root, and a helper switches it on again when the game ends, unless it was switched
+  on meanwhile (`rs_install.py`: `wifi_awake`, `restore_wifi`; the wait is the PipeWire helper's, `wait_for_game`).
+  Without steamos-manager, or with power saving off already, the log says so and nothing changes. It applies on the
+  desktop as in Game Mode: the cause is the driver's, and Game Mode only made it busier. Tried on the Deck with its
+  steamos-manager, from a stand-in for the game: off at the start, on again at its end. Not yet in a played session.
+  The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
+  PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.

@@ -502,10 +502,12 @@ In Game Mode, with the game added to Steam as a non-Steam game, the same setting
 - **Wi-Fi power management off.** With it on, as SteamOS has it, the driver of the LCD model's Wi-Fi (Realtek's,
   `rtw88`) holds a processor for up to 4 ms at a time while it sends, and the game's sound threads, which have to run
   every 2.7 ms, wait for it. In Game Mode, where Steam keeps the network busier than on the desktop, a thread like
-  theirs was held up 16 times by more than 1 ms in 3 minutes, and the sound dropped out; with power management off,
-  not once by more than 0.35 ms, and the same song played without a glitch. Turn it off in Steam: Settings, System, Enable Developer Mode; then Settings,
-  Developer, Enable Wi-Fi Power Management off. SteamOS keeps that in NetworkManager's settings, so it holds after a
-  restart. Not tried: the OLED model, whose Wi-Fi is another maker's.
+  theirs was held up 16 times by more than 1 ms in 3 minutes, and the sound dropped out; with power management off, not
+  once by more than 0.35 ms, and the same song played without a glitch. Turn it off in Steam: Settings, System, Enable
+  Developer Mode; then Settings, Developer, Enable Wi-Fi Power Management off. SteamOS keeps that in NetworkManager's
+  settings, so it holds after a restart. Or, to have it off only while the game runs, turn on **Wi-Fi power saving off
+  while playing** (`RS_WIFI_POWER_SAVE_OFF`) in Settings and switches. Not tried: the OLED model, whose Wi-Fi is another
+  maker's.
 - **The performance overlay is Steam's.** Under gamescope, Performance overlay (`RS_METAL_HUD`) shows nothing:
   gamescope gives MangoHud a configuration that hides it, for Steam's own overlay. Use the Performance Overlay Level
   in the Quick Access menu instead.
@@ -517,10 +519,12 @@ Installer and Settings), except `RS_NATIVE_HOME` and `RS_MODS_PATH`, and the dia
 [TESTING.md](TESTING.md#diagnostics). The page has the Mac installer's switches, keys, titles and groups
 ([linux/install/rs_settings.py](../../linux/install/rs_settings.py), which a test holds to the Mac installer's
 source), without the ones about something Linux has not got (Metal's colour choice, CoreAudio's device scan,
-Learn & Play's desktop size), and with six of Linux's own: **Sound system**, **Exclusive mode**, **ALSA
+Learn & Play's desktop size), and with seven of Linux's own: **Sound system**, **Exclusive mode**, **ALSA
 output**, **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`), **Steady latency for USB audio**
-(`RS_AUDIO_USB_STEADY`), which also writes or removes a WirePlumber rule as it is saved, and **Lower PipeWire's minimum
-buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)). Two have Linux's names: **Full resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
+(`RS_AUDIO_USB_STEADY`), which also writes or removes a WirePlumber rule as it is saved, **Lower PipeWire's minimum
+buffer while playing** (`RS_AUDIO_MIN_QUANTUM`) ([Audio latency](#audio-latency)), and **Wi-Fi power saving off while
+playing** (`RS_WIFI_POWER_SAVE_OFF`) ([On a Steam Deck](#on-a-steam-deck)). Two have Linux's names: **Full
+resolution** (`RS_METAL_RETINA`) and **Sharper upscaling**
 (`RS_METAL_UPSCALE`). **Reset to Defaults** sets every control on the page back to its default; **Save** writes the
 files.
 
@@ -601,6 +605,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames; best where the input and the output share one clock (an interface on Pro Audio, or exclusive mode). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute |
 | `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
 | `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing: where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's and a helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)) |
+| `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing: where steamos-manager has it on, each start switches it off (as Steam's developer setting Enable Wi-Fi Power Management does) and a helper of the launcher's switches it on again when the game ends ([On a Steam Deck](#on-a-steam-deck)) |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio: saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber; off removes it. A lower delay, the same at every start, with an interface or the Real Tone Cable ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |

@@ -457,6 +457,41 @@ class Ini(unittest.TestCase):
                          "DisableBrowser=1\n")
 
 
+def helper_from_a_mount(test, folder, what, args, tool, script):
+    """rs_install.py --restore-WHAT PID ARGS (keep_helper's), a helper that waits on PID, the game, run from a copy of
+    this folder's files as from an AppImage's mount, with a shell SCRIPT in FOLDER standing in for the program TOOL.
+    Once the helper waits, the copy is deleted and the game (a process reading its input) ends, as when Steam starts an
+    AppImage: its mount goes with the game. The helper's output."""
+    mount = os.path.join(folder, "mount")
+    os.makedirs(mount)
+    for f in ("rs_install.py", "rs_settings.py"):
+        shutil.copy(os.path.join(HERE, f), mount)
+    fake = write(os.path.join(folder, "bin", tool), "#!/bin/sh\n" + script)
+    os.chmod(fake, 0o755)
+    game = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE)
+    helper = subprocess.Popen([sys.executable, "-I", os.path.join(mount, "rs_install.py"), "--restore-" + what,
+                               str(game.pid)] + args, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                              env=dict(os.environ, PATH=os.path.dirname(fake) + os.pathsep + os.environ["PATH"]))
+    for p in (game, helper):  # the helper ignores SIGTERM
+        test.addCleanup(lambda p=p: (p.poll() is None and p.kill(), p.wait()))
+    test.addCleanup(helper.stderr.close)
+
+    def waiting():  # its pidfd open: past everything it does before the game ends
+        fds = "/proc/%d/fd" % helper.pid
+        try:
+            return any("pidfd" in os.readlink(os.path.join(fds, n)) for n in os.listdir(fds))
+        except OSError:
+            return False
+    deadline = time.monotonic() + 30
+    while not waiting() and helper.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    test.assertIsNone(helper.poll())
+    shutil.rmtree(mount)
+    game.stdin.close()
+    game.wait()
+    return helper.communicate(timeout=30)[1]
+
+
 class MinQuantum(unittest.TestCase):
     """Lower PipeWire's minimum buffer while playing (RS_AUDIO_MIN_QUANTUM), with a stand-in for pw-metadata."""
     LISTING = ("Found \"settings\" metadata 31\nupdate: id:0 key:'clock.rate' value:'48000' type:''\n"
@@ -546,37 +581,94 @@ class MinQuantum(unittest.TestCase):
     def test_the_helper_needs_none_of_its_files_once_waiting(self):
         """Started from an AppImage (Steam starts one so), the helper's folder is the AppImage's mount, which goes when
         the game ends: Game Mode's first start left PipeWire's minimum lowered."""
-        mount, value = os.path.join(self.game, "mount"), os.path.join(self.game, "value")
-        for f in ("rs_install.py", "rs_settings.py"):
-            write(os.path.join(mount, f), open(os.path.join(HERE, f), "rb").read())
-        write(value, "128")
-        fake = write(os.path.join(self.game, "bin", "pw-metadata"),
-                     "#!/bin/sh\nv=%s\nif [ $# -eq 2 ]; then printf \"update: id:0 key:'clock.min-quantum' "
-                     "value:'%%s' type:''\\n\" \"$(cat \"$v\")\"; else printf %%s \"$5\" > \"$v\"; fi\n" % value)
-        os.chmod(fake, 0o755)
-        game = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE)
-        helper = subprocess.Popen([sys.executable, "-I", os.path.join(mount, "rs_install.py"), "--restore-quantum",
-                                   str(game.pid), "128", "256"], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                  env=dict(os.environ, PATH=os.path.dirname(fake) + os.pathsep + os.environ["PATH"]))
-        for p in (game, helper):  # the helper ignores SIGTERM
-            self.addCleanup(lambda p=p: (p.poll() is None and p.kill(), p.wait()))
-        self.addCleanup(helper.stderr.close)
+        value = write(os.path.join(self.game, "value"), "128")
+        said = helper_from_a_mount(self, self.game, "quantum", ["128", "256"], "pw-metadata",
+                                   "v=%s\nif [ $# -eq 2 ]; then printf \"update: id:0 key:'clock.min-quantum' "
+                                   "value:'%%s' type:''\\n\" \"$(cat \"$v\")\"; else printf %%s \"$5\" > \"$v\"; fi\n"
+                                   % value)
+        self.assertEqual(said, b"[audio] PipeWire's minimum buffer back to 256 frames\n")
+        self.assertEqual(read(value), "256")
 
-        def waiting():  # its pidfd open: past everything it does before the game ends
-            fds = "/proc/%d/fd" % helper.pid
-            try:
-                return any("pidfd" in os.readlink(os.path.join(fds, n)) for n in os.listdir(fds))
-            except OSError:
-                return False
-        deadline = time.monotonic() + 30
-        while not waiting() and helper.poll() is None and time.monotonic() < deadline:
-            time.sleep(0.02)
-        self.assertIsNone(helper.poll())
-        shutil.rmtree(mount)
-        game.stdin.close()
-        game.wait()
-        self.assertEqual(helper.communicate(timeout=30)[1], b"[audio] PipeWire's minimum buffer back to 256 frames\n")
-        self.assertEqual(open(value).read(), "256")
+
+class WifiPowerSave(unittest.TestCase):
+    """Wi-Fi power saving off while playing (RS_WIFI_POWER_SAVE_OFF), with a stand-in for busctl and steamos-manager."""
+    ON = {"RS_WIFI_POWER_SAVE_OFF": "1"}
+
+    def setUp(self):
+        self.on, self.missing, self.refused, self.kept = True, False, False, 0
+
+    def run_(self, argv, **kw):
+        self.assertEqual(argv[:2] + argv[3:7], ["busctl", "--user"] + rs_settings.WIFI_PROPERTY)
+        if self.missing:
+            return subprocess.CompletedProcess(argv, 1, "", "Failed to get property WifiPowerManagementState on "
+                                               "interface %s: The name is not activatable\n" % argv[5])
+        if argv[2] == "get-property":
+            return subprocess.CompletedProcess(argv, 0, "u %d\n" % self.on, "")
+        self.assertEqual((argv[2], argv[7:]), ("set-property", ["u", argv[8]]))
+        if not self.refused:
+            self.on = argv[8] == "1"
+        return subprocess.CompletedProcess(argv, 1 if self.refused else 0, "", "")
+
+    def awake(self, env, keep=True):
+        notes = []
+
+        def kept():
+            self.kept += 1
+            return keep
+        rs_install.wifi_awake(env, notes, self.run_, kept)
+        return notes
+
+    def test_off_for_the_run_and_the_helper_started(self):
+        self.assertEqual(self.awake(self.ON), ["[audio] Wi-Fi power saving off until the game ends "
+                                               "(RS_WIFI_POWER_SAVE_OFF=1)"])
+        self.assertEqual((self.on, self.kept), (False, 1))
+
+    def test_nothing_without_the_switch_steamos_manager_or_power_saving(self):
+        self.assertEqual(self.awake({}), [])
+        self.assertTrue(self.on)
+        self.on = False
+        self.assertEqual(self.awake(self.ON), ["[audio] Wi-Fi power saving is off already: left as it is "
+                                               "(RS_WIFI_POWER_SAVE_OFF=1)"])
+        self.missing = True
+        self.assertIn("steamos-manager was not found", self.awake(self.ON)[0])
+        self.assertEqual(self.kept, 0)
+
+    def test_refused_or_without_its_helper_left_on(self):
+        self.refused = True
+        self.assertIn("could not be switched off", self.awake(self.ON)[0])
+        self.refused = False
+        notes = self.awake(self.ON, keep=False)
+        self.assertEqual((self.on, self.kept), (True, 1))
+        self.assertIn("could not be started", notes[0])
+
+    def test_the_helper_switches_it_on_again_when_the_game_has_ended(self):
+        for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):  # the helper ignores them
+            self.addCleanup(signal.signal, s, signal.getsignal(s))
+        ended = subprocess.Popen([sys.executable, "-c", "pass"])
+        ended.wait()
+        out = tempfile.TemporaryFile()
+        self.addCleanup(out.close)
+        self.on = False
+        self.assertEqual(rs_install.restore_wifi([str(ended.pid)], self.run_, out.fileno()), 0)
+        self.assertTrue(self.on)
+        out.seek(0)
+        self.assertEqual(out.read(), b"[audio] Wi-Fi power saving on again\n")
+        rs_install.restore_wifi([str(ended.pid)], self.run_, out.fileno())  # switched on meanwhile: nothing to do
+        self.missing = True
+        rs_install.restore_wifi([str(ended.pid)], self.run_, out.fileno())  # steamos-manager gone: nothing to do
+        out.seek(0)
+        self.assertEqual(out.read(), b"[audio] Wi-Fi power saving on again\n")
+
+    @unittest.skipUnless(hasattr(os, "pidfd_open") and os.path.isdir("/proc/self/fd"), "waits on a pidfd (Linux)")
+    def test_the_helper_needs_none_of_its_files_once_waiting(self):
+        folder = tempfile.mkdtemp(prefix="rs-wifi-test-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        value = write(os.path.join(folder, "value"), "0")
+        said = helper_from_a_mount(self, folder, "wifi", [], "busctl",
+                                   "v=%s\ncase $2 in get-property) printf 'u %%s\\n' \"$(cat \"$v\")\";;\n"
+                                   "set-property) printf %%s \"$8\" > \"$v\";; esac\n" % value)
+        self.assertEqual(said, b"[audio] Wi-Fi power saving on again\n")
+        self.assertEqual(read(value), "1")
 
 
 class Start(Base):

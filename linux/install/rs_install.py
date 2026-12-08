@@ -916,27 +916,28 @@ def lower_quantum(game, env, notes, run=subprocess.run, keep=None):
                  % (was, frames, key))
 
 
-def keep_quantum(lowered, was):
-    """lower_quantum's helper (restore_quantum) started for this process; whether it was. It writes to this process's
-    output, which keep_output has taken to the log."""
-    argv = [sys.executable, "-I", os.path.abspath(__file__), "--restore-quantum", str(os.getpid()), str(lowered), str(was)]
+def keep_helper(what, *args):
+    """This file's helper rs_install.py --restore-WHAT PID ARGS started for this process, which it waits on; whether it
+    was. It writes to this process's output, which keep_output has taken to the log."""
+    argv = [sys.executable, "-I", os.path.abspath(__file__), "--restore-" + what, str(os.getpid())]
     try:
-        subprocess.Popen(argv, stdin=subprocess.DEVNULL, close_fds=True)
+        subprocess.Popen(argv + [str(a) for a in args], stdin=subprocess.DEVNULL, close_fds=True)
     except OSError:
         return False
     return True
 
 
-def restore_quantum(argv, run=subprocess.run, out=2):
-    """keep_quantum's helper: rs_install.py --restore-quantum PID LOWERED WAS. When PID (the game) has ended, PipeWire's
-    minimum buffer back to WAS, unless it is no longer LOWERED (set again meanwhile, or PipeWire restarted). ^C, a
-    closed terminal or a session's end that stops the game does not stop it first."""
+def keep_quantum(lowered, was):
+    """lower_quantum's helper (restore_quantum) started for this process; whether it was."""
+    return keep_helper("quantum", lowered, was)
+
+
+def wait_for_game(pid):
+    """A helper's wait for PID, the game, to end. ^C, a closed terminal or a session's end that stops the game does not
+    stop the helper first. Anything the helper loads it loads before: started from an AppImage (Steam starts one so, in
+    Game Mode too), this file's folder is its mount, which goes when the game ends."""
     for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
-    pid, lowered, was = (int(x) for x in argv[:3])
-    # Before the wait: started from an AppImage (Steam starts one so, in Game Mode too), this file's folder is its
-    # mount, which goes when the game ends.
-    import rs_settings
     try:
         fd = os.pidfd_open(pid)
     except (AttributeError, OSError):  # an older Python or kernel, or the game is gone already
@@ -946,14 +947,71 @@ def restore_quantum(argv, run=subprocess.run, out=2):
     else:
         while os.getppid() == pid:  # started by the game's process: another parent once it has ended
             time.sleep(1)
+
+
+def helper_says(out, line):
+    """A helper's LINE to the game's output (its log), if that is still there."""
+    try:
+        os.write(out, (line + "\n").encode())
+    except OSError:
+        pass
+
+
+def restore_quantum(argv, run=subprocess.run, out=2):
+    """keep_quantum's helper: rs_install.py --restore-quantum PID LOWERED WAS. When PID (the game) has ended, PipeWire's
+    minimum buffer back to WAS, unless it is no longer LOWERED (set again meanwhile, or PipeWire restarted)."""
+    pid, lowered, was = (int(x) for x in argv[:3])
+    import rs_settings  # before the wait
+    wait_for_game(pid)
     if rs_settings.min_quantum(run) != lowered:
         return 0
     done = rs_settings.set_min_quantum(was, run)
-    try:
-        os.write(out, ("[audio] PipeWire's minimum buffer %s %d frames\n"
-                       % ("back to" if done else "could not be put back to", was)).encode())
-    except OSError:
-        pass
+    helper_says(out, "[audio] PipeWire's minimum buffer %s %d frames"
+                % ("back to" if done else "could not be put back to", was))
+    return 0
+
+
+def wifi_awake(env, notes, run=subprocess.run, keep=None):
+    """RS_WIFI_POWER_SAVE_OFF=1 (Settings and switches): Wi-Fi power saving off for the run, where it is on, and KEEP()
+    started to switch it on again when the game ends (keep_wifi, for this process once it is the game's program).
+    Nothing without the switch, steamos-manager, or power saving on. What it did, or why not, in NOTES."""
+    import rs_settings
+    key = rs_settings.WIFI_KEY
+    if env.get(key) != "1":
+        return
+    was = rs_settings.wifi_power_save(run)
+    if was is None:
+        notes.append("[audio] %s=1, but steamos-manager was not found: Wi-Fi power saving is left as it is" % key)
+        return
+    if not was:
+        notes.append("[audio] Wi-Fi power saving is off already: left as it is (%s=1)" % key)
+        return
+    if not rs_settings.set_wifi_power_save(False, run):
+        notes.append("[audio] Wi-Fi power saving could not be switched off (%s=1)" % key)
+        return
+    if not (keep or keep_wifi)():
+        rs_settings.set_wifi_power_save(True, run)
+        notes.append("[audio] Wi-Fi power saving is left on: the helper that switches it on again when the game ends "
+                     "could not be started (%s=1)" % key)
+        return
+    notes.append("[audio] Wi-Fi power saving off until the game ends (%s=1)" % key)
+
+
+def keep_wifi():
+    """wifi_awake's helper (restore_wifi) started for this process; whether it was."""
+    return keep_helper("wifi")
+
+
+def restore_wifi(argv, run=subprocess.run, out=2):
+    """keep_wifi's helper: rs_install.py --restore-wifi PID. When PID (the game) has ended, Wi-Fi power saving on again,
+    unless it is on already (switched on meanwhile, in Steam's settings or by hand)."""
+    pid = int(argv[0])
+    import rs_settings  # before the wait
+    wait_for_game(pid)
+    if rs_settings.wifi_power_save(run) is not False:
+        return 0
+    done = rs_settings.set_wifi_power_save(True, run)
+    helper_says(out, "[audio] Wi-Fi power saving %s" % ("on again" if done else "could not be switched on again"))
     return 0
 
 
@@ -1053,6 +1111,7 @@ def run(args):
         else:
             notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
     lower_quantum(game, env, notes)
+    wifi_awake(env, notes)
     for line in notes:
         os.write(2, (line + "\n").encode())
     os.execve(argv[0], argv, env)
@@ -1311,6 +1370,8 @@ def main(argv=None):
         return copy_output(argv[1:])
     if argv[:1] == ["--restore-quantum"]:  # lower_quantum's helper
         return restore_quantum(argv[1:])
+    if argv[:1] == ["--restore-wifi"]:  # wifi_awake's helper
+        return restore_wifi(argv[1:])
     ap = argparse.ArgumentParser(description="RS Re-ARMed on Linux: set up the game's files, and start the game.")
     ap.add_argument("--home")
     ap.add_argument("--steam")

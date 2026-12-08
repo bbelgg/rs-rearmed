@@ -61,7 +61,7 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--keys") && i + 1 < argc) keys = argv[++i];
     else if (!strcmp(argv[i], "--size") && i + 1 < argc && sscanf(argv[i + 1], "%dx%d", &width, &height) == 2) i++;
     else {
-      fprintf(stderr, "usage: %s [--image FILE] [--count] --bind-only | --init-only | --boot DIR [--survey]\n", argv[0]);
+      fprintf(stderr, "usage: %s [--image FILE] [--count] --bind-only | --init-only | --boot DIR [--survey] | --run DIR\n", argv[0]);
       return 2;
     }
   }
@@ -131,7 +131,7 @@ int main(int argc, char **argv, char **envp) {
   rsl_report_binding(stdout);
   if (bind_only) return 0;
   if (!init_only && !boot && !run) {
-    fprintf(stderr, "rs-rearmed: the game's start is not written yet (linux/PLAN.md, X2): --init-only runs what is\n");
+    fprintf(stderr, "rs-rearmed: nothing to run: --run GAME starts the game (--boot GAME, --init-only, --bind-only)\n");
     return 2;
   }
 

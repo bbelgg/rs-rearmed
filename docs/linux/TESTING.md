@@ -301,15 +301,19 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
   every five seconds to show where the keys took it.
 - **With an interface** (`--interface`): the game hears the loop's first channel and plays on the right side alone; a
   click on the left comes back on the loop's first channel as it reaches the interface, the game's sound on the second
-  as it leaves it, through one converter. `--exclusive`: the game's own backend plays the clicks and records the loop
-  (`RS_AUDIO_EXCLUSIVE_TEST`, `RS_AUDIO_EXCLUSIVE_TEST_LOOP`, `RS_AUDIO_EXCLUSIVE_TEST_AFTER`). `--hears PART`: the
-  game hears another input (a Real Tone Cable), which the click reaches as well: from another of the interface's
-  outputs given the same mix (the cable's plug in a stereo adapter takes the left side), or by a splitter on the
-  loop's first channel; the recording is the interface's as before, so the delay is the cable's input, the game and
-  the interface's output, and the copy's profile has to be on that input (the cable: `InputMode` 0). With the profile
-  on the cable, a run without `--hears` hears its clicks on the interface's channel and answers none. `--plucks`: no
-  clicks, a player plucks for twenty seconds. `--window`, `--mods` and `--launcher` (started through `rs_install.py run`, with
-  the home's own settings) make the copy more like a played game.
+  as it leaves it, through one converter. The game's stream is set to the right side alone through the desktop's volume,
+  which WirePlumber keeps for the program (the player's game included) a second after a change: the test puts both sides
+  back and waits until WirePlumber has written them (`~/.local/state/wireplumber/stream-properties`), and says so if it
+  has not. A restart of WirePlumber in that second, as switching Steady latency for USB audio does, once left a Steam
+  Deck's game on the right side alone (2026-12-08). `--exclusive`: the game's own backend plays the clicks and records
+  the loop (`RS_AUDIO_EXCLUSIVE_TEST`, `RS_AUDIO_EXCLUSIVE_TEST_LOOP`, `RS_AUDIO_EXCLUSIVE_TEST_AFTER`). `--hears PART`:
+  the game hears another input (a Real Tone Cable), which the click reaches as well: from another of the interface's
+  outputs given the same mix (the cable's plug in a stereo adapter takes the left side), or by a splitter on the loop's
+  first channel; the recording is the interface's as before, so the delay is the cable's input, the game and the
+  interface's output, and the copy's profile has to be on that input (the cable: `InputMode` 0). With the profile on the
+  cable, a run without `--hears` hears its clicks on the interface's channel and answers none. `--plucks`: no clicks, a
+  player plucks for twenty seconds. `--window`, `--mods` and `--launcher` (started through `rs_install.py run`, with the
+  home's own settings) make the copy more like a played game.
 - **Separate starts**: on an interface's default profile PipeWire runs its input and output on two timers, and where
   they fall is set again at each start, so measure several starts; on the Pro Audio profile nearly every start measures
   the same (eighteen starts of 2026-12-08: 22.7 ms, with one now and then a period less or more).

@@ -157,6 +157,20 @@ def interface_nodes(part, sink=True):
     return source, channels, find("sinks")[0] if sink else None
 
 
+def one_sided_in_wireplumber():
+    """Whether WirePlumber's saved state has a game's output stream with its left side off: the level this test gives
+    the game's stream while it measures, which the desktop then gives the player's game too. WirePlumber writes its
+    state a second after a change, and a restart of WirePlumber before then loses the change."""
+    path = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "wireplumber",
+                        "stream-properties")
+    try:
+        with open(path, errors="replace") as f:
+            return any(l.startswith("Output/Audio:application.name:Rocksmith") and '"channelVolumes":[0.000000' in l
+                       for l in f)
+    except OSError:
+        return False
+
+
 def game_stream():
     """The id of the game's output stream, as pactl has it; None while there is none."""
     try:
@@ -354,6 +368,15 @@ def main(argv=None):
                     proc.kill()
         if module:
             tool("pactl", "unload-module", module)
+        # the two sides put back above, kept by WirePlumber before this ends (whatever comes next may restart it)
+        if a.interface and not a.both_sides:
+            deadline = time.time() + 5
+            while one_sided_in_wireplumber() and time.time() < deadline:
+                time.sleep(0.25)
+            if one_sided_in_wireplumber():
+                print("latency_test: WirePlumber still keeps the game's sound on the right side alone (its file "
+                      "stream-properties): start the game and set both sides in the desktop's volume control, or run "
+                      "the test again", file=sys.stderr)
         if not a.keep:
             shutil.rmtree(work, ignore_errors=True)
         else:

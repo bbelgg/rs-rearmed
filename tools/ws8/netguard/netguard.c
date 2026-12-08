@@ -43,6 +43,7 @@
 #include <unistd.h>
 
 #include "../../../shims/include/interpose.h"
+#include "netguard_rules.h"
 
 static FILE *g_log;
 static int g_log_only;
@@ -72,42 +73,6 @@ __attribute__((constructor)) static void netguard_init(void) {
     const char *p = getenv("RS_NETGUARD_LOG");
     if (p && *p) g_log = fopen(p, "a");
     logf_("I netguard pid=%d mode=%s", getpid(), g_log_only ? "log-only" : "block");
-}
-
-// Returns 1 for destinations that stay on this machine.
-static int is_local(const struct sockaddr *sa, socklen_t len, char *desc, size_t dsz) {
-    if (!sa) { snprintf(desc, dsz, "(none)"); return 1; }
-    // The caller's length is what the kernel reads: nothing past it is looked at here (a path that fills
-    // sun_path has no NUL), and an address too short for its family is not taken as local.
-    if (len < offsetof(struct sockaddr, sa_data)) { snprintf(desc, dsz, "address of %u bytes", (unsigned)len); return 0; }
-    switch (sa->sa_family) {
-    case AF_UNIX: {
-        size_t at = offsetof(struct sockaddr_un, sun_path);
-        snprintf(desc, dsz, "unix:%.*s", len > at ? (int)(len - at) : 0, ((const struct sockaddr_un *)sa)->sun_path);
-        return 1;
-    }
-    case AF_INET: {
-        const struct sockaddr_in *in = (const void *)sa;
-        if (len < sizeof *in) { snprintf(desc, dsz, "inet address of %u bytes", (unsigned)len); return 0; }
-        char a[INET_ADDRSTRLEN];
-        inet_ntop(AF_INET, &in->sin_addr, a, sizeof a);
-        snprintf(desc, dsz, "%s:%u", a, ntohs(in->sin_port));
-        return (ntohl(in->sin_addr.s_addr) >> 24) == 127;
-    }
-    case AF_INET6: {
-        const struct sockaddr_in6 *in6 = (const void *)sa;
-        if (len < sizeof *in6) { snprintf(desc, dsz, "inet6 address of %u bytes", (unsigned)len); return 0; }
-        char a[INET6_ADDRSTRLEN];
-        inet_ntop(AF_INET6, &in6->sin6_addr, a, sizeof a);
-        snprintf(desc, dsz, "[%s]:%u", a, ntohs(in6->sin6_port));
-        if (IN6_IS_ADDR_LOOPBACK(&in6->sin6_addr)) return 1;
-        if (IN6_IS_ADDR_V4MAPPED(&in6->sin6_addr)) return in6->sin6_addr.s6_addr[12] == 127;
-        return 0;
-    }
-    default:
-        snprintf(desc, dsz, "family %d", sa->sa_family);
-        return 0;
-    }
 }
 
 // Backtrace of the current call, main-image frames unslid (0x100000000-based).
@@ -166,17 +131,7 @@ static ssize_t rs_sendmsg(int fd, const struct msghdr *m, int flags) {
 }
 RS_INTERPOSE(rs_sendmsg, sendmsg);
 
-// --- name lookups ----------------------------------------------------------------
-static int local_name(const char *name) {
-    if (!name) return 1;  // getaddrinfo(NULL, port): a local bind address
-    if (!strcmp(name, "localhost")) return 1;
-    struct in_addr a4;
-    struct in6_addr a6;
-    if (inet_pton(AF_INET, name, &a4) == 1) return (ntohl(a4.s_addr) >> 24) == 127;
-    if (inet_pton(AF_INET6, name, &a6) == 1) return IN6_IS_ADDR_LOOPBACK(&a6);
-    return 0;
-}
-
+// --- name lookups (local_name, local_addr: netguard_rules.h) -------------------
 static int lookup_allowed(const char *what, const char *name, void *caller) {
     if (local_name(name)) return 1;
     logf_("%s %s \"%s\" caller=%p", g_log_only ? "W" : "B", what, name, caller);
@@ -213,21 +168,6 @@ static struct hostent *rs_getipnodebyname(const char *name, int af, int flags, i
 }
 RS_INTERPOSE(rs_getipnodebyname, getipnodebyname);
 
-static int local_addr(int af, const void *addr, socklen_t len, char *desc, size_t dsz) {
-    snprintf(desc, dsz, "family %d", af);
-    if (!addr) return 0;
-    if (af == AF_INET && len >= sizeof(struct in_addr)) {
-        inet_ntop(AF_INET, addr, desc, (socklen_t)dsz);
-        return *(const uint8_t *)addr == 127;
-    }
-    if (af == AF_INET6 && len >= sizeof(struct in6_addr)) {
-        const struct in6_addr *a6 = addr;
-        inet_ntop(AF_INET6, addr, desc, (socklen_t)dsz);
-        return IN6_IS_ADDR_LOOPBACK(a6) || (IN6_IS_ADDR_V4MAPPED(a6) && a6->s6_addr[12] == 127);
-    }
-    return 0;
-}
-
 static struct hostent *rs_gethostbyaddr(const void *addr, socklen_t len, int af) {
     char d[INET6_ADDRSTRLEN + 16];
     if (!local_addr(af, addr, len, d, sizeof d)) {
@@ -254,19 +194,7 @@ static int rs_getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host
 }
 RS_INTERPOSE(rs_getnameinfo, getnameinfo);
 
-// --- shell-outs that open web pages (system("open http://...")) -----------------
-// A URL of any scheme (steam://, ftp://), a bare www. address, or the `open` command, which takes a bare address
-// or a file that is a link to one.
-static int opens_url(const char *cmd) {
-    if (!cmd) return 0;
-    if (strstr(cmd, "://") || strstr(cmd, "www.")) return 1;
-    for (const char *p = cmd; (p = strstr(p, "open")); p += 4) {
-        int starts = p == cmd || strchr(" \t;&|(/'\"", p[-1]) != NULL;
-        if (starts && (p[4] == ' ' || p[4] == '\t')) return 1;
-    }
-    return 0;
-}
-
+// --- shell-outs that open web pages (system("open http://..."); opens_url: netguard_rules.h) ---
 static int rs_system(const char *cmd) {
     if (opens_url(cmd)) {
         logf_("%s system \"%s\" caller=%p", g_log_only ? "W" : "B", cmd, __builtin_return_address(0));

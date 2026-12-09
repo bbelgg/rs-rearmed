@@ -293,7 +293,9 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   reads in the input's first seconds and none after, lean throughout. No click or gap was heard in either, and the 2.7
   ms was not noticed by ear. Not reached on the Mac: the lean queue taking its spare back and giving it up again
   (`lean_again`), which needs eight misses; a long session. Learn & Play's trim has no fade, recorded in [its
-  plan](../windows/PLAN.md#next-work).
+  plan](../windows/PLAN.md#next-work). Since those sessions the lean queue's wait for a late slot ends by the clock
+  (2026-12-10, [Log](#log)); on the Mac that shortens a wait that ends with nothing from about 2.2 ms to 1.6 at 256
+  frames on a thread that is not real-time. Not played on the Mac since.
 - **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
   ([Next work](#next-work)).
 

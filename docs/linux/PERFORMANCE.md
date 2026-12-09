@@ -247,7 +247,10 @@ the game:
   and every start is the same.
 - **The lean input queue** (`RS_AUDIO_INPUT_LEAN=1`, the installer's Lower guitar latency) keeps no spare slot of guitar
   input (2.7 ms at 128 frames), and a read that finds the next slot not there yet waits up to three tenths of an output
-  buffer (0.8 ms) for it (`tools/ws7/recomp/overrides/src/audio_in.c`). Without the wait it read the queue empty
+  buffer (0.8 ms) for it (`tools/ws7/recomp/overrides/src/audio_in.c`), by the clock. Until 2026-12-10 it counted its
+  40 µs naps instead, and a nap lasts longer than it asks: on a thread that is not real-time (`RS_AUDIO_RT=0`, or where
+  RTKit refuses) Linux adds 50 µs of timer slack to each, and the 0.8 ms took 2.0 on the Bazzite PC, most of a 2.7 ms
+  period; by the clock 0.9. Without the wait it read the queue empty
   hundreds of times a start. A player's three quarters of an hour of songs on Pro Audio with it: no empty reads in the
   queue's log, nothing heard. Eight waits that end with nothing take the spare slot back; it is given up again once
   half a minute has passed with it full at every block's read, never needed. Before that, a Steam Deck's session

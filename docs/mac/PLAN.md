@@ -216,7 +216,10 @@ What the edition does today. What has not been tested is under [Open issues](#op
   with 4 trims, each crossfaded, and no empty read; with Lower guitar latency 2 slots (5.3 ms), with 3 trims and 2
   empty reads in the input's first seconds and none after, lean throughout. No click or gap was heard in either, and
   the 2.7 ms was not noticed by ear. Not reached on the Mac: the lean queue taking its spare back and giving it up
-  again (`lean_again`), which needs eight misses; a long session.
+  again (`lean_again`), which needs eight misses; a long session. Since those sessions the lean queue's wait for a late
+  slot ends by the clock (2026-12-10): it counted its 40 µs naps, which last longer than they ask, and on an M1 a
+  thread that is not real-time took 2.2 ms for the 1.6 at 256 frames, 1.1 for the 0.8 at 128; by the clock 1.6 and 0.8.
+  Not played on the Mac since.
 - **Guitar input**: the cable screen's Direct Connect button, unplugging an interface while the game runs, a Real Tone
   cable with this build, and the level with a second profile, which counts as calibrated with the first.
 - **Two players**: a cable with an interface, and two interfaces. Two inputs have not been played since Player 2's

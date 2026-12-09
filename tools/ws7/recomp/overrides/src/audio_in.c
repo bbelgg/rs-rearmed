@@ -94,17 +94,18 @@ static void fade_in(void *dst, unsigned n) {
   }
 }
 
-// Waits up to three tenths of an output buffer's time for the read slot to be filled.
+// Waits up to three tenths of an output buffer's time for the read slot to be filled, looking every 40 µs. The time
+// is the clock's, not the naps counted: a nap lasts longer than it asks, on Linux by the thread's timer slack (50 µs
+// for a thread that is not real-time), which made the 1.6 ms at 256 frames about 3.5.
 static int wait_for_slot(uint8_t *q) {
   unsigned frames = atomic_load_explicit(&rs_audio_out_frames, memory_order_relaxed);
   if (!frames || frames > 256) frames = 256;
-  long left_us = (long)frames * 300000 / 48000;
+  int64_t until = mono_ns() + (int64_t)frames * 300000000 / 48000;
   const struct timespec step = {0, 40000};
-  while (left_us > 0) {
+  do {
     nanosleep(&step, NULL);
-    left_us -= 40;
     if (flag_ld(q, Q_RD(q)) == 1) return 1;
-  }
+  } while (mono_ns() < until);
   return 0;
 }
 

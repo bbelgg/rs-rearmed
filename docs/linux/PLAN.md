@@ -42,9 +42,9 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Fixes and mods** (not released): the built-in fixes whole (hook points, mid points, edit groups); the overlay
   API, and the render API on OpenGL with the Mac edition's hashes; mods load as `.so` files, behind the network
   guard linked into the program (`tools/ws8/netguard/netguard_linux.c`). `rearmed-mods` builds for Linux from its
-  own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but those with a
-  helper that is a Mac program (Song Stems, Tone Host); its note and highway colours run with the render API, while
-  its settings app still lists them as the Metal renderer's. Sunlight's picture grade is the Linux shell's own
+  own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but Tone Host, whose
+  helper is a Mac program; its note and highway colours run with the render API, and Song Stems' helper separates
+  songs on the CPU (the fork's `port/linux-stems` branch). Sunlight's picture grade is the Linux shell's own
   (`rs_picture_grade`).
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
@@ -86,7 +86,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   any interface. That is the system's to fix (a request at plug-in, or a quirk in the kernel's driver), not the
   port's, and no fix is part of this branch (the Log, 2026-11-28).
 - **What needs the Metal renderer or macOS**: no renderer choice and no COLOR row (the Metal renderer's colour
-  choice), and rearmed-mods' helpers that are Mac programs (Song Stems, Tone Host) do not run. The render API
+  choice), and rearmed-mods' Tone Host, whose helper is a Mac program, does not run. The render API
   (`rs_render.h`) is here on OpenGL ([DESIGN.md](DESIGN.md#renderer)); unlike the Metal core's, it counts every
   texture unit, so a hidden texture left bound to a unit the draw's program doesn't sample hides that draw too.
 
@@ -1388,3 +1388,10 @@ To decide:
   `loop_test.py` took an effects unit's output on channel 9, the guitar 3.2 ms late, for the game's sound, and could
   not read the cable's channel at about 240 at its loudest: the figures are its reading of copies with that channel
   eight times louder, but for the Windows game at 128, which it read as recorded ([Next work](#next-work)).
+- **2026-12-09, Song Stems on Linux** (rearmed-mods' fork, `port/linux-stems`; not released). The mod's helper,
+  `rs-stems`, was a Mac program (Core ML on the Neural Engine, AAC for its cache); it builds for Linux now from the
+  same sources, with Demucs exported to ONNX and run by ONNX Runtime on the CPU, an Opus cache, the lowest priority,
+  and a network filter of its own, as a program the mod starts is outside this program's guard. The Re-ARMed Mods
+  AppImage carries it and installs it into the home's `stems/`. A song of 5:50 separates in about three minutes on
+  the Bazzite PC (four threads), its first 30 s in about 20 s; the Steam Deck (two threads) gives the same output to
+  the byte, which is Demucs' own to 59 dB. Its peak is about 3 GB while it separates. Not yet played with in a game.

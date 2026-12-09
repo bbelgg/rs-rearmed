@@ -682,10 +682,10 @@ build: [Known issues](#known-issues).
   later in `game/dlc`'s listing keeps the ID, and the listing is the file system's: APFS's on the Mac, and on Linux
   one that depends on the file system and on the order the files were put there.
 - Mods need a Linux build. rearmed-mods has one in a fork (the fork's `port/linux` branch, with its settings app in
-  GTK), with all its mods but those with a helper that is a Mac program (Song Stems, Tone Host). Its note and highway
-  colours run (the render API, `shims/include/rs_render.h`, is here on OpenGL), but its settings app lists them as
-  the Metal renderer's and shows none of their settings, which are set in `RSMods.ini` in the game folder for now. RS
-  Companion and rearmed-songbridge have no Linux build.
+  GTK), with all its mods but Tone Host, whose helper is a Mac program. Its note and highway colours run (the render
+  API, `shims/include/rs_render.h`, is here on OpenGL), with their pages in its settings app. Song Stems' helper is
+  on the fork's `port/linux-stems` branch: it separates a song on the CPU, a few minutes for a whole song, and needs
+  about 3 GB of memory while it does. RS Companion and rearmed-songbridge have no Linux build.
 
 ## Troubleshooting
 

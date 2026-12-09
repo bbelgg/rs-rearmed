@@ -210,9 +210,13 @@ What the edition does today. What has not been tested is under [Open issues](#op
   is started directly, and the launcher forcing the game's offline settings when there is no `Rocksmith.ini` yet.
 - **Auto Save**: the skip with a Real Tone cable or a Microphone profile. The title screen's own call of the dialog,
   which Learn & Play's title has ([Windows plan](../windows/PLAN.md#open-issues)), has not been read in this game.
-- **The guitar input's queue** (not released): the trim's crossfade and Lower guitar latency were built and played on
-  Linux only; on the Mac, a build and a session with a guitar and `RS_AUDIO_LOG=1` (the queue's lines count the trims
-  and empty reads) are owed before they are released.
+- **The guitar input's queue** (not released): the trim's crossfade and Lower guitar latency, built for the Mac and
+  played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal, two sessions of songs with a guitar
+  (2026-12-09, a build of the Linux branch): with the defaults 3 slots waited when the engine read (8.0 ms of sound),
+  with 4 trims, each crossfaded, and no empty read; with Lower guitar latency 2 slots (5.3 ms), with 3 trims and 2
+  empty reads in the input's first seconds and none after, lean throughout. No click or gap was heard in either, and
+  the 2.7 ms was not noticed by ear. Not reached on the Mac: the lean queue taking its spare back and giving it up
+  again (`lean_again`), which needs eight misses; a long session.
 - **Guitar input**: the cable screen's Direct Connect button, unplugging an interface while the game runs, a Real Tone
   cable with this build, and the level with a second profile, which counts as calibrated with the first.
 - **Two players**: a cable with an interface, and two interfaces. Two inputs have not been played since Player 2's

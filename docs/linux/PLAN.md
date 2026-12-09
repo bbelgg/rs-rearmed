@@ -82,7 +82,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   at 64 or 128 frames is not affected.
 - **Trims of the guitar input**: Linux's sessions show 300 and more trims each. A trim drops a slot of the guitar's
   sound at once (2.7 ms at 128 frames), which can click, so whether a trim is heard matters here; the crossfade that
-  now follows one is shared code with a decision waiting ([For the maintainer](#for-the-maintainer)).
+  now follows one is shared code, played on the Mac too ([For the maintainer](#for-the-maintainer)).
 - **The TC-Helicon Blender** records only silence on Linux until it is sent the request that sets its sampling
   frequency, which Linux's USB audio driver leaves out for a device that already reports the rate; it then works as
   any interface. That is the system's to fix (a request at plug-in, or a quirk in the kernel's driver), not the
@@ -129,8 +129,6 @@ To do before a release, and after it, with no promise of when:
   `latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is `Rocksmith 2014`. With it,
   the JACK backend telling the trim the size of its input's pieces, as PulseAudio's does
   ([Open issues](#open-issues)).
-- **The crossfade after a trim, before `main`**: heard on a Mac, or kept to Linux for now, and Learn & Play's trim
-  given the same or recorded in its plan ([For the maintainer](#for-the-maintainer)).
 - **The blank second on a real display**: offscreen it does not show, and on a real display the profile's settings
   could change the window as they load. The frames there want a second reader beside the game's own: `--picture`
   saves what the program drew, read back before the frame is shown, not what the screen showed.
@@ -282,21 +280,17 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
     plainer line when Steam can't be asked.
 
   The lean switch changes nothing for a Mac player who leaves it off. The crossfade does.
-- **To come back to: the crossfade after a trim** (not released). A trim drops a slot of the guitar's sound at once
-  (2.7 ms at 128 frames), which can click; since `396fa12` the read after a trim fades from the dropped sound into
-  what is kept, over a slot, with a raised cosine (`audio_in.c`: `trim`, `fade_in`, and the call in
-  `rs_queue_read`). It is shared code with the trim on by default (`RS_AUDIO_INPUT_TRIM`), so it reaches every Mac
-  player, and it has never been built or heard on a Mac. Before it lands on `main`, either build the Mac app and
-  listen with a guitar through some trims (`RS_AUDIO_LOG=1` counts them), or put it under `#ifdef __linux__` for
-  now; and give Learn & Play's trim (`win-x86/shims/audio/wa_com.c`, which has no fade) the same or record it in
-  `docs/windows/PLAN.md`. Linux's sessions show 300 and more trims each, so whether a trim is heard matters there.
-- **To come back to: the lean queue's way back** (not released). In the same shared file, the lean queue
-  (`RS_AUDIO_INPUT_LEAN`, off by default on both) used to keep its spare slot for the rest of a session after eight
-  missed reads; it now gives it up again once the slot has gone unneeded for half a minute (`lean_again`). It reaches
-  Mac players who have Lower guitar latency on, and has been compiled for the Mac (a syntax check against a Mac
-  build's names) but not built or played there. With the crossfade: a Mac build and a session with the switch on and
-  `RS_AUDIO_LOG=1` (`lean again` and `the spare slot is kept` in the log), or `#ifdef __linux__`. Learn & Play has no
-  lean queue.
+- **The crossfade after a trim and the lean queue's way back, on the Mac** (not released). Both are shared code in
+  `audio_in.c`: the crossfade reaches every Mac player, as the trim is on by default, and the way back the Mac players
+  who turn on Lower guitar latency. The Mac app was built from this branch with warnings as errors,
+  `tools/release/check.py --since upstream/main` passed its 24 suites (both editions' Steam layers and the renderer's
+  included), and it was played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal, two sessions
+  of songs with a guitar (2026-12-09): with the defaults 3 slots waited when the engine read (8.0 ms of sound), with 4
+  trims, each crossfaded, and no empty read; with Lower guitar latency 2 slots (5.3 ms), with 3 trims and 2 empty
+  reads in the input's first seconds and none after, lean throughout. No click or gap was heard in either, and the 2.7
+  ms was not noticed by ear. Not reached on the Mac: the lean queue taking its spare back and giving it up again
+  (`lean_again`), which needs eight misses; a long session. Learn & Play's trim has no fade, recorded in [its
+  plan](../windows/PLAN.md#next-work).
 - **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
   ([Next work](#next-work)).
 
@@ -1427,3 +1421,10 @@ To decide:
   Option, and a held modifier doesn't repeat. A run on the Bazzite PC with the script's new `ctrl`
   (`--keys 1300:return,1700:return,2300:ctrl`) went from the main menu to PATH/INPUT. The Mac's key table in its
   INSTALL now lists CTRL too, which has always worked there.
+- **2026-12-09, the shared code on the Mac.** Before the branch goes to `main`, the review's musts: upstream/main
+  merged (no Known issues in the notes, `publish.sh` as the owner), `next.md` and the Mac and Learn & Play plans given
+  the changes that reach them, and the Mac app built from the merged branch in a worktree of its own, with warnings as
+  errors. `check.py --since upstream/main`: 24 suites passed. In the game on the Mac, from the installer's new Lower
+  guitar latency row: the queue as in [For the maintainer](#for-the-maintainer); rearmed-mods 0.19.0 loaded, with its
+  highway colours and Rainbow Notes on (the render API's rules by `rs_hash`), the profile found, the network guard
+  blocking; and a start on the OpenGL renderer.

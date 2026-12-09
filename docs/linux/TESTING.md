@@ -304,8 +304,10 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
   `pw-play`, `pw-link`, `pactl`), and a set-up home with a profile. The copy's profile has to be on Direct
   Connect (`InputMode` 3, `DirectConnectDefaultInput` the device's name), as the made-up devices are no cable (found on
   a Steam Deck, PLAN.md's Log, 2026-11-30), or on the cable (`InputMode` 0) with `--cable`, which names the made-up input
-  as the Real Tone Cable, so that the game takes it for one (on the Bazzite PC, 2026-12-08: its profile is on the
-  cable, and without `--cable` the game heard the clicks and answered none). Nothing of the player's folder is changed.
+  as the Real Tone Cable, so that the game takes it for one (on the Bazzite PC, 2026-12-08: its profile was on the
+  cable, and without `--cable` the game heard the clicks and answered none; on 2026-12-10 only a run without `--cable`
+  answered, so the profile had gone to Direct Connect). A run that answers no click is worth trying the other way.
+  Nothing of the player's folder is changed.
 - **Its keys** (`--keys`; its default is its `TONE_DESIGNER`): Enter at 1300 on the title, Enter at 1700 on the first
   profile, seven Downs from 2050 to 2230 to TONE DESIGNER, Enter at 2330, Enter at 2600 on EDIT TONE, at 60 frames a
   second. They are for a start that waits at the title screen and the profile list; for a home whose start reaches the

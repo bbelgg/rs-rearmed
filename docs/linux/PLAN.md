@@ -1434,6 +1434,20 @@ To decide:
   guitar latency row: the queue as in [For the maintainer](#for-the-maintainer); rearmed-mods 0.19.0 loaded, with its
   highway colours and Rainbow Notes on (the render API's rules by `rs_hash`), the profile found, the network guard
   blocking; and a start on the OpenGL renderer.
+- **2026-12-10, two of the review's shoulds in the sound** (not released). The audio graph's buffers for the game's
+  callbacks (256 KB) were thread-local, so every thread of the process had a copy taken out of its stack; they are now
+  the graph's, made as it starts. The program's thread-local storage went from 0x40210 bytes to 0x210. They were what
+  the 1 MB minimum stack was for: the game asks for 64 KB to 512 KB, and without the minimum the earlier build had a
+  128 KB stack refused and crashed at the start, where this one started every thread at the game's size and ran the
+  latency test's route. The minimum stays, as how deep the host's libraries go on those stacks is not measured. And
+  the lean queue's wait for a late slot ends by the clock (`audio_in.c`, shared with the Mac): it counted 40 µs naps,
+  each about 90 µs on a thread that is not real-time, and its 0.8 ms at 128 frames took 2.0. On the Bazzite PC, made-up
+  devices, the lean queue at 128 frames, over SSH (where RTKit refused, so the Wwise thread was an ordinary one with
+  50 µs of timer slack): 13.0 ms through the game on the engine's thread, 10.3 ms with the render asked by the output's
+  callback, as on 2026-12-08; the queue at 1.5 to 2.0 slots with its trims crossfaded, and each wait that ended with
+  nothing 0.81 to 0.83 ms (four in about 25 s of one start, none in another start of the earlier build, whose waits
+  that found their slot ran to 1.6 ms). The Bazzite PC's profile seems to be on Direct Connect now: `latency_test.py`
+  answered no click with `--cable`, and twelve without.
 - **2026-12-10, the videos by the game's own Bink library** (not released). The review's should: the AppImage carried
   an FFmpeg with an unmerged Bink 2 patch, and a release FFmpeg's source beside it, to play what the game's own library
   plays. Now `linux/src/loader.c` loads RAD's `libBink2Macx64.dylib` from beside the image before the image's binds:

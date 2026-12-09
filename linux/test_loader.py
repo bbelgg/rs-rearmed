@@ -452,6 +452,9 @@ class Picture(unittest.TestCase):
         self.assertIn("[rs-rearmed] edits plain_packages: 2 written into the game's code, 2 of them longer than their range", err)
         self.assertIn("[test-mod] edit groups on: 1; mid points hooked: 0", err)
         self.assertIn("[test-mod] 100 frames: 100 hooks before, 100 after; the provider was asked for files: yes", err)
+        # a mid point's hook asked for after its constructor would never run (the points are written by then): refused
+        self.assertIn("a mid point's hook added now: refused", err)
+        self.assertIn("[rc] mid point seven_pp1: too late, the mid points are written", err)
         # and it draws over the game's frame through the overlay API: what it reads back is what it drew, on a
         # picture of the frame as well
         picture = os.path.join(self.tmp.name, "overlay.ppm")

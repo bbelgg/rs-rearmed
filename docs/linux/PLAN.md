@@ -1503,3 +1503,11 @@ To decide:
   opening, a Linux column in "Mac, Windows and Linux compared" (each row from this plan, INSTALL.md and TESTING.md:
   what was played marked as tested, the rest as present or not there), a Known issue, and Linux's links beside the
   others; `docs/release/README.md`, the `/release` skill and `bump.py`'s help say every edition where they said both.
+- **2026-12-10, a mid point's hook after the start is refused** (not released). A mid point is written into the
+  game's code once the mods have loaded, and only where it has a hook by then (`rsl_install_mids`), so a hook added
+  later was taken and never run, with nothing said. `rsl_install_mids` now tells the runtime the points are written
+  (`rc_mids_fix`, `rc_mid.c`), and from then `rc_mid_add_name` refuses a hook with a log line (`too late, the mid
+  points are written`). The Mac and Learn & Play never call it: a translated point reads its hooks each time, and
+  takes a late one as before (the hooks test, `tools/ws7/recomp/test/hooks`, checks both). `rc_mid.h` now says, for
+  every edition, that a mod adds a mid point's hook in its constructor, a comment only. Every `rc_mid_add_name` of
+  rearmed-mods (the Mac's and the Linux fork's) and of the built-in fixes is in a constructor: nothing refused.

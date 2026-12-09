@@ -134,14 +134,16 @@ what a mod asks for by name, and for its built-in fixes.
     number costs a load and a select, a branch form a load and a branch. There is room for 64 groups and
     1,024 mid points (`RC_EDIT_GROUPS`, `RC_MID_POINTS`); `targets.py` and `check.py` refuse more.
   - A **mid point** (`mids.map`) is a call before one instruction when a mod has hooked it
-    (`rc_mid_add_name`). The registers go to `rc_ctx` and the flags are packed; the hook reads and writes
-    the point's values by name (`rc_mid_get`, `rc_mid_set`, and `_f` for floats; a pointer as a host
-    pointer), may change the flags, and either lets the instruction run or goes on at one of the
-    continuations. Without hooks a point costs a load and a branch. A hook may call game code (`OV_GUEST`):
-    after the hooks every register and xmm register is put back as the point found it, but those a hook set
-    with `rc_mid_set` or `rc_mid_set_f`. A bad name, index or hook is refused with a log line. The apps' own
-    code may hook them as well: the built-in frame rate fixes (`overrides/mods/framerate.c`) are one source
-    built into both apps as a mod is built, with hooks at eight points.
+    (`rc_mid_add_name`, in its constructor, as it switches edit groups on: the Linux edition, which runs the
+    game's code as it is, writes a point into it once the mods have loaded and refuses a later hook). The
+    registers go to `rc_ctx` and the flags are packed; the hook reads and writes the point's values by name
+    (`rc_mid_get`, `rc_mid_set`, and `_f` for floats; a pointer as a host pointer), may change the flags,
+    and either lets the instruction run or goes on at one of the continuations. Without hooks a point costs
+    a load and a branch. A hook may call game code (`OV_GUEST`): after the hooks every register and xmm
+    register is put back as the point found it, but those a hook set with `rc_mid_set` or `rc_mid_set_f`. A
+    bad name, index or hook is refused with a log line. The apps' own code may hook them as well: the
+    built-in frame rate fixes (`overrides/mods/framerate.c`) are one source built into both apps as a mod is
+    built, with hooks at eight points.
 
   The tables are checked where the function is translated: the old bytes must be the image's, a range must start
   and end on an instruction with no jump into it, the new bytes must decode to whole instructions, a continuation

@@ -1,7 +1,8 @@
 // A mod for the loader's test (linux/test_loader.py): what a mod is on Linux, a shared library in the mods folder
 // that names the game's points (rc_mod.h), built with
 //   cc -shared -fPIC -I tools/ws7/recomp/runtime -I tools/ws7/recomp/overrides -I build/linux/target test_mod.c -o test_mod.so
-// Its constructor asks for a hook on the game's frame, and it says so when it has seen a hundred of them. It
+// Its constructor asks for a hook on the game's frame, and it says so when it has seen a hundred of them (and asks
+// for a mid point's hook then, too late, to see it refused). It
 // switches on the edit groups RS_TEST_MOD_EDITS names (commas between; plain_packages when unset) and hooks the mid
 // points RS_TEST_MOD_MIDS names with a function that changes nothing. With RS_TEST_MOD_OVERLAY=1 it draws over the
 // game's frame through the overlay API (rs_overlay.h), found by name as a mod for every edition finds it: a
@@ -106,9 +107,10 @@ static int before_frame(rc_ctx *c, void *user) {
 
 static void after_frame(rc_ctx *c, void *user) {
   (void)c, (void)user;
-  if (++g_after == 100)
-    fprintf(stderr, "[test-mod] 100 frames: %d hooks before, %d after; the provider was asked for files: %s; mid points reached: %d\n",
-            g_before, g_after, g_asked ? "yes" : "no", (int)g_mid_calls);
+  if (++g_after == 100)  // (and a mid point's hook asked for now, past the constructor: refused, as it would never run)
+    fprintf(stderr, "[test-mod] 100 frames: %d hooks before, %d after; the provider was asked for files: %s; mid points reached: %d; "
+            "a mid point's hook added now: %s\n", g_before, g_after, g_asked ? "yes" : "no", (int)g_mid_calls,
+            rc_mid_add_name("seven_pp1", at_mid, NULL) < 0 ? "refused" : "taken");
 }
 
 __attribute__((constructor)) static void test_mod_init(void) {

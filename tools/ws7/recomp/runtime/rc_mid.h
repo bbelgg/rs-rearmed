@@ -14,7 +14,10 @@
 //     and either lets the instruction run (go = 0) or goes to one of the point's continuations (go = n, the n-th of
 //     the table's list, rc_mid_cont). A point without hooks costs a load and a branch. A hook may call the game
 //     (OV_GUEST), which changes registers as any call does: after the hooks, every register (and xmm register) is
-//     as the point found it unless a hook set it with rc_mid_set or rc_mid_set_f.
+//     as the point found it unless a hook set it with rc_mid_set or rc_mid_set_f. A mod adds a point's hook in its
+//     constructor, as it switches an edit group on, on every edition: where the game's code runs as it is (Linux),
+//     a point is written into the code when the mods folder has loaded, only if it has a hook by then, and a hook
+//     added later is refused with a log line.
 //
 // A point can be `none` on a game (mids.map: `NAME none REASON`): that game needs no call at that moment (its code
 // reaches the same result another way, an edit say). A hook on it is taken (rc_mid_add_name answers its index) and
@@ -46,8 +49,9 @@ typedef struct rc_mid_frame {
 } rc_mid_frame;
 typedef void (*rc_mid_fn)(rc_mid_frame *f, void *user);
 
-// Adds fn to the point `name`: its index, or -1 with a log line (no such point, not on this game, its hooks taken).
-// Before the game runs, as hooks. On a point that is none here: its index, one log line, and fn is never called.
+// Adds fn to the point `name`: its index, or -1 with a log line (no such point, not on this game, its hooks taken,
+// or, on Linux, the points written already). In a mod's constructor, on every edition. On a point that is none here:
+// its index, one log line, and fn is never called.
 int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user);
 // 1 when the point (rc_mid_add_name's answer) is none on this game, else 0
 int rc_mid_is_none(int point);

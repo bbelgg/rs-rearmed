@@ -961,8 +961,12 @@ uint64_t rsl_mid_dispatch(int point, rc_ctx *c, uint64_t *flags) {
 static int g_mid_traps;
 int rsl_mid_breakpoints(void) { return g_mid_traps; }
 
+// (rc_mid.c's: from here a mid point's hook is refused, as its point is written now or never)
+void rc_mids_fix(void);
+
 int rsl_install_mids(void) {
   int n = 0;
+  rc_mids_fix();
   for (size_t i = 0; i < sizeof k_mids / sizeof *k_mids; i++) {
     int point = -1;
     for (int k = 0; k < RC_MID_POINTS && rc_target_mids[k].name && point < 0; k++)

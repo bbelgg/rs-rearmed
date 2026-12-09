@@ -163,7 +163,10 @@ tables of the program from them and the Mac tables (`gen_mids.py`, `gen_edits.py
   - A **mid point** (`rc_mid.h`) steps over the 128 bytes below the stack pointer a function may use, saves the flags
     and every register (`xmm0` to `xmm15` included), calls the runtime's own `rc_mid_call`, takes them back, and goes
     on to the moved instruction or to the continuation a hook chose. A continuation that lands among covered
-    instructions goes to their moved copy. Only a point that has a hook when the mods have loaded is written.
+    instructions goes to their moved copy. Only a point that has a hook when the mods have loaded is written, so a
+    hook is added in a mod's constructor (`rc_mid.h` says so for every edition): one asked for later is refused with
+    a log line (`rsl_install_mids` tells the runtime's `rc_mid_add_name` the points are written, `rc_mids_fix`), where
+    a translated point, which reads its hooks each time, would take it.
   - An **edit group** (`rc_edit_enable`, wrapping the runtime's own check) is written when a mod switches it on, from the
     highest address down: bytes in place, or new instructions that fit the range padded with no-ops; longer ones go to
     a stub, corrected for where they are, and the range becomes a jump to them, covering the instructions after it too

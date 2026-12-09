@@ -118,6 +118,11 @@ void rs_netguard_start(const char *default_log);
 // one (unix, netlink), no io_uring. 0, or -1 when it could not be set (said in the guard's log).
 int rs_netguard_filter(void);
 uint64_t rsl_image_end(void);  // the end of the loaded image (loader.c)
+// Once the start's writes are done (the overrides, hook points, the mods' edits and the mid points): the game's code
+// read and run only, every other page of a segment the file runs not run (loader.c). How many pages are code, or -1.
+int rsl_protect_image(void);
+// And the patches' stubs read and run only, a later write of the patch engine made around itself (patch.c). As above.
+int rsl_protect_code(void);
 void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for where the image is (direct.c)
 
 // --- the imports (imports.c) ---

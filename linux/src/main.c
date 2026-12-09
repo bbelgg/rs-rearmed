@@ -136,6 +136,11 @@ int main(int argc, char **argv, char **envp) {
     if (rsl_mid_breakpoints()) printf(" (%d by a breakpoint)", rsl_mid_breakpoints());
     printf("\n");
   }
+  // The start's writes are done (rc_edit_enable and rc_mid_add_name refuse from here): the game's code is read and
+  // run only for the rest of the run, as the Mac's is, and nothing else of its image is run.
+  int code_pages = rsl_protect_code();
+  if (code_pages < 0) printf("the game's code: still writable (the reason is above)\n");
+  else printf("the game's code: %d pages, read and run only; the rest of its image not run\n", code_pages);
   rsl_report_binding(stdout);
   if (bind_only) return 0;
   if (!init_only && !boot && !run) {

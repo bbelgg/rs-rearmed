@@ -255,6 +255,9 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
     the Mac), the game's files in `game/`;
   - the process is `rs-rearmed`, not `Rocksmith2014`;
   - the game's image is at its own addresses, so `rc_slide` is 0 for the whole run (`src/direct.c`);
+  - the game's code is read and run only once the mods have loaded, as the Mac's is: a mod may write the constants
+    among it (`__TEXT`'s `__const`, writable and not run here) as the game runs, not its instructions, and switches
+    its edit groups on and adds its mid points' hooks in its constructor;
   - there is no `game-dir` file and no `libnetguard.dylib`: the network guard is linked into the program;
   - `rs_picture_grade` is an export of the Linux program's alone (`src/rsl.h`), which the fork's Sunlight uses.
 
@@ -1529,3 +1532,16 @@ To decide:
   sound and gave the input; `netguard.log` had the two start lines and no refusal. `rs_install.py`'s helpers are
   started before the filter and haven't got it. Not run: `RS_NETGUARD=log`, Steam's overlay in a game (its library
   makes unix sockets only), a sound server or display over TCP.
+- **2026-12-10, the game's code read and run only** (not released). The loader mapped every segment writable as well
+  as what the file asks, for the whole run (rearmed-mods on Linux, 2026-11-28), so the game's code was writable and
+  executable throughout. Nothing writes an instruction once the game runs: what writes into `__TEXT` then is
+  rearmed-mods' Non-Stop Play timer, its limit in `__const`; Seven-String's bass table goes there from its
+  constructor, and the program's own writes (overrides, hook points, edits, mid points) are all at the start. Now
+  `rsl_protect_code`, after the mid points: the pages of the sections of instructions are read-execute (5,095), every
+  other page of a segment the file runs read-write and not run (the header, `__const`, `__cstring`, the unwind
+  tables, `__LINKEDIT`), the patches' stubs read-execute, and the patch engine refuses a write after. In the run
+  above: the image's code alone `r-xp` in its `maps`, the rest `rw-p`, the stubs `r-xp`; `Non-Stop Play timer:
+  10.00 s` (its limit at image +0x13ed448, written as the game ran); Seven-String's 619 edits and 178 mid points
+  written before, the song played, no fault. `make -C linux check` and `test_loader.py` (the test mod reads the
+  protections and writes a constant of `__const`) passed. The Mac and Learn & Play translate the code: their image is
+  data, and stays writable.

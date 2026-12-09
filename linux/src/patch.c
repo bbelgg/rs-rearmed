@@ -207,7 +207,13 @@ static uint8_t *g_near, *g_near_at;
 #define MAP_FIXED_NOREPLACE 0x100000
 #endif
 
+static int g_sealed;
+
 static uint8_t *near_take(size_t n) {
+  if (g_sealed) {
+    fprintf(stderr, "[rs-rearmed] no stub is made once the game's code is read and run only\n");
+    return NULL;
+  }
   if (!g_near) {
     uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE) - 1;
     for (uint64_t at = (rsl_image_end() + 0x100000 + page) & ~page; at < rsl_image_end() + 0x40000000ull; at += 0x1000000) {
@@ -263,7 +269,20 @@ static int in_stubs(uint64_t address) {
   return g_near && address >= (uint64_t)(uintptr_t)g_near && address < (uint64_t)(uintptr_t)g_near + NEAR_SIZE;
 }
 
+// The start's writes are done (rsl_protect_code): the stubs are read and run only, as the game's code is, and nothing
+// more is written into either: a write asked for after is refused with a log line. None is asked today (an edit group
+// can't be switched on once the mods have loaded, nor a mid point's hook be added, and the hook points and overrides
+// are all written before); and code rewritten while the game runs could be run half-written by another thread.
+static int seal_stubs(void) {
+  g_sealed = 1;
+  return g_near ? mprotect(g_near, NEAR_SIZE, PROT_READ | PROT_EXEC) : 0;
+}
+
 static int write_code(uint64_t address, const uint8_t *bytes, size_t n, const char *name) {
+  if (g_sealed) {
+    fprintf(stderr, "[rs-rearmed] %s: not written, the game's code is read and run only now\n", name);
+    return -1;
+  }
   if (in_stubs(address)) {
     memcpy((void *)address, bytes, n);
     return 0;
@@ -276,7 +295,7 @@ static int write_code(uint64_t address, const uint8_t *bytes, size_t n, const ch
     g_undo[g_nundo].address = address, g_undo[g_nundo].n = (uint8_t)n;
     memcpy(g_undo[g_nundo++].old, (const void *)address, n);
   }
-  // (the loader maps the game's code writable already, as a mod expects of the image: this is for code that is not)
+  // (the loader maps the game's code writable for the start already: this is for code that is not, a test's)
   uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE) - 1, lo = address & ~page, hi = (address + n + page) & ~page;
   if (mprotect((void *)lo, hi - lo, PROT_READ | PROT_WRITE | PROT_EXEC)) {
     fprintf(stderr, "[rs-rearmed] the game's code at 0x%llx (%s) cannot be written: ", (unsigned long long)address, name);
@@ -986,6 +1005,15 @@ int rsl_install_mids(void) {
     for (int k = 0; k < RC_MID_MAXCONTS; k++)
       if (g_mid_cont[point][k]) g_mid_cont[point][k] = moved_address(g_mid_cont[point][k]);
   return n;
+}
+
+// The start's writes done: the game's code and the stubs read and run only, the rest of the image not run (loader.c).
+int rsl_protect_code(void) {
+  if (seal_stubs()) {
+    perror("[rs-rearmed] the patches' stubs cannot be made read and run only");
+    return -1;
+  }
+  return rsl_protect_image();
 }
 
 // The mods folder (runtime/rc_mods.c, the Mac app's own loader; a mod is a .so here).

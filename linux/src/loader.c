@@ -53,6 +53,17 @@ static struct {
   uint64_t at;
 } g_exports[MAX_EXPORTS];  // RAD's library's
 static int g_nexports;
+// For rsl_protect_image: the segments the file runs (its initprot has VM_PROT_EXECUTE), and their sections that hold
+// instructions
+#define MAX_CODE 32
+static struct {
+  uint64_t lo, hi;
+  int text;  // __TEXT
+} g_exec[MAX_SEGS];
+static struct {
+  uint64_t lo, hi;
+} g_code[MAX_CODE];
+static int g_nexec, g_ncode, g_code_all;
 
 static int fail(const char *path, const char *why) {
   fprintf(stderr, "[rs-rearmed] %s: %s\n", path, why);
@@ -458,6 +469,23 @@ void *rsl_bink_symbol(const char *name) {
   return NULL;
 }
 
+// For rsl_protect_image, the image's alone (RAD's library is mapped as its file asks, its code never written): the
+// segments it runs, and their sections that hold instructions.
+static void note_code(const macho *m) {
+  g_nexec = g_ncode = g_code_all = 0;
+  for (int i = 0; i < m->nsegs; i++) {
+    const struct segment_command_64 *sg = m->seg[i];
+    if (!sg->vmsize || !strcmp(sg->segname, "__PAGEZERO") || !(sg->initprot & 4)) continue;  // VM_PROT_EXECUTE
+    g_exec[g_nexec++] = (typeof(g_exec[0])){m->segs[i], m->segs[i] + sg->vmsize, !strcmp(sg->segname, "__TEXT")};
+    const struct section_64 *sect = (const void *)(sg + 1);
+    for (uint32_t k = 0; k < sg->nsects; k++)
+      if ((sect[k].flags & 0x80000400u) && sect[k].size) {  // S_ATTR_{PURE,SOME}_INSTRUCTIONS
+        if (g_ncode < MAX_CODE) g_code[g_ncode++] = (typeof(g_code[0])){sect[k].addr + m->slide, sect[k].addr + m->slide + sect[k].size};
+        else g_code_all = 1;  // more than this has room for: every page of it taken as code
+      }
+  }
+}
+
 int rsl_load(const char *path, int count_calls, rsl_info *info) {
   static macho m;
   memset(&g_info, 0, sizeof g_info);
@@ -467,6 +495,7 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
   g_info.lo = m.lo, g_info.hi = m.hi;
   g_info.text_lo = m.text_lo, g_info.text_hi = m.text_hi;
   g_ninits = m.ninits;
+  note_code(&m);
 
   rsl_imports_begin(count_calls);
   // The library first: its exports are what the image's imports of it are bound to.
@@ -475,9 +504,10 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
   // Weak binds are left: a definition the image shares with itself already points into the image, and the
   // operators new and delete have ordinary binds as well.
 
-  // Each segment as the file asks (Mach-O's protection bits are mmap's), and writable as well: where the game's
-  // code is translated the image is data, all of it writable, and the fixes and the mods are written to that. They
-  // change constants among the code's (__TEXT's __const), and the program writes its jumps into the code.
+  // Each segment as the file asks (Mach-O's protection bits are mmap's), and writable as well, for the start: the
+  // program writes its jumps into the code, and the mods their edits; and where the game's code is translated the
+  // image is data, all of it writable, so a mod may change constants among the code's (__TEXT's __const). Once the
+  // start's writes are done, rsl_protect_image makes the code read and run only.
   uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE) - 1;
   for (int i = 0; i < m.nsegs; i++) {
     if (!m.seg[i]->vmsize || !strcmp(m.seg[i]->segname, "__PAGEZERO")) continue;
@@ -500,6 +530,44 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
 }
 
 uint64_t rsl_image_end(void) { return g_info.hi; }
+
+// The game's code read and run, and not written, once the start's writes are done (main.c calls it through
+// rsl_protect_code, after the mid points): the pages that hold a section of instructions (__TEXT's __text, __stubs,
+// __stub_helper; all of a __TEXT with no sections, a made-up image's) become read-execute, and every other page of a
+// segment the file runs read-write, no longer executable. That is the constants and strings among the code's, which a
+// mod may write as it may where the image is data (rearmed-mods' Non-Stop Play timer does, as the game runs), the
+// Mach-O header and the unwind tables, and __LINKEDIT, which the decrypted file maps executable. So no page of the
+// image is both written and run; __DATA is as it was. The code is made read-execute before the rest loses its X, so
+// that no instruction is ever on a page that can't be run. How many pages are code, or -1 with a line.
+static int is_code(uint64_t lo, uint64_t hi) {
+  if (g_code_all) return 1;
+  for (int k = 0; k < g_ncode; k++)
+    if (g_code[k].lo < hi && g_code[k].hi > lo) return 1;
+  return 0;
+}
+
+int rsl_protect_image(void) {
+  uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE);
+  int code_pages = 0;
+  for (int pass = 0; pass < 2; pass++)  // the code, then the rest
+    for (int i = 0; i < g_nexec; i++) {
+      uint64_t lo = g_exec[i].lo, hi = (g_exec[i].hi + page - 1) & ~(page - 1);
+      int all = g_exec[i].text && !is_code(lo, hi);
+      for (uint64_t at = lo, end; at < hi; at = end) {
+        int code = all || is_code(at, at + page);
+        for (end = at + page; end < hi && (all || is_code(end, end + page)) == code;) end += page;
+        if (code != !pass) continue;
+        if (mprotect((void *)at, end - at, code ? PROT_READ | PROT_EXEC : PROT_READ | PROT_WRITE)) {
+          fprintf(stderr, "[rs-rearmed] the game's image at 0x%llx to 0x%llx cannot be made %s: ", (unsigned long long)at,
+                  (unsigned long long)end, code ? "read and run only" : "not executable");
+          perror(NULL);
+          return -1;
+        }
+        if (code) code_pages += (int)((end - at) / page);
+      }
+    }
+  return code_pages;
+}
 
 int rsl_run_initializers(int argc, char **argv, char **envp) {
   static char *apple[] = {NULL};

@@ -132,13 +132,19 @@ tables of the program from them and the Mac tables (`gen_mids.py`, `gen_edits.py
 
 - **The loader** (`loader.c`, after `shims/game/harness/rsimage.c`): the image mapped at its own address,
   0x100000000, with `MAP_FIXED_NOREPLACE`. Nothing is rebased: the image is there or the run stops (exit status 1).
-  Each segment gets the protection the file asks, and is writable as well, since the fixes and the mods write the
-  game's code and constants as they do where the image is translated data. dyld's bind opcodes are run, and the image's
-  `__eh_frame` is registered with the unwinder the host's libstdc++ throws through (libgcc's `__register_frame`, looked
-  up at run time). Before the image's binds, the game's own Bink library, when it is beside the image, is loaded the
-  same way with what a library needs more: mapped where there is room (its file puts it at 0), its pointers rebased
-  (dyld's rebase opcodes), its exports read from its symbol table, and its segments given exactly the file's
-  protections, as nothing writes into it ([Video](#video-bink)).
+  Each segment gets the protection the file asks, and is writable as well for the start, when the program writes its
+  patches into the game's code and the mods their edits. Once those are done (after the mid points), the game's code
+  is read and run only for the rest of the run, as on the Mac (`rsl_protect_image`): the pages of a section of
+  instructions (`__TEXT`'s `__text`, `__stubs` and `__stub_helper`) are read-execute, and every other page of a
+  segment the file runs is read-write and not run: the constants and strings among the code's, which a mod may write
+  as the game runs as it may where the image is translated data (rearmed-mods' Non-Stop Play timer does), the header,
+  the unwind tables and `__LINKEDIT`, which the decrypted file maps executable. No page of the image is both written
+  and run; `__DATA` is as before. dyld's bind opcodes are run, and the image's `__eh_frame` is registered with the
+  unwinder the host's libstdc++ throws through (libgcc's `__register_frame`, looked up at run time). Before the
+  image's binds, the game's own Bink library, when it is beside the image, is loaded the same way with what a library
+  needs more: mapped where there is room (its file puts it at 0), its pointers rebased (dyld's rebase opcodes), its
+  exports read from its symbol table, and its segments given exactly the file's protections, as nothing writes into it
+  ([Video](#video-bink)).
 - **The imports** (`imports.c`): an import is the Darwin layer's where it has one; else, for a `same` row, the host's
   own (looked up across the process, with `libm.so.6`, `libstdc++.so.6` and `libgcc_s.so.1` loaded first); else, for a
   `shim` row, the library of its name beside the program (`libsteam_api.so`; `libRSOpenGL.so` for OpenGL; `libCg.so`);
@@ -179,6 +185,10 @@ tables of the program from them and the Mac tables (`gen_mids.py`, `gen_edits.py
     site. Where `patch-sites.tsv` or `patch-edits.tsv` says no jump can be written (five mid points, no hook point and
     no edit, [Per-game tables](#per-game-tables)), the site gets a breakpoint (`int3`), whose signal handler goes on at
     the stub with every register as it was; it costs a signal each time it is reached.
+  - **Once the start's writes are done** (`rsl_protect_code`, which `main.c` calls after the mid points) the stubs are
+    read and run only, as the game's code is, and nothing more is written into either: a write asked for after is
+    refused with a log line. None is asked: an edit group and a mid point's hook are a mod's constructor's, and the
+    hook points and overrides are written before.
 - **Runtime files compiled as they are**: `rc_hook.c` and `rc_mid.c` (at `-O0`: gcc reads a weak constant default
   where it is used, and the tables would be empty), `rc_mods.c`, `rc_file.c` and the target's `rc_target.c`.
 - **Faults and switches.** A fault in the game's code is reported with its address; one outside it with its library
@@ -611,6 +621,7 @@ program exports the runtime (`-rdynamic`), and `rc_mod.h` is what a mod includes
 | The network guard | `libnetguard.dylib` in the home | linked into the program; no library |
 | A socket | the guard's refusals (`connect`, `sendto`, the name lookups) | the same, and no socket but unix and netlink at all, by a raw call or in a program a mod starts too (the system-call filter) |
 | `rs_picture_grade` | not there | the Linux program's export (`linux/src/rsl.h`) |
+| The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods
 builds for Linux in a fork (its `port/linux` branch); RS Companion and rearmed-songbridge have no Linux build

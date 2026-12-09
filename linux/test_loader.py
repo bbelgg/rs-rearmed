@@ -316,6 +316,7 @@ class Loader(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         self.assertIn("3487 of 3487 initializers ran", out)
         self.assertIn("unwind tables registered", out)
+        self.assertRegex(out, r"the game's code: \d+ pages, read and run only")
         called = {sym: int(n) for n, sym in re.findall(r"^ +(\d+)  \S+ +(\S+) ", out, re.M)}
         # what first_run.py counts on a Mac and on Linux
         self.assertEqual(len(called), 16, out)
@@ -455,6 +456,8 @@ class Picture(unittest.TestCase):
         # a mid point's hook asked for after its constructor would never run (the points are written by then): refused
         self.assertIn("a mid point's hook added now: refused", err)
         self.assertIn("[rc] mid point seven_pp1: too late, the mid points are written", err)
+        # the game's code read and run only once the start's writes are done; a constant among it written as it runs
+        self.assertIn("[test-mod] the game's code: r-xp; a constant among it: rw-p, written as the game runs", err)
         # and it draws over the game's frame through the overlay API: what it reads back is what it drew, on a
         # picture of the frame as well
         picture = os.path.join(self.tmp.name, "overlay.ppm")

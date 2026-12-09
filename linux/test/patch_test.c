@@ -1,7 +1,8 @@
 // What the program writes into the game's code (linux/src/patch.c), on code of the test's own: an edit group's four
 // forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions
 // after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, and a mid point
-// by a jump, by a breakpoint, and at an instruction an edit moved. `make -C linux check` runs it.
+// by a jump, by a breakpoint, and at an instruction an edit moved, and nothing written once the start's writes are
+// done (the stubs read and run only). `make -C linux check` runs it.
 #define RSL_PATCH_TEST
 #include "../src/patch.c"
 
@@ -38,6 +39,20 @@ static uint8_t *at(unsigned off) { return (uint8_t *)(uintptr_t)(IMAGE + off); }
     static const uint8_t b[] = {__VA_ARGS__}; \
     memcpy(at(off), b, sizeof b); \
   } while (0)
+// The protection of the page at ADDRESS, as /proc/self/maps has it ("r-xp"), or "" if none.
+static const char *protection(uint64_t address) {
+  static char perms[8];
+  char line[512];
+  perms[0] = 0;
+  FILE *f = fopen("/proc/self/maps", "r");
+  while (f && fgets(line, sizeof line, f)) {
+    unsigned long long lo, hi;
+    if (sscanf(line, "%llx-%llx %7s", &lo, &hi, perms) == 3 && address >= lo && address < hi) break;
+    perms[0] = 0;
+  }
+  if (f) fclose(f);
+  return perms;
+}
 typedef int (*fn)(int);
 static int call(unsigned off, int arg) { return ((fn)(uintptr_t)(IMAGE + off))(arg); }
 static void rel32(uint8_t *p, uint64_t from_end, uint64_t target) { put32(p, (int64_t)target - (int64_t)from_end); }
@@ -128,7 +143,18 @@ int main(void) {
   CHECK("each ran once", g_mid_calls == 3);
   CHECK("an address in a replaced range leads nowhere", moved_address(IMAGE + F3 + 2) == 0);
 
+  // The start's writes done (rsl_protect_code; the image's own pages are loader.c's): the stubs read and run only,
+  // and nothing written after.
+  CHECK("the stubs are read and run only once the start's writes are done",
+        seal_stubs() == 0 && !strcmp(protection((uint64_t)(uintptr_t)g_near), "r-xp") && call(F7, 0) == 1009 && g_mid_calls == 4);
+  memcpy(before, at(FA), sizeof before);
+  CHECK("a mid point after is refused, its code left as it was",
+        mid_point(IMAGE + FA, 5, "after", 0) == -1 && !memcmp(before, at(FA), sizeof before) && call(FA, 0) == 1 && g_mid_calls == 4);
+  static const uint8_t two[2] = {0xb8, 2};
+  CHECK("and so is any write", write_code(IMAGE + FA, two, sizeof two, "after") == -1 && call(FA, 0) == 1);
+
   if (g_failed) return 1;
-  printf("patch test: an edit group's four forms, a refused group taken back, mid points by a jump, by a breakpoint and at a moved instruction\n");
+  printf("patch test: an edit group's four forms, a refused group taken back, mid points by a jump, by a breakpoint and at a moved instruction, "
+         "and none after the start's writes\n");
   return 0;
 }

@@ -1471,3 +1471,11 @@ To decide:
   kept as written in the folder found for it, and a new name there in another case taken as that one, as the Mac's
   file system does (`mkdir` says it exists, `rename` replaces it). The game imports no `rmdir`. The layer's test makes,
   renames, removes and changes into folders by names in other cases.
+- **2026-12-10, Wi-Fi power saving left off by a run that ended badly** (not released). steamos-manager keeps Wi-Fi
+  power saving in NetworkManager's settings, so a run whose helper never switched it on again (the battery ran out,
+  the session was killed) left it off for good, which costs a Deck's battery (the pre-merge review). A start that
+  switches it off now leaves a mark in the home (`logs/wifi-power-save-off`) that the helper takes away once power
+  saving is on again; a later start that finds the mark, with no game running, switches it on again if it is still
+  off and says it was "left off by an earlier run", or, where the switch is still on, keeps it off for its own run and
+  starts its own helper (`install/rs_install.py`: `wifi_awake`, `restore_wifi`). The option's description says so. The
+  tests stand in for steamos-manager, as the others do; the machines' own setting was not touched.

@@ -642,8 +642,11 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   meanwhile; nothing is written to a file. Wi-Fi power saving off while playing (`RS_WIFI_POWER_SAVE_OFF`) switches
   power saving off at a start where it is on, through steamos-manager's service on the session's bus (its
   `WifiPowerManagementState`, Steam's developer setting Enable Wi-Fi Power Management; no root), and a helper the same
-  way (`--restore-wifi`) switches it on again when the game ends, unless it is on already; steamos-manager keeps the
-  state in NetworkManager's settings, so a machine that stops while the game runs keeps it off. Steady latency for
+  way (`--restore-wifi`) switches it on again when the game ends, unless it is on already. steamos-manager keeps the
+  state in NetworkManager's settings, so a machine that stops while the game runs (power lost, the session killed)
+  would keep it off: the start leaves a mark, `logs/wifi-power-save-off` in the home, which the helper takes away, and
+  a later start that finds it, with no game running, switches power saving on again if it is still off ("left off by
+  an earlier run"), or keeps it off for its own run where the switch is still on. Steady latency for
   USB audio (`RS_AUDIO_USB_STEADY`), when saved, puts a rule for WirePlumber 0.5 in
   `~/.config/wireplumber/wireplumber.conf.d/` that runs USB sound devices on PipeWire's timer rather than the card's
   interrupts, takes it away when switched off, and restarts WirePlumber either way

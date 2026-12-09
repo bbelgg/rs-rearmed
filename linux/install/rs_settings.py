@@ -232,9 +232,11 @@ LINUX_ONLY = (
     Option("RS_WIFI_POWER_SAVE_OFF", "Wi-Fi power saving off while playing",
            "With power saving on, some Wi-Fi drivers keep a processor busy for milliseconds at a time while they "
            "send, and the game's sound drops out, more so while other programs use the network. With this on, Wi-Fi "
-           "power saving is switched off when the game starts and on again when it ends. It needs steamos-manager, "
-           "as SteamOS has (the switch behind Steam's developer setting Enable Wi-Fi Power Management); without it, "
-           "or with power saving off already, nothing changes. Off: as the system has it.",
+           "power saving is switched off when the game starts and on again when it ends. The system keeps the "
+           "setting, so if the game's run ends without that (the power lost, the session killed), the next start "
+           "switches it on again. It needs steamos-manager, as SteamOS has (the switch behind Steam's developer "
+           "setting Enable Wi-Fi Power Management); without it, or with power saving off already, nothing changes. "
+           "Off: as the system has it.",
            toggle(False), AUDIO, False, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
@@ -634,7 +636,8 @@ def set_min_quantum(frames, run=subprocess.run):
 # the sound dropped out (docs/linux/PLAN.md). With the switch on, the launcher turns power saving off through
 # steamos-manager's service on the session's bus, as Steam's developer setting Enable Wi-Fi Power Management does (no
 # root), and a helper of its turns it on again when the game ends (rs_install.py). steamos-manager keeps the state in
-# NetworkManager's settings: a machine that stops while the game runs keeps it off.
+# NetworkManager's settings: a machine that stops while the game runs keeps it off, so the run leaves a mark in the
+# home that the helper takes away, and the next start that finds it switches power saving on again.
 
 WIFI_KEY = "RS_WIFI_POWER_SAVE_OFF"
 WIFI_PROPERTY = ["com.steampowered.SteamOSManager1", "/com/steampowered/SteamOSManager1",

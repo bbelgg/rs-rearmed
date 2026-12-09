@@ -995,47 +995,97 @@ def hud_settings(env, notes, nvidia=NVIDIA_DRIVER):
                  "NVIDIA's driver (MANGOHUD_CONFIG=read_cfg,gpu_stats=0)")
 
 
-def wifi_awake(env, notes, run=subprocess.run, keep=None):
-    """RS_WIFI_POWER_SAVE_OFF=1 (Settings and switches): Wi-Fi power saving off for the run, where it is on, and KEEP()
-    started to switch it on again when the game ends (keep_wifi, for this process once it is the game's program).
-    Nothing without the switch, steamos-manager, or power saving on. What it did, or why not, in NOTES."""
+# The mark a run leaves in the home's logs folder while Wi-Fi power saving is off for it, which its helper takes away
+# when it has switched power saving on again. steamos-manager keeps the state in NetworkManager's settings, so a run
+# whose helper never ran (the machine lost power, the session was killed) leaves power saving off for good: the mark
+# tells the next start that it was the game's doing.
+WIFI_MARK = "wifi-power-save-off"
+
+
+def wifi_mark(home):
+    return os.path.join(home, "logs", WIFI_MARK)
+
+
+def drop(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def wifi_awake(env, notes, run=subprocess.run, keep=None, mark=None, running=game_running):
+    """RS_WIFI_POWER_SAVE_OFF=1 (Settings and switches): Wi-Fi power saving off for the run, where it is on, MARK
+    written, and KEEP(MARK) started to switch it on again when the game ends (keep_wifi, for this process once it is the
+    game's program). Nothing without the switch, steamos-manager, or power saving on. Where MARK is there already, an
+    earlier run switched power saving off and did not live to switch it on again: if it is still off, it is the game's
+    to switch on (now, or when this run ends), unless a game runs (RUNNING(), another home's). What it did, or why not,
+    in NOTES."""
     import rs_settings
     key = rs_settings.WIFI_KEY
-    if env.get(key) != "1":
+    wanted = env.get(key) == "1"
+    left = bool(mark) and os.path.exists(mark) and not running()
+    if not wanted and not left:
         return
     was = rs_settings.wifi_power_save(run)
     if was is None:
-        notes.append("[audio] %s=1, but steamos-manager was not found: Wi-Fi power saving is left as it is" % key)
+        if wanted:
+            notes.append("[audio] %s=1, but steamos-manager was not found: Wi-Fi power saving is left as it is" % key)
         return
-    if not was:
+    if left and was:  # switched on since, in Steam's settings or by hand
+        drop(mark)
+        left = False
+    if not wanted:
+        if not left:
+            return
+        if rs_settings.set_wifi_power_save(True, run):
+            drop(mark)
+            notes.append("[audio] Wi-Fi power saving was left off by an earlier run that ended before it could switch "
+                         "it on again: on again")
+        else:
+            notes.append("[audio] Wi-Fi power saving was left off by an earlier run, and could not be switched on again")
+        return
+    if not was and not left:
         notes.append("[audio] Wi-Fi power saving is off already: left as it is (%s=1)" % key)
         return
-    if not rs_settings.set_wifi_power_save(False, run):
+    if was and not rs_settings.set_wifi_power_save(False, run):
         notes.append("[audio] Wi-Fi power saving could not be switched off (%s=1)" % key)
         return
-    if not (keep or keep_wifi)():
+    if mark:
+        try:
+            with open(mark, "w", encoding="utf-8") as f:
+                f.write("%d\n" % os.getpid())  # the game's, once this process is its program
+        except OSError:
+            pass
+    if not (keep or keep_wifi)(mark):
         rs_settings.set_wifi_power_save(True, run)
+        if mark:
+            drop(mark)
         notes.append("[audio] Wi-Fi power saving is left on: the helper that switches it on again when the game ends "
                      "could not be started (%s=1)" % key)
         return
-    notes.append("[audio] Wi-Fi power saving off until the game ends (%s=1)" % key)
+    notes.append("[audio] Wi-Fi power saving %s until the game ends (%s=1)"
+                 % ("was left off by an earlier run: off" if left else "off", key))
 
 
-def keep_wifi():
+def keep_wifi(mark=None):
     """wifi_awake's helper (restore_wifi) started for this process; whether it was."""
-    return keep_helper("wifi")
+    return keep_helper("wifi", *([mark] if mark else []))
 
 
 def restore_wifi(argv, run=subprocess.run, out=2):
-    """keep_wifi's helper: rs_install.py --restore-wifi PID. When PID (the game) has ended, Wi-Fi power saving on again,
-    unless it is on already (switched on meanwhile, in Steam's settings or by hand)."""
+    """keep_wifi's helper: rs_install.py --restore-wifi PID [MARK]. When PID (the game) has ended, Wi-Fi power saving on
+    again, unless it is on already (switched on meanwhile, in Steam's settings or by hand), and MARK taken away once
+    power saving is on."""
     pid = int(argv[0])
+    mark = argv[1] if len(argv) > 1 else None
     import rs_settings  # before the wait
     wait_for_game(pid)
-    if rs_settings.wifi_power_save(run) is not False:
-        return 0
-    done = rs_settings.set_wifi_power_save(True, run)
-    helper_says(out, "[audio] Wi-Fi power saving %s" % ("on again" if done else "could not be switched on again"))
+    now = rs_settings.wifi_power_save(run)
+    done = now is False and rs_settings.set_wifi_power_save(True, run)
+    if mark and (now or done):
+        drop(mark)
+    if now is False:
+        helper_says(out, "[audio] Wi-Fi power saving %s" % ("on again" if done else "could not be switched on again"))
     return 0
 
 
@@ -1168,7 +1218,7 @@ def run(args):
         else:
             notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
     lower_quantum(game, env, notes)
-    wifi_awake(env, notes)
+    wifi_awake(env, notes, mark=wifi_mark(home))
     for line in notes:
         os.write(2, (line + "\n").encode())
     os.execve(argv[0], argv, env)

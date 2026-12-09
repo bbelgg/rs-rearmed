@@ -606,6 +606,10 @@ class WifiPowerSave(unittest.TestCase):
 
     def setUp(self):
         self.on, self.missing, self.refused, self.kept = True, False, False, 0
+        folder = tempfile.mkdtemp(prefix="rs-wifi-test-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.mark = os.path.join(folder, rs_install.WIFI_MARK)
+        self.game = False  # a game of another home running
 
     def run_(self, argv, **kw):
         self.assertEqual(argv[:2] + argv[3:7], ["busctl", "--user"] + rs_settings.WIFI_PROPERTY)
@@ -622,16 +626,19 @@ class WifiPowerSave(unittest.TestCase):
     def awake(self, env, keep=True):
         notes = []
 
-        def kept():
+        def kept(mark):
+            self.assertEqual(mark, self.mark)
+            self.assertTrue(os.path.exists(mark))  # there before the helper is
             self.kept += 1
             return keep
-        rs_install.wifi_awake(env, notes, self.run_, kept)
+        rs_install.wifi_awake(env, notes, self.run_, kept, self.mark, lambda: self.game)
         return notes
 
     def test_off_for_the_run_and_the_helper_started(self):
         self.assertEqual(self.awake(self.ON), ["[audio] Wi-Fi power saving off until the game ends "
                                                "(RS_WIFI_POWER_SAVE_OFF=1)"])
         self.assertEqual((self.on, self.kept), (False, 1))
+        self.assertEqual(read(self.mark), "%d\n" % os.getpid())  # the run's mark: the game's process
 
     def test_nothing_without_the_switch_steamos_manager_or_power_saving(self):
         self.assertEqual(self.awake({}), [])
@@ -642,6 +649,7 @@ class WifiPowerSave(unittest.TestCase):
         self.missing = True
         self.assertIn("steamos-manager was not found", self.awake(self.ON)[0])
         self.assertEqual(self.kept, 0)
+        self.assertFalse(os.path.exists(self.mark))  # none of these is the game's doing
 
     def test_refused_or_without_its_helper_left_on(self):
         self.refused = True
@@ -650,6 +658,47 @@ class WifiPowerSave(unittest.TestCase):
         notes = self.awake(self.ON, keep=False)
         self.assertEqual((self.on, self.kept), (True, 1))
         self.assertIn("could not be started", notes[0])
+        self.assertFalse(os.path.exists(self.mark))
+
+    def test_left_off_by_a_run_that_ended_badly_is_switched_on_at_the_next_start(self):
+        """The machine lost power or the session was killed while the game ran: its helper never switched power
+        saving on again, and steamos-manager keeps it off. The next start, with the switch off now, puts it back."""
+        self.awake(self.ON)
+        self.assertEqual((self.on, self.kept), (False, 1))  # ... and the helper never runs
+        self.game = True  # a game of another home runs: its to finish
+        self.assertEqual(self.awake({}), [])
+        self.assertFalse(self.on)
+        self.game = False
+        self.assertEqual(self.awake({}), ["[audio] Wi-Fi power saving was left off by an earlier run that ended "
+                                          "before it could switch it on again: on again"])
+        self.assertTrue(self.on)
+        self.assertFalse(os.path.exists(self.mark))
+        self.assertEqual(self.awake({}), [])  # once
+
+    def test_left_off_and_the_switch_still_on_the_run_takes_it_over(self):
+        self.awake(self.ON)
+        self.assertEqual(self.awake(self.ON), ["[audio] Wi-Fi power saving was left off by an earlier run: off until "
+                                               "the game ends (RS_WIFI_POWER_SAVE_OFF=1)"])
+        self.assertEqual((self.on, self.kept), (False, 2))
+        self.assertTrue(os.path.exists(self.mark))
+        self.awake(self.ON, keep=False)  # without its helper: on again, and no mark
+        self.assertTrue(self.on)
+        self.assertFalse(os.path.exists(self.mark))
+
+    def test_a_mark_of_power_saving_on_again_since_or_steamos_manager_gone(self):
+        write(self.mark, "1\n")
+        self.on = True  # switched on since, by hand or in Steam's settings
+        self.assertEqual(self.awake({}), [])
+        self.assertTrue(self.on)
+        self.assertFalse(os.path.exists(self.mark))
+        write(self.mark, "1\n")
+        self.on, self.missing = False, True  # nothing to ask: the mark stays for a start that can
+        self.assertEqual(self.awake({}), [])
+        self.assertTrue(os.path.exists(self.mark))
+        self.missing, self.refused = False, True
+        self.assertEqual(self.awake({}), ["[audio] Wi-Fi power saving was left off by an earlier run, and could not "
+                                          "be switched on again"])
+        self.assertTrue(os.path.exists(self.mark))
 
     def test_the_helper_switches_it_on_again_when_the_game_has_ended(self):
         for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):  # the helper ignores them
@@ -659,26 +708,37 @@ class WifiPowerSave(unittest.TestCase):
         out = tempfile.TemporaryFile()
         self.addCleanup(out.close)
         self.on = False
-        self.assertEqual(rs_install.restore_wifi([str(ended.pid)], self.run_, out.fileno()), 0)
+        write(self.mark, "%d\n" % ended.pid)
+        self.assertEqual(rs_install.restore_wifi([str(ended.pid), self.mark], self.run_, out.fileno()), 0)
+        self.assertTrue(self.on)
+        self.assertFalse(os.path.exists(self.mark))
+        out.seek(0)
+        self.assertEqual(out.read(), b"[audio] Wi-Fi power saving on again\n")
+        write(self.mark, "%d\n" % ended.pid)
+        rs_install.restore_wifi([str(ended.pid), self.mark], self.run_, out.fileno())  # switched on meanwhile
+        self.assertFalse(os.path.exists(self.mark))
+        write(self.mark, "%d\n" % ended.pid)
+        self.missing = True
+        rs_install.restore_wifi([str(ended.pid), self.mark], self.run_, out.fileno())  # steamos-manager gone
+        self.assertTrue(os.path.exists(self.mark))  # for the next start
+        self.missing, self.on = False, False
+        rs_install.restore_wifi([str(ended.pid)], self.run_, out.fileno())  # a helper of an earlier version: no mark
         self.assertTrue(self.on)
         out.seek(0)
-        self.assertEqual(out.read(), b"[audio] Wi-Fi power saving on again\n")
-        rs_install.restore_wifi([str(ended.pid)], self.run_, out.fileno())  # switched on meanwhile: nothing to do
-        self.missing = True
-        rs_install.restore_wifi([str(ended.pid)], self.run_, out.fileno())  # steamos-manager gone: nothing to do
-        out.seek(0)
-        self.assertEqual(out.read(), b"[audio] Wi-Fi power saving on again\n")
+        self.assertEqual(out.read(), b"[audio] Wi-Fi power saving on again\n" * 2)
 
     @unittest.skipUnless(hasattr(os, "pidfd_open") and os.path.isdir("/proc/self/fd"), "waits on a pidfd (Linux)")
     def test_the_helper_needs_none_of_its_files_once_waiting(self):
         folder = tempfile.mkdtemp(prefix="rs-wifi-test-")
         self.addCleanup(shutil.rmtree, folder, True)
         value = write(os.path.join(folder, "value"), "0")
-        said = helper_from_a_mount(self, folder, "wifi", [], "busctl",
+        mark = write(os.path.join(folder, rs_install.WIFI_MARK), "1\n")
+        said = helper_from_a_mount(self, folder, "wifi", [mark], "busctl",
                                    "v=%s\ncase $2 in get-property) printf 'u %%s\\n' \"$(cat \"$v\")\";;\n"
                                    "set-property) printf %%s \"$8\" > \"$v\";; esac\n" % value)
         self.assertEqual(said, b"[audio] Wi-Fi power saving on again\n")
         self.assertEqual(read(value), "1")
+        self.assertFalse(os.path.exists(mark))
 
 
 class Overlay(unittest.TestCase):

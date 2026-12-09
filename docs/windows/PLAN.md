@@ -264,6 +264,11 @@ Being looked into, with no promise of if or when:
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).
+- **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them (not released there; [Mac
+  plan](../mac/PLAN.md#status)): here the capture stream's trim (`wa_capture_available`,
+  `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period, with no switch
+  to keep less; the installer offers Lower guitar latency to the Mac edition only (the launcher's settings know the
+  key, `lp_settings.c`).
 - **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it (2.7 ms less on
   made-up devices there and 2.6 through an interface, the render asked of the engine's thread with a deadline of three
   quarters of a period; the [Mac plan](../mac/PLAN.md#next-work) has it too): here the

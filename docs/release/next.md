@@ -10,3 +10,17 @@ notes and empties this file. -->
   a start looked for the saves in an empty folder of that number and asked for a new profile. It now keeps the game's
   own (221680) for a shortcut's number. (Both editions: the shared Steam layer. Found in a Steam Deck's Game Mode on
   the Linux branch.)
+- **Lower guitar latency** (Mac edition), a new switch under Audio and guitar input in Settings and switches
+  (Advanced), off by default: the guitar's input keeps no spare buffer, 2.7 ms less delay at the default 128 frames,
+  if the interface keeps up. When a session's timing keeps finding the input late, the spare comes back, and it goes
+  again once it has been unneeded for half a minute. Measured on Linux through an interface: 25.4 ms from its input to
+  its output without it, 22.7 ms with it. (`RS_AUDIO_INPUT_LEAN=1`. Learn & Play's input queue has no spare of this
+  kind.)
+- **Dropping stale guitar input no longer clicks.** Drop stale guitar input (on by default) cut a buffer's worth of
+  the guitar's sound out at once, 2.7 ms at 128 frames, a jump that could click; the sound now fades from the buffer
+  it drops into the newest one over one buffer's length, with no added delay. (Mac edition. Learn & Play drops stale
+  input its own way, without the fade yet.)
+- **The setup finds your Steam account when Steam has no ownership ticket or appmanifest for the game.** It said "no
+  Steam account found" and recorded none; it now records the account Steam last signed in, the one the game plays as
+  anyway. Where Steam has the ticket, as on a Mac with the game installed in Steam, nothing changes. (Both editions:
+  the shared game-file copy.)

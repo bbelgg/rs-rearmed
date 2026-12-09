@@ -29,6 +29,11 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **Guitar input**: the Real Tone cable, the microphone and other interfaces through Direct Connect, with lower latency
   than under Rosetta; every channel in the input list, input channel and gain, calibration that can boost.
 - **Output**: follows the system's default.
+- **The guitar input's queue** (not released): a trim of stale input (`RS_AUDIO_INPUT_TRIM`, on) crossfades from the
+  slot it drops into the newest over one slot, where it jumped and could click; and **Lower guitar latency**
+  (`RS_AUDIO_INPUT_LEAN=1`, off) keeps no spare slot, 2.7 ms less at 128 frames, taking the spare back while a
+  session's timing keeps missing and giving it up again after 30 s unneeded (`audio_in.c`, from the Linux edition,
+  where both were measured and played: [Linux](../linux/PERFORMANCE.md#audio-latency)).
 - **Game Mode**: the app's category is music, so macOS leaves Game Mode off, which made a plug-in host crackle.
 - **Trackpad scrolling** (new in 1.20.0): checked in game runs 2026-11-24. Lists scroll with
   the trackpad, as on Learn & Play, and with a mouse wheel, which did nothing before. The shell posts one
@@ -205,6 +210,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
   is started directly, and the launcher forcing the game's offline settings when there is no `Rocksmith.ini` yet.
 - **Auto Save**: the skip with a Real Tone cable or a Microphone profile. The title screen's own call of the dialog,
   which Learn & Play's title has ([Windows plan](../windows/PLAN.md#open-issues)), has not been read in this game.
+- **The guitar input's queue** (not released): the trim's crossfade and Lower guitar latency were built and played on
+  Linux only; on the Mac, a build and a session with a guitar and `RS_AUDIO_LOG=1` (the queue's lines count the trims
+  and empty reads) are owed before they are released.
 - **Guitar input**: the cable screen's Direct Connect button, unplugging an interface while the game runs, a Real Tone
   cable with this build, and the level with a second profile, which counts as calibrated with the first.
 - **Two players**: a cable with an interface, and two interfaces. Two inputs have not been played since Player 2's

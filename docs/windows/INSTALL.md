@@ -144,13 +144,13 @@ The steps one at a time: `python3 win-x86/install/lp_install.py --help`.
 
 ## Game files
 
-The app reads only its own copy, `~/Library/Application Support/RS Re-ARMed/learn-play/game/`, as Steam may
-clear its download folder. The copy (`lp_install.py game-copy`, with `tools/play-native/gamefiles.py`) has the
-Windows game folder and, from its `dlc/` and the Mac game's `dlc` folder in each Steam library, the PC song
-archives, `*_p.psarc`. It also records your DLC, the language and the account the game plays as in
-`game/.rearmed/steam.env`: the account whose license has Learn & Play (depot 221683), whichever is logged in
-later. To choose it yourself, set `RS_STEAM_ID` (a SteamID64 or the number in `Steam/userdata/<number>`) for a
-refresh.
+The app reads only its own copy, `~/Library/Application Support/RS Re-ARMed/learn-play/game/`, as Steam may clear its
+download folder. The copy (`lp_install.py game-copy`, with `tools/play-native/gamefiles.py`) has the Windows game folder
+and, from its `dlc/` and the Mac game's `dlc` folder in each Steam library, the PC song archives, `*_p.psarc`. It also
+records your DLC, the language and the account the game plays as in `game/.rearmed/steam.env`: the account whose license
+has Learn & Play (depot 221683), whichever is logged in later (with no ownership ticket or appmanifest to name it, the
+account Steam last signed in). To choose it yourself, set `RS_STEAM_ID` (a SteamID64 or the number in
+`Steam/userdata/<number>`) for a refresh.
 
 Where each of those comes from, for this game and for a Mac game from Steam's download, which is copied the same
 way: [the Mac edition's table](../mac/INSTALL.md#game-files). The language is English unless the Mac game's

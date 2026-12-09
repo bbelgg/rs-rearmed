@@ -238,12 +238,13 @@ it first has Steam download the DLC your signed-in account owns, as the installe
 
 ## Game files
 
-The game reads only its own copy, `~/Library/Application Support/RS Re-ARMed/game/`, so a Steam update or
-uninstall can't break it. `install.sh` makes the copy (`tools/play-native/gamefiles.py`): the game's archives and
-folders, `metadata`, `Rocksmith.ini`, and from `dlc/` the Mac archives, `*_m.psarc`. It also records your installed
-DLC, the language and the account the game plays as in `game/.rearmed/steam.env`: the account whose license has
-the Mac game, whichever is logged in later. To choose it yourself, set `RS_STEAM_ID` (a SteamID64 or the number in
-`Steam/userdata/<number>`) when you refresh, or with `launchctl setenv` for the launcher.
+The game reads only its own copy, `~/Library/Application Support/RS Re-ARMed/game/`, so a Steam update or uninstall
+can't break it. `install.sh` makes the copy (`tools/play-native/gamefiles.py`): the game's archives and folders,
+`metadata`, `Rocksmith.ini`, and from `dlc/` the Mac archives, `*_m.psarc`. It also records your installed DLC, the
+language and the account the game plays as in `game/.rearmed/steam.env`: the account whose license has the Mac game,
+whichever is logged in later (with no ownership ticket or appmanifest to name it, the account Steam last signed in). To
+choose it yourself, set `RS_STEAM_ID` (a SteamID64 or the number in `Steam/userdata/<number>`) when you refresh, or with
+`launchctl setenv` for the launcher.
 
 **A game from Steam's download** (not installed in Steam) is copied the same way, with what Steam's install would
 have brought coming from elsewhere:

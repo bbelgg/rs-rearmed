@@ -441,10 +441,10 @@ class Picture(unittest.TestCase):
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         out, err = r.stdout.decode(), r.stderr.decode()
         self.assertEqual(r.returncode, 0, out + err)
-        # nine functions of the online services, two of the audio module and the eleven of the built-in fixes are
-        # replaced; every hook point
-        # is in, and the twenty-five mid points the fixes have hooks on
-        self.assertIn("replaced: 24 game functions with native ones", out)
+        # nine functions of the online services, three of the audio module, zlib's eight, AES's four and the
+        # thirteen of the built-in fixes are replaced; every hook point is in, and the twenty-five mid points the fixes
+        # have hooks on
+        self.assertIn("replaced: 37 game functions with native ones", out)
         self.assertIn("hook points: 21; mid points with a hook: 25", out)
         self.assertNotIn("left as it is", err)
 

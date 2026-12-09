@@ -27,7 +27,9 @@ PipeWire, PipeWire's PulseAudio service and exclusive mode, on two machines) and
 - **Against the Mac edition**: from the string to the game's sound, through the same mixer and cable, 23.3 ms on the
   Pro Audio profile and 22.9 ms on the Mac, within a millisecond ([Against Rosetta](#against-rosetta)). CPU, frames and
   memory have not been compared.
-- **Against the Windows game under Proton**: not measured.
+- **Against the Windows game under Proton**: on the Bazzite PC, from the string to the game's sound, 21.4 ms to its
+  27.1 ms at 128 frames and 17.9 ms to 20.5 ms at 64, with RS_ASIO and PipeASIO on the same PipeWire graph
+  ([Against Rosetta](#against-rosetta)).
 - **The other sound paths**: PipeWire's PulseAudio service 31.6 ms where PipeWire's own takes 15.6, between made-up
   devices; exclusive mode 22.0 to 25.3 ms at 64 frames through the mixer; JACK not measured ([JACK](#jack)).
 - **A Steam Deck**: 37.5 ms as SteamOS ships, 26.5 ms with PipeWire's minimum quantum at 64; in exclusive mode
@@ -137,9 +139,25 @@ sound, through the same 12-channel mixer and the same cable, the game in its Ton
 The two are within a millisecond. On the default profile a start can come out several milliseconds worse
 ([Audio latency](#audio-latency)): the 23.8 ms was a good start.
 
-**Against the Windows game under Proton**: not measured, on any machine. It is in the plan's next work
-([PLAN.md](PLAN.md#next-work)): the Windows game under Proton on the Bazzite PC, measured with plucks through the same
-cable loop. What outside sources say of its low-latency route is under [JACK](#jack).
+**Against the Windows game under Proton**: measured on the Bazzite PC (the plan's Log, 2026-12-09), the two games one
+after the other on the same PipeWire graph: the 12-channel mixer on its Pro Audio profile, the guitar on its first
+input, the game's sound back on another through a cable, plucks for 45 s (`tools/latency/loop_test.py`). Both games
+at audio engine setting 1 (`LatencyBuffer=1`). This edition with the lean input queue and the render in the output's
+callback; the Windows game under GE-Proton 11 (`PROTON_USE_WOW64=1`), with RS_ASIO 0.7.5 giving it PipeASIO 1.10.0,
+a PipeWire ASIO driver, at a fixed buffer, and its own `ExclusiveMode=1` and `Win32UltraLowLatencyMode=1`:
+
+| from the string to the game's sound | 128 frames | 64 frames |
+|---|---|---|
+| This edition | 21.4 ms (20.5 to 22.6 of 27 plucks) | 17.9 ms (16.6 to 19.5 of 21) |
+| The Windows game under Proton | 27.1 ms (24.7 to 27.6 of 25) | 20.5 ms (19.2 to 21.2 of 20) |
+
+This edition is 5.7 ms ahead at 128 frames and 2.6 ms at 64. Halving the buffer took 6.6 ms off the Windows game and
+3.5 ms off this edition. At 64 frames neither was quite clean: the player heard a pop from the Windows game and
+something short of clean from this edition, and PipeWire counted 15 errors on the Windows game's stream and 2 on this
+edition's output. The loop channel came in quiet (its loudest sample under 400, where
+`loop_test.py` looks for a sound), so three of the four figures are `loop_test.py` reading a copy with that channel
+eight times louder; the Windows game at 128 frames it read as recorded. Frames, CPU and memory: not compared. What
+outside sources say of the route is under [JACK](#jack).
 
 **Against Windows**: 21.5 ms through the game at 128 frames with ASIO, a figure from outside the project (RSModsPlus
 issue 81), not measured here.
@@ -198,7 +216,7 @@ keeps the programs between runs: not checked.
 ### Against the Windows port
 
 Not applicable: Learn & Play does not run on Linux ([Learn & Play's route](#learn--plays-route)). The Windows game under
-Proton, not measured, is under [Against Rosetta](#against-rosetta).
+Proton is under [Against Rosetta](#against-rosetta).
 
 ## Audio latency
 
@@ -470,7 +488,8 @@ What research of 2026-12-08 found in outside sources, not measured here (some so
   refuses exclusive mode and keeps three periods of ten times the server's least request queued (`winepulse.drv/pulse.c`
   in Wine's source), and its ALSA driver defaults to 10 ms periods (`winealsa.drv/alsa.c`). The same guide now lists
   PipeASIO first, a fork of WineASIO that talks to PipeWire with no JACK, and notes that WineASIO does not build on
-  Wine 10.2 and later. Its setups use 256-frame buffers. No measured figure for the route from input to output was found.
+  Wine 10.2 and later. Its setups use 256-frame buffers. No measured figure for the route from input to output was
+  found; the project has since measured PipeASIO's route on the Bazzite PC ([Against Rosetta](#against-rosetta)).
 - **PipeWire's JACK library** runs JACK programs on PipeWire's own graph and quantum, so this edition's JACK backend on
   it is expected to give what its PipeWire backend gives. PipeWire's wiki measured PipeWire and a JACK server alike with
   `jack_iodelay` and a loopback cable on a USB interface at 48 kHz: round trips of 19.64 ms on PipeWire 0.3.81 against

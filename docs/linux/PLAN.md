@@ -32,7 +32,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   ([the Log](#log), 2026-11-28), and Windows with ASIO measured 21.5 ms through the game at 128 frames
   (RSModsPlus issue 81). What is left is mostly the game's own blocks: its 128-frame input slots, its 256-frame engine
   block and its output ring. The other sound systems, exclusive mode and the Steam Deck are measured in the Log
-  (2026-11-29 to 2026-12-08).
+  (2026-11-29 to 2026-12-08). Against the Windows game under Proton on the same PC, with RS_ASIO and PipeASIO on the
+  same PipeWire graph, by plucks: 21.4 ms to its 27.1 at 128 frames, 17.9 ms to its 20.5 at 64 (2026-12-09).
 - **Picture** (not released): the renderer's OpenGL path on Mesa through EGL, in a window of SDL 3's. The render
   scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA, anisotropic
   filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are done on
@@ -119,9 +120,10 @@ To do before a release, and after it, with no promise of when:
 - **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `known-issues.md`, `next.md`)
   and in the issue template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac
   model). The repository's README.md names the Mac and Windows editions only, its comparison table included.
-- **Against Proton on the same PC**: the Windows game under Proton on the Bazzite PC, measured as this edition was,
-  with plucks through a cable loop: `tools/latency/loop_test.py` records whatever game is running, and
-  `linux/latency_test.py --interface --plucks` measures this edition's copy the same way.
+- **`loop_test.py`'s choice of channels**: a loop channel whose loudest sample is under 400 is not read (the
+  Bazzite PC's cable came in at about 240), and a channel with the guitar on it by another way, an effects unit's
+  output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to
+  look for could be the channel's own ([the Log](#log), 2026-12-09).
 - **JACK's latency**, first through PipeWire's JACK library (`pw-jack`), then a jackd server of its own.
   `latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is `Rocksmith 2014`. With it,
   the JACK backend telling the trim the size of its input's pieces, as PulseAudio's does
@@ -160,7 +162,9 @@ To do before a release, and after it, with no promise of when:
   pages since its 7860095.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
-  its own, of the 25 RTKit gives a user (the Log, 2026-11-29).
+  its own, of the 25 RTKit gives a user (the Log, 2026-11-29). On the Bazzite PC at 64 frames (2026-12-09) each of the
+  ten, the mixer's twelve channels apiece, took 34 to 55 µs of a 1.3 ms cycle and started 47 to 101 µs into it;
+  whether they have a part in the pops heard at 64 is not known.
 - **Left from X1**: the test programs built as x86-64 Mach-O, and `shims/libstdcxx`'s ABI test against the system's
   library ([X1](#x1-the-games-initializers-run)).
 - **Learn & Play**: on arm64, [step 6](#6-learn--play); on x86-64 nothing is planned, Proton running the Windows game
@@ -1371,3 +1375,16 @@ To decide:
   measured again when Advanced opens, where a long name could be cut. Drawn in the rs-dev container under `xvfb-run`
   (`--page settings`, `advanced`, and the new `info`); not yet opened on a desktop or the Deck. The Mac's and Learn &
   Play's sheet: [Next work](#next-work).
+- **2026-12-09, against the Windows game under Proton.** On the Bazzite PC, the route outside sources give Linux
+  players for the Windows game, on PipeWire with no JACK: GE-Proton 11 with `PROTON_USE_WOW64=1` (Valve's Proton 11
+  ignores the variable), RS_ASIO 0.7.5 beside the game (its output and first input on PipeASIO's first channel, the
+  other inputs and the microphone off) and PipeASIO 1.10.0 built from source with its 32-bit half for WoW64 and
+  registered in the game's prefix through umu-run, at a fixed buffer, linked to the mixer's Pro Audio ports; the game's
+  `LatencyBuffer` from 4 to 1, `ExclusiveMode` and `Win32UltraLowLatencyMode` already on. It found PipeASIO and took the
+  guitar from it at once. This edition as it is played there: PipeWire, the lean input queue, the render in the
+  output's callback, `LatencyBuffer=1`. Plucks for 45 s with each, from the string to the game's sound: 21.4 ms
+  against 27.1 ms at 128 frames, 17.9 ms against 20.5 ms at 64 ([PERFORMANCE.md](PERFORMANCE.md#against-rosetta)),
+  the Windows game's stream at 64 counting 15 errors. A first take of this edition's at 128 gave 21.1 ms. On the way,
+  `loop_test.py` took an effects unit's output on channel 9, the guitar 3.2 ms late, for the game's sound, and could
+  not read the cable's channel at about 240 at its loudest: the figures are its reading of copies with that channel
+  eight times louder, but for the Windows game at 128, which it read as recorded ([Next work](#next-work)).

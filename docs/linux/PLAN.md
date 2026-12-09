@@ -45,8 +45,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   guard linked into the program (`tools/ws8/netguard/netguard_linux.c`). `rearmed-mods` builds for Linux from its
   own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but Tone Host, whose
   helper is a Mac program; its note and highway colours run with the render API, and Song Stems' helper separates
-  songs on the CPU (the fork's `port/linux-stems` branch). Sunlight's picture grade is the Linux shell's own
-  (`rs_picture_grade`).
+  songs on the CPU, or on an NVIDIA GPU that its `gpu.sh` has set up, from the settings app's Set Up GPU or a terminal
+  (the fork's `port/linux-stems` branch).
+  Sunlight's picture grade is the Linux shell's own (`rs_picture_grade`).
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
@@ -156,6 +157,11 @@ To do before a release, and after it, with no promise of when:
   session, with `RS_AUDIO_LOG` (whose writes are on the audio threads), ran over twice, and one without it did not.
   More room at small periods, measured for the delay it may add where the input follows the output's buffer (implicit
   feedback). Until then Lower guitar latency off is the advice at 32.
+- **Song Stems on the GPU in a game** (rearmed-mods' fork): the frame times while it separates (about 10 s a song on
+  an RTX 2080 Ti); the 2.9 GB of the GPU's memory the helper keeps while the game runs, which it could let go of when
+  it has been idle a while. AMD and Intel GPUs: ONNX Runtime's MIGraphX or WebGPU builds, or Vulkan compute (an AMD
+  card older than ROCm's, such as an R9 390, has only Vulkan, with the amdgpu driver). After the first release, a
+  BS-RoFormer model on the GPU, and the other parts' levels in the game (a stem mixer).
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** says "or not on Metal" (`src/mod_colors.c`, the shared source), which
   on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's settings app has the colours'
@@ -1397,3 +1403,20 @@ To decide:
   AppImage carries it and installs it into the home's `stems/`. A song of 5:50 separates in about three minutes on
   the Bazzite PC (four threads), its first 30 s in about 20 s; the Steam Deck (two threads) gives the same output to
   the byte, which is Demucs' own to 59 dB. Its peak is about 3 GB while it separates. Not yet played with in a game.
+- **2026-12-09, Song Stems played, and on an NVIDIA GPU** (rearmed-mods' fork, `port/linux-stems`; not released).
+  On the Bazzite PC the part's level worked once a song was separated, but while it separated the whole sound
+  dropped out every few seconds and the frame times were uneven. The helper's threads, at the idle priority, still
+  shared cores with the game's real-time threads: about 50 dropouts of the game's stream in 6 minutes, and the
+  game's CPU time a third higher. While it separates, the helper now keeps to one cache group of the CPU and moves
+  the game's real-time threads (its parent's) to the other, and gives them their CPUs back after: one dropout in 7
+  minutes. The part goes out only once the separation is 20 s ahead, rather than in and out while it is barely
+  ahead. Alone, the 6-core APU separates 1.7 to 1.9 times faster than the song whatever the threads (3, 4 or 6);
+  while the game plays, about as fast as the song, so a first play there mostly keeps its part. On an NVIDIA GPU
+  the helper separates a song of 6:04 in 9.6 s, its first 30 s in 2.5 s (the Arch desktop's RTX 2080 Ti, CUDA 13,
+  2.9 GB of its memory, 16 s of CPU time; that PC's CPU took 120 s), 81 dB from the CPU's output. It takes ONNX
+  Runtime's GPU package from the helper's `gpu/`, which `gpu.sh` fills from Microsoft's release, and the system's CUDA
+  and cuDNN (Arch's `cuda` and `cudnn`: 13.5 and 9.29), or with `--download` NVIDIA's own copies of the CUDA runtime,
+  cuBLAS, cuRAND and cuDNN from its packages on PyPI, in `gpu/nvidia/`, so the system needs only the driver. A PyTorch
+  install's CUDA 12.6 won't do: ONNX Runtime 1.32's CUDA 12 build calls functions of CUDA 12.8. The settings app
+  runs `gpu.sh` from Song Stems' settings (Set Up GPU where `nvidia-smi` finds a card, Download NVIDIA's Copies when
+  the system's CUDA won't do, Remove), with what it says in a box under them. Not yet played in a game on the GPU.

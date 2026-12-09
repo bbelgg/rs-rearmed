@@ -123,7 +123,8 @@ To do before a release, and after it, with no promise of when:
   with podman; the job, with Docker on GitHub's runner, has not run.
 - **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `next.md`) and in the issue
   template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac model). The
-  repository's README.md names the Mac and Windows editions only, its comparison table and Known issues included.
+  repository's README.md and AGENTS.md name Linux as the third edition, not released yet ([the Log](#log),
+  2026-12-10); the release's notes and its Install section don't yet.
 - **`loop_test.py`'s choice of channels**: a loop channel whose loudest sample is under 400 is not read (the
   Bazzite PC's cable came in at about 240), and a channel with the guitar on it by another way, an effects unit's
   output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to
@@ -262,8 +263,9 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
   (`netguard_linux.c`), whose `connect`, `sendto`, `sendmsg`, `sendmmsg`, name lookups, `system` and `popen` take
   the place of the C library's for every library loaded after it. Refusals go to `logs/netguard.log`.
-- **Shared code** (not released). Changed on this branch outside `linux/`: this edition's docs (`docs/linux`); the
-  tests' registration (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in
+- **Shared code** (not released). Changed on this branch outside `linux/`: this edition's docs (`docs/linux`);
+  `README.md` and `AGENTS.md`, which name Linux as the third edition, with the other editions' doc indexes linking
+  it; the tests' registration (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in
   each plan; `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3 and its runtime); `tools/latency`
   (`loop_test.py`, the same measure on a Mac and on Linux);
   `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
@@ -1490,3 +1492,14 @@ To decide:
   lists them as owed, and `checks.json` carries them into the release commit's Checked paragraph (`bump.py`). The
   release tools' test reads `linux/Makefile` and fails on a file of the other editions it names without such a rule.
   On this branch, since `upstream/main`: all three editions, their builds and their runs.
+- **2026-12-10, the project's own pages name Linux as an edition** (not released). `AGENTS.md` and `README.md` said
+  Linux was a branch, so an agent's rules for "the other edition" and a player's comparison left it out (the
+  pre-merge review). `AGENTS.md` now has three editions: Linux's column in its table, what Linux shares (the
+  recompiler's runtime, the renderer's OpenGL path, the guitar input, the Steam layer, every built-in fix, the
+  game-file copy, the Mac target) and its guard, the rules for every change written for all three, and under the
+  projects that build on this one what a mod meets on Linux (the home, `.so` mods, the process `rs-rearmed`, `rc_slide`
+  0, no `game-dir` or `libnetguard.dylib`, `rs_picture_grade`), with rearmed-mods' fork to check; its Building and
+  Testing have `make -C linux all`, `check`, `check-gl` and the Python tests. `README.md` has the edition in its
+  opening, a Linux column in "Mac, Windows and Linux compared" (each row from this plan, INSTALL.md and TESTING.md:
+  what was played marked as tested, the rest as present or not there), a Known issue, and Linux's links beside the
+  others; `docs/release/README.md`, the `/release` skill and `bump.py`'s help say every edition where they said both.

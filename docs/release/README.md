@@ -1,8 +1,10 @@
 # Making a release
 
-One release covers both editions: one version, one tag, one installer. The steps that are the same every time are
-scripts in `tools/release`, and what has to be built, tested and run is decided by what changed since the last
-release, not by habit. With Claude Code, `/release` walks through all of it and stops before anything is sent.
+One release covers every edition: one version, one tag, one installer for the Mac game and Learn & Play, and the
+Linux edition's AppImage (not released yet: [Linux's plan](../linux/PLAN.md#status)). The steps that are the same
+every time are scripts in `tools/release`, and what has to be built, tested and run is decided by what changed since
+the last release, not by habit. With Claude Code, `/release` walks through all of it and stops before anything is
+sent.
 
 ## Between releases
 
@@ -10,9 +12,10 @@ release, not by habit. With Claude Code, `/release` walks through all of it and 
 change a player or a mod's author will notice, written in the same piece of work as the change. It becomes the notes'
 "What's new". The notes carry no "Known issues": those are in the Known issues of [README.md](../../README.md#known-issues)
 and of each edition's INSTALL.md ([Mac](../mac/INSTALL.md#known-issues),
-[Learn & Play](../windows/INSTALL.md#known-issues)), edited when an issue opens or closes.
+[Learn & Play](../windows/INSTALL.md#known-issues), [Linux](../linux/INSTALL.md#known-issues)), edited when an issue
+opens or closes.
 
-In both `PLAN.md` files, mark an entry that isn't out yet with `(not released)` or `(after 1.12.0, not released)`;
+In each edition's `PLAN.md`, mark an entry that isn't out yet with `(not released)` or `(after 1.12.0, not released)`;
 the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
 
 ## The steps

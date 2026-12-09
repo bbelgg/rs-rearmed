@@ -9,6 +9,9 @@ services. It builds from either of two games:
 - **The Mac game**: the Steam macOS version of Rocksmith 2014 Remastered. [Docs](docs/mac/README.md).
 - **Learn & Play**: a purchased edition that Steam offers for Windows only. [Docs](docs/windows/README.md).
 
+A third edition, for Linux, is not released yet: it runs the Mac game's own x86-64 code, untranslated, on an x86-64 PC
+with Linux, under a loader and a Darwin layer of the project's, packaged as an AppImage. [Docs](docs/linux/README.md).
+
 This project contains no game code or assets, so you need your own copy of the game. Not affiliated with or
 endorsed by Ubisoft. Rocksmith is a trademark of Ubisoft.
 
@@ -34,7 +37,8 @@ it better. The priorities:
 
 Your Steam saves are copied in once and never written, and stored Ubisoft credentials are never copied. Every fix can
 be switched off, and the switches are set in the installer (**Settings and switches…**):
-[Mac](docs/mac/INSTALL.md#settings-and-switches), [Learn & Play](docs/windows/INSTALL.md#settings-and-switches).
+[Mac](docs/mac/INSTALL.md#settings-and-switches), [Learn & Play](docs/windows/INSTALL.md#settings-and-switches),
+[Linux](docs/linux/INSTALL.md#settings-and-switches).
 
 ## Requirements
 
@@ -44,6 +48,10 @@ be switched off, and the switches are set in the installer (**Settings and switc
   be installed in Steam: the installer has Steam download it, and uses a Mac game that is installed as it is. No
   Rosetta and no Windows PC needed.
 - A Real Tone cable or another audio input.
+
+The Linux edition needs an x86-64 PC with Linux (glibc 2.35 or newer), Steam for Linux with an account that owns the
+game, OpenGL through EGL (Mesa's; other drivers not checked) and Python 3:
+[its requirements](docs/linux/INSTALL.md#requirements).
 
 ## Install
 
@@ -58,59 +66,65 @@ Then start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from `~/Applications`
 
 To build by hand: [Mac](docs/mac/INSTALL.md#build-by-hand), [Learn & Play](docs/windows/INSTALL.md#install-from-a-clone).
 
-## Mac and Windows compared
+The Linux edition has no release yet, so there is no AppImage to download: make one from git
+([From git, in one step](docs/linux/INSTALL.md#from-git-in-one-step)) and open it.
 
-Both editions play. Learn & Play has had far less testing than the Mac edition.
+## Mac, Windows and Linux compared
+
+The Mac and Learn & Play editions are released and play. Learn & Play has had far less testing than the Mac edition.
+The Linux edition is not released yet; it plays the Mac game on the PCs it has been tried on
+([status](docs/linux/PLAN.md#status)).
 
 ✅ works (tested) · ⚠️ present, not tested · ❌ not implemented
 
-| Feature | Mac | Windows (Learn & Play) |
-|---|---|---|
-| Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ |
-| Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens |
-| Multiplayer (local), each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT |
-| DLC and custom songs | ✅ | ✅ ¹ |
-| Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ all 21 hook points | ✅ the same dylib, built with `rc_mod.h`; 20 of the 21 hook points |
-| Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ |
-| [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file |
-| Edits and mid points: a mod changes a function from the inside | ✅ | ✅ |
-| 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ |
-| Colors of notes, the highway and strings, by mods | ✅ | ✅ |
-| Built-in fixes, Re-ARMed title logo, no intro screens or Auto Save warning | ✅ | ✅ |
-| Calibration and the tuner the same at any frame rate | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ the same |
-| Skip Tuner in a Guitarcade game's tuner | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ✅ ⚠️ the same |
-| A menu asked for too early asked again (the white loading screen); Learn a Song's long songs (four alternate arrangements, no crash) | ⚠️ built and tested without the game, not played | ⚠️ the same |
-| Switches set in the installer (Settings and switches…) | ✅ | ✅ |
-| Offline, no Ubisoft sign-in, your Steam profiles copied in once | ✅ | ✅ |
-| Real Tone cable | ✅ | ✅ ² |
-| Microphone, other interfaces, Direct Connect | ✅ | ✅ |
-| ENUMERATE: new songs without a restart | ✅ | ✅ |
-| EXIT GAME in the main menu | ✅ | ✅ |
-| Scroll bars dragged from anywhere on them: Learn a Song, the Tone Designer's lists and the game's other lists, and a bar for the lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ |
-| Lower guitar latency | ✅ | ⚠️ |
-| Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ |
-| Input channel and gain, every channel listed, calibration that can boost | ✅ | ✅ |
-| Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked |
-| A render scale, 50-200%: less GPU work below 100%, a cleaner picture above it (the installer's Render scale, under Advanced) | ✅ | ✅ 50% is fine; ⚠️ above 100% not yet tried |
-| The picture switches in the game's own menu (OPTIONS → ADV DISPLAY SETTINGS) | ✅ | ✅ the eleven that apply to Metal, without RENDERER and MULTITHREADED GL ENGINE; ⚠️ four taking effect at once, not yet tried |
-| Scrolling lists with the trackpad and the mouse wheel | ✅ | ✅ the same rows for the same swipe |
-| A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen |
-| Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off |
-| Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried |
-| A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried |
-| Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz |
-| Metal renderer, shaders prepared at install | ✅ | ✅ |
-| OpenGL renderer and automatic fallback | ✅ | ❌ none planned |
-| Installer app and install script | ✅ | ✅ |
-| The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ |
-| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) |
+| Feature | Mac | Windows (Learn & Play) | Linux (not released) |
+|---|---|---|---|
+| Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ | ✅ songs, Session Mode, lessons with video, Guitarcade; ⚠️ Score Attack, Nonstop Play |
+| Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
+| Multiplayer (local), each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT | ⚠️ the Mac's code; not played on Linux yet |
+| DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |
+| Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ all 21 hook points | ✅ the same dylib, built with `rc_mod.h`; 20 of the 21 hook points | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
+| Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
+| [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ a Linux build of a fork (its `port/linux` branch): all its mods but ToneHost |
+| Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
+| 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ | ⚠️ the Mac's: a chart needs a Mac archive (`_m.psarc`); not checked on Linux |
+| Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
+| Built-in fixes, Re-ARMed title logo, no intro screens or Auto Save warning | ✅ | ✅ | ✅ |
+| Calibration and the tuner the same at any frame rate | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ the same | ⚠️ the same |
+| Skip Tuner in a Guitarcade game's tuner | ✅ the button and its warning; ⚠️ a game played with a guitar after it | ✅ ⚠️ the same | ⚠️ the same code |
+| A menu asked for too early asked again (the white loading screen); Learn a Song's long songs (four alternate arrangements, no crash) | ⚠️ built and tested without the game, not played | ⚠️ the same | ⚠️ the same |
+| Switches set in the installer (Settings and switches…) | ✅ | ✅ | ✅ |
+| Offline, no Ubisoft sign-in, your Steam profiles copied in once | ✅ | ✅ | ✅ the network guard linked into the program |
+| Real Tone cable | ✅ | ✅ ² | ✅ |
+| Microphone, other interfaces, Direct Connect | ✅ | ✅ | ✅ an interface's channels, Direct Connect; ⚠️ a microphone |
+| ENUMERATE: new songs without a restart | ✅ | ✅ | ⚠️ the same code, not checked on Linux |
+| EXIT GAME in the main menu | ✅ | ✅ | ⚠️ the same overlay |
+| Scroll bars dragged from anywhere on them: Learn a Song, the Tone Designer's lists and the game's other lists, and a bar for the lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ | ⚠️ the same code |
+| Lower guitar latency | ✅ | ⚠️ | ✅ measured on PipeWire |
+| Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ | ❌ ToneHost's helper is a Mac program |
+| Input channel and gain, every channel listed, calibration that can boost | ✅ | ✅ | ✅ the same code |
+| Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked | ✅ a window and full screen; ❌ MetalFX and the colour choice, which are Metal's |
+| A render scale, 50-200%: less GPU work below 100%, a cleaner picture above it (the installer's Render scale, under Advanced) | ✅ | ✅ 50% is fine; ⚠️ above 100% not yet tried | ✅ on OpenGL |
+| The picture switches in the game's own menu (OPTIONS → ADV DISPLAY SETTINGS) | ✅ | ✅ the eleven that apply to Metal, without RENDERER and MULTITHREADED GL ENGINE; ⚠️ four taking effect at once, not yet tried | ⚠️ the eleven that apply to OpenGL, without RENDERER and COLOR |
+| Scrolling lists with the trackpad and the mouse wheel | ✅ | ✅ the same rows for the same swipe | ⚠️ the mouse wheel reaches the game; a touchpad not checked |
+| A 16:10 or ultrawide screen or window drawn at its own shape | ✅ a window of any shape; ⚠️ full screen on such a screen | ✅ a window of any shape, full screen on a MacBook's screen; ⚠️ an ultrawide screen | ✅ a window of any shape; ⚠️ full screen on such a screen |
+| Sharper textures (anisotropic filtering, the game's LOD bias) and 4x MSAA | ✅ | ✅ the same renderer; not compared with them off | ⚠️ on OpenGL; not compared with them off |
+| Sharpening, after any upscaling | ✅ | ⚠️ the same renderer, not yet tried | ✅ on OpenGL |
+| A performance overlay (Apple's Metal HUD) and low-latency presentation | ✅ | ⚠️ the same code, not yet tried | ✅ MangoHud's, where it is installed; ⚠️ low-latency presentation |
+| Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ⚠️ one frame a refresh of the display; not measured |
+| Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
+| OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa through EGL; no fallback |
+| Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage |
+| The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
+| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ⚠️ the guitar to the sound in 22.7 ms; frames, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 
-¹ Learn & Play reads the PC song archives (`*_p.psarc`), the Mac game the Mac ones (`*_m.psarc`). Official DLC has
-both, and the installer has Steam fetch what your account owns; custom songs often exist for one platform only.
+¹ Learn & Play reads the PC song archives (`*_p.psarc`), the Mac game the Mac ones (`*_m.psarc`), on the Mac and on
+Linux. Official DLC has both, and the installer has Steam fetch what your account owns; custom songs often exist for
+one platform only.
 ² Tested with a virtual device named like the cable.
 
-Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PLAN.md#status). If you own both games:
-[which to build from](docs/EDITIONS.md).
+Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PLAN.md#status),
+[Linux](docs/linux/PLAN.md#status). If you own both games: [which to build from](docs/EDITIONS.md).
 
 ## Known issues
 
@@ -119,14 +133,19 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 - Each edition supports one Steam build of its game.
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal: use the overlay API or the OpenGL renderer.
+- The Linux edition is not released yet and has been checked on three machines. Its mods are Linux builds (`.so`):
+  rearmed-mods has one in a fork, RS Companion and rearmed-songbridge have none.
 
-More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues). Plans, with no
-promise of when: [Mac](docs/mac/PLAN.md#next-work), [Learn & Play](docs/windows/PLAN.md#next-work).
+More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues),
+[Linux](docs/linux/INSTALL.md#known-issues). Plans, with no promise of when: [Mac](docs/mac/PLAN.md#next-work),
+[Learn & Play](docs/windows/PLAN.md#next-work), [Linux](docs/linux/PLAN.md#next-work).
 
 ## FAQ
 
 **Is this an emulator?**
-No. The game's x86 code is translated to C once, at build time, and compiled into an arm64 app.
+No. The game's x86 code is translated to C once, at build time, and compiled into an arm64 app. The Linux edition
+translates nothing: the Mac game's x86-64 code runs as it is on an x86-64 PC, with a layer of the project's in place
+of macOS.
 
 **Does it need Steam, or change my Steam install?**
 Steam is needed only to install, and isn't used while you play. Your installed game and your Steam saves are
@@ -136,22 +155,25 @@ links that folder there.
 
 **Where are my saves and logs?**
 In `~/Library/Application Support/RS Re-ARMed/`: saves in `steam/<account>/221680/remote/`, logs in `logs/`. Learn &
-Play's are in the same places under `learn-play/`.
+Play's are in the same places under `learn-play/`, and the Linux edition's under `~/.local/share/rs-rearmed/`.
 
 **How do I add songs?**
 Put custom songs in the app's own `dlc` folder, `~/Library/Application Support/RS Re-ARMed/game/dlc`
-(`…/RS Re-ARMed/learn-play/game/dlc` for Learn & Play): Mac archives (`*_m.psarc`) for the Mac game, PC archives
-(`*_p.psarc`) for Learn & Play. The game has them at its next start, or at once with **ENUMERATE** in the main menu.
-For DLC bought since the install, click **Refresh Game Files** in the installer.
+(`…/RS Re-ARMed/learn-play/game/dlc` for Learn & Play, `~/.local/share/rs-rearmed/game/dlc` on Linux): Mac archives
+(`*_m.psarc`) for the Mac game, PC archives (`*_p.psarc`) for Learn & Play. The game has them at its next start, or at
+once with **ENUMERATE** in the main menu. For DLC bought since the install, click **Refresh Game Files** in the
+installer.
 
 **How do I update or uninstall?**
 To update, open the installer: it offers a newer release and replaces itself with it, and Build & Install then updates the game; your saves are kept. To uninstall, delete the app and the folder above, after
 backing up `steam/` if you want your progress: [Mac](docs/mac/INSTALL.md#update-and-uninstall),
-[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall).
+[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall). The Linux installer doesn't look for a newer release: a
+new build from git updates it ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
 
 **How do I get the lowest guitar delay?**
 Set the game's audio engine setting to 1 and restart it (2 if the sound crackles), and listen through headphones or
-a USB interface, not the built-in speakers: [details](docs/mac/INSTALL.md#audio-latency).
+a USB interface, not the built-in speakers: [details](docs/mac/INSTALL.md#audio-latency), and
+[on Linux](docs/linux/INSTALL.md#audio-latency).
 
 **My interface has several inputs, or the guitar is too quiet.**
 Set INPUT to DIRECT CONNECT in Path/Input and open Available Inputs. Play, pick the channel whose bar moves, then run
@@ -163,18 +185,18 @@ same (under Rosetta, or on Windows for Learn & Play).
 
 ## Documentation
 
-| | Mac edition | Learn & Play |
-|---|---|---|
-| Index | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) |
-| Install, build, play | [INSTALL.md](docs/mac/INSTALL.md) | [INSTALL.md](docs/windows/INSTALL.md) |
-| Getting the game image | [CAPTURE.md](docs/mac/CAPTURE.md) | [CAPTURE.md](docs/windows/CAPTURE.md) |
-| How it works | [DESIGN.md](docs/mac/DESIGN.md), [METAL.md](docs/mac/METAL.md) | [DESIGN.md](docs/windows/DESIGN.md) |
-| Performance | [PERFORMANCE.md](docs/mac/PERFORMANCE.md) | [PERFORMANCE.md](docs/windows/PERFORMANCE.md) |
-| Status and plan | [PLAN.md](docs/mac/PLAN.md) | [PLAN.md](docs/windows/PLAN.md) |
-| Testing | [TESTING.md](docs/mac/TESTING.md) | [TESTING.md](docs/windows/TESTING.md) |
+| | Mac edition | Learn & Play | Linux edition |
+|---|---|---|---|
+| Index | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) | [docs/linux](docs/linux/README.md) |
+| Install, build, play | [INSTALL.md](docs/mac/INSTALL.md) | [INSTALL.md](docs/windows/INSTALL.md) | [INSTALL.md](docs/linux/INSTALL.md) |
+| Getting the game image | [CAPTURE.md](docs/mac/CAPTURE.md) | [CAPTURE.md](docs/windows/CAPTURE.md) | [CAPTURE.md](docs/linux/CAPTURE.md) |
+| How it works | [DESIGN.md](docs/mac/DESIGN.md), [METAL.md](docs/mac/METAL.md) | [DESIGN.md](docs/windows/DESIGN.md) | [DESIGN.md](docs/linux/DESIGN.md), [ARM64.md](docs/linux/ARM64.md) |
+| Performance | [PERFORMANCE.md](docs/mac/PERFORMANCE.md) | [PERFORMANCE.md](docs/windows/PERFORMANCE.md) | [PERFORMANCE.md](docs/linux/PERFORMANCE.md) |
+| Status and plan | [PLAN.md](docs/mac/PLAN.md) | [PLAN.md](docs/windows/PLAN.md) | [PLAN.md](docs/linux/PLAN.md) |
+| Testing | [TESTING.md](docs/mac/TESTING.md) | [TESTING.md](docs/windows/TESTING.md) | [TESTING.md](docs/linux/TESTING.md) |
 
-The recompiler both use: [docs/recompiler](docs/recompiler/README.md). How the two games differ:
-[EDITIONS.md](docs/EDITIONS.md). How such a port is made, step by step: [FROM-SCRATCH.md](docs/FROM-SCRATCH.md).
+The recompiler the Mac and Learn & Play editions use: [docs/recompiler](docs/recompiler/README.md). How the two games
+differ: [EDITIONS.md](docs/EDITIONS.md). How such a port is made, step by step: [FROM-SCRATCH.md](docs/FROM-SCRATCH.md).
 Making a release: [docs/release](docs/release/README.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits

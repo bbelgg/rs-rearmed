@@ -1,6 +1,6 @@
 ---
 name: release
-description: Make an RS Re-ARMed release (both editions): scope the checks by what changed, run them, bump the version, write the notes and the release commit, package the installer, and publish after the maintainer's go-ahead. Use when asked to release, cut, ship or prepare a version.
+description: Make an RS Re-ARMed release (every edition): scope the checks by what changed, run them, bump the version, write the notes and the release commit, package the installer and the Linux files, and publish after the maintainer's go-ahead. Use when asked to release, cut, ship or prepare a version.
 ---
 
 # Release RS Re-ARMed
@@ -26,10 +26,10 @@ Start `tools/release/check.py` in the background, then:
 
 - `docs/release/next.md`: compare with `git log v<last>..HEAD`. Every change a player or mod author notices has
   an entry; add the missing ones in the notes' voice (what is now true, then what it was like).
-- The Known issues of `README.md` and both `INSTALL.md` files: remove what this release fixes, add what it opens.
+- The Known issues of `README.md` and each edition's `INSTALL.md`: remove what this release fixes, add what it opens.
   The notes have no Known issues section; what this release left untested goes in the commit's "Checked" paragraph.
-- `README.md`'s "Mac and Windows compared" and the Status sections of both `PLAN.md` files, if what an edition
-  supports changed. Unreleased entries carry `(not released)`; `bump.py` turns them into `(new in X.Y.Z)`.
+- `README.md`'s "Mac, Windows and Linux compared" and the Status sections of the editions' `PLAN.md` files, if what
+  an edition supports changed. Unreleased entries carry `(not released)`; `bump.py` turns them into `(new in X.Y.Z)`.
 
 ## 3. Checks
 

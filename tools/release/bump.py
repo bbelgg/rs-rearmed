@@ -20,8 +20,8 @@ In OUT ($RS_RELEASE_OUT, else build/release under $RS_BUILD_DIR or the repositor
   commit-1.13.0.txt   the release commit's message to finish: the subject's words and the "Since" paragraph are
                       yours, the "Checked for the release" paragraph comes from check.py's checks.json
 
-Before it: bring README.md's comparison, the Known issues of README.md and both INSTALL.md files, and both PLAN.md
-files up to date if the release changes what an edition supports or what a player meets.
+Before it: bring README.md's comparison, the Known issues of README.md and of each edition's INSTALL.md, and the
+editions' PLAN.md files up to date if the release changes what an edition supports or what a player meets.
 """
 import argparse
 import json

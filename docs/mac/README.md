@@ -13,6 +13,7 @@ otherwise run under Rosetta, recompiled into a native arm64 app. Released; `VERS
 | [PLAN.md](PLAN.md) | developers | status, open issues, next work, risks, decisions |
 | [TESTING.md](TESTING.md) | developers | the tests in the repository, installer tests, game runs, diagnostics, offline checks, release checks |
 
-The shared recompiler: [docs/recompiler](../recompiler/README.md). The Windows port, for side-by-side
-reading (the same headings where the topics match): [docs/windows](../windows/README.md).
+The shared recompiler: [docs/recompiler](../recompiler/README.md). The Windows port and the Linux port (not released),
+for side-by-side reading (the same headings where the topics match): [docs/windows](../windows/README.md),
+[docs/linux](../linux/README.md).
 How the two games differ: [EDITIONS.md](../EDITIONS.md).

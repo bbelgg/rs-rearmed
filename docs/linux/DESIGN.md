@@ -108,12 +108,12 @@ The classes of `darwin-imports.tsv`:
 
 | Class | Imports | What answers |
 |---|---|---|
-| `same` | 257 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
+| `same` | 252 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
 | `shim` | 146 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg) |
 | `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run |
 | `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) |
-| `adapt` | 32 | a function of the layer's with Darwin's prototype over the host's |
+| `adapt` | 37 | a function of the layer's with Darwin's prototype over the host's |
 | `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph |
 | `refuse` | 15 | the network, answered as with no network at all |
 | `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's |
@@ -197,6 +197,11 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   `struct dirent`, `fcntl`, `poll`, `select`, `sem_open`; `__bzero`, `memset_pattern16`, `__exp10`.
 - **Names in any letter case.** The game lower-cases the paths it builds, which macOS's file system forgives. The
   layer's `dw_path` finds a path that is not there as written by looking for each missing part under another case.
+  Every import that takes a path goes through it: `open`, `fopen`, `stat` and `opendir`, and the calls that change
+  a folder, `mkdir`, `rename`, `unlink`, `remove` (and `chdir`). A part that is there in no case stays as written, so
+  a new folder or a file's new name keeps its own case in the folder found for it; a new name that is there in
+  another case is that one, as on the Mac (`mkdir` says it exists, `rename` replaces it), never a second name beside
+  it. Two names in one folder that differ only in case are found by whichever the folder lists first.
 - **Threads** (`dw_pthread.c`): Darwin's static initializers made on first use, Darwin's error numbers, scheduling
   accepted and not applied, a stack of 1 MB at the least, and joining or detaching a handle of 0 answered `ESRCH`, as
   on macOS.

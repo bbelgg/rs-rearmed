@@ -150,6 +150,51 @@ FILE *dw_fopen(const char *path, const char *mode) {
 }
 DW_FUNCTION("_fopen", dw_fopen);
 
+// --- making, moving and removing ---
+// The calls that change a folder find their names as open does: each part that is there is found whatever its case,
+// and a new name (the folder mkdir makes, the name rename gives) keeps its own case in the folder found for it. A
+// new name that is there in another case is that one, as on the Mac: mkdir says it exists, and rename replaces it
+// rather than putting a second file beside it. None of these goes through a mod's files (rc_file has none of them),
+// on the Mac either.
+static int file_done(int r, const char *what, const char *path) {
+  if (r && file_log()) {
+    int e = errno;
+    fprintf(stderr, "[file] %s %s: %s\n", what, path, strerror(e));
+    errno = e;
+  }
+  return r;
+}
+
+int dw_mkdir(const char *path, unsigned mode) {
+  char buf[PATH_MAX];
+  return file_done(mkdir(dw_path(path, buf, sizeof buf), (mode_t)(uint16_t)mode), "mkdir", path);  // Darwin's mode_t: 16 bits
+}
+DW_FUNCTION("_mkdir", dw_mkdir);
+
+int dw_rename(const char *from, const char *to) {
+  char a[PATH_MAX], b[PATH_MAX];
+  return file_done(rename(dw_path(from, a, sizeof a), dw_path(to, b, sizeof b)), "rename", from);
+}
+DW_FUNCTION("_rename", dw_rename);
+
+int dw_unlink(const char *path) {
+  char buf[PATH_MAX];
+  return file_done(unlink(dw_path(path, buf, sizeof buf)), "unlink", path);
+}
+DW_FUNCTION("_unlink", dw_unlink);
+
+int dw_remove(const char *path) {  // a file or an empty folder
+  char buf[PATH_MAX];
+  return file_done(remove(dw_path(path, buf, sizeof buf)), "remove", path);
+}
+DW_FUNCTION("_remove", dw_remove);
+
+int dw_chdir(const char *path) {
+  char buf[PATH_MAX];
+  return file_done(chdir(dw_path(path, buf, sizeof buf)), "chdir", path);
+}
+DW_FUNCTION("_chdir", dw_chdir);
+
 // --- stat ---
 // Darwin's struct stat with 64-bit inodes (the $INODE64 names), 144 bytes. The mode's bits are the same.
 struct dw_timespec {

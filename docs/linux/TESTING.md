@@ -414,7 +414,7 @@ environment alone. All off unless set.
 | `RS_MODS_LOG=1` | what the built-in fixes apply and the DLC mounting's end, in lines that start `[rs-mods] `, as on the Mac |
 | `RS_AUDIO_LOG=1` | the audio layer's answers to the game (the devices' properties it asks for, the graph, each input's level, start and stop: `[audio] `), the guitar input's policy (`[rs-audio] `), why each sound system before the one used was passed over, the real-time thread's request |
 | `RS_STEAM_LOG=1` | the offline Steam library's calls (`[steam-shim]`) |
-| `RS_FILE_LOG=1` | each open a mod's file provider served and each folder listing it added names to (`[rc] file:`); here also each path found under another letter case and each `fopen` that failed (`[file]`) |
+| `RS_FILE_LOG=1` | each open a mod's file provider served and each folder listing it added names to (`[rc] file:`); here also each path found under another letter case and each `fopen`, `mkdir`, `rename`, `unlink`, `remove` or `chdir` that failed (`[file]`) |
 | `RS_NETGUARD_BT=1` | the backtrace of each call the network guard refuses, in `netguard.log` |
 | `RS_DARWIN_LOG=0` | none of the `[darwin]` lines, which say what the Darwin layer refused or did not know (on unless `0`) |
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes and what is attached to them (`linux/gl/picture_gl.c`) |

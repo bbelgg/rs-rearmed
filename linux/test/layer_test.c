@@ -2,6 +2,8 @@
 // `make -C linux check` builds and runs it; it needs no game.
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <math.h>
 #include <pthread.h>
 #include <stddef.h>
@@ -319,11 +321,60 @@ static void test_files(void) {
 
   struct darwin_timeval { int64_t sec; int32_t usec; } quick = {0, 1000};
   CHECK(FN(int (*)(int, void *, void *, void *, const void *), "_select$1050")(0, NULL, NULL, NULL, &quick) == 0);
-  snprintf(path, sizeof path, "%s/Mixed Case/Song.PSARC", dir);
-  unlink(path);
+
+  // the calls that change a folder, with the names in another case than on disk
+  int (*mkdir_)(const char *, unsigned) = FN(int (*)(const char *, unsigned), "_mkdir");
+  int (*rename_)(const char *, const char *) = FN(int (*)(const char *, const char *), "_rename");
+  int (*unlink_)(const char *) = FN(int (*)(const char *), "_unlink");
+  int (*remove_)(const char *) = FN(int (*)(const char *), "_remove");
+  int (*chdir_)(const char *) = FN(int (*)(const char *), "_chdir");
+  CHECK(mkdir_ && rename_ && unlink_ && remove_ && chdir_);
+  char other[256];
+  struct stat hs;
+  snprintf(path, sizeof path, "%s/MIXED CASE", dir);
+  CHECK(mkdir_(path, 0700) == -1 && errno == EEXIST);  // the folder there in another case
+  snprintf(path, sizeof path, "%s/mixed case/Saves", dir);
+  CHECK(mkdir_(path, 0700) == 0);  // a new folder in the one found, its name as written
+  snprintf(path, sizeof path, "%s/Mixed Case/Saves", dir);
+  CHECK(stat(path, &hs) == 0 && S_ISDIR(hs.st_mode) && (hs.st_mode & 0777) == 0700);
+  snprintf(path, sizeof path, "%s/mixed case", dir);
+  CHECK(stat(path, &hs) == -1);  // and no second folder beside the first
+  snprintf(path, sizeof path, "%s/mixed case/SAVES", dir);
+  CHECK(mkdir_(path, 0700) == -1 && errno == EEXIST);
+  snprintf(path, sizeof path, "%s/mixed case/song.psarc", dir);
+  snprintf(other, sizeof other, "%s/MIXED CASE/saves/Profile.tmp", dir);
+  CHECK(rename_(path, other) == 0);  // the old name found, the new one in the folder found for it
+  snprintf(path, sizeof path, "%s/Mixed Case/Saves/Profile.tmp", dir);
+  CHECK(stat(path, &hs) == 0 && hs.st_size == 5);
+  snprintf(path, sizeof path, "%s/Mixed Case/Saves/profile", dir);
+  fd = open(path, O_CREAT | O_WRONLY, 0600);
+  CHECK(fd >= 0);
+  if (fd >= 0) close(fd);
+  snprintf(path, sizeof path, "%s/mixed case/saves/profile.TMP", dir);
+  snprintf(other, sizeof other, "%s/mixed case/saves/PROFILE", dir);
+  CHECK(rename_(path, other) == 0);  // a new name there in another case: that one replaced, as on the Mac
+  snprintf(path, sizeof path, "%s/Mixed Case/Saves/profile", dir);
+  CHECK(stat(path, &hs) == 0 && hs.st_size == 5);
+  snprintf(path, sizeof path, "%s/Mixed Case/Saves/PROFILE", dir);
+  CHECK(stat(path, &hs) == -1);
+  snprintf(path, sizeof path, "%s/mixed case/saves/nothing", dir);
+  CHECK(rename_(path, other) == -1 && errno == ENOENT);
+  char was[PATH_MAX];
+  CHECK(getcwd(was, sizeof was) != NULL);
+  CHECK(chdir_(dir) == 0 && chdir_("MIXED CASE/SAVES") == 0 && stat("profile", &hs) == 0);  // a relative path too
+  CHECK(chdir(was) == 0);
+  snprintf(path, sizeof path, "%s/MIXED CASE/SAVES/Profile", dir);
+  CHECK(unlink_(path) == 0 && unlink_(path) == -1 && errno == ENOENT);
+  snprintf(path, sizeof path, "%s/Mixed Case/Saves/x", dir);
+  fd = open(path, O_CREAT | O_WRONLY, 0600);
+  if (fd >= 0) close(fd);
+  snprintf(path, sizeof path, "%s/mixed case/saves/X", dir);
+  CHECK(remove_(path) == 0);                                  // a file
+  snprintf(path, sizeof path, "%s/mixed case/saves", dir);
+  CHECK(remove_(path) == 0 && remove_(path) == -1 && errno == ENOENT);  // an empty folder
   snprintf(path, sizeof path, "%s/Mixed Case", dir);
-  rmdir(path);
-  rmdir(dir);
+  CHECK(rmdir(path) == 0);  // all of it gone: nothing was made beside it in another case
+  CHECK(rmdir(dir) == 0);
 }
 
 // CoreFoundation: the image's constant strings are {class, flags, characters, length} compiled into it.

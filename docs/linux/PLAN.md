@@ -1463,3 +1463,11 @@ To decide:
   same pictures with the library and without, and no Bink call. Without the library the game's calls of it answer 0
   and it goes on without its videos. `make check`, the loader's tests (with a made-up library: a rebase, an export,
   its own import, a fault placed in it), the census's and the setup's passed there.
+- **2026-12-10, the calls that change a folder find names in any case** (not released). `mkdir`, `rename`, `unlink`,
+  `remove` and `chdir` were `same` rows, the C library's own, while `open`, `fopen`, `stat` and `opendir` went through
+  the layer's case lookup: a path the game wrote in another case than the one on disk would have made a second folder
+  beside the first, or failed to rename or delete (the pre-merge review; not seen in a game). They are the layer's now
+  (`darwin/dw_file.c`, `adapt` rows), through `dw_path`: each part that is there found whatever its case, a new name
+  kept as written in the folder found for it, and a new name there in another case taken as that one, as the Mac's
+  file system does (`mkdir` says it exists, `rename` replaces it). The game imports no `rmdir`. The layer's test makes,
+  renames, removes and changes into folders by names in other cases.

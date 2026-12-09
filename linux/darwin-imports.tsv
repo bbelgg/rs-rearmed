@@ -341,7 +341,7 @@ libSystem	_bzero	call	same
 libSystem	_calloc	call	same	
 libSystem	_ceil	call	same	
 libSystem	_ceilf	call	same	
-libSystem	_chdir	call	same	
+libSystem	_chdir	call	adapt	the path found whatever its letter case
 libSystem	_clock	call	same	
 libSystem	_close	call	runtime	rc_file_close
 libSystem	_closedir	call	runtime	rc_file_closedir
@@ -420,7 +420,7 @@ libSystem	_memcpy	call	same
 libSystem	_memmove	call	same	
 libSystem	_memset	call	same	
 libSystem	_memset_pattern16	call	emulate	
-libSystem	_mkdir	call	same	
+libSystem	_mkdir	call	adapt	the path found whatever its letter case (a new folder keeps its own); mode_t is 16 bits
 libSystem	_mktime	call	same	
 libSystem	_modf	call	same	
 libSystem	_open	call	runtime	rc_file_open, which then takes Darwin's O_ flags
@@ -478,8 +478,8 @@ libSystem	_readdir$INODE64	call	runtime	rc_file_readdir, which then fills Darwin
 libSystem	_realloc	call	same	
 libSystem	_recv	call	refuse	
 libSystem	_recvfrom	call	refuse	
-libSystem	_remove	call	same	
-libSystem	_rename	call	same	
+libSystem	_remove	call	adapt	the path found whatever its letter case
+libSystem	_rename	call	adapt	both paths found whatever their letter case (a new name keeps its own)
 libSystem	_rewind	call	same	
 libSystem	_sched_get_priority_max	call	adapt	the policy numbers
 libSystem	_sched_get_priority_min	call	adapt	the policy numbers
@@ -544,7 +544,7 @@ libSystem	_tcsetattr	call	emulate	ENOTTY: there is no terminal
 libSystem	_time	call	same	
 libSystem	_timegm	call	same	
 libSystem	_tmpnam	call	same	
-libSystem	_unlink	call	same	
+libSystem	_unlink	call	adapt	the path found whatever its letter case
 libSystem	_usleep	call	same	
 libSystem	_vfprintf	call	same	translated: through the v function, rc_va laying the arguments out as the host's va_list; run directly on x86-64: the host's own
 libSystem	_vsnprintf	call	same	translated: through the v function, rc_va laying the arguments out as the host's va_list; run directly on x86-64: the host's own

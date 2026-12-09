@@ -203,8 +203,13 @@ class Loader(unittest.TestCase):
         cls.tmp.cleanup()
 
     def run_loader(self, image, *args):
+        # a home of its own, as make check's run has: not the player's, whose mods would load and whose network guard's
+        # log it would add to
+        home = os.path.join(self.tmp.name, "home0")
+        os.makedirs(home, exist_ok=True)
         r = subprocess.run([os.path.join(self.out, "rs-rearmed"), "--image", image] + list(args),
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           env=dict(os.environ, RS_NATIVE_HOME=home, RS_STEAM_DATA_DIR=os.path.join(home, "steam")))
         return r.returncode, r.stdout.decode(), r.stderr.decode()
 
     def run_made_up(self, data, *args):

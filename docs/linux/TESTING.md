@@ -32,7 +32,7 @@ tables hold addresses and counts, none of the game's bytes.
 | Darwin layer | `make -C linux check` (`linux/test/layer_test.c`) | each of the layer's functions called as the game calls it, with Darwin's layouts and numbers: `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc, the files, the network refused, CoreFoundation's strings, the display's modes, the 4x4 inverse, the audio devices and graph (silent, with a made-up backend, the cable's level control, a made-up interface's channels and one pulled out while its input runs), vDSP's FFT (PFFFT's at 8,192 points and the radix-2 one at 8, against a DFT in doubles, forward and inverse, the output over the input) |
 | Calls into the game | `make -C linux check` (`linux/test/call_test.c`) | the calls native code makes into the game's code (`linux/src/direct.c`): integer arguments in the six registers and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, a virtual call; on functions of the test's own |
 | Patches | `make -C linux check` (`linux/test/patch_test.c`) | what `linux/src/patch.c` writes into code, on code of the test's own: an edit group's four forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, a mid point by a jump, by a breakpoint and at an instruction an edit moved |
-| Network guard | `make -C linux check` (`linux/test/netguard_host.c`, `tools/ws8/netguard/netguard_test.c`) | the guard linked into a program as it is into `rs-rearmed`, and the Mac's self-test built as a library and loaded as a mod is: every refusal in the log, 14 of them (the Mac's 12 less `getipnodebyname`, which glibc has not got, and Linux's `sendmmsg`, `gethostbyname_r` and `xdg-open`), and the log's start line in block mode ([Offline checks](#offline-checks)) |
+| Network guard | `make -C linux check` (`linux/test/netguard_host.c`, `tools/ws8/netguard/netguard_test.c`) | the guard linked into a program as it is into `rs-rearmed`, and the Mac's self-test built as a library and loaded as a mod is: every refusal in the log, 14 of them (the Mac's 12 less `getipnodebyname`, which glibc has not got, and Linux's `sendmmsg`, `gethostbyname_r` and `xdg-open`), and the log's start line in block mode; then, in a child process, the system-call filter: an IP, IPv6, packet and vsock socket refused with `EACCES` (through the C library, logged, and by a raw system call), `io_uring_setup` answering `ENOSYS`, unix and netlink sockets, a socket pair and `localhost`'s lookup still working, and a program started from it refused too ([Offline checks](#offline-checks)) |
 | Steam library | `make -C linux check-steam` (also in `check`) | `shims/steam`'s own three tests built for Linux, as its `Makefile` runs them on the Mac: the interfaces' vtable slots, the DLC folder's listing, and the library's behaviour in stub mode with a home and a data folder of their own |
 | The game's initializers | `make -C linux check`, with the image | `rs-rearmed --init-only` in a home of its own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`): the image mapped and bound, the game's functions replaced, every initializer run. Without the image its line says they were not run |
 | zlib and AES | `make -C linux check`, with the image; `RS_GAME_DIR=` the game's folder adds its archives and songs | `linux/test/crypto_test.c`: the image loaded as the program loads it, nothing replaced, and what the program puts in the place of the game's zlib (zlib-ng) and AES (AES-NI) run against the game's own on the same inputs. The shared crypto cases (`shims/game/test/crypto_cases.h`) that reach the AES, each run on the game's functions and on the Linux build's mix and the transcripts compared: rijndael, ctr, cfb and preview, and with the game's folder every archive's table and the songs' files; every compressed block of the game's own archives and of one DLC archive in fifty, and made-up streams, inflated by both (an error the same error), with `crc32`; and the time each side took. On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files |
@@ -446,14 +446,21 @@ The game must never call home.
   refused.
 - **The network guard**, for what is loaded into the program (a mod): the Mac's rules (`netguard_rules.h`) linked into
   `rs-rearmed` (`tools/ws8/netguard/netguard_linux.c`), on every start. `make -C linux check` runs its test: a mod-like
-  library tries what the Mac's test tries, and the log must have 14 refusals and the start line in block mode. The guard
-  does not cover a raw system call or the resolver's own library, as the Mac's does not.
-- **In a game run**, the program's output says `network guard: on; refusals logged in PATH`, and each start adds a line
-  `I netguard pid=N mode=block`, after its count of milliseconds, to `logs/netguard.log` (the file is added to, not
-  started anew). After a run from the title to a song, that run's part of the file should be its start line alone; a
-  `B` line is a refusal.
+  library tries what the Mac's test tries, and the log must have 14 refusals and the start line in block mode. Those
+  forms do not cover a raw system call or the resolver's own library, as the Mac's do not; the filter does.
+- **The system-call filter** (`rs_netguard_filter`, a seccomp filter `main.c` sets before the image loads): no socket
+  but unix and netlink, and no io_uring, in the game's process and every program it starts, whatever makes the call.
+  `make -C linux check`'s netguard test checks it in a child process (each family refused, also by a raw system call
+  and in a program started from it; the local ones made). A refusal through the C library is a `B socket inet` line
+  in `logs/netguard.log`; the kernel's own are not logged.
+- **In a game run**, the program's output says `network guard: on; refusals logged in PATH` and `network guard: the
+  system-call filter is on: …`, and each start adds two lines, after their counts of milliseconds, to
+  `logs/netguard.log` (the file is added to, not started anew): `I netguard pid=N mode=block` and `I netguard filter
+  pid=N mode=block: no socket but unix and netlink, …`. After a run from the title to a song, that run's part of the
+  file should be those two lines alone; a `B` line is a refusal.
 - **Never `RS_NETGUARD=log`** unless the maintainer asks: it lets everything through, the program says `log only
-  (RS_NETGUARD=log), nothing refused` and the start line says `mode=log-only`. `settings.env` and `options.env` take
+  (RS_NETGUARD=log), nothing refused` and the start lines say `mode=log-only` (the filter then has the kernel log what
+  it would refuse, in the audit log). `settings.env` and `options.env` take
   no `RS_NETGUARD` line; only the environment can set it.
 - **The Steam library** runs in stub mode, as the Mac's launcher has it: the program sets `RS_STEAM_MODE=stub` before
   any library loads, where the environment has no mode. `crd` is never in `steam/`: the saves are seeded without it,

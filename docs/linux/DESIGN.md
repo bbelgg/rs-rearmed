@@ -39,7 +39,7 @@ The game's code is the original's from then on; native code runs where the game 
 | Renderer | `libRSOpenGL` on Metal by default, or Apple's OpenGL | `libRSOpenGL` on the system's OpenGL through EGL |
 | Shell | `shims/platform` (Cocoa) | the Mac shell's C half and `linux/src/shell.c` (SDL 3) |
 | Audio | CoreAudio | the Darwin layer's CoreAudio device model, on PipeWire, JACK, PulseAudio or ALSA |
-| Network guard | `libnetguard.dylib`, inserted at launch | linked into the program |
+| Network guard | `libnetguard.dylib`, inserted at launch | linked into the program, with a system-call filter (seccomp) for raw calls and the programs it starts |
 | Package | an app built on the player's Mac | an AppImage, built once, with no game code in it |
 | Home | `~/Library/Application Support/RS Re-ARMed/` | `~/.local/share/rs-rearmed/` |
 
@@ -464,8 +464,8 @@ that `appinfo.vdf` (on a newer Steam, the files of `appcache/appinfo/`) gives th
 
 ## Online services
 
-The game never reaches the network. Four layers see to it: the offline Steam layer ([Steam](#steam)), the online stub,
-the Darwin layer's refused network imports, and the network guard.
+The game never reaches the network. Five layers see to it: the offline Steam layer ([Steam](#steam)), the online stub,
+the Darwin layer's refused network imports, the network guard, and its system-call filter.
 
 **The online stub.** The Mac app's `online` override module, compiled as it is (`tools/ws7/recomp/overrides/src/online_glue.c`,
 its generated `online.c`, `shims/game/src/online_stub.cpp`), as jumps at the entries of its nine functions: no login is
@@ -489,9 +489,33 @@ the C library's own after the check. It replaces the Mac's `libnetguard.dylib`, 
 the Mac app's restart to insert it (`netguard_start` in `rc_main.c`): the guard is in the process from the start, on
 every start. `main.c` starts its log at `<home>/logs/netguard.log` (`RS_NETGUARD_LOG` names another) and says so in the
 game's log; each refusal is a line with the call and its caller. `RS_NETGUARD=log` logs without refusing, and
-`RS_NETGUARD_BT=1` adds each refused call's backtrace. As on the Mac, it doesn't cover a raw system call or the
-resolver's own library. Its test (`linux/test/netguard_host.c`) loads the Mac's own self-test as a mod is loaded and
-finds 14 refusals in the log.
+`RS_NETGUARD_BT=1` adds each refused call's backtrace. As on the Mac, these forms don't cover a raw system call, the
+resolver's own library, or a program the game or a mod starts; the filter below does. Its test
+(`linux/test/netguard_host.c`) loads the Mac's own self-test as a mod is loaded and finds 14 refusals in the log.
+
+**The system-call filter** (`rs_netguard_filter`, in `netguard_linux.c`), which the Mac has no counterpart of: a seccomp
+filter that `main.c` sets before the image is loaded and any library or mod of the game's with it, on every thread
+there is (`SECCOMP_FILTER_FLAG_TSYNC`), and which every thread and every program started from then on keeps. It lets
+`socket()` make only the families that stay on this machine (`netguard_rules.h`: `AF_UNIX`, which PipeWire,
+PulseAudio, JACK, D-Bus, X11, Wayland, Discord and Steam's overlay use, and netlink, the C library's interface list's
+and udev's); any other, IP (loopback included), packet, vsock and the rest, is refused when the socket is made, with
+`EACCES`. `io_uring_setup` answers `ENOSYS`, as on a kernel without it, since a ring can make a socket of its own; a
+call of another ABI (i386's `int 0x80`, x32's numbers) is refused whole. Nothing is ever killed. So a socket made by a
+raw system call, by the C library's own code (its name lookup), or by a program a mod starts (`curl`, a script, a
+helper: a child has the C library's own functions and no guard) gets no further than this machine. `socket()` through
+the C library is refused first by the guard's form of it, so that a mod's or a library's call is a `B socket` line in
+the log; the kernel's refusals are not logged. The filter needs `no_new_privs`, which every program started from the
+game keeps: a setuid program, or one with file capabilities, runs with the user's own rights (nothing the game, its
+backends or rearmed-mods start needs them: `rs_install.py`'s helpers, which restore PipeWire's minimum and Wi-Fi power
+saving with `busctl --user`, are started before the game's program and are not under it; Song Stems' helper sets the
+same and a stricter filter of its own). With `RS_NETGUARD=log` the filter lets the same calls through and has the
+kernel log them (`SECCOMP_RET_LOG`, the audit log). It doesn't cover a socket another program makes and hands over,
+nor another program asked over a local socket (D-Bus) to connect for the game: it keeps the game's process and what it
+starts off the network, it is no sandbox. What it refuses that the guard's rules allow: a loopback IP connection, so a
+sound server or a display reached over TCP (`PULSE_SERVER=tcp:…`, `DISPLAY=localhost:10.0` from `ssh -X`) doesn't
+work in the game; their local sockets do. Its test, in the same program: each family refused through the C library and
+by a raw call, io_uring, unix and netlink sockets and a socket pair made, `localhost` looked up, and a program started
+from the filtered one refused too.
 
 **What the start passes.** The start gives the game every key of `game/.rearmed/steam.env` that the environment
 doesn't set already; it doesn't hold the file to the Mac launcher's four keys. The game's `Rocksmith.ini` is the one it
@@ -585,6 +609,7 @@ program exports the runtime (`-rdynamic`), and `rc_mod.h` is what a mod includes
 | `rc_slide` | the offset of the mapped image from the original's addresses (`rc.h`) | 0 for the whole run: the image is at its own addresses (`direct.c`) |
 | `game-dir` | written by the install | not there |
 | The network guard | `libnetguard.dylib` in the home | linked into the program; no library |
+| A socket | the guard's refusals (`connect`, `sendto`, the name lookups) | the same, and no socket but unix and netlink at all, by a raw call or in a program a mod starts too (the system-call filter) |
 | `rs_picture_grade` | not there | the Linux program's export (`linux/src/rsl.h`) |
 
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods

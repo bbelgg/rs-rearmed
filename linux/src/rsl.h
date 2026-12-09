@@ -114,6 +114,9 @@ int rsl_load_mods(const char *home, const char *game);
 // The network guard (tools/ws8/netguard/netguard_linux.c), in the program from its start: its log file (RS_NETGUARD_LOG
 // wins) and the line that says it is on. A mod loads only with it there, as on every edition.
 void rs_netguard_start(const char *default_log);
+// And its system-call filter, from main's start for the process and every program it starts: no socket but a local
+// one (unix, netlink), no io_uring. 0, or -1 when it could not be set (said in the guard's log).
+int rs_netguard_filter(void);
 uint64_t rsl_image_end(void);  // the end of the loaded image (loader.c)
 void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for where the image is (direct.c)
 

@@ -46,7 +46,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   source ([DESIGN.md](DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
 - **Fixes and mods** (not released): the built-in fixes whole (hook points, mid points, edit groups); the overlay
   API, and the render API on OpenGL with the Mac edition's hashes; mods load as `.so` files, behind the network
-  guard linked into the program (`tools/ws8/netguard/netguard_linux.c`). `rearmed-mods` builds for Linux from its
+  guard linked into the program (`tools/ws8/netguard/netguard_linux.c`) and its system-call filter, which holds for
+  a raw system call and for the programs a mod starts too. `rearmed-mods` builds for Linux from its
   own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but Tone Host, whose
   helper is a Mac program; its note and highway colours run with the render API, and Song Stems' helper separates
   songs on the CPU, or on an NVIDIA GPU that its `gpu.sh` has set up, from the settings app's Set Up GPU or a terminal
@@ -262,7 +263,11 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 - **The network guard.** Mods load only behind it, as Learn & Play's rule has it: the Mac's rules
   (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
   (`netguard_linux.c`), whose `connect`, `sendto`, `sendmsg`, `sendmmsg`, name lookups, `system` and `popen` take
-  the place of the C library's for every library loaded after it. Refusals go to `logs/netguard.log`.
+  the place of the C library's for every library loaded after it. Refusals go to `logs/netguard.log`. Beyond the
+  Mac's: a seccomp filter (`rs_netguard_filter`), set before any mod loads, lets the game's process and every program
+  it starts make no socket but a unix or netlink one, and no io_uring, so a mod's raw system call and its `curl` or
+  helper are kept off the network too; loopback IP is refused with the rest. It sets `no_new_privs`: a setuid program
+  started from the game runs without its privileges. A mod that needs a local server has a unix socket.
 - **Shared code** (not released). Changed on this branch outside `linux/`: this edition's docs (`docs/linux`);
   `README.md` and `AGENTS.md`, which name Linux as the third edition, with the other editions' doc indexes linking
   it; the tests' registration (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in
@@ -1511,3 +1516,16 @@ To decide:
   takes a late one as before (the hooks test, `tools/ws7/recomp/test/hooks`, checks both). `rc_mid.h` now says, for
   every edition, that a mod adds a mid point's hook in its constructor, a comment only. Every `rc_mid_add_name` of
   rearmed-mods (the Mac's and the Linux fork's) and of the built-in fixes is in a constructor: nothing refused.
+- **2026-12-10, the network guard's system-call filter** (not released). The guard's forms of the C library's calls,
+  as the Mac's, can't see a raw system call, the resolver's own code, or a program the game or a mod starts. `main.c`
+  now sets a seccomp filter (`rs_netguard_filter`, `netguard_linux.c`; the families in `netguard_rules.h`) before the
+  image and any mod load, on every thread, and every program started from the game keeps it: no socket but unix and
+  netlink (loopback IP refused too), `io_uring_setup` answering `ENOSYS`, another ABI's call refused; nothing is
+  killed. It sets `no_new_privs`. The netguard test checks it in a child process. On the Bazzite PC, a copy of the
+  player's home with rearmed-mods 0.21.0 (Seven-String Guitar, Plain Packages, Non-Stop Play's timer, Song Stems and
+  Discord on), MangoHud, the sound to a null sink: from the main menu into a song, played to frame 4,800. The game's
+  process had the filter (`Seccomp: 2`, `NoNewPrivs: 1` in its `status`) and 8 sockets, none of IP; the Song Stems
+  helper the mod started had the game's filter and its own (`Seccomp_filters: 2`) and connected; PipeWire took the
+  sound and gave the input; `netguard.log` had the two start lines and no refusal. `rs_install.py`'s helpers are
+  started before the filter and haven't got it. Not run: `RS_NETGUARD=log`, Steam's overlay in a game (its library
+  makes unix sockets only), a sound server or display over TCP.

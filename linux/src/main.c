@@ -89,10 +89,18 @@ int main(int argc, char **argv, char **envp) {
   mkdir(home, 0755), mkdir(dir, 0755);
   snprintf(dir, sizeof dir, "%s/logs/netguard.log", home);
   rs_netguard_start(dir);
+  // And the kernel's part of it, before any library or mod of the game's is loaded: a socket that could leave this
+  // machine is refused in this process, also when made without the C library, and in every program it starts.
+  int filter = rs_netguard_filter();
   {
     const char *m = getenv("RS_NETGUARD"), *log = getenv("RS_NETGUARD_LOG");
-    printf("network guard: %s; refusals logged in %s\n",
-           m && !strcmp(m, "log") ? "log only (RS_NETGUARD=log), nothing refused" : "on", log && *log ? log : dir);
+    int log_only = m && !strcmp(m, "log");
+    printf("network guard: %s; refusals logged in %s\n", log_only ? "log only (RS_NETGUARD=log), nothing refused" : "on",
+           log && *log ? log : dir);
+    printf("network guard: the system-call filter %s\n",
+           filter ? "could not be set (its log says why): a raw system call and the programs started from here are not covered"
+           : log_only ? "logs every socket that is not local to the kernel's log, and refuses nothing"
+                      : "is on: no socket but a local one (unix, netlink), here and in every program started from here");
   }
   // The renderer's library on OpenGL (its Metal backend is the Mac's), and the Cg library's cache of program
   // pairs out of the Mac's ~/Library.

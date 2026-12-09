@@ -633,13 +633,14 @@ Without a switch: the offline Steam layer (`libsteam_api` with no client, saves 
 calls refused, the network guard in the program, the Uplay sign-in prompt skipped, and the offline keys in
 `Rocksmith.ini`. Diagnostics switches: [TESTING.md](TESTING.md#diagnostics).
 
-Mods: every `.so` in `~/.local/share/rs-rearmed/mods/` is loaded at startup, in name order, and survives a new
-version (`RS_LOAD_MODS=0` starts without them; `RS_MODS_PATH` loads another folder or one library). A mod is a shared
-library built against `tools/ws7/recomp/runtime/rc_mod.h`, with the same names and hook points as on the Mac, but a
-Linux build of its own: a Mac `.dylib` does not load here. `linux/test/mods/test_mod.c` is a small one, with its build
-line. Mods load only behind the network guard, which is linked into the program and logs its refusals to
-`logs/netguard.log`. How mods hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a Linux
-build: [Known issues](#known-issues).
+Mods: every `.so` in `~/.local/share/rs-rearmed/mods/` is loaded at startup, in name order, and survives a new version
+(`RS_LOAD_MODS=0` starts without them; `RS_MODS_PATH` loads another folder or one library). A mod is a shared library
+built against `tools/ws7/recomp/runtime/rc_mod.h`, with the same names and hook points as on the Mac, but a Linux
+build of its own: a Mac `.dylib` does not load here. `linux/test/mods/test_mod.c` is a small one, with its build line.
+Mods load only behind the network guard, which is linked into the program and logs its refusals to
+`logs/netguard.log`; its system-call filter holds for a program a mod starts too (no socket but a local one). How mods
+hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a Linux build:
+[Known issues](#known-issues).
 
 ## Update and uninstall
 
@@ -682,6 +683,10 @@ build: [Known issues](#known-issues).
 - The guitar's input is trimmed of stale sound 300 and more times in a session on Linux. A trim drops a slot of the
   guitar's sound at once (2.7 ms at 128 frames), with a crossfade over the next; whether that is heard is not known
   yet ([PLAN.md](PLAN.md)).
+- In the game, and in any program it or a mod starts, no socket but a local one can be made (the network guard's
+  system-call filter): IP is refused, loopback too, so a sound server or a display reached over TCP
+  (`PULSE_SERVER=tcp:…`, `DISPLAY=localhost:10.0` from `ssh -X`) doesn't work in the game, where their usual local
+  sockets do. A setuid program started from the game runs without its privileges.
 - Of two custom songs that share an arrangement ID, a different one can be missing here than on the Mac. The archive
   later in `game/dlc`'s listing keeps the ID, and the listing is the file system's: APFS's on the Mac, and on Linux
   one that depends on the file system and on the order the files were put there.

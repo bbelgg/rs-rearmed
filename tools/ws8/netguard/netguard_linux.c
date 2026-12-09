@@ -2,7 +2,9 @@
 // the program instead of injected. The program exports its functions (-rdynamic), so the C library's names below are
 // found in it first by every library loaded into the process, a mod above all, and each calls the C library's own
 // after the check (RTLD_NEXT). The game's own network imports are refused before they get here (linux/darwin/dw_net.c).
-// What the Mac's does not cover, this does not either: a raw system call, or the resolver's own library.
+// What the Mac's does not cover, a raw system call and a program the game or a mod starts, Linux's system-call filter
+// does (rs_netguard_filter, below): from main's start, no socket but a local one is made in the process or in any
+// program it starts.
 //
 //   allowed   AF_UNIX, loopback (127/8, ::1), netlink (the kernel) and unspecified-destination sends on sockets
 //             already connected (their connect was checked)
@@ -10,6 +12,7 @@
 //             name lookups: gethostbyname*, getaddrinfo (EAI_NONAME), except literal loopback and localhost; the
 //             reverse ones for an address that is not this machine's (getnameinfo answers with the number)
 //             system() and popen() of a command that opens a web page
+//   and, with the filter on: socket() of any family but AF_UNIX and netlink, loopback IP included: -1, errno EACCES
 //
 // Every refusal is logged. Environment, as the Mac's:
 //   RS_NETGUARD_LOG=<file>   log file (rs_netguard_start's default; else stderr)
@@ -19,19 +22,25 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <execinfo.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
 #include <netdb.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
 #include "netguard_rules.h"
 
 void rs_netguard_start(const char *default_log);
+int rs_netguard_filter(void);
 
 static FILE *g_log;
 static int g_log_only;
@@ -86,6 +95,82 @@ static void log_bt(void) {
     }
 }
 
+// --- the system-call filter -------------------------------------------------------------------------------------
+// What the forms below can't see: a system call made without the C library (a mod's own, or io_uring's), and a
+// program the game or a mod starts (curl, a script, a mod's helper), which has the C library's own functions and no
+// guard. A seccomp filter, set by main before any mod loads, holds for every thread and every program started from
+// then on: socket() makes only the families that stay on this machine (netguard_rules.h: unix and netlink), so IP,
+// loopback included, packet, vsock and the rest are refused when the socket is made; io_uring, which can make a
+// socket of its own, is not there; a call of another ABI (i386's int 0x80, x32's numbers) is refused whole. A refusal
+// is an error, EACCES (io_uring's ENOSYS, as from a kernel without it, so a library goes on without), never the end
+// of the process. A filter needs no_new_privs, which a program started from then keeps: a setuid program, or one
+// with file capabilities, runs with the user's own. With RS_NETGUARD=log the same calls go through and the kernel
+// logs them (the audit log). socket() through the C library is refused first by its form below, with a log line.
+#ifndef SECCOMP_RET_LOG
+#define SECCOMP_RET_LOG 0x7ffc0000u
+#endif
+#ifndef __NR_io_uring_setup
+#define __NR_io_uring_setup 425
+#endif
+#if defined(__x86_64__)
+#define NETGUARD_ARCH AUDIT_ARCH_X86_64
+#elif defined(__aarch64__)
+#define NETGUARD_ARCH AUDIT_ARCH_AARCH64
+#endif
+static int g_filter;  // 1 once the filter is on
+
+// 0 with the filter on, or -1 with a line in the log (the process goes on with the forms below alone)
+int rs_netguard_filter(void) {
+#ifdef NETGUARD_ARCH
+    enum { LOCAL = sizeof netguard_local_families / sizeof *netguard_local_families };
+    const uint32_t refuse = g_log_only ? SECCOMP_RET_LOG : SECCOMP_RET_ERRNO | EACCES;
+    struct sock_filter f[12 + LOCAL];
+    int n = 0;
+#define PUT(insn) (f[n++] = (struct sock_filter)insn)
+    PUT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)));
+    PUT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, NETGUARD_ARCH, 1, 0));
+    PUT(BPF_STMT(BPF_RET | BPF_K, refuse));  // another ABI's call
+    PUT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)));
+#ifdef __x86_64__
+    PUT(BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000u, 0, 1));  // x32's numbers (__X32_SYSCALL_BIT)
+    PUT(BPF_STMT(BPF_RET | BPF_K, refuse));
+#endif
+    PUT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_io_uring_setup, 0, 1));
+    PUT(BPF_STMT(BPF_RET | BPF_K, g_log_only ? SECCOMP_RET_LOG : SECCOMP_RET_ERRNO | ENOSYS));
+    PUT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_socket, 0, LOCAL + 2));  // any other call: allowed
+    PUT(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])));  // the family (an int: the low half)
+    for (int i = 0; i < LOCAL; i++) PUT(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)netguard_local_families[i], LOCAL - i, 0));
+    PUT(BPF_STMT(BPF_RET | BPF_K, refuse));
+    PUT(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW));
+#undef PUT
+    struct sock_fprog prog = {(unsigned short)n, f};
+    // Every thread there is already (TSYNC) as well as this one, and so every thread and program started after
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
+        syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &prog)) {
+        logf_("I netguard filter not set (%s): a raw system call and a program started from this one are not covered",
+              strerror(errno));
+        return -1;
+    }
+    __atomic_store_n(&g_filter, 1, __ATOMIC_RELEASE);
+    logf_("I netguard filter pid=%d mode=%s: no socket but unix and netlink, no io_uring, here and in every program "
+          "started from here%s", getpid(), g_log_only ? "log-only" : "block",
+          g_log_only ? " (logged by the kernel, nothing refused)" : "");
+    return 0;
+#else
+    logf_("I netguard filter not set: not written for this processor");
+    return -1;
+#endif
+}
+
+static const char *family_name(int family, char *buf, size_t n) {
+    switch (family) {
+    case AF_INET: return "inet";
+    case AF_INET6: return "inet6";
+    case AF_PACKET: return "packet";
+    default: snprintf(buf, n, "family %d", family); return buf;
+    }
+}
+
 // The C library's own function of that name, the next one after this program's.
 #define REAL(name) real_##name()
 #define DEFINE_REAL(ret, name, params) \
@@ -107,6 +192,23 @@ static int check(const char *what, const struct sockaddr *sa, socklen_t len, voi
     if (g_log_only) return 1;
     errno = ENETUNREACH;
     return 0;
+}
+
+// With the filter on, a socket of a family it refuses is refused here first, so that a mod's or a library's call is in
+// the log (one made without the C library, or by a program started from here, is refused by the kernel alone).
+DEFINE_REAL(int, socket, (int, int, int))
+int socket(int family, int type, int protocol) {
+    if (__atomic_load_n(&g_filter, __ATOMIC_ACQUIRE) && !local_family(family)) {
+        char b[32];
+        logf_("%s socket %s caller=%p", g_log_only ? "W" : "B", family_name(family, b, sizeof b),
+              __builtin_return_address(0));
+        log_bt();
+        if (!g_log_only) {
+            errno = EACCES;
+            return -1;
+        }
+    }
+    return REAL(socket)(family, type, protocol);
 }
 
 DEFINE_REAL(int, connect, (int, const struct sockaddr *, socklen_t))

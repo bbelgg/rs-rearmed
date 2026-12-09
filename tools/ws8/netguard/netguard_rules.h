@@ -59,6 +59,19 @@ static int is_local(const struct sockaddr *sa, socklen_t len, char *desc, size_t
     }
 }
 
+#ifdef __linux__
+// The families of socket that cannot leave this machine, the only ones the Linux program's system-call filter lets
+// be made (netguard_linux.c: rs_netguard_filter), in it and in every program it starts: is_local's own, AF_UNIX and
+// netlink. An IP socket is refused when it is made, so loopback is too there; packet, vsock and the rest likewise.
+static const int netguard_local_families[] = {AF_UNIX, AF_NETLINK};
+
+static int local_family(int family) {
+    for (size_t i = 0; i < sizeof netguard_local_families / sizeof *netguard_local_families; i++)
+        if (netguard_local_families[i] == family) return 1;
+    return 0;
+}
+#endif
+
 // A name that is this machine's: no name (a local bind address), localhost, or a literal loopback address.
 static int local_name(const char *name) {
     if (!name) return 1;  // getaddrinfo(NULL, port): a local bind address

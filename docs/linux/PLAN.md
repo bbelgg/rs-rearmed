@@ -271,7 +271,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), an `#if` of x86-64 Linux in
   `shims/game/src/crypto_aes.c` (AES-NI: the Mac's builds compile without it), with
   `tools/play-native/cache_overlay.py`'s Linux menu; the release (`tools/release`: `linux.sh` new, `publish.sh`
-  refusing a release without the Linux files and uploading them, `bump.py` marking this plan, a Linux job in
+  refusing a release without the Linux files and uploading them, `bump.py` marking this plan, `scope.py` knowing Linux
+  as an edition and `check.py` saying its build and run are owed, a Linux job in
   `.github/workflows/release.yml` that the macOS job waits for); the title logo's tools (`tools/loadscreen`); the network
   guard's rules moved into `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test
   builds on Linux too); and what reaches the Mac:
@@ -1479,3 +1480,13 @@ To decide:
   off and says it was "left off by an earlier run", or, where the switch is still on, keeps it off for its own run and
   starts its own helper (`install/rs_install.py`: `wifi_awake`, `restore_wifi`). The option's description says so. The
   tests stand in for steamos-manager, as the others do; the machines' own setting was not touched.
+- **2026-12-10, a release's scope knows Linux** (not released). `tools/release/scope.py` had no Linux edition: a
+  change to the shared code the program compiles (the input queue, the runtime's files, mods and mid points, the Steam
+  layer, the renderer, the guard) called for no Linux build and no Linux game run, only the `linux` suite, whose
+  Python tests build nothing off Linux (the pre-merge review). Now Linux is the third edition: `linux/` reaches it
+  alone (the setup a run, the C tests a build), and each file of the other editions that `linux/Makefile` compiles or
+  reads as it is reaches it beside the Mac edition, with "Linux's build" (the AppImage's `make check`: `linux.sh`, the
+  Release workflow's Linux job) and "Linux's run" (an unattended run). `check.py`, which can't make either on a Mac,
+  lists them as owed, and `checks.json` carries them into the release commit's Checked paragraph (`bump.py`). The
+  release tools' test reads `linux/Makefile` and fails on a file of the other editions it names without such a rule.
+  On this branch, since `upstream/main`: all three editions, their builds and their runs.

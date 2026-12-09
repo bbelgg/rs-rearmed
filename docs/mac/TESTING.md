@@ -650,8 +650,9 @@ The game must never call home.
 A release runs the suites and the game runs its changes call for, not all of them: `tools/release/scope.py` maps
 the files changed since the last release to editions, suites and runs, and `tools/release/check.py` runs those
 suites, several at a time, with a line each ([Making a release](../release/README.md)). The suites are the ones
-in [Tests in the repository](#tests-in-the-repository) and Learn & Play's; a new suite gets a line in
-`scope.py`'s table and a rule for the paths it covers. The tools' own test is `release.tools`
+in [Tests in the repository](#tests-in-the-repository), Learn & Play's and Linux's; a new suite gets a line in
+`scope.py`'s table and a rule for the paths it covers. A change to a Mac source the Linux program compiles as it is
+calls for Linux's build and run too, which `check.py` lists as owed ([Linux testing](../linux/TESTING.md#release-checks)). The tools' own test is `release.tools`
 (`tools/release/test_release.py`).
 
 The Mac edition's run for a release is `tools/release/smoke.sh --mac`, which takes its route from

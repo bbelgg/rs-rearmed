@@ -89,6 +89,8 @@ def checked(out):
         s += " Skipped: %s." % names(by["skip"])
     if by["fail"]:
         s += " FAILED: %s." % names(by["fail"])
+    if c.get("owed"):  # made on x86-64 Linux, by neither check.py nor this
+        s += " Owed on Linux: %s (say whether each was made, and where)." % ", ".join(c["owed"])
     s += " Game runs: (say which edition ran to the note highway on this code, or that none did.)"
     return s
 

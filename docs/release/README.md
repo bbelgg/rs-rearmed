@@ -20,8 +20,8 @@ the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the not
 | Step | Command | What it does |
 |---|---|---|
 | 1. What to check | `tools/release/scope.py` | maps the files changed since the last tag to editions, game builds, suites and game runs |
-| 2. Suites | `tools/release/check.py` | runs those suites, several at a time; a line each and `checks.json` |
-| 3. Game runs | `tools/release/smoke.sh --mac`, `--lp` | one run to the note highway, for the editions step 1 names |
+| 2. Suites | `tools/release/check.py` | runs those suites, several at a time; a line each and `checks.json`, with Linux's build and run as owed where step 1 names them |
+| 3. Game runs | `tools/release/smoke.sh --mac`, `--lp`; on x86-64 Linux an unattended run | one run to the note highway, for the editions step 1 names |
 | 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the plans' marks, `next.md` emptied; the notes and a commit message draft |
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
@@ -44,12 +44,25 @@ reaches both editions too: the Steam layer's sources (`shims/steam/src`), the sh
 counts as everything and is listed, so give a new directory its rule in the same change. `--all` is there for a
 release you want checked whole.
 
+The Linux edition is the third: a change under `linux/` reaches it alone, and so do the Mac's sources its program
+compiles as they are (`linux/Makefile`: the runtime's hook points, mid points, files and mods, the built-in fixes,
+the input queue, the shell's C half, the renderer's OpenGL backend, Cg, the Steam layer, the guard's rules, the
+AES), which reach it beside the Mac edition. Its build is the AppImage's `make check` and its run an unattended one
+([Linux testing](../linux/TESTING.md#unattended-runs)), both on x86-64 Linux: `scope.py` names them under
+"Linux's build" and "Linux's run", and `check.py`, which runs on the Mac, says they are owed rather than run, in its
+output and in `checks.json`. Its `linux` suite is the edition's Python tests, which build nothing off Linux. The
+release's Linux job (`linux.sh`) runs `make check` in its container; a Linux run on the release's code is made on a
+Linux PC, or the release says it wasn't. The test of the release tools holds the rules to `linux/Makefile`: a file
+of the other editions it names without a rule that calls for Linux's build fails it.
+
 What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 
 ### Game runs
 
 Learn & Play's run uses the game's own input script ([Windows testing](../windows/TESTING.md#unattended-runs)) and
-needs a test build and a test user folder. The Mac edition has no input script of its own, so its run takes a route
+needs a test build and a test user folder. Linux's is an unattended run on an x86-64 Linux PC, the program's own
+`--keys` script in a copy of a set-up home ([Linux testing](../linux/TESTING.md#unattended-runs)); `smoke.sh` has no
+`--linux` yet. The Mac edition has no input script of its own, so its run takes a route
 command from you ([Mac testing](../mac/TESTING.md#game-runs)); without one, play it by hand to the highway and
 say so in the commit. Either way the pass line is "the game reached the highway and stayed up" (the Mac's route
 command, `tools/perf/run.py --route-only`, fails when the game has ended or left the highway by the end of its

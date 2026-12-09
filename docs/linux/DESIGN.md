@@ -631,5 +631,6 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   (`PrefersNonDefaultGPU`). Started from an AppImage it keeps a copy at `<home>/app/RS_Re-ARMed.AppImage`, which the
   entry starts; an AppImage opened as downloaded, with the game set up, opens the installer's window and becomes that
   copy.
-- Not yet: the installer asks no server for a newer release, and no release step builds the AppImage
+- A release builds the AppImage on x86-64 Linux (`tools/release/linux.sh`, the Release workflow's Linux job) and
+  publishes it beside the Mac installer (not released). Not yet: the installer asks no server for a newer release
   ([PLAN.md](PLAN.md#next-work)).

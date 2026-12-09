@@ -449,15 +449,17 @@ The game must never call home.
 
 ## Release checks
 
-The Linux edition is in no release yet. `tools/release/scope.py` gives `linux/` no edition, no build and no game run,
-only the `linux` suite: `test_import_census.py`, `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and
-`test_rs_settings.py`. Changes to `tools/loadscreen/`, `tools/installer/`, `tools/play-native/gamefiles.py`,
-`tools/targets/mac-x64/target.toml` and `tools/ws8/netguard/` call for it as well. `tools/release/check.py` runs it on
-the machine at hand, and on a Mac the x86-64 builds and the game's runs skip: a change for Linux gets its run on x86-64
-Linux. The shared sources the Linux build compiles as they are (`shims/steam/src`, `shims/opengl`, `shims/cg`,
-`shims/bink`, `shims/coreaudio`, `shims/platform`, `shims/game`'s online stub, the runtime, overrides and seam in
-`tools/ws7/recomp`, and `tools/targets` apart from `mac-x64/target.toml`) do not call for the `linux` suite in
-`scope.py`: after a change there, run `make -C linux check` and `check-gl` on Linux by hand.
+The Linux edition is in no release yet. A release's `tools/release/linux.sh` builds the AppImage in the build container,
+which runs `make check` (the C tests; the game's initializers only where it has the image). `tools/release/scope.py`
+gives `linux/` no edition, no build and no game run, only the `linux` suite: `test_import_census.py`,
+`test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`. Changes to `tools/loadscreen/`,
+`tools/installer/`, `tools/play-native/gamefiles.py`, `tools/targets/mac-x64/target.toml` and `tools/ws8/netguard/` call
+for it as well. `tools/release/check.py` runs it on the machine at hand, and on a Mac the x86-64 builds and the game's
+runs skip: a change for Linux gets its run on x86-64 Linux. The shared sources the Linux build compiles as they are
+(`shims/steam/src`, `shims/opengl`, `shims/cg`, `shims/bink`, `shims/coreaudio`, `shims/platform`, `shims/game`'s online
+stub, the runtime, overrides and seam in `tools/ws7/recomp`, and `tools/targets` apart from `mac-x64/target.toml`) do
+not call for the `linux` suite in `scope.py`: after a change there, run `make -C linux check` and `check-gl` on Linux by
+hand.
 
 The AppImage to hand out is built in a container of an old system, so that it runs there and on everything newer:
 

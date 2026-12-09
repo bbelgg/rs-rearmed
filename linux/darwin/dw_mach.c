@@ -26,6 +26,14 @@ int dw_mach_timebase_info(struct dw_timebase *info) {
 }
 DW_FUNCTION("_mach_timebase_info", dw_mach_timebase_info);
 
+// RAD's Bink library asks for a thread policy (precedence, or a time constraint) for its threads. Linux has no such
+// policies; their priority is what pthread_setschedparam gives them, and the call says it was done.
+int dw_thread_policy_set(unsigned thread, int flavor, const int *policy, unsigned count) {
+  (void)thread, (void)flavor, (void)policy, (void)count;
+  return KERN_SUCCESS;
+}
+DW_FUNCTION("_thread_policy_set", dw_thread_policy_set);
+
 // --- semaphores ---
 // A Mach semaphore is a port number; behind each is a POSIX semaphore in a table. The task argument is the port of
 // _mach_task_self_ and is not looked at.

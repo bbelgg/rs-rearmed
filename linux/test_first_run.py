@@ -26,8 +26,9 @@ CODE = 0xf00  # the initializer, in __TEXT
 INIT = b"\x55\x48\x89\xe5\xff\x15" + struct.pack("<i", DATA - (TEXT + CODE + 10)) + b"\x5d\xc3"
 
 
-def image(library_ordinal, imported):
-    """An x86-64 Mach-O whose one initializer calls IMPORTED, of the library with that ordinal (1 libSystem, 2 AppKit)."""
+def image(library_ordinal, imported, second="/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"):
+    """An x86-64 Mach-O whose one initializer calls IMPORTED, of the library with that ordinal (1 libSystem, 2 AppKit,
+    or the library SECOND names)."""
     rebase = b"\x11\x22\x10\x51\x00"                                   # the initializer's pointer, at DATA + 0x10
     bind = b"\x11\x40___stderrp\0\x51\x72\x08\x90\x00"                 # a data import, at DATA + 8
     lazy = b"\x72\x00" + bytes([0x10 | library_ordinal]) + b"\x40" + imported.encode() + b"\0\x90\x00"
@@ -59,7 +60,7 @@ def image(library_ordinal, imported):
                     [(b"__la_symbol_ptr", DATA, 8, 0x7, 0), (b"__got", DATA + 8, 8, 0x6, 1),
                      (b"__mod_init_func", DATA + 0x10, 8, 0x9, 0)]),
             segment(b"__LINKEDIT", LINK, 0x1000, 0x2000, len(link)),
-            dylib("/usr/lib/libSystem.B.dylib"), dylib("/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"),
+            dylib("/usr/lib/libSystem.B.dylib"), dylib(second),
             struct.pack("<II4I", census.LC_SYMTAB, 24, offs[3], 2, offs[4], len(strtab)),
             struct.pack("<II18I", census.LC_DYSYMTAB, 80, *dysym),
             struct.pack("<II10I", census.LC_DYLD_INFO_ONLY, 48, offs[0], len(rebase), offs[1], len(bind), 0, 0,

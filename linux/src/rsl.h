@@ -6,8 +6,11 @@
 //
 //   - the host's own function or object of that name, where linux/darwin-imports.tsv says `same`;
 //   - the Darwin layer's (linux/darwin), where it has one;
-//   - one of the project's replacement libraries built for Linux (the Steam library, later the renderer, Cg and
-//     Bink), where the table says `shim` and the library is beside this program;
+//   - one of the project's replacement libraries built for Linux (the Steam library, the renderer, Cg), where the
+//     table says `shim` and the library is beside this program;
+//   - the game's own Bink library, RAD's libBink2Macx64.dylib, where the table says `game`: a second Mach-O, which
+//     the setup copies beside the image and rsl_load() loads as it loads the image (its imports answered from the
+//     same table, linux/bink-imports.tsv having the ones the image lacks), where there is room, rebased;
 //   - else an address in a region with no access, one per import, so that the first call or read of it stops the
 //     run and names it.
 //
@@ -18,13 +21,16 @@
 #include <stdint.h>
 #include <stdio.h>
 
-enum { RSL_HOST, RSL_LAYER, RSL_SHIM, RSL_NONE };  // who answers an import
+enum { RSL_HOST, RSL_LAYER, RSL_SHIM, RSL_GAME, RSL_NONE };  // who answers an import
+enum { RSL_BY_GAME = 1, RSL_BY_BINK = 2 };                      // whose import it is: the image's, RAD's library's
 
 typedef struct {
   const char *library, *symbol;  // `libSystem`, `_pthread_key_create`: as the table writes them
   const char *cls;               // the table's class, or "?" for an import the table lacks
-  int how;                       // RSL_HOST, RSL_LAYER, RSL_SHIM or RSL_NONE
-  int called;                    // the image calls it (a lazy pointer) as well as, or instead of, holding its address
+  int how;                       // RSL_HOST, RSL_LAYER, RSL_SHIM, RSL_GAME or RSL_NONE
+  int who;                       // RSL_BY_GAME, RSL_BY_BINK or both
+  int called;                    // of those, the ones that call it (a lazy pointer) as well as, or instead of, holding
+                                 // its address
   uint64_t at;                   // the answer
   uint64_t stub;                 // with counting on: what the lazy pointer holds instead, a few counting instructions
 } rsl_import;
@@ -34,6 +40,8 @@ typedef struct {
   uint64_t text_lo, text_hi;  // its __TEXT
   int ninits;                 // static initializers (__mod_init_func)
   int unwind;                 // 1: its unwind tables are registered with the host's unwinder
+  uint64_t bink_lo, bink_hi;  // RAD's Bink library, where it was loaded; 0 when it was not beside the image
+  int bink_exports;           // the functions it exports
 } rsl_info;
 
 // 0, or -1 with the reason on stderr. With COUNT_CALLS every call of an import is counted (rsl_import_calls).
@@ -111,7 +119,8 @@ void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for
 
 // --- the imports (imports.c) ---
 void rsl_imports_begin(int count_calls);
-rsl_import *rsl_answer(const char *library, const char *symbol, int lazy);
+rsl_import *rsl_answer(int who, const char *library, const char *symbol, int lazy);  // who: RSL_BY_GAME or _BINK
+void *rsl_bink_symbol(const char *name);         // a function RAD's library exports (loader.c), or NULL
 void rsl_imports_end(void);                      // the counting stubs become executable
 const rsl_import *rsl_import_at(uint64_t addr);  // the unanswered import whose no-access address this is, or NULL
 const rsl_import *rsl_imports(int *n);

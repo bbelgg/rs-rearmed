@@ -5,7 +5,7 @@
 # Ask the maintainer before --yes (AGENTS.md: any push, tag or release). It needs, from the steps before it:
 #   the release commit at HEAD of main ("Release 1.13.0: ..."), a clean tree, VERSION saying 1.13.0
 #   OUT/notes-1.13.0.md (bump.py), OUT/RS.Re-ARMed.Installer.app.zip, its .sig and OUT/package.txt (package.sh)
-#   the Linux edition's AppImage, FFmpeg's source beside it and OUT/linux.txt (linux.sh, on x86-64 Linux)
+#   the Linux edition's AppImage and OUT/linux.txt (linux.sh, on x86-64 Linux)
 #   gh and git acting as the account that owns the repository (origin's owner), whichever account gh has active
 #   (it takes the owner's token from gh when GH_TOKEN is not set)
 # With --yes, in this order, stopping at the first thing that fails:

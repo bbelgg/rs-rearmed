@@ -45,8 +45,11 @@ static struct {
   int tried;
 } g_shims[] = {{"libsteam_api", "libsteam_api.so", 0, NULL, 0},
               {"OpenGL", "libRSOpenGL.so", 0, NULL, 0},
-              {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0},
-              {"libBink2Macx64", "libBink2.so", 0, NULL, 0}};
+              {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0}};
+
+// What the game's calls of its Bink library get when the library is not beside the image: 0. BinkOpen's NULL is a
+// video that could not be opened, which the game goes on without, and nothing else is called without one.
+static long no_video(void) { return 0; }
 
 static void *shim_symbol(const char *library, const char *symbol) {
   for (size_t i = 0; i < sizeof g_shims / sizeof *g_shims; i++) {
@@ -153,7 +156,7 @@ static uint64_t counting_stub(const rsl_import *im) {
   return (uint64_t)s;
 }
 
-rsl_import *rsl_answer(const char *library, const char *symbol, int lazy) {
+rsl_import *rsl_answer(int who, const char *library, const char *symbol, int lazy) {
   rsl_import *im = NULL;
   for (int i = 0; i < g_nimports && !im; i++)
     if (!strcmp(g_imports[i].symbol, symbol) && !strcmp(g_imports[i].library, library)) im = &g_imports[i];
@@ -176,6 +179,11 @@ rsl_import *rsl_answer(const char *library, const char *symbol, int lazy) {
       im->how = RSL_HOST;
     } else if (row && row->cls == RSL_CLASS_SHIM && (p = shim_symbol(library, symbol))) {
       im->how = RSL_SHIM;
+    } else if (row && row->cls == RSL_CLASS_GAME && (p = rsl_bink_symbol(symbol))) {
+      im->how = RSL_GAME;
+    } else if (row && row->cls == RSL_CLASS_GAME) {
+      im->how = RSL_LAYER;
+      p = (void *)no_video;
     } else {
       im->how = RSL_NONE;
       p = g_traps + (size_t)g_nimports * TRAP_STRIDE;
@@ -183,9 +191,10 @@ rsl_import *rsl_answer(const char *library, const char *symbol, int lazy) {
     im->at = (uint64_t)p;
     g_nimports++;
   }
-  if (lazy && !im->called) {
-    im->called = 1;
-    if (g_count && im->how != RSL_NONE) im->stub = counting_stub(im);
+  im->who |= who;
+  if (lazy && !(im->called & who)) {
+    if (!im->called && g_count && im->how != RSL_NONE) im->stub = counting_stub(im);
+    im->called |= who;
   }
   return im;
 }
@@ -219,25 +228,36 @@ const rsl_import *rsl_imports(int *n) {
 
 uint64_t rsl_import_calls(const rsl_import *im) { return g_counts ? g_counts[im - g_imports] : 0; }
 
+// The image's imports, and then RAD's library's (those of them the image has too are counted in both).
 void rsl_report_binding(FILE *out) {
-  int called = 0, how[4] = {0, 0, 0, 0}, by_class[RSL_NCLASSES + 1] = {0};
-  for (int i = 0; i < g_nimports; i++) {
-    const rsl_import *im = &g_imports[i];
-    called += im->called;
-    how[im->how]++;
-    if (im->how != RSL_NONE) continue;
-    int c = 0;
-    while (c < RSL_NCLASSES && strcmp(rsl_classes[c], im->cls)) c++;
-    by_class[c]++;
+  for (int who = RSL_BY_GAME; who <= RSL_BY_BINK; who <<= 1) {
+    int n = 0, called = 0, shared = 0, how[RSL_NONE + 1] = {0}, by_class[RSL_NCLASSES + 1] = {0};
+    for (int i = 0; i < g_nimports; i++) {
+      const rsl_import *im = &g_imports[i];
+      if (!(im->who & who)) continue;
+      n++;
+      called += (im->called & who) != 0;
+      shared += im->who != who;
+      how[im->how]++;
+      if (im->how != RSL_NONE) continue;
+      int c = 0;
+      while (c < RSL_NCLASSES && strcmp(rsl_classes[c], im->cls)) c++;
+      by_class[c]++;
+    }
+    if (who == RSL_BY_GAME)
+      fprintf(out, "imports: %d (%d called): %d the host's own, %d the Darwin layer's, %d the project's libraries', %d the "
+                   "game's Bink library's, %d with no answer yet\n",
+              n, called, how[RSL_HOST], how[RSL_LAYER], how[RSL_SHIM], how[RSL_GAME], how[RSL_NONE]);
+    else if (n)
+      fprintf(out, "the Bink library's imports: %d (%d called), %d of them the image's too: %d the host's own, %d the "
+                   "Darwin layer's, %d with no answer yet\n",
+              n, called, shared, how[RSL_HOST], how[RSL_LAYER], how[RSL_NONE]);
+    if (!how[RSL_NONE]) continue;
+    fprintf(out, "  no answer yet, by class:");
+    for (int c = 0; c <= RSL_NCLASSES; c++)
+      if (by_class[c]) fprintf(out, " %s %d", c < RSL_NCLASSES ? rsl_classes[c] : "not in the table", by_class[c]);
+    fprintf(out, "\n");
   }
-  fprintf(out, "imports: %d (%d called): %d the host's own, %d the Darwin layer's, %d the project's libraries', %d with no "
-               "answer yet\n",
-          g_nimports, called, how[RSL_HOST], how[RSL_LAYER], how[RSL_SHIM], how[RSL_NONE]);
-  if (!how[RSL_NONE]) return;
-  fprintf(out, "  no answer yet, by class:");
-  for (int c = 0; c <= RSL_NCLASSES; c++)
-    if (by_class[c]) fprintf(out, " %s %d", c < RSL_NCLASSES ? rsl_classes[c] : "not in the table", by_class[c]);
-  fprintf(out, "\n");
 }
 
 static int by_calls(const void *a, const void *b) {
@@ -257,5 +277,8 @@ void rsl_report_calls(FILE *out) {
   for (int i = 0; i < n; i++)
     fprintf(out, "%11llu  %-10s %-36s %-8s %s\n", (unsigned long long)rsl_import_calls(list[i]), list[i]->library,
             list[i]->symbol, list[i]->cls,
-            list[i]->how == RSL_LAYER ? "the layer's" : list[i]->how == RSL_SHIM ? "the project's library" : "the host's own");
+            list[i]->how == RSL_LAYER  ? "the layer's"
+            : list[i]->how == RSL_SHIM ? "the project's library"
+            : list[i]->how == RSL_GAME ? "the game's Bink library"
+                                       : "the host's own");
 }

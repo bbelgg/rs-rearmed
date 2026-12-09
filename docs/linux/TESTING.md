@@ -165,7 +165,9 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   AppImage's (`./RS_Re-ARMed-<version>-x86_64.AppImage run -- ARGS`). Without it, the tree's takes
   `build/linux/rs-rearmed` and a packaged one its own, so the switch is for a build in another folder (`OUT=DIR`,
   `build/linux-release`) or for the AppImage's setup starting a build of the tree. The program finds its libraries
-  beside it: `make -C linux all gl bink` builds what a run needs.
+  beside it: `make -C linux all gl` builds what a run needs. The videos' library is the game's own, beside the image
+  (the setup's, or a start's, copy; for the program alone, copy `libBink2Macx64.dylib` from the Mac game's
+  `Rocksmith2014.app/Contents/MacOS/` into the image's folder).
 - **One game at a time**: `run` holds `logs/running.lock` of its home while the game runs, and a second start in that
   home is refused ("RS Re-ARMed is already running.").
 - **Seen, not yet understood** ([PLAN.md](PLAN.md#open-issues)): a blank second before the main menu's room, and on some
@@ -260,6 +262,16 @@ folder instead, and in the copy's `RSMods.ini` `ForceProfileLoad = off` (to keep
 `CustomHighwayColors = on` with its colours: `[rsmods] colors: custom note colors`, and the notes, lanes and fret
 numbers in those colours. No draw of the song's first minute used the gutters' palette (neither the mark's colour nor
 the mod's showed).
+
+**To a lesson's video** (2026-12-10, the Bazzite PC, a copy of its home, rearmed-mods in its `mods/`, so the profile
+loads by itself and the main menu has ENUMERATE second; through `rs_install.py run`, so the start copies the game's
+Bink library beside the image). The keys `1000:down,1060:down,1120:down,1180:down,1300:return` reach LESSONS' list
+(Welcome To Rocksmith! highlighted, by 1500), `1700:down` the first lesson, Attaching Your Strap, `1900:return` its
+page, and `2300:return` plays its video, from about 2500 to 3600 with its subtitles. With `--count` the report has
+`_BinkOpen` once and `_BinkDoFrame`, `_BinkNextFrame` and `_BinkGetTrackData` once a frame of it (960 to frame 4800).
+The intro's logos are not Bink: a start without the library has the same pictures, and no Bink call. Return on Welcome
+To Rocksmith! instead starts the new player's questions (Have you played Rocksmith before?). Its sound, to a null sink
+recorded with `parec -d NAME.monitor --file-format=wav`: about -70 dB in the menu, -35 while the video talks.
 
 **The song list against the Mac's.** With the same game files the Mac and Linux list the same songs, but for custom
 songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)). To check, a small mod hooked on
@@ -406,7 +418,7 @@ environment alone. All off unless set.
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes and what is attached to them (`linux/gl/picture_gl.c`) |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format, with the seconds since the start where the Mac's lines have the frame, and no `FILE.draws`; each content saved to DIR; textures of those hashes drawn as solid magenta |
 | `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit, an OpenGL error check after every call (`check-gl` runs with it), counts, the load and every first error, the sources handed to `glShaderSource` |
-| `RS_CG_LOG=1`, `RS_BINK_DEBUG=1` | the Cg library's and the Bink library's own logs |
+| `RS_CG_LOG=1` | the Cg library's own log |
 | `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |
 | `RS_AUDIO=silent` | no sound system: the game's sound asked for and dropped |
 | `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](INSTALL.md#settings-and-switches) |
@@ -456,7 +468,7 @@ gives `linux/` no edition, no build and no game run, only the `linux` suite: `te
 `tools/installer/`, `tools/play-native/gamefiles.py`, `tools/targets/mac-x64/target.toml` and `tools/ws8/netguard/` call
 for it as well. `tools/release/check.py` runs it on the machine at hand, and on a Mac the x86-64 builds and the game's
 runs skip: a change for Linux gets its run on x86-64 Linux. The shared sources the Linux build compiles as they are
-(`shims/steam/src`, `shims/opengl`, `shims/cg`, `shims/bink`, `shims/coreaudio`, `shims/platform`, `shims/game`'s online
+(`shims/steam/src`, `shims/opengl`, `shims/cg`, `shims/coreaudio`, `shims/platform`, `shims/game`'s online
 stub, the runtime, overrides and seam in `tools/ws7/recomp`, and `tools/targets` apart from `mac-x64/target.toml`) do
 not call for the `linux` suite in `scope.py`: after a change there, run `make -C linux check` and `check-gl` on Linux by
 hand.
@@ -468,7 +480,7 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
 ```
 
 - **The build and its tests**: it builds the image of `linux/install/Containerfile` (Ubuntu 22.04, glibc 2.35, SDL
-  3.4.20 from its source, checked against its SHA-256) and runs `make all gl bink check appimage` there into
+  3.4.20 from its source, checked against its SHA-256) and runs `make all gl check appimage` there into
   `build/linux-release`. `check` runs the game's initializers only where the tree has the image at `build/steamless`;
   otherwise `check`'s last line says they were not run. The setup's tests passed on that system's Python 3.10
   ([PLAN.md](PLAN.md), its Log, 2026-11-28); to run them there again, run `python3 linux/install/test_rs_install.py` in
@@ -476,10 +488,8 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
 - **The C library**: the line `the packaged build asks for GLIBC_2.NN at most; this system has 2.35`, near the end,
   must name 2.35 or lower.
 - **What the AppImage carries**, in `usr/share/rs-rearmed/` beside the setup: `BUILD` (the commit, from `git describe
-  --always --dirty`: one that ends in `-dirty` was built from uncommitted changes), `COPYING.LGPLv2.1` (FFmpeg's
-  licence, for the FFmpeg in `libBink2.so`), `LICENSE`, `THIRD_PARTY_NOTICES.md` and `VERSION`. Nothing of the game.
-- **Beside it** in `build/linux-release`: `ffmpeg-7.1.2.tar.xz` and `ffmpeg-bink2.patch`, the source of that FFmpeg,
-  which go wherever the AppImage is published ([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)).
+  --always --dirty`: one that ends in `-dirty` was built from uncommitted changes), `LICENSE`,
+  `THIRD_PARTY_NOTICES.md` and `VERSION`. Nothing of the game, and no FFmpeg: the videos are the game's own library's.
 - **It starts**: on a host with FUSE, `./RS_Re-ARMed-<version>-x86_64.AppImage status`; without FUSE (a container),
   `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract` unpacks it into `squashfs-root/`, and
   `squashfs-root/AppRun status` must run (`ls squashfs-root/usr/share/rs-rearmed` shows the files above). On the

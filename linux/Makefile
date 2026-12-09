@@ -305,25 +305,8 @@ OGL_SRC = $(OGL)/src/rsgl.c $(OGL)/src/gltrace.c $(OGL)/src/rs_gfx.c
 $(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(GLDIR)/gl_api.inc $(GLDIR)/gl_enums.inc $(OUT)/shims/compat.o
 	$(CC) -std=gnu11 $(GL_CFLAGS) -shared -o $@ $(OGL_SRC) $(GLDIR)/rsmtl_stubs.c $(OUT)/shims/compat.o -ldl -lm -pthread
 
-# --- videos: the Bink library from its own source (shims/bink), over the same FFmpeg with the same patch ---
-# `make -C linux bink` downloads FFmpeg's source (checked against the Mac build's checksum) and builds it: a few
-# minutes the first time. It needs curl, patch and xz beside the compiler.
-BINK = ../shims/bink
-FFMPEG = $(OUT)/ffmpeg
-FFMPEG_VERSION := $(shell sed -n 's/^version=//p' $(BINK)/build-ffmpeg.sh)
-$(FFMPEG)/lib/libavcodec.a: bink/build-ffmpeg.sh $(BINK)/build-ffmpeg.sh $(BINK)/third_party/ffmpeg-bink2.patch
-	CC=$(CC) bink/build-ffmpeg.sh $(FFMPEG)
-
-$(GLDIR)/bink.map: $(BINK)/exports.txt
-	@mkdir -p $(GLDIR)
-	sed -n 's/^_\(.*\)/\1;/p' $< | { echo '{ global:'; cat; echo 'local: *; };'; } > $@
-
-$(OUT)/libBink2.so: $(BINK)/bink_shim.c $(BINK)/bink2_abi.h $(FFMPEG)/lib/libavcodec.a $(GLDIR)/bink.map $(COMPAT_H)
-	$(CC) -std=gnu11 -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
-	    -I$(FFMPEG)/include -shared -o $@ $(BINK)/bink_shim.c -Wl,--version-script=$(GLDIR)/bink.map -Wl,-Bsymbolic \
-	    -Wl,--exclude-libs,ALL $(FFMPEG)/lib/libavformat.a $(FFMPEG)/lib/libavcodec.a $(FFMPEG)/lib/libavutil.a -lm -pthread
-
-bink: $(OUT)/libBink2.so
+# --- videos: none of ours. The game's own Bink library, RAD's libBink2Macx64.dylib, is loaded beside the image
+# (src/loader.c), and the setup copies it there from the game's folder: nothing of it is built or packaged here.
 
 # Only the Cg API is exported, as the Mac's library exports it (cg.exports: the same names with an underscore).
 $(GLDIR)/cg.map: $(CGS)/cg.exports
@@ -397,7 +380,7 @@ $(OUT)/netguard_test: test/netguard_host.c $(OUT)/native/netguard.o
 $(OUT)/patch_test: test/patch_test.c src/patch.c src/rsl.h
 	$(CC) $(NATIVE_CFLAGS) -o $@ $<
 
-$(OUT)/imports_table.inc: darwin-imports.tsv gen_import_table.py import_census.py
+$(OUT)/imports_table.inc: darwin-imports.tsv bink-imports.tsv gen_import_table.py import_census.py
 	@mkdir -p $(OUT)
 	$(PYTHON) gen_import_table.py $@
 
@@ -441,9 +424,9 @@ APP_VERSION := $(shell cat ../VERSION)
 # The commit built, in the package's BUILD (the installer and the logs say it after the version): container-build.sh
 # passes it, as the build container has no git; a build from a checkout finds it itself.
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
-APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so libBink2.so $(notdir $(AUDIO_MODULES))
+APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
-appdir: all gl bink
+appdir: all gl
 	rm -rf $(APPDIR)
 	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
@@ -454,7 +437,6 @@ appdir: all gl bink
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
-	install -m 644 $(FFMPEG)/src/ffmpeg-$(FFMPEG_VERSION)/COPYING.LGPLv2.1 $(APPSHARE)/  # (FFmpeg's, in libBink2.so)
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py ../tools/play-native/psarc_key.py \
 	    $(APPSHARE)/tools/play-native/
 	install -m 644 ../tools/steamless/decrypt.py $(APPSHARE)/tools/steamless/
@@ -469,16 +451,13 @@ appdir: all gl bink
 	ln -s rs-rearmed.svg $(APPDIR)/.DirIcon
 	ln -s usr/bin/rs-rearmed $(APPDIR)/AppRun
 
-# Beside the AppImage, the source of the FFmpeg in its libBink2.so, as the LGPL asks: FFmpeg's release and the Bink 2
-# patch, to publish with it (THIRD_PARTY_NOTICES.md).
 appimage: appdir
 	sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-x86_64.AppImage $(OUT)/appimagetool
-	cp $(FFMPEG)/src/ffmpeg-$(FFMPEG_VERSION).tar.xz $(BINK)/third_party/ffmpeg-bink2.patch $(OUT)/
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
 	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR)
 
-.PHONY: all gl bink check check-steam check-gl appdir appimage clean
+.PHONY: all gl check check-steam check-gl appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d

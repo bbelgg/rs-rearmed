@@ -12,6 +12,7 @@ import os
 import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,47 @@ BUILDS = (sys.platform.startswith("linux") and platform.machine() == "x86_64"
           and shutil.which("make") and (shutil.which("cc") or shutil.which("gcc")))
 REAL = os.environ.get("RC_IMAGE") or census.DEFAULT_IMAGE
 GAME = os.environ.get("RS_GAME_DIR")  # the game's folder (the Mac depot): with it, the game's start is run too
+
+
+def bink_library(code):
+    """A made-up libBink2Macx64.dylib, at 0 as RAD's is: _BinkOpen (CODE, at 0xf00) and, at 0xf20, a function that
+    calls _getpid through the library's own lazy pointer. A pointer to that function is in __DATA, to be rebased;
+    _helper is the library's and not exported."""
+    data, link = 0x1000, 0x2000
+    rebase = b"\x11\x21\x10\x51\x00"                      # a pointer, at __DATA + 0x10
+    lazy = b"\x71\x00\x11\x40_getpid\0\x90\x00"            # __DATA + 0: libSystem's getpid
+    strtab = b"\0_BinkOpen\0_helper\0"
+    nlist = struct.pack("<IBBHQ", 1, 0x0f, 1, 0, 0xf00) + struct.pack("<IBBHQ", 11, 0x0e, 1, 0, 0xf20)
+    linkedit, offs = b"", []
+    for blob in (rebase, lazy, nlist, strtab):
+        offs.append(link + len(linkedit))
+        linkedit += blob
+
+    def segment(name, addr, fileoff, filesize, prot, sects=()):
+        cmd = struct.pack("<II16sQQQQIIII", census.LC_SEGMENT_64, 72 + 80 * len(sects), name, addr, 0x1000, fileoff,
+                          filesize, 7, prot, len(sects), 0)
+        for sname, saddr, ssize, flags in sects:
+            cmd += struct.pack("<16s16sQQIIIIIIII", sname, name, saddr, ssize, 0, 3, 0, 0, flags, 0, 0, 0)
+        return cmd
+
+    lib = b"/usr/lib/libSystem.B.dylib\0".ljust(32, b"\0")
+    cmds = [segment(b"__TEXT", 0, 0, 0x1000, 5),
+            segment(b"__DATA", data, data, 0x1000, 3, [(b"__la_symbol_ptr", data, 8, 0x7)]),
+            segment(b"__LINKEDIT", link, link, len(linkedit), 1),
+            struct.pack("<IIIIII", 0xc, 24 + len(lib), 24, 0, 0, 0) + lib,
+            struct.pack("<II4I", census.LC_SYMTAB, 24, offs[2], 2, offs[3], len(strtab)),
+            struct.pack("<II10I", census.LC_DYLD_INFO_ONLY, 48, offs[0], len(rebase), 0, 0, 0, 0, offs[1], len(lazy),
+                        0, 0)]
+    body = b"".join(cmds)
+    head = struct.pack("<8I", census.MH_MAGIC_64, census.CPU_X86_64, 3, 6, len(cmds), len(body), 0, 0)
+    helper = b"\xff\x25" + struct.pack("<i", data - (0xf20 + 6))  # jmp [rip + the lazy pointer]
+    text = (head + body).ljust(0xf00, b"\0") + code
+    text = text.ljust(0xf20, b"\0") + helper
+    return text.ljust(0x1000, b"\0") + struct.pack("<QQQ", 0, 0, 0xf20).ljust(0x1000, b"\0") + linkedit
+
+
+# push rbp; mov rbp, rsp; call [rip + the pointer at __DATA + 0x10]; pop rbp; ret
+BINK_OPEN = b"\x55\x48\x89\xe5\xff\x15" + struct.pack("<i", 0x1010 - (0xf00 + 10)) + b"\x5d\xc3"
 
 
 class Table(unittest.TestCase):
@@ -128,8 +170,9 @@ class Table(unittest.TestCase):
             self.assertEqual(latency_test.measure(recording)[0], [])
 
     def test_the_layer_answers_only_what_the_table_gives_it(self):
-        """Every name the layer registers is an import of the table, and not one the table calls the host's own."""
-        rows = {sym: cls for (_, sym), (_, cls, _) in census.read_table().items()}
+        """Every name the layer registers is an import of the table (the game's or the Bink library's), and not one the
+        table calls the host's own."""
+        rows = {sym: cls for (_, sym), (_, cls, _) in census.read_tables().items()}
         names = []
         for name in sorted(os.listdir(os.path.join(HERE, "darwin"))):
             if name.endswith(".c"):
@@ -192,9 +235,48 @@ class Loader(unittest.TestCase):
     def test_an_initializer_runs_and_its_import_is_counted(self):
         code, out, err = self.run_made_up(made_up.image(1, "_getpid"), "--init-only", "--count")
         self.assertEqual(code, 0, out + err)
-        self.assertIn("imports: 2 (1 called): 1 the host's own, 1 the Darwin layer's, 0 the project's libraries', 0 with no answer yet", out)
+        self.assertIn("imports: 2 (1 called): 1 the host's own, 1 the Darwin layer's, 0 the project's libraries', 0 the "
+                      "game's Bink library's, 0 with no answer yet", out)
+        self.assertIn("the game's Bink library: not beside the image", out)
+        self.assertNotIn("the Bink library's imports", out)
         self.assertIn("1 of 1 initializers ran", out)
         self.assertRegex(out, r"imports called: 1\n +1  libSystem +_getpid +same +the host's own")
+
+    def bink_run(self, code, *args, library=True):
+        """The made-up image, calling _BinkOpen from its initializer, with a made-up Bink library beside it."""
+        folder = tempfile.mkdtemp(dir=self.tmp.name)
+        path = os.path.join(folder, "image")
+        with open(path, "wb") as f:
+            f.write(made_up.image(2, "_BinkOpen", "@loader_path/libBink2Macx64.dylib"))
+        if library:
+            with open(os.path.join(folder, "libBink2Macx64.dylib"), "wb") as f:
+                f.write(bink_library(code))
+        return self.run_loader(path, "--init-only", "--count", *args)
+
+    def test_the_games_bink_library_answers_the_games_calls_of_it(self):
+        """Loaded where there is room, rebased (its function is called through a pointer in its data), bound as the
+        image is (its own call of getpid), and its export answers the image's import."""
+        code, out, err = self.bink_run(BINK_OPEN)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("imports: 2 (1 called): 0 the host's own, 1 the Darwin layer's, 0 the project's libraries', 1 the "
+                      "game's Bink library's, 0 with no answer yet", out)
+        self.assertIn("the Bink library's imports: 1 (1 called), 0 of them the image's too: 1 the host's own, 0 the "
+                      "Darwin layer's, 0 with no answer yet", out)
+        self.assertRegex(out, r"\n +1  libBink2Macx64 +_BinkOpen +game +the game's Bink library\n")
+        self.assertRegex(out, r"\n +1  libSystem +_getpid +same +the host's own\n")
+        self.assertIn("1 of 1 initializers ran", out)
+
+    def test_without_the_bink_library_no_videos(self):
+        code, out, err = self.bink_run(BINK_OPEN, library=False)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("not beside the image", out)
+        self.assertIn("0 the host's own, 2 the Darwin layer's, 0 the project's libraries', 0 the game's Bink library's", out)
+
+    def test_a_fault_in_the_bink_library_is_placed_in_it(self):
+        code, out, err = self.bink_run(b"\x0f\x0b")  # ud2
+        self.assertEqual(code, 4, out + err)
+        self.assertIn("(the game's Bink library)", err)
+        self.assertIn("in libBink2Macx64.dylib at +0xf00", err)
 
     def test_bind_only_runs_nothing(self):
         code, out, err = self.run_made_up(made_up.image(2, "_NSApplicationMain"), "--bind-only")
@@ -256,6 +338,8 @@ class Loader(unittest.TestCase):
         out, err = r.stdout.decode(), r.stderr.decode()
         self.assertIn("GameBootstrap returned: the Lua owner made, the main service made", out, out + err)
         self.assertIn("12 the project's libraries'", out)  # the Steam library answers its twelve
+        if os.path.exists(os.path.join(os.path.dirname(REAL), "libBink2Macx64.dylib")):  # (as the setup leaves it)
+            self.assertIn("16 the game's Bink library's", out)
         # The first frame ends at the first import with no answer yet. Every import of the C library, pthreads,
         # Mach, the files and Steam has one: what stops it is the audio or display layer's, or a library's.
         self.assertEqual(r.returncode, 3, out + err)

@@ -28,7 +28,8 @@ laid out as the Mac app's home is:
     game/        RS Re-ARMed's own copy of the game's files (tools/play-native/gamefiles.py makes and checks it, as
                  on the Mac): clones where the file system has them (btrfs, XFS), which take no room. A Steam
                  update, an uninstall or a cleared download cannot break it. Custom songs go in game/dlc.
-    image/       the game's decrypted code (tools/steamless/decrypt.py), which rs-rearmed loads
+    image/       the game's decrypted code (tools/steamless/decrypt.py), which rs-rearmed loads, and beside it the
+                 game's own Bink library (libBink2Macx64.dylib, RAD's), which it loads to play the videos
     steam/       the saves (the offline Steam library's), started from Steam's own copy of them
     logs/        last-run.log, the game's output (on a terminal as well), and previous-run.log, the run before's;
                  installer.log and previous-installer.log, the setup's and refresh's; netguard.log, seed.log
@@ -43,6 +44,7 @@ import argparse
 import errno
 import fcntl
 import glob
+import json
 import os
 import re
 import select
@@ -69,6 +71,7 @@ if TOOLS:
 APP = 221680
 GAME_BINARY = os.path.join("Rocksmith2014.app", "Contents", "MacOS", "Rocksmith2014")
 IMAGE_NAME = "Rocksmith2014_x64_decrypted"
+BINK_LIBRARY = "libBink2Macx64.dylib"  # beside the game's program in its folder, and beside the image in image/
 PROGRAM = "rs-rearmed"
 GAME_NAME = "Rocksmith 2014 Edition - Remastered"
 FICLONE = 0x40049409
@@ -558,6 +561,8 @@ def setup(args):
     code = decrypt.main(["--game", game, "--output", image])
     if code:
         raise Failure("the game's program in %s could not be used (see above)" % game, code)
+    if not copy_bink(game, home):
+        say("The game's Bink library (%s) is not in %s: the game runs without its videos." % (BINK_LIBRARY, game))
     # 3. the DLC, then the copy, which takes the Mac archives from Steam's downloads
     dlc = []
     if gamefiles.depot_source(game):
@@ -736,7 +741,7 @@ def program():
               os.path.join(HERE, "..", "..", "build", "linux", PROGRAM)):
         if p and os.path.isfile(p) and os.access(p, os.X_OK):
             return os.path.abspath(p)
-    raise Failure("rs-rearmed is not built (make -C linux all gl bink), and RS_REARMED_BIN does not name it", 2)
+    raise Failure("rs-rearmed is not built (make -C linux all gl), and RS_REARMED_BIN does not name it", 2)
 
 
 # --- the logs: the Mac's names in logs/, each run's file new and the one before kept ---------------------------
@@ -1049,6 +1054,27 @@ def goes_nowhere(fd):
     return stat.S_ISCHR(st.st_mode) and st.st_rdev == null.st_rdev
 
 
+def copy_bink(game, home):
+    """RAD's Bink library, the game's libBink2Macx64.dylib, from the Mac game's folder into image/, where rs-rearmed
+    loads it beside the image to play the videos. Whether it is there."""
+    src = os.path.join(game, os.path.dirname(GAME_BINARY), BINK_LIBRARY)
+    dest = os.path.join(home, "image", BINK_LIBRARY)
+    if os.path.isfile(src):
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copyfile(src, dest + ".part")
+        os.replace(dest + ".part", dest)
+    return os.path.isfile(dest)
+
+
+def bink_source(home):
+    """The Mac game's folder the copy was made from (its source.json), or None."""
+    try:
+        with open(os.path.join(home, "game", ".rearmed", "source.json"), encoding="utf-8") as f:
+            return json.load(f).get("source") or None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def prepare(home, steam, base=None):
     """Everything a start does before the game's program is run; the environment for it."""
     game = os.path.join(home, "game")
@@ -1087,6 +1113,17 @@ def prepare(home, steam, base=None):
         except OSError as e:
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     no_credentials(home)
+    # A home set up before the videos were RAD's library's has none beside the image yet: it comes from the Mac game
+    # the copy was made from.
+    if not os.path.isfile(os.path.join(home, "image", BINK_LIBRARY)):
+        source = bink_source(home)
+        try:
+            there = bool(source) and copy_bink(source, home)
+        except OSError:
+            there = False
+        if not there:
+            notes.append("[videos] the game's Bink library (%s) is not in %s, nor in the Mac game's folder: the game "
+                         "runs without its videos. Run the setup again." % (BINK_LIBRARY, os.path.join(home, "image")))
     note = menu_overlay(home)
     if note:
         notes.append(note)

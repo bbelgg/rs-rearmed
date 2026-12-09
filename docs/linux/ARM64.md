@@ -433,7 +433,10 @@ Choices inside the layer, to settle with a guitar in hand:
 
 `shims/bink` decodes with a static FFmpeg 7.1.2 it downloads, checks and builds with its Bink 2 patch (C, no
 assembly, no hardware decoding). The build script names `--target-os=darwin`, `-arch`, `shasum` and `lipo`, and
-the export list has underscore names; the code's one Mac call is `mach_absolute_time`.
+the export list has underscore names; the code's one Mac call is `mach_absolute_time`. (The x86-64 build has none of
+this: it loads the game's own x86-64 Bink library beside the image, [DESIGN.md](DESIGN.md#video-bink). On arm64 that
+library is x86-64 code, so it would be `shims/bink`, or RAD's library translated, as Learn & Play translates
+`bink2w32.dll`.)
 
 ## Steam
 

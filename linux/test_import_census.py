@@ -108,7 +108,10 @@ class Census(unittest.TestCase):
         self.dir.cleanup()
 
     def table(self, rows):
-        path = os.path.join(self.tmp, "table.tsv")
+        return self.table_named("table.tsv", rows)
+
+    def table_named(self, name, rows):
+        path = os.path.join(self.tmp, name)
         with open(path, "w") as f:
             f.write("# a comment\n\n" + "".join("\t".join(r) + "\n" for r in rows))
         return path
@@ -174,6 +177,30 @@ class Census(unittest.TestCase):
                      [("libSystem", "_malloc", "call")], [("libSystem", "_malloc", "call", "same", "")] * 2):
             self.assertEqual(self.run_main(self.image, "--table", self.table(rows))[0], 2, rows)
 
+    def test_a_library_against_its_own_table_and_the_games(self):
+        """RAD's Bink library: an import the game has too is the game's table's, the rest its own table's."""
+        game = [(lib, sym, kind, "same", "") for (lib, sym), kind in EXPECT.items() if sym != "_glClear"]
+        own = [("OpenGL", "_glClear", "call", "stub", "")]
+        code, out, err = self.run_main("--library", self.image, "--table", self.table(game), "--library-table",
+                                       self.table_named("own.tsv", own), "--check")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("stub", out)
+        own = [("OpenGL", "_glClear", "data", "stub", ""), ("libSystem", "_gone", "call", "stub", "")]
+        code, _, err = self.run_main("--library", self.image, "--table", self.table(game[1:]), "--library-table",
+                                     self.table_named("own.tsv", own), "--check")
+        self.assertEqual(code, 1)
+        for what in ("_glClear: another kind in the table", "_gone: in the table, not imported",
+                     "%s: not in the table" % game[0][1]):
+            self.assertIn(what, err)
+
+    def test_a_row_in_both_tables_is_refused(self):
+        rows = [("libSystem", "_malloc", "call", "same", "")]
+        with self.assertRaises(census.Failure):
+            census.read_tables(self.table(rows), self.table_named("own.tsv", rows))
+        both = census.read_tables(self.table(rows), self.table_named("own.tsv", [("AudioToolbox", "_AudioQueueStart",
+                                                                                  "call", "stub", "")]))
+        self.assertEqual(sorted(both), [("AudioToolbox", "_AudioQueueStart"), ("libSystem", "_malloc")])
+
     def test_without_an_image_the_table_alone(self):
         rows = [(lib, sym, kind, "same", "") for (lib, sym), kind in EXPECT.items()]
         code, out, err = self.run_main(os.path.join(self.tmp, "none"), "--table", self.table(rows), "--check")
@@ -196,6 +223,23 @@ class Table(unittest.TestCase):
         if not os.path.exists(image):
             self.skipTest("no decrypted image at $RC_IMAGE or build/steamless")
         self.assertEqual(census.compare(census.read_image(image), census.read_table()), ([], [], []))
+
+    def test_the_bink_librarys_own_table(self):
+        rows, game = census.read_table(census.LIBRARY_TABLE), census.read_table()
+        self.assertTrue(rows)
+        self.assertFalse([k for k in rows if k in game])  # census.read_tables() refuses one in both
+        self.assertEqual(len(census.read_tables()), len(rows) + len(game))
+        self.assertEqual(sorted(sym for (lib, sym), (_, cls, _) in game.items() if cls == "game"),
+                         sorted(sym for (lib, sym), (_, cls, _) in game.items() if lib == "libBink2Macx64"))
+
+    def test_it_names_the_real_bink_librarys_imports(self):
+        """The library as the setup leaves it, beside the image (linux/install/rs_install.py)."""
+        image = os.environ.get("RC_IMAGE") or census.DEFAULT_IMAGE
+        library = os.path.join(os.path.dirname(image), "libBink2Macx64.dylib")
+        if not os.path.exists(library):
+            self.skipTest("no libBink2Macx64.dylib beside the decrypted image")
+        self.assertEqual(census.compare_library(census.read_image(library), census.read_table(),
+                                                census.read_table(census.LIBRARY_TABLE)), ([], [], []))
 
 
 if __name__ == "__main__":

@@ -91,7 +91,8 @@ progress and Steam's steps in a `zenity` window (Cancel stops it), then starts t
    | **One step in Steam, please** | Rare: Steam didn't start the download by itself. Its console is open, and the command is on the clipboard where `wl-copy`, `xclip` or `xsel` is installed: click in the box at the bottom of the console window, paste or type the command the box names, and press Enter. |
 
 2. **The game's code** is read from Steam's copy on disk and decrypted into the home folder's `image/`. The game
-   isn't started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops.
+   isn't started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops. Beside it goes a copy of
+   the game's own video library (`libBink2Macx64.dylib`), which plays the lessons' and the calibration's videos.
 3. **Downloading your DLC.** Steam for Linux doesn't install the Mac game, so nothing installs its DLC: the setup
    has Steam fetch each DLC your account owns, a depot of its own each, one after another ("12 of 187"). The list
    of what the account owns is its ownership ticket where Steam wrote one, else Steam's caches (the licenses in its
@@ -158,16 +159,14 @@ linux/install/container-build.sh      # build/linux-release/RS_Re-ARMed-<version
 A program runs on systems whose C library is as new as the one it was built with, so the AppImage to hand out is
 built on an old system: a container (podman, else docker) of Ubuntu 22.04 (`linux/install/Containerfile`: glibc
 2.35, with SDL 3.4.20 built from its source). The script runs the build and its tests there
-(`make … all gl bink check appimage`) and says which C library the result asks for. The first run needs the network,
-for the base image, its packages, SDL 3's source, zlib-ng's source, FFmpeg's source and appimagetool with its
-runtime; the last five are fixed releases, each checked against its SHA-256. The AppImage is about 3 MB. Beside it is the source of the
-FFmpeg in it (`ffmpeg-<version>.tar.xz` and `ffmpeg-bink2.patch`), which a release of the AppImage carries too
-([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)).
+(`make … all gl check appimage`) and says which C library the result asks for. The first run needs the network,
+for the base image, its packages, SDL 3's source, zlib-ng's source and appimagetool with its runtime; the last four
+are fixed releases, each checked against its SHA-256. The AppImage is about 3 MB.
 
 ### 3. The build on the system at hand
 
 ```sh
-make -C linux all gl bink      # build/linux: rs-rearmed and its libraries
+make -C linux all gl           # build/linux: rs-rearmed and its libraries
 make -C linux check check-gl   # the build's tests
 make -C linux appimage         # build/linux/RS_Re-ARMed-<version>-x86_64.AppImage
 make -C linux appdir           # or the same as a folder, build/linux/AppDir, whose AppRun starts it
@@ -179,7 +178,6 @@ An AppImage made this way asks for this system's C library or a newer one. What 
 |---|---|
 | `all` | a C and C++ compiler, `make`, Python 3 and `curl` (zlib-ng's source is downloaded once and checked); SDL 3's headers for the window (without them `rs-rearmed` is built without it, and `--run` says so and stops), ALSA's for the sound (with SDL 3's), and PipeWire's, PulseAudio's and JACK's for each of their modules, built where its headers are |
 | `gl` | OpenGL's and EGL's headers |
-| `bink` | `curl`, `patch` and `xz`: it downloads FFmpeg's source, checks it, and builds it (a few minutes the first time) |
 | `appimage` | `curl`: appimagetool and its runtime are downloaded once and checked |
 
 `linux/install/Containerfile` lists Ubuntu's packages for all of them. On an image-based system such as Bazzite or
@@ -196,7 +194,7 @@ on the host.
 
 ### 4. Set up and play
 
-From a clone, after step 3's `make -C linux all gl bink`, the setup and the start are `linux/install/rs_install.py`:
+From a clone, after step 3's `make -C linux all gl`, the setup and the start are `linux/install/rs_install.py`:
 
 ```sh
 python3 linux/install/rs_install.py           # the game, after the setup when there has been none
@@ -313,6 +311,7 @@ or `--home` for another place), laid out as the Mac app's home is.
 | `…/game/.rearmed/` | the copy's manifest (written last), where it comes from (`source.json`), the Steam facts (`steam.env`: the DLC, the first Rocksmith's DLC found as owned, the language, the account), the first Rocksmith's DLC with their songs (`rs1-dlc.txt`), the setup's `Rocksmith.ini`, and the mark of the version that made the menu overlay (`overlay-tool`) |
 | `…/game/static.psarc` | a link each start sets: to `static.psarc.original`, the game's own, or `static.psarc.rearmed`, the [title logo](#the-title-logo) |
 | `…/image/Rocksmith2014_x64_decrypted` | the game's code, decrypted, which `rs-rearmed` loads |
+| `…/image/libBink2Macx64.dylib` | a copy of the game's video library (RAD's Bink 2), which `rs-rearmed` loads beside it |
 | `…/steam/<account>/221680/remote/` | your profiles and progress |
 | `…/logs/` | `last-run.log` and `previous-run.log` (the game's), `installer.log` and `previous-installer.log` (the setup's and the refresh's), `netguard.log` (the network guard's refusals), `seed.log` (the saves copied from Steam's) |
 | `…/mods/` | mods loaded at startup |
@@ -716,7 +715,8 @@ audio setup do.
 | `Rocksmith2014.app is not in …: that is not the Mac game's folder` | The folder you chose must be the Mac game's, with `Rocksmith2014.app` in it; or leave it empty for Steam's download. |
 | `not enough free space for the game files` | The copy can't be clones here (another file system than btrfs or XFS, or Steam's folder on another one), so it is a real copy: free the space it names and run it again (what is copied is kept), or set another home folder on a drive with room (`--home`, `RS_NATIVE_HOME`). |
 | `note: Steam isn't signed in, so no DLC was downloaded`, `Steam hasn't saved this account's list of DLC yet` | Open Steam, sign in with the account that owns the game, then **Refresh Game Files**. |
-| `rs-rearmed is not built (make -C linux all gl bink)` | From a clone: build first ([3. The build on the system at hand](#3-the-build-on-the-system-at-hand)). |
+| `rs-rearmed is not built (make -C linux all gl)` | From a clone: build first ([3. The build on the system at hand](#3-the-build-on-the-system-at-hand)). |
+| `[videos] the game's Bink library (libBink2Macx64.dylib) is not in …` | The home folder has no copy of the game's video library, and the Mac game's folder it was set up from has gone: the game runs, without the lessons' and the calibration's videos. Run the setup again. |
 | `[rs-rearmed] no display` | The game was started outside a desktop session: start it from the desktop, or from a terminal in it. |
 | `[rs-rearmed] no window with an OpenGL compatibility context` | The OpenGL driver gives no compatibility context through EGL. Open an issue with `last-run.log`, naming the graphics card and driver. |
 | `[audio] no sound server answered (PipeWire, JACK, PulseAudio)` | The game has the sound cards through ALSA, and other programs have no sound on them while it runs. Start the sound server, or choose one under **Sound system**. |

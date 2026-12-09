@@ -25,7 +25,7 @@ the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the not
 | 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the plans' marks, `next.md` emptied; the notes and a commit message draft |
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
-| 6, Linux | `tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, with FFmpeg's source beside it and their SHA-256 |
+| 6, Linux | `tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, and its SHA-256 |
 | 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip, the Linux files and the account it would act as; sends nothing |
 | 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature and the Linux files, the upload compared by download, then published |
 
@@ -66,12 +66,12 @@ step 8. To try it before, start it with `RS_SOURCE_URL` set to an archive of the
 
 The Linux edition is an AppImage with none of the game in it, built in a container of Ubuntu 22.04
 (`linux/install/container-build.sh`): built with that system's C library, glibc 2.35, it runs there and on every
-newer system. `tools/release/linux.sh` builds it, puts it in `build/release` with the source of the FFmpeg it
-carries (`ffmpeg-<version>.tar.xz` and `ffmpeg-bink2.patch`, which the LGPL asks to go with it), and writes
-`linux.txt`, their sizes and SHA-256. It needs x86-64 Linux with podman or docker, so a release made on the Mac
-gets these files from the Release workflow's Linux job ([On GitHub](#on-github)), or from a Linux PC at the release
-commit, copied into `build/release`. `publish.sh` refuses a release without them, or with files other than the
-ones `linux.txt` lists. The AppImage is not signed and doesn't update itself: a player downloads the new one.
+newer system. `tools/release/linux.sh` builds it, puts it in `build/release` and writes `linux.txt`, its size and
+SHA-256. It carries no FFmpeg, so no source goes beside it: it plays the videos with the game's own Bink library, from
+the player's copy of the game. It needs x86-64 Linux with podman or docker, so a release made on the Mac gets these
+files from the Release workflow's Linux job ([On GitHub](#on-github)), or from a Linux PC at the release commit,
+copied into `build/release`. `publish.sh` refuses a release without them, or with files other than the ones
+`linux.txt` lists. The AppImage is not signed and doesn't update itself: a player downloads the new one.
 
 ### The update signature
 

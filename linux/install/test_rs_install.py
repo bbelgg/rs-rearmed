@@ -97,6 +97,7 @@ class Base(unittest.TestCase):
         for n in ("static.psarc", "songs.psarc", "audio.psarc", "session.psarc"):
             write(os.path.join(top, n), n)
         write(os.path.join(top, rs_install.GAME_BINARY), b"the game's program")
+        write(os.path.join(top, os.path.dirname(rs_install.GAME_BINARY), rs_install.BINK_LIBRARY), b"RAD's library")
         write(os.path.join(top, "Rocksmith.ini"), "[Audio]\nLatencyBuffer=4\n[Net]\nAutoLogin=1\n")
         write(os.path.join(top, "dlc", "song_m.psarc"), b"mac song")
         write(os.path.join(top, "dlc", "song_p.psarc"), b"pc song")
@@ -299,11 +300,20 @@ class Setup(Base):
         self.assertEqual(read(os.path.join(game, "dlc", "song_m.psarc")), "mac song")
         self.assertFalse(os.path.exists(os.path.join(game, "dlc", "song_p.psarc")))  # the Windows archive
         self.assertFalse(os.path.exists(os.path.join(game, "Rocksmith2014.app")))    # the game's program: the image
+        self.assertEqual(read(os.path.join(self.home, "image", rs_install.BINK_LIBRARY)), "RAD's library")  # beside it
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"RS_STEAM_DIR": self.steam}):
             rs_install.status(mock.Mock(home=self.home), out)
         self.assertIn("the game's copy: complete", out.getvalue())
         self.assertIn("song archives in game/dlc: 1", out.getvalue())
+
+    def test_a_game_without_its_bink_library_is_set_up_without_videos(self):
+        self.tools()
+        src = self.game(os.path.join(self.tmp, "game"))
+        os.remove(os.path.join(src, os.path.dirname(rs_install.GAME_BINARY), rs_install.BINK_LIBRARY))
+        self.assertEqual(self.setup("--game", src, "--no-download"), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.home, "image", rs_install.BINK_LIBRARY)))
+        self.assertIn("runs without its videos", sys.stdout.getvalue())
 
     def test_the_title_logo_is_made_in_the_copy_and_never_fails_a_setup(self):
         self.tools()
@@ -720,6 +730,19 @@ class Start(Base):
         self.assertEqual((env["RS_STEAM_DLC"], env["RS_STEAM_LANGUAGE"]), ("1,2", "french"))
         self.assertEqual(env["RS_NATIVE_HOME"], self.home)
         self.assertEqual(env["RS_STEAM_DATA_DIR"], os.path.join(self.home, "steam"))
+
+    def test_a_home_without_the_bink_library_gets_it_from_the_mac_game(self):
+        self.made()
+        bink = os.path.join(self.home, "image", rs_install.BINK_LIBRARY)
+        os.remove(bink)  # a home set up before the videos were RAD's library's
+        _, notes = rs_install.prepare(self.home, self.steam, {})
+        self.assertEqual(read(bink), "RAD's library")
+        self.assertFalse([n for n in notes if n.startswith("[videos]")])
+        os.remove(bink)  # and the Mac game's folder gone as well: said, and the start goes on
+        shutil.rmtree(os.path.join(self.tmp, "game"))
+        _, notes = rs_install.prepare(self.home, self.steam, {})
+        self.assertFalse(os.path.exists(bink))
+        self.assertTrue([n for n in notes if n.startswith("[videos]") and "without its videos" in n], notes)
 
     def test_steady_usb_audio_turns_the_render_in_the_callback_on_with_its_rule(self):
         self.made()

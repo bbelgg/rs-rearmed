@@ -2,7 +2,7 @@
 # The AppImage of a packaged build: appimage.sh APPDIR OUT.AppImage TOOLS
 #
 # appimagetool and the runtime it puts in front of the image are downloaded once into TOOLS, each a fixed release
-# checked against its SHA-256 (as the FFmpeg source is, shims/bink). appimagetool is an AppImage itself, and is run
+# checked against its SHA-256 (as the Mac's FFmpeg source is, shims/bink). appimagetool is an AppImage itself, and is run
 # unpacked: a build container has no FUSE.
 set -eu
 appdir=$1 out=$2 tools=$3

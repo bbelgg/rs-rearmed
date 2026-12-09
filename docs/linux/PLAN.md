@@ -13,7 +13,7 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 - **Released**: not yet. The edition is on the branch `port/linux-x86_64`, not on `main`, and an entry here says
   (not released) until a release has it. A release builds the AppImage in a container of Ubuntu 22.04
-  (`tools/release/linux.sh`, the Release workflow's Linux job) and carries it with FFmpeg's source (not released).
+  (`tools/release/linux.sh`, the Release workflow's Linux job) (not released).
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop with a
   PulseAudio daemon ([the Log](#log), 2026-11-28 to 2026-12-01).
@@ -40,6 +40,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are done on
   OpenGL. Adv Display Settings lists eleven of the picture switches, the Mac's thirteen without RENDERER and COLOR
   (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
+- **Videos** (not released; 2026-12-10): the game's own Bink library, RAD's `libBink2Macx64.dylib`, loaded beside the
+  image as the image is, plays them, as Learn & Play's own `bink2w32.dll` does there; the setup copies it beside the
+  image, and a start copies it when an older setup left none. The AppImage carries no FFmpeg, and a release no FFmpeg
+  source ([DESIGN.md](DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
 - **Fixes and mods** (not released): the built-in fixes whole (hook points, mid points, edit groups); the overlay
   API, and the render API on OpenGL with the Mac edition's hashes; mods load as `.so` files, behind the network
   guard linked into the program (`tools/ws8/netguard/netguard_linux.c`). `rearmed-mods` builds for Linux from its
@@ -59,8 +63,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **In the tree** (not released): in `docs/linux`, the edition's pages, the arm64 findings ([ARM64.md](ARM64.md))
   and this plan; in `linux/`, the table of the Mac game's 681 imports with what the Linux build does about each
   (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run (`first_run.py`), the
-  x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`, the shell, the OpenGL and
-  Bink libraries) and its tests, the install (`install/`), and the latency tools (`latency_test.py`, with
+  x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`, the shell, the OpenGL
+  libraries) and its tests, the install (`install/`), and the latency tools (`latency_test.py`, with
   `tools/latency/loop_test.py` beside it).
 
 ## Open issues
@@ -115,8 +119,7 @@ What the edition does today. What has not been tested or done is under [Open iss
 To do before a release, and after it, with no promise of when:
 
 - **The release's Linux job on GitHub** (not released): `tools/release/linux.sh` and the Release workflow's Linux job
-  build the AppImage and FFmpeg's source for the release, `publish.sh` uploads them with the installer and checks
-  them by download, and `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC
+  build the AppImage for the release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC
   with podman; the job, with Docker on GitHub's runner, has not run.
 - **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `next.md`) and in the issue
   template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac model). The
@@ -261,7 +264,7 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   the place of the C library's for every library loaded after it. Refusals go to `logs/netguard.log`.
 - **Shared code** (not released). Changed on this branch outside `linux/`: this edition's docs (`docs/linux`); the
   tests' registration (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in
-  each plan; `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3, its runtime and FFmpeg); `tools/latency`
+  each plan; `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3 and its runtime); `tools/latency`
   (`loop_test.py`, the same measure on a Mac and on Linux);
   `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
   `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a
@@ -491,7 +494,8 @@ root, Lua, `Rocksmith.ini`, the display settings, the file system with `cache.ps
   is `ESRCH`, as on macOS.
 - **Videos play**: the Bink library builds from `shims/bink/bink_shim.c` as `libBink2.so` (`make -C linux bink`),
   over the same FFmpeg 7.1.2 with the same Bink 2 patch; `linux/bink/build-ffmpeg.sh` reads the version and
-  the checksum from the Mac's script. The calibration screen's tutorial video is drawn.
+  the checksum from the Mac's script. The calibration screen's tutorial video is drawn. (Since 2026-12-10 the game's
+  own library plays them, and FFmpeg is gone from the Linux build: [the Log](#log).)
 - **Since then** (2026-11-28): songs played (the note highway), full screen, and the built-in fixes at hook points
   ([X5](#x5-fixes-and-mods)).
 
@@ -1428,3 +1432,18 @@ To decide:
   guitar latency row: the queue as in [For the maintainer](#for-the-maintainer); rearmed-mods 0.19.0 loaded, with its
   highway colours and Rainbow Notes on (the render API's rules by `rs_hash`), the profile found, the network guard
   blocking; and a start on the OpenGL renderer.
+- **2026-12-10, the videos by the game's own Bink library** (not released). The review's should: the AppImage carried
+  an FFmpeg with an unmerged Bink 2 patch, and a release FFmpeg's source beside it, to play what the game's own library
+  plays. Now `linux/src/loader.c` loads RAD's `libBink2Macx64.dylib` from beside the image before the image's binds:
+  one Mach-O reader for both, the library mapped where there is room and rebased by dyld's rebase opcodes, its exports
+  from its symbol table, its segments read-only or read-execute as the file asks. Its 49 imports are answered from the
+  same table (`linux/bink-imports.tsv` has the ten the image lacks: `lseek`, `pthread_cond_timedwait_relative_np` and
+  `thread_policy_set`, new in the layer, and AudioQueue's seven, left unanswered: RAD's own sound output, which the
+  game doesn't use). `import_census.py --library` checks the library against both tables; RAD's library is stripped,
+  so a lazy bind is what makes an import a call there. A new class, `game`, has the 16 Bink rows. On the Bazzite PC,
+  a copy of its home with rearmed-mods: the start copied the library from the Mac game's folder, `the Bink library's
+  imports: 49 (48 called), 39 of them the image's too`, and Attaching Your Strap's video played whole, 960 frames, its
+  sound in the null sink's recording (-35 dB against the menu's -70). The intro's logos turned out not to be Bink: the
+  same pictures with the library and without, and no Bink call. Without the library the game's calls of it answer 0
+  and it goes on without its videos. `make check`, the loader's tests (with a made-up library: a rebase, an export,
+  its own import, a fault placed in it), the census's and the setup's passed there.

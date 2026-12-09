@@ -90,7 +90,10 @@ and a profile would show it:
   (`linux/src/patch.c`: `rsl_install_overrides`).
 - **An import is a call**, with no thunk between: the host's own function for the C library, libm, libgcc and GNU
   libstdc++ (the `same` rows of `linux/darwin-imports.tsv`), else the Darwin layer's or one of the project's libraries
-  (the renderer's, Cg's, Bink's, Steam's).
+  (the renderer's, Cg's, Steam's).
+- **The videos** are decoded by the game's own Bink library, RAD's x86-64 code with its own vector instructions, loaded
+  beside the image, where the Mac edition decodes them with FFmpeg's Bink 2 decoder (C). Its speed: not measured; a
+  lesson's video played whole in a run of 60 frames a second (2026-12-10).
 - **vDSP's FFT** (`vDSP_fft_zop`), which the game calls, is PFFFT's (`linux/darwin/dw_accelerate.c` over
   `linux/third_party/pffft`), where the Mac edition's calls go to Apple's Accelerate. Against the plain radix-2
   transform in C it replaced (2026-12-08), a call with its copies in and out, measured alone (a benchmark outside the
@@ -567,8 +570,8 @@ a two-byte jump to five free bytes nearby, or the instructions before the point 
 
 Nothing of the game is compiled or translated, so the Mac's build of the game and its shader warm-up have no
 counterpart. `make -C linux all` compiles the program (the loader, the Darwin layer, the program's native code, and the
-shell where SDL 3's headers are), the Steam library and the sound modules; `make -C linux gl bink` the renderer's,
-Cg's and the videos' libraries, with FFmpeg built once (`linux/bink/build-ffmpeg.sh`). The AppImage to hand out is
+shell where SDL 3's headers are), the Steam library and the sound modules; `make -C linux gl` the renderer's and
+Cg's libraries. Nothing is built for the videos: their library is the game's own. The AppImage to hand out is
 built in a container of Ubuntu 22.04 (`linux/install/container-build.sh`); the first AppImage was 3.2 MB (the plan's
 X4). The build's time and memory: not measured.
 
@@ -591,7 +594,7 @@ Not applicable to the game: its code is not compiled, so the Mac's `RC_LTO`, `RC
 ([Mac](../mac/PERFORMANCE.md#build-options)) have nothing to work on, and there are no fences to relax. What
 `linux/Makefile` compiles:
 
-- **`CFLAGS`** (default `-O2 -g`) for the program and the sound modules; the renderer's, Cg's, Bink's and Steam's
+- **`CFLAGS`** (default `-O2 -g`) for the program and the sound modules; the renderer's, Cg's and Steam's
   libraries take `-O2 -g` of their own. The AppImage's copies have their debug information stripped.
 - **`rc_hook.c` and `rc_mid.c` at `-O0`**: each has weak, constant defaults for tables another file gives it, and gcc,
   optimising, reads a default's value where it is used, so that the hook points would number none.
@@ -625,11 +628,11 @@ Nothing on the CPU has been measured, so the order rests on the latency figures 
 7. **The FFT setups** through the built-in fix that keeps one of each size ([A long run](#a-long-run)): memory only,
    and little.
 
-Tried, no gain: FFmpeg's x86 assembly in the Bink library (2026-12-08: two of the game's videos decoded in the same
-time with it and without, built by one compiler, 8.96 and 6.16 s against 8.97 and 6.21; the Bink 2 decoder is the
-patch's own C, and decodes 1024x576 at 291 frames a second where a video wants 24); a 64-frame output buffer on the
-Pro Audio profile; in exclusive mode, periods of half the game's buffer
-and the input read on the output's thread ([Audio latency](#audio-latency)).
+Tried, no gain: FFmpeg's x86 assembly in the Bink library, when the videos were FFmpeg's (2026-12-08: two of the
+game's videos decoded in the same time with it and without, built by one compiler, 8.96 and 6.16 s against 8.97 and
+6.21; the Bink 2 decoder is the patch's own C, and decodes 1024x576 at 291 frames a second where a video wants 24); a
+64-frame output buffer on the Pro Audio profile; in exclusive mode, periods of half the game's buffer and the input
+read on the output's thread ([Audio latency](#audio-latency)).
 
 ## Reproducing
 

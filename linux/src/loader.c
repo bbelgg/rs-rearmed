@@ -1,4 +1,5 @@
-// The image mapped at its own address, bound, and its initializers run. See rsl.h. The form is that of
+// The image mapped at its own address, bound, and its initializers run; and beside it the game's own Bink library,
+// RAD's, mapped where there is room and bound in the same way. See rsl.h. The form is that of
 // shims/game/harness/rsimage.c, which does the same in an Intel process on a Mac.
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -20,15 +21,38 @@
 
 #define MAX_SEGS 16
 #define MAX_LIBS 64
+#define MAX_EXPORTS 512
+
+// A Mach-O as the loader reads it: the game's image, or RAD's Bink library. Its addresses are where it is: the
+// file's own for the image, which has nothing to rebase, and the file's moved by the slide for the library, which
+// the file puts at 0.
+typedef struct {
+  const char *path;
+  int who;  // RSL_BY_GAME or RSL_BY_BINK: whose imports its binds are
+  const uint8_t *file;
+  size_t size;
+  const struct segment_command_64 *seg[MAX_SEGS];
+  uint64_t segs[MAX_SEGS];  // each segment's address, in the file's order, as the rebase and bind tables count them
+  int nsegs;
+  uint64_t lo, hi, slide;
+  uint64_t text_lo, text_hi, lazy_lo, lazy_hi, inits, eh, eh_size;  // __la_symbol_ptr: what its calls go through
+  int ninits;
+  const struct dyld_info_command *dyld;
+  const struct symtab_command *symtab;
+  const char *libs[MAX_LIBS];  // by ordinal - 1
+  int nlibs;
+} macho;
 
 static rsl_info g_info;
 static uint64_t *g_inits;  // __mod_init_func, in the image's memory
 static int g_ninits;
 static volatile int g_running = -1;  // the initializer being run
-static const char *g_libs[MAX_LIBS];  // by ordinal - 1
 static int g_survey;  // rsl_survey: an unanswered function is noted and returns 0
-static uint64_t g_lazy_lo, g_lazy_hi;  // __la_symbol_ptr: the pointers the image's calls of its imports go through
-static int g_nlibs;
+static struct {
+  const char *name;
+  uint64_t at;
+} g_exports[MAX_EXPORTS];  // RAD's library's
+static int g_nexports;
 
 static int fail(const char *path, const char *why) {
   fprintf(stderr, "[rs-rearmed] %s: %s\n", path, why);
@@ -73,23 +97,24 @@ static const char *library_name(const char *path) {
   return name;
 }
 
-static int bind_one(uint64_t addr, int ordinal, const char *name, int64_t addend) {
-  if (!name || addr < g_info.lo || addr + 8 > g_info.hi) {
-    fprintf(stderr, "[rs-rearmed] a bind of %s at 0x%llx, outside the image\n", name ? name : "no symbol",
+static int bind_one(const macho *m, uint64_t addr, int ordinal, const char *name, int64_t addend) {
+  if (!name || addr < m->lo || addr + 8 > m->hi) {
+    fprintf(stderr, "[rs-rearmed] %s: a bind of %s at 0x%llx, outside it\n", m->path, name ? name : "no symbol",
             (unsigned long long)addr);
     return -1;
   }
-  const char *library = ordinal >= 1 && ordinal <= g_nlibs ? g_libs[ordinal - 1] : "?";
+  const char *library = ordinal >= 1 && ordinal <= m->nlibs ? m->libs[ordinal - 1] : "?";
   // A call's pointer by where it is, not by which table binds it: the operators new and delete, which another
   // image may replace, have theirs bound ahead of time by the ordinary table.
-  int lazy = addr >= g_lazy_lo && addr < g_lazy_hi;
-  const rsl_import *im = rsl_answer(library, name, lazy);
+  int lazy = addr >= m->lazy_lo && addr < m->lazy_hi;
+  const rsl_import *im = rsl_answer(m->who, library, name, lazy);
   *(uint64_t *)addr = (lazy && im->stub ? im->stub : im->at) + (uint64_t)addend;
   return 0;
 }
 
-// dyld's bind opcodes. segs[] are the segments' addresses, in the file's order.
-static int run_binds(const uint8_t *p, const uint8_t *end, const uint64_t *segs, int nsegs, int lazy) {
+// dyld's bind opcodes, of the ordinary table or the lazy one.
+static int run_binds(const macho *m, uint32_t off, uint32_t size, int lazy) {
+  const uint8_t *p = m->file + off, *end = p + size;
   const char *name = NULL;
   uint64_t addr = 0;
   int64_t addend = 0;
@@ -120,32 +145,79 @@ static int run_binds(const uint8_t *p, const uint8_t *end, const uint64_t *segs,
         addend = sleb(&p);
         break;
       case BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB:
-        addr = (imm < nsegs ? segs[imm] : 0) + uleb(&p);
+        addr = (imm < m->nsegs ? m->segs[imm] : 0) + uleb(&p);
         break;
       case BIND_OPCODE_ADD_ADDR_ULEB:
         addr += uleb(&p);
         break;
       case BIND_OPCODE_DO_BIND:
-        if (bind_one(addr, ordinal, name, addend)) return -1;
+        if (bind_one(m, addr, ordinal, name, addend)) return -1;
         addr += 8;
         break;
       case BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB:
-        if (bind_one(addr, ordinal, name, addend)) return -1;
+        if (bind_one(m, addr, ordinal, name, addend)) return -1;
         addr += 8 + uleb(&p);
         break;
       case BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED:
-        if (bind_one(addr, ordinal, name, addend)) return -1;
+        if (bind_one(m, addr, ordinal, name, addend)) return -1;
         addr += 8 + (uint64_t)imm * 8;
         break;
       case BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB: {
         uint64_t count = uleb(&p), skip = uleb(&p);
         for (uint64_t i = 0; i < count; i++, addr += 8 + skip)
-          if (bind_one(addr, ordinal, name, addend)) return -1;
+          if (bind_one(m, addr, ordinal, name, addend)) return -1;
         break;
       }
       default:
         fprintf(stderr, "[rs-rearmed] an unknown bind opcode, 0x%x\n", op);
         return -1;
+    }
+  }
+  return 0;
+}
+
+// dyld's rebase opcodes: every pointer the file holds to an address of its own moves by the slide.
+static int run_rebases(const macho *m) {
+  const uint8_t *p = m->file + m->dyld->rebase_off, *end = p + m->dyld->rebase_size;
+  uint64_t addr = 0;
+  while (p < end) {
+    uint8_t op = *p & REBASE_OPCODE_MASK, imm = *p & REBASE_IMMEDIATE_MASK;
+    p++;
+    uint64_t count = 0, skip = 0;
+    switch (op) {
+      case REBASE_OPCODE_DONE:
+        return 0;
+      case REBASE_OPCODE_SET_TYPE_IMM:
+        if (imm != REBASE_TYPE_POINTER) return fail(m->path, "a rebase of something other than a pointer");
+        break;
+      case REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB:
+        addr = (imm < m->nsegs ? m->segs[imm] : 0) + uleb(&p);
+        break;
+      case REBASE_OPCODE_ADD_ADDR_ULEB:
+        addr += uleb(&p);
+        break;
+      case REBASE_OPCODE_ADD_ADDR_IMM_SCALED:
+        addr += (uint64_t)imm * 8;
+        break;
+      case REBASE_OPCODE_DO_REBASE_IMM_TIMES:
+        count = imm;
+        break;
+      case REBASE_OPCODE_DO_REBASE_ULEB_TIMES:
+        count = uleb(&p);
+        break;
+      case REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB:
+        count = 1, skip = uleb(&p);
+        break;
+      case REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB:
+        count = uleb(&p), skip = uleb(&p);
+        break;
+      default:
+        fprintf(stderr, "[rs-rearmed] %s: an unknown rebase opcode, 0x%x\n", m->path, op);
+        return -1;
+    }
+    for (; count; count--, addr += 8 + skip) {
+      if (addr < m->lo || addr + 8 > m->hi) return fail(m->path, "a rebase outside it");
+      *(uint64_t *)addr += m->slide;
     }
   }
   return 0;
@@ -209,11 +281,14 @@ static void on_fault(int sig, siginfo_t *si, void *ctx) {
     _exit(3);
   }
   if (g_survey) rsl_report_survey(stderr);
+  int bink = pc >= g_info.bink_lo && pc < g_info.bink_hi;
   dprintf(2, "[rs-rearmed] %s: address 0x%llx, at 0x%llx (%s)%s\n", strsignal(sig), (unsigned long long)addr,
-          (unsigned long long)pc, pc >= g_info.lo && pc < g_info.hi ? "the game's code" : "not the game's code", in);
+          (unsigned long long)pc,
+          pc >= g_info.lo && pc < g_info.hi ? "the game's code" : bink ? "the game's Bink library" : "not the game's code", in);
+  if (bink) dprintf(2, "[rs-rearmed]   in libBink2Macx64.dylib at +0x%llx\n", (unsigned long long)(pc - g_info.bink_lo));
   // Outside the game: which library or mod, and where in it, and who called (the frames that keep a frame pointer)
   Dl_info where;
-  if (!(pc >= g_info.lo && pc < g_info.hi) && dladdr((void *)(uintptr_t)pc, &where) && where.dli_fname) {
+  if (!(pc >= g_info.lo && pc < g_info.hi) && !bink && dladdr((void *)(uintptr_t)pc, &where) && where.dli_fname) {
     const char *base = strrchr(where.dli_fname, '/');
     dprintf(2, "[rs-rearmed]   in %s at +0x%llx", base ? base + 1 : where.dli_fname,
             (unsigned long long)(pc - (uint64_t)(uintptr_t)where.dli_fbase));
@@ -237,82 +312,165 @@ static void watch_faults(void) {
   sigaction(SIGFPE, &sa, NULL);
 }
 
-int rsl_load(const char *path, int count_calls, rsl_info *info) {
-  memset(&g_info, 0, sizeof g_info);
-  int fd = open(path, O_RDONLY);
+// The file read and its load commands checked; nothing is mapped yet.
+static int read_macho(macho *m) {
+  int fd = open(m->path, O_RDONLY);
   if (fd < 0) {
-    perror(path);
+    perror(m->path);
     return -1;
   }
   struct stat st;
   fstat(fd, &st);
-  size_t size = (size_t)st.st_size;
-  const uint8_t *file = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+  m->size = (size_t)st.st_size;
+  m->file = mmap(NULL, m->size, PROT_READ, MAP_PRIVATE, fd, 0);
   close(fd);
-  if (file == MAP_FAILED) return fail(path, "cannot be read");
-  const struct mach_header_64 *mh = (const void *)file;
-  if (size < sizeof *mh || mh->magic != MH_MAGIC_64 || mh->cputype != CPU_TYPE_X86_64 ||
-      mh->sizeofcmds > size - sizeof *mh)
-    return fail(path, "not an x86-64 Mach-O (the decrypted image is what tools/steamless/decrypt.py writes)");
-
-  const struct segment_command_64 *seg[MAX_SEGS];
-  uint64_t segs[MAX_SEGS], lo = ~0ull, hi = 0, inits = 0, eh = 0, eh_size = 0;
-  int nsegs = 0;
-  const struct dyld_info_command *dyld = NULL;
-  const uint8_t *lc = file + sizeof *mh;
+  if (m->file == MAP_FAILED) {
+    m->file = NULL;
+    return fail(m->path, "cannot be read");
+  }
+  const struct mach_header_64 *mh = (const void *)m->file;
+  if (m->size < sizeof *mh || mh->magic != MH_MAGIC_64 || mh->cputype != CPU_TYPE_X86_64 ||
+      mh->sizeofcmds > m->size - sizeof *mh)
+    return fail(m->path, m->who == RSL_BY_GAME ? "not an x86-64 Mach-O (the decrypted image is what tools/steamless/decrypt.py writes)"
+                                               : "not an x86-64 Mach-O");
+  m->lo = ~0ull;
+  const uint8_t *lc = m->file + sizeof *mh;
   for (uint32_t i = 0; i < mh->ncmds; i++, lc += ((const struct load_command *)lc)->cmdsize) {
     const struct load_command *c = (const void *)lc;
-    if (c->cmdsize < sizeof *c || lc + c->cmdsize > file + sizeof *mh + mh->sizeofcmds)
-      return fail(path, "its load commands run past their end");
-    if (c->cmd == LC_DYLD_INFO || c->cmd == LC_DYLD_INFO_ONLY) dyld = (const void *)c;
+    if (c->cmdsize < sizeof *c || lc + c->cmdsize > m->file + sizeof *mh + mh->sizeofcmds)
+      return fail(m->path, "its load commands run past their end");
+    if (c->cmd == LC_DYLD_INFO || c->cmd == LC_DYLD_INFO_ONLY) m->dyld = (const void *)c;
+    if (c->cmd == LC_SYMTAB) m->symtab = (const void *)c;
     if (c->cmd == LC_LOAD_DYLIB || c->cmd == LC_LOAD_WEAK_DYLIB || c->cmd == LC_REEXPORT_DYLIB ||
         c->cmd == LC_LAZY_LOAD_DYLIB || c->cmd == LC_LOAD_UPWARD_DYLIB) {
-      if (g_nlibs < MAX_LIBS) g_libs[g_nlibs++] = library_name((const char *)lc + ((const struct dylib_command *)c)->name);
+      if (m->nlibs < MAX_LIBS) m->libs[m->nlibs++] = library_name((const char *)lc + ((const struct dylib_command *)c)->name);
     }
     if (c->cmd != LC_SEGMENT_64) continue;
     const struct segment_command_64 *sg = (const void *)c;
-    if (nsegs == MAX_SEGS) return fail(path, "more segments than expected");
-    seg[nsegs] = sg;
-    segs[nsegs++] = sg->vmaddr;
-    if (sg->fileoff > size || sg->filesize > size - sg->fileoff || sg->filesize > sg->vmsize)
-      return fail(path, "a segment runs past the file's end");
+    if (m->nsegs == MAX_SEGS) return fail(m->path, "more segments than expected");
+    m->seg[m->nsegs] = sg;
+    m->segs[m->nsegs++] = sg->vmaddr;
+    if (sg->fileoff > m->size || sg->filesize > m->size - sg->fileoff || sg->filesize > sg->vmsize)
+      return fail(m->path, "a segment runs past the file's end");
     if (!strcmp(sg->segname, "__PAGEZERO") || !sg->vmsize) continue;
-    if (sg->vmaddr < lo) lo = sg->vmaddr;
-    if (sg->vmaddr + sg->vmsize > hi) hi = sg->vmaddr + sg->vmsize;
-    if (!strcmp(sg->segname, "__TEXT")) g_info.text_lo = sg->vmaddr, g_info.text_hi = sg->vmaddr + sg->vmsize;
+    if (sg->vmaddr < m->lo) m->lo = sg->vmaddr;
+    if (sg->vmaddr + sg->vmsize > m->hi) m->hi = sg->vmaddr + sg->vmsize;
+    if (!strcmp(sg->segname, "__TEXT")) m->text_lo = sg->vmaddr, m->text_hi = sg->vmaddr + sg->vmsize;
     const struct section_64 *sect = (const void *)(sg + 1);
     for (uint32_t k = 0; k < sg->nsects; k++) {
-      if ((sect[k].flags & SECTION_TYPE) == S_MOD_INIT_FUNC_POINTERS) inits = sect[k].addr, g_ninits = (int)(sect[k].size / 8);
-      if ((sect[k].flags & SECTION_TYPE) == S_LAZY_SYMBOL_POINTERS) g_lazy_lo = sect[k].addr, g_lazy_hi = sect[k].addr + sect[k].size;
-      if (!strcmp(sg->segname, "__TEXT") && !strncmp(sect[k].sectname, "__eh_frame", 16)) eh = sect[k].addr, eh_size = sect[k].size;
+      if ((sect[k].flags & SECTION_TYPE) == S_MOD_INIT_FUNC_POINTERS) m->inits = sect[k].addr, m->ninits = (int)(sect[k].size / 8);
+      if ((sect[k].flags & SECTION_TYPE) == S_LAZY_SYMBOL_POINTERS) m->lazy_lo = sect[k].addr, m->lazy_hi = sect[k].addr + sect[k].size;
+      if (!strcmp(sg->segname, "__TEXT") && !strncmp(sect[k].sectname, "__eh_frame", 16)) m->eh = sect[k].addr, m->eh_size = sect[k].size;
     }
   }
-  if (!dyld || hi <= lo) return fail(path, "no segments, or no dyld information");
-  if (dyld->bind_off > size || dyld->bind_size > size - dyld->bind_off || dyld->lazy_bind_off > size ||
-      dyld->lazy_bind_size > size - dyld->lazy_bind_off)
-    return fail(path, "its bind tables run past the file's end");
+  const struct dyld_info_command *d = m->dyld;
+  if (!d || m->hi <= m->lo) return fail(m->path, "no segments, or no dyld information");
+  if (d->bind_off > m->size || d->bind_size > m->size - d->bind_off || d->lazy_bind_off > m->size ||
+      d->lazy_bind_size > m->size - d->lazy_bind_off || d->rebase_off > m->size || d->rebase_size > m->size - d->rebase_off)
+    return fail(m->path, "its bind tables run past the file's end");
   uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE) - 1;
-  hi = (hi + page) & ~page;  // the last segment, __LINKEDIT, ends where its bytes do
-  for (int i = 0; i < nsegs; i++)
-    if (seg[i]->vmaddr & page) return fail(path, "its segments do not fit this machine's pages");
+  m->hi = (m->hi + page) & ~page;  // the last segment, __LINKEDIT, ends where its bytes do
+  for (int i = 0; i < m->nsegs; i++)
+    if (m->seg[i]->vmaddr & page) return fail(m->path, "its segments do not fit this machine's pages");
+  return 0;
+}
 
-  // One region at the image's own address: nothing is rebased, so it must be there and nowhere else.
-  void *at = mmap((void *)lo, hi - lo, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-  if (at != (void *)lo) {
-    if (at != MAP_FAILED) munmap(at, hi - lo);
+// One region for all of it, read and write while it is put together. The image at its own address, as nothing in it
+// is rebased: it must be there and nowhere else. The library where there is room, and its addresses moved there.
+static int map_macho(macho *m, int own_address) {
+  size_t len = m->hi - m->lo;
+  void *at = mmap(own_address ? (void *)m->lo : NULL, len, PROT_READ | PROT_WRITE,
+                  MAP_PRIVATE | MAP_ANONYMOUS | (own_address ? MAP_FIXED_NOREPLACE : 0), -1, 0);
+  if (own_address && at != (void *)m->lo) {
+    if (at != MAP_FAILED) munmap(at, len);
     fprintf(stderr, "[rs-rearmed] 0x%llx to 0x%llx, where the game's image belongs, is not free in this process\n",
-            (unsigned long long)lo, (unsigned long long)hi);
+            (unsigned long long)m->lo, (unsigned long long)m->hi);
     return -1;
   }
-  g_info.lo = lo, g_info.hi = hi;
-  for (int i = 0; i < nsegs; i++)
-    if (seg[i]->vmsize && strcmp(seg[i]->segname, "__PAGEZERO"))
-      memcpy((void *)seg[i]->vmaddr, file + seg[i]->fileoff, seg[i]->filesize);
+  if (at == MAP_FAILED) return fail(m->path, "no room for it");
+  m->slide = (uint64_t)at - m->lo;
+  for (int i = 0; i < m->nsegs; i++) m->segs[i] += m->slide;
+  m->lo += m->slide, m->hi += m->slide;
+  m->text_lo += m->slide, m->text_hi += m->slide;
+  if (m->lazy_hi) m->lazy_lo += m->slide, m->lazy_hi += m->slide;
+  if (m->inits) m->inits += m->slide;
+  if (m->eh) m->eh += m->slide;
+  for (int i = 0; i < m->nsegs; i++)
+    if (m->seg[i]->vmsize && strcmp(m->seg[i]->segname, "__PAGEZERO"))
+      memcpy((void *)m->segs[i], m->file + m->seg[i]->fileoff, m->seg[i]->filesize);
+  return 0;
+}
+
+static int bind_macho(const macho *m) {
+  return run_binds(m, m->dyld->bind_off, m->dyld->bind_size, 0) ||
+                 run_binds(m, m->dyld->lazy_bind_off, m->dyld->lazy_bind_size, 1)
+             ? -1
+             : 0;
+}
+
+// RAD's Bink library, the game's libBink2Macx64.dylib, which the setup copies beside the image: mapped, rebased,
+// bound as the image is (its imports have rows in the same tables: linux/bink-imports.tsv) and its segments given
+// the file's protections, as nothing writes into it. Its exported functions answer the game's imports of it. 0 with
+// it loaded or not there; -1 for a file that is there and cannot be.
+static int load_bink(const char *image) {
+  static macho m;
+  char path[4096];
+  const char *slash = strrchr(image, '/');
+  int dir = slash ? (int)(slash - image) + 1 : 0;
+  if (snprintf(path, sizeof path, "%.*slibBink2Macx64.dylib", dir, image) >= (int)sizeof path) return 0;
+  if (access(path, F_OK)) {
+    printf("the game's Bink library: not beside the image (%s), so no videos\n", path);
+    return 0;
+  }
+  m.path = strdup(path), m.who = RSL_BY_BINK;
+  if (read_macho(&m)) return -1;
+  if (m.ninits) return fail(m.path, "it has initializers, and RAD's Bink library has none");
+  const struct symtab_command *st = m.symtab;
+  if (!st || st->symoff > m.size || st->nsyms > (m.size - st->symoff) / sizeof(struct nlist_64) || st->stroff > m.size ||
+      st->strsize > m.size - st->stroff)
+    return fail(m.path, "no symbol table, or one past the file's end");
+  if (map_macho(&m, 0) || run_rebases(&m) || bind_macho(&m)) return -1;
+  const struct nlist_64 *sym = (const void *)(m.file + st->symoff);
+  const char *names = (const char *)m.file + st->stroff;
+  for (uint32_t i = 0; i < st->nsyms && g_nexports < MAX_EXPORTS; i++)
+    if ((sym[i].n_type & N_TYPE) == N_SECT && (sym[i].n_type & N_EXT) && sym[i].n_strx < st->strsize &&
+        memchr(names + sym[i].n_strx, 0, st->strsize - sym[i].n_strx)) {
+      g_exports[g_nexports].name = strdup(names + sym[i].n_strx);
+      g_exports[g_nexports++].at = sym[i].n_value + m.slide;
+    }
+  uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE) - 1;
+  for (int i = 0; i < m.nsegs; i++) {
+    if (!m.seg[i]->vmsize) continue;
+    if (mprotect((void *)m.segs[i], (m.seg[i]->vmsize + page) & ~page, (int)(m.seg[i]->initprot & 7))) {
+      perror("[rs-rearmed] the Bink library's code cannot be made executable");
+      return -1;
+    }
+  }
+  munmap((void *)m.file, m.size);
+  g_info.bink_lo = m.lo, g_info.bink_hi = m.hi;
+  g_info.bink_exports = g_nexports;
+  return 0;
+}
+
+void *rsl_bink_symbol(const char *name) {
+  for (int i = 0; i < g_nexports; i++)
+    if (!strcmp(g_exports[i].name, name)) return (void *)(uintptr_t)g_exports[i].at;
+  return NULL;
+}
+
+int rsl_load(const char *path, int count_calls, rsl_info *info) {
+  static macho m;
+  memset(&g_info, 0, sizeof g_info);
+  memset(&m, 0, sizeof m);
+  m.path = path, m.who = RSL_BY_GAME;
+  if (read_macho(&m) || map_macho(&m, 1)) return -1;
+  g_info.lo = m.lo, g_info.hi = m.hi;
+  g_info.text_lo = m.text_lo, g_info.text_hi = m.text_hi;
+  g_ninits = m.ninits;
 
   rsl_imports_begin(count_calls);
-  if (run_binds(file + dyld->bind_off, file + dyld->bind_off + dyld->bind_size, segs, nsegs, 0) ||
-      run_binds(file + dyld->lazy_bind_off, file + dyld->lazy_bind_off + dyld->lazy_bind_size, segs, nsegs, 1))
-    return -1;
+  // The library first: its exports are what the image's imports of it are bound to.
+  if (load_bink(path) || bind_macho(&m)) return -1;
   rsl_imports_end();
   // Weak binds are left: a definition the image shares with itself already points into the image, and the
   // operators new and delete have ordinary binds as well.
@@ -320,21 +478,23 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
   // Each segment as the file asks (Mach-O's protection bits are mmap's), and writable as well: where the game's
   // code is translated the image is data, all of it writable, and the fixes and the mods are written to that. They
   // change constants among the code's (__TEXT's __const), and the program writes its jumps into the code.
-  for (int i = 0; i < nsegs; i++) {
-    if (!seg[i]->vmsize || !strcmp(seg[i]->segname, "__PAGEZERO")) continue;
-    if (mprotect((void *)seg[i]->vmaddr, (seg[i]->vmsize + page) & ~page, (int)(seg[i]->initprot & 7) | PROT_WRITE)) {
+  uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE) - 1;
+  for (int i = 0; i < m.nsegs; i++) {
+    if (!m.seg[i]->vmsize || !strcmp(m.seg[i]->segname, "__PAGEZERO")) continue;
+    if (mprotect((void *)m.segs[i], (m.seg[i]->vmsize + page) & ~page, (int)(m.seg[i]->initprot & 7) | PROT_WRITE)) {
       perror("[rs-rearmed] the image's code cannot be made executable");
       return -1;
     }
   }
+  uint64_t lo = m.lo, hi = m.hi, inits = m.inits;
   if (g_ninits && (inits < lo || inits + (uint64_t)g_ninits * 8 > hi)) return fail(path, "its initializers lie outside it");
   g_inits = (uint64_t *)inits;
   for (int i = 0; i < g_ninits; i++)
     if (g_inits[i] < lo || g_inits[i] >= hi) return fail(path, "an initializer lies outside it");
   g_info.ninits = g_ninits;
-  g_info.unwind = register_unwind(eh, eh_size);
+  g_info.unwind = register_unwind(m.eh, m.eh_size);
   watch_faults();
-  munmap((void *)file, size);
+  munmap((void *)m.file, m.size);
   *info = g_info;
   return 0;
 }

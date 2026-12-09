@@ -86,6 +86,20 @@ int dw_pthread_cond_timedwait(pthread_cond_t *c, pthread_mutex_t *m, const struc
 }
 DW_FUNCTION("_pthread_cond_timedwait", dw_pthread_cond_timedwait);
 
+// Darwin's wait for at most a while, which RAD's Bink library uses: glibc's waits until a time, on the clock its
+// conditions keep by default (CLOCK_REALTIME: the game's conditions are made with no clock attribute).
+int dw_pthread_cond_timedwait_relative_np(pthread_cond_t *c, pthread_mutex_t *m, const struct timespec *wait) {
+  struct timespec until;
+  clock_gettime(CLOCK_REALTIME, &until);
+  if (wait) {
+    until.tv_sec += wait->tv_sec;
+    until.tv_nsec += wait->tv_nsec;
+    while (until.tv_nsec >= 1000000000L) until.tv_sec++, until.tv_nsec -= 1000000000L;
+  }
+  return dw_pthread_cond_timedwait(c, m, &until);
+}
+DW_FUNCTION("_pthread_cond_timedwait_relative_np", dw_pthread_cond_timedwait_relative_np);
+
 int dw_pthread_cond_signal(pthread_cond_t *c) {
   make_cond(c);
   return DW_ERR(pthread_cond_signal(c));

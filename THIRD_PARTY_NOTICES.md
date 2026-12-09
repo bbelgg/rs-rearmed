@@ -150,28 +150,16 @@ The patch is the unmerged ffmpeg-devel Bink 2 decoder (Copyright (c) 2014 Konsta
 FFmpeg 7.1.2.
 
 Licence: GNU Lesser General Public License, version 2.1 or later,
-https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. The Linux AppImage carries its text, FFmpeg's own
-`COPYING.LGPLv2.1`, in `usr/share/rs-rearmed/`.
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
 
 FFmpeg is linked only into the Bink shim, `libBink2Macx64.dylib`, a separate dynamic library. You
 can rebuild it against a modified FFmpeg (edit `build-ffmpeg.sh` or the patch, then rebuild the
 `bink2` target) and replace the dylib; nothing else links FFmpeg. Learn & Play doesn't use it: that edition
 translates the game's own `bink2w32.dll`.
 
-The Linux build is the same: FFmpeg is linked only into `libBink2.so` (`make -C linux bink`, with
-`linux/bink/build-ffmpeg.sh`, which takes the version, the checksum and the patch from the Mac's script), a
-separate library beside the program.
-
-The Linux AppImage is the first build of this project that is handed out compiled, with FFmpeg in it. So:
-
-- **The source of that FFmpeg goes with it.** `linux/install/container-build.sh` (`make -C linux appimage`) leaves
-  FFmpeg's release tarball (`ffmpeg-7.1.2.tar.xz`) and the patch (`ffmpeg-bink2.patch`) beside the AppImage. A
-  release of the AppImage carries both, in the same place as the AppImage.
-- **`libBink2.so` can be replaced.** Build it against your modified FFmpeg (`make -C linux bink`, after editing
-  `linux/bink/build-ffmpeg.sh` or the patch). Then unpack the AppImage with
-  `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract`, which makes `squashfs-root/`. Put your library at
-  `squashfs-root/usr/lib/rs-rearmed/libBink2.so` and start `squashfs-root/AppRun`. A build from source
-  (`make -C linux appdir`) is the same folder, `build/linux/AppDir`.
+The Linux edition doesn't use it either: it loads the game's own Bink library, `libBink2Macx64.dylib` (RAD Game
+Tools'), from the player's copy of the game, as Learn & Play does `bink2w32.dll`. Neither the AppImage nor this
+repository has FFmpeg or RAD's library in it.
 
 ## rs-mac-fixes
 

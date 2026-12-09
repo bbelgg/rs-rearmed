@@ -6,9 +6,14 @@ Linux build does about each (linux/darwin-imports.tsv).
     import_census.py [IMAGE] --check    exit 1 unless the table and the image name the same imports
     import_census.py [IMAGE] --list     one line per import: library, symbol, kind, class
     import_census.py [IMAGE] --missing  rows for the imports the table lacks, class "todo", to paste and fill in
+    import_census.py --library DYLIB [--check | --list | --missing]
+                                        the same of RAD's Bink library, the game's libBink2Macx64.dylib, against
+                                        linux/bink-imports.tsv and, for what the image imports too, the game's table
 
 IMAGE is the decrypted x86-64 image (tools/steamless/decrypt.py), default build/steamless/Rocksmith2014_x64_decrypted
-or $RC_IMAGE. Without an image only the table is read (--check then checks the table alone).
+or $RC_IMAGE. Without an image only the table is read (--check then checks the table alone). The loader loads RAD's
+library beside the image and answers its imports as the image's: one both import has its row in the game's table, and
+bink-imports.tsv has the rest, in the same columns.
 
 An import is a symbol the image's dyld info binds from another library: `call` when it has a lazy pointer (the
 game calls it through a stub, and the build makes a thunk for it), `data` when only a plain pointer is bound (a
@@ -27,6 +32,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TABLE = os.path.join(HERE, "darwin-imports.tsv")
+# What RAD's Bink library, which the loader loads beside the image, imports and the image does not.
+LIBRARY_TABLE = os.path.join(HERE, "bink-imports.tsv")
 DEFAULT_IMAGE = os.path.join(ROOT, "build", "steamless", "Rocksmith2014_x64_decrypted")
 
 FAT_MAGIC, MH_MAGIC_64, CPU_X86_64 = 0xcafebabe, 0xfeedfacf, 0x01000007
@@ -41,7 +48,8 @@ CLASSES = collections.OrderedDict([
     ("adapt", "a function of ours with the Darwin prototype over the host's: constants, struct layouts, errno"),
     ("emulate", "a Darwin-only facility written anew: Mach, OSAtomic, sysctl, the rune tables, vDSP, CoreFoundation"),
     ("runtime", "already the recompiler runtime's own (rc_file, rc_setjmp), which has to build on Linux"),
-    ("shim", "one of the project's replacement libraries, built for Linux: the renderer, Cg, Bink, Steam"),
+    ("shim", "one of the project's replacement libraries, built for Linux: the renderer, Cg, Steam"),
+    ("game", "the game's own library beside its code, RAD's Bink, loaded as the image is (its imports: bink-imports.tsv)"),
     ("layer", "part of a stand-in for a macOS service, over the Linux shell or audio backend"),
     ("refuse", "the network: answered as with no network at all, the offline rule"),
     ("stub", "nothing the app runs calls it (the game's own main, Cocoa shell and ARC support code did): logs and fails"),
@@ -187,11 +195,12 @@ def read_image(path):
     (_, _, bind_off, bind_size, _, _, lazy_off, lazy_size, _, _) = info
     # The weak binds are left out: they name what dyld coalesces, and a symbol only they name is the image's own
     # copy (a weak instance of inline C++). One a library has too (operator new) is in the other two as well.
+    # A lazy bind is a call's as well: RAD's Bink library is stripped, its indirect symbols name nothing.
     out = {}
     for stream_off, stream_size, lazy in ((bind_off, bind_size, False), (lazy_off, lazy_size, True)):
         for _, ordinal, sym, _ in binds(data[stream_off:stream_off + stream_size], segs, lazy):
             if 1 <= ordinal <= len(dylibs):
-                out[(dylibs[ordinal - 1], sym)] = "call" if sym in called else "data"
+                out[(dylibs[ordinal - 1], sym)] = "call" if sym in called or lazy else "data"
     return out
 
 
@@ -217,11 +226,31 @@ def read_table(path=TABLE):
     return rows
 
 
+def read_tables(table=TABLE, library_table=LIBRARY_TABLE):
+    """The loader's table: the game's and RAD's library's as one. A row in both is refused: it belongs in the game's."""
+    rows = read_table(table)
+    for key, row in read_table(library_table).items():
+        if key in rows:
+            raise Failure("%s %s is in %s as well as %s: the game's table has it" % (
+                key[0], key[1], os.path.basename(library_table), os.path.basename(table)))
+        rows[key] = row
+    return rows
+
+
 def compare(image, table):
     """What --check fails on: (missing from the table, in the table but not imported, kind differs)."""
     missing = sorted(k for k in image if k not in table)
     gone = sorted(k for k in table if k not in image)
     kind = sorted(k for k in image if k in table and table[k][0] != image[k])
+    return missing, gone, kind
+
+
+def compare_library(library, table, library_table):
+    """compare() of RAD's library: an import of it in neither table, a row of its own table it does not import, or a
+    row there of another kind. Its imports that the game's table has keep the game's kind (both are calls there)."""
+    missing = sorted(k for k in library if k not in table and k not in library_table)
+    gone = sorted(k for k in library_table if k not in library)
+    kind = sorted(k for k in library if k in library_table and library_table[k][0] != library[k])
     return missing, gone, kind
 
 
@@ -250,18 +279,27 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("image", nargs="?", default=os.environ.get("RC_IMAGE") or DEFAULT_IMAGE)
     ap.add_argument("--table", default=TABLE)
+    ap.add_argument("--library", metavar="DYLIB", help="RAD's Bink library, the game's libBink2Macx64.dylib")
+    ap.add_argument("--library-table", default=LIBRARY_TABLE)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--missing", action="store_true")
     a = ap.parse_args(argv)
     try:
         table = read_table(a.table) if os.path.exists(a.table) else {}
-        image = read_image(a.image) if os.path.exists(a.image) else None
+        if a.library:
+            own = read_table(a.library_table) if os.path.exists(a.library_table) else {}
+            image = read_image(a.library) if os.path.exists(a.library) else None
+            game_table, table = table, {**table, **own}
+        else:
+            image = read_image(a.image) if os.path.exists(a.image) else None
     except Failure as e:
         sys.stderr.write("import_census: %s\n" % e)
         return 2
     if image is None:
-        sys.stderr.write("import_census: no image at %s: the table alone\n" % a.image)
+        sys.stderr.write("import_census: no image at %s: the table alone\n" % (a.library or a.image))
+        if a.library:
+            table = own
     if a.missing:
         for lib, sym in sorted(k for k in (image or {}) if k not in table):
             print("%s\t%s\t%s\ttodo\t" % (lib, sym, image[(lib, sym)]))
@@ -277,7 +315,7 @@ def main(argv=None):
         return 0
     bad = 0
     if image is not None:
-        missing, gone, kind = compare(image, table)
+        missing, gone, kind = compare_library(image, game_table, own) if a.library else compare(image, table)
         for what, keys in (("not in the table", missing), ("in the table, not imported", gone),
                            ("another kind in the table", kind)):
             for lib, sym in keys:

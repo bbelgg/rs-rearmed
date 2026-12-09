@@ -135,6 +135,12 @@ DW_FUNCTION("_close", dw_close);
 ssize_t dw_read(int fd, void *buf, size_t n) { return rc_file_read ? rc_file_read(fd, buf, n) : read(fd, buf, n); }
 DW_FUNCTION("_read", dw_read);
 
+// RAD's Bink library's (the game itself has no lseek): Darwin's off_t and SEEK_ numbers are Linux's, and a file a mod
+// serves seeks in the runtime, as its reads do.
+__attribute__((weak)) off_t rc_file_lseek(int fd, off_t off, int whence);
+off_t dw_lseek(int fd, off_t off, int whence) { return rc_file_lseek ? rc_file_lseek(fd, off, whence) : lseek(fd, off, whence); }
+DW_FUNCTION("_lseek", dw_lseek);
+
 FILE *dw_fopen(const char *path, const char *mode) {
   char buf[PATH_MAX];
   const char *host = dw_path(path, buf, sizeof buf);

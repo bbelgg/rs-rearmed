@@ -109,14 +109,6 @@ write these -->
 - **A thing.** It is new.
 - Another.
 """
-KNOWN = """# Known issues
-
-<!-- note -->
-
-**Both editions**
-
-- No online features.
-"""
 INSTALL = """# Install
 
 <!-- note -->
@@ -135,7 +127,7 @@ class Bump(unittest.TestCase):
             "docs/mac/PLAN.md": "- **A** (new in 1.12.0): x\n- **B** (after 1.12.0, not released): y\n- **C** (not released)\n",
             "docs/windows/PLAN.md": "- **A** (new in 1.12.0): x\n",
             "docs/linux/PLAN.md": "- **L** (not released): z\n- **M** (rearmed-mods' fork; not released): w\n",
-            bump.NEXT: NEXT, bump.KNOWN: KNOWN, bump.INSTALL: INSTALL,
+            bump.NEXT: NEXT, bump.INSTALL: INSTALL,
         }
         files.update(over)
         for rel, text in files.items():
@@ -165,8 +157,7 @@ class Bump(unittest.TestCase):
         out = os.path.join(root, "out")
         bump.bump(root, "1.13.0", out)
         notes = self.read(out, "notes-1.13.0.md")
-        self.assertEqual(notes, "## What's new\n\n- **A thing.** It is new.\n- Another.\n\n## Known issues\n\n"
-                                "**Both editions**\n\n- No online features.\n\n## Install\n\n"
+        self.assertEqual(notes, "## What's new\n\n- **A thing.** It is new.\n- Another.\n\n## Install\n\n"
                                 "It downloads the v1.13.0 source. Works once installed by 1.11.0 or later.\n")
         self.assertNotIn("<!--", notes)
 

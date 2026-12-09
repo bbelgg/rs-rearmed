@@ -118,9 +118,9 @@ To do before a release, and after it, with no promise of when:
   build the AppImage and FFmpeg's source for the release, `publish.sh` uploads them with the installer and checks
   them by download, and `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC
   with podman; the job, with Docker on GitHub's runner, has not run.
-- **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `known-issues.md`, `next.md`)
-  and in the issue template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac
-  model). The repository's README.md names the Mac and Windows editions only, its comparison table included.
+- **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `next.md`) and in the issue
+  template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac model). The
+  repository's README.md names the Mac and Windows editions only, its comparison table and Known issues included.
 - **`loop_test.py`'s choice of channels**: a loop channel whose loudest sample is under 400 is not read (the
   Bazzite PC's cable came in at about 240), and a channel with the guitar on it by another way, an effects unit's
   output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to

@@ -427,13 +427,17 @@ only with the network guard in the process, which logs to `logs/netguard.log`. H
 ## Known issues
 
 - As in the [Mac edition](../mac/INSTALL.md#known-issues): no online features, progress is not copied back to
-  your Steam saves, the game lists 10 inputs at most, and a calibration stopped partway still counts as run.
+  your Steam saves, the game lists 10 inputs at most, a calibration stopped partway still counts as run, and in
+  Multiplayer each player chooses their input through their own profile.
 - As in the [Mac edition](../mac/INSTALL.md#known-issues), two custom songs that share an arrangement ID or a song key
   can't both be listed (seen with the Mac game; not checked in Learn & Play).
 - Only the one pinned build of the Windows game is supported.
 - It has had far less testing than the Mac edition. Not tested yet: the Workshop beyond the tone designer, the
   DLC preview ([PLAN.md](PLAN.md#status)).
 - Two crashes have been seen once each and not reproduced yet.
+- It uses more memory than the Mac edition (1.4 GB against 1.3 GB) and more CPU (about 7-8 points of a core in a song).
+- The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so
+  far.
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs
   need the `_p.psarc` (PC) version; a Mac-only collection does not load. Official DLC has both in each DLC's
   Steam depot, and only the `_p` one goes into the copy.
@@ -444,7 +448,9 @@ only with the network guard in the process, which logs to `logs/netguard.log`. H
   again to have it done first.
 - Metal only: there is no OpenGL choice or fallback, and none is planned (`RS_GL_BACKEND=gl` draws offscreen,
   for the tests).
-- Mods: 20 of the 21 hook points, the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
+- Mods: mods built without `rc_mod.h` are left out, with a line in the log. While a mod hooks `input_sink` or
+  `set_app_focus`, input reaches the game a frame later. 20 of the 21 hook points, the overlay API and `OV_VCALL` are
+  there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point
   arguments to `rc_call_guest` (`rc_call_name_f` can; `rc_call_name_regs` calls a function that takes its own

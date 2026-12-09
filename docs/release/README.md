@@ -6,11 +6,11 @@ release, not by habit. With Claude Code, `/release` walks through all of it and 
 
 ## Between releases
 
-Two files here are kept up to date as work lands, so a release doesn't have to reconstruct them:
-
-- [next.md](next.md): an entry for each change a player or a mod's author will notice, written in the same piece of
-  work as the change. It becomes the notes' "What's new".
-- [known-issues.md](known-issues.md): the notes' "Known issues", edited when an issue opens or closes.
+[next.md](next.md) is kept up to date as work lands, so a release doesn't have to reconstruct it: an entry for each
+change a player or a mod's author will notice, written in the same piece of work as the change. It becomes the notes'
+"What's new". The notes carry no "Known issues": those are in the Known issues of [README.md](../../README.md#known-issues)
+and of each edition's INSTALL.md ([Mac](../mac/INSTALL.md#known-issues),
+[Learn & Play](../windows/INSTALL.md#known-issues)), edited when an issue opens or closes.
 
 In both `PLAN.md` files, mark an entry that isn't out yet with `(not released)` or `(after 1.12.0, not released)`;
 the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
@@ -26,7 +26,7 @@ the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the not
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
 | 6, Linux | `tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, with FFmpeg's source beside it and their SHA-256 |
-| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip and the Linux files; sends nothing |
+| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip, the Linux files and the account it would act as; sends nothing |
 | 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature and the Linux files, the upload compared by download, then published |
 
 Step 4 edits the tree. Everything else the steps write (logs, `checks.json`, the notes, the commit message draft,
@@ -44,8 +44,7 @@ reaches both editions too: the Steam layer's sources (`shims/steam/src`), the sh
 counts as everything and is listed, so give a new directory its rule in the same change. `--all` is there for a
 release you want checked whole.
 
-What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph, and in
-known-issues.md's "Not tested yet" entry when a player could meet it.
+What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 
 ### Game runs
 
@@ -96,6 +95,11 @@ installers already out keep trusting the old one, for what GitHub serves them as
 `publish.sh` creates the release as a draft and publishes it only when the uploaded zip downloads with the
 SHA-256 `package.sh` wrote and the uploaded signature verifies on it. If it stops after the push, `publish.sh 1.13.0 --yes --resume` goes on from the tag
 that is there. A zip rebuilt later has another checksum: publish the one that was checked.
+
+`publish.sh` acts as the account that owns the repository (`origin`'s owner), never as whichever account `gh` has
+active: on a Mac signed in to several GitHub accounts it takes the owner's token from `gh` when `GH_TOKEN` is not
+set, and it stops unless both `gh` and git's credential for github.com answer as the owner. On GitHub the
+workflow's own token makes the release.
 
 ### On GitHub
 

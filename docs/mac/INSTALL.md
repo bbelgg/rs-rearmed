@@ -644,6 +644,9 @@ for the original game that change its files may work as before: a modified `cach
   click Build & Install again to have it done first.
 - Mods that draw with OpenGL themselves show nothing with Metal; the rest of the mod works. Use a version
   that draws through the overlay API (`shims/include/rs_overlay.h`), or the OpenGL renderer.
+- In Multiplayer each player chooses their input through their own profile, not on the Multiplayer screen.
+- 7-string charts (rearmed-mods' Seven-String Guitar) need a Mac song archive (`_m.psarc`); one published for Windows
+  doesn't load here, and RS Re-ARMed has no converter.
 
 ## Troubleshooting
 

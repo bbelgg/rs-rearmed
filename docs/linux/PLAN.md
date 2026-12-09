@@ -285,11 +285,15 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   as an edition and `check.py` saying its build and run are owed, a Linux job in
   `.github/workflows/release.yml` that the macOS job waits for); the title logo's tools (`tools/loadscreen`); the network
   guard's rules moved into `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test
-  builds on Linux too); and what reaches the Mac:
+  builds on Linux too), with the families of socket the Linux filter lets be made, under `#ifdef __linux__`;
+  `rc_mid.c`'s `rc_mids_fix`, which Linux alone calls (a mid point's hook after it is refused: the Mac and Learn &
+  Play take one whenever it comes, as before; the hooks test checks both), with `rc_mid.h`'s and
+  `docs/recompiler/README.md`'s word that a mod adds a mid point's hook in its constructor; and what reaches the Mac:
   - in `overrides/src/audio_in.c`: the input queue's log report and the lean queue (off by default), with its
     switch in the installers' lists (`tools/installer/RSReARMedInstaller.swift`, `tools/play-native/launch.sh`,
     `docs/mac/INSTALL.md`); room for an input that comes in pieces larger than a slot (0 on the Mac, so nothing
-    changes there); and **the crossfade after a trim**, below;
+    changes there); the lean queue's wait for a late slot, which ends by the clock (with the lean queue on);
+    and **the crossfade after a trim**, below;
   - in `tools/play-native/gamefiles.py`: the account from `loginusers.vdf` when nothing else names one, and a
     plainer line when Steam can't be asked.
 

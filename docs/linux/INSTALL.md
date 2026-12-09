@@ -345,8 +345,9 @@ otherwise keeps what the game saved.
 
 The game takes the keyboard as on the Mac: each key by its place, as the Mac's key there, with the character your
 layout types. Space, Enter, Esc, Tab, Backspace, Delete, the arrows, F1-F12, Home, End, Page Up, Page Down, the
-letters, digits, punctuation and the keypad reach the game, and the mouse's left and right buttons and its wheel.
-The window must be in front. F11 and Alt+Enter are the window's ([Window modes](#window-modes)), not the game's.
+letters, digits, punctuation and the keypad reach the game, and Ctrl as the Mac's Control (Path/Input at the main
+menu), and the mouse's left and right buttons and its wheel. The window must be in front. F11 and Alt+Enter are the
+window's ([Window modes](#window-modes)), not the game's.
 
 | Game prompt | Press |
 |---|---|
@@ -354,6 +355,7 @@ The window must be in front. F11 and Alt+Enter are the window's ([Window modes](
 | ESC | Esc |
 | DELETE (for example "Skip Tuner") | **Delete** (not Backspace) |
 | SPACE / TAB | the same keys |
+| CTRL (Path/Input) | Ctrl |
 
 From the title to a song: Enter (title), Enter (profile, or New profile), Enter (LEARN A SONG), Enter (the song),
 Enter (Play Song), then tune, or skip with Delete and Enter on "Yes, continue without tuning".

@@ -100,7 +100,7 @@ static void read_script(const char *text) {
   } names[] = {{"return", SDL_SCANCODE_RETURN}, {"enter", SDL_SCANCODE_RETURN}, {"escape", SDL_SCANCODE_ESCAPE},
                {"up", SDL_SCANCODE_UP}, {"down", SDL_SCANCODE_DOWN}, {"left", SDL_SCANCODE_LEFT},
                {"right", SDL_SCANCODE_RIGHT}, {"space", SDL_SCANCODE_SPACE}, {"tab", SDL_SCANCODE_TAB},
-               {"backspace", SDL_SCANCODE_BACKSPACE}, {"delete", SDL_SCANCODE_DELETE}};
+               {"backspace", SDL_SCANCODE_BACKSPACE}, {"delete", SDL_SCANCODE_DELETE}, {"ctrl", SDL_SCANCODE_LCTRL}};
   while (text && *text && g_nscript < MAX_SCRIPT) {
     char *end;
     long frame = strtol(text, &end, 10);
@@ -122,7 +122,8 @@ static void post_key(SDL_Scancode sc, SDL_Keymod mod, int down);
 
 static void play_script(long frame) {
   for (int i = 0; i < g_nscript; i++) {
-    if (g_script[i].frame == frame) post_key(g_script[i].sc, SDL_KMOD_NONE, 1);
+    // (Control held while it is down, as SDL reports a modifier key's own press)
+    if (g_script[i].frame == frame) post_key(g_script[i].sc, g_script[i].sc == SDL_SCANCODE_LCTRL ? SDL_KMOD_LCTRL : SDL_KMOD_NONE, 1);
     if (g_script[i].frame + 4 == frame) post_key(g_script[i].sc, SDL_KMOD_NONE, 0);
   }
 }
@@ -161,8 +162,32 @@ static void save_picture(SDL_Window *window, const char *path) {
   fprintf(stderr, "[rs-rearmed] frame saved: %s (%d x %d)\n", path, w, h);
 }
 
-// A key to the game, as the Mac shell posts it: the macOS key code, and the character Cocoa would report.
+// A modifier key's macOS key code (Control, Shift, Option, Command, Caps Lock; the Super key counts as Command), or -1.
+static int mac_modifier_keycode(SDL_Scancode sc) {
+  switch (sc) {
+    case SDL_SCANCODE_LCTRL: return 0x3b;
+    case SDL_SCANCODE_RCTRL: return 0x3e;
+    case SDL_SCANCODE_LSHIFT: return 0x38;
+    case SDL_SCANCODE_RSHIFT: return 0x3c;
+    case SDL_SCANCODE_LALT: return 0x3a;
+    case SDL_SCANCODE_RALT: return 0x3d;
+    case SDL_SCANCODE_LGUI: return 0x37;
+    case SDL_SCANCODE_RGUI: return 0x36;
+    case SDL_SCANCODE_CAPSLOCK: return 0x39;
+    default: return -1;
+  }
+}
+
+// A key to the game, as the Mac shell posts it: the macOS key code, and the character Cocoa would report. A modifier
+// key is a flagsChanged on the Mac, which the shell passes on only while Control is down, as a key-down of its key
+// code with no character (rsp_flags_changed_forwards): Control's own press reaches the game (Path/Input at the main
+// menu), its release and the other modifiers alone don't. MOD is the modifiers after the change, as SDL reports them.
 static void post_key(SDL_Scancode sc, SDL_Keymod mod, int down) {
+  int modifier = mac_modifier_keycode(sc);
+  if (modifier >= 0) {
+    if (rsp_flags_changed_forwards(mod & SDL_KMOD_CTRL ? RSP_MOD_CONTROL : 0)) rsp_post_input(RSP_EV_KEYDOWN, modifier, 0);
+    return;
+  }
   int code = mac_keycode(sc);
   if (code < 0) return;
   int ch = cocoa_character(sc, mod);
@@ -338,6 +363,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) rsp_set_display_mode(!rsp_is_fullscreen(), w, h);
             break;
           }
+          if (e.key.repeat && mac_modifier_keycode(e.key.scancode) >= 0) break;  // (a Mac's modifiers don't repeat)
           post_key(e.key.scancode, e.key.mod, e.type == SDL_EVENT_KEY_DOWN);
           break;
         case SDL_EVENT_MOUSE_MOTION: {

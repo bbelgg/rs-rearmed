@@ -1420,3 +1420,10 @@ To decide:
   install's CUDA 12.6 won't do: ONNX Runtime 1.32's CUDA 12 build calls functions of CUDA 12.8. The settings app
   runs `gpu.sh` from Song Stems' settings (Set Up GPU where `nvidia-smi` finds a card, Download NVIDIA's Copies when
   the system's CUDA won't do, Remove), with what it says in a box under them. Not yet played in a game on the GPU.
+- **2026-12-09, Ctrl reaches the game** (not released). At the main menu Ctrl opens Path/Input, and on Linux it did
+  nothing, since the shell's first keys: its table had no modifier keys. The Mac's shell passes a modifier on from
+  `flagsChanged:`, only while Control is down, as a key-down of the key's code with no character
+  (`rsp_flags_changed_forwards`); the Linux shell now does the same with the Mac's rule, Super as Command and Alt as
+  Option, and a held modifier doesn't repeat. A run on the Bazzite PC with the script's new `ctrl`
+  (`--keys 1300:return,1700:return,2300:ctrl`) went from the main menu to PATH/INPUT. The Mac's key table in its
+  INSTALL now lists CTRL too, which has always worked there.

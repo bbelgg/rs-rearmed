@@ -182,12 +182,12 @@ The program plays its own script: no keyfifo and no input device. What a run has
   run (`--frames` or `--size`) is a window of `--size WxH` (1280x720 without it), unless `RS_FULLSCREEN` forces a mode;
   through `rs_install.py run` the home's `options.env` can set that.
 - **`--keys FRAME:KEY,...`**: each key goes down at its frame and up four frames later. The names: `return` (or
-  `enter`), `escape`, `up`, `down`, `left`, `right`, `space`, `tab`, `backspace`, `delete`, a letter `a` to `z`, a digit
-  `1` to `9`. `delete` is the Mac's forward delete (keyfifo's `fwddelete`: Skip Tuner at a tuner, and on the profile
-  list it deletes the profile); `backspace` is the Mac's Delete. A name it doesn't know is skipped with
-  `[rs-rearmed] --keys: no key called NAME`, an entry without `FRAME:` ends the list, and the list holds 256 at most.
-  The keys carry no modifier, and there is no `/` or `0`: Path/Input (Ctrl) and the song search (`/`) can't be reached
-  from a script yet.
+  `enter`), `escape`, `up`, `down`, `left`, `right`, `space`, `tab`, `backspace`, `delete`, `ctrl` (Control, held
+  while it is down: Path/Input at the main menu), a letter `a` to `z`, a digit `1` to `9`. `delete` is the Mac's
+  forward delete (keyfifo's `fwddelete`: Skip Tuner at a tuner, and on the profile list it deletes the profile);
+  `backspace` is the Mac's Delete. A name it doesn't know is skipped with `[rs-rearmed] --keys: no key called NAME`,
+  an entry without `FRAME:` ends the list, and the list holds 256 at most. The other keys carry no modifier, and there
+  is no `/` or `0`: the song search (`/`) can't be reached from a script yet.
 - **`--picture FILE`**: with `--picture-every N`, every Nth frame as `FILE.NNNNNN.ppm` (the frame number in six
   digits); with `--picture-frame N`, frame N as `FILE` (frame 1 without either). A picture is the window as shown, after the render scale's
   scaling, the sharpening, the mods' overlay and colour grade, as a PPM, each with a line

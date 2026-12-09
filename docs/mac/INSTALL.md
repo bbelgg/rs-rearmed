@@ -389,6 +389,7 @@ Up, Page Down, forward delete and punctuation. The window must be in front.
 | ESC | Esc |
 | DELETE (for example "Skip Tuner") | **fn + Delete** |
 | SPACE / TAB | the same keys |
+| CTRL (Path/Input) | Control |
 
 From the title to a song: Return (title), Return (profile, or New profile), Return (LEARN A SONG), Return
 (the song), Return (Play Song), then tune, or skip with fn + Delete and Return on "Yes, continue without tuning".

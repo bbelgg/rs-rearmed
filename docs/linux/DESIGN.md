@@ -483,7 +483,11 @@ The shell hands key, pointer and focus events to the engine through the Mac shel
   with the character Cocoa would report: what was typed; Cocoa's own code points for the arrows, Home, End, Page Up,
   Page Down, Delete and the function keys; and the control characters Cocoa gives Return, keypad Enter, Backspace, Tab
   and Escape. The Super key counts as Command. The keys the game's own table lacks come from the built-in fixes, as on
-  the Mac ([INSTALL.md](INSTALL.md#keys)).
+  the Mac ([INSTALL.md](INSTALL.md#keys)). A modifier key (Control, Shift, Alt as Option, Super as Command, Caps Lock)
+  is a change of the modifiers, as the Mac's `flagsChanged:`, which the shell passes on only while Control is down, as
+  a key-down of the key's code with no character (`rsp_flags_changed_forwards`): Control's own press reaches the game
+  (Path/Input at the main menu), its release and the other modifiers alone don't, and a held modifier doesn't
+  repeat.
 - **The pointer.** Its position from the bottom left, times the window's pixel density, in the engine's coordinates
   (`rsp_mouse_engine_coord`); the left and right buttons; the wheel (`rsp_scroll_event`).
 - **Focus** gained and lost.

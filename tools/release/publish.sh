@@ -5,11 +5,13 @@
 # Ask the maintainer before --yes (AGENTS.md: any push, tag or release). It needs, from the steps before it:
 #   the release commit at HEAD of main ("Release 1.13.0: ..."), a clean tree, VERSION saying 1.13.0
 #   OUT/notes-1.13.0.md (bump.py), OUT/RS.Re-ARMed.Installer.app.zip, its .sig and OUT/package.txt (package.sh)
+#   the Linux edition's AppImage, FFmpeg's source beside it and OUT/linux.txt (linux.sh, on x86-64 Linux)
 # With --yes, in this order, stopping at the first thing that fails:
 #   1. the annotated tag v1.13.0, in UTC
 #   2. push main, then the tag
-#   3. a draft release with the notes, the zip and the zip's signature
-#   4. both downloaded again: the zip compared with package.txt's SHA-256, the signature checked on it
+#   3. a draft release with the notes, the zip, the zip's signature and the Linux files
+#   4. all downloaded again: the zip compared with package.txt's SHA-256, the signature checked on it, the Linux
+#      files compared with linux.txt's
 #   5. the draft published as the latest release
 # A stop after 2 leaves the tag pushed and no release: run it again with --resume, which skips what is done.
 set -euo pipefail
@@ -58,6 +60,13 @@ if [[ -s $zip && -s $sig ]] && rel_signed "$zip" "$sig"; then
 else
     no "no signature of the zip by the installer's key at $sig (package.sh with RS_UPDATE_KEY)"
 fi
+# The Linux edition's files, each the one linux.sh built and listed.
+rel_linux_files "$version" "$(g rev-parse HEAD)"
+if [[ -z $rel_linux_wrong ]]; then
+    ok "the Linux files were made at HEAD, each the one $rel_linux_list lists (${#rel_linux[@]})"
+else
+    while IFS= read -r line; do no "$line"; done <<< "$rel_linux_wrong"
+fi
 have_tag=0
 if g rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
     have_tag=1
@@ -84,6 +93,7 @@ echo "To be pushed ($(g rev-list --count "$range") commits; read that each is on
 g log --format='  %h %s' "$range"
 echo
 echo "Tag $tag, release \"RS Re-ARMed $version\", $rel_zip_name ($(awk '$1 == "size" { print $2 }' "$rel_out/package.txt" 2>/dev/null) bytes)"
+awk '$1 == "file" { print "  and " $2 " (" $3 " bytes)" }' "$rel_out/$rel_linux_list" 2>/dev/null || true
 
 [[ $bad == 0 ]] || rel_die "not ready (the NO lines above)"
 if [[ $yes == 0 ]]; then
@@ -99,18 +109,28 @@ g push origin main
 g push origin "$tag"
 if gh release view "$tag" >/dev/null 2>&1; then
     [[ $resume == 1 ]] || rel_die "a release for $tag exists already"
-    gh release upload "$tag" "$zip" "$sig" --clobber
+    gh release upload "$tag" "$zip" "$sig" "${rel_linux[@]}" --clobber
 else
-    gh release create "$tag" --draft --verify-tag --title "RS Re-ARMed $version" --notes-file "$notes" "$zip" "$sig"
+    gh release create "$tag" --draft --verify-tag --title "RS Re-ARMed $version" --notes-file "$notes" "$zip" "$sig" \
+        "${rel_linux[@]}"
 fi
 back=$(mktemp -d "${TMPDIR:-/tmp}/rs-release.XXXXXX")
-gh release download "$tag" --pattern "$rel_zip_name" --pattern "$rel_sig_name" --dir "$back"
+patterns=(--pattern "$rel_zip_name" --pattern "$rel_sig_name")
+for f in "${rel_linux[@]}"; do patterns+=(--pattern "$(basename "$f")"); done
+gh release download "$tag" "${patterns[@]}" --dir "$back"
 got=$(shasum -a 256 "$back/$rel_zip_name" | cut -d' ' -f1)
 signed=0
 rel_signed "$back/$rel_zip_name" "$back/$rel_sig_name" && signed=1
+linux_changed=
+for f in "${rel_linux[@]}"; do
+    name=$(basename "$f")
+    [[ -f $back/$name && $(shasum -a 256 "$back/$name" | cut -d' ' -f1) == $(shasum -a 256 "$f" | cut -d' ' -f1) ]] \
+        || linux_changed="$linux_changed $name"
+done
 rm -rf "$back"
 [[ $got == "$sha" ]] || rel_die "the uploaded zip is $got, not $sha: the release stays a draft"
 [[ $signed == 1 ]] || rel_die "the uploaded signature does not verify on the uploaded zip: the release stays a draft"
+[[ -z $linux_changed ]] || rel_die "uploaded, these are not the files built:$linux_changed: the release stays a draft"
 gh release edit "$tag" --draft=false --latest
 echo "published: $(gh release view "$tag" --json url --jq .url)"
 echo "sha256 $sha (confirmed by download, with its signature)"

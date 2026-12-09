@@ -56,10 +56,13 @@ Start `tools/release/check.py` in the background, then:
 - `RS_LP_SEED=<the seed> RS_UPDATE_KEY=<the update key> tools/release/package.sh`. The seed's and the key's
   places are the maintainer's; ask if they aren't in the environment or your notes. Never copy either into the
   tree, and never print the key or sign anything but a release's zip with it.
+- The Linux files: `tools/release/linux.sh` on an x86-64 Linux PC at the release commit, its `build/release`
+  files copied into this one's (the AppImage, FFmpeg's source and patch, `linux.txt`). Without such a PC, steps 5
+  and 6 run on GitHub (below), whose Linux job makes them.
 - `tools/release/publish.sh X.Y.Z` (no `--yes`): every line must be `ok`.
 - **Stop and ask.** Show: the version, the commits to be pushed, the notes, the checks made and not made, the
-  zip's size and SHA-256. Publishing needs the maintainer's yes in this conversation, for this version; an
-  earlier yes or a note saying they usually agree is not one.
+  zip's and the AppImage's sizes and SHA-256. Publishing needs the maintainer's yes in this conversation, for this
+  version; an earlier yes or a note saying they usually agree is not one.
 
 ## 6. Publish
 

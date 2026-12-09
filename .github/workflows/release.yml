@@ -1,5 +1,6 @@
 # The installer of a release, built, signed and published on GitHub's runner: steps 6 to 8 of
-# docs/release/README.md (package.sh, publish.sh), by the same scripts as on the maintainer's Mac.
+# docs/release/README.md (package.sh, linux.sh, publish.sh), by the same scripts as on the maintainer's Mac, the
+# Linux edition's AppImage on a Linux runner beside it.
 #
 # Before it, as for any release: the release commit ("Release 1.18.0: ...") is at the head of main and pushed.
 # The workflow makes no commit and changes no file of the tree; it adds the tag and the release.
@@ -64,9 +65,38 @@ jobs:
           done
           [[ $REF == refs/heads/main ]] || { echo "::error::a release is made from main, not $REF"; exit 1; }
 
+  linux:
+    name: The Linux AppImage
+    needs: allowed
+    # Built in a container of Ubuntu 22.04 (linux/install/container-build.sh), whose C library, glibc 2.35, is the
+    # oldest the AppImage runs with: built with it, it runs there and on every newer system.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      TZ: UTC
+      VERSION: ${{ inputs.version }}
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: The AppImage and FFmpeg's source
+        run: |
+          [[ $(head -1 VERSION) == "$VERSION" ]] \
+            || { echo "::error::VERSION at main is $(head -1 VERSION): make and push the release commit first"; exit 1; }
+          RS_RELEASE_OUT="$RUNNER_TEMP/linux" tools/release/linux.sh
+          { echo '```'; cat "$RUNNER_TEMP/linux/linux.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: linux
+          path: ${{ runner.temp }}/linux/
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: Build, sign and publish
-    needs: allowed
+    needs: [allowed, linux]
     # The installer takes its look and some of its layout from the SDK it is built with, so it is built with the
     # Xcode it is looked at with on the maintainer's Mac (docs/mac/TESTING.md, Installer tests): the image that has
     # it, and DEVELOPER_DIR below, since the image's default is another. Change both when that Xcode changes.
@@ -99,6 +129,12 @@ jobs:
           git config user.email "$(git log -1 --format=%ae)"
           mkdir -p "$RUNNER_TEMP/release"
           echo "RS_RELEASE_OUT=$RUNNER_TEMP/release" >> "$GITHUB_ENV"
+
+      # The Linux job's files, beside the installer's, for publish.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: linux
+          path: ${{ runner.temp }}/release
 
       - name: The notes
         run: |

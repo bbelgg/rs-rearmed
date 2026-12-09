@@ -25,8 +25,9 @@ the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the not
 | 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the plans' marks, `next.md` emptied; the notes and a commit message draft |
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
-| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes and the zip; sends nothing |
-| 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip and its signature, the upload compared by download, then published |
+| 6, Linux | `tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, with FFmpeg's source beside it and their SHA-256 |
+| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip and the Linux files; sends nothing |
+| 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature and the Linux files, the upload compared by download, then published |
 
 Step 4 edits the tree. Everything else the steps write (logs, `checks.json`, the notes, the commit message draft,
 the zip) goes to `build/release` (`$RS_RELEASE_OUT`), which git ignores. Steps 2, 3 and 6 build or run, so they
@@ -62,6 +63,17 @@ step 8. To try it before, start it with `RS_SOURCE_URL` set to an archive of the
 (`git archive --format=tar.gz --prefix=rs-rearmed-1.13.0/ HEAD`), in a test home
 ([Mac testing](../mac/TESTING.md#installer-tests)). This is an extra, for a release that changes the installer.
 
+### The Linux edition's files
+
+The Linux edition is an AppImage with none of the game in it, built in a container of Ubuntu 22.04
+(`linux/install/container-build.sh`): built with that system's C library, glibc 2.35, it runs there and on every
+newer system. `tools/release/linux.sh` builds it, puts it in `build/release` with the source of the FFmpeg it
+carries (`ffmpeg-<version>.tar.xz` and `ffmpeg-bink2.patch`, which the LGPL asks to go with it), and writes
+`linux.txt`, their sizes and SHA-256. It needs x86-64 Linux with podman or docker, so a release made on the Mac
+gets these files from the Release workflow's Linux job ([On GitHub](#on-github)), or from a Linux PC at the release
+commit, copied into `build/release`. `publish.sh` refuses a release without them, or with files other than the
+ones `linux.txt` lists. The AppImage is not signed and doesn't update itself: a player downloads the new one.
+
 ### The update signature
 
 An installed installer replaces itself with a newer release's only when that release's zip carries the
@@ -93,7 +105,7 @@ Steps 6 to 8 can also be run on GitHub, by the same scripts: the **Release** wor
 release commit is made as above and pushed to `main` first, which is a push to ask about like any other. The
 workflow then checks that the head of `main` is that commit, writes the notes
 (`bump.py --notes --next-from HEAD^`, since the release commit has emptied `next.md`), builds and signs the
-installer and runs `publish.sh`. With **Publish** off it stops where step 7 does, having sent nothing; **Resume**
+installer, builds the Linux files on a Linux runner (`linux.sh`, in its container) and runs `publish.sh`. With **Publish** off it stops where step 7 does, having sent nothing; **Resume**
 is `--resume`.
 
 Only the maintainers can run it, and only from `main`:

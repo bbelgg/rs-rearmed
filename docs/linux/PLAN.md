@@ -12,7 +12,8 @@ or `thunks/` is the recompiler's, under `tools/ws7/recomp`.
 What the edition does today. What has not been tested or done is under [Open issues](#open-issues).
 
 - **Released**: not yet. The edition is on the branch `port/linux-x86_64`, not on `main`, and an entry here says
-  (not released) until a release has it. No release step builds the AppImage yet ([Next work](#next-work)).
+  (not released) until a release has it. A release builds the AppImage in a container of Ubuntu 22.04
+  (`tools/release/linux.sh`, the Release workflow's Linux job) and carries it with FFmpeg's source (not released).
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop with a
   PulseAudio daemon ([the Log](#log), 2026-11-28 to 2026-12-01).
@@ -112,11 +113,10 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
-- **A release step for the AppImage** (not decided). One release covers the editions
-  ([docs/release](../release/README.md)), and none builds this one yet: the AppImage comes from
-  `linux/install/container-build.sh`, in a container of Ubuntu 22.04, and the release workflow
-  (`.github/workflows/release.yml`) builds on macOS. Likely a Linux build in that workflow. `tools/release/bump.py`
-  turns "(not released)" into "(new in ...)" in docs/mac's and docs/windows' plans only.
+- **The release's Linux job on GitHub** (not released): `tools/release/linux.sh` and the Release workflow's Linux job
+  build the AppImage and FFmpeg's source for the release, `publish.sh` uploads them with the installer and checks
+  them by download, and `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC
+  with podman; the job, with Docker on GitHub's runner, has not run.
 - **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `known-issues.md`, `next.md`)
   and in the issue template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac
   model). The repository's README.md names the Mac and Windows editions only, its comparison table included.
@@ -263,7 +263,9 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a
   `.so`) and `overrides/mods/menu_options_common.c` (no renderer choice on Linux), an `#if` of x86-64 Linux in
   `shims/game/src/crypto_aes.c` (AES-NI: the Mac's builds compile without it), with
-  `tools/play-native/cache_overlay.py`'s Linux menu; the title logo's tools (`tools/loadscreen`); the network
+  `tools/play-native/cache_overlay.py`'s Linux menu; the release (`tools/release`: `linux.sh` new, `publish.sh`
+  refusing a release without the Linux files and uploading them, `bump.py` marking this plan, a Linux job in
+  `.github/workflows/release.yml` that the macOS job waits for); the title logo's tools (`tools/loadscreen`); the network
   guard's rules moved into `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test
   builds on Linux too); and what reaches the Mac:
   - in `overrides/src/audio_in.c`: the input queue's log report and the lean queue (off by default), with its

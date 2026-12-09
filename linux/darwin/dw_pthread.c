@@ -210,9 +210,11 @@ DW_FUNCTION("_sched_get_priority_max", dw_sched_get_priority_max);
 // translated build needs larger ones; this one does not).
 //
 // The stack is the size the game asked for, but no smaller than 1 MB. The game asks for small ones here and there,
-// sized for its own code on macOS; on this host the same thread also runs the host's libraries under the game's
-// calls (the C library, the OpenGL driver), and glibc takes each thread's thread-local storage out of its stack,
-// more of it with every library loaded, refusing a stack that cannot hold it.
+// sized for its own code on macOS (64 KB to 512 KB); on this host the same thread also runs the host's libraries
+// under the game's calls (the C library, the OpenGL driver), and glibc takes each thread's thread-local storage out
+// of its stack, refusing a stack that cannot hold it. What it refused was the audio layer's 256 KB of that, since
+// gone (dw_audio.c): the game's own sizes now start, but how deep the host's libraries go on them is not measured,
+// so the minimum stays.
 #define DW_MIN_STACK (1u << 20)
 int (*dw_thread_special)(void *(*start)(void *));
 void (*dw_thread_begins)(void *(*start)(void *));

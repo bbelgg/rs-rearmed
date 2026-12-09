@@ -785,13 +785,25 @@ typedef struct graph {
   double sample;
   float peak;
   uint32_t peak_frames;
+  float (*scratch)[4096 * 2];  // the callbacks' buffers, one a bus (graph_scratch)
 } graph;
+
+// The callbacks' buffers, made when the graph first starts and kept until it goes: off the output's thread, which
+// is the only one that renders. Not thread-local: glibc gives every thread of the process its own copy of that (the
+// game's, the sound server's, the driver's, a mod's), out of its stack. Written through once here, so that their
+// pages are in before the first render.
+static int graph_scratch(graph *g) {
+  if (g->scratch) return 1;
+  g->scratch = malloc(sizeof(float[MAX_BUSES][4096 * 2]));
+  if (g->scratch) memset(g->scratch, 0, sizeof(float[MAX_BUSES][4096 * 2]));
+  return g->scratch != NULL;
+}
 
 // What the game plays for the next FRAMES frames, as two channels: each callback of the graph is called with
 // buffers in the format its unit was given, and what they fill is summed.
 static void graph_render(void *ctx, float *left, float *right, uint32_t frames) {
   graph *g = ctx;
-  static __thread float scratch[MAX_BUSES][4096 * 2];
+  float (*scratch)[4096 * 2] = g->scratch;
   if (frames > 4096) frames = 4096;
   if (dw_audio_before_render) dw_audio_before_render(frames);
   memset(left, 0, frames * sizeof(float));
@@ -887,6 +899,7 @@ int dw_AUGraphStop(graph *g);
 int dw_DisposeAUGraph(graph *g) {
   if (!g) return -50;  // paramErr
   dw_AUGraphStop(g);
+  free(g->scratch);
   free(g);
   return noErr;
 }
@@ -949,6 +962,7 @@ DW_FUNCTION("_AUGraphSetNodeInputCallback", dw_AUGraphSetNodeInputCallback);
 int dw_AUGraphStart(graph *g) {
   if (!g) return -50;
   if (g->started) return noErr;
+  if (!graph_scratch(g)) return -108;  // memFullErr
   if (g_backend && g_backend->start(g_rate, out_frames(), graph_render, g) == 0) {
     g->backend = 1;
   } else {

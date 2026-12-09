@@ -179,7 +179,11 @@ The program plays its own script: no keyfifo and no input device. What a run has
 
 - **No display**: `SDL_VIDEODRIVER=offscreen`, SDL's driver without a screen; the OpenGL context still comes through
   EGL. Nothing is shown, so pictures are the way to see the run. With no display the loop keeps 60 frames a second, so a
-  frame number is a sixtieth of a second; `RS_FPS=N` sets another rate.
+  frame number is a sixtieth of a second; `RS_FPS=N` sets another rate. At full screen (`RS_FULLSCREEN=1`, which a
+  home's `options.env` may have) the window takes the driver's display, 1024x768, but its OpenGL surface keeps the
+  window's first size, 1280x720: the pictures are 1024x768, their top 48 rows lie outside the surface (black, or
+  whatever the memory held), and the top 48 rows of the game's own picture are lost. A real display's surface follows
+  its window. For pictures to look at, a window: `RS_FULLSCREEN=0`.
 - **`--frames N`**: the run ends after N frames, with `[rs-rearmed] N frames` on stderr and exit status 0. A scripted
   run (`--frames` or `--size`) is a window of `--size WxH` (1280x720 without it), unless `RS_FULLSCREEN` forces a mode;
   through `rs_install.py run` the home's `options.env` can set that.
@@ -213,7 +217,7 @@ The program plays its own script: no keyfifo and no input device. What a run has
 
 **The screens by frame**, from runs on 2026-12-08 on the Bazzite PC: a home with an existing profile,
 `SDL_VIDEODRIVER=offscreen`, no `--size`, the player's render scale of 75%. Their pictures were 1024x768, not the
-1280x720 of a scripted run's window; the window mode those runs had is not recorded (not checked). The numbers move
+1280x720 of a scripted run's window, so they were at full screen (above, **No display**). The numbers move
 from run to run by tens of frames: send a key well after its screen is up, and look at the pictures before counting on
 a route.
 

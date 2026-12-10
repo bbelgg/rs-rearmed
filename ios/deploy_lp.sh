@@ -7,8 +7,11 @@
 #
 # Steps (default: install files):
 #   install   the app (the device: by USB or the network, unlocked and in Developer Mode)
-#   files     the game files and the user's folder; on a device only what changed is copied again (about 6 GB the
-#             first time); the simulator gets a link to the Mac's copy of the game files
+#   files     the game files and the settings; on a device only what changed is copied again (about 6 GB the first
+#             time); the simulator gets a link to the Mac's copy of the game files. The saves (steam/, userdata/) only
+#             when the app has none: the device's are its own from then on, never copied over (never with a crd file)
+#   pull      the device's saves back to this Mac, each into a dated folder beside the Mac's (steam.device-<date>),
+#             never over the Mac's
 #   launch    start the app, its output here (Control-C stops watching, not the app)
 #   log       the last run's log from the device (logs/last-run.log), to build/ios/last-run-<platform>.log
 #
@@ -33,74 +36,23 @@ team=$("$here/team.sh")
 bundle=io.github.bbelgg.rs-rearmed.learn-play.ios.$team
 [ -n "$app" ] && bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 want_device=${LP_IOS_DEVICE:-}
+saves="steam userdata"
 log_out=$bdir/ios/last-run-$plat.log
 . "$here/deploy_common.sh"
 
 # The game files the app reads: the copy without what only the Windows game, its launcher or the Mac's mods use.
 # static.psarc is the title logo's link, which the app makes itself (lp_main.c: title_logo).
-stage_game() {
-  src=$(cd "$home/game" && pwd -P)
-  st=$bdir/ios/deploy/game
-  mkdir -p "$st"
-  set -- --exclude /Rocksmith2014.exe --exclude /RocksmithConfiguration.pdf --exclude /UPlay --exclude /Tmp \
-    --exclude /Profile_AutoBackups --exclude /uplay_r1_loader.dll --exclude /systemdetection.dll \
-    --exclude '/RSMods.ini*' --exclude /rearmed-mods --exclude /static.psarc
-  [ "${LP_IOS_DLC:-1}" = 0 ] && set -- "$@" --exclude /dlc
-  # hard links: the staging costs no space (the same volume), else copies
-  if [ "$(stat -f %d "$src")" = "$(stat -f %d "$st")" ]; then
-    rsync -a --delete --delete-excluded --link-dest="$src" "$@" "$src"/ "$st"/
-  else
-    rsync -a --delete --delete-excluded "$@" "$src"/ "$st"/
-  fi
-  echo "$st"
-}
-
 step_files() {
-  if [ $plat = simulator ]; then
-    docs=$(xcrun simctl get_app_container booted "$bundle" data)/Documents
-    mkdir -p "$docs"
-    rm -rf "$docs/game"
-    ln -s "$(cd "$home/game" && pwd -P)" "$docs/game"  # the simulator runs on this Mac's disk
-    for d in steam userdata; do [ -d "$home/$d" ] && rsync -a "$home/$d"/ "$docs/$d"/; done
-    for f in settings.env options.env; do [ -f "$home/$f" ] && cp "$home/$f" "$docs/"; done
-    echo "the simulator's Documents: $docs"
-    return
-  fi
-  dev=$(device)
-  st=$(stage_game)
-  echo "copying the game files to the device (only what changed; the first time takes a while: keep it unlocked)"
-  # Never devicectl's --remove-existing-content: given Documents/game/dlc it emptied the whole of Documents. To take a
-  # folder off the device, delete it in the Files app (On My iPhone > Learn & Play).
-  # one item at a time, each tried again: a long transfer can lose its connection (the device locking, say), and
-  # what arrived already is not sent again
-  for item in "$st"/* "$st"/.rearmed; do
-    [ -e "$item" ] || continue
-    n=$(basename "$item")
-    for try in 1 2 3; do
-      if xcrun devicectl device copy to --device "$dev" --domain-type appDataContainer --domain-identifier "$bundle" \
-        --source "$item" --destination "Documents/game/$n" >/dev/null 2>"$bdir/ios/deploy-copy.err"; then
-        echo "  $n"
-        break
-      fi
-      [ $try = 3 ] && { echo "  $n: not copied: $(grep -m1 ERROR "$bdir/ios/deploy-copy.err")" >&2; exit 1; }
-      echo "  $n: again ($try)"
-      sleep 3
-    done
-  done
-  for d in steam userdata; do
-    [ -d "$home/$d" ] && xcrun devicectl device copy to --device "$dev" --domain-type appDataContainer \
-      --domain-identifier "$bundle" --source "$home/$d" --destination "Documents/$d"
-  done
-  for f in settings.env options.env; do
-    [ -f "$home/$f" ] && xcrun devicectl device copy to --device "$dev" --domain-type appDataContainer \
-      --domain-identifier "$bundle" --source "$home/$f" --destination "Documents/$f"
-  done
+  copy_game /Rocksmith2014.exe /RocksmithConfiguration.pdf /UPlay /Tmp /Profile_AutoBackups /uplay_r1_loader.dll \
+    /systemdetection.dll '/RSMods.ini*' /rearmed-mods /static.psarc
+  copy_saves
+  copy_settings settings.env options.env
   echo "copied to $bundle's Documents"
 }
 
 for s in $steps; do
   case $s in
-    install|files|launch|log) "step_$s" ;;
+    install|files|launch|log|pull) "step_$s" ;;
     *) echo "unknown step $s" >&2; exit 2 ;;
   esac
 done

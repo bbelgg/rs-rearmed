@@ -196,13 +196,18 @@ RULES = {
 
     # iPhone and iPad (experimental, not in a release's installer).
     "ios/": rule(suites=["ios.compile"]),
+    # (netguard: its bind_test compiles the binding of the game's imports to the guard)
+    "ios/mac/rc_ios_bind.c": rule(suites=["ios.compile", "netguard"]),
+    # (settings: test_settings.py runs its Rocksmith.ini forcing beside the Mac launcher's)
+    "ios/mac/rsp_ios_launch.c": rule(suites=["ios.compile", "settings"]),
 }
 
 # The iOS builds (ios/build_lp.sh, ios/build_mac.sh) compile these too: what of them builds without the game is
 # ios/check.sh's.
 IOS_BUILT = ("shims/opengl/", "shims/coreaudio/", "shims/platform/", "win-x86/app/", "win-x86/shims/",
              "win-x86/online/", "tools/ws7/recomp/app/", "tools/ws7/recomp/runtime/", "tools/targets/",
-             "shims/game/", "shims/steam/src/", "shims/cg/", "shims/bink/", "tools/ws7/recomp/overrides/")
+             "shims/game/", "shims/steam/src/", "shims/cg/", "shims/bink/", "tools/ws7/recomp/overrides/",
+             "tools/ws8/netguard/", "shims/include/", "shims/libstdcxx/test/")
 for _prefix, _rule in RULES.items():
     if _prefix.startswith(IOS_BUILT) and _rule["build"]:
         _rule["suites"] += ("ios.compile",)

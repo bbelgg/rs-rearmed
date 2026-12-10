@@ -24,6 +24,16 @@
 //   RS_NETGUARD=log          log only, allow everything (to see what it tries)
 //   RS_NETGUARD_BT=1         also log each refused call's backtrace; frames in
 //                            the main executable are given as unslid addresses
+//
+// Each decision is a function of its own, rs_netguard_<name>, with the libc
+// function's prototype: on macOS dyld interposes them on the game's calls; on
+// iOS, where nothing can be injected, the runtime binds the Mac game's imports
+// of these names to them (ios/mac/rc_ios_bind.c), the app calls
+// rs_netguard_init once RS_NETGUARD_LOG is set (no constructor there), and
+// system() and popen(), which iOS doesn't have, refuse every command. On iOS
+// rs_netguard_socket also logs each socket made (allowed: what it reaches is
+// checked at connect and sendto).
+#include <TargetConditionals.h>
 #include <arpa/inet.h>
 #include <dlfcn.h>
 #include <execinfo.h>
@@ -43,6 +53,11 @@
 #include <unistd.h>
 
 #include "../../../shims/include/interpose.h"
+#if TARGET_OS_IPHONE
+#define INTERPOSE(replacement, replacee)  // bound by the runtime instead (ios/mac/rc_ios_bind.c)
+#else
+#define INTERPOSE RS_INTERPOSE
+#endif
 
 static FILE *g_log;
 static int g_log_only;
@@ -65,7 +80,10 @@ static void logf_(const char *fmt, ...) {
     pthread_mutex_unlock(&g_lock);
 }
 
-__attribute__((constructor)) static void netguard_init(void) {
+#if !TARGET_OS_IPHONE
+__attribute__((constructor))
+#endif
+void rs_netguard_init(void) {
     clock_gettime(CLOCK_MONOTONIC, &g_t0);
     const char *m = getenv("RS_NETGUARD");
     g_log_only = m && !strcmp(m, "log");
@@ -140,31 +158,31 @@ static int check(const char *what, const struct sockaddr *sa, socklen_t len, voi
     return 0;
 }
 
-static int rs_connect(int fd, const struct sockaddr *sa, socklen_t len) {
+int rs_netguard_connect(int fd, const struct sockaddr *sa, socklen_t len) {
     if (!check("connect", sa, len, __builtin_return_address(0))) return -1;
     return connect(fd, sa, len);
 }
-RS_INTERPOSE(rs_connect, connect);
+INTERPOSE(rs_netguard_connect, connect);
 
-static int rs_connectx(int fd, const sa_endpoints_t *ep, sae_associd_t aid, unsigned int flags,
+int rs_netguard_connectx(int fd, const sa_endpoints_t *ep, sae_associd_t aid, unsigned int flags,
                        const struct iovec *iov, unsigned int iovcnt, size_t *len, sae_connid_t *cid) {
     if (ep && !check("connectx", ep->sae_dstaddr, ep->sae_dstaddrlen, __builtin_return_address(0))) return -1;
     return connectx(fd, ep, aid, flags, iov, iovcnt, len, cid);
 }
-RS_INTERPOSE(rs_connectx, connectx);
+INTERPOSE(rs_netguard_connectx, connectx);
 
-static ssize_t rs_sendto(int fd, const void *buf, size_t n, int flags, const struct sockaddr *to,
+ssize_t rs_netguard_sendto(int fd, const void *buf, size_t n, int flags, const struct sockaddr *to,
                          socklen_t tolen) {
     if (to && !check("sendto", to, tolen, __builtin_return_address(0))) return -1;
     return sendto(fd, buf, n, flags, to, tolen);
 }
-RS_INTERPOSE(rs_sendto, sendto);
+INTERPOSE(rs_netguard_sendto, sendto);
 
-static ssize_t rs_sendmsg(int fd, const struct msghdr *m, int flags) {
+ssize_t rs_netguard_sendmsg(int fd, const struct msghdr *m, int flags) {
     if (m && m->msg_name && !check("sendmsg", m->msg_name, m->msg_namelen, __builtin_return_address(0))) return -1;
     return sendmsg(fd, m, flags);
 }
-RS_INTERPOSE(rs_sendmsg, sendmsg);
+INTERPOSE(rs_netguard_sendmsg, sendmsg);
 
 // --- name lookups ----------------------------------------------------------------
 static int local_name(const char *name) {
@@ -184,34 +202,34 @@ static int lookup_allowed(const char *what, const char *name, void *caller) {
     return g_log_only;
 }
 
-static struct hostent *rs_gethostbyname(const char *name) {
+struct hostent *rs_netguard_gethostbyname(const char *name) {
     if (!lookup_allowed("gethostbyname", name, __builtin_return_address(0))) { h_errno = HOST_NOT_FOUND; return NULL; }
     return gethostbyname(name);
 }
-RS_INTERPOSE(rs_gethostbyname, gethostbyname);
+INTERPOSE(rs_netguard_gethostbyname, gethostbyname);
 
-static struct hostent *rs_gethostbyname2(const char *name, int af) {
+struct hostent *rs_netguard_gethostbyname2(const char *name, int af) {
     if (!lookup_allowed("gethostbyname2", name, __builtin_return_address(0))) { h_errno = HOST_NOT_FOUND; return NULL; }
     return gethostbyname2(name, af);
 }
-RS_INTERPOSE(rs_gethostbyname2, gethostbyname2);
+INTERPOSE(rs_netguard_gethostbyname2, gethostbyname2);
 
-static int rs_getaddrinfo(const char *node, const char *serv, const struct addrinfo *hints,
+int rs_netguard_getaddrinfo(const char *node, const char *serv, const struct addrinfo *hints,
                           struct addrinfo **res) {
     if (!lookup_allowed("getaddrinfo", node, __builtin_return_address(0))) return EAI_NONAME;
     return getaddrinfo(node, serv, hints, res);
 }
-RS_INTERPOSE(rs_getaddrinfo, getaddrinfo);
+INTERPOSE(rs_netguard_getaddrinfo, getaddrinfo);
 
 // The older lookup by name, and the reverse lookups: an address that is not this machine's is not asked about.
-static struct hostent *rs_getipnodebyname(const char *name, int af, int flags, int *err) {
+struct hostent *rs_netguard_getipnodebyname(const char *name, int af, int flags, int *err) {
     if (!lookup_allowed("getipnodebyname", name, __builtin_return_address(0))) {
         if (err) *err = HOST_NOT_FOUND;
         return NULL;
     }
     return getipnodebyname(name, af, flags, err);
 }
-RS_INTERPOSE(rs_getipnodebyname, getipnodebyname);
+INTERPOSE(rs_netguard_getipnodebyname, getipnodebyname);
 
 static int local_addr(int af, const void *addr, socklen_t len, char *desc, size_t dsz) {
     snprintf(desc, dsz, "family %d", af);
@@ -228,7 +246,7 @@ static int local_addr(int af, const void *addr, socklen_t len, char *desc, size_
     return 0;
 }
 
-static struct hostent *rs_gethostbyaddr(const void *addr, socklen_t len, int af) {
+struct hostent *rs_netguard_gethostbyaddr(const void *addr, socklen_t len, int af) {
     char d[INET6_ADDRSTRLEN + 16];
     if (!local_addr(af, addr, len, d, sizeof d)) {
         logf_("%s gethostbyaddr %s caller=%p", g_log_only ? "W" : "B", d, __builtin_return_address(0));
@@ -237,9 +255,9 @@ static struct hostent *rs_gethostbyaddr(const void *addr, socklen_t len, int af)
     }
     return gethostbyaddr(addr, len, af);
 }
-RS_INTERPOSE(rs_gethostbyaddr, gethostbyaddr);
+INTERPOSE(rs_netguard_gethostbyaddr, gethostbyaddr);
 
-static int rs_getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host, socklen_t hostlen, char *serv,
+int rs_netguard_getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host, socklen_t hostlen, char *serv,
                           socklen_t servlen, int flags) {
     char d[256];
     if (host && hostlen && !(flags & NI_NUMERICHOST) && !is_local(sa, salen, d, sizeof d)) {
@@ -252,9 +270,25 @@ static int rs_getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host
     }
     return getnameinfo(sa, salen, host, hostlen, serv, servlen, flags);
 }
-RS_INTERPOSE(rs_getnameinfo, getnameinfo);
+INTERPOSE(rs_netguard_getnameinfo, getnameinfo);
 
 // --- shell-outs that open web pages (system("open http://...")) -----------------
+#if TARGET_OS_IPHONE
+// iOS runs no other program: every command is refused (and logged), as if the shell couldn't run it.
+int rs_netguard_system(const char *cmd) {
+    logf_("B system \"%s\" caller=%p", cmd ? cmd : "(null)", __builtin_return_address(0));
+    log_bt();
+    return 127 << 8;
+}
+
+FILE *rs_netguard_popen(const char *cmd, const char *mode) {
+    (void)mode;
+    logf_("B popen \"%s\" caller=%p", cmd ? cmd : "(null)", __builtin_return_address(0));
+    log_bt();
+    errno = EACCES;
+    return NULL;
+}
+#else
 // A URL of any scheme (steam://, ftp://), a bare www. address, or the `open` command, which takes a bare address
 // or a file that is a link to one.
 static int opens_url(const char *cmd) {
@@ -267,20 +301,30 @@ static int opens_url(const char *cmd) {
     return 0;
 }
 
-static int rs_system(const char *cmd) {
+int rs_netguard_system(const char *cmd) {
     if (opens_url(cmd)) {
         logf_("%s system \"%s\" caller=%p", g_log_only ? "W" : "B", cmd, __builtin_return_address(0));
         if (!g_log_only) return 127 << 8;  // as if the shell couldn't run it
     }
     return system(cmd);
 }
-RS_INTERPOSE(rs_system, system);
+INTERPOSE(rs_netguard_system, system);
 
-static FILE *rs_popen(const char *cmd, const char *mode) {
+FILE *rs_netguard_popen(const char *cmd, const char *mode) {
     if (opens_url(cmd)) {
         logf_("%s popen \"%s\" caller=%p", g_log_only ? "W" : "B", cmd, __builtin_return_address(0));
         if (!g_log_only) { errno = EACCES; return NULL; }
     }
     return popen(cmd, mode);
 }
-RS_INTERPOSE(rs_popen, popen);
+INTERPOSE(rs_netguard_popen, popen);
+#endif
+
+// Sockets are allowed (where they send is checked); on iOS, where the runtime binds the game's socket import here,
+// each one is logged. Not interposed on macOS.
+int rs_netguard_socket(int domain, int type, int protocol) {
+    int fd = socket(domain, type, protocol);
+    logf_("I socket domain=%d type=%d protocol=%d -> %d caller=%p", domain, type, protocol, fd,
+          __builtin_return_address(0));
+    return fd;
+}

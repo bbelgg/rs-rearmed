@@ -2,6 +2,7 @@
 // that can't reach anyone even if the guard failed to load: TEST-NET-1
 // (192.0.2.0/24, RFC 5737), the .invalid TLD, and a "URL" command that is `true`.
 #include <arpa/inet.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -82,6 +83,43 @@ int main(void) {
     n = sendto(u, "x", 1, 0, (struct sockaddr *)&far, 4);
     CHECK(n == -1 && errno == ENETUNREACH, "sendto with a cut address refused (n=%zd errno=%d)", n, errno);
     close(u);
+
+    // the decisions as functions of their own (rs_netguard_*), which iOS binds the game's imports to: each of the
+    // guard's list is there, and they refuse as the interposed calls do
+    static const char *const fns[] = {"init", "connect", "connectx", "sendto", "sendmsg", "gethostbyname",
+                                      "gethostbyname2", "getaddrinfo", "getipnodebyname", "gethostbyaddr",
+                                      "getnameinfo", "system", "popen", "socket"};
+    for (size_t i = 0; i < sizeof fns / sizeof *fns; i++) {
+        char name[64];
+        snprintf(name, sizeof name, "rs_netguard_%s", fns[i]);
+        CHECK(dlsym(RTLD_DEFAULT, name) != NULL, "%s is there", name);
+    }
+    int (*g_socket)(int, int, int) = dlsym(RTLD_DEFAULT, "rs_netguard_socket");
+    int (*g_connect)(int, const struct sockaddr *, socklen_t) = dlsym(RTLD_DEFAULT, "rs_netguard_connect");
+    ssize_t (*g_sendto)(int, const void *, size_t, int, const struct sockaddr *, socklen_t) =
+        dlsym(RTLD_DEFAULT, "rs_netguard_sendto");
+    struct hostent *(*g_gethostbyname)(const char *) = dlsym(RTLD_DEFAULT, "rs_netguard_gethostbyname");
+    int (*g_getaddrinfo)(const char *, const char *, const struct addrinfo *, struct addrinfo **) =
+        dlsym(RTLD_DEFAULT, "rs_netguard_getaddrinfo");
+    int (*g_system)(const char *) = dlsym(RTLD_DEFAULT, "rs_netguard_system");
+    if (g_socket && g_connect && g_sendto && g_gethostbyname && g_getaddrinfo && g_system) {
+        s = g_socket(AF_INET, SOCK_STREAM, 0);
+        CHECK(s >= 0, "rs_netguard_socket makes a socket (fd=%d)", s);
+        errno = 0;
+        r = g_connect(s, (struct sockaddr *)&far, sizeof far);
+        CHECK(r == -1 && errno == ENETUNREACH, "rs_netguard_connect to 192.0.2.1:443 refused (r=%d errno=%d)", r, errno);
+        close(s);
+        u = socket(AF_INET, SOCK_DGRAM, 0);
+        errno = 0;
+        n = g_sendto(u, "x", 1, 0, (struct sockaddr *)&far, sizeof far);
+        CHECK(n == -1 && errno == ENETUNREACH, "rs_netguard_sendto 192.0.2.1 refused (n=%zd errno=%d)", n, errno);
+        close(u);
+        CHECK(g_gethostbyname("netguard-test.invalid") == NULL, "rs_netguard_gethostbyname refused");
+        r = g_getaddrinfo("netguard-test.invalid", "443", NULL, &ai);
+        CHECK(r == EAI_NONAME, "rs_netguard_getaddrinfo refused (r=%d)", r);
+        r = g_system("true https://netguard-test.invalid/");
+        CHECK(r == (127 << 8), "rs_netguard_system with a URL blocked (r=%d)", r);
+    }
 
     printf("%s (%d failures)\n", failures ? "FAILED" : "ok", failures);
     return failures != 0;

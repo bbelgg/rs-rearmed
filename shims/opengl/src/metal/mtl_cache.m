@@ -249,6 +249,9 @@ static NSString *rsm_cache_prefix(void) {
 }
 
 static NSString *rsm_cache_base(void) {
+#if TARGET_OS_SIMULATOR
+    return nil;  // the simulator's Metal can't serialize a binary archive: it aborts ("Target device architecture is nil")
+#endif
     const char *e = getenv("RS_METAL_CACHE");
     if (e && !strcmp(e, "0"))
         return nil;

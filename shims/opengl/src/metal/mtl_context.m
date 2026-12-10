@@ -4,6 +4,7 @@
 
 #include <ImageIO/ImageIO.h>
 #include <mach/mach_time.h>
+#include <pthread.h>
 #if __has_include(<MetalFX/MetalFX.h>)
 #import <MetalFX/MetalFX.h>
 #endif
@@ -233,6 +234,34 @@ static uint64_t rsm_ft_ticks(CFTimeInterval seconds) {  // CACurrentMediaTime's 
     return (uint64_t)(seconds * 1e9 * tb.denom / tb.numer);
 }
 
+#if TARGET_OS_IPHONE
+// The app in the background (iOS ends an app that submits GPU work there): rs_gl_background(1), from the app when it
+// goes there, holds every thread that would commit a command buffer (a game's loading thread uploading a texture)
+// until rs_gl_background(0). Taking the lock, it also waits for a commit under way. The frame is the shell's to stop.
+static pthread_mutex_t rsm_bg_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t rsm_bg_cv = PTHREAD_COND_INITIALIZER;
+static bool rsm_bg;
+void rs_gl_background(int on) {
+    pthread_mutex_lock(&rsm_bg_mu);
+    rsm_bg = on != 0;
+    if (!on)
+        pthread_cond_broadcast(&rsm_bg_cv);
+    pthread_mutex_unlock(&rsm_bg_mu);
+}
+static void rsm_gpu_commit(id<MTLCommandBuffer> cb) {
+    pthread_mutex_lock(&rsm_bg_mu);
+    if (rsm_bg) {
+        rsm_log("a command buffer waits for the app to come back from the background");
+        while (rsm_bg)
+            pthread_cond_wait(&rsm_bg_cv, &rsm_bg_mu);
+    }
+    [cb commit];
+    pthread_mutex_unlock(&rsm_bg_mu);
+}
+#else
+static void rsm_gpu_commit(id<MTLCommandBuffer> cb) { [cb commit]; }
+#endif
+
 static void rsm_commit_ex(RSMContext *ctx, bool wait, bool present) {
     rsm_end_pass(ctx);
     if (ctx->cmd) {
@@ -251,7 +280,7 @@ static void rsm_commit_ex(RSMContext *ctx, bool wait, bool present) {
         }];
         if (present)
             dispatch_semaphore_wait(ctx->frames, DISPATCH_TIME_FOREVER);
-        [cb commit];
+        rsm_gpu_commit(cb);
         ctx->last_cmd = cb;
         ctx->cmd = nil;
         ctx->serial++;

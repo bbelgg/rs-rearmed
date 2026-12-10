@@ -7,23 +7,24 @@ image made from the user's own copy of the game.
 
 Learn & Play came first because its game only talks to our Win32 seam, so of the Mac app only the window
 (`win-x86/app/lp_window.m`) and the audio device list are the Mac's. The Mac edition's game calls AppKit itself, so
-it needs an AppKit stand-in before it can run here. What is here of it so far is its app, `RS Re-ARMed`, beside
-Learn & Play's and sharing its UIKit part: the Mac shell on UIKit, running the stub engine in place of the game
-([The Mac edition](#the-mac-edition-stub-engine)), and the game itself built and linked into it, so far started only
-as far as its checks ([The Mac game](#the-mac-game-built-not-yet-started)).
+its app gives it a UIKit face in place of AppKit (`ios/mac/rsp_ios.m`): the app is `RS Re-ARMed`, beside Learn &
+Play's and sharing its UIKit part. The game is built and linked into it, with its start, the network guard and its
+sound ([The Mac game](#the-mac-game)); the stub engine stays as a build that needs no game files
+([The Mac edition](#the-mac-edition-stub-engine)).
 
 ## What's here
 
 | File | What it is |
 |---|---|
 | `build_lp.sh` | the build: translation, DLLs, libRSOpenGL, seam, runtime, the app's resources, the Xcode build |
-| `deploy_lp.sh` | install, the game files and the user's folder to the device (or the simulator), launch, the log back |
-| `build_mac.sh`, `deploy_mac.sh` | the Mac edition's: libRSOpenGL, the platform shell, the game's shims and overrides, its translation (the Mac build's), the 64-bit runtime and `rc_main.c` with the game or the stub engine, the Xcode build; install, launch (with the game's checks), the log back |
-| `build_common.sh`, `deploy_common.sh` | what the builds and deploys of both editions share: the SDK, libRSOpenGL, the icon, the Xcode build; install, launch, the log |
+| `deploy_lp.sh` | install, the game files, the saves and the settings to the device (or the simulator), launch, the log back, the saves back (`pull`) |
+| `build_mac.sh`, `deploy_mac.sh` | the Mac edition's: libRSOpenGL, the platform shell, the game's shims and overrides, its translation (the Mac build's), the 64-bit runtime and `rc_main.c` with the game or the stub engine, the network guard, the Xcode build; install, the game files, the saves and the settings, launch (or the game's checks), the log back, the saves back (`pull`) |
+| `build_common.sh`, `deploy_common.sh` | what the builds and deploys of both editions share: the SDK, libRSOpenGL, the icon, the Xcode build; install, the game files' copy, the saves' (only to an app that has none), launch, the log, `pull` |
 | `app/rs_ios_app.m`, `app/rs_ios.h` | the app both editions share: UIKit, the window scene, touch and keys, the key bar, iOS's keyboard, songs from outside, alerts, background and foreground; `rs_ios.h` is what an edition's face gives it |
 | `learn-play/lp_ios.m` | Learn & Play's face: its start (`lp_main`), the Metal layer the game's D3D9 device draws into, the input to the Win32 seam |
 | `mac/rsp_ios.m` | the Mac edition's face, the UIKit twin of `shims/platform/src/rsp_shell.m`: its start (`rcapp_main`), the game's view and its Metal layer, the frames paced by a CADisplayLink, the input as the Mac's key codes and points, `MessageBox`, the log |
-| `mac/rc_ios_bind.c`, `mac/lua_ios.h` | what the Mac game imports from libraries iOS lacks and reaches, which the runtime binds on iOS (`rc_image.c`): one display, no cursor, the fatal-error alert; Lua's `os.execute` refused |
+| `mac/rsp_ios_launch.c` | what `tools/play-native/launch.sh` does before the Mac game starts, in C: the game's copy checked, `settings.env`, `options.env` and the copy's Steam facts (Learn & Play's reader), the title logo's link, `Rocksmith.ini`'s forced keys, the Steam layer, the network guard's log |
+| `mac/rc_ios_bind.c`, `mac/lua_ios.h` | what of the Mac game's imports the runtime binds on iOS (`rc_image.c`) before it looks anywhere else: the network guard's list to the guard (`tools/ws8/netguard`); the Mac's AUHAL to RemoteIO; what iOS lacks and the game reaches: one display, no cursor, the fatal-error alert; Lua's `os.execute` refused |
 | `app/Info.plist`, `learn-play/LearnPlay.entitlements`, `mac/RSReARMed.entitlements` | landscape, full screen, the microphone, the Files app; Learn & Play's 4 GB guest window and more memory, the Mac edition's more memory |
 | `basic.entitlements` | none (`LP_IOS_BASIC=1`, `RS_IOS_BASIC=1`): what a free Apple account's provisioning takes for Learn & Play |
 | `compat/CoreAudio/CoreAudio.h`, `compat/rs_hal_ios.m` | the Mac's audio device API on the iOS audio session, so the WASAPI faces stay one source |
@@ -34,10 +35,12 @@ as far as its checks ([The Mac game](#the-mac-game-built-not-yet-started)).
 What changed in the shared code for it, all of it compiled out or unchanged on the Mac:
 `win-x86/app/lp_main.c` (the app's folders on iOS, no mods, `lp_main` run from the app's own `main`),
 `win-x86/shims/audio/wa_engine.c` (RemoteIO in place of the HAL unit), `shims/opengl/src/metal` (no managed storage,
-no MetalFX in the simulator), and `LP_CFLAGS` in `win-x86/build/translate.sh` and `build_modules.sh`. For the Mac
+no MetalFX and no pipeline cache on disk in the simulator), and `LP_CFLAGS` in `win-x86/build/translate.sh` and `build_modules.sh`. For the Mac
 edition: `shims/platform/src/rsp_present_metal.m` (a UIView's layer), `rsp_present.h`, the new `rsp_frame.c` (the frame
-and its pacing, platform-free) and `tools/ws7/recomp/app/rc_main.c` (`rcapp_main`, run from the app; no netguard, no
-shims, no mods). The app names
+and its pacing, platform-free), `tools/ws7/recomp/app/rc_main.c` (`rcapp_main`, run from the app; no shims, no mods),
+`tools/ws8/netguard/netguard.c` (its decisions callable, `rs_netguard_<name>`, for the binding; `system` and `popen`
+refuse every command on iOS), `shims/opengl/src/metal/mtl_context.m` (no command buffer committed while the app is in
+the background) and `win-x86/app/lp_settings.c` (compiled into the Mac edition's app too). The app names
 `guitar-input.ini` in its folder (`RS_AUDIO_INPUT_FILE`, which `options.env` can set otherwise, as on the Mac).
 
 ## Requirements
@@ -141,18 +144,19 @@ them otherwise, as on the Mac ([the switches](../docs/windows/INSTALL.md#setting
 
 So far without the game: the stub engine (`tools/ws7/recomp/app/build.sh --stub`'s) stands in for it, whose frames
 show what the input does. The pointer is a white square, a button down turns the picture green, a key red for a
-moment, the wheel moves a white line, and TAB on the key bar puts up a `MessageBox` from inside a frame, as the game's
-come (the frames wait for its OK; the app goes on). It needs no game files and runs with a free Apple account, which
+moment, the wheel moves a white line, and TAB on the key bar puts up a `MessageBox` from inside the engine's delivery
+of the key, as a game's can come (the frames wait for its OK; the app goes on: the face posts its input from a queue of
+its own, so the main thread never waits for the engine's input lock, which the delivery holds). It needs no game files and runs with a free Apple account, which
 is given `increased-memory-limit`.
 
 ```sh
-ios/build_mac.sh device              # a few minutes; RS_IOS_BASIC=1 without increased-memory-limit
+ios/build_mac.sh device gl platform stub app   # a few minutes; RS_IOS_BASIC=1 without increased-memory-limit
 ios/deploy_mac.sh device install launch
-ios/deploy_mac.sh device log         # build/ios/last-run-mac-device.log
+ios/deploy_mac.sh device log                   # build/ios/last-run-mac-device.log
 ```
 
-`ios/build_mac.sh device gl platform stub app` builds it; the default steps build the game's app instead
-([below](#the-mac-game-built-not-yet-started)), whose bundle id is the same.
+`ios/build_mac.sh device` with no steps builds the game's app instead ([below](#the-mac-game)), whose bundle id is the
+same.
 
 Its start logs the memory iOS gives the app (`os_proc_available_memory`) and whether the GPU samples BC textures:
 
@@ -170,14 +174,31 @@ textures; the simulator decodes them and reports no limit (0 MB).
 
 The app is `io.github.bbelgg.rs-rearmed.ios.<team>`, with its own Documents folder (`logs/`, `game/`: the shaders it
 keeps). In the background the CADisplayLink stops and the frame in flight ends before iOS is told the app has gone;
-no frame is drawn until it comes back.
+no frame is drawn until it comes back, and libRSOpenGL holds any other thread that would submit GPU work (a game's
+loading thread) until then.
 
-## The Mac game (built, not yet started)
+## The Mac game
 
-The game builds for iOS and the simulator, and links into the app; so far it is started only as far as its checks,
-which need no game files: `--bind-only` (the image loaded and its imports bound) and `--init-only` (and its
-initializers run, the C++ runtime's `ios_base::Init` among them). Its engine doesn't start on iOS yet: the network
-guard isn't there.
+The game builds for iOS and the simulator, and links into the app. Its start does what the Mac's launcher does
+(`mac/rsp_ios_launch.c`) in the app's Documents folder, which is the Mac's RS Re-ARMed folder to it (`RS_NATIVE_HOME`):
+the copy of the game files must be complete, `settings.env` and `options.env` count as on the Mac and are logged at
+the top of `logs/last-run.log`, `static.psarc` is linked to the title logo, `Rocksmith.ini` gets `AutoLogin=0`,
+`DisableBrowser=1` and `LatencyBuffer` as the launcher writes them, the Steam layer runs in stub mode with its cloud in
+`steam/` (never with stored credentials, `crd`), and the account is the one whose saves are there. Its checks need no
+game files: `--bind-only` (the image loaded and its imports bound) and `--init-only` (and its initializers run).
+
+**Offline.** iOS can't inject the network guard into the game, so the runtime binds the game's imports of every name of
+its list (`connect`, `connectx`, `sendto`, `sendmsg`, `gethostbyname`, `gethostbyname2`, `getaddrinfo`,
+`getipnodebyname`, `gethostbyaddr`, `getnameinfo`, `system`, `popen`) to the guard's own decisions (`mac/rc_ios_bind.c`,
+`tools/ws8/netguard`), and `socket` to one that logs it; a command (`system`, `popen`) is always refused, iOS having no
+shell. The log is `logs/netguard.log`, as on the Mac. The difference from the Mac: the guard covers the game image's
+imports, not native code linked into the app. None of that calls a socket or a resolver (FFmpeg is built with
+`--disable-network`), and `check.sh` checks every native library and object of both apps for an import of the guard's
+names. The guard's suite (`tools/ws8/netguard/build.sh --test`) compiles the binding for macOS and checks each name of
+the list binds to a refusal.
+
+**Sound.** The game plays through the Mac's AUHAL, which iOS doesn't have: its graph gets RemoteIO in its place, which
+plays on the audio session's route, and setting the output device is answered as done (`mac/rc_ios_bind.c`).
 
 It needs the Mac app built first (`tools/ws7/recomp/app/build-m4.sh`, or the installer's build): its translation of
 the game is the iOS one too. The generated C calls nothing but the runtime and three of libc's names, so `retarget.py`
@@ -189,9 +210,18 @@ split their flags on spaces, so the checkout and the build folder need paths wit
 
 ```sh
 RS_MAC_M4=build/m4 ios/build_mac.sh device     # under a minute, given the Mac build; the app is about 125 MB
-ios/deploy_mac.sh device install
+ios/deploy_mac.sh device install files         # the game files: 7 GB the first time (RS_IOS_DLC=0: without dlc/)
+ios/deploy_mac.sh device launch                # or tap RS Re-ARMed on the device
 RS_IOS_ARGS=--init-only ios/deploy_mac.sh device launch
 ```
+
+`files` copies the Mac's copy of the game files (without the Mac's app, the title logo's link and `Rocksmith.ini`,
+which the app makes), `settings.env`, `options.env` and `guitar-input.ini` from `RS_NATIVE_HOME` (default
+`~/Library/Application Support/RS Re-ARMed`), and the saves, `steam/`, only to an app that has none: the device's
+progress is its own from then on and doesn't sync with the Mac's. `ios/deploy_mac.sh device pull` brings it back into a
+dated folder beside the Mac's (`steam.device-<date>`), never over it. Learn & Play's deploy does the same with its
+`steam/` and `userdata/`. The simulator gets a link to the Mac's copy of the game files, so it writes that copy's
+`Rocksmith.ini`.
 
 ```
 init-only: MessageBox classref -> native class, instance ShowAlert:withDescription: present

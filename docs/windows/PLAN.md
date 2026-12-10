@@ -273,7 +273,11 @@ Being looked into, with no promise of if or when:
   bar (their menu names are a guess until a run logs them), the Tone Designer and the Multiplayer screens by touch,
   the bar's place on an iPad, a game controller. Left besides: a song played to the end, memory over a long session,
   the picture at the screen's own shape, mods built into the app, an input plugged in while the game runs (the game
-  lists its inputs only at its start).
+  lists its inputs only at its start). The deploy copies the saves (`steam/`, `userdata/`) only to an app that has
+  none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (not released; not yet run with
+  Learn & Play). Left from the Mac edition's iOS work: holding a loading thread's GPU work in the background
+  (`rs_gl_background`, which only the Mac edition's face calls: Learn & Play's game thread goes on presenting slowly
+  there, which the iPhone allowed), to try on a device.
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).

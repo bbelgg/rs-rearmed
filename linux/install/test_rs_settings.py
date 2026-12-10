@@ -41,6 +41,10 @@ class TheMacsLists(unittest.TestCase):
                            r'editions: "(\w+)", group: "([^"]+)", advanced: (true|false)\)', self.swift, re.S)
         self.assertGreater(len(specs), 35)
         mine = [(o.key, o.title, o.detail, o.kind[0], o.group, "true" if o.advanced else "false") for o in rs_settings.OPTIONS]
+        # where Linux's default is its own (mods_shared.h's RS_MODS_BUDGET_DEFAULT_S), the Mac's words but for it
+        linux_default = {"RS_MODS_BUDGET_MS": ("Default 50.", "Default 16.")}
+        specs = [(k, t, d.replace(*linux_default[k]) if k in linux_default else d, kind, e, g, a)
+                 for k, t, d, kind, e, g, a in specs]
         self.assertEqual(mine, [(k, t, d, kind, g, a) for k, t, d, kind, _, g, a in specs])
 
     def test_what_is_only_learn_and_plays_or_apples_is_not_called_there(self):

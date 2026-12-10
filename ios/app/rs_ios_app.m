@@ -1,14 +1,6 @@
-// Learn & Play on iPhone and iPad (experimental): the app and the game's window, in place of the Mac app's
-// win-x86/app/lp_window.m. UIKit has the main thread; lp_main (win-x86/app/lp_main.c) loads, binds and starts the
-// game on a thread of its own once the window is up and the microphone has been asked for, and the game's thread
-// runs the game as on the Mac.
-//
-// The screen is the game's desktop (lp_screen_size): the screen in landscape at its own shape, without the side
-// margins of the Dynamic Island or the notch, 720 pixels high
-// (RS_METAL_RETINA=1: in its pixels) at RS_METAL_SCALE's percentage; an iPhone 15 Plus's is 1561x720. The game always
-// has the whole screen: a windowed device of another size is asked to take the desktop's (lp_request_resolution, as
-// the Mac app does for a resized window), so it draws at the screen's shape with no bars; until it has, the back
-// buffer is fitted to the screen keeping its shape. libRSOpenGL scales the frame up to the screen's pixels.
+// The iOS app, shared by both editions (rs_ios.h): UIKit has the main thread; the edition's face (learn-play/lp_ios.m,
+// mac/rsp_ios.m) starts the game on a thread of its own once the window is up and the microphone has been asked for,
+// and gets the player's input in the Mac's terms (its key codes, a pointer, buttons, a wheel).
 //
 // Input (ios/README.md, Playing):
 //   one finger        the mouse: a touch moves the pointer there and holds the left button until it lifts
@@ -16,20 +8,21 @@
 //   two-finger tap    Escape (back, the pause menu)
 //   the key bar       the keys the menus name, at the right edge, hidden while a song or a game is played
 //   three-finger tap  shows or hides the key bar; its MORE button is the app's menu (the song folder)
-//   a keyboard        the keys, as on the Mac (UIKit's HID usages to the Mac's key codes, win32_input.c from there)
+//   a keyboard        the keys, as on the Mac (UIKit's HID usages to the Mac's key codes)
 //
 // Songs from outside the app (custom songs AirDropped to the Files app's Downloads, say): a folder the player picks once
 // (the menu's Song Folder), and any .psarc opened with the app (AirDrop, Files, the share sheet), are copied into
 // game/dlc/ios-import, where the game finds them at its start or at ENUMERATE. The folder is copied again at every start
 // and every return to the app; a song gone from it goes from ios-import too.
-// The switches (RS_*, LP_*) come from options.env and settings.env in the app's Documents folder (lp_settings.h), as
-// the Mac app's do from its folder.
 #import <AVFAudio/AVFAudio.h>
+#import <Metal/Metal.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <UIKit/UIKit.h>
 
+#include <errno.h>
 #include <math.h>
+#include <os/proc.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -38,33 +31,19 @@
 #include <unistd.h>
 
 #include "CoreAudio/CoreAudio.h"
-#include "lp_screen.h"
-#include "rs_gfx.h"
-#include "rsp_fps.h"
+#include "rs_ios.h"
 #include "rsp_scale.h"
 
-int lp_main(int argc, char **argv);  // win-x86/app/lp_main.c
-void lp_game_shape(int w, int h);    // win32_overrides.c
-void d3d9_set_hidden_period(uint64_t ns);
-void d3d9_set_fixed_period(uint64_t ns);
-void w32_input_release_all(void);
-void w32_input_focus(int active);
-void w32_input_key(int mac_keycode, int down, uint32_t ch);
-void w32_input_mouse_move(int32_t x, int32_t y, int32_t dx, int32_t dy);
-void w32_input_mouse_button(int button, int down);
-void w32_input_mouse_wheel(int32_t delta);
-void w32_input_view_height(int32_t h);
-void w32_input_script(void);
-int lp_current_menu(char *out, int n);  // win32_overrides.c
 int rc_hook_add_name(const char *name, int (*pre)(void *, void *), void (*post)(void *, void *), void *user);
 
-static void follow_menus(void);  // the key bar follows the game's menus (below)
+#define LOG(fmt, ...) fprintf(stderr, "%s: " fmt, rs_ios_tag, ##__VA_ARGS__)
+
 static void bar_poke(void);      // a touch: the key bar back if it faded (below)
 
 static int g_argc;
 static char **g_argv;
 
-static void on_main(void (^b)(void)) {
+void rs_ios_on_main(void (^b)(void)) {
   if ([NSThread isMainThread]) b();
   else dispatch_sync(dispatch_get_main_queue(), b);
 }
@@ -75,132 +54,29 @@ static int retina(void) {
 }
 // The game's pixels per point: the screen's pixels with RS_METAL_RETINA=1, else as many as make it 720 high (about
 // the work of the 1280x720 the Mac's copy of Rocksmith.ini has), never more than the screen has; at RS_METAL_SCALE.
-#define LP_IOS_HEIGHT 720.0
-static double game_scale(CGFloat backing, CGFloat pts_h) {
-  return (retina() ? backing : fmin(backing, LP_IOS_HEIGHT / pts_h)) * rsp_metal_scale();
+#define RS_IOS_HEIGHT 720.0
+double rs_ios_game_scale(CGFloat backing, CGFloat pts_h) {
+  return (retina() ? backing : fmin(backing, RS_IOS_HEIGHT / pts_h)) * rsp_metal_scale();
 }
 
-static UIView *g_view;  // the game's view (LPGameView)
+UIView *rs_ios_view;  // RSGameView
 
 // The part of the screen the game has, in landscape, in points, and its pixels per point: the screen without the
 // side margins iOS keeps for the Dynamic Island or the notch (the window's safe area; the same on both sides, so the
 // picture stays centred, the layer letterboxing it in black); the whole height, as the home indicator hides itself.
-static void screen_info(CGSize *pts, CGFloat *backing) {
-  on_main(^{
+void rs_ios_screen(CGSize *pts, CGFloat *backing) {
+  rs_ios_on_main(^{
     UIScreen *s = UIScreen.mainScreen;
     CGSize b = s.bounds.size;
-    UIEdgeInsets in = g_view.window ? g_view.window.safeAreaInsets : UIEdgeInsetsZero;
+    UIEdgeInsets in = rs_ios_view.window ? rs_ios_view.window.safeAreaInsets : UIEdgeInsetsZero;
     CGFloat side = fmax(in.left, in.right);
     *pts = CGSizeMake(fmax(b.width, b.height) - 2 * side, fmin(b.width, b.height));
     *backing = s.scale;
   });
 }
 
-void lp_screen_size(int *w, int *h) {
-  static int cw, ch;
-  if (!cw) {
-    CGSize pts;
-    CGFloat backing;
-    screen_info(&pts, &backing);
-    double sc = game_scale(backing, pts.height);
-    cw = (int)lround(pts.width * sc) & ~1;
-    ch = (int)lround(pts.height * sc) & ~1;
-  }
-  *w = cw;
-  *h = ch;
-}
-
-// --- the view ---------------------------------------------------------------------------------
-static int any_shape(void) {
-  static int on = -1;
-  if (on < 0) on = lp_any_shape(getenv("RS_WINDOW_ANY_SHAPE"));
-  return on;
-}
-
-static CAMetalLayer *g_layer;
-static rs_gfx_context *g_ctx;
-static int g_bw, g_bh;  // the back buffer
-
-// Game pixels fewer than the screen's: libRSOpenGL scales each frame up to the screen's pixels (lp_window.m's set_output)
-static void set_output(int w, int h) {
-  CGSize pts;
-  CGFloat backing;
-  screen_info(&pts, &backing);
-  int ow, oh;
-  if (g_ctx && lp_output_size(w, h, backing, game_scale(backing, pts.height), pts.width, pts.height, &ow, &oh))
-    rs_gfx_set_output_size(g_ctx, ow, oh);
-}
-
-// The game's window modes are the Mac's (lp_window.m); here every one of them is the whole screen.
-void lp_window_style(uint32_t hwnd, uint32_t style) {
-  (void)hwnd;
-  (void)style;
-}
-static int g_windowed = 1;  // the device being made is windowed (d3d9_platform_windowed)
-void d3d9_platform_windowed(int windowed) { g_windowed = windowed; }
-void lp_request_resolution(uint32_t hwnd, int w, int h);  // win32_overrides.c: at the game's next PeekMessage
-
-void d3d9_platform_resize(uint32_t hwnd, int w, int h) {
-  (void)hwnd;
-  if (any_shape()) lp_game_shape(w, h);
-  dispatch_async(dispatch_get_main_queue(), ^{
-    if (w == g_bw && h == g_bh) return;
-    g_bw = w;
-    g_bh = h;
-    set_output(w, h);
-    fprintf(stderr, "lp: reset: back buffer %dx%d\n", w, h);
-  });
-}
-
-static void fixed_rate(void) {
-  int fps = rsp_fps();
-  d3d9_set_fixed_period(fps ? 1000000000ull / (uint64_t)fps : 0);
-}
-
-rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h) {
-  if (any_shape()) lp_game_shape(w, h);
-  fixed_rate();
-  const char *off = getenv("LP_OFFSCREEN");
-  if (off && *off && *off != '0') return rs_gfx_create_offscreen(w, h);
-  __block CAMetalLayer *layer = nil;
-  on_main(^{
-    [g_layer removeFromSuperlayer];
-    layer = [CAMetalLayer layer];
-    layer.frame = g_view.bounds;
-    layer.contentsScale = g_view.window.screen.scale ?: UIScreen.mainScreen.scale;
-    layer.contentsGravity = kCAGravityResizeAspect;  // another shape than the screen's: letterboxed
-    layer.backgroundColor = UIColor.blackColor.CGColor;
-    layer.drawableSize = CGSizeMake(w, h);
-    if (rsp_fps()) layer.maximumDrawableCount = 2;
-    [g_view.layer insertSublayer:layer atIndex:0];  // under the key bar
-    g_layer = layer;
-    g_bw = w;
-    g_bh = h;
-  });
-  w32_input_script();
-  follow_menus();
-  rs_gfx_context *ctx = rs_gfx_create_layer((__bridge void *)layer, w, h);
-  if (ctx)
-    on_main(^{
-      g_ctx = ctx;
-      set_output(w, h);
-    });
-  int dw, dh;
-  lp_screen_size(&dw, &dh);
-  fprintf(stderr, "lp: window for HWND 0x%x: back buffer %dx%d (screen %dx%d at %d%%): %s\n", hwnd, w, h, dw, dh,
-          (int)lround(rsp_metal_scale() * 100), ctx ? "Metal layer" : "no layer context, offscreen");
-  // The whole screen: a windowed device of another size (the Mac copy's Rocksmith.ini says 1280x720) takes the
-  // screen's, as a window the Mac's player resizes does; the game then keeps it in Rocksmith.ini. Its full-screen
-  // modes are the desktop's size already.
-  if (ctx && any_shape() && g_windowed && (w != dw || h != dh)) {
-    lp_request_resolution(hwnd, dw, dh);
-    fprintf(stderr, "lp: %dx%d asked for as the game's resolution: the screen's shape\n", dw, dh);
-  }
-  return ctx ? ctx : rs_gfx_create_offscreen(w, h);
-}
-
 // --- input -------------------------------------------------------------------------------------
-// UIKit's key codes are USB HID usages; win32_input.c takes the Mac's (Events.h).
+// UIKit's key codes are USB HID usages; both editions take the Mac's (Events.h).
 static int mac_key(long hid) {
   static const uint8_t letters[26] = {0x00, 0x0B, 0x08, 0x02, 0x0E, 0x03, 0x05, 0x04, 0x22, 0x26, 0x28, 0x25, 0x2E,
                                       0x2D, 0x1F, 0x23, 0x0C, 0x0F, 0x01, 0x11, 0x20, 0x09, 0x0D, 0x07, 0x10, 0x06};
@@ -249,28 +125,15 @@ static int mac_key(long hid) {
   return -1;
 }
 
-@interface LPGameView : UIView
+@interface RSGameView : UIView
 @end
-@implementation LPGameView
+@implementation RSGameView
 - (void)layoutSubviews {
   [super layoutSubviews];
-  [CATransaction begin];
-  [CATransaction setDisableActions:YES];
-  g_layer.frame = self.bounds;
-  [CATransaction commit];
+  rs_ios_layout(self);
 }
 - (BOOL)canBecomeFirstResponder {
   return YES;
-}
-
-static void touch_at(UIView *v, CGPoint p) {
-  CGSize s = v.bounds.size;
-  int32_t x, y;
-  double k;
-  if (!g_bw || !g_bh) return;
-  lp_view_to_pixels(p.x, p.y, s.width, s.height, g_bw, g_bh, &x, &y, &k);
-  w32_input_view_height(g_bh);
-  w32_input_mouse_move(x, y, 0, 0);
 }
 
 // The finger that is the mouse. Its button goes down a moment after the touch (PRESS_MS), so that the first finger of
@@ -286,7 +149,7 @@ static void after_ms(int ms, dispatch_block_t b) {
 
 // a second finger came, or a gesture took over: the mouse lets go where it was
 static void finger_drop(void) {
-  if (g_finger && g_pressed) w32_input_mouse_button(0, 0);
+  if (g_finger && g_pressed) rs_ios_button(0, 0);
   g_finger = nil;
   g_pressed = 0;
 }
@@ -302,24 +165,24 @@ static void finger_drop(void) {
   }
   finger_drop();
   UITouch *t = g_finger = touches.anyObject;
-  touch_at(self, [t locationInView:self]);
+  rs_ios_mouse(self, [t locationInView:self]);
   after_ms(PRESS_MS, ^{
     if (g_finger != t || g_pressed) return;
     g_pressed = 1;
-    w32_input_mouse_button(0, 1);
+    rs_ios_button(0, 1);
   });
 }
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-  if (g_finger && [touches containsObject:g_finger]) touch_at(self, [g_finger locationInView:self]);
+  if (g_finger && [touches containsObject:g_finger]) rs_ios_mouse(self, [g_finger locationInView:self]);
 }
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
   if (!g_finger || ![touches containsObject:g_finger]) return;
-  touch_at(self, [g_finger locationInView:self]);
+  rs_ios_mouse(self, [g_finger locationInView:self]);
   if (g_pressed) {
-    w32_input_mouse_button(0, 0);
+    rs_ios_button(0, 0);
   } else {  // a quick tap: a click
-    w32_input_mouse_button(0, 1);
-    after_ms(CLICK_MS, ^{ w32_input_mouse_button(0, 0); });
+    rs_ios_button(0, 1);
+    after_ms(CLICK_MS, ^{ rs_ios_button(0, 0); });
   }
   g_finger = nil;
   g_pressed = 0;
@@ -329,8 +192,8 @@ static void finger_drop(void) {
 }
 
 static void tap_key(int mac, uint32_t ch) {
-  w32_input_key(mac, 1, ch);
-  after_ms(80, ^{ w32_input_key(mac, 0, 0); });
+  rs_ios_key(mac, 1, ch);
+  after_ms(80, ^{ rs_ios_key(mac, 0, 0); });
 }
 
 - (void)escape:(UITapGestureRecognizer *)g {
@@ -347,13 +210,13 @@ enum { WHEEL_PT = 28 };
   if (g.state == UIGestureRecognizerStateBegan) {
     finger_drop();
     acc = 0;
-    touch_at(self, [g locationInView:self]);
+    rs_ios_mouse(self, [g locationInView:self]);
   }
   if (g.state != UIGestureRecognizerStateBegan && g.state != UIGestureRecognizerStateChanged) return;
   acc += [g translationInView:self].y;
   [g setTranslation:CGPointZero inView:self];
-  for (; acc <= -WHEEL_PT; acc += WHEEL_PT) w32_input_mouse_wheel(-120);
-  for (; acc >= WHEEL_PT; acc -= WHEEL_PT) w32_input_mouse_wheel(120);
+  for (; acc <= -WHEEL_PT; acc += WHEEL_PT) rs_ios_wheel(-1);
+  for (; acc >= WHEEL_PT; acc -= WHEEL_PT) rs_ios_wheel(1);
 }
 
 static void press(NSSet<UIPress *> *presses, int down) {
@@ -365,7 +228,7 @@ static void press(NSSet<UIPress *> *presses, int down) {
     uint32_t ch = down && s.length ? [s characterAtIndex:0] : 0;
     if (ch == '\n' || ch == 3) ch = '\r';
     if (ch == 0x7f) ch = 8;
-    w32_input_key(k, down, ch);
+    rs_ios_key(k, down, ch);
   }
 }
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
@@ -384,26 +247,26 @@ static void show_menu(void);  // the app's menu (below)
 // --- the keys a menu asks for ---------------------------------------------------------------------
 // The game's menus name keys (ENTER, ESC, SPACE Tools, DELETE Skip Tuner, CTRL Path/Input, SHIFT Search, the arrows on
 // a slider). The key bar has them: two columns of buttons at the screen's right edge, shown in the menus and hidden
-// while a song (or another mode's play) is on, which the game's current menu tells (lp_current_menu); a three-finger
+// while a song (or another mode's play) is on, which the game's current menu tells (rs_ios_menu); a three-finger
 // tap shows or hides it until the next menu. A button is the key held as long as it is touched. KEYBOARD brings up
 // iOS's keyboard for the song search and a profile's name; MORE is the app's menu.
 static UIView *g_bar;
-static UIView *g_typing;  // the responder that takes iOS's keyboard (LPTyping)
+static UIView *g_typing;  // the responder that takes iOS's keyboard (RSTyping)
 static int g_playing;     // the current menu is one where a song or a game is played
 static int g_bar_flip;    // the player's three-finger tap since the last menu change
-static int g_bar_idle;    // faded: no touch for LP_BAR_IDLE seconds
+static int g_bar_idle;    // faded: no touch for RS_BAR_IDLE seconds
 static double g_bar_touched;
-#define LP_BAR_IDLE 5.0
+#define RS_BAR_IDLE 5.0
 
 static void bar_update(void) {
-  int show = (!g_playing != !g_bar_flip) && !g_bar_idle;
-  if (!show && g_typing.isFirstResponder) [g_view becomeFirstResponder];
+  int show = (g_playing ? g_bar_flip : !g_bar_flip) && !g_bar_idle;
+  if (!show && g_typing.isFirstResponder) [rs_ios_view becomeFirstResponder];
   if ((g_bar.alpha > 0) == show) return;
   g_bar.userInteractionEnabled = show;
   [UIView animateWithDuration:0.2 animations:^{ g_bar.alpha = show ? 1 : 0; }];
 }
 
-// The bar fades after LP_BAR_IDLE seconds without a touch, on any screen (a highway the menu names don't tell, Riff
+// The bar fades after RS_BAR_IDLE seconds without a touch, on any screen (a highway the menu names don't tell, Riff
 // Repeater's, the Guitarcade's), and comes back at the next touch, which goes to the game as well; a new menu brings
 // it back too. On the screens where a song is played it isn't there at all.
 static void bar_poke(void) {
@@ -418,7 +281,7 @@ static void bar_idle_watch(void) {
                                   repeats:YES
                                     block:^(NSTimer *t) {
                                       if (g_bar_idle || g_typing.isFirstResponder ||
-                                          CACurrentMediaTime() - g_bar_touched < LP_BAR_IDLE)
+                                          CACurrentMediaTime() - g_bar_touched < RS_BAR_IDLE)
                                         return;
                                       g_bar_idle = 1;
                                       bar_update();
@@ -444,11 +307,11 @@ static void frame_post(void *c, void *user) {
   (void)user;
   if (frames++ % 6) return;
   char m[64];
-  lp_current_menu(m, sizeof m);
+  rs_ios_menu(m, sizeof m);
   if (!strcmp(m, seen)) return;
   memcpy(seen, m, sizeof seen);
   int play = playing_menu(m);
-  fprintf(stderr, "lp: menu: %s%s\n", m, play ? " (the key bar hides)" : "");
+  LOG("menu: %s%s\n", m, play ? " (the key bar hides)" : "");
   dispatch_async(dispatch_get_main_queue(), ^{
     g_playing = play;
     g_bar_flip = 0;
@@ -458,27 +321,27 @@ static void frame_post(void *c, void *user) {
   });
 }
 
-static void follow_menus(void) {
+void rs_ios_follow_menus(void) {
   static int done;
   if (done++) return;
   if (rc_hook_add_name("game_frame", NULL, frame_post, NULL))
-    fprintf(stderr, "lp: no game_frame hook point: the key bar stays up\n");
+    LOG("no game_frame hook point: the key bar stays up\n");
 }
 
-@interface LPKeyButton : UIButton
-@property(nonatomic) int mac;      // the Mac key code (win32_input.c), -1: an action of the app's
+@interface RSKeyButton : UIButton
+@property(nonatomic) int mac;      // the Mac key code, -1: an action of the app's
 @property(nonatomic) uint32_t ch;  // the character it types
 @property(nonatomic, copy) void (^action)(void);
 @end
-@implementation LPKeyButton
+@implementation RSKeyButton
 @end
 
 static UIImpactFeedbackGenerator *g_haptic;
 
-@interface LPKeyBar : UIView
-@property(nonatomic, strong) NSArray<LPKeyButton *> *outer, *inner;
+@interface RSKeyBar : UIView
+@property(nonatomic, strong) NSArray<RSKeyButton *> *outer, *inner;
 @end
-@implementation LPKeyBar
+@implementation RSKeyBar
 // touches between the buttons go to the game
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
   UIView *v = [super hitTest:p withEvent:e];
@@ -494,22 +357,22 @@ static UIImpactFeedbackGenerator *g_haptic;
   for (NSUInteger i = 0; i < self.outer.count; i++) self.outer[i].frame = CGRectMake(xo, top + i * (h + gap), wo, h);
   for (NSUInteger i = 0; i < self.inner.count; i++) self.inner[i].frame = CGRectMake(xi, top + i * (h + gap), wi, h);
 }
-- (void)down:(LPKeyButton *)b {
+- (void)down:(RSKeyButton *)b {
   bar_poke();
   [g_haptic impactOccurred];
   if (b.mac >= 0) {
     finger_drop();
-    w32_input_key(b.mac, 1, b.ch);
+    rs_ios_key(b.mac, 1, b.ch);
   }
 }
-- (void)up:(LPKeyButton *)b {
-  if (b.mac >= 0) w32_input_key(b.mac, 0, 0);
+- (void)up:(RSKeyButton *)b {
+  if (b.mac >= 0) rs_ios_key(b.mac, 0, 0);
 }
-- (void)tapped:(LPKeyButton *)b {
+- (void)tapped:(RSKeyButton *)b {
   if (b.action) b.action();
 }
-- (LPKeyButton *)key:(NSString *)title symbol:(NSString *)symbol mac:(int)mac ch:(uint32_t)ch {
-  LPKeyButton *b = [LPKeyButton buttonWithType:UIButtonTypeCustom];
+- (RSKeyButton *)key:(NSString *)title symbol:(NSString *)symbol mac:(int)mac ch:(uint32_t)ch {
+  RSKeyButton *b = [RSKeyButton buttonWithType:UIButtonTypeCustom];
   b.mac = mac;
   b.ch = ch;
   if (symbol)
@@ -537,8 +400,8 @@ static UIImpactFeedbackGenerator *g_haptic;
   [self addSubview:b];
   return b;
 }
-- (LPKeyButton *)action:(NSString *)title symbol:(NSString *)symbol do:(void (^)(void))action {
-  LPKeyButton *b = [self key:title symbol:symbol mac:-1 ch:0];
+- (RSKeyButton *)action:(NSString *)title symbol:(NSString *)symbol do:(void (^)(void))action {
+  RSKeyButton *b = [self key:title symbol:symbol mac:-1 ch:0];
   b.action = action;
   return b;
 }
@@ -547,7 +410,7 @@ static UIImpactFeedbackGenerator *g_haptic;
   g_haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
   self.outer = @[
     [self action:@"KEYBOARD" symbol:@"keyboard" do:^{
-      if (g_typing.isFirstResponder) [g_view becomeFirstResponder];
+      if (g_typing.isFirstResponder) [rs_ios_view becomeFirstResponder];
       else [g_typing becomeFirstResponder];
     }],
     [self key:@"ENTER" symbol:nil mac:0x24 ch:'\r'],
@@ -574,7 +437,7 @@ static UIImpactFeedbackGenerator *g_haptic;
 // as a typist's are; Return is Return and puts the keyboard away.
 static int char_key(unichar c) {
   static const char *const rows = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm.\0\0`";
-  static const char shifted[] = "!@#$%^&*()_+{}|:\"<>?~", plain[] = "1234567890-=[]\;',./`";
+  static const char shifted[] = "!@#$%^&*()_+{}|:\"<>?~", plain[] = "1234567890-=[]\\;',./`";
   if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
   const char *s = c < 0x80 ? strchr(shifted, (int)c) : NULL;
   if (s && c) c = (unichar)plain[s - shifted];
@@ -595,9 +458,9 @@ static void type_next(void) {
   uint64_t v = g_typed.firstObject.unsignedLongLongValue;
   [g_typed removeObjectAtIndex:0];
   int mac = (int)(v >> 32);
-  w32_input_key(mac, 1, (uint32_t)v);
+  rs_ios_key(mac, 1, (uint32_t)v);
   after_ms(50, ^{
-    w32_input_key(mac, 0, 0);
+    rs_ios_key(mac, 0, 0);
     after_ms(50, ^{ type_next(); });
   });
 }
@@ -607,7 +470,7 @@ static void type_key(int mac, uint32_t ch) {
   if (!g_typing_on) type_next();
 }
 
-@interface LPTyping : UIView <UIKeyInput>
+@interface RSTyping : UIView <UIKeyInput>
 @property(nonatomic) UITextAutocorrectionType autocorrectionType;
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
 @property(nonatomic) UITextSpellCheckingType spellCheckingType;
@@ -617,7 +480,7 @@ static void type_key(int mac, uint32_t ch) {
 @property(nonatomic) UIKeyboardType keyboardType;
 @property(nonatomic) UIReturnKeyType returnKeyType;
 @end
-@implementation LPTyping
+@implementation RSTyping
 - (instancetype)initWithFrame:(CGRect)f {
   if (!(self = [super initWithFrame:f])) return nil;
   self.autocorrectionType = UITextAutocorrectionTypeNo;
@@ -641,7 +504,7 @@ static void type_key(int mac, uint32_t ch) {
     unichar c = [text characterAtIndex:i];
     if (c == '\n' || c == '\r') {
       type_key(0x24, '\r');
-      [g_view becomeFirstResponder];
+      [rs_ios_view becomeFirstResponder];
       continue;
     }
     int k = char_key(c);
@@ -653,11 +516,11 @@ static void type_key(int mac, uint32_t ch) {
 }
 @end
 
-@interface LPViewController : UIViewController
+@interface RSViewController : UIViewController
 @end
-@implementation LPViewController
+@implementation RSViewController
 - (void)loadView {
-  LPGameView *v = [LPGameView new];
+  RSGameView *v = [RSGameView new];
   v.backgroundColor = UIColor.blackColor;
   v.multipleTouchEnabled = YES;
   UITapGestureRecognizer *esc = [[UITapGestureRecognizer alloc] initWithTarget:v action:@selector(escape:)];
@@ -675,10 +538,11 @@ static void type_key(int mac, uint32_t ch) {
   wheel.cancelsTouchesInView = NO;
   [v addGestureRecognizer:wheel];
   self.view = v;
-  g_view = v;
-  g_typing = [[LPTyping alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
+  rs_ios_view = v;
+  rs_ios_view_loaded(v);
+  g_typing = [[RSTyping alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
   [v addSubview:g_typing];
-  g_bar = [[LPKeyBar alloc] initWithFrame:v.bounds];
+  g_bar = [[RSKeyBar alloc] initWithFrame:v.bounds];
   g_bar.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   [v addSubview:g_bar];
   bar_idle_watch();
@@ -722,30 +586,55 @@ static NSURL *import_dir(void) {
   return d;
 }
 
-// src into ios-import unless the copy there has its size and date already; 1 when copied
-static int import_file(NSURL *src) {
+// every import runs here, one at a time: two copies of one song would step on each other's .part file
+static dispatch_queue_t import_q(void) {
+  static dispatch_queue_t q;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ q = dispatch_queue_create("rs song imports", DISPATCH_QUEUE_SERIAL); });
+  return q;
+}
+
+// src into ios-import as name, unless the copy there has its size and date already; 1 when copied
+static int import_file(NSURL *src, NSString *name) {
   NSFileManager *fm = NSFileManager.defaultManager;
-  NSURL *dst = [import_dir() URLByAppendingPathComponent:src.lastPathComponent];
+  NSURL *dst = [import_dir() URLByAppendingPathComponent:name];
   NSDictionary *a = [fm attributesOfItemAtPath:src.path error:nil], *b = [fm attributesOfItemAtPath:dst.path error:nil];
-  if (b && [a[NSFileSize] isEqual:b[NSFileSize]] && [a[NSFileModificationDate] isEqual:b[NSFileModificationDate]])
+  // the dates within a second: the copy keeps the source's to the microsecond, not to its nanosecond
+  if (b && [a[NSFileSize] isEqual:b[NSFileSize]] &&
+      fabs([a[NSFileModificationDate] timeIntervalSinceDate:b[NSFileModificationDate]]) < 1)
     return 0;
   NSURL *tmp = [dst URLByAppendingPathExtension:@"part"];  // the game never sees half a song
   [fm removeItemAtURL:tmp error:nil];
   NSError *e = nil;
   if (![fm copyItemAtURL:src toURL:tmp error:&e]) {
-    fprintf(stderr, "lp: song %s not copied: %s\n", src.lastPathComponent.UTF8String, e.localizedDescription.UTF8String);
+    LOG("song %s not copied: %s\n", src.lastPathComponent.UTF8String, e.localizedDescription.UTF8String);
     return 0;
   }
   if (a[NSFileModificationDate])
     [fm setAttributes:@{NSFileModificationDate : a[NSFileModificationDate]} ofItemAtPath:tmp.path error:nil];
-  [fm removeItemAtURL:dst error:nil];
-  [fm moveItemAtURL:tmp toURL:dst error:nil];
+  if (rename(tmp.fileSystemRepresentation, dst.fileSystemRepresentation)) {  // in one step: the old copy stays till then
+    LOG("song %s not copied: %s\n", src.lastPathComponent.UTF8String, strerror(errno));
+    [fm removeItemAtURL:tmp error:nil];
+    return 0;
+  }
   return 1;
 }
 
 static int is_song(NSURL *u) { return [u.pathExtension.lowercaseString isEqualToString:@"psarc"]; }
 
-// the picked folder's songs (and its folders'), into ios-import; songs there from the folder that left it go too
+// the songs opened with the app whose copies are still in ios-import: a mark whose copy is gone goes too, so a song
+// folder's song of that name comes in again
+static NSArray *opened_songs(void) {
+  NSArray *all = [NSUserDefaults.standardUserDefaults arrayForKey:@"openedSongs"] ?: @[];
+  NSMutableArray *kept = [NSMutableArray array];
+  for (NSString *n in all)
+    if ([NSFileManager.defaultManager fileExistsAtPath:[import_dir() URLByAppendingPathComponent:n].path]) [kept addObject:n];
+  if (kept.count != all.count) [NSUserDefaults.standardUserDefaults setObject:kept forKey:@"openedSongs"];
+  return kept;
+}
+
+// the picked folder's songs (and its folders', named after them: "Album~song_m.psarc"), into ios-import; songs there
+// from the folder that left it go too
 static void import_folder(void) {
   @autoreleasepool {
     NSData *bm = [NSUserDefaults.standardUserDefaults dataForKey:kSongFolder];
@@ -753,9 +642,21 @@ static void import_folder(void) {
     BOOL stale = NO;
     NSError *e = nil;
     NSURL *dir = [NSURL URLByResolvingBookmarkData:bm options:0 relativeToURL:nil bookmarkDataIsStale:&stale error:&e];
-    if (!dir || ![dir startAccessingSecurityScopedResource]) {
-      fprintf(stderr, "lp: the song folder can't be read now (%s): choose it again in the menu (the key bar's MORE)\n",
+    // a URL that isn't security-scoped says NO and is still read: whether it can be is what counts (and nothing in
+    // ios-import goes when it can't)
+    BOOL scoped = dir && [dir startAccessingSecurityScopedResource];
+    if (!dir || ![NSFileManager.defaultManager contentsOfDirectoryAtPath:dir.path error:&e]) {
+      LOG("the song folder can't be read now (%s): choose it again in the menu (the key bar's MORE)\n",
               e ? e.localizedDescription.UTF8String : "no access");
+      if (scoped) [dir stopAccessingSecurityScopedResource];
+      return;
+    }
+    // deleted in Files, the folder is in Recently Deleted (.Trash: the app's own, and iCloud Drive's on the Mac), where
+    // the bookmark still finds it: not read, and ios-import keeps its songs, as when it can't be read
+    if ([dir.URLByResolvingSymlinksInPath.pathComponents containsObject:@".Trash"]) {
+      LOG("the song folder %s is in Recently Deleted: choose it again in the menu (the key bar's MORE)\n",
+              dir.lastPathComponent.UTF8String);
+      if (scoped) [dir stopAccessingSecurityScopedResource];
       return;
     }
     if (stale) {
@@ -763,27 +664,40 @@ static void import_folder(void) {
       if (again) [NSUserDefaults.standardUserDefaults setObject:again forKey:kSongFolder];
     }
     NSMutableSet *names = [NSMutableSet set];
+    NSSet *opened = [NSSet setWithArray:opened_songs()];
     int copied = 0;
-    NSDirectoryEnumerator *en = [NSFileManager.defaultManager enumeratorAtURL:dir
-                                                   includingPropertiesForKeys:nil
-                                                                      options:NSDirectoryEnumerationSkipsHiddenFiles
-                                                                 errorHandler:nil];
-    for (NSURL *u in en)
-      if (is_song(u)) {
-        [names addObject:u.lastPathComponent];
-        copied += import_file(u);
+    // ios-import itself is never read (a folder that holds it, game/dlc say, would copy its copies again at every
+    // start); resolved, as /var is /private/var
+    NSString *imp = import_dir().URLByResolvingSymlinksInPath.path;
+    NSDirectoryEnumerator *en = [NSFileManager.defaultManager enumeratorAtPath:dir.path];  // paths within dir
+    for (NSString *rel in en) {
+      if ([rel.lastPathComponent hasPrefix:@"."] ||  // hidden, and what a hidden folder holds
+          ([rel.lastPathComponent isEqualToString:@"ios-import"] &&
+           [[dir URLByAppendingPathComponent:rel].URLByResolvingSymlinksInPath.path isEqualToString:imp])) {
+        [en skipDescendants];
+        continue;
       }
-    [dir stopAccessingSecurityScopedResource];
+      NSURL *u = [dir URLByAppendingPathComponent:rel];
+      if (!is_song(u)) continue;
+      // two songs of one name in two folders don't take each other's place
+      NSString *name = [rel.pathComponents componentsJoinedByString:@"~"];
+      if ([opened containsObject:name]) {  // the song opened with the app stays: the folder's would replace it
+        LOG("song %s: a song opened with the app has its name: not copied\n", rel.UTF8String);
+        continue;
+      }
+      [names addObject:name];
+      copied += import_file(u, name);
+    }
+    if (scoped) [dir stopAccessingSecurityScopedResource];
     // the ones from the folder that left it (a song opened with the app has a mark of its own: kept)
     NSArray *have = [NSFileManager.defaultManager contentsOfDirectoryAtPath:import_dir().path error:nil];
-    NSMutableSet *opened = [NSMutableSet setWithArray:[NSUserDefaults.standardUserDefaults arrayForKey:@"openedSongs"] ?: @[]];
     int removed = 0;
     for (NSString *n in have)
       if ([n.pathExtension.lowercaseString isEqualToString:@"psarc"] && ![names containsObject:n] && ![opened containsObject:n]) {
         [NSFileManager.defaultManager removeItemAtURL:[import_dir() URLByAppendingPathComponent:n] error:nil];
         removed++;
       }
-    fprintf(stderr, "lp: song folder %s: %lu songs, %d copied, %d gone\n", dir.lastPathComponent.UTF8String,
+    LOG("song folder %s: %lu songs, %d copied, %d gone\n", dir.lastPathComponent.UTF8String,
             (unsigned long)names.count, copied, removed);
   }
 }
@@ -792,20 +706,21 @@ static void import_folder(void) {
 static void import_opened(NSURL *u) {
   if (!is_song(u)) return;
   BOOL scoped = [u startAccessingSecurityScopedResource];
-  int done = import_file(u);
+  int done = import_file(u, u.lastPathComponent);
   if (scoped) [u stopAccessingSecurityScopedResource];
   NSString *n = u.lastPathComponent;
-  NSMutableArray *opened = [[NSUserDefaults.standardUserDefaults arrayForKey:@"openedSongs"] ?: @[] mutableCopy];
+  NSMutableArray *opened = [opened_songs() mutableCopy];
   if (![opened containsObject:n]) [opened addObject:n];
   [NSUserDefaults.standardUserDefaults setObject:opened forKey:@"openedSongs"];
-  fprintf(stderr, "lp: song %s opened with the app%s\n", n.UTF8String, done ? ", copied" : "");
+  LOG("song %s opened with the app%s\n", n.UTF8String, done ? ", copied" : "");
 }
+static void import_opened_async(NSURL *u) { dispatch_async(import_q(), ^{ import_opened(u); }); }
 
 static void back_to_game(void);
 
-@interface LPFolderPicker : NSObject <UIDocumentPickerDelegate>
+@interface RSFolderPicker : NSObject <UIDocumentPickerDelegate>
 @end
-@implementation LPFolderPicker
+@implementation RSFolderPicker
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)p {
   back_to_game();
 }
@@ -818,16 +733,16 @@ static void back_to_game(void);
   if (scoped) [dir stopAccessingSecurityScopedResource];
   if (!bm) return;
   [NSUserDefaults.standardUserDefaults setObject:bm forKey:kSongFolder];
-  fprintf(stderr, "lp: song folder chosen: %s\n", dir.path.UTF8String);
-  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ import_folder(); });
+  LOG("song folder chosen: %s\n", dir.path.UTF8String);
+  dispatch_async(import_q(), ^{ import_folder(); });
 }
 @end
-static LPFolderPicker *g_picker;
+static RSFolderPicker *g_picker;
 
 // the game's view takes the keys again once a sheet of the app's has gone
 static void back_to_game(void) {
   finger_drop();
-  [g_view becomeFirstResponder];
+  [rs_ios_view becomeFirstResponder];
 }
 
 static void show_menu(void) {
@@ -835,14 +750,14 @@ static void show_menu(void) {
   if (vc.presentedViewController) return;
   finger_drop();
   UIAlertController *m = [UIAlertController
-      alertControllerWithTitle:@"Learn & Play"
+      alertControllerWithTitle:[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"]
                        message:@"Songs in the song folder are copied in at every start and return to the app; then "
                                @"use ENUMERATE in the game's menu (or start it again)."
                 preferredStyle:UIAlertControllerStyleActionSheet];
   [m addAction:[UIAlertAction actionWithTitle:@"Choose Song Folder…"
                                         style:UIAlertActionStyleDefault
                                       handler:^(UIAlertAction *x) {
-                                        if (!g_picker) g_picker = [LPFolderPicker new];
+                                        if (!g_picker) g_picker = [RSFolderPicker new];
                                         UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc]
                                             initForOpeningContentTypes:@[ UTTypeFolder ]];
                                         p.delegate = g_picker;
@@ -852,8 +767,7 @@ static void show_menu(void) {
     [m addAction:[UIAlertAction actionWithTitle:@"Copy Songs Now"
                                           style:UIAlertActionStyleDefault
                                         handler:^(UIAlertAction *x) {
-                                          dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0),
-                                                         ^{ import_folder(); });
+                                          dispatch_async(import_q(), ^{ import_folder(); });
                                           back_to_game();
                                         }]];
   [m addAction:[UIAlertAction actionWithTitle:@"Cancel"
@@ -866,8 +780,18 @@ static void show_menu(void) {
 
 // --- failures -----------------------------------------------------------------------------------
 
+void rs_ios_present(UIViewController *vc) {
+  UIViewController *top = g_window.rootViewController;  // over a menu or the folder picker, if one is up
+  while (top.presentedViewController) top = top.presentedViewController;
+  if (top.isBeingDismissed || top.isBeingPresented) {  // one coming or going (the MORE sheet, ~0.3 s): after it
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{ rs_ios_present(vc); });
+    return;
+  }
+  [top presentViewController:vc animated:YES completion:nil];
+}
+
 static void alert_then_quit(NSString *msg) {
-  UIAlertController *a = [UIAlertController alertControllerWithTitle:@"RS Re-ARMed Learn & Play"
+  UIAlertController *a = [UIAlertController alertControllerWithTitle:@(rs_ios_name)
                                                              message:msg
                                                       preferredStyle:UIAlertControllerStyleAlert];
   [a addAction:[UIAlertAction actionWithTitle:@"Quit"
@@ -876,26 +800,40 @@ static void alert_then_quit(NSString *msg) {
                                         fflush(0);
                                         exit(1);
                                       }]];
-  [g_window.rootViewController presentViewController:a animated:YES completion:nil];
+  rs_ios_present(a);
 }
 
-// lp_main.c's fail_alert: the message, then quit; the calling thread waits for it
-void lp_ios_fail(const char *msg) {
+void rs_ios_fail(const char *msg) {
   NSString *m = [NSString stringWithUTF8String:msg];
   dispatch_async(dispatch_get_main_queue(), ^{ alert_then_quit(m); });
   for (;;) pause();
 }
 
+// What the game has to fit in (the plan's memory gate): the memory this app may use now (with or without the
+// increased-memory-limit entitlement), and whether the GPU samples the game's BC (DXT) textures as they are (else
+// libRSOpenGL decodes them, at four times the memory).
+static void log_device(void) {
+  id<MTLDevice> d = MTLCreateSystemDefaultDevice();
+  LOG("memory: %llu MB available to the app, %llu MB in the device; GPU %s, BC textures %s\n",
+      (unsigned long long)(os_proc_available_memory() >> 20),
+      (unsigned long long)(NSProcessInfo.processInfo.physicalMemory >> 20), d.name.UTF8String ?: "none",
+      d.supportsBCTextureCompression ? "sampled" : "decoded");
+}
+
 static void *start_game(void *arg) {
   (void)arg;
-  pthread_setname_np("lp start");
+  pthread_setname_np("game start");
+  log_device();
   // A phone's GPU and its heat: no MSAA, no MetalFX upscaling, the game's own texture filtering (the Mac's defaults
   // are 4, on and 16). options.env in the app's folder sets them otherwise, as on the Mac.
   setenv("RS_METAL_MSAA", "1", 0);
   setenv("RS_METAL_UPSCALE", "0", 0);
   setenv("RS_METAL_ANISO", "1", 0);
-  import_folder();  // before the game lists its songs
-  int rc = lp_main(g_argc, g_argv);
+  // the guitar input's settings in the app's folder, the one the Files app shows, beside options.env (which can name
+  // another file, as on the Mac)
+  setenv("RS_AUDIO_INPUT_FILE", [documents() URLByAppendingPathComponent:@"guitar-input.ini"].path.UTF8String, 0);
+  dispatch_sync(import_q(), ^{ import_folder(); });  // before the game lists its songs
+  int rc = rs_ios_start(g_argc, g_argv);
   if (rc)
     dispatch_async(dispatch_get_main_queue(), ^{
       alert_then_quit(@"The game could not start. The log is logs/last-run.log in the app's folder (the Files app, "
@@ -905,23 +843,23 @@ static void *start_game(void *arg) {
 }
 
 // --- the app --------------------------------------------------------------------------------------
-@interface LPSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@interface RSSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(strong, nonatomic) UIWindow *window;
 @end
-@implementation LPSceneDelegate
+@implementation RSSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)o {
   UIWindow *w = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-  w.rootViewController = [LPViewController new];
+  w.rootViewController = [RSViewController new];
   w.backgroundColor = UIColor.blackColor;
   [w makeKeyAndVisible];
   self.window = g_window = w;
   UIApplication.sharedApplication.idleTimerDisabled = YES;  // no screen lock while the game is open
-  for (UIOpenURLContext *c in o.URLContexts) import_opened(c.URL);  // started by opening a song
+  for (UIOpenURLContext *c in o.URLContexts) import_opened_async(c.URL);  // started by opening a song
   static dispatch_once_t once;
   dispatch_once(&once, ^{
     // the guitar is a microphone to iOS: ask before the game lists its inputs, whatever the answer
     [AVAudioApplication requestRecordPermissionWithCompletionHandler:^(BOOL granted) {
-      fprintf(stderr, "lp: microphone %s\n", granted ? "allowed" : "not allowed: no guitar input");
+      LOG("microphone %s\n", granted ? "allowed" : "not allowed: no guitar input");
       rs_hal_ios_session();
       pthread_attr_t at;
       pthread_attr_init(&at);
@@ -932,33 +870,33 @@ static void *start_game(void *arg) {
     }];
   });
 }
-// In the background iOS lets no GPU work run: the frames keep the display's pace without the layer, and the
-// keys and the button go up, as when the Mac window loses the keyboard.
+// In the background iOS lets no GPU work run (rs_ios_background), and the keys and the button go up, as when the Mac
+// window loses the keyboard.
 - (void)sceneDidEnterBackground:(UIScene *)scene {
-  w32_input_release_all();
-  w32_input_focus(0);
-  d3d9_set_hidden_period(1000000000ull / 60);
-  fprintf(stderr, "lp: in the background\n");
+  rs_ios_release_all();
+  rs_ios_focus(0);
+  rs_ios_background(1);
+  LOG("in the background\n");
 }
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts {
-  for (UIOpenURLContext *c in contexts) import_opened(c.URL);
+  for (UIOpenURLContext *c in contexts) import_opened_async(c.URL);
 }
 - (void)sceneWillEnterForeground:(UIScene *)scene {
-  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ import_folder(); });
-  d3d9_set_hidden_period(0);
-  w32_input_focus(1);
-  fprintf(stderr, "lp: in the foreground\n");
+  dispatch_async(import_q(), ^{ import_folder(); });
+  rs_ios_background(0);
+  rs_ios_focus(1);
+  LOG("in the foreground\n");
 }
 @end
 
-@interface LPAppDelegate : UIResponder <UIApplicationDelegate>
+@interface RSAppDelegate : UIResponder <UIApplicationDelegate>
 @end
-@implementation LPAppDelegate
+@implementation RSAppDelegate
 - (UISceneConfiguration *)application:(UIApplication *)app
     configurationForConnectingSceneSession:(UISceneSession *)session
                                    options:(UISceneConnectionOptions *)options {
   UISceneConfiguration *c = [[UISceneConfiguration alloc] initWithName:@"Game" sessionRole:session.role];
-  c.delegateClass = LPSceneDelegate.class;
+  c.delegateClass = RSSceneDelegate.class;
   return c;
 }
 @end
@@ -967,6 +905,6 @@ int main(int argc, char **argv) {
   g_argc = argc;
   g_argv = argv;
   @autoreleasepool {
-    return UIApplicationMain(argc, argv, nil, NSStringFromClass(LPAppDelegate.class));
+    return UIApplicationMain(argc, argv, nil, NSStringFromClass(RSAppDelegate.class));
   }
 }

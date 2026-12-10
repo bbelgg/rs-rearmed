@@ -1,7 +1,7 @@
 #!/bin/sh
 # Learn & Play for iPhone and iPad (experimental): the same translation, Win32 seam, D3D9 layer,
 # libRSOpenGL and runtime as the Mac app (win-x86/build/build.sh), compiled for iOS, and an iOS app
-# (ios/LearnPlay.xcodeproj, ios/app) that links them, carries the game image and the DLLs, and is
+# (ios/RSReARMed.xcodeproj: ios/app, ios/learn-play) that links them, carries the game image and the DLLs, and is
 # signed by Xcode with the developer's own team. The game files are not in the app: ios/deploy_lp.sh
 # copies them, with the saves and settings, into the app's Documents folder on the device.
 #
@@ -16,7 +16,7 @@
 #   shims       the Win32 seam, the D3D9 layer, the audio faces on the iOS audio host, the offline Steam face
 #   runtime     the 32-bit runtime, the target's tables, lp_main.c, lp_screen.c, lp_settings.c
 #   bundle      what the app carries: lp_game.exe, dlls/, rsmsl-corpus.bin
-#   app         xcodebuild of ios/LearnPlay.xcodeproj, signed for the team (device) or not (simulator)
+#   app         xcodebuild of ios/RSReARMed.xcodeproj, signed for the team (device) or not (simulator)
 #
 # env:
 #   LP_IOS_BUILD  build root (default ${RS_BUILD_DIR:-build}/ios/lp-<platform>)
@@ -42,26 +42,14 @@ case ${1:-} in device|simulator) plat=$1; shift ;; esac
 steps=${*:-translate modules gl shims runtime bundle app}
 
 min=${LP_IOS_MIN:-17.0}
-if [ $plat = device ]; then
-  sdkname=iphoneos
-  triple=arm64-apple-ios$min
-else
-  sdkname=iphonesimulator
-  triple=arm64-apple-ios$min-simulator
-fi
-sdk=$(xcrun --sdk $sdkname --show-sdk-path)
 b=${LP_IOS_BUILD:-$bdir/ios/lp-$plat}
-mkdir -p "$b"
-b=$(cd "$b" && pwd)
-obj=$b/obj
 jobs=${LP_JOBS:-$(sysctl -n hw.ncpu)}
+. "$here/build_common.sh"
 py=${LP_PY:-$bdir/venv/bin/python}
 [ -x "$py" ] || py=python3
 export LP_PY=$py LP_JOBS=$jobs
 # the platform for every compile, the generated C's too (translate.sh, build_modules.sh: LP_CFLAGS)
 export LP_CFLAGS="-target $triple -isysroot $sdk"
-CC="xcrun --sdk $sdkname clang -arch arm64 -target $triple -isysroot $sdk"
-CXX="xcrun --sdk $sdkname clang++ -arch arm64 -target $triple -isysroot $sdk"
 lp_home="$HOME/Library/Application Support/RS Re-ARMed/learn-play"
 game_dir=${LP_GAME_DIR:-$lp_home/game}
 
@@ -93,35 +81,6 @@ step_from_simulator() {
     done
   done
   mkdir -p "$b/modules/in" && cp "$sim"/modules/in/*.dll "$b/modules/in/"
-}
-
-# libRSOpenGL as a static library. The GL names and enums come from the macOS SDK's OpenGL headers (iOS has
-# none): the game's D3D9 layer calls libRSOpenGL by the GL API, and nothing of OpenGL.framework is linked.
-step_gl() {
-  echo "===== libRSOpenGL for $plat ====="
-  src=$root/shims/opengl
-  o=$obj/gl
-  mkdir -p "$o/inc"
-  macsdk=$(xcrun --sdk macosx --show-sdk-path)
-  glh=$macsdk/System/Library/Frameworks/OpenGL.framework/Headers
-  rm -rf "$o/inc/OpenGL" && mkdir -p "$o/inc/OpenGL" && cp "$glh"/*.h "$o/inc/OpenGL/"
-  python3 -I "$src/tools/gen-gl-api.py" "$src/game-gl-imports.txt" "$src/extra-gl-imports.txt" "$glh" \
-    "$o/gl_api.inc" "$o/rsmtl_stubs.c"
-  python3 -I "$src/tools/gen-gl-enums.py" "$glh" "$o/gl_enums.inc"
-  common="-O2 -g -fvisibility=hidden -I$o/inc -I$o -I$src/src -I$src/src/msl -I$root/ios/compat -w"
-  {
-    for f in rsgl.c gltrace.c rs_gfx.c; do echo "$o/${f%.c}.o $CC -std=gnu11 $src/src/$f"; done
-    echo "$o/rsmtl_stubs.o $CC -std=gnu11 $o/rsmtl_stubs.c"
-    for f in mtl_context mtl_state mtl_objects mtl_program mtl_draw mtl_extras mtl_texlog mtl_render mtl_cache; do
-      echo "$o/$f.o $CC -std=gnu11 -fobjc-arc $src/src/metal/$f.m"
-    done
-    for f in msl_xlat msl_corpus; do echo "$o/$f.o $CXX -std=gnu++17 $src/src/msl/$f.cpp"; done
-  } > "$o/jobs.txt"
-  # shellcheck disable=SC2016
-  xargs -P "$jobs" -L 1 sh -c 'out=$1; shift; exec "$@" '"$common"' -c -o "$out"' sh < "$o/jobs.txt"
-  rm -f "$o/libRSOpenGL.a"
-  libtool -static -o "$o/libRSOpenGL.a" "$o"/rsgl.o "$o"/gltrace.o "$o"/rs_gfx.o "$o"/rsmtl_stubs.o "$o"/mtl_*.o \
-    "$o"/msl_*.o
 }
 
 step_shims() {
@@ -188,30 +147,20 @@ step_bundle() {
   app_icon "$r" || echo "note: no app icon (the game image has none sips can read): iOS shows a blank one"
 }
 
-# The app's icon: the game's own (the exe's, as the Mac app's RS2014.icns), drawn opaque by make_icon.swift and
-# compiled by actool into the bundle (Assets.car and the loose PNGs; Info.plist's CFBundleIcons names AppIcon).
+# The app's icon: the game's own (the exe's, as the Mac app's RS2014.icns).
 app_icon() {
   i=$b/icon
-  rm -rf "$i" && mkdir -p "$i/Assets.xcassets/AppIcon.appiconset" "$i/out"
+  rm -rf "$i" && mkdir -p "$i"
   python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import lp_build
 ico = lp_build.pe_icon(open(sys.argv[2], "rb").read())
 sys.exit(1) if not ico else open(sys.argv[3], "wb").write(ico)' "$root/win-x86/install" \
     "${LP_IMAGE:-$bdir/win-x86/image/Rocksmith2014.exe}" "$i/game.ico" || return 1
   sips -s format png "$i/game.ico" --out "$i/game.png" >/dev/null || return 1
-  swift "$here/make_icon.swift" "$i/game.png" "$i/Assets.xcassets/AppIcon.appiconset/icon.png" || return 1
-  cat > "$i/Assets.xcassets/AppIcon.appiconset/Contents.json" <<'JSON'
-{"images": [{"filename": "icon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
- "info": {"author": "xcode", "version": 1}}
-JSON
-  printf '{"info": {"author": "xcode", "version": 1}}\n' > "$i/Assets.xcassets/Contents.json"
-  xcrun actool "$i/Assets.xcassets" --compile "$i/out" --platform $sdkname --minimum-deployment-target "$min" \
-    --app-icon AppIcon --target-device iphone --target-device ipad --output-partial-info-plist "$i/partial.plist" \
-    --output-format human-readable-text >/dev/null || return 1
-  cp "$i"/out/* "$1/"
+  app_icon_from "$i/game.png" "$1" || return 1
   ls -la "$r" "$r/dlls"
 }
 
-# The libraries the app links, for the Xcode project (ios/LearnPlay.xcodeproj reads LP_IOS_BUILD's lp.xcconfig).
+# The libraries the app links, for the Xcode project (ios/RSReARMed.xcodeproj reads LP_IOS_BUILD's lp.xcconfig).
 write_xcconfig() {
   dcomp=$b/modules/d3dcompiler_42/obj/libgame_rc.a
   bink=$b/modules/bink2w32/obj/libgame_rc.a
@@ -231,7 +180,7 @@ write_xcconfig() {
     echo "LP_IOS_BUNDLE = $b/bundle"
     echo "LP_VERSION = $(cat "$root/VERSION")"
     echo "IPHONEOS_DEPLOYMENT_TARGET = $min"
-    [ "${LP_IOS_BASIC:-0}" = 1 ] && echo "LP_IOS_ENTITLEMENTS = app/LearnPlay-basic.entitlements"
+    [ "${LP_IOS_BASIC:-0}" = 1 ] && echo "LP_IOS_ENTITLEMENTS = basic.entitlements"
     if [ -n "$team" ]; then echo "DEVELOPMENT_TEAM = $team"; fi  # not &&: last in the group, set -e would end here
   } > "$b/lp.xcconfig"
 }
@@ -239,22 +188,7 @@ write_xcconfig() {
 step_app() {
   echo "===== The app ($plat) ====="
   write_xcconfig
-  if [ $plat = device ]; then
-    dest="generic/platform=iOS"
-    sign="-allowProvisioningUpdates"
-  else
-    dest="generic/platform=iOS Simulator"
-    sign="CODE_SIGNING_ALLOWED=NO"
-  fi
-  log=$b/xcodebuild.log
-  if ! xcodebuild -project "$here/LearnPlay.xcodeproj" -scheme LearnPlay -configuration Release \
-    -destination "$dest" -derivedDataPath "$b/xcode" -xcconfig "$b/lp.xcconfig" ARCHS=arm64 $sign build > "$log" 2>&1; then
-    grep -E ": (fatal )?error:|^error:|Undefined symbols|^ *\"_" "$log" | sort -u | head -40 >&2
-    echo "the app did not build: $log" >&2
-    exit 1
-  fi
-  app=$(ls -d "$b"/xcode/Build/Products/Release-$sdkname/*.app 2>/dev/null | head -1)
-  echo "===== Done: $app ====="
+  xcode_app LearnPlay "$b/lp.xcconfig"
 }
 
 for s in $steps; do

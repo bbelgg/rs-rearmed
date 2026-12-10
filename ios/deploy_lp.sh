@@ -32,17 +32,9 @@ app=$(ls -d "$b"/xcode/Build/Products/Release-$sdkname/*.app 2>/dev/null | head 
 team=$("$here/team.sh")
 bundle=io.github.bbelgg.rs-rearmed.learn-play.ios.$team
 [ -n "$app" ] && bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
-
-device() {
-  if [ -n "${LP_IOS_DEVICE:-}" ]; then echo "$LP_IOS_DEVICE"; return; fi
-  j=$(mktemp)
-  xcrun devicectl list devices --json-output "$j" >/dev/null 2>&1 || true
-  python3 -I -c 'import json,sys
-d=json.load(open(sys.argv[1]))["result"]["devices"]
-d=[x for x in d if x.get("hardwareProperties",{}).get("platform")=="iOS"]
-print(d[0]["hardwareProperties"]["udid"] if d else "")' "$j"
-  rm -f "$j"
-}
+want_device=${LP_IOS_DEVICE:-}
+log_out=$bdir/ios/last-run-$plat.log
+. "$here/deploy_common.sh"
 
 # The game files the app reads: the copy without what only the Windows game, its launcher or the Mac's mods use.
 # static.psarc is the title logo's link, which the app makes itself (lp_main.c: title_logo).
@@ -61,17 +53,6 @@ stage_game() {
     rsync -a --delete --delete-excluded "$@" "$src"/ "$st"/
   fi
   echo "$st"
-}
-
-step_install() {
-  [ -n "$app" ] || { echo "no app: run ios/build_lp.sh $plat first" >&2; exit 1; }
-  if [ $plat = simulator ]; then
-    xcrun simctl list devices booted | grep -q Booted || { echo "no simulator booted (open Simulator.app)" >&2; exit 1; }
-    xcrun simctl install booted "$app"
-  else
-    xcrun devicectl device install app --device "$(device)" "$app"
-  fi
-  echo "installed $bundle"
 }
 
 step_files() {
@@ -115,25 +96,6 @@ step_files() {
       --domain-identifier "$bundle" --source "$home/$f" --destination "Documents/$f"
   done
   echo "copied to $bundle's Documents"
-}
-
-step_launch() {
-  if [ $plat = simulator ]; then
-    xcrun simctl launch --console-pty --terminate-running-process booted "$bundle"
-  else
-    xcrun devicectl device process launch --device "$(device)" --terminate-existing --console "$bundle"
-  fi
-}
-
-step_log() {
-  out=$bdir/ios/last-run-$plat.log
-  if [ $plat = simulator ]; then
-    cp "$(xcrun simctl get_app_container booted "$bundle" data)/Documents/logs/last-run.log" "$out"
-  else
-    xcrun devicectl device copy from --device "$(device)" --domain-type appDataContainer --domain-identifier "$bundle" \
-      --source Documents/logs/last-run.log --destination "$out" >/dev/null
-  fi
-  echo "$out"
 }
 
 for s in $steps; do

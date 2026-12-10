@@ -1,8 +1,9 @@
 #!/bin/sh
 # What of the iOS build can be checked without a game (tools/release/scope.py's ios.compile), for the iPhone and the
 # simulator each: ios/build_lp.sh's gl, shims and runtime steps; the app's source compiled; a link of all of it in
-# which nothing is missing but the game's own (its translation and the DLLs'); and the Xcode project still the one
-# its spec (project.yml) makes. No device is needed, and nothing is installed.
+# which nothing is missing but the game's own (its translation and the DLLs'); the Mac edition's app, which runs the
+# stub engine, built by ios/build_mac.sh's platform and stub steps and linked whole; and the Xcode project still
+# the one its spec (project.yml) makes. No device is needed, and nothing is installed.
 #
 #   ios/check.sh           the builds go to a temporary folder, removed at the end
 #
@@ -30,13 +31,15 @@ for plat in simulator device; do
   o=$b/obj
   cc="xcrun --sdk $sdk clang -target $triple"
   echo "===== The app for $plat ====="
-  $cc -fobjc-arc -fmodules -O2 -Wall -DLP_VERSION='"check"' -I"$src/ios/compat" -I"$src/win-x86/app" \
-    -I"$src/shims/opengl/src" -I"$src/shims/platform/include" -I"$o/gl/inc" -c "$src/ios/app/lp_ios_app.m" -o "$b/app.o"
+  for f in app/rs_ios_app learn-play/lp_ios; do
+    $cc -fobjc-arc -fmodules -O2 -Wall -DLP_VERSION='"check"' -I"$src/ios/app" -I"$src/ios/compat" -I"$src/win-x86/app" \
+      -I"$src/shims/opengl/src" -I"$src/shims/platform/include" -I"$o/gl/inc" -c "$src/ios/$f.m" -o "$b/$(basename $f).o"
+  done
   echo "===== Link for $plat: only the game's own may be missing ====="
   weak=""
   [ $plat = device ] && weak="-weak_framework MetalFX"
   # shellcheck disable=SC2086
-  $cc "$b/app.o" -Wl,-force_load,"$o/librt.a" -Wl,-force_load,"$o/win32_shims.a" "$o/steam/libsteam32.a" \
+  $cc "$b/rs_ios_app.o" "$b/lp_ios.o" -Wl,-force_load,"$o/librt.a" -Wl,-force_load,"$o/win32_shims.a" "$o/steam/libsteam32.a" \
     -Wl,-force_load,"$o/gl/libRSOpenGL.a" -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal \
     -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO \
     -framework UniformTypeIdentifiers -framework UIKit $weak -o "$b/app" >"$b/link.log" 2>&1 || true
@@ -50,17 +53,32 @@ for plat in simulator device; do
   fi
   grep -q '"_rc32_mod"' "$b/link.log" || { echo "the link for $plat didn't get as far as the game's symbols" >&2
     cat "$b/link.log" >&2; exit 1; }
+
+  # the Mac edition: with the stub engine nothing is missing at all
+  m=$b/mac
+  mkdir -p "$m/obj" && ln -s "$o/gl" "$m/obj/gl"  # build_common.sh's gl step, the same for both
+  RS_IOS_BUILD=$m "$src/ios/build_mac.sh" $plat platform stub
+  echo "===== The Mac edition's app for $plat, linked ====="
+  # (the OpenGLES module UIKit brings sees a -D, not rsp_ios.m's #define)
+  $cc -fobjc-arc -fmodules -O2 -Wall -DGLES_SILENCE_DEPRECATION -I"$src/ios/app" -I"$src/ios/compat" \
+    -I"$src/shims/platform/include" -I"$src/shims/platform/src" -I"$m/obj/gl/inc" -c "$src/ios/mac/rsp_ios.m" \
+    -o "$m/rsp_ios.o"
+  # shellcheck disable=SC2086
+  $cc "$b/rs_ios_app.o" "$m/rsp_ios.o" -Wl,-force_load,"$m/obj/libplatform.a" -Wl,-force_load,"$m/obj/librc.a" \
+    -Wl,-force_load,"$m/obj/gl/libRSOpenGL.a" -Wl,-export_dynamic -lc++ -lz -framework Foundation \
+    -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio \
+    -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit $weak -o "$m/app"
 done
 
 echo "===== The Xcode project against its spec ====="
 if command -v xcodegen >/dev/null 2>&1; then
   mkdir -p "$w/xg/ios"
-  cp -R "$root/ios/project.yml" "$root/ios/LearnPlay.xcconfig" "$root/ios/app" "$w/xg/ios/"
+  rsync -a --exclude RSReARMed.xcodeproj "$root/ios/" "$w/xg/ios/"
   (cd "$w/xg/ios" && xcodegen generate --spec project.yml -q)
-  # XcodeGen names the xcconfig's references afresh each time (TEMP_<uuid>)
-  norm() { sed 's/TEMP_[0-9A-F-]*/TEMP/g' "$1"; }
-  norm "$root/ios/LearnPlay.xcodeproj/project.pbxproj" >"$w/a" && norm "$w/xg/ios/LearnPlay.xcodeproj/project.pbxproj" >"$w/b"
-  diff "$w/a" "$w/b" || { echo "ios/LearnPlay.xcodeproj isn't what ios/project.yml makes: xcodegen generate --spec ios/project.yml" >&2; exit 1; }
+  # XcodeGen names the xcconfigs' references afresh each time (TEMP_<uuid>), and so orders them by chance
+  norm() { sed 's/TEMP_[0-9A-F-]*/TEMP/g' "$1" | sort; }
+  norm "$root/ios/RSReARMed.xcodeproj/project.pbxproj" >"$w/a" && norm "$w/xg/ios/RSReARMed.xcodeproj/project.pbxproj" >"$w/b"
+  diff "$w/a" "$w/b" || { echo "ios/RSReARMed.xcodeproj isn't what ios/project.yml makes: xcodegen generate --spec ios/project.yml" >&2; exit 1; }
 else
   echo "skipped: no xcodegen (the project wasn't compared with ios/project.yml)"
 fi

@@ -1,7 +1,8 @@
 #!/bin/sh
-# The signing team for ios/build_lp.sh and ios/deploy_lp.sh: LP_IOS_TEAM, else the first team of the account signed in to
-# Xcode (Settings > Accounts), else the team of the first Apple Development certificate in the keychain.
-if [ -n "${LP_IOS_TEAM:-}" ]; then echo "$LP_IOS_TEAM"; exit 0; fi
+# The signing team for the builds and deploys of ios/: RS_IOS_TEAM or LP_IOS_TEAM, else the first team of the account
+# signed in to Xcode (Settings > Accounts), else the team of the first Apple Development certificate in the keychain.
+t=${RS_IOS_TEAM:-${LP_IOS_TEAM:-}}
+if [ -n "$t" ]; then echo "$t"; exit 0; fi
 t=$(defaults export com.apple.dt.Xcode - 2>/dev/null | python3 -I -c 'import plistlib,sys
 try:
     d = plistlib.loads(sys.stdin.buffer.read()).get("IDEProvisioningTeamByIdentifier", {})

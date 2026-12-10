@@ -267,7 +267,11 @@ What the edition does today. What has not been tested is under [Open issues](#op
 Being looked into, with no promise of if or when:
 
 - **iPhone and iPad**: Learn & Play runs there ([its plan](../windows/PLAN.md#next-work)); the Mac game calls AppKit
-  itself, which iOS lacks, so it would need a stand-in for the parts it uses on UIKit first.
+  itself, which iOS lacks, so it needs a stand-in for the parts it uses on UIKit first. Its app is there, sharing
+  Learn & Play's UIKit part, with the Mac shell on UIKit (`ios/mac/rsp_ios.m`, `shims/platform/src/rsp_frame.c`) running
+  the stub engine (not released, [ios/README.md](../../ios/README.md#the-mac-edition-stub-engine)): it draws, takes
+  touch, the key bar and a keyboard, puts up the game's `MessageBox`, and stops drawing in the background. Left: the
+  AppKit stand-in, the game's image in the app, and the loading threads' GPU work in the background.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

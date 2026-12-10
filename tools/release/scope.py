@@ -74,7 +74,7 @@ SUITES = {
     "ct.bink":       ("Bink", "ctest", r"^bink\."),
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
-    "ios.compile":   ("Learn & Play's iOS build, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
+    "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
 RECOMP = ("hooks", "inner64", "inner32", "hand32")
@@ -129,6 +129,8 @@ RULES = {
     "tools/ws7/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     ".recomp.json": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP),
     "tools/ws7/recomp/app/": rule([MAC], build=[MAC], run=[MAC]),
+    # tools/ws7/'s, and the iOS builds' (IOS_BUILT)
+    "tools/ws7/recomp/runtime/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     "tools/targets/": rule(BOTH, build=BOTH, run=BOTH, suites=["targets", "hooks"]),
     "tools/targets/mac-x64/": rule([MAC], build=[MAC], run=[MAC], suites=["targets", "hooks", "inner64"]),
@@ -192,8 +194,10 @@ RULES = {
     "ios/": rule(suites=["ios.compile"]),
 }
 
-# The iOS build (ios/build_lp.sh) compiles these too: what of it builds without the game is ios/check.sh's.
-IOS_BUILT = ("shims/opengl/", "shims/coreaudio/", "shims/platform/", "win-x86/app/", "win-x86/shims/", "win-x86/online/")
+# The iOS builds (ios/build_lp.sh, ios/build_mac.sh) compile these too: what of them builds without the game is
+# ios/check.sh's.
+IOS_BUILT = ("shims/opengl/", "shims/coreaudio/", "shims/platform/", "win-x86/app/", "win-x86/shims/",
+             "win-x86/online/", "tools/ws7/recomp/app/", "tools/ws7/recomp/runtime/", "tools/targets/")
 for _prefix, _rule in RULES.items():
     if _prefix.startswith(IOS_BUILT) and _rule["build"]:
         _rule["suites"] += ("ios.compile",)

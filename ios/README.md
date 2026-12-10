@@ -5,9 +5,11 @@ Learn & Play on iOS: the same translated game, Win32 seam, D3D9 layer, libRSOpen
 Apple team and puts on their own device from a Mac. Nothing of it can go to the App Store: the app carries a game
 image made from the user's own copy of the game.
 
-Learn & Play comes first because its game only talks to our Win32 seam, so of the Mac app only the window
+Learn & Play came first because its game only talks to our Win32 seam, so of the Mac app only the window
 (`win-x86/app/lp_window.m`) and the audio device list are the Mac's. The Mac edition's game calls AppKit itself, so
-it would need an AppKit stand-in first (not yet: [docs/mac/PLAN.md](../docs/mac/PLAN.md#next-work)).
+it needs an AppKit stand-in before it can run here. What is here of it so far is its app, `RS Re-ARMed`, beside
+Learn & Play's and sharing its UIKit part: the Mac shell on UIKit, running the stub engine in place of the game
+([The Mac edition](#the-mac-edition-stub-engine)).
 
 ## What's here
 
@@ -15,17 +17,26 @@ it would need an AppKit stand-in first (not yet: [docs/mac/PLAN.md](../docs/mac/
 |---|---|
 | `build_lp.sh` | the build: translation, DLLs, libRSOpenGL, seam, runtime, the app's resources, the Xcode build |
 | `deploy_lp.sh` | install, the game files and the user's folder to the device (or the simulator), launch, the log back |
-| `app/lp_ios_app.m` | the app: UIKit, the window scene, the Metal layer the game draws into, touch and keys to the game |
-| `app/Info.plist`, `app/LearnPlay.entitlements` | landscape, full screen, the microphone, the Files app; the 4 GB guest window and more memory |
+| `build_mac.sh`, `deploy_mac.sh` | the Mac edition's: libRSOpenGL, the platform shell, the 64-bit runtime and `rc_main.c` with the stub engine, the Xcode build; install, launch, the log back |
+| `build_common.sh`, `deploy_common.sh` | what the builds and deploys of both editions share: the SDK, libRSOpenGL, the icon, the Xcode build; install, launch, the log |
+| `app/rs_ios_app.m`, `app/rs_ios.h` | the app both editions share: UIKit, the window scene, touch and keys, the key bar, iOS's keyboard, songs from outside, alerts, background and foreground; `rs_ios.h` is what an edition's face gives it |
+| `learn-play/lp_ios.m` | Learn & Play's face: its start (`lp_main`), the Metal layer the game's D3D9 device draws into, the input to the Win32 seam |
+| `mac/rsp_ios.m` | the Mac edition's face, the UIKit twin of `shims/platform/src/rsp_shell.m`: its start (`rcapp_main`), the game's view and its Metal layer, the frames paced by a CADisplayLink, the input as the Mac's key codes and points, `MessageBox`, the log |
+| `app/Info.plist`, `learn-play/LearnPlay.entitlements`, `mac/RSReARMed.entitlements` | landscape, full screen, the microphone, the Files app; Learn & Play's 4 GB guest window and more memory, the Mac edition's more memory |
+| `basic.entitlements` | none (`LP_IOS_BASIC=1`, `RS_IOS_BASIC=1`): what a free Apple account's provisioning takes for Learn & Play |
 | `compat/CoreAudio/CoreAudio.h`, `compat/rs_hal_ios.m` | the Mac's audio device API on the iOS audio session, so the WASAPI faces stay one source |
 | `retarget.py` | marks simulator objects as the device's (the generated C is the same for both) |
-| `project.yml`, `LearnPlay.xcodeproj`, `LearnPlay.xcconfig` | the Xcode project (XcodeGen's spec and its output) |
+| `project.yml`, `RSReARMed.xcodeproj`, `LearnPlay.xcconfig`, `RSReARMed.xcconfig` | the Xcode project, one target per edition (XcodeGen's spec and its output) |
+| `check.sh` | what builds without the game, for both editions (`tools/release/scope.py`'s `ios.compile`) |
 
 What changed in the shared code for it, all of it compiled out or unchanged on the Mac:
 `win-x86/app/lp_main.c` (the app's folders on iOS, no mods, `lp_main` run from the app's own `main`),
-`win-x86/shims/audio/wa_engine.c` (RemoteIO in place of the HAL unit), `shims/coreaudio/rs_audio_input.c`
-(`guitar-input.ini` in the app's folder), `shims/opengl/src/metal` (no managed storage, no
-MetalFX in the simulator), and `LP_CFLAGS` in `win-x86/build/translate.sh` and `build_modules.sh`.
+`win-x86/shims/audio/wa_engine.c` (RemoteIO in place of the HAL unit), `shims/opengl/src/metal` (no managed storage,
+no MetalFX in the simulator), and `LP_CFLAGS` in `win-x86/build/translate.sh` and `build_modules.sh`. For the Mac
+edition: `shims/platform/src/rsp_present_metal.m` (a UIView's layer), `rsp_present.h`, the new `rsp_frame.c` (the frame
+and its pacing, platform-free) and `tools/ws7/recomp/app/rc_main.c` (`rcapp_main`, run from the app; no netguard, no
+shims, no mods). The app names
+`guitar-input.ini` in its folder (`RS_AUDIO_INPUT_FILE`, which `options.env` can set otherwise, as on the Mac).
 
 ## Requirements
 
@@ -123,6 +134,38 @@ A phone's GPU gets less to do than a Mac's by default: no MSAA (`RS_METAL_MSAA=1
 (`RS_METAL_UPSCALE=0`), the game's own texture filtering (`RS_METAL_ANISO=1`). `options.env` in the app's folder sets
 them otherwise, as on the Mac ([the switches](../docs/windows/INSTALL.md#settings-and-switches)); `RS_METAL_SCALE=N`
 (50-100) renders fewer pixels still.
+
+## The Mac edition (stub engine)
+
+So far without the game: the stub engine (`tools/ws7/recomp/app/build.sh --stub`'s) stands in for it, whose frames
+show what the input does. The pointer is a white square, a button down turns the picture green, a key red for a
+moment, the wheel moves a white line, and TAB on the key bar puts up a `MessageBox` from inside a frame, as the game's
+come (the frames wait for its OK; the app goes on). It needs no game files and runs with a free Apple account, which
+is given `increased-memory-limit`.
+
+```sh
+ios/build_mac.sh device              # a few minutes; RS_IOS_BASIC=1 without increased-memory-limit
+ios/deploy_mac.sh device install launch
+ios/deploy_mac.sh device log         # build/ios/last-run-mac-device.log
+```
+
+Its start logs the memory iOS gives the app (`os_proc_available_memory`) and whether the GPU samples BC textures:
+
+```
+rs: memory: 6134 MB available to the app, 7720 MB in the device; GPU Apple A18 GPU, BC textures sampled
+```
+
+| Device | Available to the app, `increased-memory-limit` | Without it (`RS_IOS_BASIC=1`) | In the device |
+|---|---|---|---|
+| iPhone 16e (A18, iOS 27.2) | 6134 MB | 3367 MB | 7720 MB |
+| iPad Air 11" (M4, iOS 26.5) | 12280 MB | 5112 MB | 11869 MB |
+
+It is the limit iOS sets the app, not what is free (on the iPad it is above the device's memory). Both GPUs sample BC
+textures; the simulator decodes them and reports no limit (0 MB).
+
+The app is `io.github.bbelgg.rs-rearmed.ios.<team>`, with its own Documents folder (`logs/`, `game/`: the shaders it
+keeps). In the background the CADisplayLink stops and the frame in flight ends before iOS is told the app has gone;
+no frame is drawn until it comes back.
 
 ## Status
 

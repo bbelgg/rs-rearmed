@@ -1625,3 +1625,11 @@ To decide:
   it showed none. Offscreen runs had not shown it (2026-12-08), presumably as the block held another value there. Not
   checked: whether the bright bare wall that offscreen runs show after Loading profile (the blank second looked at
   again, above) was the same.
+- **2026-12-10, the archives mounted at 16 ms a frame** (not released). The DLC mounting's budget, 50 ms a frame as
+  on the Mac, held the main menu's room to 15 frames a second on the Steam Deck while 1,987 archives mounted (8.0 s);
+  at 16 ms it ran at 33 (9.0 s), at 8 ms at 48 (10.1 s) ([PERFORMANCE.md](PERFORMANCE.md#start-up-and-first-play)).
+  Linux's default is 16 ms now (`mods_shared.h`, `RS_MODS_BUDGET_DEFAULT_S`); `RS_MODS_BUDGET_MS` sets another, and
+  the Mac edition and Learn & Play keep 50. Measured with the recording of the Deck's screen and the mods' log line
+  `DLC: N archives mounted in F frames`. Open: whether worker threads could take a step's reading, decrypting and
+  inflating off the game's thread (a profile of the game's thread during a mounting says what a step spends its time
+  on), and a first start with the archives not in the page cache.

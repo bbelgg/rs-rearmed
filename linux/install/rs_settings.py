@@ -176,7 +176,7 @@ OPTIONS = (
     Option("RS_STEAM_PERSONA", "Player name", "Empty: the name of the account Steam last logged in, else Player.",
            text(None, "Player"), SONGS, True, "yes"),
     Option("RS_MODS_BUDGET_MS", "DLC mounting budget",
-           "Ms per frame for mounting archives; 0 mounts one a frame. Default 50.", text(int_range(0, 1000), "50"),
+           "Ms per frame for mounting archives; 0 mounts one a frame. Default 16.", text(int_range(0, 1000), "16"),
            STARTUP, False, "yes"),
     Option("RS_MODS_LOG", "Log the built-in fixes", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
     Option("RS_LOAD_MODS", "Load mods at startup", "Off: starts without the mods in mods/.", toggle(True), STARTUP, False,

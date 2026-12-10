@@ -520,12 +520,29 @@ have:
 | The image mapped and bound | 18 ms (`--init-only`, the Bazzite PC; the plan's X1) |
 | The game's 3,487 initializers | a millisecond (the same run) |
 | The title up | 5 s with the built-in fixes' skip of the intro screens, 17 s without (the plan's X5) |
-| Mounting the archives, a first play, quitting | not measured |
+| Mounting 1,987 archives | 9.0 s at the default budget of 16 ms a frame, the room at 33 frames a second meanwhile (below) |
+| A first play, quitting | not measured |
 
 Each start writes two of these times to `logs/last-run.log`: `image: ... loaded in` and `... initializers ran in`. The
 second counts from the end of the load, so it holds the patches and the mods' loading as well, which X1's run had not. A
 blank second before the main menu's room is an open issue of the picture, not a measured stall
 ([PLAN.md](PLAN.md#open-issues)). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
+
+The archives are mounted on the game's thread, a frame at a time, as the Mac edition does: each frame runs mounting
+steps for the budget (`RS_MODS_BUDGET_MS`), then draws. The main menu's room fades in meanwhile, so the budget is a
+choice between a smooth room and the songs in sooner. On the Steam Deck (its own screen, the 1,987 archives of the
+Bazzite PC's library, one start each, the files in the page cache):
+
+| Budget | Frames | Mounted in | Frames a second meanwhile |
+|---|---|---|---|
+| 50 ms (the Mac edition's default) | 117 | 8.0 s | 15 |
+| 16 ms (Linux's default) | 300 | 9.0 s | 33 |
+| 8 ms | 487 | 10.1 s | 48 |
+
+A step can't be split, so a frame goes over its budget by the last step's time, and then it is drawn: a frame took
+13 to 18 ms more than its budget on the Deck. Linux's default keeps the room above 30 frames a second for a second
+more in all; the Mac edition's stays 50 (not measured there this way). A first start after the system's, with the
+archives not in the page cache, is not measured.
 
 ## A long run
 

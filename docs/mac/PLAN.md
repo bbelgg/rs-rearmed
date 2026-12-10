@@ -144,6 +144,13 @@ What the edition does today. What has not been tested is under [Open issues](#op
   larger chords in both editions. Also, new in 1.21.0: what the mod needs for RS Extended Range's native charts,
   eight-string guitars, five- and six-string basses and local co-op, and the edit groups `seven_line` (and Learn &
   Play's `seven_glow`, `seven_barre`); a 7-string and an 8-string chart played in both editions, bass and co-op not yet.
+- **Seven-String's frame given back** (not released): its WC1 edit grows the frame of `0x100110f60`, a function of the
+  note detection that a note with some techniques reaches, from 0x30 bytes to 0x50, and the function's one epilogue
+  gave back 0x30, so with the mod on it popped its caller's registers from 0x20 too low and returned astray. WC1b
+  (`tools/targets/mac-x64/edits.map`) gives back 0x50. The table has had WC1 since 1.13.0. Found on Linux, where the
+  game's code runs as it is and crashed mid-song on the note detection's thread
+  ([Linux's log](../linux/LOG.md#log), 2026-12-10); here its effect is inferred from the code, not seen, and a game
+  run with the fix is under way.
 - **What the game names for mods** (in `tools/targets`, the same names in both editions): the colors of notes and the
   highway, through the [render API](METAL.md#render-api-shimsincluders_renderh) on Metal by the game's small palette
   textures, and of the strings, in the game's own color table; the note the game hears (Player 1's pitch detection,
@@ -219,7 +226,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
   again (`lean_again`), which needs eight misses; a long session. Since those sessions the lean queue's wait for a late
   slot ends by the clock (2026-12-10): it counted its 40 µs naps, which last longer than they ask, and on an M1 a
   thread that is not real-time took 2.2 ms for the 1.6 at 256 frames, 1.1 for the 0.8 at 128; by the clock 1.6 and 0.8.
-  Not played on the Mac since.
+  Played since, with it (2026-12-10): a build of the Linux branch on a MacBook Air, Lower guitar latency at 32 frames,
+  two sessions with `RS_AUDIO_LOG=1`: 2.0 slots waited when the engine read, with 6 trims and 6 empty reads in the
+  first and 2 trims and none in the second, and nothing amiss was heard.
 - **Guitar input**: the cable screen's Direct Connect button, unplugging an interface while the game runs, a Real Tone
   cable with this build, and the level with a second profile, which counts as calibrated with the first.
 - **Two players**: a cable with an interface, and two interfaces. Two inputs have not been played since Player 2's

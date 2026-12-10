@@ -827,6 +827,10 @@ def main(argv=None):
     ap.add_argument("--page", default="")
     ap.add_argument("--run", default="", help=argparse.SUPPRESS)  # install or refresh, started at once (a test)
     a = ap.parse_args(argv)
+    # The window's app id on Wayland and its class on X11, as the game's (shell.c: SDL_HINT_APP_ID) and the menu
+    # entry's StartupWMClass: the desktop shows the entry's name and icon for it, not Python's
+    GLib.set_prgname("rs-rearmed")
+    Gdk.set_program_class("rs-rearmed")
     ok, _ = Gtk.init_check(sys.argv[:1])
     if not ok:
         sys.stderr.write("rs-rearmed: no display to open the installer's window on\n")

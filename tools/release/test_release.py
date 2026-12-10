@@ -209,6 +209,7 @@ class Bump(unittest.TestCase):
             "docs/mac/PLAN.md": "- **A** (new in 1.12.0): x\n- **B** (after 1.12.0, not released): y\n- **C** (not released)\n",
             "docs/windows/PLAN.md": "- **A** (new in 1.12.0): x\n",
             "docs/linux/PLAN.md": "- **L** (not released): z\n- **M** (rearmed-mods' fork; not released): w\n",
+            "docs/linux/LOG.md": "- **2026-12-10, a thing** (not released). x\n",
             bump.NEXT: NEXT, bump.INSTALL: INSTALL,
         }
         files.update(over)
@@ -233,6 +234,7 @@ class Bump(unittest.TestCase):
         # (another project's release is not this one's)
         self.assertEqual(self.read(root, "docs/linux/PLAN.md"),
                          "- **L** (new in 1.13.0): z\n- **M** (rearmed-mods' fork; not released): w\n")
+        self.assertEqual(self.read(root, "docs/linux/LOG.md"), "- **2026-12-10, a thing** (new in 1.13.0). x\n")
 
     def test_the_notes(self):
         root = self.tree()

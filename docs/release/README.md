@@ -15,8 +15,8 @@ and of each edition's INSTALL.md ([Mac](../mac/INSTALL.md#known-issues),
 [Learn & Play](../windows/INSTALL.md#known-issues), [Linux](../linux/INSTALL.md#known-issues)), edited when an issue
 opens or closes.
 
-In each edition's `PLAN.md`, mark an entry that isn't out yet with `(not released)` or `(after 1.12.0, not released)`;
-the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
+In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), mark an entry that isn't out yet with
+`(not released)` or `(after 1.12.0, not released)`; the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
 
 ## The steps
 

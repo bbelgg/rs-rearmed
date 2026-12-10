@@ -111,6 +111,7 @@ class Base(unittest.TestCase):
     def tools(self):
         """The Mac's tools as rs_install sets them, with a decrypt that writes a made-up image."""
         gamefiles, decrypt = rs_install.the_tools()
+        self.addCleanup(setattr, decrypt, "REPAIR", decrypt.REPAIR)  # (the setup sets Linux's: the Mac's after)
 
         def fake(argv):
             write(argv[argv.index("--output") + 1], b"image of " + read(os.path.join(
@@ -380,6 +381,8 @@ class Setup(Base):
         self.assertEqual(self.setup("--game", src, "--no-download"), 0)
         self.assertTrue(rs_install.set_up(self.home))
         self.assertEqual(read(os.path.join(self.home, "image", rs_install.IMAGE_NAME)), "image of the game's program")
+        import decrypt  # what it would have said to do about another build: not Steam's Verify, the Mac's
+        self.assertTrue(decrypt.REPAIR.startswith("Copy the Mac game's folder again"), decrypt.REPAIR)
         game = os.path.join(self.home, "game")
         self.assertEqual(read(os.path.join(game, "songs.psarc")), "songs.psarc")
         self.assertEqual(read(os.path.join(game, "dlc", "song_m.psarc")), "mac song")
@@ -498,6 +501,9 @@ class Setup(Base):
         with mock.patch.object(gamefiles, "DlcFetch", Fetch):
             self.assertEqual(self.setup(), 0)
         self.assertEqual(asked, [(self.steam, "dlc-fetched.json", rs_install.GAME_NAME)])
+        import decrypt
+        self.assertEqual(decrypt.REPAIR, "Delete Steam's download of it, %s, and install again: Steam downloads it "
+                         "afresh" % os.path.join(content, "app_%d" % APP, "depot_221682"))
         self.assertEqual(read(os.path.join(self.home, "game", "dlc", "bought_m.psarc")), "bought")
         self.assertEqual(read(os.path.join(self.home, "game", "dlc", "song_m.psarc")), "mac song")
         # a refresh: the DLC Steam has since downloaded, asked for first

@@ -729,7 +729,7 @@ audio setup do.
 | `RS Re-ARMed needs Python 3, which is not on this system` | Install Python 3 with your distribution's package manager, then start RS Re-ARMed again. |
 | `The installer's window needs a desktop and GTK 3 for Python` | Install the package the message names (`python3-gobject`, or `python3-gi` with `gir1.2-gtk-3.0`), or do the same from a terminal: `setup`, `refresh` and `run`, with the switches in `settings.env` and `options.env`. |
 | `The setup needs the openssl program, which isn't on this system` | Install the `openssl` package with your distribution's package manager, then run the setup again. The setup's tools read the game's archives with it: the custom songs' AppIDs, the title logo and the menus' extra settings. |
-| `RS Re-ARMed has no copy of the game's files in … yet: run setup first` | Open the installer and click Install, or run `setup`. |
+| `RS Re-ARMed has no copy of the game's files in … yet: install it first` | Open the installer and click Install, or run `setup`. |
 | `The copy of the game's files is incomplete (a setup or refresh was stopped)` | Run the setup again: what is copied is kept. |
 | `RS Re-ARMed is already running`, `RS Re-ARMed is running: quit the game first` | One game runs at a time, and a setup or refresh doesn't run while the game does: quit the game first. |
 | `this copy of the game is a different build from the one RS Re-ARMed is made for` | The game folder you chose has another build. Leave **Mac game folder** empty (no `--game`): Steam's download is the build RS Re-ARMed is made for. |

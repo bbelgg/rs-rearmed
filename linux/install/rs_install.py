@@ -597,7 +597,11 @@ def setup(args):
                     % (GAME_NAME, depot.command() if depot else "download_depot %d 221682" % APP))
         raise Failure(str(e) + hint, e.code or 1)
     say("The Mac game: %s" % game)
-    # 2. its code, checked to be the build this program is for
+    # 2. its code, checked to be the build this program is for (where it isn't, what to do: not the Mac's Verify,
+    # as Steam for Linux installs the Windows game)
+    decrypt.REPAIR = ("Delete Steam's download of it, %s, and install again: Steam downloads it afresh" % game
+                      if origin == "download" else
+                      "Copy the Mac game's folder again from a Mac whose Steam has verified it, then try again")
     image = os.path.join(home, "image", IMAGE_NAME)
     code = decrypt.main(["--game", game, "--output", image])
     if code:
@@ -631,7 +635,8 @@ def refresh(args):
     os.environ["RS_NATIVE_HOME"] = home
     dest = os.path.join(home, "game")
     if not os.path.isdir(os.path.join(dest, ".rearmed")):
-        raise Failure("There is no copy of the game's files in %s yet: run setup first." % home, 3)
+        raise Failure("There is no copy of the game's files in %s yet: install it first (Install in the installer's "
+                      "window, or setup)." % home, 3)
     info = gamefiles.read_json(os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)) or {}
     if not args.no_dlc and info.get("steam") and gamefiles.depot_source(info.get("source") or ""):
         fetch_dlc(gamefiles, info["steam"], home, lines, progress.say)
@@ -1227,9 +1232,10 @@ def prepare(home, steam, base=None):
     game = os.path.join(home, "game")
     if not set_up(home):
         if os.path.isdir(os.path.join(game, ".rearmed")) and not os.path.isfile(os.path.join(game, ".rearmed", "manifest.json")):
-            raise Failure("The copy of the game's files is incomplete (a setup or refresh was stopped). Run setup "
-                          "again: what is copied is kept.", 3)
-        raise Failure("RS Re-ARMed has no copy of the game's files in %s yet: run setup first." % home, 3)
+            raise Failure("The copy of the game's files is incomplete (a setup or refresh was stopped). Install "
+                          "again (Install in the installer's window, or setup): what is copied is kept.", 3)
+        raise Failure("RS Re-ARMed has no copy of the game's files in %s yet: install it first (Install in the "
+                      "installer's window, or setup)." % home, 3)
     env = dict(os.environ if base is None else base)
     # settings.env and options.env (rs_settings.py), then what the copy recorded (the DLC the account owns, the
     # language, the account): each for a key the environment does not have already.

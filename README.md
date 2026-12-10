@@ -50,7 +50,7 @@ be switched off, and the switches are set in the installer (**Settings and switc
 - A Real Tone cable or another audio input.
 
 The Linux edition needs an x86-64 PC with Linux (glibc 2.35 or newer), Steam for Linux with an account that owns the
-game, OpenGL through EGL (Mesa's or NVIDIA's; other drivers not checked) and Python 3:
+game, OpenGL through EGL (Mesa's or NVIDIA's; other drivers not checked), Python 3 and `openssl`:
 [its requirements](docs/linux/INSTALL.md#requirements).
 
 ## Install

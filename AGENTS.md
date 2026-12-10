@@ -138,7 +138,7 @@ and no test of this repository builds or runs them: a change here can break one 
      passes whatever changed here), and `grep -rn NAME src` for a name that changes:
 
      ```sh
-     for c in src/*.c; do clang -arch arm64 -fsyntax-only -Wall -Wno-unused-function -Isrc \
+     for c in src/*.c; do clang -arch arm64 -fsyntax-only -Wall -Wno-unused-function -Isrc -Ipitch \
        -I$RS/tools/ws7/recomp/runtime -I$RS/tools/ws7/recomp/overrides -I$RS/shims/include \
        -DREARMED_MODS_VERSION='"check"' "$c"; done
      ```

@@ -524,9 +524,9 @@ have:
 | A first play, quitting | not measured |
 
 Each start writes two of these times to `logs/last-run.log`: `image: ... loaded in` and `... initializers ran in`. The
-second counts from the end of the load, so it holds the patches and the mods' loading as well, which X1's run had not. A
-blank second before the main menu's room is an open issue of the picture, not a measured stall
-([PLAN.md](PLAN.md#open-issues)). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
+second counts from the end of the load, so it holds the patches and the mods' loading as well, which X1's run had not. The
+blank second that some starts showed before the main menu's room was the picture, not a stall, and is fixed
+([PLAN.md](PLAN.md#log), 2026-12-10). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
 
 The archives are mounted on the game's thread, a frame at a time, as the Mac edition does: each frame runs mounting
 steps for the budget (`RS_MODS_BUDGET_MS`), then draws. The main menu's room fades in meanwhile, so the budget is a

@@ -165,6 +165,12 @@ profile:
 - **Dynamic vertex buffers upload at the draw**: the game's whole-buffer locks were each uploaded whole, 2.7 GB/s of
   copying.
 
+## Audio latency
+
+Not measured: Learn & Play's delay from the guitar's input to the game's sound has not been measured, by a cable loop
+or otherwise, nor set beside the Mac edition's ([Mac](../mac/PERFORMANCE.md#audio-latency)). What a player sets for
+it: [INSTALL.md](INSTALL.md#audio-latency); how its audio reaches CoreAudio: [DESIGN.md](DESIGN.md#audio).
+
 ## Start-up and first play
 
 The apps the installer built from 1.4.0's code, on the 75 Hz display at 2560x1440: the setup and the table of both

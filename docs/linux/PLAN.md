@@ -17,10 +17,11 @@ What the edition does today. What has not been tested or done is under [Open iss
   (`tools/release/linux.sh`, the Release workflow's Linux job) (not released).
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop (an NVIDIA
-  GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon ([the Log](LOG.md#log), 2026-11-28 to
-  2026-12-10).
-- **x86-64: played** (not released; 2026-11-28, on the Bazzite PC). The Mac game's own code runs as it is, under a
-  loader and a Darwin layer of the project's ([X1](LOG.md#x1-the-games-initializers-run) to
+  GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon; an Ubuntu 24.04 PC (an Intel Core i7-4790S
+  with its HD 4600 graphics), where the setup took the game and its DLC from Steam and the game runs, by hand and in
+  unattended runs ([the Log](LOG.md#log), 2026-11-28 to 2026-12-10).
+- **x86-64: played** (not released), first on the Bazzite PC on 2026-11-28. The Mac game's own code runs as it is, under
+  a loader and a Darwin layer of the project's ([X1](LOG.md#x1-the-games-initializers-run) to
   [X5](LOG.md#x5-fixes-and-mods)). A player has played songs, official and custom, from a library of about 2,000, with
   the Real Tone Cable and with a 12-channel USB interface: menus, videos, full screen, the tuner and calibration, note
   detection, no crackle.
@@ -43,20 +44,21 @@ What the edition does today. What has not been tested or done is under [Open iss
   anisotropic filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are
   done on OpenGL. Adv Display Settings lists eleven of the picture switches, the Mac's thirteen without RENDERER and
   COLOR (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
-- **Videos** (not released; 2026-12-10): the game's own Bink library, RAD's `libBink2Macx64.dylib`, loaded beside the
-  image as the image is, plays them, as Learn & Play's own `bink2w32.dll` does there; the setup copies it beside the
+- **Videos** (not released), since 2026-12-10: the game's own Bink library, RAD's `libBink2Macx64.dylib`, loaded beside
+  the image as the image is, plays them, as Learn & Play's own `bink2w32.dll` does there; the setup copies it beside the
   image, and a start copies it when an older setup left none. The AppImage carries no FFmpeg, and a release no FFmpeg
   source ([DESIGN.md](DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
 - **Fixes and mods** (not released): the built-in fixes whole (hook points, mid points, edit groups); the overlay
   API, and the render API on OpenGL with the Mac edition's hashes; mods load as `.so` files, behind the network
   guard linked into the program (`tools/ws8/netguard/netguard_linux.c`) and its system-call filter, which holds for
-  a raw system call and for the programs a mod starts too. `rearmed-mods` builds for Linux from its
-  own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but Tone Host, whose
-  helper is a Mac program; its note and highway colours run with the render API, and Song Stems' helper separates
-  songs on the CPU, or on an NVIDIA GPU that its `gpu.sh` has set up, from the settings app's Set Up GPU or a terminal
-  (the fork's `port/linux-stems` branch), or through Vulkan on an AMD or Intel GPU: a card, or the processor's own
-  where the game draws with another (`port/linux-stems-vulkan`).
-  Sunlight's picture grade is the Linux shell's own (`rs_picture_grade`).
+  a raw system call and for the programs a mod starts too. Mods load only once that filter is in force: where it
+  can't be set, none is loaded, as Learn & Play loads mods only with its guard in the process
+  ([Decisions](#decisions)). `rearmed-mods` builds for Linux from its own sources, with its settings app in GTK (a
+  fork's `port/linux` branch), and has all its mods but Tone Host, whose helper is a Mac program, and Song Stems, the
+  Mac's for now ([Decisions](#decisions)); its note and highway colours run with the render API, and Sunlight's
+  picture grade is the Linux shell's own (`rs_picture_grade`). Seven-String Guitar plays a 7-string chart in a Mac
+  archive, and a song with it on no longer crashes on the note detection's thread now that WC1b gives back the frame
+  its WC1 edit grows ([the Log](LOG.md#log), 2026-12-10).
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
@@ -83,10 +85,17 @@ What the edition does today. What has not been tested or done is under [Open iss
   `rs_audio_input_burst_frames` (PulseAudio's backend does): a JACK server at a period above 128 frames hands the
   input over in pieces of several slots, and with the lean queue the input could run empty. PipeWire's JACK library
   at 64 or 128 frames is not affected.
-- **Trims of the guitar input**: Linux's sessions show 300 and more trims each, where the Mac's showed 3 or 4
-  (2026-12-09). A trim drops a slot of the guitar's sound (2.7 ms at 128 frames), which could click; the crossfade that
-  now follows one is shared code, played on the Mac too ([For the maintainer](#for-the-maintainer)). Nothing of them
-  has been heard in the sessions played on Linux, but why there are so many is not known.
+- **Trims of the guitar input**: Linux's sessions show 300 and more trims each, where the Mac's show a few (3 or 4 on
+  2026-12-09, 6 and 2 on 2026-12-10). A trim drops a slot of the guitar's sound (2.7 ms at 128 frames), which could
+  click; the crossfade that now follows one is shared code, played on the Mac too
+  ([For the maintainer](#for-the-maintainer)). Nothing of them has been heard in the sessions played on Linux. A lead,
+  found by reading and not yet checked: PipeWire's backend (`on_capture` in `src/audio_pipewire.c`) hands a quantum
+  larger than the game's slot over as several slots back to back, and never sets `rs_audio_input_burst_frames`, as only
+  PulseAudio's (`src/audio_pulse.c`) does, so the trim keeps no room for such a burst and takes its slots for stale
+  ones. A session on a Steam Deck at its default minimum quantum (256 frames), with `RS_AUDIO_LOG=1`, would tell.
+- **The game's own songs not listed for one player** (issue 18): the songs of the player's DLC were listed and
+  the game's own were not. The machines here list both (the song list against the Mac's,
+  [the Log](LOG.md#log), 2026-12-08); the player's answer is still to come.
 - **What needs the Metal renderer or macOS**: no renderer choice and no COLOR row (the Metal renderer's colour
   choice), and rearmed-mods' Tone Host, whose helper is a Mac program, does not run. The render API
   (`rs_render.h`) is here on OpenGL ([DESIGN.md](DESIGN.md#renderer)); unlike the Metal core's, it counts every
@@ -116,10 +125,10 @@ To do before a release, and after it, with no promise of when:
 
 - **The release's Linux job on GitHub** (not released): `tools/release/linux.sh` and the Release workflow's Linux job
   build the AppImage for the release, `publish.sh` uploads it with the installer and checks it by download, and
-  `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job
-  with Docker on GitHub's runner, on a fork's test branch with the signing job off and nothing published (2026-12-10);
-  the AppImage it made is still to be played. The upload, its check by download and `bump.py`'s marks run first in a
-  release.
+  `bump.py` marks this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman,
+  and the job with Docker on GitHub's runner, on a fork's test branch with the signing job off and nothing published
+  (2026-12-10); the AppImage it made is still to be played. The upload, its check by download and `bump.py`'s marks run
+  first in a release.
 - **Linux in what a release says** (not released): done are the notes' entries (`docs/release/next.md`: the edition for
   players, and what a mod finds on Linux for mods' authors), their Install section (`install.md`: the AppImage's steps
   and its update beside the installer's), the issue template's Linux fields and logs, and the Known issues of README.md
@@ -166,16 +175,14 @@ To do before a release, and after it, with no promise of when:
   session, with `RS_AUDIO_LOG` (whose writes are on the audio threads), ran over twice, and one without it did not.
   More room at small periods, measured for the delay it may add where the input follows the output's buffer (implicit
   feedback). Until then Lower guitar latency off is the advice at 32.
-- **Song Stems on the GPU in a game** (rearmed-mods' fork): the frame times while it separates (about 10 s a song on
-  an RTX 2080 Ti); the 2.9 GB of the GPU's memory the helper keeps while the game runs, which it could let go of when
-  it has been idle a while. The Vulkan route (the fork's `port/linux-stems-vulkan`) on a card, which no run has had
-  yet: an AMD card (an R9 390, older than ROCm's, has Vulkan with the amdgpu driver) beside another GPU, and the frame
-  times with the game on the same card. After the first release, a BS-RoFormer model on the GPU, and the other parts'
-  levels in the game (a stem mixer).
+- **Song Stems on Linux**, after the first release ([Decisions](#decisions)): its helper and the GPU routes are on
+  rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`); what was left on them is in
+  [the Log](LOG.md#log) (2026-12-10).
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** said "or not on Metal" (`src/mod_colors.c`, the shared source), which
   on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's `port/linux-stems` has Linux's
-  own line since 112cf7b (not released), and its settings app the colours' pages since 7860095.
+  own line since 112cf7b (rearmed-mods' fork; not released), which its `port/linux`, the Linux build without Song
+  Stems, has not yet; its settings app has the colours' pages since 7860095, on both.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user ([the Log](LOG.md#log), 2026-11-29). On the Bazzite PC at 64 frames (2026-12-09)
@@ -250,11 +257,23 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   needs more (EGL, SDL, PipeWire) builds in a distrobox.
 - **An import with no answer is an address with no access**, not a function that logs: a read of an object is
   caught as a call is, and nothing is generated per import.
+- **No filter, no mods** (2026-12-10): mods load only once the network guard's system-call filter is in force; where
+  it can't be set, no mod is loaded, as Learn & Play loads mods only with its guard in the process. A mod is native
+  code, and the guard's forms of the C library's calls alone don't hold for a raw system call or a program it starts.
+- **Song Stems is the Mac's for now** (2026-12-10). The Mac's Neural Engine separates a song as it plays, and the Mac
+  edition keeps something of its own for a while. rearmed-mods' Linux build for rearmed-mods itself has every mod but
+  Tone Host and Song Stems; the Linux helper, which separates on the CPU, on an NVIDIA GPU through CUDA or on an AMD
+  or Intel one through Vulkan, stays on the fork's `port/linux-stems` and `port/linux-stems-vulkan` for later
+  ([the Log](LOG.md#log), 2026-12-09 and 2026-12-10).
+- **One release for every edition**: once the Linux edition is on `main`, each release needs a working Linux build
+  beside the installer (`publish.sh` refuses one without the Linux files). The first waits for rearmed-mods' own
+  release with its Linux build, so that it can say there is one; its version number is the maintainer's to choose.
 
 ## For the maintainer
 
 - **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
-  fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK); RS Companion and
+  fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK; every mod but Tone Host and
+  Song Stems); RS Companion and
   rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the same as the Mac's. What a
   mod finds is not all the same ([mods](ARM64.md#built-in-fixes-and-mods)):
   - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
@@ -270,7 +289,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 
   A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. A
   change to any of these is a change to what the fork's build rests on.
-- **The network guard.** Mods load only behind it, as Learn & Play's rule has it: the Mac's rules
+- **The network guard.** Mods load only behind it, as Learn & Play's rule has it, and only once its system-call
+  filter (below) is in force: where the filter can't be set, no mod is loaded. The guard is the Mac's rules
   (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
   (`netguard_linux.c`), whose `connect`, `sendto`, `sendmsg`, `sendmmsg`, name lookups, `system` and `popen` take
   the place of the C library's for every library loaded after it. Refusals go to `logs/netguard.log`. Beyond the
@@ -278,32 +298,56 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   it starts make no socket but a unix or netlink one, and no io_uring, so a mod's raw system call and its `curl` or
   helper are kept off the network too; loopback IP is refused with the rest. It sets `no_new_privs`: a setuid program
   started from the game runs without its privileges. A mod that needs a local server has a unix socket.
-- **Shared code** (not released). Changed on this branch outside `linux/`: this edition's docs (`docs/linux`);
-  `README.md` and `AGENTS.md`, which name Linux as the third edition, with the other editions' doc indexes linking it;
-  the tests' registration (`CMakeLists.txt`, `tools/release/scope.py` and its test, `docs/mac/TESTING.md`), a line in
-  each plan; `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3 and its runtime); `tools/latency` (`loop_test.py`, the same
-  measure on a Mac and on Linux); `#ifdef __linux__` branches in `shims/steam/src/shim.cpp` (Steam for Linux's folder),
-  `tools/ws7/recomp/runtime/rc_file.c` (glibc's `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a `.so`) and
-  `overrides/mods/menu_options_common.c` (no renderer choice on Linux), an `#if` of x86-64 Linux in
-  `shims/game/src/crypto_aes.c` (AES-NI: the Mac's builds compile without it), with
-  `tools/play-native/cache_overlay.py`'s Linux menu; the release (`tools/release`: `linux.sh` new, `publish.sh` refusing
-  a release without the Linux files and uploading them, `bump.py` marking this plan, `scope.py` knowing Linux as an
-  edition and `check.py` saying its build and run are owed, a Linux job in `.github/workflows/release.yml` that the
-  macOS job waits for); the title logo's tools (`tools/loadscreen`); the network guard's rules moved into
-  `netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test builds on Linux too), with the
-  families of socket the Linux filter lets be made, under `#ifdef __linux__`; `rc_mid.c`'s `rc_mids_fix`, which Linux
-  alone calls (a mid point's hook after it is refused: the Mac and Learn & Play take one whenever it comes, as before;
-  the hooks test checks both), with `rc_mid.h`'s and `docs/recompiler/README.md`'s word that a mod adds a mid point's
-  hook in its constructor; and what reaches the Mac:
-  - in `overrides/src/audio_in.c`: the input queue's log report and the lean queue (off by default), with its
-    switch in the installers' lists (`tools/installer/RSReARMedInstaller.swift`, `tools/play-native/launch.sh`,
-    `docs/mac/INSTALL.md`); room for an input that comes in pieces larger than a slot (0 on the Mac, so nothing
-    changes there); the lean queue's wait for a late slot, which ends by the clock (with the lean queue on);
-    and **the crossfade after a trim**, below;
-  - in `tools/play-native/gamefiles.py`: the account from `loginusers.vdf` when nothing else names one, and a
-    plainer line when Steam can't be asked.
-
-  The lean switch changes nothing for a Mac player who leaves it off. The crossfade does.
+- **Shared code** (not released). What this branch changes outside `linux/` and `docs/linux` (`git diff
+  upstream/main...HEAD` lists it), in two parts: what reaches the Mac and Learn & Play, or stands without `linux/`,
+  which can go to `main` first in a pull request of its own, each piece checked on the Mac; and what needs `linux/` or
+  names its pages, which goes with the Linux edition's own commit.
+  - **The input queue**, in `overrides/src/audio_in.c` (with `audio.h`'s comment): the queue's log report and the lean
+    queue (off by default), with its switch in the installers' lists (`tools/installer/RSReARMedInstaller.swift`,
+    `tools/play-native/launch.sh`, `win-x86/app/lp_settings.c`, `docs/mac/INSTALL.md`; the output's buffer "at least
+    32" there and in `docs/windows/INSTALL.md`); room for an input that comes in pieces larger than a slot (0 on the
+    Mac, so nothing changes there); the lean queue's wait for a late slot, which ends by the clock (with the lean queue
+    on); and **the crossfade after a trim**, below. The lean switch changes nothing for a Mac player who leaves it off.
+    The crossfade does.
+  - **The game's files and Steam**: `tools/play-native/gamefiles.py` and its test (the account from `loginusers.vdf`
+    when nothing else names one, and a plainer line when Steam can't be asked), with both editions' INSTALL.md;
+    `shims/steam/src/shim.cpp`, which passes over a non-Steam shortcut's app number in every edition (a Steam Deck's
+    Game Mode starts a game so; its test in `shims/steam/Makefile`, its words in `shims/steam/README.md`), and finds
+    Steam for Linux's folder under `#if defined(__linux__)`; `tools/steamless/decrypt.py`, whose advice for a copy it
+    can't use is one constant (`REPAIR`) that Linux's setup sets, the Mac's words as they were.
+  - **The renderer**: `shims/opengl/src/rs_gfx.c` takes the render API from the system's OpenGL library where it has
+    one (Linux's; Apple's has none, so a Mac's OpenGL still answers 0); `shims/opengl/src/rs_hash.h`, new, is the one
+    hash of bytes, the Metal core's, which `mtl_context.m`'s `rsm_hash` and `rs_render_hash` call (`mtl_render.m`'s
+    `rsmtl_render_hash` and its line in `rsmtl_gfx.h` are gone); `shims/opengl/test/gfx_offscreen_test.c` checks the
+    API on an OpenGL that has it; `shims/include/rs_render.h` and `docs/mac/METAL.md` say so, in words alone (no
+    prototype changes).
+  - **The runtime and the fixes**: `#ifdef __linux__` branches in `tools/ws7/recomp/runtime/rc_file.c` (glibc's
+    `fopencookie` for macOS's `funopen`), `rc_mods.c` (a mod is a `.so`) and `overrides/mods/menu_options_common.c`
+    (no renderer choice on Linux); `rc_mid.c`'s `rc_mids_fix`, which Linux alone calls (a mid point's hook after it is
+    refused: the Mac and Learn & Play take one whenever it comes, as before; the hooks test checks both), with
+    `rc_mid.h`'s and `docs/recompiler/README.md`'s word that a mod adds a mid point's hook in its constructor;
+    `overrides/mods/mods_shared.c` and `.h`, whose DLC mounting budget by default (`RS_MODS_BUDGET_DEFAULT_S`) is
+    16 ms on Linux and 50 as before elsewhere (`test_mods_shared.c` checks the 50); and
+    `tools/targets/mac-x64/edits.map`'s WC1b, Seven-String's fix for the Mac game, which the Mac edition gets too
+    ([its plan](../mac/PLAN.md)).
+  - **The rest**: an `#if` of x86-64 Linux in `shims/game/src/crypto_aes.c` (AES-NI: the Mac's builds compile without
+    it); `tools/play-native/cache_overlay.py`'s Linux menu, with its test; the network guard's rules moved into
+    `tools/ws8/netguard/netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test builds on
+    Linux too), with the families of socket the Linux filter lets be made under `#ifdef __linux__`, beside the new
+    `netguard_linux.c`; `tools/latency` (`loop_test.py`, the same measure on a Mac and on Linux); the title logo's
+    tools (`tools/loadscreen`: `logo.py` and `tag.png`, new, with their test and its `loadscreen.logo` line in
+    `CMakeLists.txt`, and `rearmed.py --tag-only`, which draws `tag.png`; the Mac's use of `rearmed.py` is as it was);
+    `docs/mac/INSTALL.md`'s CTRL key, and the Known issue of two custom songs that share an ID there and in
+    `docs/windows/INSTALL.md`.
+  - **With the Linux edition, as it needs `linux/`**: the release tools (`tools/release`: `linux.sh`, new; `publish.sh`
+    and `lib.sh`, refusing a release without the Linux files and uploading them; `bump.py`, marking this plan and its
+    log; `scope.py`, knowing Linux as an edition; `check.py`, saying its build and run are owed; and `test_release.py`,
+    which reads `linux/Makefile`), the Release workflow's Linux job (`.github/workflows/release.yml`, which the macOS
+    job waits for) and CMake's `linux.*` tests (`CMakeLists.txt`, with `docs/mac/TESTING.md`'s line); and the texts
+    that name the edition and link its pages: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `docs/EDITIONS.md`, the
+    issue template (`.github/ISSUE_TEMPLATE/bug_report.md`), `docs/release` (`README.md`, `install.md`, `next.md`'s
+    Linux entries), the `/release` skill (`.claude/skills/release/SKILL.md`), the Mac's and Windows' doc indexes,
+    `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3 and its runtime), and the Mac and Windows plans' lines about Linux.
 - **The crossfade after a trim and the lean queue's way back, on the Mac** (not released). Both are shared code in
   `audio_in.c`: the crossfade reaches every Mac player, as the trim is on by default, and the way back the Mac players
   who turn on Lower guitar latency. The Mac app was built from this branch with warnings as errors,
@@ -316,7 +360,9 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   (`lean_again`), which needs eight misses; a long session. Learn & Play's trim has no fade, recorded in [its
   plan](../windows/PLAN.md#next-work). Since those sessions the lean queue's wait for a late slot ends by the clock
   (2026-12-10, [Log](LOG.md#log)); on the Mac that shortens a wait that ends with nothing from about 2.2 ms to 1.6 at
-  256 frames on a thread that is not real-time. Not played on the Mac since.
+  256 frames on a thread that is not real-time. Played on the Mac since, with it (2026-12-10): a build of this branch
+  (38884d0) on a MacBook Air, Lower guitar latency at 32 frames, two sessions: 2.0 slots waited when the engine read,
+  with 6 trims and 6 empty reads in the first and 2 trims and none in the second, and nothing amiss was heard.
 - **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
   ([Next work](#next-work)).
 

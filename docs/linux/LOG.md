@@ -798,7 +798,7 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   FFmpeg's x86 assembly, also on the list, was tried and left out: no difference to the Bink decoder
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)). The Mac's rewrites are these same modules; its
   AES is the reference algorithm, and ARMv8's AES instructions are recorded as open work in its plan.
-- **2026-12-08, the engine's render in the output's callback** (not released; a trial, off by default). The engine's
+- **2026-12-08, the engine's render in the output's callback** (not released), a trial, off by default. The engine's
   thread (`ak_lengine_thread`) is Linux's own now, as the Mac's is (`linux/src/audio_glue.c`): as the game has it, and
   with `RS_AUDIO_LOG=1` each five seconds' renders timed. With `RS_AUDIO_ONE_CALLBACK=1` the render is made in the
   output's callback (`dw_audio_before_render`, every backend), so a block is made when it is needed rather than a period
@@ -1241,3 +1241,42 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   again; the settings app offers Set Up GPU wherever there is an AMD or Intel GPU. On the Bazzite PC's 4650GE: with the
   game on it, not set up; with a stand-in second GPU for the game, the built-in one taken. Not yet run: a card shared
   with the game through Vulkan (an R9 390, on the maintainer's PC).
+- **2026-12-10, an Ubuntu 24.04 PC.** An Intel Core i7-4790S with its HD 4600 graphics, the first machine of the
+  edition's with Intel's: the setup took the game and its DLC from the maintainer's Steam there (each DLC's download
+  brought up Steam's window then, above), and the game runs, by hand and in unattended runs (offscreen and silent, in
+  homes of their own). The plan's Checked on lists it.
+- **2026-12-10, a crash mid-song, and the frame Seven-String's WC1 edit grows given back** (not released). On the
+  Arch desktop, with rearmed-mods' Linux build and Seven-String Guitar on, songs stopped mid-way with a segmentation
+  fault on the game's note detection thread ("ND"), the CPU sent to an address in the heap. The fault report said
+  little more than that address, so it now names the thread and gives the registers, the caller and the return
+  addresses up the frame pointers (8adefbf), then the words around the stack pointer and the return addresses among
+  those above it (fe44b96): `rbp` held no frame pointer, and the address returned to was a heap pointer, so the stack
+  had been read out of step before a return. The cause was in the Mac target's tables: Seven-String's WC1 edit turns
+  `0x100110f60`'s `sub rsp, 0x30` into `sub rsp, 0x50`, for the int32[8] the other WC edits put at `[rbp-0x70]`, and
+  its one epilogue, `add rsp, 0x30` at `0x1001111b7`, gave back 0x30, so the pops after it ran 0x20 low and the
+  return took the caller's saved r12. WC1b (fc28db4, `tools/targets/mac-x64/edits.map`) gives back 0x50 there, as
+  NGPb does for NGP; every other frame edit of the Mac table has its release. On the Arch desktop the same song no
+  longer crashes. The Mac edition has had the same edit, translated, since 1.13.0, and gets the fix with its next
+  build ([its plan](../mac/PLAN.md)); Learn & Play's four frame edits are still to be read against their functions'
+  ends ([its plan](../windows/PLAN.md#open-issues)). Wayland had no part in it: the game ran on SDL's default there,
+  Wayland, in a KDE Plasma Wayland session, which plays; forced to X11 in that session (`SDL_VIDEO_DRIVER=x11`), it
+  ran at about 2 frames a second on NVIDIA's driver.
+- **2026-12-10, Lower guitar latency at 32 frames on the Mac** (not released). The shared input queue
+  (`overrides/src/audio_in.c`) at the least frames the launcher takes, in a build of this branch (38884d0, with the
+  wait for a late slot by the clock) on a MacBook Air, two sessions of songs with Lower guitar latency on and
+  `RS_AUDIO_LOG=1`: 2.0 slots waited when the engine read, with 6 trims and 6 empty reads in the first session and 2
+  trims and none in the second. Nothing amiss was heard ([For the maintainer](PLAN.md#for-the-maintainer)).
+- **2026-12-10, Song Stems left for later** (rearmed-mods' fork). Song Stems is not in the first Linux release: it is
+  the Mac's for now, as the Mac's Neural Engine separates a song as it plays, and the Mac edition keeps something of
+  its own for a while ([Decisions](PLAN.md#decisions)). rearmed-mods' Linux build for rearmed-mods itself has all its
+  mods but Tone Host and Song Stems; the helper and its NVIDIA and Vulkan routes stay on the fork's
+  `port/linux-stems` and `port/linux-stems-vulkan`. As the plan's Status had it until then: "Song Stems' helper
+  separates songs on the CPU, or on an NVIDIA GPU that its `gpu.sh` has set up, from the settings app's Set Up GPU or
+  a terminal (the fork's `port/linux-stems` branch), or through Vulkan on an AMD or Intel GPU: a card, or the
+  processor's own where the game draws with another (`port/linux-stems-vulkan`)." And what its Next work had for
+  them, Song Stems on the GPU in a game: "the frame times while it separates (about 10 s a song on an RTX 2080 Ti);
+  the 2.9 GB of the GPU's memory the helper keeps while the game runs, which it could let go of when it has been idle
+  a while. The Vulkan route (the fork's `port/linux-stems-vulkan`) on a card, which no run has had yet: an AMD card
+  (an R9 390, older than ROCm's, has Vulkan with the amdgpu driver) beside another GPU, and the frame times with the
+  game on the same card. After the first release, a BS-RoFormer model on the GPU, and the other parts' levels in the
+  game (a stem mixer)."

@@ -79,9 +79,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   `rs_audio_input_burst_frames` (PulseAudio's backend does): a JACK server at a period above 128 frames hands the
   input over in pieces of several slots, and with the lean queue the input could run empty. PipeWire's JACK library
   at 64 or 128 frames is not affected.
-- **Trims of the guitar input**: Linux's sessions show 300 and more trims each. A trim drops a slot of the guitar's
-  sound at once (2.7 ms at 128 frames), which can click, so whether a trim is heard matters here; the crossfade that
-  now follows one is shared code, played on the Mac too ([For the maintainer](#for-the-maintainer)).
+- **Trims of the guitar input**: Linux's sessions show 300 and more trims each, where the Mac's showed 3 or 4
+  (2026-12-09). A trim drops a slot of the guitar's sound (2.7 ms at 128 frames), which could click; the crossfade that
+  now follows one is shared code, played on the Mac too ([For the maintainer](#for-the-maintainer)). Nothing of them
+  has been heard in the sessions played on Linux, but why there are so many is not known.
 - **What needs the Metal renderer or macOS**: no renderer choice and no COLOR row (the Metal renderer's colour
   choice), and rearmed-mods' Tone Host, whose helper is a Mac program, does not run. The render API
   (`rs_render.h`) is here on OpenGL ([DESIGN.md](DESIGN.md#renderer)); unlike the Metal core's, it counts every

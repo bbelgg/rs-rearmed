@@ -685,15 +685,16 @@ hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a
   archives, has no Linux build.
 - The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
 - Not yet: Steam installed as a Flatpak (the setup looks for it, but it has not been tried), a copy of the game on
-  another drive than the home folder ([Game files](#game-files)), the Metal renderer's colour choice, Learn & Play,
-  and arm64.
+  another drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour choice
+  (COLOR in Adv Display Settings) is the Metal renderer's, which Linux doesn't have.
 - Not tried yet: a JACK server of its own (jackd), and JACK's delay; a cable plugged in or pulled out by hand while
   the game runs; Full resolution's pointer on a real scaled desktop; a desktop as old as glibc 2.35, with a display
   and a graphics driver. No run of two players is recorded on Linux. Not checked: ENUMERATE, and the AppImage on a
   desktop without FUSE.
-- The guitar's input is trimmed of stale sound 300 and more times in a session on Linux. A trim drops a slot of the
-  guitar's sound at once (2.7 ms at 128 frames), with a crossfade over the next; whether that is heard is not known
-  yet ([PLAN.md](PLAN.md)).
+- The guitar's input is trimmed of stale sound 300 and more times in a session on Linux, against a few on the Mac. A
+  trim drops a slot of the guitar's sound (2.7 ms at 128 frames), with a crossfade over the next. Nothing of them has
+  been heard in the sessions played, but why there are so many is not known yet
+  ([PLAN.md](PLAN.md#open-issues)).
 - In the game, and in any program it or a mod starts, no socket but a local one can be made (the network guard's
   system-call filter): IP is refused, loopback too, so a sound server or a display reached over TCP
   (`PULSE_SERVER=tcp:…`, `DISPLAY=localhost:10.0` from `ssh -X`) doesn't work in the game, where their usual local

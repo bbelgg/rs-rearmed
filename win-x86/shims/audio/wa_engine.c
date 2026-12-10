@@ -619,8 +619,13 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   // The test input has no unit: its I/O function, as the HAL would call one, does the input callback's work.
   int fake = rs_audio_fake_is(ep->dev);
   if (fake && !capture) goto fail;
+#if TARGET_OS_IPHONE
+  // iOS: the session's route is the device (ios/compat/rs_hal_ios.m), which RemoteIO plays and records
+  AudioComponentDescription d = {kAudioUnitType_Output, kAudioUnitSubType_RemoteIO, kAudioUnitManufacturer_Apple, 0, 0};
+#else
   AudioComponentDescription d = {kAudioUnitType_Output, kAudioUnitSubType_HALOutput, kAudioUnitManufacturer_Apple, 0,
                                  0};
+#endif
   AudioComponent comp = fake ? NULL : AudioComponentFindNext(NULL, &d);
   if (!fake && (!comp || AudioComponentInstanceNew(comp, &s->unit) != noErr)) goto fail;
   UInt32 one = 1, zero = 0;
@@ -635,10 +640,12 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   if (capture && cap > s->period_frames) cap = s->period_frames;
   if (capture && cap > 128) cap = 128;
   s->io_frames = rs_audio_set_device_buffer(ep->dev, cap, who);
+#if !TARGET_OS_IPHONE
   AudioObjectID dev = ep->dev;
   if (!fake && AudioUnitSetProperty(s->unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &dev,
                                     sizeof dev) != noErr)
     goto fail;
+#endif
   AudioStreamBasicDescription c = {0};
   c.mFormatID = kAudioFormatLinearPCM;
   c.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;

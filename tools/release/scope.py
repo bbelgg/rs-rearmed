@@ -74,6 +74,7 @@ SUITES = {
     "ct.bink":       ("Bink", "ctest", r"^bink\."),
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
+    "ios.compile":   ("Learn & Play's iOS build, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
 RECOMP = ("hooks", "inner64", "inner32", "hand32")
@@ -168,6 +169,7 @@ RULES = {
     "win-x86/unpack/": rule([LP], suites=["lp.install", "lp.unpack"], installer=True),
     "win-x86/harvest/": NOTHING,
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
+    "win-x86/shims/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
     "win-x86/shims/audio/": rule([LP], build=[LP], run=[LP], suites=["lp.audio"]),
     "win-x86/shims/steam/": rule([LP], build=[LP], run=[LP], suites=["lp.steam"]),
     "win-x86/shims/d3d9/": rule([LP], build=[LP], run=[LP], suites=["lp.d3d9"]),
@@ -185,7 +187,16 @@ RULES = {
     "win-x86/app/": rule([LP], build=[LP], run=[LP], suites=["lp.screen", "settings"]),
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
     "win-x86/README.md": NOTHING,
+
+    # iPhone and iPad (experimental, not in a release's installer).
+    "ios/": rule(suites=["ios.compile"]),
 }
+
+# The iOS build (ios/build_lp.sh) compiles these too: what of it builds without the game is ios/check.sh's.
+IOS_BUILT = ("shims/opengl/", "shims/coreaudio/", "shims/platform/", "win-x86/app/", "win-x86/shims/", "win-x86/online/")
+for _prefix, _rule in RULES.items():
+    if _prefix.startswith(IOS_BUILT) and _rule["build"]:
+        _rule["suites"] += ("ios.compile",)
 
 EVERYTHING = rule(BOTH, build=BOTH, run=BOTH, suites=tuple(SUITES), installer=True)
 

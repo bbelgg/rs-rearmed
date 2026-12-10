@@ -6,7 +6,11 @@
 # What it has beyond the compilers: the headers of what the program takes from the system as it runs (ALSA, OpenGL
 # and EGL, and the sound servers each of its audio modules is for: PipeWire, PulseAudio, JACK), what SDL 3 is built with, and SDL 3 itself from its source, which this system has no
 # package of: a fixed release, checked against its SHA-256. The AppImage carries that SDL beside the program.
-FROM docker.io/library/ubuntu:22.04
+#
+# The base is pinned by its digest (the image index of every platform's), so a build next year starts from the same
+# system as this one's. To move to a newer 22.04 (its security fixes), `skopeo inspect --format '{{.Digest}}'
+# docker://docker.io/library/ubuntu:22.04` gives the current one: put it here, build, and play a run.
+FROM docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake ninja-build pkg-config python3 curl ca-certificates xz-utils patch file \

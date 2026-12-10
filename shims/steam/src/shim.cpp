@@ -154,6 +154,8 @@ static void load_config() {
     std::string exe_path = _NSGetExecutablePath(exe, &sz) == 0 ? exe : ".";
     size_t app = exe_path.rfind(".app/Contents/MacOS/");
     c.game_dir = app != std::string::npos ? dirname_of(exe_path.substr(0, app + 4)) : dirname_of(exe_path);
+    // where the executable is not in the game's folder (the iOS app: the folder is its Documents/game)
+    if (const char *g = getenv("RS_STEAM_GAME_DIR")) if (*g) c.game_dir = g;
     std::string exe_dir = dirname_of(exe_path);
 
     Dl_info info;

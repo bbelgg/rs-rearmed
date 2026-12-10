@@ -10,10 +10,11 @@
 # Steps (default: install files):
 #   install   the app (the device: by USB or the network, unlocked and in Developer Mode)
 #   files     the game files (the Mac's copy, without the Mac's app and what the launcher makes) and the settings; on a
-#             device only what changed is copied again (7 GB the first time, and the songs: RS_IOS_DLC=0 leaves them
-#             out); the simulator gets a link to the Mac's copy, whose Rocksmith.ini it then shares. The saves (steam/:
-#             the profiles) only when the app has none: the device's are its own from then on, never copied over, and
-#             never with a crd file (stored credentials)
+#             device only what changed is copied again (7 GB the first time), without dlc/, the songs (they reach the
+#             app through the Files app or its song folder, and a deploy leaves those alone); the simulator gets a
+#             link to the Mac's copy, whose Rocksmith.ini it then shares. The saves (steam/: the profiles) only when the
+#             app has none: the device's are its own from then on, never copied over, and never with a crd file
+#             (stored credentials)
 #   pull      the device's saves back to this Mac, into a dated folder beside the Mac's (steam.device-<date>), never
 #             over the Mac's
 #   launch    start the app, its output here (Control-C stops watching, not the app)
@@ -22,7 +23,8 @@
 # env:
 #   RS_NATIVE_HOME the Mac app's folder (default ~/Library/Application Support/RS Re-ARMed)
 #   RS_IOS_DEVICE  the device (a name, UDID or ECID; default the one devicectl lists first)
-#   RS_IOS_DLC=0   no dlc/ folder (the songs bought for the game), to save space on the device
+#   RS_IOS_DLC=1   the Mac's dlc/ folder too (the songs); refused when it doesn't fit in the build folder (when the
+#                  game is on another volume); the device's free space isn't known here: it says the size and waits 5 s
 #   RS_IOS_ARGS    the app's arguments at launch: --init-only (the image loaded, its imports bound, its initializers
 #                  run) or --bind-only (loaded and bound), each with the unresolved imports in the output
 #   RS_IOS_BUILD, RS_IOS_TEAM   as ios/build_mac.sh's
@@ -43,16 +45,17 @@ bundle=io.github.bbelgg.rs-rearmed.ios.$team
 want_device=${RS_IOS_DEVICE:-}
 home=${RS_NATIVE_HOME:-$HOME/Library/Application Support/RS Re-ARMed}
 saves=steam
+dlc_var=RS_IOS_DLC dlc=${RS_IOS_DLC:-0}
 log_out=$bdir/ios/last-run-mac-$plat.log
 . "$here/deploy_common.sh"
 
 # The game files without the Mac's app (the app carries the game) and the backups of it an install leaves beside it
-# (Rocksmith2014.app.*, Rocksmith2014.orig), what it writes for itself (Tmp, Update, Profile_AutoBackups), the title
-# logo's link and the ini (the launcher's work in the app makes both: a device's Rocksmith.ini is its own), and the
-# Mac's mods
+# (Rocksmith2014.app.*, Rocksmith2014.orig), what it writes for itself (Tmp, Profile_AutoBackups), the title logo's
+# link and the ini (the launcher's work in the app makes both: a device's Rocksmith.ini is its own), and the Mac's
+# mods. Update/ goes: the copy's menu overlay is there (patcharchives.psarc: ENUMERATE, Direct Connect)
 step_files() {
-  copy_game /Rocksmith2014.app '/Rocksmith2014.app.*' /Rocksmith2014.orig /Tmp /Update /Profile_AutoBackups \
-    /static.psarc /Rocksmith.ini /rearmed-mods '/RSMods.ini*'
+  copy_game /Rocksmith2014.app '/Rocksmith2014.app.*' /Rocksmith2014.orig /Tmp /Profile_AutoBackups /static.psarc \
+    /Rocksmith.ini /rearmed-mods '/RSMods.ini*'
   copy_saves
   copy_settings settings.env options.env guitar-input.ini
   echo "copied to $bundle's Documents"

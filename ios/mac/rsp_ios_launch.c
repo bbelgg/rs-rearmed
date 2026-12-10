@@ -185,6 +185,7 @@ void rsp_ios_launch(const char *home, int game_run) {
 
   setenv("RS_STEAM_MODE", "stub", 1);
   setenv("RS_STEAM_DATA_DIR", steam, 1);
+  setenv("RS_STEAM_GAME_DIR", game, 1);  // GetAppInstallDir, where the game looks for dlc/: not the app's bundle
   setenv("RS_NATIVE_HOME", home, 1);
   snprintf(p, sizeof p, "%s/logs/netguard.log", home);
   setenv("RS_NETGUARD_LOG", p, 1);

@@ -67,7 +67,9 @@ Each setting is an `RS_STEAM_*` environment variable or a key of `steam_shim.ini
 ([steam_shim.ini.example](steam_shim.ini.example) lists them); the variable wins. The file is looked for in two
 places (`load_config` in `src/shim.cpp`): `.rearmed/steam_shim.ini` in the folder that holds the app bundle,
 then `steam_shim.ini` beside the library. For an installed Mac game the first is the copy of the game files,
-`…/RS Re-ARMed/game/.rearmed/`, which a reinstall keeps.
+`…/RS Re-ARMed/game/.rearmed/`, which a reinstall keeps. Where the executable isn't in the game's folder,
+`RS_STEAM_GAME_DIR` names that folder (the iOS app sets it to its `Documents/game`): it is what `GetAppInstallDir`
+answers and where ENUMERATE copies new songs to.
 
 An install needs no file. The launcher passes `RS_STEAM_MODE=stub` and `RS_STEAM_DATA_DIR` (`…/RS Re-ARMed/steam`),
 and from `game/.rearmed/steam.env`, which `tools/play-native/gamefiles.py` writes with the copy, these four,

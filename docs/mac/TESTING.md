@@ -628,7 +628,7 @@ files. Learn & Play's counterpart: [its notes](../windows/TESTING.md#iphone-and-
   0x3fff00 to 0.3272, gain -1.8 dB`) and it comes back to the tuner. In the simulator the input queue drops a stale
   slot at nearly every read (`input queue: dropped 1 stale slot(s) of 4 (limit 3)`), which a Mac run never logs; the
   tuner and the calibration work with it. An iPad Air logs it once or twice in a song: the simulator's.
-- **On a device**: `ios/deploy_mac.sh device install files` (`RS_IOS_DLC=0`: the game's own songs only), then
+- **On a device**: `ios/deploy_mac.sh device install files` (the game's own songs; `RS_IOS_DLC=1` adds `dlc/`), then
   `ios/deploy_mac.sh device launch`, whose console is the log (`logs/last-run.log` is written only without one); it
   stops following the app when the app goes to the background. A switch for the next start (`RS_LATENCY_BUFFER=N`,
   `RS_AUDIO_LOG=1`) goes in `options.env` of `RS_NATIVE_HOME` and to the device by `files` again (seconds once the
@@ -646,6 +646,17 @@ files. Learn & Play's counterpart: [its notes](../windows/TESTING.md#iphone-and-
   (LearnASong_Pause, the bar back), EXIT on it the song's page, and ESC or a two-finger tap goes back to the song list
   and the main menu. CTRL on the key bar is Path/Input. The picture is 16:9 with bars above and below; the title's logo
   is the Mac's shape.
+- **Songs** (the iPad Air, the deploy without `dlc/`): the game starts with its own songs, and the log's `[rs-mods]
+  DLC: N archives mounted` (with `RS_MODS_LOG=1`) counts what `game/dlc` gave it. A switch for one launch, without
+  `options.env`: `DEVICECTL_CHILD_RS_MODS_LOG=1 xcrun devicectl device process launch --device ID --terminate-existing
+  --console <bundle id>`. The Finder's view of the device (its Files tab) takes a file only at the app's top level:
+  drop the song there, then in the Files app on the device, long-press it > Move > game > dlc. Start the game again
+  or press ENUMERATE in the main menu: the song is in LEARN A SONG's list and plays. The song folder: AirDrop a song
+  to the device and save it to Files (not "open with" the app) in a folder of its own, then the key bar's MORE >
+  Choose Song Folder…, that folder (`rs: song folder NAME: 1 songs, 1 copied`), ENUMERATE: listed from
+  `dlc/ios-import` and played. `xcrun devicectl device info files … --subdirectory Documents/game/dlc` lists the
+  device's songs before and after a `files` deploy: the same. Before the case lookup of the runtime (iOS only,
+  `rc_file.c`) the game found neither `dlc/` nor the menu overlay: the Mac game lowercases its paths.
 - **Not yet tried**: an iPhone, an iPad mini, an iPad's trackpad or mouse, a FaceTime call mid-song (Siri stood in),
   Session Mode's and the Guitarcade's playing screens (their menu names are not logged yet), a game controller.
 

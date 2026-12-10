@@ -513,8 +513,12 @@ files. The Mac edition's counterpart, which has been run on an iPad Air: [its no
   ([Mac testing](../mac/TESTING.md#iphone-and-ipad)), with SHIFT on the key bar for the song search; the
   bar hides on the `_Game` screens (`lp_current_menu`). Tried on an iPhone 15 Plus by the iOS branch's author, from
   the title through a song and its pause menu; not run here since the app became shared with the Mac edition.
+- **Songs**: the Mac edition's way of putting them on the device and checking them
+  ([Mac testing](../mac/TESTING.md#iphone-and-ipad)), with the PC version of a song (`*_p.psarc`). This game's seam
+  looks up a path's components without case already (`win32_kfile.c`), which the Mac game needed on iOS.
 - **Not yet tried** with this app since it became shared with the Mac edition: any device run, the simulator run, the
-  deploy's saves copy and `pull`, the 16:9 bars, and the sound and the guitar input after an interruption.
+  deploy's saves copy and `pull`, songs added on the device, the 16:9 bars, and the sound and the guitar input after
+  an interruption.
 
 ### The capture VM
 

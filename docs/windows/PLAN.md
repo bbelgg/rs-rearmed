@@ -143,7 +143,9 @@ edition" is described there. What has not been tested is under [Open issues](#op
   seam and renderer compiled for iOS, played by touch with a key bar that hides in a song, guitar input from the Real
   Tone Cable or an interface. It was run on an iPhone 15 Plus with a free Apple account (built without the two
   entitlements, `LP_IOS_BASIC=1`), before the app became shared with the Mac edition. Since then it is compiled
-  (`ios/check.sh`) and not run on a device. The Mac edition's counterpart, run on an iPad Air:
+  (`ios/check.sh`) and not run on a device. The deploy leaves `dlc/` out unless asked (`LP_IOS_DLC=1`; not
+  released): songs go into `game/dlc` with the Files app or come from the song folder, as in the Mac edition, not yet
+  tried with this game on a device. The Mac edition's counterpart, run on an iPad Air:
   [its plan](../mac/PLAN.md#status).
 
 ## Open issues
@@ -295,7 +297,8 @@ Being looked into, with no promise of if or when:
   run with Learn & Play), and not one plugged in later (open for both, [the Mac plan](../mac/PLAN.md#next-work)).
   Open for this edition on iOS, in one place: the 16:9 bars (the Mac edition's default, not applied here: the stretch
   of the 2D layer is not yet looked at on this game), the interruption restart, the background GPU gate, and a run of
-  the shared app on a device of its own.
+  the shared app on a device of its own. The song folder could be read in place (local, iCloud-downloaded, USB)
+  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred, for both editions).
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).

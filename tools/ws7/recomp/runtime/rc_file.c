@@ -16,6 +16,78 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+#include <dirent.h>
+#include <strings.h>
+#include <sys/stat.h>
+// iOS's file system tells case apart and the Mac's (APFS as macOS formats it) doesn't, and the Mac game lowercases
+// the paths it builds (…/containers/data/application/<id>/documents/game/update/patcharchives.psarc, its dlc/), which
+// only the Mac finds. So on iOS a path that isn't there as written is looked up without case, as Learn & Play's Win32
+// seam does (win32_kfile.c): the app's container from HOME (the app can't list the folders above it), then each
+// component, a folder's names read once per lookup; the last one may be new (a file being made). The Mac's and Learn
+// & Play's builds have none of this.
+static char ci_home[2][PATH_MAX];
+static void ci_init(void) {
+  const char *h = getenv("HOME");
+  if (!h) return;
+  snprintf(ci_home[0], PATH_MAX, "%s", h);
+  if (!realpath(h, ci_home[1])) ci_home[1][0] = 0;
+}
+
+// the name in dir that is `name` without case, written over name
+static void ci_comp(const char *dir, char *name) {
+  DIR *d = opendir(dir);
+  if (!d) return;
+  for (struct dirent *e; (e = readdir(d));)
+    if (!strcasecmp(e->d_name, name)) {
+      snprintf(name, NAME_MAX + 1, "%s", e->d_name);
+      break;
+    }
+  closedir(d);
+}
+
+// path as the file system has it (in out), or path itself when it is there as written
+static const char *ci_path(const char *path, char *out, size_t n) {
+  struct stat st;
+  if (!path || !*path || !lstat(path, &st)) return path;
+  static pthread_once_t once = PTHREAD_ONCE_INIT;
+  pthread_once(&once, ci_init);
+  int errno_was = errno;
+  const char *rest = path;
+  size_t o = 0;
+  if (path[0] != '/') o = (size_t)snprintf(out, n, ".");
+  else out[0] = 0;
+  for (int i = 0; i < 2 && path[0] == '/'; i++) {
+    size_t hl = strlen(ci_home[i]);
+    if (hl && !strncasecmp(path, ci_home[i], hl) && (path[hl] == '/' || !path[hl])) {
+      o = (size_t)snprintf(out, n, "%s", ci_home[i]);
+      rest = path + hl;
+      break;
+    }
+  }
+  char t[PATH_MAX];
+  snprintf(t, sizeof t, "%s", rest);
+  char *save;
+  for (char *c = strtok_r(t, "/", &save); c && o < n; c = strtok_r(0, "/", &save)) {
+    char comp[NAME_MAX + 1], probe[PATH_MAX];
+    snprintf(comp, sizeof comp, "%s", c);
+    snprintf(probe, sizeof probe, "%s/%s", out, comp);
+    if (lstat(probe, &st)) ci_comp(o ? out : "/", comp);
+    o += (size_t)snprintf(out + o, n - o, "/%s", comp);
+  }
+  errno = errno_was;
+  return o < n ? out : path;
+}
+#define CI_PATH(p) \
+  char ci_buf_[PATH_MAX]; \
+  p = ci_path(p, ci_buf_, sizeof ci_buf_)
+#else
+#define CI_PATH(p) (void)0
+#endif
 
 #define MAX_PROVIDERS 8
 #define MAX_FD 16384  // above the open-file limit both editions raise to (rc_nofile.h: 10240)
@@ -133,6 +205,7 @@ static int vf_open(const char *path) {
 }
 
 int rc_file_open(const char *path, int flags, ...) {
+  CI_PATH(path);
   va_list ap;
   va_start(ap, flags);
   int mode = va_arg(ap, int);
@@ -251,6 +324,7 @@ static int vf_stat(const char *abs, rc_file_info *info) {
 }
 
 int rc_file_stat(const char *path, struct stat *st) {
+  CI_PATH(path);
   if (!nprov() || !path) return stat(path, st);
   char buf[PATH_MAX];
   const char *abs = absolute(path, buf, sizeof buf);
@@ -268,6 +342,7 @@ static fpos_t f_seek(void *cookie, fpos_t off, int whence) {
 static int f_close(void *cookie) { return rc_file_close((int)(intptr_t)cookie); }
 
 FILE *rc_file_fopen(const char *path, const char *mode) {
+  CI_PATH(path);
   if (!nprov() || !path || !mode || mode[0] != 'r' || strchr(mode, '+')) return fopen(path, mode);
   int fd = vf_open(path);
   if (fd == -2) return fopen(path, mode);
@@ -322,6 +397,7 @@ static vdir *dir_of(DIR *d, int take) {
 }
 
 DIR *rc_file_opendir(const char *path) {
+  CI_PATH(path);
   DIR *d = opendir(path);
   int n = nprov();
   if (!d || !n) return d;

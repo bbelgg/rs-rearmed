@@ -422,9 +422,18 @@ the app. The Mac edition has the same section: [its](../mac/INSTALL.md#iphone-an
 
 - Xcode with the iOS SDK (built with 26.5), signed in to an Apple account, and a device with Developer Mode on
   (iOS 17 or later). The first build translates the game: 30-40 minutes.
-- Free space on the device: about 5.5 GB without `dlc/`, 7 GB with it (`LP_IOS_DLC=0` leaves it out).
+- Free space on the device: about 5.5 GB for the game files, plus the songs you add ([Songs](#songs)).
 - The first copy's time was not measured. The device has to stay unlocked while it runs; later copies send only what
   changed.
+
+### Songs
+
+As the [Mac edition's](../mac/INSTALL.md#songs), with the PC version of the songs (`*_p.psarc`): the deploy leaves out
+`dlc/`; songs go straight into `game/dlc` with Finder or the Files app (On My iPhone > Learn & Play > game > dlc, read
+in place), or come from the song folder in the key bar's MORE or by AirDrop and "Open with" (copied into
+`game/dlc/ios-import`; don't choose a folder inside the app's own). Then **ENUMERATE** in the main menu. A later
+deploy never removes or replaces them. `LP_IOS_DLC=1` copies the Mac's `dlc/` as well, checked against this Mac's
+free space; the device's can't be read from the Mac. Not yet run with Learn & Play on a device.
 
 ### Accounts
 
@@ -507,7 +516,9 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
   the screen), its sound and guitar input aren't started again after a call, and its loading thread's GPU work isn't
   held in the background. The device's progress doesn't sync with the Mac's. An input plugged in while the game runs
   isn't listed or used until the game is started again: the game stays on the one it started with (the built-in
-  microphone, when the cable comes later).
+  microphone, when the cable comes later). The deploy can't read the device's free space: with `LP_IOS_DLC=1` check
+  it in Settings first. The Finder takes files only at the top of the app's folder: move songs into `game/dlc` in the
+  Files app.
 
 ## Troubleshooting
 

@@ -76,8 +76,14 @@ What the edition does today. What has not been tested or done is under [Open iss
   white or black. Mesa's multithreaded OpenGL (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also
   seen without it. Not understood. Offscreen, with and without the clear to black that each frame now starts with,
   every fifth frame from the start to the room shows none, so it is not shown fixed ([the Log](#log), 2026-12-08).
+  What offscreen does show, from a cold disk cache as from a warm one: after Loading profile, the room's first 50
+  frames or so are its bare wall, bright, before the amps drop in and the camera turns to the menu (2026-12-10). Not
+  yet compared with the Mac edition.
 - **A cabinet texture missing**: on some machines a part of the main menu's speaker cabinets is drawn without its
-  texture. Seen on the Steam Deck and the Arch desktop (the Log, 2026-12-01); not understood.
+  texture. Seen on the Steam Deck and the Arch desktop (the Log, 2026-12-01). It goes with the amp the profile shows,
+  not with the machine: the stands of a two-cabinet stack look open from the front, and you see into them, on the
+  Bazzite PC too when its home has the Deck's profile (2026-12-10). Not yet compared with the Mac edition, which may
+  draw them the same.
 - **The Steam Deck's PipeWire daemon crashed once** (the Log, 2026-12-01); not understood. An earlier crash there, in
   PipeWire's listing when the device watch and the game listed the inputs at once, is fixed: the listings take turns
   (2026-11-30).
@@ -1597,3 +1603,15 @@ To decide:
   longer lists FFmpeg's source among the Linux files. `bump.py --notes` gave the notes as a player reads them (the
   AppImage's name and the Linux guide's link at the version's tag), `bump.py --dry-run` found the template's example
   version, and the release tools' tests passed. What the release itself still changes is in [Next work](#next-work).
+- **2026-12-10, the blank second and the cabinet, looked at again** (not released). Offscreen on the Bazzite PC, a
+  run from a cold disk cache (the home's files dropped from it with `posix_fadvise`) and one from a warm one show the
+  same frames: Loading profile, then for some 50 frames the room's bare wall, bright, then the amps dropping in and the
+  camera turning to the menu. So the room's textures are not late from the disk. A colour texture the game makes with
+  no data, filled with zeros or with large values before the game draws into it, changed nothing; the game's render
+  targets are made with data. The cabinet: the main menu shows the amp of the profile's tone, and the Deck's profile
+  shows a two-cabinet stack whose stands look open from the front; given that profile, the Bazzite PC draws them the
+  same, so it is not the driver (the Deck's Van Gogh, the PC's Renoir). The same with culling off, with the Cg layer's
+  GLSL translation (`RS_CG_BACKEND=glsl`, the Mac's path) in place of Mesa's ARB programs, and the game is given the
+  same list of extensions as on the Mac (none dropped by Mesa), so it loads its textures the same way. Neither is
+  compared with the Mac edition yet: the Mac game with that amp shows whether the stands are open there too, and its
+  first second after Loading profile whether the bare wall is the game's own.

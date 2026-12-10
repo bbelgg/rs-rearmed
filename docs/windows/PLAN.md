@@ -183,6 +183,11 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 **Not tested or not done yet**
 
+- **Seven-String's frame edits against their functions' ends**: the Mac table's WC1 grew a function's frame
+  without giving it back at its end, which crashed the Linux edition mid-song (WC1b mends it, not released). This
+  game's four frame edits (NGP `0x01365243`, PUBNL `0x01067b03`, RQ1 `0x01339533`, WC1 `0x013f60b3`) haven't been
+  read against their functions' epilogues: one that ends with `mov esp, ebp` needs nothing more, one that ends with
+  `add esp` needs its partner.
 - **The published installer**: recent releases' hasn't been run, nor a full install from the tag; the install scripts
   and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition

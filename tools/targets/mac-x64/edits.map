@@ -619,6 +619,7 @@ seven_string   0x100111055  3:2ce7944f  +2=a0        # WC2 in 0x100110f60: targe
 seven_string   0x100111060  3:3622e29c  +2=a4        # WC2 in 0x100110f60: target 5 -> [rbp-0x5c]
 seven_string   0x1001110f8  4:2fb68105  +3=90        # WC3/WC7 in 0x100110f60: the wrapper 0x10022e000 (LP 0x1067270) gets [rbp-0x70]
 seven_string   0x10011118b  4:2fb68105  +3=90        # WC3 in 0x100110f60: the direct matcher call 0x10022fba0 gets [rbp-0x70]
+seven_string   0x1001111b7  4:60eb6565  +3=50        # WC1b in 0x100110f60: its frame released 0x30 -> 0x50, as WC1 made it (its one way out: without it the pops after it are 0x20 low, and the return goes astray)
 seven_string   0x1001111c4  4:2fb68105  +3=90        # WC5/WC6 in 0x100110f60: the wrapper 0x1002302e0 (LP 0x10676b0) gets [rbp-0x70]
 seven_string   0x10011120a  4:2fb68105  +3=90        # WC4 in 0x100110f60: 0x10022e000 or 0x1002302e0 gets [rbp-0x70]
 seven_string   0x10011155b  4:cf1b1720  =488db384020000 # EV1/EV2 in 0x100111260 (LP 0x13f6760): 0x10022e000 / 0x1002302e0 get eval+0x284 (int32[8]) for eval+0x2c (one lea feeds both calls)

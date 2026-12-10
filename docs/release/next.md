@@ -5,6 +5,11 @@ change, in the words the release notes will use: the bold lead says what is now 
 like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
 notes and empties this file. -->
 
+- **Seven-String Guitar no longer throws a note check's return off** (the Mac and Linux editions): one of its edits
+  gave a function of the note detection (`0x100110f60`, which a note with some techniques reaches) 32 bytes more
+  stack and didn't give them back at its end, so the function returned with the stack out of step and its
+  caller's registers taken from the wrong places. On Linux the game crashed mid-song, on the note detection's
+  thread. The edit's partner at the function's end is in the Mac target's tables now.
 - **RS Re-ARMed now runs on Linux.** A third edition plays the Steam macOS version of Rocksmith 2014 Remastered on an
   x86-64 PC with Linux: the game's own x86-64 code runs as it is, not through Wine or Proton. It is one AppImage for
   any distribution with glibc 2.35 or newer (it is built on Ubuntu 22.04), and its first start sets the game up from

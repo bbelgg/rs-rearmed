@@ -149,6 +149,10 @@ ios/deploy_mac.sh device install launch
 ios/deploy_mac.sh device log         # build/ios/last-run-mac-device.log
 ```
 
+The game imports GNU libstdc++, which iOS doesn't have: `ios/build_mac.sh device libstdcxx` builds the native
+replacement (`shims/libstdcxx/gnu`, `obj/librsgnustdcxx.a`), which the game's app will link; `check.sh` links its tests
+for both SDKs. In the simulator they run as on the Mac (by hand, with `xcrun simctl spawn`).
+
 Its start logs the memory iOS gives the app (`os_proc_available_memory`) and whether the GPU samples BC textures:
 
 ```

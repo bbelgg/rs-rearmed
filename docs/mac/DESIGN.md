@@ -107,7 +107,10 @@ Made at build time from the game files and compiled by the install's warm-up: [M
 The game's statically linked libraries are replaced by native builds of the same code (override modules
 `zlib`, `png`, `jpeg`, `lua`, `crypto`, `efd`, `dsp`; sources in `shims/game` and
 `tools/ws7/recomp/overrides/src`). `shims/libstdcxx` provides the link stub for the system's
-`libstdc++.6.dylib`, which the game links. `shims/game` has a differential harness that runs the original
+`libstdc++.6.dylib`, which the game links, and `shims/libstdcxx/gnu`, the 55 of its names that libc++ and libc++abi
+don't export, natively, written from the ABI and tested against the system library ([TESTING.md](TESTING.md)): iOS has
+no libstdc++. The released app doesn't link it; built with `RC_GNU_STDCXX`, it does, and `rc_image.c` binds the
+game's libstdc++ names to it instead of the system's. `shims/game` has a differential harness that runs the original
 x86-64 functions under Rosetta against the rewrites ([TESTING.md](TESTING.md)).
 
 ## Audio

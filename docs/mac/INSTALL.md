@@ -171,7 +171,7 @@ It checks the result against the build RS Re-ARMed is made for and refuses anyth
 ### 4. The shims
 
 ```bash
-cmake -S . -B build -G Ninja
+cmake -S . -B build -G Ninja -DRS_GNU_STDCXX=OFF
 cmake --build build                # the Bink (with FFmpeg), Cg and OpenGL shims, the game libraries
 make -C shims/steam                # the offline Steam layer: shims/steam/build/libsteam_api.dylib
 tools/ws8/netguard/build.sh        # the network guard: build/ws8/libnetguard.dylib
@@ -179,7 +179,9 @@ tools/ws8/netguard/build.sh        # the network guard: build/ws8/libnetguard.dy
 
 Use `build` in the repository root: the later steps look there. For development, configure with
 `-DRS_WERROR=ON` to treat compiler warnings as errors; the installer leaves it off, so a warning
-a newer or older compiler adds can't stop an install.
+a newer or older compiler adds can't stop an install. `-DRS_GNU_STDCXX=OFF` leaves out the GNU C++ runtime the
+iOS app links (`shims/libstdcxx/gnu`) and its tests, as the installer does: the app built here doesn't link it. For
+development leave the switch out (it is on by default): the `libstdcxx.gnu.*` tests and `RC_GNU_STDCXX` need it.
 
 ### 5. The app
 
@@ -212,6 +214,7 @@ Variables the build reads:
 | `RS_SHADER_CORPUS` | on | `0`: no shader corpus |
 | `RS_MSL_CORPUS_FILE` | none | bundle this `rsmsl-corpus.bin` instead of making one |
 | `RS_MSL_VERIFY` | off | `1`: also check every corpus program against OpenGL (a few minutes) |
+| `RC_GNU_STDCXX` | none | `1` (or an archive's path): link `shims/libstdcxx/gnu` (`cmake --build build --target libstdcxx_gnu`, in a build configured without `-DRS_GNU_STDCXX=OFF`) and bind the game's libstdc++ names to it, as on iOS; for testing |
 | `RC_RELAXED` | on | `0`: fence the audio kernels too (for a suspected memory-ordering problem) |
 
 What the optimisation switches measured: [PERFORMANCE.md](PERFORMANCE.md#build-options).

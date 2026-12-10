@@ -876,9 +876,10 @@ enum Steps {
     }
 
     static func buildShims(_ r: BuildRunner) async throws {
-        // The venv's CMake and Ninja (setupVenv); CMake looks for ninja on PATH, so name it.
+        // The venv's CMake and Ninja (setupVenv); CMake looks for ninja on PATH, so name it. RS_GNU_STDCXX=OFF: not
+        // the iOS app's GNU C++ runtime and its tests, which the app built here doesn't link.
         r.appendLog("Configuring CMake…")
-        try await r.shell("build/venv/bin/cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM=\"$PWD/build/venv/bin/ninja\"")
+        try await r.shell("build/venv/bin/cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM=\"$PWD/build/venv/bin/ninja\" -DRS_GNU_STDCXX=OFF")
 
         r.appendLog("Building shims (Bink/FFmpeg, Cg, OpenGL, game libraries)…")
         try await r.shell("build/venv/bin/cmake --build build")

@@ -10,6 +10,8 @@
 #   platform  the shell's C (rsp_engine.c and the rest, rsp_frame.c), rsp_present_metal.m, the iOS audio session
 #   stub      the runtime (tools/ws7/recomp/runtime), the target's tables and rc_main.c with the stub engine, as
 #             tools/ws7/recomp/app/build.sh --stub links them on the Mac
+#   libstdcxx the GNU C++ runtime the game imports (shims/libstdcxx/gnu), which iOS doesn't have; not a default
+#             step yet: obj/librsgnustdcxx.a, which the stub app doesn't link (nothing in it uses the game's C++ names)
 #   app       xcodebuild of the RSReARMed target, signed for the team (device) or not (simulator)
 #
 # env:
@@ -78,6 +80,19 @@ step_stub() {
   compile "$o" "$obj/librc.a"
 }
 
+step_libstdcxx() {
+  echo "===== The game's GNU C++ runtime for $plat ====="
+  o=$obj/libstdcxx
+  g=$root/shims/libstdcxx/gnu
+  mkdir -p "$o" && rm -f "$o"/*.o
+  {
+    # (the plain std:: names it declares itself: no libc++ header may be seen, as in shims/libstdcxx/CMakeLists.txt)
+    echo "$o/gnu_stdcxx.o $CXX -std=c++11 -O2 -g -Wall -nostdinc++ $g/gnu_stdcxx.cpp"
+    echo "$o/gnu_throw.o $CXX -std=c++11 -O2 -g -Wall $g/gnu_throw.cpp"
+  } > "$o/jobs.txt"
+  compile "$o" "$obj/librsgnustdcxx.a"
+}
+
 # The libraries the app links, for the Xcode project (RSReARMed.xcconfig includes the device build's mac.xcconfig)
 write_xcconfig() {
   # whole, as the Mac app links these objects: libRSOpenGL's weak "unimplemented" Metal stubs are in members the
@@ -104,7 +119,7 @@ step_app() {
 
 for s in $steps; do
   case $s in
-    platform|gl|stub|app) "step_$s" ;;
+    platform|gl|stub|libstdcxx|app) "step_$s" ;;
     *) echo "unknown step $s" >&2; exit 2 ;;
   esac
 done

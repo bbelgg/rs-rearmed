@@ -64,6 +64,9 @@ class Scope(unittest.TestCase):
             self.assertIn("ios.compile", scope.scope([path])["suites"], path)
         # the tests beside the shims build nothing for iOS
         self.assertNotIn("ios.compile", scope.scope(["win-x86/shims/tests/test_ksync.c"])["suites"])
+        # the GNU C++ runtime is iOS's; the released Mac app doesn't link it
+        s = scope.scope(["shims/libstdcxx/gnu/gnu_stdcxx.cpp"])
+        self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["ct.shims", "ios.compile"]))
 
     def test_the_longest_prefix_decides(self):
         self.assertEqual(scope.scope(["tools/targets/win-x86/edits.map"])["run"], ["lp"])

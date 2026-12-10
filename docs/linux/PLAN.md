@@ -79,11 +79,6 @@ What the edition does today. What has not been tested or done is under [Open iss
   What offscreen does show, from a cold disk cache as from a warm one: after Loading profile, the room's first 50
   frames or so are its bare wall, bright, before the amps drop in and the camera turns to the menu (2026-12-10). Not
   yet compared with the Mac edition.
-- **A cabinet texture missing**: on some machines a part of the main menu's speaker cabinets is drawn without its
-  texture. Seen on the Steam Deck and the Arch desktop (the Log, 2026-12-01). It goes with the amp the profile shows,
-  not with the machine: the stands of a two-cabinet stack look open from the front, and you see into them, on the
-  Bazzite PC too when its home has the Deck's profile (2026-12-10). Not yet compared with the Mac edition, which may
-  draw them the same.
 - **The Steam Deck's PipeWire daemon crashed once** (the Log, 2026-12-01); not understood. An earlier crash there, in
   PipeWire's listing when the device watch and the game listed the inputs at once, is fixed: the listings take turns
   (2026-11-30).
@@ -94,10 +89,6 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Trims of the guitar input**: Linux's sessions show 300 and more trims each. A trim drops a slot of the guitar's
   sound at once (2.7 ms at 128 frames), which can click, so whether a trim is heard matters here; the crossfade that
   now follows one is shared code, played on the Mac too ([For the maintainer](#for-the-maintainer)).
-- **The TC-Helicon Blender** records only silence on Linux until it is sent the request that sets its sampling
-  frequency, which Linux's USB audio driver leaves out for a device that already reports the rate; it then works as
-  any interface. That is the system's to fix (a request at plug-in, or a quirk in the kernel's driver), not the
-  port's, and no fix is part of this branch (the Log, 2026-11-28).
 - **What needs the Metal renderer or macOS**: no renderer choice and no COLOR row (the Metal renderer's colour
   choice), and rearmed-mods' Tone Host, whose helper is a Mac program, does not run. The render API
   (`rs_render.h`) is here on OpenGL ([DESIGN.md](DESIGN.md#renderer)); unlike the Metal core's, it counts every
@@ -1625,3 +1616,8 @@ To decide:
   the Mac's (`songs/bin/generic` to `macos`, `audio/windows` to `mac`) and leaves the charts and the sound as they
   were; the PC archive only renamed does not play. So the Linux edition takes 7-string charts as the Mac edition does,
   in a Mac archive, and the comparison in README.md says so.
+- **2026-12-10, two issues that are not the port's** (not released). The main menu's open stands under a two-cabinet
+  stack are the game's own model: the Mac edition, with the same amp, shows the same open rack. The TC-Helicon
+  Blender's silence until it is sent its sampling rate is the device's and Linux's USB audio driver's, as the issue
+  said: it is nothing the game or the port does, so it is no longer one of the [Open issues](#open-issues) or of
+  INSTALL.md's Known issues.

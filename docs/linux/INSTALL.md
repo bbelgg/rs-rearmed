@@ -678,13 +678,7 @@ hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a
   archives, has no Linux build.
 - For about a second before the main menu's room appears, the screen can be blank. Mesa's multithreaded OpenGL
   (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also seen without it.
-- With some amps, the stands under the main menu's speaker cabinets look open from the front, as if a part were
-  drawn without its texture. It goes with the amp your profile shows, on any PC; whether the Mac draws it the same is
-  not checked yet.
 - The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
-- The TC-Helicon Blender records only silence on Linux until it is sent the sampling rate it already has, which
-  Linux's USB audio driver leaves out for a device that already reports its rate. RS Re-ARMed doesn't send it; once
-  the device has it, it works as any interface.
 - Not yet: Steam installed as a Flatpak (the setup looks for it, but it has not been tried), a copy of the game on
   another drive than the home folder ([Game files](#game-files)), the Metal renderer's colour choice, Learn & Play,
   and arm64.

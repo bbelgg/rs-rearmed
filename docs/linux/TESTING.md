@@ -174,8 +174,7 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   `Rocksmith2014.app/Contents/MacOS/` into the image's folder).
 - **One game at a time**: `run` holds `logs/running.lock` of its home while the game runs, and a second start in that
   home is refused ("RS Re-ARMed is already running.").
-- **Seen, not yet understood** ([PLAN.md](PLAN.md#open-issues)): a blank second before the main menu's room, and on some
-  machines a part of the main menu's speaker cabinets drawn without its texture.
+- **Seen, not yet understood** ([PLAN.md](PLAN.md#open-issues)): a blank second before the main menu's room.
 
 ### Unattended runs
 

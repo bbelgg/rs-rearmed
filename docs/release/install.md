@@ -2,9 +2,12 @@
 
 <!-- The same in every release. tools/release/bump.py fills in {version}. -->
 
-This release contains only the installer. It contains no game code or assets: it downloads the v{version} source, builds
-the game on your Mac from your own Steam copy and installs it. The built game can't be shared, so never download one
-from anywhere.
+This release contains the installer for the Mac and the Linux edition's AppImage. Neither contains game code or
+assets: the installer downloads the v{version} source, builds the game on your Mac from your own Steam copy and
+installs it, and the AppImage sets the game up on your PC from your own Steam copy. What they make can't be shared,
+so never download a built game from anywhere.
+
+### Mac: the Mac game or Learn & Play
 
 You need an Apple Silicon Mac with macOS 12 or later, and Steam with Rocksmith 2014 Remastered (the Mac game) or
 Rocksmith 2014 Learn & Play on your account. Apple's command line tools are the only other requirement, and the
@@ -25,8 +28,28 @@ switches… needs the game installed by this version: a game installed by 1.11.0
 mods it knew from it, and none of the other switches. If you patched the game for another tool (for example RS Companion), install that again
 afterwards. An earlier version may have left `static.psarc.rearmed` in your Steam game folder; you can delete it.
 
-See the install guides for [the Mac game](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/mac/INSTALL.md) and
-[Learn & Play](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/windows/INSTALL.md), and the
+### Linux: the Mac game
+
+You need an x86-64 PC with Linux and a desktop, with glibc 2.35 or newer (Ubuntu 22.04 or any newer system), Python 3,
+OpenGL through EGL (Mesa's; other drivers not checked), and Steam for Linux signed in with an account that owns
+Rocksmith 2014 Edition - Remastered. The game doesn't have to be installed in Steam. Learn & Play can't be used on
+Linux.
+
+1. Download `RS_Re-ARMed-{version}-x86_64.AppImage` below.
+2. Make it executable: in the file manager, open its Properties and allow it to run as a program, or run
+   `chmod +x RS_Re-ARMed-{version}-x86_64.AppImage` in a terminal.
+3. Open it from the file manager. The first time, it opens **RS Re-ARMed Installer**: leave **Mac game folder** empty
+   and click **Install**. Steam downloads the Mac edition of the game (6.9 GB) and your DLC; whenever the setup needs
+   you, a box above the log says what to do.
+4. When it's done, click **Play**. Later, start **RS Re-ARMed** from the applications menu.
+
+Updating: the Linux edition doesn't look for a newer release. Download the new AppImage, make it executable and open
+it once: it opens the installer's window, and from then the applications menu starts the new version. Your saves and
+game files are kept.
+
+See the install guides for [the Mac game](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/mac/INSTALL.md),
+[Learn & Play](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/windows/INSTALL.md) and
+[Linux](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/linux/INSTALL.md), and the
 [README](https://github.com/bbelgg/rs-rearmed/blob/v{version}/README.md) for features and known issues.
 
 Not affiliated with or endorsed by Ubisoft. Rocksmith is a trademark of Ubisoft.

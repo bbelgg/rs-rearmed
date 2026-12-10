@@ -670,6 +670,11 @@ hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a
   key can't both be listed, in Multiplayer each player chooses their input through their own profile, and 7-string
   charts need a Mac song archive (`_m.psarc`).
 - The Linux edition is not released yet, and has been checked on three machines ([PLAN.md](PLAN.md#status)).
+- Song archives: the Linux edition runs the Mac game, which reads the Mac files, `*_m.psarc`, not the PC `*_p.psarc`
+  that a Windows or Proton setup has. Custom songs need the `_m.psarc` (Mac) version; a PC-only collection does not
+  load. Official DLC has both in each DLC's Steam depot, and only the `_m` one goes into the copy
+  ([How the game finds DLC](#how-the-game-finds-dlc)). rearmed-songbridge, with which the Mac edition reads PC
+  archives, has no Linux build.
 - For about a second before the main menu's room appears, the screen can be blank. Mesa's multithreaded OpenGL
   (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also seen without it.
 - On some machines a part of the main menu's speaker cabinets is drawn without its texture (seen on the Steam Deck

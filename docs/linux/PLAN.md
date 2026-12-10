@@ -126,8 +126,11 @@ What the edition does today. What has not been tested or done is under [Open iss
 To do before a release, and after it, with no promise of when:
 
 - **The release's Linux job on GitHub** (not released): `tools/release/linux.sh` and the Release workflow's Linux job
-  build the AppImage for the release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC
-  with podman; the job, with Docker on GitHub's runner, has not run.
+  build the AppImage for the release, `publish.sh` uploads it with the installer and checks it by download, and
+  `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job
+  with Docker on GitHub's runner, on a fork's test branch with the signing job off and nothing published (2026-12-10);
+  the AppImage it made is still to be played. The upload, its check by download and `bump.py`'s marks run first in a
+  release.
 - **Linux in what a release says** (not released): done are the notes' entries (`docs/release/next.md`: the edition
   for players, and what a mod finds on Linux for mods' authors), their Install section (`install.md`: the AppImage's
   steps and its update beside the installer's), the issue template's Linux fields and logs, and the Known issues of

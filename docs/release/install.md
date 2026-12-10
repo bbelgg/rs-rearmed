@@ -39,7 +39,7 @@ on Linux.
 2. Make it executable: in the file manager, open its Properties and allow it to run as a program, or run
    `chmod +x RS_Re-ARMed-{version}-x86_64.AppImage` in a terminal.
 3. Open it from the file manager. The first time, it opens **RS Re-ARMed Installer**: leave **Mac game folder** empty
-   and click **Install**. Steam downloads the Mac edition of the game (6.9 GB) and your DLC; whenever the setup needs
+   and click **Install**. Steam downloads the Mac edition of the game (6.4 GB) and your DLC; whenever the setup needs
    you, a box above the log says what to do.
 4. When it's done, click **Play**. Later, start **RS Re-ARMed** from the applications menu.
 

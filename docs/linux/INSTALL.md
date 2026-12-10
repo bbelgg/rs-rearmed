@@ -22,7 +22,7 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
   (2006) on has it, and AMD's from the FX and the 2012 A-series on, but not a Phenom or an Athlon II. The setup and
   every start check, and say so.
 - **Steam** for Linux, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. The game
-  doesn't have to be installed in Steam: the setup has Steam download its Mac edition (6.9 GB) and each DLC the
+  doesn't have to be installed in Steam: the setup has Steam download its Mac edition (6.4 GB) and each DLC the
   account owns into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what
   to do when it isn't.
 - A Real Tone cable, or an audio interface or another input the game accepts.
@@ -38,7 +38,7 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
 - FUSE for the AppImage ([What the desktop will ask](#what-the-desktop-will-ask)).
 - An internet connection for Steam's downloads; to build the AppImage, for the build's own downloads as well
   ([Build by hand](#build-by-hand)).
-- Room for Steam's download, 6.9 GB plus the DLC, and for RS Re-ARMed's copy of the game files
+- Room for Steam's download, 6.4 GB plus the DLC, and for RS Re-ARMed's copy of the game files
   ([Game files](#game-files)): none extra on btrfs or XFS, where the copy is clones, when Steam's folder is on the
   same file system as your home folder; else a real copy (the Bazzite PC's: 312 files, 7.7 GB).
 - A few minutes for the setup with the game already downloaded, and as long as Steam's download takes otherwise. The

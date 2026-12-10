@@ -340,7 +340,7 @@ On the machine itself, with Python and Steam alone:
 
 - **The game's files**: Steam's console (`steam://open/console`, or Steam started with `-console`) and
   `download_depot 221680 221682 2035751420671775739`, the Mac game's depot at the build the tables are for
-  (`tools/targets/mac-x64/target.toml`): 6.9 GB. Steam says where it put it, or that the account's license lacks
+  (`tools/targets/mac-x64/target.toml`): 6.4 GB. Steam says where it put it, or that the account's license lacks
   the depot.
 - **The image**: `python3 tools/steamless/decrypt.py --game <that folder>`.
 - **The machine**: `python3 linux/first_run.py --machine` says what the open questions ask: the image's address

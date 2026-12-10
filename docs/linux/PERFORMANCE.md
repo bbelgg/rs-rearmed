@@ -599,7 +599,7 @@ On a player's machine the setup takes the place of the Mac's build. Its steps on
 
 | Step | Time |
 |---|---|
-| The Mac depot from Steam, 6.9 GB | not recorded |
+| The Mac depot from Steam, 6.4 GB | not recorded |
 | The account's DLC, 187 depots | about eight minutes |
 | RS Re-ARMed's copy of the game, 312 files and 7.7 GB, cloned on btrfs | eight seconds |
 | The image decrypted | not recorded |

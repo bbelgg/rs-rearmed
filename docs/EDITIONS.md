@@ -29,7 +29,7 @@ then keeps its own progress, so progress in one doesn't reach the other.
 | CPU in a song at 60 fps | 42-43% of a core | 52-54% of a core ([details](windows/PERFORMANCE.md#toward-the-mac-edition)) |
 | Memory | about 1.2 GB | about 1.5 GB |
 | First build on an M2 | about 15 minutes | about 25 minutes |
-| Game download | about 6.5 GB | about 5.5 GB |
+| Game download | about 6.4 GB | about 5.5 GB |
 
 ## Same game, different contents
 

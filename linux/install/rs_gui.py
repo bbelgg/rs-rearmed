@@ -699,7 +699,7 @@ class Installer(Gtk.Window):
                 self.bar.set_fraction(min(max(float(fraction), 0.0), 1.0))
             except ValueError:
                 pass
-            # "Downloading the Mac game… 1.2 GB of 6.9 GB": the step, and how far it is
+            # "Downloading the Mac game… 1.2 GB of 6.4 GB": the step, and how far it is
             step, sep, far = text.partition("… ")
             self.step.set_text(step + ("…" if sep else ""))
             self.detail.set_text(far)

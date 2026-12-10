@@ -54,7 +54,7 @@ depot when its console is asked to (`download_depot` with the app, depot and man
 the line written into Steam's pipe in the place of the Mac's command line), then runs `tools/steamless/decrypt.py`
 on the game's program, which undoes SteamStub's XOR with the key it finds in the player's own binary and checks the
 result against the pin. The image goes to `<home>/image/Rocksmith2014_x64_decrypted`, which every start loads.
-Decrypted on Linux it is the same image as the Mac's (PLAN.md's Log, 2026-11-28). The setup decrypts when it runs,
+Decrypted on Linux it is the same image as the Mac's (LOG.md, 2026-11-28). The setup decrypts when it runs,
 not at each start. No capture is needed: [CAPTURE.md](CAPTURE.md). See
 [tools/steamless/README.md](../../tools/steamless/README.md).
 
@@ -67,7 +67,7 @@ arm64 is the CPU, and here the CPU is the game's:
   function itself, the game's callbacks are called straight back, and native code calls a game function with a plain
   call (`rsl_call_with` in `linux/src/direct.c`).
 - **Nothing in the image asks for the kernel.** Its code makes no system call, touches no segment register and uses
-  no AVX; its segments are aligned to 4 KB; it has DWARF unwind tables (read from the image, PLAN.md's Log,
+  no AVX; its segments are aligned to 4 KB; it has DWARF unwind tables (read from the image, LOG.md,
   2026-11-26). The game reaches the system only through its 681 imports.
 - **The C library is the difference**, as it is for arm64: Darwin's layouts and numbers at the imports. The Darwin
   layer answers those ([Platform](#platform)).
@@ -87,7 +87,7 @@ What the recompiler gives besides translation does not come with it, so this edi
 | The native rewrites of the game's libraries | not applied: the original's run ([Libraries](#libraries)) |
 
 The game could be translated on x86-64 too: the generated C of a 1.20.0 build passed a compile check for x86-64 Linux
-with no diagnostic (243 parts, PLAN.md's Log, 2026-11-26). The original's code was chosen instead, behind the same
+with no diagnostic (243 parts, LOG.md, 2026-11-26). The original's code was chosen instead, behind the same
 `rc_*` interface, so the overrides, the fixes and the mods stay one source, and a fault can only be the layer's or the
 shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game would be translated as on the Mac:
 [ARM64.md](ARM64.md#translation).
@@ -218,7 +218,7 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   `new[]` come back zeroed up to 32 KiB, as macOS's allocator gives a block back (it zeroes a small block when it is
   freed); `calloc`, `free` and the larger blocks are the host's. The game reads memory it never wrote, which on the
   Mac is zero: with glibc's leftovers in it, the main menu's room faded in from white or black
-  ([PLAN.md](PLAN.md), its Log, 2026-12-10).
+  ([the Log](LOG.md#log), 2026-12-10).
 - **Names in any letter case.** The game lower-cases the paths it builds, which macOS's file system forgives. The
   layer's `dw_path` finds a path that is not there as written by looking for each missing part under another case.
   Every import that takes a path goes through it: `open`, `fopen`, `stat` and `opendir`, and the calls that change
@@ -306,7 +306,7 @@ once a second.
   in nine bilinear taps (`RS_METAL_UPSCALE=0`: bilinear). Above 100 the game's framebuffer 0 is a texture of that size
   (libRSSystemGL's `rs_system_gl_screen`), which the shell scales down in linear light with the Mac's filter
   (`rsm_downscale_fs`). On the Bazzite PC's Radeon at 1920 x 1080, in the Tone Designer at 60 frames a second, the GPU
-  was busy 36% of the time at 100%, 72% at 150% and 99% at 200% (PLAN.md's Log, 2026-11-29).
+  was busy 36% of the time at 100%, 72% at 150% and 99% at 200% (LOG.md, 2026-11-29).
 - **Sharpening** (`RS_METAL_SHARPEN`, 0 to 100), after any scaling, with the Mac's filter (`rsm_sharpen_fs`).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`, with vertical sync): after each swap the shell waits for the
   GPU to finish that frame, so none is queued behind the one on its way to the screen.
@@ -449,7 +449,7 @@ Mac's alone are compiled as they are:
 `RS_AUDIO_LOG=1` logs the setup and every question the game asks once. Measured on the Bazzite PC at audio engine
 setting 1 with PipeWire at 128 frames: 15.6 ms from the game's input to its output between made-up devices, and 22.7 ms
 from an interface's input to its output through the game on the interface's Pro Audio profile with the lean queue
-(PLAN.md's Log, 2026-11-28). The rest: [PERFORMANCE.md](PERFORMANCE.md).
+(LOG.md, 2026-11-28). The rest: [PERFORMANCE.md](PERFORMANCE.md).
 
 ### Your own plug-in
 

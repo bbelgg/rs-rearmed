@@ -1187,6 +1187,28 @@ class Menu(Base):
                 rs_install.start(args)
             self.assertEqual((window.call_count, game.call_count), (1, 2))
 
+    def test_a_setup_without_the_window_adds_the_entry_too(self):
+        """In a terminal, or in zenity's window without GTK, the setup that a start runs adds the menu's entry, as the
+        installer's window does with its box on."""
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        args = argparse.Namespace(home=self.home, steam=None)
+        for terminal in (True, False):
+            with mock.patch.object(rs_install, "set_up", return_value=False), \
+                    mock.patch.object(rs_install, "on_terminal", return_value=terminal), \
+                    mock.patch.object(rs_install, "have_window", return_value=False), \
+                    mock.patch.object(rs_install.shutil, "which", return_value="/usr/bin/zenity"), \
+                    mock.patch.object(rs_install, "setup", return_value=0) as setup, \
+                    mock.patch.object(rs_install, "setup_in_window", return_value=(0, "")) as zenity, \
+                    mock.patch.object(rs_install, "run", return_value=0), mock.patch("sys.stdout", io.StringIO()) as out:
+                self.assertEqual(rs_install.start(args), 0)
+            self.assertIn("RS Re-ARMed is in the applications menu", out.getvalue())
+            self.assertEqual((setup.call_count, zenity.call_count), (1, 0) if terminal else (0, 1))
+            entry = os.path.join(self.tmp, "data", "applications", "rs-rearmed.desktop")
+            self.assertIn('\nExec="%s" --home "%s"\n' % (os.path.join(self.home, "app", "RS_Re-ARMed.AppImage"),
+                                                         self.home), read(entry))
+            os.unlink(entry)
+
     def sysfs(self, gpus, supplies):
         """A made-up /sys: GPUS PCI devices with a card each (and a connector), SUPPLIES (type, scope) power supplies."""
         root = os.path.join(self.tmp, "sys")

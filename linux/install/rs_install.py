@@ -1566,6 +1566,10 @@ def start(args):
                 return code
             if code:
                 raise Failure(said or "the setup did not finish", code)
+        try:  # as the window's Install does, with its box for the menu on
+            print(menu_entry(home))
+        except OSError as e:
+            sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
     return run(args)
 
 

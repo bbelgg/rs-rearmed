@@ -42,6 +42,9 @@ void rs_audio_output_device(uint32_t device);
 // while it runs, NULL once the game stops it. With both known the sink follows the default output.
 void rs_audio_output_unit(void *unit);
 void rs_audio_output_graph(void *graph);
+// iOS (ios/compat/rs_audio_live_ios.m): the graph stopped and started again once an interruption is over; after a
+// reset of the media services (reset 1) also uninitialized and initialized. Nothing on the Mac calls it.
+void rs_audio_output_restart(int reset);
 
 // Called from the AudioObjectGetPropertyData import thunk in place of the call: the same call, with the system
 // object's device list (kAudioHardwarePropertyDevices) input devices first (audio_devs.c).

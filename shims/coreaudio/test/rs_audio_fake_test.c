@@ -1,8 +1,11 @@
 // rs_audio_fake: the switch, the tone, WAV files and the test input as a device, through the HAL calls of
-// rs_audio_host.h, its I/O function run in real time. No game. --off: the same calls with the switch unset.
+// rs_audio_host.h, its I/O function run in real time. No game. --off: the same calls with the switch unset. --live:
+// live channels fed by a made-up capture, as iOS's RemoteIO feeds them.
 #include "rs_audio_fake.h"
 
+#include <mach/mach_time.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,6 +57,14 @@ static void test_parse(void) {
   CHECK(strstr(d, "tone:40.5 (F2 -50 cents, 84.8 Hz, every 3 s)"));
   rs_audio_fake_describe(&s[2], d, sizeof d);
   CHECK(!strcmp(d, "silence"));
+  // live, with the capture's channel or its first
+  CHECK(rs_audio_fake_parse("live,LIVE:2,live:8,live:0,live:9,live:1.5,live:", s, 8) == 7);
+  CHECK(s[0].kind == RS_AUDIO_FAKE_LIVE && s[0].channel == 0);
+  CHECK(s[1].kind == RS_AUDIO_FAKE_LIVE && s[1].channel == 1);
+  CHECK(s[2].kind == RS_AUDIO_FAKE_LIVE && s[2].channel == 7);
+  for (int i = 3; i < 7; i++) CHECK(s[i].kind == RS_AUDIO_FAKE_SILENCE);
+  rs_audio_fake_describe(&s[1], d, sizeof d);
+  CHECK(!strcmp(d, "live:2 (the capture's channel 2)"));
   printf("parse: ok\n");
 }
 
@@ -456,10 +467,119 @@ static void test_device(void) {
   printf("device: ok\n");
 }
 
+// ------------------------------------------------------------------------------------------------
+// live: a made-up capture of two channels (0.25 and -0.5), 256 frames a time and 0.1% fast, on a real-time thread
+// ------------------------------------------------------------------------------------------------
+#define CAP_FRAMES 256
+static _Atomic int g_run_on = -1, g_cap_stop;
+static _Atomic uint32_t g_run_rate, g_live_bad, g_live_calls, g_primed_at, g_live_dry;
+static pthread_t g_cap;
+static int g_cap_made;
+
+static void *capture_main(void *arg) {
+  (void)arg;
+  rs_audio_make_realtime(CAP_FRAMES, 48000, "made-up capture");
+  static float buf[CAP_FRAMES * 2];
+  for (int i = 0; i < CAP_FRAMES; i++) buf[2 * i] = 0.25f, buf[2 * i + 1] = -0.5f;
+  mach_timebase_info_data_t tb;
+  mach_timebase_info(&tb);
+  uint64_t start = mach_absolute_time();
+  for (uint64_t k = 1; !atomic_load(&g_cap_stop); k++) {
+    mach_wait_until(start + (uint64_t)(k * CAP_FRAMES / 48000.0 / 1.001 * 1e9 * tb.denom / tb.numer));
+    rs_audio_fake_live_write(buf, CAP_FRAMES, 2);
+  }
+  return NULL;
+}
+
+static void cap_join(void) {
+  if (!g_cap_made) return;
+  atomic_store(&g_cap_stop, 1);
+  pthread_join(g_cap, NULL);
+  g_cap_made = 0;
+}
+
+// as the iOS capture does: a stop never waits (it may be called from the device's own thread); a start waits for the
+// capture before it, if there was one, so that the ring has one writer
+static void run(int on, uint32_t rate) {
+  atomic_store(&g_run_rate, rate);
+  atomic_store(&g_run_on, on);
+  if (on) {
+    cap_join();
+    atomic_store(&g_cap_stop, 0);
+    CHECK(!pthread_create(&g_cap, NULL, capture_main, NULL));
+    g_cap_made = 1;
+  } else {
+    atomic_store(&g_cap_stop, 1);
+  }
+}
+
+// channels live:2, tone:57, live:1: -0.5, the tone, 0.25 once the ring has filled, and silence before; never silence
+// again after (the ring running dry)
+static OSStatus io_live(AudioObjectID dev, const AudioTimeStamp *now, const AudioBufferList *in,
+                        const AudioTimeStamp *in_time, AudioBufferList *out, const AudioTimeStamp *out_time,
+                        void *client) {
+  (void)dev, (void)now, (void)in_time, (void)out, (void)out_time, (void)client;
+  const float *x = in->mBuffers[0].mData;
+  uint32_t n = in->mBuffers[0].mDataByteSize / (3 * sizeof(float)), call = atomic_fetch_add(&g_live_calls, 1) + 1;
+  for (uint32_t i = 0; i < n; i++) {
+    note_peak(1, fabsf(x[i * 3 + 1]));
+    int fed = x[i * 3] == -0.5f && x[i * 3 + 2] == 0.25f, quiet = x[i * 3] == 0 && x[i * 3 + 2] == 0;
+    if (!fed && !quiet) atomic_fetch_add(&g_live_bad, 1);
+    if (fed && !atomic_load(&g_primed_at)) atomic_store(&g_primed_at, call);
+    if (quiet && atomic_load(&g_primed_at)) atomic_fetch_add(&g_live_dry, 1);
+  }
+  return noErr;
+}
+
+static void test_live(void) {
+  rs_audio_fake_live_source("Made-up Interface", run);
+  CHECK(rs_audio_fake_channels() == 3);
+  char name[128];
+  rs_audio_dev_name(RS_AUDIO_FAKE_DEV, name, sizeof name);
+  CHECK(!strcmp(name, "Made-up Interface"));
+  CHECK(rs_audio_set_device_buffer(RS_AUDIO_FAKE_DEV, 128, "test") == 128);
+  AudioDeviceIOProcID id = NULL;
+  CHECK(rs_audio_hal_io_create(RS_AUDIO_FAKE_DEV, io_live, NULL, &id) == noErr);
+  CHECK(atomic_load(&g_run_on) == -1);
+  CHECK(rs_audio_hal_start(RS_AUDIO_FAKE_DEV, id) == noErr);
+  CHECK(atomic_load(&g_run_on) == 1 && atomic_load(&g_run_rate) == 48000);
+  sleep(3);
+  CHECK(rs_audio_hal_stop(RS_AUDIO_FAKE_DEV, id) == noErr);
+  CHECK(atomic_load(&g_run_on) == 0);
+  cap_join();
+  uint32_t calls = atomic_load(&g_live_calls), primed = atomic_load(&g_primed_at);
+  printf("live: %u calls, the ring filled at call %u; %u frames dry, %u wrong; tone peak %.3f\n", calls, primed,
+         atomic_load(&g_live_dry), atomic_load(&g_live_bad), peak_of(1));
+  CHECK(calls > 900 && primed && primed < 10);  // 375 a second; filled within a few buffers
+  CHECK(!atomic_load(&g_live_dry) && !atomic_load(&g_live_bad));
+  CHECK(NEAR(peak_of(1), RS_AUDIO_FAKE_PEAK, 0.01));
+  // stopped and started again at once, within one of the clock's periods: the ring starts afresh (silence while it
+  // fills again), not with what the capture held from before
+  CHECK(rs_audio_hal_start(RS_AUDIO_FAKE_DEV, id) == noErr);
+  sleep(1);
+  atomic_store(&g_live_dry, 0);
+  CHECK(rs_audio_hal_stop(RS_AUDIO_FAKE_DEV, id) == noErr && rs_audio_hal_start(RS_AUDIO_FAKE_DEV, id) == noErr);
+  sleep(1);
+  CHECK(rs_audio_hal_stop(RS_AUDIO_FAKE_DEV, id) == noErr);
+  cap_join();
+  printf("live: stopped and started at once, %u frames of silence while the ring filled again, %u wrong\n",
+         atomic_load(&g_live_dry), atomic_load(&g_live_bad));
+  CHECK(atomic_load(&g_live_dry) > 0 && !atomic_load(&g_live_bad));
+  CHECK(rs_audio_hal_io_destroy(RS_AUDIO_FAKE_DEV, id) == noErr);
+  printf("live: ok\n");
+}
+
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--off")) {
     unsetenv("RS_AUDIO_FAKE_INPUT");
     test_off();
+    printf("ok\n");
+    return 0;
+  }
+  if (argc > 1 && !strcmp(argv[1], "--live")) {
+    setenv("RS_AUDIO_FAKE_INPUT", "live:2,tone:57,live", 1);
+    setenv("RS_AUDIO_LOG", "1", 1);
+    test_live();
     printf("ok\n");
     return 0;
   }

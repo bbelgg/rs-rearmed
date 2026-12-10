@@ -280,8 +280,13 @@ Being looked into, with no promise of if or when:
   released): the network guard bound to its imports (every name of its list refused as here, checked by the guard's
   suite, and native code checked for none of them), the launcher's work done by the app (`ios/mac/rsp_ios_launch.c`,
   its `Rocksmith.ini` forcing checked against `launch.sh`'s), its sound through RemoteIO, no GPU work in the
-  background, the saves copied only to an app that has none (`ios/deploy_mac.sh pull` brings them back). Left:
-  starting it to its title (in the simulator, then on an iPad Air), the guitar input, touch.
+  background, the saves copied only to an app that has none (`ios/deploy_mac.sh pull` brings them back). In the
+  simulator it starts to its title and lists the player's profiles. The guitar input (not released): the session's
+  input as the test input's device, fed by RemoteIO, its sound and input started again after a call, Siri or a reset
+  of iOS's media services; in the simulator, with the test input, the tuner takes the E and the calibration sets the
+  level; on an iPad Air with the Real Tone Cable, the title with the guard as here, the cable calibrated and a song
+  played with its notes detected, LatencyBuffer 1 to 4, and the sound and input back after Siri and the background.
+  Left: touch (the menus' names for the key bar), the iPhone.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

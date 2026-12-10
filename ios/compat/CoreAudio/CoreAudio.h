@@ -165,8 +165,24 @@ OSStatus AudioDeviceStart(AudioObjectID dev, AudioDeviceIOProcID id);
 OSStatus AudioDeviceStop(AudioObjectID dev, AudioDeviceIOProcID id);
 
 // The session set up for the game (play and record, 48 kHz, a short I/O buffer), once; any of the calls above does
-// it too. The app asks for the microphone before the game starts (ios/app).
+// it too. The app asks for the microphone before the game starts (ios/app). An interruption (a call, Siri) and a
+// reset of the media services are followed here: when one ends the session is made active again (set up again after
+// a reset) and the input below resumed.
 void rs_hal_ios_session(void);
+// The app back in the foreground: an interruption that ended while it slept is ended here.
+void rs_hal_ios_foreground(void);
+
+// The Mac game's guitar input (rs_audio_live_ios.m) puts itself here when the app has it: start once the session is
+// up, resume once an interruption (0) or a media services reset (1) is over and the session active again. Learn &
+// Play's app has none: its input is a RemoteIO unit of its own (win-x86/shims/audio/wa_engine.c).
+typedef struct {
+  void (*start)(void);
+  void (*resume)(int reset);
+} rs_hal_ios_input_fns;
+extern const rs_hal_ios_input_fns *rs_hal_ios_input;
+// The session's input is the test input's device dev (shims/coreaudio/rs_audio_fake.h) and no device of its own,
+// and the session's I/O buffer is held at frames for it: what the output asks is logged and left.
+void rs_hal_ios_live(AudioObjectID dev, UInt32 frames);
 
 #ifdef __cplusplus
 }

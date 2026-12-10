@@ -228,6 +228,8 @@ step_game() {
     echo "$o/thunks.o $rt -w -DRC_ABI_TRUST $o/thunks.c"
     echo "$o/rc_ios_bind.o $rt -Wall $here/mac/rc_ios_bind.c"
     echo "$o/netguard.o $CC -O1 -g -Wall -Wextra $root/tools/ws8/netguard/netguard.c"
+    # the guitar input: with the game only, as it feeds the test input (in the overrides' audio module)
+    echo "$o/rs_audio_live_ios.o $CC -O2 -g -Wall -fobjc-arc -I$here/compat -I$root/shims/coreaudio $here/compat/rs_audio_live_ios.m"
   } > "$o/jobs.txt"
   compile "$o" "$obj/librc-game.a"
   # what tools/ws7/recomp/app/build-m4.sh links, in its order: the overrides (crypto_mods in place of crypto), the

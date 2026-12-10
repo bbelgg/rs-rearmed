@@ -884,6 +884,7 @@ static void *start_game(void *arg) {
 - (void)sceneWillEnterForeground:(UIScene *)scene {
   dispatch_async(import_q(), ^{ import_folder(); });
   rs_ios_background(0);
+  rs_hal_ios_foreground();  // the sound and the guitar back, if an interruption ended while the app slept
   rs_ios_focus(1);
   LOG("in the foreground\n");
 }

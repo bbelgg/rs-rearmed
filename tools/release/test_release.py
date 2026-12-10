@@ -26,10 +26,10 @@ class Scope(unittest.TestCase):
     def test_learn_and_play_alone(self):
         s = scope.scope(["win-x86/shims/win32_net.c"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["lp"], ["lp"], ["lp"]))
-        self.assertEqual(s["suites"], ["lp.shims"])
+        self.assertEqual(s["suites"], ["lp.shims", "ios.compile"])
         # the built-in fixes name the game through the tables
         s = scope.scope(["win-x86/shims/win32_overrides.c"])
-        self.assertEqual((s["build"], s["run"], s["suites"]), (["lp"], ["lp"], ["targets", "lp.shims"]))
+        self.assertEqual((s["build"], s["run"], s["suites"]), (["lp"], ["lp"], ["targets", "lp.shims", "ios.compile"]))
         s = scope.scope(["tools/targets/names/overrides/win32.list"])
         self.assertEqual((s["build"], s["run"], s["suites"]), (["lp"], ["lp"], ["targets", "lp.install"]))
 
@@ -52,7 +52,17 @@ class Scope(unittest.TestCase):
             self.assertEqual(s["editions"], ["mac", "lp"], path)
             self.assertTrue(s["installer"], path)
         self.assertEqual(scope.scope(["tools/play-native/warm-shaders.sh"])["run"], ["mac", "lp"])
-        self.assertEqual(scope.scope(["win-x86/app/lp_settings.c"])["suites"], ["settings", "lp.screen"])
+        self.assertEqual(scope.scope(["win-x86/app/lp_settings.c"])["suites"], ["settings", "lp.screen", "ios.compile"])
+
+    def test_what_the_ios_build_compiles_calls_for_its_check(self):
+        s = scope.scope(["ios/compat/rs_hal_ios.m"])
+        self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["ios.compile"]))
+        for path in ("shims/opengl/src/metal/mtl_context.m", "shims/coreaudio/rs_audio_fake.c",
+                     "shims/platform/src/rsp_overlay.c", "win-x86/app/lp_main.c", "win-x86/shims/audio/wa_engine.c",
+                     "win-x86/online/online32.c"):
+            self.assertIn("ios.compile", scope.scope([path])["suites"], path)
+        # the tests beside the shims build nothing for iOS
+        self.assertNotIn("ios.compile", scope.scope(["win-x86/shims/tests/test_ksync.c"])["suites"])
 
     def test_the_longest_prefix_decides(self):
         self.assertEqual(scope.scope(["tools/targets/win-x86/edits.map"])["run"], ["lp"])

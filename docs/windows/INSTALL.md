@@ -300,7 +300,8 @@ has inputs). The delay has not been measured against the Mac edition.
 The same as in the Mac edition, from the same code and the same `guitar-input.ini`:
 [Guitar input](../mac/INSTALL.md#guitar-input). The list with each channel of an interface, the calibration that
 can boost, the per-device `Channel` and `GainDb` and the `RS_AUDIO_INPUT…` switches all hold here. Only a device
-named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable.
+named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable. On iPhone and iPad (experimental) the file is
+`guitar-input.ini` in the app's folder, the one the Files app shows ([ios/README.md](../../ios/README.md#playing)).
 
 ### Two players
 
@@ -406,6 +407,13 @@ survives a reinstall. A mod has to be built with `rc_mod.h` ([how](../mac/INSTAL
 same dylib then runs in the Mac edition, and one built without it is left out, with a line in the log. Mods load
 only with the network guard in the process, which logs to `logs/netguard.log`. How mods hook the game:
 [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); what a mod can't do here yet: [Known issues](#known-issues).
+
+## iPhone and iPad
+
+Experimental, built from a clone: the same game, seam and renderer compiled for iOS, in an app you sign with your own
+Apple account and install from this Mac, with the game files, saves and settings copied from this install. The steps,
+what works and what doesn't: [ios/README.md](../../ios/README.md). Custom songs AirDropped to the device (they land in
+the Files app's Downloads) are copied in from a song folder the app is given once, or by opening them with the app.
 
 ## Update and uninstall
 

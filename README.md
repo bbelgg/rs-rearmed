@@ -102,7 +102,7 @@ Both editions play. Learn & Play has had far less testing than the Mac edition.
 | Metal renderer, shaders prepared at install | ✅ | ✅ |
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned |
 | Installer app and install script | ✅ | ✅ |
-| iPhone and iPad (experimental, built from a clone: [ios/README.md](ios/README.md)) | ❌ not yet | ⚠️ |
+| iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the app was shared; not run on a device since |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ |
 | Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) |
 
@@ -120,6 +120,7 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 - Each edition supports one Steam build of its game.
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal: use the overlay API or the OpenGL renderer.
+- The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 
 More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues). Plans, with no
 promise of when: [Mac](docs/mac/PLAN.md#next-work), [Learn & Play](docs/windows/PLAN.md#next-work).

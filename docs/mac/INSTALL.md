@@ -606,8 +606,45 @@ for the original game that change its files may work as before: a modified `cach
 
 ## iPhone and iPad
 
-Not yet: the Mac game calls macOS's AppKit itself, which iOS doesn't have. Learn & Play runs on iOS
-([its section](../windows/INSTALL.md#iphone-and-ipad), [ios/README.md](../../ios/README.md)).
+Experimental, not released, built from a clone: the Mac game in an app you sign with your own Apple account and put
+on your own iPad (or iPhone) from this Mac, with the game files, saves and settings copied from this install. Played
+by touch, with the Real Tone Cable or a USB audio interface. It has been run on an iPad Air 11" (M4); an iPhone and an
+iPad mini are not yet tried. The steps and the details: [ios/README.md](../../ios/README.md#the-mac-game). Learn & Play
+has the same section: [its](../windows/INSTALL.md#iphone-and-ipad).
+
+### What it takes
+
+- Xcode with the iOS SDK (built with 26.5), signed in to an Apple account, and a device with Developer Mode on
+  (iOS 17 or later). The Mac app built first (`tools/ws7/recomp/app/build-m4.sh`, or the installer's build): the
+  iOS build takes its translation of the game.
+- Free space on the device: 7.1 GB for the game files without `dlc/`, plus `dlc/`, the songs bought for the game
+  (3.4 GB on one install; `RS_IOS_DLC=0` leaves them out).
+- The first copy's time was not measured. The device has to stay unlocked while it runs; later copies send only what
+  changed.
+
+### Accounts
+
+- A free Apple account is enough. Its builds last 7 days, after which the app is built and installed again; it allows
+  3 apps on a device, and the device has to trust the developer once (Settings > General > VPN & Device Management).
+- The app asks for `increased-memory-limit`, which a free account accepts (on the iPad Air it gives the app 12.3 GB, 5.1
+  without). `extended-virtual-addressing` is refused to a free account and the Mac edition doesn't need it.
+  `RS_IOS_BASIC=1` builds without either entitlement.
+
+### Saves
+
+The device's progress is its own and doesn't sync with the Mac's. The deploy copies `steam/` only to an app that has
+none, never over it, and never writes Steam's own saves. `ios/deploy_mac.sh device pull` brings the device's progress
+back into a dated folder beside the Mac's, never over it.
+
+### Built by each owner, never shared
+
+The build carries the game, so there is no IPA, no TestFlight and no sideloading source: each owner builds the app for
+their own device from their own copy of the game. Nothing of it can go to the App Store.
+
+### More than one device
+
+With several devices paired, the first one `xcrun devicectl list devices` lists is used, and a locked one refuses the
+install. `RS_IOS_DEVICE=<name or identifier>` chooses.
 
 ## Update and uninstall
 
@@ -635,6 +672,7 @@ Not yet: the Mac game calls macOS's AppKit itself, which iOS doesn't have. Learn
 - No online features: Ubisoft services are not available.
 - Progress made in RS Re-ARMed is not copied back to your Steam saves.
 - Only the one Steam macOS build of Rocksmith 2014 is supported.
+- The iPhone and iPad app (experimental, see [ios/README.md](../../ios/README.md)) loads no mods.
 - The game lists 10 inputs at most. Two interfaces can fill that, as an 8-channel and a 2-channel one do, and then
   the built-in microphone isn't listed. A `Channel` in `guitar-input.ini` makes such an interface one entry, which
   leaves room ([Guitar input](#guitar-input)).
@@ -650,6 +688,14 @@ Not yet: the Mac game calls macOS's AppKit itself, which iOS doesn't have. Learn
 - In Multiplayer each player chooses their input through their own profile, not on the Multiplayer screen.
 - 7-string charts (rearmed-mods' Seven-String Guitar) need a Mac song archive (`_m.psarc`); one published for Windows
   doesn't load here, and RS Re-ARMed has no converter.
+- iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account
+  stops opening after 7 days and is built and installed again; a free account allows 3 apps on a device. Not tried
+  yet: a FaceTime call mid-song (Siri was), an iPhone or an iPad mini, an iPad's trackpad or mouse, and Session Mode's
+  and the Guitarcade's playing screens hiding the key bar. The device's progress doesn't sync with the Mac's. An input
+  plugged in while the game runs isn't listed or used until the game is started again: the game stays on the one it
+  started with (the built-in microphone, when the cable comes later). After a reset of iOS's media services (Settings >
+  Developer > Reset Media Services, or iOS's own) the game is silent until it is started again; after Siri or the
+  background its sound comes back.
 
 ## Troubleshooting
 

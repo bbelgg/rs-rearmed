@@ -241,6 +241,11 @@ inserts only at a start: the app then starts itself again with the install's `li
 guard to find (a build folder's tests) says so in its log and runs with the other two layers. Learn & Play starts again
 with the same guard when it has mods to load ([Windows design](../windows/DESIGN.md#online-services)).
 
+On iPhone and iPad the guard is narrower. iOS can't insert a library, so the runtime binds the game image's imports of
+the guard's names to the guard's own decisions (`ios/mac/rc_ios_bind.c`), with the same log; native code linked into
+the app (FFmpeg, the app's own) is not covered at run time, and `ios/check.sh` checks it at build time for an import of
+those names instead. The app loads no mods ([ios/README.md](../../ios/README.md#the-mac-game)).
+
 **What the launcher passes.** The launcher gives the game four keys of `game/.rearmed/steam.env` and no others
 (`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`): the file never chooses the Steam layer's mode,
 folder or library, or keeps the stored credentials. Each is passed unless it is set already (`options.env`,

@@ -410,10 +410,45 @@ only with the network guard in the process, which logs to `logs/netguard.log`. H
 
 ## iPhone and iPad
 
-Experimental, built from a clone: the same game, seam and renderer compiled for iOS, in an app you sign with your own
-Apple account and install from this Mac, with the game files, saves and settings copied from this install. The steps,
-what works and what doesn't: [ios/README.md](../../ios/README.md). Custom songs AirDropped to the device (they land in
-the Files app's Downloads) are copied in from a song folder the app is given once, or by opening them with the app.
+Experimental, not released, built from a clone: the same game, seam and renderer compiled for iOS, in an app you sign
+with your own Apple account and put on your own device from this Mac, with the game files, saves and settings copied
+from this install. Played by touch, with the Real Tone Cable or a USB audio interface. It was run on an iPhone 15 Plus
+by the iOS branch's author, before the app became shared with the Mac edition; it has not been run since on a device
+here. The steps and the details: [ios/README.md](../../ios/README.md). Custom songs AirDropped to the device (they
+land in the Files app's Downloads) are copied in from a song folder the app is given once, or by opening them with
+the app. The Mac edition has the same section: [its](../mac/INSTALL.md#iphone-and-ipad).
+
+### What it takes
+
+- Xcode with the iOS SDK (built with 26.5), signed in to an Apple account, and a device with Developer Mode on
+  (iOS 17 or later). The first build translates the game: 30-40 minutes.
+- Free space on the device: about 5.5 GB without `dlc/`, 7 GB with it (`LP_IOS_DLC=0` leaves it out).
+- The first copy's time was not measured. The device has to stay unlocked while it runs; later copies send only what
+  changed.
+
+### Accounts
+
+- A free Apple account's builds last 7 days, after which the app is built and installed again; it allows 3 apps on
+  a device, and the device has to trust the developer once.
+- The app asks for `extended-virtual-addressing` and `increased-memory-limit`. A free account accepts the second and
+  refuses the first (measured on an iPad Air and an iPhone 16e), so `LP_IOS_BASIC=1` builds without both: the way
+  the iPhone 15 Plus run was made. A paid account takes both.
+
+### Saves
+
+As the [Mac edition's](../mac/INSTALL.md#saves): the device's progress is its own and doesn't sync with the Mac's.
+The deploy copies `steam/` and `userdata/` only to an app that has none, never over it, and `ios/deploy_lp.sh device
+pull` brings the device's back beside the Mac's (not yet run with Learn & Play).
+
+### Built by each owner, never shared
+
+As the [Mac edition's](../mac/INSTALL.md#built-by-each-owner-never-shared): the build carries the game, so there is no
+IPA, TestFlight or sideloading source; each owner builds for their own device.
+
+### More than one device
+
+`LP_IOS_DEVICE=<name or identifier>` (the Mac edition's `RS_IOS_DEVICE`) chooses; otherwise the first device
+`xcrun devicectl list devices` lists is used, and a locked one refuses the install.
 
 ## Update and uninstall
 
@@ -438,6 +473,7 @@ the Files app's Downloads) are copied in from a song folder the app is given onc
   your Steam saves, the game lists 10 inputs at most, a calibration stopped partway still counts as run, and in
   Multiplayer each player chooses their input through their own profile.
 - Only the one pinned build of the Windows game is supported.
+- The iPhone and iPad app (experimental, see [ios/README.md](../../ios/README.md)) loads no mods.
 - It has had far less testing than the Mac edition. Not tested yet: the Workshop beyond the tone designer, the
   DLC preview ([PLAN.md](PLAN.md#status)).
 - Two crashes have been seen once each and not reproduced yet.
@@ -464,6 +500,14 @@ the Files app's Downloads) are copied in from a song folder the app is given onc
   the game a pointer to the mod's own memory (the game gets null, with a line in the log; `rc_guest_alloc` gives
   memory it can have); or quit by `game_frame`'s result (not taken, with a line in the log; a pre hook still
   skips the tick). A field this game doesn't have gives `RC_NO_OFF`: test `RC_HAS_OFF`.
+- iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account
+  stops opening after 7 days and is built and installed again; a free account allows 3 apps on a device. Not run on a
+  device since the app was shared with the Mac edition; not tried yet: a call mid-song, an iPad's trackpad or mouse,
+  and Session Mode's and the Guitarcade's playing screens hiding the key bar. It isn't 16:9 with bars yet (it fills
+  the screen), its sound and guitar input aren't started again after a call, and its loading thread's GPU work isn't
+  held in the background. The device's progress doesn't sync with the Mac's. An input plugged in while the game runs
+  isn't listed or used until the game is started again: the game stays on the one it started with (the built-in
+  microphone, when the cable comes later).
 
 ## Troubleshooting
 

@@ -45,13 +45,21 @@ the background) and `win-x86/app/lp_settings.c` (compiled into the Mac edition's
 
 ## Requirements
 
-- A Mac with Learn & Play installed by the RS Re-ARMed Installer (the game files, the image, the DLLs and the saves
-  come from it) and its build's Python (`build/venv`)
+- A Mac with the edition installed by the RS Re-ARMed Installer (the game files, the image, the DLLs and the saves
+  come from it) and its build's Python (`build/venv`); for the Mac edition also its app built
+  (`tools/ws7/recomp/app/build-m4.sh`)
 - Xcode with the iOS SDK (built with Xcode 26.5), signed in to an Apple account (Xcode > Settings > Accounts)
-- An iPhone or iPad with Developer Mode on (Settings > Privacy & Security > Developer Mode), about 7 GB free
-  (5.5 GB without `dlc/`)
-- A paid Apple Developer account for the two entitlements (`extended-virtual-addressing`, `increased-memory-limit`);
-  a free account's provisioning refuses them, and the app's builds last 7 days
+- An iPhone or iPad with Developer Mode on (Settings > Privacy & Security > Developer Mode). Free space: Learn & Play
+  about 7 GB (5.5 GB without `dlc/`); the Mac edition 7.1 GB without `dlc/`, plus `dlc/` (3.4 GB on one install).
+  The first copy's time was not measured; the device stays unlocked while it runs
+- **Mac edition**: a free Apple account is enough. It asks for `increased-memory-limit`, which a free account accepts;
+  `extended-virtual-addressing` is refused to it and not needed (measured on an iPad Air M4 and an iPhone 16e).
+  **Learn & Play** asks for both: a paid Apple Developer account takes them, a free account's provisioning refuses
+  them, and `LP_IOS_BASIC=1` builds without. A free account's builds last 7 days and it allows 3 apps on a device
+- With several devices paired, `RS_IOS_DEVICE` (Learn & Play's `LP_IOS_DEVICE`) names the one to use; by default it is
+  the first `xcrun devicectl list devices` lists, and a locked one refuses the install
+- Each owner builds for their own device and nothing is shared: the app carries the game, so there is no IPA,
+  TestFlight or sideloading source
 
 ## Build and install
 
@@ -272,5 +280,19 @@ its classes), CoreVideo's display link (7) and `Gestalt`. CoreGraphics' display 
 
 ## Status
 
-See [docs/windows/PLAN.md](../docs/windows/PLAN.md) (iPhone and iPad). Open: mods (iOS loads no
-library from outside the app: they would have to be built into it), a controller.
+Both editions: [docs/mac/PLAN.md](../docs/mac/PLAN.md#next-work) and [docs/windows/PLAN.md](../docs/windows/PLAN.md#next-work)
+(iPhone and iPad); how it is tried: [Mac](../docs/mac/TESTING.md#iphone-and-ipad),
+[Learn & Play](../docs/windows/TESTING.md#iphone-and-ipad).
+
+- **Mac edition**: run on an iPad Air 11" (M4) with the Real Tone Cable, by touch alone, from the title to a song and
+  back; Siri and the background mid-song survived. Not yet tried: an iPhone, an iPad mini, an iPad's trackpad or mouse,
+  a FaceTime call mid-song, Session Mode's and the Guitarcade's playing screens hiding the key bar, a game controller.
+- **Learn & Play**: built (`check.sh` compiles its app), not run on a device since the app became shared. Its game was
+  run on an iPhone 15 Plus before. Open: the 16:9 bars (the Mac edition's default, not applied here), the sound and the
+  guitar input started again after an interruption, the background GPU gate, and a run of its own on a device.
+- **Both**: mods (iOS loads no library from outside the app: they would have to be built into it), a controller.
+- **The GNU C++ runtime** (`shims/libstdcxx/gnu`, the Mac's libstdc++ imports, off by default on the Mac): the contents
+  match GNU's, but `capacity()` of a string past about 4 KB differs (4096 against 8135); `_M_extract` reads by prefix
+  when more than one basefield bit is set, where GNU reads decimal; a formatted number is cut at 399 characters
+  without setting a state bit; output follows `LC_NUMERIC` rather than always `"C"`. The stress test diffs only the
+  stream transcript, so it can't catch the first two.

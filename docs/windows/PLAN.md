@@ -137,6 +137,15 @@ edition" is described there. What has not been tested is under [Open issues](#op
   or no counterpart). 104 names have `custom` conventions (LTCG register arguments), which their overrides read by
   hand.
 
+**iPhone and iPad**
+
+- **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../ios/README.md)): the game,
+  seam and renderer compiled for iOS, played by touch with a key bar that hides in a song, guitar input from the Real
+  Tone Cable or an interface. It was run on an iPhone 15 Plus with a free Apple account (built without the two
+  entitlements, `LP_IOS_BASIC=1`), before the app became shared with the Mac edition. Since then it is compiled
+  (`ios/check.sh`) and not run on a device. The Mac edition's counterpart, run on an iPad Air:
+  [its plan](../mac/PLAN.md#status).
+
 ## Open issues
 
 **Faults and limits**
@@ -282,8 +291,11 @@ Being looked into, with no promise of if or when:
   there, which the iPhone allowed), to try on a device; starting the sound and the guitar input again after a call,
   Siri or a reset of iOS's media services (the Mac edition's restarts its units after Siri, a call or the background,
   `ios/compat/rs_hal_ios.m`, but not yet after a reset; Learn & Play's RemoteIO units are not restarted yet). The
-  session takes a USB input over the built-in microphone when it is set up, for both
-  editions (not released; not yet run with Learn & Play).
+  session takes a USB input over the built-in microphone when it is set up, for both editions (not released; not yet
+  run with Learn & Play), and not one plugged in later (open for both, [the Mac plan](../mac/PLAN.md#next-work)).
+  Open for this edition on iOS, in one place: the 16:9 bars (the Mac edition's default, not applied here: the stretch
+  of the 2D layer is not yet looked at on this game), the interruption restart, the background GPU gate, and a run of
+  the shared app on a device of its own.
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).

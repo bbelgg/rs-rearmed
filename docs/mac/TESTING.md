@@ -611,7 +611,14 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
 - **The output device**: change the default output in Sound settings during a song: the sound moves, and the log
   has `audio: the default output is now ...`. Unplugging the output device moves the output to another;
   replugging reopens the input only.
-- **On iOS, in the simulator** ([ios/README.md](../../ios/README.md#the-mac-game)): the environment goes in as
+
+### iPhone and iPad
+
+Experimental, not released. `ios/check.sh` (`ios.compile`) builds both editions' apps for both SDKs and checks the
+native code for network imports without game files; everything below needs a device or the simulator and the game's
+files. Learn & Play's counterpart: [its notes](../windows/TESTING.md#iphone-and-ipad).
+
+- **In the simulator** ([ios/README.md](../../ios/README.md#the-mac-game)): the environment goes in as
   `SIMCTL_CHILD_` variables (`SIMCTL_CHILD_RS_AUDIO_FAKE_INPUT=calibrate SIMCTL_CHILD_RS_AUDIO_LOG=1 xcrun simctl
   launch --console-pty --terminate-running-process booted <bundle id>`, the log on the console). Only the Mac's
   hardware keys reach the game: taps on the key bar don't land (the simulator stays upright while the app draws
@@ -621,7 +628,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   0x3fff00 to 0.3272, gain -1.8 dB`) and it comes back to the tuner. In the simulator the input queue drops a stale
   slot at nearly every read (`input queue: dropped 1 stale slot(s) of 4 (limit 3)`), which a Mac run never logs; the
   tuner and the calibration work with it. An iPad Air logs it once or twice in a song: the simulator's.
-- **On iOS, on a device**: `ios/deploy_mac.sh device install files` (`RS_IOS_DLC=0`: the game's own songs only), then
+- **On a device**: `ios/deploy_mac.sh device install files` (`RS_IOS_DLC=0`: the game's own songs only), then
   `ios/deploy_mac.sh device launch`, whose console is the log (`logs/last-run.log` is written only without one); it
   stops following the app when the app goes to the background. A switch for the next start (`RS_LATENCY_BUFFER=N`,
   `RS_AUDIO_LOG=1`) goes in `options.env` of `RS_NATIVE_HOME` and to the device by `files` again (seconds once the
@@ -630,7 +637,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   than one device paired, name it (`RS_IOS_DEVICE=<identifier>` from `xcrun devicectl list devices`): the first one
   listed is the default, and a locked one refuses the install ("the device has not been unlocked recently"). Siri
   mid-song (the side button held) and the home gesture are the interruptions to try.
-- **On iOS, by touch** (an iPad Air, a person at the device, the console's `rs: menu:` line for each screen): tap the
+- **By touch** (an iPad Air, a person at the device, the console's `rs: menu:` line for each screen): tap the
   title or ENTER (TitleScreen); the profile (ProfileSelect), then ENTER on the notice (SelectionListDialog); LEARN A
   SONG (MainMenu); a song (LearnASong_Songs: the key bar's `/` opens the search and KEYBOARD types into it, two fingers
   up or down scroll); Play Song (LearnASong_SongOptions); DELETE on the key bar to skip the tuner
@@ -639,6 +646,8 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   (LearnASong_Pause, the bar back), EXIT on it the song's page, and ESC or a two-finger tap goes back to the song list
   and the main menu. CTRL on the key bar is Path/Input. The picture is 16:9 with bars above and below; the title's logo
   is the Mac's shape.
+- **Not yet tried**: an iPhone, an iPad mini, an iPad's trackpad or mouse, a FaceTime call mid-song (Siri stood in),
+  Session Mode's and the Guitarcade's playing screens (their menu names are not logged yet), a game controller.
 
 ### The capture VM
 

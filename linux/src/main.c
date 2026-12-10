@@ -16,7 +16,8 @@
 //
 // The image is the decrypted one tools/steamless/decrypt.py writes: --image, else $RC_IMAGE, else
 // build/steamless/Rocksmith2014_x64_decrypted under the current folder. Exit status: 0; 1 for an image that cannot
-// be loaded; 2 for what is not written yet; 3 when the game reached an import with no answer; 4 for a fault.
+// be loaded, or a processor without what its code uses; 2 for what is not written yet; 3 when the game reached an
+// import with no answer; 4 for a fault.
 #define _GNU_SOURCE
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +41,14 @@ int main(int argc, char **argv, char **envp) {
   // A line at a time where the output is a file or a pipe (logs/last-run.log, the installer's copy of it to a
   // terminal), as on a terminal: what the game said last before it ended is there.
   setvbuf(stdout, NULL, _IOLBF, 0);
+  // The game's code is the Mac build's, run as it is: it uses SSE3 and SSSE3 (no SSE4 or AVX), which every
+  // x86-64 processor has but AMD's before 2011 (Phenom, Athlon II) and Intel's before the Core 2 (Pentium 4, D).
+  __builtin_cpu_init();
+  if (!__builtin_cpu_supports("sse3") || !__builtin_cpu_supports("ssse3")) {
+    fprintf(stderr, "rs-rearmed: this computer's processor lacks SSSE3, which the game's code uses: Intel's have it "
+                    "from the Core 2 on, AMD's from the FX and the 2012 A-series on\n");
+    return 1;
+  }
   const char *path = getenv("RC_IMAGE");
   const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL;
   int width = 0, height = 0;

@@ -973,6 +973,25 @@ class Start(Base):
         self.assertEqual(sorted(read(log).splitlines()), ["head", "to err", "to out"])
 
 
+class Processor(Base):
+    def cpuinfo(self, flags):
+        return write(os.path.join(self.tmp, "cpuinfo"), "processor\t: 0\nflags\t\t: %s\nbugs\t\t: none\n" % flags)
+
+    def test_a_processor_without_ssse3_is_told_before_a_setup(self):
+        """An AMD Phenom II's flags: SSE3 (pni), no SSSE3. The setup stops before it copies or downloads anything."""
+        path = self.cpuinfo("fpu sse sse2 pni cx16 popcnt sse4a")
+        with mock.patch.object(rs_install.processor_check, "__defaults__", (path,)):
+            with mock.patch.object(rs_install, "tell") as told:
+                self.assertEqual(self.setup(), 1)
+        self.assertIn("lacks SSSE3", told.call_args[0][0])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "image")))
+        self.assertIn("lacks SSSE3", read(os.path.join(self.home, "logs", "installer.log")))
+
+    def test_a_processor_with_it_and_a_system_without_the_file_go_on(self):
+        rs_install.processor_check(self.cpuinfo("fpu sse sse2 pni ssse3 sse4_1"))
+        rs_install.processor_check(os.path.join(self.tmp, "no-cpuinfo"))
+
+
 class Isolated(Base):
     def test_the_files_beside_it_are_found_as_the_package_starts_it(self):
         """python3 -I, the package's way (launch.sh), leaves a script's own folder out of the search."""

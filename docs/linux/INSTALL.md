@@ -17,7 +17,10 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
 ## Requirements
 
 - An x86-64 PC with Linux and a desktop (Wayland or X11), with a C library as new as glibc 2.35, Ubuntu 22.04's,
-  or newer. The AppImage is built on Ubuntu 22.04 for that reason; a desktop that old has not been tried yet.
+  or newer. The AppImage is built on Ubuntu 22.04 for that reason; a desktop that old has not been tried yet. The
+  processor needs SSSE3, as the game's code is the Mac build's, run as it is: every Intel processor from the Core 2
+  (2006) on has it, and AMD's from the FX and the 2012 A-series on, but not a Phenom or an Athlon II. The setup and
+  every start check, and say so.
 - **Steam** for Linux, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. The game
   doesn't have to be installed in Steam: the setup has Steam download its Mac edition (6.9 GB) and each DLC the
   account owns into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what

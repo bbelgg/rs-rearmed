@@ -533,6 +533,7 @@ def menu_overlay(home, made=False):
 
 
 def setup(args):
+    processor_check()
     home, steam = home_folder(args.home), steam_folder(args.steam)
     gamefiles, decrypt = the_tools()
     lines = args.progress_lines
@@ -732,6 +733,19 @@ def title_logo(game, env):
         os.unlink(link + ".new")
     os.symlink(want, link + ".new")
     os.replace(link + ".new", link)
+
+
+def processor_check(cpuinfo="/proc/cpuinfo"):
+    """Failure when the processor lacks what the game's code uses (SSE3 and SSSE3: the Mac build's, run as it is);
+    the program checks too (main.c), where its output is a log."""
+    try:
+        with open(cpuinfo, errors="replace") as f:
+            flags = next((line.split(":", 1)[1].split() for line in f if line.startswith("flags")), None)
+    except OSError:
+        return
+    if flags is not None and not {"pni", "ssse3"} <= set(flags):
+        raise Failure("This computer's processor can't run the game: it lacks SSSE3. Intel processors have it from "
+                      "the Core 2 on, AMD processors from the FX and the 2012 A-series on.")
 
 
 def program():
@@ -1183,6 +1197,7 @@ def prepare(home, steam, base=None):
 
 
 def run(args):
+    processor_check()
     home, steam = home_folder(args.home), steam_folder(getattr(args, "steam", None))
     game, image = os.path.join(home, "game"), os.path.join(home, "image", IMAGE_NAME)
     exe = program()

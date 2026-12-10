@@ -168,9 +168,9 @@ To do before a release, and after it, with no promise of when:
   card older than ROCm's, such as an R9 390, has only Vulkan, with the amdgpu driver). After the first release, a
   BS-RoFormer model on the GPU, and the other parts' levels in the game (a stem mixer).
 - **Steam as a Flatpak**: the setup run with it.
-- **rearmed-mods' line for a missing render API** says "or not on Metal" (`src/mod_colors.c`, the shared source), which
-  on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's settings app has the colours'
-  pages since its 7860095.
+- **rearmed-mods' line for a missing render API** said "or not on Metal" (`src/mod_colors.c`, the shared source), which
+  on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's `port/linux-stems` has Linux's
+  own line since 112cf7b (not released), and its settings app the colours' pages since 7860095.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user (the Log, 2026-11-29). On the Bazzite PC at 64 frames (2026-12-09) each of the

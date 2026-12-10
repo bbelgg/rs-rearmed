@@ -51,7 +51,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but Tone Host, whose
   helper is a Mac program; its note and highway colours run with the render API, and Song Stems' helper separates
   songs on the CPU, or on an NVIDIA GPU that its `gpu.sh` has set up, from the settings app's Set Up GPU or a terminal
-  (the fork's `port/linux-stems` branch).
+  (the fork's `port/linux-stems` branch), or through Vulkan on a second GPU, AMD's or Intel's, that the game doesn't
+  draw with (`port/linux-stems-vulkan`).
   Sunlight's picture grade is the Linux shell's own (`rs_picture_grade`).
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
@@ -164,9 +165,10 @@ To do before a release, and after it, with no promise of when:
   feedback). Until then Lower guitar latency off is the advice at 32.
 - **Song Stems on the GPU in a game** (rearmed-mods' fork): the frame times while it separates (about 10 s a song on
   an RTX 2080 Ti); the 2.9 GB of the GPU's memory the helper keeps while the game runs, which it could let go of when
-  it has been idle a while. AMD and Intel GPUs: ONNX Runtime's MIGraphX or WebGPU builds, or Vulkan compute (an AMD
-  card older than ROCm's, such as an R9 390, has only Vulkan, with the amdgpu driver). After the first release, a
-  BS-RoFormer model on the GPU, and the other parts' levels in the game (a stem mixer).
+  it has been idle a while. The Vulkan route (the fork's `port/linux-stems-vulkan`) on two GPUs with the game on one,
+  which no run has had yet: a card of AMD's (an R9 390, older than ROCm's, has Vulkan with the amdgpu driver) or
+  Intel's beside the processor's own. After the first release, a BS-RoFormer model on the GPU, and the other parts'
+  levels in the game (a stem mixer).
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** said "or not on Metal" (`src/mod_colors.c`, the shared source), which
   on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's `port/linux-stems` has Linux's
@@ -1650,3 +1652,16 @@ To decide:
   home's `.steam/steam.pipe`), and runs the program only where no Steam reads it (or where `RS_STEAM_EXE` gives one).
   On the Bazzite PC, a console command sent so ran in Steam, with no program started; the tests read the line from a
   pipe of their own. Not yet seen: a whole DLC download this way, on Ubuntu.
+- **2026-12-10, Song Stems on an AMD or Intel GPU, through Vulkan** (rearmed-mods' fork, `port/linux-stems-vulkan`;
+  not released). ONNX Runtime has no ROCm provider since 1.23; its WebGPU plugin (PyPI's `onnxruntime-ep-webgpu`
+  0.6.0, 7 MB) runs the helper's network through Dawn on the system's Vulkan. On the Bazzite PC's Ryzen 5 PRO 4650GE
+  graphics, a song of 3:30 separated in 181 s against 207 s on its CPU, with 37 s of CPU time against 692 s and 1.25 GB
+  of memory against 3.2 GB, 84 dB from the CPU's output. But not on the GPU the game draws with: the network's work
+  reaches the GPU in pieces of tens of milliseconds, and the main menu went from 60 frames a second to 4.6 while a song
+  separated there (17 with the work handed over a piece at a time), against 58.6 with the song on the CPU. So the
+  helper reads the game's open device files in `/proc` and takes a GPU the game doesn't draw with (a second card, or
+  the processor's own where the game draws on a card), never a software one; else the CPU, as it did in a game on that
+  PC. Dawn takes a GPU by its place in its own list, and after the first segment the kernel's count of the helper's
+  work says it went there (amdgpu, i915 and xe), else the CPU. `gpu.sh` sets it up where no NVIDIA driver answers (or
+  with `--vulkan`) and, with two GPUs, loads the model with the game on each in turn; the settings app offers Set Up
+  GPU where the system has two. Not yet run: two real GPUs with the game on one.

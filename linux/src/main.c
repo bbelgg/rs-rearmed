@@ -19,6 +19,7 @@
 // be loaded, or a processor without what its code uses; 2 for what is not written yet; 3 when the game reached an
 // import with no answer; 4 for a fault.
 #define _GNU_SOURCE
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -30,6 +31,18 @@
 #ifdef RSL_HAVE_AUDIO
 #include "rsl_audio.h"
 #endif
+
+// FOLDER and the folders it is in, as mkdir -p makes them: 0, or -1 with errno.
+static int make_folders(const char *folder) {
+  char p[2048];
+  if (snprintf(p, sizeof p, "%s", folder) >= (int)sizeof p) return errno = ENAMETOOLONG, -1;
+  for (char *s = strchr(p + 1, '/');; s = strchr(s + 1, '/')) {
+    if (s) *s = 0;
+    if (*p && mkdir(p, 0755) && errno != EEXIST) return -1;
+    if (!s) return 0;
+    *s = '/';
+  }
+}
 
 static double now(void) {
   struct timespec t;
@@ -95,7 +108,9 @@ int main(int argc, char **argv, char **envp) {
   setenv("RS_NATIVE_HOME", home, 0);  // (where the level's "calibration has run" mark is kept)
   // The network guard is in the program (linked, not injected); its log is the Mac's, <home>/logs/netguard.log.
   snprintf(dir, sizeof dir, "%s/logs", home);
-  mkdir(home, 0755), mkdir(dir, 0755);
+  if (make_folders(dir))
+    fprintf(stderr, "rs-rearmed: %s could not be made (%s): the network guard's log is this output\n", dir,
+            strerror(errno));
   snprintf(dir, sizeof dir, "%s/logs/netguard.log", home);
   rs_netguard_start(dir);
   // And the kernel's part of it, before any library or mod of the game's is loaded: a socket that could leave this

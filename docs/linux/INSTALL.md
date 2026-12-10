@@ -6,7 +6,8 @@ drawn with OpenGL on Mesa or NVIDIA's driver. The program is an AppImage that ho
 gets the game from your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes
 from your copy may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon
 graphics), and has been checked on a Steam Deck ([its settings](#on-a-steam-deck)) and on an Arch desktop with an
-NVIDIA GeForce RTX 2080 Ti and a PulseAudio daemon; what hasn't been tested is under
+NVIDIA GeForce RTX 2080 Ti and a PulseAudio daemon. It has been installed on an Ubuntu 24.04 PC (an Intel Core
+i7-4790S with its HD Graphics 4600), and the game run there to its menus. What hasn't been tested is under
 [Known issues](#known-issues). arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
 
 Rocksmith 2014 **Learn & Play**, which Steam sells for Windows only, has no Mac download, so it can't be used on
@@ -27,8 +28,8 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
   to do when it isn't.
 - A Real Tone cable, or an audio interface or another input the game accepts.
 - An OpenGL driver that gives a compatibility context through EGL: Mesa's, or NVIDIA's own. Played with Mesa on the
-  Bazzite PC's Radeon graphics and on a Steam Deck, and with NVIDIA's driver on the Arch desktop's GeForce; other
-  graphics drivers: not checked.
+  Bazzite PC's Radeon graphics and on a Steam Deck, and with NVIDIA's driver on the Arch desktop's GeForce; run to the
+  game's menus with Mesa on the Ubuntu PC's Intel HD Graphics 4600; other graphics drivers: not checked.
 - A sound system: PipeWire (recommended), JACK, PulseAudio, or none, with the game on the sound cards through ALSA
   ([Audio latency](#audio-latency)). The AppImage carries SDL 3 and uses the system's own C and C++ libraries, ALSA,
   OpenGL and sound servers.
@@ -683,7 +684,8 @@ have a Linux build: [Known issues](#known-issues).
   at most, a calibration stopped partway still counts as run, two custom songs that share an arrangement ID or a song
   key can't both be listed, in Multiplayer each player chooses their input through their own profile, and 7-string
   charts need a Mac song archive (`_m.psarc`).
-- The Linux edition is not released yet, and has been checked on three machines ([PLAN.md](PLAN.md#status)).
+- The Linux edition is not released yet: it has been played on three machines and installed on a fourth
+  ([PLAN.md](PLAN.md#status)).
 - Song archives: the Linux edition runs the Mac game, which reads the Mac files, `*_m.psarc`, not the PC `*_p.psarc`
   that a Windows or Proton setup has. Custom songs need the `_m.psarc` (Mac) version; a PC-only collection does not
   load. Official DLC comes in its Mac version, and the copy takes only `_m` archives

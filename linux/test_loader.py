@@ -294,6 +294,11 @@ class Loader(unittest.TestCase):
         self.assertRegex(err, r"\brax 10 rbx ")
         self.assertRegex(err, r"called from 0x[0-9a-f]+ \(libBink2Macx64\.dylib at \+0xf10\)")
         self.assertIn("frames: from 0x%x (the game's code)" % (made_up.TEXT + made_up.CODE + 10), err)
+        # the stack as words, and the return addresses on it after a call: the Bink library's own (call rax), then,
+        # past the saved rbp, the image's (call [rip + the lazy pointer])
+        self.assertRegex(err, r"stack \+0x0: [0-9a-f]+ [0-9a-f]+ [0-9a-f]+ [0-9a-f]+\n")
+        self.assertRegex(err, r"return address at \+0x0: 0x[0-9a-f]+ \(libBink2Macx64\.dylib at \+0xf10\)")
+        self.assertIn("return address at +0x10: 0x%x (the game's code)" % (made_up.TEXT + made_up.CODE + 10), err)
 
     def test_bind_only_runs_nothing(self):
         code, out, err = self.run_made_up(made_up.image(2, "_NSApplicationMain"), "--bind-only")

@@ -195,7 +195,9 @@ tables of the program from them and the Mac tables (`gen_mids.py`, `gen_edits.py
 - **Faults and switches.** A fault in the game's code is reported with its address; one outside it with its library
   and function (exit status 4). Either way the report goes on with the thread's name, the registers, the return
   address a call to where no code is left behind (a function pointer gone bad: the fault's address is then in no
-  library), and the return addresses up the chain of frame pointers, which the game's code keeps in every function.
+  library), the return addresses up the chain of frame pointers, which the game's code keeps in every function, the
+  words around the stack pointer, and every return address on the stack after a call, for when the frame pointers
+  are lost (a stack written over, or a library that uses rbp for something else).
   `--count` puts a counter in front of every called import and lists the calls;
   `--survey` (with `--boot`) notes a function with no answer, returns 0 and goes on, to list what a stage asks for;
   `--no-overrides` leaves every game function as it is. Only an image of the game's size is patched, so the tests'

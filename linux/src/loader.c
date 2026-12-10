@@ -290,6 +290,47 @@ static void say_where(const char *what, uint64_t a) {
     dprintf(2, "[rs-rearmed]   %s 0x%llx (in no library)\n", what, (unsigned long long)a);
 }
 
+// Whether the code just before A is a call: E8 and four bytes, or FF with a ModRM whose reg field is 2 (through a
+// register or memory, two to seven bytes with a prefix, a SIB byte or a displacement). Read through the kernel, as
+// A may be any number on the stack.
+static int after_call(uint64_t a) {
+  uint64_t w;
+  if (a < 8 || !peek(a - 8, &w)) return 0;
+  const uint8_t *b = (const uint8_t *)&w;  // b[8 - k] is the byte k before A
+  if (b[3] == 0xe8) return 1;
+  for (int k = 2; k <= 7; k++)
+    if (b[8 - k] == 0xff && (b[9 - k] >> 3 & 7) == 2) return 1;
+  return 0;
+}
+
+// The stack where it stopped: the words around the stack pointer, as they are (below it, what the last calls left
+// there; above it, the stopped function's and its callers'), then each word above it, as far as 16 KB, that is a
+// return address: an address in the game's code, its Bink library or a library of the process, just after a call.
+// Where the frame pointers are lost (a stack written over, or a library that uses rbp for something else) the
+// callers are among these, with the odd stale one of a call made and returned from before.
+static void say_stack(uint64_t sp) {
+  for (int row = -4; row < 12; row++) {
+    uint64_t at = sp + (uint64_t)(row * 32), w[4] = {0};
+    int got = 0;
+    for (int i = 0; i < 4; i++) got += peek(at + (uint64_t)i * 8, &w[i]);
+    if (!got) continue;
+    dprintf(2, "[rs-rearmed]   stack %s0x%x: %llx %llx %llx %llx\n", row < 0 ? "-" : "+", (unsigned)(row < 0 ? -row * 32 : row * 32),
+            (unsigned long long)w[0], (unsigned long long)w[1], (unsigned long long)w[2], (unsigned long long)w[3]);
+  }
+  int found = 0;
+  Dl_info d;
+  for (uint64_t at = sp, w; at < sp + 16384 && found < 24 && peek(at, &w); at += 8) {
+    if (!after_call(w)) continue;
+    if (!(w >= g_info.text_lo && w < g_info.text_hi) && !(w >= g_info.bink_lo && w < g_info.bink_hi) &&
+        !(dladdr((void *)(uintptr_t)w, &d) && d.dli_fname))
+      continue;
+    char what[48];
+    snprintf(what, sizeof what, "return address at +0x%llx:", (unsigned long long)(at - sp));
+    say_where(what, w);
+    found++;
+  }
+}
+
 // Who was running and who called: the thread's name, the registers, the return address a call to a bad address
 // leaves on the stack (a jump there leaves none: then it is the caller's caller's), and the return addresses up the
 // chain of frame pointers. The game's code keeps one in every function, as Apple's compiler does; a library built
@@ -315,6 +356,7 @@ static void say_who(const ucontext_t *uc, uint64_t pc, uint64_t addr) {
     if (next <= fp) break;
     fp = next;
   }
+  say_stack(sp);
 }
 
 static void on_fault(int sig, siginfo_t *si, void *ctx) {

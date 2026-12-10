@@ -764,7 +764,7 @@ def set_min_quantum(frames, run=subprocess.run):
 # --- Wi-Fi power saving off while the game runs (RS_WIFI_POWER_SAVE_OFF) ------------------------------------------
 # With power saving on, a Wi-Fi driver can keep a processor for milliseconds at a time as it sends, without
 # preemption, and the game's real-time audio threads wait for it: the Realtek driver rtw88 held one for up to 4 ms, and
-# the sound dropped out (docs/linux/PLAN.md). With the switch on, the launcher turns power saving off through
+# the sound dropped out (docs/linux/LOG.md, 2026-12-08). With the switch on, the launcher turns power saving off through
 # steamos-manager's service on the session's bus, as Steam's developer setting Enable Wi-Fi Power Management does (no
 # root), and a helper of its turns it on again when the game ends (rs_install.py). steamos-manager keeps the state in
 # NetworkManager's settings: a machine that stops while the game runs keeps it off, so the run leaves a mark in the

@@ -13,8 +13,8 @@
 // malloc, realloc, operator new and new[]: a block of up to 32 KiB comes back zeroed, as macOS's allocator hands
 // one back (it zeroes a tiny or small block when it is freed; a larger one keeps what it held, there as here). The
 // game reads memory it never wrote that macOS gives it as zeros: the main menu's lights fade in from such a value,
-// and with glibc's leftovers in it the room was drawn white or black until the fade was over (docs/linux/PLAN.md,
-// the Log, 2026-12-10). calloc and the frees are the host's.
+// and with glibc's leftovers in it the room was drawn white or black until the fade was over (docs/linux/LOG.md,
+// 2026-12-10). calloc and the frees are the host's.
 #define DW_ZEROED_MAX 32768
 
 void *dw_malloc(size_t n) { return n <= DW_ZEROED_MAX ? calloc(1, n) : malloc(n); }

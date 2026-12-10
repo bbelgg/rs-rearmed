@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Mac game's own x86-64 code, run without translating it: its image mapped, its imports answered and its static
 initializers run, in this Python process. No compiler and nothing to install: the first thing to try on an x86-64
-Linux machine, before any of the port is built (docs/linux/DESIGN.md, docs/linux/PLAN.md X1).
+Linux machine, before any of the port is built (docs/linux/DESIGN.md, docs/linux/LOG.md X1).
 
     first_run.py IMAGE              run the initializers and say which imports they called
     first_run.py IMAGE --first N    only the first N of them
@@ -265,7 +265,7 @@ def rune_locale():
 
 
 # Linux: the imports beyond `same` that the initializers call, each with a stand-in good enough for them: one
-# thread, nothing asked of the machine. The port's own layer is C (docs/linux/PLAN.md X1); these only let the first run
+# thread, nothing asked of the machine. The port's own layer is C (docs/linux/LOG.md X1); these only let the first run
 # get through. name -> (result type, argument types, function); a string is the host function to call as it is.
 def standins(libs):
     c_int, c_void_p, c_char_p = ctypes.c_int, ctypes.c_void_p, ctypes.c_char_p

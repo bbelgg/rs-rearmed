@@ -11,6 +11,7 @@ import sys
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -283,6 +284,64 @@ class UsbRule(unittest.TestCase):
         self.assertIn('node.name = "~alsa_(input|output)[.]usb-.*"', rs_settings.USB_RULE)
         self.assertIn("api.alsa.disable-tsched = false", rs_settings.USB_RULE)
         self.assertIn("api.alsa.disable-batch = true", rs_settings.USB_RULE)
+
+
+class TheOutputsList(unittest.TestCase):
+    """The ALSA output's list (rs_settings.alsa_outputs): every card's outputs as ALSA lists them, a monitor's with
+    its name, in the values the game takes (linux/src/audio_exclusive.c: output_named)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        with open(os.path.join(self.tmp.name, "cards"), "w") as f:
+            f.write(" 0 [Loopback       ]: Loopback - Loopback\n                      Loopback 1\n"
+                    " 1 [NVidia         ]: HDA-Intel - HDA NVidia\n                      HDA NVidia at 0xfc080000 irq 17\n"
+                    " 2 [Generic        ]: HDA-Intel - HD-Audio Generic\n                      HD-Audio Generic at 0xfc\n"
+                    " 3 [Blender        ]: USB-Audio - Blender\n                      TC-Helicon Blender at usb-1\n")
+        with open(os.path.join(self.tmp.name, "pcm"), "w") as f:
+            f.write("00-00: Loopback PCM : Loopback PCM : playback 8 : capture 8\n"
+                    "01-03: HDMI 0 : HDMI 0 : playback 1\n"
+                    "01-07: HDMI 1 : HDMI 1 : playback 1\n"
+                    "01-08: HDMI 2 : HDMI 2 : playback 1\n"
+                    "02-00: ALC1220 Analog : ALC1220 Analog : playback 1 : capture 1\n"
+                    "02-02: ALC1220 Alt Analog : ALC1220 Alt Analog : capture 1\n"
+                    "03-00: USB Audio : USB Audio : playback 1 : capture 1\n")
+        self.asked = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def display(self, card, device):
+        self.asked.append((card, device))
+        return {(1, 3): (False, ""), (1, 7): (True, "DELL U2720Q"), (1, 8): (None, "")}[(card, device)]
+
+    def test_every_output_with_the_monitor_connected_to_a_display_one(self):
+        self.assertEqual(rs_settings.alsa_outputs(self.tmp.name, self.display), [
+            ("HDA NVidia: HDMI 0, nothing connected", "NVidia,3"),
+            ("HDA NVidia: HDMI 1, DELL U2720Q", "NVidia,7"),
+            ("HDA NVidia: HDMI 2", "NVidia,8"),  # (one whose card can't say)
+            ("HD-Audio Generic: ALC1220 Analog", "Generic,0"),
+            ("Blender: USB Audio", "Blender,0")])
+        # only a display's outputs are asked about, and not the loopback card, which plays nowhere, nor a recording
+        self.assertEqual(self.asked, [(1, 3), (1, 7), (1, 8)])
+
+    def test_no_sound_cards_no_outputs(self):
+        self.assertEqual(rs_settings.alsa_outputs(os.path.join(self.tmp.name, "none"), self.display), [])
+
+    def test_the_page_offers_automatic_first_and_keeps_a_value_it_did_not_find(self):
+        o = rs_settings.OPTION["RS_AUDIO_EXCLUSIVE_OUTPUT"]
+        found = [("Blender: USB Audio", "Blender,0")]
+        with mock.patch.object(rs_settings, "alsa_outputs", lambda: list(found)):
+            self.assertEqual(rs_settings.choices(o, "Blender,0")[1:], found)
+            pairs = rs_settings.choices(o, "3")
+        self.assertEqual(pairs[0][1], "")
+        self.assertEqual(pairs[-1], ("3 (as set, not found now)", "3"))
+        v = rs_settings.valid
+        self.assertTrue(v(o, "NVidia,3") and v(o, "3") and v(o, "hw:1,3") and v(o, "Blender"))
+        self.assertFalse(v(o, "a\nb") or v(o, "A=B"))
+
+    def test_the_cards_own_words_where_alsa_lib_is(self):
+        # this machine's: a card it hasn't got, or alsa-lib missing (a Mac), is "can't tell", never an error
+        self.assertEqual(rs_settings.alsa_display(99, 3), (None, ""))
 
 
 if __name__ == "__main__":

@@ -52,8 +52,9 @@ MODS = (
 )
 
 
-# An option's kind: ("toggle", on by default), ("choice", ((title, value), ...)) with "" the default, or
-# ("text", check, hint) where check(value) says whether a value is one the game takes and empty is the default.
+# An option's kind: ("toggle", on by default), ("choice", ((title, value), ...)) with "" the default, ("outputs",)
+# for the sound cards' outputs this computer has (alsa_outputs), or ("text", check, hint) where check(value) says
+# whether a value is one the game takes and empty is the default.
 def toggle(default_on):
     return ("toggle", default_on)
 
@@ -64,6 +65,10 @@ def choice(*pairs):
 
 def text(check, hint):
     return ("text", check, hint)
+
+
+def outputs():
+    return ("outputs",)
 
 
 def int_range(lo, hi):
@@ -203,10 +208,11 @@ LINUX_ONLY = (
            "game's exclusive mode. This can lower the delay. Other programs have no sound on those cards while the "
            "game runs. Off: through the sound system.", toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "ALSA output",
-           "The sound card the game plays through when it uses ALSA (in exclusive mode, or with ALSA as the sound "
-           "system): its number or part of its name. Empty: the audio interface the guitar is plugged into, "
-           "otherwise the computer's own sound card.",
-           text(None, "card"), AUDIO, True, "yes"),
+           "The output the game plays through when it uses ALSA (in exclusive mode, or with ALSA as the sound "
+           "system), from the sound cards this computer has: a monitor's HDMI or DisplayPort output says which "
+           "monitor is connected to it. Automatic: the audio interface the guitar is plugged into, otherwise the "
+           "computer's own sound card. A sound card connected after the page opened is in the list the next time.",
+           outputs(), AUDIO, True, "yes"),
     Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
            "The game's sound engine makes each block of sound just as the sound system asks for it, with the newest "
            "guitar input, instead of one block ahead on a thread of its own: 2.7 ms less delay at 128 frames. Through "
@@ -290,8 +296,7 @@ BRIEF_MAX = 100
 LINUX_BRIEF = {
     "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
     "RS_AUDIO_EXCLUSIVE": "Less delay: the game takes its sound cards for itself, and other programs go quiet on them.",
-    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Only for exclusive mode or ALSA, if the game picks the wrong card. Empty: the "
-                                 "guitar's interface.",
+    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Only for exclusive mode or ALSA: where the game plays, a monitor's output too.",
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles. Empty: 128 or 256 frames.",
     "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
     "RS_AUDIO_INPUT_LEAN": "2.7 ms less delay from the guitar at 128 frames. Try it; switch it off if the guitar "
@@ -343,9 +348,126 @@ def title(option):
     return LINUX_TITLE.get(option.key, option.title)
 
 
-def choices(option):
-    """A choice option's (title, value) pairs on this page."""
+def choices(option, value=""):
+    """A choice option's (title, value) pairs on this page; for the outputs, those this computer has, and VALUE, the
+    one set, where it is none of them (a card that isn't connected now, or a value written by hand)."""
+    if option.kind[0] == "outputs":
+        pairs = [("Automatic: the guitar's audio interface, else the computer's own", "")] + alsa_outputs()
+        if value and value not in [v for _, v in pairs]:
+            pairs.append(("%s (as set, not found now)" % value, value))
+        return pairs
     return LINUX_CHOICES.get(option.key, option.kind[1])
+
+
+# --- the sound cards' outputs, for the ALSA output's list ---
+# What ALSA has, as the game's ALSA backend reads it (linux/src/audio_exclusive.c): /proc/asound/cards for the cards
+# ("1 [NVidia ]: HDA-Intel - HDA NVidia"), /proc/asound/pcm for their outputs ("01-03: HDMI 0 : HDMI 0 : playback 1"),
+# and for a monitor's output the card's controls, through alsa-lib: its jack ("HDMI/DP,pcm=3 Jack", whether a monitor
+# is connected) and its ELD (what the monitor says of itself, its name among it).
+_DISPLAY = re.compile(r"HDMI|DisplayPort|\bDP\b", re.I)
+_CARD_LINE = re.compile(r"^\s*(\d+)\s+\[([^\]\s]+)\s*\]:\s*\S+\s+-\s+(.*?)\s*$")
+
+
+def alsa_outputs(proc="/proc/asound", display=None):
+    """The outputs of the sound cards: [(title, value)] in ALSA's order, value as RS_AUDIO_EXCLUSIVE_OUTPUT takes it
+    (the card's id and the output's device: "NVidia,3"), the title the card's name and the output's, and for a
+    monitor's output the monitor's name, or that none is connected. DISPLAY(card, device) is (connected: True, False
+    or None where it can't be told, the monitor's name or ""); alsa_display by default. Not ALSA's loopback and dummy
+    cards, which play nowhere."""
+    display = display or alsa_display
+    cards = {}
+    for line in _lines(os.path.join(proc, "cards")):
+        m = _CARD_LINE.match(line)
+        if m:
+            cards[int(m.group(1))] = (m.group(2), m.group(3))
+    out = []
+    for line in _lines(os.path.join(proc, "pcm")):
+        m = re.match(r"^(\d+)-(\d+):\s*(.*)$", line)
+        if not m or int(m.group(1)) not in cards:
+            continue
+        fields = [f.strip() for f in m.group(3).split(" : ")]
+        if not any(f.startswith("playback") for f in fields[2:]) or fields[0] in ("Loopback PCM", "Dummy PCM"):
+            continue
+        card, device = int(m.group(1)), int(m.group(2))
+        card_id, card_name = cards[card]
+        title = "%s: %s" % (card_name, fields[1] if len(fields) > 1 and fields[1] else fields[0])
+        if _DISPLAY.search(m.group(3)):
+            connected, monitor = display(card, device)
+            if connected:
+                title += ", " + (monitor or "a monitor connected")
+            elif connected is False:
+                title += ", nothing connected"
+        out.append((title, "%s,%d" % (card_id, device)))
+    return out
+
+
+_asound = []  # alsa-lib, once loaded (or None where it isn't there)
+
+
+def _alsa():
+    if not _asound:
+        try:
+            import ctypes
+            lib = ctypes.CDLL("libasound.so.2")
+            p, c = ctypes.c_void_p, ctypes.c_char_p
+            for name, args, res in (("snd_ctl_open", [ctypes.POINTER(p), c, ctypes.c_int], ctypes.c_int),
+                                    ("snd_ctl_close", [p], ctypes.c_int),
+                                    ("snd_ctl_elem_id_malloc", [ctypes.POINTER(p)], ctypes.c_int),
+                                    ("snd_ctl_elem_id_free", [p], None),
+                                    ("snd_ctl_elem_value_malloc", [ctypes.POINTER(p)], ctypes.c_int),
+                                    ("snd_ctl_elem_value_free", [p], None),
+                                    ("snd_ctl_elem_id_set_interface", [p, ctypes.c_int], None),
+                                    ("snd_ctl_elem_id_set_name", [p, c], None),
+                                    ("snd_ctl_elem_id_set_device", [p, ctypes.c_uint], None),
+                                    ("snd_ctl_elem_value_set_id", [p, p], None),
+                                    ("snd_ctl_elem_read", [p, p], ctypes.c_int),
+                                    ("snd_ctl_elem_value_get_boolean", [p, ctypes.c_uint], ctypes.c_long),
+                                    ("snd_ctl_elem_value_get_bytes", [p], p)):
+                f = getattr(lib, name)
+                f.argtypes, f.restype = args, res
+            _asound.append((ctypes, lib))
+        except (OSError, AttributeError):
+            _asound.append(None)
+    return _asound[0]
+
+
+def alsa_display(card, device):
+    """(whether a monitor is connected to CARD's output DEVICE: True, False, or None where the card can't tell, the
+    monitor's name or ""), from the card's controls: its jack for that output, and its ELD, whose monitor name is
+    the bytes from the 20th on, as many as the low five bits of its 4th byte say (the HDMI audio ELD's baseline)."""
+    loaded = _alsa()
+    if not loaded:
+        return None, ""
+    ctypes, lib = loaded
+    ctl, elem, value = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    if lib.snd_ctl_open(ctypes.byref(ctl), b"hw:%d" % card, 0) < 0:
+        return None, ""
+    connected, monitor = None, ""
+    try:
+        if lib.snd_ctl_elem_id_malloc(ctypes.byref(elem)) < 0 or lib.snd_ctl_elem_value_malloc(ctypes.byref(value)) < 0:
+            return None, ""
+        lib.snd_ctl_elem_id_set_interface(elem, 0)  # SND_CTL_ELEM_IFACE_CARD
+        lib.snd_ctl_elem_id_set_name(elem, b"HDMI/DP,pcm=%d Jack" % device)
+        lib.snd_ctl_elem_value_set_id(value, elem)
+        if lib.snd_ctl_elem_read(ctl, value) >= 0:
+            connected = bool(lib.snd_ctl_elem_value_get_boolean(value, 0))
+        if connected:
+            lib.snd_ctl_elem_id_set_interface(elem, 3)  # SND_CTL_ELEM_IFACE_PCM
+            lib.snd_ctl_elem_id_set_name(elem, b"ELD")
+            lib.snd_ctl_elem_id_set_device(elem, device)
+            lib.snd_ctl_elem_value_set_id(value, elem)
+            if lib.snd_ctl_elem_read(ctl, value) >= 0:
+                at = lib.snd_ctl_elem_value_get_bytes(value)
+                eld = ctypes.string_at(at, 64) if at else b""
+                if len(eld) > 20:
+                    monitor = eld[20:20 + (eld[4] & 0x1f)].split(b"\0")[0].decode("latin-1").strip()
+    finally:
+        if value:
+            lib.snd_ctl_elem_value_free(value)
+        if elem:
+            lib.snd_ctl_elem_id_free(elem)
+        lib.snd_ctl_close(ctl)
+    return connected, monitor
 
 
 def detail(option):
@@ -385,6 +507,8 @@ def valid(option, value):
         return value in ("0", "1")
     if kind[0] == "choice":
         return value in [v for _, v in kind[1]]
+    if kind[0] == "outputs":  # (any card's name or number, and an output's; the game says when there is none)
+        return "\n" not in value and "=" not in value
     return kind[1] is None or bool(kind[1](value))
 
 

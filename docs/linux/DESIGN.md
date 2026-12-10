@@ -393,8 +393,11 @@ Mac's alone are compiled as they are:
   game buffers and a record stream per input.
 - **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in `Rocksmith.ini`; `linux/src/audio_exclusive.c`): the
   game's sound cards opened through ALSA for it alone, over whichever server answered, taken from the desktop by
-  D-Bus device reservation and given back when the game ends. The output card is `RS_AUDIO_EXCLUSIVE_OUTPUT`, else the
-  interface the game has as an input, else the first that isn't a display's.
+  D-Bus device reservation and given back when the game ends. The output card is `RS_AUDIO_EXCLUSIVE_OUTPUT` (a card,
+  and one of its outputs after a comma), else the interface the game has as an input, else the first that isn't a
+  display's. Its device is 0 unless named; a card without one (a graphics card's sound, an output per HDMI or
+  DisplayPort connector) plays on the one its jack control says a monitor is connected to (`HDMI/DP,pcm=N Jack`). The
+  installer lists the outputs from `/proc/asound`, with each monitor's name from its ELD (`rs_settings.alsa_outputs`).
 - **Real-time threads** (`linux/src/audio_common.c`, `audio_glue.c`). The Wwise engine's thread (`ak_lengine_thread`,
   as it starts; `RS_AUDIO_RT=0` leaves it ordinary), the ALSA backend's threads and PulseAudio's stream thread ask for
   round-robin scheduling: from the scheduler where the user may ask it, else from the desktop's portal, else from

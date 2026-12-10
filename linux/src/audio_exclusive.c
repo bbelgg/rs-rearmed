@@ -16,9 +16,12 @@
 // The output is a thread of real-time priority that asks the game for a period at a time and writes it, two
 // periods kept queued in the card's buffer: the game's frames (128, or RS_AUDIO_FRAMES's 64). Each has eight
 // periods' room, which costs no delay: an input's period is handed on as it comes, and the output's room is for the
-// input of an interface that ties the two together (open_card). Its card: RS_AUDIO_EXCLUSIVE_OUTPUT
-// (a card's number, or a part of its name), else an audio interface the game has as an input (a USB card that plays as
-// well as records), else the first card that plays and is not a display's (HDMI, DisplayPort). An input is read the
+// input of an interface that ties the two together (open_card). Its card: RS_AUDIO_EXCLUSIVE_OUTPUT (output_named:
+// a card's number or a part of its name, and one of its outputs after a comma, as the installer's list writes them),
+// else an audio interface the game has as an input (a USB card that plays as well as records), else the first card
+// that plays and is not a display's (HDMI, DisplayPort). Its output is device 0 where the card has one; a graphics
+// card's sound has none, and plays on the HDMI or DisplayPort output a monitor is connected to (output_device). An
+// input is read the
 // same way, from its card, by one thread for the card whatever the number of the game's entries of it (an
 // interface's channels are an entry each). In exclusive mode what cannot be had for itself goes through the server as
 // before, said in the log.
@@ -321,11 +324,15 @@ static int keep_queued(snd_pcm_t *pcm, unsigned periods) {
 }
 
 // --- a card opened through ALSA ---
-// The card's PCM for STREAM, float samples of CHANNELS at RATE, periods of FRAMES, two of them: NULL when it cannot
-// be had (still held by another program a second after it was asked for)
-static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels, unsigned rate, snd_pcm_uframes_t frames) {
-  char dev[32];
-  snprintf(dev, sizeof dev, "plughw:%d,0", card);
+// The card's PCM DEVICE for STREAM, float samples of CHANNELS at RATE, periods of FRAMES, two of them: NULL when it
+// cannot be had (still held by another program a second after it was asked for)
+static snd_pcm_t *open_card(int card, int device, snd_pcm_stream_t stream, unsigned channels, unsigned rate,
+                            snd_pcm_uframes_t frames) {
+  char dev[32], name[32];
+  snprintf(dev, sizeof dev, "plughw:%d,%d", card, device);
+  // the log's name of it: "card 1", or "card 1 device 3" where it is not the card's first
+  if (device) snprintf(name, sizeof name, "card %d device %d", card, device);
+  else snprintf(name, sizeof name, "card %d", card);
   snd_pcm_t *pcm = NULL;
   int err = -EBUSY;
   for (int tries = 0; tries < 20 && err == -EBUSY; tries++) {  // (the server closes it as it lets it go)
@@ -336,7 +343,7 @@ static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels
     }
   }
   if (err < 0) {
-    fprintf(stderr, "[audio] %s: card %d's %s could not be opened: %s\n", g_what, card,
+    fprintf(stderr, "[audio] %s: %s's %s could not be opened: %s\n", g_what, name,
             stream == SND_PCM_STREAM_PLAYBACK ? "output" : "input", snd_strerror(err));
     return NULL;
   }
@@ -356,7 +363,7 @@ static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels
       (err = snd_pcm_hw_params_set_rate_near(pcm, hw, &r, &dir)) < 0 ||
       (err = snd_pcm_hw_params_set_period_size_near(pcm, hw, &period, &dir)) < 0 ||
       (err = snd_pcm_hw_params_set_buffer_size_near(pcm, hw, &buffer)) < 0 || (err = snd_pcm_hw_params(pcm, hw)) < 0) {
-    fprintf(stderr, "[audio] %s: card %d takes no %u channels at %u Hz: %s\n", g_what, card, channels, rate,
+    fprintf(stderr, "[audio] %s: %s takes no %u channels at %u Hz: %s\n", g_what, name, channels, rate,
             snd_strerror(err));
     snd_pcm_close(pcm);
     return NULL;
@@ -370,8 +377,8 @@ static snd_pcm_t *open_card(int card, snd_pcm_stream_t stream, unsigned channels
   snd_pcm_sw_params_set_start_threshold(pcm, sw, playback ? queued : 1);
   snd_pcm_sw_params_set_avail_min(pcm, sw, playback ? buffer - queued + period : period);
   snd_pcm_sw_params(pcm, sw);
-  fprintf(stderr, "[audio] %s: card %d's %s opened, %u channels at %u Hz, periods of %lu frames (%.1f ms), "
-          "a buffer of %lu%s\n", g_what, card, playback ? "output" : "input", channels, r,
+  fprintf(stderr, "[audio] %s: %s's %s opened, %u channels at %u Hz, periods of %lu frames (%.1f ms), "
+          "a buffer of %lu%s\n", g_what, name, playback ? "output" : "input", channels, r,
           (unsigned long)period, 1000.0 * period / r, (unsigned long)buffer, playback ? ", two periods queued" : "");
   return pcm;
 }
@@ -467,7 +474,7 @@ static void test_record(const float *buf, uint32_t frames, int channels) {
 // --- the output ---
 static struct {
   snd_pcm_t *pcm;
-  int card;
+  int card, device;
   pthread_t thread;
   atomic_int run;
   atomic_ulong xruns;
@@ -525,20 +532,103 @@ static void *play(void *arg) {
   return NULL;
 }
 
-// A card's number from RS_AUDIO_EXCLUSIVE_OUTPUT (its number, or a part of its name in /proc/asound/cards), or -1
+// A card's number from its number, or its id (the word in brackets in /proc/asound/cards: "NVidia", "Blender"), or
+// else a part of its line there (its name), or -1
 static int card_named(const char *want) {
   char *end;
   long n = strtol(want, &end, 10);
-  if (!*end && n >= 0) return (int)n;
+  if (end != want && !*end && n >= 0) return (int)n;
   FILE *f = fopen("/proc/asound/cards", "r");
-  char line[256];
-  int found = -1;
-  while (f && found < 0 && fgets(line, sizeof line, f)) {
+  char line[256], id[64];
+  int by_id = -1, by_name = -1;
+  while (f && by_id < 0 && fgets(line, sizeof line, f)) {
     int number;
-    if (sscanf(line, " %d [", &number) == 1 && strcasestr(line, want)) found = number;
+    if (sscanf(line, " %d [%63[^] ]", &number, id) != 2) continue;
+    if (!strcasecmp(id, want)) by_id = number;
+    else if (by_name < 0 && strcasestr(line, want)) by_name = number;
   }
   if (f) fclose(f);
-  return found;
+  return by_id >= 0 ? by_id : by_name;
+}
+
+// RS_AUDIO_EXCLUSIVE_OUTPUT: CARD, or CARD,DEVICE (the installer's list writes "NVidia,3"; ALSA's own "hw:1,3" is
+// taken too), CARD as card_named takes it and DEVICE the number of one of its outputs (/proc/asound/pcm). The card,
+// or -1 when no card has the name, and *DEVICE, or -1 where none is given.
+static int output_named(const char *want, int *device) {
+  char card[128];
+  if (!strncasecmp(want, "plughw:", 7)) want += 7;
+  else if (!strncasecmp(want, "hw:", 3)) want += 3;
+  snprintf(card, sizeof card, "%s", want);
+  *device = -1;
+  char *comma = strrchr(card, ',');
+  if (comma) {
+    char *end;
+    long d = strtol(comma + 1, &end, 10);
+    if (end != comma + 1 && !*end && d >= 0) *device = (int)d, *comma = 0;
+  }
+  return card_named(card);
+}
+
+// The outputs of CARD from /proc/asound/pcm ("01-03: HDMI 0 : HDMI 0 : playback 1"): their devices, and NAMES (64
+// bytes each) when not NULL; how many, at most MAX
+static int card_outputs(int card, int *devices, char (*names)[64], int max) {
+  FILE *f = fopen("/proc/asound/pcm", "r");
+  char line[256];
+  int n = 0;
+  while (f && n < max && fgets(line, sizeof line, f)) {
+    int c, d, at = 0;
+    if (sscanf(line, "%d-%d: %n", &c, &d, &at) != 2 || c != card || !strstr(line, "playback")) continue;
+    devices[n] = d;
+    if (names) {
+      const char *colon = strstr(line + at, " : ");
+      int len = colon ? (int)(colon - (line + at)) : 0;
+      snprintf(names[n], 64, "%.*s", len < 63 ? len : 63, line + at);
+    }
+    n++;
+  }
+  if (f) fclose(f);
+  return n;
+}
+
+// Whether a monitor is connected to CARD's output DEVICE, from the card's jack control for it ("HDMI/DP,pcm=3 Jack",
+// which a graphics card's sound has for each of its HDMI and DisplayPort outputs): 1, 0, or -1 where it has none
+static int monitor_connected(int card, int device) {
+  char name[48];
+  snd_ctl_t *ctl;
+  snprintf(name, sizeof name, "hw:%d", card);
+  if (snd_ctl_open(&ctl, name, 0) < 0) return -1;
+  snd_ctl_elem_id_t *id;
+  snd_ctl_elem_value_t *value;
+  snd_ctl_elem_id_alloca(&id);
+  snd_ctl_elem_value_alloca(&value);
+  snd_ctl_elem_id_set_interface(id, SND_CTL_ELEM_IFACE_CARD);
+  snprintf(name, sizeof name, "HDMI/DP,pcm=%d Jack", device);
+  snd_ctl_elem_id_set_name(id, name);
+  snd_ctl_elem_value_set_id(value, id);
+  int on = snd_ctl_elem_read(ctl, value) < 0 ? -1 : snd_ctl_elem_value_get_boolean(value, 0) != 0;
+  snd_ctl_close(ctl);
+  return on;
+}
+
+// CARD's output where none was named: its device 0, as for every card that has one (a computer's own, an
+// interface); a card without one, a graphics card's sound (devices 3, 7, 8 and on, one for each HDMI or DisplayPort
+// output), plays on the one a monitor is connected to, else on its first, and says which
+static int output_device(int card) {
+  int devices[32];
+  char names[32][64];
+  int n = card_outputs(card, devices, names, 32), pick = -1;
+  for (int i = 0; i < n; i++)
+    if (devices[i] == 0) return 0;
+  if (!n) return 0;  // (none in the list: device 0 as ever, whose open says what is wrong)
+  for (int i = 0; i < n && pick < 0; i++)
+    if (monitor_connected(card, devices[i]) == 1) pick = i;
+  if (pick >= 0)
+    fprintf(stderr, "[audio] %s: card %d plays on its device %d, %s, which a monitor is connected to\n", g_what, card,
+            devices[pick], names[pick]);
+  else
+    fprintf(stderr, "[audio] %s: card %d has no device 0, and none of its outputs says a monitor is connected: it "
+            "plays on its device %d, %s\n", g_what, card, devices[0], names[0]);
+  return devices[pick >= 0 ? pick : 0];
 }
 
 // The first card that plays and is not a display's, from /proc/asound/pcm ("01-00: ALC897 Analog : ... : playback 1"),
@@ -559,10 +649,12 @@ static int first_playing_card(void) {
   return found;
 }
 
-static int output_card(void) {
+// The output's card, and *DEVICE when RS_AUDIO_EXCLUSIVE_OUTPUT names one (else -1: output_device's)
+static int output_card(int *device) {
   const char *want = getenv("RS_AUDIO_EXCLUSIVE_OUTPUT");
+  *device = -1;
   if (want && *want) {
-    int c = card_named(want);
+    int c = output_named(want, device);
     if (c < 0) fprintf(stderr, "[audio] %s: no card \"%s\" (RS_AUDIO_EXCLUSIVE_OUTPUT)\n", g_what, want);
     return c;
   }
@@ -580,9 +672,10 @@ static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx
   g_out.render = render, g_out.ctx = ctx, g_out.frames = frames, g_out.on_pw = 0, g_out.more = 0;
   clock_gettime(CLOCK_MONOTONIC, &g_began);
   if (!g_test.file) test_init((unsigned)rate);
-  g_out.card = output_card();
+  g_out.card = output_card(&g_out.device);
+  if (g_out.card >= 0 && g_out.device < 0) g_out.device = output_device(g_out.card);
   if (g_out.card >= 0 && reserve(g_out.card)) {
-    g_out.pcm = open_card(g_out.card, SND_PCM_STREAM_PLAYBACK, 2, (unsigned)rate, frames);
+    g_out.pcm = open_card(g_out.card, g_out.device, SND_PCM_STREAM_PLAYBACK, 2, (unsigned)rate, frames);
     if (g_out.pcm) {
       atomic_store(&g_out.run, 1);
       if (!pthread_create(&g_out.thread, NULL, play, NULL)) return 0;
@@ -688,7 +781,8 @@ static void *capture_open(const dw_audio_input *input, double rate, uint32_t fra
     for (int i = 0; i < 16 && !r; i++)
       if (g_readers[i] && g_readers[i]->card == input->card) r = g_readers[i];
     if (!r && reserve(input->card)) {
-      snd_pcm_t *pcm = open_card(input->card, SND_PCM_STREAM_CAPTURE, (unsigned)input->channels, (unsigned)rate, frames);
+      snd_pcm_t *pcm =
+          open_card(input->card, 0, SND_PCM_STREAM_CAPTURE, (unsigned)input->channels, (unsigned)rate, frames);
       int slot = -1;
       for (int i = 0; i < 16 && slot < 0; i++)
         if (!g_readers[i]) slot = i;

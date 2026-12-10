@@ -436,8 +436,10 @@ How they were measured: [PERFORMANCE.md](PERFORMANCE.md).
 `[Audio]` section of the copy's `Rocksmith.ini`, the Windows game's own line) opens the game's cards through ALSA on
 any sound system, taken from the sound server for as long as the game runs (PipeWire, PulseAudio and JACK all let
 them go). It plays on the audio interface the guitar is on (a USB card that records and plays), else on the
-computer's own card; `RS_AUDIO_EXCLUSIVE_OUTPUT` (the installer's ALSA output) names another, by its number or a part
-of its name. At 128 frames it keeps two periods in the card where PipeWire keeps about one; at 64
+computer's own card; the installer's **ALSA output** (`RS_AUDIO_EXCLUSIVE_OUTPUT`) chooses another from the outputs
+this computer has, a monitor's HDMI or DisplayPort output with the monitor's name. A graphics card's sound has an
+output for each of its HDMI and DisplayPort connectors and no device 0; given such a card alone, the game plays on
+the output a monitor is connected to, and the log says which. At 128 frames it keeps two periods in the card where PipeWire keeps about one; at 64
 (`RS_AUDIO_FRAMES=64`) it comes out as PipeWire on Pro Audio. It is a way to a low delay where the sound system
 offers no Pro Audio profile for the interface. After a dropout past its first seconds, exclusive mode keeps one
 more period queued for the rest of the run; the log says when.
@@ -608,7 +610,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_GL_MTENGINE=1` | off | Mesa's multithreaded OpenGL: the game's drawing calls carried out on a thread of the driver's |
 | `RS_AUDIO_BACKEND=NAME` | the first that is running | the sound system: `pipewire`, `jack`, `pulse` or `alsa` ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_EXCLUSIVE=1` | off, or `ExclusiveMode` in `Rocksmith.ini` | exclusive mode: the game takes its sound cards through ALSA ([Audio latency](#audio-latency)) |
-| `RS_AUDIO_EXCLUSIVE_OUTPUT=CARD` | the interface the guitar is on, else the computer's own card | the card the game plays through with ALSA: its number, or a part of its name |
+| `RS_AUDIO_EXCLUSIVE_OUTPUT=CARD[,DEVICE]` | the interface the guitar is on, else the computer's own card | where the game plays with ALSA: a card by its number, its id (the word in brackets in `/proc/asound/cards`) or a part of its name, and one of its outputs (`/proc/asound/pcm`); without one, device 0, or on a graphics card the HDMI or DisplayPort output a monitor is connected to. The installer's list writes `ID,DEVICE` (`NVidia,3`); `hw:1,3` is taken too |
 | `RS_AUDIO_FRAMES=N` | 256; 128 at `LatencyBuffer=1` | the buffer asked of the sound system, in frames (32-4096); 0: the game's own ([Audio latency](#audio-latency)) |
 | `RS_LATENCY_BUFFER=N` | the game's setting | the game's `LatencyBuffer`, 1-16, which each start then writes ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the game's audio thread is not a real-time thread |
@@ -732,6 +734,7 @@ audio setup do.
 | `the performance overlay: MANGOHUD_CONFIG is set, so MangoHud reads the GPU as it says` | With NVIDIA's driver, if the picture hitches once a second, add `gpu_stats=0` to your `MANGOHUD_CONFIG`, or turn the overlay off. |
 | `[rs-rearmed] the game called …, which has no answer yet` | The game reached something the Linux build doesn't answer yet. Open an issue with `last-run.log`. |
 | Other programs have no sound while the game runs | Exclusive mode, or ALSA as the sound system, has their cards: turn it off, or choose PipeWire. |
+| No sound from a monitor's speakers in exclusive mode | Choose the monitor's output under **ALSA output**: the list names the monitor connected to each HDMI and DisplayPort output. A card's number alone has the game look for the output with a monitor; one without a monitor plays nowhere. |
 | No guitar sound | Check the INPUT setting in the game (Real Tone cable, microphone, DIRECT CONNECT), and that the input is in its list; with `RS_AUDIO_LOG=1` the log has the inputs and each level set. |
 | The game crashes | Open an issue with `last-run.log` and `previous-run.log`. |
 

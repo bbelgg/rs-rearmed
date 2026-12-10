@@ -1549,3 +1549,16 @@ To decide:
   written before, the song played, no fault. `make -C linux check` and `test_loader.py` (the test mod reads the
   protections and writes a constant of `__const`) passed. The Mac and Learn & Play translate the code: their image is
   data, and stays writable.
+- **2026-12-10, the ALSA output chosen from a list, a monitor's too** (not released). On the Arch desktop, exclusive
+  mode to the monitor's speakers had no sound whatever the ALSA output said: the game opened a card's device 0 alone
+  (`plughw:N,0`), and a graphics card's sound has none, its outputs being devices 3, 7, 8 and on, one for each HDMI or
+  DisplayPort connector. `RS_AUDIO_EXCLUSIVE_OUTPUT` now takes an output after the card (`NVidia,3`, or ALSA's
+  `hw:1,3`), a card by its id first (`Generic` is card 0, not card 1's `Generic_1`), and a card with no device 0 named
+  alone plays on the output whose jack control says a monitor is connected (`HDMI/DP,pcm=N Jack`), else its first,
+  with a line in the log either way. The installer's ALSA output is a list of the outputs this computer has, from
+  `/proc/asound` (not the loopback and dummy cards), each of a monitor's with the monitor's name from its ELD, or
+  "nothing connected"; a value it doesn't find stays in the list as set. On the Bazzite PC (an HDMI card with nothing
+  connected, devices 3, 7 and 8, and an analog card): `Generic` played on device 3 with the log's line, `Generic,7`,
+  `hw:0,8` and `Generic_1` opened what they name, `NVidia` went through PipeWire with "no card"; the page listed the
+  four outputs. A monitor's name and the connected output's choice need a monitor with speakers: the Arch desktop's
+  (not yet). The Mac and Learn & Play have no ALSA: their output is the system's.

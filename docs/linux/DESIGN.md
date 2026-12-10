@@ -193,7 +193,10 @@ tables of the program from them and the Mac tables (`gen_mids.py`, `gen_edits.py
 - **Runtime files compiled as they are**: `rc_hook.c` and `rc_mid.c` (at `-O0`: gcc reads a weak constant default
   where it is used, and the tables would be empty), `rc_mods.c`, `rc_file.c` and the target's `rc_target.c`.
 - **Faults and switches.** A fault in the game's code is reported with its address; one outside it with its library
-  and function (exit status 4). `--count` puts a counter in front of every called import and lists the calls;
+  and function (exit status 4). Either way the report goes on with the thread's name, the registers, the return
+  address a call to where no code is left behind (a function pointer gone bad: the fault's address is then in no
+  library), and the return addresses up the chain of frame pointers, which the game's code keeps in every function.
+  `--count` puts a counter in front of every called import and lists the calls;
   `--survey` (with `--boot`) notes a function with no answer, returns 0 and goes on, to list what a stage asks for;
   `--no-overrides` leaves every game function as it is. Only an image of the game's size is patched, so the tests'
   made-up images run plain. The switches and exit statuses are listed at the top of `linux/src/main.c`.

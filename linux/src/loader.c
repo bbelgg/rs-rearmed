@@ -8,7 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/uio.h>
 #include <ucontext.h>
 #include <unistd.h>
 
@@ -262,6 +264,59 @@ int rsl_initializers_with_unwind(void) {
 // (imports.c), so a call or a read of it lands here and is named.
 void rsl_survey(int on) { g_survey = on; }
 
+// Eight bytes of the process's memory, or 0 where they can't be read: a read through the kernel, which a bad
+// address fails instead of faulting again in the handler.
+static int peek(uint64_t at, uint64_t *v) {
+  struct iovec mine = {v, 8}, theirs = {(void *)(uintptr_t)at, 8};
+  return process_vm_readv(getpid(), &mine, 1, &theirs, 1, 0) == 8;
+}
+
+// Where an address is: the game's code, its Bink library, a library of the process (and the nearest name it
+// exports), or none.
+static void say_where(const char *what, uint64_t a) {
+  Dl_info w;
+  if (a >= g_info.lo && a < g_info.hi)
+    dprintf(2, "[rs-rearmed]   %s 0x%llx (the game's code)\n", what, (unsigned long long)a);
+  else if (a >= g_info.bink_lo && a < g_info.bink_hi)
+    dprintf(2, "[rs-rearmed]   %s 0x%llx (libBink2Macx64.dylib at +0x%llx)\n", what, (unsigned long long)a,
+            (unsigned long long)(a - g_info.bink_lo));
+  else if (dladdr((void *)(uintptr_t)a, &w) && w.dli_fname) {
+    const char *base = strrchr(w.dli_fname, '/');
+    dprintf(2, "[rs-rearmed]   %s 0x%llx (%s at +0x%llx", what, (unsigned long long)a, base ? base + 1 : w.dli_fname,
+            (unsigned long long)(a - (uint64_t)(uintptr_t)w.dli_fbase));
+    if (w.dli_sname) dprintf(2, ", %s + 0x%llx", w.dli_sname, (unsigned long long)(a - (uint64_t)(uintptr_t)w.dli_saddr));
+    dprintf(2, ")\n");
+  } else
+    dprintf(2, "[rs-rearmed]   %s 0x%llx (in no library)\n", what, (unsigned long long)a);
+}
+
+// Who was running and who called: the thread's name, the registers, the return address a call to a bad address
+// leaves on the stack (a jump there leaves none: then it is the caller's caller's), and the return addresses up the
+// chain of frame pointers. The game's code keeps one in every function, as Apple's compiler does; a library built
+// without them is passed over where it leaves rbp alone, and ends the chain where it uses rbp for something else.
+static void say_who(const ucontext_t *uc, uint64_t pc, uint64_t addr) {
+  const greg_t *r = uc->uc_mcontext.gregs;
+  char name[17] = "";
+  prctl(PR_GET_NAME, name);
+  dprintf(2, "[rs-rearmed]   on the thread \"%s\"\n", name);
+  dprintf(2, "[rs-rearmed]   rax %llx rbx %llx rcx %llx rdx %llx rsi %llx rdi %llx rbp %llx rsp %llx\n",
+          (unsigned long long)r[REG_RAX], (unsigned long long)r[REG_RBX], (unsigned long long)r[REG_RCX],
+          (unsigned long long)r[REG_RDX], (unsigned long long)r[REG_RSI], (unsigned long long)r[REG_RDI],
+          (unsigned long long)r[REG_RBP], (unsigned long long)r[REG_RSP]);
+  dprintf(2, "[rs-rearmed]   r8 %llx r9 %llx r10 %llx r11 %llx r12 %llx r13 %llx r14 %llx r15 %llx\n",
+          (unsigned long long)r[REG_R8], (unsigned long long)r[REG_R9], (unsigned long long)r[REG_R10],
+          (unsigned long long)r[REG_R11], (unsigned long long)r[REG_R12], (unsigned long long)r[REG_R13],
+          (unsigned long long)r[REG_R14], (unsigned long long)r[REG_R15]);
+  uint64_t sp = (uint64_t)r[REG_RSP], fp = (uint64_t)r[REG_RBP], ret, next;
+  if (pc == addr && peek(sp, &ret)) say_where("called from", ret);
+  for (int n = 0; n < 16; n++) {
+    if (fp & 7 || fp < sp || fp - sp > (64u << 20) || !peek(fp, &next) || !peek(fp + 8, &ret) || !ret) break;
+    say_where(n ? "then from" : "frames: from", ret);
+    if (next <= fp) break;
+    fp = next;
+  }
+}
+
 static void on_fault(int sig, siginfo_t *si, void *ctx) {
   ucontext_t *uc = ctx;
   uint64_t pc = (uint64_t)uc->uc_mcontext.gregs[REG_RIP], sp = (uint64_t)uc->uc_mcontext.gregs[REG_RSP];
@@ -306,6 +361,7 @@ static void on_fault(int sig, siginfo_t *si, void *ctx) {
     if (where.dli_sname) dprintf(2, " (%s + 0x%llx)", where.dli_sname, (unsigned long long)(pc - (uint64_t)(uintptr_t)where.dli_saddr));
     dprintf(2, "\n");
   }
+  say_who(uc, pc, addr);
   _exit(4);
 }
 

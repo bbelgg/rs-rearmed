@@ -283,6 +283,18 @@ class Loader(unittest.TestCase):
         self.assertIn("(the game's Bink library)", err)
         self.assertIn("in libBink2Macx64.dylib at +0xf00", err)
 
+    def test_a_call_to_where_no_code_is_names_who_called(self):
+        """A function pointer gone bad: the run stops at an address in no library, and the return address the call
+        left names the caller; the frame pointers, the callers before it."""
+        # push rbp; mov rbp, rsp; mov rax, 0x10; call rax; pop rbp; ret
+        code, out, err = self.bink_run(b"\x55\x48\x89\xe5\x48\xb8" + struct.pack("<Q", 0x10) + b"\xff\xd0\x5d\xc3")
+        self.assertEqual(code, 4, out + err)
+        self.assertIn("address 0x10, at 0x10 (not the game's code)", err)
+        self.assertRegex(err, r'on the thread "[^"]+"')
+        self.assertRegex(err, r"\brax 10 rbx ")
+        self.assertRegex(err, r"called from 0x[0-9a-f]+ \(libBink2Macx64\.dylib at \+0xf10\)")
+        self.assertIn("frames: from 0x%x (the game's code)" % (made_up.TEXT + made_up.CODE + 10), err)
+
     def test_bind_only_runs_nothing(self):
         code, out, err = self.run_made_up(made_up.image(2, "_NSApplicationMain"), "--bind-only")
         self.assertEqual(code, 0, out + err)

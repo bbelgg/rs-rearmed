@@ -403,7 +403,7 @@ def alsa_outputs(proc="/proc/asound", display=None):
             continue
         connected, monitor = display(card, device)
         if connected is False:
-            idle.append(("%s (not connected)" % name, value))
+            idle.append(("%s (disconnected)" % name, value))
         else:
             playing.append(("%s (%s)" % (monitor, name) if monitor else name, value))
     return playing + idle

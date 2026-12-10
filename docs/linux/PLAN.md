@@ -1554,12 +1554,12 @@ To decide:
   (`plughw:N,0`), and a graphics card's sound has none, its outputs being devices 3, 7, 8 and on, one for each HDMI or
   DisplayPort connector. `RS_AUDIO_EXCLUSIVE_OUTPUT` now takes an output after the card (`NVidia,3`, or ALSA's
   `hw:1,3`), a card by its id first (`Generic` is card 0, not card 1's `Generic_1`), and a card with no device 0 named
-  alone plays on the output whose jack control says a monitor is connected (`HDMI/DP,pcm=N Jack`), else its first,
-  with a line in the log either way. The installer's ALSA output is a list of the outputs this computer has, from
+  alone plays on the output whose jack control says a monitor is connected (`HDMI/DP,pcm=N Jack`), else its first, with
+  a line in the log either way. The installer's ALSA output is a list of the outputs this computer has, from
   `/proc/asound` (not the loopback and dummy cards) by short names: a monitor's with the monitor's name from its ELD
-  ("DELL U2720Q (HDMI 1)"), a USB device's by its name, one with nothing connected marked so and last; a value it
-  doesn't find stays in the list. On the Bazzite PC (an HDMI card with nothing
-  connected, devices 3, 7 and 8, and an analog card): `Generic` played on device 3 with the log's line, `Generic,7`,
-  `hw:0,8` and `Generic_1` opened what they name, `NVidia` went through PipeWire with "no card"; the page listed the
-  four outputs. A monitor's name and the connected output's choice need a monitor with speakers: the Arch desktop's
-  (not yet). The Mac and Learn & Play have no ALSA: their output is the system's.
+  ("DELL U2720Q (HDMI 1)"), a USB device's by its name, one with nothing connected marked "(disconnected)" and last; a
+  value it doesn't find stays in the list. On the Bazzite PC (an HDMI card with nothing connected, devices 3, 7 and 8,
+  and an analog card): `Generic` played on device 3 with the log's line, `Generic,7`, `hw:0,8` and `Generic_1` opened
+  what they name, `NVidia` went through PipeWire with "no card"; the page listed the four outputs. On the Arch desktop,
+  whose monitor has speakers on the graphics card's HDMI, the list showed its outputs and exclusive mode played through
+  the monitor. The Mac and Learn & Play have no ALSA: their output is the system's.

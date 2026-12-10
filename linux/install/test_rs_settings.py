@@ -314,13 +314,13 @@ class TheOutputsList(unittest.TestCase):
         self.asked.append((card, device))
         return {(1, 3): (False, ""), (1, 7): (True, "DELL U2720Q"), (1, 8): (None, "")}[(card, device)]
 
-    def test_every_output_by_a_short_name_the_unconnected_last(self):
+    def test_every_output_by_a_short_name_the_disconnected_last(self):
         self.assertEqual(rs_settings.alsa_outputs(self.tmp.name, self.display), [
             ("DELL U2720Q (HDMI 1)", "NVidia,7"),
             ("HDMI 2", "NVidia,8"),  # (one whose card can't say)
             ("ALC1220 Analog", "Generic,0"),
             ("Blender", "Blender,0"),  # (a USB device's one output: its name)
-            ("HDMI 0 (not connected)", "NVidia,3")])
+            ("HDMI 0 (disconnected)", "NVidia,3")])
         # only a display's outputs are asked about, and not the loopback card, which plays nowhere, nor a recording
         self.assertEqual(self.asked, [(1, 3), (1, 7), (1, 8)])
 
@@ -330,8 +330,8 @@ class TheOutputsList(unittest.TestCase):
         with open(os.path.join(self.tmp.name, "pcm"), "a") as f:
             f.write("04-03: HDMI 0 : HDMI 0 : playback 1\n")
         titles = [t for t, _ in rs_settings.alsa_outputs(self.tmp.name, lambda card, device: (False, ""))]
-        self.assertIn("HDA NVidia HDMI 0 (not connected)", titles)
-        self.assertIn("HD-Audio Generic HDMI 0 (not connected)", titles)
+        self.assertIn("HDA NVidia HDMI 0 (disconnected)", titles)
+        self.assertIn("HD-Audio Generic HDMI 0 (disconnected)", titles)
 
     def test_no_sound_cards_no_outputs(self):
         self.assertEqual(rs_settings.alsa_outputs(os.path.join(self.tmp.name, "none"), self.display), [])

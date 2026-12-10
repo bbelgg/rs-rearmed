@@ -122,10 +122,16 @@ To do before a release, and after it, with no promise of when:
 - **The release's Linux job on GitHub** (not released): `tools/release/linux.sh` and the Release workflow's Linux job
   build the AppImage for the release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks this plan's entries as released too. `linux.sh` has run on the Bazzite PC
   with podman; the job, with Docker on GitHub's runner, has not run.
-- **Linux in what a release says**: Linux's entries in `docs/release` (`install.md`, `next.md`) and in the issue
-  template (`.github/ISSUE_TEMPLATE/bug_report.md`, which asks for the macOS version and the Mac model). The
-  repository's README.md and AGENTS.md name Linux as the third edition, not released yet ([the Log](#log),
-  2026-12-10); the release's notes and its Install section don't yet.
+- **Linux in what a release says** (not released): done are the notes' entries (`docs/release/next.md`: the edition
+  for players, and what a mod finds on Linux for mods' authors), their Install section (`install.md`: the AppImage's
+  steps and its update beside the installer's), the issue template's Linux fields and logs, and the Known issues of
+  README.md and INSTALL.md (no PC archives, no ToneHost) ([the Log](#log), 2026-12-10). Left for the release itself,
+  once the edition is on `main`: the words that it is not released or has no AppImage to download (README.md's
+  opening, Install, comparison and Known issues; AGENTS.md's table; `docs/release/README.md`; this edition's
+  README.md, INSTALL.md, TESTING.md's Release checks and [Status](#status), whose Released line `bump.py` would turn
+  into "an entry here says (new in …) until a release has it"); the branch `port/linux-x86_64`, which
+  `build-from-git.sh` and INSTALL.md's clone take and the Mac and Windows plans name; and "in a fork" for
+  rearmed-mods' Linux build, where rearmed-mods releases it itself.
 - **`loop_test.py`'s choice of channels**: a loop channel whose loudest sample is under 400 is not read (the
   Bazzite PC's cable came in at about 240), and a channel with the guitar on it by another way, an effects unit's
   output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to
@@ -1576,3 +1582,18 @@ To decide:
   why, and `dw_audio.c`'s header says the backends play the sound. Output device buffer says at least 32 frames, as
   every edition takes, and the settings' Linux descriptions are shorter and plainer. On the Bazzite PC: `make check` and
   the container's build passed; a home under a missing folder was made, one that can't be was said.
+- **2026-12-10, Linux in what a release says** (not released). The release's texts named the Mac and Learn & Play
+  alone: the notes' What's new had no entry for the edition, their Install section said the release held only the
+  installer, and the issue template asked a Linux player for the macOS version and the Mac model. Now `next.md` has
+  the edition's entry for players (the Mac game on x86-64 Linux, an AppImage for glibc 2.35 and up set up from the
+  player's Steam, with the Mac edition's fixes, switches and folders; Mac song archives alone; no Learn & Play and
+  nothing of Metal's; mods as Linux builds released on their own) and one for mods' authors (what a mod finds
+  different), and the shared entries name the editions they reach. `install.md` has the AppImage's steps
+  (`RS_Re-ARMed-{version}-x86_64.AppImage`, the name `linux.sh` gives it, made executable and opened) and its update
+  beside the installer's. The template asks for the edition, and on Linux for the distribution, the desktop and
+  Wayland or X11, the graphics card and driver, the sound system and Exclusive mode, and how the game was started,
+  with the logs in `~/.local/share/rs-rearmed/logs/`. README.md's and INSTALL.md's Known issues say that the PC
+  archives (`*_p.psarc`) are not read, and README.md's that ToneHost has no Linux helper. The `/release` skill no
+  longer lists FFmpeg's source among the Linux files. `bump.py --notes` gave the notes as a player reads them (the
+  AppImage's name and the Linux guide's link at the version's tag), `bump.py --dry-run` found the template's example
+  version, and the release tools' tests passed. What the release itself still changes is in [Next work](#next-work).

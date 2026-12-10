@@ -35,6 +35,9 @@ import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The libraries the AppImage carries beside the program (linux/Makefile: this file in usr/share/rs-rearmed/linux, they
+# in usr/lib/rs-rearmed), which the program finds by its own rpath; nowhere, run from a clone
+CARRIED = os.path.normpath(os.path.join(HERE, "..", "..", "..", "lib", "rs-rearmed"))
 sys.path.insert(0, HERE)
 import import_census as census  # noqa: E402
 
@@ -753,7 +756,8 @@ def machine(out=None):
             ctypes.CDLL(lib)
             say("  %s: here" % lib)
         except OSError:
-            say("  %s: not here" % lib)
+            carried = os.path.isfile(os.path.join(CARRIED, lib))
+            say("  %s: %s" % (lib, "not on the system; the AppImage carries its own" if carried else "not here"))
     cards = tool("arecord", "-l", lines=30)
     if cards:
         for line in cards.split("\n"):

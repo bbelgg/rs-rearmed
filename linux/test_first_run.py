@@ -114,6 +114,18 @@ class Tables(unittest.TestCase):
         self.assertEqual(first_run.machine(out), 0)
         self.assertIn("System:", out.getvalue())
 
+    def test_the_machine_report_knows_the_appimage_carries_sdl(self):
+        import io
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            open(os.path.join(tmp, "libSDL3.so.0"), "w").close()
+            out = io.StringIO()
+            with mock.patch.object(first_run, "CARRIED", tmp), \
+                    mock.patch.object(first_run.ctypes, "CDLL", side_effect=OSError("not found")):
+                first_run.machine(out)
+        self.assertIn("libSDL3.so.0: not on the system; the AppImage carries its own", out.getvalue())
+        self.assertIn("libasound.so.2: not here", out.getvalue())
+
 
 @unittest.skipUnless(X86_64, "the game's code is x86-64: run in an x86-64 process")
 class Run(unittest.TestCase):

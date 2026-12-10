@@ -135,6 +135,17 @@ int main(void) {
     n = sendto(u, "x", 1, 0, (struct sockaddr *)&unspec, sizeof unspec);
     CHECK(n == -1 && errno == ENETUNREACH, "UDP sendto 192.0.2.1 with an unspecified family refused (n=%zd errno=%d)",
           n, errno);
+    // and one that reads as loopback goes, to a port bound here
+    int lu = socket(AF_INET, SOCK_DGRAM, 0);
+    struct sockaddr_in bound = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    socklen_t bl = sizeof bound;
+    bind(lu, (struct sockaddr *)&bound, sizeof bound);
+    getsockname(lu, (struct sockaddr *)&bound, &bl);
+    bound.sin_family = AF_UNSPEC;
+    errno = 0;
+    n = sendto(u, "x", 1, 0, (struct sockaddr *)&bound, sizeof bound);
+    CHECK(n == 1, "UDP sendto loopback with an unspecified family allowed (n=%zd errno=%d)", n, errno);
+    close(lu);
     struct sockaddr_in6 both = {.sin6_family = AF_UNSPEC, .sin6_port = htons(9)};
     memcpy(&both.sin6_flowinfo, "\x7f\0\0\1", 4);  // read as IPv4, 127.0.0.1
     inet_pton(AF_INET6, "2001:db8::1", &both.sin6_addr);  // read as IPv6, the documentation prefix (RFC 3849)

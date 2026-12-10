@@ -254,6 +254,14 @@ string's pitch on the E string), behind "Volume Too High. Please Calibrate." eve
 log has `[darwin] vDSP_fft_zop: 4096 points, by PFFFT` when the detection's FFT first runs. Skip Tuner
 (`delete`) is not reached while that notice is up (not tried further).
 
+With a copy of another home (2026-12-10, the Bazzite PC: rearmed-mods in its `mods/`, and again with a mod alone in
+`RS_MODS_PATH`; the game's sound to a null sink by `RS_AUDIO_OUTPUT_NODE`), the same made-up cable is found (`Found
+Rocksmith Cable` in the log), but the tuner (with rearmed-mods `1300:return,1800:return,2400:return`, up by 2700) shows
+"It sounds like your cable is unplugged" and keeps it up: with nothing played into the cable, and with white noise at
+-60 and -40 dB (the noise does come out of the cable). Skip Tuner (`delete`) does nothing behind it. Not looked into
+further; the home's calibration (`input-level-calibrated`, `RS_AUDIO_INPUT_LEVEL=0` in its `options.env`) is one
+difference from the runs above.
+
 **The render API in a game** (2026-12-08, the Bazzite PC, the same copy and made-up cable, nothing played into it).
 `shims/opengl/test/render_mod.c` built for Linux (`cc -shared -fPIC -O2 shims/opengl/test/render_mod.c -o
 render_mod.so -lm -pthread`), alone in a folder named by `RS_MODS_PATH`, turns the hues of the notes' two ramps once a

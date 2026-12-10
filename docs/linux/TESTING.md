@@ -109,7 +109,7 @@ folder out of it:
 |---|---|
 | `--home DIR` (or `RS_NATIVE_HOME`) | RS Re-ARMed's folder: everything the setup makes and a start writes goes there |
 | `--steam DIR` (or `RS_STEAM_DIR`) | Steam's folder |
-| `RS_STEAM_EXE=PROGRAM` | how Steam is started and handed a command (`+download_depot ...` on its command line); a script can stand in for it |
+| `RS_STEAM_EXE=PROGRAM` | how Steam is started and handed a command (`+download_depot ...` on its command line, not through Steam's pipe); a script can stand in for it |
 | `LP_STEAM_PROCESS=NAME` | the process that counts as Steam running |
 | `RS_GAME_PROCESS=NAME` | the process that counts as the game running: a setup refuses while one runs, in any home |
 | `RS_DLC_FETCH=0` | the account's DLC not asked of Steam |

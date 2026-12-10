@@ -197,11 +197,50 @@ def steam_open(url=None):
     return bool(argv) and spawn(argv + ([url] if url else []))
 
 
+def steam_pipe(steam):
+    """The pipe through which the Steam whose folder is STEAM is handed command lines: <its home>/.steam/steam.pipe,
+    its home being the one its folder is in (~/.local/share/Steam: ~; the Flatpak's and the Snap's: their own), or ~
+    where ~/.steam/steam is the folder (Debian's). None for another folder, or where Steam's program is given."""
+    if os.environ.get("RS_STEAM_EXE") or os.environ.get("LP_STEAM_EXE"):
+        return None
+    real, tail = os.path.realpath(steam), os.sep + os.path.join(".local", "share", "Steam")
+    if real.endswith(tail):
+        return os.path.join(real[:-len(tail)], ".steam", "steam.pipe")
+    if real in (os.path.realpath(os.path.expanduser(p)) for p in ("~/.steam/steam", "~/.steam/root")):
+        return os.path.expanduser("~/.steam/steam.pipe")
+    return None
+
+
+def pipe_command(pipe, words):
+    """WORDS, as Steam's own program forwards its command line to the Steam that runs (each word in single quotes,
+    after the program's name, on a line), written into PIPE. False where no Steam reads it, or a word can't be put so."""
+    if not pipe or any(c in w for w in words for c in "'\n"):
+        return False
+    try:
+        fd = os.open(pipe, os.O_WRONLY | os.O_NONBLOCK)  # no Steam reading it: ENXIO, not a wait
+    except OSError:
+        return False
+    try:
+        if not stat.S_ISFIFO(os.fstat(fd).st_mode):
+            return False
+        line = " ".join("'%s'" % w for w in ["steam"] + list(words)) + "\n"
+        return os.write(fd, line.encode()) == len(line.encode())
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
 def steam_command(steam, *words):
-    """A console command for the Steam that is running: its program hands on a +command, and Steam runs it as its
-    console would. The program ends at once."""
+    """A console command for the Steam that is running, which runs it as its console would: written into its pipe
+    (steam_pipe), as Steam's own program would hand it on. Each start of that program shows a window ("Starting
+    Steam...") that takes the focus, once for each DLC; so the program only where no Steam reads the pipe (it ends
+    at once when Steam runs)."""
+    words = ["+" + words[0]] + list(words[1:])
+    if pipe_command(steam_pipe(steam), words):
+        return True
     argv = steam_argv()
-    return bool(argv) and spawn(argv + ["+" + words[0]] + list(words[1:]))
+    return bool(argv) and spawn(argv + words)
 
 
 def copy_text(text):

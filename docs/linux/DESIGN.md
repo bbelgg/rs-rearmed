@@ -51,11 +51,12 @@ says that Learn & Play can't be used on Linux yet. What a port of it would need:
 As on the Mac, on the Linux machine itself. Steam for Linux installs the Windows game, but downloads the Mac game's
 depot when its console is asked to (`download_depot` with the app, depot and manifest of
 `tools/targets/mac-x64/target.toml`). `rs_install.py setup` has Steam do that (`gamefiles.py`'s `mac_game`, with
-Steam's command line in the place of the Mac's), then runs `tools/steamless/decrypt.py` on the game's program, which
-undoes SteamStub's XOR with the key it finds in the player's own binary and checks the result against the pin. The
-image goes to `<home>/image/Rocksmith2014_x64_decrypted`, which every start loads. Decrypted on Linux it is the same
-image as the Mac's (PLAN.md's Log, 2026-11-28). The setup decrypts when it runs, not at each start. No capture is
-needed: [CAPTURE.md](CAPTURE.md). See [tools/steamless/README.md](../../tools/steamless/README.md).
+the line written into Steam's pipe in the place of the Mac's command line), then runs `tools/steamless/decrypt.py`
+on the game's program, which undoes SteamStub's XOR with the key it finds in the player's own binary and checks the
+result against the pin. The image goes to `<home>/image/Rocksmith2014_x64_decrypted`, which every start loads.
+Decrypted on Linux it is the same image as the Mac's (PLAN.md's Log, 2026-11-28). The setup decrypts when it runs,
+not at each start. No capture is needed: [CAPTURE.md](CAPTURE.md). See
+[tools/steamless/README.md](../../tools/steamless/README.md).
 
 ## Translation
 

@@ -569,8 +569,10 @@ with Linux's answers set from outside, so the Mac's code and its tests are untou
 - **Steam's files** are where the Mac's are but for the downloads: `steamapps/content` is under the folder the
   client runs in (`steamrt64` on Bazzite 45). Its logs read the same, line for line, so the Mac's progress and
   failure reading works unchanged.
-- **A command for the running Steam** goes on `steam`'s own command line (`steam +download_depot ...`), as on
-  the Mac; the Flatpak's the same way, not yet tried.
+- **A command for the running Steam** is written into its pipe (`~/.steam/steam.pipe`), as `steam`'s own program
+  hands on its command line when Steam runs (`'steam' '+download_depot' ...`, a line); the program itself
+  (`steam +download_depot ...`, as on the Mac) only where no Steam reads the pipe, as each start of it shows a
+  "Starting Steam..." window. The Flatpak's and the Snap's pipes are in their own homes, not yet tried.
 - **The DLC.** Steam for Linux installs the Windows archives; the Mac ones are in each DLC's own depot, fetched
   one by one as Learn & Play's are. The list of what the account owns is the ownership ticket on the Mac. Steam
   writes that when a game is started through it, so a Linux machine that never ran the Windows game has none:
@@ -1633,3 +1635,12 @@ To decide:
   `DLC: N archives mounted in F frames`. Open: whether worker threads could take a step's reading, decrypting and
   inflating off the game's thread (a profile of the game's thread during a mounting says what a step spends its time
   on), and a first start with the archives not in the page cache.
+- **2026-12-10, the DLC downloads without a window for each** (not released). On Ubuntu 24.04, each DLC's
+  `download_depot`, handed to Steam on its program's command line, brought up Steam's "Starting Steam..." window,
+  which took the focus, one DLC after another (the maintainer's install). Steam's program does nothing more, when
+  Steam runs, than write its command line into Steam's pipe: Steam's log has it as `ExecCommandLine:
+  "'.../steam' '+download_depot' '221680' '1122662'"`. The setup now writes that line itself
+  (`install/rs_install.py`: `steam_pipe`, `pipe_command`), into the pipe of the Steam whose folder it uses (its
+  home's `.steam/steam.pipe`), and runs the program only where no Steam reads it (or where `RS_STEAM_EXE` gives one).
+  On the Bazzite PC, a console command sent so ran in Steam, with no program started; the tests read the line from a
+  pipe of their own. Not yet seen: a whole DLC download this way, on Ubuntu.

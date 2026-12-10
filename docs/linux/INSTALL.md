@@ -78,10 +78,11 @@ progress and Steam's steps in a `zenity` window (Cancel stops it), then starts t
 
 1. **Downloading the Mac game.** The setup looks for the Mac game in Steam's download folder and in each Steam
    library; where it isn't, it has Steam download it, with your own account, without installing it
-   (`download_depot 221680 221682 2035751420671775739`, the build RS Re-ARMed is made for, sent on Steam's own
-   command line: nothing is typed). Steam puts it in `steamapps/content/app_221680/depot_221682` under the folder
-   its client runs in (on the Bazzite PC, `~/.local/share/Steam/steamrt64/`). Steam's own window doesn't show this
-   download; the progress is in the installer. What can come up:
+   (`download_depot 221680 221682 2035751420671775739`, the build RS Re-ARMed is made for, handed to the Steam that
+   runs as its own program would hand it on: nothing is typed, and no window comes up for it). Steam puts it in
+   `steamapps/content/app_221680/depot_221682` under the folder its client runs in (on the Bazzite PC,
+   `~/.local/share/Steam/steamrt64/`). Steam's own window doesn't show this download; the progress is in the
+   installer. What can come up:
 
    | The box says | What to do |
    |---|---|

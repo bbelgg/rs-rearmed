@@ -192,6 +192,54 @@ class Processes(Base):
         self.assertEqual(sorted(read(os.path.join(self.tmp, "said")).splitlines()),
                          ["+download_depot 221680 221682", "steam://open/console"])
 
+    def steam_with_pipe(self):
+        """A Steam folder in a made-up home, its pipe made, and a program that says if it was run."""
+        home = os.path.join(os.path.realpath(self.tmp), "user")  # (as steam_pipe has it: the Mac's /var is a link)
+        steam = os.path.join(home, ".local", "share", "Steam")
+        os.makedirs(steam)
+        os.makedirs(os.path.join(home, ".steam"))
+        pipe = os.path.join(home, ".steam", "steam.pipe")
+        os.mkfifo(pipe)
+        ran = []
+        patch = mock.patch.object(rs_install, "spawn", side_effect=lambda argv: ran.append(argv) or True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        patch = mock.patch.object(rs_install, "steam_argv", return_value=["steam"])
+        patch.start()
+        self.addCleanup(patch.stop)
+        return steam, pipe, ran
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_a_command_goes_into_the_pipe_of_the_steam_that_reads_it(self):
+        steam, pipe, ran = self.steam_with_pipe()
+        self.assertEqual(rs_install.steam_pipe(steam), pipe)
+        reader = os.open(pipe, os.O_RDONLY | os.O_NONBLOCK)
+        self.addCleanup(os.close, reader)
+        self.assertTrue(rs_install.steam_command(steam, "download_depot", "221680", "221682"))
+        self.assertEqual(os.read(reader, 4096), b"'steam' '+download_depot' '221680' '221682'\n")
+        self.assertEqual(ran, [])  # (its program not run: no window)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_without_a_steam_reading_the_pipe_its_program_hands_it_on(self):
+        steam, pipe, ran = self.steam_with_pipe()
+        self.assertTrue(rs_install.steam_command(steam, "download_depot", "221680", "221682"))
+        self.assertEqual(ran, [["steam", "+download_depot", "221680", "221682"]])
+        os.unlink(pipe)
+        write(pipe, "")  # not a pipe
+        self.assertTrue(rs_install.steam_command(steam, "download_depot", "1", "2"))
+        self.assertEqual(read(pipe), "")
+        self.assertEqual(len(ran), 2)
+
+    def test_no_pipe_for_another_folder_or_a_program_given(self):
+        self.assertIsNone(rs_install.steam_pipe(self.steam))
+        user = os.path.join(os.path.realpath(self.tmp), "user")
+        steam = os.path.join(user, ".local", "share", "Steam")
+        self.assertEqual(rs_install.steam_pipe(steam), os.path.join(user, ".steam", "steam.pipe"))
+        os.environ["RS_STEAM_EXE"] = "/bin/true"
+        self.assertIsNone(rs_install.steam_pipe(steam))
+        self.assertFalse(rs_install.pipe_command(os.path.join(self.tmp, "none"), ["+a"]))
+        self.assertFalse(rs_install.pipe_command(os.path.join(self.tmp, "none"), ["+a", "it's"]))
+
 
 class Dlc(Base):
     def test_the_apps_whose_parent_is_the_game(self):

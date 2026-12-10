@@ -471,10 +471,10 @@ The game must never call home.
   library tries what the Mac's test tries, and the log must have 16 refusals and the start line in block mode. Those
   forms do not cover a raw system call or the resolver's own library, as the Mac's do not; the filter does.
 - **The system-call filter** (`rs_netguard_filter`, a seccomp filter `main.c` sets before the image loads): no socket
-  but unix and netlink, and no io_uring, in the game's process and every program it starts, whatever makes the call.
-  `make -C linux check`'s netguard test checks it in a child process (each family refused, also by a raw system call
-  and in a program started from it; the local ones made). A refusal through the C library is a `B socket inet` line
-  in `logs/netguard.log`; the kernel's own are not logged.
+  but unix and netlink, and no io_uring, in the game's process and every program it starts, whatever makes the call,
+  and no mod loads without it (`patch_test`). `make -C linux check`'s netguard test checks it in a child process (each
+  family refused, also by a raw system call and in a program started from it; the local ones made). A refusal through
+  the C library is a `B socket inet` line in `logs/netguard.log`; the kernel's own are not logged.
 - **In a game run**, the program's output says `network guard: on; refusals logged in PATH` and `network guard: the
   system-call filter is on: …`, and each start adds two lines, after their counts of milliseconds, to
   `logs/netguard.log` (the file is added to, not started anew): `I netguard pid=N mode=block` and `I netguard filter

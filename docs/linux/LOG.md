@@ -1212,7 +1212,7 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   on), and a first start with the archives not in the page cache.
 - **2026-12-10, the DLC downloads without a window for each** (not released). On Ubuntu 24.04, each DLC's
   `download_depot`, handed to Steam on its program's command line, brought up Steam's "Starting Steam..." window,
-  which took the focus, one DLC after another (the maintainer's install). Steam's program does nothing more, when
+  which took the focus, one DLC after another (the tester's install). Steam's program does nothing more, when
   Steam runs, than write its command line into Steam's pipe: Steam's log has it as `ExecCommandLine:
   "'.../steam' '+download_depot' '221680' '1122662'"`. The setup now writes that line itself
   (`install/rs_install.py`: `steam_pipe`, `pipe_command`), into the pipe of the Steam whose folder it uses (its
@@ -1241,10 +1241,11 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   again; the settings app offers Set Up GPU wherever there is an AMD or Intel GPU. On the Bazzite PC's 4650GE: with the
   game on it, not set up; with a stand-in second GPU for the game, the built-in one taken. Not yet run: a card shared
   with the game through Vulkan (an R9 390, on the maintainer's PC).
-- **2026-12-10, an Ubuntu 24.04 PC.** An Intel Core i7-4790S with its HD 4600 graphics, the first machine of the
-  edition's with Intel's: the setup took the game and its DLC from the maintainer's Steam there (each DLC's download
-  brought up Steam's window then, above), and the game runs, by hand and in unattended runs (offscreen and silent, in
-  homes of their own). The plan's Checked on lists it.
+- **2026-12-10, an Ubuntu 24.04 PC.** An Intel Core i7-4790S with its HD Graphics 4600, the first machine of the
+  edition's with Intel's: the setup took the game and its DLC from the tester's Steam there (each DLC's download
+  brought up Steam's window then, above), and the game has run to its menus, by hand (Learn a Song's list among them)
+  and in unattended runs (offscreen and silent, in homes of their own). No song is recorded as played there. The
+  plan's Checked on lists it.
 - **2026-12-10, a crash mid-song, and the frame Seven-String's WC1 edit grows given back** (not released). On the
   Arch desktop, with rearmed-mods' Linux build and Seven-String Guitar on, songs stopped mid-way with a segmentation
   fault on the game's note detection thread ("ND"), the CPU sent to an address in the heap. The fault report said
@@ -1280,3 +1281,35 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   (an R9 390, older than ROCm's, has Vulkan with the amdgpu driver) beside another GPU, and the frame times with the
   game on the same card. After the first release, a BS-RoFormer model on the GPU, and the other parts' levels in the
   game (a stem mixer)."
+- **2026-12-10, the start takes only the four Steam keys of `steam.env`** (not released). A start passed the game
+  every key of `game/.rearmed/steam.env` that the environment had not set, so a line such as `RS_NETGUARD=log` or
+  `RS_STEAM_KEEP_CREDENTIALS=1` there would have taken effect in the game. The start (`install/rs_install.py`'s
+  `steam_facts`) now takes `RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE` and `RS_STEAM_ID` and nothing else, as
+  the Mac launcher's `steam_facts` (`launch.sh`) and Learn & Play's `lp_steam_env_apply` do, rule for rule: each
+  unless it is set already, an empty value counting as not set (as it now does for `settings.env` and `options.env`
+  too, as in the Mac launcher), except `RS_STEAM_OWNED`, whose AppIDs set by hand are added to the copy's (`all` set by
+  hand stays all); the top of `last-run.log` has the Mac's `[steam] first Rocksmith DLC counted as owned` line.
+  `test_rs_install.py`'s Start cases are the Mac launcher's (`test_settings.py`), run against the start
+  ([DESIGN.md](DESIGN.md#online-services), What the start passes).
+- **2026-12-10, a send to an unspecified address judged as the kernel reads it** (not released). The guard's rules
+  took `AF_UNSPEC` for local on Linux, so that `connect` with it, a datagram socket's disconnect, would pass; but the
+  guard's `sendto`, `sendmsg` and `sendmmsg` judged with the same rule, and Linux's IPv4 datagram and raw sends read
+  such an address of an IPv4 one's size as `AF_INET` (`udp_sendmsg`, `raw_sendmsg`): a mod could have sent to any IPv4
+  address past the guard's C-library layer by leaving the family 0. With the system-call filter on, no IP socket can
+  be made, so it was a hole in that layer, not a way out of the process. Only `connect` lets `AF_UNSPEC` through now,
+  as the kernel takes it there for a disconnect whatever follows the family; a send is judged as each address the
+  kernel can read it as, IPv4 from 16 bytes and IPv6 too from 24 (`rawv6_sendmsg`), and passes only when each is local
+  (`tools/ws8/netguard/netguard_linux.c`, `netguard_rules.h`; the Mac's guard refuses `AF_UNSPEC` as before). The
+  guard's test (`netguard_test.c`, its Linux part) has a send to 192.0.2.1 with the family left 0 refused, one that is
+  loopback as IPv4 but 2001:db8::1 as IPv6 refused, one to a loopback port let through, and `connect`'s disconnect:
+  `netguard_host`'s refusals went from 14 to 16, and on the Bazzite PC the guard from before fails it (14 refusals,
+  the two sends let through).
+- **2026-12-10, no filter, no mods** (not released). The program went on loading mods where the guard's system-call
+  filter could not be set (a kernel without seccomp filters, a sandbox that allows none, a processor the filter isn't
+  written for), and the guard's forms in the C library see neither a mod's raw system calls nor the programs it
+  starts. `rsl_load_mods` (`src/patch.c`) now takes whether the filter is in force: without it, and with mods to load,
+  none is loaded and `[rc] mods not loaded: the network guard's system-call filter could not be set` follows, in
+  Learn & Play's words, and the program's line for the filter adds "and no mod is loaded". No switch loads them anyway;
+  with `RS_NETGUARD=log` the filter is set in its logging form and mods load ([Decisions](PLAN.md#decisions)).
+  `test/patch_test.c` checks it in three cases: none loaded without the filter, with the line; nothing said when there
+  are none; loaded with it.

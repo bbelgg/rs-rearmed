@@ -534,15 +534,14 @@ the C library is refused first by the guard's form of it, so that a mod's or a l
 the log; the kernel's refusals are not logged. The filter needs `no_new_privs`, which every program started from the
 game keeps: a setuid program, or one with file capabilities, runs with the user's own rights (nothing the game, its
 backends or rearmed-mods start needs them: `rs_install.py`'s helpers, which restore PipeWire's minimum and Wi-Fi power
-saving with `busctl --user`, are started before the game's program and are not under it; Song Stems' helper sets the
-same and a stricter filter of its own). With `RS_NETGUARD=log` the filter lets the same calls through and has the
-kernel log them (`SECCOMP_RET_LOG`, the audit log). It doesn't cover a socket another program makes and hands over,
-nor another program asked over a local socket (D-Bus) to connect for the game: it keeps the game's process and what it
-starts off the network, it is no sandbox. What it refuses that the guard's rules allow: a loopback IP connection, so a
-sound server or a display reached over TCP (`PULSE_SERVER=tcp:…`, `DISPLAY=localhost:10.0` from `ssh -X`) doesn't
-work in the game; their local sockets do. Its test, in the same program: each family refused through the C library and
-by a raw call, io_uring, unix and netlink sockets and a socket pair made, `localhost` looked up, and a program started
-from the filtered one refused too.
+saving with `busctl --user`, are started before the game's program and are not under it). With `RS_NETGUARD=log` the
+filter lets the same calls through and has the kernel log them (`SECCOMP_RET_LOG`, the audit log). It doesn't cover a
+socket another program makes and hands over, nor another program asked over a local socket (D-Bus) to connect for the
+game: it keeps the game's process and what it starts off the network, it is no sandbox. What it refuses that the guard's
+rules allow: a loopback IP connection, so a sound server or a display reached over TCP (`PULSE_SERVER=tcp:…`,
+`DISPLAY=localhost:10.0` from `ssh -X`) doesn't work in the game; their local sockets do. Its test, in the same program:
+each family refused through the C library and by a raw call, io_uring, unix and netlink sockets and a socket pair made,
+`localhost` looked up, and a program started from the filtered one refused too.
 
 **No filter, no mods.** A mod is native code, and the guard's forms in the C library see neither its raw system calls
 nor the programs it starts. So where the filter can't be set (a kernel without seccomp filters, a sandbox that allows
@@ -555,13 +554,14 @@ No switch loads them anyway. With `RS_NETGUARD=log` the filter is set, in its lo
 Play's do with its guard in that mode.
 
 **What the start passes.** The start gives the game four keys of `game/.rearmed/steam.env` and no others
-(`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`), as the Mac launcher does (`steam_facts` in
-`rs_install.py`): the file never chooses the Steam layer's mode, folder or library, or the guard's mode, or keeps the
-stored credentials. Each is passed unless it is set already (`options.env`, the environment), except `RS_STEAM_OWNED`,
-where the AppIDs set by hand are added to the file's, and the log says how many of the first Rocksmith's DLC count in
-the Mac launcher's words. The game's `Rocksmith.ini` is the one it saved itself (the first time, the copy of the
-install's), with `[Net] AutoLogin=0` and `[Renderer.MacOS] DisableBrowser=1` forced at every start, also in a file that
-lacks the key or its section, and `[Audio] LatencyBuffer` from `RS_LATENCY_BUFFER` (1 to 16) when it is set.
+(`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`), as the Mac launcher's `steam_facts` does
+(`launch.sh`; here `steam_facts` in `rs_install.py`): the file never chooses the Steam layer's mode, folder or library,
+or the guard's mode, or keeps the stored credentials. Each is passed unless it is set already (`options.env`, the
+environment), except `RS_STEAM_OWNED`, where the AppIDs set by hand are added to the file's, and the log says how many
+of the first Rocksmith's DLC count in the Mac launcher's words. The game's `Rocksmith.ini` is the one it saved itself
+(the first time, the copy of the install's), with `[Net] AutoLogin=0` and `[Renderer.MacOS] DisableBrowser=1` forced at
+every start, also in a file that lacks the key or its section, and `[Audio] LatencyBuffer` from `RS_LATENCY_BUFFER`
+(1 to 16) when it is set.
 
 ## Input
 

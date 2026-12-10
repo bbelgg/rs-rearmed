@@ -16,22 +16,21 @@ notes and empties this file. -->
   Linux: Learn & Play (Steam has no Mac download of it), and what needs Metal (MetalFX upscaling, the colour choice).
   Mods are Linux builds (`.so`), released on their own: rearmed-mods has one, with all its mods but Tone Host, whose
   helper is a Mac program, and Song Stems, a Mac feature for now; RS Companion and rearmed-songbridge have none.
-  Played on a Bazzite PC, a Steam Deck and an Arch desktop, and installed on an Ubuntu 24.04 PC. Before, RS Re-ARMed
-  ran on Apple Silicon Macs alone. Install: below, and the
+  Played on a Bazzite PC, a Steam Deck and an Arch desktop; installed and run to its menus on an Ubuntu 24.04 PC.
+  Before, RS Re-ARMed ran on Apple Silicon Macs alone. Install: below, and the
   [Linux install guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md).
 - **Mods for Linux** (Linux edition): a mod is a `.so` for x86-64 Linux, built against the same headers (`rc_mod.h`
   and the rest), with the Mac target's hook points, edits, mid points and names, loaded from
   `~/.local/share/rs-rearmed/mods/`; a Mac `.dylib` doesn't load there. The overlay API (`rs_overlay.h`) and the
-  render API (`rs_render.h`, on OpenGL, with the Mac edition's hashes) work as on the Mac. What differs from the Mac:
-  the process is `rs-rearmed`; `rc_slide` is 0, as the game's image is at its own addresses; there is no `game-dir`
-  file and no `libnetguard.dylib`, as the network guard is in the program; its system-call filter lets a mod, and any
-  program a mod starts, make no socket but a unix or netlink one: IP is refused, loopback too, so a mod's local server
-  takes a unix socket where the Mac's guard allows loopback; mods load only while that filter is in force (where it
-  can't be set, none is loaded, as Learn & Play loads mods only with its guard); the mid points are written and the
-  game's code made read-and-run once the mods have loaded, so a mod adds its mid points' hooks in its constructor
-  (one added later is refused, with a line in the log); and the program exports `rs_picture_grade`, a colour grade of
-  the whole picture
-  ([details](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/DESIGN.md#built-in-fixes-and-mods)).
+  render API (`rs_render.h`, on OpenGL, with the Mac edition's hashes) work as on the Mac. What differs from the Mac
+  ([details](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/DESIGN.md#built-in-fixes-and-mods)): the process
+  is `rs-rearmed`; `rc_slide` is 0, as the game's image is at its own addresses; there is no `game-dir` file and no
+  `libnetguard.dylib`, as the network guard is in the program; its system-call filter lets a mod, and any program a mod
+  starts, make no socket but a unix or netlink one: IP is refused, loopback too, so a mod's local server takes a unix
+  socket where the Mac's guard allows loopback; mods load only while that filter is in force (where it can't be set,
+  none is loaded, as Learn & Play loads mods only with its guard); the mid points are written and the game's code made
+  read-and-run once the mods have loaded, so a mod adds its mid points' hooks in its constructor (one added later is
+  refused, with a line in the log); and the program exports `rs_picture_grade`, a colour grade of the whole picture.
   rearmed-mods' Linux build has all its mods but Tone Host and Song Stems. Before, a mod was a Mac `.dylib` alone.
 - **Seven-String Guitar no longer throws a note check's return off** (Mac edition): one of the edits rearmed-mods'
   Seven-String Guitar switches on gave a function of the note detection (`0x100110f60`, which a note with some

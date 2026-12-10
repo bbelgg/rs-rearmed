@@ -18,8 +18,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop (an NVIDIA
   GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon; an Ubuntu 24.04 PC (an Intel Core i7-4790S
-  with its HD 4600 graphics), where the setup took the game and its DLC from Steam and the game runs, by hand and in
-  unattended runs ([the Log](LOG.md#log), 2026-11-28 to 2026-12-10).
+  with its HD Graphics 4600), where it is installed (the setup took the game and its DLC from Steam) and the game has
+  run to its menus, by hand and in unattended runs ([the Log](LOG.md#log), 2026-11-28 to 2026-12-10).
 - **x86-64: played** (not released), first on the Bazzite PC on 2026-11-28. The Mac game's own code runs as it is, under
   a loader and a Darwin layer of the project's ([X1](LOG.md#x1-the-games-initializers-run) to
   [X5](LOG.md#x5-fixes-and-mods)). A player has played songs, official and custom, from a library of about 2,000, with
@@ -103,9 +103,6 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Not tested or not done yet**
 
-- **Steam as a Flatpak**: the setup looks for its folder (`~/.var/app/com.valvesoftware.Steam`) and starts it with
-  `flatpak run`, a command on its command line as for any Steam; not tried.
-- **A copy of the game on another drive** than the home folder: not done.
 - **Learn & Play**: not on Linux. Its Steam license has no Mac download; where Steam won't give an account the Mac
   depot, the setup says that Learn & Play can't be used on Linux yet ([open question 14](#open-questions)).
 - **arm64**: investigated only ([the steps](#arm64-the-steps)).
@@ -132,9 +129,9 @@ To do before a release, and after it, with no promise of when:
 - **Linux in what a release says** (not released): done are the notes' entries (`docs/release/next.md`: the edition for
   players, and what a mod finds on Linux for mods' authors), their Install section (`install.md`: the AppImage's steps
   and its update beside the installer's), the issue template's Linux fields and logs, and the Known issues of README.md
-  and INSTALL.md (no PC archives, no ToneHost) ([the Log](LOG.md#log), 2026-12-10). Left for the release itself, once
-  the edition is on `main`: the words that it is not released or has no AppImage to download (README.md's opening,
-  Install, comparison and Known issues; AGENTS.md's table; `docs/release/README.md`; this edition's README.md,
+  and INSTALL.md (no PC archives, no ToneHost, no Song Stems) ([the Log](LOG.md#log), 2026-12-10). Left for the release
+  itself, once the edition is on `main`: the words that it is not released or has no AppImage to download (README.md's
+  opening, Install, comparison and Known issues; AGENTS.md's table; `docs/release/README.md`; this edition's README.md,
   INSTALL.md, TESTING.md's Release checks and [Status](#status), whose Released line `bump.py` would turn into "an entry
   here says (new in …) until a release has it"); the branch `port/linux-x86_64`, which `build-from-git.sh` and
   INSTALL.md's clone take and the Mac and Windows plans name; and "in a fork" for rearmed-mods' Linux build, where
@@ -178,7 +175,8 @@ To do before a release, and after it, with no promise of when:
 - **Song Stems on Linux**, after the first release ([Decisions](#decisions)): its helper and the GPU routes are on
   rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`); what was left on them is in
   [the Log](LOG.md#log) (2026-12-10).
-- **Steam as a Flatpak**: the setup run with it.
+- **Steam as a Flatpak**: the setup run with it. It looks for its folder (`~/.var/app/com.valvesoftware.Steam`) and
+  starts it with `flatpak run`, a command on its command line as for any Steam; not tried.
 - **rearmed-mods' line for a missing render API** said "or not on Metal" (`src/mod_colors.c`, the shared source), which
   on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's `port/linux-stems` has Linux's
   own line since 112cf7b (rearmed-mods' fork; not released), which its `port/linux`, the Linux build without Song
@@ -273,9 +271,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 
 - **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
   fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK; every mod but Tone Host and
-  Song Stems); RS Companion and
-  rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the same as the Mac's. What a
-  mod finds is not all the same ([mods](ARM64.md#built-in-fixes-and-mods)):
+  Song Stems); RS Companion and rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the
+  same as the Mac's. What a mod finds is not all the same ([mods](ARM64.md#built-in-fixes-and-mods)):
   - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
     `~/Library/Application Support/RS Re-ARMed`; mods are in its `mods/` (`RS_MODS_PATH` and `RS_LOAD_MODS` as on
     the Mac), the game's files in `game/`;
@@ -293,11 +290,13 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   filter (below) is in force: where the filter can't be set, no mod is loaded. The guard is the Mac's rules
   (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
   (`netguard_linux.c`), whose `connect`, `sendto`, `sendmsg`, `sendmmsg`, name lookups, `system` and `popen` take
-  the place of the C library's for every library loaded after it. Refusals go to `logs/netguard.log`. Beyond the
-  Mac's: a seccomp filter (`rs_netguard_filter`), set before any mod loads, lets the game's process and every program
-  it starts make no socket but a unix or netlink one, and no io_uring, so a mod's raw system call and its `curl` or
-  helper are kept off the network too; loopback IP is refused with the rest. It sets `no_new_privs`: a setuid program
-  started from the game runs without its privileges. A mod that needs a local server has a unix socket.
+  the place of the C library's for every library loaded after it. A send to `AF_UNSPEC` is judged as the kernel reads
+  it (IPv4, and IPv6 from 24 bytes); only `connect`'s `AF_UNSPEC`, a disconnect, passes. Refusals go to
+  `logs/netguard.log`. Beyond the Mac's: a seccomp filter (`rs_netguard_filter`), set before any mod loads, lets the
+  game's process and every program it starts make no socket but a unix or netlink one, and no io_uring, so a mod's raw
+  system call and its `curl` or helper are kept off the network too; loopback IP is refused with the rest. It sets
+  `no_new_privs`: a setuid program started from the game runs without its privileges. A mod that needs a local server
+  has a unix socket.
 - **Shared code** (not released). What this branch changes outside `linux/` and `docs/linux` (`git diff
   upstream/main...HEAD` lists it), in two parts: what reaches the Mac and Learn & Play, or stands without `linux/`,
   which can go to `main` first in a pull request of its own, each piece checked on the Mac; and what needs `linux/` or
@@ -329,16 +328,17 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
     `overrides/mods/mods_shared.c` and `.h`, whose DLC mounting budget by default (`RS_MODS_BUDGET_DEFAULT_S`) is
     16 ms on Linux and 50 as before elsewhere (`test_mods_shared.c` checks the 50); and
     `tools/targets/mac-x64/edits.map`'s WC1b, Seven-String's fix for the Mac game, which the Mac edition gets too
-    ([its plan](../mac/PLAN.md)).
+    ([its plan](../mac/PLAN.md)), with `docs/mac/DESIGN.md`'s count of the `seven_string` group's edits (620).
   - **The rest**: an `#if` of x86-64 Linux in `shims/game/src/crypto_aes.c` (AES-NI: the Mac's builds compile without
     it); `tools/play-native/cache_overlay.py`'s Linux menu, with its test; the network guard's rules moved into
-    `tools/ws8/netguard/netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test builds on
-    Linux too), with the families of socket the Linux filter lets be made under `#ifdef __linux__`, beside the new
-    `netguard_linux.c`; `tools/latency` (`loop_test.py`, the same measure on a Mac and on Linux); the title logo's
-    tools (`tools/loadscreen`: `logo.py` and `tag.png`, new, with their test and its `loadscreen.logo` line in
+    `tools/ws8/netguard/netguard_rules.h` (the Mac's `netguard.c` builds the same rules from it, and its test,
+    `netguard_test.c`, builds on Linux too and has Linux's own cases under `#ifdef __linux__`, an unspecified family,
+    `AF_UNSPEC`, among them), with the families of socket the Linux filter lets be made under `#ifdef __linux__`, beside
+    the new `netguard_linux.c`; `tools/latency` (`loop_test.py`, the same measure on a Mac and on Linux); the title
+    logo's tools (`tools/loadscreen`: `logo.py` and `tag.png`, new, with their test and its `loadscreen.logo` line in
     `CMakeLists.txt`, and `rearmed.py --tag-only`, which draws `tag.png`; the Mac's use of `rearmed.py` is as it was);
     `docs/mac/INSTALL.md`'s CTRL key, and the Known issue of two custom songs that share an ID there and in
-    `docs/windows/INSTALL.md`.
+    `docs/windows/INSTALL.md`; and `.gitignore`'s lines for Claude Code's worktrees and each person's own settings.
   - **With the Linux edition, as it needs `linux/`**: the release tools (`tools/release`: `linux.sh`, new; `publish.sh`
     and `lib.sh`, refusing a release without the Linux files and uploading them; `bump.py`, marking this plan and its
     log; `scope.py`, knowing Linux as an edition; `check.py`, saying its build and run are owed; and `test_release.py`,
@@ -346,8 +346,11 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
     job waits for) and CMake's `linux.*` tests (`CMakeLists.txt`, with `docs/mac/TESTING.md`'s line); and the texts
     that name the edition and link its pages: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `docs/EDITIONS.md`, the
     issue template (`.github/ISSUE_TEMPLATE/bug_report.md`), `docs/release` (`README.md`, `install.md`, `next.md`'s
-    Linux entries), the `/release` skill (`.claude/skills/release/SKILL.md`), the Mac's and Windows' doc indexes,
-    `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3 and its runtime), and the Mac and Windows plans' lines about Linux.
+    Linux entries), the `/release` skill (`.claude/skills/release/SKILL.md`), the Mac's and Windows' doc indexes, the
+    Audio latency sections of `docs/mac/PERFORMANCE.md` (measured beside Linux's, and linking its pages) and
+    `docs/windows/PERFORMANCE.md` (linking the Mac's), `THIRD_PARTY_NOTICES.md` (the AppImage's SDL 3 and its runtime;
+    the game's Bink library, read at run time, and the system's own libraries the Linux edition uses), and the Mac and
+    Windows plans' lines about Linux.
 - **The crossfade after a trim and the lean queue's way back, on the Mac** (not released). Both are shared code in
   `audio_in.c`: the crossfade reaches every Mac player, as the trim is on by default, and the way back the Mac players
   who turn on Lower guitar latency. The Mac app was built from this branch with warnings as errors,

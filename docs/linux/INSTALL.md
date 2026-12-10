@@ -684,8 +684,8 @@ have a Linux build: [Known issues](#known-issues).
   at most, a calibration stopped partway still counts as run, two custom songs that share an arrangement ID or a song
   key can't both be listed, in Multiplayer each player chooses their input through their own profile, and 7-string
   charts need a Mac song archive (`_m.psarc`).
-- The Linux edition is not released yet: it has been played on three machines and installed on a fourth
-  ([PLAN.md](PLAN.md#status)).
+- The Linux edition is not released yet: it has been played on three machines, and installed and run to its menus on
+  a fourth ([PLAN.md](PLAN.md#status)).
 - Song archives: the Linux edition runs the Mac game, which reads the Mac files, `*_m.psarc`, not the PC `*_p.psarc`
   that a Windows or Proton setup has. Custom songs need the `_m.psarc` (Mac) version; a PC-only collection does not
   load. Official DLC comes in its Mac version, and the copy takes only `_m` archives

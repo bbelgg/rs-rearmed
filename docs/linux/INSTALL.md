@@ -558,7 +558,8 @@ The page writes the built-in mods to `settings.env` and every other switch to `o
 everything is the game's own setting. The files are the Mac's, line for line: lines of `KEY=0` or `KEY=1` for the
 built-in mods and the other on/off switches, and `KEY=value` for the rest, `#` for a comment, the first line of a key
 counting. Other keys are ignored; a switch the Linux build has not got is passed on and does nothing. The top of
-`logs/last-run.log` says what was used (`[settings] …`, `[options] …`).
+`logs/last-run.log` says what was used (`[settings] …`, `[options] …`), with a `[steam]` line for how many of the first
+Rocksmith's DLC count as owned.
 
 ```
 RS_MODS_INTRO=0
@@ -606,7 +607,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_STEAM_DLC=LIST`, or `none` | your DLC, and the AppID of every archive in the copy's `dlc/` | only these AppIDs (or none) count as the game's DLC, in place of the list the copy keeps. For tests ([How the game finds DLC](#how-the-game-finds-dlc)) |
 | `RS_STEAM_ID=N` | the account the copy recorded: on Linux mostly the one Steam last signed in | the Steam account the game plays as ([Game files](#game-files)) |
 | `RS_STEAM_LANGUAGE=NAME` | English, or Steam's record of an install of the game | the game's language, as Steam names it (`german`; [Game files](#game-files)) |
-| `RS_STEAM_OWNED=LIST` | none | AppIDs of the first Rocksmith's DLC that count as owned beside the ones a copy or refresh found. For tests |
+| `RS_STEAM_OWNED=LIST` | none | AppIDs of the first Rocksmith's DLC that count as owned beside the ones a copy or refresh found. For tests: a copy finds the DLC you own, so no player needs it ([How the game finds DLC](#how-the-game-finds-dlc)) |
 | `RS_STEAM_PERSONA=NAME` | the name of the account Steam last logged in, else `Player` | the player name the game gets from Steam |
 | `RS_METAL_RETINA=1` | off | Full resolution: on a desktop scaled above 100%, the game draws every pixel of the screen, which can take up to four times the graphics work; off, the desktop enlarges the picture. At 100% it makes no difference |
 | `RS_METAL_SCALE=N` | 100 | the game renders at N% of the window's size, 50-200. Below 100 each frame is scaled up to the window: less graphics work for a softer picture, menus and text too. Above 100 it is drawn larger and scaled down (supersampling): a cleaner picture for more graphics work. On the Bazzite PC's Radeon at 1920 x 1080, the Tone Designer at 60 frames a second kept the GPU busy 36% of the time at 100%, 72% at 150% and 99% at 200% |

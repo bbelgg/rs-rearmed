@@ -670,6 +670,37 @@ def read_env(path, keys=None):
     return out
 
 
+STEAM_FACTS = re.compile(r"RS_STEAM_(?:DLC|OWNED|LANGUAGE|ID)\Z")
+
+
+def steam_facts(path, env):
+    """The Steam facts the copy recorded in PATH, its steam.env (the installed DLC, the first Rocksmith's DLC found
+    owned, the language, the account), into ENV, each unless ENV has it already; the log line, as the Mac launcher's
+    steam_facts writes it. Those four only, as there and in Learn & Play's lp_steam_env_apply: the file never chooses
+    the Steam layer's mode, folder or library, or the network guard's mode, or keeps the stored credentials.
+    RS_STEAM_OWNED is the one a value set by hand doesn't replace: its AppIDs are added to the copy's, so a test can
+    make one more DLC count beside the ones found; all set by hand stays all."""
+    by_hand = env.get("RS_STEAM_OWNED") or ""
+    ids = re.findall(r"[0-9]+", by_hand)  # the AppIDs set by hand: the numbers in it, however they are separated
+    found, hand = 0, len(ids)
+    for k, v in read_env(path, STEAM_FACTS).items():
+        if k == "RS_STEAM_OWNED":
+            if by_hand == "all":
+                continue
+            found, hand = len(re.findall(r"[0-9]+", v)), 0
+            for i in ids:
+                if ",%s," % i not in ",%s," % v:
+                    v += "," + i
+                    hand += 1
+        elif env.get(k):
+            continue
+        env[k] = v
+    if by_hand == "all":
+        return "[steam] first Rocksmith DLC counted as owned: all (set by hand)"
+    return ("[steam] first Rocksmith DLC counted as owned: %d (%d found by the copy, %d more set by hand)"
+            % (found + hand, found, hand))
+
+
 def offline_ini(text, latency=None):
     """The game's Rocksmith.ini with the keys the Mac launcher forces too: [Net] AutoLogin=0 and [Renderer.MacOS]
     DisableBrowser=1, in a file that lacks the key or its section as well, and [Audio] LatencyBuffer when one is
@@ -1238,7 +1269,8 @@ def prepare(home, steam, base=None):
                       "installer's window, or setup)." % home, 3)
     env = dict(os.environ if base is None else base)
     # settings.env and options.env (rs_settings.py), then what the copy recorded (the DLC the account owns, the
-    # language, the account): each for a key the environment does not have already.
+    # language, the account; steam_facts): each for a key the environment does not have already, but the first
+    # Rocksmith's DLC set by hand go beside the copy's.
     import rs_settings
     env, notes = rs_settings.start_environment(home, env)
     # Steady latency for USB audio: with WirePlumber's rule in place, the render in the output's callback unless that
@@ -1250,8 +1282,7 @@ def prepare(home, steam, base=None):
         elif "RS_AUDIO_ONE_CALLBACK" not in env:
             env["RS_AUDIO_ONE_CALLBACK"] = "1"
             notes.append("[options] RS_AUDIO_ONE_CALLBACK=1, with %s" % rs_settings.USB_RULE_KEY)
-    for k, v in read_env(os.path.join(game, ".rearmed", "steam.env")).items():
-        env.setdefault(k, v)
+    notes.append(steam_facts(os.path.join(game, ".rearmed", "steam.env"), env))
     env["RS_NATIVE_HOME"] = home
     env.setdefault("RS_STEAM_DATA_DIR", os.path.join(home, "steam"))
     os.makedirs(os.path.join(home, "logs"), exist_ok=True)

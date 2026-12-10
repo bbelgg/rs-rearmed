@@ -543,11 +543,14 @@ work in the game; their local sockets do. Its test, in the same program: each fa
 by a raw call, io_uring, unix and netlink sockets and a socket pair made, `localhost` looked up, and a program started
 from the filtered one refused too.
 
-**What the start passes.** The start gives the game every key of `game/.rearmed/steam.env` that the environment
-doesn't set already; it doesn't hold the file to the Mac launcher's four keys. The game's `Rocksmith.ini` is the one it
-saved itself (the first time, the copy of the install's), with `[Net] AutoLogin=0` and `[Renderer.MacOS]
-DisableBrowser=1` forced at every start, also in a file that lacks the key or its section, and `[Audio] LatencyBuffer`
-from `RS_LATENCY_BUFFER` (1 to 16) when it is set.
+**What the start passes.** The start gives the game four keys of `game/.rearmed/steam.env` and no others
+(`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`), as the Mac launcher does (`steam_facts` in
+`rs_install.py`): the file never chooses the Steam layer's mode, folder or library, or the guard's mode, or keeps the
+stored credentials. Each is passed unless it is set already (`options.env`, the environment), except `RS_STEAM_OWNED`,
+where the AppIDs set by hand are added to the file's, and the log says how many of the first Rocksmith's DLC count in
+the Mac launcher's words. The game's `Rocksmith.ini` is the one it saved itself (the first time, the copy of the
+install's), with `[Net] AutoLogin=0` and `[Renderer.MacOS] DisableBrowser=1` forced at every start, also in a file that
+lacks the key or its section, and `[Audio] LatencyBuffer` from `RS_LATENCY_BUFFER` (1 to 16) when it is set.
 
 ## Input
 

@@ -891,6 +891,70 @@ class Start(Base):
         self.assertEqual(env["RS_NATIVE_HOME"], self.home)
         self.assertEqual(env["RS_STEAM_DATA_DIR"], os.path.join(self.home, "steam"))
 
+    STEAM_ENV = ("# the game's Steam facts\n# RS_STEAM_ID: the license\nRS_STEAM_DLC=248750,258341\n"
+                 "RS_STEAM_LANGUAGE=german\nRS_STEAM_OWNED=206166,222041\nRS_STEAM_ID=76561197960277777\n"
+                 "RS_STEAM_MODE=real\nRS_NETGUARD=log\nRS_STEAM_KEEP_CREDENTIALS=1\n")
+
+    def steam_start(self, steam_env, options=None, base=None):
+        """prepare's environment and notes, with the copy's steam.env (None: none) and options.env (None: none)."""
+        game = os.path.join(self.home, "game")
+        for name, text in ((os.path.join(game, ".rearmed", "steam.env"), steam_env),
+                           (os.path.join(self.home, "options.env"), options)):
+            if text is None:
+                if os.path.exists(name):
+                    os.remove(name)
+            else:
+                write(name, text)
+        env, notes = rs_install.prepare(self.home, self.steam, dict(base or {}))
+        return env, [n for n in notes if n.startswith("[steam]")]
+
+    def facts(self, env):
+        return [env.get(k) for k in ("RS_STEAM_DLC", "RS_STEAM_OWNED", "RS_STEAM_LANGUAGE", "RS_STEAM_ID")]
+
+    def test_the_copys_four_steam_facts_and_nothing_else_it_says(self):
+        # as the Mac launcher's steam_facts: the file never sets the guard's mode, the Steam layer's or the credentials
+        self.made()
+        env, steam = self.steam_start(self.STEAM_ENV)
+        self.assertEqual(self.facts(env), ["248750,258341", "206166,222041", "german", "76561197960277777"])
+        for key in ("RS_NETGUARD", "RS_STEAM_KEEP_CREDENTIALS", "RS_STEAM_MODE"):
+            self.assertNotIn(key, env)
+        self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 2 (2 found by the copy, 0 more set by hand)"])
+
+    def test_first_rocksmith_dlc_set_by_hand_is_added_to_the_copys(self):
+        # options.env, then the environment: beside the ones the copy found, not in their place
+        self.made()
+        want = ["248750,258341", "206166,222041,206090,206091", "german", "76561197960277777"]
+        log = ["[steam] first Rocksmith DLC counted as owned: 4 (2 found by the copy, 2 more set by hand)"]
+        env, steam = self.steam_start(self.STEAM_ENV, "RS_STEAM_OWNED=206090, 222041,206091,\n")
+        self.assertEqual((self.facts(env), steam), (want, log))
+        env, steam = self.steam_start(self.STEAM_ENV, base={"RS_STEAM_OWNED": "206090 222041 206091 206090"})
+        self.assertEqual((self.facts(env), steam), (want, log))
+
+    def test_the_other_steam_facts_set_by_hand_replace_the_copys(self):
+        self.made()
+        env, _ = self.steam_start(self.STEAM_ENV, "RS_STEAM_DLC=none\nRS_STEAM_LANGUAGE=french\n", {"RS_STEAM_ID": "5"})
+        self.assertEqual(self.facts(env), ["none", "206166,222041", "french", "5"])
+        env, _ = self.steam_start(self.STEAM_ENV, base={"RS_STEAM_LANGUAGE": ""})  # empty: not set
+        self.assertEqual(env["RS_STEAM_LANGUAGE"], "german")
+
+    def test_all_set_by_hand_stays_all(self):
+        self.made()
+        for options, base in (("RS_STEAM_OWNED=all\n", None), (None, {"RS_STEAM_OWNED": "all"})):
+            env, steam = self.steam_start(self.STEAM_ENV, options, base)
+            self.assertEqual(env["RS_STEAM_OWNED"], "all")
+            self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: all (set by hand)"])
+
+    def test_first_rocksmith_dlc_by_hand_alone(self):
+        # a copy that found none (no line, or no steam.env at all)
+        self.made()
+        for steam_env in ("RS_STEAM_DLC=248750\n", None):
+            env, steam = self.steam_start(steam_env, "RS_STEAM_OWNED=206090,206091\n")
+            self.assertEqual(env["RS_STEAM_OWNED"], "206090,206091")
+            self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 2 (0 found by the copy, 2 more set by hand)"])
+        env, steam = self.steam_start(None)
+        self.assertNotIn("RS_STEAM_OWNED", env)
+        self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 0 (0 found by the copy, 0 more set by hand)"])
+
     def test_a_home_without_the_bink_library_gets_it_from_the_mac_game(self):
         self.made()
         bink = os.path.join(self.home, "image", rs_install.BINK_LIBRARY)

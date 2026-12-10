@@ -260,8 +260,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
   int w = opt->width > 0 ? opt->width : 1280, h = opt->height > 0 ? opt->height : 720;
-  // The title says which Rocksmith this is: the game itself shows no sign of it until the built-in fixes and the
-  // title logo are in (docs/linux/PLAN.md, X5).
+  // The title says which Rocksmith this is, beside the game's own title logo.
   SDL_Window *window = SDL_CreateWindow("Rocksmith 2014 (RS Re-ARMed)", w, h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
                                         (full_resolution() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
   SDL_GLContext context = window ? SDL_GL_CreateContext(window) : NULL;

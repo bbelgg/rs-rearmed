@@ -2,7 +2,7 @@
 
 Runs the Steam macOS build of Rocksmith 2014 Remastered on x86-64 Linux without translating it: the Mac game's own
 x86-64 code, loaded at its own address by a loader of the project's, its macOS imports answered by a Darwin layer,
-the C library and the project's shims built for Linux, in an SDL 3 window drawn with OpenGL on Mesa. The packaged
+the C library and the project's shims built for Linux, in an SDL 3 window drawn with OpenGL through EGL. The packaged
 form is an AppImage that sets the game up from the player's own Steam copy. arm64 Linux is investigated only. The
 docs are in [docs/linux](../docs/linux/README.md): install and play ([INSTALL.md](../docs/linux/INSTALL.md)), how it
 works ([DESIGN.md](../docs/linux/DESIGN.md)), status and open work ([PLAN.md](../docs/linux/PLAN.md)), tests and
@@ -23,9 +23,9 @@ the Mac game's image, decrypted                          darwin-imports.tsv
    the initializers, then src/shell.c (SDL 3 over EGL)
         |                         |                              |
    libRSOpenGL.so            darwin/dw_audio.c             libsteam_api.so (offline), libCg.so,
-   on libRSSystemGL.so       over src/audio_select.c's     libBink2.so; mods (.so), behind the
-   (gl/, Mesa through EGL)   PipeWire, JACK or PulseAudio  network guard linked into the program
-                             module, or ALSA
+   on libRSSystemGL.so       over src/audio_select.c's     the game's own Bink library (RAD's);
+   (gl/, OpenGL through EGL) PipeWire, JACK or PulseAudio  mods (.so), behind the network guard
+                             module, or ALSA               linked into the program
 ```
 
 At run time `rs-rearmed` sets up its home folder (`RS_NATIVE_HOME`, else `rs-rearmed` under XDG's data folder) and
@@ -39,8 +39,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
 ## Components
 
 - `Makefile` — the build, for x86-64 Linux alone: `all` (`rs-rearmed`, `libsteam_api.so`, the audio modules), `gl`
-  (`libRSSystemGL.so`, `libRSOpenGL.so`, `libCg.so`), `bink` (`libBink2.so`), `check`, `check-steam`, `check-gl`,
-  `appdir`, `appimage`, `clean`
+  (`libRSSystemGL.so`, `libRSOpenGL.so`, `libCg.so`), `check`, `check-steam`, `check-gl`, `appdir`, `appimage`,
+  `clean`; nothing for the videos, which the game's own Bink library plays
 - `src/` — the program: `main.c` (its flags, the home folder, the order of the start), `loader.c` (the image mapped,
   bound and its initializers run), `imports.c` (who answers each import), `patch.c` (native code at game functions),
   `direct.c` (the recompiler runtime's functions where nothing is translated, and calls into the game), `shell.c`
@@ -63,7 +63,6 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
 - `third_party/pffft/` — PFFFT (`pffft.c`, `pffft.h`, unchanged; FFTPACK's licence), the FFT under
   `darwin/dw_accelerate.c`'s vDSP
 - `zlib/build-zlib-ng.sh` — the zlib-ng under the game's zlib (the `zlib` override module), with its release's checksum
-- `bink/build-ffmpeg.sh` — the FFmpeg in `libBink2.so`, with the Mac build's version, checksum and Bink 2 patch
 - `install/` — `rs_install.py` (the setup and the start, over the Mac's tools: `tools/play-native/gamefiles.py`,
   `tools/steamless/decrypt.py`), `rs_gui.py` (the installer's window, GTK 3), `rs_settings.py` (Settings and
   switches, held to the Mac installer's lists by `test_rs_settings.py`), `launch.sh`, `rs-rearmed.desktop`,
@@ -75,7 +74,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
 - `first_run.py` — the game's initializers in a Python process, with nothing built: the first thing to run on an
   x86-64 Linux machine (and, under Rosetta, on a Mac for reference)
 - `import_census.py`, `darwin-imports.tsv` — every import of the image, with what the Linux build does about it;
-  `gen_import_table.py` makes the loader's table of it
+  `bink-imports.tsv`, those of the game's Bink library that the image lacks; `gen_import_table.py` makes the loader's
+  table of them
 - `check_patch_sites.py`, `patch-sites.tsv`, `patch-edits.tsv` — where a jump can be written for each hook point,
   mid point and long edit; `gen_mids.py` and `gen_edits.py` make the build's tables from them
 - `latency_test.py` — the delay from the guitar input to the output, through a windowless copy of the game
@@ -87,7 +87,8 @@ and the Mac target's tables (`tools/targets/mac-x64`), the built-in fixes (`tool
 `online` override module, the `zlib` module and the AES of `crypto` (with `shims/game`'s crypto), and the `audio`
 module's input queue and ring, the guitar input's policy
 (`shims/coreaudio/rs_audio_input.c`), the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`), and
-`shims/steam`, `shims/opengl`, `shims/cg` and `shims/bink`.
+`shims/steam`, `shims/opengl` and `shims/cg`. Not `shims/bink`: the Mac edition's FFmpeg in the place of RAD's
+library, which Linux runs as the game's own code is run.
 
 ## Build and run
 
@@ -95,7 +96,7 @@ The AppImage, for players: `install/build-from-git.sh`, or `install/container-bu
 ([INSTALL.md](../docs/linux/INSTALL.md#build-by-hand)). By hand, from the repository root, on x86-64 Linux:
 
 ```sh
-make -C linux all gl bink                  # build/linux: rs-rearmed (the shell where SDL 3's headers are), its libraries
+make -C linux all gl                      # build/linux: rs-rearmed (the shell where SDL 3's headers are), its libraries
 make -C linux check check-gl               # the layer, calls, patches, network guard and Steam tests, --init-only and
                                            # the zlib and AES against the game's on the image when it is there
                                            # (RS_GAME_DIR: with the game's folder); the renderer's offscreen and Cg tests

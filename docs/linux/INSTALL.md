@@ -719,10 +719,11 @@ hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a
   downloads ONNX Runtime's GPU package into the helper's folder (250 MB); without them it says what to install, and
   **Download NVIDIA's Copies** (`gpu.sh --download`) downloads NVIDIA's own copies of CUDA and cuDNN there instead
   (1.3 GB for an RTX 20 or later, 1.9 GB for an older card), with nothing installed on the system, the simpler way on
-  an image-based system such as Bazzite. Without an NVIDIA GPU, on a computer with a second GPU (a card beside the
-  processor's own, AMD's or Intel's), **Set Up GPU** (on the fork's `port/linux-stems-vulkan` branch) downloads ONNX
-  Runtime's WebGPU plugin (7 MB) and separates through the system's Vulkan, on the GPU the game doesn't draw with:
-  separating on the game's own took its frames down to a few a second, so with one GPU songs stay on the CPU.
+  an image-based system such as Bazzite. Without an NVIDIA GPU, on an AMD or Intel GPU, **Set Up GPU** (on the fork's
+  `port/linux-stems-vulkan` branch) downloads ONNX Runtime's WebGPU plugin (7 MB) and separates through the system's
+  Vulkan: on a graphics card, one the game doesn't draw with first; on a GPU built into the processor only while the
+  game draws with another, as separating on the game's own took its frames down to a few a second there. With the
+  processor's GPU alone, songs stay on the CPU.
 
 ## Troubleshooting
 

@@ -51,8 +51,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   own sources, with its settings app in GTK (a fork's `port/linux` branch), and has all its mods but Tone Host, whose
   helper is a Mac program; its note and highway colours run with the render API, and Song Stems' helper separates
   songs on the CPU, or on an NVIDIA GPU that its `gpu.sh` has set up, from the settings app's Set Up GPU or a terminal
-  (the fork's `port/linux-stems` branch), or through Vulkan on a second GPU, AMD's or Intel's, that the game doesn't
-  draw with (`port/linux-stems-vulkan`).
+  (the fork's `port/linux-stems` branch), or through Vulkan on an AMD or Intel GPU: a card, or the processor's own
+  where the game draws with another (`port/linux-stems-vulkan`).
   Sunlight's picture grade is the Linux shell's own (`rs_picture_grade`).
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
@@ -165,9 +165,9 @@ To do before a release, and after it, with no promise of when:
   feedback). Until then Lower guitar latency off is the advice at 32.
 - **Song Stems on the GPU in a game** (rearmed-mods' fork): the frame times while it separates (about 10 s a song on
   an RTX 2080 Ti); the 2.9 GB of the GPU's memory the helper keeps while the game runs, which it could let go of when
-  it has been idle a while. The Vulkan route (the fork's `port/linux-stems-vulkan`) on two GPUs with the game on one,
-  which no run has had yet: a card of AMD's (an R9 390, older than ROCm's, has Vulkan with the amdgpu driver) or
-  Intel's beside the processor's own. After the first release, a BS-RoFormer model on the GPU, and the other parts'
+  it has been idle a while. The Vulkan route (the fork's `port/linux-stems-vulkan`) on a card, which no run has had
+  yet: an AMD card (an R9 390, older than ROCm's, has Vulkan with the amdgpu driver) beside another GPU, and the frame
+  times with the game on the same card. After the first release, a BS-RoFormer model on the GPU, and the other parts'
   levels in the game (a stem mixer).
 - **Steam as a Flatpak**: the setup run with it.
 - **rearmed-mods' line for a missing render API** said "or not on Metal" (`src/mod_colors.c`, the shared source), which
@@ -1665,3 +1665,12 @@ To decide:
   work says it went there (amdgpu, i915 and xe), else the CPU. `gpu.sh` sets it up where no NVIDIA driver answers (or
   with `--vulkan`) and, with two GPUs, loads the model with the game on each in turn; the settings app offers Set Up
   GPU where the system has two. Not yet run: two real GPUs with the game on one.
+- **2026-12-10, Song Stems shares a graphics card with the game** (rearmed-mods' fork, `port/linux-stems-vulkan`; not
+  released). What slowed the game was a GPU built into the processor: a card does each piece of the network many times
+  faster, and with the game on an RTX 2080 Ti, songs separated there through CUDA with no slowdown seen in play. The
+  helper now takes a card the game doesn't draw with, then the card it draws with, then a GPU built into the processor
+  that the game doesn't draw with; a built-in GPU the game draws with is still left alone (`RS_STEMS_GPU=shared` takes
+  it). `gpu.sh` checks with one GPU too, and where only that built-in GPU took the model, says so and removes its setup
+  again; the settings app offers Set Up GPU wherever there is an AMD or Intel GPU. On the Bazzite PC's 4650GE: with the
+  game on it, not set up; with a stand-in second GPU for the game, the built-in one taken. Not yet run: a card shared
+  with the game through Vulkan (an R9 390, on the maintainer's PC).

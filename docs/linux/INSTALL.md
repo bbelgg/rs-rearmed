@@ -745,6 +745,7 @@ audio setup do.
 | Other programs have no sound while the game runs | Exclusive mode, or ALSA as the sound system, has their cards: turn it off, or choose PipeWire. |
 | No sound from a monitor's speakers in exclusive mode | Choose the monitor's output under **ALSA output**: the list names the monitor connected to each HDMI and DisplayPort output. A card's number alone has the game look for the output with a monitor; one without a monitor plays nowhere. |
 | No guitar sound | Check the INPUT setting in the game (Real Tone cable, microphone, DIRECT CONNECT), and that the input is in its list; with `RS_AUDIO_LOG=1` the log has the inputs and each level set. |
+| The game runs at a few frames a second on a Wayland desktop | Leave SDL's video driver to SDL: don't set `SDL_VIDEO_DRIVER` (or `SDL_VIDEODRIVER`). Forcing X11 (`SDL_VIDEO_DRIVER=x11`) ran at about 2 frames a second with NVIDIA's driver under KDE Plasma's Wayland session. |
 | The game crashes | Open an issue with `last-run.log` and `previous-run.log`. |
 
 When you report how it went, the useful details are your distribution, graphics card and sound system (PipeWire,

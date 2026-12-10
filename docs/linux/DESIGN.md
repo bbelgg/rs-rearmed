@@ -214,7 +214,8 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   a folder, `mkdir`, `rename`, `unlink`, `remove` (and `chdir`). A part that is there in no case stays as written, so
   a new folder or a file's new name keeps its own case in the folder found for it; a new name that is there in
   another case is that one, as on the Mac (`mkdir` says it exists, `rename` replaces it), never a second name beside
-  it. Two names in one folder that differ only in case are found by whichever the folder lists first.
+  it. Of two names in one folder that differ only in case, the first in byte order is found (`Song_p.psarc` before
+  `song_p.psarc`), whatever order the folder lists them in.
 - **Threads** (`dw_pthread.c`): Darwin's static initializers made on first use, Darwin's error numbers, scheduling
   accepted and not applied, a stack of 1 MB at the least, and joining or detaching a handle of 0 answered `ESRCH`, as
   on macOS.

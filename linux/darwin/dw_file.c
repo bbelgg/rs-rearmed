@@ -22,8 +22,9 @@
 
 // --- names ---
 // macOS's file system takes a name in any letter case, and the game relies on it. A path that is not there as
-// written is walked part by part, and a part that is missing is looked for by a name that differs in case alone.
-// What is still missing after that (a file about to be made) stays as written.
+// written is walked part by part, and a part that is missing is looked for by a name that differs in case alone:
+// where a folder has two such names (Song_p.psarc and song_p.psarc), the first in byte order, whatever order the
+// folder lists them in. What is still missing after that (a file about to be made) stays as written.
 static int file_log(void) {
   static int on = -1;
   if (on < 0) {
@@ -52,13 +53,14 @@ const char *dw_path(const char *path, char *buf, size_t n) {
     if (part && lstat(buf, &st) != 0) {
       buf[at] = 0;
       DIR *d = opendir(at ? buf : ".");
-      const struct dirent *e = NULL;
+      int found = 0;
       if (d) {
-        while ((e = readdir(d)))
-          if (strlen(e->d_name) == part && !strncasecmp(e->d_name, p, part)) break;
+        for (const struct dirent *e; (e = readdir(d));)
+          if (strlen(e->d_name) == part && !strncasecmp(e->d_name, p, part) &&
+              (!found || memcmp(e->d_name, buf + at, part) < 0))
+            memcpy(buf + at, e->d_name, part), found = 1;
       }
-      if (e) {
-        memcpy(buf + at, e->d_name, part);
+      if (found) {
         changed = 1;
       } else {
         memcpy(buf + at, p, part);  // not there in any case: the rest as written

@@ -308,6 +308,17 @@ static void test_files(void) {
   if (f) fclose(f);
   snprintf(path, sizeof path, "%s/mixed case/not there.txt", dir);
   CHECK(strstr(dw_path(path, buf, sizeof buf), "/Mixed Case/not there.txt") != NULL);  // the folder found, the file as written
+  // two names that differ in case alone, made in either order: the first in byte order, whatever order the folder
+  // lists them in
+  for (int order = 0; order < 2; order++) {
+    char a[96], b[96];
+    snprintf(a, sizeof a, "%s/Mixed Case/%s", dir, order ? "Tone.xml" : "tone.XML");
+    snprintf(b, sizeof b, "%s/Mixed Case/%s", dir, order ? "tone.XML" : "Tone.xml");
+    CHECK(close(open(a, O_CREAT | O_WRONLY, 0600)) == 0 && close(open(b, O_CREAT | O_WRONLY, 0600)) == 0);
+    snprintf(path, sizeof path, "%s/mixed case/TONE.xml", dir);
+    CHECK(strstr(dw_path(path, buf, sizeof buf), "/Mixed Case/Tone.xml") != NULL);
+    CHECK(unlink(a) == 0 && unlink(b) == 0);
+  }
 
   // Darwin's struct dirent: the name's length at 18, the type at 20, the name at 21
   snprintf(path, sizeof path, "%s/MIXED CASE", dir);

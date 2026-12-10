@@ -7,12 +7,13 @@
 // engine as the Mac shell's NSEvents do (rsp_post_input): the Mac's key codes, and the view's points, origin bottom left.
 //
 // The app's Documents folder is what ~/Library/Application Support/RS Re-ARMed is on the Mac (RS_NATIVE_HOME): the
-// game's copy in game/ (the game's root, as the folder holding the Mac's .app), logs/last-run.log.
+// game's copy in game/ (the game's root, as the folder holding the Mac's .app), steam/, settings.env, options.env,
+// logs/last-run.log and logs/netguard.log; rsp_ios_launch.c does there what the Mac's launcher does before the game.
 //
 // So far it is built with the stub engine only (no game: tools/ws7/recomp/app/build.sh --stub's, ios/build_mac.sh),
 // whose frames show what the input does: the pointer is a white square, a button down turns the picture green, a key
-// red for a moment, the wheel moves a white line, and TAB (0x30, on the key bar) puts up a MessageBox from inside a
-// frame, as the game's own come.
+// red for a moment, the wheel moves a white line, and TAB (0x30, on the key bar) puts up a MessageBox from inside the
+// engine's delivery of the key, as a game's own can come.
 // The GL calls are libRSOpenGL's (OpenGL/gl.h is the macOS SDK's: ios/build_common.sh), not OpenGLES's, which UIKit
 // brings. Its module sees only a -D (ios/project.yml, ios/check.sh), which this is the same as.
 #define GLES_SILENCE_DEPRECATION 1
@@ -38,6 +39,7 @@
 #include "rsp_scale.h"
 
 int rcapp_main(int argc, char **argv, char **envp, char **apple);  // rc_main.c
+void rsp_ios_launch(const char *home, int game_run);                // rsp_ios_launch.c
 extern char **environ;
 
 const char rs_ios_tag[] = "rs";
@@ -63,10 +65,10 @@ enum { RSP_SAFE_LOAD_MAX_SECONDS = 600 };  // as rsp_shell.m's
 static void log_to_file(void) {
   snprintf(g_home, sizeof g_home, "%s/Documents", getenv("HOME") ?: "/tmp");
   setenv("RS_NATIVE_HOME", g_home, 1);
-  if (isatty(2)) return;
   char logs[1100], last[1200], prev[1200];
   snprintf(logs, sizeof logs, "%s/logs", g_home);
   mkdir(logs, 0755);
+  if (isatty(2)) return;
   snprintf(last, sizeof last, "%s/last-run.log", logs);
   snprintf(prev, sizeof prev, "%s/previous-run.log", logs);
   rename(last, prev);
@@ -129,14 +131,11 @@ void rs_ios_layout(UIView *v) {
 @end
 
 // --- the stub engine's picture ----------------------------------------------------------------------
-static atomic_int g_mx = -100, g_my = -100, g_down, g_wheel, g_box;
+static atomic_int g_mx = -100, g_my = -100, g_down, g_wheel;
 static atomic_long g_key_frame = -100;
 
 static int stub_frame(void *user) {
   (void)user;
-  // in the frame, not in stub_input: rsp_input_flush holds the input queue's lock, which main's next key waits on
-  if (atomic_exchange(&g_box, 0))
-    [[MessageBox new] ShowAlert:"MessageBox" withDescription:"The game's thread waits for this OK."];
   long f = rsp_stub()->frames;
   int w = rsp_stub()->width, h = rsp_stub()->height;
   float key = f - atomic_load(&g_key_frame) < 15 ? 0.5f : 0.0f, down = atomic_load(&g_down) ? 0.4f : 0.0f;
@@ -159,7 +158,8 @@ static void stub_input(void *user, int code, int a, int b) {
   switch (code) {  // rsp_gfx_event_code: the RSP_EV_ type + 1
     case RSP_EV_KEYDOWN + 1:
       atomic_store(&g_key_frame, rsp_stub()->frames);
-      if (a == 0x30) atomic_store(&g_box, 1);
+      // from inside the engine's delivery, which holds the input queue's lock meanwhile (rs_ios_key's post)
+      if (a == 0x30) [[MessageBox new] ShowAlert:"MessageBox" withDescription:"The game's thread waits for this OK."];
       break;
     case RSP_EV_KEYUP + 1: atomic_store(&g_key_frame, rsp_stub()->frames); break;
     case RSP_EV_MOUSEMOVE + 1: atomic_store(&g_mx, a); atomic_store(&g_my, b); break;
@@ -224,6 +224,11 @@ static void *boot(void *arg) {
 }
 
 int rs_ios_start(int argc, char **argv) {
+  // the launcher's work (rsp_ios_launch.c): the game's copy, the settings, the ini, the Steam layer, the guard
+  int check = 0;
+  for (int i = 1; i < argc; i++) check |= !strcmp(argv[i], "--init-only") || !strcmp(argv[i], "--bind-only");
+  int game = !check && [NSBundle.mainBundle pathForResource:@"Rocksmith2014" ofType:@"x86_64"];  // not the stub's
+  rsp_ios_launch(g_home, game);
   g_argc = argc;
   g_argv = argv;
   pthread_attr_t at;
@@ -249,14 +254,31 @@ int rs_ios_start(int argc, char **argv) {
 }
 
 // --- input: rsp_shell.m's OpenGLView and MainController ----------------------------------------------
+// The engine's input queue is locked while the game takes its events (rsp_input_flush, as the original does), and a
+// message box the game puts up from one of them waits for its OK on the main thread: the main thread mustn't wait for
+// that lock. So the input goes to the engine from a queue of its own, in order, and the main thread never waits.
+static void post(void (^b)(void)) {
+  static dispatch_queue_t q;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    q = dispatch_queue_create("input", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
+                                                                              QOS_CLASS_USER_INTERACTIVE, 0));
+  });
+  dispatch_async(q, b);
+}
+
 void rs_ios_mouse(UIView *v, CGPoint p) {  // -[MainController mouseMoved:]
   CGPoint q = [g_game convertPoint:p fromView:v];
-  rsp_post_input(RSP_EV_MOUSEMOVE, rsp_mouse_engine_coord(q.x),
-                 rsp_mouse_engine_coord(g_game.bounds.size.height - q.y));
+  int x = rsp_mouse_engine_coord(q.x), y = rsp_mouse_engine_coord(g_game.bounds.size.height - q.y);
+  post(^{ rsp_post_input(RSP_EV_MOUSEMOVE, x, y); });
 }
-void rs_ios_button(int button, int down) { rsp_post_input(down ? RSP_EV_MOUSEDOWN : RSP_EV_MOUSEUP, button, 0); }
+void rs_ios_button(int button, int down) {
+  post(^{ rsp_post_input(down ? RSP_EV_MOUSEDOWN : RSP_EV_MOUSEUP, button, 0); });
+}
 void rs_ios_wheel(int steps) {  // -[OpenGLView scrollWheel:]: an event a step
-  for (int i = 0; i < abs(steps); i++) rsp_post_input(RSP_EV_SCROLL, steps > 0, 1);
+  post(^{
+    for (int i = 0; i < abs(steps); i++) rsp_post_input(RSP_EV_SCROLL, steps > 0, 1);
+  });
 }
 
 // keyDown:/keyUp:, and flagsChanged: for the modifiers, which UIKit gives as keys of their own
@@ -265,21 +287,33 @@ void rs_ios_key(int mac, int down, uint32_t ch) {
   if (mac >= 0x36 && mac <= 0x3E) {
     held = down ? held | 1u << (mac - 0x36) : held & ~(1u << (mac - 0x36));
     uint64_t flags = held & (1u << 5 | 1u << 8) ? RSP_MOD_CONTROL : 0;  // 0x3B and 0x3E: Control
-    if (rsp_flags_changed_forwards(flags)) rsp_post_input(RSP_EV_KEYDOWN, mac, 0);
+    if (rsp_flags_changed_forwards(flags)) post(^{ rsp_post_input(RSP_EV_KEYDOWN, mac, 0); });
     return;
   }
   uint64_t cmd = held & (1u << 0 | 1u << 1) ? RSP_MOD_COMMAND : 0;  // 0x36 and 0x37: Command
-  if (down) rsp_post_input(RSP_EV_KEYDOWN, mac, (int)rsp_pack_keydown_char((uint16_t)ch, cmd));
-  else rsp_post_input(RSP_EV_KEYUP, mac, (int)ch);
+  int b = down ? (int)rsp_pack_keydown_char((uint16_t)ch, cmd) : (int)ch;
+  post(^{ rsp_post_input(down ? RSP_EV_KEYDOWN : RSP_EV_KEYUP, mac, b); });
 }
 
-void rs_ios_focus(int active) { rsp_set_focus(active); }  // applicationDidBecomeActive: / WillResignActive:
+// applicationDidBecomeActive: / WillResignActive:, in order with the input (the focus lost is a UI event of the game's)
+void rs_ios_focus(int active) {
+  post(^{ rsp_set_focus(active); });
+}
 void rs_ios_release_all(void) {}  // the engine clears its keys itself when the focus goes (app_active)
 
-// In the background iOS lets no GPU work run: the display link stops and the frame in flight ends first.
+// In the background iOS lets no GPU work run: the display link stops and the frame in flight ends first, then
+// libRSOpenGL holds any other thread that would submit some (the game's loading threads) until the app is back.
+void rs_gl_background(int on);  // shims/opengl/src/metal/mtl_context.m
 void rs_ios_background(int on) {
-  g_link.paused = on;
-  rsp_frame_hold(on);
+  if (on) {
+    g_link.paused = 1;
+    rsp_frame_hold(1);
+    rs_gl_background(1);
+  } else {
+    rs_gl_background(0);
+    rsp_frame_hold(0);
+    g_link.paused = 0;
+  }
 }
 
 int rs_ios_menu(char *out, int n) {  // not yet: the Mac game's menu names (P7); the key bar stays up

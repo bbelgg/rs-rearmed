@@ -5,7 +5,9 @@
 # stub engine, built by ios/build_mac.sh's platform and stub steps and linked whole; what of the Mac game's app
 # builds without the game (build_mac.sh's shims and overrides steps: shims/game, the Steam, Cg and Bink shims, the
 # overrides); the game's GNU C++ runtime (build_mac.sh's libstdcxx step) with its ABI test and import check linked
-# against it; and the Xcode project still the one its spec (project.yml) makes. No device is needed, and nothing is
+# against it; that no native code of either app imports a name of the network guard's list (on iOS the guard covers
+# the Mac game's imports only, mac/rc_ios_bind.c: what the app itself links must not reach the network); and the
+# Xcode project still the one its spec (project.yml) makes. No device is needed, and nothing is
 # installed. Bink's FFmpeg is built once per platform into the repository's build/ffmpeg-bink2 and kept there.
 #
 #   ios/check.sh           the builds go to a temporary folder, removed at the end
@@ -25,6 +27,20 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/rs-ios-check.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 ln -s "$root" "$w/src"
 src=$w/src
+
+# The network guard's list (tools/ws8/netguard/netguard.c's interposed names, and socket), and what of FILE... imports
+# one of them at link time, "FILE:MEMBER: _NAME" a line: the guard's own object (netguard.o) aside, nothing may.
+guard=$(sed -n 's/^INTERPOSE(rs_netguard_[a-z0-9]*, \([a-z0-9]*\));$/\1/p' "$root/tools/ws8/netguard/netguard.c")
+[ "$(echo $guard | wc -w)" -ge 12 ] || { echo "the network guard's list wasn't found in netguard.c" >&2; exit 1; }
+net_imports() {
+  pat=$(echo $guard socket | tr ' ' '|')
+  : >"$w/nm.txt"
+  for f in "$@"; do  # an input missing (a glob that matched nothing) or unreadable fails the check, never passes it
+    [ -f "$f" ] || { echo "no $f to check for network imports" >&2; return 1; }
+    xcrun nm -A -u "$f" >>"$w/nm.txt" || { echo "nm couldn't read $f" >&2; return 1; }
+  done
+  grep -Ev '(^|[:/])netguard\.o:' "$w/nm.txt" | grep -E ": _($pat)"'(\$[A-Za-z0-9_]*)?$' || true
+}
 
 for plat in simulator device; do
   if [ $plat = device ]; then sdk=iphoneos; triple=arm64-apple-ios17.0; else
@@ -85,6 +101,14 @@ for plat in simulator device; do
   $cc -nostdlib++ "$m/abi_test.o" "$m/interop.o" $gnu -o "$m/libstdcxx_abi_test"
   # shellcheck disable=SC2086
   $cc -O2 "$t/gnu_bind.c" $gnu -o "$m/libstdcxx_gnu_bind"
+
+  echo "===== Native code for $plat: nothing imports the network guard's names but the guard ====="
+  net=$(net_imports "$b/rs_ios_app.o" "$b/lp_ios.o" "$o/librt.a" "$o/win32_shims.a" "$o/steam/libsteam32.a" \
+    "$o/gl/libRSOpenGL.a" "$m/rsp_ios.o" "$m/obj/libplatform.a" "$m/obj/librc.a" "$m"/obj/game/*.a \
+    "$m"/obj/shims/*.o "$m"/obj/ov/lib/*.a "$m/obj/librsgnustdcxx.a")
+  [ -z "$net" ] || { echo "native code of the app reaches the network past the guard:" >&2; echo "$net" >&2; exit 1; }
+  xcrun nm -A -u "$m/obj/librc.a" | grep -q 'netguard.o: _connect$' ||
+    { echo "the guard isn't in the Mac edition's runtime (librc.a)" >&2; exit 1; }
 done
 
 echo "===== The Xcode project against its spec ====="

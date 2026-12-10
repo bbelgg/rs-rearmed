@@ -1,10 +1,20 @@
-// What the Mac game imports from libraries iOS doesn't have, and reaches: rc_image.c's resolve asks rc_ios_bind for a
+// What the Mac game imports that iOS lacks or answers otherwise, and reaches: rc_image.c's resolve asks rc_ios_bind for a
 // name before it looks the name up in the app and the system (iOS only). The image's other missing names are never
 // reached on iOS (AppKit, CoreVideo, Gestalt: the shell's, which rsp_ios.m replaces) or are bound as on the Mac
 // (libstdc++'s: shims/libstdcxx/gnu, linked into the app).
 //
+// The network guard first (tools/ws8/netguard/netguard.c, which the Mac edition injects into the game with dyld, which
+// iOS can't): every name of its list binds to its decision, so the game's calls are refused or allowed, and logged, as
+// on the Mac, whatever library the image names. A $-decorated import's thunk calls the plain symbol directly, so the guard does not see that call (the game has no such import today).
+//
+// The output swap: the game plays through the Mac's AUHAL ('ahal'), which iOS doesn't have, on the device it sets
+// (kAudioOutputUnitProperty_CurrentDevice); iOS plays through RemoteIO ('rioc'), which follows the audio session's
+// route and takes no device. So the game's graph gets RemoteIO in AUHAL's place, and setting the device is answered
+// as done (the import's thunk has given it to the overrides' rs_audio_output_device first, gen_thunks.py).
+//
 // The stand-ins: one display the size of the game's part of the screen, with one mode; a cursor that is never there;
 // the window level a key asks for; no garbage collector; and the fatal-error alert of Carbon as the app's own.
+#include <AudioToolbox/AudioToolbox.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CGGeometry.h>
 #include <stdio.h>
@@ -85,10 +95,49 @@ static int32_t run_alert(void *alert, void *filter, int16_t *hit) {  // the app'
   return 0;
 }
 
-static const struct {
+// --- AudioToolbox: the output swap ---------------------------------------------------------------
+static OSStatus add_node(AUGraph graph, const AudioComponentDescription *desc, AUNode *node) {
+  AudioComponentDescription d = desc ? *desc : (AudioComponentDescription){0};
+  if (desc && d.componentType == 'auou' && d.componentSubType == 'ahal') {
+    d.componentSubType = 'rioc';
+    fprintf(stderr, "[rs-audio] ios: the game's output unit is RemoteIO in place of the Mac's AUHAL\n");
+  }
+  return AUGraphAddNode(graph, desc ? &d : NULL, node);
+}
+static OSStatus set_property(AudioUnit unit, AudioUnitPropertyID id, AudioUnitScope scope, AudioUnitElement el,
+                             const void *data, UInt32 size) {
+  if (id == 2000) return noErr;  // kAudioOutputUnitProperty_CurrentDevice: RemoteIO plays on the session's route
+  return AudioUnitSetProperty(unit, id, scope, el, data, size);
+}
+
+// --- the network guard ------------------------------------------------------------------------
+// (declared without their prototypes, libc's: this file only takes their addresses)
+void rs_netguard_connect(void), rs_netguard_connectx(void), rs_netguard_sendto(void), rs_netguard_sendmsg(void),
+    rs_netguard_gethostbyname(void), rs_netguard_gethostbyname2(void), rs_netguard_getaddrinfo(void),
+    rs_netguard_getipnodebyname(void), rs_netguard_gethostbyaddr(void), rs_netguard_getnameinfo(void),
+    rs_netguard_system(void), rs_netguard_popen(void), rs_netguard_socket(void);
+
+typedef struct {
   const char *name;
   void *fn;
-} stand_ins[] = {
+} binding;
+static const binding guard[] = {
+    {"connect", (void *)rs_netguard_connect},
+    {"connectx", (void *)rs_netguard_connectx},
+    {"sendto", (void *)rs_netguard_sendto},
+    {"sendmsg", (void *)rs_netguard_sendmsg},
+    {"gethostbyname", (void *)rs_netguard_gethostbyname},
+    {"gethostbyname2", (void *)rs_netguard_gethostbyname2},
+    {"getaddrinfo", (void *)rs_netguard_getaddrinfo},
+    {"getipnodebyname", (void *)rs_netguard_getipnodebyname},
+    {"gethostbyaddr", (void *)rs_netguard_gethostbyaddr},
+    {"getnameinfo", (void *)rs_netguard_getnameinfo},
+    {"system", (void *)rs_netguard_system},
+    {"popen", (void *)rs_netguard_popen},
+    {"socket", (void *)rs_netguard_socket},  // allowed, and logged
+};
+
+static const binding stand_ins[] = {
     {"CGMainDisplayID", (void *)main_display},
     {"CGDisplayBounds", (void *)display_bounds},
     {"CGGetActiveDisplayList", (void *)active_displays},
@@ -103,11 +152,19 @@ static const struct {
     {"objc_collectingEnabled", (void *)collecting},
     {"CreateStandardAlert", (void *)create_alert},
     {"RunStandardAlert", (void *)run_alert},
+    {"AUGraphAddNode", (void *)add_node},
+    {"AudioUnitSetProperty", (void *)set_property},
 };
 
-// name: without the leading underscore. NULL: not one of these.
-void *rc_ios_bind(const char *name) {
-  for (size_t i = 0; i < sizeof stand_ins / sizeof *stand_ins; i++)
-    if (!strcmp(name, stand_ins[i].name)) return stand_ins[i].fn;
+// name: without the leading underscore; an x86 variant's suffix ($UNIX2003, $NOCANCEL) names the same call. NULL: not
+// one of these.
+static void *find(const binding *t, size_t n, const char *name) {
+  size_t len = strcspn(name, "$");
+  for (size_t i = 0; i < n; i++)
+    if (strlen(t[i].name) == len && !strncmp(name, t[i].name, len)) return t[i].fn;
   return NULL;
+}
+void *rc_ios_bind(const char *name) {
+  void *p = find(guard, sizeof guard / sizeof *guard, name);
+  return p ? p : find(stand_ins, sizeof stand_ins / sizeof *stand_ins, name);
 }

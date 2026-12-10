@@ -248,6 +248,9 @@ OSStatus AudioObjectSetPropertyData(AudioObjectID obj, const AudioObjectProperty
   (void)qsize;
   (void)q;
   rs_hal_ios_session();
+  // the run loop the HAL's notifications run on ('rnlp', kAudioHardwarePropertyRunLoop: the Mac game asks for none):
+  // the session's notifications come on their own queue, so there is nothing to choose
+  if (obj == kAudioObjectSystemObject && a->mSelector == 'rnlp') return noErr;
   if (obj != DEV_IN && obj != DEV_OUT) return kAudioHardwareBadObjectError;
   @autoreleasepool {
     AVAudioSession *s = [AVAudioSession sharedInstance];

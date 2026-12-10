@@ -1,6 +1,5 @@
 #!/bin/sh
-# The Mac edition for iPhone and iPad (experimental: the game builds and links, and so far starts only as far as
-# --init-only; or the stub engine, no game): the platform shell's shared C (shims/platform), libRSOpenGL, the game's
+# The Mac edition for iPhone and iPad (experimental: the game, or the stub engine with no game):the platform shell's shared C (shims/platform), libRSOpenGL, the game's
 # translation, its overrides and shims and the 64-bit runtime with rc_main.c, compiled for iOS, and an iOS app
 # (ios/RSReARMed.xcodeproj: ios/app, ios/mac) that links them, signed by Xcode with the developer's own team.
 #
@@ -8,7 +7,8 @@
 #
 # Steps (default: gl platform shims overrides image libstdcxx game app, in order):
 #   gl        libRSOpenGL, static, without its macOS-only parts (nsgl_hook.m), and the GL headers the others use
-#   platform  the shell's C (rsp_engine.c and the rest, rsp_frame.c), rsp_present_metal.m, the iOS audio session
+#   platform  the shell's C (rsp_engine.c and the rest, rsp_frame.c), rsp_present_metal.m, the iOS audio session, the
+#             launcher's work (mac/rsp_ios_launch.c, with Learn & Play's reader of the settings, lp_settings.c)
 #   shims     the game's other libraries, made for iOS: shims/game's (obj/game/librs_*.a, which the overrides call),
 #             and the Steam, Cg and Bink shims (obj/shims/*.o), each one object whose only global names are its
 #             library's API (ld -r), linked into the app in place of the dylibs the Mac app carries; Bink's FFmpeg
@@ -18,9 +18,10 @@
 #             tools/ws7/recomp/app/build-m4.sh makes it), its objects marked as this platform's (ios/retarget.py): the
 #             generated C calls nothing but the runtime and three of libc's names, so the same arm64 code is iOS's
 #   libstdcxx the GNU C++ runtime the game imports (shims/libstdcxx/gnu), which iOS doesn't have
-#   game      the runtime, the target's tables, rc_main.c, the seam, the import thunks and what iOS lacks of the
-#             game's imports (mac/rc_ios_bind.c), as tools/ws7/recomp/app/build.sh links them on the Mac, and the
-#             app's bundle (the image, RC_IMAGE): the app the next app step makes is the game's
+#   game      the runtime, the target's tables, rc_main.c, the seam, the import thunks, the network guard
+#             (tools/ws8/netguard) and what iOS lacks of the game's imports (mac/rc_ios_bind.c, which binds the
+#             guard's names to it), as tools/ws7/recomp/app/build.sh links them on the Mac, and the app's bundle
+#             (the image, RC_IMAGE): the app the next app step makes is the game's
 #   stub      the runtime, the target's tables and rc_main.c with the stub engine, as tools/ws7/recomp/app/build.sh
 #             --stub links them on the Mac: the app the next app step makes runs the stub engine
 #   app       xcodebuild of the RSReARMed target, signed for the team (device) or not (simulator)
@@ -75,6 +76,8 @@ step_platform() {
     done
     echo "$o/rsp_present_metal.o $CC -O2 -g -Wall -fno-objc-arc $inc $p/src/rsp_present_metal.m"
     echo "$o/rs_hal_ios.o $CC -O2 -g -Wall -fobjc-arc $inc $root/ios/compat/rs_hal_ios.m"
+    echo "$o/rsp_ios_launch.o $CC -O2 -g -Wall -I$root/win-x86/app $root/ios/mac/rsp_ios_launch.c"
+    echo "$o/lp_settings.o $CC -O2 -g -Wall $root/win-x86/app/lp_settings.c"
   } > "$o/jobs.txt"
   compile "$o" "$obj/libplatform.a"
 }
@@ -94,6 +97,7 @@ step_stub() {
     echo "$o/rc_main.o $rt -Wall -Wno-unused-function -DRCAPP_STUB $ad/rc_main.c"
     echo "$o/stub_main.o $rt -Wall $ad/stub_main.c"
     echo "$o/rc_ios_bind.o $rt -Wall $here/mac/rc_ios_bind.c"
+    echo "$o/netguard.o $CC -O1 -g -Wall -Wextra $root/tools/ws8/netguard/netguard.c"
   } > "$o/jobs.txt"
   compile "$o" "$obj/librc.a"
   echo "-Wl,-force_load,$obj/librc.a" > "$obj/rc-libs.txt"
@@ -223,6 +227,7 @@ step_game() {
     echo "$o/seam_platform.o $rt -Wall -Wno-unused-parameter $ad/seam_platform.c"
     echo "$o/thunks.o $rt -w -DRC_ABI_TRUST $o/thunks.c"
     echo "$o/rc_ios_bind.o $rt -Wall $here/mac/rc_ios_bind.c"
+    echo "$o/netguard.o $CC -O1 -g -Wall -Wextra $root/tools/ws8/netguard/netguard.c"
   } > "$o/jobs.txt"
   compile "$o" "$obj/librc-game.a"
   # what tools/ws7/recomp/app/build-m4.sh links, in its order: the overrides (crypto_mods in place of crypto), the

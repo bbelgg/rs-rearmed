@@ -274,10 +274,14 @@ Being looked into, with no promise of if or when:
   game's GNU C++ runtime, which iOS lacks too, is there natively (`shims/libstdcxx/gnu`, not released), as the
   system library's by its tests, and a Mac app built with it (`RC_GNU_STDCXX`) plays a song with the same log
   ([TESTING.md](TESTING.md#unattended-runs)). The game itself builds for iOS and links into the app (not released,
-  [ios/README.md](../../ios/README.md#the-mac-game-built-not-yet-started)): its translation is the Mac build's,
+  [ios/README.md](../../ios/README.md#the-mac-game)): its translation is the Mac build's,
   its shims linked in, and on an iPad Air and in the simulator it loads, binds its imports (nothing unresolved but
-  what only the Mac shell calls) and runs its initializers (`--init-only`). Left: starting it, with the network
-  guard on iOS first, and the loading threads' GPU work in the background.
+  what only the Mac shell calls) and runs its initializers (`--init-only`). Ready for its first start (not
+  released): the network guard bound to its imports (every name of its list refused as here, checked by the guard's
+  suite, and native code checked for none of them), the launcher's work done by the app (`ios/mac/rsp_ios_launch.c`,
+  its `Rocksmith.ini` forcing checked against `launch.sh`'s), its sound through RemoteIO, no GPU work in the
+  background, the saves copied only to an app that has none (`ios/deploy_mac.sh pull` brings them back). Left:
+  starting it to its title (in the simulator, then on an iPad Air), the guitar input, touch.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

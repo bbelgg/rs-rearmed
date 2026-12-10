@@ -125,6 +125,11 @@ To do before a release, and after it, with no promise of when:
   into "an entry here says (new in …) until a release has it"); the branch `port/linux-x86_64`, which
   `build-from-git.sh` and INSTALL.md's clone take and the Mac and Windows plans name; and "in a fork" for
   rearmed-mods' Linux build, where rearmed-mods releases it itself.
+- **A newer release, told**: the Mac installer asks GitHub for the newest release at each start (`latestRelease` in
+  `tools/installer/RSReARMedInstaller.swift`) and offers it, its signature checked against the update key. Linux's
+  installer asks nothing, so a player hears of a release only from its page. To do: the same question from the
+  installer's window, outside the game and its network guard, with a link to the release's page; until then, the
+  release notes say there is no such notice on Linux.
 - **`loop_test.py`'s choice of channels**: a loop channel whose loudest sample is under 400 is not read (the
   Bazzite PC's cable came in at about 240), and a channel with the guitar on it by another way, an effects unit's
   output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to

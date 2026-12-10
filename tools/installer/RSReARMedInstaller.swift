@@ -2463,7 +2463,7 @@ func fullMatch(_ pattern: String) -> ((String) -> Bool) {
     { s in s.range(of: pattern, options: .regularExpression) != nil }
 }
 let optionSpecs: [OptionSpec] = [
-    OptionSpec(key: "RS_AUDIO_FRAMES", title: "Output device buffer", detail: "Frames per callback; 0 leaves the device's. Default 256.",
+    OptionSpec(key: "RS_AUDIO_FRAMES", title: "Output device buffer", detail: "Frames per callback, at least 32; 0 leaves the device's. Default 256.",
                kind: .text(check: intRange(0, 8192), hint: "256"), editions: "both", group: "Audio and guitar input", advanced: false),
     OptionSpec(key: "RS_LATENCY_BUFFER", title: "Latency buffer", detail: "The game's output buffer in steps of 256 frames, 1-16. Empty: the game's saved choice.",
                kind: .text(check: intRange(1, 16), hint: "1-16"), editions: "mac", group: "Audio and guitar input", advanced: false),

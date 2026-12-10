@@ -385,7 +385,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_FULLSCREEN=1\|0` | the game's setting | force full screen, or a window |
 | `RS_D3D9_DISPLAY=WxH` | the screen's size | the desktop size the game sees |
 | `RS_FPS=N` | the display's rate | a fixed frame rate, a whole number from 1 to 1000, with vsync off |
-| `RS_AUDIO_FRAMES=N` | 256 | the output device's buffer, in frames; 0 leaves the device's ([Audio latency](#audio-latency)) |
+| `RS_AUDIO_FRAMES=N` | 256 | the output device's buffer, in frames (at least 32); 0 leaves the device's ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_SET_RATE=0` | on | a device is not switched to 48 kHz |

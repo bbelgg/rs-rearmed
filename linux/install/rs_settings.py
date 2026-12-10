@@ -93,7 +93,7 @@ AUDIO, PICTURE, SONGS, STARTUP = "Audio and guitar input", "Picture", "Songs and
 # In the Mac installer's order (its optionSpecs), every one of them: the Mac launcher takes them all from the file,
 # and a file brought over from a Mac keeps its lines.
 OPTIONS = (
-    Option("RS_AUDIO_FRAMES", "Output device buffer", "Frames per callback; 0 leaves the device's. Default 256.",
+    Option("RS_AUDIO_FRAMES", "Output device buffer", "Frames per callback, at least 32; 0 leaves the device's. Default 256.",
            text(int_range(0, 8192), "256"), AUDIO, False, "yes"),
     Option("RS_LATENCY_BUFFER", "Latency buffer",
            "The game's output buffer in steps of 256 frames, 1-16. Empty: the game's saved choice.",
@@ -269,9 +269,9 @@ LINUX_DETAIL = {
                     "picture hitch once a second.",
     "RS_REARMED": "Off: the game's original title logo.",
     "RS_AUDIO_FRAMES": "The size of each block of sound the game sends to the sound system, in frames (48,000 per "
-                       "second). Smaller means less delay, with more risk of crackles. Default: 256, or 128 when the "
-                       "game's LatencyBuffer is 1, its usual setting. The sound system may use larger blocks than "
-                       "asked for.",
+                       "second), from 32 to 4096. Smaller means less delay, with more risk of crackles. Default: 256, "
+                       "or 128 when the game's LatencyBuffer is 1, its usual setting. The sound system may use larger "
+                       "blocks than asked for.",
     "RS_WINDOW_ANY_SHAPE": "Off: the window keeps the original game's 16:9 shape.",
     "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
                    "other programs are less likely to interrupt it. Off: normal priority, as in the original game.",
@@ -293,7 +293,7 @@ LINUX_BRIEF = {
     "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
     "RS_AUDIO_EXCLUSIVE": "Lower delay. Other programs can't play on the game's sound cards while it runs.",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "Where the game's sound plays in exclusive mode or with ALSA.",
-    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles. Empty: 128 or 256 frames.",
+    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 128 or 256.",
     "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
     "RS_AUDIO_INPUT_LEAN": "2.7 ms less delay from the guitar at 128 frames. Try it; switch it off if the guitar "
                            "crackles.",

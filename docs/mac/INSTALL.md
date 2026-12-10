@@ -572,7 +572,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_WINDOW_ANY_SHAPE=0` | on | a window keeps 16:9, as in the original ([Window modes](#window-modes)) |
 | `RS_FPS=N` | the display's rate | a fixed frame rate, a whole number from 1 to 1000, with vsync off (not with `RS_RENDER_THREAD=0`, where the frames keep the display's rate) |
 | `RS_GL_MTENGINE=1` | off | Apple's multithreaded GL engine (OpenGL only) |
-| `RS_AUDIO_FRAMES=N` | 256 | the output device's buffer, in frames; 0 leaves the device's ([Audio latency](#audio-latency)) |
+| `RS_AUDIO_FRAMES=N` | 256 | the output device's buffer, in frames (at least 32); 0 leaves the device's ([Audio latency](#audio-latency)) |
 | `RS_LATENCY_BUFFER=N` | the game's setting | the game's `LatencyBuffer`, 1-16, which the launcher then writes ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |

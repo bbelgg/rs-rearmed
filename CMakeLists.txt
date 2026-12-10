@@ -9,10 +9,13 @@
 #   -DRS_ROSETTA_TESTING=ON   build arm64 + x86_64 so shims can be loaded into the
 #                             (x86_64) game under Rosetta. Default is arm64 only.
 #   -DRS_STAGE_OUTPUTS=OFF    don't copy finished shims into their shims/<name>/ directory.
+#   -DRS_GNU_STDCXX=OFF       don't build shims/libstdcxx/gnu (the GNU C++ runtime the iOS app links) or its tests:
+#                             the installer's build, as the released Mac app doesn't link it.
 cmake_minimum_required(VERSION 3.20)
 
 option(RS_ROSETTA_TESTING "Also build an x86_64 slice for testing under Rosetta" OFF)
 option(RS_STAGE_OUTPUTS "Copy built shims into their shims/<name>/ directory" ON)
+option(RS_GNU_STDCXX "Build shims/libstdcxx/gnu, the iOS app's GNU C++ runtime, and its tests" ON)
 
 # Must be set before project() so the compiler checks use them.
 if(RS_ROSETTA_TESTING)

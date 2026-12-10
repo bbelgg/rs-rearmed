@@ -258,7 +258,8 @@ The game and D3DX need msvcr100 and msvcp100 (VC++ 2010 SP1 x86) and d3dx9_42 an
 June 2010). They are translated, not rewritten: the guest runs Microsoft's own heap, stdio, locale, C++
 exceptions, RTTI, iostreams and `std::string`, with exactly the layouts the game's code expects, and the
 seam is the kernel32 the game needs anyway. None of these DLLs, nor anything generated from them, is
-shipped: the installer takes the user's copies ([INSTALL.md](INSTALL.md#install-from-a-clone)).
+shipped: the installer takes the user's copies ([INSTALL.md](INSTALL.md#install-from-a-clone)). So the Mac
+edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) is not needed here, on the Mac or on iOS.
 
 **Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`): the note detection calls `_CIpow` four times
 per spectrum element, so every math export the five images import runs on the host's libm, with the CRT's error rules and

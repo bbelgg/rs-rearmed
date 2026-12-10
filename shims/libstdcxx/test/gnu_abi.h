@@ -57,6 +57,7 @@ public:
     };
 
     basic_string(const C *s, const A &a = A());
+    basic_string(const C *s, size_t n, const A &a = A());
     basic_string(const basic_string &);
     ~basic_string();
 
@@ -193,5 +194,8 @@ const unsigned long kIosStreambufOffset = 232; // basic_ios::_M_streambuf
 const unsigned long kIosPrecisionOffset = 8;
 const unsigned long kIosWidthOffset = 16;
 const unsigned long kIosFlagsOffset = 24;
+const unsigned long kIosExceptionOffset = 28;  // _M_exception, the exceptions() mask
 const unsigned long kIosStateOffset = 32;      // _M_streambuf_state
+const unsigned long kIosLocalWordOffset = 64;  // _M_local_word[8], {pword, iword} each
+const unsigned long kIosFillOffset = 224;      // basic_ios::_M_fill, then _M_fill_init
 }  // namespace gnu

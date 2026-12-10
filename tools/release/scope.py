@@ -162,6 +162,9 @@ RULES = {
     "shims/bink/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink"]),
     "shims/game/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.game"]),
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
+    # (the GNU runtime the game imports, natively: iOS's, and a Mac app's only when built with RC_GNU_STDCXX)
+    "shims/libstdcxx/gnu/": rule(suites=["ct.shims", "ios.compile"]),
+    "shims/libstdcxx/test/": rule(suites=["ct.shims", "ios.compile"]),
     "CMakeLists.txt": rule([MAC], build=[MAC], suites=["ct.shims"]),
     "cmake/": rule([MAC], build=[MAC], suites=["ct.shims"]),
 

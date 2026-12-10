@@ -2,7 +2,11 @@
 # arm64(e) and x86_64 (dyld shared cache only), so this directory ships:
 #   libstdc++.6.tbd    link stub for it (the SDK no longer has one)
 #   libstdc++.6.dylib  optional forwarding shim that re-exports it
-# plus tests proving the system library provides the GNU ABI the game needs.
+#   librsgnustdcxx.a   gnu/: the GNU names the game imports, natively, for iOS
+#                      (which has no libstdc++) and for a Mac app built with
+#                      RC_GNU_STDCXX; the released Mac app doesn't link it, and
+#                      the installer's build leaves it out (RS_GNU_STDCXX=OFF)
+# plus tests proving the system library, and gnu/, provide the GNU ABI the game needs.
 
 set(cxx_dir "${CMAKE_CURRENT_SOURCE_DIR}")
 set(cxx_tbd "${CMAKE_CURRENT_BINARY_DIR}/libstdc++.6.tbd")
@@ -81,3 +85,72 @@ if(EXISTS "${RS_GAME_APP}/Contents/MacOS/Rocksmith2014")
     COMMAND sh -c "xcrun dyld_info -arch x86_64 -imports \"$0\" | awk '/from libstdc/ {print $1}' | sort -u | diff - \"$1\""
             "${RS_GAME_APP}/Contents/MacOS/Rocksmith2014" "${cxx_imports}")
 endif()
+
+# --- gnu/: the GNU runtime natively --------------------------------------------
+# Not in the installer's build (RS_GNU_STDCXX=OFF): nothing the player runs links it, so a compiler of theirs that
+# fails on it mustn't fail their install. ios/build_mac.sh builds it for iOS by itself.
+if(RS_GNU_STDCXX)
+# Static, as the app links it (-force_load, -export_dynamic: the runtime finds
+# its names by dlsym). gnu_stdcxx.cpp declares the plain std:: names itself, so
+# it sees no libc++ header; gnu_throw.cpp is compiled against libc++.
+add_library(libstdcxx_gnu STATIC gnu/gnu_stdcxx.cpp gnu/gnu_throw.cpp)
+set_target_properties(libstdcxx_gnu PROPERTIES
+  OUTPUT_NAME rsgnustdcxx
+  CXX_STANDARD 11
+  CXX_VISIBILITY_PRESET default
+  VISIBILITY_INLINES_HIDDEN OFF)
+set_source_files_properties(gnu/gnu_stdcxx.cpp PROPERTIES COMPILE_OPTIONS "-nostdinc++;-Wall")
+
+# A test program linked with gnu/ in place of the system library: libc++ for
+# libc++abi (exceptions, RTTI, operator new), as in the app.
+function(libstdcxx_gnu_link target)
+  target_link_options(${target} PRIVATE -nostdlib++ "-Wl,-force_load,$<TARGET_FILE:libstdcxx_gnu>" -Wl,-export_dynamic)
+  target_link_libraries(${target} PRIVATE libstdcxx_gnu c++)
+endfunction()
+
+# The ABI test, unchanged, against gnu/.
+add_executable(libstdcxx_gnu_abi_test test/abi_test.cpp)
+set_target_properties(libstdcxx_gnu_abi_test PROPERTIES CXX_STANDARD 11)
+target_compile_options(libstdcxx_gnu_abi_test PRIVATE -nostdinc++ -Wall)
+target_link_libraries(libstdcxx_gnu_abi_test PRIVATE libstdcxx_interop)
+libstdcxx_gnu_link(libstdcxx_gnu_abi_test)
+add_test(NAME libstdcxx.gnu.abi COMMAND libstdcxx_gnu_abi_test)
+set_tests_properties(libstdcxx.gnu.abi PROPERTIES PASS_REGULAR_EXPRESSION "[0-9]+ passed, 0 failed")
+
+# The same program built against the system library and against gnu/, the two
+# outputs diffed: the vtables and VTTs slot by slot, and the stress test's
+# transcript of what the stream members do.
+foreach(prog vtables stress)
+  if(prog STREQUAL vtables)
+    set(src test/gnu_vtables.c)
+  else()
+    set(src test/gnu_stress.cpp)
+  endif()
+  foreach(lib system gnu)
+    set(t libstdcxx_${prog}_${lib})
+    add_executable(${t} ${src})
+    set_target_properties(${t} PROPERTIES CXX_STANDARD 11)
+    target_compile_options(${t} PRIVATE -nostdinc++ -Wall)
+    if(lib STREQUAL system)
+      add_dependencies(${t} libstdcxx_tbd)
+      target_link_options(${t} PRIVATE -nostdlib++)
+      target_link_libraries(${t} PRIVATE "${cxx_tbd}")
+    else()
+      libstdcxx_gnu_link(${t})
+    endif()
+  endforeach()
+  add_test(NAME libstdcxx.gnu.${prog}
+    COMMAND sh -c "\"$0\" > \"$2.system\" && \"$1\" > \"$2.gnu\" && diff \"$2.system\" \"$2.gnu\""
+            "$<TARGET_FILE:libstdcxx_${prog}_system>" "$<TARGET_FILE:libstdcxx_${prog}_gnu>"
+            "${CMAKE_CURRENT_BINARY_DIR}/${prog}")
+endforeach()
+
+# Every name the game imports from libstdc++ binds as the runtime binds it with
+# gnu/ linked in: 55 to the app's own, the rest to libc++abi and libc++, and no
+# libstdc++ in the process.
+add_executable(libstdcxx_gnu_bind test/gnu_bind.c)
+libstdcxx_gnu_link(libstdcxx_gnu_bind)
+add_test(NAME libstdcxx.gnu.imports
+  COMMAND sh -c "\"$0\" < \"$1\"" "$<TARGET_FILE:libstdcxx_gnu_bind>" "${cxx_imports}")
+set_tests_properties(libstdcxx.gnu.imports PROPERTIES PASS_REGULAR_EXPRESSION "93/93 resolved, 55 in the executable" FAIL_REGULAR_EXPRESSION "loaded:")
+endif()  # RS_GNU_STDCXX

@@ -226,6 +226,14 @@ static void *handle_for(int64_t ord) {
     // function the game imports, picks the backend and re-exports the rest of the framework
     if (!strcmp(p, "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL"))
       h = dlopen("@executable_path/libRSOpenGL.dylib", RTLD_LAZY | RTLD_NOLOAD);
+    // libstdc++ stays unopened when the app carries the GNU runtime itself (shims/libstdcxx/gnu: iOS, which has
+    // no libstdc++, and a Mac app built with RC_GNU_STDCXX): its names then bind to the app's own exports, the
+    // rest (exceptions, RTTI, operator new) to libc++abi
+    else if (!strcmp(p, "/usr/lib/libstdc++.6.dylib") && dlsym(RTLD_MAIN_ONLY, "_ZNSs4_Rep20_S_empty_rep_storageE")) {
+      fprintf(stderr, "[rc] libstdc++: the app's own GNU runtime (shims/libstdcxx/gnu)\n");
+      dl_handle[ord - 1] = RTLD_DEFAULT;
+      return RTLD_DEFAULT;
+    }
     // only system libraries are opened; the game's own @executable_path shims are not
     if (!h && (!strncmp(p, "/System/", 8) || !strncmp(p, "/usr/lib/", 9))) h = dlopen(p, RTLD_LAZY | RTLD_LOCAL);
     dl_handle[ord - 1] = h ? h : RTLD_DEFAULT;

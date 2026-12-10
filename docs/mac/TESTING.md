@@ -38,7 +38,7 @@ game is in the repository.
 | Cg | `cg.*` (`shims/cg/tests`) | exports, ARB, GLSL and Metal rendering, the shader corpus (load, parameters, GLSL dump, render diff against the ARB path), a stress test in the game's call order |
 | Bink | `bink.exports`, `bink.decode.*`, `bink.realtime` (`shims/bink/test`) | the exports against the game's imports; decoding and real-time playback of game videos (need extracted videos) |
 | Game libraries | `game.offline.no_network`, `game.difftest.x86_64`, `game.native.arm64` (`shims/game/test`) | the online stub and crypto import nothing that talks to a network; the rewritten crypto, efd, hash and Lua functions against the original x86-64 code (under Rosetta, which writes a golden file), then the arm64 build against that file |
-| libstdc++ | `libstdcxx.*` | the system library provides the GNU ABI the game needs |
+| libstdc++ | `libstdcxx.*` | the system library provides the GNU ABI the game needs. `libstdcxx.gnu.*` (not in a build configured with `-DRS_GNU_STDCXX=OFF`, the installer's): `shims/libstdcxx/gnu`, the same names natively (for iOS, and a Mac app built with `RC_GNU_STDCXX`), against the system library: `abi_test.cpp` linked with it (`.abi`), every word of the stream vtables and VTTs (`.vtables`), random tree and string edits against models and a transcript of the stream members' output, input and seeks (`.stress`), each diffed with the system library's; the 93 imports bound as the runtime binds them, 55 to the app's own (`.imports`) |
 | Shims | `shim.<name>.macho` | each built shim has the expected architectures and install name (`tools/check-shim.sh`) |
 
 `win-x86.install` and `win-x86.shaders` are in the same CTest run:
@@ -222,7 +222,10 @@ recording or a tone. What it has:
   macOS's prompt for that drive; the executable started directly does not.
 - **The focus**: a key reaches the window only while the game has the focus, and any other app coming forward
   loses it quietly: send `front` before keys. With `RS_KEY_DIRECT=1` keys arrive in front or not. Started from a
-  shell the game never has the focus until `front`.
+  shell the game never has the focus until `front`. Started by a test copy of the launcher with `RS_KEY_DIRECT=1`,
+  the title took no Return until a `front`, and the menus lost keys whenever another app had come forward in
+  between: on a Mac in use, send `front` a second before each key, and `front` every 30 s during a song, which
+  pauses when the game loses the focus.
 - **`tools/perf/run.py CONFIG OUT --route-only`** ([Measured runs](#measured-runs)): the whole route to the note
   highway and out, each key waiting for its screen.
 - **Seeing a run**: snapshots (`RS_GL_SNAPSHOT_DIR=DIR`, `RS_GL_SNAPSHOT_SECS=N`; each is a readback of about
@@ -441,6 +444,20 @@ with `RS_MODS_LOG=1`.
   second. In a folder with `rearmed-mods.dylib` and `RS_MODS_PATH` set to it, snapshots of the highway show the
   notes change color and nothing else. The log has `[render_mod] on mac-x64, API 1` and two `[rs-gl] render: a
   rule found its texture` lines.
+- **The game's GNU C++ runtime natively** (`RC_GNU_STDCXX`: `shims/libstdcxx/gnu` linked into the app, as on iOS):
+  the same objects linked twice, `tools/ws7/recomp/app/build.sh` with and without the switch, each installed into
+  the same test home with the profile copy put back before each run. The log of the one with it has `[rc] libstdc++:
+  the app's own GNU runtime (shims/libstdcxx/gnu)` as its third line, and `DYLD_PRINT_LIBRARIES=1 ... --init-only`
+  lists no `/usr/lib/libstdc++.6.dylib` (the other app's lists it); `RC_LOG_UNRESOLVED=1 ... --init-only` gives the
+  same three names in both. Without rearmed-mods there are no `menu:` lines, so each screen was a snapshot taken every
+  3 s: `front` and Return on the title, Return on the profile list (the first profile), Return on LEARN A SONG,
+  Return on the list's first song (sorted by LAST PLAYED: the same in both runs from the same profile), Return on
+  Play Song, `fwddelete` and Return on the tuner (the profile's input was DIRECT CONNECT on a device that is there,
+  so no DISCONNECTED was needed), the song to its end with no keys (`front` every 30 s), the results, which went
+  back to the song's page by themselves, then Esc twice to the main menu, Esc and Return on "Are you sure you want
+  to quit?", Esc and Return on EXIT GAME?. Run on 2026-12-09, You Sexy Thing (4:08): both runs the same screens, a
+  normal quit, `netguard.log` `mode=block` with nothing refused, and the two logs (keyfifo's lines aside) the same
+  line for line but for that `[rc]` line. The other projects' mods were not in the test home.
 - **Riff Repeater's speed and the focus** (`rr_speed_ratio` and `ui_event` with a mod): each Left on SPEED is 1
   off the 100, and the game calls the point once (Learn & Play calls it on every step). For `ui_event` the game
   must have had the focus: `front`, then another app in front (`open -a Finder`).

@@ -2,8 +2,9 @@
 # What of the iOS build can be checked without a game (tools/release/scope.py's ios.compile), for the iPhone and the
 # simulator each: ios/build_lp.sh's gl, shims and runtime steps; the app's source compiled; a link of all of it in
 # which nothing is missing but the game's own (its translation and the DLLs'); the Mac edition's app, which runs the
-# stub engine, built by ios/build_mac.sh's platform and stub steps and linked whole; and the Xcode project still
-# the one its spec (project.yml) makes. No device is needed, and nothing is installed.
+# stub engine, built by ios/build_mac.sh's platform and stub steps and linked whole; the game's GNU C++ runtime
+# (build_mac.sh's libstdcxx step) with its ABI test and import check linked against it; and the Xcode project
+# still the one its spec (project.yml) makes. No device is needed, and nothing is installed.
 #
 #   ios/check.sh           the builds go to a temporary folder, removed at the end
 #
@@ -68,6 +69,20 @@ for plat in simulator device; do
     -Wl,-force_load,"$m/obj/gl/libRSOpenGL.a" -Wl,-export_dynamic -lc++ -lz -framework Foundation \
     -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio \
     -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit $weak -o "$m/app"
+
+  # the GNU C++ runtime the game imports: the ABI test and the import check (shims/libstdcxx's ctests) link with
+  # it as the app will, every name they use found in it or in iOS's libc++ (they run on the Mac and, by hand, in
+  # the simulator)
+  RS_IOS_BUILD=$m "$src/ios/build_mac.sh" $plat libstdcxx
+  echo "===== The GNU C++ runtime's tests for $plat, linked ====="
+  t=$src/shims/libstdcxx/test
+  gnu="-Wl,-force_load,$m/obj/librsgnustdcxx.a -Wl,-export_dynamic -lc++"
+  $cc -O2 -c "$t/interop_libcxx.cpp" -o "$m/interop.o"
+  $cc -O2 -std=c++11 -nostdinc++ -c "$t/abi_test.cpp" -o "$m/abi_test.o"
+  # shellcheck disable=SC2086
+  $cc -nostdlib++ "$m/abi_test.o" "$m/interop.o" $gnu -o "$m/libstdcxx_abi_test"
+  # shellcheck disable=SC2086
+  $cc -O2 "$t/gnu_bind.c" $gnu -o "$m/libstdcxx_gnu_bind"
 done
 
 echo "===== The Xcode project against its spec ====="

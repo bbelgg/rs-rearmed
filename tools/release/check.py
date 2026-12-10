@@ -153,10 +153,23 @@ def main():
             names = [n for n in names if n not in need_cmake]
         else:
             log = os.path.join(out, "cmake-build.log")
-            print("building %s ..." % cmake_dir(), flush=True)
+            cache = os.path.join(cmake_dir(), "CMakeCache.txt")
+            with open(cache) as f:
+                gnu = re.search(r"^RS_GNU_STDCXX:BOOL=(.*)$", f.read(), re.M)
+            v = gnu.group(1).strip().upper() if gnu else "ON"
+            # configured as the installer does (OFF, or any of CMake's false values): ct.shims' libstdcxx.gnu tests
+            # need the GNU C++ runtime built
+            off = v in ("", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND") or v.endswith("-NOTFOUND")
             with open(log, "w") as f:
-                rc = subprocess.run([tool("cmake"), "--build", cmake_dir()], cwd=ROOT, stdout=f,
-                                    stderr=subprocess.STDOUT).returncode
+                rc = 0
+                if "ct.shims" in names and off:
+                    print("%s: RS_GNU_STDCXX turned on for ct.shims" % cmake_dir(), flush=True)
+                    rc = subprocess.run([tool("cmake"), "-DRS_GNU_STDCXX=ON", cmake_dir()], cwd=ROOT, stdout=f,
+                                        stderr=subprocess.STDOUT).returncode
+                if rc == 0:
+                    print("building %s ..." % cmake_dir(), flush=True)
+                    rc = subprocess.run([tool("cmake"), "--build", cmake_dir()], cwd=ROOT, stdout=f,
+                                        stderr=subprocess.STDOUT).returncode
             if rc != 0:
                 print("FAIL  the CMake build: %s" % log)
                 for n in need_cmake:

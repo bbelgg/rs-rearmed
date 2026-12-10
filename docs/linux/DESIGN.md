@@ -328,7 +328,8 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   `eglGetProcAddress`, then the name without an ARB or EXT ending), since libglvnd does not export every older alias.
   The table is made by the Mac build's generator (`shims/opengl/tools/gen-gl-api.py`) from Khronos's headers as Mesa
   installs them, put in the form it reads by `linux/gl/khronos_headers.py`; `linux/gl/gen_system_gl.py` writes the
-  forwarders. Checked on Mesa; other drivers: not checked.
+  forwarders. Played on Mesa (AMD's graphics: the Bazzite PC and the Steam Deck) and on NVIDIA's own driver (the
+  Arch desktop).
 - **The picture's options** that are the Metal renderer's on the Mac (`linux/gl/picture_gl.c`, in the same library):
   anisotropic filtering of the textures the game filters between mipmaps (`RS_METAL_ANISO`, 1 to 16, default 16), and
   MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8 through a multisampled twin of each framebuffer, resolved

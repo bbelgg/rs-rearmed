@@ -617,10 +617,28 @@ has the same section: [its](../windows/INSTALL.md#iphone-and-ipad).
 - Xcode with the iOS SDK (built with 26.5), signed in to an Apple account, and a device with Developer Mode on
   (iOS 17 or later). The Mac app built first (`tools/ws7/recomp/app/build-m4.sh`, or the installer's build): the
   iOS build takes its translation of the game.
-- Free space on the device: 7.1 GB for the game files without `dlc/`, plus `dlc/`, the songs bought for the game
-  (3.4 GB on one install; `RS_IOS_DLC=0` leaves them out).
+- Free space on the device: 7.1 GB for the game files, plus the songs you add ([Songs](#songs)).
 - The first copy's time was not measured. The device has to stay unlocked while it runs; later copies send only what
   changed.
+
+### Songs
+
+The deploy copies the game's own songs and leaves out `dlc/`, the rest of your library, which can be larger than the
+device. Songs, the Mac version (`*_m.psarc`), get onto the device three ways:
+
+- **Finder or Files**: drop them straight into `game/dlc` in the app's folder: in the Files app, On My iPad > RS
+  Re-ARMed > game > dlc. They are read in place, with no copy. The Finder's view of the device (its Files) takes files
+  only at the app's top level: drop them there, then move them into `game/dlc` in the Files app.
+- **The song folder** in the key bar's MORE: a folder of your choice on the device or in iCloud Drive, whose songs
+  are copied into `game/dlc/ios-import` at every start and every return to the app. Don't choose a folder inside the
+  app's own folder: every song would be stored twice.
+- **AirDrop and "Open with"**: a song opened with the app is copied into `game/dlc/ios-import`.
+
+Then press **ENUMERATE** in the main menu, or start the app again. A later deploy never removes or replaces a song
+you put on the device. `RS_IOS_DLC=1` copies the Mac's `dlc/` as well, as the deploy did before: it is refused when
+it doesn't fit on this Mac's build folder (with the game on another drive the files are copied there first), and the
+device's free space can't be read from the Mac, so check it in Settings > General > iPad Storage first. Details:
+[ios/README.md](../../ios/README.md#songs).
 
 ### Accounts
 
@@ -695,7 +713,9 @@ install. `RS_IOS_DEVICE=<name or identifier>` chooses.
   plugged in while the game runs isn't listed or used until the game is started again: the game stays on the one it
   started with (the built-in microphone, when the cable comes later). After a reset of iOS's media services (Settings >
   Developer > Reset Media Services, or iOS's own) the game is silent until it is started again; after Siri or the
-  background its sound comes back.
+  background its sound comes back. The deploy can't read the device's free space: with `RS_IOS_DLC=1` check it in
+  Settings first. The Finder takes files only at the top of the app's folder: move songs into `game/dlc` in the Files
+  app.
 
 ## Troubleshooting
 

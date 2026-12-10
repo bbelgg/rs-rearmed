@@ -7,9 +7,11 @@
 #
 # Steps (default: install files):
 #   install   the app (the device: by USB or the network, unlocked and in Developer Mode)
-#   files     the game files and the settings; on a device only what changed is copied again (about 6 GB the first
-#             time); the simulator gets a link to the Mac's copy of the game files. The saves (steam/, userdata/) only
-#             when the app has none: the device's are its own from then on, never copied over (never with a crd file)
+#   files     the game files and the settings; on a device only what changed is copied again (about 5.5 GB the first
+#             time), without dlc/, the songs (they reach the app through the Files app or its song folder, and a
+#             deploy leaves those alone); the simulator gets a link to the Mac's copy of the game files. The saves
+#             (steam/, userdata/) only when the app has none: the device's are its own from then on, never copied over
+#             (never with a crd file)
 #   pull      the device's saves back to this Mac, each into a dated folder beside the Mac's (steam.device-<date>),
 #             never over the Mac's
 #   launch    start the app, its output here (Control-C stops watching, not the app)
@@ -18,7 +20,8 @@
 # env:
 #   LP_HOME       the Mac app's folder (default ~/Library/Application Support/RS Re-ARMed/learn-play)
 #   LP_IOS_DEVICE the device (a name, UDID or ECID; default the one devicectl lists first)
-#   LP_IOS_DLC=0  no dlc/ folder (the songs bought for the game), to save space on the device
+#   LP_IOS_DLC=1  the Mac's dlc/ folder too (the songs); refused when it doesn't fit in the build folder (when the
+#                 game is on another volume); the device's free space isn't known here: it says the size and waits 5 s
 #   LP_IOS_BUILD, LP_IOS_TEAM   as ios/build_lp.sh's
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -37,6 +40,7 @@ bundle=io.github.bbelgg.rs-rearmed.learn-play.ios.$team
 [ -n "$app" ] && bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 want_device=${LP_IOS_DEVICE:-}
 saves="steam userdata"
+dlc_var=LP_IOS_DLC dlc=${LP_IOS_DLC:-0}
 log_out=$bdir/ios/last-run-$plat.log
 . "$here/deploy_common.sh"
 

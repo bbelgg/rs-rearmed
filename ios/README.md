@@ -40,7 +40,11 @@ edition: `shims/platform/src/rsp_present_metal.m` (a UIView's layer), `rsp_prese
 and its pacing, platform-free), `tools/ws7/recomp/app/rc_main.c` (`rcapp_main`, run from the app; no shims, no mods),
 `tools/ws8/netguard/netguard.c` (its decisions callable, `rs_netguard_<name>`, for the binding; `system` and `popen`
 refuse every command on iOS), `shims/opengl/src/metal/mtl_context.m` (no command buffer committed while the app is in
-the background) and `win-x86/app/lp_settings.c` (compiled into the Mac edition's app too). The app names
+the background), `win-x86/app/lp_settings.c` (compiled into the Mac edition's app too), the runtime's
+`tools/ws7/recomp/runtime/rc_image.c` (the game's imports asked of `mac/rc_ios_bind.c` first) and `rc_file.c` (a path
+not there as written looked up without case), `shims/steam/src/shim.cpp` (`RS_STEAM_GAME_DIR`, the game's folder when
+the executable isn't in it, which only the app sets) and `shims/coreaudio/rs_audio_fake.c` (a live channel the
+guitar's capture feeds, `rs_audio_fake_live_*`, which only the app and its test register). The app names
 `guitar-input.ini` in its folder (`RS_AUDIO_INPUT_FILE`, which `options.env` can set otherwise, as on the Mac).
 
 ## Requirements
@@ -50,7 +54,7 @@ the background) and `win-x86/app/lp_settings.c` (compiled into the Mac edition's
   (`tools/ws7/recomp/app/build-m4.sh`)
 - Xcode with the iOS SDK (built with Xcode 26.5), signed in to an Apple account (Xcode > Settings > Accounts)
 - An iPhone or iPad with Developer Mode on (Settings > Privacy & Security > Developer Mode). Free space: Learn & Play
-  about 7 GB (5.5 GB without `dlc/`); the Mac edition 7.1 GB without `dlc/`, plus `dlc/` (3.4 GB on one install).
+  about 5.5 GB, the Mac edition 7.1 GB, plus the songs added ([Songs](#songs)).
   The first copy's time was not measured; the device stays unlocked while it runs
 - **Mac edition**: a free Apple account is enough. It asks for `increased-memory-limit`, which a free account accepts;
   `extended-virtual-addressing` is refused to it and not needed (measured on an iPad Air M4 and an iPhone 16e).
@@ -88,6 +92,36 @@ is what `~/Library/Application Support/RS Re-ARMed/learn-play` is on the Mac: `g
 The app's identifier is `io.github.bbelgg.rs-rearmed.learn-play.ios.<team>`, under the Mac app's prefix. Earlier
 builds were `io.github.rsrearmed.learnplay.<team>`: on a device that has one, this build installs as a second app with
 its own Documents, so run `ios/deploy_lp.sh` again and delete the old app.
+
+## Songs
+
+The deploy leaves out `dlc/`, the songs of the Mac's copy: a song library can be larger than the device. The game's
+own songs come with the game files; in their place the deploy puts a note, `game/dlc/put-songs-here.txt`, which makes
+the folder for the rest, and three ways bring them:
+
+- **Finder or Files**: put the songs straight into `game/dlc` in the app's folder (the Files app: On My iPad > the
+  app > game > dlc). The game reads them there, with no copy. The Finder's view of the device (its Files tab) takes
+  files only at the app's top level: drop them there and move them into `game/dlc` in the Files app. The Mac game takes the Mac
+  version, `*_m.psarc`; Learn & Play the PC version, `*_p.psarc`.
+- **The song folder** (the key bar's MORE, Choose Song Folder…): a folder elsewhere on the device or in iCloud
+  Drive whose songs, in its subfolders too, are copied into `game/dlc/ios-import` at every start and every return to
+  the app (a subfolder's named after it, `Album~song_m.psarc`, so that two of one name are both kept); a song gone
+  from the folder goes from `ios-import` too. Don't choose a folder inside the app's own folder:
+  every song would be there twice.
+- **AirDrop and "Open with"**: a `.psarc` opened with the app (AirDropped, or from the Files app or the share sheet)
+  is copied into `game/dlc/ios-import` and kept there.
+
+Then **ENUMERATE** in the game's main menu lists the new songs (or start the app again). A later `deploy … files`
+leaves `game/dlc` as it is: it adds to the device's folders and never removes from them.
+
+`RS_IOS_DLC=1` (Learn & Play's `LP_IOS_DLC=1`) copies the Mac's `dlc/` too, as the deploy did before. The copy is
+first made in the build folder, linked when the game is on the same volume and otherwise copied: then the deploy
+refuses when `dlc/` doesn't fit there. `devicectl` reports the device's capacity, not its free space, so the deploy
+says how large `dlc/` is and waits 5 seconds: check Settings > General > iPad (or iPhone) Storage first. A song of the
+Mac's with the name of one on the device replaces it; the others stay.
+
+In the simulator `game/` is a link to the Mac's copy, so songs put there, and the song folder's `ios-import`, are
+written into that copy.
 
 ## Playing
 
@@ -255,7 +289,7 @@ split their flags on spaces, so the checkout and the build folder need paths wit
 
 ```sh
 RS_MAC_M4=build/m4 ios/build_mac.sh device     # under a minute, given the Mac build; the app is about 125 MB
-ios/deploy_mac.sh device install files         # the game files: 7 GB the first time (RS_IOS_DLC=0: without dlc/)
+ios/deploy_mac.sh device install files         # the game files: 7.1 GB the first time, without the songs
 ios/deploy_mac.sh device launch                # or tap RS Re-ARMed on the device
 RS_IOS_ARGS=--init-only ios/deploy_mac.sh device launch
 ```
@@ -266,7 +300,9 @@ which the app makes), `settings.env`, `options.env` and `guitar-input.ini` from 
 progress is its own from then on and doesn't sync with the Mac's. `ios/deploy_mac.sh device pull` brings it back into a
 dated folder beside the Mac's (`steam.device-<date>`), never over it. Learn & Play's deploy does the same with its
 `steam/` and `userdata/`. The simulator gets a link to the Mac's copy of the game files, so it writes that copy's
-`Rocksmith.ini`.
+`Rocksmith.ini`. The Mac game lowercases the paths it opens, which only a Mac's file system takes as they are: on iOS
+the runtime looks up a path that isn't there as written without case (`rc_file.c`), as Learn & Play's seam does, or
+the game finds neither `dlc/` nor the menu overlay in `Update/` (ENUMERATE).
 
 ```
 init-only: MessageBox classref -> native class, instance ShowAlert:withDescription: present

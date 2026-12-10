@@ -1,7 +1,8 @@
 # What ios/deploy_lp.sh and ios/deploy_mac.sh share, sourced by both once they have set plat (device or simulator),
 # app (the .app built, or empty), bundle (its identifier), log_out (where `log` puts the log), want_device (a device
 # asked for, or empty), home (the Mac app's folder the files come from), bdir (the build folder) and saves (the folders
-# of the player's saves, as home has them: "steam", Learn & Play's "steam userdata"): the device, the install, launch
+# of the player's saves, as home has them: "steam", Learn & Play's "steam userdata"), dlc_var (the name of the switch
+# that copies dlc/ too) and dlc (its value): the device, the install, launch
 # and log steps, the game files' copy, the saves' copy and the pull step.
 device() {
   if [ -n "$want_device" ]; then echo "$want_device"; return; fi
@@ -53,20 +54,45 @@ sim_docs() {
   echo "$d/Documents"
 }
 
+# KB that the folder SRC takes beyond what the folder DST has already (0 when DST is as large)
+need_kb() {  # SRC DST
+  a=$(du -sk "$1" | cut -f1)
+  b=0
+  [ -d "$2" ] && b=$(du -sk "$2" | cut -f1)
+  echo $((a > b ? a - b : 0))
+}
+
+gb() { awk -v k="$1" 'BEGIN { printf "%.1f", k / 1048576 }'; }  # KB as GB
+
+# Refuses (exit 1) when NEED KB don't fit in the FREE KB of PLACE
+fits() {  # NEED FREE PLACE
+  [ "$1" -le "$2" ] && return
+  echo "refused: dlc/ needs $(gb "$1") GB more on $3, which has $(gb "$2") GB free; deploy without $dlc_var=1" \
+    "(songs reach the app through the Files app or its song folder: ios/README.md#songs)" >&2
+  exit 1
+}
+
 # The game files the app reads: the copy in home/game without what only the Mac or Windows game uses (EXCLUDES:
-# rsync's --exclude patterns), hard-linked into the build folder (no space taken on the same volume, else copied). With
-# RS_IOS_DLC=0 (Learn & Play's LP_IOS_DLC=0) no dlc/ folder, the songs bought for the game. Prints the staged folder.
+# rsync's --exclude patterns), hard-linked into the build folder (no space taken on the same volume, else copied).
+# Without dlc/, the songs, unless $dlc_var=1 (RS_IOS_DLC, Learn & Play's LP_IOS_DLC): a song library can be larger
+# than the device, or than this Mac's disk when the game is on another volume. Prints the staged folder.
 stage_game() {  # EXCLUDE...
   src=$(cd "$home/game" && pwd -P)
   st=$bdir/ios/deploy/$(basename "$0" .sh)/game
   mkdir -p "$st"
   for x in "$@"; do set -- "$@" --exclude "$x"; shift; done
-  [ "${RS_IOS_DLC:-${LP_IOS_DLC:-1}}" = 0 ] && set -- "$@" --exclude /dlc
+  [ "$dlc" = 1 ] || set -- "$@" --exclude /dlc
   if [ "$(stat -f %d "$src")" = "$(stat -f %d "$st")" ]; then
     rsync -a --delete --delete-excluded --link-dest="$src" "$@" "$src"/ "$st"/
   else
+    [ "$dlc" = 1 ] && [ -d "$src/dlc" ] &&
+      fits "$(need_kb "$src/dlc" "$st/dlc")" "$(df -k "$st" | awk 'NR==2{print $4}')" "this Mac's build folder (the game is on another volume, so its files are copied, not linked)"
     rsync -a --delete --delete-excluded "$@" "$src"/ "$st"/
   fi
+  # without the songs a note in their place, so that the device has the folder to put them in (devicectl copies no
+  # empty folder; a copy adds to the device's, never empties it)
+  [ "$dlc" = 1 ] || { mkdir -p "$st/dlc" && echo "Put songs here (the Mac game: *_m.psarc, Learn & Play: *_p.psarc)," \
+    "then ENUMERATE in the game's main menu. A deploy leaves them alone." >"$st/dlc/put-songs-here.txt"; }
   echo "$st"
 }
 
@@ -86,6 +112,9 @@ copy_game() {  # EXCLUDE...
   fi
   dev=$(device)
   st=$(stage_game "$@")
+  # devicectl tells the device's capacity, not its free space: the player checks it
+  [ "$dlc" = 1 ] && [ -d "$st/dlc" ] && echo "dlc/ is $(gb "$(du -sk "$st/dlc" | cut -f1)") GB: this can't see the" \
+    "device's free space, so check it first (Settings > General > Storage); Control-C stops" && sleep 5
   echo "copying the game files to the device (only what changed; the first time takes a while: keep it unlocked)"
   # Never devicectl's --remove-existing-content: given Documents/game/dlc it emptied the whole of Documents. To take a
   # folder off the device, delete it in the Files app (On My iPhone > the app).

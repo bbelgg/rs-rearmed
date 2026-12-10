@@ -157,7 +157,10 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../ios/README.md#the-mac-game)):
   the Mac game runs on an iPad Air 11" (M4) in an app signed with a free Apple account, offline with the network guard
   bound, played by touch alone from the title to a song and back, with the Real Tone Cable calibrated and a song played
-  with its notes detected, 16:9 with bars. Learn & Play's counterpart: [its plan](../windows/PLAN.md#status).
+  with its notes detected, 16:9 with bars. Songs added on the device (not released): the deploy leaves `dlc/` out
+  unless asked (`RS_IOS_DLC=1`); a song put in `game/dlc` with the Files app, and one copied in by the song folder,
+  each listed and played after ENUMERATE, and both left alone by a later deploy. Learn & Play's counterpart:
+  [its plan](../windows/PLAN.md#status).
 
 ## Open issues
 
@@ -290,8 +293,9 @@ Being looked into, with no promise of if or when:
   foreground: an offered USB input wants preferring then too, as `configure()` in `ios/compat/rs_hal_ios.m` does at
   the setup), a game controller, mods built into the app, a long session's memory, and
   whether a paid account's `extended-virtual-addressing` is worth anything (the free account's
-  `increased-memory-limit` was enough). Whether the project takes iOS into `main` and its releases is the
-  maintainer's call.
+  `increased-memory-limit` was enough). The song folder could be read in place (local, iCloud-downloaded, USB)
+  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred). Whether the project
+  takes iOS into `main` and its releases is the maintainer's call.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

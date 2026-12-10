@@ -1,14 +1,14 @@
-// CoreAudio's devices and the audio graph, in a silent form: the model the game's audio code is written against,
-// with nothing behind it that makes a sound yet.
+// CoreAudio's devices and the audio graph: the model the game's audio code is written against, with the program's
+// sound backend behind it.
 //
 // The game asks the hardware layer (AudioObject...) which devices there are and what they can do, builds a graph of
 // audio units (AUGraph: a mixer into a device output) with a callback that Wwise fills, and for the guitar opens
 // an input device with an I/O procedure. Here there is one output device, stereo at 48,000 Hz, and the inputs
-// the sound backend has (none without one), each a device with an I/O procedure fed from what it captures.
-// The graph is kept as the game made it, and while it runs a thread calls the game's callback once a buffer, on
-// the clock, and throws the sound away: so Wwise runs, and the game with it. Where the program has a sound
-// backend (dw_audio_set_backend: PipeWire, linux/src/audio_pipewire.c) that calls for the sound instead and
-// plays it.
+// the sound backend has, each a device with an I/O procedure fed from what it captures. The graph is kept as the
+// game made it, and while it runs the backend the program chose (dw_audio_set_backend: PipeWire, JACK, PulseAudio
+// or ALSA, linux/src/audio_select.c) calls the game's callback for the sound and plays it. With no backend (none
+// that starts, RS_AUDIO=silent, or the layer's tests) a thread calls it once a buffer, on the clock, and throws the
+// sound away, so Wwise runs, and the game with it; there are no inputs then.
 //
 // RS_AUDIO_LOG=1 logs every question once; a question with no answer is always logged once.
 #define _GNU_SOURCE

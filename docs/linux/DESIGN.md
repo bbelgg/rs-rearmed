@@ -672,7 +672,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   says which C library the result asks for.
 - **The setup** (`rs_install.py setup`). The Mac's tools run as they are, with Linux's answers set from outside
   (`the_tools`): Steam's folder (`RS_STEAM_DIR`, else the first of the usual places with a library: the native, the
-  Flatpak's, the snap's), its downloads under `*/steamapps/content`, a command for the running Steam on `steam`'s own
+  Flatpak's, the snap's), its downloads under `*/steamapps/content`, a command for the running Steam written into
+  its pipe (`steam.pipe` in its home's `.steam`, so no "Starting Steam..." window opens), else on `steam`'s own
   command line (`steam://open/console` with the command on the clipboard when it is not taken), clones by `FICLONE`
   tried on a real file, and the process name `rs-rearmed`. Then: the Mac game, its image decrypted, the account's DLC
   fetched one depot at a time (`RS_DLC_FETCH=0` skips them), the copy in `<home>/game` with its manifest

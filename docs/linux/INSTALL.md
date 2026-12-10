@@ -26,8 +26,9 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
   account owns into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what
   to do when it isn't.
 - A Real Tone cable, or an audio interface or another input the game accepts.
-- An OpenGL driver that gives a compatibility context through EGL: Mesa's. Played with Mesa on the Bazzite PC's
-  Radeon graphics and on a Steam Deck; other graphics drivers: not checked.
+- An OpenGL driver that gives a compatibility context through EGL: Mesa's, or NVIDIA's own. Played with Mesa on the
+  Bazzite PC's Radeon graphics and on a Steam Deck, and with NVIDIA's driver on the Arch desktop's GeForce; other
+  graphics drivers: not checked.
 - A sound system: PipeWire (recommended), JACK, PulseAudio, or none, with the game on the sound cards through ALSA
   ([Audio latency](#audio-latency)). The AppImage carries SDL 3 and uses the system's own C and C++ libraries, ALSA,
   OpenGL and sound servers.
@@ -672,7 +673,7 @@ hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a
 - The Linux edition is not released yet, and has been checked on three machines ([PLAN.md](PLAN.md#status)).
 - Song archives: the Linux edition runs the Mac game, which reads the Mac files, `*_m.psarc`, not the PC `*_p.psarc`
   that a Windows or Proton setup has. Custom songs need the `_m.psarc` (Mac) version; a PC-only collection does not
-  load. Official DLC has both in each DLC's Steam depot, and only the `_m` one goes into the copy
+  load. Official DLC comes in its Mac version, and the copy takes only `_m` archives
   ([How the game finds DLC](#how-the-game-finds-dlc)). rearmed-songbridge, with which the Mac edition reads PC
   archives, has no Linux build.
 - For about a second before the main menu's room appears, the screen can be blank. Mesa's multithreaded OpenGL

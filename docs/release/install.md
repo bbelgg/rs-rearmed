@@ -30,10 +30,10 @@ afterwards. An earlier version may have left `static.psarc.rearmed` in your Stea
 
 ### Linux: the Mac game
 
-You need an x86-64 PC with Linux and a desktop, with glibc 2.35 or newer (Ubuntu 22.04 or any newer system), Python 3,
-OpenGL through EGL (Mesa's; other drivers not checked), and Steam for Linux signed in with an account that owns
-Rocksmith 2014 Edition - Remastered. The game doesn't have to be installed in Steam. Learn & Play can't be used on
-Linux.
+You need an x86-64 PC with Linux and a desktop, with glibc 2.35 or newer (Ubuntu 22.04 or any newer system), Python 3
+and `openssl`, OpenGL through EGL (Mesa's, or NVIDIA's own driver), and Steam for Linux signed in with an account that
+owns Rocksmith 2014 Edition - Remastered. The game doesn't have to be installed in Steam. Learn & Play can't be used
+on Linux.
 
 1. Download `RS_Re-ARMed-{version}-x86_64.AppImage` below.
 2. Make it executable: in the file manager, open its Properties and allow it to run as a program, or run

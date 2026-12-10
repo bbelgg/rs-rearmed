@@ -508,7 +508,7 @@ What each does:
     are listed in `tools/targets/names/hooks.list`; all are functions of this game (Learn & Play has 20 of them).
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`
-    and `mids.map`) are for rearmed-mods: its Seven-String Guitar has the group `seven_string` (619 edits: the game's
+    and `mids.map`) are for rearmed-mods: its Seven-String Guitar has the group `seven_string` (620 edits: the game's
     arrays for six strings grown to eight, the chord loops over eight strings, the extended bass's expected pitch) and
     `seven_line` (2 edits: the section string mask's bits of strings 6 and 7, switched by the mod's `string7_line`),
     and 139 mid points (among them the native charts' `seven_native_*`, the extended bass's `seven_lt0`, `seven_pbh`,

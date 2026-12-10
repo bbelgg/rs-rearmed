@@ -15,8 +15,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   (not released) until a release has it. A release builds the AppImage in a container of Ubuntu 22.04
   (`tools/release/linux.sh`, the Release workflow's Linux job) (not released).
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
-  26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop with a
-  PulseAudio daemon ([the Log](#log), 2026-11-28 to 2026-12-01).
+  26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop (an NVIDIA
+  GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon ([the Log](#log), 2026-11-28 to 2026-12-10).
 - **x86-64: played** (not released; 2026-11-28, on the Bazzite PC). The Mac game's own code runs as it is, under a
   loader and a Darwin layer of the project's ([X1](#x1-the-games-initializers-run) to [X5](#x5-fixes-and-mods)). A
   player has played songs, official and custom, from a library of about 2,000, with the Real Tone Cable and with a
@@ -35,10 +35,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   block and its output ring. The other sound systems, exclusive mode and the Steam Deck are measured in the Log
   (2026-11-29 to 2026-12-08). Against the Windows game under Proton on the same PC, with RS_ASIO and PipeASIO on the
   same PipeWire graph, by plucks: 21.4 ms to its 27.1 at 128 frames, 17.9 ms to its 20.5 at 64 (2026-12-09).
-- **Picture** (not released): the renderer's OpenGL path on Mesa through EGL, in a window of SDL 3's. The render
-  scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA, anisotropic
-  filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are done on
-  OpenGL. Adv Display Settings lists eleven of the picture switches, the Mac's thirteen without RENDERER and COLOR
+- **Picture** (not released): the renderer's OpenGL path through EGL, on Mesa or NVIDIA's own driver, in a window of
+  SDL 3's. The render scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop,
+  MSAA, anisotropic filtering, low-latency presentation and the performance overlay (MangoHud's, where it is
+  installed) are done on OpenGL. Adv Display Settings lists eleven of the picture switches, the Mac's thirteen without RENDERER and COLOR
   (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
 - **Videos** (not released; 2026-12-10): the game's own Bink library, RAD's `libBink2Macx64.dylib`, loaded beside the
   image as the image is, plays them, as Learn & Play's own `bink2w32.dll` does there; the setup copies it beside the

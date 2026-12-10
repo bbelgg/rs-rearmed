@@ -2,11 +2,11 @@
 
 The Linux edition (not released) runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with
 Linux: the game's own x86-64 code, untranslated, under RS Re-ARMed's loader and Darwin layer, in an SDL 3 window,
-drawn with OpenGL on Mesa. The program is an AppImage that holds nothing of the game; its setup gets the game from
-your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes from your copy
-may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics), and has
-been checked on a Steam Deck ([its settings](#on-a-steam-deck)) and on an Arch desktop with a PulseAudio daemon;
-what hasn't been tested is under
+drawn with OpenGL on Mesa or NVIDIA's driver. The program is an AppImage that holds nothing of the game; its setup
+gets the game from your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes
+from your copy may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon
+graphics), and has been checked on a Steam Deck ([its settings](#on-a-steam-deck)) and on an Arch desktop with an
+NVIDIA GeForce RTX 2080 Ti and a PulseAudio daemon; what hasn't been tested is under
 [Known issues](#known-issues). arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
 
 Rocksmith 2014 **Learn & Play**, which Steam sells for Windows only, has no Mac download, so it can't be used on

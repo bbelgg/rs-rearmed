@@ -167,9 +167,9 @@ issue 81), not measured here.
 
 ### Renderer
 
-OpenGL only: the renderer's library runs its OpenGL path on Mesa through EGL (`libRSSystemGL.so`; the program sets
-`RS_GL_BACKEND=gl`), and there is no Metal on Linux to set beside it ([Mac](../mac/PERFORMANCE.md#renderer) has the two
-side by side). Its CPU per frame is not measured.
+OpenGL only: the renderer's library runs its OpenGL path through EGL, on Mesa or NVIDIA's own driver
+(`libRSSystemGL.so`; the program sets `RS_GL_BACKEND=gl`), and there is no Metal on Linux to set beside it
+([Mac](../mac/PERFORMANCE.md#renderer) has the two side by side). Its CPU per frame is not measured.
 
 The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, the Tone Designer at 60 frames a second
 (the plan's Log, 2026-11-29):

@@ -1116,6 +1116,18 @@ class Processor(Base):
         rs_install.processor_check(os.path.join(self.tmp, "no-cpuinfo"))
 
 
+class Openssl(Base):
+    def test_a_system_without_openssl_is_told_before_a_setup_or_refresh(self):
+        which = rs_install.shutil.which
+        without = lambda name, *a, **k: None if name == "openssl" else which(name, *a, **k)
+        with mock.patch.object(rs_install.shutil, "which", without), mock.patch.object(rs_install, "tell") as told:
+            self.assertEqual(self.setup(), 1)
+            self.assertIn("needs the openssl program", told.call_args[0][0])
+            self.assertEqual(rs_install.main(["refresh", "--home", self.home]), 1)
+            self.assertIn("needs the openssl program", told.call_args[0][0])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "image")))
+
+
 class Isolated(Base):
     def test_the_files_beside_it_are_found_as_the_package_starts_it(self):
         """python3 -I, the package's way (launch.sh), leaves a script's own folder out of the search."""

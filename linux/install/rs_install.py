@@ -573,6 +573,7 @@ def menu_overlay(home, made=False):
 
 def setup(args):
     processor_check()
+    openssl_check()
     home, steam = home_folder(args.home), steam_folder(args.steam)
     gamefiles, decrypt = the_tools()
     lines = args.progress_lines
@@ -622,6 +623,7 @@ def setup(args):
 
 
 def refresh(args):
+    openssl_check()
     home = home_folder(args.home)
     gamefiles, _ = the_tools()
     lines = args.progress_lines
@@ -785,6 +787,14 @@ def processor_check(cpuinfo="/proc/cpuinfo"):
     if flags is not None and not {"pni", "ssse3"} <= set(flags):
         raise Failure("This computer's processor can't run the game: it lacks SSSE3. Intel processors have it from "
                       "the Core 2 on, AMD processors from the FX and the 2012 A-series on.")
+
+
+def openssl_check():
+    """Failure without the openssl program, with which the setup's tools read the game's archives: without it the
+    custom songs' AppIDs, the title logo and the menus' overlay are left out, and nothing says so."""
+    if not shutil.which("openssl"):
+        raise Failure("The setup needs the openssl program, which isn't on this system. Install the openssl package "
+                      "with your distribution's package manager, then try again.")
 
 
 def program():

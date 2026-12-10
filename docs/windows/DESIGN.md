@@ -376,6 +376,10 @@ looks whether it has mods to load and, if so, starts itself again with `libnetgu
 `lp_main.c`; from its own `Contents/MacOS`, as dyld inserts only at a start): the same library with the same rules as
 the Mac edition always runs with. Without the guard no mods load.
 
+On iPhone and iPad the seam is the same and the app loads no mods, so nothing there needs the guard; native code linked
+into the app (FFmpeg, the app's own) is checked at build time for an import of the guard's names (`ios/check.sh`). The
+Mac edition's game on iOS has a narrower guard of its own ([Mac design](../mac/DESIGN.md#online-services)).
+
 **What the app passes.** `lp_main.c` takes four keys of `game/.rearmed/steam.env` as `RS_STEAM_*` defaults and no others
 (`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`), as the Mac launcher does
 (`lp_steam_env_apply` in `lp_settings.c`): each unless it is set already, except `RS_STEAM_OWNED`, where the AppIDs set

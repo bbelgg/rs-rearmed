@@ -14,6 +14,7 @@ RS Re-ARMed builds a native arm64 Mac app from either of two games:
 | Code | `shims/`, `tools/ws7`, `tools/play-native`, root `CMakeLists.txt` | `win-x86/` (on top of the shared pieces) |
 | Docs | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) |
 | Installs as | `RS Re-ARMed.app` | `RS Re-ARMed Learn & Play.app` |
+| On iPhone and iPad | `ios/` (experimental, not released; built by its owner for their own device) | `ios/`, the same one |
 
 Shared by both: the recompiler (`tools/ws7/recomp`, 64-bit and 32-bit PE front ends,
 [docs/recompiler](docs/recompiler/README.md)), the renderer (`shims/opengl`, libRSOpenGL with its Metal
@@ -21,14 +22,16 @@ backend; Learn & Play's D3D9 layer draws through it), the shader corpus tools (`
 (`shims/coreaudio`), the offline Steam behaviour (`shims/steam/src`, which Learn & Play's Steam face compiles),
 the mod loader and its ABI (`tools/ws7/recomp/runtime/rc_mods.c`, `rc_mod.h`), the built-in fixes both games do
 the same way (`tools/ws7/recomp/overrides/mods/mods_shared.c`, `framerate.c`), the installer app
-(`tools/installer`), the game-file copy (`tools/play-native/gamefiles.py`) and the per-game tables
+(`tools/installer`), the iPhone and iPad app (`ios/`: one app shell and one build and deploy for either game), the game-file copy (`tools/play-native/gamefiles.py`) and the per-game tables
 (`tools/targets`).
 
 The network guard is the same rule in two forms: the Mac edition loads `tools/ws8/netguard` into the game on
 every launch; Learn & Play has no host socket to guard (no `socket`, `connect` or name lookup is linked into
 it), and its Win32 seam refuses the same things at the game's own calls (`win-x86/shims/win32_net.c`). A mod is
 native code and could make a socket, so Learn & Play loads mods only with the same guard in the process
-(`win-x86/app/lp_main.c`).
+(`win-x86/app/lp_main.c`). On iPhone and iPad the Mac game's guard is narrower: iOS can't insert a library, so the
+runtime binds the game image's imports of the guard's names to its decisions (`ios/mac/rc_ios_bind.c`), and native
+code linked into the app is checked for those imports at build time instead (`ios/check.sh`); the app loads no mods.
 
 **The aim is to keep the two editions as consistent as possible.** A player should get the same
 features, switches, folders, messages and behaviour from either app, and a developer should find the same
@@ -183,6 +186,8 @@ One release covers both editions; the steps and their scripts (`tools/release`) 
   no Homebrew), or the installer (`tools/installer`, `tools/play-native/install.sh`).
 - Learn & Play: `tools/play-native/learn-play.sh`, or by hand per [win-x86/README.md](win-x86/README.md).
   Translating the game takes 15-25 minutes; run long builds in the background.
+- iPhone and iPad: `ios/build_mac.sh` and `ios/build_lp.sh` (`device` or `simulator`), then `ios/deploy_mac.sh` and
+  `ios/deploy_lp.sh` to put the app, the game files and the saves on it, per [ios/README.md](ios/README.md).
 - Build output goes under `build/` or `$RS_BUILD_DIR`, never into the tree.
 - Don't build while a game run is in progress.
 
@@ -193,6 +198,9 @@ One release covers both editions; the steps and their scripts (`tools/release`) 
 - Learn & Play: [docs/windows/TESTING.md](docs/windows/TESTING.md). The installer unit tests
   (`python3 -m unittest discover -s win-x86/install -p 'test_*.py'`), the shim `make … test` targets,
   the D3D9 host test, and the recompiler's 32-bit difftest.
+- iPhone and iPad: `ios/check.sh` builds both editions' apps for the device and the simulator without game files,
+  and checks their native code for network imports; the rest needs the simulator or a device
+  ([Mac testing](docs/mac/TESTING.md#iphone-and-ipad)).
 - Shared: `python3 tools/targets/check.py`, `tools/play-native/test_gamefiles.py`, the `opengl.*` tests.
 - Either: `tools/release/check.py` runs the suites a change calls for (`tools/release/scope.py` says which,
   `--all` runs every one). It builds, so not during a game run.

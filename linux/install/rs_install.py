@@ -1590,8 +1590,9 @@ def machine_report():
 
 def as_root():
     """Run by root, with sudo or as root itself: what the setup made would be root's, in root's home or in the
-    player's, where their own runs could not change it, and Steam is the player's, not root's."""
-    return os.geteuid() == 0
+    player's, where their own runs could not change it, and Steam is the player's, not root's. RS_ALLOW_ROOT=1: a
+    container whose root is the player (podman's, rootless), where that is so."""
+    return os.geteuid() == 0 and os.environ.get("RS_ALLOW_ROOT") != "1"
 
 
 def main(argv=None):

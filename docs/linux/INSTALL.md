@@ -227,6 +227,7 @@ Mac game from a folder (a copy from a Mac, say); `--no-download` asks nothing of
 | `RS_STEAM_DIR` | the first of `~/.local/share/Steam`, `~/.steam/steam`, the Flatpak's and the Snap's folder that has a `steamapps` folder | Steam's folder |
 | `RS_STEAM_EXE` | `steam` on the `PATH`, else the Flatpak | how Steam is started and told a command |
 | `RS_DLC_FETCH` | on | `0`: no DLC asked of Steam |
+| `RS_ALLOW_ROOT` | off | `1`: run as root all the same, in a container whose root is you (rootless podman's) |
 | `RS_REARMED_BIN` | the AppImage's, else the clone's `build/linux/rs-rearmed` | the program to start |
 
 ## Game files

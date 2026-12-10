@@ -23,6 +23,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rs_install  # noqa: E402
+AS_ROOT = rs_install.as_root  # (the tests' base stands it in)
 import rs_settings  # noqa: E402
 
 APP = 221680
@@ -139,6 +140,14 @@ class Root(Base):
         self.assertEqual(len(told), 4)
         self.assertIn("doesn't run as root or with sudo", told[0])
         self.assertFalse(os.path.exists(self.home))  # nothing made
+        # and the check itself: root, unless RS_ALLOW_ROOT=1
+        with mock.patch.object(rs_install.os, "geteuid", lambda: 0):
+            self.assertTrue(AS_ROOT())
+            os.environ["RS_ALLOW_ROOT"] = "1"
+            self.assertFalse(AS_ROOT())
+        with mock.patch.object(rs_install.os, "geteuid", lambda: 1000):
+            del os.environ["RS_ALLOW_ROOT"]
+            self.assertFalse(AS_ROOT())
 
 
 class MachineReport(Base):
@@ -1011,7 +1020,7 @@ class Start(Base):
     def test_the_start_runs_the_program_with_the_image_and_the_copy(self):
         game = self.made()
         exe, said = self.program()
-        env = dict(os.environ, RS_REARMED_BIN=exe, RS_STEAM_DIR=self.steam)
+        env = dict(os.environ, RS_REARMED_BIN=exe, RS_STEAM_DIR=self.steam, RS_ALLOW_ROOT="1")  # (a container's root)
         argv = [sys.executable, os.path.join(HERE, "rs_install.py"), "--home", self.home]
         first = subprocess.Popen(argv + ["run", "--", "--frames", "5"], env=env, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL)

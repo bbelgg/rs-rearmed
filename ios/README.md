@@ -90,14 +90,16 @@ The touch screen alone plays the game; no keyboard or mouse is needed.
 | One finger | the mouse: a touch moves the pointer there and holds the left button until it lifts. The game's menus, lists, sliders and the hints at the bottom of a screen ("ESC Back") take a tap |
 | Two fingers up or down | the mouse wheel: a list moves a row every few millimetres, fingers up bringing up what is below |
 | Two-finger tap | Escape: back, and in a song the pause menu |
-| The key bar | the keys the game's screens name, in two columns at the right edge: KEYBOARD, ENTER, ESC, SPACE, DELETE (Skip Tuner), CTRL (Path/Input), SHIFT (the song search), MORE; the arrows, TAB and ALT. A button is the key held while it is touched |
+| The key bar | the keys the game's screens name, in two columns at the right edge: KEYBOARD, ENTER, ESC, SPACE, DELETE (Skip Tuner), CTRL (Path/Input), the song search (SHIFT in Learn & Play, / in the Mac game), MORE; the arrows, TAB and ALT. A button is the key held while it is touched |
 | Three-finger tap | shows or hides the key bar until the next screen |
-| KEYBOARD | iOS's keyboard, for the song search (SHIFT first) and a profile's name; its Return is ENTER and puts it away |
+| KEYBOARD | iOS's keyboard, for the song search (its key first) and a profile's name; its Return is ENTER and puts it away |
 | MORE | the app's menu: the song folder |
 
 The key bar fades after 5 seconds without a touch on any screen and comes back at the next one (which goes to the
 game too). It is up in the menus and goes away at once while a song, Session Mode or a Guitarcade game is played, so the
-picture is the game's alone; the pause menu (a two-finger tap) brings it back. A keyboard works as on the Mac.
+picture is the game's alone; the pause menu (a two-finger tap) brings it back. A keyboard works as on the Mac. On an
+iPad a trackpad or a mouse works too: the pointer moves the game's without a click, a click is a tap, and scrolling is
+the wheel.
 
 From the title to a song: ENTER (title), ENTER (profile), LEARN A SONG, the song, Play Song, then DELETE (Skip Tuner)
 and ENTER on "Yes, continue without tuning"; in the song a two-finger tap pauses, and EXIT leaves it.
@@ -133,7 +135,11 @@ sound, not its guitar input, until the game is started again).
 The game fills the screen at the screen's own shape, clear of the Dynamic Island or the notch (thin black margins at
 both sides, the safe area iOS gives): its desktop is that area 720 pixels high (1362x720 on an iPhone 15 Plus), and the app asks the game for that resolution at its start, as the Mac app does for a resized window;
 the game keeps it in Rocksmith.ini. `RS_METAL_RETINA=1` makes it the screen's own pixels (2796x1290 there: more heat),
-`RS_METAL_SCALE=N` fewer.
+`RS_METAL_SCALE=N` fewer. That is Learn & Play's; the Mac game is 16:9 in the middle of the screen with black bars
+around it (above and below on an iPad, at the sides on a phone), 720 pixels high: its 3D view would take any shape,
+but its 2D layer (the title, the menus) is laid out 16:9 and stretched to the screen, a quarter too tall on an iPad's
+1.44:1. `RS_WINDOW_ANY_SHAPE=1` in `options.env` fills the screen all the same. Learn & Play's game very likely draws
+its 2D layer the same way; `RS_WINDOW_ANY_SHAPE=0` gives it the game's own 16:9 bars.
 
 A phone's GPU gets less to do than a Mac's by default: no MSAA (`RS_METAL_MSAA=1`), no MetalFX upscaling
 (`RS_METAL_UPSCALE=0`), the game's own texture filtering (`RS_METAL_ANISO=1`). `options.env` in the app's folder sets
@@ -196,6 +202,12 @@ imports, not native code linked into the app. None of that calls a socket or a r
 `--disable-network`), and `check.sh` checks every native library and object of both apps for an import of the guard's
 names. The guard's suite (`tools/ws8/netguard/build.sh --test`) compiles the binding for macOS and checks each name of
 the list binds to a refusal.
+
+**Touch.** As Learn & Play ([Playing](#playing)): the key bar follows the Mac game's current menu, read as
+rearmed-mods reads it (`rs_ios_menu` in `mac/rsp_ios.m`), so it goes away in `LearnASong_Game` and the other `_Game`
+screens; the song search's key is `/`. On an iPad Air, by touch alone: the title, the profile, the main menu, a song
+and back, with the key bar gone in the song and back in its pause menu. The app's icon is the project's own guitar pick (`tools/installer/make-icon.swift
+--pick`), not the game's.
 
 **Sound.** The game plays through the Mac's AUHAL, which iOS doesn't have: its graph gets RemoteIO in its place, which
 plays on the audio session's route, and setting the output device is answered as done (`mac/rc_ios_bind.c`).

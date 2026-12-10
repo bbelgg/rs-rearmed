@@ -41,6 +41,7 @@ int lp_current_menu(char *out, int n);  // win32_overrides.c
 
 const char rs_ios_tag[] = "lp";
 const char rs_ios_name[] = "RS Re-ARMed Learn & Play";
+const struct rs_ios_key_def rs_ios_search = {"SHIFT", 0x38, 0};  // Shift opens the song search
 
 int rs_ios_start(int argc, char **argv) { return lp_main(argc, argv); }
 int rs_ios_menu(char *out, int n) { return lp_current_menu(out, n); }

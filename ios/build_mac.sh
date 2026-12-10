@@ -24,7 +24,8 @@
 #             (the image, RC_IMAGE): the app the next app step makes is the game's
 #   stub      the runtime, the target's tables and rc_main.c with the stub engine, as tools/ws7/recomp/app/build.sh
 #             --stub links them on the Mac: the app the next app step makes runs the stub engine
-#   app       xcodebuild of the RSReARMed target, signed for the team (device) or not (simulator)
+#   app       xcodebuild of the RSReARMed target, signed for the team (device) or not (simulator), with the app's icon
+#             (tools/installer/make-icon.swift's pick)
 #
 # The game's steps need a checkout and a build folder without spaces in their paths (the overrides' build splits its
 # flags on them, as tools/ws7/recomp/app/build-m4.sh says) and a Mac build of the game (build-m4.sh) to take the
@@ -283,6 +284,10 @@ write_xcconfig() {
 
 step_app() {
   echo "===== The app ($plat) ====="
+  # the icon: the project's own pick (the installer's, without its arrow), no game art; into the bundle the app copies
+  mkdir -p "$b/bundle" "$b/icon-src"
+  swift "$root/tools/installer/make-icon.swift" "$b/icon-src/pick.png" --pick && app_icon_from "$b/icon-src/pick.png" "$b/bundle" ||
+    echo "note: no app icon: iOS shows a blank one"
   write_xcconfig
   xcode_app RSReARMed "$b/mac.xcconfig"
 }

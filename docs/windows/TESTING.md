@@ -494,6 +494,15 @@ runtime library next to it).
   sending the keys and reading the frame applies; here the game's own full screen comes from its Windowed Mode
   setting.
 - **The output device**: as on the Mac; `LP_WINDOW_SCRIPT`'s `audio` step stands in for the change.
+- **On iOS, in the simulator**: compiled by `ios/check.sh` here, not run (no Learn & Play game files here):
+  `ios/build_lp.sh simulator`, `ios/deploy_lp.sh simulator install files launch`.
+- **On iOS, on a device**: `ios/deploy_lp.sh device install files`, then `ios/deploy_lp.sh device launch`, as the Mac
+  edition's ([ios/README.md](../../ios/README.md)); `LP_IOS_DEVICE` names the device when more than one is paired
+  (the Mac edition's `RS_IOS_DEVICE`).
+- **On iOS, by touch**: the Mac edition's way through the screens
+  ([Mac testing](../mac/TESTING.md#by-hand-and-with-computer-use)), with SHIFT on the key bar for the song search; the
+  bar hides on the `_Game` screens (`lp_current_menu`). Tried on an iPhone 15 Plus by the iOS branch's author, from
+  the title through a song and its pause menu; not run here since the app became shared with the Mac edition.
 - **Ubisoft's screens**: a build without the online layer (or a log without `lp: online: offline RSConnect layer
   +extension +SkipLogin +sign-in`) shows them: Esc on the Uplay login and on "Sign in to access online
   features", Return on "The Ubisoft servers are not available". Never sign in.

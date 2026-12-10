@@ -286,7 +286,10 @@ Being looked into, with no promise of if or when:
   of iOS's media services; in the simulator, with the test input, the tuner takes the E and the calibration sets the
   level; on an iPad Air with the Real Tone Cable, the title with the guard as here, the cable calibrated and a song
   played with its notes detected, LatencyBuffer 1 to 4, and the sound and input back after Siri and the background.
-  Left: touch (the menus' names for the key bar), the iPhone.
+  Played by touch alone on the iPad Air (not released): the shared app's touch layout and key bar, which follows the
+  game's current menu (`rs_ios_menu`) and hides in a song, the song search's key `/`; the game 16:9 with bars (its 2D
+  layer is laid out 16:9 and would be stretched to the iPad's 1.44:1); an icon of the project's own pick. Left: the
+  iPhone, Session Mode's and the Guitarcade's playing screens hiding the bar (not run), a game controller.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

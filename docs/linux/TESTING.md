@@ -77,7 +77,7 @@ image, `objdump`, and a Python with capstone (`$PY` below): the build's venv (`b
 the tables checked and written again, then `make -C linux check`, and `test_loader.py` with `RS_GAME_DIR`, which puts
 every edit and every mid point of the tables into the game. A site the tool marks `no` gets a breakpoint, which works
 and costs a signal each time it is reached. 1.21.0's merge made the tables again (186 sites, five by a breakpoint, 153
-longer edits), and 1.22.0's brought 13 new hook and mid points ([PLAN.md](PLAN.md), its Log). When Steam updates the
+longer edits), and 1.22.0's brought 13 new hook and mid points ([the Log](LOG.md#log)). When Steam updates the
 Mac game, `python3 linux/import_census.py --check` says whether its imports changed.
 
 ## Installer tests
@@ -118,7 +118,7 @@ folder out of it:
 
 Run on the Bazzite PC: a full setup into a test folder, with the game found in Steam's download, 187 DLC fetched through
 the running Steam in about eight minutes, the copy cloned and the image decrypted, then the game started from that
-folder to its profile screen ([PLAN.md](PLAN.md), its Log, 2026-11-28). Not yet: Steam installed as a Flatpak, and a
+folder to its profile screen ([the Log](LOG.md#log), 2026-11-28). Not yet: Steam installed as a Flatpak, and a
 copy of the game on another drive than the home folder.
 
 ### The installer app
@@ -140,7 +140,7 @@ open, and `--run refresh` is Refresh Game Files. The window needs
 a display and GTK 3 for Python; without them `installer` says so, and that `setup`, `refresh` and `run` do the same
 from a terminal. Its work is `rs_install.py`'s own commands, run as a child with `--progress-lines`. Run on the Bazzite PC
 under a display of its own: an install into a test folder to "RS Re-ARMed is installed", and the settings page with the
-Mac's switches ([PLAN.md](PLAN.md), its Log, 2026-11-28). The box that suggests Steady latency for USB audio was
+Mac's switches ([the Log](LOG.md#log), 2026-11-28). The box that suggests Steady latency for USB audio was
 checked by a script of the window's own calls in the rs-dev container under `xvfb-run` (2026-12-08), with stand-ins
 for the USB audio devices plugged in, for WirePlumber's version (the container has no `wireplumber`; a script there
 that asks for it finds none) and for the rule: the box when the window opens and at an install's end before the
@@ -238,7 +238,7 @@ one (a home of its own, the program started directly): the title screen is up by
 Enter at 1300 leads to the profiles' menu by frame 1800. To look for a short flash, take a picture every fifth frame
 (`--picture-every 5`) from the start to the room. Offscreen runs never showed the blank second before the main menu's
 room, which a real screen did ([By hand](#by-hand-and-with-computer-use)), presumably as the game's memory held
-another value there ([PLAN.md](PLAN.md), its Log, 2026-12-10).
+another value there ([the Log](LOG.md#log), 2026-12-10).
 
 **To the tuner, with a tone on a made-up cable** (2026-12-08, the Bazzite PC, a copy of its home made by
 `latency_test.py --keep`, `RS_LOAD_MODS=0`, offscreen). Without rearmed-mods (its `ForceProfileLoad`) the start
@@ -291,7 +291,7 @@ songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)). To c
 `menu_focus_step_down` can write out the list's songs when Down is pressed on it (the list's layout is not in this
 repository); on the Mac the same mod, or the search's `N Matches` (`/` on the list), gives the other side. Compare the
 keys, not the counts alone, and use copies of the same profile: one of the game's own songs showed with one copy and
-not with another ([PLAN.md](PLAN.md), its Log, 2026-12-08).
+not with another ([the Log](LOG.md#log), 2026-12-08).
 
 ### Measured runs
 
@@ -316,7 +316,7 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
 - **What it needs**: the game not running (`pgrep -x rs-rearmed`), PipeWire's tools (`pw-loopback`, `pw-record`,
   `pw-play`, `pw-link`, `pactl`), and a set-up home with a profile. The copy's profile has to be on Direct
   Connect (`InputMode` 3, `DirectConnectDefaultInput` the device's name), as the made-up devices are no cable (found on
-  a Steam Deck, PLAN.md's Log, 2026-11-30), or on the cable (`InputMode` 0) with `--cable`, which names the made-up input
+  a Steam Deck, LOG.md, 2026-11-30), or on the cable (`InputMode` 0) with `--cable`, which names the made-up input
   as the Real Tone Cable, so that the game takes it for one (on the Bazzite PC, 2026-12-08: its profile was on the
   cable, and without `--cable` the game heard the clicks and answered none; on 2026-12-10 only a run without `--cable`
   answered, so the profile had gone to Direct Connect). A run that answers no click is worth trying the other way.
@@ -365,14 +365,13 @@ where the guitar is heard (the Tone Designer, a song, the tuner), then run
 each pluck on the guitar's channel to its sound on the cable's is the delay a player hears. Both editions were measured
 so through the same 12-channel USB mixer, within a millisecond of each other. The first Linux run read 12 ms more:
 the USB audio driver still had a `quirk_flags` switch set (PLAYBACK_FIRST) from earlier work on that mixer, and a
-restart cleared it. A reading far above the last one is worth that look ([PLAN.md](PLAN.md), its Log, 2026-11-28).
+restart cleared it. A reading far above the last one is worth that look ([the Log](LOG.md#log), 2026-11-28).
 
 ### Long runs
 
 Not yet: `tools/perf/soak.py` samples with macOS's tools, and no long run has been sampled on Linux. The longest
 recorded are a player's three quarters of an hour of songs on PipeWire's Pro Audio profile with the lean input queue,
-with no empty reads in the queue's log, and a scripted run of 9,900 frames without a fault ([PLAN.md](PLAN.md), its
-Log).
+with no empty reads in the queue's log, and a scripted run of 9,900 frames without a fault ([the Log](LOG.md#log)).
 
 ### Shaders of a run
 
@@ -389,7 +388,7 @@ play have not been measured on Linux.
   installed, for the frame rate and the loads by eye.
 - **The window's modes**: checked on a virtual X display with a window manager (1600x900 full screen, a 1280x720
   window), and Full resolution (`RS_METAL_RETINA=1`) on a virtual KWin screen at 200%: a 1280x720 window drew at
-  1280x674 off and 2560x1348 on ([PLAN.md](PLAN.md), its Log, 2026-11-28 and 29). Not yet checked: the pointer on a
+  1280x674 off and 2560x1348 on ([the Log](LOG.md#log), 2026-11-28 and 29). Not yet checked: the pointer on a
   real scaled desktop.
 - **An interface's channel and gain**: `RS_AUDIO_LOG=1`, with `guitar-input.ini` in the home (`RS_AUDIO_INPUT_FILE`
   for a test one). Each channel of an interface is an input of its own, `NAME channel N`; a 12-channel USB mixer listed
@@ -441,7 +440,7 @@ environment alone. All off unless set.
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes and what is attached to them (`linux/gl/picture_gl.c`) |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format, with the seconds since the start where the Mac's lines have the frame, and no `FILE.draws`; each content saved to DIR; textures of those hashes drawn as solid magenta |
 | `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit, an OpenGL error check after every call (`check-gl` runs with it), counts, the load and every first error, the sources handed to `glShaderSource` |
-| `RS_GL_TRACE_DIR=DIR` and the rest of the Mac's frame tracer | compiled into libRSOpenGL, but nothing ends its frames here: an experiment that called its `rs_tr_frame_end` before each swap (`linux/src/shell.c`) traced the blank second ([PLAN.md](PLAN.md), its Log, 2026-12-10) |
+| `RS_GL_TRACE_DIR=DIR` and the rest of the Mac's frame tracer | compiled into libRSOpenGL, but nothing ends its frames here: an experiment that called its `rs_tr_frame_end` before each swap (`linux/src/shell.c`) traced the blank second ([the Log](LOG.md#log), 2026-12-10) |
 | `RS_CG_LOG=1` | the Cg library's own log |
 | `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |
 | `RS_AUDIO=silent` | no sound system: the game's sound asked for and dropped |
@@ -518,7 +517,7 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
   3.4.20 from its source, checked against its SHA-256) and runs `make all gl check appimage` there into
   `build/linux-release`. `check` runs the game's initializers only where the tree has the image at `build/steamless`;
   otherwise `check`'s last line says they were not run. The setup's tests passed on that system's Python 3.10
-  ([PLAN.md](PLAN.md), its Log, 2026-11-28); to run them there again, run `python3 linux/install/test_rs_install.py` in
+  ([the Log](LOG.md#log), 2026-11-28); to run them there again, run `python3 linux/install/test_rs_install.py` in
   the same image (`rs-rearmed-linux-build`).
 - **The C library**: the line `the packaged build asks for GLIBC_2.NN at most; this system has 2.35`, near the end,
   must name 2.35 or lower.
@@ -529,7 +528,7 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
   `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract` unpacks it into `squashfs-root/`, and
   `squashfs-root/AppRun status` must run (`ls squashfs-root/usr/share/rs-rearmed` shows the files above). On the
   Bazzite host the AppImage's `status` ran, and the program of that build went through the menus into the Tone Designer
-  with the same 15.6 ms from input to output as before ([PLAN.md](PLAN.md), its Log, 2026-11-28). Not tried: a desktop
+  with the same 15.6 ms from input to output as before ([the Log](LOG.md#log), 2026-11-28). Not tried: a desktop
   as old as the build's system, with a display and a graphics driver.
 
 `make -C linux appimage` builds one on the system at hand, for that system and newer; `make -C linux appdir` makes the

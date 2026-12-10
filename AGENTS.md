@@ -72,11 +72,11 @@ structure in each part of the code and docs. So every change has to consider the
 ### Docs mirror each other
 
 `docs/mac`, `docs/windows` and `docs/linux` have the same set of files (README, INSTALL, CAPTURE, DESIGN,
-PERFORMANCE, PLAN, TESTING; Mac also has METAL, Linux ARM64, the arm64 findings) with **the same headings where the
-topics match**, so they can be read side by side. When you add or change a section in one, add or adjust the
-matching section in the others, even if it only says "not yet" or "not applicable". Recompiler material goes in
-`docs/recompiler`, not in an edition's docs. What a release needs (the notes' entries, the known issues, the steps)
-goes in `docs/release`, once for all.
+PERFORMANCE, PLAN, TESTING; Mac also has METAL, Linux ARM64, the arm64 findings, and LOG, its plan's dated log) with
+**the same headings where the topics match**, so they can be read side by side. When you add or change a section in
+one, add or adjust the matching section in the others, even if it only says "not yet" or "not applicable". Recompiler
+material goes in `docs/recompiler`, not in an edition's docs. What a release needs (the notes' entries, the known
+issues, the steps) goes in `docs/release`, once for all.
 
 ## Rules that hold for all
 

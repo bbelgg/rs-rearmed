@@ -4,8 +4,8 @@ Measurements of the Linux build (not released), where the Mac game's own x86-64 
 on the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa 26.3.1, PipeWire
 1.6.11), the sound through a 12-channel USB mixer (a TC-Helicon Blender) with a cable from one of its outputs back to
 one of its inputs; the rest on a Steam Deck (SteamOS 3.9, PipeWire 1.6.8) and, in exclusive mode through the same mixer,
-an Arch desktop with a PulseAudio daemon (an Intel Core i7-6850K). The measured figures are the plan's
-([PLAN.md](PLAN.md): its Log, and the steps X0 to X5), each with the conditions it gives there; figures from outside the
+an Arch desktop with a PulseAudio daemon (an Intel Core i7-6850K). The measured figures are the log's
+([LOG.md](LOG.md): the steps X0 to X5, and the Log), each with the conditions it gives there; figures from outside the
 project are marked as such. The other editions': [Mac performance](../mac/PERFORMANCE.md), [Windows
 performance](../windows/PERFORMANCE.md).
 
@@ -51,7 +51,7 @@ PipeWire, PipeWire's PulseAudio service and exclusive mode, on two machines) and
   does not run on Linux.
 - **Audio latency**: a recording of a sound at the game's input beside the game's sound at its output, on one clock,
   by `linux/latency_test.py` or `tools/latency/loop_test.py` ([Audio latency](#audio-latency) says how).
-- **The GPU's load**: the plan's figures at each render scale and with sharpening. The Log does not say what read it.
+- **The GPU's load**: the Log's figures at each render scale and with sharpening. The Log does not say what read it.
 - **On the screen**: `RS_METAL_HUD=1`, the installer's Performance overlay, starts the game under MangoHud where it is
   installed (`mangohud --dlsym`, from `linux/install/rs_install.py`): the frame rate, frame times, and the processor's
   and the GPU's load. With NVIDIA's driver it leaves the GPU's load out (`MANGOHUD_CONFIG=read_cfg,gpu_stats=0`):
@@ -71,7 +71,7 @@ which the Linux build does not compile.
 swap does not wait (no display, a compositor that does not hold it, vertical sync off in the game), the loop keeps to the
 display's own rate itself; until 2026-11-28 it kept to 60 there, which held a 144 Hz screen to 60. `RS_FPS=N` starts
 frames on a clock of the shell's. Checked without a display: 600 frames took 20 s at `RS_FPS=30` and 10 s at the default
-(the plan's Log, 2026-11-28).
+(the Log, 2026-11-28).
 
 ## Where the CPU goes
 
@@ -131,7 +131,7 @@ translation to weigh against the original. The comparisons in its place follow.
 
 **Against the Mac edition**: CPU, frames and memory not measured. The guitar's delay from the string to the game's
 sound, through the same 12-channel mixer and the same cable, the game in its Tone Designer at audio engine setting 1
-(plucks, `tools/latency/loop_test.py`; the plan's Log, 2026-11-28):
+(plucks, `tools/latency/loop_test.py`; the Log, 2026-11-28):
 
 | | from the string to the game's sound |
 |---|---|
@@ -142,7 +142,7 @@ sound, through the same 12-channel mixer and the same cable, the game in its Ton
 The two are within a millisecond. On the default profile a start can come out several milliseconds worse
 ([Audio latency](#audio-latency)): the 23.8 ms was a good start.
 
-**Against the Windows game under Proton**: measured on the Bazzite PC (the plan's Log, 2026-12-09), the two games one
+**Against the Windows game under Proton**: measured on the Bazzite PC (the Log, 2026-12-09), the two games one
 after the other on the same PipeWire graph: the 12-channel mixer on its Pro Audio profile, the guitar on its first
 input, the game's sound back on another through a cable, plucks for 45 s (`tools/latency/loop_test.py`). Both games
 at audio engine setting 1 (`LatencyBuffer=1`). This edition with the lean input queue and the render in the output's
@@ -172,7 +172,7 @@ OpenGL only: the renderer's library runs its OpenGL path through EGL, on Mesa or
 ([Mac](../mac/PERFORMANCE.md#renderer) has the two side by side). Its CPU per frame is not measured.
 
 The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, the Tone Designer at 60 frames a second
-(the plan's Log, 2026-11-29):
+(the Log, 2026-11-29):
 
 | Render scale (`RS_METAL_SCALE`) | The GPU busy |
 |---|---|
@@ -180,7 +180,7 @@ The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, th
 | 150% (2880x1620, scaled down to the window) | 72% |
 | 200% (3840x2160) | 99% |
 
-Sharpening at 100% (`RS_METAL_SHARPEN=100`) took 6 points more of the GPU's time at 1080p. The plan's Log has no figure
+Sharpening at 100% (`RS_METAL_SHARPEN=100`) took 6 points more of the GPU's time at 1080p. The Log has no figure
 for a render scale below 100%, MSAA, anisotropic filtering, low-latency presentation or Mesa's multithreaded OpenGL. The
 switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 
@@ -224,7 +224,7 @@ Proton is under [Against Rosetta](#against-rosetta).
 ## Audio latency
 
 The delay a player hears: from a sound at the guitar's input to the game's sound at the output, the game hearing the
-input through a tone. All at 48,000 Hz, in the Tone Designer, from the plan's Log. The runs of 2026-11-28 were at the
+input through a tone. All at 48,000 Hz, in the Tone Designer, from the Log. The runs of 2026-11-28 were at the
 game's audio engine setting 1 (`LatencyBuffer=1`: the output 128 frames a call, its ring 256); the later entries do not
 give the setting. A figure is the middle of a run's clicks or plucks, as the tools print it; a range is the spread the
 Log gives, of plucks in one run or of starts. What a player sets for it: [INSTALL.md](INSTALL.md#audio-latency); how the
@@ -512,21 +512,21 @@ measurement of the JACK backend would settle is whether it matches the PipeWire 
 
 ## Start-up and first play
 
-Not measured as the Mac's is (the title up, the archives mounted, a first play's stalls, quitting). What the plan's steps
+Not measured as the Mac's is (the title up, the archives mounted, a first play's stalls, quitting). What LOG.md's steps
 have:
 
 | Start | Linux |
 |---|---|
-| The image mapped and bound | 18 ms (`--init-only`, the Bazzite PC; the plan's X1) |
+| The image mapped and bound | 18 ms (`--init-only`, the Bazzite PC; LOG.md's X1) |
 | The game's 3,487 initializers | a millisecond (the same run) |
-| The title up | 5 s with the built-in fixes' skip of the intro screens, 17 s without (the plan's X5) |
+| The title up | 5 s with the built-in fixes' skip of the intro screens, 17 s without (LOG.md's X5) |
 | Mounting 1,987 archives | 9.0 s at the default budget of 16 ms a frame, the room at 33 frames a second meanwhile (below) |
 | A first play, quitting | not measured |
 
 Each start writes two of these times to `logs/last-run.log`: `image: ... loaded in` and `... initializers ran in`. The
 second counts from the end of the load, so it holds the patches and the mods' loading as well, which X1's run had not. The
 blank second that some starts showed before the main menu's room was the picture, not a stall, and is fixed
-([PLAN.md](PLAN.md#log), 2026-12-10). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
+([the Log](LOG.md#log), 2026-12-10). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
 
 The archives are mounted on the game's thread, a frame at a time, as the Mac edition does: each frame runs mounting
 steps for the budget (`RS_MODS_BUDGET_MS`), then draws. The main menu's room fades in meanwhile, so the budget is a
@@ -550,7 +550,7 @@ Not measured yet: `tools/perf/soak.py`, the other editions' thirty-minute run ([
 reads macOS's process tables. What there is:
 
 - **Sound**: a player's three quarters of an hour of songs on the Pro Audio profile with the lean input queue, with no
-  empty reads in the queue's log and nothing heard (the plan's Log, 2026-11-28).
+  empty reads in the queue's log and nothing heard (the Log, 2026-11-28).
 - **The FFT setups**, read from the code, not measured. The built-in fix that keeps one FFT setup of each size
   (`tools/ws7/recomp/overrides/mods/fftsetup.c`) is asked by the Mac's import thunks, and the Linux layer's
   `vDSP_create_fftsetup` (`linux/darwin/dw_accelerate.c`) does not ask it. So each setup the game makes stays for the
@@ -579,7 +579,7 @@ past the image, or a breakpoint where no jump can be written. What each costs on
 | An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
 | An edit longer than its range | a jump to the new instructions in a stub, and a jump back | 153 (`linux/patch-edits.tsv`), all with a jump |
 
-None of these has been timed per call, and no run has been compared without them. The plan's X5 counts the five
+None of these has been timed per call, and no run has been compared without them. LOG.md's X5 counts the five
 breakpoints together at 125 times in the game's first hundred frames; should one prove hot in play, the faster forms are
 a two-byte jump to five free bytes nearby, or the instructions before the point moved as well. `rc_hook.c` and
 `rc_mid.c`, which every hook point and hooked mid point pass through, are compiled at `-O0`
@@ -592,10 +592,10 @@ Nothing of the game is compiled or translated, so the Mac's build of the game an
 counterpart. `make -C linux all` compiles the program (the loader, the Darwin layer, the program's native code, and the
 shell where SDL 3's headers are), the Steam library and the sound modules; `make -C linux gl` the renderer's and
 Cg's libraries. Nothing is built for the videos: their library is the game's own. The AppImage to hand out is
-built in a container of Ubuntu 22.04 (`linux/install/container-build.sh`); the first AppImage was 3.2 MB (the plan's
+built in a container of Ubuntu 22.04 (`linux/install/container-build.sh`); the first AppImage was 3.2 MB (LOG.md's
 X4). The build's time and memory: not measured.
 
-On a player's machine the setup takes the place of the Mac's build. Its steps on the Bazzite PC (the plan's X4):
+On a player's machine the setup takes the place of the Mac's build. Its steps on the Bazzite PC (LOG.md's X4):
 
 | Step | Time |
 |---|---|

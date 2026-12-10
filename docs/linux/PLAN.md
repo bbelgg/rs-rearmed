@@ -1563,3 +1563,16 @@ To decide:
   what they name, `NVidia` went through PipeWire with "no card"; the page listed the four outputs. On the Arch desktop,
   whose monitor has speakers on the graphics card's HDMI, the list showed its outputs and exclusive mode played through
   the monitor. The Mac and Learn & Play have no ALSA: their output is the system's.
+- **2026-12-10, the pre-merge review's nits** (not released). A processor without SSSE3, which the game's code uses
+  (with SSE3, and nothing newer), is told so by the setup, each start and the program, where it had a SIGILL report: an
+  AMD Phenom or Athlon II, an Intel Pentium 4. The home's folders are made with their parents, and a line says when they
+  can't be. Of two names in one folder that differ in case alone, the lookup finds the first in byte order, not
+  whichever the folder lists first. The output's copy to a terminal never waits for one that has stopped reading, so no
+  thread of the game, the sound's included, waits on it: the review's case was PipeWire's callbacks writing to the log;
+  the shared input queue's lines and the edge trace come from the sound's threads too, and all of them write to a pipe
+  whose reader no longer waits. `make check` runs the setup's, the import table's and the first run's Python tests, so
+  the AppImage's build runs them under Ubuntu 22.04's Python 3.10 (105, 16 and 7 passed there and on Fedora's 3.14). The
+  build's base image is pinned by its digest. A literal address's lookup stays refused, the shared rule's comment says
+  why, and `dw_audio.c`'s header says the backends play the sound. Output device buffer says at least 32 frames, as
+  every edition takes, and the settings' Linux descriptions are shorter and plainer. On the Bazzite PC: `make check` and
+  the container's build passed; a home under a missing folder was made, one that can't be was said.

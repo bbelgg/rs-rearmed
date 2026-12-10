@@ -30,3 +30,7 @@ tools/installer/RS Re-ARMed Installer.app/
 
 # VMProtect unpack seed (shipped with release, not in source; keyed to one game build)
 win-x86/unpack/seed.bin
+
+# Claude Code: its worktrees, and each person's own settings
+.claude/worktrees/
+.claude/settings.local.json

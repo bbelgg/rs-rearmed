@@ -1615,3 +1615,10 @@ To decide:
   same list of extensions as on the Mac (none dropped by Mesa), so it loads its textures the same way. Neither is
   compared with the Mac edition yet: the Mac game with that amp shows whether the stands are open there too, and its
   first second after Loading profile whether the bare wall is the game's own.
+- **2026-12-10, a seven-string chart played** (not released). On the Arch desktop (NVIDIA's driver), with
+  rearmed-mods' Linux build and Seven-String Guitar and Plain Packages on: a seven-string chart from RS Extended
+  Range, which comes as a PC archive (`_rsxr_p.psarc`, its own `PSXR` format, not encrypted), converted to the Mac's
+  (`_rsxr_m.psarc`) by RS Convert, is listed in Learn a Song and plays. RS Convert renames the archive's PC paths to
+  the Mac's (`songs/bin/generic` to `macos`, `audio/windows` to `mac`) and leaves the charts and the sound as they
+  were; the PC archive only renamed does not play. So the Linux edition takes 7-string charts as the Mac edition does,
+  in a Mac archive, and the comparison in README.md says so.

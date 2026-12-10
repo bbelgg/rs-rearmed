@@ -87,7 +87,7 @@ The Linux edition is not released yet; it plays the Mac game on the PCs it has b
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
 | [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ a Linux build of a fork (its `port/linux` branch): all its mods but ToneHost |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
-| 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ | ⚠️ the Mac's: a chart needs a Mac archive (`_m.psarc`); not checked on Linux |
+| 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ | ✅ the Mac's: a chart needs a Mac archive (`_m.psarc`) |
 | Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
 | Built-in fixes, Re-ARMed title logo, no intro screens or Auto Save warning | ✅ | ✅ | ✅ |
 | Calibration and the tuner the same at any frame rate | ⚠️ not yet played with a guitar above 60 Hz | ⚠️ the same | ⚠️ the same |

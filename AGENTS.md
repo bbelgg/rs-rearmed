@@ -40,7 +40,9 @@ every launch; Learn & Play has no host socket to guard (no `socket`, `connect` o
 it), and its Win32 seam refuses the same things at the game's own calls (`win-x86/shims/win32_net.c`). A mod is
 native code and could make a socket, so Learn & Play loads mods only with the same guard in the process
 (`win-x86/app/lp_main.c`). Linux links the guard into its program (`tools/ws8/netguard/netguard_linux.c`, with the
-same rules, `netguard_rules.h`), so it is in force for the game and for every mod, with no library to load.
+same rules, `netguard_rules.h`), so it is in force for the game and for every mod, with no library to load; its
+system-call filter (`rs_netguard_filter`) keeps the process and every program it starts to unix and netlink
+sockets, and mods load only when that filter is in force.
 
 **The aim is to keep the editions as consistent as possible.** A player should get the same
 features, switches, folders, messages and behaviour from any of them, and a developer should find the same
@@ -126,8 +128,12 @@ and no test of this repository builds or runs them: a change here can break one 
   (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), with `mods/` and `game/` in it; a mod is a `.so` file in
   `<home>/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS` as on the Mac); the process is `rs-rearmed`; `rc_slide` is 0 for
   the whole run, as the image is at its own addresses; there is no `game-dir` file and no `libnetguard.dylib`, as the
-  guard is linked into the program; and `rs_picture_grade` (`linux/src/rsl.h`) is the Linux program's own export, which
-  the fork's Sunlight uses. A change to any of these is a change to what rearmed-mods' Linux build rests on.
+  guard is linked into the program; a mid point's hook is added in the mod's constructor, as the mid points are
+  written once the mods have loaded and one added later is refused (`rc_mids_fix` in `rc_mid.c`); the system-call
+  filter allows no socket but a unix or netlink one, in the game and in any program a mod starts: IP is refused,
+  loopback too, which the Mac's guard allows; mods load only when that filter is in force; and `rs_picture_grade`
+  (`linux/src/rsl.h`) is the Linux program's own export, which the fork's Sunlight uses. A change to any of these is a
+  change to what rearmed-mods' Linux build rests on.
 
 ### When a change touches any of that
 

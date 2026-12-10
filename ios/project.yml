@@ -1,38 +1,45 @@
-# The iOS app's Xcode project, as XcodeGen makes it (LearnPlay.xcodeproj is committed, so building needs no
-# XcodeGen; after a change here: xcodegen generate --spec ios/project.yml). The libraries it links, the game
-# image and the DLLs come from ios/build_lp.sh (its lp.xcconfig, included by LearnPlay.xcconfig).
-name: LearnPlay
+# The iOS apps' Xcode project, as XcodeGen makes it (RSReARMed.xcodeproj is committed, so building needs no
+# XcodeGen; after a change here: xcodegen generate --spec ios/project.yml). Two apps, one per edition, sharing ios/app:
+# LearnPlay, whose libraries, game image and DLLs come from ios/build_lp.sh (its lp.xcconfig, included by
+# LearnPlay.xcconfig), and RSReARMed, the Mac edition's, whose libraries come from ios/build_mac.sh (its mac.xcconfig,
+# included by RSReARMed.xcconfig).
+name: RSReARMed
 options:
   bundleIdPrefix: io.github.bbelgg.rs-rearmed
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
-configFiles:
-  Debug: LearnPlay.xcconfig
-  Release: LearnPlay.xcconfig
+settings:
+  base:
+    INFOPLIST_FILE: app/Info.plist
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CLANG_ENABLE_OBJC_ARC: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEBUG_INFORMATION_FORMAT: dwarf
 targets:
   LearnPlay:
     type: application
     platform: iOS
+    configFiles:
+      Debug: LearnPlay.xcconfig
+      Release: LearnPlay.xcconfig
     sources:
-      - path: app/lp_ios_app.m
+      - path: app/rs_ios_app.m
+      - path: learn-play/lp_ios.m
       - path: app/Info.plist
         buildPhase: none
-      - path: app/LearnPlay.entitlements
+      - path: learn-play/LearnPlay.entitlements
         buildPhase: none
     settings:
       base:
         PRODUCT_NAME: LearnPlay
         PRODUCT_BUNDLE_IDENTIFIER: io.github.bbelgg.rs-rearmed.learn-play.ios.$(DEVELOPMENT_TEAM)
-        INFOPLIST_FILE: app/Info.plist
+        RS_IOS_DISPLAY_NAME: Learn & Play
+        RS_IOS_VERSION: $(LP_VERSION)
         CODE_SIGN_ENTITLEMENTS: $(LP_IOS_ENTITLEMENTS)
-        CODE_SIGN_STYLE: Automatic
-        TARGETED_DEVICE_FAMILY: "1,2"
-        CLANG_ENABLE_OBJC_ARC: YES
-        ENABLE_USER_SCRIPT_SANDBOXING: NO
-        DEBUG_INFORMATION_FORMAT: dwarf
         GCC_PREPROCESSOR_DEFINITIONS: LP_VERSION=\"$(LP_VERSION)\"
-        HEADER_SEARCH_PATHS: $(SRCROOT)/compat $(SRCROOT)/../win-x86/app $(SRCROOT)/../shims/opengl/src $(SRCROOT)/../shims/platform/include $(LP_IOS_BUILD)/obj/gl/inc
+        HEADER_SEARCH_PATHS: $(SRCROOT)/app $(SRCROOT)/compat $(SRCROOT)/../win-x86/app $(SRCROOT)/../shims/opengl/src $(SRCROOT)/../shims/platform/include $(LP_IOS_BUILD)/obj/gl/inc
         OTHER_LDFLAGS: $(LP_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit
         "OTHER_LDFLAGS[sdk=iphoneos*]": $(LP_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit -weak_framework MetalFX
     postCompileScripts:
@@ -41,10 +48,37 @@ targets:
         script: |
           [ -d "$LP_IOS_BUNDLE" ] || { echo "error: no $LP_IOS_BUNDLE: run ios/build_lp.sh first"; exit 1; }
           cp -R "$LP_IOS_BUNDLE"/. "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/"
+  RSReARMed:
+    type: application
+    platform: iOS
+    configFiles:
+      Debug: RSReARMed.xcconfig
+      Release: RSReARMed.xcconfig
+    sources:
+      - path: app/rs_ios_app.m
+      - path: mac/rsp_ios.m
+      - path: mac/RSReARMed.entitlements
+        buildPhase: none
+    settings:
+      base:
+        PRODUCT_NAME: RSReARMed
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.bbelgg.rs-rearmed.ios.$(DEVELOPMENT_TEAM)
+        RS_IOS_DISPLAY_NAME: RS Re-ARMed
+        CODE_SIGN_ENTITLEMENTS: $(RS_IOS_ENTITLEMENTS)
+        GCC_PREPROCESSOR_DEFINITIONS: GLES_SILENCE_DEPRECATION=1
+        HEADER_SEARCH_PATHS: $(SRCROOT)/app $(SRCROOT)/compat $(SRCROOT)/../shims/platform/include $(SRCROOT)/../shims/platform/src $(RS_IOS_BUILD)/obj/gl/inc
+        OTHER_LDFLAGS: $(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit
+        "OTHER_LDFLAGS[sdk=iphoneos*]": $(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit -weak_framework MetalFX
 schemes:
   LearnPlay:
     build:
       targets:
         LearnPlay: all
+    run:
+      config: Release
+  RSReARMed:
+    build:
+      targets:
+        RSReARMed: all
     run:
       config: Release

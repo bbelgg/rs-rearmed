@@ -28,6 +28,10 @@
 //   RS_STEAM_MODE      defaults to "stub" (the game must not call home)
 // Network guard: a start without libnetguard in the process (not the launcher's) starts again with the
 // install's inserted (netguard_start; RC_NETGUARD_START marks the second start).
+// iOS (the Mac edition's iOS app, ios/mac/rsp_ios.m; experimental): main is rcapp_main, which the app runs on a thread
+// of its own (UIKit has the main thread), and rsp_shell_main is that app's. No guard is inserted (iOS inserts nothing;
+// the guard's refusals are to be bound in), no renderer is chosen (Metal is the only one), no shim or mod library
+// is loaded (they are linked into the app, or not there), and the image is <app>/Rocksmith2014.x86_64.
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -41,6 +45,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <TargetConditionals.h>
 #include <unistd.h>
 
 #include <execinfo.h>
@@ -272,7 +277,11 @@ static void netguard_start(char **argv) {
 
 // ---------------------------------------------------------------------------
 
+#if TARGET_OS_IPHONE
+int rcapp_main(int argc, char **argv, char **envp, char **apple) {
+#else
 int main(int argc, char **argv, char **envp, char **apple) {
+#endif
   int init_only = 0, bind_only = 0;
   static char *gargv[64];
   int gargc = 0;
@@ -290,7 +299,7 @@ int main(int argc, char **argv, char **envp, char **apple) {
   rsp_layer_env(rsp_renderer_parse(getenv("RS_GL_BACKEND")) == RSP_GFX_GL);
   // 0. the network guard, then the renderer, before anything heavy: each may start this process again
   // (DYLD_INSERT_LIBRARIES, RS_GL_BACKEND).
-  if (!init_only && !bind_only) {
+  if (!TARGET_OS_IPHONE && !init_only && !bind_only) {
     netguard_start(argv);
     char b[1024];
     int have = bundle_path(b, sizeof b);
@@ -310,7 +319,9 @@ int main(int argc, char **argv, char **envp, char **apple) {
   int have_bundle = bundle_path(bundle, sizeof bundle);
   const char *e = getenv("RS_RC_IMAGE");
   if (e && *e) strlcpy(img, e, sizeof img);
-  else if (have_bundle) snprintf(img, sizeof img, "%s/Contents/Resources/Rocksmith2014.x86_64", bundle);
+  else if (have_bundle)
+    snprintf(img, sizeof img, TARGET_OS_IPHONE ? "%s/Rocksmith2014.x86_64" : "%s/Contents/Resources/Rocksmith2014.x86_64",
+             bundle);
   else {
     fprintf(stderr, "[rc] not running from a .app and RS_RC_IMAGE is not set\n");
     return 2;
@@ -323,7 +334,7 @@ int main(int argc, char **argv, char **envp, char **apple) {
   // 1. shims first: rc_image resolves non-system imports with dlsym(RTLD_DEFAULT).
   g_phase = "shims";
   const char *ns = getenv("RS_RC_NO_SHIMS");
-  if (have_bundle && !(ns && *ns && *ns != '0')) {
+  if (!TARGET_OS_IPHONE && have_bundle && !(ns && *ns && *ns != '0')) {
     snprintf(path, sizeof path, "%s/Contents/MacOS/libsteam_api.dylib", bundle);
     load_shim(path, 1);
     snprintf(path, sizeof path, "%s/Contents/MacOS/libBink2Macx64.dylib", bundle);
@@ -360,7 +371,7 @@ int main(int argc, char **argv, char **envp, char **apple) {
   // registers its hooks (rc_hook.h) now that the image is mapped; the game runs them later.
   g_phase = "mods";
   snprintf(path, sizeof path, "%s/../../mods", bundle);  // <home>/game/Rocksmith2014.app -> <home>/mods
-  const char *mods = rc_mods_where(have_bundle ? path : NULL);
+  const char *mods = TARGET_OS_IPHONE ? NULL : rc_mods_where(have_bundle ? path : NULL);
   // A mod finds its settings in the game folder, and reads them in its constructor: the game makes that
   // folder the working directory only when its engine starts, and an app opened from the Finder starts in /.
   if (mods && have_bundle) {

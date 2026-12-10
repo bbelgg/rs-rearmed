@@ -31,7 +31,8 @@ class Scope(unittest.TestCase):
         s = scope.scope(["win-x86/shims/win32_overrides.c"])
         self.assertEqual((s["build"], s["run"], s["suites"]), (["lp"], ["lp"], ["targets", "lp.shims", "ios.compile"]))
         s = scope.scope(["tools/targets/names/overrides/win32.list"])
-        self.assertEqual((s["build"], s["run"], s["suites"]), (["lp"], ["lp"], ["targets", "lp.install"]))
+        self.assertEqual((s["build"], s["run"], s["suites"]),
+                         (["lp"], ["lp"], ["targets", "lp.install", "ios.compile"]))
 
     def test_the_mac_alone(self):
         s = scope.scope(["shims/steam/steam_api.c"])

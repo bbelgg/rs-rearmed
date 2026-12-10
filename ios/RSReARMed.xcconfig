@@ -1,0 +1,4 @@
+// The Mac edition's settings from ios/build_mac.sh: the libraries to link, the build folder, the signing team. Found
+// here when the build is in the repository's build/ (the default); ios/build_mac.sh passes its own as well.
+RS_IOS_ENTITLEMENTS = mac/RSReARMed.entitlements
+#include? "../build/ios/mac-device/mac.xcconfig"

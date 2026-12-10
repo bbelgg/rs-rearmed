@@ -1,0 +1,460 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3E2A3509B9C0DDCF7D571654 /* rs_ios_app.m in Sources */ = {isa = PBXBuildFile; fileRef = 73BACF78615F9BC48D42E7EE /* rs_ios_app.m */; };
+		76A33BE4823C6185B2100CDA /* rs_ios_app.m in Sources */ = {isa = PBXBuildFile; fileRef = 73BACF78615F9BC48D42E7EE /* rs_ios_app.m */; };
+		7C2D2E6DF35AA5A8F9818D38 /* lp_ios.m in Sources */ = {isa = PBXBuildFile; fileRef = 3CB4BD3B1D6C603B0F36B2D9 /* lp_ios.m */; };
+		FBA556CC049D440964FCE7FD /* rsp_ios.m in Sources */ = {isa = PBXBuildFile; fileRef = ADCCA7E5A80935FCDC253009 /* rsp_ios.m */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1A5BE6EE5CA499325887E86C /* LearnPlay.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LearnPlay.entitlements; sourceTree = "<group>"; };
+		3CB4BD3B1D6C603B0F36B2D9 /* lp_ios.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = lp_ios.m; sourceTree = "<group>"; };
+		4B9F0DC0CE483032ADA3BFBE /* LearnPlay.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LearnPlay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		65ACD75C9655C005FE93396E /* RSReARMed.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RSReARMed.entitlements; sourceTree = "<group>"; };
+		6D1C25A09A10C04BCBA0F0A9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		73BACF78615F9BC48D42E7EE /* rs_ios_app.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = rs_ios_app.m; sourceTree = "<group>"; };
+		ADCCA7E5A80935FCDC253009 /* rsp_ios.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = rsp_ios.m; sourceTree = "<group>"; };
+		BA4AA785E0E7AA70495DDC88 /* RSReARMed.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RSReARMed.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		"TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = RSReARMed.xcconfig; sourceTree = "<group>"; };
+		"TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = LearnPlay.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0C31DCDE6E710715A4A00EDA /* mac */ = {
+			isa = PBXGroup;
+			children = (
+				ADCCA7E5A80935FCDC253009 /* rsp_ios.m */,
+				65ACD75C9655C005FE93396E /* RSReARMed.entitlements */,
+			);
+			path = mac;
+			sourceTree = "<group>";
+		};
+		405DD7F86AA10A56BF71CA6E /* app */ = {
+			isa = PBXGroup;
+			children = (
+				6D1C25A09A10C04BCBA0F0A9 /* Info.plist */,
+				73BACF78615F9BC48D42E7EE /* rs_ios_app.m */,
+			);
+			path = app;
+			sourceTree = "<group>";
+		};
+		5207A670EF69403CD9DBFFAA /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4B9F0DC0CE483032ADA3BFBE /* LearnPlay.app */,
+				BA4AA785E0E7AA70495DDC88 /* RSReARMed.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		929185F31D6117ED23D71B75 = {
+			isa = PBXGroup;
+			children = (
+				405DD7F86AA10A56BF71CA6E /* app */,
+				F8DE45D9E42EC2EAB388F24D /* learn-play */,
+				0C31DCDE6E710715A4A00EDA /* mac */,
+				5207A670EF69403CD9DBFFAA /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F8DE45D9E42EC2EAB388F24D /* learn-play */ = {
+			isa = PBXGroup;
+			children = (
+				1A5BE6EE5CA499325887E86C /* LearnPlay.entitlements */,
+				3CB4BD3B1D6C603B0F36B2D9 /* lp_ios.m */,
+			);
+			path = "learn-play";
+			sourceTree = "<group>";
+		};
+		"TEMP_F11D98DE-078D-4AF5-A8AB-D6208FC9675C" /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				"TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */,
+				"TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */,
+			);
+			path = ios;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		67D2FB730B919B4868F23D05 /* RSReARMed */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3E56834852424963BF29D6AE /* Build configuration list for PBXNativeTarget "RSReARMed" */;
+			buildPhases = (
+				DB94B9F0D233D578C51FEF40 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RSReARMed;
+			packageProductDependencies = (
+			);
+			productName = RSReARMed;
+			productReference = BA4AA785E0E7AA70495DDC88 /* RSReARMed.app */;
+			productType = "com.apple.product-type.application";
+		};
+		9B358EBC03094F833CA86D0F /* LearnPlay */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 047A9BF0B24AFC996EC6F708 /* Build configuration list for PBXNativeTarget "LearnPlay" */;
+			buildPhases = (
+				1F24AD365BF46C377B5E12D2 /* Sources */,
+				0CEAA4DF516DB316AEEC21C8 /* The game image and the DLLs */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LearnPlay;
+			packageProductDependencies = (
+			);
+			productName = LearnPlay;
+			productReference = 4B9F0DC0CE483032ADA3BFBE /* LearnPlay.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		BD1A4DB551FD210F9F5E39F9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					67D2FB730B919B4868F23D05 = {
+						ProvisioningStyle = Automatic;
+					};
+					9B358EBC03094F833CA86D0F = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 25D994981E5C280B78EE3CA6 /* Build configuration list for PBXProject "RSReARMed" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 929185F31D6117ED23D71B75;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5207A670EF69403CD9DBFFAA /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9B358EBC03094F833CA86D0F /* LearnPlay */,
+				67D2FB730B919B4868F23D05 /* RSReARMed */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		0CEAA4DF516DB316AEEC21C8 /* The game image and the DLLs */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "The game image and the DLLs";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "[ -d \"$LP_IOS_BUNDLE\" ] || { echo \"error: no $LP_IOS_BUNDLE: run ios/build_lp.sh first\"; exit 1; }\ncp -R \"$LP_IOS_BUNDLE\"/. \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1F24AD365BF46C377B5E12D2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7C2D2E6DF35AA5A8F9818D38 /* lp_ios.m in Sources */,
+				3E2A3509B9C0DDCF7D571654 /* rs_ios_app.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DB94B9F0D233D578C51FEF40 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				76A33BE4823C6185B2100CDA /* rs_ios_app.m in Sources */,
+				FBA556CC049D440964FCE7FD /* rsp_ios.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		25DDE55E1F37EE29CDFC9B03 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(LP_IOS_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GCC_PREPROCESSOR_DEFINITIONS = "LP_VERSION=\\\"$(LP_VERSION)\\\"";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/app $(SRCROOT)/compat $(SRCROOT)/../win-x86/app $(SRCROOT)/../shims/opengl/src $(SRCROOT)/../shims/platform/include $(LP_IOS_BUILD)/obj/gl/inc";
+				INFOPLIST_FILE = app/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(LP_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(LP_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit -weak_framework MetalFX";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.bbelgg.rs-rearmed.learn-play.ios.$(DEVELOPMENT_TEAM)";
+				PRODUCT_NAME = LearnPlay;
+				RS_IOS_DISPLAY_NAME = "Learn & Play";
+				RS_IOS_VERSION = "$(LP_VERSION)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		25F5630C18D1B436189519C0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(LP_IOS_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GCC_PREPROCESSOR_DEFINITIONS = "LP_VERSION=\\\"$(LP_VERSION)\\\"";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/app $(SRCROOT)/compat $(SRCROOT)/../win-x86/app $(SRCROOT)/../shims/opengl/src $(SRCROOT)/../shims/platform/include $(LP_IOS_BUILD)/obj/gl/inc";
+				INFOPLIST_FILE = app/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(LP_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(LP_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit -weak_framework MetalFX";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.bbelgg.rs-rearmed.learn-play.ios.$(DEVELOPMENT_TEAM)";
+				PRODUCT_NAME = LearnPlay;
+				RS_IOS_DISPLAY_NAME = "Learn & Play";
+				RS_IOS_VERSION = "$(LP_VERSION)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		60A168DF1E8261F2D57296A7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				INFOPLIST_FILE = app/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D84843DE096E3B1EC74D9BDF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(RS_IOS_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GCC_PREPROCESSOR_DEFINITIONS = "GLES_SILENCE_DEPRECATION=1";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/app $(SRCROOT)/compat $(SRCROOT)/../shims/platform/include $(SRCROOT)/../shims/platform/src $(RS_IOS_BUILD)/obj/gl/inc";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit -weak_framework MetalFX";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.bbelgg.rs-rearmed.ios.$(DEVELOPMENT_TEAM)";
+				PRODUCT_NAME = RSReARMed;
+				RS_IOS_DISPLAY_NAME = "RS Re-ARMed";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F562CD68D0856DB25196FDB1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				INFOPLIST_FILE = app/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F6FD8294855A21A7FFFE65A0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = "TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(RS_IOS_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GCC_PREPROCESSOR_DEFINITIONS = "GLES_SILENCE_DEPRECATION=1";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/app $(SRCROOT)/compat $(SRCROOT)/../shims/platform/include $(SRCROOT)/../shims/platform/src $(RS_IOS_BUILD)/obj/gl/inc";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "$(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit -weak_framework MetalFX";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.bbelgg.rs-rearmed.ios.$(DEVELOPMENT_TEAM)";
+				PRODUCT_NAME = RSReARMed;
+				RS_IOS_DISPLAY_NAME = "RS Re-ARMed";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		047A9BF0B24AFC996EC6F708 /* Build configuration list for PBXNativeTarget "LearnPlay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				25DDE55E1F37EE29CDFC9B03 /* Debug */,
+				25F5630C18D1B436189519C0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		25D994981E5C280B78EE3CA6 /* Build configuration list for PBXProject "RSReARMed" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60A168DF1E8261F2D57296A7 /* Debug */,
+				F562CD68D0856DB25196FDB1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3E56834852424963BF29D6AE /* Build configuration list for PBXNativeTarget "RSReARMed" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D84843DE096E3B1EC74D9BDF /* Debug */,
+				F6FD8294855A21A7FFFE65A0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = BD1A4DB551FD210F9F5E39F9 /* Project object */;
+}

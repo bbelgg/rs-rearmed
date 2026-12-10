@@ -141,7 +141,8 @@ and `steamapps/content` a link to a real download of the depot and DLC, so `game
 isn't asked. No `_CommonRedist` there, so the redistributables come from Microsoft, and no account, so
 `steam.env` has no `RS_STEAM_ID` and the copied saves aren't seen ("New profile" only): add the line by hand, as
 a real install writes it. A new build is a new app to macOS: with the game files on another disk its first start
-stands still, in `open`, until someone answers the removable volume question.
+stands still, in `open`, until someone answers the removable volume question. The Mac edition's new builds also
+stand still at their audio start until someone answers the microphone question; not yet seen here.
 
 **Cases**, through the window: Install Steam, Steam is starting, Sign in to Steam, the wrong account and then
 the right one, One step in Steam, Try Again, Stop and Build & Install after it, no room with Choose Folder…,

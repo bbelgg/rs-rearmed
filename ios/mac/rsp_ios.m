@@ -238,6 +238,13 @@ int rs_ios_start(int argc, char **argv) {
   }
   void *rc = NULL;
   pthread_join(t, &rc);
+  // a check run (rc_main.c's --init-only, --bind-only: the game's engine never starts) ends the app with its answer
+  for (int i = 1; i < argc; i++)
+    if (!strcmp(argv[i], "--init-only") || !strcmp(argv[i], "--bind-only")) {
+      fprintf(stderr, "rs: %s: %d\n", argv[i], (int)(intptr_t)rc);
+      fflush(0);
+      exit((int)(intptr_t)rc);
+    }
   return (int)(intptr_t)rc;
 }
 

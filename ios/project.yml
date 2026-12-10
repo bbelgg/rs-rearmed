@@ -69,6 +69,12 @@ targets:
         HEADER_SEARCH_PATHS: $(SRCROOT)/app $(SRCROOT)/compat $(SRCROOT)/../shims/platform/include $(SRCROOT)/../shims/platform/src $(RS_IOS_BUILD)/obj/gl/inc
         OTHER_LDFLAGS: $(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit
         "OTHER_LDFLAGS[sdk=iphoneos*]": $(RS_IOS_LIBS) -lc++ -lz -framework Foundation -framework CoreFoundation -framework Metal -framework QuartzCore -framework AudioToolbox -framework AVFAudio -framework CoreAudio -framework ImageIO -framework UniformTypeIdentifiers -framework UIKit -weak_framework MetalFX
+    postCompileScripts:
+      - name: The game image
+        basedOnDependencyAnalysis: false
+        script: |
+          # ios/build_mac.sh's game step; none with the stub engine
+          [ -z "$RS_IOS_BUNDLE" ] || cp -R "$RS_IOS_BUNDLE"/. "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/"
 schemes:
   LearnPlay:
     build:

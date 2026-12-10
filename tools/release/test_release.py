@@ -47,7 +47,7 @@ class Scope(unittest.TestCase):
     def test_what_one_edition_borrows_from_the_other_reaches_both(self):
         s = scope.scope(["shims/steam/src/interfaces.cpp"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp"], ["mac", "lp"], ["mac", "lp"]))
-        self.assertEqual(s["suites"], ["steam", "lp.steam"])
+        self.assertEqual(s["suites"], ["steam", "lp.steam", "ios.compile"])  # and the Mac edition's iOS build
         for path in ("tools/play-native/warm-shaders.sh", "tools/rs-env.sh"):
             s = scope.scope([path])
             self.assertEqual(s["editions"], ["mac", "lp"], path)

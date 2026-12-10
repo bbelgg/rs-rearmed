@@ -1,6 +1,7 @@
 #!/bin/sh
-# Put the Mac edition on an iPhone or iPad (or the iOS simulator): the app ios/build_mac.sh built. So far it runs the
-# stub engine, which needs no game files; its log is written to Documents/logs/ in the app's folder.
+# Put the Mac edition on an iPhone or iPad (or the iOS simulator): the app ios/build_mac.sh built. So far the game's
+# app starts only its checks (RS_IOS_ARGS=--init-only or --bind-only, which need no game files, and end the app with
+# their answer), and the stub engine's runs; the log is written to Documents/logs/ in the app's folder.
 #
 #   ios/deploy_mac.sh [device|simulator] [STEP...]
 #
@@ -11,6 +12,8 @@
 #
 # env:
 #   RS_IOS_DEVICE  the device (a name, UDID or ECID; default the one devicectl lists first)
+#   RS_IOS_ARGS    the app's arguments at launch: --init-only (the image loaded, its imports bound, its initializers
+#                  run) or --bind-only (loaded and bound), each with the unresolved imports in the output
 #   RS_IOS_BUILD, RS_IOS_TEAM   as ios/build_mac.sh's
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)

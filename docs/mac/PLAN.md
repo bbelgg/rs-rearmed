@@ -273,8 +273,11 @@ Being looked into, with no promise of if or when:
   touch, the key bar and a keyboard, puts up the game's `MessageBox`, and stops drawing in the background. The
   game's GNU C++ runtime, which iOS lacks too, is there natively (`shims/libstdcxx/gnu`, not released), as the
   system library's by its tests, and a Mac app built with it (`RC_GNU_STDCXX`) plays a song with the same log
-  ([TESTING.md](TESTING.md#unattended-runs)). Left: the AppKit stand-in, the game's image in the app, and the
-  loading threads' GPU work in the background.
+  ([TESTING.md](TESTING.md#unattended-runs)). The game itself builds for iOS and links into the app (not released,
+  [ios/README.md](../../ios/README.md#the-mac-game-built-not-yet-started)): its translation is the Mac build's,
+  its shims linked in, and on an iPad Air and in the simulator it loads, binds its imports (nothing unresolved but
+  what only the Mac shell calls) and runs its initializers (`--init-only`). Left: starting it, with the network
+  guard on iOS first, and the loading threads' GPU work in the background.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

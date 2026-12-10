@@ -23,11 +23,13 @@ step_install() {
   echo "installed $bundle"
 }
 
+# RS_IOS_ARGS: the app's arguments (split on spaces), e.g. the Mac edition's --init-only
 step_launch() {
+  # shellcheck disable=SC2086
   if [ $plat = simulator ]; then
-    xcrun simctl launch --console-pty --terminate-running-process booted "$bundle"
+    xcrun simctl launch --console-pty --terminate-running-process booted "$bundle" ${RS_IOS_ARGS:-}
   else
-    xcrun devicectl device process launch --device "$(device)" --terminate-existing --console "$bundle"
+    xcrun devicectl device process launch --device "$(device)" --terminate-existing --console "$bundle" ${RS_IOS_ARGS:-}
   fi
 }
 

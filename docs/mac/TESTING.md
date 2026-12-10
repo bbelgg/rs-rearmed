@@ -137,7 +137,9 @@ defaults (`UserDefaults`), so a test run changes what the next real run starts w
 - **A test home on another disk**: its `logs` folder has to be a link to the startup disk (the launcher's
   `open --stdout` there fails with -10810), and each new build asks for the removable volume once per app, the
   launcher and the game. Someone has to click Allow; until then the process stands still in `open`, with no
-  window.
+  window. A new build asks for the microphone too, wherever its home is: until someone answers, the game stands
+  still in its audio start (a CoreAudio call that waits on the system), after the `[rs-mtl]` lines and before the
+  title, at no CPU and with one snapshot.
 - **`tools/play-native/install.sh`** takes `RS_NATIVE_HOME` and `RS_NATIVE_LAUNCHER` for a test install that
   leaves the real one alone; the launcher's `RS_NATIVE_SEED=0` skips copying the Steam saves (for a prepared
   `steam/` folder). The test install gets its own copy of the game files from `RS_GAME_DIR` (clones when the

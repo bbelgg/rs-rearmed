@@ -6,6 +6,7 @@
 //   * arm64 pages are 16 KB and the image's __DATA (0x1017e7000) is only
 //     4 KB aligned, so the whole image is one RW allocation at any address;
 //   * the slide is whatever the kernel gives us; translated code adds rc_slide.
+#include <TargetConditionals.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -241,6 +242,11 @@ static void *handle_for(int64_t ord) {
   return dl_handle[ord - 1];
 }
 
+#if TARGET_OS_IPHONE
+// The Mac edition on iOS: what the image imports from libraries iOS lacks and reaches (ios/mac/rc_ios_bind.c)
+void *rc_ios_bind(const char *name);
+#endif
+
 // mode: 0 regular, 1 lazy, 2 weak. Returns 1 and sets *v if resolved.
 static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
   if (ord <= 0 || mode == 2) {  // self, main executable, flat lookup, weak: own exports first
@@ -253,7 +259,12 @@ static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
   }
   const char *sym = name[0] == '_' ? name + 1 : name;
   void *p = 0;
+#if TARGET_OS_IPHONE
+  p = rc_ios_bind(sym);
+  if (!p && ord > 0) p = dlsym(handle_for(ord), sym);
+#else
   if (ord > 0) p = dlsym(handle_for(ord), sym);
+#endif
   if (!p) p = dlsym(RTLD_DEFAULT, sym);
   if (!p && strchr(sym, '$') && strncmp(sym, "OBJC_", 5)) {
     // x86 symbol-version variants (stat$INODE64, select$1050, ...): arm64 has only the plain name

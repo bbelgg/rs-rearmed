@@ -2,9 +2,11 @@
 # What of the iOS build can be checked without a game (tools/release/scope.py's ios.compile), for the iPhone and the
 # simulator each: ios/build_lp.sh's gl, shims and runtime steps; the app's source compiled; a link of all of it in
 # which nothing is missing but the game's own (its translation and the DLLs'); the Mac edition's app, which runs the
-# stub engine, built by ios/build_mac.sh's platform and stub steps and linked whole; the game's GNU C++ runtime
-# (build_mac.sh's libstdcxx step) with its ABI test and import check linked against it; and the Xcode project
-# still the one its spec (project.yml) makes. No device is needed, and nothing is installed.
+# stub engine, built by ios/build_mac.sh's platform and stub steps and linked whole; what of the Mac game's app
+# builds without the game (build_mac.sh's shims and overrides steps: shims/game, the Steam, Cg and Bink shims, the
+# overrides); the game's GNU C++ runtime (build_mac.sh's libstdcxx step) with its ABI test and import check linked
+# against it; and the Xcode project still the one its spec (project.yml) makes. No device is needed, and nothing is
+# installed. Bink's FFmpeg is built once per platform into the repository's build/ffmpeg-bink2 and kept there.
 #
 #   ios/check.sh           the builds go to a temporary folder, removed at the end
 #
@@ -58,7 +60,7 @@ for plat in simulator device; do
   # the Mac edition: with the stub engine nothing is missing at all
   m=$b/mac
   mkdir -p "$m/obj" && ln -s "$o/gl" "$m/obj/gl"  # build_common.sh's gl step, the same for both
-  RS_IOS_BUILD=$m "$src/ios/build_mac.sh" $plat platform stub
+  RS_IOS_BUILD=$m "$src/ios/build_mac.sh" $plat platform stub shims overrides
   echo "===== The Mac edition's app for $plat, linked ====="
   # (the OpenGLES module UIKit brings sees a -D, not rsp_ios.m's #define)
   $cc -fobjc-arc -fmodules -O2 -Wall -DGLES_SILENCE_DEPRECATION -I"$src/ios/app" -I"$src/ios/compat" \

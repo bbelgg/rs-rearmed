@@ -129,7 +129,9 @@ and the folder for [custom songs](#how-the-game-finds-dlc); or that the install 
 and **Show Log File**. **Install** becomes **Install Again**. **Close** ends the installer. Later, start
 **RS Re-ARMed** from the applications menu; its action **Installer and Settings** opens this window again. With the
 menu's entry, a copy of the AppImage is kept in the home folder's `app/`, and the entry starts that, so the file you
-opened can be moved or deleted.
+opened can be moved or deleted. An AppImage manager (Gear Lever, AppImageLauncher) isn't needed, and an entry one
+makes starts the file it keeps, which opens the installer's window each time, as a newly downloaded AppImage does:
+use RS Re-ARMed's own entry to play.
 
 ## Build by hand
 

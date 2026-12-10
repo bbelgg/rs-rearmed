@@ -709,23 +709,10 @@ have a Linux build: [Known issues](#known-issues).
   later in `game/dlc`'s listing keeps the ID, and the listing is the file system's: APFS's on the Mac, and on Linux
   one that depends on the file system and on the order the files were put there.
 - Mods need a Linux build. rearmed-mods has one in a fork (the fork's `port/linux` branch, with its settings app in
-  GTK), with all its mods but Tone Host, whose helper is a Mac program. Its note and highway colours run (the render
-  API, `shims/include/rs_render.h`, is here on OpenGL), with their pages in its settings app. RS Companion and
+  GTK), with all its mods but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature for now (its
+  helper separates a song on the Mac's Neural Engine). Its note and highway colours run (the render API,
+  `shims/include/rs_render.h`, is here on OpenGL), with their pages in its settings app. RS Companion and
   rearmed-songbridge have no Linux build.
-- Song Stems (on the fork's `port/linux-stems` branch) separates a song on the CPU, where the Mac has the Neural
-  Engine. A 6-core CPU does it about as fast as the song while the game plays, so there a song's first play mostly
-  keeps its part, and the plays after come from the cache; it needs about 3 GB of memory while it separates. With an
-  NVIDIA GPU (GTX 10 or later) a song takes seconds, once **Set Up GPU** in Song Stems' settings (in the mods'
-  settings app) has set that up, or `sh ~/.local/share/rs-rearmed/stems/gpu.sh`. It needs CUDA 13 (or 12.8 or later)
-  and cuDNN 9 from the distribution (`sudo pacman -S cuda cudnn` on Arch; on other systems NVIDIA's repository), and
-  downloads ONNX Runtime's GPU package into the helper's folder (250 MB); without them it says what to install, and
-  **Download NVIDIA's Copies** (`gpu.sh --download`) downloads NVIDIA's own copies of CUDA and cuDNN there instead
-  (1.3 GB for an RTX 20 or later, 1.9 GB for an older card), with nothing installed on the system, the simpler way on
-  an image-based system such as Bazzite. Without an NVIDIA GPU, on an AMD or Intel GPU, **Set Up GPU** (on the fork's
-  `port/linux-stems-vulkan` branch) downloads ONNX Runtime's WebGPU plugin (7 MB) and separates through the system's
-  Vulkan: on a graphics card, one the game doesn't draw with first; on a GPU built into the processor only while the
-  game draws with another, as separating on the game's own took its frames down to a few a second there. With the
-  processor's GPU alone, songs stay on the CPU.
 
 ## Troubleshooting
 

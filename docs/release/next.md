@@ -20,9 +20,9 @@ notes and empties this file. -->
   songs must be the Mac versions, and the PC archives (`*_p.psarc`) of a Windows or Proton setup are not read. Not on
   Linux: Learn & Play (Steam has no Mac download of it), and what needs Metal (MetalFX upscaling, the colour choice).
   Mods are Linux builds (`.so`), released on their own: rearmed-mods has one, with all its mods but Tone Host, whose
-  helper is a Mac program; RS Companion and rearmed-songbridge have none. Played on a Bazzite PC, a Steam Deck and an
-  Arch desktop. Before, RS Re-ARMed ran on Apple Silicon Macs alone. Install: below, and the
-  [Linux install guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md).
+  helper is a Mac program, and Song Stems, a Mac feature for now; RS Companion and rearmed-songbridge have none.
+  Played on a Bazzite PC, a Steam Deck and an Arch desktop. Before, RS Re-ARMed ran on Apple Silicon Macs alone.
+  Install: below, and the [Linux install guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md).
 - **Mods for Linux** (Linux edition): a mod is a `.so` for x86-64 Linux, built against the same headers (`rc_mod.h`
   and the rest), with the Mac target's hook points, edits, mid points and names, loaded from
   `~/.local/share/rs-rearmed/mods/`; a Mac `.dylib` doesn't load there. What differs from the Mac: the process is

@@ -85,7 +85,7 @@ The Linux edition is not released yet; it plays the Mac game on the PCs it has b
 | DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |
 | Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ all 21 hook points | ✅ the same dylib, built with `rc_mod.h`; 20 of the 21 hook points | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
-| [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ a Linux build of a fork (its `port/linux` branch): all its mods but ToneHost |
+| [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ a Linux build of a fork (its `port/linux` branch): all its mods but ToneHost and Song Stems, the Mac's for now |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
 | 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ | ✅ the Mac's: a chart needs a Mac archive (`_m.psarc`) |
 | Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
@@ -136,7 +136,7 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 - The Linux edition is not released yet and has been checked on three machines. It reads only the Mac song archives
   (`*_m.psarc`), as the Mac game does: the PC ones (`*_p.psarc`) of a Windows or Proton setup are not read.
 - Mods on Linux are Linux builds (`.so`): rearmed-mods has one in a fork, without ToneHost, whose helper is a Mac
-  program; RS Companion and rearmed-songbridge have none.
+  program, and Song Stems, a Mac feature for now; RS Companion and rearmed-songbridge have none.
 
 More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues),
 [Linux](docs/linux/INSTALL.md#known-issues). Plans, with no promise of when: [Mac](docs/mac/PLAN.md#next-work),

@@ -72,7 +72,9 @@ static int local_family(int family) {
 }
 #endif
 
-// A name that is this machine's: no name (a local bind address), localhost, or a literal loopback address.
+// A name that is this machine's: no name (a local bind address), localhost, or a literal loopback address. Any other
+// literal address is refused too, though turning it into an address sends nothing (AI_NUMERICHOST or not): what the
+// caller means to do with it would be refused at connect anyway, and the log names it at the first sign.
 static int local_name(const char *name) {
     if (!name) return 1;  // getaddrinfo(NULL, port): a local bind address
     if (!strcmp(name, "localhost")) return 1;

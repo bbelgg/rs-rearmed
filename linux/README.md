@@ -129,7 +129,7 @@ python3 linux/test_import_census.py       # its test (ctest: linux.imports)
 
 It reads the Mach-O itself, with no Apple tool, so it runs on Linux and on a Mac. The image is the one
 `tools/steamless/decrypt.py` makes (`build/steamless/Rocksmith2014_x64_decrypted`, or `RC_IMAGE`); without one it
-counts the table alone. Of the 681 imports, from 19 macOS libraries: 252 are the system's own (glibc, libm, libgcc,
-GNU libstdc++), 162 the project's shims, 11 the runtime's, 37 adapted (Darwin's prototype over the system's
+counts the table alone. Of the 681 imports, from 19 macOS libraries: 248 are the system's own (glibc, libm, libgcc,
+GNU libstdc++), 162 the project's shims, 11 the runtime's, 41 adapted (Darwin's prototype over the system's
 function), 75 emulated (a Darwin-only facility written anew), 31 part of a stand-in for a macOS service, 15 refused
 (the network) and 98 stubs, for what nothing the program runs calls.

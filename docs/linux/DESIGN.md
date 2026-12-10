@@ -109,12 +109,12 @@ The classes of `darwin-imports.tsv`:
 
 | Class | Imports | What answers |
 |---|---|---|
-| `same` | 252 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
+| `same` | 248 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
 | `shim` | 146 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg) |
 | `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run |
 | `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) |
-| `adapt` | 37 | a function of the layer's with Darwin's prototype over the host's |
+| `adapt` | 41 | a function of the layer's with Darwin's prototype over the host's |
 | `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph |
 | `refuse` | 15 | the network, answered as with no network at all |
 | `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's |
@@ -378,7 +378,7 @@ processor's AES instructions (`shims/game/src/crypto_aes.c`, the reference algor
 game's own zlib 1.2 and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites (`png`,
 `jpeg`, `lua`, `efd`, `dsp`, the DSA check and the key unpacker of `crypto`) would put native code in the place of
 native code, and are not applied. `linux/test/crypto_test.c` holds the two against the game's own
-([TESTING.md](TESTING.md)). The game's C++ library is the system's GNU libstdc++ (the 93 imports
+([TESTING.md](TESTING.md)). The game's C++ library is the system's GNU libstdc++ (91 of the 93 imports
 of `libstdc++.6.dylib` are `same` rows), as the Mac app takes Apple's copy of it; `shims/libstdcxx`, the Mac's link
 stub, is not used. The differential harness (`shims/game/harness`) is the Mac's ([TESTING.md](../mac/TESTING.md)).
 

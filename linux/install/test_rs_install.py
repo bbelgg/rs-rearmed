@@ -869,6 +869,12 @@ class Overlay(unittest.TestCase):
         self.assertIn("gpu_stats=0 stops them", self.settings(env)[0])
         self.assertEqual(env, {"MANGOHUD_CONFIG": "fps,gpu_stats"})
 
+    def test_a_mangohud_config_set_empty_is_not_the_players(self):
+        write(self.nvidia, "NVRM version: NVIDIA\n")
+        env = {"MANGOHUD_CONFIG": ""}
+        self.assertIn("without the GPU's readings", self.settings(env)[0])
+        self.assertEqual(env, {"MANGOHUD_CONFIG": "read_cfg,gpu_stats=0"})
+
 
 class Start(Base):
     def made(self):
@@ -981,6 +987,15 @@ class Start(Base):
         self.assertIn("[options] RS_AUDIO_ONE_CALLBACK=1, with RS_AUDIO_USB_STEADY", notes)
         env, _ = rs_install.prepare(self.home, self.steam, {"XDG_CONFIG_HOME": config, "RS_AUDIO_ONE_CALLBACK": "0"})
         self.assertEqual(env["RS_AUDIO_ONE_CALLBACK"], "0")  # set either way: kept
+        env, _ = rs_install.prepare(self.home, self.steam, {"XDG_CONFIG_HOME": config, "RS_AUDIO_ONE_CALLBACK": ""})
+        self.assertEqual(env["RS_AUDIO_ONE_CALLBACK"], "1")  # set empty: not set
+
+    def test_an_empty_steam_data_dir_is_the_homes(self):
+        self.made()
+        env, _ = rs_install.prepare(self.home, self.steam, {"RS_STEAM_DATA_DIR": ""})
+        self.assertEqual(env["RS_STEAM_DATA_DIR"], os.path.join(self.home, "steam"))
+        env, _ = rs_install.prepare(self.home, self.steam, {"RS_STEAM_DATA_DIR": "/elsewhere"})
+        self.assertEqual(env["RS_STEAM_DATA_DIR"], "/elsewhere")
 
     def test_the_ini_is_offline_and_keeps_what_the_game_saved(self):
         game = self.made()

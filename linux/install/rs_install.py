@@ -1116,10 +1116,11 @@ def hud_settings(env, notes, nvidia=NVIDIA_DRIVER):
     """MangoHud's settings for the Performance overlay. With NVIDIA's driver, MangoHud reads the GPU's load, clocks and
     temperature (NVML) at each of its samples, which held the game's frame up there: the picture hitched once a second,
     and not without them. So, on NVIDIA's driver, MANGOHUD_CONFIG=read_cfg,gpu_stats=0: the player's own MangoHud.conf
-    (read_cfg), without the GPU's readings. A MANGOHUD_CONFIG of the player's is left as it is."""
+    (read_cfg), without the GPU's readings. A MANGOHUD_CONFIG of the player's is left as it is; one set empty counts as
+    not set, as everywhere in the start."""
     if not os.path.exists(nvidia):
         return
-    if "MANGOHUD_CONFIG" in env:
+    if env.get("MANGOHUD_CONFIG"):
         notes.append("the performance overlay: MANGOHUD_CONFIG is set, so MangoHud reads the GPU as it says; with "
                      "NVIDIA's driver its readings can make the picture hitch once a second (gpu_stats=0 stops them)")
         return
@@ -1274,17 +1275,19 @@ def prepare(home, steam, base=None):
     import rs_settings
     env, notes = rs_settings.start_environment(home, env)
     # Steady latency for USB audio: with WirePlumber's rule in place, the render in the output's callback unless that
-    # is set either way (through an interface on Pro Audio the two together are a period sooner; PERFORMANCE.md)
+    # is set either way (through an interface on Pro Audio the two together are a period sooner; PERFORMANCE.md); set
+    # empty, it is not set
     if env.get(rs_settings.USB_RULE_KEY) == "1":
         if not rs_settings.usb_rule_installed(env):
             notes.append("[options] %s=1, but WirePlumber's rule is not in %s: save Settings and switches again"
                          % (rs_settings.USB_RULE_KEY, rs_settings.usb_rule_path(env)))
-        elif "RS_AUDIO_ONE_CALLBACK" not in env:
+        elif not env.get("RS_AUDIO_ONE_CALLBACK"):
             env["RS_AUDIO_ONE_CALLBACK"] = "1"
             notes.append("[options] RS_AUDIO_ONE_CALLBACK=1, with %s" % rs_settings.USB_RULE_KEY)
     notes.append(steam_facts(os.path.join(game, ".rearmed", "steam.env"), env))
     env["RS_NATIVE_HOME"] = home
-    env.setdefault("RS_STEAM_DATA_DIR", os.path.join(home, "steam"))
+    if not env.get("RS_STEAM_DATA_DIR"):  # (set empty: not set)
+        env["RS_STEAM_DATA_DIR"] = os.path.join(home, "steam")
     os.makedirs(os.path.join(home, "logs"), exist_ok=True)
     os.makedirs(os.path.join(home, "steam"), exist_ok=True)
 

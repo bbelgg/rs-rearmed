@@ -1287,8 +1287,11 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   `steam_facts`) now takes `RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE` and `RS_STEAM_ID` and nothing else, as
   the Mac launcher's `steam_facts` (`launch.sh`) and Learn & Play's `lp_steam_env_apply` do, rule for rule: each
   unless it is set already, an empty value counting as not set (as it now does for `settings.env` and `options.env`
-  too, as in the Mac launcher), except `RS_STEAM_OWNED`, whose AppIDs set by hand are added to the copy's (`all` set by
-  hand stays all); the top of `last-run.log` has the Mac's `[steam] first Rocksmith DLC counted as owned` line.
+  too, as in the Mac launcher, for the two the start sets of itself, `RS_AUDIO_ONE_CALLBACK` with Steady latency for
+  USB audio and `MANGOHUD_CONFIG` on NVIDIA's driver, and for `RS_STEAM_DATA_DIR`, which an empty value had sent to the
+  Steam layer's Mac default; the program's own defaults, `RS_STEAM_MODE=stub` among them, read an empty value the same
+  way), except `RS_STEAM_OWNED`, whose AppIDs set by hand are added to the copy's (`all` set by hand stays all); the
+  top of `last-run.log` has the Mac's `[steam] first Rocksmith DLC counted as owned` line.
   `test_rs_install.py`'s Start cases are the Mac launcher's (`test_settings.py`), run against the start
   ([DESIGN.md](DESIGN.md#online-services), What the start passes).
 - **2026-12-10, a send to an unspecified address judged as the kernel reads it** (not released). The guard's rules

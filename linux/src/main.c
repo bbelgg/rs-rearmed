@@ -44,6 +44,13 @@ static int make_folders(const char *folder) {
   }
 }
 
+// NAME's default: VALUE where the environment has none, or an empty one (as the Mac launcher and the start read an
+// empty value: not set)
+static void setenv_default(const char *name, const char *value) {
+  const char *v = getenv(name);
+  if (!v || !*v) setenv(name, value, 1);
+}
+
 static double now(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -90,9 +97,9 @@ int main(int argc, char **argv, char **envp) {
   if (!path || !*path) path = "build/steamless/Rocksmith2014_x64_decrypted";
 
   // What the project's libraries read from the environment, before any of them loads: the game stays offline
-  // (the Steam library's stub mode, as the Mac app sets it), and the game's own program in the game's folder
+  // (the Steam library's stub mode, as the Mac app sets it; an empty mode would be its "auto"), and the game's own program in the game's folder
   // stands for this one where a library finds the game by the program's place (linux/compat).
-  setenv("RS_STEAM_MODE", "stub", 0);
+  setenv_default("RS_STEAM_MODE", "stub");
   // The port's own folder, laid out as the Mac app's home is (steam/ for the saves): RS_NATIVE_HOME, else
   // rs-rearmed under XDG's data folder.
   char home[2048], dir[2304];
@@ -101,11 +108,11 @@ int main(int argc, char **argv, char **envp) {
   else if (xdg && *xdg == '/') snprintf(home, sizeof home, "%s/rs-rearmed", xdg);
   else snprintf(home, sizeof home, "%s/.local/share/rs-rearmed", user ? user : "");
   snprintf(dir, sizeof dir, "%s/steam", home);
-  setenv("RS_STEAM_DATA_DIR", dir, 0);
+  setenv_default("RS_STEAM_DATA_DIR", dir);
   // The guitar input's settings file, in that folder (the Mac's is in its own; shims/coreaudio/rs_audio_input.h).
   snprintf(dir, sizeof dir, "%s/guitar-input.ini", home);
-  setenv("RS_AUDIO_INPUT_FILE", dir, 0);
-  setenv("RS_NATIVE_HOME", home, 0);  // (where the level's "calibration has run" mark is kept)
+  setenv_default("RS_AUDIO_INPUT_FILE", dir);
+  setenv_default("RS_NATIVE_HOME", home);  // (where the level's "calibration has run" mark is kept)
   // The network guard is in the program (linked, not injected); its log is the Mac's, <home>/logs/netguard.log.
   snprintf(dir, sizeof dir, "%s/logs", home);
   if (make_folders(dir))
@@ -130,11 +137,11 @@ int main(int argc, char **argv, char **envp) {
   // The renderer's library on OpenGL (its Metal backend is the Mac's), and the Cg library's cache of program
   // pairs out of the Mac's ~/Library.
   setenv("RS_GL_BACKEND", "gl", 1);
-  setenv("RS_CG_PAIR_CACHE", "0", 0);
+  setenv_default("RS_CG_PAIR_CACHE", "0");
   if (boot || run) {
     char exe[4096];
     if (snprintf(exe, sizeof exe, "%s/Rocksmith2014.app/Contents/MacOS/Rocksmith2014", boot ? boot : run) < (int)sizeof exe)
-      setenv("RS_MAC_EXECUTABLE", exe, 0);
+      setenv_default("RS_MAC_EXECUTABLE", exe);
   }
 
   rsl_info info;

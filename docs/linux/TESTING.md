@@ -485,8 +485,8 @@ The game must never call home.
   it would refuse, in the audit log). `settings.env` and `options.env` take
   no `RS_NETGUARD` line; only the environment can set it.
 - **The Steam library** runs in stub mode, as the Mac's launcher has it: the program sets `RS_STEAM_MODE=stub` before
-  any library loads, where the environment has no mode. `crd` is never in `steam/`: the saves are seeded without it,
-  and `rs_install.py` deletes any before each start.
+  any library loads, where the environment has no mode or an empty one. `crd` is never in `steam/`: the saves are
+  seeded without it, and `rs_install.py` deletes any before each start.
 - **The online services** are replaced by the offline ones (the `online` override module's nine functions): Enter on
   the title screen leads to the profiles, not to a sign-in dialog (`test_loader.py`).
 

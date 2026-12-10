@@ -13,6 +13,8 @@
 # which build-m4.sh links; it is not in liboverrides.a or overrides.skip. Optional: efd_ds (DataStream: malloc
 # vs the efd allocator), not in liboverrides.a and not in overrides.skip.
 # A link also needs: -lz, -lc++ (online), and CoreFoundation-free libc only; no network library.
+# RC_PLATFORM_CFLAGS: flags for another platform's compiles (ios/build_mac.sh: iOS's target, SDK and the headers it
+# lacks, ios/compat); unset, the Mac's. SHIMS_BUILD: the shims/game libraries (default build/shims/game).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
@@ -36,7 +38,7 @@ for l in game lua51 png15 jpeg8 online; do
   fi
 done
 
-CC="clang -arch arm64 -O2 -g0 -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing -I$here -I$here/src -I$rt -I$tgt $rc_lto $rc_pgo"  # RC_LTO, RC_PGO: build/optflags.sh
+CC="clang -arch arm64 ${RC_PLATFORM_CFLAGS:+$RC_PLATFORM_CFLAGS }-O2 -g0 -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing -I$here -I$here/src -I$rt -I$tgt $rc_lto $rc_pgo"  # RC_LTO, RC_PGO: build/optflags.sh
 G=$root/shims/game
 LUA="-DLNUM_DOUBLE -DLNUM_INT64 -I$G/third_party/lua-5.1.4-lnum/src"
 PNG="-include math.h -I$G/third_party/libpng-1.5.13"

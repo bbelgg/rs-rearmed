@@ -22,8 +22,8 @@
 		73BACF78615F9BC48D42E7EE /* rs_ios_app.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = rs_ios_app.m; sourceTree = "<group>"; };
 		ADCCA7E5A80935FCDC253009 /* rsp_ios.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = rsp_ios.m; sourceTree = "<group>"; };
 		BA4AA785E0E7AA70495DDC88 /* RSReARMed.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RSReARMed.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		"TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = RSReARMed.xcconfig; sourceTree = "<group>"; };
-		"TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = LearnPlay.xcconfig; sourceTree = "<group>"; };
+		"TEMP_2D129E68-3944-406D-8ECA-045438ADC851" /* LearnPlay.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = LearnPlay.xcconfig; sourceTree = "<group>"; };
+		"TEMP_4462F144-E37A-47F7-A564-8473CC467F29" /* RSReARMed.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = RSReARMed.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -73,11 +73,11 @@
 			path = "learn-play";
 			sourceTree = "<group>";
 		};
-		"TEMP_F11D98DE-078D-4AF5-A8AB-D6208FC9675C" /* ios */ = {
+		"TEMP_1AEFF5F5-0477-4ABB-A110-52357557D4A1" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */,
-				"TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */,
+				"TEMP_2D129E68-3944-406D-8ECA-045438ADC851" /* LearnPlay.xcconfig */,
+				"TEMP_4462F144-E37A-47F7-A564-8473CC467F29" /* RSReARMed.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -90,6 +90,7 @@
 			buildConfigurationList = 3E56834852424963BF29D6AE /* Build configuration list for PBXNativeTarget "RSReARMed" */;
 			buildPhases = (
 				DB94B9F0D233D578C51FEF40 /* Sources */,
+				6E007A24FB1F6483D09A89EA /* The game image */,
 			);
 			buildRules = (
 			);
@@ -177,6 +178,25 @@
 			shellPath = /bin/sh;
 			shellScript = "[ -d \"$LP_IOS_BUNDLE\" ] || { echo \"error: no $LP_IOS_BUNDLE: run ios/build_lp.sh first\"; exit 1; }\ncp -R \"$LP_IOS_BUNDLE\"/. \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/\"\n";
 		};
+		6E007A24FB1F6483D09A89EA /* The game image */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "The game image";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# ios/build_mac.sh's game step; none with the stub engine\n[ -z \"$RS_IOS_BUNDLE\" ] || cp -R \"$RS_IOS_BUNDLE\"/. \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -203,7 +223,7 @@
 /* Begin XCBuildConfiguration section */
 		25DDE55E1F37EE29CDFC9B03 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */;
+			baseConfigurationReference = "TEMP_2D129E68-3944-406D-8ECA-045438ADC851" /* LearnPlay.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "$(LP_IOS_ENTITLEMENTS)";
@@ -228,7 +248,7 @@
 		};
 		25F5630C18D1B436189519C0 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_E48154D6-9F74-404C-B475-10A3ABF9B7AD" /* LearnPlay.xcconfig */;
+			baseConfigurationReference = "TEMP_2D129E68-3944-406D-8ECA-045438ADC851" /* LearnPlay.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "$(LP_IOS_ENTITLEMENTS)";
@@ -320,7 +340,7 @@
 		};
 		D84843DE096E3B1EC74D9BDF /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */;
+			baseConfigurationReference = "TEMP_4462F144-E37A-47F7-A564-8473CC467F29" /* RSReARMed.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "$(RS_IOS_ENTITLEMENTS)";
@@ -403,7 +423,7 @@
 		};
 		F6FD8294855A21A7FFFE65A0 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_7CB94AF4-5C42-4C23-9B81-315F9D0BF0ED" /* RSReARMed.xcconfig */;
+			baseConfigurationReference = "TEMP_4462F144-E37A-47F7-A564-8473CC467F29" /* RSReARMed.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "$(RS_IOS_ENTITLEMENTS)";

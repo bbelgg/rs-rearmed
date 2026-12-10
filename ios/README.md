@@ -9,7 +9,8 @@ Learn & Play came first because its game only talks to our Win32 seam, so of the
 (`win-x86/app/lp_window.m`) and the audio device list are the Mac's. The Mac edition's game calls AppKit itself, so
 it needs an AppKit stand-in before it can run here. What is here of it so far is its app, `RS Re-ARMed`, beside
 Learn & Play's and sharing its UIKit part: the Mac shell on UIKit, running the stub engine in place of the game
-([The Mac edition](#the-mac-edition-stub-engine)).
+([The Mac edition](#the-mac-edition-stub-engine)), and the game itself built and linked into it, so far started only
+as far as its checks ([The Mac game](#the-mac-game-built-not-yet-started)).
 
 ## What's here
 
@@ -17,15 +18,16 @@ Learn & Play's and sharing its UIKit part: the Mac shell on UIKit, running the s
 |---|---|
 | `build_lp.sh` | the build: translation, DLLs, libRSOpenGL, seam, runtime, the app's resources, the Xcode build |
 | `deploy_lp.sh` | install, the game files and the user's folder to the device (or the simulator), launch, the log back |
-| `build_mac.sh`, `deploy_mac.sh` | the Mac edition's: libRSOpenGL, the platform shell, the 64-bit runtime and `rc_main.c` with the stub engine, the Xcode build; install, launch, the log back |
+| `build_mac.sh`, `deploy_mac.sh` | the Mac edition's: libRSOpenGL, the platform shell, the game's shims and overrides, its translation (the Mac build's), the 64-bit runtime and `rc_main.c` with the game or the stub engine, the Xcode build; install, launch (with the game's checks), the log back |
 | `build_common.sh`, `deploy_common.sh` | what the builds and deploys of both editions share: the SDK, libRSOpenGL, the icon, the Xcode build; install, launch, the log |
 | `app/rs_ios_app.m`, `app/rs_ios.h` | the app both editions share: UIKit, the window scene, touch and keys, the key bar, iOS's keyboard, songs from outside, alerts, background and foreground; `rs_ios.h` is what an edition's face gives it |
 | `learn-play/lp_ios.m` | Learn & Play's face: its start (`lp_main`), the Metal layer the game's D3D9 device draws into, the input to the Win32 seam |
 | `mac/rsp_ios.m` | the Mac edition's face, the UIKit twin of `shims/platform/src/rsp_shell.m`: its start (`rcapp_main`), the game's view and its Metal layer, the frames paced by a CADisplayLink, the input as the Mac's key codes and points, `MessageBox`, the log |
+| `mac/rc_ios_bind.c`, `mac/lua_ios.h` | what the Mac game imports from libraries iOS lacks and reaches, which the runtime binds on iOS (`rc_image.c`): one display, no cursor, the fatal-error alert; Lua's `os.execute` refused |
 | `app/Info.plist`, `learn-play/LearnPlay.entitlements`, `mac/RSReARMed.entitlements` | landscape, full screen, the microphone, the Files app; Learn & Play's 4 GB guest window and more memory, the Mac edition's more memory |
 | `basic.entitlements` | none (`LP_IOS_BASIC=1`, `RS_IOS_BASIC=1`): what a free Apple account's provisioning takes for Learn & Play |
 | `compat/CoreAudio/CoreAudio.h`, `compat/rs_hal_ios.m` | the Mac's audio device API on the iOS audio session, so the WASAPI faces stay one source |
-| `retarget.py` | marks simulator objects as the device's (the generated C is the same for both) |
+| `retarget.py` | marks simulator objects as the device's, or the Mac's as either's (the generated C is the same for all three) |
 | `project.yml`, `RSReARMed.xcodeproj`, `LearnPlay.xcconfig`, `RSReARMed.xcconfig` | the Xcode project, one target per edition (XcodeGen's spec and its output) |
 | `check.sh` | what builds without the game, for both editions (`tools/release/scope.py`'s `ios.compile`) |
 
@@ -149,9 +151,8 @@ ios/deploy_mac.sh device install launch
 ios/deploy_mac.sh device log         # build/ios/last-run-mac-device.log
 ```
 
-The game imports GNU libstdc++, which iOS doesn't have: `ios/build_mac.sh device libstdcxx` builds the native
-replacement (`shims/libstdcxx/gnu`, `obj/librsgnustdcxx.a`), which the game's app will link; `check.sh` links its tests
-for both SDKs. In the simulator they run as on the Mac (by hand, with `xcrun simctl spawn`).
+`ios/build_mac.sh device gl platform stub app` builds it; the default steps build the game's app instead
+([below](#the-mac-game-built-not-yet-started)), whose bundle id is the same.
 
 Its start logs the memory iOS gives the app (`os_proc_available_memory`) and whether the GPU samples BC textures:
 
@@ -170,6 +171,37 @@ textures; the simulator decodes them and reports no limit (0 MB).
 The app is `io.github.bbelgg.rs-rearmed.ios.<team>`, with its own Documents folder (`logs/`, `game/`: the shaders it
 keeps). In the background the CADisplayLink stops and the frame in flight ends before iOS is told the app has gone;
 no frame is drawn until it comes back.
+
+## The Mac game (built, not yet started)
+
+The game builds for iOS and the simulator, and links into the app; so far it is started only as far as its checks,
+which need no game files: `--bind-only` (the image loaded and its imports bound) and `--init-only` (and its
+initializers run, the C++ runtime's `ios_base::Init` among them). Its engine doesn't start on iOS yet: the network
+guard isn't there.
+
+It needs the Mac app built first (`tools/ws7/recomp/app/build-m4.sh`, or the installer's build): its translation of
+the game is the iOS one too. The generated C calls nothing but the runtime and three of libc's names, so `retarget.py`
+marks the Mac's objects as iOS's (or the simulator's) instead of compiling them again. The rest is compiled for iOS:
+shims/game's libraries and the overrides (`RC_PLATFORM_CFLAGS`), the Steam, Cg and Bink shims (Bink's FFmpeg built
+for each platform by `shims/bink/build-ffmpeg.sh`), each linked in as one object with only its library's names
+global, where the Mac app carries a dylib, and the GNU C++ runtime (`shims/libstdcxx/gnu`) the game imports. The steps
+split their flags on spaces, so the checkout and the build folder need paths without them.
+
+```sh
+RS_MAC_M4=build/m4 ios/build_mac.sh device     # under a minute, given the Mac build; the app is about 125 MB
+ios/deploy_mac.sh device install
+RS_IOS_ARGS=--init-only ios/deploy_mac.sh device launch
+```
+
+```
+init-only: MessageBox classref -> native class, instance ShowAlert:withDescription: present
+init-only: image loaded in 0.031 s, 3487 initializers run in 0.111 s; classrefs redirected: 1; unresolved 34 slots / 25 symbols
+```
+
+Of the 25 names left unresolved, 3 are the Mac app's own (`dyld_stub_binder`, `objc_msgSend_stret`,
+`_objc_empty_vtable`), and 22 are what only the Mac shell calls, which `mac/rsp_ios.m` replaces: AppKit's (14 with
+its classes), CoreVideo's display link (7) and `Gestalt`. CoreGraphics' display calls, Carbon's alert and
+`objc_collectingEnabled` are `mac/rc_ios_bind.c`'s; OpenGL's and CGL's are libRSOpenGL's, linked in.
 
 ## Status
 

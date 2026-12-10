@@ -107,6 +107,7 @@ enum {
   kAudioDevicePropertyStreamConfiguration = 'slay',
   kAudioDevicePropertyStreams = 'stm#',
   kAudioDevicePropertyTransportType = 'tran',
+  kAudioDevicePropertyVolumeScalar = 'volm',
 };
 // transports
 enum {

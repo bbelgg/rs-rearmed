@@ -186,6 +186,16 @@ unpacker).
 Read from the user's own files at build time, and never stored here: Microsoft's DLLs (Learn & Play) and the game's
 `bink2w32.dll`.
 
+Read at run time from the player's own copy of the game, and never stored here or in the AppImage: the game's
+`libBink2Macx64.dylib` (RAD Game Tools' Bink 2), with which the Linux edition plays the videos, as Learn & Play uses
+the game's `bink2w32.dll`.
+
+The system's own, which the Linux edition uses and does not carry: Python 3, with PyGObject and GTK 3 for the
+installer's window; EGL and OpenGL (`libEGL`, `libOpenGL`, from Mesa or NVIDIA's driver); PipeWire's, PulseAudio's,
+JACK's and ALSA's libraries, and D-Bus's; the C++ library (libstdc++) and glibc's vector maths (libmvec); the
+`openssl` program; FUSE, with which the AppImage mounts itself; and, where they are installed, MangoHud and `zenity`
+(or `kdialog`).
+
 ## Trademarks
 
 Not affiliated with or endorsed by Ubisoft. Rocksmith is a trademark of Ubisoft. Other names are

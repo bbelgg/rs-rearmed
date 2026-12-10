@@ -208,10 +208,8 @@ LINUX_ONLY = (
            "game's exclusive mode. This can lower the delay. Other programs have no sound on those cards while the "
            "game runs. Off: through the sound system.", toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "ALSA output",
-           "The output the game plays through when it uses ALSA (in exclusive mode, or with ALSA as the sound "
-           "system), from the sound cards this computer has: a monitor's HDMI or DisplayPort output says which "
-           "monitor is connected to it. Automatic: the audio interface the guitar is plugged into, otherwise the "
-           "computer's own sound card. A sound card connected after the page opened is in the list the next time.",
+           "Where the game's sound plays in exclusive mode or with ALSA, including a monitor's HDMI or "
+           "DisplayPort output. Automatic uses the guitar's audio interface, or the built-in sound card.",
            outputs(), AUDIO, True, "yes"),
     Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
            "The game's sound engine makes each block of sound just as the sound system asks for it, with the newest "
@@ -296,7 +294,7 @@ BRIEF_MAX = 100
 LINUX_BRIEF = {
     "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
     "RS_AUDIO_EXCLUSIVE": "Less delay: the game takes its sound cards for itself, and other programs go quiet on them.",
-    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Only for exclusive mode or ALSA: where the game plays, a monitor's output too.",
+    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Where the game's sound plays in exclusive mode or with ALSA.",
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles. Empty: 128 or 256 frames.",
     "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
     "RS_AUDIO_INPUT_LEAN": "2.7 ms less delay from the guitar at 128 frames. Try it; switch it off if the guitar "
@@ -352,9 +350,9 @@ def choices(option, value=""):
     """A choice option's (title, value) pairs on this page; for the outputs, those this computer has, and VALUE, the
     one set, where it is none of them (a card that isn't connected now, or a value written by hand)."""
     if option.kind[0] == "outputs":
-        pairs = [("Automatic: the guitar's audio interface, else the computer's own", "")] + alsa_outputs()
+        pairs = [("Automatic", "")] + alsa_outputs()
         if value and value not in [v for _, v in pairs]:
-            pairs.append(("%s (as set, not found now)" % value, value))
+            pairs.append(("%s (not found)" % value, value))
         return pairs
     return LINUX_CHOICES.get(option.key, option.kind[1])
 
@@ -365,22 +363,23 @@ def choices(option, value=""):
 # and for a monitor's output the card's controls, through alsa-lib: its jack ("HDMI/DP,pcm=3 Jack", whether a monitor
 # is connected) and its ELD (what the monitor says of itself, its name among it).
 _DISPLAY = re.compile(r"HDMI|DisplayPort|\bDP\b", re.I)
-_CARD_LINE = re.compile(r"^\s*(\d+)\s+\[([^\]\s]+)\s*\]:\s*\S+\s+-\s+(.*?)\s*$")
+_CARD_LINE = re.compile(r"^\s*(\d+)\s+\[([^\]\s]+)\s*\]:\s*(\S+)\s+-\s+(.*?)\s*$")
 
 
 def alsa_outputs(proc="/proc/asound", display=None):
-    """The outputs of the sound cards: [(title, value)] in ALSA's order, value as RS_AUDIO_EXCLUSIVE_OUTPUT takes it
-    (the card's id and the output's device: "NVidia,3"), the title the card's name and the output's, and for a
-    monitor's output the monitor's name, or that none is connected. DISPLAY(card, device) is (connected: True, False
-    or None where it can't be told, the monitor's name or ""); alsa_display by default. Not ALSA's loopback and dummy
-    cards, which play nowhere."""
+    """The outputs of the sound cards: [(title, value)], value as RS_AUDIO_EXCLUSIVE_OUTPUT takes it (the card's id
+    and the output's device: "NVidia,3"). The title is short: a monitor's name with its output ("DELL U2720Q
+    (HDMI 0)"), a USB device's name ("Blender"), else the output's ("ALC1220 Analog"), with its card's where two cards
+    have outputs of the same name; a monitor's output with nothing connected says so, and comes last. DISPLAY(card,
+    device) is (connected: True, False or None where it can't be told, the monitor's name or ""); alsa_display by
+    default. Not ALSA's loopback and dummy cards, which play nowhere."""
     display = display or alsa_display
     cards = {}
     for line in _lines(os.path.join(proc, "cards")):
         m = _CARD_LINE.match(line)
         if m:
-            cards[int(m.group(1))] = (m.group(2), m.group(3))
-    out = []
+            cards[int(m.group(1))] = (m.group(2), m.group(3), m.group(4))
+    found = []  # (card, device, output's name, is a display's)
     for line in _lines(os.path.join(proc, "pcm")):
         m = re.match(r"^(\d+)-(\d+):\s*(.*)$", line)
         if not m or int(m.group(1)) not in cards:
@@ -388,17 +387,26 @@ def alsa_outputs(proc="/proc/asound", display=None):
         fields = [f.strip() for f in m.group(3).split(" : ")]
         if not any(f.startswith("playback") for f in fields[2:]) or fields[0] in ("Loopback PCM", "Dummy PCM"):
             continue
-        card, device = int(m.group(1)), int(m.group(2))
-        card_id, card_name = cards[card]
-        title = "%s: %s" % (card_name, fields[1] if len(fields) > 1 and fields[1] else fields[0])
-        if _DISPLAY.search(m.group(3)):
-            connected, monitor = display(card, device)
-            if connected:
-                title += ", " + (monitor or "a monitor connected")
-            elif connected is False:
-                title += ", nothing connected"
-        out.append((title, "%s,%d" % (card_id, device)))
-    return out
+        name = fields[1] if len(fields) > 1 and fields[1] else fields[0]
+        found.append((int(m.group(1)), int(m.group(2)), name, bool(_DISPLAY.search(m.group(3)))))
+    shared = {n for n in {f[2] for f in found} if len({f[0] for f in found if f[2] == n}) > 1}
+    playing, idle = [], []
+    for card, device, name, is_display in found:
+        card_id, driver, card_name = cards[card]
+        value = "%s,%d" % (card_id, device)
+        if name in shared:
+            name = "%s %s" % (card_name, name)
+        if driver == "USB-Audio" and len([f for f in found if f[0] == card]) == 1:
+            name = card_name  # (a USB device's one output: "USB Audio" says nothing)
+        if not is_display:
+            playing.append((name, value))
+            continue
+        connected, monitor = display(card, device)
+        if connected is False:
+            idle.append(("%s (not connected)" % name, value))
+        else:
+            playing.append(("%s (%s)" % (monitor, name) if monitor else name, value))
+    return playing + idle
 
 
 _asound = []  # alsa-lib, once loaded (or None where it isn't there)

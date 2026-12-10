@@ -314,15 +314,24 @@ class TheOutputsList(unittest.TestCase):
         self.asked.append((card, device))
         return {(1, 3): (False, ""), (1, 7): (True, "DELL U2720Q"), (1, 8): (None, "")}[(card, device)]
 
-    def test_every_output_with_the_monitor_connected_to_a_display_one(self):
+    def test_every_output_by_a_short_name_the_unconnected_last(self):
         self.assertEqual(rs_settings.alsa_outputs(self.tmp.name, self.display), [
-            ("HDA NVidia: HDMI 0, nothing connected", "NVidia,3"),
-            ("HDA NVidia: HDMI 1, DELL U2720Q", "NVidia,7"),
-            ("HDA NVidia: HDMI 2", "NVidia,8"),  # (one whose card can't say)
-            ("HD-Audio Generic: ALC1220 Analog", "Generic,0"),
-            ("Blender: USB Audio", "Blender,0")])
+            ("DELL U2720Q (HDMI 1)", "NVidia,7"),
+            ("HDMI 2", "NVidia,8"),  # (one whose card can't say)
+            ("ALC1220 Analog", "Generic,0"),
+            ("Blender", "Blender,0"),  # (a USB device's one output: its name)
+            ("HDMI 0 (not connected)", "NVidia,3")])
         # only a display's outputs are asked about, and not the loopback card, which plays nowhere, nor a recording
         self.assertEqual(self.asked, [(1, 3), (1, 7), (1, 8)])
+
+    def test_outputs_of_the_same_name_on_two_cards_say_their_card(self):
+        with open(os.path.join(self.tmp.name, "cards"), "a") as f:
+            f.write(" 4 [Generic_1      ]: HDA-Intel - HD-Audio Generic\n                      HD-Audio Generic at 0\n")
+        with open(os.path.join(self.tmp.name, "pcm"), "a") as f:
+            f.write("04-03: HDMI 0 : HDMI 0 : playback 1\n")
+        titles = [t for t, _ in rs_settings.alsa_outputs(self.tmp.name, lambda card, device: (False, ""))]
+        self.assertIn("HDA NVidia HDMI 0 (not connected)", titles)
+        self.assertIn("HD-Audio Generic HDMI 0 (not connected)", titles)
 
     def test_no_sound_cards_no_outputs(self):
         self.assertEqual(rs_settings.alsa_outputs(os.path.join(self.tmp.name, "none"), self.display), [])
@@ -334,7 +343,8 @@ class TheOutputsList(unittest.TestCase):
             self.assertEqual(rs_settings.choices(o, "Blender,0")[1:], found)
             pairs = rs_settings.choices(o, "3")
         self.assertEqual(pairs[0][1], "")
-        self.assertEqual(pairs[-1], ("3 (as set, not found now)", "3"))
+        self.assertEqual(pairs[0], ("Automatic", ""))
+        self.assertEqual(pairs[-1], ("3 (not found)", "3"))
         v = rs_settings.valid
         self.assertTrue(v(o, "NVidia,3") and v(o, "3") and v(o, "hw:1,3") and v(o, "Blender"))
         self.assertFalse(v(o, "a\nb") or v(o, "A=B"))

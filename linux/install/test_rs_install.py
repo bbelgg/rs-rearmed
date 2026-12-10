@@ -8,6 +8,7 @@ runs on any machine: what only Linux has (clones by FICLONE, /proc) is checked f
 import argparse
 import io
 import os
+import re
 import shutil
 import signal
 import struct
@@ -137,6 +138,26 @@ class Root(Base):
         self.assertEqual(len(told), 4)
         self.assertIn("doesn't run as root or with sudo", told[0])
         self.assertFalse(os.path.exists(self.home))  # nothing made
+
+
+class MachineReport(Base):
+    def test_the_report_runs_from_the_package_or_the_repository(self):
+        ran = []
+        with mock.patch.object(rs_install.subprocess, "call", lambda argv: ran.append(argv) or 0):
+            self.assertEqual(rs_install.main(["machine"]), 0)
+        self.assertEqual(ran[0][1:], ["-I", os.path.normpath(os.path.join(HERE, "..", "first_run.py")), "--machine"])
+        package = os.path.join(self.tmp, "share")
+        write(os.path.join(package, "linux", "first_run.py"), "")
+        with mock.patch.object(rs_install, "HERE", package), \
+                mock.patch.object(rs_install.subprocess, "call", lambda argv: ran.append(argv) or 0):
+            self.assertEqual(rs_install.main(["machine"]), 0)
+        self.assertEqual(ran[1][2], os.path.join(package, "linux", "first_run.py"))
+
+    def test_the_package_has_what_the_report_reads(self):
+        with open(os.path.join(HERE, "..", "Makefile")) as f:
+            make = f.read()
+        for name in ("first_run.py", "import_census.py", "darwin-imports.tsv", "bink-imports.tsv"):
+            self.assertRegex(make, r"install -m 644 [^\n]*\b%s\b[^\n]*\$\(APPSHARE\)/linux/" % re.escape(name))
 
 
 class Folders(Base):

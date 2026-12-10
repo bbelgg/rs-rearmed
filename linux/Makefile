@@ -434,7 +434,7 @@ APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
 appdir: all gl
 	rm -rf $(APPDIR)
-	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
+	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/linux $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
 	for f in $(APP_PROGRAMS); do strip --strip-debug -o $(APPLIB)/$$f $(OUT)/$$f || exit 1; done
 	chmod 755 $(APPLIB)/rs-rearmed
@@ -450,6 +450,7 @@ appdir: all gl
 	install -m 644 ../tools/loadscreen/logo.py ../tools/loadscreen/tag.png $(APPSHARE)/tools/loadscreen/
 	install -m 644 ../tools/targets/targets.py $(APPSHARE)/tools/targets/
 	install -m 644 ../tools/targets/mac-x64/target.toml $(APPSHARE)/tools/targets/mac-x64/
+	install -m 644 first_run.py import_census.py darwin-imports.tsv bink-imports.tsv $(APPSHARE)/linux/
 	install -m 644 install/rs-rearmed.desktop $(APPDIR)/usr/share/applications/
 	install -m 644 install/rs-rearmed.svg $(APPDIR)/usr/share/icons/hicolor/scalable/apps/
 	sed '0,/^Exec=.*/s//&\nX-AppImage-Version=$(APP_VERSION)/' install/rs-rearmed.desktop > $(APPDIR)/rs-rearmed.desktop

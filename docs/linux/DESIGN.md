@@ -677,7 +677,9 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   tried on a real file, and the process name `rs-rearmed`. Then: the Mac game, its image decrypted, the account's DLC
   fetched one depot at a time (`RS_DLC_FETCH=0` skips them), the copy in `<home>/game` with its manifest
   (`gamefiles.py`, [Mac design](../mac/DESIGN.md#installer-and-build)), the archives' key from the image, the title logo
-  and the menu overlay. `refresh` fetches new DLC and checks the copy; `status` says what is set up.
+  and the menu overlay. `refresh` fetches new DLC and checks the copy; `status` says what is set up; `machine` runs
+  the machine report (`first_run.py --machine`, which the package carries in `linux/` with the census and its tables).
+  Every command but `status` and `machine` stops at once when run as root.
 - **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's: Install, Refresh Game
   Files, and Settings and switches, from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the
   Swift source), each option marked with whether the Linux build has it. The page's layout is Linux's own, over the

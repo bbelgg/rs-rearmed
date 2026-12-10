@@ -1559,6 +1559,15 @@ def start(args):
     return run(args)
 
 
+def machine_report():
+    """What this machine has of what the game needs (first_run.py --machine: beside this file in a packaged build,
+    else the repository's linux/), on stdout. It reads only."""
+    for script in (os.path.join(HERE, "linux", "first_run.py"), os.path.join(HERE, "..", "first_run.py")):
+        if os.path.isfile(script):
+            return subprocess.call([sys.executable, "-I", os.path.normpath(script), "--machine"])
+    raise Failure("the machine report (first_run.py) is not beside this program", 2)
+
+
 def as_root():
     """Run by root, with sudo or as root itself: what the setup made would be root's, in root's home or in the
     player's, where their own runs could not change it, and Steam is the player's, not root's."""
@@ -1600,9 +1609,10 @@ def main(argv=None):
     for name in ("--screenshot", "--page", "--run"):  # a test's: a picture of the window, a page of it, a run at once
         p.add_argument(name, help=argparse.SUPPRESS)
     sub.add_parser("menu")
+    sub.add_parser("machine")
     a = ap.parse_args(argv)
     try:
-        if as_root() and a.cmd != "status":
+        if as_root() and a.cmd not in ("status", "machine"):
             raise Failure("RS Re-ARMed doesn't run as root or with sudo: it sets up the game in your own home folder, "
                           "with your own Steam. Start it again as yourself.")
         if a.cmd in ("setup", "refresh"):
@@ -1612,6 +1622,8 @@ def main(argv=None):
                 return (setup if a.cmd == "setup" else refresh)(a)
         if a.cmd == "status":
             return status(a)
+        if a.cmd == "machine":
+            return machine_report()
         if a.cmd == "installer":
             return installer(a)
         if a.cmd == "menu":

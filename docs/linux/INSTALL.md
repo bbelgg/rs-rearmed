@@ -211,6 +211,7 @@ python3 linux/install/rs_install.py status    # what is set up, and where
 python3 linux/install/rs_install.py run -- --size 1920x1080   # the game, with arguments for rs-rearmed
 python3 linux/install/rs_install.py installer # the installer's window
 python3 linux/install/rs_install.py menu      # RS Re-ARMed in the applications menu
+python3 linux/install/rs_install.py machine   # what this machine has of what the game needs, for a report
 ```
 
 The AppImage takes the same commands: `./RS_Re-ARMed-<version>-x86_64.AppImage status`. `setup --game DIR` takes the
@@ -750,3 +751,5 @@ When you report how it went, the useful details are your distribution, graphics 
 PulseAudio or JACK), your guitar input (the Real Tone cable or an audio interface), and the two logs in
 `~/.local/share/rs-rearmed/logs/`: `installer.log` from the setup and `last-run.log` from the game. Each starts with
 the version and build; the run before each is kept as `previous-installer.log` and `previous-run.log`.
+`./RS_Re-ARMed-<version>-x86_64.AppImage machine` prints most of the rest: the system, the OpenGL driver and what it
+offers, the sound system and its inputs, Steam's folders and FUSE. It reads only, and names no account.

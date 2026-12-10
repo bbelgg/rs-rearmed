@@ -605,13 +605,14 @@ def _write(path, content):
 
 def start_environment(home, env):
     """What a start adds to the environment ENV from the two files, as the Mac launcher does: (the new environment,
-    a log line for each line used or not). A key the environment has with another value keeps that value."""
+    a log line for each line used or not). A key the environment has with another value keeps that value; one it has
+    empty counts as not set, as in the Mac launcher's settings_env and options_env (launch.sh)."""
     env, notes = dict(env), []
     from_settings = [(k, "0" if k in read_mods_off(home) else None) for k in MOD_KEYS]
     for name, pairs in (("settings", [(k, v) for k, v in from_settings if v is not None]),
                         ("options", [(o.key, read_options(home)[o.key]) for o in ALL_OPTIONS if o.key in read_options(home)])):
         for key, value in pairs:
-            if key in env and env[key] != value:
+            if env.get(key) and env[key] != value:
                 notes.append("[%s] %s=%s not used: the environment has %s=%s" % (name, key, value, key, env[key]))
             else:
                 env[key] = value

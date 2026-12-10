@@ -193,6 +193,14 @@ class Files(unittest.TestCase):
         self.assertEqual(notes, ["[settings] RS_MODS_INTRO=0", "[options] RS_AUDIO_FRAMES=128",
                                  "[options] RS_MODS_LOG=1 not used: the environment has RS_MODS_LOG=0"])
 
+    def test_an_empty_environment_value_is_not_set(self):
+        """As the Mac launcher's test_empty_environment_value_is_unset: the file's value is used, and so logged."""
+        self.write("settings.env", "RS_MODS_MULTIPLAYER=0\n")
+        self.write("options.env", "RS_AUDIO_FRAMES=128\n")
+        env, notes = rs_settings.start_environment(self.home, {"RS_MODS_MULTIPLAYER": "", "RS_AUDIO_FRAMES": ""})
+        self.assertEqual(env, {"RS_MODS_MULTIPLAYER": "0", "RS_AUDIO_FRAMES": "128"})
+        self.assertEqual(notes, ["[settings] RS_MODS_MULTIPLAYER=0", "[options] RS_AUDIO_FRAMES=128"])
+
 
 class UsbRule(unittest.TestCase):
     """Steady latency for USB audio: WirePlumber's rule, written and removed with a stand-in for the commands."""

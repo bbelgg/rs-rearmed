@@ -92,6 +92,9 @@ class Base(unittest.TestCase):
             os.environ.pop(k, None)
         os.environ["RS_GAME_PROCESS"] = "rs-rearmed-test-none"  # a game that runs on this machine is not this test's
         os.environ["RS_DLC_FETCH"] = "0"
+        root = mock.patch.object(rs_install, "as_root", lambda: False)  # (a container's tests run as its root)
+        root.start()
+        self.addCleanup(root.stop)
 
     def game(self, top):
         """A made-up Mac game in TOP."""
@@ -122,6 +125,18 @@ class Base(unittest.TestCase):
 
     def setup(self, *argv):
         return rs_install.main(["setup", "--home", self.home, "--steam", self.steam] + list(argv))
+
+
+class Root(Base):
+    def test_root_is_told_to_start_it_as_the_player(self):
+        told = []
+        with mock.patch.object(rs_install, "as_root", lambda: True), \
+                mock.patch.object(rs_install, "tell", lambda text, error=True: told.append(text)):
+            for argv in (["setup", "--home", self.home], [], ["menu"], ["run", "--home", self.home]):
+                self.assertEqual(rs_install.main(argv), 1)
+        self.assertEqual(len(told), 4)
+        self.assertIn("doesn't run as root or with sudo", told[0])
+        self.assertFalse(os.path.exists(self.home))  # nothing made
 
 
 class Folders(Base):

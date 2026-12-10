@@ -72,7 +72,9 @@ what is done is kept, and the next run goes on from there.
 
 From a terminal (`./RS_Re-ARMed-<version>-x86_64.AppImage`) with nothing set up, the AppImage runs the setup in the
 terminal instead, then starts the game. Started from the desktop without GTK for Python, it shows the setup's
-progress and Steam's steps in a `zenity` window (Cancel stops it), then starts the game.
+progress and Steam's steps in a `zenity` window (Cancel stops it), then starts the game. Run it as yourself, not as
+root or with `sudo`: the game is set up in your own home folder, with your own Steam, and it says so and stops when
+run as root.
 
 ### The steps
 

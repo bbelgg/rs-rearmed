@@ -1559,6 +1559,12 @@ def start(args):
     return run(args)
 
 
+def as_root():
+    """Run by root, with sudo or as root itself: what the setup made would be root's, in root's home or in the
+    player's, where their own runs could not change it, and Steam is the player's, not root's."""
+    return os.geteuid() == 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["--copy-output"]:  # keep_output's helper
@@ -1596,6 +1602,9 @@ def main(argv=None):
     sub.add_parser("menu")
     a = ap.parse_args(argv)
     try:
+        if as_root() and a.cmd != "status":
+            raise Failure("RS Re-ARMed doesn't run as root or with sudo: it sets up the game in your own home folder, "
+                          "with your own Steam. Start it again as yourself.")
         if a.cmd in ("setup", "refresh"):
             if a.progress_lines:  # a window's run: the window keeps the log
                 return (setup if a.cmd == "setup" else refresh)(a)

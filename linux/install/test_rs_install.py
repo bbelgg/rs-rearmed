@@ -14,6 +14,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -953,6 +954,45 @@ class Start(Base):
         self.assertIn("args: --image", third_log)
         self.assertNotIn("--frames", third_log)
         self.assertEqual(read(os.path.join(logs, "previous-run.log")), first_log)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the copy opens its outputs anew through /proc")
+    def test_the_copy_never_waits_for_an_output_that_is_not_read(self):
+        """A terminal held by ^S, here a pipe nobody reads: the game's output goes on into the log, the pipe gets
+        what it had room for, then a line saying what it missed."""
+        log = os.path.join(self.tmp, "last-run.log")
+        r, w = os.pipe()
+        self.addCleanup(os.close, r)
+        helper = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "rs_install.py"), "--copy-output", log],
+                                  stdin=subprocess.PIPE, stdout=w)
+        os.close(w)
+        self.addCleanup(helper.kill)
+        line = b"x" * 99 + b"\n"
+        feed = threading.Thread(target=lambda: (helper.stdin.write(line * 2000), helper.stdin.flush()), daemon=True)
+        feed.start()
+        feed.join(20)
+        self.assertFalse(feed.is_alive(), "the copy waited for the pipe nobody reads")
+        for _ in range(200):
+            if os.path.getsize(log) >= 200000:
+                break
+            time.sleep(0.05)
+        self.assertEqual(os.path.getsize(log), 200000)
+        os.set_blocking(r, False)
+        shown = b""
+        while True:
+            try:
+                got = os.read(r, 65536)
+            except BlockingIOError:
+                break
+            shown += got
+        self.assertTrue(0 < len(shown) < 200000)
+        helper.stdin.write(b"after\n")
+        helper.stdin.close()
+        self.assertEqual(helper.wait(20), 0)
+        os.set_blocking(r, True)
+        rest = b"".join(iter(lambda: os.read(r, 65536), b""))
+        self.assertEqual(rest, b"[rs-rearmed: %d bytes of the output not shown here: %s has them]\nafter\n"
+                         % (200000 - len(shown), log.encode()))
+        self.assertTrue(read(log).endswith("x\nafter\n"))
 
     def test_the_copy_of_two_outputs_to_their_places_and_the_log(self):
         log = os.path.join(self.tmp, "last-run.log")

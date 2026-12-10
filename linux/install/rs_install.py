@@ -837,6 +837,27 @@ def write_all(fd, data):
         data = data[os.write(fd, data):]
 
 
+def write_now(fd, data):
+    """DATA to FD as far as it takes it without waiting: what is left (b"" when all of it went)."""
+    while data:
+        try:
+            data = data[os.write(fd, data):]
+        except BlockingIOError:
+            break
+    return data
+
+
+def never_waits(fd):
+    """FD for copy_output to write to: a terminal or a pipe opened anew and set not to wait, so the setting is not
+    the shell's, which shares the first opening; a file as it is, as a write there waits for no reader."""
+    try:
+        if stat.S_ISCHR(os.fstat(fd).st_mode) or stat.S_ISFIFO(os.fstat(fd).st_mode):
+            return os.open("/proc/self/fd/%d" % fd, os.O_WRONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except OSError:
+        pass
+    return fd
+
+
 def keep_output(log, fds):
     """What the game writes to FDS (of 1 and 2, those that go somewhere: a terminal, a file, a pipe) goes there and
     into LOG as well. A helper (copy_output) copies it from a pipe until the game and all it started have closed it,
@@ -871,13 +892,16 @@ def keep_output(log, fds):
 def copy_output(argv):
     """keep_output's helper: rs_install.py --copy-output LOG [FD]. Its stdin to its stdout, FD (if given) to its
     stderr, each into LOG as well, until both are closed. ^C, a closed terminal or a session's end that stops the
-    game does not stop it before the game has said its last."""
+    game does not stop it before the game has said its last. It never waits for a terminal or a pipe that is not
+    reading (^S, a window that hangs): what they don't take is left out there, with a line saying so when they read
+    again, and the log has all of it. So the game, whose sound threads write to the log too, never waits for one."""
     for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
     log = os.open(argv[0], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
-    copies = {0: 1}
+    copies = {0: never_waits(1)}
     if len(argv) > 1:
-        copies[int(argv[1])] = 2
+        copies[int(argv[1])] = never_waits(2)
+    missed = {}
     while copies:
         for fd in select.select(list(copies), [], [])[0]:
             try:
@@ -891,9 +915,19 @@ def copy_output(argv):
                 write_all(log, data)
             except OSError:
                 pass
-            if copies[fd] is not None:
+            to = copies[fd]
+            if to is not None:
                 try:
-                    write_all(copies[fd], data)
+                    if missed.get(to):
+                        note = ("[rs-rearmed: %d bytes of the output not shown here: %s has them]\n"
+                                % (missed[to], argv[0])).encode()
+                        if write_now(to, note):
+                            missed[to] += len(data)
+                            continue
+                        missed[to] = 0
+                    left = write_now(to, data)
+                    if left:
+                        missed[to] = len(left)
                 except OSError:
                     copies[fd] = None  # the terminal is gone: the log still takes it
     return 0

@@ -1,6 +1,7 @@
 // libSystem's C library functions that glibc has under another name, with other numbers, or not at all.
 #define _GNU_SOURCE
 #include <errno.h>
+#include <malloc.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
@@ -8,6 +9,44 @@
 #include <string.h>
 
 #include "dw.h"
+
+// malloc, realloc, operator new and new[]: a block of up to 32 KiB comes back zeroed, as macOS's allocator hands
+// one back (it zeroes a tiny or small block when it is freed; a larger one keeps what it held, there as here). The
+// game reads memory it never wrote that macOS gives it as zeros: the main menu's lights fade in from such a value,
+// and with glibc's leftovers in it the room was drawn white or black until the fade was over (docs/linux/PLAN.md,
+// the Log, 2026-12-10). calloc and the frees are the host's.
+#define DW_ZEROED_MAX 32768
+
+void *dw_malloc(size_t n) { return n <= DW_ZEROED_MAX ? calloc(1, n) : malloc(n); }
+DW_FUNCTION("_malloc", dw_malloc);
+
+// What the block grows by, up to its usable end: calloc's block is zero to there, another's may not be.
+void *dw_realloc(void *p, size_t n) {
+  size_t had = p ? malloc_usable_size(p) : 0;
+  char *q = realloc(p, n);
+  if (q && n <= DW_ZEROED_MAX) {
+    size_t now = malloc_usable_size(q);
+    if (now > had) memset(q + had, 0, now - had);
+  }
+  return q;
+}
+DW_FUNCTION("_realloc", dw_realloc);
+
+// The host's operator new, which throws std::bad_alloc where the game's would, then zeroed.
+void *_Znwm(size_t n);
+void *_Znam(size_t n);
+void *dw_operator_new(size_t n) {
+  void *p = _Znwm(n);
+  if (n <= DW_ZEROED_MAX) memset(p, 0, n);
+  return p;
+}
+DW_FUNCTION("__Znwm", dw_operator_new);
+void *dw_operator_new_array(size_t n) {
+  void *p = _Znam(n);
+  if (n <= DW_ZEROED_MAX) memset(p, 0, n);
+  return p;
+}
+DW_FUNCTION("__Znam", dw_operator_new_array);
 
 // __bzero: what Apple's compiler makes of a memset to zero.
 void dw_bzero(void *p, size_t n) { memset(p, 0, n); }

@@ -235,6 +235,52 @@ static void test_sysctl(void) {
   CHECK(numbered(mib, 2, &hz32, &n, NULL, 0) == 0 && n == 4 && hz32 != 0);
 }
 
+void *_Znwm(size_t n);
+void _ZdlPv(void *p);
+void _ZdaPv(void *p);
+
+// A block of up to 32 KiB comes back zeroed, as macOS's allocator gives one back: the one the host just dirtied and
+// freed, which glibc hands out next, is zero through the layer. What realloc grows a block by is zero too.
+static int zeroed(const unsigned char *p, size_t n) {
+  for (size_t i = 0; i < n; i++)
+    if (p[i]) return 0;
+  return 1;
+}
+
+static void test_allocation(void) {
+  void *(*game_malloc)(size_t) = FN(void *(*)(size_t), "_malloc");
+  void *(*game_realloc)(void *, size_t) = FN(void *(*)(void *, size_t), "_realloc");
+  void *(*game_new)(size_t) = FN(void *(*)(size_t), "__Znwm");
+  void *(*game_new_array)(size_t) = FN(void *(*)(size_t), "__Znam");
+  CHECK(game_malloc && game_realloc && game_new && game_new_array);
+  if (!game_malloc || !game_realloc || !game_new || !game_new_array) return;
+  for (size_t n = 8; n <= 32768; n *= 2) {
+    unsigned char *p = malloc(n);
+    memset(p, 0xab, n);
+    free(p);
+    unsigned char *q = game_malloc(n);
+    CHECK(q && zeroed(q, n));
+    free(q);
+    p = _Znwm(n);
+    memset(p, 0xab, n);
+    _ZdlPv(p);
+    q = game_new(n);
+    CHECK(zeroed(q, n));
+    _ZdlPv(q);
+    q = game_new_array(n);
+    CHECK(zeroed(q, n));
+    _ZdaPv(q);
+  }
+  unsigned char *big = malloc(4000);
+  memset(big, 0xab, 4000);
+  free(big);
+  unsigned char *r = malloc(24);  // the host's: its slack may hold anything
+  memset(r, 1, 24);
+  r = game_realloc(r, 4000);
+  CHECK(r && r[0] == 1 && r[23] == 1 && zeroed(r + 24, 4000 - 24));
+  free(r);
+}
+
 static void test_libc(void) {
   char buf[40];
   memset(buf, 'x', sizeof buf);
@@ -965,6 +1011,7 @@ int main(void) {
   test_threads();
   test_mach();
   test_sysctl();
+  test_allocation();
   test_libc();
   test_net();
   test_files();

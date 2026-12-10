@@ -411,7 +411,7 @@ libSystem	_mach_absolute_time	call	emulate	CLOCK_MONOTONIC in nanoseconds
 libSystem	_mach_port_type	call	emulate	
 libSystem	_mach_task_self_	data	emulate	a variable, any port number
 libSystem	_mach_timebase_info	call	emulate	1/1
-libSystem	_malloc	call	same	
+libSystem	_malloc	call	adapt	a block of up to 32 KiB zeroed, as macOS's allocator gives one back
 libSystem	_matrix_identity_float4x4	data	emulate	a constant
 libSystem	_mbtowc	call	same	
 libSystem	_memchr	call	same	
@@ -475,7 +475,7 @@ libSystem	_qsort	call	same	the comparator is a trampoline, as on the Mac
 libSystem	_rand	call	same	another generator than Darwin's: the same range, another sequence
 libSystem	_read	call	runtime	rc_file_read
 libSystem	_readdir$INODE64	call	runtime	rc_file_readdir, which then fills Darwin's struct dirent (d_namlen, a 1024-byte name)
-libSystem	_realloc	call	same	
+libSystem	_realloc	call	adapt	what a block of up to 32 KiB grows by zeroed, as malloc
 libSystem	_recv	call	refuse	
 libSystem	_recvfrom	call	refuse	
 libSystem	_remove	call	adapt	the path found whatever its letter case
@@ -672,8 +672,8 @@ libstdc++	__ZTVSt9basic_iosIcSt11char_traitsIcEE	data	same	GNU libstdc++.so.6 st
 libstdc++	__ZdaPv	call	same	operator new and delete
 libstdc++	__ZdlPv	call	same	operator new and delete
 libstdc++	__ZdlPvRKSt9nothrow_t	call	same	operator new and delete
-libstdc++	__Znam	call	same	operator new and delete
-libstdc++	__Znwm	call	same	operator new and delete
+libstdc++	__Znam	call	adapt	operator new[]: the host's, zeroed up to 32 KiB as malloc
+libstdc++	__Znwm	call	adapt	operator new: the host's, zeroed up to 32 KiB as malloc
 libstdc++	__ZnwmRKSt9nothrow_t	call	same	operator new and delete
 libstdc++	___cxa_allocate_exception	call	same	the C++ runtime inside GNU libstdc++
 libstdc++	___cxa_begin_catch	call	same	the C++ runtime inside GNU libstdc++

@@ -312,6 +312,8 @@ def standins(libs):
         "_sched_get_priority_min": (c_int, [c_int], lambda policy: 15),
         "_sched_get_priority_max": (c_int, [c_int], lambda policy: 47),
         "_setjmp": "_setjmp", "_longjmp": "longjmp", "_close": "close", "_read": "read", "_fopen": "fopen",
+        # the layer zeroes a small block, as macOS hands one back; the host's are enough for the initializers
+        "_malloc": "malloc", "_realloc": "realloc", "__Znwm": "_Znwm", "__Znam": "_Znam",
     }
 
 

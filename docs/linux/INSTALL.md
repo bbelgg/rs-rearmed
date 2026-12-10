@@ -653,9 +653,10 @@ Mods: every `.so` in `~/.local/share/rs-rearmed/mods/` is loaded at startup, in 
 built against `tools/ws7/recomp/runtime/rc_mod.h`, with the same names and hook points as on the Mac, but a Linux
 build of its own: a Mac `.dylib` does not load here. `linux/test/mods/test_mod.c` is a small one, with its build line.
 Mods load only behind the network guard, which is linked into the program and logs its refusals to
-`logs/netguard.log`; its system-call filter holds for a program a mod starts too (no socket but a local one). How mods
-hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a Linux build:
-[Known issues](#known-issues).
+`logs/netguard.log`, and only with its system-call filter in force, which holds for a program a mod starts too (no
+socket but a local one): where the filter can't be set, the game runs without mods and says so (`[rc] mods not loaded`,
+as Learn & Play without its guard). How mods hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods
+have a Linux build: [Known issues](#known-issues).
 
 ## Update and uninstall
 
@@ -752,6 +753,7 @@ audio setup do.
 | `[audio] RS_AUDIO_BACKEND=…: … did not answer, so the first that does` | The sound system chosen isn't running here (a JACK server not at 48,000 Hz is passed over too): choose Automatic, or start that one. |
 | `the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here` | Install MangoHud, or turn the overlay off. |
 | `the performance overlay: MANGOHUD_CONFIG is set, so MangoHud reads the GPU as it says` | With NVIDIA's driver, if the picture hitches once a second, add `gpu_stats=0` to your `MANGOHUD_CONFIG`, or turn the overlay off. |
+| `[rc] mods not loaded: the network guard's system-call filter could not be set` | The system refused the guard's filter (`logs/netguard.log` says why: a kernel without seccomp filters, or a sandbox that allows none), so the game runs without its mods, which could reach the network without it. Start it outside the sandbox, or on a kernel with seccomp. |
 | `[rs-rearmed] the game called …, which has no answer yet` | The game reached something the Linux build doesn't answer yet. Open an issue with `last-run.log`. |
 | Other programs have no sound while the game runs | Exclusive mode, or ALSA as the sound system, has their cards: turn it off, or choose PipeWire. |
 | No sound from a monitor's speakers in exclusive mode | Choose the monitor's output under **ALSA output**: the list names the monitor connected to each HDMI and DisplayPort output. A card's number alone has the game look for the output with a monitor; one without a monitor plays nowhere. |

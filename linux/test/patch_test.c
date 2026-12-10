@@ -2,7 +2,8 @@
 // forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions
 // after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, and a mid point
 // by a jump, by a breakpoint, and at an instruction an edit moved, and nothing written once the start's writes are
-// done (the stubs read and run only). `make -C linux check` runs it.
+// done (the stubs read and run only). And the mods: loaded only with the network guard's system-call filter in force.
+// `make -C linux check` runs it.
 #define RSL_PATCH_TEST
 #include "../src/patch.c"
 
@@ -31,6 +32,29 @@ uint64_t rsl_mid_dispatch(int point, rc_ctx *c, uint64_t *flags) {
   g_mid_point = point, g_mid_calls++, g_mid_rax = c->r[0];
   c->r[0] += 1000;
   return 0;
+}
+
+// The runtime's mods folder (rc_mods.c), as rsl_load_mods meets it: MODS mods there, and how often they were loaded.
+static int g_mods, g_mods_loaded;
+const char *rc_mods_where(const char *dflt) { return dflt; }
+int rc_mods_count(const char *where) { return (void)where, g_mods; }
+void rc_mods_load(const char *where) { (void)where, g_mods_loaded++; }
+// rsl_load_mods with a mods folder of MODS mods, GUARDED or not: how many it found, and what it said into SAID.
+static int load_mods(int mods, int guarded, char *said, size_t n) {
+  g_mods = mods;
+  fflush(stderr);
+  int saved = dup(2);
+  FILE *f = tmpfile();
+  dup2(fileno(f), 2);
+  int found = rsl_load_mods("/nowhere", NULL, guarded);
+  fflush(stderr);
+  dup2(saved, 2);
+  close(saved);
+  rewind(f);
+  said[0] = 0;
+  if (!fgets(said, (int)n, f)) said[0] = 0;
+  fclose(f);
+  return found;
 }
 
 static uint8_t *at(unsigned off) { return (uint8_t *)(uintptr_t)(IMAGE + off); }
@@ -153,8 +177,16 @@ int main(void) {
   static const uint8_t two[2] = {0xb8, 2};
   CHECK("and so is any write", write_code(IMAGE + FA, two, sizeof two, "after") == -1 && call(FA, 0) == 1);
 
+  // The mods: none loaded without the system-call filter, and the line that says so; nothing said with none to load.
+  char said[256];
+  CHECK("mods are not loaded without the network guard's system-call filter",
+        load_mods(2, 0, said, sizeof said) == 2 && g_mods_loaded == 0 &&
+            !strcmp(said, "[rc] mods not loaded: the network guard's system-call filter could not be set\n"));
+  CHECK("and nothing is said when there are none", load_mods(0, 0, said, sizeof said) == 0 && !*said && g_mods_loaded == 0);
+  CHECK("with the filter in force they are", load_mods(2, 1, said, sizeof said) == 2 && !*said && g_mods_loaded == 1);
+
   if (g_failed) return 1;
   printf("patch test: an edit group's four forms, a refused group taken back, mid points by a jump, by a breakpoint and at a moved instruction, "
-         "and none after the start's writes\n");
+         "and none after the start's writes; mods only with the system-call filter\n");
   return 0;
 }

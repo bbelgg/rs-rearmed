@@ -109,10 +109,11 @@ int rsl_install_hooks(void);
 int rsl_install_mids(void);
 int rsl_mid_breakpoints(void);
 // The mods of HOME/mods (or RS_MODS_PATH), loaded from the game's folder GAME (NULL: where the program is):
-// between the hook points and the mid points (direct.c, with the runtime's rc_mods.c). How many there were to try.
-int rsl_load_mods(const char *home, const char *game);
+// between the hook points and the mid points (direct.c, with the runtime's rc_mods.c), and only when GUARDED, the
+// network guard's system-call filter in force (else a line says they were not loaded). How many there were to try.
+int rsl_load_mods(const char *home, const char *game, int guarded);
 // The network guard (tools/ws8/netguard/netguard_linux.c), in the program from its start: its log file (RS_NETGUARD_LOG
-// wins) and the line that says it is on. A mod loads only with it there, as on every edition.
+// wins) and the line that says it is on. A mod loads only with it there, as on every edition, and with its filter.
 void rs_netguard_start(const char *default_log);
 // And its system-call filter, from main's start for the process and every program it starts: no socket but a local
 // one (unix, netlink), no io_uring. 0, or -1 when it could not be set (said in the guard's log).

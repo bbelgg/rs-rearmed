@@ -544,6 +544,16 @@ work in the game; their local sockets do. Its test, in the same program: each fa
 by a raw call, io_uring, unix and netlink sockets and a socket pair made, `localhost` looked up, and a program started
 from the filtered one refused too.
 
+**No filter, no mods.** A mod is native code, and the guard's forms in the C library see neither its raw system calls
+nor the programs it starts. So where the filter can't be set (a kernel without seccomp filters, a sandbox that allows
+none, a processor it isn't written for), the game runs, behind the refused imports and the guard's forms, but loads no
+mod: the program's `network guard: the system-call filter could not be set …` line says so, and with mods to load
+`[rc] mods not loaded: the network guard's system-call filter could not be set` follows (`rsl_load_mods` in
+`patch.c`). It is Learn & Play's rule, which loads mods only with its guard in the process
+([Windows design](../windows/DESIGN.md#online-services)); the installed Mac app doesn't run without its guard at all.
+No switch loads them anyway. With `RS_NETGUARD=log` the filter is set, in its logging form, and mods load, as Learn &
+Play's do with its guard in that mode.
+
 **What the start passes.** The start gives the game four keys of `game/.rearmed/steam.env` and no others
 (`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`), as the Mac launcher does (`steam_facts` in
 `rs_install.py`): the file never chooses the Steam layer's mode, folder or library, or the guard's mode, or keeps the
@@ -611,10 +621,11 @@ What differs from the Mac:
 
 **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, the Mac app's loader): every `.so` in `<home>/mods/`, in name order, is
 loaded at startup with `dlopen` (`RS_MODS_PATH` names another folder or one library, `RS_LOAD_MODS=0` loads none), each
-logged as `[rc] mod loaded: NAME`. They load after the hook points are written and before the image's initializers run,
-from the game's folder, where a mod looks for its settings; the mid points with a hook are written after them. The
-program exports the runtime (`-rdynamic`), and `rc_mod.h` is what a mod includes, as on the Mac; `rc_target()` returns
-`mac-x64`. What a mod has:
+logged as `[rc] mod loaded: NAME`, and only with the network guard's system-call filter in force
+([No filter, no mods](#online-services)). They load after the hook points are written and before the image's
+initializers run, from the game's folder, where a mod looks for its settings; the mid points with a hook are written
+after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is what a mod includes, as on the Mac;
+`rc_target()` returns `mac-x64`. What a mod has:
 
 - **Hook points, edits and mid points** by name, the Mac target's.
 - **Files** (`rc_file_provide`, `rc_file.h`): the Darwin layer's `open`, `close`, `read`, `fstat`, `stat`, `fopen`,
@@ -638,7 +649,7 @@ program exports the runtime (`-rdynamic`), and `rc_mod.h` is what a mod includes
 | The process | `Rocksmith2014` | `rs-rearmed` |
 | `rc_slide` | the offset of the mapped image from the original's addresses (`rc.h`) | 0 for the whole run: the image is at its own addresses (`direct.c`) |
 | `game-dir` | written by the install | not there |
-| The network guard | `libnetguard.dylib` in the home | linked into the program; no library |
+| The network guard | `libnetguard.dylib` in the home | linked into the program; no library. No mod loads without its system-call filter |
 | A socket | the guard's refusals (`connect`, `sendto`, the name lookups) | the same, and no socket but unix and netlink at all, by a raw call or in a program a mod starts too (the system-call filter) |
 | `rs_picture_grade` | not there | the Linux program's export (`linux/src/rsl.h`) |
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |

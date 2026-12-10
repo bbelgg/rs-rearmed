@@ -884,6 +884,26 @@ static int edits_write(const rsl_edit *table, int count, const char *group) {
   return n;
 }
 
+// The mods folder (runtime/rc_mods.c, the Mac app's own loader; a mod is a .so here), loaded only behind the whole
+// network guard: GUARDED, its system-call filter in force (rs_netguard_filter). A mod is native code, and the guard's
+// forms in the C library see neither its raw system calls nor the programs it starts. So with mods to load and no
+// filter none is loaded, and the log says so, as Learn & Play loads mods only with its guard in the process
+// (win-x86/app/lp_main.c). How many there were to try.
+int rsl_load_mods(const char *home, const char *game, int guarded) {
+  char dir[2304];
+  snprintf(dir, sizeof dir, "%s/mods", home);
+  const char *mods = rc_mods_where(dir);
+  int n = mods ? rc_mods_count(mods) : 0;
+  if (n <= 0) return 0;
+  if (!guarded) {
+    fprintf(stderr, "[rc] mods not loaded: the network guard's system-call filter could not be set\n");
+    return n;
+  }
+  if (game && chdir(game)) fprintf(stderr, "[rs-rearmed] cannot go to the game folder %s\n", game);
+  rc_mods_load(mods);
+  return n;
+}
+
 #ifndef RSL_PATCH_TEST  // (test/patch_test.c: the above on code of the test's own)
 // --- what this build puts in ---
 // The override modules, compiled as they are (tools/ws7/recomp/overrides): `online`, the game never calls home;
@@ -1014,18 +1034,6 @@ int rsl_protect_code(void) {
     return -1;
   }
   return rsl_protect_image();
-}
-
-// The mods folder (runtime/rc_mods.c, the Mac app's own loader; a mod is a .so here).
-int rsl_load_mods(const char *home, const char *game) {
-  char dir[2304];
-  snprintf(dir, sizeof dir, "%s/mods", home);
-  const char *mods = rc_mods_where(dir);
-  int n = mods ? rc_mods_count(mods) : 0;
-  if (n <= 0) return 0;
-  if (game && chdir(game)) fprintf(stderr, "[rs-rearmed] cannot go to the game folder %s\n", game);
-  rc_mods_load(mods);
-  return n;
 }
 
 // The target's edits (gen_edits.py, from edits.map and patch-edits.tsv), from the highest address down.

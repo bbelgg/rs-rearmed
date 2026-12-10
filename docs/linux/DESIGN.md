@@ -639,6 +639,18 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
   fastest, in the layout of Core Image's colour cube, in sRGB values), from any thread, and every pixel of the frame is
   looked up in it after the overlay; NULL takes it away. It is what a Core Image filter on the window's layer does on
   the Mac (rearmed-mods' Sunlight).
+- **The window's screen** (`linux/src/shell.c`), another of the program's own exports: `int rs_window_screen(int x,
+  int y);`, called from a mod's constructor, starts the game's window on the screen that holds the point (x, y), in
+  the desktop's own coordinates: pixels on X11, logical pixels on Wayland. A screen's corner is looked for first, as
+  the settings app's screen list writes corners. It returns 1, or 0 once the window is made. On X11 the window goes
+  there when it is made, its top left corner at the point, moved in so that all of it is on that screen; SDL takes
+  full screen's screen from the window's centre, so full screen goes there too. On Wayland the desktop places a
+  window, and full screen goes to that screen: the program sets the window's position to the screen's corner just
+  before it first goes full screen, unless the desktop made it full screen first. Where SDL goes through Xwayland in
+  a Wayland session (SDL 3 does on a compositor without `wp_fifo_v1`), the point is looked for in Wayland's logical
+  pixels first, SDL's bounds over each display's content scale: Xwayland's scale when X11 programs scale themselves,
+  as KWin has them. A mod can't do it later: KWin keeps a full-screen window on its output ([the Log](LOG.md#log),
+  2026-12-10). It stands for moving the `NSWindow` on the Mac (rearmed-mods' Start On Secondary Monitor).
 
 **What a mod finds different on Linux.** The headers, the names and the `rc_ctx` layout are the Mac's. The rest:
 
@@ -651,7 +663,7 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
 | `game-dir` | written by the install | not there |
 | The network guard | `libnetguard.dylib` in the home | linked into the program; no library. No mod loads without its system-call filter |
 | A socket | the guard's refusals (`connect`, `sendto`, the name lookups) | the same, and no socket but unix and netlink at all, by a raw call or in a program a mod starts too (the system-call filter) |
-| `rs_picture_grade` | not there | the Linux program's export (`linux/src/rsl.h`) |
+| `rs_picture_grade`, `rs_window_screen` | not there | the Linux program's exports (`linux/src/rsl.h`) |
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods

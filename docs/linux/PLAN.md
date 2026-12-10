@@ -56,7 +56,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   ([Decisions](#decisions)). `rearmed-mods` builds for Linux from its own sources, with its settings app in GTK (a
   fork's `port/linux` branch), and has all its mods but Tone Host, whose helper is a Mac program, and Song Stems, the
   Mac's for now ([Decisions](#decisions)); its note and highway colours run with the render API, and Sunlight's
-  picture grade is the Linux shell's own (`rs_picture_grade`). Seven-String Guitar plays a 7-string chart in a Mac
+  picture grade and Start On Secondary Monitor's choice of screen are the Linux shell's own (`rs_picture_grade`,
+  `rs_window_screen`). Seven-String Guitar plays a 7-string chart in a Mac
   archive, and a song with it on no longer crashes on the note detection's thread now that WC1b gives back the frame
   its WC1 edit grows ([the Log](LOG.md#log), 2026-12-10).
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
@@ -112,6 +113,11 @@ What the edition does today. What has not been tested or done is under [Open iss
   game, and the layer's test pulls out a made-up interface ([the Log](LOG.md#log), 2026-11-29).
 - **Full resolution's pointer on a real scaled desktop**: checked on a virtual KWin screen only ([the Log](LOG.md#log),
   2026-11-29).
+- **The game on another screen, on real screens** (not released): rearmed-mods' Start On Secondary Monitor, through
+  `rs_window_screen`, was checked in KWin's virtual session with two screens only ([the Log](LOG.md#log), 2026-12-10):
+  full screen on the chosen screen on Wayland and X11, a window on it on X11, and through Xwayland with one screen at
+  200%. Not yet on a desktop with two real screens, where the fork's earlier mod left the game on the main one, nor on
+  GNOME or another compositor, whose Xwayland may not have KWin's coordinates.
 - **The AppImage on a desktop as old as its base** (Ubuntu 22.04), with a display and a graphics driver: built and
   tested in the container, and run on the Bazzite host ([the Log](LOG.md#log), 2026-11-28).
 - **A throw through the game's code** ([open question 15](#open-questions)).
@@ -282,7 +288,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
     among it (`__TEXT`'s `__const`, writable and not run here) as the game runs, not its instructions, and switches
     its edit groups on and adds its mid points' hooks in its constructor;
   - there is no `game-dir` file and no `libnetguard.dylib`: the network guard is linked into the program;
-  - `rs_picture_grade` is an export of the Linux program's alone (`src/rsl.h`), which the fork's Sunlight uses.
+  - `rs_picture_grade` and `rs_window_screen` are exports of the Linux program's alone (`src/rsl.h`), which the
+    fork's Sunlight and Start On Secondary Monitor use.
 
   A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. A
   change to any of these is a change to what the fork's build rests on.

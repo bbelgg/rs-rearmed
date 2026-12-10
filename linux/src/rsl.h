@@ -75,6 +75,11 @@ int rsl_shell_run(const rsl_shell_options *opt);  // the window, the game's star
 // rs_picture_grade is the call mods make (by dlsym: it is exported, as the overlay's calls are).
 int rs_picture_grade(const float *cube, int size);
 void rsl_picture_grade_run(int width, int height);
+// rs_window_screen is another (shell.c): the game's window starts on the screen that holds the point (x, y) of the
+// desktop, in the desktop's own coordinates (pixels on X11; logical pixels on Wayland, and in a Wayland session when
+// SDL goes through Xwayland too). A mod asks from its constructor, before the window is made: 1 then, 0 once it is
+// (the window stays where it is).
+int rs_window_screen(int x, int y);
 // The render scale (RS_METAL_SCALE, 1 without it), its frame scaled up to the window's W x H after the game's frame,
 // and low-latency presentation after the swap (upscale.c)
 double rsl_render_scale(void);

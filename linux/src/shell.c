@@ -224,6 +224,85 @@ static int full_resolution(void) {
   return e && !strcmp(e, "1");
 }
 
+// The screen a mod asked for (rs_window_screen, rsl.h): a point of the desktop, taken until the window is made.
+// screen_pending: on Wayland, until the window has first gone full screen.
+static int screen_asked, screen_x, screen_y, window_made, screen_pending;
+
+int rs_window_screen(int x, int y) {
+  if (window_made) return 0;
+  screen_asked = 1, screen_x = x, screen_y = y;
+  return 1;
+}
+
+static int round_i(float v) { return (int)(v < 0 ? v - 0.5f : v + 0.5f); }
+
+// SDL's display for the point, its bounds, and the point in SDL's units (*px, *py); 0 if no display has it. A
+// screen's corner is looked for before a point within one, as the settings app's screen list writes corners. The
+// point is in the desktop's own units, as SDL has them, except where SDL went through Xwayland in a Wayland session
+// (SDL 3 does on a compositor without wp_fifo_v1): the settings app has Wayland's logical pixels there, and Xwayland's
+// are those times its scale when X11 programs scale themselves (KWin's way), a scale SDL has as each display's content
+// scale (Xft.dpi). So there the bounds over that scale are looked at first, then the bounds as they are.
+static SDL_DisplayID screen_at(int x, int y, SDL_Rect *r, int *px, int *py) {
+  const char *driver = SDL_GetCurrentVideoDriver(), *session = getenv("WAYLAND_DISPLAY");
+  int xwayland = driver && !strcmp(driver, "x11") && session && *session;
+  int n = 0;
+  SDL_DisplayID *list = SDL_GetDisplays(&n), found = 0;
+  for (int pass = 0; pass < 4 && !found; pass++) {  // corners, scaled then as they are; then within, the same
+    int corner = pass < 2, scaled = !(pass & 1);
+    if (scaled && !xwayland) continue;
+    for (int i = 0; list && i < n && !found; i++) {
+      if (!SDL_GetDisplayBounds(list[i], r)) continue;
+      float s = scaled ? SDL_GetDisplayContentScale(list[i]) : 1;
+      if (scaled && (s <= 0 || s == 1)) continue;  // (no scale: the bounds as they are)
+      int bx = round_i(r->x / s), by = round_i(r->y / s), bw = round_i(r->w / s), bh = round_i(r->h / s);
+      if (corner ? x == bx && y == by : x >= bx && x < bx + bw && y >= by && y < by + bh)
+        found = list[i], *px = round_i(x * s), *py = round_i(y * s);
+    }
+  }
+  SDL_free(list);
+  return found;
+}
+
+// The window to the screen a mod asked for. On X11 it goes there when it is made, its top left corner at the point,
+// moved in so that all of it is on that screen: SDL takes full screen's screen from the window's centre (or from a
+// screen's corner), so full screen goes there too, and a window the player moves since is theirs. On Wayland the
+// desktop places a window, and only full screen can be asked for on a screen: place_full sets the position to that
+// screen's corner just before the window first goes full screen, which SDL takes for its output (SDL keeps a
+// position Wayland refuses, but only until the window is shown); once full screen, a window can't go to another
+// screen (KWin keeps it on its output).
+static void place_window(SDL_Window *window) {
+  window_made = 1;
+  if (!screen_asked) return;
+  SDL_Rect r = {0, 0, 0, 0};
+  int x = 0, y = 0, w = 0, h = 0;
+  SDL_DisplayID found = screen_at(screen_x, screen_y, &r, &x, &y);
+  if (!found) {
+    fprintf(stderr, "[rs-rearmed] a mod asked for the screen at %d, %d: there is none, and the window starts where the "
+            "desktop puts it\n", screen_x, screen_y);
+    return;
+  }
+  const char *name = SDL_GetDisplayName(found), *driver = SDL_GetCurrentVideoDriver();
+  int wayland = driver && !strcmp(driver, "wayland");
+  if (wayland) screen_pending = 1;
+  else {
+    SDL_GetWindowSize(window, &w, &h);
+    if (x > r.x + r.w - w) x = r.x + r.w - w;
+    if (y > r.y + r.h - h) y = r.y + r.h - h;
+    SDL_SetWindowPosition(window, x < r.x ? r.x : x, y < r.y ? r.y : y);
+  }
+  fprintf(stderr, "[rs-rearmed] the window starts on %s, the screen at %d, %d (%dx%d), as a mod asked%s\n",
+          name ? name : "a screen", r.x, r.y, r.w, r.h,
+          wayland ? ": full screen goes there, and a window where the desktop puts it" : "");
+}
+
+static void place_full(SDL_Window *window) {
+  if (!screen_pending) return;
+  screen_pending = 0;
+  SDL_Rect r = {0, 0, 0, 0};
+  int x = 0, y = 0;
+  if (screen_at(screen_x, screen_y, &r, &x, &y)) SDL_SetWindowPosition(window, r.x, r.y);  // (a corner: that screen)
+}
+
 // RS_FULLSCREEN (the installer's Window mode): 0 a window, 1 full screen, whatever the game's setting; -1 without.
 static int window_mode_forced(void) {
   const char *e = getenv("RS_FULLSCREEN");
@@ -277,6 +356,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
             renderer ? (const char *)renderer : "?", vendor ? (const char *)vendor : "?", version ? (const char *)version : "?",
             SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?");
   }
+  place_window(window);
   SDL_SetWindowMinimumSize(window, 800, 600);
   // (the size the game is told is the surface's pixels: the window's points times its pixel density)
   SDL_GetWindowSizeInPixels(window, &w, &h);
@@ -326,6 +406,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
     int engine_fullscreen = rsp_is_fullscreen();
     if (engine_fullscreen != in_fullscreen) {
       in_fullscreen = engine_fullscreen;
+      if (in_fullscreen) place_full(window);  // the first time, on Wayland: on the screen a mod asked for
       SDL_SetWindowFullscreen(window, in_fullscreen != 0);
     }
     int want_swap = fps || rsp_no_vsync() ? 0 : 1;
@@ -350,6 +431,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
         case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
           in_fullscreen = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
+          if (in_fullscreen) screen_pending = 0;  // (full screen the desktop chose is the first too)
           if (rsp_is_fullscreen() != in_fullscreen) rsp_set_display_mode(in_fullscreen, w, h);
           break;
         case SDL_EVENT_WINDOW_DISPLAY_CHANGED: refresh = display_refresh(window); break;

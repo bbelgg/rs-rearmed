@@ -102,7 +102,7 @@ and no test of this repository builds or runs them: a change here can break one 
 
 | Project | What it is | What it takes from here |
 |---|---|---|
-| [rearmed-mods](https://github.com/glebb/rearmed-mods) | RSMods' features: `rearmed-mods.dylib`, one file for the Mac and Learn & Play editions, with its settings app, the ToneHost add-on and the Song Stems helper; a Linux build, `rearmed-mods.so`, in a fork (its `port/linux` branch, the settings app in GTK, all but ToneHost and Song Stems, the Mac's for now) | its own copy of the mod headers (its `include/rs-rearmed`); the runtime the executables export; by name, the hook points, offsets, symbols, edits and mid points of `tools/targets`; the overlay and render APIs; on Linux, `rs_picture_grade` |
+| [rearmed-mods](https://github.com/glebb/rearmed-mods) | RSMods' features: `rearmed-mods.dylib`, one file for the Mac and Learn & Play editions, with its settings app, the ToneHost add-on and the Song Stems helper; a Linux build, `rearmed-mods.so`, in a fork (its `port/linux` branch, the settings app in GTK, all but ToneHost and Song Stems, the Mac's for now) | its own copy of the mod headers (its `include/rs-rearmed`); the runtime the executables export; by name, the hook points, offsets, symbols, edits and mid points of `tools/targets`; the overlay and render APIs; on Linux, `rs_picture_grade` and `rs_window_screen` |
 | [RS Companion](https://github.com/glebb/rs-mac-companion) | `librscompanion.dylib`, which follows the song and its tone changes for its app; no Linux build | no header of ours: it declares `rc_mod_abi`, `rc_target`, `rc_slide`, `rc_hook_add_name` and the first 16 registers of `rc_ctx` itself, hooks `frontend_open_file` and `ak_post_event_name`, and reads the game's memory from `rc_slide` (the Mac image at the original game's addresses, Learn & Play's 4 GB guest window) |
 | rearmed-songbridge | `songbridge.dylib`: each edition reads the other platform's song archives; no Linux build | builds against a checkout of this repository (its `RS_REARMED`): `rc_mod.h`, `rc_file.h`; its tests compile `runtime/rc_file.c` and read archives with `tools/psarc_extract.py` |
 
@@ -132,8 +132,8 @@ and no test of this repository builds or runs them: a change here can break one 
   written once the mods have loaded and one added later is refused (`rc_mids_fix` in `rc_mid.c`); the system-call
   filter allows no socket but a unix or netlink one, in the game and in any program a mod starts: IP is refused,
   loopback too, which the Mac's guard allows; mods load only when that filter is in force; and `rs_picture_grade`
-  (`linux/src/rsl.h`) is the Linux program's own export, which the fork's Sunlight uses. A change to any of these is a
-  change to what rearmed-mods' Linux build rests on.
+  and `rs_window_screen` (`linux/src/rsl.h`) are the Linux program's own exports, which the fork's Sunlight and Start
+  On Secondary Monitor use. A change to any of these is a change to what rearmed-mods' Linux build rests on.
 
 ### When a change touches any of that
 

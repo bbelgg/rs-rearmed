@@ -395,9 +395,24 @@ play have not been measured on Linux.
   ten and opened them at 128 frames each.
 - **Inputs that come and go**: a virtual input made to appear in PipeWire while the game ran, and the game was told.
   Not yet tried by hand: a cable plugged in and pulled out.
-- **Two players**, **the output device changed during a song**, **full screen on a second display** (beyond
-  rearmed-mods' Secondary Monitor, which sent full screen to the chosen screen, and moves a window on X11): no run is
-  recorded on Linux.
+- **A second screen** (2026-12-10): `kwin_wayland --virtual --output-count 2 --width 1920 --height 1080 --socket
+  NAME`, in a `dbus-run-session` of its own and with an `XDG_CONFIG_HOME` of its own, is a desktop of two screens with
+  nothing on the real one (KWin keeps the layout and scale of its screens in `kwinoutputconfig.json`, and a nested
+  one would keep its virtual ones in the desktop's); `--xwayland` adds X11, on the display that appears in
+  `/tmp/.X11-unix`. The screens are side by side; `WAYLAND_DISPLAY=NAME kscreen-doctor output.Virtual-0.scale.2
+  output.Virtual-1.position.960,0` scales the first and moves the second beside it (its Xwayland then has twice
+  Wayland's coordinates, and Xft.dpi 192).
+  The game runs in it with `WAYLAND_DISPLAY=NAME SDL_VIDEODRIVER=wayland`, or `DISPLAY=:N SDL_VIDEODRIVER=x11` (with
+  `WAYLAND_DISPLAY` set too, as a Wayland session has it). KWin tells where a window is: a KWin script that prints
+  each window's `frameGeometry`, `fullScreen` and `output.name`, loaded and run over D-Bus
+  (`org.kde.kwin.Scripting.loadScript`, then `org.kde.kwin.Script.run` on the script it returns), with
+  `QT_LOGGING_RULES=js=true QT_FORCE_STDERR_LOGGING=1` on KWin for its output. With rearmed-mods' Start On Secondary
+  Monitor at the second screen, full screen was on it on Wayland and X11, a window on it on X11, and a window where KWin
+  put it on Wayland; so it was at a point near the first screen's right edge (1700, 800) on the first, and through
+  Xwayland with the first screen at 200% at the settings app's corner of the second (960, 0). Screens of 1280x720 are
+  too small: a 1280x720 window with its title bar fits neither, and KWin keeps it on the first.
+- **Two players**, **the output device changed during a song**, **full screen on a second display** by hand: no run
+  is recorded on Linux.
 - **The Steam Deck's own screen, recorded** (Game Mode, 2026-12-10): gamescope shows only a window Steam has marked as
   a game's, so a start over SSH (`DISPLAY=:0`) draws nothing on the screen until its X window is given Steam's
   property `STEAM_GAME` (a 32-bit cardinal; 769, Steam's own app id, does): `xprop -id WINDOW -f STEAM_GAME 32c -set

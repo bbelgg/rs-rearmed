@@ -1307,6 +1307,30 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   loopback as IPv4 but 2001:db8::1 as IPv6 refused, one to a loopback port let through, and `connect`'s disconnect:
   `netguard_host`'s refusals went from 14 to 16, and on the Bazzite PC the guard from before fails it (14 refusals,
   the two sends let through).
+- **2026-12-10, a mod chooses the screen the game starts on** (not released). rearmed-mods' Start On Secondary
+  Monitor, tried on an Arch desktop with two screens, left the game on the main one. The fork's mod sent full screen to
+  the chosen screen once the game's first menu was up (`SDL_SetWindowFullscreenMode` with that screen's mode), but the
+  window was full screen by then, and KWin keeps a full-screen window on its output. In KWin's virtual session with two
+  screens (KWin 6.8.3, SDL 3.4.20): a screen asked for once the window is full screen leaves it where it is; one asked
+  for before goes to it, and so does a position set just before full screen, even one Wayland refuses. Leaving full
+  screen and going back moved it too, but the game would have been told it had left. So the program does it:
+  `rs_window_screen(x, y)`, which a mod calls from its constructor, before the window is made (`src/shell.c`). On X11
+  the window goes to that screen when it is made; on Wayland its position is set to the screen's corner just before it
+  first goes full screen (SDL keeps a position Wayland refuses only until the window is shown, and picks full screen's
+  screen by the window's centre unless the position is a screen's corner). The game in the same session
+  with the fork's mod: full screen on the chosen screen on Wayland and X11, a window on it on X11, a window where KWin
+  put it on Wayland ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)). The fork's mod and settings app take the
+  point in the desktop's own coordinates, not from the main screen as on the Mac: GTK can't tell the main screen on
+  Wayland, and its first screen need not be SDL's. On X11 they are pixels: GTK gives a scaled desktop's screens in
+  its own units, which the settings app multiplies back. A review then found two cases, and the game showed both
+  once the nested KWin had a configuration of its own (it keeps its screens' layout, and earlier runs at 1280x720
+  had left them overlapping): on X11 a point well within a screen but near its right edge took full screen to the
+  next screen, by the window's centre; and with the first screen at 200% and SDL through Xwayland (as SDL 3 goes on
+  a compositor without `wp_fifo_v1`), the settings app's corner of the second screen, in Wayland's logical pixels
+  (960, 0), fell in the first, as KWin's Xwayland has it at twice that (1920, 0), with Xft.dpi at 192 and SDL's
+  content scale at 2. Now the X11 window is moved in to lie on its screen, a screen's corner is looked for before a
+  point within one, and through Xwayland in a Wayland session the point is looked for in SDL's bounds over the
+  content scale first: both cases went to the chosen screen.
 - **2026-12-10, no filter, no mods** (not released). The program went on loading mods where the guard's system-call
   filter could not be set (a kernel without seccomp filters, a sandbox that allows none, a processor the filter isn't
   written for), and the guard's forms in the C library see neither a mod's raw system calls nor the programs it

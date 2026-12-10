@@ -30,7 +30,8 @@ notes and empties this file. -->
   socket where the Mac's guard allows loopback; mods load only while that filter is in force (where it can't be set,
   none is loaded, as Learn & Play loads mods only with its guard); the mid points are written and the game's code made
   read-and-run once the mods have loaded, so a mod adds its mid points' hooks in its constructor (one added later is
-  refused, with a line in the log); and the program exports `rs_picture_grade`, a colour grade of the whole picture.
+  refused, with a line in the log); and the program exports `rs_picture_grade`, a colour grade of the whole picture,
+  and `rs_window_screen`, the screen the game's window starts on.
   rearmed-mods' Linux build has all its mods but Tone Host and Song Stems. Before, a mod was a Mac `.dylib` alone.
 - **Seven-String Guitar no longer throws a note check's return off** (Mac edition): one of the edits rearmed-mods'
   Seven-String Guitar switches on gave a function of the note detection (`0x100110f60`, which a note with some

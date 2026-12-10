@@ -377,7 +377,9 @@ Enter (Play Song), then tune, or skip with Delete and Enter on "Yes, continue wi
 F11 or Alt+Enter switches between full screen and a window, as Shift-Command-F does on the Mac, and so does the
 desktop's own way into full screen (its shortcut or a window rule): the game is told either way. The game's own
 Windowed Mode setting (Visual Settings) is followed at the start; `RS_FULLSCREEN=1` or `0` forces full screen or a
-window at every start. Full screen covers the display the window is on.
+window at every start. Full screen covers the display the window is on. On Wayland the desktop chooses where a window
+opens; with rearmed-mods' Start On Secondary Monitor, full screen opens on the display it names, and on X11 a window
+does too.
 
 The window starts at 1280 x 720 and can't be made smaller than 800 x 600. Drag the edges to resize: the new size, in
 pixels, becomes the game's resolution, and the window takes any shape (`RS_WINDOW_ANY_SHAPE=0` keeps it at 16:9). The

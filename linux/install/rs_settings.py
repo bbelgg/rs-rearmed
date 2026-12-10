@@ -197,50 +197,48 @@ LINUX_CHOICES = {
 # Linux's own options, which the Mac has not got, shown with the Mac's in their groups (after them).
 LINUX_ONLY = (
     Option("RS_AUDIO_BACKEND", "Sound system",
-           "Which sound system the game uses. Automatic picks the first one that is running: PipeWire, then JACK, "
-           "then PulseAudio, and otherwise the sound cards directly (ALSA). PipeWire gives the least delay and is "
-           "recommended. PulseAudio works, with more delay. With ALSA directly, other programs have no sound on the "
-           "game's sound cards while it runs.",
+           "The sound system the game plays through. Automatic picks the first one running: PipeWire, then JACK, "
+           "then PulseAudio, otherwise the sound cards directly (ALSA). PipeWire has the least delay and is "
+           "recommended; PulseAudio adds delay. With ALSA directly, other programs can't play on the game's sound "
+           "cards while it runs.",
            choice(("Automatic", ""), ("PipeWire", "pipewire"), ("JACK", "jack"), ("PulseAudio", "pulse"),
                   ("ALSA directly", "alsa")), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE", "Exclusive mode",
-           "The game takes its sound cards for itself, through ALSA instead of the sound system, like the Windows "
-           "game's exclusive mode. This can lower the delay. Other programs have no sound on those cards while the "
-           "game runs. Off: through the sound system.", toggle(False), AUDIO, False, "yes"),
+           "The game opens its sound cards directly through ALSA, bypassing the sound system, like the Windows "
+           "game's exclusive mode. This can lower the delay. Other programs can't play on those cards while the game "
+           "runs. Off: through the sound system.", toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "ALSA output",
-           "Where the game's sound plays in exclusive mode or with ALSA, including a monitor's HDMI or "
-           "DisplayPort output. Automatic uses the guitar's audio interface, or the built-in sound card.",
+           "Where the game's sound plays in exclusive mode or with ALSA, a monitor's HDMI or DisplayPort output "
+           "included. Automatic: the guitar's audio interface, or the built-in sound card.",
            outputs(), AUDIO, True, "yes"),
     Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
-           "The game's sound engine makes each block of sound just as the sound system asks for it, with the newest "
-           "guitar input, instead of one block ahead on a thread of its own: 2.7 ms less delay at 128 frames. Through "
-           "an audio interface on PipeWire's Pro Audio profile it needs Steady latency for USB audio as well, and is "
-           "on by default with it. A trial: if the guitar ticks or drops out, switch it off. Off: as the original "
-           "game.",
+           "The sound engine renders each block of sound when the sound system asks for it, with the latest guitar "
+           "input, instead of one block ahead on its own thread: 2.7 ms less delay at 128 frames. With an audio "
+           "interface on PipeWire's Pro Audio profile it also needs Steady latency for USB audio, which turns it on. "
+           "A trial: if the guitar ticks or drops out, switch it off. Off: as the original game.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
-           "Recommended with an audio interface or the Real Tone Cable. PipeWire runs USB audio devices on its timer, "
-           "without the room it otherwise keeps for USB, so that the delay from the guitar to the sound is lower, often "
-           "by several milliseconds, and the same at every start. A WirePlumber setting, so it applies to every "
-           "program using those devices: saving restarts WirePlumber, which stops other sound for a moment, and it "
-           "needs WirePlumber 0.5 or later. Also turns on Render sound when it is needed, unless that is switched off. "
-           "If sound crackles or drops out, switch it off. Off: PipeWire's own settings.",
+           "Recommended with an audio interface or the Real Tone Cable. PipeWire drives USB audio devices from its "
+           "own timer, without the headroom it otherwise keeps for USB, so the delay from guitar to sound is lower, "
+           "often by several milliseconds, and the same at every start. This WirePlumber setting applies to every "
+           "program using those devices; saving restarts WirePlumber, which briefly interrupts other sound. Needs "
+           "WirePlumber 0.5 or later. Also turns on Render sound when it is needed, unless that is switched off. If "
+           "the sound crackles or drops out, switch it off. Off: PipeWire's own settings.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_MIN_QUANTUM", "Lower PipeWire's minimum buffer while playing",
-           "Some systems keep PipeWire's buffers larger than the game's own (Output device buffer), which adds to the "
-           "delay from the guitar to the sound. With this on, PipeWire's minimum is lowered to the game's buffer when "
-           "the game starts, and put back when it ends. Other programs playing at the same time can use the smaller "
-           "buffers too, for a little more processor time. Where the minimum is no larger than the game's buffer "
-           "already, nothing changes. If sound crackles or drops out, switch it off. Off: PipeWire's own minimum.",
+           "Some systems keep PipeWire's buffers larger than the game's (Output device buffer), which adds delay. "
+           "With this on, PipeWire's minimum buffer is lowered to the game's while it runs, and restored when it "
+           "ends. Other programs playing at the same time may use the smaller buffers too, for a little more "
+           "processor time. If the minimum is already no larger than the game's buffer, nothing changes. If the "
+           "sound crackles or drops out, switch it off. Off: PipeWire's own minimum.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_WIFI_POWER_SAVE_OFF", "Wi-Fi power saving off while playing",
-           "With power saving on, some Wi-Fi drivers keep a processor busy for milliseconds at a time while they "
-           "send, and the game's sound drops out, more so while other programs use the network. With this on, Wi-Fi "
-           "power saving is switched off when the game starts and on again when it ends. The system keeps the "
-           "setting, so if the game's run ends without that (the power lost, the session killed), the next start "
-           "switches it on again. It needs steamos-manager, as SteamOS has (the switch behind Steam's developer "
-           "setting Enable Wi-Fi Power Management); without it, or with power saving off already, nothing changes. "
-           "Off: as the system has it.",
+           "With power saving on, some Wi-Fi drivers hold a processor for milliseconds at a time while sending, and "
+           "the game's sound drops out, more so while other programs use the network. With this on, Wi-Fi power "
+           "saving is off while the game runs and back on when it ends; if a run ends without that (power lost, "
+           "session killed), the next start turns it back on. Needs steamos-manager, as on SteamOS (Steam's "
+           "developer setting Enable Wi-Fi Power Management). Without it, or with power saving already off, nothing "
+           "changes. Off: as the system has it.",
            toggle(False), AUDIO, False, "yes"),
 )
 ALL_OPTIONS = OPTIONS + LINUX_ONLY
@@ -266,24 +264,24 @@ LINUX_DETAIL = {
                           "vertical sync.",
     "RS_METAL_MSAA": "Smooths the edges of the game's 3D scene. Higher settings take more graphics work, which "
                      "matters most with graphics built into the processor: lower it if the frame rate drops.",
-    "RS_METAL_HUD": "Shows MangoHud over the game, if it is installed: frame rate, frame times, and the processor's "
-                    "and graphics' load. With NVIDIA's driver, without the graphics' load: reading it there makes the "
+    "RS_METAL_HUD": "Shows MangoHud over the game, if it is installed: frame rate, frame times, and processor and "
+                    "graphics load. With NVIDIA's driver the graphics load is left out, as reading it makes the "
                     "picture hitch once a second.",
     "RS_REARMED": "Off: the game's original title logo.",
-    "RS_AUDIO_FRAMES": "The size of each block of sound the game hands to the sound system, in frames (48,000 make a "
+    "RS_AUDIO_FRAMES": "The size of each block of sound the game sends to the sound system, in frames (48,000 per "
                        "second). Smaller means less delay, with more risk of crackles. Default: 256, or 128 when the "
-                       "game's LatencyBuffer is 1, its usual setting. The sound system may use a larger size than asked.",
+                       "game's LatencyBuffer is 1, its usual setting. The sound system may use larger blocks than "
+                       "asked for.",
     "RS_WINDOW_ANY_SHAPE": "Off: the window keeps the original game's 16:9 shape.",
     "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
                    "other programs are less likely to interrupt it. Off: normal priority, as in the original game.",
     "RS_AUDIO_INPUT_LEAN": "Keeps no spare buffer of guitar input, for less delay: one buffer, 2.7 ms at 128 frames. "
-                           "It works best where the guitar input and the sound output share one clock, as on an "
-                           "audio interface in PipeWire's Pro Audio profile or in exclusive mode. Off: one spare "
-                           "buffer.",
+                           "Works best when the guitar input and the sound output share a clock, as with an audio "
+                           "interface on PipeWire's Pro Audio profile or in exclusive mode. Off: one spare buffer.",
     "RS_AUDIO_INPUT_FILE": "A different file of per-device Channel and GainDb settings. Empty: guitar-input.ini in "
                            "RS Re-ARMed's folder.",
-    "RS_GL_MTENGINE": "On: Mesa's multithreaded OpenGL, which runs the game's drawing calls on a separate thread of "
-                      "the driver's. Off by default. NVIDIA's own driver is not Mesa: with it, this changes nothing.",
+    "RS_GL_MTENGINE": "On: Mesa's multithreaded OpenGL, which runs the game's drawing calls on a separate driver "
+                      "thread. Off by default. No effect with NVIDIA's own driver, which isn't Mesa.",
     "RS_FULLSCREEN": "Follows the game's Windowed Mode setting, or forces a window or full screen at every start. "
                      "F11 or Alt+Enter switches while the game runs.",
 }
@@ -293,7 +291,7 @@ LINUX_DETAIL = {
 BRIEF_MAX = 100
 LINUX_BRIEF = {
     "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
-    "RS_AUDIO_EXCLUSIVE": "Less delay: the game takes its sound cards for itself, and other programs go quiet on them.",
+    "RS_AUDIO_EXCLUSIVE": "Lower delay. Other programs can't play on the game's sound cards while it runs.",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "Where the game's sound plays in exclusive mode or with ALSA.",
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles. Empty: 128 or 256 frames.",
     "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
@@ -301,20 +299,20 @@ LINUX_BRIEF = {
                            "crackles.",
     "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
     "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
-    "RS_AUDIO_ONE_CALLBACK": "A trial of 2.7 ms less delay at 128 frames. Switch it off again if the guitar ticks or "
-                             "drops out.",
-    "RS_AUDIO_RT": "The game's sound comes before other programs, against dropouts. Leave it on.",
+    "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Switch it off if the guitar ticks or drops out.",
+    "RS_AUDIO_RT": "Gives the game's sound priority over other programs, against dropouts. Leave it on.",
     "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
-    "RS_AUDIO_MIN_QUANTUM": "If the delay is high: PipeWire's buffers no larger than the game's while you play.",
-    "RS_WIFI_POWER_SAVE_OFF": "If sound drops out on Wi-Fi: power saving off while you play. Needs steamos-manager.",
+    "RS_AUDIO_MIN_QUANTUM": "If the delay is high: limits PipeWire's buffers to the game's size while you play.",
+    "RS_WIFI_POWER_SAVE_OFF": "If sound drops out on Wi-Fi: turns power saving off while you play. Needs "
+                              "steamos-manager.",
     "RS_FULLSCREEN": "A window or full screen at every start. Default: the game's setting; F11 switches.",
-    "RS_METAL_RETINA": "Only for a desktop scaled above 100%: every pixel of the screen drawn, for up to 4x the work.",
+    "RS_METAL_RETINA": "For a desktop scaled above 100%: draws every pixel of the screen, for up to 4x the work.",
     "RS_METAL_SCALE": "Below 100% for speed on slow graphics, above for a cleaner picture on fast ones.",
     "RS_METAL_UPSCALE": "A sharper picture when the render scale is below 100%. Leave it on.",
     "RS_METAL_MSAA": "Smoother edges in 3D. Lower it if the frame rate drops.",
     "RS_METAL_ANISO": "Sharper textures seen at an angle, as on the note highway. Lower it only on slow graphics.",
     "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
-    "RS_GL_MTENGINE": "Mesa's drawing on a thread of its own. Off by default; no effect with NVIDIA's driver.",
+    "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
     "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
     "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
     "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",

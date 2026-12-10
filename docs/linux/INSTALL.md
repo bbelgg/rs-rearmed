@@ -657,7 +657,10 @@ hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a
   menu`). Its first start makes the copy's menu overlay again where the tool for it changed
   ([Game files](#game-files)). Your saves and the game files are kept.
 - **New DLC or custom songs**: a [refresh](#game-files).
-- **Uninstall**: delete `~/.local/share/rs-rearmed` (back up `steam/` first to keep your progress),
+- **Uninstall**: where **Steady latency for USB audio** is on, switch it off first in Settings and switches, which
+  takes away its rule for WirePlumber (or delete `~/.config/wireplumber/wireplumber.conf.d/51-rs-rearmed-usb-audio.conf`
+  and run `systemctl --user restart wireplumber`): it applies to every USB audio device, not only while the game runs.
+  Then delete `~/.local/share/rs-rearmed` (back up `steam/` first to keep your progress),
   `~/.local/share/applications/rs-rearmed.desktop` and `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`.
   Steam's download of the Mac game stays in Steam's download folder (`steamapps/content/app_221680`, under the folder
   Steam's client runs in), with the DLC downloads beside it (a `depot_<number>` folder each, in `app_221680` or in

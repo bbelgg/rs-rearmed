@@ -1,7 +1,8 @@
 # The x86-64 Linux build: the Mac game's own code, loaded and run as it is (docs/linux/DESIGN.md, docs/linux/PLAN.md's X1).
 #
 #   make -C linux           build/linux/rs-rearmed
-#   make -C linux check     the Darwin layer's own test; and the game's initializers, when the image is there
+#   make -C linux check     the Darwin layer's own test; and the game's initializers, when the image is there; and
+#                           the Python tests of the setup, the import table and the first run
 #
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
 OUT ?= ../build/linux
@@ -407,6 +408,11 @@ check: $(OUT)/rs-rearmed $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(
 	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only && \
 	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR); \
 	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib and AES against the game's"; fi
+	@# (the setup's Python the AppImage carries, under the build system's Python: Ubuntu 22.04's 3.10 in the container;
+	@# test_loader.py is not here: it builds and runs the tests above itself)
+	$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_import_census.py
+	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
 
 # --- the packaged build -------------------------------------------------------------------------------------
 #

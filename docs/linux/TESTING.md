@@ -13,7 +13,8 @@ with `python3` on any machine, and the root CMake build on a Mac registers them 
 (`OUT=DIR` for another folder).
 
 ```sh
-make -C linux check            # the Darwin layer, calls into the game, the patches, the network guard, Steam, the initializers
+make -C linux check            # the Darwin layer, calls into the game, the patches, the network guard, Steam, the initializers,
+                               # and the Python tests of the setup, the import table and the first run
 make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
@@ -46,6 +47,9 @@ tables hold addresses and counts, none of the game's bytes.
 | The cable's delay measure | `python3 tools/latency/test_loop_test.py` | `tools/latency/loop_test.py`'s reading of made-up recordings ([Measured runs](#measured-runs)) |
 
 The network guard's test is in `make -C linux check` alone; `test_loader.py` builds and runs the other test programs.
+`make -C linux check` runs the setup's tests, the import table's and the first run's too, with the build system's
+Python: in the AppImage's build, Ubuntu 22.04's 3.10, the oldest a player's system has to start the setup with. It
+leaves out `test_loader.py`, which builds and runs `check`'s programs itself.
 Of the shared tests in the Mac's CTest run, `play-native.cache_overlay` has the Linux menu's list of options (no
 renderer's choice, and of Metal's rows only those the Linux build has), and `play-native.gamefiles` the account Steam
 last signed in, where Steam for Linux keeps no ticket.

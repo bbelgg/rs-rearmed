@@ -272,7 +272,9 @@ Being looked into, with no promise of if or when:
   at a 128-frame I/O buffer. Left of the touch layout: Session Mode's and the Guitarcade's playing screens hiding the
   bar (their menu names are a guess until a run logs them), the Tone Designer and the Multiplayer screens by touch,
   the bar's place on an iPad, a game controller. Left besides: a song played to the end, memory over a long session,
-  the picture at the screen's own shape, mods built into the app, an input plugged in while the game runs (the game
+  the picture at the screen's own shape (the Mac edition found its game's 2D layer laid out 16:9 and stretched to the
+  screen's shape, and is 16:9 with bars on iOS by default; Learn & Play's game very likely does the same, so its
+  default may want to follow, `RS_WINDOW_ANY_SHAPE=0`, after a look on a device), mods built into the app, an input plugged in while the game runs (the game
   lists its inputs only at its start). The deploy copies the saves (`steam/`, `userdata/`) only to an app that has
   none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (not released; not yet run with
   Learn & Play). Left from the Mac edition's iOS work: holding a loading thread's GPU work in the background

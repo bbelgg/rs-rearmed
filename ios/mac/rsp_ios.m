@@ -44,6 +44,7 @@ extern char **environ;
 
 const char rs_ios_tag[] = "rs";
 const char rs_ios_name[] = "RS Re-ARMed";
+const struct rs_ios_key_def rs_ios_search = {"/", 0x2C, '/'};  // / opens the song search
 
 static UIView *g_game;  // the game's part of rs_ios_view: without the side margins of the Dynamic Island or the notch
 static rsp_mtl *g_mtl;
@@ -104,6 +105,13 @@ void rs_ios_view_loaded(UIView *v) {
 void rs_ios_layout(UIView *v) {
   UIEdgeInsets in = v.window ? v.window.safeAreaInsets : UIEdgeInsetsZero;
   CGRect r = CGRectInset(v.bounds, fmax(in.left, in.right), 0);
+  // 16:9 in the middle, black bars around it, unless RS_WINDOW_ANY_SHAPE=1 (rsp_shell.m's switch, on by default on
+  // the Mac): the game's 3D view takes any shape, but its 2D layer is laid out 16:9 and stretched to the screen (the
+  // title's logo measured on an iPad's 1.44:1: a quarter too tall), where a Mac's screen is 16:9 or 16:10.
+  const char *e = getenv("RS_WINDOW_ANY_SHAPE");
+  if (!(e && *e && strchr("1yYtT", e[0])))
+    r = r.size.width * 9 > r.size.height * 16 ? CGRectInset(r, (r.size.width - r.size.height * 16 / 9) / 2, 0)
+                                              : CGRectInset(r, 0, (r.size.height - r.size.width * 9 / 16) / 2);
   CGFloat backing = v.window.windowScene.screen.scale ?: UIScreen.mainScreen.scale;
   CGFloat k = r.size.height > 0 ? rs_ios_game_scale(backing, r.size.height) / rsp_metal_scale() : backing;
   if (CGRectEqualToRect(r, g_game.frame) && k == g_game.contentScaleFactor) return;
@@ -220,6 +228,7 @@ int rsp_shell_main(int argc, const char **argv) {
   rsp_mtl_size(g_mtl, &dw, &dh);
   fprintf(stderr, "[rsp] the game's screen: %dx%d points at %g pixels each, drawable %dx%d\n", w, h, scale, dw, dh);
   rsp_set_focus(1);
+  if (rsp_hooks()->bootstrap != rsp_stub_hooks()->bootstrap) rs_ios_follow_menus();  // the stub has no menus
   if (rsp_frame_start(g_mtl)) return 1;
   dispatch_async(dispatch_get_main_queue(), ^{
     g_link = [CADisplayLink displayLinkWithTarget:[RSPTicker new] selector:@selector(tick:)];
@@ -330,7 +339,34 @@ void rs_ios_background(int on) {
   }
 }
 
-int rs_ios_menu(char *out, int n) {  // not yet: the Mac game's menu names (P7); the key bar stays up
+// The current menu's name ("LearnASong_Game", "MainMenu", ...) into out, "" with none; the game thread's, once a frame at
+// most. Learn & Play's lp_current_menu (win-x86/shims/win32_overrides.c) at the Mac game's widths: the UI manager's
+// current menu, its name an efd string (inline when its data pointer is its own buffer). The names from the runtime,
+// as a mod looks them up (this file isn't built with the target's tables); none in the stub.
+extern uint64_t rc_slide;            // rc.h
+int64_t rc_off(const char *name);    // rc_hook.h
+uint64_t rc_addr(const char *name);
+int rs_ios_menu(char *out, int n) {
+  static uint64_t mgr_at;
+  static int64_t cur, name, size, inl;
   if (n > 0) out[0] = 0;
-  return 0;
+  if (!mgr_at) {
+    uint64_t a = rc_addr("ui_manager");
+    if (!a) return 0;
+    cur = rc_off("ui_current_menu");
+    name = rc_off("menu_name");
+    size = rc_off("efd_str_size");
+    inl = rc_off("efd_str_inline");
+    mgr_at = rc_slide + a;
+  }
+  char *mgr = *(char **)mgr_at;
+  char *m = mgr ? *(char **)(mgr + cur) : NULL;
+  if (!m || n < 2) return 0;
+  char *s = m + name;
+  const char *p = *(char **)(s + inl) == s + size ? s : *(char **)s;
+  if (!p) return 0;
+  int i = 0;
+  for (; i < n - 1 && p[i] >= 0x20 && p[i] < 0x7f; i++) out[i] = p[i];
+  out[i] = 0;
+  return i;
 }

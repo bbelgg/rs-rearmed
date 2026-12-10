@@ -626,9 +626,19 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   stops following the app when the app goes to the background. A switch for the next start (`RS_LATENCY_BUFFER=N`,
   `RS_AUDIO_LOG=1`) goes in `options.env` of `RS_NATIVE_HOME` and to the device by `files` again (seconds once the
   game files are there). `netguard.log`: `xcrun devicectl device copy from --device NAME --domain-type
-  appDataContainer --domain-identifier <bundle id> --source Documents/logs/netguard.log --destination .`. The menus by
-  touch, a person at the device: tap the title, the profile, LEARN A SONG, a song, Play Song; the key bar's CTRL is
-  Path/Input. Siri mid-song (the side button held) and the home gesture are the interruptions to try.
+  appDataContainer --domain-identifier <bundle id> --source Documents/logs/netguard.log --destination .`. With more
+  than one device paired, name it (`RS_IOS_DEVICE=<identifier>` from `xcrun devicectl list devices`): the first one
+  listed is the default, and a locked one refuses the install ("the device has not been unlocked recently"). Siri
+  mid-song (the side button held) and the home gesture are the interruptions to try.
+- **On iOS, by touch** (an iPad Air, a person at the device, the console's `rs: menu:` line for each screen): tap the
+  title or ENTER (TitleScreen); the profile (ProfileSelect), then ENTER on the notice (SelectionListDialog); LEARN A
+  SONG (MainMenu); a song (LearnASong_Songs: the key bar's `/` opens the search and KEYBOARD types into it, two fingers
+  up or down scroll); Play Song (LearnASong_SongOptions); DELETE on the key bar to skip the tuner
+  (LearnASong_PreSongTuner), then ENTER on "Yes, continue without tuning" (SelectionListDialog). The song
+  (LearnASong_Game) logs `(the key bar hides)` and the bar is gone; a two-finger tap is the pause menu
+  (LearnASong_Pause, the bar back), EXIT on it the song's page, and ESC or a two-finger tap goes back to the song list
+  and the main menu. CTRL on the key bar is Path/Input. The picture is 16:9 with bars above and below; the title's logo
+  is the Mac's shape.
 
 ### The capture VM
 

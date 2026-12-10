@@ -20,6 +20,11 @@ void rs_ios_present(UIViewController *vc);          // vc over what is up, once 
 // --- the face's ----------------------------------------------------------------------------------
 extern const char rs_ios_tag[];                   // the log lines' prefix ("lp")
 extern const char rs_ios_name[];                  // the alerts' title ("RS Re-ARMed Learn & Play")
+extern const struct rs_ios_key_def {              // the key bar's song search key: SHIFT (Learn & Play), / (Mac)
+  const char *title;
+  int mac;
+  uint32_t ch;
+} rs_ios_search;
 int rs_ios_start(int argc, char **argv);          // a thread of the app's (8 MB stack): the game; nonzero: it failed
 void rs_ios_view_loaded(UIView *v);               // rs_ios_view is made (the start comes later)
 void rs_ios_layout(UIView *v);                    // rs_ios_view's layoutSubviews

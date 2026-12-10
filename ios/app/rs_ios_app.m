@@ -219,6 +219,11 @@ enum { WHEEL_PT = 28 };
   for (; acc >= WHEEL_PT; acc -= WHEEL_PT) rs_ios_wheel(1);
 }
 
+- (void)hover:(UIHoverGestureRecognizer *)g {
+  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged)
+    rs_ios_mouse(self, [g locationInView:self]);
+}
+
 static void press(NSSet<UIPress *> *presses, int down) {
   for (UIPress *p in presses) {
     if (!p.key) continue;
@@ -245,11 +250,12 @@ static void press(NSSet<UIPress *> *presses, int down) {
 static void show_menu(void);  // the app's menu (below)
 
 // --- the keys a menu asks for ---------------------------------------------------------------------
-// The game's menus name keys (ENTER, ESC, SPACE Tools, DELETE Skip Tuner, CTRL Path/Input, SHIFT Search, the arrows on
-// a slider). The key bar has them: two columns of buttons at the screen's right edge, shown in the menus and hidden
-// while a song (or another mode's play) is on, which the game's current menu tells (rs_ios_menu); a three-finger
-// tap shows or hides it until the next menu. A button is the key held as long as it is touched. KEYBOARD brings up
-// iOS's keyboard for the song search and a profile's name; MORE is the app's menu.
+// The game's menus name keys (ENTER, ESC, SPACE Tools, DELETE Skip Tuner, CTRL Path/Input, the song search: SHIFT in
+// Learn & Play, / on the Mac, rs_ios_search; the arrows on a slider). The key bar has them: two columns of buttons at
+// the screen's right edge, shown in the menus and hidden while a song (or another mode's play) is on, which the game's
+// current menu tells (rs_ios_menu); a three-finger tap shows or hides it until the next menu. A button is the key held
+// as long as it is touched. KEYBOARD brings up iOS's keyboard for the song search and a profile's name; MORE is the
+// app's menu.
 static UIView *g_bar;
 static UIView *g_typing;  // the responder that takes iOS's keyboard (RSTyping)
 static int g_playing;     // the current menu is one where a song or a game is played
@@ -418,7 +424,7 @@ static UIImpactFeedbackGenerator *g_haptic;
     [self key:@"SPACE" symbol:nil mac:0x31 ch:' '],
     [self key:@"DELETE" symbol:nil mac:0x75 ch:0],  // forward delete: the game's DELETE (Skip Tuner)
     [self key:@"CTRL" symbol:nil mac:0x3B ch:0],
-    [self key:@"SHIFT" symbol:nil mac:0x38 ch:0],
+    [self key:@(rs_ios_search.title) symbol:nil mac:rs_ios_search.mac ch:rs_ios_search.ch],
     [self action:@"MORE" symbol:@"ellipsis" do:^{ show_menu(); }],
   ];
   self.inner = @[
@@ -537,6 +543,13 @@ static void type_key(int mac, uint32_t ch) {
   wheel.maximumNumberOfTouches = 2;
   wheel.cancelsTouchesInView = NO;
   [v addGestureRecognizer:wheel];
+  // An iPad's pointer (a trackpad or a mouse): it moves the game's pointer without a click, and its scrolling is the
+  // wheel. A click is a touch, as a finger's.
+  UIPanGestureRecognizer *scroll = [[UIPanGestureRecognizer alloc] initWithTarget:v action:@selector(wheel:)];
+  scroll.allowedScrollTypesMask = UIScrollTypeMaskAll;
+  scroll.maximumNumberOfTouches = 0;  // scrolling only
+  [v addGestureRecognizer:scroll];
+  [v addGestureRecognizer:[[UIHoverGestureRecognizer alloc] initWithTarget:v action:@selector(hover:)]];
   self.view = v;
   rs_ios_view = v;
   rs_ios_view_loaded(v);

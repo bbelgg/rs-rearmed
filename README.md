@@ -195,7 +195,7 @@ same (under Rosetta, or on Windows for Learn & Play).
 | Getting the game image | [CAPTURE.md](docs/mac/CAPTURE.md) | [CAPTURE.md](docs/windows/CAPTURE.md) | [CAPTURE.md](docs/linux/CAPTURE.md) |
 | How it works | [DESIGN.md](docs/mac/DESIGN.md), [METAL.md](docs/mac/METAL.md) | [DESIGN.md](docs/windows/DESIGN.md) | [DESIGN.md](docs/linux/DESIGN.md), [ARM64.md](docs/linux/ARM64.md) |
 | Performance | [PERFORMANCE.md](docs/mac/PERFORMANCE.md) | [PERFORMANCE.md](docs/windows/PERFORMANCE.md) | [PERFORMANCE.md](docs/linux/PERFORMANCE.md) |
-| Status and plan | [PLAN.md](docs/mac/PLAN.md) | [PLAN.md](docs/windows/PLAN.md) | [PLAN.md](docs/linux/PLAN.md) |
+| Status and plan | [PLAN.md](docs/mac/PLAN.md) | [PLAN.md](docs/windows/PLAN.md) | [PLAN.md](docs/linux/PLAN.md), [LOG.md](docs/linux/LOG.md) |
 | Testing | [TESTING.md](docs/mac/TESTING.md) | [TESTING.md](docs/windows/TESTING.md) | [TESTING.md](docs/linux/TESTING.md) |
 
 The recompiler the Mac and Learn & Play editions use: [docs/recompiler](docs/recompiler/README.md). How the two games

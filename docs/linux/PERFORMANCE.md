@@ -71,7 +71,7 @@ which the Linux build does not compile.
 swap does not wait (no display, a compositor that does not hold it, vertical sync off in the game), the loop keeps to the
 display's own rate itself; until 2026-11-28 it kept to 60 there, which held a 144 Hz screen to 60. `RS_FPS=N` starts
 frames on a clock of the shell's. Checked without a display: 600 frames took 20 s at `RS_FPS=30` and 10 s at the default
-(the Log, 2026-11-28).
+([LOG.md](LOG.md), 2026-11-28).
 
 ## Where the CPU goes
 
@@ -131,7 +131,7 @@ translation to weigh against the original. The comparisons in its place follow.
 
 **Against the Mac edition**: CPU, frames and memory not measured. The guitar's delay from the string to the game's
 sound, through the same 12-channel mixer and the same cable, the game in its Tone Designer at audio engine setting 1
-(plucks, `tools/latency/loop_test.py`; the Log, 2026-11-28):
+(plucks, `tools/latency/loop_test.py`; [LOG.md](LOG.md), 2026-11-28):
 
 | | from the string to the game's sound |
 |---|---|
@@ -142,7 +142,7 @@ sound, through the same 12-channel mixer and the same cable, the game in its Ton
 The two are within a millisecond. On the default profile a start can come out several milliseconds worse
 ([Audio latency](#audio-latency)): the 23.8 ms was a good start.
 
-**Against the Windows game under Proton**: measured on the Bazzite PC (the Log, 2026-12-09), the two games one
+**Against the Windows game under Proton**: measured on the Bazzite PC ([LOG.md](LOG.md), 2026-12-09), the two games one
 after the other on the same PipeWire graph: the 12-channel mixer on its Pro Audio profile, the guitar on its first
 input, the game's sound back on another through a cable, plucks for 45 s (`tools/latency/loop_test.py`). Both games
 at audio engine setting 1 (`LatencyBuffer=1`). This edition with the lean input queue and the render in the output's
@@ -172,7 +172,7 @@ OpenGL only: the renderer's library runs its OpenGL path through EGL, on Mesa or
 ([Mac](../mac/PERFORMANCE.md#renderer) has the two side by side). Its CPU per frame is not measured.
 
 The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, the Tone Designer at 60 frames a second
-(the Log, 2026-11-29):
+([LOG.md](LOG.md), 2026-11-29):
 
 | Render scale (`RS_METAL_SCALE`) | The GPU busy |
 |---|---|
@@ -180,9 +180,9 @@ The picture's options cost GPU time. On the Bazzite PC's Radeon at 1920x1080, th
 | 150% (2880x1620, scaled down to the window) | 72% |
 | 200% (3840x2160) | 99% |
 
-Sharpening at 100% (`RS_METAL_SHARPEN=100`) took 6 points more of the GPU's time at 1080p. The Log has no figure
-for a render scale below 100%, MSAA, anisotropic filtering, low-latency presentation or Mesa's multithreaded OpenGL. The
-switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
+Sharpening at 100% (`RS_METAL_SHARPEN=100`) took 6 points more of the GPU's time at 1080p. The Log ([LOG.md](LOG.md))
+has no figure for a render scale below 100%, MSAA, anisotropic filtering, low-latency presentation or Mesa's
+multithreaded OpenGL. The switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 
 - **MSAA** (`RS_METAL_MSAA`) is off by default on Linux, where the Mac's default is 4x: a GPU in a PC's processor pays
   for it, where Apple's does not (`linux/gl/picture_gl.c`).
@@ -224,11 +224,11 @@ Proton is under [Against Rosetta](#against-rosetta).
 ## Audio latency
 
 The delay a player hears: from a sound at the guitar's input to the game's sound at the output, the game hearing the
-input through a tone. All at 48,000 Hz, in the Tone Designer, from the Log. The runs of 2026-11-28 were at the
-game's audio engine setting 1 (`LatencyBuffer=1`: the output 128 frames a call, its ring 256); the later entries do not
-give the setting. A figure is the middle of a run's clicks or plucks, as the tools print it; a range is the spread the
-Log gives, of plucks in one run or of starts. What a player sets for it: [INSTALL.md](INSTALL.md#audio-latency); how the
-audio layer works: [DESIGN.md](DESIGN.md#audio).
+input through a tone. All at 48,000 Hz, in the Tone Designer, from the Log ([LOG.md](LOG.md)). The runs of 2026-11-28
+were at the game's audio engine setting 1 (`LatencyBuffer=1`: the output 128 frames a call, its ring 256); the later
+entries do not give the setting. A figure is the middle of a run's clicks or plucks, as the tools print it; a range is
+the spread the Log gives, of plucks in one run or of starts. What a player sets for it:
+[INSTALL.md](INSTALL.md#audio-latency); how the audio layer works: [DESIGN.md](DESIGN.md#audio).
 
 **Through an interface and a cable** (the Bazzite PC, 2026-11-28; `latency_test.py --interface`): the mixer's cable from
 one of its stereo outputs to a stereo input. The game hears the loop's left channel and plays on the right alone, a
@@ -526,7 +526,7 @@ have:
 Each start writes two of these times to `logs/last-run.log`: `image: ... loaded in` and `... initializers ran in`. The
 second counts from the end of the load, so it holds the patches and the mods' loading as well, which X1's run had not. The
 blank second that some starts showed before the main menu's room was the picture, not a stall, and is fixed
-([the Log](LOG.md#log), 2026-12-10). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
+([LOG.md](LOG.md), 2026-12-10). There are no shaders to prepare ([Shader preparation](#shader-preparation)).
 
 The archives are mounted on the game's thread, a frame at a time, as the Mac edition does: each frame runs mounting
 steps for the budget (`RS_MODS_BUDGET_MS`), then draws. The main menu's room fades in meanwhile, so the budget is a
@@ -550,7 +550,7 @@ Not measured yet: `tools/perf/soak.py`, the other editions' thirty-minute run ([
 reads macOS's process tables. What there is:
 
 - **Sound**: a player's three quarters of an hour of songs on the Pro Audio profile with the lean input queue, with no
-  empty reads in the queue's log and nothing heard (the Log, 2026-11-28).
+  empty reads in the queue's log and nothing heard ([LOG.md](LOG.md), 2026-11-28).
 - **The FFT setups**, read from the code, not measured. The built-in fix that keeps one FFT setup of each size
   (`tools/ws7/recomp/overrides/mods/fftsetup.c`) is asked by the Mac's import thunks, and the Linux layer's
   `vDSP_create_fftsetup` (`linux/darwin/dw_accelerate.c`) does not ask it. So each setup the game makes stays for the

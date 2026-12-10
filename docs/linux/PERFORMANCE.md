@@ -188,8 +188,8 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
   for it, where Apple's does not (`linux/gl/picture_gl.c`).
 - **Anisotropic filtering** (`RS_METAL_ANISO`) is 16x by default, as on the Mac: the least a texture the game filters
   between mipmaps gets (`linux/gl/picture_gl.c`).
-- **Mesa's multithreaded OpenGL** (`RS_GL_MTENGINE=1`, off by default) makes the blank second before the main menu's
-  room more likely ([PLAN.md](PLAN.md#open-issues)).
+- **Mesa's multithreaded OpenGL** (`RS_GL_MTENGINE=1`) is off by default, as on the Mac: the game's drawing calls
+  carried out on a thread of the driver's (`mesa_glthread`; NVIDIA's driver doesn't take the switch).
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
   GPU to finish that frame before it starts the next (`linux/src/upscale.c`).
 

@@ -72,13 +72,6 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Faults and limits**
 
-- **A blank second before the main menu's room**: for about a second before the room appears, the screen can be
-  white or black. Mesa's multithreaded OpenGL (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also
-  seen without it. Not understood. Offscreen, with and without the clear to black that each frame now starts with,
-  every fifth frame from the start to the room shows none, so it is not shown fixed ([the Log](#log), 2026-12-08).
-  What offscreen does show, from a cold disk cache as from a warm one: after Loading profile, the room's first 50
-  frames or so are its bare wall, bright, before the amps drop in and the camera turns to the menu (2026-12-10). Not
-  yet compared with the Mac edition.
 - **The Steam Deck's PipeWire daemon crashed once** (the Log, 2026-12-01); not understood. An earlier crash there, in
   PipeWire's listing when the device watch and the game listed the inputs at once, is fixed: the listings take turns
   (2026-11-30).
@@ -140,9 +133,6 @@ To do before a release, and after it, with no promise of when:
   `latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is `Rocksmith 2014`. With it,
   the JACK backend telling the trim the size of its input's pieces, as PulseAudio's does
   ([Open issues](#open-issues)).
-- **The blank second on a real display**: offscreen it does not show, and on a real display the profile's settings
-  could change the window as they load. The frames there want a second reader beside the game's own: `--picture`
-  saves what the program drew, read back before the frame is shown, not what the screen showed.
 - **Steady latency for USB audio by default** (`RS_AUDIO_USB_STEADY`, off now): measured with the Blender and the Real
   Tone Cable on the Bazzite PC and on the Steam Deck (the Blender 21.1 ms at a minimum quantum of 128 and 25.5 at
   SteamOS's 256, against 23.8 to 26.8 and 34.1 to 38.5 without; the cable 22.2 and 24.5, against 27.2 and 32.5); then
@@ -1621,3 +1611,17 @@ To decide:
   Blender's silence until it is sent its sampling rate is the device's and Linux's USB audio driver's, as the issue
   said: it is nothing the game or the port does, so it is no longer one of the [Open issues](#open-issues) or of
   INSTALL.md's Known issues.
+- **2026-12-10, the blank second, found and fixed** (not released). On the Steam Deck's own screen in Game Mode,
+  recorded ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)), about one start in three showed it, with Mesa's
+  multithreaded OpenGL on or off (2 of 6 off): as the main menu's room fades in, while the game enumerates its
+  downloadable content, the room is flat white or flat black for about two seconds, the smoke and the menu drawn over
+  it as usual. libRSOpenGL's frame tracer on those frames (an experiment: the shell doesn't end the tracer's frames)
+  showed the programs that light the room given parameters that fade in from a starting value, `s·(1 − t) + t` as the
+  fade `t` goes from 0 to 1, and `s` was 3.4e17 frame after frame (or below zero, for black). The game never writes
+  it. macOS's allocator hands back a block of up to 32 KiB zeroed (it zeroes a tiny or small block when it is freed;
+  measured on macOS 26, a larger one keeps what it held), so on the Mac the fade starts from 0; glibc hands back what
+  the block last held, at any size. The Darwin layer now zeroes `malloc`, what `realloc` grows a block by, and
+  `operator new` and `new[]` up to 32 KiB ([DESIGN.md](DESIGN.md#platform)). Eight starts on the Deck's screen with
+  it showed none. Offscreen runs had not shown it (2026-12-08), presumably as the block held another value there. Not
+  checked: whether the bright bare wall that offscreen runs show after Loading profile (the blank second looked at
+  again, above) was the same.

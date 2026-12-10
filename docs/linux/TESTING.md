@@ -174,7 +174,6 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   `Rocksmith2014.app/Contents/MacOS/` into the image's folder).
 - **One game at a time**: `run` holds `logs/running.lock` of its home while the game runs, and a second start in that
   home is refused ("RS Re-ARMed is already running.").
-- **Seen, not yet understood** ([PLAN.md](PLAN.md#open-issues)): a blank second before the main menu's room.
 
 ### Unattended runs
 
@@ -237,10 +236,9 @@ a route.
 A home without a profile goes another way, which is not recorded screen by screen yet. What `test_loader.py` checks of
 one (a home of its own, the program started directly): the title screen is up by frame 600 with the intro skip, and
 Enter at 1300 leads to the profiles' menu by frame 1800. To look for a short flash, take a picture every fifth frame
-(`--picture-every 5`) from the start to the room. Offscreen, with and without the black clear at each frame's start,
-that showed no blank frame before the room (the profile's loading panel goes straight into the room's fade), so an
-offscreen run can't show the blank second fixed; it may want a real display ([PLAN.md](PLAN.md), its Log,
-2026-12-08).
+(`--picture-every 5`) from the start to the room. Offscreen runs never showed the blank second before the main menu's
+room, which a real screen did ([By hand](#by-hand-and-with-computer-use)), presumably as the game's memory held
+another value there ([PLAN.md](PLAN.md), its Log, 2026-12-10).
 
 **To the tuner, with a tone on a made-up cable** (2026-12-08, the Bazzite PC, a copy of its home made by
 `latency_test.py --keep`, `RS_LOAD_MODS=0`, offscreen). Without rearmed-mods (its `ForceProfileLoad`) the start
@@ -393,6 +391,14 @@ play have not been measured on Linux.
 - **Two players**, **the output device changed during a song**, **full screen on a second display** (beyond
   rearmed-mods' Secondary Monitor, which sent full screen to the chosen screen, and moves a window on X11): no run is
   recorded on Linux.
+- **The Steam Deck's own screen, recorded** (Game Mode, 2026-12-10): gamescope shows only a window Steam has marked as
+  a game's, so a start over SSH (`DISPLAY=:0`) draws nothing on the screen until its X window is given Steam's
+  property `STEAM_GAME` (a 32-bit cardinal; 769, Steam's own app id, does): `xprop -id WINDOW -f STEAM_GAME 32c -set
+  STEAM_GAME 769`, or, as SteamOS has no `xprop`, a few lines of Python on libX11. gamescope's output is a PipeWire
+  stream named `gamescope`: `gst-launch-1.0 -e pipewiresrc target-object=gamescope do-timestamp=true ! videoconvert !
+  videoscale ! video/x-raw,width=640,height=400 ! jpegenc ! matroskamux ! filesink location=cap.mkv` records it, and
+  ffmpeg's `signalstats` filter (each frame's mean luma, `YAVG`) finds a white or a black stretch without looking at
+  every frame. These are the screen's frames; `--picture` saves what the program drew.
 - **Computer use**: no run with screen-control tools is recorded on Linux; scripted keys and pictures are the way so
   far.
 
@@ -427,6 +433,7 @@ environment alone. All off unless set.
 | `RS_GL_FBO_LOG=1` | the framebuffers the game makes and what is attached to them (`linux/gl/picture_gl.c`) |
 | `RS_GL_TEX_LOG=FILE`, `RS_GL_TEX_DUMP=DIR`, `RS_GL_TEX_MARK=HASH,HASH` | the texture log, as on the Mac (`linux/gl/render_gl.c`): each new texture content with its hash, RSMods' checksum, size and format, with the seconds since the start where the Mac's lines have the frame, and no `FILE.draws`; each content saved to DIR; textures of those hashes drawn as solid magenta |
 | `RS_GL_LOG=FILE`, `RS_GL_CHECK=1`, `RS_GL_STATS=1`, `RS_GL_VERBOSE=1`, `RS_GL_DUMP_SHADERS=DIR` | libRSOpenGL's own, compiled into its Linux build: a report of its calls every 2 s and at exit, an OpenGL error check after every call (`check-gl` runs with it), counts, the load and every first error, the sources handed to `glShaderSource` |
+| `RS_GL_TRACE_DIR=DIR` and the rest of the Mac's frame tracer | compiled into libRSOpenGL, but nothing ends its frames here: an experiment that called its `rs_tr_frame_end` before each swap (`linux/src/shell.c`) traced the blank second ([PLAN.md](PLAN.md), its Log, 2026-12-10) |
 | `RS_CG_LOG=1` | the Cg library's own log |
 | `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |
 | `RS_AUDIO=silent` | no sound system: the game's sound asked for and dropped |

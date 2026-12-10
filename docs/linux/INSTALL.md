@@ -676,8 +676,6 @@ hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods have a
   load. Official DLC comes in its Mac version, and the copy takes only `_m` archives
   ([How the game finds DLC](#how-the-game-finds-dlc)). rearmed-songbridge, with which the Mac edition reads PC
   archives, has no Linux build.
-- For about a second before the main menu's room appears, the screen can be blank. Mesa's multithreaded OpenGL
-  (`RS_GL_MTENGINE=1`, off by default) makes it more likely; it was also seen without it.
 - The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
 - Not yet: Steam installed as a Flatpak (the setup looks for it, but it has not been tried), a copy of the game on
   another drive than the home folder ([Game files](#game-files)), the Metal renderer's colour choice, Learn & Play,

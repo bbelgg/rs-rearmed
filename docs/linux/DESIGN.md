@@ -208,6 +208,11 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   the three standard streams, the task port; Darwin's `errno`, kept per thread, the host's moved into it and its
   numbers translated at each look; the rune table and the C locale; `open`'s flags, Darwin's `struct stat` and
   `struct dirent`, `fcntl`, `poll`, `select`, `sem_open`; `__bzero`, `memset_pattern16`, `__exp10`.
+- **Memory as macOS hands it out** (`dw_libc.c`): `malloc`, what `realloc` grows a block by, and `operator new` and
+  `new[]` come back zeroed up to 32 KiB, as macOS's allocator gives a block back (it zeroes a small block when it is
+  freed); `calloc`, `free` and the larger blocks are the host's. The game reads memory it never wrote, which on the
+  Mac is zero: with glibc's leftovers in it, the main menu's room faded in from white or black
+  ([PLAN.md](PLAN.md), its Log, 2026-12-10).
 - **Names in any letter case.** The game lower-cases the paths it builds, which macOS's file system forgives. The
   layer's `dw_path` finds a path that is not there as written by looking for each missing part under another case.
   Every import that takes a path goes through it: `open`, `fopen`, `stat` and `opendir`, and the calls that change

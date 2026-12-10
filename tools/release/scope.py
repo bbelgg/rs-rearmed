@@ -127,12 +127,14 @@ RULES = {
     # (what builds and packs the AppImage, and its command)
     **{"linux/install/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"])
        for f in ("Containerfile", "container-build.sh", "appimage.sh", "launch.sh")},
-    # (the tests make check builds and runs; the tools beside the build: the first run in Python, the latency
-    # measure, and their tests)
+    # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])
-       for f in ("first_run.py", "latency_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
+       for f in ("latency_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py")},
+    # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
+    # build)
+    "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
     # (the release's step that builds the AppImage)
     "tools/release/linux.sh": rule(build=[LINUX], suites=["release"]),
 

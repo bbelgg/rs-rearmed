@@ -55,6 +55,8 @@ class Scope(unittest.TestCase):
         s = scope.scope(["linux/test/layer_test.c"])
         self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux"], []))
         self.assertEqual(scope.scope(["linux/test_loader.py"])["build"], [])
+        s = scope.scope(["linux/first_run.py"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
         self.assertEqual(scope.scope(["tools/release/linux.sh"])["build"], ["linux"])
         self.assertEqual(scope.scope(["tools/ws8/netguard/netguard_linux.c"])["run"], ["linux"])
 

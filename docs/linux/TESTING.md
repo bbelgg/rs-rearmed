@@ -495,17 +495,18 @@ The game must never call home.
 
 The Linux edition is in no release yet. A release's `tools/release/linux.sh` builds the AppImage in the build container,
 which runs `make check` (the C tests; the game's initializers only where it has the image). `tools/release/scope.py`
-knows Linux as an edition: a change under `linux/`, or to a file of the other editions that `linux/Makefile` compiles
-or reads as it is (the runtime's hook points, mid points, files and mods, the built-in fixes, the input queue, the
-shell's C half and the seam, the renderer's OpenGL backend, Cg, the Steam layer and its tests, the guard's rules,
-the game libraries' AES and online stub, the Mac target's tables), calls for Linux's build and a Linux game run, under
-"Linux's build" and "Linux's run". The setup (`linux/install/`, Python the AppImage carries) calls for a run alone,
-the C tests (`linux/test/`) for the build alone. The `linux` suite is the Python tests (`test_import_census.py`,
-`test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`), which `tools/release/check.py`
-runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so `check.py` lists Linux's build and
-run as owed, not passed, and `checks.json` keeps them for the release commit. The build is `make -C linux check` and
-`check-gl` here, or the release's Linux job; the run is an [unattended run](#unattended-runs) in a copy of a set-up
-home. The release tools' test holds the rules to `linux/Makefile`.
+knows Linux as an edition: a change under `linux/`, or to a file of the other editions that `linux/Makefile` compiles or
+reads as it is (the runtime's hook points, mid points, files and mods, the built-in fixes, the input queue, the shell's
+C half and the seam, the renderer's OpenGL backend, Cg, the Steam layer and its tests, the guard's rules, the game
+libraries' AES and online stub, the Mac target's tables), calls for Linux's build and a Linux game run, under "Linux's
+build" and "Linux's run". The setup (`linux/install/`) and the machine report (`linux/first_run.py`), Python the
+AppImage carries, call for a run alone, the C tests (`linux/test/`) for the build alone. The `linux` suite is the Python
+tests (`test_import_census.py`, `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`),
+which `tools/release/check.py` runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so
+`check.py` lists Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
+build is `make -C linux check` and `check-gl` here, or the release's Linux job; the run is an
+[unattended run](#unattended-runs) in a copy of a set-up home. The release tools' test holds the rules to
+`linux/Makefile`.
 
 The AppImage to hand out is built in a container of an old system, so that it runs there and on everything newer:
 

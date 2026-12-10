@@ -60,8 +60,8 @@ Start `tools/release/check.py` in the background, then:
   places are the maintainer's; ask if they aren't in the environment or your notes. Never copy either into the
   tree, and never print the key or sign anything but a release's zip with it.
 - The Linux files: `tools/release/linux.sh` on an x86-64 Linux PC at the release commit, its `build/release`
-  files copied into this one's (the AppImage, FFmpeg's source and patch, `linux.txt`). Without such a PC, steps 5
-  and 6 run on GitHub (below), whose Linux job makes them.
+  files copied into this one's (the AppImage and `linux.txt`). Without such a PC, steps 5 and 6 run on GitHub
+  (below), whose Linux job makes them.
 - `tools/release/publish.sh X.Y.Z` (no `--yes`): every line must be `ok`.
   That includes `gh acts as` and `git pushes as` the repository's owner: never publish as another account, and
   never fix a NO there by switching `gh`'s active account (other repositories need it); give `GH_TOKEN` instead.

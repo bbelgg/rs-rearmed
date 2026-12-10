@@ -44,13 +44,11 @@ static int is_local(const struct sockaddr *sa, socklen_t len, char *desc, size_t
         return 0;
     }
 #ifdef __linux__
-    // Linux's own: a netlink socket talks to the kernel (the C library's interface list, udev's device events), and
-    // an unspecified address dissolves a datagram socket's association (connect's way to disconnect).
+    // Linux's own: a netlink socket talks to the kernel (the C library's interface list, udev's device events). An
+    // unspecified address (AF_UNSPEC) is no destination here: connect's disconnect is allowed by the Linux form's
+    // connect alone, and a send's is read as the kernel reads it (netguard_linux.c).
     case AF_NETLINK:
         snprintf(desc, dsz, "netlink");
-        return 1;
-    case AF_UNSPEC:
-        snprintf(desc, dsz, "unspecified (a disconnect)");
         return 1;
 #endif
     default:

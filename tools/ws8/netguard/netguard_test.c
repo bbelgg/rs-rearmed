@@ -2,7 +2,7 @@
 // that can't reach anyone even if the guard failed to load: TEST-NET-1
 // (192.0.2.0/24, RFC 5737), the .invalid TLD, and a "URL" command that is `true`.
 // On Linux it is a library the guard's host loads (linux/test/netguard_host.c),
-// as a mod is: 14 refusals there (Linux's own three more, no getipnodebyname in
+// as a mod is: 16 refusals there (Linux's own five more, no getipnodebyname in
 // glibc), 12 on the Mac.
 #include <arpa/inet.h>
 #include <errno.h>
@@ -125,6 +125,34 @@ int main(void) {
     CHECK(r == 0, "connect to a unix socket allowed (r=%d errno=%d)", r, errno);
     close(c), close(l), close(sv[0]), close(sv[1]);
     unlink(un.sun_path);
+
+    // An unspecified family (AF_UNSPEC): Linux's IPv4 send reads such an address as AF_INET, and an IPv6 raw send one
+    // of 24 bytes or more as AF_INET6, so a send is judged as each; connect with it only disconnects, wherever it says
+    struct sockaddr_in unspec = far;
+    unspec.sin_family = AF_UNSPEC;
+    u = socket(AF_INET, SOCK_DGRAM, 0);
+    errno = 0;
+    n = sendto(u, "x", 1, 0, (struct sockaddr *)&unspec, sizeof unspec);
+    CHECK(n == -1 && errno == ENETUNREACH, "UDP sendto 192.0.2.1 with an unspecified family refused (n=%zd errno=%d)",
+          n, errno);
+    struct sockaddr_in6 both = {.sin6_family = AF_UNSPEC, .sin6_port = htons(9)};
+    memcpy(&both.sin6_flowinfo, "\x7f\0\0\1", 4);  // read as IPv4, 127.0.0.1
+    inet_pton(AF_INET6, "2001:db8::1", &both.sin6_addr);  // read as IPv6, the documentation prefix (RFC 3849)
+    errno = 0;
+    n = sendto(u, "x", 1, 0, (struct sockaddr *)&both, sizeof both);
+    CHECK(n == -1 && errno == ENETUNREACH, "sendto with an unspecified family, loopback as IPv4 but 2001:db8::1 as "
+          "IPv6, refused (n=%zd errno=%d)", n, errno);
+    struct sockaddr_in here4 = {.sin_family = AF_INET, .sin_port = htons(9), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    r = connect(u, (struct sockaddr *)&here4, sizeof here4);
+    CHECK(r == 0, "UDP connect to loopback allowed (r=%d errno=%d)", r, errno);
+    errno = 0;
+    r = connect(u, (struct sockaddr *)&unspec, sizeof unspec);
+    CHECK(r == 0, "connect with an unspecified family allowed: a disconnect (r=%d errno=%d)", r, errno);
+    errno = 0;
+    n = send(u, "x", 1, 0);
+    CHECK(n == -1 && errno == EDESTADDRREQ, "and the socket is left unconnected, not connected to 192.0.2.1 "
+          "(n=%zd errno=%d)", n, errno);
+    close(u);
 #endif
 
     printf("%s (%d failures)\n", failures ? "FAILED" : "ok", failures);

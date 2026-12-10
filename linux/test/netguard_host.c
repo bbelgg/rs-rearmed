@@ -1,7 +1,8 @@
 // The network guard's test on Linux: the guard linked into this program as it is into rs-rearmed (-rdynamic), and the
 // Mac's own self-test (tools/ws8/netguard/netguard_test.c) built as a library and loaded as a mod is, so its calls
-// find the guard the way a mod's do. Every refusal must be in the log: 14 (the Mac's 12 less getipnodebyname, which
-// glibc has not got, and three of Linux's own: sendmmsg, gethostbyname_r, xdg-open).
+// find the guard the way a mod's do. Every refusal must be in the log: 16 (the Mac's 12 less getipnodebyname, which
+// glibc has not got, and five of Linux's own: sendmmsg, gethostbyname_r, xdg-open, and two sends to an unspecified
+// family, read as the kernel reads it).
 //
 // Then the system-call filter (rs_netguard_filter), in a child process so that the part above is not under it: a
 // socket of each family that reaches a network refused, through the C library (with a line in the log) and by a raw
@@ -131,7 +132,7 @@ int main(int argc, char **argv) {
   }
   if (f) fclose(f);
   if (!started) printf("FAIL: the log does not say the guard started in block mode\n"), failed = 1;
-  if (blocked != 14) printf("FAIL: %d refusals in the log, not 14\n", blocked), failed = 1;
+  if (blocked != 16) printf("FAIL: %d refusals in the log, not 16\n", blocked), failed = 1;
   printf("%s: the network guard refuses and logs what a mod tries (%d refusals)\n", failed ? "FAIL" : "PASS", blocked);
 
   fflush(stdout);

@@ -7,8 +7,9 @@
 // program it starts.
 //
 //   allowed   AF_UNIX, loopback (127/8, ::1), netlink (the kernel) and unspecified-destination sends on sockets
-//             already connected (their connect was checked)
-//   refused   any other connect/sendto/sendmsg/sendmmsg: -1, errno ENETUNREACH
+//             already connected (their connect was checked); connect to AF_UNSPEC, a disconnect
+//   refused   any other connect/sendto/sendmsg/sendmmsg: -1, errno ENETUNREACH (a send's AF_UNSPEC address is
+//             judged as each address the kernel can read it as: IPv4, and IPv6 from 24 bytes)
 //             name lookups: gethostbyname*, getaddrinfo (EAI_NONAME), except literal loopback and localhost; the
 //             reverse ones for an address that is not this machine's (getnameinfo answers with the number)
 //             system() and popen() of a command that opens a web page
@@ -211,21 +212,47 @@ int socket(int family, int type, int protocol) {
     return REAL(socket)(family, type, protocol);
 }
 
+// A send's destination, as the kernel reads it. Linux's IPv4 datagram and raw sends take an unspecified address
+// (AF_UNSPEC) of an IPv4 one's size for AF_INET (net/ipv4/udp.c's udp_sendmsg, raw.c's raw_sendmsg), and an IPv6 raw
+// send one of 24 bytes or more for AF_INET6 (net/ipv6/raw.c's rawv6_sendmsg), so it is local only when each reading
+// its size allows is; a shorter one, like any family the rules don't know, is refused. (An IPv6 datagram send takes
+// it for no address, the one its connect gave: read so, it is refused at most where the kernel would let it go.)
+static int check_send(const char *what, const struct sockaddr *sa, socklen_t len, void *caller) {
+    struct sockaddr_in in;
+    if (len < sizeof in || sa->sa_family != AF_UNSPEC) return check(what, sa, len, caller);
+    memcpy(&in, sa, sizeof in);
+    in.sin_family = AF_INET;
+    char d[256];
+    if (len >= offsetof(struct sockaddr_in6, sin6_scope_id) &&
+        is_local((const struct sockaddr *)&in, sizeof in, d, sizeof d)) {
+        struct sockaddr_in6 in6 = {0};
+        memcpy(&in6, sa, len < sizeof in6 ? len : sizeof in6);
+        in6.sin6_family = AF_INET6;
+        return check(what, (const struct sockaddr *)&in6, sizeof in6, caller);
+    }
+    return check(what, (const struct sockaddr *)&in, sizeof in, caller);
+}
+
+// An unspecified address dissolves a socket's association, connect's way to disconnect (inet_dgram_connect,
+// __inet_stream_connect, unix_dgram_connect, netlink_connect): it goes nowhere, whatever follows the family. Only
+// here: a send reads such an address otherwise (check_send).
 DEFINE_REAL(int, connect, (int, const struct sockaddr *, socklen_t))
 int connect(int fd, const struct sockaddr *sa, socklen_t len) {
-    if (!check("connect", sa, len, __builtin_return_address(0))) return -1;
+    int disconnect = sa && len >= offsetof(struct sockaddr, sa_data) && sa->sa_family == AF_UNSPEC;
+    if (!disconnect && !check("connect", sa, len, __builtin_return_address(0))) return -1;
     return REAL(connect)(fd, sa, len);
 }
 
 DEFINE_REAL(ssize_t, sendto, (int, const void *, size_t, int, const struct sockaddr *, socklen_t))
 ssize_t sendto(int fd, const void *buf, size_t n, int flags, const struct sockaddr *to, socklen_t tolen) {
-    if (to && !check("sendto", to, tolen, __builtin_return_address(0))) return -1;
+    if (to && !check_send("sendto", to, tolen, __builtin_return_address(0))) return -1;
     return REAL(sendto)(fd, buf, n, flags, to, tolen);
 }
 
 DEFINE_REAL(ssize_t, sendmsg, (int, const struct msghdr *, int))
 ssize_t sendmsg(int fd, const struct msghdr *m, int flags) {
-    if (m && m->msg_name && !check("sendmsg", m->msg_name, m->msg_namelen, __builtin_return_address(0))) return -1;
+    if (m && m->msg_name && !check_send("sendmsg", m->msg_name, m->msg_namelen, __builtin_return_address(0)))
+        return -1;
     return REAL(sendmsg)(fd, m, flags);
 }
 
@@ -234,7 +261,7 @@ DEFINE_REAL(int, sendmmsg, (int, struct mmsghdr *, unsigned int, int))
 int sendmmsg(int fd, struct mmsghdr *v, unsigned int n, int flags) {
     for (unsigned int i = 0; v && i < n; i++)
         if (v[i].msg_hdr.msg_name &&
-            !check("sendmmsg", v[i].msg_hdr.msg_name, v[i].msg_hdr.msg_namelen, __builtin_return_address(0)))
+            !check_send("sendmmsg", v[i].msg_hdr.msg_name, v[i].msg_hdr.msg_namelen, __builtin_return_address(0)))
             return -1;
     return REAL(sendmmsg)(fd, v, n, flags);
 }

@@ -31,7 +31,7 @@ game is in the repository.
 | Hook points and mods | `recomp.hooks` (`make -C tools/ws7/recomp/test/hooks test OUT=DIR`) | shared with Learn & Play: one mod dylib in the 64-bit and the 32-bit runtime, for each convention (`test_hooks64`, `test_hooks32`): what a hook reads, changes, sets and calls; adapted calls, refusals, names by run-time lookup, the mods folder; the cost of a point without hooks. `test_files`: the files a mod serves (`rc_file.h`) as descriptors, as a `FILE` and in a folder's listing. `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times from 30 to 360 Hz. `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`): one of each size made and handed out again, also to eight threads at once, a kept one known as such, and the game's own call with the fixes off. `test_quit_tables`: the quit's teardown of the game's JSON tables (`overrides/mods/quit_tables.c`) on tables of the game's layout: an empty one freed as the game frees it (every node, the buckets, the table, its mutex), one a cut-short load left entries in kept whole with a working mutex, and no table at all. `test_shared64`, `test_shared32` (`test_mods_shared.c`): the built-in fixes that are one source for both editions (`overrides/mods/mods_shared.c`), as one object beside each runtime: the switches, the log lines and the start, each fix's hook against a game of the test's own, called by that runtime's convention, and the batched DLC mounting's shared part: the manifests' counts, hold and log lines, a manifest that never comes, the file questions step by step with each safeguard, the check at the mounting's end, and a mounting that does not go by the book (an enumeration during the hold, a flag cleared elsewhere, a step a frame); the white loading screen's table (a refused request asked again when its file is indexed, by each game's form of the request, a movie that is gone, the 5 s fallback, the switch) the arrangement slots' continuation, the scroll of Learn a Song's alternates and the co-op list against a page of the test's own, and their window arithmetic at its edges (no alternates, exactly four and five, the selection first, last or no record, the co-op list at eight and nine records, every list of up to twenty scrolled to its end and back). The frame rate fixes' hooks are not in it. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs |
 | Edits and mid points | `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`) | [The recompiler](#the-recompiler) |
 | Guitar input | `audio.input` (`shims/coreaudio/test`) | shared with Learn & Play: `guitar-input.ini` and the switches, the default file, a number in any locale, a channel across streams, the gain, the clip, the peak and clip counts, on made-up buffers |
-| Test input | `audio.fake`, `audio.fake.off` (`shims/coreaudio/test`) | shared with Learn & Play: `RS_AUDIO_FAKE_INPUT`'s entries and what it doesn't take; the tone in tune within a cent from B0 to E6 at both rates, its peak, decay and loop; `calibrate`'s plucks and silence; WAV files (16-bit, 24-bit, float, extensible, stereo mixed to one channel, at the other rate, a data size never filled in, what is refused); the device first in the system's list and an entry a channel in the list of inputs, its properties as the games read and set them, and its I/O function in real time at 48 and 44.1 kHz (about a second); `--off`: without the switch nothing of it is there |
+| Test input | `audio.fake`, `audio.fake.off`, `audio.fake.live` (`shims/coreaudio/test`) | shared with Learn & Play: `RS_AUDIO_FAKE_INPUT`'s entries and what it doesn't take; the tone in tune within a cent from B0 to E6 at both rates, its peak, decay and loop; `calibrate`'s plucks and silence; WAV files (16-bit, 24-bit, float, extensible, stereo mixed to one channel, at the other rate, a data size never filled in, what is refused); the device first in the system's list and an entry a channel in the list of inputs, its properties as the games read and set them, and its I/O function in real time at 48 and 44.1 kHz (about a second); `--off`: without the switch nothing of it is there; `--live`: `live` channels fed by a made-up capture running 0.1% fast, every frame right and none missing once the ring is primed, beside a tone |
 | Platform shell | `platform.core.*`, `platform.shell.*`, `platform.overlay.*`, `platform.present.*`, `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`) | the shell's logic, paths and `Rocksmith.ini`, the renderer decision and fallback (`rsp_renderer_decide`), the render scale's sizes and `RS_METAL_SCALE`, the overlay API on both backends, Metal presentation, the shader warm-up; the difftest compares rewritten shell functions with the original image's |
 | Renderer | `opengl.*` (`shims/opengl/test`) | the GL entry-point table and its clients (`opengl.table.clients`), offscreen contexts on both backends, 44 GL sequences run on GL and Metal with their pixels compared (`opengl.metal.*`; `own_target`, a draw that samples the texture it draws into, checks its pixels on Metal only, GL leaving them undefined), every game import with `RS_GL_CHECK=1` (`opengl.metal.coverage`), the Metal disk cache (`opengl.metal.cache`) |
 | Shader translator | `msl.unit`, `msl.verify.builtin`, `msl.verify.corpus` | GLSL to MSL; `msl_verify` runs programs on offscreen GL and Metal with the same inputs and compares pixels, depth and vertex outputs (the corpus test needs shader dumps) |
@@ -177,7 +177,13 @@ recording or a tone. What it has:
     `tone:40.1` is E2 10 cents sharp;
   - `calibrate[:MIDI]`, what the game's calibration needs: 12 s of loud plucks of MIDI (default 40, E2), one every
     half second at about -1 dBFS, then 15 s of silence for "MUTE THE STRINGS", over and over;
-  - `silence`.
+  - `silence`;
+  - `live[:CHANNEL]`, channel CHANNEL (default 1) of a capture the host feeds it (`rs_audio_fake_live_source`,
+    `rs_audio_fake_live_write`): on iOS the guitar input, from RemoteIO ([ios/README.md](../../ios/README.md#the-mac-game));
+    with nothing fed, silence. Its ring holds the I/O buffer, half the capture's burst and `RS_AUDIO_FAKE_LIVE_MARGIN`
+    frames (default 64), and the device's clock follows the capture's instead of the output's; with `RS_AUDIO_LOG=1`
+    `test input: live ring L/M/H frames (least/mean/most) for TARGET, clock +N ppm; ran dry N, skipped N, dropped
+    N frames` every 10 s: a ring that runs dry or is skipped back is heard as a click.
 
   `RS_AUDIO_FAKE_INPUT=tone:40,tone:45` is a low E on channel 1 and an A on channel 2. A tone peaks at -6 dBFS;
   `RS_AUDIO_FAKE_GAIN_DB=N` raises or lowers every channel. To the game it is an interface: each channel an entry of
@@ -605,6 +611,24 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
 - **The output device**: change the default output in Sound settings during a song: the sound moves, and the log
   has `audio: the default output is now ...`. Unplugging the output device moves the output to another;
   replugging reopens the input only.
+- **On iOS, in the simulator** ([ios/README.md](../../ios/README.md#the-mac-game)): the environment goes in as
+  `SIMCTL_CHILD_` variables (`SIMCTL_CHILD_RS_AUDIO_FAKE_INPUT=calibrate SIMCTL_CHILD_RS_AUDIO_LOG=1 xcrun simctl
+  launch --console-pty --terminate-running-process booted <bundle id>`, the log on the console). Only the Mac's
+  hardware keys reach the game: taps on the key bar don't land (the simulator stays upright while the app draws
+  across it), and a space typed as text arrives as a paste the game doesn't take. Return on the title, the profile,
+  LEARN A SONG, a song and Play Song comes to the song's tuner; Return there is Calibrate. With `tone:40` the tuner
+  takes the E and goes on to the A string; with `calibrate` the level is set down a few steps (`input level:
+  0x3fff00 to 0.3272, gain -1.8 dB`) and it comes back to the tuner. In the simulator the input queue drops a stale
+  slot at nearly every read (`input queue: dropped 1 stale slot(s) of 4 (limit 3)`), which a Mac run never logs; the
+  tuner and the calibration work with it. An iPad Air logs it once or twice in a song: the simulator's.
+- **On iOS, on a device**: `ios/deploy_mac.sh device install files` (`RS_IOS_DLC=0`: the game's own songs only), then
+  `ios/deploy_mac.sh device launch`, whose console is the log (`logs/last-run.log` is written only without one); it
+  stops following the app when the app goes to the background. A switch for the next start (`RS_LATENCY_BUFFER=N`,
+  `RS_AUDIO_LOG=1`) goes in `options.env` of `RS_NATIVE_HOME` and to the device by `files` again (seconds once the
+  game files are there). `netguard.log`: `xcrun devicectl device copy from --device NAME --domain-type
+  appDataContainer --domain-identifier <bundle id> --source Documents/logs/netguard.log --destination .`. The menus by
+  touch, a person at the device: tap the title, the profile, LEARN A SONG, a song, Play Song; the key bar's CTRL is
+  Path/Input. Siri mid-song (the side button held) and the home gesture are the interruptions to try.
 
 ### The capture VM
 

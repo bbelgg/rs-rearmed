@@ -277,7 +277,11 @@ Being looked into, with no promise of if or when:
   none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (not released; not yet run with
   Learn & Play). Left from the Mac edition's iOS work: holding a loading thread's GPU work in the background
   (`rs_gl_background`, which only the Mac edition's face calls: Learn & Play's game thread goes on presenting slowly
-  there, which the iPhone allowed), to try on a device.
+  there, which the iPhone allowed), to try on a device; starting the sound and the guitar input again after a call,
+  Siri or a reset of iOS's media services (the Mac edition's restarts its units after Siri, a call or the background,
+  `ios/compat/rs_hal_ios.m`, but not yet after a reset; Learn & Play's RemoteIO units are not restarted yet). The
+  session takes a USB input over the built-in microphone when it is set up, for both
+  editions (not released; not yet run with Learn & Play).
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).

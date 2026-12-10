@@ -2,6 +2,7 @@
 #import <AVFAudio/AVFAudio.h>
 
 #include <os/lock.h>
+#include <stdatomic.h>
 #include <string.h>
 
 #include "CoreAudio/CoreAudio.h"
@@ -55,6 +56,11 @@ static NSString *route_key(void) {
 static NSString *g_route;
 static os_unfair_lock g_route_lock = OS_UNFAIR_LOCK_INIT;
 
+const rs_hal_ios_input_fns *rs_hal_ios_input;
+static AudioObjectID g_live_dev;  // rs_hal_ios_live's
+static UInt32 g_live_frames;
+static _Atomic int g_interrupted;
+
 static void route_changed(NSNotification *n) {
   NSUInteger why = [n.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
   all_channels([NSString stringWithFormat:@"route changed (reason %lu)", (unsigned long)why]);
@@ -75,27 +81,89 @@ static void route_changed(NSNotification *n) {
   }
 }
 
+// The session's setup, at the start and again after a reset of the media services (which forgets it).
+static void configure(void) {
+  AVAudioSession *s = [AVAudioSession sharedInstance];
+  NSError *e = nil;
+  // Play and record: the guitar in and the game out at once. The speaker rather than the receiver when nothing is
+  // plugged in; Bluetooth headphones for output (A2DP: their latency is theirs).
+  AVAudioSessionCategoryOptions opt = AVAudioSessionCategoryOptionDefaultToSpeaker |
+                                      AVAudioSessionCategoryOptionAllowBluetoothA2DP |
+                                      AVAudioSessionCategoryOptionMixWithOthers;
+  if (![s setCategory:AVAudioSessionCategoryPlayAndRecord mode:AVAudioSessionModeDefault options:opt error:&e])
+    say([NSString stringWithFormat:@"category: %@", e]);
+  if (![s setPreferredSampleRate:RATE error:&e]) say([NSString stringWithFormat:@"rate: %@", e]);
+  double frames = g_live_frames ? g_live_frames : IO_FRAMES;
+  if (![s setPreferredIOBufferDuration:frames / RATE error:&e]) say([NSString stringWithFormat:@"buffer: %@", e]);
+  if (![s setActive:YES error:&e]) say([NSString stringWithFormat:@"activate: %@", e]);
+  // A cable or an interface over the built-in microphone: iOS may keep the microphone with one plugged in (an iPad
+  // did, with the Real Tone Cable offered).
+  for (AVAudioSessionPortDescription *p in s.availableInputs)
+    if ([p.portType isEqualToString:AVAudioSessionPortUSBAudio]) {
+      if (![s.preferredInput.UID isEqualToString:p.UID] && ![s setPreferredInput:p error:&e])
+        say([NSString stringWithFormat:@"input \"%@\": %@", p.portName, e]);
+      break;
+    }
+}
+
+// An interruption over (or a reset, 1): the session active again, then the input and the game's sound.
+static void resume(int reset, NSString *why) {
+  NSError *e = nil;
+  if (reset) configure();
+  else if (![[AVAudioSession sharedInstance] setActive:YES error:&e])
+    say([NSString stringWithFormat:@"activate: %@", e]);
+  all_channels(why);
+  if (rs_hal_ios_input) rs_hal_ios_input->resume(reset);
+}
+
+static void interrupted(NSNotification *n) {
+  NSUInteger type = [n.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
+  if (type == AVAudioSessionInterruptionTypeBegan) {
+    atomic_store(&g_interrupted, 1);
+    NSUInteger why = [n.userInfo[AVAudioSessionInterruptionReasonKey] unsignedIntegerValue];
+    say([NSString stringWithFormat:@"interrupted (reason %lu): no sound or input until it ends", (unsigned long)why]);
+  } else if (atomic_exchange(&g_interrupted, 0)) {
+    resume(0, @"the interruption is over");  // whether or not iOS says to resume: a game wants its sound back
+  }
+}
+
+void rs_hal_ios_foreground(void) {
+  if (atomic_exchange(&g_interrupted, 0)) resume(0, @"in the foreground after an interruption");
+}
+
+void rs_hal_ios_live(AudioObjectID dev, UInt32 frames) {
+  g_live_dev = dev;
+  g_live_frames = frames;
+  NSError *e = nil;
+  if (frames && ![[AVAudioSession sharedInstance] setPreferredIOBufferDuration:frames / RATE error:&e])
+    say([NSString stringWithFormat:@"buffer: %@", e]);
+}
+
 void rs_hal_ios_session(void) {
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    AVAudioSession *s = [AVAudioSession sharedInstance];
-    NSError *e = nil;
-    // Play and record: the guitar in and the game out at once. The speaker rather than the receiver when nothing is
-    // plugged in; Bluetooth headphones for output (A2DP: their latency is theirs).
-    AVAudioSessionCategoryOptions opt = AVAudioSessionCategoryOptionDefaultToSpeaker |
-                                        AVAudioSessionCategoryOptionAllowBluetoothA2DP |
-                                        AVAudioSessionCategoryOptionMixWithOthers;
-    if (![s setCategory:AVAudioSessionCategoryPlayAndRecord mode:AVAudioSessionModeDefault options:opt error:&e])
-      say([NSString stringWithFormat:@"category: %@", e]);
-    if (![s setPreferredSampleRate:RATE error:&e]) say([NSString stringWithFormat:@"rate: %@", e]);
-    if (![s setPreferredIOBufferDuration:IO_FRAMES / RATE error:&e]) say([NSString stringWithFormat:@"buffer: %@", e]);
-    [[NSNotificationCenter defaultCenter] addObserverForName:AVAudioSessionRouteChangeNotification
-                                                      object:nil
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *n) { route_changed(n); }];
-    if (![s setActive:YES error:&e]) say([NSString stringWithFormat:@"activate: %@", e]);
+    configure();
+    NSNotificationCenter *c = [NSNotificationCenter defaultCenter];
+    [c addObserverForName:AVAudioSessionRouteChangeNotification
+                   object:nil
+                    queue:nil
+               usingBlock:^(NSNotification *n) { route_changed(n); }];
+    [c addObserverForName:AVAudioSessionInterruptionNotification
+                   object:nil
+                    queue:nil
+               usingBlock:^(NSNotification *n) { interrupted(n); }];
+    [c addObserverForName:AVAudioSessionMediaServicesWereResetNotification
+                   object:nil
+                    queue:nil
+               usingBlock:^(NSNotification *n) {
+                 (void)n;
+                 say(@"the media services were reset: the session set up again");
+                 atomic_store(&g_interrupted, 0);
+                 resume(1, @"after the reset");
+               }];
     all_channels(@"session");
     g_route = route_key();
+    if (rs_hal_ios_input) rs_hal_ios_input->start();
   });
 }
 
@@ -114,7 +182,7 @@ static int one_device(void) {
          [o.portType isEqualToString:AVAudioSessionPortUSBAudio] && [i.portName isEqualToString:o.portName];
 }
 
-static int has_in(AudioObjectID dev) { return dev == DEV_IN; }
+static int has_in(AudioObjectID dev) { return dev == DEV_IN && !g_live_dev; }  // live: the test input's instead
 static int has_out(AudioObjectID dev) { return dev == DEV_OUT || (dev == DEV_IN && one_device()); }
 
 // The channels in a scope (global: either).
@@ -161,7 +229,7 @@ static OSStatus get(AudioObjectID obj, const AudioObjectPropertyAddress *a, UInt
     if (sel == kAudioHardwarePropertyDevices) {
       AudioObjectID devs[2];
       UInt32 n = 0;
-      if (channels(DEV_IN, kAudioObjectPropertyScopeInput) > 0) devs[n++] = DEV_IN;
+      if (channels(DEV_IN, kAudioObjectPropertyScopeInput) > 0 || one_device()) devs[n++] = DEV_IN;
       if (!one_device()) devs[n++] = DEV_OUT;
       if (*size < n * sizeof *devs) n = *size / sizeof *devs;
       memcpy(out, devs, n * sizeof *devs);
@@ -169,7 +237,9 @@ static OSStatus get(AudioObjectID obj, const AudioObjectPropertyAddress *a, UInt
       return noErr;
     }
     if (sel == kAudioHardwarePropertyDefaultInputDevice)
-      PUT(AudioObjectID, channels(DEV_IN, kAudioObjectPropertyScopeInput) > 0 ? DEV_IN : kAudioObjectUnknown);
+      PUT(AudioObjectID, g_live_dev                                              ? g_live_dev
+                         : channels(DEV_IN, kAudioObjectPropertyScopeInput) > 0 ? DEV_IN
+                                                                                : kAudioObjectUnknown);
     if (sel == kAudioHardwarePropertyDefaultOutputDevice) PUT(AudioObjectID, one_device() ? DEV_IN : DEV_OUT);
     return kAudioHardwareUnknownPropertyError;
   }
@@ -258,6 +328,11 @@ OSStatus AudioObjectSetPropertyData(AudioObjectID obj, const AudioObjectProperty
     // the session's preferences: the system takes them as a wish, the property then reads what it gave
     if (a->mSelector == kAudioDevicePropertyNominalSampleRate && size == sizeof(Float64))
       return [s setPreferredSampleRate:*(const Float64 *)in error:&e] ? noErr : kAudioHardwareUnspecifiedError;
+    if (a->mSelector == kAudioDevicePropertyBufferFrameSize && size == sizeof(UInt32) && g_live_frames) {
+      say([NSString stringWithFormat:@"%u frames asked of the I/O buffer: it stays at the guitar input's %u",
+                                     (unsigned)*(const UInt32 *)in, (unsigned)g_live_frames]);
+      return noErr;
+    }
     if (a->mSelector == kAudioDevicePropertyBufferFrameSize && size == sizeof(UInt32)) {
       double rate = s.sampleRate > 0 ? s.sampleRate : RATE;
       return [s setPreferredIOBufferDuration:*(const UInt32 *)in / rate error:&e] ? noErr

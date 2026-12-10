@@ -60,6 +60,20 @@ enum { RSP_SAFE_LOAD_MAX_SECONDS = 600 };  // as rsp_shell.m's
 }
 @end
 
+// settings.env and options.env before the game's libraries read them: linked into the app, the overrides' initializers
+// run at its load and read their switches then (RS_AUDIO_LOG, RS_AUDIO_INPUT), where the Mac's launcher has set them
+// before the game starts. This object is linked before those libraries, so its initializer runs first.
+// rsp_ios_launch applies and logs both again.
+void lp_settings_apply(const char *path);  // win-x86/app/lp_settings.c
+void lp_options_apply(const char *path);
+__attribute__((constructor)) static void settings_first(void) {
+  char p[1200];
+  snprintf(p, sizeof p, "%s/Documents/settings.env", getenv("HOME") ?: "/tmp");
+  lp_settings_apply(p);
+  snprintf(p, sizeof p, "%s/Documents/options.env", getenv("HOME") ?: "/tmp");
+  lp_options_apply(p);
+}
+
 // The log from the start, the app's own lines (the microphone, the memory) too: logs/last-run.log, the last one's
 // kept as previous-run.log, unless stderr is a terminal (the devicectl and simctl consoles, ios/deploy_mac.sh launch).
 static void log_to_file(void) {

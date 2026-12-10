@@ -82,6 +82,9 @@ for plat in simulator device; do
   $cc -fobjc-arc -fmodules -O2 -Wall -DGLES_SILENCE_DEPRECATION -I"$src/ios/app" -I"$src/ios/compat" \
     -I"$src/shims/platform/include" -I"$src/shims/platform/src" -I"$m/obj/gl/inc" -c "$src/ios/mac/rsp_ios.m" \
     -o "$m/rsp_ios.o"
+  # the guitar input, which the game step links (the stub has no test input to feed)
+  $cc -fobjc-arc -O2 -Wall -I"$src/ios/compat" -I"$src/shims/coreaudio" -c "$src/ios/compat/rs_audio_live_ios.m" \
+    -o "$m/rs_audio_live_ios.o"
   # shellcheck disable=SC2086
   $cc "$b/rs_ios_app.o" "$m/rsp_ios.o" -Wl,-force_load,"$m/obj/libplatform.a" -Wl,-force_load,"$m/obj/librc.a" \
     -Wl,-force_load,"$m/obj/gl/libRSOpenGL.a" -Wl,-export_dynamic -lc++ -lz -framework Foundation \
@@ -104,7 +107,7 @@ for plat in simulator device; do
 
   echo "===== Native code for $plat: nothing imports the network guard's names but the guard ====="
   net=$(net_imports "$b/rs_ios_app.o" "$b/lp_ios.o" "$o/librt.a" "$o/win32_shims.a" "$o/steam/libsteam32.a" \
-    "$o/gl/libRSOpenGL.a" "$m/rsp_ios.o" "$m/obj/libplatform.a" "$m/obj/librc.a" "$m"/obj/game/*.a \
+    "$o/gl/libRSOpenGL.a" "$m/rsp_ios.o" "$m/rs_audio_live_ios.o" "$m/obj/libplatform.a" "$m/obj/librc.a" "$m"/obj/game/*.a \
     "$m"/obj/shims/*.o "$m"/obj/ov/lib/*.a "$m/obj/librsgnustdcxx.a")
   [ -z "$net" ] || { echo "native code of the app reaches the network past the guard:" >&2; echo "$net" >&2; exit 1; }
   xcrun nm -A -u "$m/obj/librc.a" | grep -q 'netguard.o: _connect$' ||

@@ -200,6 +200,31 @@ the list binds to a refusal.
 **Sound.** The game plays through the Mac's AUHAL, which iOS doesn't have: its graph gets RemoteIO in its place, which
 plays on the audio session's route, and setting the output device is answered as done (`mac/rc_ios_bind.c`).
 
+**Guitar input.** The game reads its inputs from the Mac's HAL, which iOS doesn't have either: the session's input
+reaches it as the test input's device ([testing](../docs/mac/TESTING.md#unattended-runs)), named after the route's
+input port with an entry per channel, each a `live` channel that RemoteIO, input only, feeds at the game's rate
+(`compat/rs_audio_live_ios.m`). Its clock follows
+the capture's, and the session's I/O buffer stays at 128 frames whatever the game's latency setting asks. It needs
+the microphone permission and an input when the game starts, which lists its inputs only then. `RS_AUDIO_FAKE_INPUT`
+puts the test input in its place, as on the Mac, but only from the launch's environment: `options.env` takes only the
+installer's switches and ignores it, and `deploy_mac.sh launch` can't pass it, so launch the app with
+`xcrun devicectl device process launch --device <device> --environment-variables '{"RS_AUDIO_FAKE_INPUT":"calibrate"}'
+<bundle id>`. After Siri, a call or the background the session is made active again and the game's sound and the
+capture started again (`compat/rs_hal_ios.m`; an interruption that ends while the app is in the background, when it
+comes back): seen after Siri and the background, a call not yet tried. After a reset of iOS's media services the
+session is set up again, but the game's sound can't start again (`audio: the sound could not start again (-50)`): the
+game stays silent, without a crash, until it is started again. Rebuilding the game's graph after a reset is open work
+(`audio_out.c`). `RS_AUDIO_LOG=1` logs the ring between the two every 10 s (`test input: live ring ...`). A USB input
+(the cable, an interface) offered when the session is set up is its input: iOS can keep the built-in microphone with
+one plugged in. One plugged in after that isn't taken yet: the game stays on the built-in microphone, through a route
+change and a return to the foreground (open work: prefer an offered USB input then too). The settings in
+`settings.env` and `options.env` are applied when the app loads, before the game's libraries read them.
+
+On an iPad Air (M4) with the Real Tone Cable, which the game takes for the cable ("Found Rocksmith Cable"): listed,
+calibrated, a song played through with its notes detected, the ring at its 256 frames all along (never dry, skipped or
+dropped; the clock about -17 ppm from the output's); LatencyBuffer 1 to 4 each clean; Siri mid-song and a trip to the
+background, the sound and the input back each time.
+
 It needs the Mac app built first (`tools/ws7/recomp/app/build-m4.sh`, or the installer's build): its translation of
 the game is the iOS one too. The generated C calls nothing but the runtime and three of libc's names, so `retarget.py`
 marks the Mac's objects as iOS's (or the simulator's) instead of compiling them again. The rest is compiled for iOS:

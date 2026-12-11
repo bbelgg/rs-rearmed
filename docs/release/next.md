@@ -31,3 +31,8 @@ notes and empties this file. -->
   the guitar's sound out at once, 2.7 ms at 128 frames, a jump that could click; the sound now fades from the buffer
   it drops into the newest one over one buffer's length, with no added delay. (The Mac edition: the Mac game's guitar
   input. Learn & Play drops stale input its own way, without the fade yet.)
+- **The setup finds your Steam account when Steam has no ownership ticket or appmanifest for the game.** It said "no
+  Steam account found" and recorded none; it now records the account Steam last signed in, the one the game played as
+  anyway, and the game keeps playing as it, whoever signs in to Steam later, until the game files are refreshed, as with
+  an account found by its license. Where Steam has the ticket, as on a Mac with the game installed in Steam, nothing
+  changes. (The Mac and Learn & Play editions: the shared game-file copy.)

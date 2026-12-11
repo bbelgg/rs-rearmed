@@ -328,8 +328,9 @@ int main(int argc, char **argv) {
         uint64_t t3 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         check(t1 - t0 >= 50000000 && t1 - t0 < 120000000, "Present: a fixed rate, 5 frames take 5 periods (%llu ms)",
               (unsigned long long)((t1 - t0) / 1000000));
-        // (from the end of a wait, so the first of these periods is short by the time it took to wake up)
-        check(t2 - t1 >= 40000000 && t2 - t1 < 120000000, "Present: a fixed rate while hidden is still that rate (%llu ms)",
+        // (from the end of a wait, so the first of these periods is short by the time it took to wake up; under
+        // 180 ms, as the hidden period would take 200 and more: a virtual Mac, GitHub's, takes 130)
+        check(t2 - t1 >= 40000000 && t2 - t1 < 180000000, "Present: a fixed rate while hidden is still that rate (%llu ms)",
               (unsigned long long)((t2 - t1) / 1000000));
         check(t3 - t2 < 40000000, "Present: no fixed rate, no wait (%llu ms)", (unsigned long long)((t3 - t2) / 1000000));
     }

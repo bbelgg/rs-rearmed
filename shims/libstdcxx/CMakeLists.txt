@@ -82,7 +82,7 @@ set_tests_properties(libstdcxx.shim.verbose PROPERTIES
 # The checked-in import list still matches the game binary.
 if(EXISTS "${RS_GAME_APP}/Contents/MacOS/Rocksmith2014")
   add_test(NAME libstdcxx.game.import_list
-    COMMAND sh -c "xcrun dyld_info -arch x86_64 -imports \"$0\" | awk '/from libstdc/ {print $1}' | sort -u | diff - \"$1\""
+    COMMAND sh -c "xcrun dyld_info -arch x86_64 -imports \"$0\" | awk '/from libstdc/ {print $1}' | LC_ALL=C sort -u | diff - \"$1\""
             "${RS_GAME_APP}/Contents/MacOS/Rocksmith2014" "${cxx_imports}")
 endif()
 

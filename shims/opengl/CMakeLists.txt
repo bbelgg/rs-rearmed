@@ -134,7 +134,7 @@ set_tests_properties(opengl.table.clients PROPERTIES PASS_REGULAR_EXPRESSION "cl
 if(EXISTS "${RS_GAME_APP}/Contents/MacOS/Rocksmith2014")
   # The checked-in import list still matches the game binary.
   add_test(NAME opengl.game.import_list
-    COMMAND sh -c "xcrun dyld_info -arch x86_64 -imports \"$0\" | awk '/from OpenGL\\)/ {print $1}' | sort -u | diff - \"$1\""
+    COMMAND sh -c "xcrun dyld_info -arch x86_64 -imports \"$0\" | awk '/from OpenGL\\)/ {print $1}' | LC_ALL=C sort -u | diff - \"$1\""
             "${RS_GAME_APP}/Contents/MacOS/Rocksmith2014" "${ogl_imports}")
 endif()
 

@@ -17,9 +17,10 @@ to date first; they are left out, and said so, when it has not been configured. 
 opengl.metal.pbo_bounds can fail beside others. The Python is $RS_PY, else the build's venv, else python3; the
 recompiler's cases skip without Unicorn.
 
-RS_VIRTUAL_MAC=1 says the Mac is a virtual one, as GitHub's are: Metal, through a virtual device, and no OpenGL. The
-CTest tests labelled needs-opengl are left out, and each suite's note says how many; lp.d3d9 runs on Metal alone, and
-opengl.metal.cache leaves out its checks of archive misses (docs/mac/TESTING.md, On GitHub).
+RS_VIRTUAL_MAC=1 says the Mac is a virtual one, as GitHub's are: Metal, through a virtual device, no OpenGL, and no
+real time under load. The CTest tests labelled needs-opengl are left out, and each suite's note says how many; lp.d3d9
+runs on Metal alone, opengl.metal.cache leaves out its checks of archive misses, and lp.d3d9 and lp.audio their checks
+of pace (docs/mac/TESTING.md, On GitHub).
 
 Nothing here needs the game, and nothing here runs it: don't start this during a game run, as it builds.
 """

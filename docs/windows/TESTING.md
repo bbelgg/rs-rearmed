@@ -71,7 +71,9 @@ them ([Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its c
 What it leaves out: whatever needs the game or Microsoft's DLLs. Learn & Play's translation and build
 (`tools/play-native/learn-play.sh`), the 32-bit `difftest`, the CRT, D3DX and Bink probes, a whole unpack
 (`RS_UNPACK_EXE`), `LP_REDIST_REAL` and `LP_GAME_REAL`, and the game runs. And as GitHub's Mac has no OpenGL, the
-D3D9 layer's run on the GL backend: `lp.d3d9` runs on Metal alone there (`RS_VIRTUAL_MAC`).
+D3D9 layer's run on the GL backend: `lp.d3d9` runs on Metal alone there (`RS_VIRTUAL_MAC`). A virtual Mac keeps no
+real time under load, so there `lp.d3d9` leaves out its checks that `Present` waits no longer than it should, and
+`lp.audio` its checks that a stream did at least so much in its time.
 
 ## Installer tests
 

@@ -59,6 +59,21 @@ enum { W = 16, H = 16, NPROG = 16, NVAR = 4 };
 
 static int passed, failed;
 
+// A virtual Mac's Metal device (GitHub's: RS_VIRTUAL_MAC=1, docs/mac/TESTING.md) builds some of the pipelines an
+// archive lacks under MTLPipelineOptionFailOnBinaryArchiveMiss, so a run's misses can't be counted there: the checks
+// of them are left out, and said so.
+static int counts_misses(void) {
+    static int known, counts;
+    if (!known) {
+        const char *v = getenv("RS_VIRTUAL_MAC");
+        counts = !(v && !strcmp(v, "1"));
+        known = 1;
+        if (!counts)
+            printf("SKIP the checks of archive misses: RS_VIRTUAL_MAC, a virtual Mac's Metal device\n");
+    }
+    return counts;
+}
+
 static void check(int ok, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void check(int ok, const char *fmt, ...) {
     va_list ap;
@@ -877,7 +892,8 @@ int main(int argc, char **argv) {
 
     run_result cold = run("cold", NULL);
     check(cold.rc == 0 && cold.bad == 0, "cold run draws correctly (rc %d)", cold.rc);
-    check(cold.misses == P && cold.hits == 0, "cold: %d misses, %d hits (want %d, 0)", cold.misses, cold.hits, P);
+    if (counts_misses())
+        check(cold.misses == P && cold.hits == 0, "cold: %d misses, %d hits (want %d, 0)", cold.misses, cold.hits, P);
     check(cold.lib_compiled >= NPROG, "cold: %d libraries compiled", cold.lib_compiled);
     char sub[1500], path[1600];
     check(cache_subdir(sub, sizeof sub), "cache directory created under %s", g_dir);
@@ -995,8 +1011,8 @@ int main(int argc, char **argv) {
     snprintf(qsalt, sizeof qsalt, "RS_MTL_SALT=q%d-%d", g_nonce, (int)getpid());
     const char *quit_env[] = {"RSM_TEST_QUIT=30", qsalt, NULL};
     run_result quit = run("quit", quit_env);
-    check(quit.rc == 0 && quit.misses == 1 && quit.writes == 1, "quit: flushed and ended (rc %d, %d misses, %d writes)",
-          quit.rc, quit.misses, quit.writes);
+    check(quit.rc == 0 && ((quit.misses == 1 && quit.writes == 1) || !counts_misses()),
+          "quit: flushed and ended (rc %d, %d misses, %d writes)", quit.rc, quit.misses, quit.writes);
     const char *after_quit_env[] = {"RS_METAL_CACHE_WARM_SYNC=1", qsalt, NULL};
     run_result aq = run("after-quit", after_quit_env);
     check(aq.rc == 0 && aq.misses == 0 && aq.hits > P, "after a quit every pipeline is in the archive (%d hits, %d misses)",
@@ -1025,8 +1041,9 @@ int main(int argc, char **argv) {
     check(bad1.discarded >= 1, "corrupt: %d files discarded", bad1.discarded);
     check(bad1.lib_warmed > 0 && bad1.lib_warmed < NPROG, "corrupt: the manifest's good part warmed (%d libraries)",
           bad1.lib_warmed);
-    check(bad1.misses == P && bad1.hits == 0, "corrupt: the new archive misses everything (%d misses, %d hits)",
-          bad1.misses, bad1.hits);
+    if (counts_misses())
+        check(bad1.misses == P && bad1.hits == 0, "corrupt: the new archive misses everything (%d misses, %d hits)",
+              bad1.misses, bad1.hits);
     // Garbage manifest from the first byte.
     sh("head -c 3000 /dev/urandom > '%s'", path);
     run_result bad2 = run("corrupt2", sync_env);

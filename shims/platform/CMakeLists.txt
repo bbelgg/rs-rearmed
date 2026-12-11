@@ -105,8 +105,9 @@ endif()
 foreach(arch IN LISTS rsp_gl_archs)
   add_test(NAME platform.overlay.${arch} COMMAND arch -${arch} ${rsp_dyld} -e RS_GL_BACKEND=gl
     $<TARGET_FILE:rsp_overlay_test>)
+  # (needs-opengl: shims/opengl/CMakeLists.txt)
   set_tests_properties(platform.overlay.${arch} PROPERTIES
-    PASS_REGULAR_EXPRESSION "[0-9]+ passed, 0 failed")
+    PASS_REGULAR_EXPRESSION "[0-9]+ passed, 0 failed" LABELS needs-opengl)
 endforeach()
 if(TARGET opengl)
   add_test(NAME platform.overlay.metal COMMAND arch -arm64 ${rsp_dyld} -e RS_GL_BACKEND=metal

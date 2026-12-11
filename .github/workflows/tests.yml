@@ -1,0 +1,219 @@
+# The tests of every push and pull request, as a release runs them (docs/release/README.md, step 2), on GitHub's
+# runners: no game, no game file, no secret, nothing signed, tagged or published.
+#
+#   Mac    tools/release/check.py --all: every suite of tools/release/scope.py, after the root CMake build of
+#          docs/mac/INSTALL.md (Build by hand, steps 2 and 4), with the Xcode the releases are built with. A suite
+#          that needs a game file skips, as on a Mac without the game; GitHub's Mac is a virtual one, with no OpenGL,
+#          and the tests that need it are left out (RS_VIRTUAL_MAC). The table of the suites is in the run's
+#          summary, and check.py's logs and checks.json are kept as an artifact.
+#   Linux  where the commit has the Linux edition (linux/Makefile): its build in a container of Ubuntu 22.04 with
+#          make check and the AppImage (linux/install/container-build.sh), its Python suite, and the check that the
+#          AppImage's programs ask for no newer C library than Ubuntu 22.04's. The AppImage is kept for a week, for
+#          trying the change. Where there is no Linux edition the job says so and passes, so that "Linux" can be a
+#          required check on every branch.
+#
+# The same file on main and on the Linux edition's branch. The checks to require on pull requests are the jobs'
+# names, "Mac" and "Linux": a setting of the repository (a branch ruleset or branch protection on main), which its
+# owner turns on (docs/mac/TESTING.md, On GitHub).
+#
+# A newer push to a branch, or a newer update of a pull request, cancels the run still going for it; on main each
+# commit has a run of its own, which nothing cancels. On a public repository GitHub's standard runners cost nothing.
+name: Tests
+
+on:
+  push:
+    branches: ["**"]   # (not tags: a tag is of a commit its branch's push has tested)
+  pull_request:
+  merge_group:       # (a merge queue's, if the repository turns one on: its required checks come from here too)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mac:
+    name: Mac
+    # The image with the Xcode the releases are built with (release.yml), and DEVELOPER_DIR below, since the image's
+    # default is another: the installer's tests build with its SDK, and the shims with its clang. Change both with
+    # release.yml's.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TZ: UTC
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # GitHub's Macs are virtual: Metal through a virtual device, and no OpenGL. check.py leaves out the tests that
+      # draw with OpenGL and says how many, and the two that a virtual Mac can't pass otherwise change as it says
+      # (docs/mac/TESTING.md, On GitHub).
+      RS_VIRTUAL_MAC: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: |
+          [[ -d $DEVELOPER_DIR ]] || { echo "::error::this image has no $DEVELOPER_DIR: name the Xcode it has"; ls -d /Applications/Xcode*; exit 1; }
+          sw_vers -productVersion
+          xcodebuild -version
+          clang --version | head -1
+          swiftc --version 2>&1 | head -1
+          vm=$(sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)
+          echo "virtual: $vm, $(system_profiler SPDisplaysDataType 2>/dev/null | grep -m1 'Chipset Model' | xargs)"
+          [[ $vm == 1 ]] || echo "::warning::this Mac is not a virtual one: RS_VIRTUAL_MAC leaves out tests it can run"
+          # The x86_64 halves of the Steam layer's and the network guard's tests run under Rosetta, as on a player's
+          # Mac, where the installer has it installed for the game's image; the image may not have it.
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+            arch -x86_64 /usr/bin/true
+          fi
+
+      - name: Python environment
+        run: |
+          # The build's venv as the installer makes it (docs/mac/INSTALL.md, Build by hand, step 2), with macOS's own
+          # Python. Learn & Play's list adds Unicorn and pefile, so that the recompiler's cases (inner64, inner32,
+          # hand32) and Learn & Play's installer tests run instead of skipping.
+          /usr/bin/python3 -m venv build/venv
+          build/venv/bin/pip install --disable-pip-version-check -r requirements.txt -r win-x86/install/requirements.txt
+          # From here on, the venv's CMake, Ninja and Python and macOS's own tools, as the installer's PATH has them:
+          # nothing of the image's Homebrew.
+          echo "PATH=$PWD/build/venv/bin:/usr/bin:/bin:/usr/sbin:/sbin" >> "$GITHUB_ENV"
+
+      - name: Configure
+        # (step 4 of Build by hand, with no game: the tests that need one are left out or skip. Warnings are errors,
+        # as in a development build: the installer's build, on each player's Mac, leaves them off)
+        run: cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM="$PWD/build/venv/bin/ninja" -DRS_WERROR=ON
+
+      - name: Suites
+        # (builds the CMake tree first; build/release has a log for each suite and checks.json)
+        run: tools/release/check.py --all
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - build/release/checks.json <<'EOF'
+          import json, os, sys
+          path = sys.argv[1]
+          out = open(os.environ["GITHUB_STEP_SUMMARY"], "a")
+          if not os.path.exists(path):
+              out.write("check.py wrote no checks.json: see the log of the step that failed.\n")
+              sys.exit(0)
+          c = json.load(open(path))
+          rs = c["results"]
+          n = {k: sum(r["status"] == k for r in rs) for k in ("pass", "skip", "fail")}
+          out.write("### Suites: %d passed, %d skipped, %d failed\n\n" % (n["pass"], n["skip"], n["fail"]))
+          out.write("| Suite | What it checks | Result | Seconds | Note |\n|---|---|---|---:|---|\n")
+          for r in rs:
+              mark = {"pass": "pass", "skip": "skip", "fail": "**FAIL**"}[r["status"]]
+              out.write("| `%s` | %s | %s | %.1f | %s |\n" % (r["suite"], r["what"], mark, r["seconds"], r.get("note", "")))
+          if c.get("owed"):
+              out.write("\nOwed, as check.py names them (no suite on a Mac makes them): %s. Where the commit has the"
+                        " Linux edition, this run's Linux job makes its build.\n" % "; ".join(c["owed"]))
+          if os.environ.get("RS_VIRTUAL_MAC") == "1":
+              out.write("\nThis Mac is a virtual one, with no OpenGL: the tests that need it were left out (each"
+                        " suite's note says how many). A Mac runs them: tools/release/check.py.\n")
+          out.write("\nNo game was run, and no game file was here. Logs: the artifact mac-checks.\n")
+          # The end of each failed suite's log, in this step's log: once a log (the suites the CMake build stopped
+          # share its log)
+          shown = {}
+          for r in rs:
+              if r["status"] == "fail" and r.get("log") and os.path.exists(r["log"]):
+                  shown.setdefault(r["log"], []).append(r["suite"])
+          for log, suites in shown.items():
+              print("::group::%s (the last 200 lines of %s)" % (", ".join(suites), os.path.basename(log)))
+              print("".join(open(log, errors="replace").readlines()[-200:]))
+              print("::endgroup::")
+          EOF
+
+      # (check.py's folder: a log for each suite, checks.json, and the suites' scratch folders, a few MB)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-checks
+          path: build/release/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true   # (a job run again)
+
+  linux:
+    name: Linux
+    # Built in a container of Ubuntu 22.04 (linux/install/container-build.sh), whose C library, glibc 2.35, is the
+    # oldest the AppImage runs with, as release.yml's Linux job builds it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TZ: UTC
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # (a job's if cannot see the files, so each step asks this one)
+      - name: The Linux edition
+        id: edition
+        run: |
+          if [[ -f linux/Makefile ]]; then
+            echo "here=true" >> "$GITHUB_OUTPUT"
+            echo "version=$(head -1 VERSION)" >> "$GITHUB_OUTPUT"
+          else
+            echo "here=false" >> "$GITHUB_OUTPUT"
+            echo "This commit has no Linux edition (no linux/Makefile): nothing to build or test." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build, make check and the AppImage
+        if: ${{ steps.edition.outputs.here == 'true' }}
+        run: linux/install/container-build.sh
+
+      - name: The Linux suite
+        if: ${{ steps.edition.outputs.here == 'true' }}
+        # (on the runner's own system, Ubuntu 24.04's Python and C compiler: the Python tests, and test_loader.py's
+        # build of the program without SDL 3, which this system has no package of)
+        run: |
+          out=$RUNNER_TEMP/linux-checks
+          rc=0
+          RS_RELEASE_OUT=$out tools/release/check.py linux || rc=$?
+          echo "::group::linux.log"; cat "$out/linux.log" || true; echo "::endgroup::"
+          exit $rc
+
+      - name: The C library it asks for
+        if: ${{ steps.edition.outputs.here == 'true' }}
+        env:
+          VERSION: ${{ steps.edition.outputs.version }}
+        run: |
+          app=build/linux-release/RS_Re-ARMed-$VERSION-x86_64.AppImage
+          [[ -s $app ]] || { echo "::error::the build made no $app"; exit 1; }
+          # The program and the libraries beside it ask for no newer glibc than Ubuntu 22.04's, 2.35, the oldest the
+          # edition is for.
+          need=$(for f in build/linux-release/AppDir/usr/lib/rs-rearmed/*; do objdump -T "$f" 2>/dev/null || true; done \
+            | grep -o 'GLIBC_[0-9][0-9.]*' | sort -uV | tail -1)
+          [[ -n $need ]] || { echo "::error::no glibc version found in build/linux-release/AppDir/usr/lib/rs-rearmed"; exit 1; }
+          [[ $(printf '%s\n' "$need" GLIBC_2.35 | sort -V | tail -1) == GLIBC_2.35 ]] \
+            || { echo "::error::the AppImage's programs ask for $need, newer than Ubuntu 22.04's GLIBC_2.35"; exit 1; }
+          {
+            echo "The AppImage's programs ask for $need at most (Ubuntu 22.04 has GLIBC_2.35)."
+            echo
+            echo '```'
+            echo "$(basename "$app") $(stat -c %s "$app") bytes"
+            echo "sha256 $(sha256sum "$app" | cut -d' ' -f1)"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ steps.edition.outputs.here == 'true' }}
+        with:
+          name: linux-appimage
+          path: build/linux-release/RS_Re-ARMed-${{ steps.edition.outputs.version }}-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true

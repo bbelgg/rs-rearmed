@@ -92,6 +92,9 @@ target_compile_options(gfx_offscreen_test PRIVATE -Wno-deprecated-declarations)
 target_link_libraries(gfx_offscreen_test PRIVATE opengl)
 
 set(ogl_pass PASS_REGULAR_EXPRESSION "[0-9]+ passed, 0 failed")
+# The label needs-opengl: a test that draws with Apple's OpenGL, here and in metal.cmake, msl.cmake, shims/cg and
+# shims/platform. tools/release/check.py leaves those out on a Mac that has none (RS_VIRTUAL_MAC, docs/mac/TESTING.md).
+set(ogl_needs_gl LABELS needs-opengl)
 foreach(arch arm64 x86_64)
   add_test(NAME opengl.system.core.${arch}
     COMMAND arch -${arch} "$<TARGET_FILE:gl_native_test_system>")
@@ -114,13 +117,15 @@ foreach(arch arm64 x86_64)
             "${CMAKE_CURRENT_BINARY_DIR}/spy-${arch}.log")
   set_tests_properties(opengl.spy.${arch} PROPERTIES
     PASS_REGULAR_EXPRESSION "SPY-OK" RUN_SERIAL TRUE)
+  set_tests_properties(opengl.system.core.${arch} opengl.system.legacy.${arch} opengl.shim.window.${arch}
+    opengl.spy.${arch} PROPERTIES ${ogl_needs_gl})
 endforeach()
 
 # Offscreen, no window: the same draw and exact pixels on each backend.
 add_test(NAME opengl.gfx.offscreen.gl COMMAND gfx_offscreen_test)
 add_test(NAME opengl.gfx.offscreen.metal COMMAND gfx_offscreen_test)
 set_tests_properties(opengl.gfx.offscreen.gl PROPERTIES
-  ENVIRONMENT "RS_GL_BACKEND=gl;RS_GL_CHECK=1" ${ogl_pass})
+  ENVIRONMENT "RS_GL_BACKEND=gl;RS_GL_CHECK=1" ${ogl_pass} ${ogl_needs_gl})
 # Needs the shader translator: metal.cmake disables it in a build without one.
 set_tests_properties(opengl.gfx.offscreen.metal PROPERTIES
   ENVIRONMENT "RS_GL_BACKEND=metal;RS_GL_CHECK=1" ${ogl_pass})

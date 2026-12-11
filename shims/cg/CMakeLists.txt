@@ -97,11 +97,15 @@ if(TARGET rsmsl)
   set_tests_properties(cg.render.metal cg.stress.metal PROPERTIES ENVIRONMENT "RS_GL_BACKEND=metal")
 endif()
 
-# libRSOpenGL's default backend is Metal: every other test here runs on GL, as it was written for.
+# libRSOpenGL's default backend is Metal: every other test here runs on GL, as it was written for, and the cg.* ones
+# draw with it, but for the two that need no context (the label: shims/opengl/CMakeLists.txt).
 get_property(cg_tests DIRECTORY PROPERTY TESTS)
 foreach(t IN LISTS cg_tests)
   if(NOT t MATCHES "\\.metal$")
     set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "RS_GL_BACKEND=gl")
+    if(t MATCHES "^cg\\." AND NOT t MATCHES "^cg\\.(exports|corpus\\.params)$")
+      set_property(TEST ${t} APPEND PROPERTY LABELS needs-opengl)
+    endif()
   endif()
 endforeach()
 

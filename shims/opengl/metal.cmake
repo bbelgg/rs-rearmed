@@ -53,7 +53,8 @@ set(ogl_metal_cases
 if(TARGET rsmsl)
   foreach(c ${ogl_metal_cases})
     add_test(NAME opengl.metal.${c} COMMAND metal_core_test --compare ${c})
-    set_tests_properties(opengl.metal.${c} PROPERTIES ${ogl_pass})
+    # (it draws on GL as well: on a Mac with none, opengl.metal.coverage still has every case on Metal)
+    set_tests_properties(opengl.metal.${c} PROPERTIES ${ogl_pass} ${ogl_needs_gl})
   endforeach()
   # Shader/pipeline disk cache: cold, warm, corrupt and stale runs in child processes sharing a
   # cache directory under the build tree (never ~/Library).

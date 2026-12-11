@@ -4,7 +4,8 @@
 #
 #   win-x86/test/d3d9_test.sh <cmake build dir> [out dir] [-- test args]
 #
-# The test runs on both libRSOpenGL backends (RS_GL_BACKEND=metal, then gl). Extra arguments
+# The test runs on both libRSOpenGL backends (RS_GL_BACKEND=metal, then gl), on Metal alone with
+# RS_VIRTUAL_MAC=1 (a virtual Mac, GitHub's, has no OpenGL: docs/mac/TESTING.md). Extra arguments
 # after -- go to the test (e.g. --corpus DIR: translate and link every shader blob in DIR).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -29,6 +30,10 @@ $CC $INC -o "$out/d3d9_test" \
 # libRSOpenGL's install name is @executable_path/libRSOpenGL.dylib
 cp "$gl/libRSOpenGL.dylib" "$out/"
 for be in metal gl; do
+    if [ "$be" = gl ] && [ "${RS_VIRTUAL_MAC:-}" = 1 ]; then
+        echo "--- RS_GL_BACKEND=gl skipped: RS_VIRTUAL_MAC, a virtual Mac with no OpenGL"
+        continue
+    fi
     echo "--- RS_GL_BACKEND=$be"
     RS_GL_BACKEND=$be "$out/d3d9_test" "$@"
 done

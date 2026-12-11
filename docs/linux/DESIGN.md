@@ -662,9 +662,11 @@ answer 0: `BinkOpen` finds no video, and the game goes on without one.
 calls. It runs in stub mode, which `main.c` sets unless the environment says otherwise: no Steam client, Steam Cloud as
 a local folder (`<home>/steam/<account>/221680/remote`, `RS_STEAM_DATA_DIR`, seeded once from Steam's saves without
 `crd`), the identity from `loginusers.vdf`, the DLC as owned as on the Mac ([Mac design](../mac/DESIGN.md#steam)). A
-`__linux__` branch in `shim.cpp` says where Steam for Linux keeps its files: the first of
-`~/.local/share/Steam`, `~/.steam/steam` and the Flatpak's `~/.var/app/com.valvesoftware.Steam/.local/share/Steam` that
-has a `steamapps` folder. The game's folder is found from `_NSGetExecutablePath` ([Platform](#platform)).
+`__linux__` branch in `shim.cpp` says where Steam for Linux keeps its files: `RS_STEAM_DIR`, which each start sets to
+the folder of the Steam it chose ([Which Steam](#installer-and-build)); else the first of `~/.steam/root`,
+`~/.steam/steam`, `~/.local/share/Steam`, the Flatpak's `~/.var/app/com.valvesoftware.Steam/.local/share/Steam` and the
+snap's `~/snap/steam/common/.local/share/Steam` that has a `steamapps` folder. The game's folder is found from
+`_NSGetExecutablePath` ([Platform](#platform)).
 
 `gamefiles.py` writes the copy's `steam.env` as on the Mac. The DLC the account owns come from its ownership ticket as
 on the Mac, and where Steam for Linux has none, from Steam's caches: the apps of the licenses in `packageinfo.vdf`
@@ -890,16 +892,39 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   AppImage runs on glibc 2.35 and newer. It writes `build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage` and
   says which C library the result asks for.
 - **The setup** (`rs_install.py setup`). The Mac's tools run as they are, with Linux's answers set from outside
-  (`the_tools`): Steam's folder (`RS_STEAM_DIR`, else the first of the usual places with a library: the native, the
-  Flatpak's, the snap's), its downloads under `*/steamapps/content`, a command for the running Steam written into
-  its pipe (`steam.pipe` in its home's `.steam`, so no "Starting Steam..." window opens), else on `steam`'s own
-  command line (`steam://open/console` with the command on the clipboard when it is not taken), clones by `FICLONE`
-  tried on a real file, and the process name `rs-rearmed`. Then: the Mac game, its image decrypted, the account's DLC
-  fetched one depot at a time (`RS_DLC_FETCH=0` skips them), the copy in `<home>/game` with its manifest
+  (`the_tools`): Steam's folder, its downloads under `*/steamapps/content`, a command for the running Steam written
+  into its pipe (`steam.pipe` in its home's `.steam`, so no "Starting Steam..." window opens), else on its own
+  program's command line (`steam://open/console` with the command on the clipboard when it is not taken), clones by
+  `FICLONE` tried on a real file, and the process name `rs-rearmed`. Then: the Mac game, its image decrypted, the
+  account's DLC fetched one depot at a time (`RS_DLC_FETCH=0` skips them), the copy in `<home>/game` with its manifest
   (`gamefiles.py`, [Mac design](../mac/DESIGN.md#installer-and-build)), the archives' key from the image, the title logo
   and the menu overlay. `refresh` fetches new DLC and checks the copy; `status` says what is set up; `machine` runs
   the machine report (`first_run.py --machine`, which the package carries in `linux/` with the census and its tables).
   Every command but `status` and `machine` stops at once when run as root.
+- **Which Steam** (`steam_choice` in `rs_install.py`). Steam for Linux is the system's (Valve's own package or the
+  distribution's: `~/.local/share/Steam`, or Debian's `~/.steam/debian-installation`, with `~/.steam/root` and
+  `~/.steam/steam` linking to the one it runs from), Flathub's Flatpak or Canonical's snap, the last two in homes of
+  their own (`~/.var/app/com.valvesoftware.Steam`, `~/snap/steam/common`), each with its folder, its pipe in that home's
+  `.steam` and its own program (`steam` on the `PATH` or in `/usr/games` that is neither of the others', `flatpak run
+  com.valvesoftware.Steam`, the snap's `steam` in `/snap/bin` or `/var/lib/snapd/snap/bin`). One rule picks the Steam
+  for the setup, a refresh and each start: the folder given (`--steam`), else `RS_STEAM_DIR`; else the Steam that runs
+  (its pipe opens for writing: a reader is there); else the one the copy was made with (`source.json`), while it is
+  installed (or none is); else, of the installed ones (all three where none is), the one used last (its
+  `logs/connection_log.txt`), one with a library, one not started yet; else where the system's would be. So a Steam left
+  behind, its package removed, is not taken for the one in use, even where the copy was made with it. Which of the three
+  a folder is goes by its path as written: in the Flatpak's or the snap's home, theirs, even where their folder links to
+  another drive; one of the system's places, the system's, even where `~/.local/share/Steam` links to the Flatpak's
+  folder (Flathub's tip for its tray icon), as the system's Steam started runs there. That Steam is opened, and handed a
+  command where its pipe isn't read, by its own program; the window's Open Steam opens the same one; the setup and the
+  refresh write which one they took and why, and what each of the three is, into the log, and `status` says the same.
+  Where Steam is to download the Mac game and none runs, the setup waits for one to be up and signed in first, choosing
+  again each round: Debian's folder is made by its first start, and another Steam may be the one that starts. A refresh
+  that finds another Steam in use than the copy's records it in `source.json`; each start hands the folder to the Steam
+  layer (`RS_STEAM_DIR`). The gate opens Steam once, and not again while a Steam is there or on its way: seen running in
+  the last minute, a pipe read, or the Flatpak's sandbox there (`flatpak ps`), as a Steam that restarts itself (an
+  update, the Flatpak's first start) has no process named `steam` for a while, and a second `flatpak run` then would be
+  a second Steam in a sandbox of its own; Open Steam waits out that restart too. The DLC's fetch gives Steam 120 s to
+  start and sign in at a setup and 30 s at a refresh, as the Mac installer does.
 - **The window** (`install/rs_gui.py`, GTK 3 through PyGObject) follows the Mac installer's: Install, Refresh Game
   Files, and Settings and switches, from the Mac installer's lists (`install/rs_settings.py`, which a test holds to the
   Swift source), each option marked with whether the Linux build has it. The page's layout is Linux's own, over the

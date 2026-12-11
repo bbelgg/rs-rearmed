@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rs_install  # noqa: E402
 AS_ROOT = rs_install.as_root  # (the tests' base stands it in)
+STEAM_PROGRAM = rs_install.steam_program  # (and this, so that no test finds this machine's Steam)
 import rs_settings  # noqa: E402
 
 APP = 221680
@@ -94,6 +95,15 @@ class Base(unittest.TestCase):
             os.environ.pop(k, None)
         os.environ["RS_GAME_PROCESS"] = "rs-rearmed-test-none"  # a game that runs on this machine is not this test's
         os.environ["RS_DLC_FETCH"] = "0"
+        # A home of the test's own, where no Steam is installed unless a test says so: this machine's Steam (its
+        # folders, a pipe it reads, its programs, its Flatpaks and snaps) is not the test's
+        self.user = os.path.join(os.path.realpath(self.tmp), "user")
+        os.makedirs(self.user)
+        os.environ["HOME"] = self.user
+        for name, value in (("steam_program", lambda kind: None), ("flatpak_steam_running", lambda: False)):
+            p = mock.patch.object(rs_install, name, value)
+            p.start()
+            self.addCleanup(p.stop)
         root = mock.patch.object(rs_install, "as_root", lambda: False)  # (a container's tests run as its root)
         root.start()
         self.addCleanup(root.stop)
@@ -222,6 +232,12 @@ class Processes(Base):
         if os.path.exists("/proc/self/comm"):
             self.assertTrue(rs_install.process_running(read("/proc/self/comm").strip()))
 
+    def setUp(self):
+        super().setUp()
+        out = mock.patch("sys.stdout", io.StringIO())  # (which way a command went: the setup's log)
+        out.start()
+        self.addCleanup(out.stop)
+
     def test_steam_by_the_program_given(self):
         os.environ["RS_STEAM_EXE"] = os.path.join(self.tmp, "none")
         self.assertIsNone(rs_install.steam_argv())
@@ -287,6 +303,297 @@ class Processes(Base):
         self.assertFalse(rs_install.pipe_command(os.path.join(self.tmp, "none"), ["+a", "it's"]))
 
 
+class WhichSteam(Base):
+    """Which Steam the setup, the refresh and the start take (steam_choice), and how it is started, in the test's
+    own home: the system's Steam's folder, Flathub's and the snap's, made up, with pipes a test reads."""
+
+    TOPS = {"system": "", "flatpak": os.path.join(".var", "app", "com.valvesoftware.Steam"),
+            "snap": os.path.join("snap", "steam", "common")}
+
+    def make(self, kind, used=None, library=True, top=None):
+        """A Steam folder of KIND (or at TOP), with a library, and a connection log written USED seconds ago."""
+        folder = top or os.path.join(self.user, self.TOPS[kind], ".local", "share", "Steam")
+        os.makedirs(os.path.join(folder, "steamapps") if library else folder, exist_ok=True)
+        if used is not None:
+            log = write(os.path.join(folder, "logs", "connection_log.txt"),
+                        "[2026-12-11 10:00:00] [Logged On, 4, 7] [U:1:42] RecvMsgClientLogOnResponse()\n")
+            os.utime(log, (time.time() - used, time.time() - used))
+        return folder
+
+    def installed(self, *kinds):
+        p = mock.patch.object(rs_install, "steam_program", lambda kind: ["steam-" + kind] if kind in kinds else None)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def running(self, folder):
+        """A Steam that reads the pipe of FOLDER's."""
+        pipe = rs_install.steam_pipe(folder)
+        os.makedirs(os.path.dirname(pipe), exist_ok=True)
+        os.mkfifo(pipe)
+        fd = os.open(pipe, os.O_RDONLY | os.O_NONBLOCK)
+        self.addCleanup(os.close, fd)
+        return pipe
+
+    def test_a_folder_given_or_named(self):
+        self.assertEqual(rs_install.steam_choice(self.steam), (self.steam, "the folder given"))
+        os.environ["RS_STEAM_DIR"] = self.steam
+        self.assertEqual(rs_install.steam_choice(), (self.steam, "RS_STEAM_DIR names it"))
+        self.assertEqual(rs_install.steam_choice("/given")[0], "/given")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_the_steam_that_runs_before_the_copys(self):
+        system = self.make("system", used=10)
+        flatpak = self.make("flatpak", used=3600)
+        self.installed("system", "flatpak")
+        self.assertEqual(rs_install.steam_choice(), (system, "it was used last"))
+        self.assertEqual(rs_install.steam_choice(None, flatpak),
+                         (flatpak, "the copy of the game's files was made with it"))
+        self.assertTrue(rs_install.pipe_read(self.running(flatpak)))
+        self.assertEqual(rs_install.steam_choice(None, system), (flatpak, rs_install.RUNNING))
+        self.assertTrue(rs_install.steam_up())
+
+    def test_a_steam_left_behind_is_not_the_one_in_use(self):
+        self.make("system", used=10)  # its package removed since: no program
+        snap = self.make("snap", used=3600)
+        self.installed("snap")
+        self.assertEqual(rs_install.steam_choice(), (snap, "it was used last"))
+        self.assertEqual(rs_install.steam_choice(None, os.path.join(self.tmp, "gone"))[0], snap)
+
+    def test_a_steam_not_started_yet(self):
+        self.installed("flatpak")
+        flatpak = os.path.join(self.user, self.TOPS["flatpak"], ".local", "share", "Steam")
+        self.assertEqual(rs_install.steam_choice(), (flatpak, "it is installed, and has not been started yet"))
+        self.installed("system", "snap")
+        self.assertEqual(rs_install.steam_choice()[0], os.path.join(self.user, ".local", "share", "Steam"))
+        self.installed()
+        self.assertEqual(rs_install.steam_choice(), (os.path.join(self.user, ".local", "share", "Steam"),
+                                                     "no Steam is installed"))
+        snap = self.make("snap", library=True)  # a library, never signed in
+        self.assertEqual(rs_install.steam_choice(), (snap, "it has a library"))
+
+    def test_debians_folder_is_the_one_its_links_name(self):
+        self.make("system", used=60)  # an older ~/.local/share/Steam, left
+        deb = self.make("system", used=3600, top=os.path.join(self.user, ".steam", "debian-installation"))
+        for link in ("steam", "root"):
+            os.symlink(deb, os.path.join(self.user, ".steam", link))
+        self.installed("system")
+        system = rs_install.steams()[0]
+        self.assertEqual((system["folder"], system["pipe"]), (deb, os.path.join(self.user, ".steam", "steam.pipe")))
+        self.assertEqual(rs_install.steam_choice()[0], deb)
+
+    def test_a_link_to_the_flatpaks_folder_is_the_flatpaks(self):
+        flatpak = self.make("flatpak", used=60)
+        link = os.path.join(self.user, ".local", "share", "Steam")
+        os.makedirs(os.path.dirname(link))
+        os.symlink(flatpak, link)  # (Flathub's tip, for the tray icon)
+        self.installed("system", "flatpak")
+        system, found = rs_install.steams()[0], rs_install.steams()[1]
+        self.assertEqual((system["folder"], system["used"], system["library"]), (link, 0, False))  # (counted once)
+        self.assertEqual(rs_install.steam_choice(), (found["folder"], "it was used last"))
+        # the Flatpak removed, the link left: the system's Steam, started there, runs in it, by its own program
+        self.installed("system")
+        self.assertEqual(rs_install.steam_choice(), (link, "it is installed, and has not been started yet"))
+        self.assertEqual((rs_install.steam_kind(link), rs_install.steam_argv(link)), ("system", ["steam-system"]))
+        self.assertEqual(rs_install.steam_pipe(link), os.path.join(self.user, ".steam", "steam.pipe"))
+
+    def test_the_copys_steam_removed_is_not_taken(self):
+        flatpak = self.make("flatpak", used=3600)  # the copy's, its package removed since (its folder kept)
+        system = self.make("system", used=10)
+        self.installed("system")
+        self.assertEqual(rs_install.steam_choice(None, flatpak), (system, "it was used last"))
+        self.installed()  # (none installed: the copy's still)
+        self.assertEqual(rs_install.steam_choice(None, flatpak),
+                         (flatpak, "the copy of the game's files was made with it"))
+
+    def test_a_steam_opened_without_its_folder_is_the_copys(self):
+        """The window's Open Steam opens the Steam the setup or the refresh waits on: by the copy's Steam too."""
+        self.make("system", used=10)
+        flatpak = self.make("flatpak", used=3600)
+        self.installed("system", "flatpak")
+        os.environ["RS_NATIVE_HOME"] = self.home
+        self.assertEqual(rs_install.steam_argv(), ["steam-system"])
+        write(os.path.join(self.home, "game", ".rearmed", "source.json"), '{"steam": "%s"}' % flatpak)
+        self.assertEqual(rs_install.steam_argv(), ["steam-flatpak"])
+        self.assertEqual(rs_install.steam_folder(None, rs_install.recorded_steam(self.home)), flatpak)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_the_systems_folder_on_another_drive(self):
+        elsewhere = os.path.realpath(self.make("system", used=10, top=os.path.join(self.tmp, "mnt", "u", ".local",
+                                                                           "share", "Steam")))  # (another home's)
+        for link in (os.path.join(".local", "share", "Steam"), os.path.join(".steam", "root")):
+            os.makedirs(os.path.dirname(os.path.join(self.user, link)), exist_ok=True)
+            os.symlink(elsewhere, os.path.join(self.user, link))
+        flatpak = self.make("flatpak", used=60)
+        self.installed("system", "flatpak")
+        system = rs_install.steams()[0]
+        self.assertEqual((system["folder"], system["pipe"]),
+                         (elsewhere, os.path.join(self.user, ".steam", "steam.pipe")))
+        self.running(elsewhere)
+        self.assertEqual(rs_install.steam_choice(None, flatpak), (elsewhere, rs_install.RUNNING))
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_the_flatpaks_folder_on_another_drive(self):
+        games = self.make("flatpak", used=60, top=os.path.join(self.tmp, "mnt", "games", "Steam"))
+        folder = os.path.join(self.user, self.TOPS["flatpak"], ".local", "share", "Steam")
+        os.makedirs(os.path.dirname(folder))
+        os.symlink(games, folder)
+        self.installed("system", "flatpak")
+        found = rs_install.steams()[1]
+        self.assertEqual((found["folder"], bool(found["used"]), found["library"]), (folder, True, True))
+        self.assertEqual(found["pipe"], os.path.join(self.user, self.TOPS["flatpak"], ".steam", "steam.pipe"))
+        self.running(folder)
+        self.assertEqual(rs_install.steam_choice(), (folder, rs_install.RUNNING))
+        self.assertEqual(rs_install.steam_argv(folder), ["steam-flatpak"])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_no_start_while_the_flatpak_restarts_itself(self):
+        flatpak = self.make("flatpak", used=60)
+        self.installed("flatpak")
+        ran = []
+        with mock.patch.object(rs_install, "spawn", lambda argv: ran.append(argv) or True), \
+                mock.patch.object(rs_install, "flatpak_steam_running", lambda: True):
+            self.assertFalse(rs_install.steam_open(None, flatpak))  # (its sandbox there, its pipe not read yet)
+            self.running(flatpak)
+            self.assertTrue(rs_install.steam_open(None, flatpak))  # (read: its program hands the start on)
+        self.assertEqual(ran, [["steam-flatpak"]])
+
+    def test_a_home_reached_through_a_link(self):
+        os.symlink(self.user, os.path.join(self.tmp, "linked"))
+        os.environ["HOME"] = os.path.join(self.tmp, "linked")
+        self.make("flatpak", used=60)
+        self.installed("flatpak")
+        self.assertEqual(rs_install.describe_steams(*rs_install.steam_choice())[0],
+                         "Steam: ~/.var/app/com.valvesoftware.Steam/.local/share/Steam (Flathub's Steam (Flatpak); "
+                         "it was used last)")
+
+    def test_each_steam_by_its_own_program(self):
+        self.installed("system", "flatpak", "snap")
+        flatpak, snap = self.make("flatpak", library=False), self.make("snap", library=False)
+        self.assertEqual(rs_install.steam_argv(flatpak), ["steam-flatpak"])
+        self.assertEqual(rs_install.steam_argv(snap), ["steam-snap"])
+        self.assertEqual(rs_install.steam_argv(self.steam), ["steam-system"])
+        self.assertEqual(rs_install.steam_argv(), ["steam-system"])  # (steam_folder's: no Steam used yet)
+        ran = []
+        with mock.patch.object(rs_install, "spawn", lambda argv: ran.append(argv) or True), \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertTrue(rs_install.steam_open("steam://open/console", flatpak))
+            self.assertTrue(rs_install.steam_command(snap, "download_depot", "221680", "221682"))
+        self.assertEqual(ran, [["steam-flatpak", "steam://open/console"],
+                               ["steam-snap", "+download_depot", "221680", "221682"]])
+        self.assertIn("so Steam's console commands go to its program: steam-snap", out.getvalue())
+        os.environ["RS_STEAM_EXE"] = "/bin/sh"  # a test's program: for every Steam
+        self.assertEqual(rs_install.steam_argv(flatpak), ["/bin/sh"])
+
+    def test_the_programs(self):
+        program = STEAM_PROGRAM
+        bins = {d: os.path.join(self.tmp, d) for d in ("snap", "exports", "games", "elsewhere")}
+        for d in bins.values():
+            os.chmod(write(os.path.join(d, "steam"), "#!/bin/sh\n"), 0o755)
+        os.chmod(write(os.path.join(self.tmp, "flatpak", "flatpak"), "#!/bin/sh\n"), 0o755)
+        bins["exports"] = write(os.path.join(self.tmp, "flatpak", "exports", "bin", "steam"), "#!/bin/sh\n")
+        os.chmod(bins["exports"], 0o755)
+        exports = os.path.dirname(bins["exports"])
+        with mock.patch.object(rs_install, "SNAP_BINS", (bins["snap"],)), \
+                mock.patch.object(rs_install, "SYSTEM_BINS", (bins["games"],)), \
+                mock.patch.object(rs_install, "FLATPAK_INSTALLATIONS", os.path.join(self.tmp, "installations.d")):
+            os.environ["PATH"] = os.pathsep.join([bins["snap"], exports, os.path.join(self.tmp, "flatpak")])
+            # the system's: not the snap's, nor a Flatpak's export; Debian's in /usr/games, which the PATH lacks
+            self.assertEqual(program("system"), [os.path.join(bins["games"], "steam")])
+            os.environ["PATH"] = os.pathsep.join([bins["elsewhere"], bins["snap"]])
+            self.assertEqual(program("system"), [os.path.join(bins["elsewhere"], "steam")])
+            self.assertEqual(program("snap"), [os.path.join(bins["snap"], "steam")])
+            # the Flatpak's: installed for the system, the user, or in an installation the system names
+            os.environ["PATH"] = os.path.join(self.tmp, "flatpak")
+            flatpak = [os.path.join(self.tmp, "flatpak", "flatpak"), "run", "com.valvesoftware.Steam"]
+            os.environ["FLATPAK_SYSTEM_DIR"] = os.path.join(self.tmp, "system-flatpak")
+            os.environ["FLATPAK_USER_DIR"] = os.path.join(self.tmp, "user-flatpak")
+            self.assertIsNone(program("flatpak"))
+            os.makedirs(os.path.join(self.tmp, "user-flatpak", "app", "com.valvesoftware.Steam"))
+            self.assertEqual(program("flatpak"), flatpak)
+            shutil.rmtree(os.path.join(self.tmp, "user-flatpak"))
+            write(os.path.join(self.tmp, "installations.d", "extra.conf"),
+                  '[Installation "extra"]\nPath=%s\n' % os.path.join(self.tmp, "extra"))
+            os.makedirs(os.path.join(self.tmp, "extra", "app", "com.valvesoftware.Steam"))
+            self.assertEqual(program("flatpak"), flatpak)
+            os.environ["PATH"] = bins["snap"]  # no flatpak program: not started that way
+            self.assertIsNone(program("flatpak"))
+
+    def test_the_log_says_which_steam_and_why(self):
+        flatpak = self.make("flatpak", used=60)
+        self.installed("flatpak")
+        lines = rs_install.describe_steams(*rs_install.steam_choice())
+        self.assertEqual(lines[0], "Steam: ~/.var/app/com.valvesoftware.Steam/.local/share/Steam (Flathub's Steam "
+                                   "(Flatpak); it was used last)")
+        self.assertIn("the system's Steam: no folder, not running, not installed", lines[1])
+        self.assertRegex(lines[2], r"Flathub's Steam \(Flatpak\): its folder ~/\.var/app/\S+, a library, last used "
+                                   r"\S+ \S+, not running, started with steam-flatpak")
+        self.assertEqual(len(lines), 4)
+        self.assertTrue(os.path.isdir(flatpak))
+
+
+class SteamStarts(Base):
+    """The gate opens the Steam whose folder it watches, and once only while one is there or on its way."""
+
+    def gate(self, states, up=False):
+        gamefiles = self.tools()
+        clock, opened = [0.0], []
+        it = iter(states)
+
+        def state(_):
+            running = next(it)
+            return gamefiles.SteamState(True, running, False)
+        with mock.patch.object(rs_install, "steam_up", lambda: up):
+            gate = gamefiles.SteamGate(self.steam, "the game", gamefiles.Guide(stream=io.StringIO()), state=state,
+                                       opener=lambda: opened.append(clock[0]), clock=lambda: clock[0])
+            for t in range(0, 200, 10):
+                clock[0] = float(t)
+                gate.ready()
+        return opened
+
+    def test_not_again_while_a_steam_restarts_itself(self):
+        # seen at 0, gone from 10 (an update's restart, the Flatpak's first start): opened at 70, 60 s after it
+        # was last seen, and again 60 s after that
+        self.assertEqual(self.gate([True] + [False] * 19), [70.0, 130.0, 190.0])
+        self.assertEqual(self.gate([False] * 20), [0.0, 60.0, 120.0, 180.0])  # never seen: at once
+        self.assertEqual(self.gate([False] * 20, up=True), [])  # a pipe read, or the Flatpak's sandbox there
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_a_setup_waits_for_the_steam_that_starts(self):
+        """Debian's Steam, not started yet: its folder is one its first start makes, and the setup takes that."""
+        gamefiles = self.tools()
+        with mock.patch.object(rs_install, "steam_program", lambda kind: ["steam-" + kind] if kind == "system"
+                               else None):
+            deb = os.path.join(self.user, ".steam", "debian-installation")
+            started = []
+
+            def start(url=None, steam=None):
+                started.append(steam)
+                os.makedirs(os.path.join(deb, "steamapps"))
+                write(os.path.join(deb, "logs", "connection_log.txt"),
+                      "[2026-12-11 10:00:00] [Logged On, 4, 7] [U:1:42] RecvMsgClientLogOnResponse()\n")
+                for link in ("steam", "root"):
+                    os.symlink(deb, os.path.join(self.user, ".steam", link))
+                pipe = os.path.join(self.user, ".steam", "steam.pipe")
+                os.mkfifo(pipe)
+                fd = os.open(pipe, os.O_RDONLY | os.O_NONBLOCK)
+                self.addCleanup(os.close, fd)
+                running[0] = True
+                return True
+            running = [False]
+            said = []
+            args = argparse.Namespace(steam=None, game=None, no_download=False)
+            with mock.patch.object(rs_install, "steam_open", start), \
+                    mock.patch.object(gamefiles, "steam_running", lambda: running[0]), \
+                    mock.patch.object(rs_install, "steam_running", lambda: running[0]), \
+                    mock.patch.object(rs_install.time, "sleep", lambda s: None):
+                steam = rs_install.setup_steam(gamefiles, args, self.home, False, said.append)
+        self.assertEqual(steam, deb)
+        self.assertEqual(started, [os.path.join(self.user, ".local", "share", "Steam")])  # (where it would be)
+        self.assertEqual(said[0], "Steam: ~/.local/share/Steam (the system's Steam; it is installed, and has not "
+                                  "been started yet)")
+        self.assertIn("Steam: ~/.steam/debian-installation (the system's Steam; it is running)", said)
+
+
 class Dlc(Base):
     def test_the_apps_whose_parent_is_the_game(self):
         for version in (0x28, 0x29):
@@ -343,7 +650,10 @@ class Tools(Base):
         gamefiles = self.tools()
         self.assertIs(gamefiles.steam_content_dirs, rs_install.content_folders)
         self.assertIs(gamefiles.steam_running, rs_install.steam_running)
-        self.assertIs(gamefiles.SteamGate(self.steam, "the game", gamefiles.Guide()).opener, rs_install.steam_open)
+        opened = []
+        with mock.patch.object(rs_install, "steam_open", lambda url=None, steam=None: opened.append((url, steam))):
+            gamefiles.SteamGate(self.steam, "the game", gamefiles.Guide()).opener()
+        self.assertEqual(opened, [(None, self.steam)])  # the Steam whose folder the gate watches
         c = gamefiles.Copier("mac", "/src", "/dest")
         self.assertIs(c.clone, rs_install.reflink)
         self.assertIsNone(c.placement)
@@ -400,8 +710,9 @@ class Setup(Base):
         self.assertEqual(read(os.path.join(self.home, "image", rs_install.BINK_LIBRARY)), "RAD's library")  # beside it
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"RS_STEAM_DIR": self.steam}):
-            rs_install.status(mock.Mock(home=self.home), out)
+            rs_install.status(argparse.Namespace(home=self.home), out)
         self.assertIn("the game's copy: complete", out.getvalue())
+        self.assertIn("Steam: %s (the system's Steam; RS_STEAM_DIR names it)" % self.steam, out.getvalue())
         self.assertIn("song archives in game/dlc: 1", out.getvalue())
 
     def test_a_game_without_its_bink_library_is_set_up_without_videos(self):
@@ -502,14 +813,15 @@ class Setup(Base):
 
         class Fetch:
             def __init__(self, steam, state, progress, guide, wait, game=None):
-                asked.append((steam, os.path.basename(state), game))
+                asked.append((steam, os.path.basename(state), game, wait))
 
             def run(self):
                 return []
         os.environ["RS_DLC_FETCH"] = "1"
         with mock.patch.object(gamefiles, "DlcFetch", Fetch):
             self.assertEqual(self.setup(), 0)
-        self.assertEqual(asked, [(self.steam, "dlc-fetched.json", rs_install.GAME_NAME)])
+        # (Steam has two minutes to start and sign in, as the Mac installer gives it; a refresh's, 30 s)
+        self.assertEqual(asked, [(self.steam, "dlc-fetched.json", rs_install.GAME_NAME, 120.0)])
         import decrypt
         self.assertEqual(decrypt.REPAIR, "Delete Steam's download of it, %s, and install again: Steam downloads it "
                          "afresh" % os.path.join(content, "app_%d" % APP, "depot_221682"))
@@ -519,8 +831,48 @@ class Setup(Base):
         write(os.path.join(content, "app_%d" % APP, "depot_258349", "dlc", "later_m.psarc"), b"later")
         with mock.patch.object(gamefiles, "DlcFetch", Fetch):
             self.assertEqual(rs_install.main(["refresh", "--home", self.home]), 0)
-        self.assertEqual(len(asked), 2)
+        self.assertEqual(asked[1], (self.steam, "dlc-fetched.json", rs_install.GAME_NAME, 30.0))
         self.assertEqual(read(os.path.join(self.home, "game", "dlc", "later_m.psarc")), "later")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes")
+    def test_a_refresh_takes_the_steam_in_use_and_records_it(self):
+        gamefiles = self.tools()
+        self.depot(gamefiles)
+        self.assertEqual(self.setup("--no-dlc"), 0)
+        source = os.path.join(self.home, "game", ".rearmed", "source.json")
+        self.assertEqual(rs_install.recorded_steam(self.home), self.steam)
+        flatpak = os.path.join(self.user, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam")
+        os.makedirs(flatpak)
+        pipe = rs_install.steam_pipe(flatpak)
+        os.makedirs(os.path.dirname(pipe))
+        os.mkfifo(pipe)
+        reader = os.open(pipe, os.O_RDONLY | os.O_NONBLOCK)  # Flathub's Steam runs now
+        self.addCleanup(os.close, reader)
+        asked = []
+
+        class Fetch:
+            def __init__(self, steam, *a, **kw):
+                asked.append(steam)
+
+            def run(self):
+                return []
+        os.environ["RS_DLC_FETCH"] = "1"
+        with mock.patch.object(gamefiles, "DlcFetch", Fetch):
+            self.assertEqual(rs_install.main(["refresh", "--home", self.home, "--steam", self.steam]), 0)
+            self.assertEqual(asked, [self.steam])  # (the folder given)
+            self.assertEqual(rs_install.main(["refresh", "--home", self.home]), 0)
+        self.assertEqual(asked[1], flatpak)
+        self.assertEqual(rs_install.recorded_steam(self.home), flatpak)
+        self.assertIn('"steam": "%s"' % flatpak, read(source))
+        self.assertIn("The copy takes Steam's files from ~/.var/app/com.valvesoftware.Steam/.local/share/Steam now, "
+                      "no longer from %s." % self.steam, sys.stdout.getvalue())
+        alias = os.path.join(self.tmp, "alias")  # the same Steam by another path: no change of Steam
+        os.symlink(flatpak, alias)
+        with mock.patch.object(gamefiles, "DlcFetch", Fetch):
+            self.assertEqual(rs_install.main(["refresh", "--home", self.home, "--steam", alias]), 0)
+        self.assertEqual(asked[2], alias)
+        self.assertEqual(sys.stdout.getvalue().count("The copy takes Steam's files"), 1)
+        self.assertEqual(rs_install.recorded_steam(self.home), flatpak)
 
     def test_the_dlc_left(self):
         gamefiles = self.tools()
@@ -992,6 +1344,14 @@ class Start(Base):
         self.assertEqual(env["RS_AUDIO_ONE_CALLBACK"], "0")  # set either way: kept
         env, _ = rs_install.prepare(self.home, self.steam, {"XDG_CONFIG_HOME": config, "RS_AUDIO_ONE_CALLBACK": ""})
         self.assertEqual(env["RS_AUDIO_ONE_CALLBACK"], "1")  # set empty: not set
+
+    def test_the_start_names_the_copys_steam_to_the_game(self):
+        self.made()
+        os.makedirs(self.steam)
+        self.assertEqual(rs_install.steam_choice(None, rs_install.recorded_steam(self.home)),
+                         (self.steam, "the copy of the game's files was made with it"))
+        env, _ = rs_install.prepare(self.home, self.steam, {"RS_STEAM_DIR": "/elsewhere"})
+        self.assertEqual(env["RS_STEAM_DIR"], self.steam)  # (the Steam layer's: the account's name, the library)
 
     def test_an_empty_steam_data_dir_is_the_homes(self):
         self.made()

@@ -8,14 +8,15 @@ notes and empties this file. -->
 - **RS Re-ARMed now runs on Linux.** A third edition plays the Steam macOS version of Rocksmith 2014 Remastered on an
   x86-64 PC with Linux: the game's own x86-64 code runs as it is, not through Wine or Proton. It is one AppImage for
   any distribution with glibc 2.35 or newer (it is built on Ubuntu 22.04), and its first start sets the game up from
-  your own Steam: Steam for Linux downloads the Mac edition and the DLC your account owns, and the game doesn't have
-  to be installed in Steam. It has the Mac edition's built-in fixes, Settings and switches… and folders, in
-  `~/.local/share/rs-rearmed` laid out as the Mac app's home, with the sound through PipeWire, JACK, PulseAudio or
-  ALSA and the picture through OpenGL. It reads the Mac song archives (`*_m.psarc`), as the Mac game does: custom
-  songs must be the Mac versions, and the PC archives (`*_p.psarc`) of a Windows or Proton setup are not read. Not on
-  Linux: Learn & Play (Steam has no Mac download of it), and what needs Metal (MetalFX upscaling, the colour choice).
-  Mods are Linux builds (`.so`), released on their own: rearmed-mods has one, with all its mods but Tone Host, whose
-  helper is a Mac program, and Song Stems, a Mac feature for now; RS Companion and rearmed-songbridge have none.
+  your own Steam: Steam for Linux (Valve's or the distribution's package, Flathub's Flatpak or Canonical's snap)
+  downloads the Mac edition and the DLC your account owns, and the game doesn't have to be installed in Steam. It has
+  the Mac edition's built-in fixes, Settings and switches… and folders, in `~/.local/share/rs-rearmed` laid out as the
+  Mac app's home, with the sound through PipeWire, JACK, PulseAudio or ALSA and the picture through OpenGL. It reads the
+  Mac song archives (`*_m.psarc`), as the Mac game does: custom songs must be the Mac versions, and the PC archives
+  (`*_p.psarc`) of a Windows or Proton setup are not read. Not on Linux: Learn & Play (Steam has no Mac download of it),
+  and what needs Metal (MetalFX upscaling, the colour choice). Mods are Linux builds (`.so`), released on their own:
+  rearmed-mods has one, with all its mods but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature
+  for now; RS Companion and rearmed-songbridge have none.
   Played on a Bazzite PC, a Steam Deck and an Arch desktop; installed and run to its menus on an Ubuntu 24.04 PC.
   Before, RS Re-ARMed ran on Apple Silicon Macs alone. Install: below, and the
   [Linux install guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md).

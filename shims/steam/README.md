@@ -69,6 +69,12 @@ places (`load_config` in `src/shim.cpp`): `.rearmed/steam_shim.ini` in the folde
 then `steam_shim.ini` beside the library. For an installed Mac game the first is the copy of the game files,
 `…/RS Re-ARMed/game/.rearmed/`, which a reinstall keeps.
 
+On Linux the library also reads Steam's own folder, for the account's name (`config/loginusers.vdf`): `RS_STEAM_DIR`
+(an environment variable only, which the Linux edition's start sets to the folder of the Steam its setup chose), else
+the first of `~/.steam/root`, `~/.steam/steam`, `~/.local/share/Steam`, the Flatpak's
+`~/.var/app/com.valvesoftware.Steam/.local/share/Steam` and the snap's `~/snap/steam/common/.local/share/Steam` that has
+a `steamapps` folder.
+
 An install needs no file. The launcher passes `RS_STEAM_MODE=stub` and `RS_STEAM_DATA_DIR` (`…/RS Re-ARMed/steam`),
 and from `game/.rearmed/steam.env`, which `tools/play-native/gamefiles.py` writes with the copy, these four,
 each unless it is set already (`launchctl setenv`, or the installer's `options.env`):

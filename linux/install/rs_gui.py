@@ -592,8 +592,8 @@ class Installer(Gtk.Window):
                 self.child.send_signal(signal.SIGUSR1)  # (gamefiles.mac_game: the download's Try Again)
             except OSError:
                 pass
-        else:
-            rs_install.steam_open()
+        else:  # (the Steam the setup or refresh waits on: its choice, by the copy's Steam too)
+            rs_install.steam_open(None, rs_install.steam_folder(self.steam, rs_install.recorded_steam(self.home)))
 
     def second_clicked(self, _):
         if self.child is None:
@@ -767,8 +767,8 @@ class Installer(Gtk.Window):
         if rs_install.game_running():
             alert(self, "RS Re-ARMed is already running", "Quit the game first.", Gtk.MessageType.INFO)
             return
-        argv = [sys.executable, "-I", os.path.join(rs_install.HERE, "rs_install.py"), "--home", self.home, "run"]
-        rs_install.spawn(argv)
+        argv = [sys.executable, "-I", os.path.join(rs_install.HERE, "rs_install.py"), "--home", self.home]
+        rs_install.spawn(argv + (["--steam", self.steam] if self.steam else []) + ["run"])
 
     def show_settings(self, _):
         page = SettingsPage(self, self.home)

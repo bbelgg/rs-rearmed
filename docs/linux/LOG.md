@@ -1379,3 +1379,22 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   an alarm of five seconds: a report that waits that long ends by the signal, in place of exit status 3 or 4.
   `test_loader.py` checks it: a fault whose report meets a full pipe ends by SIGALRM after 5.1 s, where it would
   have waited for ever. `make check` and the AppImage's build pass in the Ubuntu 22.04 container.
+- **2026-12-11, which Steam** (not released). Steam for Linux comes as Valve's or the distribution's package, Flathub's
+  Flatpak or Canonical's snap, each with its own folder, pipe and program. The setup took the first folder in a fixed
+  order that had a library, so a folder left by one Steam hid the Steam in use, and it started any `steam` on the
+  `PATH`, whichever Steam that was; a Steam not yet started had no folder to find, and the setup kept the wrong one
+  until it was stopped; the game's Steam layer had a list of its own without the snap's folder; and a refresh and a
+  start took no `--steam`. Now one rule picks the Steam for the setup, a refresh and each start (`steam_choice`,
+  [DESIGN.md](DESIGN.md#installer-and-build)): the folder given; the Steam that runs (its pipe is read); the one the
+  copy was made with, while it is installed; else the installed one used last. Which Steam a folder is goes by its path
+  as written, so a link (Flathub's tip for its tray icon, a Flatpak folder on another drive) does not make it another's.
+  It is started by its own program, the window's Open Steam included; a setup that has the game to download and no Steam
+  running waits for one to be up and signed in, choosing again each round; a refresh records a change of Steam; each
+  start hands the folder to the Steam layer (`RS_STEAM_DIR`, which `shim.cpp` reads first and whose list now has
+  `~/.steam/root` and the snap's folder); the gate does not open Steam again while one is there or on its way, nor does
+  Open Steam while the Flatpak's restarts itself; and the DLC's fetch waits 120 s at a setup, as the Mac installer's
+  does. The log and `status` say which Steam was taken and why. Unit tests on made-up homes for each kind
+  (`linux/install/test_rs_install.py`), and the Steam layer's test reads the name from the folder `RS_STEAM_DIR` names
+  (`make check-steam`). A review that tried to break the rule found a copy's Steam taken after its package was removed,
+  Open Steam opening another Steam than the setup's, and links that made a folder another Steam's, all fixed before this
+  was committed. Not yet run with a real Flatpak or Debian's package: [the plan](PLAN.md#next-work).

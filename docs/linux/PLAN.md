@@ -180,8 +180,12 @@ To do before a release, and after it, with no promise of when:
 - **Song Stems on Linux**, after the first release ([Decisions](#decisions)): its helper and the GPU routes are on
   rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`); what was left on them is in
   [the Log](LOG.md#log) (2026-12-10).
-- **Steam as a Flatpak**: the setup run with it. It looks for its folder (`~/.var/app/com.valvesoftware.Steam`) and
-  starts it with `flatpak run`, a command on its command line as for any Steam; not tried.
+- **Steam as a Flatpak, and Debian's and Ubuntu's own package** (`steam-installer`): the setup run with each, on a
+  fresh Ubuntu 26.04.1 desktop: the Flatpak alone, opened before Steam has ever run and again signed in; the package
+  for another user; then both for one user, with the package's Steam left signed out and then used once. It finds each
+  (`steam_choice`, [DESIGN.md](DESIGN.md#installer-and-build)) and starts it by its own program (not released); none
+  tried. What to read there: whether a write into the Flatpak's pipe from outside its sandbox reaches its Steam,
+  where its `download_depot` puts the depot, and whether its Steam signs the other one out.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user ([the Log](LOG.md#log), 2026-11-29). On the Bazzite PC at 64 frames (2026-12-09)
@@ -314,7 +318,10 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
     when nothing else names one, and a plainer line when Steam can't be asked), with both editions' INSTALL.md;
     `shims/steam/src/shim.cpp`, which passes over a non-Steam shortcut's app number in every edition (a Steam Deck's
     Game Mode starts a game so; its test in `shims/steam/Makefile`, its words in `shims/steam/README.md`), and finds
-    Steam for Linux's folder under `#if defined(__linux__)`; `tools/steamless/decrypt.py`, whose advice for a copy it
+    Steam for Linux's folder under `#if defined(__linux__)` (`RS_STEAM_DIR` first, which the start sets, then the
+    system's, the Flatpak's and the snap's; `shims/steam/tests/test_shim.cpp` checks the account's name against
+    `RS_TEST_PERSONA` where that is set, as only `linux/Makefile`'s `check-steam` sets it, so the Mac's `make test` is
+    as it was); `tools/steamless/decrypt.py`, whose advice for a copy it
     can't use is one constant (`REPAIR`) that Linux's setup sets, the Mac's words as they were.
   - **The renderer**: `shims/opengl/src/rs_gfx.c` takes the render API from the system's OpenGL library where it has
     one (Linux's; Apple's has none, so a Mac's OpenGL still answers 0); `shims/opengl/src/rs_hash.h`, new, is the one

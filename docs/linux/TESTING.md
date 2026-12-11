@@ -34,7 +34,7 @@ tables hold addresses and counts, none of the game's bytes.
 | Calls into the game | `make -C linux check` (`linux/test/call_test.c`) | the calls native code makes into the game's code (`linux/src/direct.c`): integer arguments in the six registers and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, a virtual call; on functions of the test's own |
 | Patches | `make -C linux check` (`linux/test/patch_test.c`) | what `linux/src/patch.c` writes into code, on code of the test's own: an edit group's four forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, a mid point by a jump, by a breakpoint and at an instruction an edit moved, and once the start's writes are done the stubs read and run only and a write refused; and the mods (`rsl_load_mods`) loaded only with the network guard's system-call filter in force, none without it and a line that says so |
 | Network guard | `make -C linux check` (`linux/test/netguard_host.c`, `tools/ws8/netguard/netguard_test.c`) | the guard linked into a program as it is into `rs-rearmed`, and the Mac's self-test built as a library and loaded as a mod is: every refusal in the log, 16 of them (the Mac's 12 less `getipnodebyname`, which glibc has not got, and Linux's `sendmmsg`, `gethostbyname_r`, `xdg-open` and two sends to an unspecified family, `AF_UNSPEC`, judged as the kernel reads it), a send to loopback with that family and `connect` to `AF_UNSPEC`, the disconnect it is, let through, and the log's start line in block mode; then, in a child process, the system-call filter: an IP, IPv6, packet and vsock socket refused with `EACCES` (through the C library, logged, and by a raw system call), `io_uring_setup` answering `ENOSYS`, unix and netlink sockets, a socket pair and `localhost`'s lookup still working, and a program started from it refused too ([Offline checks](#offline-checks)) |
-| Steam library | `make -C linux check-steam` (also in `check`) | `shims/steam`'s own three tests built for Linux, as its `Makefile` runs them on the Mac: the interfaces' vtable slots, the DLC folder's listing, and the library's behaviour in stub mode with a home and a data folder of their own |
+| Steam library | `make -C linux check-steam` (also in `check`) | `shims/steam`'s own three tests built for Linux, as its `Makefile` runs them on the Mac: the interfaces' vtable slots, the DLC folder's listing, and the library's behaviour in stub mode with a home and a data folder of their own; then, Linux's alone, that behaviour again with `RS_STEAM_DIR` naming a Steam folder of the test's own, whose `config/loginusers.vdf` the account's name is read from (`RS_TEST_PERSONA`) |
 | The game's initializers | `make -C linux check`, with the image | `rs-rearmed --init-only` in a home of its own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`): the image mapped and bound, the game's functions replaced, every initializer run. Without the image its line says they were not run |
 | zlib and AES | `make -C linux check`, with the image; `RS_GAME_DIR=` the game's folder adds its archives and songs | `linux/test/crypto_test.c`: the image loaded as the program loads it, nothing replaced, and what the program puts in the place of the game's zlib (zlib-ng) and AES (AES-NI) run against the game's own on the same inputs. The shared crypto cases (`shims/game/test/crypto_cases.h`) that reach the AES, each run on the game's functions and on the Linux build's mix and the transcripts compared: rijndael, ctr, cfb and preview, and with the game's folder every archive's table and the songs' files; every compressed block of the game's own archives and of one DLC archive in fifty, and made-up streams, inflated by both (an error the same error), with `crc32`; and the time each side took. On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files |
 | Renderer | `make -C linux check-gl` | `shims/opengl`'s offscreen test with every call checked for an OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends, built for Linux over `libRSSystemGL.so`. They draw: a GPU or Mesa's software renderer, and no display. The offscreen test's render API cases run here on OpenGL (`linux/gl/render_gl.c`): a texture replaced, hidden and given back, on another unit, from a mipmapped texture, and a compressed one, with the game's binding, active unit and pixel-store state (an unpack buffer bound) found as they were |
@@ -138,8 +138,8 @@ folder out of it:
 | Stand-in | What it does |
 |---|---|
 | `--home DIR` (or `RS_NATIVE_HOME`) | RS Re-ARMed's folder: everything the setup makes and a start writes goes there |
-| `--steam DIR` (or `RS_STEAM_DIR`) | Steam's folder |
-| `RS_STEAM_EXE=PROGRAM` | how Steam is started and handed a command (`+download_depot ...` on its command line, not through Steam's pipe); a script can stand in for it |
+| `--steam DIR` (or `RS_STEAM_DIR`) | Steam's folder, and so which Steam (the system's, the Flatpak's or the snap's, by its place): it is started by its own program |
+| `RS_STEAM_EXE=PROGRAM` | how Steam is started and handed a command (`+download_depot ...` on its command line, not through Steam's pipe), for every Steam; a script can stand in for it |
 | `LP_STEAM_PROCESS=NAME` | the process that counts as Steam running |
 | `RS_GAME_PROCESS=NAME` | the process that counts as the game running: a setup refuses while one runs, in any home |
 | `RS_DLC_FETCH=0` | the account's DLC not asked of Steam |
@@ -148,8 +148,10 @@ folder out of it:
 
 Run on the Bazzite PC: a full setup into a test folder, with the game found in Steam's download, 187 DLC fetched through
 the running Steam in about eight minutes, the copy cloned and the image decrypted, then the game started from that
-folder to its profile screen ([LOG.md](LOG.md), 2026-11-28). Not yet: Steam installed as a Flatpak, and a
-copy of the game on another drive than the home folder.
+folder to its profile screen ([LOG.md](LOG.md), 2026-11-28). Which Steam the setup took, and why, is in
+`installer.log`'s first lines and in `status`, with what each of the three is: its folder, a library, when it was last
+used, whether it runs (its pipe is read) and its program. Not yet: Steam installed as a Flatpak, or as Debian's or
+Ubuntu's own package; and a copy of the game on another drive than the home folder.
 
 ### The installer app
 

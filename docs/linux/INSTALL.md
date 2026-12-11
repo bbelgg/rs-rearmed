@@ -22,10 +22,13 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
   processor needs SSSE3, as the game's code is the Mac build's, run as it is: every Intel processor from the Core 2
   (2006) on has it, and AMD's from the FX and the 2012 A-series on, but not a Phenom or an Athlon II. The setup and
   every start check, and say so.
-- **Steam** for Linux, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. The game
-  doesn't have to be installed in Steam: the setup has Steam download its Mac edition (6.4 GB) and each DLC the
-  account owns into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what
-  to do when it isn't.
+- **Steam** for Linux, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. The game doesn't
+  have to be installed in Steam: the setup has Steam download its Mac edition (6.4 GB) and each DLC the account owns
+  into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what to do when it
+  isn't. Steam can be Valve's or the distribution's package, Flathub's Flatpak or Canonical's snap; with more than one,
+  the setup takes the one that runs, else the one the copy was made with, else the one used last, and starts it by its
+  own program (`installer.log` and `status` say which, and why). Tried: Valve's (Bazzite, SteamOS, Arch) and the snap
+  (Ubuntu 24.04); not yet the Flatpak, or Debian's and Ubuntu's own package (`steam-installer`).
 - A Real Tone cable, or an audio interface or another input the game accepts.
 - An OpenGL driver that gives a compatibility context through EGL: Mesa's, or NVIDIA's own. Played with Mesa on the
   Bazzite PC's Radeon graphics and on a Steam Deck, and with NVIDIA's driver on the Arch desktop's GeForce; run to the
@@ -220,13 +223,14 @@ python3 linux/install/rs_install.py machine   # what this machine has of what th
 
 The AppImage takes the same commands: `./RS_Re-ARMed-<version>-x86_64.AppImage status`. `setup --game DIR` takes the
 Mac game from a folder (a copy from a Mac, say); `--no-download` asks nothing of Steam; `--no-dlc` leaves the DLC.
-`--home DIR` (before the command) uses another home folder.
+`--home DIR` (before the command) uses another home folder, and `--steam DIR` another Steam folder (setup, refresh,
+run and status take it alike).
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `RS_NATIVE_HOME` | `$XDG_DATA_HOME/rs-rearmed`, else `~/.local/share/rs-rearmed` | the home folder ([Where things are](#where-things-are)) |
-| `RS_STEAM_DIR` | the first of `~/.local/share/Steam`, `~/.steam/steam`, the Flatpak's and the Snap's folder that has a `steamapps` folder | Steam's folder |
-| `RS_STEAM_EXE` | `steam` on the `PATH`, else the Flatpak | how Steam is started and told a command |
+| `RS_STEAM_DIR` | the folder of the Steam that runs, else of the one the copy was made with, else of the installed one used last (the system's, the Flatpak's or the snap's) | Steam's folder, and so which Steam: it is started by its own program |
+| `RS_STEAM_EXE` | that Steam's own program (`steam`, `flatpak run com.valvesoftware.Steam`, the snap's `steam`) | a program that stands in for Steam, for a test: it is started, and handed each command on its command line, not through Steam's pipe |
 | `RS_DLC_FETCH` | on | `0`: no DLC asked of Steam |
 | `RS_ALLOW_ROOT` | off | `1`: run as root all the same, in a container whose root is you (rootless podman's) |
 | `RS_REARMED_BIN` | the AppImage's, else the clone's `build/linux/rs-rearmed` | the program to start |
@@ -694,8 +698,9 @@ have a Linux build: [Known issues](#known-issues).
   ([How the game finds DLC](#how-the-game-finds-dlc)). rearmed-songbridge, with which the Mac edition reads PC
   archives, has no Linux build.
 - The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
-- Not yet: Steam installed as a Flatpak (the setup looks for it, but it has not been tried), a copy of the game on
-  another drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour choice
+- Not yet: Steam installed as a Flatpak, or as Debian's or Ubuntu's own package (`steam-installer`): the setup finds
+  them and starts each by its own program, but neither has been tried. Not yet either: a copy of the game on another
+  drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour choice
   (COLOR in Adv Display Settings) is the Metal renderer's, which Linux doesn't have.
 - Not tried yet: a JACK server of its own (jackd), and JACK's delay; a cable plugged in or pulled out by hand while
   the game runs; Full resolution's pointer on a real scaled desktop; a desktop as old as glibc 2.35, with a display

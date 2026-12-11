@@ -13,6 +13,7 @@
         --no-dlc                     leave the account's DLC
         --progress-lines             progress and steps as lines (a window that shows them reads these)
     rs_install.py refresh            new DLC from Steam, and the copy checked against the game's files
+        --steam DIR                  Steam's folder (setup, refresh, run and status take it alike)
     rs_install.py installer          the installer's window: Install, Refresh Game Files, Settings and switches
                                      (rs_gui.py; GTK 3 through PyGObject)
     rs_install.py menu               RS Re-ARMed in the desktop's applications menu
@@ -39,6 +40,11 @@ laid out as the Mac app's home is:
 
 The Mac's tools are used as they are, with what differs on Linux set here: where Steam keeps its files and its
 downloads, how Steam is started and told a command, and a clone by the kernel's own call.
+
+Steam for Linux is the system's, Flathub's Flatpak or Canonical's snap, each with its folder, its pipe and its program
+(steams). One rule (steam_choice) picks the Steam for the setup, the refresh and each start: the folder given, else the
+Steam that runs, else the one the copy was made with, else the installed one used last. It is started by its own
+program, and the game's Steam layer is given its folder (RS_STEAM_DIR).
 """
 import argparse
 import errno
@@ -75,9 +81,18 @@ BINK_LIBRARY = "libBink2Macx64.dylib"  # beside the game's program in its folder
 PROGRAM = "rs-rearmed"
 GAME_NAME = "Rocksmith 2014 Edition - Remastered"
 FICLONE = 0x40049409
-STEAM_PLACES = ("~/.local/share/Steam", "~/.steam/steam", "~/.var/app/com.valvesoftware.Steam/.local/share/Steam",
-                "~/snap/steam/common/.local/share/Steam")
+# Steam for Linux comes three ways, each with its own folder, pipe and program (steams): the system's (Valve's own
+# package or the distribution's: ~/.local/share/Steam, or Debian's ~/.steam/debian-installation, ~/.steam/root and
+# ~/.steam/steam linking to the one it runs from), Flathub's Flatpak and Canonical's snap, each in a home of its own.
+STEAM_KINDS = ("system", "flatpak", "snap")
+STEAM_NAMES = {"system": "the system's Steam", "flatpak": "Flathub's Steam (Flatpak)", "snap": "the Steam snap"}
+STEAM_SYSTEM = ("~/.steam/root", "~/.steam/steam", "~/.local/share/Steam")  # the one in use first
+STEAM_HOMES = {"flatpak": "~/.var/app/com.valvesoftware.Steam", "snap": "~/snap/steam/common"}
 STEAM_FLATPAK = "com.valvesoftware.Steam"
+SNAP_BINS = ("/snap/bin", "/var/lib/snapd/snap/bin")  # (snapd's, where /snap is not its mount point: Fedora, Arch)
+SYSTEM_BINS = ("/usr/games", "/usr/bin", "/usr/local/bin")  # (Debian's steam is in /usr/games, which a PATH may lack)
+FLATPAK_INSTALLATIONS = "/etc/flatpak/installations.d"
+RUNNING = "it is running"  # (steam_choice's reason for the Steam that reads its pipe)
 
 
 class Failure(Exception):
@@ -111,16 +126,104 @@ def home_folder(given=None):
     return os.path.join(data if data and data.startswith("/") else os.path.expanduser("~/.local/share"), "rs-rearmed")
 
 
-def steam_folder(given=None):
-    """Steam's folder: the one given, $RS_STEAM_DIR, else the first of the usual places that has a library."""
-    given = given or os.environ.get("RS_STEAM_DIR")
+def steam_folder(given=None, recorded=None):
+    """Steam's folder (steam_choice)."""
+    return steam_choice(given, recorded)[0]
+
+
+def steam_choice(given=None, recorded=None):
+    """(Steam's folder, why that one), by one rule for the setup, the refresh and each start: the folder given
+    (--steam), else $RS_STEAM_DIR; else the Steam that runs (its pipe is read); else RECORDED, the folder the copy was
+    made from (source.json), while it is there and its Steam is installed (or none is); else, of the Steams whose
+    program is installed (all three, where none is), the one used last (its connection log), else one with a library,
+    else one not started yet; else where the system's would be. A Steam left behind, its package gone, is not taken
+    for the one in use, even where the copy was made with it."""
     if given:
-        return os.path.abspath(given)
-    for p in STEAM_PLACES:
-        p = os.path.realpath(os.path.expanduser(p))
-        if os.path.isdir(os.path.join(p, "steamapps")):
-            return p
-    return os.path.realpath(os.path.expanduser(STEAM_PLACES[0]))
+        return os.path.abspath(given), "the folder given"
+    if os.environ.get("RS_STEAM_DIR"):
+        return os.path.abspath(os.environ["RS_STEAM_DIR"]), "RS_STEAM_DIR names it"
+    found = steams()
+    reading = [s for s in found if s["reading"]]
+    if reading:
+        return max(reading, key=lambda s: s["used"])["folder"], RUNNING
+    if recorded and os.path.isdir(recorded) and (steam_argv(recorded) or not any(s["program"] for s in found)):
+        return recorded, "the copy of the game's files was made with it"
+    installed = [s for s in found if s["program"]] or found
+    used = [s for s in installed if s["used"]]
+    if used:
+        return max(used, key=lambda s: s["used"])["folder"], "it was used last"
+    for s in installed:
+        if s["library"]:
+            return s["folder"], "it has a library"
+    if installed is not found:
+        return installed[0]["folder"], "it is installed, and has not been started yet"
+    return found[0]["folder"], "no Steam is installed"
+
+
+def steams():
+    """The three Steams (STEAM_KINDS), each as a dict: kind, folder (there or not), pipe, reading (a Steam reads
+    the pipe: it runs), used (when its connection log was last written, 0 without one), library (it has steamapps),
+    program (how it is started, None where it isn't installed)."""
+    out = []
+    for kind in STEAM_KINDS:
+        own = True
+        if kind == "system":
+            here = [p for p in (os.path.realpath(os.path.expanduser(p)) for p in STEAM_SYSTEM)
+                    if os.path.isdir(p) and steam_kind(p) == "system"]  # (a link to the Flatpak's folder is its)
+            folder = here[0] if here else os.path.realpath(os.path.expanduser(STEAM_SYSTEM[-1]))
+            if steam_kind(folder) != "system":  # ~/.local/share/Steam a link to another's (Flathub's tip for its icon):
+                # where the system's Steam would run, through the link, but what is there is the other's
+                own, folder = False, os.path.join(os.path.realpath(os.path.expanduser("~")), ".local", "share", "Steam")
+        else:  # (in its home, as written: the folder may be a link to another drive)
+            folder = os.path.join(os.path.realpath(os.path.expanduser(STEAM_HOMES[kind])), ".local", "share", "Steam")
+        pipe = steam_pipe(folder)
+        try:
+            used = os.path.getmtime(os.path.join(folder, "logs", "connection_log.txt")) if own else 0
+        except OSError:
+            used = 0
+        out.append({"kind": kind, "folder": folder, "pipe": pipe, "reading": pipe_read(pipe), "used": used,
+                    "library": own and os.path.isdir(os.path.join(folder, "steamapps")),
+                    "program": steam_program(kind)})
+    return out
+
+
+def steam_kind(steam):
+    """Which of STEAM_KINDS the folder STEAM is: the Flatpak's and the snap's are in their own homes, as its path
+    says; a place of the system's Steam (STEAM_SYSTEM) is its, wherever it leads (that Steam started runs there, a
+    link to the Flatpak's folder or not); else the home of the folder it is, where it is in one."""
+    def home_of(path):
+        for kind, home in STEAM_HOMES.items():
+            home = os.path.expanduser(home)
+            if any((path + os.sep).startswith(h + os.sep) for h in (os.path.abspath(home), os.path.realpath(home))):
+                return kind
+        return None
+    path = os.path.abspath(os.path.expanduser(steam))
+    system = [os.path.join(h, os.path.relpath(os.path.expanduser(p), os.path.expanduser("~"))) for p in STEAM_SYSTEM
+              for h in (os.path.expanduser("~"), os.path.realpath(os.path.expanduser("~")))]
+    return home_of(path) or ("system" if path in system else home_of(os.path.realpath(path)) or "system")
+
+
+def tilde(path):
+    """PATH with the home folder as ~ (for what the logs say), the home as HOME has it or as it is on disk."""
+    for home in (os.path.expanduser("~"), os.path.realpath(os.path.expanduser("~"))):
+        if path == home or path.startswith(home + os.sep):
+            return "~" + path[len(home):]
+    return path
+
+
+def describe_steams(folder, why):
+    """What the logs say of the choice of Steam: the folder taken and why, then each Steam as found."""
+    lines = ["Steam: %s (%s; %s)" % (tilde(folder), STEAM_NAMES[steam_kind(folder)], why)]
+    for s in steams():
+        what = ["its folder %s" % tilde(s["folder"]) if os.path.isdir(s["folder"]) else "no folder"]
+        if s["library"]:
+            what.append("a library")
+        if s["used"]:
+            what.append("last used %s" % time.strftime("%Y-%m-%d %H:%M", time.localtime(s["used"])))
+        what.append("running (its pipe is read)" if s["reading"] else "not running")
+        what.append("started with %s" % " ".join(s["program"]) if s["program"] else "not installed")
+        lines.append("  %s: %s" % (STEAM_NAMES[s["kind"]], ", ".join(what)))
+    return lines
 
 
 def content_folders(steam):
@@ -141,19 +244,49 @@ def set_up(home):
 
 # --- Steam on Linux ------------------------------------------------------------------------------------------
 
-def steam_argv():
-    """How Steam is started: $RS_STEAM_EXE, the steam on the PATH, or the Flatpak. None without one."""
+def steam_argv(steam=None):
+    """How the Steam whose folder is STEAM (default: the one the home's copy would take, steam_choice) is started:
+    $RS_STEAM_EXE (a test's), else its own program (steam_program). None where it isn't installed."""
     exe = os.environ.get("RS_STEAM_EXE") or os.environ.get("LP_STEAM_EXE")
     if exe:
         return [exe] if os.access(exe, os.X_OK) else None
-    exe = shutil.which("steam")
-    if exe:
-        return [exe]
-    flatpak = shutil.which("flatpak")
-    if flatpak and any(os.path.isdir(os.path.join(os.path.expanduser(d), "app", STEAM_FLATPAK))
-                       for d in ("/var/lib/flatpak", "~/.local/share/flatpak")):
-        return [flatpak, "run", STEAM_FLATPAK]
+    return steam_program(steam_kind(steam or steam_folder(None, recorded_steam(home_folder()))))
+
+
+def steam_program(kind):
+    """The program of one of STEAM_KINDS, as a command line; None where it isn't installed. The system's: a steam on
+    the PATH, or in /usr/games (Debian's), that is neither the snap's nor a Flatpak's; the Flatpak's: flatpak run;
+    the snap's: its command in snapd's folder of them."""
+    if kind == "flatpak":
+        flatpak = shutil.which("flatpak")
+        return [flatpak, "run", STEAM_FLATPAK] if flatpak and flatpak_installed() else None
+    if kind == "snap":
+        exe = next((os.path.join(d, "steam") for d in SNAP_BINS if os.access(os.path.join(d, "steam"), os.X_OK)), None)
+        return [exe] if exe else None
+    for d in os.environ.get("PATH", "").split(os.pathsep) + list(SYSTEM_BINS):
+        exe = os.path.join(d, "steam")
+        if not d or d.rstrip("/") in SNAP_BINS or "/flatpak/exports/" in d + "/":
+            continue
+        if os.path.isfile(exe) and os.access(exe, os.X_OK) \
+                and not os.path.realpath(exe).startswith(("/snap/", "/var/lib/snapd/")):
+            return [exe]
     return None
+
+
+def flatpak_installed():
+    """Flathub's Steam is installed: in the system's installation of Flatpak, the user's, or another the system
+    names (/etc/flatpak/installations.d), as `flatpak info` finds it, without running it on every look."""
+    data = os.environ.get("XDG_DATA_HOME")
+    places = [os.environ.get("FLATPAK_SYSTEM_DIR") or "/var/lib/flatpak",
+              os.environ.get("FLATPAK_USER_DIR") or os.path.join(data if data and data.startswith("/")
+                                                                 else os.path.expanduser("~/.local/share"), "flatpak")]
+    for conf in sorted(glob.glob(os.path.join(FLATPAK_INSTALLATIONS, "*.conf"))):
+        try:
+            with open(conf, encoding="utf-8", errors="replace") as f:
+                places += [m.group(1).strip() for m in re.finditer(r"(?m)^\s*Path\s*=\s*(.+)$", f.read())]
+        except OSError:
+            pass
+    return any(os.path.isdir(os.path.join(p, "app", STEAM_FLATPAK)) for p in places)
 
 
 def process_running(name):
@@ -191,24 +324,69 @@ def spawn(argv):
     return True
 
 
-def steam_open(url=None):
-    """Steam, opened or brought to the front, at url if one is given (Steam's own program hands it on)."""
-    argv = steam_argv()
-    return bool(argv) and spawn(argv + ([url] if url else []))
+def steam_open(url=None, steam=None):
+    """The Steam whose folder is STEAM (default: steam_argv's), opened or brought to the front, at url if one is
+    given (Steam's own program hands it on); not while the Flatpak's restarts itself (steam_restarting)."""
+    argv = steam_argv(steam)
+    return bool(argv) and not steam_restarting() and spawn(argv + ([url] if url else []))
+
+
+def steam_up():
+    """A Steam is there or on its way: one of the three reads its pipe, or the Flatpak's sandbox runs (its Steam
+    is restarting itself in it, after its first update, where no process is named steam for a while). A second start
+    then would make a second Steam, in a sandbox of its own, which the first one's can't stop."""
+    return any(s["reading"] for s in steams()) or flatpak_steam_running()
+
+
+def steam_restarting():
+    """The Flatpak's sandbox runs but no Steam reads its pipe: it is restarting itself (steam_up), and a start now
+    would make a second one. (Where a Steam reads its pipe, its program hands a start on to it instead.)"""
+    return not any(s["reading"] for s in steams()) and flatpak_steam_running()
+
+
+def flatpak_steam_running():
+    """Flathub's Steam runs in its sandbox (flatpak ps)."""
+    flatpak = shutil.which("flatpak")
+    if not flatpak:
+        return False
+    try:
+        r = subprocess.run([flatpak, "ps", "--columns=application"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return STEAM_FLATPAK in r.stdout.split()
 
 
 def steam_pipe(steam):
-    """The pipe through which the Steam whose folder is STEAM is handed command lines: <its home>/.steam/steam.pipe,
-    its home being the one its folder is in (~/.local/share/Steam: ~; the Flatpak's and the Snap's: their own), or ~
-    where ~/.steam/steam is the folder (Debian's). None for another folder, or where Steam's program is given."""
+    """The pipe through which the Steam whose folder is STEAM is handed command lines: <its home>/.steam/steam.pipe.
+    The Flatpak's and the snap's home is their own (steam_kind); the system's is ~ where its folder is one of its
+    places (STEAM_SYSTEM: ~/.local/share/Steam, or what ~/.steam/steam or ~/.steam/root names, Debian's), wherever
+    that is on disk, else the home whose .local/share/Steam it is. None for another folder, or where Steam's program
+    is given."""
     if os.environ.get("RS_STEAM_EXE") or os.environ.get("LP_STEAM_EXE"):
         return None
+    kind = steam_kind(steam)
+    if kind in STEAM_HOMES:
+        return os.path.join(os.path.expanduser(STEAM_HOMES[kind]), ".steam", "steam.pipe")
     real, tail = os.path.realpath(steam), os.sep + os.path.join(".local", "share", "Steam")
+    if real in (os.path.realpath(os.path.expanduser(p)) for p in STEAM_SYSTEM):
+        return os.path.expanduser("~/.steam/steam.pipe")
     if real.endswith(tail):
         return os.path.join(real[:-len(tail)], ".steam", "steam.pipe")
-    if real in (os.path.realpath(os.path.expanduser(p)) for p in ("~/.steam/steam", "~/.steam/root")):
-        return os.path.expanduser("~/.steam/steam.pipe")
     return None
+
+
+def pipe_read(pipe):
+    """A Steam reads PIPE: it opens for writing without a wait (nothing is written; with no reader: ENXIO)."""
+    if not pipe:
+        return False
+    try:
+        fd = os.open(pipe, os.O_WRONLY | os.O_NONBLOCK)
+    except OSError:
+        return False
+    try:
+        return stat.S_ISFIFO(os.fstat(fd).st_mode)
+    finally:
+        os.close(fd)
 
 
 def pipe_command(pipe, words):
@@ -236,12 +414,28 @@ def steam_command(steam, *words):
     """A console command for the Steam that is running, which runs it as its console would: written into its pipe
     (steam_pipe), as Steam's own program would hand it on. Each start of that program shows a window ("Starting
     Steam...") that takes the focus, once for each DLC; so the program only where no Steam reads the pipe (it ends
-    at once when Steam runs)."""
+    at once when Steam runs). The log says which way the first went, and each time that changes."""
     words = ["+" + words[0]] + list(words[1:])
-    if pipe_command(steam_pipe(steam), words):
+    pipe = steam_pipe(steam)
+    if pipe_command(pipe, words):
+        route("[steam] Steam's console commands go through its pipe (%s)." % tilde(pipe))
         return True
-    argv = steam_argv()
+    argv = steam_argv(steam)
+    route("[steam] %s, so Steam's console commands go to its program: %s." % (
+        "No Steam reads %s" % tilde(pipe) if pipe else "This Steam's pipe isn't used",
+        " ".join(argv) if argv else "none, as Steam isn't installed"))
     return bool(argv) and spawn(argv + words)
+
+
+_route = [None]
+
+
+def route(line):
+    """LINE on stdout (the setup's log), unless it is what was said last of the way the commands go."""
+    if _route[0] != line:
+        _route[0] = line
+        sys.stdout.write(("\n" if sys.stdout.isatty() else "") + line + "\n")
+        sys.stdout.flush()
 
 
 def copy_text(text):
@@ -438,7 +632,7 @@ def the_tools():
     gamefiles.clonefile = reflink
     gamefiles.steam_content_dirs = content_folders
     gamefiles.download_content_dir = lambda steam: content_folders(steam)[0]
-    gamefiles.steam_exe = lambda steam: (steam_argv() or [None])[0]
+    gamefiles.steam_exe = lambda steam: (steam_argv(steam) or [None])[0]
     gamefiles.steam_running = steam_running
     gamefiles.steam_open = steam_open
     gamefiles.steam_command = steam_command
@@ -459,15 +653,32 @@ def the_tools():
 
     def open_console(self):
         copy_text(self.command)
-        steam_open("steam://open/console")
+        steam_open("steam://open/console", self.steam)
     gamefiles.DepotDownload.open_console = open_console
 
     mac_gate = gamefiles.SteamGate
 
     class SteamGate(mac_gate):
+        """The Mac's, opening the Steam whose folder it watches, and not again while a Steam is there or on its
+        way: one seen running within REOPEN, or one that steam_up finds (a Steam that restarts itself, as an update
+        and the Flatpak's first start do, has no process named steam for a while)."""
+
         def __init__(self, steam, game, guide, **kw):
-            kw.setdefault("opener", steam_open)
-            super().__init__(steam, game, guide, **kw)
+            opener = kw.pop("opener", None) or (lambda: steam_open(None, self.steam))
+            state = kw.pop("state", None) or (lambda folder: gamefiles.steam_state(folder))
+            self.seen_at = None
+
+            def seen(folder):
+                st = state(folder)
+                if st.running:
+                    self.seen_at = self.clock()
+                return st
+
+            def open_once():
+                if (self.seen_at is not None and self.clock() - self.seen_at < self.REOPEN) or steam_up():
+                    return
+                opener()
+            super().__init__(steam, game, guide, state=seen, opener=open_once, **kw)
 
     mac_copier = gamefiles.Copier
 
@@ -503,14 +714,15 @@ def the_tools():
 
 # --- setup ---------------------------------------------------------------------------------------------------
 
-def fetch_dlc(gamefiles, steam, home, lines, say):
+def fetch_dlc(gamefiles, steam, home, lines, say, wait):
     """The DLC the signed-in account owns, into Steam's downloads: the Mac archives are in each DLC's own depot,
-    and Steam for Linux installs only the Windows ones. Never fails the setup: a refresh gets what is missing."""
+    and Steam for Linux installs only the Windows ones. Never fails the setup: a refresh gets what is missing. WAIT:
+    the seconds Steam has to start and sign in, as the Mac installer gives it: 120 at a setup, 30 at a refresh."""
     if os.environ.get("RS_DLC_FETCH", "1") == "0":
         return
     try:
         gamefiles.DlcFetch(steam, os.path.join(home, "dlc-fetched.json"), gamefiles.Progress(lines),
-                           gamefiles.Guide(lines), 30.0, game=gamefiles.GAME_MAC).run()
+                           gamefiles.Guide(lines), wait, game=gamefiles.GAME_MAC).run()
     except (gamefiles.Failure, OSError) as e:
         say("note: the DLC was not downloaded (%s). `refresh` gets it later." % e)
 
@@ -572,10 +784,50 @@ def menu_overlay(home, made=False):
     return note
 
 
+def recorded_steam(home):
+    """The Steam folder the copy in HOME was made with (its source.json), or None."""
+    try:
+        with open(os.path.join(home, "game", ".rearmed", "source.json"), encoding="utf-8") as f:
+            return json.load(f).get("steam") or None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def setup_steam(gamefiles, args, home, lines, say):
+    """Steam's folder for the setup (steam_choice), said in its log. Where Steam is to download the Mac game and no
+    Steam runs yet, the setup waits for one to be up and signed in first, opening the one chosen, and chooses again
+    each round: the folder of a Steam not started yet may be one only its first start makes (Debian's), or another
+    Steam may be the one that starts."""
+    given = getattr(args, "steam", None)
+    steam, why = steam_choice(given, recorded_steam(home))
+    for line in describe_steams(steam, why):
+        say(line)
+    if given or os.environ.get("RS_STEAM_DIR") or args.game or args.no_download or why == RUNNING:
+        return steam
+    depot = gamefiles.mac_depot()
+    if gamefiles.find_mac_game(steam) or (depot and depot.locate_default(steam).status == "ok"):
+        return steam  # (nothing to download: the DLC's fetch opens Steam, and waits for it as long as the Mac's)
+    gate = None
+
+    def state(_):
+        gate.steam = steam_folder(None, recorded_steam(home))  # (and its opener opens that one)
+        return gamefiles.steam_state(gate.steam)
+    guide = gamefiles.Guide(lines)
+    gate = gamefiles.SteamGate(steam, gamefiles.GAME_MAC, guide, state=state)
+    while not gate.ready():
+        time.sleep(2.0)
+    guide.clear()
+    if gate.steam != steam:
+        steam, why = steam_choice(None, recorded_steam(home))
+        for line in describe_steams(steam, why):
+            say(line)
+    return steam
+
+
 def setup(args):
     processor_check()
     openssl_check()
-    home, steam = home_folder(args.home), steam_folder(args.steam)
+    home = home_folder(args.home)
     gamefiles, decrypt = the_tools()
     lines = args.progress_lines
     progress = gamefiles.Progress(lines)
@@ -585,6 +837,7 @@ def setup(args):
         os.makedirs(os.path.join(home, d), exist_ok=True)
     if game_running():
         raise Failure("RS Re-ARMed is running: quit the game first.")
+    steam = setup_steam(gamefiles, args, home, lines, say)
     # 1. the Mac game: the folder given, else Steam's download of it, started here when it is not there
     try:
         game, origin = gamefiles.mac_game(steam, args.game, progress, gamefiles.Guide(lines),
@@ -613,7 +866,7 @@ def setup(args):
     dlc = []
     if gamefiles.depot_source(game):
         if not args.no_dlc and not args.no_download:
-            fetch_dlc(gamefiles, steam, home, lines, say)
+            fetch_dlc(gamefiles, steam, home, lines, say, 120.0)
         dlc = gamefiles.steam_dlc_folders(steam)
     dest = os.path.join(home, "game")
     try:
@@ -638,9 +891,21 @@ def refresh(args):
     if not os.path.isdir(os.path.join(dest, ".rearmed")):
         raise Failure("There is no copy of the game's files in %s yet: install it first (Install in the installer's "
                       "window, or setup)." % home, 3)
-    info = gamefiles.read_json(os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)) or {}
-    if not args.no_dlc and info.get("steam") and gamefiles.depot_source(info.get("source") or ""):
-        fetch_dlc(gamefiles, info["steam"], home, lines, progress.say)
+    path = os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)
+    info = gamefiles.read_json(path) or {}
+    if info.get("steam"):
+        # The copy's Steam, unless another one is the Steam in use now (steam_choice): then that one's, recorded for
+        # the refresh and the starts after it
+        steam, why = steam_choice(getattr(args, "steam", None), info["steam"])
+        for line in describe_steams(steam, why):
+            progress.say(line)
+        if os.path.realpath(steam) != os.path.realpath(info["steam"]):  # (not the same one, by another path)
+            progress.say("The copy takes Steam's files from %s now, no longer from %s."
+                         % (tilde(steam), tilde(info["steam"])))
+            info["steam"] = steam
+            gamefiles.write_json(path, info)
+        if not args.no_dlc and gamefiles.depot_source(info.get("source") or ""):
+            fetch_dlc(gamefiles, steam, home, lines, progress.say, 30.0)
     try:
         gamefiles.refresh(dest, progress)
     except gamefiles.Failure as e:
@@ -1287,6 +1552,7 @@ def prepare(home, steam, base=None):
             notes.append("[options] RS_AUDIO_ONE_CALLBACK=1, with %s" % rs_settings.USB_RULE_KEY)
     notes.append(steam_facts(os.path.join(game, ".rearmed", "steam.env"), env))
     env["RS_NATIVE_HOME"] = home
+    env["RS_STEAM_DIR"] = steam  # (the Steam layer's folder: the account's name, its saves, the library)
     if not env.get("RS_STEAM_DATA_DIR"):  # (set empty: not set)
         env["RS_STEAM_DATA_DIR"] = os.path.join(home, "steam")
     os.makedirs(os.path.join(home, "logs"), exist_ok=True)
@@ -1322,10 +1588,12 @@ def prepare(home, steam, base=None):
 
 def run(args):
     processor_check()
-    home, steam = home_folder(args.home), steam_folder(getattr(args, "steam", None))
+    home = home_folder(args.home)
+    steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
     game, image = os.path.join(home, "game"), os.path.join(home, "image", IMAGE_NAME)
     exe = program()
     env, notes = prepare(home, steam)
+    notes.insert(0, "[steam] Steam's folder: %s (%s; %s)" % (tilde(steam), STEAM_NAMES[steam_kind(steam)], why))
     # One game at a time: the lock is the game's from here, and goes when it ends.
     lock = os.open(os.path.join(home, "logs", "running.lock"), os.O_RDWR | os.O_CREAT, 0o644)
     try:
@@ -1364,7 +1632,8 @@ def run(args):
 
 
 def status(args, out=sys.stdout):
-    home, steam = home_folder(args.home), steam_folder(None)
+    home = home_folder(args.home)
+    steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
     game = os.path.join(home, "game")
     out.write("home: %s\n" % home)
     out.write("the game's copy: %s\n" % ("complete" if os.path.isfile(os.path.join(game, ".rearmed", "manifest.json"))
@@ -1376,7 +1645,8 @@ def status(args, out=sys.stdout):
     except OSError:
         songs = 0
     out.write("song archives in game/dlc: %d\n" % songs)
-    out.write("Steam: %s\n" % (steam if os.path.isdir(steam) else "not found"))
+    for line in describe_steams(steam, why):
+        out.write(line + "\n")
     found = [d for d in (os.path.join(c, "app_%d" % APP, "depot_221682") for c in content_folders(steam))
              if os.path.isfile(os.path.join(d, GAME_BINARY))]
     out.write("Steam's download of the Mac game: %s\n" % (found[0] if found else "not there"))
@@ -1651,6 +1921,7 @@ def main(argv=None):
     p.add_argument("--progress-lines", action="store_true")
     p = sub.add_parser("refresh")
     p.add_argument("--home", default=argparse.SUPPRESS)
+    p.add_argument("--steam", default=argparse.SUPPRESS)
     p.add_argument("--no-dlc", action="store_true")
     p.add_argument("--progress-lines", action="store_true")
     p = sub.add_parser("run")
@@ -1659,6 +1930,7 @@ def main(argv=None):
     p.add_argument("rest", nargs=argparse.REMAINDER)
     p = sub.add_parser("status")
     p.add_argument("--home", default=argparse.SUPPRESS)
+    p.add_argument("--steam", default=argparse.SUPPRESS)
     p = sub.add_parser("installer")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)

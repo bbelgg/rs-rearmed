@@ -1379,6 +1379,14 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   an alarm of five seconds: a report that waits that long ends by the signal, in place of exit status 3 or 4.
   `test_loader.py` checks it: a fault whose report meets a full pipe ends by SIGALRM after 5.1 s, where it would
   have waited for ever. `make check` and the AppImage's build pass in the Ubuntu 22.04 container.
+- **2026-12-11, a song played on the Ubuntu 24.04 PC.** With its Steam as Canonical's snap (its folder
+  `~/snap/steam/common/.local/share/Steam`, its home `~/snap/steam/common`, its pipe there in `.steam`, the depot in
+  `steamrt64/steamapps/content`), a setup of a56b1a7 and a song played by the tester, at 50 frames a second or more
+  on the HD Graphics 4600, with the sound's buffer at 128 frames and no delay noticed. The last run's log is clean,
+  both mods loaded, the network guard's filter in force with nothing refused. The DLC came on 2026-12-10, before the
+  pipe: Steam's log has 308 `ExecCommandLine` lines for them, each in the form of Steam's own program's forward
+  (`'~/.steam/root/ubuntu12_32/steam' '-no-cef-sandbox' '+download_depot' …`), none written by the setup; the later
+  setups had no DLC left to fetch. So a command written into the snap's pipe by the setup is still to be seen.
 - **2026-12-11, which Steam** (not released). Steam for Linux comes as Valve's or the distribution's package, Flathub's
   Flatpak or Canonical's snap, each with its own folder, pipe and program. The setup took the first folder in a fixed
   order that had a library, so a folder left by one Steam hid the Steam in use, and it started any `steam` on the

@@ -18,8 +18,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop (an NVIDIA
   GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon; an Ubuntu 24.04 PC (an Intel Core i7-4790S
-  with its HD Graphics 4600), where it is installed (the setup took the game and its DLC from Steam) and the game has
-  run to its menus, by hand and in unattended runs ([the Log](LOG.md#log), 2026-11-28 to 2026-12-10).
+  with its HD Graphics 4600, Steam as Canonical's snap), where the setup took the game and its DLC from Steam and a
+  song has been played ([the Log](LOG.md#log), 2026-11-28 to 2026-12-11).
 - **x86-64: played** (not released), first on the Bazzite PC on 2026-11-28. The Mac game's own code runs as it is, under
   a loader and a Darwin layer of the project's ([X1](LOG.md#x1-the-games-initializers-run) to
   [X5](LOG.md#x5-fixes-and-mods)). A player has played songs, official and custom, from a library of about 2,000, with

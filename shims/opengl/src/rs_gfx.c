@@ -9,6 +9,7 @@
 // 0 to it while the context is current, so glReadPixels after binding 0 reads
 // it. Everything here calls the system framework directly (not the wrappers).
 #include "rs_gfx.h"
+#include "rs_hash.h"
 #include "rsmtl_gfx.h"
 
 #include <OpenGL/OpenGL.h>
@@ -55,7 +56,6 @@ RSMTL_WEAK int rsmtl_render_replace(rs_tex_rule *rule, int w, int h, const void 
     return -1;
 }
 RSMTL_WEAK int rsmtl_render_hide(rs_tex_rule *rule, int on) { (void)rule, (void)on; return -1; }
-RSMTL_WEAK uint64_t rsmtl_render_hash(const void *data, size_t bytes) { (void)data, (void)bytes; return 0; }
 RSMTL_WEAK int rsmtl_gfx_prepare_progress(rs_gfx_context *ctx, int *done, int *total) {
     (void)ctx;
     if (done) *done = 0;
@@ -63,16 +63,55 @@ RSMTL_WEAK int rsmtl_gfx_prepare_progress(rs_gfx_context *ctx, int *done, int *t
     return 0;
 }
 
-// --- The render API for mods (rs_render.h): the Metal core's alone --------------------
-RS_EXPORT int rs_render_api_version(void) { return rs_gfx_backend() == RS_GFX_METAL ? RS_RENDER_API_VERSION : 0; }
+static const char kSystemGL[] = "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL";
+
+// --- The render API for mods (rs_render.h) ---------------------------------------------
+// The Metal core's; on GL the system library's own where it has one: Linux's libRSSystemGL does
+// (linux/gl/render_gl.c, rs_system_gl_render_*), Apple's OpenGL has none, so a Mac's GL has no API.
+typedef struct {
+    rs_tex_rule *(*match)(int, int, uint64_t);
+    int (*replace)(rs_tex_rule *, int, int, const void *);
+    int (*hide)(rs_tex_rule *, int);
+} gl_render_api;
+static gl_render_api gl_render;
+
+static void gl_render_load(void) {
+    void *h = dlopen(kSystemGL, RTLD_NOW | RTLD_LOCAL);
+    if (!h)
+        return;
+    gl_render_api a;
+    *(void **)&a.match = dlsym(h, "rs_system_gl_render_match");
+    *(void **)&a.replace = dlsym(h, "rs_system_gl_render_replace");
+    *(void **)&a.hide = dlsym(h, "rs_system_gl_render_hide");
+    if (a.match && a.replace && a.hide)
+        gl_render = a;
+}
+
+// The system library's, on GL; NULL on Metal or without one.
+static const gl_render_api *gl_render_get(void) {
+    if (rs_gfx_backend() == RS_GFX_METAL)
+        return NULL;
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    pthread_once(&once, gl_render_load);
+    return gl_render.match ? &gl_render : NULL;
+}
+
+RS_EXPORT int rs_render_api_version(void) {
+    return rs_gfx_backend() == RS_GFX_METAL || gl_render_get() ? RS_RENDER_API_VERSION : 0;
+}
 RS_EXPORT rs_tex_rule *rs_render_match(int w, int h, uint64_t hash) {
-    return rs_gfx_backend() == RS_GFX_METAL ? rsmtl_render_match(w, h, hash) : NULL;
+    const gl_render_api *gl = gl_render_get();
+    return rs_gfx_backend() == RS_GFX_METAL ? rsmtl_render_match(w, h, hash) : gl ? gl->match(w, h, hash) : NULL;
 }
 RS_EXPORT int rs_render_replace(rs_tex_rule *rule, int w, int h, const void *rgba) {
-    return rsmtl_render_replace(rule, w, h, rgba);
+    const gl_render_api *gl = gl_render_get();
+    return gl ? gl->replace(rule, w, h, rgba) : rsmtl_render_replace(rule, w, h, rgba);
 }
-RS_EXPORT int rs_render_hide(rs_tex_rule *rule, int on) { return rsmtl_render_hide(rule, on); }
-RS_EXPORT uint64_t rs_render_hash(const void *data, size_t bytes) { return rsmtl_render_hash(data, bytes); }
+RS_EXPORT int rs_render_hide(rs_tex_rule *rule, int on) {
+    const gl_render_api *gl = gl_render_get();
+    return gl ? gl->hide(rule, on) : rsmtl_render_hide(rule, on);
+}
+RS_EXPORT uint64_t rs_render_hash(const void *data, size_t bytes) { return rs_hash(data, bytes); }
 
 // --- GL ----------------------------------------------------------------------------
 struct rs_gfx_context {
@@ -109,7 +148,7 @@ static struct {
 static int sys_ok;
 
 static void sys_load(void) {
-    void *h = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL", RTLD_NOW | RTLD_LOCAL);
+    void *h = dlopen(kSystemGL, RTLD_NOW | RTLD_LOCAL);
     if (!h)
         return;
     int ok = 1;

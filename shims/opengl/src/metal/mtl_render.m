@@ -82,8 +82,6 @@ int rsmtl_render_hide(rs_tex_rule *rule, int on) {
     return 0;
 }
 
-uint64_t rsmtl_render_hash(const void *data, size_t bytes) { return rsm_hash(data, bytes); }
-
 // The rule of an upload of level 0
 static struct rsm_rule *rule_of(int w, int h, const void *data, size_t bytes) {
     int n = atomic_load(&rsm_render_rules);

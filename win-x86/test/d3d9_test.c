@@ -54,6 +54,21 @@ static void check(int ok, const char *fmt, ...) {
     va_end(ap);
 }
 
+// A Mac that keeps time: GitHub's are virtual (RS_VIRTUAL_MAC=1, docs/mac/TESTING.md), and a wait there may end long
+// after its time, so the checks that Present waits no longer than it should are left out; those that it waits at
+// least as long as it should still count.
+static int keeps_time(void) {
+    static int known, keeps;
+    if (!known) {
+        const char *v = getenv("RS_VIRTUAL_MAC");
+        keeps = !(v && !strcmp(v, "1"));
+        known = 1;
+        if (!keeps)
+            printf("SKIP the checks that Present waits no longer than it should: RS_VIRTUAL_MAC, a virtual Mac\n");
+    }
+    return keeps;
+}
+
 // --- guest calls -------------------------------------------------------------------------------
 static rc_ctx ctx, *c = &ctx;
 
@@ -310,7 +325,8 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 4; i++) com(dev, DEV_Present, 4, 0, 0, 0, 0);
         uint64_t t2 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         check(t1 - t0 >= 60000000, "Present: hidden, 4 frames take 3 periods (%llu ms)", (unsigned long long)((t1 - t0) / 1000000));
-        check(t2 - t1 < 60000000, "Present: shown again, no wait (%llu ms)", (unsigned long long)((t2 - t1) / 1000000));
+        check(!keeps_time() || t2 - t1 < 60000000, "Present: shown again, no wait (%llu ms)",
+              (unsigned long long)((t2 - t1) / 1000000));
     }
 
     // 2c. RS_FPS: Present keeps the fixed period, shown or hidden, and no period again without it
@@ -326,13 +342,15 @@ int main(int argc, char **argv) {
         d3d9_set_hidden_period(0);
         for (int i = 0; i < 5; i++) com(dev, DEV_Present, 4, 0, 0, 0, 0);
         uint64_t t3 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-        check(t1 - t0 >= 50000000 && t1 - t0 < 120000000, "Present: a fixed rate, 5 frames take 5 periods (%llu ms)",
-              (unsigned long long)((t1 - t0) / 1000000));
+        check(t1 - t0 >= 50000000 && (!keeps_time() || t1 - t0 < 120000000),
+              "Present: a fixed rate, 5 frames take 5 periods (%llu ms)", (unsigned long long)((t1 - t0) / 1000000));
         // (from the end of a wait, so the first of these periods is short by the time it took to wake up; under
-        // 180 ms, as the hidden period would take 200 and more: a virtual Mac, GitHub's, takes 130)
-        check(t2 - t1 >= 40000000 && t2 - t1 < 180000000, "Present: a fixed rate while hidden is still that rate (%llu ms)",
+        // 180 ms, as the hidden period would take 200 and more)
+        check(t2 - t1 >= 40000000 && (!keeps_time() || t2 - t1 < 180000000),
+              "Present: a fixed rate while hidden is still that rate (%llu ms)",
               (unsigned long long)((t2 - t1) / 1000000));
-        check(t3 - t2 < 40000000, "Present: no fixed rate, no wait (%llu ms)", (unsigned long long)((t3 - t2) / 1000000));
+        check(!keeps_time() || t3 - t2 < 40000000, "Present: no fixed rate, no wait (%llu ms)",
+              (unsigned long long)((t3 - t2) / 1000000));
     }
 
     // 3. vs_3_0 / ps_3_0 with constants, DrawIndexedPrimitive with a base vertex, into a

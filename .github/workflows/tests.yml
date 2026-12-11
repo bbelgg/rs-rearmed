@@ -50,9 +50,9 @@ jobs:
     env:
       TZ: UTC
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      # GitHub's Macs are virtual: Metal through a virtual device, and no OpenGL. check.py leaves out the tests that
-      # draw with OpenGL and says how many, and the two that a virtual Mac can't pass otherwise change as it says
-      # (docs/mac/TESTING.md, On GitHub).
+      # GitHub's Macs are virtual: Metal through a virtual device, no OpenGL, and no real time under load. check.py
+      # leaves out the tests that draw with OpenGL and says how many, and the few that a virtual Mac can't pass
+      # otherwise leave out what it can't do (docs/mac/TESTING.md, On GitHub).
       RS_VIRTUAL_MAC: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -119,7 +119,8 @@ jobs:
                         " Linux edition, this run's Linux job makes its build.\n" % "; ".join(c["owed"]))
           if os.environ.get("RS_VIRTUAL_MAC") == "1":
               out.write("\nThis Mac is a virtual one, with no OpenGL: the tests that need it were left out (each"
-                        " suite's note says how many). A Mac runs them: tools/release/check.py.\n")
+                        " suite's note says how many), and lp.d3d9 and lp.audio left out their checks of pace. A Mac"
+                        " runs them: tools/release/check.py.\n")
           out.write("\nNo game was run, and no game file was here. Logs: the artifact mac-checks.\n")
           # The end of each failed suite's log, in this step's log: once a log (the suites the CMake build stopped
           # share its log)

@@ -31,6 +31,20 @@ void shim_CreateEventW(rc_ctx *c);
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
 #define CHECK_HR(x) do { uint32_t hr_ = (uint32_t)(x); if (hr_ != 0) { fprintf(stderr, "FAIL %s:%d: %s = 0x%08x\n", __FILE__, __LINE__, #x, hr_); exit(1); } } while (0)
 
+// A Mac that keeps time: GitHub's are virtual (RS_VIRTUAL_MAC=1, docs/mac/TESTING.md), and a stream's thread there may
+// fall far behind real time, so the checks that a stream did at least so much in its time are left out; that it did
+// something, and no more than real time allows, still counts.
+static int keeps_time(void) {
+  static int known, keeps;
+  if (!known) {
+    const char *v = getenv("RS_VIRTUAL_MAC");
+    keeps = !(v && !strcmp(v, "1"));
+    known = 1;
+    if (!keeps) printf("SKIP the checks of a stream's pace: RS_VIRTUAL_MAC, a virtual Mac\n");
+  }
+  return keeps;
+}
+
 // --- fake guest code: the waveIn callback ---------------------------------------------------
 // rc32_call finds guest functions through the loaded images, so the table is registered as an
 // image: a PE with no sections at FAKE_BASE (fake_image below).
@@ -332,8 +346,9 @@ static void test_render(uint32_t en) {
          s.buffer, rd64(plat) / 1e4, s.secs, (unsigned long long)s.written, (unsigned long long)played,
          100.0 * played / expect, s.wakeups, s.timeouts);
   CHECK(s.timeouts == 0);
-  CHECK(played > 0.85 * expect && played < 1.15 * expect + s.buffer);
-  CHECK(s.wakeups > s.secs * rate / s.buffer);  // at least one event per buffer's worth
+  CHECK(played > 0 && played < 1.15 * expect + s.buffer);
+  CHECK(!keeps_time() || played > 0.85 * expect);
+  CHECK(!keeps_time() || s.wakeups > s.secs * rate / s.buffer);  // at least one event per buffer's worth
   vcall(client, RELEASE, 0, 0);
 
   // exclusive, event-driven, a 256-frame period: how the game's Wwise sink opens it
@@ -348,7 +363,8 @@ static void test_render(uint32_t en) {
   printf("render exclusive: buffer %u frames; %.3f s: %u events (%.1f per %u frames of real time), %u timeouts\n",
          s.buffer, s.secs, s.wakeups, s.wakeups * (double)s.buffer / expect, s.buffer, s.timeouts);
   CHECK(s.timeouts == 0);
-  CHECK(s.wakeups * (double)s.buffer > 0.85 * expect);  // the events keep pace with the device
+  CHECK(s.wakeups > 0);
+  CHECK(!keeps_time() || s.wakeups * (double)s.buffer > 0.85 * expect);  // the events keep pace with the device
   vcall(client, RELEASE, 0, 0);
 
   // a 44.1 kHz stream: the device period is the same frames, at the stream's rate
@@ -597,7 +613,8 @@ static void test_capture(uint32_t en) {
          "%u timeouts\n",
          buffer, secs, packets, (unsigned long long)frames, 100.0 * frames / (secs * 48000), peak, timeouts);
   CHECK(timeouts == 0);
-  CHECK(frames > 0.7 * secs * 48000);  // the first packet waits for the device to start
+  CHECK(frames > 0);
+  CHECK(!keeps_time() || frames > 0.7 * secs * 48000);  // the first packet waits for the device to start
   vcall(cc, RELEASE, 0, 0);
   vcall(client, RELEASE, 0, 0);
   vcall(vol, RELEASE, 0, 0);
@@ -781,12 +798,14 @@ static void test_fake(void) {
   double secs;
   fake_stream(&ch[0], &peak, &frames, &crossings, &secs);
   printf("fake: channel 1: %u frames in %.3f s, peak %.3f, %u rising zero crossings\n", frames, secs, peak, crossings);
-  CHECK(frames > 0.8 * 48000 * secs && frames < 1.05 * 48000 * secs);
+  CHECK(frames > 0 && frames < 1.05 * 48000 * secs);
+  CHECK(!keeps_time() || frames > 0.8 * 48000 * secs);
   CHECK(fabsf(peak - RS_AUDIO_FAKE_PEAK) < 0.02f);
-  CHECK(crossings > 0.9 * 220 * secs);  // A3, and its harmonics' few
+  CHECK(crossings > 0.9 * 220 * frames / 48000);  // A3 in the frames it gave, and its harmonics' few
   fake_stream(&ch[1], &peak, &frames, &crossings, &secs);
   printf("fake: channel 2: %u frames, peak %.3f\n", frames, peak);
-  CHECK(frames > 0.8 * 48000 * secs && peak == 0);
+  CHECK(frames > 0 && peak == 0);
+  CHECK(!keeps_time() || frames > 0.8 * 48000 * secs);
   printf("fake: ok\n");
 }
 

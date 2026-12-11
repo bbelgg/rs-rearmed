@@ -55,6 +55,25 @@ static void *ponger(void *arg) {
   return 0;
 }
 
+// A wait takes its references on its objects and goes on the list of waits in one hold of the lock: an object's
+// references tell when a thread's wait has begun, however late the thread started (a busy or virtual Mac's may start
+// much later than a fixed sleep allows). Until o has WANT, at most 5 s; one fewer while it waits, as each test starts
+// one wait at a time, and fewer means an earlier wait has ended.
+static int refs_of(w32_obj *o) {
+  pthread_mutex_lock(&w32_hlock);
+  int refs = o->refs;
+  pthread_mutex_unlock(&w32_hlock);
+  return refs;
+}
+static void wait_refs(w32_obj *o, int want) {
+  for (int waited = 0;; waited++) {
+    int now = refs_of(o);
+    if (now == want) return;
+    CHECK(now == want - 1 && waited < 5000);
+    usleep(1000);
+  }
+}
+
 struct multi { uint32_t hs[2]; int all; uint32_t ms; uint32_t r; double took; };
 static void *multi_waiter(void *arg) {
   struct multi *m = arg;
@@ -70,7 +89,6 @@ static void *one_waiter(void *arg) {
   w->r = w32_wait_multiple(1, &w->h, 0, w->ms);
   return 0;
 }
-// n waits on h, begun in order, ended by one pulse or by their timeout of ms
 // a thread with guest memory that ends at once: what it finds must be clear, and it leaves marks
 static atomic_int ender_dirty, ender_tebs;
 static uint32_t ender_teb;
@@ -86,12 +104,16 @@ static void *ender(void *arg) {
   return 0;
 }
 
+// n waits on h, each begun before the next, ended by one pulse or by their timeout of ms; the first, which the pulse
+// ends either way, waits 10 s, so that it is still waiting however long the others take to begin
 static void pulse_waits(uint32_t h, struct one *w, int n, uint32_t ms) {
   pthread_t t[8];
+  w32_obj *o = w32_handle_get(h, H_EVENT);
+  int refs = refs_of(o);  // the handles'
   for (int k = 0; k < n; k++) {
-    w[k] = (struct one){h, ms, 0};
+    w[k] = (struct one){h, k ? ms : 10000, 0};
     pthread_create(&t[k], 0, one_waiter, &w[k]);
-    usleep(20000);
+    wait_refs(o, refs + k + 1);
   }
   CHECK(w32_event_pulse(h));
   for (int k = 0; k < n; k++) pthread_join(t[k], 0);
@@ -146,6 +168,7 @@ int main(int argc, char **argv) {
   // 4. wait-all: not before both are set
   struct multi a = {{event(1), event(1)}, 1, 5000, 0, 0};
   pthread_create(&t, 0, multi_waiter, &a);
+  wait_refs(w32_handle_get(a.hs[0], H_EVENT), 2);
   usleep(50000);
   CHECK(w32_event_signal(a.hs[0]));
   usleep(100000);
@@ -168,7 +191,7 @@ int main(int argc, char **argv) {
   struct multi cl = {{event(0), event(0)}, 0, 200, 0, 0};
   w32_obj *held = w32_handle_get(cl.hs[0], H_EVENT);
   pthread_create(&t, 0, multi_waiter, &cl);
-  usleep(50000);
+  wait_refs(held, 2);
   CHECK(w32_handle_close(cl.hs[0]) && w32_handle_close(cl.hs[1]));
   CHECK(!w32_handle_close(cl.hs[0]));
   pthread_mutex_lock(&w32_hlock);
@@ -184,7 +207,7 @@ int main(int argc, char **argv) {
   uint32_t second = w32_handle_dup(dp.hs[0]);
   CHECK(second);
   pthread_create(&t, 0, multi_waiter, &dp);
-  usleep(50000);
+  wait_refs(w32_handle_get(dp.hs[0], H_EVENT), 3);  // two handles and the wait
   CHECK(w32_handle_close(dp.hs[0]));
   CHECK(w32_event_signal(second));
   pthread_join(t, 0);
@@ -200,7 +223,7 @@ int main(int argc, char **argv) {
 
   // 9. PulseEvent, auto-reset: the oldest wait ends, the others time out
   uint32_t pa = event(0);
-  pulse_waits(pa, w, 3, 200);
+  pulse_waits(pa, w, 3, 1000);  // the second and third wait while the third begins
   printf("pulse of an auto-reset event: %x %x %x\n", w[0].r, w[1].r, w[2].r);
   CHECK(w[0].r == 0 && w[1].r == TIMEOUT && w[2].r == TIMEOUT);
   CHECK(w32_wait_multiple(1, &pa, 0, 0) == TIMEOUT);
@@ -215,15 +238,16 @@ int main(int argc, char **argv) {
 
   // 11. a wait-all ends on a pulse only when the other objects are set at that moment, and then
   // takes them
-  struct multi pw = {{event(0), event(0)}, 1, 200, 0, 0};
+  struct multi pw = {{event(0), event(0)}, 1, 1000, 0, 0};
+  w32_obj *pulsed = w32_handle_get(pw.hs[0], H_EVENT);
   pthread_create(&t, 0, multi_waiter, &pw);
-  usleep(50000);
+  wait_refs(pulsed, 2);
   CHECK(w32_event_pulse(pw.hs[0]));
   pthread_join(t, 0);
   CHECK(pw.r == TIMEOUT);
   pw.ms = 5000;
   pthread_create(&t, 0, multi_waiter, &pw);
-  usleep(50000);
+  wait_refs(pulsed, 2);
   CHECK(w32_event_signal(pw.hs[1]));  // not enough alone
   usleep(50000);
   CHECK(w32_event_pulse(pw.hs[0]));

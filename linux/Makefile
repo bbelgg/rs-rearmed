@@ -185,8 +185,9 @@ SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
     $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/picture_grade.o \
     $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o
-# (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library.)
-SDL_LIBS += -lOpenGL
+# (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library,
+# libGL.so.1, which every desktop with OpenGL has, and not libOpenGL.so.0, which Ubuntu 26.04's desktop has not.)
+SDL_LIBS += -lGL
 ALL_CFLAGS_EXTRA = -DRSL_HAVE_SHELL
 # Sound (src/rsl_audio.h): ALSA's backend and the choice of a sound system are the program's; each sound server's
 # backend is a module beside it, linked to that server's library alone, built where its headers are here, so that a
@@ -288,7 +289,7 @@ $(GLDIR)/system_gl_table.c: $(GLDIR)/gl_api.inc gl/gen_system_gl.py
 $(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c $(COMPAT_H) \
     $(PLATFORM)/include/rsp_scale.h $(OGL)/src/rs_hash.h ../shims/include/rs_render.h
 	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Icompat -I$(PLATFORM)/include -I$(OGL)/src -I../shims/include -shared -o $@ \
-	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c -lOpenGL -lEGL -ldl -pthread
+	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c -lGL -lEGL -ldl -pthread
 
 # The wrapper table and the enum names, by the Mac build's own generators, from Khronos's headers.
 $(GLDIR)/headers/gl.h: gl/khronos_headers.py $(wildcard compat/OpenGL/*.h)

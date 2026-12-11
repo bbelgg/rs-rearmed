@@ -528,7 +528,7 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   programs go to the driver's own (`RS_CG_BACKEND=glsl` translates them to GLSL instead). `main.c` turns the Cg
   library's pair cache off (`RS_CG_PAIR_CACHE=0`), as its default is in the Mac's `~/Library`. The program loads it
   with its own libraries first (`RTLD_DEEPBIND`, `linux/src/imports.c`), so its OpenGL calls reach `libRSOpenGL`, as
-  the Mac's two-level names bind them, and not the system's `libOpenGL`, which the program has for the overlay: a bind
+  the Mac's two-level names bind them, and not the system's `libGL`, which the program has for the overlay: a bind
   of the Cg library's that passed the renderer by left its record of what is bound behind.
 - **The render API for mods** (`shims/include/rs_render.h`, [METAL.md](../mac/METAL.md#render-api-shimsincluders_renderh);
   `linux/gl/render_gl.c`, in the same library): the Metal core's rules on OpenGL, so rearmed-mods' note and highway

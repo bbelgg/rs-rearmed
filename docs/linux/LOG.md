@@ -1398,3 +1398,10 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   (`make check-steam`). A review that tried to break the rule found a copy's Steam taken after its package was removed,
   Open Steam opening another Steam than the setup's, and links that made a folder another Steam's, all fixed before this
   was committed. Not yet run with a real Flatpak or Debian's package: [the plan](PLAN.md#next-work).
+- **2026-12-11, no `libOpenGL.so.0` needed** (not released). The program needed libglvnd's `libOpenGL.so.0`, for the
+  overlay's own OpenGL calls, and so did the renderer's library where its linker keeps every library it is given
+  (Ubuntu's drops the unused, so the AppImage's did not). Ubuntu 26.04's desktop doesn't install it (26.04.1's desktop
+  manifest has `libgl1`, `libegl1` and `libglx0`, and no `libopengl0`, which 24.04's has), so the program would not have
+  loaded there after a whole setup. Both link `libGL.so.1` now, which exports every function `libOpenGL.so.0` does
+  (3,470 functions against its 1,044 on the Bazzite PC) and which every desktop with OpenGL has; SDL loads it too. The
+  renderer's own look-up (`gl/system_gl.c`) still tries `libOpenGL.so.0` first, then `libGL.so.1`.

@@ -35,7 +35,7 @@ static const char *const k_libs[] = {"libm.so.6", "libstdc++.so.6", "libgcc_s.so
 // The project's replacement libraries, each built for Linux as a shared library beside this program and answering
 // the imports of one of the Mac game's libraries. One that is not there leaves its imports without an answer.
 // The Cg library's OpenGL calls go to the renderer's library it is linked with, as on the Mac, where they are bound to
-// that library by name: loaded with its own libraries first (RTLD_DEEPBIND), or they would find the system's libOpenGL,
+// that library by name: loaded with its own libraries first (RTLD_DEEPBIND), or they would find the system's libGL,
 // which the program has for the overlay, and pass the renderer by (its record of what is bound, the render API's
 // swap, its call checks). Of what the Cg library asks for, only those names are found in both places.
 static struct {

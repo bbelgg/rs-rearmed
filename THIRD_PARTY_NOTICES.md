@@ -191,7 +191,7 @@ Read at run time from the player's own copy of the game, and never stored here o
 the game's `bink2w32.dll`.
 
 The system's own, which the Linux edition uses and does not carry: Python 3, with PyGObject and GTK 3 for the
-installer's window; EGL and OpenGL (`libEGL`, `libOpenGL`, from Mesa or NVIDIA's driver); PipeWire's, PulseAudio's,
+installer's window; EGL and OpenGL (`libEGL`, `libGL`, from Mesa or NVIDIA's driver); PipeWire's, PulseAudio's,
 JACK's and ALSA's libraries, and D-Bus's; the C++ library (libstdc++) and glibc's vector maths (libmvec); the
 `openssl` program; FUSE, with which the AppImage mounts itself; and, where they are installed, MangoHud and `zenity`
 (or `kdialog`).

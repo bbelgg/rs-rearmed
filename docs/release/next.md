@@ -20,6 +20,14 @@ notes and empties this file. -->
   `RS_IOS_DLC=1` (`LP_IOS_DLC=1`) copies your Mac's songs too, refused when they don't fit on your Mac first. The
   device's saves are its own: the deploy copies yours only to an app that has none, and `pull` brings them back. The app
   loads no mods.
+- **Seven-String Guitar no longer throws a note check's return off** (Mac edition): one of the edits rearmed-mods'
+  Seven-String Guitar switches on gave a function of the note detection (`0x100110f60`, which a note with some
+  techniques reaches) 32 bytes more stack and didn't give them back at its end, so with Seven-String on the function
+  returned with the stack out of step and its caller's registers taken from the wrong places. It was found when the
+  Linux edition (not released yet), which runs the same edits, crashed mid-song with Seven-String on, on the note
+  detection's thread; with the fix the same song no longer crashes there. The Mac edition's edit is the same table's,
+  translated, so its function read the same wrong places: what that did there is inferred from the code, not seen in
+  a song. The edit's partner at the function's end is in the Mac target's tables now.
 - **The game finds its profiles when Steam starts it as a non-Steam game.** Steam gives a program added to it with Add a
   Non-Steam Game its own number for the shortcut, and the offline Steam layer took that for the game's, so such a start
   looked for the saves in an empty folder of that number and asked for a new profile. It now keeps the game's own

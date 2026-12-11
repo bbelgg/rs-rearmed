@@ -139,6 +139,9 @@ int main() {
     // ISteamFriends / ISteamUtils / ISteamApps
     const char *persona = vcall<const char *>(friends, 0);
     EXPECT(persona && *persona);
+    // The account's name as Steam's loginusers.vdf has it, in the Steam folder that Linux's start names
+    // (RS_STEAM_DIR): linux/Makefile's run with RS_TEST_PERSONA set has one there
+    if (getenv("RS_TEST_PERSONA")) EXPECT(!strcmp(persona, getenv("RS_TEST_PERSONA")));
     EXPECT(vcall<uint32_t>(utils, 9) == 221680);                   // GetAppID
     EXPECT(vcall<const char *>(utils, 23) != nullptr);             // GetSteamUILanguage
     EXPECT(vcall<bool>(apps, 0));                                  // BIsSubscribed

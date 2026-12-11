@@ -43,7 +43,28 @@ typedef rs_menu_option option;
 
 static int g_lp;  // Learn & Play's list
 
-int rs_menu_opt_here(const option *o) { return !(g_lp && o->mac_only); }
+// On Linux the Mac game has OpenGL alone (linux/): the renderer's choice and Metal's options are not in its list
+// (cache_overlay.py, LINUX_MENU_OPTIONS), and the OpenGL engine's row, Mesa's there, is open.
+#ifdef __linux__
+enum { LINUX_LIST = 1 };
+#else
+enum { LINUX_LIST = 0 };
+#endif
+
+// The Metal renderer's switches the Linux build has on OpenGL (linux/src/upscale.c, linux/gl/picture_gl.c, the
+// launcher's MangoHud): in its list, and open there (cache_overlay.py LINUX_PICTURE, in the same order)
+static int linux_has(const option *o) {
+  static const char *const ids[] = {"rsLowLatency", "rsMetalFXUpscaling", "rsFullRetina", "rsRenderScale",
+                                    "rsSharpening", "rsAntiAliasing", "rsTextureFiltering", "rsPerformanceOverlay"};
+  for (size_t i = 0; i < sizeof ids / sizeof *ids; i++)
+    if (!strcmp(o->id, ids[i])) return 1;
+  return 0;
+}
+
+int rs_menu_opt_here(const option *o) {
+  if (LINUX_LIST && ((o->only == METAL && !linux_has(o)) || !o->env)) return 0;
+  return !(g_lp && o->mac_only);
+}
 
 // The game's own compare is in any case (it has "buttons.<id>.states"; a press gives "Buttons.<id>.States").
 option *rs_menu_opt_of_path(const char *path) {
@@ -232,6 +253,8 @@ void rs_menu_opts_init(int lp) {
     char path[96];
     snprintf(path, sizeof path, "buttons.%s.states", o->id);
     o->path = strdup(path);
+    // Linux's anti-aliasing is off unless asked for (linux/gl/picture_gl.c): its default is the first choice
+    if (LINUX_LIST && !strcmp(o->id, "rsAntiAliasing")) o->dflt = 0;
     o->session = session_set(o);
     o->now = choice_now(o);
     if (o->session && rs_menu_opt_here(o))
@@ -269,12 +292,14 @@ const char RS_MENU_SESSION[] = "SET FOR THIS SESSION";
 const char *rs_menu_locked(const option *o) {
   const option *renderer = rs_menu_opt_of_id("rsRenderer"), *fps = rs_menu_opt_of_id("rsFrameRate");
   const option *retina = rs_menu_opt_of_id("rsFullRetina"), *scale = rs_menu_opt_of_id("rsRenderScale");
-  int r = renderer ? rs_menu_choice(renderer) : METAL - 1;
-  if (o->only && o->only - 1 != r) return o->only == METAL ? "METAL ONLY" : "OPENGL ONLY";
+  int r = renderer ? rs_menu_choice(renderer) : LINUX_LIST ? OPENGL - 1 : METAL - 1;
+  if (o->only && o->only - 1 != r && !(LINUX_LIST && linux_has(o))) return o->only == METAL ? "METAL ONLY" : "OPENGL ONLY";
   // (one whose switch has a value it has no choice for, RS_METAL_DRAWABLES=3, stays open: the row is the way to
   // take it out)
   if (!strcmp(o->id, "rsLowLatency") && o->now >= 0 && fixed_rate(fps)) return "DISPLAY RATE ONLY";
-  if (!strcmp(o->id, "rsMetalFXUpscaling") && rs_menu_choice(retina) == 1 && !upscaled(scale)) return "NOT UPSCALING";
+  // (on Linux the upscaling is the render scale's alone: a scaled desktop's points are enlarged by the desktop)
+  if (!strcmp(o->id, "rsMetalFXUpscaling") && (LINUX_LIST || (retina && rs_menu_choice(retina) == 1)) && !upscaled(scale))
+    return "NOT UPSCALING";
   return o->session ? RS_MENU_SESSION : NULL;
 }
 

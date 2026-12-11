@@ -34,6 +34,10 @@ CPU_X86_64 = 0x01000007
 FAT_MAGIC, MH_MAGIC_64, LC_SEGMENT_64 = 0xcafebabe, 0xfeedfacf, 0x19
 CRT_START = bytes.fromhex("6a004889e54883e4")  # pushq $0; movq %rsp, %rbp; andq $-16, %rsp
 PADDING = bytes.fromhex("0f1f840000000000")    # nopl 0(%rax,%rax)
+# What to do about a copy whose code is not the build's, after "can't be used": the Mac's, a game installed in Steam.
+# Linux's setup sets its own, as its game is Steam's download or a folder copied from a Mac (linux/install).
+REPAIR = ("In Steam, right-click the game, choose Properties, Installed Files, Verify integrity of game files, then "
+          "try again")
 
 
 class Failure(Exception):
@@ -98,9 +102,8 @@ def decrypt(data):
     text = macho[offset:offset + size]
     key = find_key(text)
     if key is None:
-        raise Failure("this isn't a copy of the Mac game that RS Re-ARMed recognises: its code doesn't decrypt. In "
-                      "Steam, right-click the game, choose Properties, Installed Files, Verify integrity of game "
-                      "files, then try again")
+        raise Failure("this isn't a copy of the Mac game that RS Re-ARMed recognises: its code doesn't decrypt. "
+                      + REPAIR)
     clear = xor(text, (key * (size // 8 + 1))[:size])
     return macho[:offset] + clear + macho[offset + size:], clear
 
@@ -124,8 +127,7 @@ def main(argv=None):
         image, text = decrypt(data)
         if hashlib.sha256(text).hexdigest() != pins["text_sha256"]:
             raise Failure("this copy of the game is a different build from the one RS Re-ARMed is made for, so it "
-                          "can't be used. In Steam, right-click the game, choose Properties, Installed Files, Verify "
-                          "integrity of game files, then try again", 2)
+                          "can't be used. " + REPAIR, 2)
         if hashlib.sha256(image).hexdigest() != pins["image_sha256"]:
             print("Your copy of the game has something added to it, most likely a mod. That's fine: its code is the "
                   "supported build, and that is all the build reads, so the install goes on. The log mentions it "

@@ -15,7 +15,7 @@
 //                      (default on)
 //   RS_MODS_INTRO=0    the intro screens (logos, legal screens, intro video) play at start-up (default:
 //                      skipped, the game goes straight to the title screen)
-//   RS_MODS_BUDGET_MS  per-frame budget of the batched DLC mounting (default 50; 0 = one per frame)
+//   RS_MODS_BUDGET_MS  per-frame budget of the batched DLC mounting (default 50, on Linux 16; 0 = one per frame)
 //   RS_MODS_AUTOSAVE=0 the Auto Save warning dialog is shown (default: skipped)
 //   RS_MODS_MULTIPLAYER=0 Player 2 takes a Real Tone cable only, as in the original (default: any input)
 //   RS_MODS_OVERLAY=0  the cache overlay off: the cacheN.7z archives come from cache.psarc only and the menu movies
@@ -31,6 +31,14 @@
 //                      with more than five arrangements crashes it (default: the page shows four alternates at a time, and the
 //                      arrow keys and the mouse wheel scroll the rest)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
+// The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
+// mounting holds the start's room to 15 frames a second, one of 16 ms to 33, for a second more in all (1,987
+// archives: 8.0 s, 9.0 s; docs/linux/PERFORMANCE.md).
+#ifdef __linux__
+#define RS_MODS_BUDGET_DEFAULT_S 0.016
+#else
+#define RS_MODS_BUDGET_DEFAULT_S 0.050
+#endif
 typedef struct {
   int bypass;
   int fixes;

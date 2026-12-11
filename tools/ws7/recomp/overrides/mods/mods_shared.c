@@ -41,7 +41,7 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.guitarcade_skip = rs_mods_env_on("RS_MODS_GUITARCADE_SKIP", 1);
   rs_mods_cfg.menu_retry = rs_mods_env_on("RS_MODS_MENU_RETRY", 1);
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
-  rs_mods_cfg.budget_s = 0.050;
+  rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
   const char *b = getenv("RS_MODS_BUDGET_MS");
   if (b && *b) {
     char *end;

@@ -479,7 +479,10 @@ static void switches(void) {
   CHECK(c == &rs_mods_cfg);
   CHECK(c->bypass && c->fixes && c->intro && c->overlay && c->autosave && c->multiplayer && !c->log);
   CHECK(c->guitarcade_skip && c->menu_retry && c->arrangements);
-  CHECK(c->budget_s == 0.050);
+  CHECK(c->budget_s == RS_MODS_BUDGET_DEFAULT_S);
+#ifndef __linux__
+  CHECK(c->budget_s == 0.050);  // the Mac's and Learn & Play's, as released
+#endif
   static const char *const off[] = {"0", "no", "No", "false", "False"}, *const on[] = {"1", "yes", "on", "2", ""};
   for (int k = 0; k < 5; k++) {
     setenv("RS_MODS_X", off[k], 1);
@@ -508,7 +511,7 @@ static void switches(void) {
   for (int k = 0; k < 4; k++) {
     setenv("RS_MODS_BUDGET_MS", bad[k], 1);
     rs_mods_reload_config();
-    CHECK(c->budget_s == 0.050);
+    CHECK(c->budget_s == RS_MODS_BUDGET_DEFAULT_S);
   }
 }
 

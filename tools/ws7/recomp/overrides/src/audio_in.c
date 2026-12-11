@@ -15,8 +15,35 @@
 // burst needs (output buffer / 256, at least 1) Wwise blocks of 256 frames; with the output buffer
 // unknown or 512 frames and up the limit is 5 slots, and nothing is ever dropped (the original behaviour).
 // When the queue is full and the writer has overwritten the read slot, the order is already mixed up in
-// the original; the trim then drops from the read index as well.
+// the original; the trim then drops from the read index as well. A trim is a jump in the guitar's sound (a slot,
+// 2.7 ms at 128 frames, gone at once), which clicks: the read after it fades from the sound that would have come
+// next (the oldest slot dropped, kept for it) into the newest kept, over a slot's length, with a raised cosine.
+//
+// The lean queue (RS_AUDIO_INPUT_LEAN=1; off by default): no slot kept beyond what a burst needs, 2.7 ms less
+// delay at 128 frames a slot. Where the input and the output run on one clock (a Linux interface's Pro Audio
+// profile), the input's buffer and the engine's read come within a fraction of a millisecond of each other, so
+// a read that finds the next slot not there yet waits up to three tenths of an output buffer for it. A start
+// whose timing keeps missing all the same (eight waits that end with nothing) keeps the spare slot. Measured on
+// Linux with a Blender on Pro Audio: 25.4 to 22.7 ms from the interface's input to its output, and no empty reads
+// in three quarters of an hour of songs.
+//
+// The way back: the misses often come from a start's first seconds alone, and the queue can then stand a slot
+// higher than a block needs for the rest of the session (on a Steam Deck the sound read was 3.6 ms old where it
+// had been 1.5). So the spare is given up again once every block's first read has found it full, unneeded, for
+// half a minute, and the next trim drops it. A miss within ten seconds of that takes the spare back at once, and
+// doubles the wait before the next try.
+//
+// An input layer that hands over its sound in larger pieces than a slot (Linux's PulseAudio: a fragment of 256
+// frames and more, two slots at once) says the largest in rs_audio_input_burst_frames, and the trim keeps room for
+// one more such piece: the reads and the pieces come in bursts each, and a queue cut to a burst's need runs empty
+// between them. 0, as the Mac and PipeWire have it: a slot at a time.
+//
+// With RS_AUDIO_LOG the queue's level goes to the log about every five seconds when it changes, and once a
+// minute: the slots waiting when the engine reads, how long that sound had waited (where the platform's input
+// layer stamps each buffer's arrival, as Linux's does), and the trims and empty reads so far.
+#include <math.h>
 #include <pthread.h>
+#include <time.h>
 
 #include "audio.h"
 
@@ -29,11 +56,74 @@
 #define Q_EMPTY(q) (*(uint8_t *)((q) + RC_OFF(siq_empty)))
 #define Q_LOCK(q) ((pthread_mutex_t *)((q) + RC_OFF(siq_lock)))
 
-static atomic_ulong g_trims, g_dropped;
-
 static inline int flag_ld(uint8_t *q, unsigned i) { return __atomic_load_n(Q_FLAG(q, i), __ATOMIC_ACQUIRE); }
 static inline void flag_clear(uint8_t *q, unsigned i) { __atomic_store_n(Q_FLAG(q, i), 0, __ATOMIC_RELEASE); }
 static inline uint16_t next_slot(uint16_t i) { return (uint16_t)((i + 1u) % Q_SLOTS); }
+
+static atomic_ulong g_trims, g_dropped, g_empty;
+_Atomic uint32_t rs_audio_input_burst_frames;
+// The slots kept beyond what a burst needs: 1, or 0 with the lean queue until a start's timing misses too often.
+// These and the rest below are the Wwise thread's alone, the one reader.
+static int g_spare = -1;
+static int g_flowing;      // the last read found a slot: the input is running, and a wait is worth it
+static unsigned g_missed;  // waits that ended with nothing
+#define MISSES_BEFORE_SPARE 8
+static int g_lean;                  // RS_AUDIO_INPUT_LEAN: the spare is given up whenever it can be
+static int64_t g_full_since;        // every block's first read since then (ns) found the spare slot full; 0: not so
+static int64_t g_lean_since;        // when the spare was last given up (ns), for the ten seconds after; 0: none
+static unsigned g_again_s = 30;     // how long the spare is to go unneeded before it is given up
+#define LEAN_TRIAL_NS 10000000000LL
+
+static int64_t mono_ns(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+
+// What the reads keep for each queue, a guitar input each: the crossfade after a trim (the dropped sound that would
+// have come next, and how far into it the reads are)
+#define FADE_MAX 1024  // samples (mono float): a slot of up to 4 KB
+#define QUEUES 4       // queues kept at once; a fifth takes the place of the one taken longest ago
+typedef struct {
+  uint8_t *q;
+  float fade_from[FADE_MAX];
+  unsigned fade_len, fade_pos;  // fade_pos == fade_len: no fade under way
+} queue_state;
+static queue_state g_queues[QUEUES];
+static unsigned g_queues_next;
+
+static queue_state *state_of(uint8_t *q) {
+  for (int i = 0; i < QUEUES; i++)
+    if (g_queues[i].q == q) return &g_queues[i];
+  queue_state *st = &g_queues[g_queues_next++ % QUEUES];
+  memset(st, 0, sizeof *st);
+  st->q = q;
+  return st;
+}
+
+// The samples just read (DST, N bytes) faded in from ST's dropped sound, where a fade is under way
+static void fade_in(queue_state *st, void *dst, unsigned n) {
+  float *s = (float *)dst;
+  for (unsigned k = 0; k < n / 4 && st->fade_pos < st->fade_len; k++, st->fade_pos++) {
+    float w = 0.5f - 0.5f * cosf(3.14159265f * ((float)st->fade_pos + 0.5f) / (float)st->fade_len);
+    s[k] = st->fade_from[st->fade_pos] * (1.0f - w) + s[k] * w;
+  }
+}
+
+// Waits up to three tenths of an output buffer's time for the read slot to be filled, looking every 40 µs. The time
+// is the clock's, not the naps counted: a nap lasts longer than it asks, on Linux by the thread's timer slack (50 µs
+// for a thread that is not real-time), which made the 1.6 ms at 256 frames about 3.5.
+static int wait_for_slot(uint8_t *q) {
+  unsigned frames = atomic_load_explicit(&rs_audio_out_frames, memory_order_relaxed);
+  if (!frames || frames > 256) frames = 256;
+  int64_t until = mono_ns() + (int64_t)frames * 300000000 / 48000;
+  const struct timespec step = {0, 40000};
+  do {
+    nanosleep(&step, NULL);
+    if (flag_ld(q, Q_RD(q)) == 1) return 1;
+  } while (mono_ns() < until);
+  return 0;
+}
 
 // The most filled slots a read may find at a fresh slot before the oldest are dropped; >= Q_SLOTS: never.
 static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
@@ -43,7 +133,19 @@ static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
   unsigned blocks = (out_frames + AK_REFILL_FRAMES - 1) / AK_REFILL_FRAMES;
   if (!blocks) blocks = 1;
   unsigned per_block = (AK_REFILL_FRAMES + slot_frames - 1) / slot_frames;
-  return per_block * blocks + 1;
+  if (g_spare < 0) {
+    g_lean = rs_audio_env_on("RS_AUDIO_INPUT_LEAN", 0);
+    g_spare = !g_lean;
+    if (g_lean) rs_audio_log("input queue: lean, no spare slot (RS_AUDIO_INPUT_LEAN)");
+  }
+  unsigned burst = atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed);
+  unsigned burst_slots = burst > slot_frames ? (burst + slot_frames - 1) / slot_frames : 1;
+  static unsigned told;
+  if (burst_slots > 1 && burst_slots != told) {
+    told = burst_slots;
+    rs_audio_log("input queue: the input comes %u slots at a time: room kept for %u more", burst_slots, burst_slots - 1);
+  }
+  return per_block * blocks + (unsigned)g_spare + burst_slots - 1;
 }
 
 // Drops all but the newest `limit` of the filled run that starts at the read index (offset 0).
@@ -53,6 +155,12 @@ static void trim(uint8_t *q, unsigned limit) {
   unsigned n = 0;
   while (n < Q_SLOTS && flag_ld(q, (rd + n) % Q_SLOTS) == 1) n++;
   unsigned drop = n > limit ? n - limit : 0;
+  if (drop) {  // (the oldest dropped is the sound that follows what was read last: the fade starts from it)
+    queue_state *st = state_of(q);
+    unsigned len = Q_SIZE(q) / 4 < FADE_MAX ? Q_SIZE(q) / 4 : FADE_MAX;
+    memcpy(st->fade_from, Q_BUF(q, rd), len * 4);
+    st->fade_len = len, st->fade_pos = 0;
+  }
   for (unsigned k = 0; k < drop; k++) {
     flag_clear(q, rd);
     rd = next_slot(rd);
@@ -63,17 +171,109 @@ static void trim(uint8_t *q, unsigned limit) {
   unsigned long t = atomic_fetch_add_explicit(&g_trims, 1, memory_order_relaxed) + 1;
   unsigned long d = atomic_fetch_add_explicit(&g_dropped, drop, memory_order_relaxed) + drop;
   if (t <= 10 || t % 100 == 0)
-    rs_audio_log("input queue: dropped %u stale slot(s) of %u (limit %u); %lu trims, %lu slots so far", drop, n,
-                 limit, t, d);
+    rs_audio_log("input queue: dropped %u stale slot(s) of %u (limit %u), crossfaded; %lu trims, %lu slots so far", drop,
+                 n, limit, t, d);
+}
+
+// When the input's last buffer was handed to the game (CLOCK_MONOTONIC, ns), where the platform's input layer is
+// ours and says (linux/src/audio_pipewire.c); 0 where it does not.
+_Atomic int64_t rs_audio_input_arrived_ns;
+
+// For the log: the slots waiting when the engine comes for a block's worth (the first read at a fresh slot after
+// a pause), and how long the sound it reads has waited, over five seconds at a time; told when it changes, and
+// once a minute.
+static void waiting_report(uint8_t *q) {
+  static struct timespec last_read, last_told;
+  static unsigned lo = Q_SLOTS, hi, count, told_lo, told_hi, told_tenths;
+  static unsigned long sum;
+  static double wait_sum, wait_lo = 1e9, wait_hi;
+  static unsigned waits;
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  double since = (double)(now.tv_sec - last_read.tv_sec) + (double)(now.tv_nsec - last_read.tv_nsec) / 1e9;
+  last_read = now;
+  if (since < 0.001) return;  // the same burst's next slot
+  unsigned n = 0;
+  uint16_t rd = Q_RD(q);
+  while (n < Q_SLOTS && flag_ld(q, (rd + n) % Q_SLOTS) == 1) n++;
+  if (n < lo) lo = n;
+  if (n > hi) hi = n;
+  sum += n, count++;
+  int64_t arrived = atomic_load_explicit(&rs_audio_input_arrived_ns, memory_order_relaxed);
+  unsigned need = (AK_REFILL_FRAMES * 4 + Q_SIZE(q) - 1) / (Q_SIZE(q) ? Q_SIZE(q) : 1);
+  if (arrived && n >= need) {  // the newest slot came `age` ago, and the last one this block takes n - need slots before
+    double age = ((double)now.tv_sec * 1e9 + (double)now.tv_nsec - (double)arrived) / 1e6;
+    double wait = age + (double)(n - need) * (Q_SIZE(q) / 4) / 48.0;
+    if (wait < wait_lo) wait_lo = wait;
+    if (wait > wait_hi) wait_hi = wait;
+    wait_sum += wait, waits++;
+  }
+  if (count < 940) return;  // about five seconds of 256-frame blocks
+  unsigned tenths = (unsigned)(sum * 10 / count);
+  double quiet = (double)(now.tv_sec - last_told.tv_sec);
+  if (lo != told_lo || hi != told_hi || tenths != told_tenths || quiet >= 60) {
+    unsigned frames = Q_SIZE(q) / 4;
+    rs_audio_log("input queue: %u.%u slots waiting when the engine reads (%u to %u; %.1f ms of sound at %u frames a slot); "
+                 "%lu trims, %lu empty reads so far",
+                 tenths / 10, tenths % 10, lo, hi, tenths * frames / 480.0, frames,
+                 atomic_load_explicit(&g_trims, memory_order_relaxed), atomic_load_explicit(&g_empty, memory_order_relaxed));
+    if (waits)
+      rs_audio_log("input queue: the sound read had waited %.1f ms since it came (%.1f to %.1f)", wait_sum / waits, wait_lo,
+                   wait_hi);
+    told_lo = lo, told_hi = hi, told_tenths = tenths, last_told = now;
+  }
+  lo = Q_SLOTS, hi = 0, count = 0, sum = 0;
+  wait_sum = 0, wait_lo = 1e9, wait_hi = 0, waits = 0;
+}
+
+// The lean queue's way back (above), at a block's first read with the spare kept: the slots there, after the trim.
+static void lean_again(uint8_t *q, unsigned limit, int64_t now) {
+  unsigned n = 0;
+  uint16_t rd = Q_RD(q);
+  while (n < Q_SLOTS && flag_ld(q, (rd + n) % Q_SLOTS) == 1) n++;
+  if (n < limit) {  // the spare slot was read into: needed
+    g_full_since = 0;
+    return;
+  }
+  if (!g_full_since) g_full_since = now;
+  if (now - g_full_since < (int64_t)g_again_s * 1000000000) return;
+  g_spare = 0, g_missed = 0, g_full_since = 0, g_lean_since = now;
+  rs_audio_log("input queue: the spare slot was not needed for %u s: lean again", g_again_s);
 }
 
 // 0x10133b310 with the trim: limit >= Q_SLOTS reads exactly as the original.
 static uint16_t rs_queue_read(uint8_t *q, void *dst, uint16_t req, unsigned limit) {
   if (limit < Q_SLOTS && Q_OFF(q) == 0 && flag_ld(q, Q_RD(q)) == 1) trim(q, limit);
+  if (Q_OFF(q) == 0 && g_lean && g_spare && limit < Q_SLOTS) {
+    static int64_t last;  // the last read at a fresh slot: a block's first read comes after a pause
+    int64_t now = mono_ns();
+    if (now - last >= 1000000) lean_again(q, limit, now);
+    last = now;
+  }
+  if (Q_OFF(q) == 0 && rs_audio_log_on()) waiting_report(q);
   uint16_t rd = Q_RD(q);
   int filled = flag_ld(q, rd) == 1;
+  if (!filled && g_spare == 0 && g_flowing && limit < Q_SLOTS) {
+    filled = wait_for_slot(q);
+    int trial = !filled && g_lean_since && mono_ns() - g_lean_since < LEAN_TRIAL_NS;
+    if (trial) {
+      g_spare = 1, g_lean_since = 0;
+      if (g_again_s < 3600) g_again_s *= 2;
+      rs_audio_log("input queue: lean again ran short: the spare slot is kept, until it is not needed for %u s",
+                   g_again_s);
+    } else if (!filled && ++g_missed == MISSES_BEFORE_SPARE) {
+      g_spare = 1;
+      rs_audio_log("input queue: this start's timing keeps the engine ahead of the input: the spare slot is kept, "
+                   "until it is not needed for %u s", g_again_s);
+    }
+  }
+  g_flowing = filled;
   Q_EMPTY(q) = !filled;
-  if (!filled) return 0;
+  if (!filled) {  // the engine wanted input and none had come: a gap in what the game hears
+    unsigned long e = atomic_fetch_add_explicit(&g_empty, 1, memory_order_relaxed) + 1;
+    if (e <= 10 || e % 200 == 0) rs_audio_log("input queue: nothing to read (%lu times so far)", e);
+    return 0;
+  }
   uint32_t avail = (uint32_t)Q_SIZE(q) - Q_OFF(q);
   if (avail == 0) {
     pthread_mutex_lock(Q_LOCK(q));
@@ -87,6 +287,8 @@ static uint16_t rs_queue_read(uint8_t *q, void *dst, uint16_t req, unsigned limi
   pthread_mutex_lock(Q_LOCK(q));
   memcpy(dst, Q_BUF(q, Q_RD(q)) + Q_OFF(q), n);
   pthread_mutex_unlock(Q_LOCK(q));
+  for (int i = 0; i < QUEUES; i++)
+    if (g_queues[i].q == q && g_queues[i].fade_pos < g_queues[i].fade_len) fade_in(&g_queues[i], dst, n);
   Q_OFF(q) = (uint16_t)(Q_OFF(q) + n);
   if (n != avail16) return n;
   pthread_mutex_lock(Q_LOCK(q));

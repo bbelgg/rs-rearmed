@@ -29,6 +29,11 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **Guitar input**: the Real Tone cable, the microphone and other interfaces through Direct Connect, with lower latency
   than under Rosetta; every channel in the input list, input channel and gain, calibration that can boost.
 - **Output**: follows the system's default.
+- **The guitar input's queue** (not released): a trim of stale input (`RS_AUDIO_INPUT_TRIM`, on) crossfades from the
+  slot it drops into the newest over one slot, where it jumped and could click; and **Lower guitar latency**
+  (`RS_AUDIO_INPUT_LEAN=1`, off) keeps no spare slot, 2.7 ms less at 128 frames, taking the spare back while a
+  session's timing keeps missing and giving it up again after 30 s unneeded (`audio_in.c`, from the Linux edition's
+  branch, where both were measured and played).
 - **Game Mode**: the app's category is music, so macOS leaves Game Mode off, which made a plug-in host crackle.
 - **Trackpad scrolling** (new in 1.20.0): checked in game runs 2026-11-24. Lists scroll with
   the trackpad, as on Learn & Play, and with a mouse wheel, which did nothing before. The shell posts one
@@ -216,6 +221,21 @@ What the edition does today. What has not been tested is under [Open issues](#op
   is started directly, and the launcher forcing the game's offline settings when there is no `Rocksmith.ini` yet.
 - **Auto Save**: the skip with a Real Tone cable or a Microphone profile. The title screen's own call of the dialog,
   which Learn & Play's title has ([Windows plan](../windows/PLAN.md#open-issues)), has not been read in this game.
+- **The guitar input's queue** (not released): the trim's crossfade and Lower guitar latency, built for the Mac and
+  played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal, two sessions of songs with a guitar
+  (2026-12-09, a build of the Linux branch): with the defaults 3 slots waited when the engine read (8.0 ms of sound),
+  with 4 trims, each crossfaded, and no empty read; with Lower guitar latency 2 slots (5.3 ms), with 3 trims and 2
+  empty reads in the input's first seconds and none after, lean throughout. No click or gap was heard in either, and
+  the 2.7 ms was not noticed by ear. Not reached on the Mac: the lean queue taking its spare back and giving it up
+  again (`lean_again`), which needs eight misses; a long session. Since those sessions the lean queue's wait for a
+  late slot ends by the clock (2026-12-10): it counted its 40 µs naps, which last longer than they ask, and on an M1 a
+  thread that is not real-time took 2.2 ms for the 1.6 at 256 frames, 1.1 for the 0.8 at 128; by the clock 1.6 and
+  0.8. Played since, with it (2026-12-10): a build of the Linux branch on a MacBook Air, Lower guitar latency at 32
+  frames, two sessions with `RS_AUDIO_LOG=1`: 2.0 slots waited when the engine read, with 6 trims and 6 empty reads in
+  the first and 2 trims and none in the second, and nothing amiss was heard. At 32 frames, though, the lean queue
+  waits for a late slot 0.2 ms, where a slot comes every 2.7 ms, and a session at 32 on Linux missed eight times early
+  on and kept the spare from then: until the wait has another rule below a slot's size, Lower guitar latency off is
+  the advice at 32, here as there.
 - **Guitar input**: the cable screen's Direct Connect button, unplugging an interface while the game runs, a Real Tone
   cable with this build, and the level with a second profile, which counts as calibrated with the first.
 - **Two players**: a cable with an interface, and two interfaces. Two inputs have not been played since Player 2's

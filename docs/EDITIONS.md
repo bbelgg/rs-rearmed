@@ -20,7 +20,8 @@ then keeps its own progress, so progress in one doesn't reach the other.
 | Lessons, Guitarcade, Session Mode, venues | ✅ | ✅ the same |
 | iZotope tone effects | ❌ | ✅ [see below](#tone) |
 | Testing | the most | far less |
-| Lower guitar latency | ✅ tested | ⚠️ present, not tested |
+| Low guitar latency: a small output buffer, stale input dropped | ✅ tested | ⚠️ present, not tested |
+| Lower guitar latency, the switch: no spare buffer of guitar input | ✅ | ❌ |
 | Renderer | Metal, with OpenGL as a choice and fallback | Metal only |
 | Mod hook points | 21 of 21 | 20 of 21; the same mods library works |
 | CPU in a song at 60 fps | 42-43% of a core | 52-54% of a core ([details](windows/PERFORMANCE.md#toward-the-mac-edition)) |

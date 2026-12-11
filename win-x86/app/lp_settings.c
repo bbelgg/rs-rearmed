@@ -15,8 +15,8 @@ const char *const lp_settings_keys[] = {
 };
 // The same keys as the Mac launcher's options_keys and the installer's optionSpecs, in the same order.
 const char *const lp_options_keys[] = {
-    "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER", "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT",
-    "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_FILE", "RS_AUDIO_INPUT_LEVEL",
+    "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER", "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN",
+    "RS_AUDIO_INPUT", "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_FILE", "RS_AUDIO_INPUT_LEVEL",
     "RS_AUDIO_CHANNEL_ENTRIES", "RS_AUDIO_SET_RATE", "RS_AUDIO_RS_NAMES", "RS_AUDIO_STABLE_UIDS",
     "RS_AUDIO_INPUTS_FIRST", "RS_FPS", "RS_WINDOW_ANY_SHAPE", "RS_GL_MTENGINE", "RS_METAL_RETINA",
     "RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_COLORS", "RS_METAL_ANISO", "RS_METAL_MSAA",
@@ -32,8 +32,8 @@ enum { NOKEYS = sizeof lp_options_keys / sizeof lp_options_keys[0] - 1 };
 // The key is line's first klen bytes (its ends already trimmed by the caller).
 static int is_toggle(const char *line, size_t klen) {
   static const char *const toggles[] = {
-      "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_SET_RATE",
-      "RS_AUDIO_RS_NAMES", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_INPUTS_FIRST", "RS_WINDOW_ANY_SHAPE",
+      "RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT", "RS_AUDIO_INPUT_LEVEL",
+      "RS_AUDIO_SET_RATE", "RS_AUDIO_RS_NAMES", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_INPUTS_FIRST", "RS_WINDOW_ANY_SHAPE",
       "RS_GL_MTENGINE", "RS_METAL_RETINA", "RS_METAL_UPSCALE", "RS_METAL_HUD", "RS_LOAD_MODS", "RS_MODS_LOG",
       "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG", NULL,
   };

@@ -87,7 +87,8 @@ Both editions play. Learn & Play has had far less testing than the Mac edition.
 | ENUMERATE: new songs without a restart | ✅ | ✅ |
 | EXIT GAME in the main menu | ✅ | ✅ |
 | Scroll bars dragged from anywhere on them: Learn a Song, the Tone Designer's lists and the game's other lists, and a bar for the lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ |
-| Lower guitar latency | ✅ | ⚠️ |
+| Low guitar latency: a small output buffer, stale input dropped | ✅ | ⚠️ |
+| Lower guitar latency, the switch: no spare buffer of guitar input | ✅ | ❌ |
 | Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ |
 | Input channel and gain, every channel listed, calibration that can boost | ✅ | ✅ |
 | Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked |

@@ -699,6 +699,10 @@ install. `RS_IOS_DEVICE=<name or identifier>` chooses.
   leaves room ([Guitar input](#guitar-input)).
 - Stopped partway, calibration still counts as run, so the level saved before it comes back until you run it to
   the end.
+- Two custom songs that give an arrangement the same ID share it (as far as the code shows, the game's own behaviour):
+  the archive later in the `dlc` folder's listing keeps it, and a song left with no arrangement of its own is not
+  listed. Two that give the same song key are listed as one. A tool for custom songs that gives one of them new IDs
+  (or a new key) should end it; not tried.
 - With Metal, the first time a song, venue or mode is played, a few short stutters (up to about half a
   second) can show in its first half-minute while Metal compiles what it draws for the first time. Later
   plays are smooth.

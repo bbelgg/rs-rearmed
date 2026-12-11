@@ -119,6 +119,8 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 - No online features.
 - Progress is kept separately and isn't copied back to your Steam saves.
 - Each edition supports one Steam build of its game.
+- Of two custom songs that share an arrangement ID or a song key, one may not be listed (as far as the code shows,
+  the game's own behaviour).
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal: use the overlay API or the OpenGL renderer.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.

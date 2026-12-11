@@ -481,6 +481,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - As in the [Mac edition](../mac/INSTALL.md#known-issues): no online features, progress is not copied back to
   your Steam saves, the game lists 10 inputs at most, a calibration stopped partway still counts as run, and in
   Multiplayer each player chooses their input through their own profile.
+- As in the [Mac edition](../mac/INSTALL.md#known-issues), two custom songs that share an arrangement ID or a song key
+  can't both be listed (seen with the Mac game; not checked in Learn & Play).
 - Only the one pinned build of the Windows game is supported.
 - The iPhone and iPad app (experimental, see [ios/README.md](../../ios/README.md)) loads no mods.
 - It has had far less testing than the Mac edition. Not tested yet: the Workshop beyond the tone designer, the

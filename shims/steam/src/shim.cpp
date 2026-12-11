@@ -146,14 +146,19 @@ static void appmanifest_dlc(const std::vector<std::string> &t, std::set<AppId_t>
 }
 
 #if defined(__linux__)
-// Steam for Linux keeps its files in ~/.local/share/Steam (~/.steam/steam links there); as a Flatpak, under the
-// Flatpak's own home. The first that is there; with none, the usual place.
+// Steam's folder on Linux: $RS_STEAM_DIR, which the start (linux/install/rs_install.py) sets to the folder of the
+// Steam it chose; else the first of the usual places that has a library: the system's Steam's (~/.steam/root and
+// ~/.steam/steam link to the one it runs from: ~/.local/share/Steam, or Debian's ~/.steam/debian-installation),
+// then the Flatpak's and the snap's, each in a home of its own; with none, the usual place.
 static std::string linux_steam_root(const std::string &home) {
-    const char *const places[] = {"/.local/share/Steam", "/.steam/steam",
-                                  "/.var/app/com.valvesoftware.Steam/.local/share/Steam"};
+    const char *dir = getenv("RS_STEAM_DIR");
+    if (dir && *dir) return dir;
+    const char *const places[] = {"/.steam/root", "/.steam/steam", "/.local/share/Steam",
+                                  "/.var/app/com.valvesoftware.Steam/.local/share/Steam",
+                                  "/snap/steam/common/.local/share/Steam"};
     for (const char *p : places)
         if (file_exists(home + p + "/steamapps")) return home + p;
-    return home + places[0];
+    return home + places[2];
 }
 #endif
 

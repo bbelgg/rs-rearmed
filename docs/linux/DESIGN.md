@@ -572,7 +572,9 @@ The shell hands key, pointer and focus events to the engine through the Mac shel
 - **Keys.** SDL's scancodes, the key's place, become macOS virtual key codes, which the game's key table is indexed by,
   with the character Cocoa would report: what was typed; Cocoa's own code points for the arrows, Home, End, Page Up,
   Page Down, Delete and the function keys; and the control characters Cocoa gives Return, keypad Enter, Backspace, Tab
-  and Escape. The Super key counts as Command. The keys the game's own table lacks come from the built-in fixes, as on
+  and Escape. The Super key counts as Command; Insert is the Mac's Help key and Num Lock the keypad's Clear, as a Mac
+  has a PC keyboard's, and F13 to F20 are the Mac's (keys a mod can be bound to: rearmed-mods' settings app offers
+  them). The keys the game's own table lacks come from the built-in fixes, as on
   the Mac ([INSTALL.md](INSTALL.md#keys)). A modifier key (Control, Shift, Alt as Option, Super as Command, Caps Lock)
   is a change of the modifiers, as the Mac's `flagsChanged:`, which the shell passes on only while Control is down, as
   a key-down of the key's code with no character (`rsp_flags_changed_forwards`): Control's own press reaches the game

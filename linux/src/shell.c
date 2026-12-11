@@ -53,6 +53,10 @@ static int mac_keycode(SDL_Scancode sc) {
       {SDL_SCANCODE_DELETE, 0x75}, {SDL_SCANCODE_F4, 0x76}, {SDL_SCANCODE_END, 0x77}, {SDL_SCANCODE_F2, 0x78},
       {SDL_SCANCODE_PAGEDOWN, 0x79}, {SDL_SCANCODE_F1, 0x7a}, {SDL_SCANCODE_LEFT, 0x7b}, {SDL_SCANCODE_RIGHT, 0x7c},
       {SDL_SCANCODE_DOWN, 0x7d}, {SDL_SCANCODE_UP, 0x7e},
+      // (a PC keyboard's Insert is the Mac's Help, its Num Lock the keypad's Clear: as a Mac has them)
+      {SDL_SCANCODE_INSERT, 0x72}, {SDL_SCANCODE_NUMLOCKCLEAR, 0x47}, {SDL_SCANCODE_F13, 0x69},
+      {SDL_SCANCODE_F14, 0x6b}, {SDL_SCANCODE_F15, 0x71}, {SDL_SCANCODE_F16, 0x6a}, {SDL_SCANCODE_F17, 0x40},
+      {SDL_SCANCODE_F18, 0x4f}, {SDL_SCANCODE_F19, 0x50}, {SDL_SCANCODE_F20, 0x5a},
   };
   for (size_t i = 0; i < sizeof k / sizeof *k; i++)
     if (k[i].sc == sc) return k[i].mac;
@@ -77,9 +81,12 @@ static int cocoa_character(SDL_Scancode sc, SDL_Keymod mod) {
     case SDL_SCANCODE_BACKSPACE: return 0x7f;
     case SDL_SCANCODE_TAB: return 0x09;
     case SDL_SCANCODE_ESCAPE: return 0x1b;
+    case SDL_SCANCODE_INSERT: return 0xf746;        // (the Help key's)
+    case SDL_SCANCODE_NUMLOCKCLEAR: return 0xf739;  // (Clear's)
     default: break;
   }
   if (sc >= SDL_SCANCODE_F1 && sc <= SDL_SCANCODE_F12) return 0xf704 + (int)(sc - SDL_SCANCODE_F1);
+  if (sc >= SDL_SCANCODE_F13 && sc <= SDL_SCANCODE_F20) return 0xf710 + (int)(sc - SDL_SCANCODE_F13);
   SDL_Keycode key = SDL_GetKeyFromScancode(sc, mod, false);
   return key >= 0x20 && key < 0x10000 && !(key & SDLK_SCANCODE_MASK) ? (int)key : 0;
 }

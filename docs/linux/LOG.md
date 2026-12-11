@@ -1340,3 +1340,8 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   with `RS_NETGUARD=log` the filter is set in its logging form and mods load ([Decisions](PLAN.md#decisions)).
   `test/patch_test.c` checks it in three cases: none loaded without the filter, with the line; nothing said when there
   are none; loaded with it.
+- **2026-12-11, Insert, Num Lock and F13 to F20 reach the game** (not released). A review of rearmed-mods' Linux
+  branch found its settings app's key recorder taking Insert, Num Lock and F13 to F20, which the mods know (their key
+  table has the Mac's codes for them), while the shell's table (`src/shell.c`, `mac_keycode`) had none of them, so a
+  mod's key bound to one did nothing. They now go as a Mac has them: Insert as the Help key (0x72), Num Lock as the
+  keypad's Clear (0x47), F13 to F20 as the Mac's, with the characters Cocoa gives them.

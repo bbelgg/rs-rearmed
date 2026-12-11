@@ -21,6 +21,7 @@ static const char *target(void) { return rc_target_id[0] ? rc_target_id : "unkno
 uint8_t rc_edit_on[RC_EDIT_GROUPS];
 uint8_t rc_mid_on[RC_MID_POINTS];
 static int g_fixed;
+static int g_mids_fixed;  // rc_mids_fix
 
 int rc_edit_enable(const char *group) {
   int k = 0;
@@ -51,6 +52,12 @@ int rc_edit_is_on(const char *group) {
 }
 
 void rc_edits_fix(void) { g_fixed = 1; }
+
+// Where the game's code runs as it is (Linux: linux/src/patch.c), a mid point is a jump written once the mods have
+// loaded, and only at a point that has a hook by then: a hook added later would never be called, so from here on
+// rc_mid_add_name refuses one, with a log line. A translated point (the Mac, Learn & Play) reads its hooks each time
+// it is reached; nothing there calls this, and a hook is taken whenever it comes.
+void rc_mids_fix(void) { __atomic_store_n(&g_mids_fixed, 1, __ATOMIC_RELEASE); }
 
 // --- mid points ------------------------------------------------------------------------------------------------
 #define MAX_MID_HOOKS 4
@@ -88,6 +95,11 @@ int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) {
     }
     if (!m->vmaddr) {
       fprintf(stderr, "[rc] mid point %s: not on this game (%s): %s\n", name, target(), m->why);
+      return -1;
+    }
+    if (__atomic_load_n(&g_mids_fixed, __ATOMIC_ACQUIRE)) {
+      fprintf(stderr, "[rc] mid point %s: too late, the mid points are written (add a mid point's hook in a mod's "
+              "constructor)\n", name);
       return -1;
     }
     if (k >= RC_MID_POINTS || g_mid[k].n == MAX_MID_HOOKS) {

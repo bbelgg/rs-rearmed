@@ -758,6 +758,18 @@ static void inner(void) {
 #endif
 }
 
+// A point's hook added after the folder has loaded: taken here, where a point reads its hooks each time it is reached
+// (the Mac, Learn & Play); refused once a host that writes its points has written them (Linux's: rc_mids_fix). Last,
+// as nothing takes it back.
+void rc_mids_fix(void);
+static void late_hook(rc_mid_frame *f, void *user) { (void)f, (void)user; }
+static void late_mid(void) {
+  CHECK_EQ(rc_mid_add_name("mid_here", late_hook, 0), 0);
+  rc_mids_fix();
+  CHECK_EQ((uint32_t)rc_mid_add_name("mid_here", late_hook, 0), (uint32_t)-1);
+  CHECK_EQ(rc_mid_add_name("mid_skip", late_hook, 0), 2);  // none here: taken and never called, as before
+}
+
 // The folder: a library without rc_mod.h is left out on a 32-bit guest, nothing of it run
 static void folder(const char *out) {
   char p[1024];
@@ -816,6 +828,7 @@ int main(int argc, char **argv) {
   guest_arguments();
   cost();
 #endif
+  late_mid();
   printf("hooks: ok (%s)\n", rc_guest_ptr_size == 4 ? "32-bit guest" : "64-bit guest");
   return 0;
 }

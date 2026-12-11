@@ -121,6 +121,10 @@ look ([Mac testing](../mac/TESTING.md#installer-tests)), so its SHA-256 is that 
 `package.txt`), and no check or game run is made there: what the release was checked with is still the release
 commit's to say.
 
+The suites run on GitHub too, apart from any release: the **Tests** workflow (`.github/workflows/tests.yml`) runs
+`check.py --all` on every push and pull request ([Mac testing](../mac/TESTING.md#on-github)). It runs no game:
+step 3 is still the release's.
+
 ## Rules that hold
 
 - Ask the maintainer before step 8 ([AGENTS.md](../../AGENTS.md)): it is the only step that changes anything remote.

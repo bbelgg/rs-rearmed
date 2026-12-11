@@ -61,6 +61,18 @@ native override (`win32_crtmath.c`), so the translated ones do not run in the ga
 The app build's checks, the seam unit test and the translation's determinism are the Mac edition's:
 [Mac testing](../mac/TESTING.md#the-recompiler).
 
+### On GitHub
+
+The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request, on
+GitHub's Mac: `tools/release/check.py --all`, which has this page's suites (`lp.*`, `hand32`, `inner32`) beside
+the Mac edition's and the shared ones, with a venv that has Unicorn and pefile, so none of them skips for want of
+them ([Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its checks are made required).
+
+What it leaves out: whatever needs the game or Microsoft's DLLs. Learn & Play's translation and build
+(`tools/play-native/learn-play.sh`), the 32-bit `difftest`, the CRT, D3DX and Bink probes, a whole unpack
+(`RS_UNPACK_EXE`), `LP_REDIST_REAL` and `LP_GAME_REAL`, and the game runs. And as GitHub's Mac has no OpenGL, the
+D3D9 layer's run on the GL backend: `lp.d3d9` runs on Metal alone there (`RS_VIRTUAL_MAC`).
+
 ## Installer tests
 
 Besides the unit tests above, the install is checked by running `tools/play-native/learn-play.sh` with a

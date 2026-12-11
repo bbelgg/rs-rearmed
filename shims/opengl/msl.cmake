@@ -28,6 +28,7 @@ target_link_libraries(msl_verify PRIVATE rsmsl
   "-framework Foundation" "-framework Metal" "-framework OpenGL" "-framework CoreGraphics" "-framework ImageIO")
 set_target_properties(msl_verify PROPERTIES LINKER_LANGUAGE CXX)
 add_test(NAME msl.verify.builtin COMMAND msl_verify --builtin)
+set_tests_properties(msl.verify.builtin PROPERTIES ${ogl_needs_gl})
 
 set(RS_MSL_SCALEFORM_DUMPS "${CMAKE_SOURCE_DIR}/analysis/opengl/shaders" CACHE PATH
   "Scaleform GLSL dumps (RS_GL_DUMP_SHADERS output) for the shader corpus")
@@ -46,4 +47,4 @@ add_test(NAME msl.verify.corpus
   COMMAND "${CMAKE_SOURCE_DIR}/tools/metal/build-msl-corpus.sh"
           --verify "$<TARGET_FILE:msl_verify>" --out "${CMAKE_CURRENT_BINARY_DIR}/msl-corpus-test"
           --scaleform "${RS_MSL_SCALEFORM_DUMPS}" --cg "${RS_MSL_CG_DUMPS}")
-set_tests_properties(msl.verify.corpus PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
+set_tests_properties(msl.verify.corpus PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 ${ogl_needs_gl})

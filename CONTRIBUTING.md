@@ -26,6 +26,8 @@ If a change needs something from the game, read it from the user's install at bu
   and which tests to run.
 - A change a player or a mod's author will notice gets its entry in
   [docs/release/next.md](docs/release/next.md) in the same pull request.
+- A pull request's checks, `Mac` and `Linux`, are the Tests workflow's: the repository's test suites, run on
+  GitHub with no game ([docs/mac/TESTING.md](docs/mac/TESTING.md#on-github)).
 
 ## Licence
 

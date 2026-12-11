@@ -70,6 +70,35 @@ differential test is in [Windows testing](../windows/TESTING.md#the-recompiler).
 - **Translation**: the generated C of the whole image is the same across runs and scheduling (`--jobs`,
   `--batch`); compare two `gen/` directories with `diff -r`.
 
+### On GitHub
+
+The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request. Its
+job `Mac`, on GitHub's Mac with the Xcode the releases are built with, makes the build's venv of
+[Build by hand](INSTALL.md#build-by-hand) (step 2, with `win-x86/install/requirements.txt` too, whose Unicorn and
+pefile the recompiler's cases and Learn & Play's installer tests need), configures the root CMake build (step 4,
+with `-DRS_WERROR=ON`) and runs `tools/release/check.py --all`, which builds it and runs every suite of
+[Release checks](#release-checks). The run's summary has a line for each suite, and its artifact `mac-checks`
+has check.py's logs and `checks.json`. Its job `Linux` builds and tests the Linux edition where the commit has
+one, and passes with nothing to do where it has not.
+
+What it leaves out: the game. No game file is there, so the tests that need one skip or are left out as on a
+Mac without the game (the decrypted image, the installed game, `cache.psarc`, extracted videos, shader dumps);
+the game is not translated or built (step 5), the installer's window is not looked at, and no game runs. The
+audio tests' cases on a real device run only where the runner has one. A release's game runs are still made
+where the games are.
+
+GitHub's Mac is a virtual one: Metal, through a virtual device, and no OpenGL. The workflow sets
+`RS_VIRTUAL_MAC=1`, and `check.py` leaves out the CTest tests labelled `needs-opengl` (the GL backend's own tests,
+its comparisons with Metal, the translator's check against GL's compiler, Cg's GL tests and the overlay on GL),
+each suite's note saying how many; `lp.d3d9` runs on Metal alone, and `opengl.metal.cache` leaves out its counts of
+archive misses, as that device builds some pipelines that no archive holds, `MTLPipelineOptionFailOnBinaryArchiveMiss`
+or not. The Metal halves run there; a Mac runs the rest. A new test that draws with OpenGL gets the label.
+
+Which checks a pull request has to pass before it can be merged is a setting of the repository, which its owner
+turns on: a ruleset (or branch protection) on `main` that requires the status checks `Mac` and `Linux`. GitHub
+offers a check there once the workflow has run in the repository. A first pull request from a fork runs once a
+maintainer approves it, and a merge queue, if one is turned on, runs the workflow too (its `merge_group` trigger).
+
 ## Installer tests
 
 The installer app's window has no automated test; `steamless.decrypt`, `play-native.gamefiles`,

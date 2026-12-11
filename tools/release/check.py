@@ -17,6 +17,10 @@ to date first; they are left out, and said so, when it has not been configured. 
 opengl.metal.pbo_bounds can fail beside others. The Python is $RS_PY, else the build's venv, else python3; the
 recompiler's cases skip without Unicorn.
 
+RS_VIRTUAL_MAC=1 says the Mac is a virtual one, as GitHub's are: Metal, through a virtual device, and no OpenGL. The
+CTest tests labelled needs-opengl are left out, and each suite's note says how many; lp.d3d9 runs on Metal alone, and
+opengl.metal.cache leaves out its checks of archive misses (docs/mac/TESTING.md, On GitHub).
+
 Nothing here needs the game, and nothing here runs it: don't start this during a game run, as it builds.
 """
 import argparse
@@ -60,6 +64,21 @@ def tool(name):
     return venv if os.access(venv, os.X_OK) else name
 
 
+def virtual_mac():
+    return os.environ.get("RS_VIRTUAL_MAC") == "1"
+
+
+NEEDS_GL = "needs-opengl"
+
+
+def ctest_count(regex, label):
+    """How many of the tests regex names have the label (ctest -N)."""
+    text = subprocess.run([tool("ctest"), "--test-dir", cmake_dir(), "-N", "-R", regex, "-L", "^%s$" % label],
+                          capture_output=True, text=True).stdout
+    m = re.search(r"^Total Tests: (\d+)", text, re.M)
+    return int(m.group(1)) if m else 0
+
+
 SKIPPED = re.compile(r"^(?:OK \(skipped=\d+\)|.*\bSKIP(?:PED)?\b.*|.*\bskipped:.*|.*\*\*\*Skipped.*)$", re.M)
 
 
@@ -68,8 +87,12 @@ def run_suite(name, out):
     scratch = os.path.join(out, "suites", name)
     os.makedirs(scratch, exist_ok=True)
     q = shlex.quote
+    left_out = 0
     if kind == "ctest":
         cmd = "%s --test-dir %s --output-on-failure -R %s" % (q(tool("ctest")), q(cmake_dir()), q(arg))
+        if virtual_mac():
+            left_out = ctest_count(arg, NEEDS_GL)
+            cmd += " -LE %s" % q("^%s$" % NEEDS_GL)
     else:
         cmd = arg.format(py=q(python()), out=q(scratch), cmake=q(cmake_dir()))
     log = os.path.join(out, name + ".log")
@@ -83,7 +106,8 @@ def run_suite(name, out):
     if rc != 0:
         result["status"] = "fail"
     elif kind == "ctest" and "No tests were found" in text:
-        result.update(status="skip", note="no such tests in the CMake build")
+        result.update(status="skip", note="every test needs OpenGL: left out" if left_out else
+                      "no such tests in the CMake build")
     else:
         result["status"] = "pass"
         skips = SKIPPED.findall(text)
@@ -93,6 +117,9 @@ def run_suite(name, out):
         if m:
             result["note"] = "%d of %s tests" % (int(m.group(2)) - int(m.group(1) or 0), m.group(2)) + (
                 ", " + result["note"] if "note" in result else "")
+    if left_out and result["status"] != "skip":
+        gl = "%d need%s OpenGL: left out" % (left_out, "s" if left_out == 1 else "")
+        result["note"] = (result["note"] + ", " if "note" in result else "") + gl
     return result
 
 

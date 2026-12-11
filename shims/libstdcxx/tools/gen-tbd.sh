@@ -11,6 +11,7 @@
 # std::exception, ...) are not listed; the stub declares libc++abi as a
 # re-exported library instead, the same way the real dylib does.
 set -euo pipefail
+export LC_ALL=C  # (sort and comm in bytes' order, as the checked-in stub has them, whatever the locale)
 
 [[ $# -eq 1 ]] || { echo "usage: $0 <out.tbd>" >&2; exit 64; }
 out=$1

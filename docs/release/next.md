@@ -20,6 +20,12 @@ notes and empties this file. -->
   `RS_IOS_DLC=1` (`LP_IOS_DLC=1`) copies your Mac's songs too, refused when they don't fit on your Mac first. The
   device's saves are its own: the deploy copies yours only to an app that has none, and `pull` brings them back. The app
   loads no mods.
+- **The game finds its profiles when Steam starts it as a non-Steam game.** Steam gives a program added to it with Add a
+  Non-Steam Game its own number for the shortcut, and the offline Steam layer took that for the game's, so such a start
+  looked for the saves in an empty folder of that number and asked for a new profile. It now keeps the game's own
+  (221680) for a shortcut's number. (Learn & Play, whose app is the program Steam starts, though not tried there: the
+  shared Steam layer. The Mac edition's launcher passes none of Steam's settings to the game, so it never had this.
+  Found in a Steam Deck's Game Mode with the Linux edition, not released yet.)
 - **Lower guitar latency**, a new switch under Audio and guitar input in Settings and switches (Advanced), off by
   default: the guitar's input keeps no spare buffer, 2.7 ms less delay at the default 128 frames, if the interface
   keeps up. When a session's timing keeps finding the input late, the spare comes back, and it goes again once it has
@@ -32,7 +38,6 @@ notes and empties this file. -->
   it drops into the newest one over one buffer's length, with no added delay. (The Mac edition: the Mac game's guitar
   input. Learn & Play drops stale input its own way, without the fade yet.)
 - **The setup finds your Steam account when Steam has no ownership ticket or appmanifest for the game.** It said "no
-  Steam account found" and recorded none; it now records the account Steam last signed in, the one the game played as
-  anyway, and the game keeps playing as it, whoever signs in to Steam later, until the game files are refreshed, as with
-  an account found by its license. Where Steam has the ticket, as on a Mac with the game installed in Steam, nothing
-  changes. (The Mac and Learn & Play editions: the shared game-file copy.)
+  Steam account found" and recorded none; it now records the account Steam last signed in, the one the game plays as
+  anyway. Where Steam has the ticket, as on a Mac with the game installed in Steam, nothing changes. (The Mac and
+  Learn & Play editions: the shared game-file copy.)

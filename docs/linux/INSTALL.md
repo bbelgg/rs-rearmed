@@ -27,11 +27,11 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
 - **Steam** for Linux, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. The game doesn't
   have to be installed in Steam: the setup has Steam download its Mac edition (6.4 GB) and each DLC the account owns
   into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what to do when it
-  isn't. Steam can be Valve's or the distribution's package, Flathub's Flatpak or Canonical's snap; with more than one,
-  the setup takes the one that runs, else the one the copy was made with, else the one used last, and starts it by its
-  own program (`installer.log` and `status` say which, and why). Tried: Valve's (Bazzite, SteamOS, Arch), the snap
-  (Ubuntu 24.04 and 26.04.1) and Ubuntu's own package (`steam`, on Linux Mint 21.3); not yet the Flatpak, or Debian's
-  own package (`steam-installer`).
+  isn't. Steam can be Valve's or the distribution's package, or Canonical's snap; with more than one, the setup takes
+  the one that runs, else the one the copy was made with, else the one used last, and starts it by its own program
+  (`installer.log` and `status` say which, and why). Tried: Valve's (Bazzite, SteamOS, Arch), the snap (Ubuntu 24.04
+  and 26.04.1) and Ubuntu's own package (`steam`, on Linux Mint 21.3). Not tried: Flathub's Flatpak, and Debian's own
+  package (`steam-installer`), which the setup finds too.
 - A Real Tone cable, or an audio interface or another input the game accepts.
 - An OpenGL driver that gives a compatibility context through EGL: Mesa's, or NVIDIA's own. Played with Mesa on the
   Bazzite PC's Radeon graphics, on a Steam Deck and on the Ubuntu PCs' Intel HD Graphics 4600 and 630, and with NVIDIA's
@@ -726,10 +726,10 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTA
   not seen ([PLAN.md](PLAN.md#open-issues)).
 - A sound server restarted while the game runs leaves the game without sound until it is started again. Found in the
   code, not seen.
-- Not yet: Steam installed as a Flatpak, or as Debian's own package (`steam-installer`): the setup finds them and starts
-  each by its own program, but neither has been tried (Ubuntu's own has, on Linux Mint 21.3). Not yet either: a copy of
-  the game on another drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour
-  choice (COLOR in Adv Display Settings) is the Metal renderer's, which Linux doesn't have.
+- Not tried: Steam installed as a Flatpak, or as Debian's own package (`steam-installer`): the setup finds them and
+  starts each by its own program, but neither has been tried (Ubuntu's own has, on Linux Mint 21.3). Not yet either: a
+  copy of the game on another drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's
+  colour choice (COLOR in Adv Display Settings) is the Metal renderer's, which Linux doesn't have.
 - Not tried yet: a JACK server of its own (jackd), and JACK's delay; a cable plugged in or pulled out by hand while
   the game runs through PipeWire (tried through PulseAudio and in exclusive mode); Full resolution's pointer on a real
   scaled desktop. No run of two players is recorded on Linux. Not checked: ENUMERATE, and the AppImage on a desktop

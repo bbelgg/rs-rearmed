@@ -152,7 +152,7 @@ Run on the Bazzite PC: a full setup into a test folder, with the game found in S
 the running Steam in about eight minutes, the copy cloned and the image decrypted, then the game started from that
 folder to its profile screen ([LOG.md](LOG.md), 2026-11-28). Which Steam the setup took, and why, is in
 `installer.log`'s first lines and in `status`, with what each of the three is: its folder, a library, when it was last
-used, whether it runs (its pipe is read) and its program. Not yet: Steam installed as a Flatpak, or as Debian's own
+used, whether it runs (its pipe is read) and its program. Not tried: Steam installed as a Flatpak, or as Debian's own
 package (Ubuntu's own set the game up on a Linux Mint 21.3 PC); and a copy of the game on another drive than the home
 folder.
 

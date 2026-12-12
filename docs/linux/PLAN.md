@@ -227,7 +227,7 @@ To do before a release, and after it, with no promise of when:
   INSTALL.md, TESTING.md's Release checks and [Status](#status), whose Released line `bump.py` would turn into "an entry
   here says (new in …) until a release has it"); the branch `port/linux-x86_64`, which `build-from-git.sh` and
   INSTALL.md's clone take and the Mac and Windows plans name; and "in a fork" for rearmed-mods' Linux build, where
-  rearmed-mods releases it itself.
+  rearmed-mods releases it itself (`docs/release/next.md` already says it has one: true only once it has).
 - **One case-insensitive file lookup**: the iPhone and iPad app's (`ci_path` in `tools/ws7/recomp/runtime/rc_file.c`,
   on iOS alone) and this edition's (`dw_path` in `linux/darwin/dw_file.c`) do the same job, the game's spelling of a
   path turned into the disk's, in two ways. The iOS one takes whichever match the folder lists first, and covers the
@@ -278,13 +278,14 @@ To do before a release, and after it, with no promise of when:
 - **Song Stems on Linux**, after the first release ([Decisions](#decisions)): its helper and the GPU routes are on
   rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`); what was left on them is in
   [the Log](LOG.md#log) (2026-12-10).
-- **Steam as a Flatpak, and Debian's own package** (`steam-installer`; Ubuntu's own, `steam` on Ubuntu 22.04's base, set
-  the game up on the Linux Mint 21.3 PC, found running and started by `/usr/games/steam`, 2026-12-12): the setup run
-  with each, on a fresh Ubuntu 26.04.1 desktop: the Flatpak alone, opened before Steam has ever run and again signed in;
-  the package for another user; then both for one user, with the package's Steam left signed out and then used once. It
-  finds each (`steam_choice`, [DESIGN.md](DESIGN.md#installer-and-build)) and starts it by its own program (not
-  released); neither tried. What to read there: whether a write into the Flatpak's pipe from outside its sandbox reaches
-  its Steam, where its `download_depot` puts the depot, and whether its Steam signs the other one out.
+- **Steam as a Flatpak, and Debian's own package**, after the first release (`steam-installer`; Ubuntu's own, `steam`
+  on Ubuntu 22.04's base, set the game up on the Linux Mint 21.3 PC, found running and started by `/usr/games/steam`,
+  2026-12-12): the setup run with each, on a fresh Ubuntu 26.04.1 desktop: the Flatpak alone, opened before Steam has
+  ever run and again signed in; the package for another user; then both for one user, with the package's Steam left
+  signed out and then used once. It finds each (`steam_choice`, [DESIGN.md](DESIGN.md#installer-and-build)) and starts
+  it by its own program (not released); neither tried. What to read there: whether a write into the Flatpak's pipe from
+  outside its sandbox reaches its Steam, where its `download_depot` puts the depot, and whether its Steam signs the
+  other one out.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user ([the Log](LOG.md#log), 2026-11-29). On the Bazzite PC at 64 frames (2026-12-09)

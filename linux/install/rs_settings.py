@@ -213,16 +213,17 @@ LINUX_ONLY = (
            outputs(), AUDIO, True, "yes"),
     Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
            "The sound engine renders each block of sound when the sound system asks for it, with the latest guitar "
-           "input, instead of one block ahead on its own thread: 2.7 ms less delay at 128 frames. With an audio "
-           "interface on PipeWire's Pro Audio profile it also needs Steady latency for USB audio, which turns it on. "
-           "A trial: if the guitar ticks or drops out, switch it off. Off: as the original game.",
-           toggle(False), AUDIO, False, "yes"),
+           "input, instead of one block ahead on its own thread: 2.7 ms less delay at 128 frames. Automatic: on with "
+           "PulseAudio, which can ask for several blocks at once, and with Steady latency for USB audio; otherwise "
+           "off, as the original game. With an audio interface on PipeWire's Pro Audio profile it also needs Steady "
+           "latency for USB audio. A trial: if the guitar ticks or drops out, choose Off.",
+           choice(("Automatic", ""), ("On", "1"), ("Off", "0")), AUDIO, False, "yes"),
     Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
            "Recommended with an audio interface or the Real Tone Cable. PipeWire drives USB audio devices from its "
            "own timer, without the headroom it otherwise keeps for USB, so the delay from guitar to sound is lower, "
            "often by several milliseconds, and the same at every start. This WirePlumber setting applies to every "
            "program using those devices; saving restarts WirePlumber, which briefly interrupts other sound. Needs "
-           "WirePlumber 0.5 or later. Also turns on Render sound when it is needed, unless that is switched off. If "
+           "WirePlumber 0.5 or later. Also turns on Render sound when it is needed, unless that is set to Off. If "
            "the sound crackles or drops out, switch it off. Off: PipeWire's own settings.",
            toggle(False), AUDIO, False, "yes"),
     Option("RS_AUDIO_MIN_QUANTUM", "Lower PipeWire's minimum buffer while playing",
@@ -299,7 +300,7 @@ LINUX_BRIEF = {
                            "crackles.",
     "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
     "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
-    "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Switch it off if the guitar ticks or drops out.",
+    "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",
     "RS_AUDIO_RT": "Gives the game's sound priority over other programs, against dropouts. Leave it on.",
     "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
     "RS_AUDIO_MIN_QUANTUM": "If the delay is high: limits PipeWire's buffers to the game's size while you play.",

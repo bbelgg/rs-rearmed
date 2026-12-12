@@ -245,6 +245,16 @@ The program plays its own script: no keyfifo and no input device. What a run has
   (JACK); PipeWire's own
   `PIPEWIRE_NODE` is not the way, as it sends the inputs' streams there too and the game hears itself.
   `RS_AUDIO_ONLY_INPUT=PART` lists one input, by a part of its node's name.
+- **Real-time threads**: RTKit gives them to a program of a local session alone (on Ubuntu and Mint polkit says no to
+  any other for `org.freedesktop.RealtimeKit1.acquire-real-time`), so a run started over SSH logs `Wwise thread: not
+  made real-time` and is not a player's start. Start it from the desktop's session: on Cinnamon, `gdbus call --session
+  --dest org.Cinnamon --object-path /org/Cinnamon --method org.Cinnamon.Eval
+  'imports.gi.GLib.spawn_command_line_async("SCRIPT")'`, the script setting `DISPLAY`, `XAUTHORITY` and
+  `DBUS_SESSION_BUS_ADDRESS` and starting the AppImage's `run` with `--frames`. On the Linux Mint PC (2026-12-12; a
+  profile, rearmed-mods, the real screen and sound) rearmed-mods' Autoload Last Used Profile reached the main menu
+  before frame 900, and `--keys 1300:return` opened Learn a Song's song list. The script's output sent to a file has the
+  launcher's copy of it (`--copy-output`) between the game and its log; sent to `/dev/null`, the game writes straight to
+  `last-run.log`, as a start from the desktop's menu does.
 - **Mods**: `make -C linux ../build/linux/test/mods/test_mod.so` builds the loader test's mod; in `<home>/mods/` it
   logs `[rc] mod loaded: test_mod.so` and `[test-mod]` lines (its hook on the game's frame, the edit groups
   `RS_TEST_MOD_EDITS` names, `plain_packages` when it is not set, the mid points `RS_TEST_MOD_MIDS` names, its drawing over the frame with

@@ -586,8 +586,11 @@ Mac's alone are compiled as they are:
   beside the program (`libRSAudioPipeWire.so`, `libRSAudioJack.so`, `libRSAudioPulse.so`), linked to that server's
   library alone, so a system without the library still starts the game. On PipeWire the output stream asks for the
   game's buffer as its latency and each input is a capture stream of its own; JACK's client runs at 48,000 Hz or is
-  passed over, and reads the sound cards JACK hasn't got through ALSA beside it; PulseAudio has a playback stream of two
-  game buffers and a record stream per input.
+  passed over, and reads the sound cards JACK hasn't got through ALSA beside it; PulseAudio has a playback stream that
+  the server is to ask for 128 frames at a time (the game's buffer where that is smaller), with four of those as its
+  latency (two of the game's buffers where that is more), so that it asks evenly, and a record stream per input.
+  PulseAudio can still ask for several of the game's buffers at once, so with it the engine renders when the output asks
+  (below), and the input queue keeps a slot more.
 - **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in `Rocksmith.ini`; `linux/src/audio_exclusive.c`): the
   game's sound cards opened through ALSA for it alone, over whichever server answered, taken from the desktop by
   D-Bus device reservation and given back when the game ends. The output card is `RS_AUDIO_EXCLUSIVE_OUTPUT` (a card,
@@ -603,21 +606,26 @@ Mac's alone are compiled as they are:
   (`RS_AUDIO_INPUT_TRIM`), with a fade after a trim; the lean queue (`RS_AUDIO_INPUT_LEAN=1`, off by default), which
   keeps no spare slot, takes it back after eight reads that wait for nothing, and gives it up again once half a minute
   has passed with it full at every block's read (a miss in the ten seconds after takes it back, and doubles the wait);
-  and where the input comes in pieces larger than a slot, as PulseAudio's do and PipeWire's at a quantum above 128
-  frames (`rs_audio_input_burst_frames`), room for the rest of such a piece beside the spare slot (the lean queue keeps
-  none for PipeWire's pieces of two slots, `rs_audio_input_burst_in_step`). Two overrides put them in the game:
-  `input_queue_read` and `ak_sink_ring_init`.
+  and where the input comes in pieces larger than a slot, as PipeWire's do at a quantum above 128 frames
+  (`rs_audio_input_burst_frames`), room for the rest of such a piece beside the spare slot (the lean queue keeps none
+  for PipeWire's pieces of two slots, `rs_audio_input_burst_in_step`). PulseAudio's backend says two slots at the least:
+  its server times the input's pieces and the output's requests apart, and can ask for several of the output's buffers
+  at once, the engine then reading the queue as often in a row; with one spare slot the queue trimmed and ran empty by
+  turns in such starts, thousands of times. Two overrides put them in the game: `input_queue_read` and
+  `ak_sink_ring_init`.
 - **The engine's thread** (`ak_lengine_thread`, the module's third function, Linux's own in `linux/src/audio_glue.c`:
   the Mac's runs it in the output device's workgroup). As the game has it, it renders what the output's ring has room
   for and waits for the output to take some. With `RS_AUDIO_ONE_CALLBACK=1` (off by default, on with the installer's
-  Steady latency for USB audio) the output's own callback asks the thread for the render instead, whatever the backend,
-  just before the game's sink reads the ring (`dw_audio_before_render`, `linux/darwin/dw_audio.c`): a block is made
-  when it is needed, with the input that has come by then, not a period ahead. The callback waits for it three quarters
-  of its period at most, and does not ask while a render is still going, so a slow render (31 ms at a song's start on a
-  Steam Deck) costs the output a period or a few of the game's sound and not the sound server's cycle, with every other
-  stream and the input in it. Asked and answered through two counters and a futex each way; the render stays on the one
-  thread, as Wwise's ring has one writer. With `RS_AUDIO_LOG=1` the log has each five seconds' renders and their time,
-  and how many the output went on without ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
+  Steady latency for USB audio, and with PulseAudio, whose backend sets `render_when_asked`, as its server can ask for
+  more of the game's buffers at once than the ring holds) the output's own callback asks the thread for the render
+  instead, whatever the backend, just before the game's sink reads the ring (`dw_audio_before_render`,
+  `linux/darwin/dw_audio.c`): a block is made when it is needed, with the input that has come by then, not a period
+  ahead. The callback waits for it three quarters of its period at most, and does not ask while a render is still
+  going, so a slow render (31 ms at a song's start on a Steam Deck) costs the output a period or a few of the game's
+  sound and not the sound server's cycle, with every other stream and the input in it. Asked and answered through two
+  counters and a futex each way; the render stays on the one thread, as Wwise's ring has one writer. With
+  `RS_AUDIO_LOG=1` the log has each five seconds' renders and their time, and how many the output went on without
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
 - **The list of inputs, the channel and the gain.** `shims/coreaudio/rs_audio_input.c`, the Mac app's policy, compiled as
   it is: the Real Tone Cable first, each channel of an interface (a device that plays and records) an input of its
   own, then the rest, ten at most; `guitar-input.ini` in the home folder or `RS_AUDIO_INPUT_CHANNEL` for one channel;

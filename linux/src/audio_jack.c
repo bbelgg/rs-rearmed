@@ -286,7 +286,8 @@ static int level_set(const dw_audio_input *input, float level) { return rsl_alsa
 static unsigned changes(void) { return atomic_load(&g.changes) + rsl_alsa_changes(); }
 static int realtime(void) { return rsl_audio_realtime(); }
 
-static const dw_audio_backend k_backend = {"JACK", start, stop, inputs, capture_start, capture_stop, level_get, level_set, changes, realtime};
+static const dw_audio_backend k_backend = {"JACK",    start,     stop,    inputs,   capture_start, capture_stop,
+                                           level_get, level_set, changes, realtime, 0};
 
 // A server answers, at the game's rate
 __attribute__((visibility("default"))) int rs_audio_module_running(void) {

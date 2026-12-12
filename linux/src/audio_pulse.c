@@ -4,10 +4,11 @@
 //
 // One connection to the server for the program, on a thread of PulseAudio's (its threaded main loop), made
 // real-time as it first serves a stream. The game's sound is a playback stream, stereo 32-bit float at the graph's
-// rate, asking for two of the game's buffers as its latency; PulseAudio asks for bytes in counts of its own, and the
-// game is asked in buffers of its own size, so the frames between the two wait in a small queue. An input is a
-// record stream on a source (its monitors left out: they are the outputs' own sound), whose fragments are handed to
-// the game in its buffers' size. The inputs are named as their ALSA cards are; the level of one is its card's capture
+// rate, which PulseAudio is to ask for in steps of 128 frames (start); the game is asked in buffers of its own size,
+// so the frames between the two wait in a small queue, and its sound engine renders each when asked, as PulseAudio
+// can ask for several at once (on_write). An input is a record stream on a source (its monitors left out: they are
+// the outputs' own sound), whose fragments are handed to the game in its buffers' size, the game's queue keeping room
+// for two (capture_start). The inputs are named as their ALSA cards are; the level of one is its card's capture
 // control, through ALSA.
 #define _GNU_SOURCE
 #include <pulse/pulseaudio.h>
@@ -131,21 +132,45 @@ static struct {
   void *ctx;
   uint32_t frames;  // the game's buffer
   float left[8192], right[8192], both[2 * 4096];
-  uint32_t have;  // frames waiting in the queue
-  int told;
+  uint32_t have;     // frames waiting in the queue
+  uint32_t step;     // what the server is to ask for at a time
+  unsigned asks;     // the server's requests so far
+  uint32_t lo, hi;   // the least and the most it asked for in its requests 51 to 400, when it has settled
+  unsigned odd;      // those of them of another size
+  unsigned long dry; // the server found the stream empty
 } g;
 
+// The server ran out of the game's sound: a gap in it
+static void on_underflow(pa_stream *s, void *u) {
+  (void)s, (void)u;
+  unsigned long n = ++g.dry;
+  if (n <= 5 || n % 100 == 0) fprintf(stderr, "[audio] PulseAudio's output ran dry (%lu so far)\n", n);
+}
+
+// The server asks for NBYTES. The log has what it asks for once it has settled (its first request fills the whole
+// buffer): requests 51 to 400, about a second, their least and most and those of another size than the step asked
+// for, which can have the game asked for two buffers in a row (start).
+//
+// PulseAudio's own server can go on to ask for more at a time for the rest of a start, up to 448 to 640 frames on a
+// Linux Mint PC (most often after its output had run dry, at the main menu or in Learn a Song's list; about 384 every
+// 8 ms in one start): the game is then asked for several buffers in a row, more than its ring holds at LatencyBuffer
+// 1, and its engine renders each when asked (dw_audio_render_when_asked). Without that, about one call in three found
+// the ring empty.
 static void on_write(pa_stream *s, size_t nbytes, void *u) {
   (void)u;
   realtime_once();
+  uint32_t asked = (uint32_t)(nbytes / (2 * sizeof(float)));
+  if (++g.asks > 50 && g.asks <= 400) {
+    if (!g.lo || asked < g.lo) g.lo = asked;
+    if (asked > g.hi) g.hi = asked;
+    g.odd += asked != g.step;
+    if (g.asks == 400)
+      fprintf(stderr, "[audio] PulseAudio asks for %u to %u frames at a time (its requests 51 to 400, %u of them not "
+              "%u); the game is asked for %u\n", g.lo, g.hi, g.odd, g.step, g.frames);
+  }
   while (nbytes >= 2 * sizeof(float)) {
     uint32_t want = (uint32_t)(nbytes / (2 * sizeof(float)));
     if (want > 4096) want = 4096;
-    if (!g.told) {
-      g.told = 1;
-      fprintf(stderr, "[audio] PulseAudio asks for %u frames at a time (%.1f ms); the game is asked for %u\n", want,
-              1000.0 * want / 48000.0, g.frames);
-    }
     while (g.have < want) {  // the game, a buffer of its own size at a time
       g.render(g.ctx, g.left + g.have, g.right + g.have, g.frames);
       g.have += g.frames;
@@ -161,9 +186,10 @@ static void on_write(pa_stream *s, size_t nbytes, void *u) {
 
 static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx) {
   if (frames < 16 || frames > 4096 || !connected()) return -1;
-  g.render = render, g.ctx = ctx, g.frames = frames, g.have = 0, g.told = 0;
   pa_sample_spec spec = {PA_SAMPLE_FLOAT32LE, (uint32_t)rate, 2};
-  pa_threaded_mainloop_lock(g_loop);
+  pa_threaded_mainloop_lock(g_loop);  // (a stream before this one calls no more: stop)
+  g.render = render, g.ctx = ctx, g.frames = frames, g.have = 0, g.asks = 0, g.lo = g.hi = 0, g.odd = 0, g.dry = 0;
+  g.step = frames < 128 ? frames : 128;
   pa_proplist *props = pa_proplist_new();
   pa_proplist_sets(props, PA_PROP_MEDIA_ROLE, "game");
   pa_proplist_sets(props, "node.name", "rs-rearmed");  // (PipeWire's name for it, where it serves PulseAudio's clients)
@@ -171,11 +197,30 @@ static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx
   pa_proplist_free(props);
   int ok = 0;
   if (g.stream) {
-    // as little as it allows: two of the game's buffers in the server's, a buffer's worth asked for at a time
-    uint32_t bytes = frames * 2 * (uint32_t)sizeof(float);
-    pa_buffer_attr attr = {(uint32_t)-1, 2 * bytes, (uint32_t)-1, bytes, (uint32_t)-1};
+    // The server is to ask for the game's sound 128 frames at a time (the game's buffer, where that is smaller), with
+    // four such steps as the stream's latency. With PA_STREAM_ADJUST_LATENCY PulseAudio gives its sink (tlength - 2 x
+    // minreq) / 2 of that and the stream the rest, here one step and three, and then asks for a step at a time: the
+    // game is asked for one of its buffers at a time (at 256 frames, at every other request). (In some starts it gave
+    // the stream more, 9.3 to 13.3 ms, and asked for 128 to 256 frames from the first second.) When it asks for a step,
+    // the stream still holds half the latency (and the sink its share besides, where it asks for more), which is to be
+    // a buffer of the game's at least, as its engine may take up to three quarters of one to render (before_render in
+    // audio_glue.c): two of its buffers, where that is more than four steps (a buffer above 256 frames, as
+    // RS_AUDIO_FRAMES can set from LatencyBuffer 3: at 384, 16 ms, 10.7 of it in the stream, the requests in the
+    // first second 128 frames but for 3 of up to 256).
+    // Measured on Linux Mint 21.3 (PulseAudio 15.99.1, an HDA card) with a client that plays silence: every request 128
+    // frames, idle and with every thread of the CPU kept busy, and 8.5 ms by the stream's latency (with steps of 64: 64
+    // frames idle, 64 to 96 busy). As before, with the game's buffer as the step and two of them as the latency, the
+    // sink got its least (0.5 ms there) and the server asked in other sizes, 128 and 144 frames at 128, 256 to 272 at
+    // 256. A request more than a buffer beyond what was left from the last has the game asked for two buffers in a row,
+    // and at LatencyBuffer 1 (a ring of 256 frames, which the engine refills only once it is empty) the second can find
+    // the ring empty. PipeWire's PulseAudio service asks in its graph's quantum, and keeps three steps in the stream
+    // either way.
+    uint32_t bytes = g.step * 2 * (uint32_t)sizeof(float);
+    uint32_t latency = 4 * g.step > 2 * frames ? 4 * g.step : 2 * frames;
+    pa_buffer_attr attr = {(uint32_t)-1, latency * 2 * (uint32_t)sizeof(float), (uint32_t)-1, bytes, (uint32_t)-1};
     pa_stream_set_state_callback(g.stream, stream_state, NULL);
     pa_stream_set_write_callback(g.stream, on_write, NULL);
+    pa_stream_set_underflow_callback(g.stream, on_underflow, NULL);
     const char *to = getenv("RS_AUDIO_OUTPUT_NODE");  // (a sink by name, where it is not to be the default)
     ok = pa_stream_connect_playback(g.stream, to && *to ? to : NULL, &attr,
                                     PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE | PA_STREAM_INTERPOLATE_TIMING,
@@ -200,6 +245,10 @@ static int start(double rate, uint32_t frames, dw_audio_render render, void *ctx
 static void stop(void) {
   if (!g.stream) return;
   pa_threaded_mainloop_lock(g_loop);
+  // (the stream goes on asking until the server has answered its end: no more for the game, whose next start is
+  // another stream's)
+  pa_stream_set_write_callback(g.stream, NULL, NULL);
+  pa_stream_set_underflow_callback(g.stream, NULL, NULL);
   pa_stream_disconnect(g.stream);
   pa_stream_unref(g.stream);
   g.stream = NULL;
@@ -341,6 +390,16 @@ static void *capture_start(const dw_audio_input *input, double rate, uint32_t fr
     ok = pa_stream_connect_record(c->stream, input->uid, &attr,
                                   PA_STREAM_ADJUST_LATENCY | PA_STREAM_DONT_MOVE | PA_STREAM_NO_REMIX_CHANNELS) >= 0 &&
          wait_ready(c->stream);
+    // Two of the game's buffers as the input's burst at the least, so that the queue keeps a slot more beside its spare
+    // (audio_in.c). The server times the input's fragments and the output's requests apart, and where it asks for
+    // several of the output's buffers at once the engine reads the queue as often in a row. On a Linux Mint PC, without
+    // the slot, a start asked for 128 frames at a time throughout and the queue trimmed and ran empty by turns 5,400
+    // and 5,000 times or more in two minutes, and in one that went on to ask for more at a time it did so about 60
+    // times a second; with the slot, seven of nine starts trimmed 2 to 53 times and ran empty 1 to 31, and two whose
+    // output had run dry trimmed about 12 and 43 times a second and ran empty about 9 and 26. The sound read is then
+    // older, 3 to 6 ms on average where it was 2 to 4. (Under the lock, as on_read raises it too.)
+    if (ok && 2 * frames > atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed))
+      atomic_store_explicit(&rs_audio_input_burst_frames, 2 * frames, memory_order_relaxed);
     if (!ok) {
       pa_stream_disconnect(c->stream);
       pa_stream_unref(c->stream);
@@ -369,7 +428,8 @@ static int level_set(const dw_audio_input *input, float level) { return rsl_alsa
 static unsigned changes(void) { return connected() ? atomic_load(&g_changes) : 0; }
 static int realtime(void) { return rsl_audio_realtime(); }
 
-static const dw_audio_backend k_backend = {"PulseAudio", start, stop, inputs, capture_start, capture_stop, level_get, level_set, changes, realtime};
+static const dw_audio_backend k_backend = {"PulseAudio", start,     stop,    inputs,   capture_start, capture_stop,
+                                           level_get,    level_set, changes, realtime, 1};  // render when asked
 
 __attribute__((visibility("default"))) int rs_audio_module_running(void) { return connected(); }
 __attribute__((visibility("default"))) const dw_audio_backend *rs_audio_module_backend(void) { return &k_backend; }

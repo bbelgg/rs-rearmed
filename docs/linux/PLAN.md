@@ -39,7 +39,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   issue 81). What is left is mostly the game's own blocks: its 128-frame input slots, its 256-frame engine block and its
   output ring. The other sound systems, exclusive mode and the Steam Deck are measured in [the Log](LOG.md#log)
   (2026-11-29 to 2026-12-08). Against the Windows game under Proton on the same PC, with RS_ASIO and PipeASIO on the
-  same PipeWire graph, by plucks: 21.4 ms to its 27.1 at 128 frames, 17.9 ms to its 20.5 at 64 (2026-12-09).
+  same PipeWire graph, by plucks: 21.4 ms to its 27.1 at 128 frames, 17.9 ms to its 20.5 at 64 (2026-12-09). On
+  PulseAudio the server is asked for 128 frames at a time, the engine renders when the output asks, and the input queue
+  keeps a slot more (2026-12-12).
 - **Picture** (not released): the renderer's OpenGL path through EGL, on Mesa or NVIDIA's own driver, in a window of SDL
   3's. The render scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA,
   anisotropic filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are
@@ -87,6 +89,27 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **The Steam Deck's PipeWire daemon crashed once** ([the Log](LOG.md#log), 2026-12-01); not understood. An earlier
   crash there, in PipeWire's listing when the device watch and the game listed the inputs at once, is fixed: the
   listings take turns (2026-11-30).
+- **PulseAudio asking in larger pieces**: on a Linux Mint 21.3 PC PulseAudio went on to ask for the game's sound in
+  larger pieces in some starts, up to 448 to 640 frames at a time (688 at LatencyBuffer 2) to the end of the start, most
+  often after its output had run dry at the main menu or the song list; in the others it asked for 128 frames at a time,
+  or 128 to 256 ([the Log](LOG.md#log), 2026-12-12). The engine renders when the output asks there (not released), so
+  the output keeps its sound, but it then reads the guitar's queue as many times at once: with the slot more the queue
+  trimmed about 12 and 43 times a second and ran empty about 9 and 26 in two starts whose output had run dry (in one of
+  them the requests were seen to grow), and with a version that kept room for a whole request it ran empty 5,214 times
+  and at least 1,800 and 2,600 times in two minutes. Not understood: why PulseAudio asks so in some starts. What would
+  take it, not tried: the input handed to the game's queue in step with the engine's reads, from a queue of the
+  backend's own, as PipeWire's graph runs both. Exclusive mode on that PC had 72 and 269 trims, 14 and 107 empty reads,
+  in two starts of two minutes. The changes for PulseAudio have not been listened to yet, nor tried with an audio
+  interface or on another PulseAudio desktop.
+- **Stalls of 0.4 to 0.5 s on the Linux Mint PC**: in most starts there, once or twice, at any point from the title
+  screen to the end of the run, a real-time audio thread of the game waited about 0.4 to 0.5 s outside the render (392
+  to 399 ms where a test build timed it), a gap in the sound: PulseAudio's thread (its requests and the input stopping,
+  the output dry), with either thread rendering, or, with the render in the output's callback, the engine's thread (five
+  of the seven starts of the final version, four of them the engine's thread, one PulseAudio's;
+  [PERFORMANCE.md](PERFORMANCE.md#audio-latency), 2026-12-12). The game's output written straight to its log, as a start
+  from the menu has it, did not change it. No sign of one on the Bazzite PC through PipeWire. Not understood: what the
+  threads wait on; a build that timed each audio thread's waits and log writes would say. Through PulseAudio the render
+  in the output's callback is the default now (not released), and a trial elsewhere.
 - **JACK's input in pieces** (found by reading, not seen): `src/audio_jack.c` never sets
   `rs_audio_input_burst_frames` (PipeWire's and PulseAudio's backends do), so at a server period above 128 frames the
   input queue keeps no room for a piece of several slots. JACK runs the captures before the render in each callback, so

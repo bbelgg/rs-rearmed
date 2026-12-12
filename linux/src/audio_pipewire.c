@@ -491,7 +491,8 @@ static unsigned changes(void) {
 
 static int realtime(void) { return rsl_audio_realtime(); }  // (the program's: audio_common.c)
 
-static const dw_audio_backend k_backend = {"PipeWire", start, stop, inputs, capture_start, capture_stop, level_get, level_set, changes, realtime};
+static const dw_audio_backend k_backend = {"PipeWire", start,     stop,    inputs,   capture_start, capture_stop,
+                                           level_get,  level_set, changes, realtime, 0};
 
 // --- the module ---
 // PipeWire answers, and has sound: a node of audio (a desktop on PulseAudio may run PipeWire for its screen alone).

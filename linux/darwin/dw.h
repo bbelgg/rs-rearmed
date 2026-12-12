@@ -79,12 +79,16 @@ typedef struct {
   unsigned (*changes)(void);
   // The calling thread made a real-time one, as the backend's own audio threads are: 0 when it is (NULL: no way).
   int (*realtime)(void);
+  // 1: the game's sound engine is to render when the output asks for a buffer (RS_AUDIO_ONE_CALLBACK's default
+  // here), as the server may ask for more of the game's buffers at once than the game's ring holds
+  int render_when_asked;
 } dw_audio_backend;
 void dw_audio_set_backend(const dw_audio_backend *backend);
 // The game's side of the output, where there is one (linux/src/audio_glue.c; none in a test of the layer alone):
 // the most frames a call may ask of the game's ring, and the size the output started with.
 // The calling thread real-time through the backend (dw_audio_backend.realtime): 0 when it is.
 int dw_audio_thread_realtime(void);
+int dw_audio_render_when_asked(void);  // the chosen backend's render_when_asked
 // A thread of the game that wants something done as it starts (dw_pthread.c): SPECIAL says which, by its start
 // routine, and BEGINS is then called in the new thread before that routine. The audio module's engine thread
 // (linux/src/audio_glue.c).

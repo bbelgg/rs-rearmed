@@ -1450,3 +1450,32 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   has no `libOpenGL.so.0`. The tester played songs without mods, with rearmed-mods' Linux build, and with PC archives
   through a Linux build of rearmed-songbridge (not released), at the sound's default buffer, with no delay noticed and
   nothing tuned.
+- **2026-12-12, PulseAudio's gaps** (not released). On a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics
+  4600; PulseAudio 15.99.1, the PC's own output, the Real Tone cable) the tester heard the sound crackle on PulseAudio
+  from the first start, through the speakers and through headphones, and in exclusive mode too, where they had turned
+  Real-time audio thread off (`RS_AUDIO_RT=0`; it is on again there). Runs of about two minutes at the main menu and the
+  song list, started from the desktop's session ([TESTING.md](TESTING.md#unattended-runs): one started over SSH gets no
+  real-time thread), with `RS_AUDIO_LOG=1` and counts added for the runs alone (PulseAudio's requests and their spacing,
+  the game's output calls that came back silent, the input's pieces), and a client of PulseAudio's that plays silence,
+  found three things. With a step of the game's buffer and two of them as the latency, as the stream asked, PulseAudio
+  asked the client for 128 and 144 frames by turns: a request more than a buffer beyond what was left from the last has
+  the game asked for two buffers in a row, and at LatencyBuffer 1 the second can find the game's ring of 256 frames
+  empty, a gap in all its sound. With steps of 128 frames and four of them as the latency PulseAudio mostly asks for 128
+  frames each time (in some starts 128 to 256 from the first second; the client: none such, or 5, in 30 s, where it
+  counted 542 before). Then in some starts PulseAudio, its output once run dry, asked for more to the end of the start,
+  in one about 384 frames every 8 ms, three of the game's buffers in a row: one call in three found the ring empty and
+  the guitar's queue trimmed 12,200 times or more. The engine now renders when the output asks, on PulseAudio by default
+  (`render_when_asked` in its backend; `RS_AUDIO_ONE_CALLBACK=0`, or Off in the settings window, which now offers
+  Automatic, On and Off, turns it off), which left no call without sound but a few with 384 frames asked for at a time
+  on purpose. And PulseAudio times the input and the output apart, so the queue can trim and run empty by turns: in one
+  start 5,400 and 5,000 times or more with the requests even, and about 60 times a second in one whose requests grew.
+  Its backend now has the queue keep a slot more. Nine starts with all three: seven with 2 to 53 trims and 1 to 31 empty
+  reads, and two whose queue trimmed about 12 and 43 times a second and ran empty about 9 and 26 once their output had
+  run dry; the guitar's sound 3.2 to 6.1 ms old on average, where it was 2.2 to 3.9 without the slot. The stream's
+  latency is two of the game's buffers where that is more than four steps, so that a render's wait (three quarters of a
+  buffer) is covered by what the stream holds. Left open ([the plan](PLAN.md#open-issues)): PulseAudio asking for more
+  at a time, up to 448 to 688 frames in three starts of a version before, the queue then empty 5,214 times and at least
+  1,800 and 2,600; and stalls of 0.4 to 0.5 s in most starts on that PC, an audio thread of the game (PulseAudio's, or
+  the engine's when it renders on request) waiting outside the render, with either thread rendering and with the output
+  written straight to the log. Exclusive mode, with real-time threads, had 72 and 269 trims and 14 and 107 empty reads
+  in two starts ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The tester has not listened to it yet.

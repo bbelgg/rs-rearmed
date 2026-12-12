@@ -179,6 +179,16 @@ class Files(unittest.TestCase):
         env, _ = rs_settings.start_environment(self.home, {})
         self.assertEqual(env.get("RS_AUDIO_EXCLUSIVE"), "1")
 
+    def test_the_render_when_it_is_needed_can_be_set_off(self):
+        """Its default is the program's (on with PulseAudio, and with the USB rule): Off is a value of its own."""
+        o = rs_settings.OPTION["RS_AUDIO_ONE_CALLBACK"]
+        self.assertEqual(rs_settings.choices(o), (("Automatic", ""), ("On", "1"), ("Off", "0")))
+        rs_settings.save_options(self.home, {"RS_AUDIO_ONE_CALLBACK": "0"})
+        self.assertEqual(read(rs_settings.options_file(self.home)).splitlines()[-1], "RS_AUDIO_ONE_CALLBACK=0")
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_ONE_CALLBACK": "0"})
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual(env.get("RS_AUDIO_ONE_CALLBACK"), "0")
+
     def test_the_options_file_as_the_launchers_read_it(self):
         self.write("options.env", "# a note\n  RS_STEAM_PERSONA = A Name With Spaces  \nRS_MODS_LOG=yes\nRS_AUDIO_LOG=1\n"
                                   "RS_AUDIO_LOG=0\nRS_FPS=\nRS_UNKNOWN=1\nRS_METAL_HUD=1\n")

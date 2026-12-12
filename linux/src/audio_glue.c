@@ -24,6 +24,7 @@ extern void (*dw_thread_begins)(void *(*start)(void *));
 extern void (*dw_audio_before_render)(uint32_t frames);
 int dw_semaphore_wait(unsigned port);
 int dw_audio_thread_realtime(void);
+int dw_audio_render_when_asked(void);
 
 _Atomic uint32_t rs_audio_out_frames;
 
@@ -43,14 +44,15 @@ static void started(uint32_t frames) {
 // real-time scheduling as it starts, as that backend's own threads have it (RS_AUDIO_RT=0: as the original, an
 // ordinary thread); late, and the sound crackles.
 //
-// RS_AUDIO_ONE_CALLBACK=1 (off by default, on with Steady latency for USB audio): the output's callback asks this
-// thread for the render just before the game's sink callback reads the ring (dw_audio_before_render), and waits for
-// it, three quarters of its period at most. A block is then rendered when the output needs it, with the input that
-// has come by then, where the thread renders it as soon as there is room, a period or more ahead of its playing. A
-// render that takes longer (31 ms at a song's start on a Steam Deck, where they take a quarter of a millisecond)
-// goes on here while the output plays on without its block, a dropout as the game's own thread has, where a render
-// in the callback itself held up the sound server's whole cycle, the input with it. The log (RS_AUDIO_LOG=1) has each
-// five seconds' renders, their time, the worst, and those the output went on without.
+// RS_AUDIO_ONE_CALLBACK=1 (off by default; on with Steady latency for USB audio, and with PulseAudio, whose server can
+// ask for more of the game's buffers at once than its ring holds: dw_audio_render_when_asked): the output's callback
+// asks this thread for the render just before the game's sink callback reads the ring (dw_audio_before_render), and
+// waits for it, three quarters of its period at most. A block is then rendered when the output needs it, with the input
+// that has come by then, where the thread renders it as soon as there is room, a period or more ahead of its playing. A
+// render that takes longer (31 ms at a song's start on a Steam Deck, where they take a quarter of a millisecond) goes
+// on here while the output plays on without its block, a dropout as the game's own thread has, where a render in the
+// callback itself held up the sound server's whole cycle, the input with it. The log (RS_AUDIO_LOG=1) has each five
+// seconds' renders, their time, the worst, and those the output went on without.
 static int engine_thread(void *(*start)(void *)) { return (uint64_t)(uintptr_t)start == RC_ADDR(ak_lengine_thread); }
 static void engine_thread_begins(void *(*start)(void *)) {
   (void)start;
@@ -159,11 +161,14 @@ void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   uint8_t *self = OV_PTR(a, uint8_t);  // +0 mach semaphore, +4 stop flag
   RC_ST(uint64_t, RC_GA(ak_lengine_thread_id), (uint64_t)(uintptr_t)pthread_self());
   RC_ST(uint32_t, RC_GA(ak_lengine_start_time), (uint32_t)time(NULL));
-  g_one_callback = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", 0);
+  int by_default = dw_audio_render_when_asked();
+  g_one_callback = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", by_default);
   if (g_one_callback) {
     // each render when the output's callback asks for it; the stop flag looked at every 20 ms besides (the game sets
     // it and signals the semaphore, which this thread no longer waits on)
-    rs_audio_log("Wwise renders when the output's callback asks (RS_AUDIO_ONE_CALLBACK)");
+    const char *set = getenv("RS_AUDIO_ONE_CALLBACK");
+    rs_audio_log("Wwise renders when the output's callback asks (RS_AUDIO_ONE_CALLBACK%s)",
+                 set && *set ? "" : ", the sound system's default");
     atomic_store(&g_engine_live, 1);
     for (;;) {
       uint32_t asked = atomic_load_explicit(&g_asked, memory_order_acquire);

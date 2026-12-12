@@ -879,7 +879,7 @@ const dw_audio_backend *rsl_audio_alsa(const dw_audio_backend *server, int exclu
   g_pw = exclusive ? server : NULL;
   g_what = exclusive ? "exclusive mode" : "ALSA";
   g_backend = (dw_audio_backend){exclusive ? "ALSA (exclusive mode)" : "ALSA", start, stop, inputs, capture_start,
-                                 capture_stop, level_get, level_set, changes, realtime};
+                                 capture_stop, level_get, level_set, changes, realtime, 0};
   if (exclusive)
     fprintf(stderr, "[audio] exclusive mode: the sound cards are opened for the game alone, through ALSA%s%s\n",
             server ? "; the device list is " : "", server ? server->name : "");

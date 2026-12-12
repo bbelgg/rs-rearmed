@@ -383,6 +383,51 @@ service, where PipeWire's own API takes 15.6. The input queue keeps room for Pul
 empty reads. On a PulseAudio daemon (the Arch desktop) the player plays in exclusive mode, measured there under
 Exclusive mode below; through PulseAudio itself the delay has not been measured.
 
+**PulseAudio itself** (a Linux Mint 21.3 PC: PulseAudio 15.99.1, the PC's own output, the Real Tone cable; 2026-12-12).
+Starts of about two minutes at the main menu and Learn a Song's song list, at 128 frames (LatencyBuffer 1), the threads
+real-time, with `RS_AUDIO_LOG=1`; the counts are the guitar's input queue's trims and empty reads, "at least" where the
+log's last count is a hundred's. With a step of the game's buffer and two of them as the latency, as the stream asked, a
+client of PulseAudio's that plays silence and asks so had 128 and 144 frames asked for by turns (6.5 ms by its latency).
+A request more than a buffer beyond what was left from the last has the game asked for two buffers in a row, and at a
+ring of 256 frames the second can find it empty: the client counted 542 such in 30 s. Two starts so trimmed at least
+5,000 and 600 times (the second with the render in the output's callback). In steps of 128 frames with four of them as
+the latency (8.0 ms in PulseAudio's buffer by the game's log, 8.5 ms by the client's) PulseAudio mostly asked for 128
+frames each time (in some starts 128 to 256 from the first second), and the client counted none or 5 in 30 s. Of seven
+starts so, four trimmed 12 to 188 times. Two trimmed at least 4,000 and 12,200 times: in the one whose requests were
+counted, PulseAudio's output ran dry soon after the song list opened, after which it asked for about 384 frames every 8
+ms on average to the end, and about one in three of the game's calls found the ring empty (about 630 of 1,876 in five
+seconds). In one the requests stayed at 128 frames and the queue trimmed and ran empty by turns, at least 5,400 and
+5,000 times, as the input's pieces and the output's requests, which PulseAudio times apart, fell together. With 384
+frames asked for at a time on purpose, the render in the output's callback (`RS_AUDIO_ONE_CALLBACK=1`) took the calls
+finding the ring empty from 625 of 1,875 in five seconds to none, but for a few at the main menu and at a stall (below).
+With it, a start whose requests grew after its output ran dry trimmed and ran empty about 60 times a second from then
+on. PulseAudio's backend now has both, and a slot more in the queue (not released). Of nine starts so (two of them a
+test build's with the same switches), seven trimmed 2 to 53 times and found nothing to read 1 to 31 times; in two, after
+the output had run dry, the queue trimmed about 12 and 43 times a second from then on and ran empty about 9 and 26. The
+sound read was 3.2 to 6.1 ms old on average in the nine, where it had been 2.2 to 3.9 in six starts without the slot and
+without the queue's turns. With the game's buffer at 384 frames (LatencyBuffer 3 and `RS_AUDIO_FRAMES=384`) the stream's
+latency is two of them, 16 ms, 10.7 of it in PulseAudio's buffer: in the first second the requests were 128 frames but
+for 3 of up to 256, the output never ran dry, and the queue was empty 814 times and never trimmed. In starts of a
+version that also kept room in the queue for PulseAudio's whole request, PulseAudio went on to ask for up to 448, 640
+and (at LatencyBuffer 2) 688 frames at a time, and the queue ran empty 5,214 times and at least 1,800 and 2,600 times.
+
+**Stalls of 0.4 to 0.5 s** on that PC: in most starts, once or twice, at any point from the title screen to the end of
+the run (up to about 100 s after the song list opened), a real-time audio thread of the game waited about 0.4 to 0.5 s
+outside the render (392 to 399 ms where a test build timed it), whose worst was under 4 ms. Either PulseAudio's thread,
+its requests and the input stopping and the output running dry, or, with the render in the output's callback, the
+engine's thread, the output going on without it for 148 to 172 calls. Five of the seven starts of the final version at
+LatencyBuffer 1 had one (four of them the engine's thread, one PulseAudio's), and two of the seven with the engine's own
+thread whose logs count PulseAudio's requests (PulseAudio's thread). With the game's output going straight to its log,
+as a start from the desktop's menu has it, rather than through the launcher's copy of it, two of three starts had one.
+No sign of one in 36 runs on the Bazzite PC through PipeWire, whose logs show one less surely. Not understood ([the
+plan](PLAN.md#open-issues)).
+
+Exclusive mode on that PC, in two starts: 72 and 269 trims, 14 and 107 empty reads, the output dry in the first five
+seconds alone; with Real-time audio thread off, as the tester had it, 600 trims and 262 empty reads in about half a
+minute. PipeWire's PulseAudio service on the Bazzite PC asks in its graph's quantum (256 frames there), with two of the
+game's buffers as the latency or four steps, at about the same delay (18 to 26 ms by the client's latency, from start to
+start).
+
 **A Steam Deck** (2026-11-30 and 2026-12-01): SteamOS 3.9 with PipeWire 1.6.8, a minimum quantum of 256 frames, a
 loopback in front of every input, and no Pro Audio profile for the mixer. The same 12-channel mixer and a loop cable,
 through `latency_test.py`. Found there: the test's copy of the game needs its profile on Direct Connect (`InputMode` 3,

@@ -442,7 +442,7 @@ installed, so the game starts on any of them; `logs/last-run.log` says which it 
 |---|---|---|
 | PipeWire | 15.6 ms through the game alone; through a 12-channel USB mixer and a cable from its output to an input: 27.1 to 30.2 ms on the mixer's default profile, 25.4 ms on its Pro Audio profile, 22.7 ms on Pro Audio with Lower guitar latency | recommended |
 | JACK | not measured | the server must run at 48,000 Hz, or the game goes on to the next sound system; the cards JACK doesn't have (the Real Tone cable, mostly) are read through ALSA beside it, on their own clock |
-| PulseAudio | 31.6 ms through the game alone (PipeWire's PulseAudio service, at 64 frames) | works, with more delay |
+| PulseAudio | 31.6 ms through the game alone (PipeWire's PulseAudio service, at 64 frames) | works, with more delay; through PulseAudio itself the guitar can crackle in some starts ([Known issues](#known-issues)) |
 | ALSA (exclusive mode) | through the same mixer and cable: 22.0 to 25.3 ms at 64 frames, 28.0 to 29.7 ms at 128 | other programs have no sound on the game's cards while it runs |
 
 "Through the game alone" is `linux/latency_test.py`: a second copy of the game between two made-up PipeWire devices,
@@ -637,7 +637,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_AUDIO_RT=0` | on | the game's audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames; best where the input and the output share one clock (an interface on Pro Audio, or exclusive mode). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute |
-| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
+| `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
 | `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing: where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's and a helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)) |
 | `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing: where steamos-manager has it on, each start switches it off (as Steam's developer setting Enable Wi-Fi Power Management does) and a helper of the launcher's switches it on again when the game ends; after a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)) |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio: saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber; off removes it. A lower delay, the same at every start, with an interface or the Real Tone Cable ([Audio latency](#audio-latency)) |
@@ -707,6 +707,14 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTA
   ([How the game finds DLC](#how-the-game-finds-dlc)). rearmed-songbridge, with which the Mac edition reads PC
   archives, has no Linux build.
 - The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
+- On a PulseAudio desktop (PulseAudio itself, not PipeWire's PulseAudio service), PulseAudio can go on to ask for the
+  game's sound in larger pieces in some starts, up to 448 to 640 frames at a time on a Linux Mint 21.3 PC, and the
+  guitar's input then runs short and is trimmed by turns, which sounds as crackle (heard before the changes made for it,
+  which have not been listened to yet). Exclusive mode, with **Real-time audio thread** on, does not go through
+  PulseAudio: try it if the guitar crackles. Through PulseAudio the guitar's input keeps a buffer more in its queue (2.7
+  ms at 128 frames), about 1.5 ms more delay on average on that PC.
+- On that Linux Mint PC the sound also stopped for 0.4 to 0.5 s once or twice in most starts, through PulseAudio; not
+  understood yet.
 - Not yet: Steam installed as a Flatpak, or as Debian's or Ubuntu's own package (`steam-installer`): the setup finds
   them and starts each by its own program, but neither has been tried. Not yet either: a copy of the game on another
   drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour choice
@@ -751,6 +759,7 @@ audio setup do.
 | `[rs-rearmed] no display` | The game was started outside a desktop session: start it from the desktop, or from a terminal in it. |
 | `[rs-rearmed] no window with an OpenGL compatibility context` | The OpenGL driver gives no compatibility context through EGL. Open an issue with `last-run.log`, naming the graphics card and driver. |
 | `[audio] no sound server answered (PipeWire, JACK, PulseAudio)` | The game has the sound cards through ALSA, and other programs have no sound on them while it runs. Start the sound server, or choose one under **Sound system**. |
+| `[audio] PulseAudio's output ran dry` | PulseAudio found none of the game's sound to play: a gap. One to five in a start are common. If the count reaches 100: turn **Real-time audio thread** on, or use exclusive mode or PipeWire. |
 | `[audio] RS_AUDIO_BACKEND=…: … did not answer, so the first that does` | The sound system chosen isn't running here (a JACK server not at 48,000 Hz is passed over too): choose Automatic, or start that one. |
 | `the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here` | Install MangoHud, or turn the overlay off. |
 | `the performance overlay: MANGOHUD_CONFIG is set, so MangoHud reads the GPU as it says` | With NVIDIA's driver, if the picture hitches once a second, add `gpu_stats=0` to your `MANGOHUD_CONFIG`, or turn the overlay off. |

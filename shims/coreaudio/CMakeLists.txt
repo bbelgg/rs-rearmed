@@ -7,9 +7,11 @@ add_executable(rs_audio_input_test test/rs_audio_input_test.c ${RS_AUDIO_SOURCES
 target_include_directories(rs_audio_input_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rs_audio_input_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
 add_test(NAME audio.input COMMAND rs_audio_input_test)
-# the test input (rs_audio_fake.h): runs its device for about a second; --off without the switch
+# the test input (rs_audio_fake.h): runs its device for about a second; --off without the switch; --live fed by a
+# made-up capture for 3 s
 add_executable(rs_audio_fake_test test/rs_audio_fake_test.c ${RS_AUDIO_SOURCES})
 target_include_directories(rs_audio_fake_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rs_audio_fake_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
 add_test(NAME audio.fake COMMAND rs_audio_fake_test)
 add_test(NAME audio.fake.off COMMAND rs_audio_fake_test --off)
+add_test(NAME audio.fake.live COMMAND rs_audio_fake_test --live)

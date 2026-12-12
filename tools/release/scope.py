@@ -83,6 +83,7 @@ SUITES = {
     "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
                       " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"),
+    "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
 RECOMP = ("hooks", "inner64", "inner32", "hand32")
@@ -188,7 +189,10 @@ RULES = {
     "tools/ws7/recomp/app/": rule([MAC], build=[MAC], run=[MAC]),
     # (the Mac app's seam to the shell, which Linux's shell takes too)
     **{"tools/ws7/recomp/app/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME) for f in ("seam.h", "seam_platform.c")},
+    # tools/ws7/'s, and the iOS builds' (IOS_BUILT)
+    "tools/ws7/recomp/runtime/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
+    "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT
     # (the names are also what linux/test_import_census.py holds the Linux design's figures to, and the Mac game's
     # mid points and edits what linux/test_loader.py holds the Linux tables to)
     "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks", "linux"]),
@@ -253,6 +257,9 @@ RULES = {
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h")},
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
+    # (the GNU runtime the game imports, natively: iOS's, and a Mac app's only when built with RC_GNU_STDCXX)
+    "shims/libstdcxx/gnu/": rule(suites=["ct.shims", "ios.compile"]),
+    "shims/libstdcxx/test/": rule(suites=["ct.shims", "ios.compile"]),
     "CMakeLists.txt": rule([MAC], build=[MAC], suites=["ct.shims"]),
     "cmake/": rule([MAC], build=[MAC], suites=["ct.shims"]),
 
@@ -262,6 +269,7 @@ RULES = {
     "win-x86/unpack/": rule([LP], suites=["lp.install", "lp.unpack"], installer=True),
     "win-x86/harvest/": NOTHING,
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
+    "win-x86/shims/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
     "win-x86/shims/audio/": rule([LP], build=[LP], run=[LP], suites=["lp.audio"]),
     "win-x86/shims/steam/": rule([LP], build=[LP], run=[LP], suites=["lp.steam"]),
     "win-x86/shims/d3d9/": rule([LP], build=[LP], run=[LP], suites=["lp.d3d9"]),
@@ -279,7 +287,25 @@ RULES = {
     "win-x86/app/": rule([LP], build=[LP], run=[LP], suites=["lp.screen", "settings"]),
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
     "win-x86/README.md": NOTHING,
+
+    # iPhone and iPad (experimental, not in a release's installer).
+    "ios/": rule(suites=["ios.compile"]),
+    # (netguard: its bind_test compiles the binding of the game's imports to the guard)
+    "ios/mac/rc_ios_bind.c": rule(suites=["ios.compile", "netguard"]),
+    # (settings: test_settings.py runs its Rocksmith.ini forcing beside the Mac launcher's)
+    "ios/mac/rsp_ios_launch.c": rule(suites=["ios.compile", "settings"]),
 }
+
+# The iOS builds (ios/build_lp.sh, ios/build_mac.sh) compile these too: what of them builds without the game is
+# ios/check.sh's. (They build the Mac and Learn & Play editions' apps: netguard_linux.c is Linux's alone, and the
+# guard's self-test is built by the netguard suite and Linux's make check, neither of them an iOS build.)
+IOS_BUILT = ("shims/opengl/", "shims/coreaudio/", "shims/platform/", "win-x86/app/", "win-x86/shims/",
+             "win-x86/online/", "tools/ws7/recomp/app/", "tools/ws7/recomp/runtime/", "tools/targets/",
+             "shims/game/", "shims/steam/src/", "shims/cg/", "shims/bink/", "tools/ws7/recomp/overrides/",
+             "tools/ws8/netguard/", "shims/include/", "shims/libstdcxx/test/")
+for _prefix, _rule in RULES.items():
+    if _prefix.startswith(IOS_BUILT) and set(_rule["build"]) & set(BOTH):
+        _rule["suites"] += ("ios.compile",)
 
 EVERYTHING = rule(ALL, build=ALL, run=ALL, suites=tuple(SUITES), installer=True)
 

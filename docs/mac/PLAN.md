@@ -164,6 +164,16 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **Your own plug-in** (rearmed-mods' ToneHost add-on): played with Helix Native, with the game's gear mapped onto it.
   Its open work is kept with it.
 
+**iPhone and iPad**
+
+- **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../ios/README.md#the-mac-game)):
+  the Mac game runs on an iPad Air 11" (M4) in an app signed with a free Apple account, offline with the network guard
+  bound, played by touch alone from the title to a song and back, with the Real Tone Cable calibrated and a song played
+  with its notes detected, 16:9 with bars. Songs added on the device (not released): the deploy leaves `dlc/` out
+  unless asked (`RS_IOS_DLC=1`); a song put in `game/dlc` with the Files app, and one copied in by the song folder,
+  each listed and played after ENUMERATE, and both left alone by a later deploy. Learn & Play's counterpart:
+  [its plan](../windows/PLAN.md#status).
+
 ## Open issues
 
 **Faults and limits**
@@ -293,6 +303,26 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
+- **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game
+  runs on an iPad Air. How it got there, for whoever changes it: the Mac shell on UIKit (`ios/mac/rsp_ios.m`,
+  `shims/platform/src/rsp_frame.c`) sharing Learn & Play's UIKit part; the game's GNU C++ runtime, which iOS lacks,
+  natively (`shims/libstdcxx/gnu`, tested against the system's, and a Mac app built with it, `RC_GNU_STDCXX`, plays
+  a song with the same log, [TESTING.md](TESTING.md#unattended-runs)); the game's translation, the Mac build's;
+  the network guard bound to its imports (`tools/ws8/netguard`, checked by the guard's suite, native code checked
+  for none of them); the launcher's work done by the app (`ios/mac/rsp_ios_launch.c`); sound through RemoteIO; no
+  GPU work in the background; the guitar input as the test input's device fed by RemoteIO, started again after
+  Siri or the background; saves copied only to an app that has none (`ios/deploy_mac.sh pull` brings them back);
+  touch, a key bar following the game's current menu; an icon of the project's own pick. Left: the iPhone and the
+  iPad mini (never tried), a FaceTime call mid-song, an iPad's trackpad or mouse, Session Mode's and the Guitarcade's
+  playing screens hiding the key bar, the game's sound after a reset of iOS's media services (silent until the game
+  is started again: its graph has to be built again, `tools/ws7/recomp/overrides/src/audio_out.c`), a cable plugged
+  in after the start (the session stays on the built-in microphone, even after a route change or a return to the
+  foreground: an offered USB input wants preferring then too, as `configure()` in `ios/compat/rs_hal_ios.m` does at
+  the setup), a game controller, mods built into the app, a long session's memory, and
+  whether a paid account's `extended-virtual-addressing` is worth anything (the free account's
+  `increased-memory-limit` was enough). The song folder could be read in place (local, iCloud-downloaded, USB)
+  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred). Whether the project
+  takes iOS into `main` and its releases is the maintainer's call.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

@@ -31,14 +31,14 @@ game is in the repository.
 | Hook points and mods | `recomp.hooks` (`make -C tools/ws7/recomp/test/hooks test OUT=DIR`) | shared with Learn & Play: one mod dylib in the 64-bit and the 32-bit runtime, for each convention (`test_hooks64`, `test_hooks32`): what a hook reads, changes, sets and calls; adapted calls, refusals, names by run-time lookup, the mods folder; the cost of a point without hooks. `test_files`: the files a mod serves (`rc_file.h`) as descriptors, as a `FILE` and in a folder's listing. `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times from 30 to 360 Hz. `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`): one of each size made and handed out again, also to eight threads at once, a kept one known as such, and the game's own call with the fixes off. `test_quit_tables`: the quit's teardown of the game's JSON tables (`overrides/mods/quit_tables.c`) on tables of the game's layout: an empty one freed as the game frees it (every node, the buckets, the table, its mutex), one a cut-short load left entries in kept whole with a working mutex, and no table at all. `test_shared64`, `test_shared32` (`test_mods_shared.c`): the built-in fixes that are one source for both editions (`overrides/mods/mods_shared.c`), as one object beside each runtime: the switches, the log lines and the start, each fix's hook against a game of the test's own, called by that runtime's convention, and the batched DLC mounting's shared part: the manifests' counts, hold and log lines, a manifest that never comes, the file questions step by step with each safeguard, the check at the mounting's end, and a mounting that does not go by the book (an enumeration during the hold, a flag cleared elsewhere, a step a frame); the white loading screen's table (a refused request asked again when its file is indexed, by each game's form of the request, a movie that is gone, the 5 s fallback, the switch) the arrangement slots' continuation, the scroll of Learn a Song's alternates and the co-op list against a page of the test's own, and their window arithmetic at its edges (no alternates, exactly four and five, the selection first, last or no record, the co-op list at eight and nine records, every list of up to twenty scrolled to its end and back). The frame rate fixes' hooks are not in it. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs |
 | Edits and mid points | `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`) | [The recompiler](#the-recompiler) |
 | Guitar input | `audio.input` (`shims/coreaudio/test`) | shared with Learn & Play: `guitar-input.ini` and the switches, the default file, a number in any locale, a channel across streams, the gain, the clip, the peak and clip counts, on made-up buffers |
-| Test input | `audio.fake`, `audio.fake.off` (`shims/coreaudio/test`) | shared with Learn & Play: `RS_AUDIO_FAKE_INPUT`'s entries and what it doesn't take; the tone in tune within a cent from B0 to E6 at both rates, its peak, decay and loop; `calibrate`'s plucks and silence; WAV files (16-bit, 24-bit, float, extensible, stereo mixed to one channel, at the other rate, a data size never filled in, what is refused); the device first in the system's list and an entry a channel in the list of inputs, its properties as the games read and set them, and its I/O function in real time at 48 and 44.1 kHz (about a second); `--off`: without the switch nothing of it is there |
+| Test input | `audio.fake`, `audio.fake.off`, `audio.fake.live` (`shims/coreaudio/test`) | shared with Learn & Play: `RS_AUDIO_FAKE_INPUT`'s entries and what it doesn't take; the tone in tune within a cent from B0 to E6 at both rates, its peak, decay and loop; `calibrate`'s plucks and silence; WAV files (16-bit, 24-bit, float, extensible, stereo mixed to one channel, at the other rate, a data size never filled in, what is refused); the device first in the system's list and an entry a channel in the list of inputs, its properties as the games read and set them, and its I/O function in real time at 48 and 44.1 kHz (about a second); `--off`: without the switch nothing of it is there; `--live`: `live` channels fed by a made-up capture running 0.1% fast, every frame right and none missing once the ring is primed, beside a tone |
 | Platform shell | `platform.core.*`, `platform.shell.*`, `platform.overlay.*`, `platform.present.*`, `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`) | the shell's logic, paths and `Rocksmith.ini`, the renderer decision and fallback (`rsp_renderer_decide`), the render scale's sizes and `RS_METAL_SCALE`, the overlay API on both backends, Metal presentation, the shader warm-up; the difftest compares rewritten shell functions with the original image's |
 | Renderer | `opengl.*` (`shims/opengl/test`) | the GL entry-point table and its clients (`opengl.table.clients`), offscreen contexts on both backends, 44 GL sequences run on GL and Metal with their pixels compared (`opengl.metal.*`; `own_target`, a draw that samples the texture it draws into, checks its pixels on Metal only, GL leaving them undefined), every game import with `RS_GL_CHECK=1` (`opengl.metal.coverage`), the Metal disk cache (`opengl.metal.cache`) |
 | Shader translator | `msl.unit`, `msl.verify.builtin`, `msl.verify.corpus` | GLSL to MSL; `msl_verify` runs programs on offscreen GL and Metal with the same inputs and compares pixels, depth and vertex outputs (the corpus test needs shader dumps) |
 | Cg | `cg.*` (`shims/cg/tests`) | exports, ARB, GLSL and Metal rendering, the shader corpus (load, parameters, GLSL dump, render diff against the ARB path), a stress test in the game's call order |
 | Bink | `bink.exports`, `bink.decode.*`, `bink.realtime` (`shims/bink/test`) | the exports against the game's imports; decoding and real-time playback of game videos (need extracted videos) |
 | Game libraries | `game.offline.no_network`, `game.difftest.x86_64`, `game.native.arm64` (`shims/game/test`) | the online stub and crypto import nothing that talks to a network; the rewritten crypto, efd, hash and Lua functions against the original x86-64 code (under Rosetta, which writes a golden file), then the arm64 build against that file |
-| libstdc++ | `libstdcxx.*` | the system library provides the GNU ABI the game needs |
+| libstdc++ | `libstdcxx.*` | the system library provides the GNU ABI the game needs. `libstdcxx.gnu.*` (not in a build configured with `-DRS_GNU_STDCXX=OFF`, the installer's): `shims/libstdcxx/gnu`, the same names natively (for iOS, and a Mac app built with `RC_GNU_STDCXX`), against the system library: `abi_test.cpp` linked with it (`.abi`), every word of the stream vtables and VTTs (`.vtables`), random tree and string edits against models and a transcript of the stream members' output, input and seeks (`.stress`), each diffed with the system library's; the 93 imports bound as the runtime binds them, 55 to the app's own (`.imports`) |
 | Shims | `shim.<name>.macho` | each built shim has the expected architectures and install name (`tools/check-shim.sh`) |
 | Linux port | `linux.imports` (`linux/test_import_census.py`), `linux.first_run` (`linux/test_first_run.py`), `linux.loader` (`linux/test_loader.py`), `linux.install` (`linux/install/test_rs_install.py`) | the table of what this game imports from macOS and what a Linux build does about each ([docs/linux](../linux/TESTING.md)): the census on a made-up Mach-O, the table's form, and with the decrypted image at `RC_IMAGE` or `build/steamless` that the table names exactly its imports; and that what the Linux design and `linux/README.md` say of the imports, the patch sites, the edits and the overrides is the tables'. The first run: the game's code run untranslated in an x86-64 process (`arch -x86_64 /usr/bin/python3 linux/test_first_run.py` on a Mac), a made-up image's initializer and its counted import, an unanswered import named, and the decrypted image's 3,487 initializers; on arm64 only its tables. The loader: on any machine the C table made from the import table and that the Darwin layer answers only imports the table gives it; on x86-64 Linux the build (`make -C linux`) without a warning, the layer's own test, a made-up image, an unanswered import named, the decrypted image's initializers with the same counts, the Steam library's own three tests built for Linux, and with `RS_GAME_DIR` the game's start; where SDL 3's, EGL's and OpenGL's headers are, the renderer's offscreen test and the Cg library's render test built for Linux, and with `RS_GAME_DIR` the game's first screens drawn with no display, Enter on the title screen leading to the profiles past the sign-in, and the built-in fixes' intro skip through a hook point, with all of their mid points in; a mod loaded from the mods folder with its hook run, its edit group written and its drawing over the frame through the overlay API read back, every edit and every mid point of the tables put in (a breakpoint where no jump can be written), and what the program writes into code on code of the test's own (`linux/test/patch_test.c`); and on any machine the mid points' and the edits' tables as the build takes them. `linux/check_patch_sites.py` checks `linux/patch-sites.tsv` and `linux/patch-edits.tsv` against the decrypted image where capstone is (the build's venv). The setup: on made-up Steam folders and a made-up game, on any machine: where Steam's downloads are, the Mac's install tools with Linux's answers (no step worded for the Mac app), the DLC list from Steam's caches and the ticket's precedence, a setup from a folder and from Steam's download with the DLC depots' archives, the offline keys in `Rocksmith.ini`, the saves seeded without the stored sign-in, one game at a time, and the progress window's lines. The title logo for it (`loadscreen.logo`, `tools/loadscreen/test_logo.py`): the tag put on a made-up texture with the standard library alone, only the blocks under it changed, and `tag.png` against what `rearmed.py` draws where Pillow, numpy and the font are. The installer's settings (`linux.settings`, `linux/install/test_rs_settings.py`): the Linux page's mods and options against the Mac installer's lists in `RSReARMedInstaller.swift`, the values an option takes, and `settings.env` and `options.env` read and written as the launchers have them. |
 
@@ -170,7 +170,9 @@ defaults (`UserDefaults`), so a test run changes what the next real run starts w
 - **A test home on another disk**: its `logs` folder has to be a link to the startup disk (the launcher's
   `open --stdout` there fails with -10810), and each new build asks for the removable volume once per app, the
   launcher and the game. Someone has to click Allow; until then the process stands still in `open`, with no
-  window.
+  window. A new build asks for the microphone too, wherever its home is: until someone answers, the game stands
+  still in its audio start (a CoreAudio call that waits on the system), after the `[rs-mtl]` lines and before the
+  title, at no CPU and with one snapshot.
 - **`tools/play-native/install.sh`** takes `RS_NATIVE_HOME` and `RS_NATIVE_LAUNCHER` for a test install that
   leaves the real one alone; the launcher's `RS_NATIVE_SEED=0` skips copying the Steam saves (for a prepared
   `steam/` folder). The test install gets its own copy of the game files from `RS_GAME_DIR` (clones when the
@@ -208,7 +210,13 @@ recording or a tone. What it has:
     `tone:40.1` is E2 10 cents sharp;
   - `calibrate[:MIDI]`, what the game's calibration needs: 12 s of loud plucks of MIDI (default 40, E2), one every
     half second at about -1 dBFS, then 15 s of silence for "MUTE THE STRINGS", over and over;
-  - `silence`.
+  - `silence`;
+  - `live[:CHANNEL]`, channel CHANNEL (default 1) of a capture the host feeds it (`rs_audio_fake_live_source`,
+    `rs_audio_fake_live_write`): on iOS the guitar input, from RemoteIO ([ios/README.md](../../ios/README.md#the-mac-game));
+    with nothing fed, silence. Its ring holds the I/O buffer, half the capture's burst and `RS_AUDIO_FAKE_LIVE_MARGIN`
+    frames (default 64), and the device's clock follows the capture's instead of the output's; with `RS_AUDIO_LOG=1`
+    `test input: live ring L/M/H frames (least/mean/most) for TARGET, clock +N ppm; ran dry N, skipped N, dropped
+    N frames` every 10 s: a ring that runs dry or is skipped back is heard as a click.
 
   `RS_AUDIO_FAKE_INPUT=tone:40,tone:45` is a low E on channel 1 and an A on channel 2. A tone peaks at -6 dBFS;
   `RS_AUDIO_FAKE_GAIN_DB=N` raises or lowers every channel. To the game it is an interface: each channel an entry of
@@ -255,7 +263,10 @@ recording or a tone. What it has:
   macOS's prompt for that drive; the executable started directly does not.
 - **The focus**: a key reaches the window only while the game has the focus, and any other app coming forward
   loses it quietly: send `front` before keys. With `RS_KEY_DIRECT=1` keys arrive in front or not. Started from a
-  shell the game never has the focus until `front`.
+  shell the game never has the focus until `front`. Started by a test copy of the launcher with `RS_KEY_DIRECT=1`,
+  the title took no Return until a `front`, and the menus lost keys whenever another app had come forward in
+  between: on a Mac in use, send `front` a second before each key, and `front` every 30 s during a song, which
+  pauses when the game loses the focus.
 - **`tools/perf/run.py CONFIG OUT --route-only`** ([Measured runs](#measured-runs)): the whole route to the note
   highway and out, each key waiting for its screen.
 - **Seeing a run**: snapshots (`RS_GL_SNAPSHOT_DIR=DIR`, `RS_GL_SNAPSHOT_SECS=N`; each is a readback of about
@@ -474,6 +485,20 @@ with `RS_MODS_LOG=1`.
   second. In a folder with `rearmed-mods.dylib` and `RS_MODS_PATH` set to it, snapshots of the highway show the
   notes change color and nothing else. The log has `[render_mod] on mac-x64, API 1` and two `[rs-gl] render: a
   rule found its texture` lines.
+- **The game's GNU C++ runtime natively** (`RC_GNU_STDCXX`: `shims/libstdcxx/gnu` linked into the app, as on iOS):
+  the same objects linked twice, `tools/ws7/recomp/app/build.sh` with and without the switch, each installed into
+  the same test home with the profile copy put back before each run. The log of the one with it has `[rc] libstdc++:
+  the app's own GNU runtime (shims/libstdcxx/gnu)` as its third line, and `DYLD_PRINT_LIBRARIES=1 ... --init-only`
+  lists no `/usr/lib/libstdc++.6.dylib` (the other app's lists it); `RC_LOG_UNRESOLVED=1 ... --init-only` gives the
+  same three names in both. Without rearmed-mods there are no `menu:` lines, so each screen was a snapshot taken every
+  3 s: `front` and Return on the title, Return on the profile list (the first profile), Return on LEARN A SONG,
+  Return on the list's first song (sorted by LAST PLAYED: the same in both runs from the same profile), Return on
+  Play Song, `fwddelete` and Return on the tuner (the profile's input was DIRECT CONNECT on a device that is there,
+  so no DISCONNECTED was needed), the song to its end with no keys (`front` every 30 s), the results, which went
+  back to the song's page by themselves, then Esc twice to the main menu, Esc and Return on "Are you sure you want
+  to quit?", Esc and Return on EXIT GAME?. Run on 2026-12-09, You Sexy Thing (4:08): both runs the same screens, a
+  normal quit, `netguard.log` `mode=block` with nothing refused, and the two logs (keyfifo's lines aside) the same
+  line for line but for that `[rc]` line. The other projects' mods were not in the test home.
 - **Riff Repeater's speed and the focus** (`rr_speed_ratio` and `ui_event` with a mod): each Left on SPEED is 1
   off the 100, and the game calls the point once (Learn & Play calls it on every step). For `ui_event` the game
   must have had the focus: `front`, then another app in front (`open -a Finder`).
@@ -619,6 +644,54 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
 - **The output device**: change the default output in Sound settings during a song: the sound moves, and the log
   has `audio: the default output is now ...`. Unplugging the output device moves the output to another;
   replugging reopens the input only.
+
+### iPhone and iPad
+
+Experimental, not released. `ios/check.sh` (`ios.compile`) builds both editions' apps for both SDKs and checks the
+native code for network imports without game files; everything below needs a device or the simulator and the game's
+files. Learn & Play's counterpart: [its notes](../windows/TESTING.md#iphone-and-ipad).
+
+- **In the simulator** ([ios/README.md](../../ios/README.md#the-mac-game)): the environment goes in as
+  `SIMCTL_CHILD_` variables (`SIMCTL_CHILD_RS_AUDIO_FAKE_INPUT=calibrate SIMCTL_CHILD_RS_AUDIO_LOG=1 xcrun simctl
+  launch --console-pty --terminate-running-process booted <bundle id>`, the log on the console). Only the Mac's
+  hardware keys reach the game: taps on the key bar don't land (the simulator stays upright while the app draws
+  across it), and a space typed as text arrives as a paste the game doesn't take. Return on the title, the profile,
+  LEARN A SONG, a song and Play Song comes to the song's tuner; Return there is Calibrate. With `tone:40` the tuner
+  takes the E and goes on to the A string; with `calibrate` the level is set down a few steps (`input level:
+  0x3fff00 to 0.3272, gain -1.8 dB`) and it comes back to the tuner. In the simulator the input queue drops a stale
+  slot at nearly every read (`input queue: dropped 1 stale slot(s) of 4 (limit 3)`), which a Mac run never logs; the
+  tuner and the calibration work with it. An iPad Air logs it once or twice in a song: the simulator's.
+- **On a device**: `ios/deploy_mac.sh device install files` (the game's own songs; `RS_IOS_DLC=1` adds `dlc/`), then
+  `ios/deploy_mac.sh device launch`, whose console is the log (`logs/last-run.log` is written only without one); it
+  stops following the app when the app goes to the background. A switch for the next start (`RS_LATENCY_BUFFER=N`,
+  `RS_AUDIO_LOG=1`) goes in `options.env` of `RS_NATIVE_HOME` and to the device by `files` again (seconds once the
+  game files are there). `netguard.log`: `xcrun devicectl device copy from --device NAME --domain-type
+  appDataContainer --domain-identifier <bundle id> --source Documents/logs/netguard.log --destination .`. With more
+  than one device paired, name it (`RS_IOS_DEVICE=<identifier>` from `xcrun devicectl list devices`): the first one
+  listed is the default, and a locked one refuses the install ("the device has not been unlocked recently"). Siri
+  mid-song (the side button held) and the home gesture are the interruptions to try.
+- **By touch** (an iPad Air, a person at the device, the console's `rs: menu:` line for each screen): tap the
+  title or ENTER (TitleScreen); the profile (ProfileSelect), then ENTER on the notice (SelectionListDialog); LEARN A
+  SONG (MainMenu); a song (LearnASong_Songs: the key bar's `/` opens the search and KEYBOARD types into it, two fingers
+  up or down scroll); Play Song (LearnASong_SongOptions); DELETE on the key bar to skip the tuner
+  (LearnASong_PreSongTuner), then ENTER on "Yes, continue without tuning" (SelectionListDialog). The song
+  (LearnASong_Game) logs `(the key bar hides)` and the bar is gone; a two-finger tap is the pause menu
+  (LearnASong_Pause, the bar back), EXIT on it the song's page, and ESC or a two-finger tap goes back to the song list
+  and the main menu. CTRL on the key bar is Path/Input. The picture is 16:9 with bars above and below; the title's logo
+  is the Mac's shape.
+- **Songs** (the iPad Air, the deploy without `dlc/`): the game starts with its own songs, and the log's `[rs-mods]
+  DLC: N archives mounted` (with `RS_MODS_LOG=1`) counts what `game/dlc` gave it. A switch for one launch, without
+  `options.env`: `DEVICECTL_CHILD_RS_MODS_LOG=1 xcrun devicectl device process launch --device ID --terminate-existing
+  --console <bundle id>`. The Finder's view of the device (its Files tab) takes a file only at the app's top level:
+  drop the song there, then in the Files app on the device, long-press it > Move > game > dlc. Start the game again
+  or press ENUMERATE in the main menu: the song is in LEARN A SONG's list and plays. The song folder: AirDrop a song
+  to the device and save it to Files (not "open with" the app) in a folder of its own, then the key bar's MORE >
+  Choose Song Folder…, that folder (`rs: song folder NAME: 1 songs, 1 copied`), ENUMERATE: listed from
+  `dlc/ios-import` and played. `xcrun devicectl device info files … --subdirectory Documents/game/dlc` lists the
+  device's songs before and after a `files` deploy: the same. Before the case lookup of the runtime (iOS only,
+  `rc_file.c`) the game found neither `dlc/` nor the menu overlay: the Mac game lowercases its paths.
+- **Not yet tried**: an iPhone, an iPad mini, an iPad's trackpad or mouse, a FaceTime call mid-song (Siri stood in),
+  Session Mode's and the Guitarcade's playing screens (their menu names are not logged yet), a game controller.
 
 ### The capture VM
 

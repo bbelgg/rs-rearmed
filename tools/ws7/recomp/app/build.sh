@@ -23,6 +23,10 @@
 #       RC_TARGET_DIR  the target's generated names (tools/targets/targets.py gen; default: made into
 #                      OUTDIR/work/target for RC_TARGET, default mac-x64)
 #       RC_UNIT_TEST=1 also build and run test/seam_test (no game needed)
+#       RC_GNU_STDCXX  the game's GNU C++ runtime natively (shims/libstdcxx/gnu, the cmake target libstdcxx_gnu):
+#                      1 for build/shims/libstdcxx/librsgnustdcxx.a, or that archive's path. Linked whole, so the
+#                      runtime binds the game's libstdc++ names to it (rc_image.c), as on iOS, and not to
+#                      /usr/lib/libstdc++.6.dylib. Unset (the released app): not linked
 #       RC_LTO, RC_LTO_JOBS, RC_LTO_CACHE (default OUTDIR/lto-cache), RC_PGO, RC_PGO_DIR (default
 #                      OUTDIR/pgo): see tools/ws7/recomp/build/optflags.sh (libgame_rc.a must be built with the same)
 # Output: OUTDIR/Rocksmith2014.app (arm64). It must sit in the game folder (the shell uses the
@@ -106,11 +110,21 @@ else
       { echo "thunk generation failed, see $work/thunks.log" >&2; exit 1; }
   fi
   objs="$objs $(cc_obj "$here/rc_main.c" -I"$tgt" $pgo_main) $(cc_obj "$thunks" -w -DRC_ABI_TRUST)"
+  gnu=""
+  case ${RC_GNU_STDCXX:-} in
+    "") ;;
+    1) gnu=$root/build/shims/libstdcxx/librsgnustdcxx.a ;;
+    *) gnu=$RC_GNU_STDCXX ;;
+  esac
+  if [ -n "$gnu" ]; then
+    [ -f "$gnu" ] || { echo "RC_GNU_STDCXX: no such archive: $gnu (build the libstdcxx_gnu target, configured with RS_GNU_STDCXX on, CMake's default)" >&2; exit 1; }
+    gnu="-Wl,-force_load,$gnu"
+  fi
   ovr=${RC_OVERRIDES:-}
   [ -n "$ovr" ] || { [ -f "$root/tools/ws7/recomp/overrides/build/liboverrides.a" ] && ovr=$root/tools/ws7/recomp/overrides/build/liboverrides.a || true; }
   link() {  # extra objects...
     # -export_dynamic: the runtime stays exported to the mods (rc_hook.h) also when RC_LTO would internalize it
-    clang -arch arm64 $LF $objs "$@" $ovr "$obj/libgame_rc.a" $FW -lc++ -Wl,-stack_size,0x10000000 -Wl,-export_dynamic -Wl,-undefined,error -o "$exe" 2> "$work/link.log"
+    clang -arch arm64 $LF $objs "$@" $ovr "$obj/libgame_rc.a" $gnu $FW -lc++ -Wl,-stack_size,0x10000000 -Wl,-export_dynamic -Wl,-undefined,error -o "$exe" 2> "$work/link.log"
   }
   if ! link; then
     grep -o '"_[A-Za-z0-9_$.]*"' "$work/link.log" | tr -d '"' | sed 's/^_//' | sort -u > "$work/undefined.txt"

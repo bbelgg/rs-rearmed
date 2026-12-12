@@ -171,7 +171,7 @@ It checks the result against the build RS Re-ARMed is made for and refuses anyth
 ### 4. The shims
 
 ```bash
-cmake -S . -B build -G Ninja
+cmake -S . -B build -G Ninja -DRS_GNU_STDCXX=OFF
 cmake --build build                # the Bink (with FFmpeg), Cg and OpenGL shims, the game libraries
 make -C shims/steam                # the offline Steam layer: shims/steam/build/libsteam_api.dylib
 tools/ws8/netguard/build.sh        # the network guard: build/ws8/libnetguard.dylib
@@ -179,7 +179,9 @@ tools/ws8/netguard/build.sh        # the network guard: build/ws8/libnetguard.dy
 
 Use `build` in the repository root: the later steps look there. For development, configure with
 `-DRS_WERROR=ON` to treat compiler warnings as errors; the installer leaves it off, so a warning
-a newer or older compiler adds can't stop an install.
+a newer or older compiler adds can't stop an install. `-DRS_GNU_STDCXX=OFF` leaves out the GNU C++ runtime the
+iOS app links (`shims/libstdcxx/gnu`) and its tests, as the installer does: the app built here doesn't link it. For
+development leave the switch out (it is on by default): the `libstdcxx.gnu.*` tests and `RC_GNU_STDCXX` need it.
 
 ### 5. The app
 
@@ -212,6 +214,7 @@ Variables the build reads:
 | `RS_SHADER_CORPUS` | on | `0`: no shader corpus |
 | `RS_MSL_CORPUS_FILE` | none | bundle this `rsmsl-corpus.bin` instead of making one |
 | `RS_MSL_VERIFY` | off | `1`: also check every corpus program against OpenGL (a few minutes) |
+| `RC_GNU_STDCXX` | none | `1` (or an archive's path): link `shims/libstdcxx/gnu` (`cmake --build build --target libstdcxx_gnu`, in a build configured without `-DRS_GNU_STDCXX=OFF`) and bind the game's libstdc++ names to it, as on iOS; for testing |
 | `RC_RELAXED` | on | `0`: fence the audio kernels too (for a suspected memory-ordering problem) |
 
 What the optimisation switches measured: [PERFORMANCE.md](PERFORMANCE.md#build-options).
@@ -604,6 +607,66 @@ clang -arch arm64 -dynamiclib -undefined dynamic_lookup -Itools/ws7/recomp/runti
 reading, their size and date, and names in a folder's listing (`rc_file.h`, which `rc_mod.h` includes). Mods made
 for the original game that change its files may work as before: a modified `cache.psarc` is used as it is.
 
+## iPhone and iPad
+
+Experimental, not released, built from a clone: the Mac game in an app you sign with your own Apple account and put
+on your own iPad (or iPhone) from this Mac, with the game files, saves and settings copied from this install. Played
+by touch, with the Real Tone Cable or a USB audio interface. It has been run on an iPad Air 11" (M4); an iPhone and an
+iPad mini are not yet tried. The steps and the details: [ios/README.md](../../ios/README.md#the-mac-game). Learn & Play
+has the same section: [its](../windows/INSTALL.md#iphone-and-ipad).
+
+### What it takes
+
+- Xcode with the iOS SDK (built with 26.5), signed in to an Apple account, and a device with Developer Mode on
+  (iOS 17 or later). The Mac app built first (`tools/ws7/recomp/app/build-m4.sh`, or the installer's build): the
+  iOS build takes its translation of the game.
+- Free space on the device: 7.1 GB for the game files, plus the songs you add ([Songs](#songs)).
+- The first copy's time was not measured. The device has to stay unlocked while it runs; later copies send only what
+  changed.
+
+### Songs
+
+The deploy copies the game's own songs and leaves out `dlc/`, the rest of your library, which can be larger than the
+device. Songs, the Mac version (`*_m.psarc`), get onto the device three ways:
+
+- **Finder or Files**: drop them straight into `game/dlc` in the app's folder: in the Files app, On My iPad > RS
+  Re-ARMed > game > dlc. They are read in place, with no copy. The Finder's view of the device (its Files) takes files
+  only at the app's top level: drop them there, then move them into `game/dlc` in the Files app.
+- **The song folder** in the key bar's MORE: a folder of your choice on the device or in iCloud Drive, whose songs
+  are copied into `game/dlc/ios-import` at every start and every return to the app. Don't choose a folder inside the
+  app's own folder: every song would be stored twice.
+- **AirDrop and "Open with"**: a song opened with the app is copied into `game/dlc/ios-import`.
+
+Then press **ENUMERATE** in the main menu, or start the app again. A later deploy never removes or replaces a song
+you put on the device. `RS_IOS_DLC=1` copies the Mac's `dlc/` as well, as the deploy did before: it is refused when
+it doesn't fit on this Mac's build folder (with the game on another drive the files are copied there first), and the
+device's free space can't be read from the Mac, so check it in Settings > General > iPad Storage first. Details:
+[ios/README.md](../../ios/README.md#songs).
+
+### Accounts
+
+- A free Apple account is enough. Its builds last 7 days, after which the app is built and installed again; it allows
+  3 apps on a device, and the device has to trust the developer once (Settings > General > VPN & Device Management).
+- The app asks for `increased-memory-limit`, which a free account accepts (on the iPad Air it gives the app 12.3 GB, 5.1
+  without). `extended-virtual-addressing` is refused to a free account and the Mac edition doesn't need it.
+  `RS_IOS_BASIC=1` builds without either entitlement.
+
+### Saves
+
+The device's progress is its own and doesn't sync with the Mac's. The deploy copies `steam/` only to an app that has
+none, never over it, and never writes Steam's own saves. `ios/deploy_mac.sh device pull` brings the device's progress
+back into a dated folder beside the Mac's, never over it.
+
+### Built by each owner, never shared
+
+The build carries the game, so there is no IPA, no TestFlight and no sideloading source: each owner builds the app for
+their own device from their own copy of the game. Nothing of it can go to the App Store.
+
+### More than one device
+
+With several devices paired, the first one `xcrun devicectl list devices` lists is used, and a locked one refuses the
+install. `RS_IOS_DEVICE=<name or identifier>` chooses.
+
 ## Update and uninstall
 
 - **Update**: open the installer. It asks GitHub for the newest release at every start (the installer does; the
@@ -630,6 +693,7 @@ for the original game that change its files may work as before: a modified `cach
 - No online features: Ubisoft services are not available.
 - Progress made in RS Re-ARMed is not copied back to your Steam saves.
 - Only the one Steam macOS build of Rocksmith 2014 is supported.
+- The iPhone and iPad app (experimental, see [ios/README.md](../../ios/README.md)) loads no mods.
 - The game lists 10 inputs at most. Two interfaces can fill that, as an 8-channel and a 2-channel one do, and then
   the built-in microphone isn't listed. A `Channel` in `guitar-input.ini` makes such an interface one entry, which
   leaves room ([Guitar input](#guitar-input)).
@@ -649,6 +713,16 @@ for the original game that change its files may work as before: a modified `cach
 - In Multiplayer each player chooses their input through their own profile, not on the Multiplayer screen.
 - 7-string charts (rearmed-mods' Seven-String Guitar) need a Mac song archive (`_m.psarc`); one published for Windows
   doesn't load here, and RS Re-ARMed has no converter.
+- iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account
+  stops opening after 7 days and is built and installed again; a free account allows 3 apps on a device. Not tried
+  yet: a FaceTime call mid-song (Siri was), an iPhone or an iPad mini, an iPad's trackpad or mouse, and Session Mode's
+  and the Guitarcade's playing screens hiding the key bar. The device's progress doesn't sync with the Mac's. An input
+  plugged in while the game runs isn't listed or used until the game is started again: the game stays on the one it
+  started with (the built-in microphone, when the cable comes later). After a reset of iOS's media services (Settings >
+  Developer > Reset Media Services, or iOS's own) the game is silent until it is started again; after Siri or the
+  background its sound comes back. The deploy can't read the device's free space: with `RS_IOS_DLC=1` check it in
+  Settings first. The Finder takes files only at the top of the app's folder: move songs into `game/dlc` in the Files
+  app.
 
 ## Troubleshooting
 

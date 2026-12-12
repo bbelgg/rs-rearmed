@@ -8,6 +8,9 @@
 //   calibrate[:MIDI]        what the game's calibration needs: RS_AUDIO_FAKE_CALIBRATE_PLAY seconds of loud plucks
 //                           of MIDI (default 40, E2), then RS_AUDIO_FAKE_CALIBRATE_QUIET of silence ("mute the
 //                           strings"), over and over
+//   live[:CHANNEL]          CHANNEL (from 1, default 1) of a capture the host feeds it (rs_audio_fake_live_*): on
+//                           iOS the Mac game's guitar input, RemoteIO's (ios/compat/rs_audio_live_ios.m). Nothing
+//                           feeds one on the Mac, so there it is silence.
 //   silence                 nothing
 // e.g. RS_AUDIO_FAKE_INPUT=tone:35,silence. Unset, empty or 0: no test input, and nothing of this runs (the
 // calls below go straight to the system's). RS_AUDIO_FAKE_GAIN_DB raises or lowers every channel (default 0;
@@ -21,6 +24,11 @@
 // host's, kept at the default output device's measured rate while that runs, so the game's input queue neither
 // fills nor runs dry. An I/O function registered on it is called as the HAL calls one, with its input in one
 // interleaved buffer.
+//
+// A capture reaches the device through a ring: the clock reads its buffers from it once it holds a few of the
+// capture's, and keeps it there by running a little faster or slower than the host (the capture has a clock of its
+// own); the ring's fill is logged every 10 s with RS_AUDIO_LOG=1. RS_AUDIO_FAKE_LIVE_MARGIN is the frames it keeps
+// beyond a buffer of each (default 64): more if the log shows it running dry, at that much more latency.
 //
 // The log says "[audio] fake input: N channels: ..." when it is on; RS_AUDIO_LOG=1 says what each channel holds
 // and what the game does with the device.
@@ -45,11 +53,12 @@
 #define RS_AUDIO_FAKE_CALIBRATE_QUIET 15.0f  // then seconds of silence
 #define RS_AUDIO_FAKE_CALIBRATE_PEAK 0.9f    // its plucks' peak, about -1 dBFS
 
-enum { RS_AUDIO_FAKE_SILENCE, RS_AUDIO_FAKE_TONE, RS_AUDIO_FAKE_WAV, RS_AUDIO_FAKE_CALIBRATE };
+enum { RS_AUDIO_FAKE_SILENCE, RS_AUDIO_FAKE_TONE, RS_AUDIO_FAKE_WAV, RS_AUDIO_FAKE_CALIBRATE, RS_AUDIO_FAKE_LIVE };
 
 typedef struct {
   int kind;
   float midi, seconds;  // a tone
+  int channel;          // live: the capture's, from 0
   char path[1024];      // a WAV file
 } rs_audio_fake_source;
 
@@ -71,6 +80,14 @@ int rs_audio_fake_calibrate(float midi, double rate, rs_audio_fake_loop *out);
 int rs_audio_fake_wav(const void *data, size_t size, double rate, rs_audio_fake_loop *out, char *err, size_t nerr);
 int rs_audio_fake_wav_file(const char *path, double rate, rs_audio_fake_loop *out, char *err, size_t nerr);
 void rs_audio_fake_loop_free(rs_audio_fake_loop *l);
+
+// live: the capture. name names the device (NULL: RS_AUDIO_FAKE_NAME); run starts the capture at rate (on 1) when
+// the device starts and stops it (on 0) when it stops, from whichever thread starts or stops it: it shouldn't wait.
+// Called once, before the game sees the device.
+void rs_audio_fake_live_source(const char *name, void (*run)(int on, uint32_t rate));
+// The capture's frames, interleaved, `channels` each, at the device's rate: from its I/O thread (one writer), never
+// waiting. What the ring has no room for is dropped (and counted).
+void rs_audio_fake_live_write(const float *frames, uint32_t n, uint32_t channels);
 
 // The test input's channels, 0 when it is off. The switch is read once.
 int rs_audio_fake_channels(void);

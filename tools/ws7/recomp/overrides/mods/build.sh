@@ -5,7 +5,7 @@
 # module with the DSA verify adapter renamed, to be linked INSTEAD of liboverrides_crypto.a: the mods module
 # overrides the same function, sng_verify, and wraps the renamed one) and OUTDIR/mods.skip (gen_image.py --skip).
 # It does not need the shims/game libraries or the game image to build. Game names: RC_TARGET_DIR, as in
-# ../build.sh.
+# ../build.sh, as is RC_PLATFORM_CFLAGS (another platform's compiles).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ov=$here/..
@@ -17,7 +17,7 @@ mkdir -p "$out/lib" "$out/obj/mods" "$out/obj/crypto_mods"
 tgt=${RC_TARGET_DIR:-$out/target}
 [ -n "${RC_TARGET_DIR:-}" ] || "${RC_PY:-python3}" -I "$root/tools/targets/targets.py" gen "$tgt"
 
-CC="clang -arch arm64 -O2 -g0 -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing -I$ov -I$ov/src -I$here -I$rt -I$tgt $rc_lto $rc_pgo"  # RC_LTO, RC_PGO: build/optflags.sh
+CC="clang -arch arm64 ${RC_PLATFORM_CFLAGS:+$RC_PLATFORM_CFLAGS }-O2 -g0 -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing -I$ov -I$ov/src -I$here -I$rt -I$tgt $rc_lto $rc_pgo"  # RC_LTO, RC_PGO: build/optflags.sh
 SH="-I$root/shims/game/include"
 
 $CC -c "$here/mods.c" -o "$out/obj/mods/mods.o"

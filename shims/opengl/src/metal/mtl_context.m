@@ -5,7 +5,10 @@
 
 #include <ImageIO/ImageIO.h>
 #include <mach/mach_time.h>
+#include <pthread.h>
+#if __has_include(<MetalFX/MetalFX.h>)
 #import <MetalFX/MetalFX.h>
+#endif
 #import <QuartzCore/CATransaction.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -198,6 +201,12 @@ static void rsm_note_completed(RSMContext *ctx, uint64_t s) {
 // went on the screen (flags 1: it never did), and 'U', a command buffer's time on the GPU from its start to
 // its end (flags 1: the frame's last, the one with the present). The handlers run on Metal's own queues.
 void rs_gl_frametime_mark(int kind, uint64_t t0, uint64_t t1, uint64_t x, unsigned flags);
+#if !TARGET_OS_OSX
+// iOS has no nsgl_hook.m (it hooks the Mac game's NSOpenGL), so no log to write to: the marks go nowhere
+void rs_gl_frametime_mark(int kind, uint64_t t0, uint64_t t1, uint64_t x, unsigned flags) {
+    (void)kind, (void)t0, (void)t1, (void)x, (void)flags;
+}
+#endif
 static bool rsm_ft_on(void) {
     static int on = -1;  // idempotent
     if (on < 0) {
@@ -212,6 +221,34 @@ static uint64_t rsm_ft_ticks(CFTimeInterval seconds) {  // CACurrentMediaTime's 
         mach_timebase_info(&tb);
     return (uint64_t)(seconds * 1e9 * tb.denom / tb.numer);
 }
+
+#if TARGET_OS_IPHONE
+// The app in the background (iOS ends an app that submits GPU work there): rs_gl_background(1), from the app when it
+// goes there, holds every thread that would commit a command buffer (a game's loading thread uploading a texture)
+// until rs_gl_background(0). Taking the lock, it also waits for a commit under way. The frame is the shell's to stop.
+static pthread_mutex_t rsm_bg_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t rsm_bg_cv = PTHREAD_COND_INITIALIZER;
+static bool rsm_bg;
+void rs_gl_background(int on) {
+    pthread_mutex_lock(&rsm_bg_mu);
+    rsm_bg = on != 0;
+    if (!on)
+        pthread_cond_broadcast(&rsm_bg_cv);
+    pthread_mutex_unlock(&rsm_bg_mu);
+}
+static void rsm_gpu_commit(id<MTLCommandBuffer> cb) {
+    pthread_mutex_lock(&rsm_bg_mu);
+    if (rsm_bg) {
+        rsm_log("a command buffer waits for the app to come back from the background");
+        while (rsm_bg)
+            pthread_cond_wait(&rsm_bg_cv, &rsm_bg_mu);
+    }
+    [cb commit];
+    pthread_mutex_unlock(&rsm_bg_mu);
+}
+#else
+static void rsm_gpu_commit(id<MTLCommandBuffer> cb) { [cb commit]; }
+#endif
 
 static void rsm_commit_ex(RSMContext *ctx, bool wait, bool present) {
     rsm_end_pass(ctx);
@@ -231,7 +268,7 @@ static void rsm_commit_ex(RSMContext *ctx, bool wait, bool present) {
         }];
         if (present)
             dispatch_semaphore_wait(ctx->frames, DISPATCH_TIME_FOREVER);
-        [cb commit];
+        rsm_gpu_commit(cb);
         ctx->last_cmd = cb;
         ctx->cmd = nil;
         ctx->serial++;
@@ -447,8 +484,8 @@ static RSMContext *rsm_create(int w, int h, CAMetalLayer *layer) {
     pthread_mutex_init(&ctx->lock, &a);
     pthread_mutexattr_destroy(&a);
     bool unified = dev.hasUnifiedMemory;
-    ctx->buf_opts = unified ? MTLResourceStorageModeShared : MTLResourceStorageModeManaged;
-    ctx->tex_storage = unified ? MTLStorageModeShared : MTLStorageModeManaged;
+    ctx->buf_opts = unified ? MTLResourceStorageModeShared : RSM_BUF_MANAGED;
+    ctx->tex_storage = unified ? MTLStorageModeShared : RSM_TEX_MANAGED;
     ctx->w = w > 0 ? w : 1;
     ctx->h = h > 0 ? h : 1;
     ctx->layer = layer;
@@ -600,6 +637,7 @@ static void rsm_upscale_setup(RSMContext *ctx) {
     const char *e = getenv("RS_METAL_UPSCALE");
     if (e && *e == '0')
         return;
+#if RSM_HAVE_METALFX
     if (@available(macOS 13.0, *)) {
         if (![MTLFXSpatialScalerDescriptor supportsDevice:ctx->dev])
             return;
@@ -633,6 +671,7 @@ static void rsm_upscale_setup(RSMContext *ctx) {
         if (told++ < 4)
             rsm_log("upscaling %dx%d to %dx%d with MetalFX (RS_METAL_UPSCALE)", ctx->w, ctx->h, ctx->out_w, ctx->out_h);
     }
+#endif
 }
 
 // Downscaling at present (supersampling: RS_METAL_SCALE above the screen's pixels): the framebuffer scaled down into
@@ -682,6 +721,7 @@ static void rsm_present_frame(RSMContext *ctx, id<MTLTexture> drawable) {
     }
     if (!ctx->fx_tried)
         rsm_upscale_setup(ctx);
+#if RSM_HAVE_METALFX
     if (@available(macOS 13.0, *)) {
         id<MTLFXSpatialScaler> s = ctx->fx_scaler;
         if (s && ctx->fx_out.width == drawable.width && ctx->fx_out.height == drawable.height) {
@@ -692,6 +732,7 @@ static void rsm_present_frame(RSMContext *ctx, id<MTLTexture> drawable) {
             return;
         }
     }
+#endif
     rsm_present_draw(ctx, drawable, ctx->def_color, ctx->linear_sampler);
 }
 
@@ -826,11 +867,13 @@ void rsmtl_gfx_present(rs_gfx_context *c) {
             id<CAMetalDrawable> d = [ctx->layer nextDrawable];
             if (d) {
                 rsm_present_frame(ctx, d.texture);
+#if !TARGET_OS_SIMULATOR  // the iOS simulator's drawables say nothing of when they were shown
                 if (rsm_ft_on())
                     [d addPresentedHandler:^(id<MTLDrawable> shown) {
                       uint64_t t = shown.presentedTime > 0 ? rsm_ft_ticks(shown.presentedTime) : 0;
                       rs_gl_frametime_mark('P', t ? t : mach_absolute_time(), t ? t : mach_absolute_time(), 0, !t);
                     }];
+#endif
                 [rsm_cmd(ctx) presentDrawable:d];
             }
         }

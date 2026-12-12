@@ -116,6 +116,7 @@ The Linux edition is not released yet; it plays the Mac game on the PCs it has b
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; a newer release is told, not installed by it |
+| iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the app was shared; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
 | Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ⚠️ the guitar to the sound in 22.7 ms; frames, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 
@@ -138,6 +139,7 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
   (`*_m.psarc`), as the Mac game does: the PC ones (`*_p.psarc`) of a Windows or Proton setup are not read.
 - Mods on Linux are Linux builds (`.so`): rearmed-mods has one in a fork, without ToneHost, whose helper is a Mac
   program, and Song Stems, a Mac feature for now; RS Companion and rearmed-songbridge have none.
+- The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 
 More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues),
 [Linux](docs/linux/INSTALL.md#known-issues). Plans, with no promise of when: [Mac](docs/mac/PLAN.md#next-work),

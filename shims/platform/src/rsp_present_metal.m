@@ -8,7 +8,11 @@
 #include "rsp_renderer.h"
 #include "rsp_scale.h"
 
+#if TARGET_OS_IPHONE
+#import <UIKit/UIKit.h>
+#else
 #import <AppKit/AppKit.h>
+#endif
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <CommonCrypto/CommonDigest.h>
@@ -159,7 +163,9 @@ int rsp_live_switch(const char *name, const char *value) {
 static void apply_swap(rsp_mtl *m, int swap) {
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
+#if !TARGET_OS_IPHONE  // iOS's layer always waits for the display
   m->layer.displaySyncEnabled = swap != 0;
+#endif
   m->layer.maximumDrawableCount = (NSUInteger)rsp_mtl_drawables(swap);
   [CATransaction commit];
   m->swap = swap;
@@ -187,7 +193,11 @@ rsp_mtl *rsp_mtl_create(void *layer, int w, int h, int swap_interval) {
 
 // The drawable size for the view: points (1x), or backing pixels with RS_METAL_RETINA=1, at RS_METAL_SCALE's
 // percentage (rsp_scale.h). *scale is the layer's: the backing scale with RS_METAL_RETINA=1, else 1.
-static void view_size(NSView *view, int *w, int *h, CGFloat *scale) {
+static void view_size(RSP_VIEW *view, int *w, int *h, CGFloat *scale) {
+#if TARGET_OS_IPHONE  // the view's contentScaleFactor (rsp_present.h)
+  *scale = view.contentScaleFactor;
+  CGSize s = CGSizeMake(view.bounds.size.width * *scale, view.bounds.size.height * *scale);
+#else
   NSRect b = [view bounds];
   NSSize s = b.size;
   *scale = 1.0;
@@ -195,6 +205,7 @@ static void view_size(NSView *view, int *w, int *h, CGFloat *scale) {
     s = [view convertRectToBacking:b].size;
     *scale = b.size.width > 0 ? s.width / b.size.width : 1.0;
   }
+#endif
   double k = rsp_metal_scale();
   *w = s.width * k >= 1 ? (int)(s.width * k + 0.5) : 1;
   *h = s.height * k >= 1 ? (int)(s.height * k + 0.5) : 1;
@@ -204,9 +215,14 @@ static void view_size(NSView *view, int *w, int *h, CGFloat *scale) {
 // 100): libRSOpenGL scales each frame up to them (MetalFX), so a Retina screen gets a sharp picture for a fraction
 // of the native cost. Larger (supersampling: RS_METAL_SCALE above 100 on a 1x screen or with RS_METAL_RETINA=1): it
 // scales each frame down to them. The backing pixels already (RS_METAL_RETINA=1, or a 1x screen, at 100%): nothing.
-static void set_output(rsp_mtl *m, NSView *view) {
+static void set_output(rsp_mtl *m, RSP_VIEW *view) {
   if (!gfx.set_output) return;
+#if TARGET_OS_IPHONE
+  CGFloat k = view.window.windowScene.screen.scale ?: UIScreen.mainScreen.scale;
+  CGSize s = CGSizeMake(view.bounds.size.width * k, view.bounds.size.height * k);
+#else
   NSSize s = [view convertRectToBacking:[view bounds]].size;
+#endif
   int ow = (int)(s.width + 0.5), oh = (int)(s.height + 0.5);
   gfx.lock(m->ctx);
   if ((ow > m->w && oh > m->h) || (ow < m->w && oh < m->h)) gfx.set_output(m->ctx, ow, oh);
@@ -214,7 +230,7 @@ static void set_output(rsp_mtl *m, NSView *view) {
   gfx.unlock(m->ctx);
 }
 
-rsp_mtl *rsp_mtl_attach(NSView *view, int swap_interval) {
+rsp_mtl *rsp_mtl_attach(RSP_VIEW *view, int swap_interval) {
   CAMetalLayer *layer = [CAMetalLayer layer];
   layer.opaque = YES;
   layer.device = MTLCreateSystemDefaultDevice();  // returned +1
@@ -224,10 +240,22 @@ rsp_mtl *rsp_mtl_attach(NSView *view, int swap_interval) {
   view_size(view, &w, &h, &scale);
   layer.contentsScale = scale;
   rsp_layer_show_hud(layer, hud_on());
+#if TARGET_OS_IPHONE
+  // A sublayer the size of the view, at the back (the app's own views over it); the drawable is scaled to it.
+  layer.frame = view.bounds;
+  [view.layer insertSublayer:layer atIndex:0];
+#else
   // Layer-hosting: AppKit never draws into it; the drawable is scaled to the bounds.
   [view setLayer:layer];
   [view setWantsLayer:YES];
+#endif
   rsp_mtl *m = rsp_mtl_create(layer, w, h, swap_interval);
+#if TARGET_OS_IPHONE
+  if (!m) {  // no OpenGL to fall back to on iOS
+    fprintf(stderr, "[rsp] Metal: rs_gfx_create_layer failed (no layer context, or no Metal device)\n");
+    abort();
+  }
+#endif
   if (!m) {
     // Too late to switch backends in this process (libRSOpenGL chose at load): start again with
     // OpenGL (rsp_renderer.h; the window goes, the new process makes its own).
@@ -265,10 +293,16 @@ void rsp_mtl_resize(rsp_mtl *m, int w, int h) {
   gfx.unlock(m->ctx);
 }
 
-void rsp_mtl_view_resized(rsp_mtl *m, NSView *view) {
+void rsp_mtl_view_resized(rsp_mtl *m, RSP_VIEW *view) {
   int w, h;
   CGFloat scale;
   view_size(view, &w, &h, &scale);
+#if TARGET_OS_IPHONE
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  m->layer.frame = view.bounds;
+  [CATransaction commit];
+#endif
   if (m->layer.contentsScale != scale) {
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -280,7 +314,11 @@ void rsp_mtl_view_resized(rsp_mtl *m, NSView *view) {
 }
 
 double rsp_mtl_scale(rsp_mtl *m) {
+#if TARGET_OS_IPHONE
+  return m->layer.contentsScale * rsp_metal_scale();  // the view's contentScaleFactor (rsp_mtl_view_resized)
+#else
   return (rsp_mtl_retina() ? m->layer.contentsScale : 1.0) * rsp_metal_scale();
+#endif
 }
 
 void rsp_mtl_set_swap_interval(rsp_mtl *m, int interval) { atomic_store(&m->want_swap, interval); }
@@ -303,11 +341,13 @@ void *rsp_mtl_layer(rsp_mtl *m) { return m->layer; }
 void *rsp_mtl_cgl(rsp_mtl *m) { return gfx.cgl(m->ctx); }
 void *rsp_mtl_context(rsp_mtl *m) { return m->ctx; }
 
-CGDirectDisplayID rsp_mtl_display(NSView *view) {
+#if !TARGET_OS_IPHONE
+CGDirectDisplayID rsp_mtl_display(RSP_VIEW *view) {
   NSScreen *s = [[view window] screen];
   NSNumber *n = s ? [[s deviceDescription] objectForKey:@"NSScreenNumber"] : nil;
   return n ? (CGDirectDisplayID)[n unsignedIntValue] : CGMainDisplayID();
 }
+#endif
 
 // --- Safe load ---------------------------------------------------------------------------------
 #pragma clang diagnostic push
@@ -395,7 +435,11 @@ void rsp_mtl_status_text(rsp_mtl *m, const char *text) {
     if (!m->status) {
       CATextLayer *t = [[CATextLayer alloc] init];
       t.name = @"rsp.safe-load-status";
+#if TARGET_OS_IPHONE
+      t.font = (CFTypeRef)[UIFont systemFontOfSize:0];
+#else
       t.font = (CFTypeRef)[NSFont systemFontOfSize:0];
+#endif
       t.fontSize = 20;
       t.alignmentMode = kCAAlignmentCenter;
       t.wrapped = YES;
@@ -403,7 +447,11 @@ void rsp_mtl_status_text(rsp_mtl *m, const char *text) {
       t.foregroundColor = white;
       CGColorRelease(white);
       // Sharp on a 2x screen whatever the drawable's scale (the text is the layer's own content).
+#if TARGET_OS_IPHONE
+      CGFloat s = UIScreen.mainScreen.scale;
+#else
       CGFloat s = [[NSScreen mainScreen] backingScaleFactor];
+#endif
       t.contentsScale = s > 1 ? s : 1;
       [m->layer addSublayer:t];
       m->status = t;

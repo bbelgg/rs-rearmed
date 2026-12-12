@@ -15,6 +15,7 @@ RS Re-ARMed builds a native arm64 Mac app from either of two games, and runs the
 | Code | `shims/`, `tools/ws7`, `tools/play-native`, root `CMakeLists.txt` | `win-x86/` (on top of the shared pieces) | `linux/`, with its own `Makefile` (on top of the shared pieces) |
 | Docs | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) | [docs/linux](docs/linux/README.md) |
 | Installs as | `RS Re-ARMed.app` | `RS Re-ARMed Learn & Play.app` | `RS_Re-ARMed-<version>-x86_64.AppImage`, copied into the home's `app/`, with an applications menu entry |
+| On iPhone and iPad | `ios/` (experimental, not released; built by its owner for their own device) | `ios/`, the same one | not applicable: `ios/` builds the other two editions' arm64 code, and this edition runs x86-64 code as it is |
 
 The Linux edition translates nothing: the Mac game's x86-64 code runs as it is, under a loader (`linux/src`) and a
 Darwin layer (`linux/darwin`, with what it does about each of the game's imports in `linux/darwin-imports.tsv`), in an
@@ -24,6 +25,12 @@ are the Mac edition's. It runs the Mac game, so it keeps to the Mac edition's na
 as the Mac and Learn & Play editions keep to each other's. Its program builds, and its C tests run, on x86-64 Linux
 alone; its Python tests run anywhere.
 
+iPhone and iPad have no edition of their own: `ios/` builds the Mac and Learn & Play editions for them, each
+edition's translation and runtime and the shared renderer compiled for iOS, in one app shell (experimental, not
+released; each owner builds it for their own device from their own copy of the game, [ios/README.md](ios/README.md)).
+A change to either of those editions reaches that app too; what the app does differently (the network guard below,
+no mods) is in its README.
+
 Shared: the recompiler (`tools/ws7/recomp`, 64-bit and 32-bit PE front ends,
 [docs/recompiler](docs/recompiler/README.md)), whose runtime Linux compiles too; the renderer (`shims/opengl`,
 libRSOpenGL with its Metal backend; Learn & Play's D3D9 layer draws through it, and Linux has its OpenGL path); the
@@ -32,6 +39,7 @@ input, `rs_audio_input.c`); the offline Steam behaviour (`shims/steam/src`, whic
 compile); the mod loader and its ABI (`tools/ws7/recomp/runtime/rc_mods.c`, `rc_mod.h`); the built-in fixes the games
 do the same way (`tools/ws7/recomp/overrides/mods/mods_shared.c`, `framerate.c`; Linux compiles every built-in fix of
 the Mac's); the installer app (`tools/installer`, the Mac and Learn & Play's; Linux has `linux/install`); the
+iPhone and iPad app (`ios/`: one app shell and one build and deploy for either game, the Mac and Learn & Play's); the
 game-file copy (`tools/play-native/gamefiles.py`, all three) and the per-game tables (`tools/targets`; Linux uses
 `mac-x64`).
 
@@ -42,7 +50,10 @@ native code and could make a socket, so Learn & Play loads mods only with the sa
 (`win-x86/app/lp_main.c`). Linux links the guard into its program (`tools/ws8/netguard/netguard_linux.c`, with the
 same rules, `netguard_rules.h`), so it is in force for the game and for every mod, with no library to load; its
 system-call filter (`rs_netguard_filter`) keeps the process and every program it starts to unix and netlink
-sockets, and mods load only when that filter is in force.
+sockets, and mods load only when that filter is in force. On iPhone and iPad the Mac edition's guard is narrower: iOS
+can't insert a library, so the runtime binds the game image's imports of the guard's names to its decisions
+(`ios/mac/rc_ios_bind.c`), and native code linked into the app is checked for those imports at build time instead
+(`ios/check.sh`); the app loads no mods.
 
 **The aim is to keep the editions as consistent as possible.** A player should get the same
 features, switches, folders, messages and behaviour from any of them, and a developer should find the same
@@ -222,6 +233,9 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
   builds the program into `build/linux`, `make -C linux gl` the renderer's and Cg's libraries (the videos' is the
   game's own); `linux/install/container-build.sh` builds the AppImage in a container of Ubuntu 22.04, and
   `linux/install/build-from-git.sh` does the whole of it from git. Nothing of the game is compiled or translated.
+- iPhone and iPad (the Mac and Learn & Play editions): `ios/build_mac.sh` and `ios/build_lp.sh` (`device` or
+  `simulator`), then `ios/deploy_mac.sh` and `ios/deploy_lp.sh` to put the app, the game files and the saves on it,
+  per [ios/README.md](ios/README.md).
 - Build output goes under `build/` or `$RS_BUILD_DIR`, never into the tree.
 - Don't build while a game run is in progress.
 
@@ -237,6 +251,9 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
   check-gl` (the renderer and Cg); anywhere, `python3 -m unittest discover -s linux/install` and the
   `linux/test_*.py` tests (`ctest -R '^linux\.'` on a Mac, where what needs Linux skips); and an unattended game run.
   On GitHub, the Tests workflow's Linux job builds and tests it ([On GitHub](docs/linux/TESTING.md#on-github)).
+- iPhone and iPad: `ios/check.sh` builds the Mac and Learn & Play editions' apps for the device and the simulator
+  without game files, and checks their native code for network imports; the rest needs the simulator or a device
+  ([Mac testing](docs/mac/TESTING.md#iphone-and-ipad)).
 - Shared: `python3 tools/targets/check.py`, `tools/play-native/test_gamefiles.py`, the `opengl.*` tests.
 - Any edition: `tools/release/check.py` runs the suites a change calls for (`tools/release/scope.py` says which,
   `--all` runs every one). It builds, so not during a game run. It runs on the Mac, so it names Linux's build and

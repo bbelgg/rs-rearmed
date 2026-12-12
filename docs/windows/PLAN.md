@@ -137,6 +137,17 @@ edition" is described there. What has not been tested is under [Open issues](#op
   or no counterpart). 104 names have `custom` conventions (LTCG register arguments), which their overrides read by
   hand.
 
+**iPhone and iPad**
+
+- **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../ios/README.md)): the game,
+  seam and renderer compiled for iOS, played by touch with a key bar that hides in a song, guitar input from the Real
+  Tone Cable or an interface. It was run on an iPhone 15 Plus with a free Apple account (built without the two
+  entitlements, `LP_IOS_BASIC=1`), before the app became shared with the Mac edition. Since then it is compiled
+  (`ios/check.sh`) and not run on a device. The deploy leaves `dlc/` out unless asked (`LP_IOS_DLC=1`; not
+  released): songs go into `game/dlc` with the Files app or come from the song folder, as in the Mac edition, not yet
+  tried with this game on a device. The Mac edition's counterpart, run on an iPad Air:
+  [its plan](../mac/PLAN.md#status).
+
 ## Open issues
 
 **Faults and limits**
@@ -266,6 +277,33 @@ edition" is described there. What has not been tested is under [Open issues](#op
 ## Next work
 
 Being looked into, with no promise of if or when:
+
+- **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
+  Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
+  reaches its menus. Played by touch alone (not released): one finger the mouse, two fingers the wheel and Escape, a
+  key bar of the keys the menus name that hides while a song is played (the game's current menu, `lp_current_menu`);
+  from the title through the menus, the tuner and a song, its pause menu and Riff Repeater, tried on the iPhone. Guitar
+  input played on the device (not released): an HX Stomp (listed per channel, its DI on channel 5 by `guitar-input.ini`
+  in the app's folder, the game's sound out of the Stomp) and the Real Tone Cable, each calibrated and heard in a song,
+  at a 128-frame I/O buffer. Left of the touch layout: Session Mode's and the Guitarcade's playing screens hiding the
+  bar (their menu names are a guess until a run logs them), the Tone Designer and the Multiplayer screens by touch,
+  the bar's place on an iPad, a game controller. Left besides: a song played to the end, memory over a long session,
+  the picture at the screen's own shape (the Mac edition found its game's 2D layer laid out 16:9 and stretched to the
+  screen's shape, and is 16:9 with bars on iOS by default; Learn & Play's game very likely does the same, so its
+  default may want to follow, `RS_WINDOW_ANY_SHAPE=0`, after a look on a device), mods built into the app, an input plugged in while the game runs (the game
+  lists its inputs only at its start). The deploy copies the saves (`steam/`, `userdata/`) only to an app that has
+  none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (not released; not yet run with
+  Learn & Play). Left from the Mac edition's iOS work: holding a loading thread's GPU work in the background
+  (`rs_gl_background`, which only the Mac edition's face calls: Learn & Play's game thread goes on presenting slowly
+  there, which the iPhone allowed), to try on a device; starting the sound and the guitar input again after a call,
+  Siri or a reset of iOS's media services (the Mac edition's restarts its units after Siri, a call or the background,
+  `ios/compat/rs_hal_ios.m`, but not yet after a reset; Learn & Play's RemoteIO units are not restarted yet). The
+  session takes a USB input over the built-in microphone when it is set up, for both editions (not released; not yet
+  run with Learn & Play), and not one plugged in later (open for both, [the Mac plan](../mac/PLAN.md#next-work)).
+  Open for this edition on iOS, in one place: the 16:9 bars (the Mac edition's default, not applied here: the stretch
+  of the 2D layer is not yet looked at on this game), the interruption restart, the background GPU gate, and a run of
+  the shared app on a device of its own. The song folder could be read in place (local, iCloud-downloaded, USB)
+  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred, for both editions).
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).

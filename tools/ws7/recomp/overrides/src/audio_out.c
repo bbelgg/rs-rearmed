@@ -128,6 +128,19 @@ void rs_audio_output_graph(void *graph) {
   pthread_mutex_unlock(&g_follow_mu);
 }
 
+void rs_audio_output_restart(int reset) {
+  pthread_mutex_lock(&g_follow_mu);
+  if (g_out_graph) {
+    AUGraphStop(g_out_graph);
+    OSStatus st = noErr;
+    // after a reset the units may be gone for good; rebuilding the game's graph is left until one is seen
+    if (reset && !(st = AUGraphUninitialize(g_out_graph))) st = AUGraphInitialize(g_out_graph);
+    if (!st) st = AUGraphStart(g_out_graph);
+    fprintf(stderr, "audio: the sound %s (%d)\n", st ? "could not start again" : "is back", (int)st);
+  }
+  pthread_mutex_unlock(&g_follow_mu);
+}
+
 // ------------------------------------------------------------------------------------------------
 // LEngine thread
 // ------------------------------------------------------------------------------------------------

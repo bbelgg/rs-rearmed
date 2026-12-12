@@ -6,6 +6,7 @@
 //   * arm64 pages are 16 KB and the image's __DATA (0x1017e7000) is only
 //     4 KB aligned, so the whole image is one RW allocation at any address;
 //   * the slide is whatever the kernel gives us; translated code adds rc_slide.
+#include <TargetConditionals.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -226,12 +227,25 @@ static void *handle_for(int64_t ord) {
     // function the game imports, picks the backend and re-exports the rest of the framework
     if (!strcmp(p, "/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL"))
       h = dlopen("@executable_path/libRSOpenGL.dylib", RTLD_LAZY | RTLD_NOLOAD);
+    // libstdc++ stays unopened when the app carries the GNU runtime itself (shims/libstdcxx/gnu: iOS, which has
+    // no libstdc++, and a Mac app built with RC_GNU_STDCXX): its names then bind to the app's own exports, the
+    // rest (exceptions, RTTI, operator new) to libc++abi
+    else if (!strcmp(p, "/usr/lib/libstdc++.6.dylib") && dlsym(RTLD_MAIN_ONLY, "_ZNSs4_Rep20_S_empty_rep_storageE")) {
+      fprintf(stderr, "[rc] libstdc++: the app's own GNU runtime (shims/libstdcxx/gnu)\n");
+      dl_handle[ord - 1] = RTLD_DEFAULT;
+      return RTLD_DEFAULT;
+    }
     // only system libraries are opened; the game's own @executable_path shims are not
     if (!h && (!strncmp(p, "/System/", 8) || !strncmp(p, "/usr/lib/", 9))) h = dlopen(p, RTLD_LAZY | RTLD_LOCAL);
     dl_handle[ord - 1] = h ? h : RTLD_DEFAULT;
   }
   return dl_handle[ord - 1];
 }
+
+#if TARGET_OS_IPHONE
+// The Mac edition on iOS: what the image imports from libraries iOS lacks and reaches (ios/mac/rc_ios_bind.c)
+void *rc_ios_bind(const char *name);
+#endif
 
 // mode: 0 regular, 1 lazy, 2 weak. Returns 1 and sets *v if resolved.
 static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
@@ -245,7 +259,12 @@ static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
   }
   const char *sym = name[0] == '_' ? name + 1 : name;
   void *p = 0;
+#if TARGET_OS_IPHONE
+  p = rc_ios_bind(sym);
+  if (!p && ord > 0) p = dlsym(handle_for(ord), sym);
+#else
   if (ord > 0) p = dlsym(handle_for(ord), sym);
+#endif
   if (!p) p = dlsym(RTLD_DEFAULT, sym);
   if (!p && strchr(sym, '$') && strncmp(sym, "OBJC_", 5)) {
     // x86 symbol-version variants (stat$INODE64, select$1050, ...): arm64 has only the plain name

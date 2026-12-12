@@ -96,6 +96,16 @@ static void parse_one(const char *s, size_t n, rs_audio_fake_source *out) {
       say("\"%.*s\" is not calibrate[:MIDI] (MIDI 0-127): silence in its place", (int)n, s);
     return;
   }
+  if ((n == 4 || (n > 4 && s[4] == ':')) && strncasecmp(s, "live", 4) == 0) {
+    float ch = 1;
+    if (n == 4 || (number(s + 5, n - 5, &ch) && ch >= 1 && ch <= RS_AUDIO_FAKE_MAX_CHANNELS && ch == (int)ch)) {
+      out->kind = RS_AUDIO_FAKE_LIVE;
+      out->channel = (int)ch - 1;
+    } else {
+      say("\"%.*s\" is not live[:CHANNEL] (CHANNEL 1-%d): silence in its place", (int)n, s, RS_AUDIO_FAKE_MAX_CHANNELS);
+    }
+    return;
+  }
   if (n >= sizeof out->path) {
     say("a path of %zu characters is too long: silence in its place", n);
     return;
@@ -136,6 +146,8 @@ void rs_audio_fake_describe(const rs_audio_fake_source *src, char *buf, size_t n
              RS_AUDIO_FAKE_CALIBRATE_QUIET);
   } else if (src->kind == RS_AUDIO_FAKE_WAV) {
     snprintf(buf, n, "%s", src->path);
+  } else if (src->kind == RS_AUDIO_FAKE_LIVE) {
+    snprintf(buf, n, "live:%d (the capture's channel %d)", src->channel + 1, src->channel + 1);
   } else {
     snprintf(buf, n, "silence");
   }
@@ -321,9 +333,23 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;  // the table and the t
 static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;     // a function started
 static os_unfair_lock g_cycle = OS_UNFAIR_LOCK_INIT;        // held while the functions are called
 static _Atomic int g_started;
+static _Atomic uint32_t g_starts;  // starts from stopped: the clock sees a stop and start between two of its periods
 static int g_thread_made;
 static pthread_t g_thread;
 static _Atomic uint64_t g_ratio_bits;  // a double: the length of a buffer's time against the nominal one
+
+// live: the capture's ring, frames of RS_AUDIO_FAKE_MAX_CHANNELS samples; its writer the capture, its reader the clock
+#define LIVE_FRAMES 8192u  // a power of two: 170 ms at 48 kHz
+#define LIVE_EVERY_S 0.5   // the clock's pace set again
+#define LIVE_LOG_S 10
+static float g_ring[LIVE_FRAMES * RS_AUDIO_FAKE_MAX_CHANNELS];
+static _Atomic uint64_t g_live_w, g_live_r;  // frames written, read
+static _Atomic uint32_t g_live_burst;        // the most the capture has written at once
+static _Atomic uint32_t g_live_dropped;      // frames the ring had no room for
+static int g_live;                           // a channel is live
+static char g_name[128] = RS_AUDIO_FAKE_NAME, g_stream_name[160] = RS_AUDIO_FAKE_NAME " input";
+static void (*g_live_run)(int on, uint32_t rate);
+static uint32_t g_live_margin = 64;
 
 static void init(void) {
   const char *v = getenv("RS_AUDIO_FAKE_INPUT");
@@ -346,6 +372,10 @@ static void init(void) {
   for (int c = 0; c < n; c++) {
     rs_audio_fake_describe(&g_src[c], what, sizeof what);
     snprintf(list + strlen(list), sizeof list - strlen(list), "%s%s", c ? ", " : "", what);
+    if (g_src[c].kind == RS_AUDIO_FAKE_LIVE) {
+      g_live = 1;
+      continue;
+    }
     for (int r = 0; r < RS_AUDIO_FAKE_RATES && g_src[c].kind != RS_AUDIO_FAKE_SILENCE; r++) {
       char err[128] = "";
       int ok = g_src[c].kind == RS_AUDIO_FAKE_TONE
@@ -363,6 +393,14 @@ static void init(void) {
       rs_audio_log("test input: channel %d, %s: %u frames at 48 kHz (%.2f s), looped", c + 1, what,
                    g_loop[c][1].n, g_loop[c][1].n / 48000.0);
   }
+  const char *mv = getenv("RS_AUDIO_FAKE_LIVE_MARGIN");
+  float margin = 64;
+  if (g_live && mv && *mv && (!number(mv, strlen(mv), &margin) || margin < 0 || margin > 2048)) {
+    say("RS_AUDIO_FAKE_LIVE_MARGIN=%s is not 0-2048 frames: 64", mv);
+    margin = 64;
+  }
+  g_live_margin = (uint32_t)margin;
+  if (g_live) say("\"%s\", the ring %u frames beyond a buffer of each", g_name, g_live_margin);
   if (db != 0) say("%d channel%s: %s; gain %+.1f dB", n, n == 1 ? "" : "s", list, db);
   else say("%d channel%s: %s", n, n == 1 ? "" : "s", list);
   atomic_store(&g_channels, n);
@@ -444,7 +482,7 @@ static OSStatus fake_answer(AudioObjectID obj, const AudioObjectPropertyAddress 
       case kAudioObjectPropertyClass: u32(x, kAudioStreamClassID); return noErr;
       case kAudioObjectPropertyBaseClass: u32(x, kAudioObjectClassID); return noErr;
       case kAudioObjectPropertyOwner: u32(x, RS_AUDIO_FAKE_DEV); return noErr;
-      case kAudioObjectPropertyName: x->str = RS_AUDIO_FAKE_NAME " input"; return noErr;
+      case kAudioObjectPropertyName: x->str = g_stream_name; return noErr;
       case kAudioStreamPropertyIsActive: u32(x, 1); return noErr;
       case kAudioStreamPropertyDirection: u32(x, 1); return noErr;
       case kAudioStreamPropertyTerminalType: u32(x, kAudioStreamTerminalTypeLine); return noErr;
@@ -458,7 +496,7 @@ static OSStatus fake_answer(AudioObjectID obj, const AudioObjectPropertyAddress 
     case kAudioObjectPropertyBaseClass: u32(x, kAudioObjectClassID); return noErr;
     case kAudioObjectPropertyOwner: u32(x, kAudioObjectSystemObject); return noErr;
     case kAudioObjectPropertyName:
-    case kAudioObjectPropertyModelName: x->str = RS_AUDIO_FAKE_NAME; return noErr;
+    case kAudioObjectPropertyModelName: x->str = g_name; return noErr;
     case kAudioObjectPropertyManufacturer: x->str = "RS Re-ARMed"; return noErr;
     case kAudioDevicePropertyDeviceUID: x->str = RS_AUDIO_FAKE_UID; return noErr;
     case kAudioDevicePropertyModelUID: x->str = RS_AUDIO_FAKE_UID "-model"; return noErr;
@@ -683,7 +721,7 @@ static void *ratio_main(void *arg) {
   double was = 1.0;
   for (;;) {
     sleep(RATIO_EVERY_S);
-    if (!atomic_load(&g_started)) continue;
+    if (!atomic_load(&g_started) || g_live) continue;  // live: the clock follows the capture (live_read)
     AudioObjectPropertyAddress a = {kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal,
                                     kAudioObjectPropertyElementMain};
     AudioObjectID dev = kAudioObjectUnknown;
@@ -713,8 +751,113 @@ static void *ratio_main(void *arg) {
 
 static int rate_index(uint32_t rate) { return rate == 44100 ? 0 : 1; }
 
-// One buffer of every channel, interleaved, from the loops at the rate's index; pos is each channel's place.
-static void render(float *buf, uint32_t n, int ri, uint32_t *pos, int *last_ri) {
+// ------------------------------------------------------------------------------------------------
+// live: the capture's ring
+// ------------------------------------------------------------------------------------------------
+void rs_audio_fake_live_source(const char *name, void (*run)(int on, uint32_t rate)) {
+  if (name && *name) {
+    snprintf(g_name, sizeof g_name, "%s", name);
+    snprintf(g_stream_name, sizeof g_stream_name, "%s input", name);
+  }
+  g_live_run = run;
+}
+
+void rs_audio_fake_live_write(const float *frames, uint32_t n, uint32_t channels) {
+  enum { M = RS_AUDIO_FAKE_MAX_CHANNELS };
+  uint64_t w = atomic_load_explicit(&g_live_w, memory_order_relaxed);
+  uint32_t room = LIVE_FRAMES - (uint32_t)(w - atomic_load_explicit(&g_live_r, memory_order_acquire));
+  if (n > atomic_load_explicit(&g_live_burst, memory_order_relaxed)) atomic_store(&g_live_burst, n);
+  if (n > room) {
+    atomic_fetch_add_explicit(&g_live_dropped, n - room, memory_order_relaxed);
+    n = room;
+  }
+  uint32_t ch = channels < M ? channels : M;
+  for (uint32_t i = 0; i < n; i++) {
+    float *f = &g_ring[((w + i) & (LIVE_FRAMES - 1)) * M];
+    for (uint32_t c = 0; c < M; c++) f[c] = c < ch ? frames[(size_t)i * channels + c] : 0;
+  }
+  atomic_store_explicit(&g_live_w, w + n, memory_order_release);
+}
+
+// The clock's side of the ring, from one start of the device to its stop.
+typedef struct {
+  int primed;                      // the ring has reached its fill since the start or since it ran dry
+  double integral;                 // frames a second the capture's clock is ahead of the host's, as learned
+  uint64_t sum;                    // the fill before each read, since the pace was set
+  uint32_t reads, frames;          // reads and frames since then
+  uint32_t lo, hi, log_frames;     // the fill's range, and frames, since the last log
+  uint64_t log_sum, log_reads;
+  uint32_t dry, skipped, dropped;  // since the last log
+} live_state;
+
+static void set_ratio(double r) {
+  uint64_t bits;
+  memcpy(&bits, &r, sizeof bits);
+  atomic_store(&g_ratio_bits, bits);
+}
+
+// n frames of the capture into out (frames of RS_AUDIO_FAKE_MAX_CHANNELS samples), or silence while the ring fills.
+// The ring is kept at a buffer of each and the margin: the clock reads faster or slower, by up to 0.5%, as the fill
+// is above or below that (proportional and integral, set every LIVE_EVERY_S, settling in about half a minute).
+static void live_read(float *out, uint32_t n, uint32_t rate, live_state *st) {
+  enum { M = RS_AUDIO_FAKE_MAX_CHANNELS };
+  uint64_t w = atomic_load_explicit(&g_live_w, memory_order_acquire), r = atomic_load(&g_live_r);
+  uint32_t fill = (uint32_t)(w - r), burst = atomic_load_explicit(&g_live_burst, memory_order_relaxed);
+  uint32_t target = n + burst / 2 + g_live_margin;
+  if (fill > target + LIVE_FRAMES / 2) {  // held up (the app in the background, a stall): back to the fill
+    st->skipped += fill - target;
+    r = w - target;
+    fill = target;
+  }
+  if (!st->primed && fill >= target) {
+    st->primed = 1;
+  } else if (st->primed && fill < n) {
+    st->primed = 0;
+    st->dry++;
+  }
+  if (st->primed) {
+    for (uint32_t i = 0; i < n; i++) memcpy(out + (size_t)i * M, &g_ring[((r + i) & (LIVE_FRAMES - 1)) * M], M * 4);
+    atomic_store_explicit(&g_live_r, r + n, memory_order_release);
+    st->sum += fill;
+    st->reads++;
+    st->log_sum += fill;
+    st->log_reads++;
+    if (fill < st->lo) st->lo = fill;
+    if (fill > st->hi) st->hi = fill;
+  } else {
+    memset(out, 0, (size_t)n * M * sizeof *out);
+    atomic_store_explicit(&g_live_r, r, memory_order_release);
+  }
+  st->frames += n;
+  if (st->frames >= LIVE_EVERY_S * rate) {
+    double dt = (double)st->frames / rate, most = 0.005 * rate, u = 0;
+    if (st->reads) {
+      double err = (double)st->sum / st->reads - target;
+      st->integral = fmax(-most, fmin(most, st->integral + 0.02 * err * dt));
+      u = fmax(-most, fmin(most, 0.2 * err + st->integral));
+    }
+    set_ratio(rate / (rate + u));
+    st->sum = 0;
+    st->reads = st->frames = 0;
+  }
+  st->log_frames += n;
+  if (st->log_frames >= LIVE_LOG_S * rate && rs_audio_log_on()) {
+    uint32_t dropped = atomic_exchange_explicit(&g_live_dropped, 0, memory_order_relaxed);
+    if (st->log_reads)
+      rs_audio_log("test input: live ring %u/%.0f/%u frames (least/mean/most) for %u, clock %+.0f ppm; ran dry %u, "
+                   "skipped %u, dropped %u frames", st->lo, (double)st->log_sum / st->log_reads, st->hi, target,
+                   (1.0 / ratio() - 1.0) * 1e6, st->dry, st->skipped, dropped);
+    else
+      rs_audio_log("test input: live ring: nothing from the capture in %d s (dropped %u frames)", LIVE_LOG_S, dropped);
+    st->lo = UINT32_MAX;
+    st->hi = st->log_frames = st->dry = st->skipped = 0;
+    st->log_sum = st->log_reads = 0;
+  }
+}
+
+// One buffer of every channel, interleaved, from the loops at the rate's index and the capture's frames (live); pos
+// is each channel's place.
+static void render(float *buf, uint32_t n, int ri, uint32_t *pos, int *last_ri, const float *live) {
   int ch = atomic_load_explicit(&g_channels, memory_order_relaxed);
   if (*last_ri != ri) {
     for (int c = 0; c < ch && *last_ri >= 0; c++)
@@ -724,6 +867,13 @@ static void render(float *buf, uint32_t n, int ri, uint32_t *pos, int *last_ri) 
   }
   for (int c = 0; c < ch; c++) {
     const rs_audio_fake_loop *l = &g_loop[c][ri];
+    if (g_src[c].kind == RS_AUDIO_FAKE_LIVE) {
+      for (uint32_t i = 0; i < n; i++) {
+        float v = live[(size_t)i * RS_AUDIO_FAKE_MAX_CHANNELS + g_src[c].channel] * g_gain;
+        buf[(size_t)i * ch + c] = v > 1 ? 1 : v < -1 ? -1 : v;
+      }
+      continue;
+    }
     if (!l->s) {
       for (uint32_t i = 0; i < n; i++) buf[(size_t)i * ch + c] = 0;
       continue;
@@ -742,17 +892,28 @@ static void *clock_main(void *arg) {
   (void)arg;
   pthread_setname_np("rs-audio test input");
   static float buf[RS_AUDIO_FAKE_MAX_FRAMES * RS_AUDIO_FAKE_MAX_CHANNELS];
+  static float live[RS_AUDIO_FAKE_MAX_FRAMES * RS_AUDIO_FAKE_MAX_CHANNELS];
+  live_state ls = {0};
   uint32_t pos[RS_AUDIO_FAKE_MAX_CHANNELS] = {0};
   int last_ri = -1, ch = rs_audio_fake_channels();
   double sample = 0;
   for (;;) {
     pthread_mutex_lock(&g_mu);
     while (!atomic_load(&g_started)) pthread_cond_wait(&g_cv, &g_mu);
+    uint32_t starts = atomic_load(&g_starts);
     pthread_mutex_unlock(&g_mu);
+    if (g_live) {  // what the capture holds from before is old
+      memset(&ls, 0, sizeof ls);
+      ls.lo = UINT32_MAX;
+      atomic_store(&g_live_r, atomic_load(&g_live_w));
+      atomic_store(&g_live_burst, 0);  // and its burst: one oversized buffer can't keep the latency up
+      set_ratio(1.0);
+    }
     uint32_t frames = 0, rate = 0;
     double r = 0;
     uint64_t base = mach_absolute_time(), done = 0;
-    while (atomic_load(&g_started)) {
+    // live: a stop and start between two periods starts it afresh too (the ring's old frames go, above)
+    while (atomic_load(&g_started) && (!g_live || atomic_load(&g_starts) == starts)) {
       uint32_t n = atomic_load(&g_frames), sr = atomic_load(&g_rate);
       double rn = ratio();
       if (n != frames || sr != rate || rn != r) {
@@ -772,7 +933,8 @@ static void *clock_main(void *arg) {
         done = 0;
         due = now;
       }
-      render(buf, frames, rate_index(rate), pos, &last_ri);
+      if (g_live) live_read(live, frames, rate, &ls);
+      render(buf, frames, rate_index(rate), pos, &last_ri, live);
       AudioBufferList in = {1, {{(UInt32)ch, frames * 4 * (UInt32)ch, buf}}};
       AudioBufferList out = {0, {{0, 0, NULL}}};
       UInt32 flags = kAudioTimeStampSampleHostTimeValid | kAudioTimeStampRateScalarValid;
@@ -836,7 +998,7 @@ static OSStatus stop(AudioDeviceIOProcID id) {
   int was = atomic_exchange(&p->state, 1);
   cycle_unlock();
   if (was == 2) {
-    atomic_fetch_sub(&g_started, 1);
+    if (atomic_fetch_sub(&g_started, 1) == 1 && g_live && g_live_run) g_live_run(0, 0);
     rs_audio_log("test input: I/O function %d stopped", (int)(p - g_procs));
   }
   return noErr;
@@ -870,7 +1032,11 @@ OSStatus rs_audio_hal_start(AudioObjectID dev, AudioDeviceIOProcID id) {
       if (!g_thread_made) st = kAudioHardwareUnspecifiedError;
     }
     if (!st && atomic_exchange(&p->state, 2) != 2) {
-      atomic_fetch_add(&g_started, 1);
+      // the capture's rate is the one at the start; the game sets it before it starts the device
+      if (!atomic_fetch_add(&g_started, 1)) {
+        atomic_fetch_add(&g_starts, 1);
+        if (g_live && g_live_run) g_live_run(1, atomic_load(&g_rate));
+      }
       pthread_cond_broadcast(&g_cv);
       rs_audio_log("test input: I/O function %d started, %u frames at %u Hz", (int)(p - g_procs),
                    atomic_load(&g_frames), atomic_load(&g_rate));

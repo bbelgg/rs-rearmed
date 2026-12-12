@@ -23,13 +23,14 @@ ctest names are tests of the root CMake build ([Mac testing](../mac/TESTING.md#t
 | Per-game tables | `python3 tools/targets/check.py` (ctest `targets.check` runs `test_targets.py`) | shared with the Mac edition: every name in `mac-x64` and `win-x86`, and every hook point's prototype against the Mac's; the names this edition's own code uses (`win32_overrides.c`) are in `win-x86`, none `unsupported` there; the edits and mid points held to what rearmed-mods' one source for both games needs (`InnerRules`, as on the Mac), among them this edition's injected `Entity_SetScale` calls in groups of their own (`seven_glow`, `seven_barre`) |
 | Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)): `test_hooks32` and `test_shared32` are this edition's runtime, `test_hooks64` and `test_shared64` the Mac's; it also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs |
 | Guitar input | ctest `audio.input` (`shims/coreaudio/test`) | shared with the Mac edition: `guitar-input.ini` and the switches, on made-up buffers |
-| Test input | ctest `audio.fake`, `audio.fake.off` (`shims/coreaudio/test`) | shared with the Mac edition: `RS_AUDIO_FAKE_INPUT`, the tone, WAV files and the device ([Mac testing](../mac/TESTING.md#tests-in-the-repository)) |
+| Test input | ctest `audio.fake`, `audio.fake.off`, `audio.fake.live` (`shims/coreaudio/test`) | shared with the Mac edition: `RS_AUDIO_FAKE_INPUT`, the tone, WAV files, a capture's live channels and the device ([Mac testing](../mac/TESTING.md#tests-in-the-repository)) |
 | Kernel32 and input | `make -C win-x86/shims/tests test OUT=DIR` | waits (`test_ksync`, run again with `LP_WAKE_ALL=1`): events, mutexes, semaphores, wait-any and wait-all, timeouts, `PulseEvent`, an idle waiter not woken by other objects, a wait keeping objects whose handles are closed; `CloseHandle` against the other handle calls (`test_close`, under the address sanitizer); files (`test_kfile`: paths per thread, finds, the overlay folder, moves, a file a mod's provider serves); the open-file limit from 256 (`test_nofile`, `rc_nofile.h`, shared with the Mac edition); `input_sink` and `set_app_focus` (`test_input`: events held for the game thread, the Mac's values, a pre hook keeping one from the game; `si_io` handed on to the audio layer) |
 | Audio layer | `make -C win-x86/shims/audio test OUT=DIR` (`test_audio --list` prints the endpoints the game would see) | the WASAPI and winmm faces on CoreAudio: endpoints and names, formats, rings, exclusive event mode, trimming; the hook point `si_io` on the default input (every frame a hook writes reaches the reader in order from the stream's first, and interpolated on a stream at another rate than its device; a buffer changed in place and one of the hook's own, a hook keeping buffers back, an input's `self` over a reopening); then `test_audio --fake` with `RS_AUDIO_FAKE_INPUT=tone:57,silence`: the test input as an endpoint a channel, capture only, found again by its id, and a guitar input's stream on each channel in real time, the tone (its peak, its zero crossings) and the silence |
 | Steam face | `make -C win-x86/shims/steam test OUT=DIR` | the guest ABI end to end (`test_steam32`): exports, interface vtables, `thiscall`, callbacks and call results |
 | Online layer | `make -C win-x86/online test OUT=DIR` | the three vtables in guest memory with fake game functions: every replaced slot, the posted events, a layout that does not match left alone |
 | D3D9 layer | `win-x86/test/d3d9_test.sh <cmake build dir> [out dir]` (needs `cmake --build <dir> --target opengl`) | the layer's host test on both libRSOpenGL backends: fixed-function draws checked pixel by pixel, every stage operation, lights, fog, generated texture coordinates, the draw-time upload of dynamic buffers, the wait in Present while the window is hidden |
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | the window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE` and the resolution a resized window asks for |
+| iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | what of the iPhone and iPad build needs no game, for the device and the simulator: `ios/build_lp.sh`'s `gl`, `shims` and `runtime` steps, the app's source, a link of all of it in which only the game's own symbols are missing, and `ios/RSReARMed.xcodeproj` against `ios/project.yml` (with XcodeGen). The translation, the app's bundle and a run on a device need the game ([ios/README.md](../../ios/README.md)) |
 | CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-eh OUT/eh.dll]` | the translated CRT without the game: start-up, heap, strings, `printf`/`sscanf`, iostreams, `DllMain` attach and detach; `math_probe` (linked in): every native math override against the translated export (result bits, errno, x87 depth, return address); `-bench` times them; `-eh`: C++ throw and catch, unwinding through inner frames, `__except`, `setjmp` and `longjmp` on that CRT (`test/x86/ehcases.py`, needs clang's i386 PE target) |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | the translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, an effect against the D3D9 layer |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2> [-n frames] [-png out.png] [-wait]` | the translated Bink on the game's Win32 seam: header, every frame a picture, the PCM; `.bk2` files come from the game's `video.psarc` and `etudes.psarc` (`tools/psarc_extract.py <psarc> <dir> --match .bk2`). The audio check wants a peak over 64 in the frames it decodes, so a video that opens quietly fails it with `-n 60`: use another video or more frames |
@@ -154,7 +155,8 @@ and `steamapps/content` a link to a real download of the depot and DLC, so `game
 isn't asked. No `_CommonRedist` there, so the redistributables come from Microsoft, and no account, so
 `steam.env` has no `RS_STEAM_ID` and the copied saves aren't seen ("New profile" only): add the line by hand, as
 a real install writes it. A new build is a new app to macOS: with the game files on another disk its first start
-stands still, in `open`, until someone answers the removable volume question.
+stands still, in `open`, until someone answers the removable volume question. The Mac edition's new builds also
+stand still at their audio start until someone answers the microphone question; not yet seen here.
 
 **Cases**, through the window: Install Steam, Steam is starting, Sign in to Steam, the wrong account and then
 the right one, One step in Steam, Try Again, Stop and Build & Install after it, no room with Choose Folder…,
@@ -509,6 +511,28 @@ runtime library next to it).
 - **Ubisoft's screens**: a build without the online layer (or a log without `lp: online: offline RSConnect layer
   +extension +SkipLogin +sign-in`) shows them: Esc on the Uplay login and on "Sign in to access online
   features", Return on "The Ubisoft servers are not available". Never sign in.
+
+### iPhone and iPad
+
+Experimental, not released. `ios/check.sh` (`ios.compile`) builds both editions' apps for both SDKs and checks the
+native code for network imports without game files; everything below needs a device or the simulator and the game's
+files. The Mac edition's counterpart, which has been run on an iPad Air: [its notes](../mac/TESTING.md#iphone-and-ipad).
+
+- **In the simulator**: compiled by `ios/check.sh` here, not run (no Learn & Play game files here):
+  `ios/build_lp.sh simulator`, `ios/deploy_lp.sh simulator install files launch`.
+- **On a device**: `ios/deploy_lp.sh device install files`, then `ios/deploy_lp.sh device launch`, as the Mac
+  edition's ([ios/README.md](../../ios/README.md)); `LP_IOS_DEVICE` names the device when more than one is paired
+  (the Mac edition's `RS_IOS_DEVICE`).
+- **By touch**: the Mac edition's way through the screens
+  ([Mac testing](../mac/TESTING.md#iphone-and-ipad)), with SHIFT on the key bar for the song search; the
+  bar hides on the `_Game` screens (`lp_current_menu`). Tried on an iPhone 15 Plus by the iOS branch's author, from
+  the title through a song and its pause menu; not run here since the app became shared with the Mac edition.
+- **Songs**: the Mac edition's way of putting them on the device and checking them
+  ([Mac testing](../mac/TESTING.md#iphone-and-ipad)), with the PC version of a song (`*_p.psarc`). This game's seam
+  looks up a path's components without case already (`win32_kfile.c`), which the Mac game needed on iOS.
+- **Not yet tried** with this app since it became shared with the Mac edition: any device run, the simulator run, the
+  deploy's saves copy and `pull`, songs added on the device, the 16:9 bars, and the sound and the guitar input after
+  an interruption.
 
 ### The capture VM
 

@@ -107,7 +107,10 @@ Made at build time from the game files and compiled by the install's warm-up: [M
 The game's statically linked libraries are replaced by native builds of the same code (override modules
 `zlib`, `png`, `jpeg`, `lua`, `crypto`, `efd`, `dsp`; sources in `shims/game` and
 `tools/ws7/recomp/overrides/src`). `shims/libstdcxx` provides the link stub for the system's
-`libstdc++.6.dylib`, which the game links. `shims/game` has a differential harness that runs the original
+`libstdc++.6.dylib`, which the game links, and `shims/libstdcxx/gnu`, the 55 of its names that libc++ and libc++abi
+don't export, natively, written from the ABI and tested against the system library ([TESTING.md](TESTING.md)): iOS has
+no libstdc++. The released app doesn't link it; built with `RC_GNU_STDCXX`, it does, and `rc_image.c` binds the
+game's libstdc++ names to it instead of the system's. `shims/game` has a differential harness that runs the original
 x86-64 functions under Rosetta against the rewrites ([TESTING.md](TESTING.md)).
 
 ## Audio
@@ -237,6 +240,11 @@ inserts only at a start: the app then starts itself again with the install's `li
 (`netguard_start` in `rc_main.c`), and does not run when the guard still isn't in the process. A build with no install's
 guard to find (a build folder's tests) says so in its log and runs with the other two layers. Learn & Play starts again
 with the same guard when it has mods to load ([Windows design](../windows/DESIGN.md#online-services)).
+
+On iPhone and iPad the guard is narrower. iOS can't insert a library, so the runtime binds the game image's imports of
+the guard's names to the guard's own decisions (`ios/mac/rc_ios_bind.c`), with the same log; native code linked into
+the app (FFmpeg, the app's own) is not covered at run time, and `ios/check.sh` checks it at build time for an import of
+those names instead. The app loads no mods ([ios/README.md](../../ios/README.md#the-mac-game)).
 
 **What the launcher passes.** The launcher gives the game four keys of `game/.rearmed/steam.env` and no others
 (`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`): the file never chooses the Steam layer's mode,

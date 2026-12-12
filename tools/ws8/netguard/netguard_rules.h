@@ -1,6 +1,7 @@
 // The network guard's rules, one source for its two forms: the Mac's libnetguard (netguard.c, injected with
-// DYLD_INSERT_LIBRARIES) and the Linux program's (netguard_linux.c, linked into it). What stays on this machine, which
-// names may be looked up, and which commands open a web page. Each form decides with these and logs the same way.
+// DYLD_INSERT_LIBRARIES; on iOS the same file, its functions bound to the game's imports by the runtime) and the Linux
+// program's (netguard_linux.c, linked into it). What stays on this machine, which names may be looked up, and which
+// commands open a web page. Each form decides with these and logs the same way.
 #ifndef RS_NETGUARD_RULES_H
 #define RS_NETGUARD_RULES_H
 
@@ -100,13 +101,14 @@ static int local_addr(int af, const void *addr, socklen_t len, char *desc, size_
 }
 
 // A command that opens a web page: a URL of any scheme (steam://, ftp://), a bare www. address, or the `open`
-// command, which takes a bare address or a file that is a link to one; on Linux also xdg-open and kde-open.
+// command, which takes a bare address or a file that is a link to one; on Linux also xdg-open and kde-open. (iOS's
+// guard has no use for it: it runs no other program, and refuses every command.)
 #ifdef __linux__
 #define NETGUARD_OPEN_STARTS " \t;&|(/'\"-"
 #else
 #define NETGUARD_OPEN_STARTS " \t;&|(/'\""
 #endif
-static int opens_url(const char *cmd) {
+__attribute__((unused)) static int opens_url(const char *cmd) {
     if (!cmd) return 0;
     if (strstr(cmd, "://") || strstr(cmd, "www.")) return 1;
     for (const char *p = cmd; (p = strstr(p, "open")); p += 4) {

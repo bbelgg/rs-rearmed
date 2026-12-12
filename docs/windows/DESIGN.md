@@ -258,7 +258,8 @@ The game and D3DX need msvcr100 and msvcp100 (VC++ 2010 SP1 x86) and d3dx9_42 an
 June 2010). They are translated, not rewritten: the guest runs Microsoft's own heap, stdio, locale, C++
 exceptions, RTTI, iostreams and `std::string`, with exactly the layouts the game's code expects, and the
 seam is the kernel32 the game needs anyway. None of these DLLs, nor anything generated from them, is
-shipped: the installer takes the user's copies ([INSTALL.md](INSTALL.md#install-from-a-clone)).
+shipped: the installer takes the user's copies ([INSTALL.md](INSTALL.md#install-from-a-clone)). So the Mac
+edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) is not needed here, on the Mac or on iOS.
 
 **Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`): the note detection calls `_CIpow` four times
 per spectrum element, so every math export the five images import runs on the host's libm, with the CRT's error rules and
@@ -374,6 +375,10 @@ nothing to guard. A mod is native code and could make a socket, so at its start,
 looks whether it has mods to load and, if so, starts itself again with `libnetguard.dylib` inserted (`mods_guard` in
 `lp_main.c`; from its own `Contents/MacOS`, as dyld inserts only at a start): the same library with the same rules as
 the Mac edition always runs with. Without the guard no mods load.
+
+On iPhone and iPad the seam is the same and the app loads no mods, so nothing there needs the guard; native code linked
+into the app (FFmpeg, the app's own) is checked at build time for an import of the guard's names (`ios/check.sh`). The
+Mac edition's game on iOS has a narrower guard of its own ([Mac design](../mac/DESIGN.md#online-services)).
 
 **What the app passes.** `lp_main.c` takes four keys of `game/.rearmed/steam.env` as `RS_STEAM_*` defaults and no others
 (`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`), as the Mac launcher does

@@ -4,7 +4,8 @@ every other switch the installer's sheet offers, in both editions: the Mac launc
 and options_env in tools/play-native/launch.sh, run with macOS's /bin/bash) and Learn & Play's
 (win-x86/app/lp_settings.c, compiled here) read the same made-up files and must agree on what is set and
 what is logged; and the keys in the two readers and the installer (tools/installer/RSReARMedInstaller.swift)
-are the same lists.
+are the same lists. Also Rocksmith.ini's forced keys: the Mac launcher's awk and the iOS app's C
+(ios/mac/rsp_ios_launch.c's rsp_ios_ini) write the same file from the same made-up ones.
 
     python3 tools/play-native/test_settings.py
 """
@@ -426,6 +427,113 @@ class Readers(unittest.TestCase):
         self.assertEqual(r.stdout.splitlines(), ["--env", "RS_MODS_INTRO=1", "--env", "RS_MODS_OVERLAY=0",
                                                  "--env", "RS_MODS_FIXES=0",
                                                  "--env", "RS_AUDIO_FRAMES=128", "--env", "RS_METAL_MSAA=2"])
+
+
+LAUNCH_IOS = os.path.join(ROOT, "ios", "mac", "rsp_ios_launch.c")
+INI_HARNESS = r"""
+int rsp_ios_ini(const char *game);
+void rs_ios_fail(const char *msg) { (void)msg; }
+void rs_netguard_init(void) {}
+int main(int argc, char **argv) { return argc == 2 && !rsp_ios_ini(argv[1]) ? 0 : 1; }
+"""
+
+
+def launch_ini_snippet():
+    """launch.sh's LatencyBuffer choice and Rocksmith.ini forcing, as written there (it needs $stage)."""
+    m = re.search(r'^lb=\$\{RS_LATENCY_BUFFER:-\}$.*?^    mv -f "\$stage/Rocksmith\.ini\.new" "\$stage/Rocksmith\.ini"$',
+                  read(LAUNCH), re.M | re.S)
+    assert m, "launch.sh has no Rocksmith.ini forcing"
+    return m.group(0) + "\n"
+
+
+class IniForcing(unittest.TestCase):
+    """The Mac launcher and the iOS app force the same keys of Rocksmith.ini, in the same way."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="rs-ini-test-")
+        cls.ios = os.path.join(cls.tmp, "ini_test")
+        with open(os.path.join(cls.tmp, "harness.c"), "w") as f:
+            f.write(INI_HARNESS)
+        cc = shutil.which("cc") or shutil.which("clang")
+        cls.cc_error = "no C compiler" if not cc else None
+        if cc:
+            r = subprocess.run([cc, "-Wall", "-Werror", "-I", LP_DIR, os.path.join(cls.tmp, "harness.c"), LAUNCH_IOS,
+                                os.path.join(LP_DIR, "lp_settings.c"), "-o", cls.ios], capture_output=True, text=True)
+            cls.cc_error = r.stderr if r.returncode else None
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def game(self, name, ini=None, copys=None):
+        """A made-up game folder: the game's own Rocksmith.ini and the copy's (.rearmed/), None: no such file."""
+        g = os.path.join(self.tmp, name)
+        os.makedirs(os.path.join(g, ".rearmed"))
+        for path, content in (("Rocksmith.ini", ini), (".rearmed/Rocksmith.ini", copys)):
+            if content is not None:
+                with open(os.path.join(g, path), "w", newline="") as f:
+                    f.write(content)
+        return g
+
+    def run_both(self, ini=None, copys=None, lb=None):
+        """Both writers on the same made-up files, with RS_LATENCY_BUFFER=LB; the file they wrote, which must agree."""
+        if self.cc_error:
+            self.fail("rsp_ios_launch.c did not compile: " + self.cc_error)
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.tmp}
+        if lb is not None:
+            env["RS_LATENCY_BUFFER"] = lb
+        out = []
+        for who in ("mac", "ios"):
+            g = self.game("%s-%d" % (who, len(os.listdir(self.tmp))), ini, copys)
+            if who == "mac":
+                r = subprocess.run(["/bin/bash", "-c", 'stage=$1; eval "$SNIPPET"', "test", g], capture_output=True,
+                                   text=True, env=dict(env, SNIPPET=launch_ini_snippet()))
+            else:
+                r = subprocess.run([self.ios, g], capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stderr, "")
+            out.append(read(os.path.join(g, "Rocksmith.ini")))
+            self.assertFalse(os.path.exists(os.path.join(g, "Rocksmith.ini.new")))
+        self.assertEqual(out[0], out[1], "the Mac launcher and the iOS app write different files")
+        return out[0]
+
+    def test_no_file(self):
+        self.assertEqual(self.run_both(), "[Net]\nAutoLogin=0\n[Renderer.MacOS]\nDisableBrowser=1\n")
+
+    def test_no_file_with_a_latency_buffer(self):
+        self.assertTrue(self.run_both(lb="3").endswith("[Audio]\nLatencyBuffer=3\n"))
+
+    def test_the_games_own_file_wins_over_the_copys(self):
+        out = self.run_both("[Audio]\nLatencyBuffer=4\n[Net]\nAutoLogin=1\nUseProxy=0\n", "[Global]\nVersion=9\n")
+        self.assertEqual(out, "[Audio]\nLatencyBuffer=4\n[Net]\nAutoLogin=0\nUseProxy=0\n[Renderer.MacOS]\n"
+                              "DisableBrowser=1\n")
+
+    def test_the_copys_file(self):
+        out = self.run_both(None, "[Renderer.MacOS]\r\nDisableBrowser=0\r\nMsaaSamples=4\r\n[Audio]\r\nLatencyBuffer=2")
+        self.assertEqual(out, "[Renderer.MacOS]\nDisableBrowser=1\nMsaaSamples=4\n[Audio]\nLatencyBuffer=2\n"
+                              "[Net]\nAutoLogin=0\n")
+
+    def test_the_environment_sets_the_latency_buffer(self):
+        out = self.run_both("[Audio]\nLatencyBuffer=3\nExclusiveMode=1\n[Net]\nAutoLogin=0\n", lb="16")
+        self.assertIn("[Audio]\nLatencyBuffer=16\nExclusiveMode=1\n", out)
+
+    def test_a_value_out_of_range_is_left(self):
+        for lb in ("0", "17", "x", ""):
+            self.run_both("[Audio]\nLatencyBuffer=3\n", lb=lb)
+        out = self.run_both("[Audio]\nLatencyBuffer=0x10\n[Net]\n")
+        self.assertEqual(out, "[Audio]\nLatencyBuffer=0x10\n[Net]\nAutoLogin=0\n[Renderer.MacOS]\nDisableBrowser=1\n")
+
+    def test_keys_of_other_sections_and_repeated_sections(self):
+        out = self.run_both("AutoLogin=1\n[Net]\nAutoLogin=1\n[Global]\nAutoLogin=1\nDisableBrowser=0\n[Net]\n"
+                            "AutoLogin=1\n\n[Renderer.MacOS]\n", lb="5")
+        self.assertEqual(out.count("AutoLogin=0"), 2)
+        self.assertIn("[Global]\nAutoLogin=1\nDisableBrowser=0\n", out)
+
+    def test_the_ios_app_forces_them_before_the_game_starts(self):
+        src = read(os.path.join(ROOT, "ios", "mac", "rsp_ios.m"))
+        self.assertIn("rsp_ios_launch(g_home", src)
+        self.assertLess(src.index("rsp_ios_launch(g_home"), src.index("pthread_create(&t, &at, boot"))
 
 
 if __name__ == "__main__":

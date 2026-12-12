@@ -281,7 +281,8 @@ resources, state restored.
 
 ## Render API (`shims/include/rs_render.h`)
 
-Exported by libRSOpenGL, for both editions, on Metal alone: on OpenGL `rs_render_api_version` is 0. A mod makes
+Exported by libRSOpenGL, for both editions, on Metal; on the Mac's OpenGL `rs_render_api_version` is 0 (the Linux
+edition has it on OpenGL, with the same hashes: [its renderer](../linux/DESIGN.md#renderer)). A mod makes
 a rule for a game texture, by the size and the hash of what the game uploads to level 0 (`rs_render_match`), and
 gives pixels to draw in its place (`rs_render_replace`) or hides what is drawn with it (`rs_render_hide`). The
 core (`mtl_render.m`) keeps the rule on the texture object at upload and asks it when a draw binds the texture,

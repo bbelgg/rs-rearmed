@@ -22,7 +22,9 @@ real time under load. The CTest tests labelled needs-opengl are left out, and ea
 runs on Metal alone, opengl.metal.cache leaves out its checks of archive misses, and lp.d3d9 and lp.audio their checks
 of pace (docs/mac/TESTING.md, On GitHub).
 
-Nothing here needs the game, and nothing here runs it: don't start this during a game run, as it builds.
+Nothing here needs the game, and nothing here runs it: don't start this during a game run, as it builds. Nor does it
+build or run the Linux edition, which needs x86-64 Linux: where the changes call for Linux's build or game run
+(scope.py's "Linux's build" and "Linux's run"), it says they are owed, and checks.json lists them under "owed".
 """
 import argparse
 import concurrent.futures
@@ -144,7 +146,7 @@ def main():
         for n, (what, kind, arg) in scope.SUITES.items():
             print("%-14s %s\n%14s   %s %s" % (n, what, "", "ctest -R" if kind == "ctest" else "$", arg))
         return 0
-    since = None
+    since, owed = None, []
     if a.suites:
         bad = [s for s in a.suites if s not in scope.SUITES]
         if bad:
@@ -152,6 +154,7 @@ def main():
         names = [s for s in scope.SUITES if s in a.suites]
     elif a.all:
         names = list(scope.SUITES)
+        owed = scope.owed(scope.EVERYTHING)
     else:
         since = a.since or scope.last_tag()
         if since is None:
@@ -160,9 +163,12 @@ def main():
         if s["unknown"]:
             print("no rule for %d files, so every suite runs: %s" % (len(s["unknown"]), ", ".join(s["unknown"][:5])))
         names = s["suites"]
+        owed = scope.owed(s)
 
-    # No builds during a game run (AGENTS.md): the suites compile, and a busy Mac changes what the run shows.
-    games = subprocess.run(["pgrep", "-x", "Rocksmith2014|rs2014_lp"], capture_output=True, text=True).stdout.split()
+    # No builds during a game run (AGENTS.md): the suites compile, and a busy Mac changes what the run shows. (On
+    # Linux, where the linux suite builds, the game is rs-rearmed, as lib.sh has it.)
+    games = subprocess.run(["pgrep", "-x", "Rocksmith2014|rs2014_lp|rs-rearmed"], capture_output=True,
+                           text=True).stdout.split()
     if games and not a.during_run:
         sys.exit("error: a game is running (pid %s): wait for it, or say --during-run" % ", ".join(games))
 
@@ -229,11 +235,17 @@ def main():
     head = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "-C", ROOT, "status", "--porcelain"], capture_output=True,
                                 text=True).stdout.strip())
+    # What no suite here is: Linux's build and game run, made on x86-64 Linux. The linux suite runs the edition's
+    # Python tests, which build nothing off Linux, so its pass is neither of them.
+    for o in owed:
+        print("owed  %s: %s" % (o["what"], o["how"]))
     with open(os.path.join(out, "checks.json"), "w") as f:
         json.dump({"since": since, "commit": head, "uncommitted": dirty,
-                   "when": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "results": results}, f, indent=2)
+                   "when": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "results": results,
+                   "owed": [o["what"] for o in owed]}, f, indent=2)
     n = {k: sum(r["status"] == k for r in results) for k in ("pass", "skip", "fail")}
-    print("\n%d passed, %d skipped, %d failed. Logs and checks.json: %s" % (n["pass"], n["skip"], n["fail"], out))
+    print("\n%d passed, %d skipped, %d failed%s. Logs and checks.json: %s"
+          % (n["pass"], n["skip"], n["fail"], ", %d owed on Linux" % len(owed) if owed else "", out))
     return 1 if n["fail"] else 0
 
 

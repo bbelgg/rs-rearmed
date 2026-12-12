@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Tests of the release tools: scope.py's rules and bump.py's edits, on made-up trees. No game, no network, no git
 remote."""
+import fnmatch
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -39,14 +41,101 @@ class Scope(unittest.TestCase):
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), (["mac"], ["mac"], ["mac"], ["steam"]))
 
     def test_shared_code_reaches_both(self):
-        for path in ("shims/opengl/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc_mods.c",
-                     "tools/targets/names/hooks.map", "shims/coreaudio/audio_devs.c"):
+        for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc32_hook.c",
+                     "shims/coreaudio/rs_audio_host.c", "shims/platform/src/rsp_shell.m"):
             s = scope.scope([path])
             self.assertEqual((s["build"], s["run"]), (["mac", "lp"], ["mac", "lp"]), path)
 
+    def test_linux_alone(self):
+        s = scope.scope(["linux/darwin/dw_file.c"])
+        self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), (["linux"], ["linux"], ["linux"], ["linux"]))
+        # (the setup is Python the AppImage carries: a run, no build; the tests are make check's: a build, no run)
+        s = scope.scope(["linux/install/rs_install.py"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
+        self.assertEqual(scope.scope(["linux/install/container-build.sh"])["build"], ["linux"])
+        s = scope.scope(["linux/test/layer_test.c"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux"], []))
+        self.assertEqual(scope.scope(["linux/test_loader.py"])["build"], [])
+        s = scope.scope(["linux/first_run.py"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
+        self.assertEqual(scope.scope(["tools/release/linux.sh"])["build"], ["linux"])
+        self.assertEqual(scope.scope(["tools/ws8/netguard/netguard_linux.c"])["run"], ["linux"])
+        # (words whose figures the import table's test reads: that test, and no build or run)
+        for path in ("docs/linux/DESIGN.md", "linux/README.md"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["linux"]), path)
+        for path in ("tools/targets/names/mids.list", "tools/targets/mac-x64/mids.map",
+                     "tools/ws7/recomp/overrides/mods/framerate.c"):
+            self.assertIn("linux", scope.scope([path])["suites"], path)
+
+    def test_what_the_linux_program_compiles_of_the_others_reaches_linux(self):
+        for path in ("tools/ws7/recomp/overrides/src/audio_in.c", "tools/ws7/recomp/runtime/rc_file.c",
+                     "tools/ws7/recomp/runtime/rc_mods.c", "tools/ws7/recomp/runtime/rc_mid.h",
+                     "tools/ws7/recomp/overrides/mods/mods_shared.c", "tools/targets/names/hooks.list",
+                     "shims/opengl/src/rs_gfx.c", "shims/platform/src/rsp_engine.c", "shims/coreaudio/rs_audio_input.c",
+                     "shims/include/rs_render.h"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"],) * 3, path)
+        # (the guard's rules: the Mac's guard is built by the install, Learn & Play's and Linux's with the game)
+        s = scope.scope(["tools/ws8/netguard/netguard_rules.h"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], ["lp", "linux"],
+                                                                 ["mac", "lp", "linux"]))
+        # (the Mac game's own: the Mac app and Linux, not Learn & Play)
+        for path in ("shims/game/src/crypto_aes.c", "shims/cg/src/cg_shim.cpp",
+                     "tools/ws7/recomp/app/seam_platform.c", "tools/targets/mac-x64/mids.map"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "linux"],) * 3, path)
+        # (and what it doesn't: Metal, the recompiler, the Mac app's own)
+        for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc_tramp.c",
+                     "tools/ws7/recomp/app/rc_main.c", "shims/game/src/efd_util.c", "tools/ws8/netguard/netguard.c",
+                     "shims/bink/bink_shim.c", "shims/bink/test/bink_play.c", "tools/targets/win-x86/edits.map"):
+            self.assertNotIn("linux", scope.scope([path])["build"], path)
+        self.assertEqual(scope.scope(["tools/play-native/gamefiles.py"])["editions"], ["mac", "lp", "linux"])
+        self.assertEqual(scope.scope(["tools/steamless/decrypt.py"])["editions"], ["mac", "linux"])
+
+    def test_what_linux_makefile_takes_from_the_others_calls_for_a_linux_build(self):
+        """Every file of the other editions that linux/Makefile names (a source, a header, a list or a generator it
+        reads, a wildcard's files) calls for Linux's build; what its AppImage carries (appdir) reaches Linux. So a
+        file the Makefile takes on gets a rule here in the same change."""
+        try:
+            files = set(p for p in scope.git("ls-files").split("\n") if p)
+        except Exception:
+            self.skipTest("not a git checkout")
+        with open(os.path.join(scope.ROOT, "linux", "Makefile")) as f:
+            text = f.read()
+        var = dict(re.findall(r"^([A-Z_]+) *[:?]?= *(\.\./\S+)$", text, re.M))
+        build, packed = text.split("\nappdir:", 1)
+
+        def named(part):
+            out = set()
+            for word in re.findall(r"(?:\$\([A-Z_]+\)|\.\.)/[\w./*+-]+", part):
+                word = re.sub(r"\$\(([A-Z_]+)\)", lambda m: var.get(m.group(1), m.group(0)), word)
+                if not word.startswith("../") or "$" in word:
+                    continue  # the build's own output, or a variable of no folder
+                path = os.path.relpath(os.path.normpath(os.path.join(scope.ROOT, "linux", word)), scope.ROOT)
+                out.update(p for p in files if p.count("/") == path.count("/") and fnmatch.fnmatchcase(p, path))
+            return out
+        took = named(build)
+        self.assertGreater(len(took), 40)
+        for p in sorted(took):
+            r = scope.rule_for(p)
+            if r is not scope.NOTHING:
+                self.assertIn("linux", r["build"], p)
+        for p in sorted(named(packed)):
+            r = scope.rule_for(p)
+            if r is not scope.NOTHING:
+                self.assertTrue("linux" in r["editions"] or "linux" in r["suites"], p)
+
+    def test_linux_builds_and_runs_are_owed_by_name(self):
+        self.assertEqual([o["what"] for o in scope.owed(scope.scope(["linux/darwin/dw_file.c"]))],
+                         ["the Linux build", "a Linux game run"])
+        self.assertEqual(scope.owed(scope.scope(["win-x86/shims/win32_net.c"])), [])
+        self.assertEqual(len(scope.owed(scope.EVERYTHING)), 2)
+
     def test_what_one_edition_borrows_from_the_other_reaches_both(self):
         s = scope.scope(["shims/steam/src/interfaces.cpp"])
-        self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp"], ["mac", "lp"], ["mac", "lp"]))
+        # (and Linux's libsteam_api.so is built from it too)
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"],) * 3)
         self.assertEqual(s["suites"], ["steam", "lp.steam", "ios.compile"])  # and the Mac edition's iOS build
         for path in ("tools/play-native/warm-shaders.sh", "tools/rs-env.sh"):
             s = scope.scope([path])
@@ -67,6 +156,13 @@ class Scope(unittest.TestCase):
         # the GNU C++ runtime is iOS's; the released Mac app doesn't link it
         s = scope.scope(["shims/libstdcxx/gnu/gnu_stdcxx.cpp"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["ct.shims", "ios.compile"]))
+        # what Linux's program compiles of the Mac's apps is the iOS builds' too; what only Linux's build takes isn't
+        s = scope.scope(["tools/ws7/recomp/runtime/rc_file.c"])
+        self.assertEqual(s["build"], ["mac", "lp", "linux"])
+        self.assertIn("ios.compile", s["suites"])
+        for path in ("tools/ws8/netguard/netguard_linux.c", "tools/ws8/netguard/netguard_test.c",
+                     "linux/darwin/dw_file.c", "linux/test/layer_test.c"):
+            self.assertNotIn("ios.compile", scope.scope([path])["suites"], path)
 
     def test_the_longest_prefix_decides(self):
         self.assertEqual(scope.scope(["tools/targets/win-x86/edits.map"])["run"], ["lp"])
@@ -76,7 +172,8 @@ class Scope(unittest.TestCase):
     def test_the_installer_needs_no_game(self):
         s = scope.scope(["tools/installer/RSReARMedInstaller.swift"])
         # (the sheet's keys, and the installer replacing itself)
-        self.assertEqual((s["build"], s["run"], s["suites"]), ([], [], ["settings", "update"]))
+        # (and the Linux installer's page is held to this one's lists: the Linux suite, which needs no game either)
+        self.assertEqual((s["build"], s["run"], s["suites"]), ([], [], ["settings", "update", "linux"]))
         self.assertTrue(s["installer"])
         self.assertEqual(scope.scope(["tools/release/sign.swift"])["suites"], ["release", "update"])
 
@@ -98,13 +195,13 @@ class Scope(unittest.TestCase):
         s = scope.scope(["somewhere/new.c"])
         self.assertEqual(s["unknown"], ["somewhere/new.c"])
         self.assertEqual(s["suites"], list(scope.SUITES))
-        self.assertEqual(s["run"], ["mac", "lp"])
+        self.assertEqual(s["run"], ["mac", "lp", "linux"])
 
     def test_every_rule_names_real_suites(self):
         for prefix, r in scope.RULES.items():
             for s in r["suites"]:
                 self.assertIn(s, scope.SUITES, prefix)
-            self.assertLessEqual(set(r["build"]) | set(r["run"]), set(r["editions"]) | {"mac", "lp"}, prefix)
+            self.assertLessEqual(set(r["build"]) | set(r["run"]), set(r["editions"]) | set(scope.ALL), prefix)
 
     def test_every_file_of_the_repository_has_a_rule(self):
         try:
@@ -139,6 +236,8 @@ class Bump(unittest.TestCase):
             bump.TEMPLATE: TEMPLATE,
             "docs/mac/PLAN.md": "- **A** (new in 1.12.0): x\n- **B** (after 1.12.0, not released): y\n- **C** (not released)\n",
             "docs/windows/PLAN.md": "- **A** (new in 1.12.0): x\n",
+            "docs/linux/PLAN.md": "- **L** (not released): z\n- **M** (rearmed-mods' fork; not released): w\n",
+            "docs/linux/LOG.md": "- **2026-12-10, a thing** (not released). x\n",
             bump.NEXT: NEXT, bump.INSTALL: INSTALL,
         }
         files.update(over)
@@ -160,6 +259,10 @@ class Bump(unittest.TestCase):
         self.assertEqual(self.read(root, "docs/mac/PLAN.md"),
                          "- **A** (new in 1.12.0): x\n- **B** (new in 1.13.0): y\n- **C** (new in 1.13.0)\n")
         self.assertEqual(self.read(root, "docs/windows/PLAN.md"), "- **A** (new in 1.12.0): x\n")
+        # (another project's release is not this one's)
+        self.assertEqual(self.read(root, "docs/linux/PLAN.md"),
+                         "- **L** (new in 1.13.0): z\n- **M** (rearmed-mods' fork; not released): w\n")
+        self.assertEqual(self.read(root, "docs/linux/LOG.md"), "- **2026-12-10, a thing** (new in 1.13.0). x\n")
 
     def test_the_notes(self):
         root = self.tree()
@@ -211,13 +314,16 @@ class Bump(unittest.TestCase):
             json.dump({"since": "v1.12.0", "results": [
                 {"suite": "hooks", "what": "hook points", "status": "pass"},
                 {"suite": "decrypt", "what": "decryption", "status": "pass", "note": "1 skipped inside"},
-                {"suite": "ct.cg", "what": "Cg", "status": "skip", "note": "no CMake build"}]}, f)
+                {"suite": "ct.cg", "what": "Cg", "status": "skip", "note": "no CMake build"}],
+                "owed": ["the Linux build", "a Linux game run"]}, f)
         bump.bump(root, "1.13.0", out)
         msg = " ".join(self.read(out, "commit-1.13.0.txt").split())
         self.assertTrue(msg.startswith("Release 1.13.0: "))
         self.assertIn("Since 1.12.0:", msg)
         self.assertIn("by what changed since v1.12.0: hook points, decryption (1 skipped inside).", msg)
         self.assertIn("Skipped: Cg (no CMake build).", msg)
+        # (what check.py can't make on a Mac is said to be owed, not passed)
+        self.assertIn("Owed on Linux: the Linux build, a Linux game run (say whether each was made, and where).", msg)
 
 
 if __name__ == "__main__":

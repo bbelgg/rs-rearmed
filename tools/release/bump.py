@@ -10,7 +10,8 @@
 In the tree:
   VERSION                                 the new version
   .github/ISSUE_TEMPLATE/bug_report.md    its example version
-  docs/mac/PLAN.md, docs/windows/PLAN.md  "(after 1.12.0, not released)" becomes "(new in 1.13.0)"
+  docs/mac/PLAN.md, docs/windows/PLAN.md, docs/linux/PLAN.md and docs/linux/LOG.md (the Linux plan's log)
+                                          "(after 1.12.0, not released)" becomes "(new in 1.13.0)"
   docs/release/next.md                    emptied, once its lines are in the notes
 
 In OUT ($RS_RELEASE_OUT, else build/release under $RS_BUILD_DIR or the repository):
@@ -19,8 +20,8 @@ In OUT ($RS_RELEASE_OUT, else build/release under $RS_BUILD_DIR or the repositor
   commit-1.13.0.txt   the release commit's message to finish: the subject's words and the "Since" paragraph are
                       yours, the "Checked for the release" paragraph comes from check.py's checks.json
 
-Before it: bring README.md's comparison, the Known issues of README.md and both INSTALL.md files, and both PLAN.md
-files up to date if the release changes what an edition supports or what a player meets.
+Before it: bring README.md's comparison, the Known issues of README.md and of each edition's INSTALL.md, and the
+editions' PLAN.md files up to date if the release changes what an edition supports or what a player meets.
 """
 import argparse
 import json
@@ -31,7 +32,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
-PLANS = ("docs/mac/PLAN.md", "docs/windows/PLAN.md")
+PLANS = ("docs/mac/PLAN.md", "docs/windows/PLAN.md", "docs/linux/PLAN.md", "docs/linux/LOG.md")
 TEMPLATE = ".github/ISSUE_TEMPLATE/bug_report.md"
 NEXT, INSTALL = "docs/release/next.md", "docs/release/install.md"
 NOT_RELEASED = re.compile(r"\((?:after \d+\.\d+\.\d+, )?not released\)")
@@ -88,6 +89,8 @@ def checked(out):
         s += " Skipped: %s." % names(by["skip"])
     if by["fail"]:
         s += " FAILED: %s." % names(by["fail"])
+    if c.get("owed"):  # made on x86-64 Linux, by neither check.py nor this
+        s += " Owed on Linux: %s (say whether each was made, and where)." % ", ".join(c["owed"])
     s += " Game runs: (say which edition ran to the note highway on this code, or that none did.)"
     return s
 

@@ -1,8 +1,10 @@
 # Making a release
 
-One release covers both editions: one version, one tag, one installer. The steps that are the same every time are
-scripts in `tools/release`, and what has to be built, tested and run is decided by what changed since the last
-release, not by habit. With Claude Code, `/release` walks through all of it and stops before anything is sent.
+One release covers every edition: one version, one tag, one installer for the Mac game and Learn & Play, and the
+Linux edition's AppImage (not released yet: [Linux's plan](../linux/PLAN.md#status)). The steps that are the same
+every time are scripts in `tools/release`, and what has to be built, tested and run is decided by what changed since
+the last release, not by habit. With Claude Code, `/release` walks through all of it and stops before anything is
+sent.
 
 ## Between releases
 
@@ -10,23 +12,25 @@ release, not by habit. With Claude Code, `/release` walks through all of it and 
 change a player or a mod's author will notice, written in the same piece of work as the change. It becomes the notes'
 "What's new". The notes carry no "Known issues": those are in the Known issues of [README.md](../../README.md#known-issues)
 and of each edition's INSTALL.md ([Mac](../mac/INSTALL.md#known-issues),
-[Learn & Play](../windows/INSTALL.md#known-issues)), edited when an issue opens or closes.
+[Learn & Play](../windows/INSTALL.md#known-issues), [Linux](../linux/INSTALL.md#known-issues)), edited when an issue
+opens or closes.
 
-In both `PLAN.md` files, mark an entry that isn't out yet with `(not released)` or `(after 1.12.0, not released)`;
-the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
+In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), mark an entry that isn't out yet with
+`(not released)` or `(after 1.12.0, not released)`; the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
 
 ## The steps
 
 | Step | Command | What it does |
 |---|---|---|
 | 1. What to check | `tools/release/scope.py` | maps the files changed since the last tag to editions, game builds, suites and game runs |
-| 2. Suites | `tools/release/check.py` | runs those suites, several at a time; a line each and `checks.json` |
-| 3. Game runs | `tools/release/smoke.sh --mac`, `--lp` | one run to the note highway, for the editions step 1 names |
+| 2. Suites | `tools/release/check.py` | runs those suites, several at a time; a line each and `checks.json`, with Linux's build and run as owed where step 1 names them |
+| 3. Game runs | `tools/release/smoke.sh --mac`, `--lp`; on x86-64 Linux an unattended run | one run to the note highway, for the editions step 1 names |
 | 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the plans' marks, `next.md` emptied; the notes and a commit message draft |
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
-| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip and the account it would act as; sends nothing |
-| 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip and its signature, the upload compared by download, then published |
+| 6, Linux | `tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, and its SHA-256 |
+| 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip, the Linux files and the account it would act as; sends nothing |
+| 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature and the Linux files, the upload compared by download, then published |
 
 Step 4 edits the tree. Everything else the steps write (logs, `checks.json`, the notes, the commit message draft,
 the zip) goes to `build/release` (`$RS_RELEASE_OUT`), which git ignores. Steps 2, 3 and 6 build or run, so they
@@ -43,12 +47,26 @@ reaches both editions too: the Steam layer's sources (`shims/steam/src`), the sh
 counts as everything and is listed, so give a new directory its rule in the same change. `--all` is there for a
 release you want checked whole.
 
+The Linux edition is the third: a change under `linux/` reaches it alone, and so do the Mac's sources its program
+compiles as they are (`linux/Makefile`: the runtime's hook points, mid points, files and mods, the built-in fixes,
+the input queue, the shell's C half, the renderer's OpenGL backend, Cg, the Steam layer, the guard's rules, the
+AES), which reach it beside the Mac edition. Its build is the AppImage's `make check` and its run an unattended one
+([Linux testing](../linux/TESTING.md#unattended-runs)), both on x86-64 Linux: `scope.py` names them under
+"Linux's build" and "Linux's run", and `check.py`, which runs on the Mac, says they are owed rather than run, in its
+output and in `checks.json`. Its `linux` suite is the edition's Python tests, which build nothing off Linux. The
+release's Linux job (`linux.sh`) runs `make check` in its container, and so does the Tests workflow's Linux job for
+the last commit of each push ([Linux testing](../linux/TESTING.md#on-github)); a Linux run on the release's code is
+made on a Linux PC, or the release says it wasn't. The test of the release tools holds the rules to `linux/Makefile`:
+a file of the other editions it names without a rule that calls for Linux's build fails it.
+
 What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 
 ### Game runs
 
 Learn & Play's run uses the game's own input script ([Windows testing](../windows/TESTING.md#unattended-runs)) and
-needs a test build and a test user folder. The Mac edition has no input script of its own, so its run takes a route
+needs a test build and a test user folder. Linux's is an unattended run on an x86-64 Linux PC, the program's own
+`--keys` script in a copy of a set-up home ([Linux testing](../linux/TESTING.md#unattended-runs)); `smoke.sh` has no
+`--linux` yet. The Mac edition has no input script of its own, so its run takes a route
 command from you ([Mac testing](../mac/TESTING.md#game-runs)); without one, play it by hand to the highway and
 say so in the commit. Either way the pass line is "the game reached the highway and stayed up" (the Mac's route
 command, `tools/perf/run.py --route-only`, fails when the game has ended or left the highway by the end of its
@@ -60,6 +78,17 @@ The installer downloads the source of its own version's tag, so the published in
 step 8. To try it before, start it with `RS_SOURCE_URL` set to an archive of the release commit
 (`git archive --format=tar.gz --prefix=rs-rearmed-1.13.0/ HEAD`), in a test home
 ([Mac testing](../mac/TESTING.md#installer-tests)). This is an extra, for a release that changes the installer.
+
+### The Linux edition's files
+
+The Linux edition is an AppImage with none of the game in it, built in a container of Ubuntu 22.04
+(`linux/install/container-build.sh`): built with that system's C library, glibc 2.35, it runs there and on every
+newer system. `tools/release/linux.sh` builds it, puts it in `build/release` and writes `linux.txt`, its size and
+SHA-256. It carries no FFmpeg, so no source goes beside it: it plays the videos with the game's own Bink library, from
+the player's copy of the game. It needs x86-64 Linux with podman or docker, so a release made on the Mac gets these
+files from the Release workflow's Linux job ([On GitHub](#on-github)), or from a Linux PC at the release commit,
+copied into `build/release`. `publish.sh` refuses a release without them, or with files other than the ones
+`linux.txt` lists. The AppImage is not signed and doesn't update itself: a player downloads the new one.
 
 ### The update signature
 
@@ -97,7 +126,7 @@ Steps 6 to 8 can also be run on GitHub, by the same scripts: the **Release** wor
 release commit is made as above and pushed to `main` first, which is a push to ask about like any other. The
 workflow then checks that the head of `main` is that commit, writes the notes
 (`bump.py --notes --next-from HEAD^`, since the release commit has emptied `next.md`), builds and signs the
-installer and runs `publish.sh`. With **Publish** off it stops where step 7 does, having sent nothing; **Resume**
+installer, builds the Linux files on a Linux runner (`linux.sh`, in its container) and runs `publish.sh`. With **Publish** off it stops where step 7 does, having sent nothing; **Resume**
 is `--resume`.
 
 Only the maintainers can run it, and only from `main`:

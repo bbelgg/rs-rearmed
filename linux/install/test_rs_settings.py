@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""linux/install/rs_settings.py: the installer's Settings and switches on Linux. Its lists against the Mac
+installer's own (tools/installer/RSReARMedInstaller.swift), and the two files it reads and writes.
+
+    python3 linux/install/test_rs_settings.py
+"""
+import os
+import re
+import shutil
+import sys
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import rs_settings  # noqa: E402
+
+SWIFT = os.path.join(HERE, "..", "..", "tools", "installer", "RSReARMedInstaller.swift")
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+class TheMacsLists(unittest.TestCase):
+    def setUp(self):
+        if not os.path.exists(SWIFT):
+            self.skipTest("the Mac installer's source is not here (a packaged build)")
+        self.swift = read(SWIFT)
+
+    def test_the_built_in_mods_are_the_macs(self):
+        mods = re.findall(r'BuiltInMod\(key: "(\w+)", title: "([^"]+)",\s*detail: "([^"]+)"', self.swift)
+        self.assertEqual(len(mods), 11)
+        self.assertEqual([(m.key, m.title, m.detail) for m in rs_settings.MODS], mods)
+
+    def test_the_options_are_the_macs_in_their_order(self):
+        specs = re.findall(r'OptionSpec\(key: "(\w+)", title: "([^"]+)", detail: "([^"]*)",\s*kind: \.(\w+)\(.*?'
+                           r'editions: "(\w+)", group: "([^"]+)", advanced: (true|false)\)', self.swift, re.S)
+        self.assertGreater(len(specs), 35)
+        mine = [(o.key, o.title, o.detail, o.kind[0], o.group, "true" if o.advanced else "false") for o in rs_settings.OPTIONS]
+        # where Linux's default is its own (mods_shared.h's RS_MODS_BUDGET_DEFAULT_S), the Mac's words but for it
+        linux_default = {"RS_MODS_BUDGET_MS": ("Default 50.", "Default 16.")}
+        specs = [(k, t, d.replace(*linux_default[k]) if k in linux_default else d, kind, e, g, a)
+                 for k, t, d, kind, e, g, a in specs]
+        self.assertEqual(mine, [(k, t, d, kind, g, a) for k, t, d, kind, _, g, a in specs])
+
+    def test_what_is_only_learn_and_plays_or_apples_is_not_called_there(self):
+        editions = dict(re.findall(r'OptionSpec\(key: "(\w+)".*?editions: "(\w+)"', self.swift, re.S))
+        for o in rs_settings.OPTIONS:
+            if o.key.startswith(("RS_METAL_", "RS_D3D9_")):
+                self.assertEqual(o.linux, "yes" if o.key in rs_settings.LINUX_PICTURE else "no", o.key)
+            if editions[o.key] == "lp" and o.key != "RS_FULLSCREEN":  # (Linux has a window mode to choose too)
+                self.assertEqual(o.linux, "no", o.key)
+
+    def test_the_toggles_defaults_and_the_choices_are_the_macs(self):
+        for key, on in re.findall(r'OptionSpec\(key: "(\w+)"[^\n]*\n\s*kind: \.toggle\(defaultOn: (true|false)\)', self.swift):
+            self.assertEqual(rs_settings.OPTION[key].kind, ("toggle", on == "true"), key)
+        for key, body in re.findall(r'OptionSpec\(key: "(\w+)"[^\n]*\n\s*kind: \.choice\(\[(.*?)\]\)', self.swift):
+            self.assertEqual(list(rs_settings.OPTION[key].kind[1]), re.findall(r'\("([^"]*)", "([^"]*)"\)', body), key)
+
+
+class Lists(unittest.TestCase):
+    def test_every_option_says_whether_linux_has_it(self):
+        for o in rs_settings.OPTIONS:
+            self.assertIn(o.linux, ("yes", "soon", "no"), o.key)
+            self.assertIn(o.group, rs_settings.GROUPS)
+        self.assertEqual(len({o.key for o in rs_settings.OPTIONS}), len(rs_settings.OPTIONS))
+        self.assertTrue(all(o.linux != "no" for o in rs_settings.shown()))
+        self.assertIn("RS_AUDIO_FRAMES", [o.key for o in rs_settings.shown()])
+        self.assertNotIn("RS_METAL_COLORS", [o.key for o in rs_settings.shown()])
+        self.assertIn("RS_METAL_RETINA", [o.key for o in rs_settings.shown()])  # (full resolution, on Linux)
+        self.assertIn("RS_METAL_HUD", [o.key for o in rs_settings.shown()])  # (MangoHud's, on Linux)
+        for key, offered in rs_settings.LINUX_CHOICES.items():  # Linux's own default, and otherwise the Mac's values
+            self.assertEqual({v for _, v in offered} - {""}, {v for _, v in rs_settings.OPTION[key].kind[1]} - {"", "1"}, key)
+
+    def test_no_detail_shown_names_the_macs_things(self):
+        for o in rs_settings.shown():
+            for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple"):
+                self.assertNotIn(word, rs_settings.detail(o), o.key)
+                self.assertNotIn(word, rs_settings.brief(o), o.key)
+                self.assertNotIn(word, rs_settings.title(o), o.key)
+
+    def test_no_detail_shown_is_about_one_machine(self):  # (what one test machine measured is for the notes)
+        for o in rs_settings.shown():
+            for word in ("Ryzen", "Radeon", "GeForce", "Intel", "Bazzite", "Steam Deck", "Blender"):
+                self.assertNotIn(word, rs_settings.detail(o), o.key)
+                self.assertNotIn(word, rs_settings.brief(o), o.key)
+
+
+class Page(unittest.TestCase):
+    """The page's own layout: a short line for each option, the rest behind its information button, and the groups."""
+    def test_every_line_under_an_option_is_short(self):
+        for o in rs_settings.shown() + list(rs_settings.MODS):
+            self.assertLessEqual(len(rs_settings.brief(o)), rs_settings.BRIEF_MAX, o.key)
+        shown = {o.key for o in rs_settings.shown()}
+        for key, line in rs_settings.LINUX_BRIEF.items():
+            self.assertIn(key, shown)
+            self.assertNotEqual(line, rs_settings.detail(rs_settings.OPTION[key]), key)  # (else no button to it)
+
+    def test_every_option_once_in_its_group_or_under_advanced(self):
+        rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a)]
+        self.assertEqual(sorted(rows), sorted(o.key for o in rs_settings.shown()))
+        for g in rs_settings.GROUPS:
+            self.assertTrue(all(o.group == g for o in rs_settings.in_group(g) + rs_settings.in_group(g, True)))
+        for key in rs_settings.LINUX_NOT_ADVANCED:  # (the Mac's Advanced, which this page shows in the group)
+            self.assertTrue(rs_settings.OPTION[key].advanced, key)
+        self.assertEqual(len(set(rs_settings.LINUX_ORDER)), len(rs_settings.LINUX_ORDER))
+        self.assertTrue(set(rs_settings.LINUX_ORDER) <= {o.key for o in rs_settings.shown()})
+
+    def test_the_switches_tried_for_delay_or_the_picture_are_in_their_groups(self):
+        groups = {g: [o.key for o in rs_settings.in_group(g)] for g in rs_settings.GROUPS}
+        for key in ("RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO", "RS_METAL_DRAWABLES"):
+            self.assertIn(key, groups[rs_settings.PICTURE])
+        for key in ("RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_RT",
+                    "RS_AUDIO_INPUT_LEVEL"):
+            self.assertIn(key, groups[rs_settings.AUDIO])
+        self.assertEqual(groups[rs_settings.AUDIO][:3], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
+                                                         "RS_AUDIO_EXCLUSIVE_OUTPUT"])
+        self.assertIn("RS_AUDIO_LOG", [o.key for o in rs_settings.in_group(rs_settings.STARTUP, True)])
+
+    def test_the_values_an_option_takes(self):
+        v, o = rs_settings.valid, rs_settings.OPTION
+        self.assertTrue(v(o["RS_AUDIO_FRAMES"], "128") and v(o["RS_AUDIO_FRAMES"], "0") and v(o["RS_AUDIO_FRAMES"], ""))
+        self.assertFalse(v(o["RS_AUDIO_FRAMES"], "9000") or v(o["RS_AUDIO_FRAMES"], "-1") or v(o["RS_AUDIO_FRAMES"], "x"))
+        self.assertTrue(v(o["RS_AUDIO_INPUT_GAIN_DB"], "-12.5") and v(o["RS_AUDIO_INPUT_GAIN_DB"], "36"))
+        self.assertFalse(v(o["RS_AUDIO_INPUT_GAIN_DB"], "40") or v(o["RS_AUDIO_INPUT_GAIN_DB"], "loud"))
+        self.assertTrue(v(o["RS_FULLSCREEN"], "1") and not v(o["RS_FULLSCREEN"], "2"))
+        self.assertTrue(v(o["RS_MODS_LOG"], "1") and not v(o["RS_MODS_LOG"], "yes"))
+        self.assertTrue(v(o["RS_STEAM_ID"], "76561197960265729") and not v(o["RS_STEAM_ID"], "me"))
+        self.assertTrue(v(o["RS_STEAM_PERSONA"], "Any Name At All"))
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="rs-settings-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+
+    def write(self, name, text):
+        with open(os.path.join(self.home, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_the_mods_switched_off(self):
+        self.assertEqual(rs_settings.read_mods_off(self.home), set())
+        rs_settings.save_mods_off(self.home, {"RS_REARMED", "RS_MODS_INTRO"})
+        text = read(rs_settings.settings_file(self.home))
+        self.assertTrue(text.endswith("RS_MODS_INTRO=0\nRS_REARMED=0\n"))  # in the page's order
+        self.assertTrue(text.startswith("# "))
+        self.assertEqual(rs_settings.read_mods_off(self.home), {"RS_REARMED", "RS_MODS_INTRO"})
+        rs_settings.save_mods_off(self.home, set())
+        self.assertFalse(os.path.exists(rs_settings.settings_file(self.home)))  # every mod on: no file
+
+    def test_the_settings_file_as_the_launchers_read_it(self):
+        self.write("settings.env", " RS_MODS_INTRO = 0 \n# RS_MODS_BYPASS=0\nRS_MODS_FIXES=1\nRS_MODS_FIXES=0\n"
+                                   "RS_MODS_OVERLAY=off\nRS_FPS=0\nPATH=0\n")
+        self.assertEqual(rs_settings.read_mods_off(self.home), {"RS_MODS_INTRO"})
+
+    def test_the_options(self):
+        self.assertEqual(rs_settings.read_options(self.home), {})
+        rs_settings.save_options(self.home, {"RS_MODS_LOG": "1", "RS_AUDIO_FRAMES": "128", "RS_FPS": "", "RS_NONE": "1"})
+        text = read(rs_settings.options_file(self.home))
+        self.assertTrue(text.endswith("RS_AUDIO_FRAMES=128\nRS_MODS_LOG=1\n"))
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_FRAMES": "128", "RS_MODS_LOG": "1"})
+        rs_settings.save_options(self.home, {})
+        self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
+
+    def test_linux_only_options(self):
+        """Linux's own (exclusive mode): keys the Mac's list has not got, on the page, written and read as the others."""
+        mac = {o.key for o in rs_settings.OPTIONS}
+        for o in rs_settings.LINUX_ONLY:
+            self.assertNotIn(o.key, mac)
+            self.assertIn(o, rs_settings.shown())
+            self.assertIn(o.group, rs_settings.GROUPS)
+        rs_settings.save_options(self.home, {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
+        self.assertEqual(rs_settings.read_options(self.home),
+                         {"RS_AUDIO_EXCLUSIVE": "1", "RS_AUDIO_EXCLUSIVE_OUTPUT": "Blender"})
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual(env.get("RS_AUDIO_EXCLUSIVE"), "1")
+
+    def test_the_render_when_it_is_needed_can_be_set_off(self):
+        """Its default is the program's (on with PulseAudio, and with the USB rule): Off is a value of its own."""
+        o = rs_settings.OPTION["RS_AUDIO_ONE_CALLBACK"]
+        self.assertEqual(rs_settings.choices(o), (("Automatic", ""), ("On", "1"), ("Off", "0")))
+        rs_settings.save_options(self.home, {"RS_AUDIO_ONE_CALLBACK": "0"})
+        self.assertEqual(read(rs_settings.options_file(self.home)).splitlines()[-1], "RS_AUDIO_ONE_CALLBACK=0")
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_ONE_CALLBACK": "0"})
+        env, _ = rs_settings.start_environment(self.home, {})
+        self.assertEqual(env.get("RS_AUDIO_ONE_CALLBACK"), "0")
+
+    def test_the_options_file_as_the_launchers_read_it(self):
+        self.write("options.env", "# a note\n  RS_STEAM_PERSONA = A Name With Spaces  \nRS_MODS_LOG=yes\nRS_AUDIO_LOG=1\n"
+                                  "RS_AUDIO_LOG=0\nRS_FPS=\nRS_UNKNOWN=1\nRS_METAL_HUD=1\n")
+        self.assertEqual(rs_settings.read_options(self.home),
+                         {"RS_STEAM_PERSONA": "A Name With Spaces", "RS_AUDIO_LOG": "1", "RS_METAL_HUD": "1"})
+
+    def test_a_starts_environment(self):
+        self.write("settings.env", "RS_MODS_INTRO=0\nRS_MODS_BYPASS=1\n")
+        self.write("options.env", "RS_AUDIO_FRAMES=128\nRS_MODS_LOG=1\n")
+        env, notes = rs_settings.start_environment(self.home, {"RS_MODS_LOG": "0", "HOME": "/h"})
+        self.assertEqual(env, {"RS_MODS_LOG": "0", "HOME": "/h", "RS_MODS_INTRO": "0", "RS_AUDIO_FRAMES": "128"})
+        self.assertEqual(notes, ["[settings] RS_MODS_INTRO=0", "[options] RS_AUDIO_FRAMES=128",
+                                 "[options] RS_MODS_LOG=1 not used: the environment has RS_MODS_LOG=0"])
+
+    def test_an_empty_environment_value_is_not_set(self):
+        """As the Mac launcher's test_empty_environment_value_is_unset: the file's value is used, and so logged."""
+        self.write("settings.env", "RS_MODS_MULTIPLAYER=0\n")
+        self.write("options.env", "RS_AUDIO_FRAMES=128\n")
+        env, notes = rs_settings.start_environment(self.home, {"RS_MODS_MULTIPLAYER": "", "RS_AUDIO_FRAMES": ""})
+        self.assertEqual(env, {"RS_MODS_MULTIPLAYER": "0", "RS_AUDIO_FRAMES": "128"})
+        self.assertEqual(notes, ["[settings] RS_MODS_MULTIPLAYER=0", "[options] RS_AUDIO_FRAMES=128"])
+
+
+class UsbRule(unittest.TestCase):
+    """Steady latency for USB audio: WirePlumber's rule, written and removed with a stand-in for the commands."""
+    def setUp(self):
+        self.config = tempfile.mkdtemp(prefix="rs-settings-test-")
+        self.addCleanup(shutil.rmtree, self.config, True)
+        self.env = {"XDG_CONFIG_HOME": self.config, "HOME": "/nowhere"}
+        self.calls, self.version, self.restart = [], "Compiled with libwireplumber 0.5.18\n", 0
+
+    def run_(self, argv, **kw):
+        self.calls.append(argv[0])
+        if argv[0] == "wireplumber":
+            if self.version is None:
+                raise FileNotFoundError(argv[0])
+            return subprocess.CompletedProcess(argv, 0, self.version, "")
+        return subprocess.CompletedProcess(argv, self.restart, "", "")
+
+    def test_on_writes_the_rule_and_restarts_wireplumber_once(self):
+        path = rs_settings.usb_rule_path(self.env)
+        self.assertEqual(path, os.path.join(self.config, "wireplumber", "wireplumber.conf.d", "51-rs-rearmed-usb-audio.conf"))
+        self.assertEqual(rs_settings.apply_usb_rule(True, self.env, self.run_), (True, None))
+        self.assertEqual(read(path), rs_settings.USB_RULE)
+        self.assertTrue(rs_settings.usb_rule_installed(self.env))
+        self.assertEqual(self.calls, ["wireplumber", "systemctl"])
+        self.assertEqual(rs_settings.apply_usb_rule(True, self.env, self.run_), (False, None))  # already so: nothing
+        self.assertEqual(self.calls, ["wireplumber", "systemctl"])
+
+    def test_off_removes_it(self):
+        rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertEqual(rs_settings.apply_usb_rule(False, self.env, self.run_), (True, None))
+        self.assertFalse(os.path.exists(rs_settings.usb_rule_path(self.env)))
+        self.calls = []
+        self.assertEqual(rs_settings.apply_usb_rule(False, self.env, self.run_), (False, None))
+        self.assertEqual(self.calls, [])
+
+    def test_no_rule_for_an_older_wireplumber_or_none(self):
+        self.version = "wireplumber\nCompiled with libwireplumber 0.4.8\nLinked with libwireplumber 0.4.8\n"
+        changed, note = rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertFalse(changed)
+        self.assertIn("0.4.8", note)
+        self.version = None
+        changed, note = rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertFalse(changed)
+        self.assertIn("not found", note)
+        self.assertFalse(os.path.exists(rs_settings.usb_rule_path(self.env)))
+
+    def test_a_wireplumber_that_did_not_restart_is_said(self):
+        self.restart = 1
+        changed, note = rs_settings.apply_usb_rule(True, self.env, self.run_)
+        self.assertTrue(changed)
+        self.assertIn("plugged in again", note)
+
+    CARDS = (" 0 [Generic        ]: HDA-Intel - HD-Audio Generic\n"
+             "                      HD-Audio Generic at 0x803c0000 irq 68\n"
+             " 2 [Adapter        ]: USB-Audio - Rocksmith USB Guitar Adapter\n"
+             "                      Hercules Rocksmith USB Guitar Adapter at usb-0000:04:00.3-1.2, full speed\n"
+             " 3 [Blender        ]: USB-Audio - Blender\n"
+             "                      TC-Helicon Blender at usb-0000:04:00.3-1.3, high speed\n")
+
+    def cards(self, text):
+        path = os.path.join(self.config, "cards")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    def test_the_usb_audio_devices_plugged_in(self):
+        self.assertEqual(rs_settings.usb_audio_devices(self.cards(self.CARDS)), ["Rocksmith USB Guitar Adapter", "Blender"])
+        self.assertEqual(rs_settings.usb_audio_devices(self.cards("--- no soundcards ---\n")), [])
+        self.assertEqual(rs_settings.usb_audio_devices(os.path.join(self.config, "none")), [])
+
+    def test_suggested_while_a_usb_device_is_in_and_the_player_has_not_chosen(self):
+        home = tempfile.mkdtemp(prefix="rs-settings-home-")
+        self.addCleanup(shutil.rmtree, home, True)
+        cards = self.cards(self.CARDS)
+        suggested = lambda: rs_settings.usb_rule_suggested(home, self.env, self.run_, cards)  # noqa: E731
+        self.assertEqual(suggested(), ["Rocksmith USB Guitar Adapter", "Blender"])
+        self.version = "Compiled with libwireplumber 0.4.8\n"
+        self.assertEqual(suggested(), [])
+        self.version = None
+        self.assertEqual(suggested(), [])
+        self.version = "Compiled with libwireplumber 0.5.18\n"
+        rs_settings.save_options(home, {rs_settings.USB_RULE_KEY: "0"})  # the window's No Thanks
+        self.assertEqual(suggested(), [])
+        rs_settings.save_options(home, {})
+        rs_settings.apply_usb_rule(True, self.env, self.run_)  # in place already
+        self.assertEqual(suggested(), [])
+        rs_settings.apply_usb_rule(False, self.env, self.run_)
+        self.assertEqual(suggested(), ["Rocksmith USB Guitar Adapter", "Blender"])
+        self.cards(self.CARDS.split(" 2 [")[0])
+        self.assertEqual(suggested(), [])
+
+    def test_the_rule_is_for_usb_nodes(self):
+        self.assertIn('node.name = "~alsa_(input|output)[.]usb-.*"', rs_settings.USB_RULE)
+        self.assertIn("api.alsa.disable-tsched = false", rs_settings.USB_RULE)
+        self.assertIn("api.alsa.disable-batch = true", rs_settings.USB_RULE)
+
+
+class TheOutputsList(unittest.TestCase):
+    """The ALSA output's list (rs_settings.alsa_outputs): every card's outputs as ALSA lists them, a monitor's with
+    its name, in the values the game takes (linux/src/audio_exclusive.c: output_named)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        with open(os.path.join(self.tmp.name, "cards"), "w") as f:
+            f.write(" 0 [Loopback       ]: Loopback - Loopback\n                      Loopback 1\n"
+                    " 1 [NVidia         ]: HDA-Intel - HDA NVidia\n                      HDA NVidia at 0xfc080000 irq 17\n"
+                    " 2 [Generic        ]: HDA-Intel - HD-Audio Generic\n                      HD-Audio Generic at 0xfc\n"
+                    " 3 [Blender        ]: USB-Audio - Blender\n                      TC-Helicon Blender at usb-1\n")
+        with open(os.path.join(self.tmp.name, "pcm"), "w") as f:
+            f.write("00-00: Loopback PCM : Loopback PCM : playback 8 : capture 8\n"
+                    "01-03: HDMI 0 : HDMI 0 : playback 1\n"
+                    "01-07: HDMI 1 : HDMI 1 : playback 1\n"
+                    "01-08: HDMI 2 : HDMI 2 : playback 1\n"
+                    "02-00: ALC1220 Analog : ALC1220 Analog : playback 1 : capture 1\n"
+                    "02-02: ALC1220 Alt Analog : ALC1220 Alt Analog : capture 1\n"
+                    "03-00: USB Audio : USB Audio : playback 1 : capture 1\n")
+        self.asked = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def display(self, card, device):
+        self.asked.append((card, device))
+        return {(1, 3): (False, ""), (1, 7): (True, "DELL U2720Q"), (1, 8): (None, "")}[(card, device)]
+
+    def test_every_output_by_a_short_name_the_disconnected_last(self):
+        self.assertEqual(rs_settings.alsa_outputs(self.tmp.name, self.display), [
+            ("DELL U2720Q (HDMI 1)", "NVidia,7"),
+            ("HDMI 2", "NVidia,8"),  # (one whose card can't say)
+            ("ALC1220 Analog", "Generic,0"),
+            ("Blender", "Blender,0"),  # (a USB device's one output: its name)
+            ("HDMI 0 (disconnected)", "NVidia,3")])
+        # only a display's outputs are asked about, and not the loopback card, which plays nowhere, nor a recording
+        self.assertEqual(self.asked, [(1, 3), (1, 7), (1, 8)])
+
+    def test_outputs_of_the_same_name_on_two_cards_say_their_card(self):
+        with open(os.path.join(self.tmp.name, "cards"), "a") as f:
+            f.write(" 4 [Generic_1      ]: HDA-Intel - HD-Audio Generic\n                      HD-Audio Generic at 0\n")
+        with open(os.path.join(self.tmp.name, "pcm"), "a") as f:
+            f.write("04-03: HDMI 0 : HDMI 0 : playback 1\n")
+        titles = [t for t, _ in rs_settings.alsa_outputs(self.tmp.name, lambda card, device: (False, ""))]
+        self.assertIn("HDA NVidia HDMI 0 (disconnected)", titles)
+        self.assertIn("HD-Audio Generic HDMI 0 (disconnected)", titles)
+
+    def test_no_sound_cards_no_outputs(self):
+        self.assertEqual(rs_settings.alsa_outputs(os.path.join(self.tmp.name, "none"), self.display), [])
+
+    def test_the_page_offers_automatic_first_and_keeps_a_value_it_did_not_find(self):
+        o = rs_settings.OPTION["RS_AUDIO_EXCLUSIVE_OUTPUT"]
+        found = [("Blender: USB Audio", "Blender,0")]
+        with mock.patch.object(rs_settings, "alsa_outputs", lambda: list(found)):
+            self.assertEqual(rs_settings.choices(o, "Blender,0")[1:], found)
+            pairs = rs_settings.choices(o, "3")
+        self.assertEqual(pairs[0][1], "")
+        self.assertEqual(pairs[0], ("Automatic", ""))
+        self.assertEqual(pairs[-1], ("3 (not found)", "3"))
+        v = rs_settings.valid
+        self.assertTrue(v(o, "NVidia,3") and v(o, "3") and v(o, "hw:1,3") and v(o, "Blender"))
+        self.assertFalse(v(o, "a\nb") or v(o, "A=B"))
+
+    def test_the_cards_own_words_where_alsa_lib_is(self):
+        # this machine's: a card it hasn't got, or alsa-lib missing (a Mac), is "can't tell", never an error
+        self.assertEqual(rs_settings.alsa_display(99, 3), (None, ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

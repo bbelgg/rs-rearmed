@@ -7,13 +7,15 @@ the builds they make stale, the test suites that cover them and the game runs th
   tools/release/scope.py --all           everything, as for a change no rule knows
   tools/release/scope.py --json          for check.py and other tools
 
-A release that changed docs and the installer needs no game build; one that changed win-x86/ needs no Mac run.
+A release that changed docs and the installer needs no game build; one that changed win-x86/ needs no Mac run, and
+one that changed linux/ needs a Linux build and run alone.
 The rules below say so, one path prefix at a time; the longest prefix that matches a file decides for it. A file
 no rule matches counts as everything, and is listed, so a new directory is never left unchecked by mistake:
 give it a rule in the same change.
 
-The suites are the ones of docs/mac/TESTING.md and docs/windows/TESTING.md ("Tests in the repository"). Keep
-the three in step.
+The suites are the ones of docs/mac/TESTING.md, docs/windows/TESTING.md and docs/linux/TESTING.md ("Tests in the
+repository"). Keep the four in step. The Linux edition's build and run are made on x86-64 Linux: no suite here is
+them, and check.py says they are owed.
 """
 import argparse
 import json
@@ -23,8 +25,10 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-MAC, LP = "mac", "lp"
-BOTH = (MAC, LP)
+MAC, LP, LINUX = "mac", "lp", "linux"
+BOTH = (MAC, LP)          # the two apps a Mac runs
+MAC_GAME = (MAC, LINUX)   # the Mac game's code: in the Mac app, and run as it is on x86-64 Linux
+ALL = (MAC, LP, LINUX)
 
 # Suite: (what it checks, kind, command or CTest pattern). Kinds:
 #   cmd    a shell command run from the repository's root. {py} is the Python to use, {out} a scratch folder of
@@ -37,6 +41,8 @@ SUITES = {
     "cache_overlay": ("the menu overlay", "cmd", "{py} tools/play-native/test_cache_overlay.py"),
     "settings":      ("settings.env", "cmd", "{py} tools/play-native/test_settings.py"),
     "update":        ("the installer replacing itself with a newer release", "cmd", "tools/installer/test_update.sh"),
+    "logo":          ("the title logo without Pillow", "cmd", "{py} tools/loadscreen/test_logo.py"),
+    "latency":       ("the cable's delay measure", "cmd", "{py} tools/latency/test_loop_test.py"),
     "decrypt":       ("the Mac image's decryption", "cmd", "{py} tools/steamless/test_decrypt.py"),
     "targets":       ("the per-game tables", "cmd",
                       "{py} tools/targets/check.py && {py} tools/targets/test_targets.py"),
@@ -74,10 +80,18 @@ SUITES = {
     "ct.bink":       ("Bink", "ctest", r"^bink\."),
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
+    "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup", "cmd",
+                      "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
+                      " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
 RECOMP = ("hooks", "inner64", "inner32", "hand32")
+
+# How the Linux edition's build and game run are made: on x86-64 Linux, where neither scope.py nor check.py goes.
+LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.sh, the Release workflow's "
+               "Linux job, or the Tests workflow's for a push's last commit)")
+LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattended runs)"
 
 
 def rule(editions=(), build=(), run=(), suites=(), installer=False):
@@ -89,7 +103,7 @@ NOTHING = rule()
 
 # Path prefix (a directory ends in "/") -> what a change under it reaches.
 #   editions   whose players can see the change
-#   build      whose game has to be built again before it is run
+#   build      whose game has to be built again before it is run (Linux's: its make check, with its tests)
 #   run        which game is run once to the note highway and out
 #   suites     the tests that cover it
 #   installer  the installer app is built and looked at (it is built for the package either way)
@@ -100,35 +114,81 @@ RULES = {
     ".github/": NOTHING, ".claude/": NOTHING, ".gitignore": NOTHING, "requirements.txt": NOTHING,
     "tools/release/": rule(suites=["release"]),
     "tools/perf/": rule(suites=["perf"]),
+    # (the delay from a string to the game's sound, measured with a cable on either system: in neither app)
+    "tools/latency/": rule(suites=["latency"]),
     "tools/ws8/keyfifo/": NOTHING,
-    "tools/loadscreen/": NOTHING,
+    # The title logo: the Mac's and Learn & Play's build.sh is run by their installs; logo.py, the same with the
+    # standard library alone, is the Linux setup's (linux/install/rs_install.py).
+    "tools/loadscreen/": rule(suites=["logo", "linux"]),
+    # The Linux edition (linux/): the table of what the Mac game imports from macOS, the loader, the Darwin layer and
+    # the shell of x86-64 Linux's program, and what packs it as an AppImage. None of it reaches the other two.
+    "linux/": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
+    # (words, but with figures test_import_census.py holds to the tables: the import table's, the patch sites', the
+    # overrides')
+    "linux/README.md": rule(suites=["linux"]),
+    "docs/linux/DESIGN.md": rule(suites=["linux"]),
+    # (the setup and its window, Python the AppImage carries as it is: a run, no build)
+    "linux/install/": rule([LINUX], run=[LINUX], suites=["linux"]),
+    # (what builds and packs the AppImage, and its command)
+    **{"linux/install/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"])
+       for f in ("Containerfile", "container-build.sh", "appimage.sh", "launch.sh")},
+    # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
+    "linux/test/": rule(build=[LINUX], suites=["linux"]),
+    **{"linux/" + f: rule(suites=["linux"])
+       for f in ("latency_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
+                 "install/test_rs_install.py", "install/test_rs_settings.py")},
+    # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
+    # build)
+    "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
+    # (the release's step that builds the AppImage)
+    "tools/release/linux.sh": rule(build=[LINUX], suites=["release"]),
 
     # The installer and the install scripts.
     # (its Settings and switches sheet has the launchers' keys: test_settings.py reads all three)
-    "tools/installer/": rule(BOTH, suites=["settings", "update"], installer=True),
+    # (the Linux installer's Settings and switches page is held to this one's lists: linux/install/rs_settings.py)
+    "tools/installer/": rule(BOTH, suites=["settings", "update", "linux"], installer=True),
     # (what signs a release's installer, and what an installed one checks it with)
     "tools/release/sign.swift": rule(suites=["release", "update"]),
     "tools/play-native/": rule(BOTH, suites=["gamefiles", "cache_overlay", "settings"], installer=True),
     # (Learn & Play's installer gets its game from Steam with gamefiles.py's code)
-    "tools/play-native/gamefiles.py": rule(BOTH, suites=["gamefiles", "lp.install"], installer=True),
+    # (the Linux setup runs it as it is, with Linux's answers set from outside: linux/install/rs_install.py; the
+    # AppImage carries it, with psarc_key.py, cache_overlay.py, decrypt.py and the psarc tools)
+    "tools/play-native/gamefiles.py": rule(ALL, suites=["gamefiles", "lp.install", "linux"], installer=True),
+    "tools/play-native/psarc_key.py": rule(ALL, suites=["gamefiles", "cache_overlay", "settings"], installer=True),
     "tools/play-native/install.sh": rule([MAC], run=[MAC], installer=True),
     "tools/play-native/launch.sh": rule([MAC], run=[MAC], suites=["settings"]),
     "tools/play-native/launch-stub.c": rule([MAC], run=[MAC]),
     # (both installs run it on the app they made: install.sh, learn-play.sh and the installer app)
     "tools/play-native/warm-shaders.sh": rule(BOTH, run=BOTH, installer=True),
     "tools/play-native/learn-play.sh": rule([LP], run=[LP], installer=True),
-    "tools/play-native/cache_overlay.py": rule(BOTH, run=BOTH, suites=["cache_overlay"]),
-    "tools/psarc_extract.py": rule(BOTH, suites=["cache_overlay", "gamefiles"]),
-    "tools/psarc_pack.py": rule(BOTH, suites=["cache_overlay", "gamefiles"]),
-    "tools/steamless/": rule([MAC], suites=["decrypt"], installer=True),
+    "tools/play-native/cache_overlay.py": rule(ALL, run=ALL, suites=["cache_overlay"]),
+    "tools/psarc_extract.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
+    "tools/psarc_pack.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
+    "tools/steamless/": rule(MAC_GAME, suites=["decrypt"], installer=True),
     # (install.sh, learn-play.sh and the guard's build source it)
     "tools/rs-env.sh": rule(BOTH, suites=["netguard"], installer=True),
     "tools/check-shim.sh": rule([MAC], suites=["ct.shims"]),
 
     # Shared: the recompiler, the tables, the renderer, audio, the guard.
+    # (Linux's program compiles some of the Mac's sources as they are, and the headers they include: linux/Makefile.
+    # Those reach all three editions, or the Mac game's two; the rest of their folders reaches the Mac's apps alone.)
     "tools/ws7/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
+    **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
+       for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
+                 "runtime/rc_file.h", "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",
+                 "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h", "runtime/rc_rt.h",
+                 "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
+                 "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
+                 "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
+                 "overrides/src/zlib_glue.h")},
+    # (the built-in fixes: their sources also name the mid points the Linux design counts as theirs,
+    # linux/test_import_census.py)
+    "tools/ws7/recomp/overrides/mods/": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "linux")),
+    "tools/ws7/recomp/overrides/mods/build.sh": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     ".recomp.json": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP),
     "tools/ws7/recomp/app/": rule([MAC], build=[MAC], run=[MAC]),
+    # (the Mac app's seam to the shell, which Linux's shell takes too)
+    **{"tools/ws7/recomp/app/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME) for f in ("seam.h", "seam_platform.c")},
     # tools/ws7/'s, and the iOS builds' (IOS_BUILT)
     "tools/ws7/recomp/runtime/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
@@ -136,28 +196,53 @@ RULES = {
     # (ct.audio: audio.level runs its inputs' levels)
     "tools/ws7/recomp/overrides/src/audio_devs.c": rule(BOTH, build=BOTH, run=BOTH,
                                                         suites=RECOMP + ("targets", "ct.audio")),
-    "tools/targets/": rule(BOTH, build=BOTH, run=BOTH, suites=["targets", "hooks"]),
-    "tools/targets/mac-x64/": rule([MAC], build=[MAC], run=[MAC], suites=["targets", "hooks", "inner64"]),
+    # (the names are also what linux/test_import_census.py holds the Linux design's figures to, and the Mac game's
+    # mid points and edits what linux/test_loader.py holds the Linux tables to)
+    "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks", "linux"]),
+    "tools/targets/mac-x64/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
+                                   suites=["targets", "hooks", "inner64", "linux"]),
     "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32"]),
-    # (each game's figures are also its installer's: the depot Steam is asked for and the build that is accepted)
-    "tools/targets/mac-x64/target.toml": rule([MAC], build=[MAC], run=[MAC],
-                                              suites=["targets", "hooks", "inner64", "gamefiles"], installer=True),
+    # (each game's figures are also its installer's: the depot Steam is asked for and the build that is accepted;
+    # another build of the Mac game has other imports: linux/darwin-imports.tsv)
+    "tools/targets/mac-x64/target.toml": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
+                                              suites=["targets", "hooks", "inner64", "gamefiles", "linux"],
+                                              installer=True),
     "tools/targets/win-x86/target.toml": rule([LP], build=[LP], run=[LP],
                                               suites=["targets", "hooks", "inner32", "lp.install"], installer=True),
     # (what Learn & Play's built-in fixes replace: its translation's skip file is made of it)
     "tools/targets/names/overrides/win32.list": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.install"]),
     "tools/metal/": rule(BOTH, run=BOTH, suites=["ct.msl", "lp.shaders"]),
     "shims/opengl/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.opengl", "ct.msl", "lp.d3d9"]),
+    # (Linux's libRSOpenGL: the OpenGL backend and its generated tables, without Metal; its offscreen test)
+    **{"shims/opengl/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.opengl", "ct.msl", "lp.d3d9"])
+       for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h",
+                 "src/rs_hash.h", "src/rsmtl_gfx.h", "tools/gen-gl-api.py", "tools/gen-gl-enums.py",
+                 "game-gl-imports.txt", "extra-gl-imports.txt", "test/gfx_offscreen_test.c")},
     "shims/coreaudio/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.audio", "lp.audio"]),
+    # (the guitar input's policy, which Linux's audio layer compiles)
+    **{"shims/coreaudio/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.audio", "lp.audio"])
+       for f in ("rs_audio_input.c", "rs_audio_input.h", "rs_audio_host.h", "rs_audio_fake.h")},
     # (Learn & Play's Present paces its frames on the shell's clock, include/rsp_fps.h, and its window takes the render
-    # scale, include/rsp_scale.h)
+    # scale, include/rsp_scale.h; Linux's shell compiles the shell's C half)
     "shims/platform/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.platform", "lp.screen", "lp.d3d9"]),
+    **{"shims/platform/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.platform", "lp.screen", "lp.d3d9"])
+       for f in ("include/", "src/rsp_config.c", "src/rsp_engine.c", "src/rsp_logic.c", "src/rsp_overlay.c",
+                 "src/rsp_paths.c")},
     # (rs_overlay.h and rs_render.h are a mod's headers: the hooks tests compile with them)
-    "shims/include/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
-    # (the Mac game has it on every launch, Learn & Play whenever it loads a mod: win-x86/app/lp_main.c)
-    "tools/ws8/netguard/": rule(BOTH, build=[LP], run=BOTH, suites=["netguard"]),
-    # (Learn & Play's Steam face compiles the Mac layer's state and answers: win-x86/shims/steam/Makefile)
-    "shims/steam/src/": rule(BOTH, build=BOTH, run=BOTH, suites=["steam", "lp.steam"]),
+    "shims/include/": rule(ALL, build=ALL, run=ALL, suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
+    "shims/include/interpose.h": rule(BOTH, build=BOTH, run=BOTH,
+                                      suites=["ct.shims", "ct.opengl", "ct.platform", "hooks"]),
+    # (the Mac game has it on every launch, Learn & Play whenever it loads a mod: win-x86/app/lp_main.c; Linux's
+    # program has the rules linked in, netguard_linux.c, and its make check loads the self-test as a mod)
+    "tools/ws8/netguard/": rule(BOTH, build=[LP], run=BOTH, suites=["netguard", "linux"]),
+    "tools/ws8/netguard/netguard_rules.h": rule(ALL, build=[LP, LINUX], run=ALL, suites=["netguard", "linux"]),
+    "tools/ws8/netguard/netguard_linux.c": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
+    "tools/ws8/netguard/netguard_test.c": rule(build=[LINUX], suites=["netguard"]),
+    # (Learn & Play's Steam face compiles the Mac layer's state and answers: win-x86/shims/steam/Makefile; Linux's
+    # libsteam_api.so is built from them, and its make check runs the Mac's tests)
+    "shims/steam/src/": rule(ALL, build=ALL, run=ALL, suites=["steam", "lp.steam"]),
+    **{"shims/steam/tests/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["steam"])
+       for f in ("test_enumerate.cpp", "test_shim.cpp", "test_vtables.cpp")},
 
     # The Mac edition alone.
     "shims/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
@@ -165,6 +250,16 @@ RULES = {
     "shims/cg/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.cg"]),
     "shims/bink/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink"]),
     "shims/game/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.game"]),
+    # (and the Mac game's two: what Linux's program builds of them, linux/Makefile: Cg whole, the AES and the online
+    # stub of the game libraries, and the tests its make check runs; not Bink, which is the game's own library there)
+    "shims/cg/src/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.cg"]),
+    "shims/cg/tests/render_test.c": rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.cg"]),
+    **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game"])
+       for f in ("include/rs_crypto.h", "include/rs_names.h", "include/rs_online.h", "src/crypto_aes.c",
+                 "src/crypto_bn.c", "src/crypto_dsa.c", "src/crypto_game.c", "src/crypto_internal.h",
+                 "src/online_stub.cpp")},
+    **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
+       for f in ("crypto_cases.h", "efd_fakes.h")},
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
     # (the GNU runtime the game imports, natively: iOS's, and a Mac app's only when built with RC_GNU_STDCXX)
     "shims/libstdcxx/gnu/": rule(suites=["ct.shims", "ios.compile"]),
@@ -208,22 +303,23 @@ RULES = {
 }
 
 # The iOS builds (ios/build_lp.sh, ios/build_mac.sh) compile these too: what of them builds without the game is
-# ios/check.sh's.
+# ios/check.sh's. (They build the Mac and Learn & Play editions' apps: netguard_linux.c is Linux's alone, and the
+# guard's self-test is built by the netguard suite and Linux's make check, neither of them an iOS build.)
 IOS_BUILT = ("shims/opengl/", "shims/coreaudio/", "shims/platform/", "win-x86/app/", "win-x86/shims/",
              "win-x86/online/", "tools/ws7/recomp/app/", "tools/ws7/recomp/runtime/", "tools/targets/",
              "shims/game/", "shims/steam/src/", "shims/cg/", "shims/bink/", "tools/ws7/recomp/overrides/",
              "tools/ws8/netguard/", "shims/include/", "shims/libstdcxx/test/")
 for _prefix, _rule in RULES.items():
-    if _prefix.startswith(IOS_BUILT) and _rule["build"]:
+    if _prefix.startswith(IOS_BUILT) and set(_rule["build"]) & set(BOTH):
         _rule["suites"] += ("ios.compile",)
 
-EVERYTHING = rule(BOTH, build=BOTH, run=BOTH, suites=tuple(SUITES), installer=True)
+EVERYTHING = rule(ALL, build=ALL, run=ALL, suites=tuple(SUITES), installer=True)
 
 
 def rule_for(path):
     """The rule of the longest prefix matching PATH, or None."""
-    if path.endswith(".md"):
-        return NOTHING  # words, wherever they are: a README beside code too
+    if path.endswith(".md") and path not in RULES:
+        return NOTHING  # words, wherever they are: a README beside code too, unless a test reads its figures
     best = None
     for prefix in RULES:
         hit = path.startswith(prefix) if prefix.endswith("/") else path == prefix
@@ -244,7 +340,7 @@ def scope(paths):
         for k in got:
             got[k].update(r[k])
         installer = installer or r["installer"]
-    order = [MAC, LP]
+    order = list(ALL)
     return {
         "editions": [e for e in order if e in got["editions"]],
         "build": [e for e in order if e in got["build"]],
@@ -272,11 +368,23 @@ def changed(since):
     return sorted(p for p in paths if p)
 
 
-NAMES = {MAC: "Mac", LP: "Learn & Play"}
+NAMES = {MAC: "Mac", LP: "Learn & Play", LINUX: "Linux"}
 
 
-def words(editions, none="neither"):
-    return " and ".join(NAMES[e] for e in editions) if editions else none
+def words(editions, none="none"):
+    names = [NAMES[e] for e in editions]
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0] if names else none
+
+
+def owed(s):
+    """What scope S calls for that is made on x86-64 Linux, and so by neither scope.py nor check.py: Linux's build
+    and its game run, each {"what", "how"}."""
+    out = []
+    if LINUX in s["build"]:
+        out.append({"what": "the Linux build", "how": LINUX_BUILD})
+    if LINUX in s["run"]:
+        out.append({"what": "a Linux game run", "how": LINUX_RUN})
+    return out
 
 
 def report(s, since):
@@ -285,8 +393,12 @@ def report(s, since):
         out.append("No rule for (counted as everything; add one to tools/release/scope.py):")
         out += ["  " + p for p in s["unknown"]]
     out.append("Editions reached:  " + words(s["editions"]))
-    out.append("Game builds:       " + words(s["build"], "none"))
-    out.append("Game runs:         " + words(s["run"], "none"))
+    out.append("Game builds:       " + words(s["build"]))
+    out.append("Game runs:         " + words(s["run"]))
+    if LINUX in s["build"]:
+        out.append("Linux's build:     " + LINUX_BUILD)
+    if LINUX in s["run"]:
+        out.append("Linux's run:       " + LINUX_RUN)
     out.append("Installer:         " + ("build it and look at it" if s["installer"] else "build for the package only"))
     if s["suites"]:
         out.append("Suites (tools/release/check.py runs them):")
@@ -308,7 +420,7 @@ def main():
     paths = changed(since)
     s = scope(paths)
     if a.all:
-        s = dict(EVERYTHING, editions=list(BOTH), build=list(BOTH), run=list(BOTH), suites=list(SUITES),
+        s = dict(EVERYTHING, editions=list(ALL), build=list(ALL), run=list(ALL), suites=list(SUITES),
                  unknown=[], files=len(paths))
     s["since"] = since
     print(json.dumps(s, indent=2) if a.json else report(s, since))

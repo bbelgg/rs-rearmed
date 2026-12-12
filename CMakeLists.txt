@@ -102,4 +102,23 @@ if(Python3_FOUND)
   add_test(NAME installer.update COMMAND ${CMAKE_SOURCE_DIR}/tools/installer/test_update.sh)
   # The measuring tools (tools/perf): frame-time statistics, the settings file's pins, the report.
   add_test(NAME perf.tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/perf/test_perf.py)
+  # The Linux port's table of what the Mac game imports from macOS (linux/darwin-imports.tsv): the census on a
+  # made-up Mach-O, the table against the decrypted image when there is one, and the figures the Linux design and
+  # linux/README.md give held to the tables.
+  add_test(NAME linux.imports COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/test_import_census.py)
+  # The game's own code run untranslated (linux/first_run.py): its tables anywhere; a made-up image and, when there
+  # is one, the decrypted image's initializers where the process is x86-64.
+  add_test(NAME linux.first_run COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/test_first_run.py)
+  # The x86-64 Linux loader and the Darwin layer (linux/src, linux/darwin): the table they are built from
+  # anywhere; built and run on x86-64 Linux alone.
+  add_test(NAME linux.loader COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/test_loader.py)
+  # The title logo put on the game's texture with the standard library alone (tools/loadscreen/logo.py), which
+  # the Linux setup uses: made-up textures and pictures, and tag.png against what rearmed.py draws where it can.
+  add_test(NAME loadscreen.logo COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/loadscreen/test_logo.py)
+  # The Linux setup and start (linux/install/rs_install.py, over tools/play-native/gamefiles.py): on made-up Steam
+  # folders and a made-up game, on any machine.
+  add_test(NAME linux.install COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_install.py)
+  # The Linux installer's Settings and switches (linux/install/rs_settings.py): its lists against the Mac
+  # installer's own, and the two files it reads and writes.
+  add_test(NAME linux.settings COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_settings.py)
 endif()

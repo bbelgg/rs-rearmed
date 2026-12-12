@@ -2,7 +2,10 @@
 
 RS Re-ARMed builds from either the Steam macOS game or Learn & Play, the edition Steam offers for Windows only. If you
 own one, build that one. If you own both, this page compares them. The feature table is in the
-[README](../README.md#mac-and-windows-compared).
+[README](../README.md#mac-windows-and-linux-compared).
+
+On Linux there is no choice to make: the Linux edition runs the Mac game, which Steam downloads for it, and Learn &
+Play can't be used there ([its install page](linux/INSTALL.md)).
 
 ## In short
 

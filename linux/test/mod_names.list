@@ -1,0 +1,40 @@
+# The names a mod finds in the program by name at run time (dlsym with RTLD_DEFAULT), which `make check` holds the
+# program to: each must be among its dynamic symbols (it links with -rdynamic), and SDL 3 one of its own libraries, so
+# that SDL_GetModState is found too. rearmed-mods' Linux build looks up every one of these (AGENTS.md, "On Linux");
+# renaming one, or making it static, would break that mod at run time with nothing else failing. One name a line.
+#
+# The runtime's (tools/ws7/recomp/runtime: rc_file.h, rc_mid.h, rc_call.h, the edits)
+rc_call_name_regs
+rc_edit_enable
+rc_edit_is_on
+rc_file_close
+rc_file_closedir
+rc_file_open
+rc_file_opendir
+rc_file_pread
+rc_file_readdir
+rc_file_stat
+rc_mid_add_name
+rc_mid_is_none
+# The overlay's and the render API's (shims/include/rs_overlay.h, rs_render.h)
+rs_overlay_api_version
+rs_overlay_draw_image
+rs_overlay_image_create
+rs_overlay_image_destroy
+rs_overlay_image_update
+rs_overlay_read_pixels
+rs_overlay_register
+rs_render_api_version
+rs_render_hash
+rs_render_match
+rs_render_replace
+# The Linux program's own (src/rsl.h)
+rs_picture_grade
+rs_window_screen
+# The Darwin layer's Core Audio and CoreFoundation calls (linux/darwin)
+dw_AudioObjectGetPropertyData
+dw_AudioObjectGetPropertyDataSize
+dw_AudioObjectHasProperty
+dw_AudioObjectSetPropertyData
+dw_CFRelease
+dw_CFStringGetCString

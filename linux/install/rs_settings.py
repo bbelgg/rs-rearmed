@@ -1,0 +1,797 @@
+#!/usr/bin/env python3
+"""The settings and switches of RS Re-ARMed on Linux: what the installer's "Settings and switches" page offers, and
+the two files it writes, which every start of the game reads (rs_install.py).
+
+The lists are the Mac installer's (tools/installer/RSReARMedInstaller.swift: builtInMods and optionSpecs), with the
+same keys, titles and order, so that a switch means one thing on every system; test_rs_settings.py holds them to
+the Swift source. What Linux adds to each option is whether the Linux build has it:
+
+    yes     it works here as on the Mac
+    soon    the Linux build does not have it yet: the page shows it, greyed, so that what is still to come is in
+            plain sight
+    no      it is about something Linux has not got (Metal, Apple's OpenGL, Direct3D): the page leaves it out
+
+The page's layout is Linux's own (LINUX_BRIEF, LINUX_NOT_ADVANCED, LINUX_ORDER): a short line under each option, its
+whole words behind an information button, and the switches tried for less delay or a lighter picture in their groups
+rather than under Advanced.
+
+The files are the Mac's, line for line: settings.env holds the built-in mods switched off (KEY=0), options.env the
+options set to something other than their default (KEY=value). No file is every default. The first line of a key
+counts, a toggle is 0 or 1, and the environment wins over both.
+"""
+import collections
+import os
+import re
+import subprocess
+
+Mod = collections.namedtuple("Mod", "key title detail")
+Option = collections.namedtuple("Option", "key title detail kind group advanced linux")
+
+# The built-in mods a player can switch off, each on unless settings.env says KEY=0.
+MODS = (
+    Mod("RS_MODS_BYPASS", "Custom songs (CDLC)",
+        "Songs without the game's signature load, as with RSBypass. Off: custom songs are not listed."),
+    Mod("RS_MODS_FIXES", "Faster loading and other fixes (rs-mac-fixes)",
+        "Large song libraries load faster; more keyboard keys, the End key in menus, more open files."),
+    Mod("RS_MODS_INTRO", "Skip the intro screens", "The logos and the intro video at start-up."),
+    Mod("RS_MODS_AUTOSAVE", "Skip the Auto Save warning", "The notice after choosing a profile."),
+    Mod("RS_MODS_OVERLAY", "Menu additions",
+        "DIRECT CONNECT for audio interfaces, ENUMERATE in place of SHOP, EXIT GAME in place of UPLAY."),
+    Mod("RS_MODS_MULTIPLAYER", "Two players on any input",
+        "Off: Player 2 needs a Real Tone cable, as in the original game."),
+    Mod("RS_MODS_GUITARCADE_SKIP", "Skip Tuner in the Guitarcade",
+        "Off: a Guitarcade game's tuner can't be skipped, as in the original game."),
+    Mod("RS_MODS_MENU_RETRY", "Menus that don't stay white while loading",
+        "Off: a menu can stay on the white loading screen for good, as in the original game."),
+    Mod("RS_MODS_ARRANGEMENTS", "Songs with more than five arrangements in Learn a Song",
+        "Off: the page crashes on such a song, as in the original game."),
+    Mod("RS_MODS_FRAME_RATE", "Calibration and the tuner the same at any frame rate",
+        "Off: they count in frames, as in the original game, which goes wrong above 60 Hz."),
+    Mod("RS_REARMED", "RS Re-ARMed branding",
+        "Off: the game's own title as the logo and app name, in the Dock, the menu, the window title and the launcher's icon. "),
+)
+
+
+# An option's kind: ("toggle", on by default), ("choice", ((title, value), ...)) with "" the default, ("outputs",)
+# for the sound cards' outputs this computer has (alsa_outputs), or ("text", check, hint) where check(value) says
+# whether a value is one the game takes and empty is the default.
+def toggle(default_on):
+    return ("toggle", default_on)
+
+
+def choice(*pairs):
+    return ("choice", pairs)
+
+
+def text(check, hint):
+    return ("text", check, hint)
+
+
+def outputs():
+    return ("outputs",)
+
+
+def int_range(lo, hi):
+    return lambda s: bool(re.fullmatch(r"[0-9]+", s)) and lo <= int(s) <= hi
+
+
+def num_range(lo, hi):
+    def check(s):
+        try:
+            return bool(re.fullmatch(r"-?[0-9]+(\.[0-9]+)?", s)) and lo <= float(s) <= hi
+        except ValueError:
+            return False
+    return check
+
+
+def full_match(pattern):
+    return lambda s: re.fullmatch(pattern, s) is not None
+
+
+AUDIO, PICTURE, SONGS, STARTUP = "Audio and guitar input", "Picture", "Songs and Steam account", "Startup and logging"
+
+# In the Mac installer's order (its optionSpecs), every one of them: the Mac launcher takes them all from the file,
+# and a file brought over from a Mac keeps its lines.
+OPTIONS = (
+    Option("RS_AUDIO_FRAMES", "Output device buffer", "Frames per callback, at least 32; 0 leaves the device's. Default 256.",
+           text(int_range(0, 8192), "256"), AUDIO, False, "yes"),
+    Option("RS_LATENCY_BUFFER", "Latency buffer",
+           "The game's output buffer in steps of 256 frames, 1-16. Empty: the game's saved choice.",
+           text(int_range(1, 16), "1-16"), AUDIO, False, "yes"),
+    Option("RS_AUDIO_RT", "Real-time audio thread", "The audio thread runs in the device's workgroup. Off: as the original.",
+           toggle(True), AUDIO, True, "yes"),
+    Option("RS_AUDIO_INPUT_TRIM", "Drop stale guitar input",
+           "Up to 8 ms of old input never reaches the speakers. Off: as the original.", toggle(True), AUDIO, True, "yes"),
+    Option("RS_AUDIO_INPUT_LEAN", "Lower guitar latency",
+           "No spare buffer of guitar input: 2.7 ms less delay, if the interface keeps up. Off: one spare.", toggle(False),
+           AUDIO, True, "yes"),
+    Option("RS_AUDIO_INPUT", "Guitar input fixes", "The channel, gain and list below. Off: the game's input as it is.",
+           toggle(True), AUDIO, True, "yes"),
+    Option("RS_AUDIO_INPUT_CHANNEL", "Input channel", "From 1, for every device. Empty: every channel is listed.",
+           text(int_range(1, 256), "1-256"), AUDIO, False, "yes"),
+    Option("RS_AUDIO_INPUT_GAIN_DB", "Input gain", "Fixed gain in dB, -24 to 36. Empty: none.",
+           text(num_range(-24, 36), "dB"), AUDIO, False, "yes"),
+    Option("RS_AUDIO_INPUT_FILE", "Guitar input file",
+           "Another per-device Channel and GainDb file. Empty: guitar-input.ini.", text(None, "path"), AUDIO, True, "yes"),
+    Option("RS_AUDIO_INPUT_LEVEL", "Calibration boost",
+           "Calibration can boost a quiet interface by up to 24 dB. Off: the level stays the device's own volume.",
+           toggle(True), AUDIO, True, "yes"),
+    Option("RS_AUDIO_CHANNEL_ENTRIES", "Input list length",
+           "How many inputs are listed; 0: one entry per device. Default 10.", text(int_range(0, 256), "10"), AUDIO, True,
+           "yes"),
+    Option("RS_AUDIO_SET_RATE", "Set devices to 48 kHz", "Off: devices keep their sample rate.", toggle(True), AUDIO, True,
+           "no"),
+    Option("RS_AUDIO_RS_NAMES", "Rocksmith device names", "Only the cable is called Rocksmith. Off: CoreAudio's names.",
+           toggle(True), AUDIO, True, "no"),
+    Option("RS_AUDIO_STABLE_UIDS", "Stable device identities",
+           "An interface isn't lost when another device fails to open. Off: as the original.", toggle(True), AUDIO, True,
+           "yes"),
+    Option("RS_AUDIO_INPUTS_FIRST", "Inputs listed first",
+           "An unreadable output-only device can't end the device scan. Off: as the original.", toggle(True), AUDIO, True,
+           "no"),
+    Option("RS_FPS", "Frame rate", "Frames per second; a fixed rate turns vsync off. Empty: follows the display.",
+           text(int_range(1, 1000), "60"), PICTURE, False, "yes"),
+    Option("RS_WINDOW_ANY_SHAPE", "Window takes any shape", "Off: 16:9 with bars, as on Windows.", toggle(True), PICTURE,
+           False, "yes"),
+    Option("RS_GL_MTENGINE", "Multithreaded GL engine", "OpenGL only, off by default. On: Apple's multithreaded engine.",
+           toggle(False), PICTURE, True, "yes"),
+    Option("RS_METAL_RETINA", "Full Retina resolution",
+           "Renders every pixel, about 4x the GPU work. Off: scaled up with MetalFX.", toggle(False), PICTURE, False, "yes"),
+    Option("RS_METAL_SCALE", "Render scale",
+           "Below 100%: less GPU work for a softer picture, menus and text too. Above: more pixels for a cleaner "
+           "picture and more GPU work, scaled down with Full Retina or on a non-Retina screen.",
+           choice(("Default (100%)", ""), ("200%", "200"), ("150%", "150"), ("90%", "90"), ("75%", "75"), ("50%", "50")),
+           PICTURE, True, "yes"),
+    Option("RS_METAL_UPSCALE", "MetalFX upscaling",
+           "Off: a softer picture on a Retina screen for clearly less GPU work (a plain bilinear scale).", toggle(True),
+           PICTURE, False, "yes"),
+    Option("RS_METAL_COLORS", "Colour", "Vivid leaves the picture untagged: more saturated on wide-colour screens.",
+           choice(("Default (sRGB)", ""), ("Vivid", "vivid")), PICTURE, True, "no"),
+    Option("RS_METAL_ANISO", "Texture filtering", "Least anisotropic filtering, 1-16; 1 keeps the game's.",
+           choice(("Default (16x)", ""), ("1x (the game's)", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8"), ("16x", "16")),
+           PICTURE, True, "yes"),
+    Option("RS_METAL_MSAA", "Anti-aliasing", "MSAA on the game's 3D picture.",
+           choice(("Default (4x)", ""), ("Off", "1"), ("2x", "2"), ("4x", "4"), ("8x", "8")), PICTURE, False, "yes"),
+    Option("RS_METAL_SHARPEN", "Sharpening", "Sharpens the picture on the screen, after any upscaling: 0-100%.",
+           choice(("Off", ""), ("Low (30%)", "30"), ("Medium (60%)", "60"), ("High (100%)", "100")), PICTURE, False, "yes"),
+    Option("RS_METAL_DRAWABLES", "Low-latency presentation",
+           "2 frames queued instead of 3: each one shows a refresh sooner, a late one as a repeat.",
+           choice(("Default (3 with vsync)", ""), ("On (2)", "2")), PICTURE, True, "yes"),
+    Option("RS_METAL_HUD", "Performance overlay",
+           "Apple's Metal HUD over the game (macOS 13 and later): frame rate, frame times, GPU memory.", toggle(False),
+           PICTURE, False, "yes"),
+    Option("RS_FULLSCREEN", "Window mode", "Whatever the game's setting, or forced.",
+           choice(("Default (the game's setting)", ""), ("Window", "0"), ("Full screen", "1")), PICTURE, False, "yes"),
+    Option("RS_D3D9_DISPLAY", "Desktop size", "As in 1920x1080. Empty: the screen's.",
+           text(full_match(r"[0-9]+x[0-9]+"), "1920x1080"), PICTURE, True, "no"),
+    Option("RS_STEAM_DLC", "The game's DLC list (for tests)",
+           "AppIDs like 248750,258341 that count as the game's DLC, in place of the copy's list. Leave empty: the copy's "
+           "list has your DLC and every song in the copy.", text(None, "AppIDs"), SONGS, True, "yes"),
+    Option("RS_STEAM_OWNED", "First Rocksmith DLC list (for tests)",
+           "AppIDs of first Rocksmith DLC that count as owned, added to the ones a copy or refresh found. Leave empty: "
+           "the copy finds the DLC you own.", text(None, "AppIDs"), SONGS, True, "yes"),
+    Option("RS_STEAM_LANGUAGE", "Language", "As in german. Empty: the copy's.", text(None, "english"), SONGS, True, "yes"),
+    Option("RS_STEAM_ID", "Steam account", "The account whose saves and profiles play. Empty: the copy's.",
+           text(full_match(r"[0-9]+"), "SteamID64"), SONGS, True, "yes"),
+    Option("RS_STEAM_PERSONA", "Player name", "Empty: the name of the account Steam last logged in, else Player.",
+           text(None, "Player"), SONGS, True, "yes"),
+    Option("RS_MODS_BUDGET_MS", "DLC mounting budget",
+           "Ms per frame for mounting archives; 0 mounts one a frame. Default 16.", text(int_range(0, 1000), "16"),
+           STARTUP, False, "yes"),
+    Option("RS_MODS_LOG", "Log the built-in fixes", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
+    Option("RS_LOAD_MODS", "Load mods at startup", "Off: starts without the mods in mods/.", toggle(True), STARTUP, False,
+           "yes"),
+    Option("RS_AUDIO_LOG", "Log the audio setup", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
+    Option("RS_STEAM_LOG", "Log the Steam layer", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
+    Option("RS_FILE_LOG", "Log files mods serve", "To last-run.log.", toggle(False), STARTUP, True, "yes"),
+)
+
+# The Metal renderer's switches Linux has too, with the same meaning: done by the shell and libRSSystemGL on OpenGL
+# (linux/src/upscale.c, linux/gl/picture_gl.c, install/rs_install.py's start).
+LINUX_PICTURE = ("RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_ANISO", "RS_METAL_MSAA",
+                 "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_METAL_HUD")
+# Where Linux's default is another than the Mac's: the choices as this page offers them (the values are the Mac's).
+LINUX_CHOICES = {
+    "RS_METAL_MSAA": (("Default (off)", ""), ("2x", "2"), ("4x", "4"), ("8x", "8")),
+}
+# Linux's own options, which the Mac has not got, shown with the Mac's in their groups (after them).
+LINUX_ONLY = (
+    Option("RS_AUDIO_BACKEND", "Sound system",
+           "The sound system the game plays through. Automatic picks the first one running: PipeWire, then JACK, "
+           "then PulseAudio, otherwise the sound cards directly (ALSA). PipeWire has the least delay and is "
+           "recommended; PulseAudio adds delay. With ALSA directly, other programs can't play on the game's sound "
+           "cards while it runs.",
+           choice(("Automatic", ""), ("PipeWire", "pipewire"), ("JACK", "jack"), ("PulseAudio", "pulse"),
+                  ("ALSA directly", "alsa")), AUDIO, False, "yes"),
+    Option("RS_AUDIO_EXCLUSIVE", "Exclusive mode",
+           "The game opens its sound cards directly through ALSA, bypassing the sound system, like the Windows "
+           "game's exclusive mode. This can lower the delay. Other programs can't play on those cards while the game "
+           "runs. Off: through the sound system.", toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_EXCLUSIVE_OUTPUT", "ALSA output",
+           "Where the game's sound plays in exclusive mode or with ALSA, a monitor's HDMI or DisplayPort output "
+           "included. Automatic: the guitar's audio interface, or the built-in sound card.",
+           outputs(), AUDIO, True, "yes"),
+    Option("RS_AUDIO_ONE_CALLBACK", "Render sound when it is needed (trial)",
+           "The sound engine renders each block of sound when the sound system asks for it, with the latest guitar "
+           "input, instead of one block ahead on its own thread: 2.7 ms less delay at 128 frames. Automatic: on with "
+           "PulseAudio, which can ask for several blocks at once, and with Steady latency for USB audio; otherwise "
+           "off, as the original game. With an audio interface on PipeWire's Pro Audio profile it also needs Steady "
+           "latency for USB audio. A trial: if the guitar ticks or drops out, choose Off.",
+           choice(("Automatic", ""), ("On", "1"), ("Off", "0")), AUDIO, False, "yes"),
+    Option("RS_AUDIO_USB_STEADY", "Steady latency for USB audio",
+           "Recommended with an audio interface or the Real Tone Cable. PipeWire drives USB audio devices from its "
+           "own timer, without the headroom it otherwise keeps for USB, so the delay from guitar to sound is lower, "
+           "often by several milliseconds, and the same at every start. This WirePlumber setting applies to every "
+           "program using those devices; saving restarts WirePlumber, which briefly interrupts other sound. Needs "
+           "WirePlumber 0.5 or later. Also turns on Render sound when it is needed, unless that is set to Off. If "
+           "the sound crackles or drops out, switch it off. Off: PipeWire's own settings.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_AUDIO_MIN_QUANTUM", "Lower PipeWire's minimum buffer while playing",
+           "Some systems keep PipeWire's buffers larger than the game's (Output device buffer), which adds delay. "
+           "With this on, PipeWire's minimum buffer is lowered to the game's while it runs, and restored when it "
+           "ends. Other programs playing at the same time may use the smaller buffers too, for a little more "
+           "processor time. If the minimum is already no larger than the game's buffer, nothing changes. If the "
+           "sound crackles or drops out, switch it off. Off: PipeWire's own minimum.",
+           toggle(False), AUDIO, False, "yes"),
+    Option("RS_WIFI_POWER_SAVE_OFF", "Wi-Fi power saving off while playing",
+           "With power saving on, some Wi-Fi drivers hold a processor for milliseconds at a time while sending, and "
+           "the game's sound drops out, more so while other programs use the network. With this on, Wi-Fi power "
+           "saving is off while the game runs and back on when it ends; if a run ends without that (power lost, "
+           "session killed), the next start turns it back on. Needs steamos-manager, as on SteamOS (Steam's "
+           "developer setting Enable Wi-Fi Power Management). Without it, or with power saving already off, nothing "
+           "changes. Off: as the system has it.",
+           toggle(False), AUDIO, False, "yes"),
+)
+ALL_OPTIONS = OPTIONS + LINUX_ONLY
+
+# Where a title names a Mac thing: Linux's for the same switch.
+LINUX_TITLE = {
+    "RS_METAL_RETINA": "Full resolution",
+    "RS_METAL_UPSCALE": "Sharper upscaling",
+}
+# Where a detail's words are the Mac's: the same switch in Linux's.
+LINUX_DETAIL = {
+    "RS_METAL_RETINA": "On a desktop scaled above 100% (for example a high-resolution screen at 150% or 200%), the "
+                       "game draws every pixel of the screen, which can take up to four times the graphics work. Off: "
+                       "the desktop enlarges the picture. At 100% this makes no difference.",
+    "RS_METAL_SCALE": "Below 100%, the game draws fewer pixels and scales the picture up to the window: less graphics "
+                      "work, and a softer picture, menus and text included. Above 100%, it draws more pixels and "
+                      "scales them down: a cleaner picture for much more graphics work, about twice as much at 150% "
+                      "and four times as much at 200%.",
+    "RS_METAL_UPSCALE": "Used when the render scale is below 100%. On: a sharper (bicubic) scale. Off: a plain "
+                        "bilinear scale, which is softer.",
+    "RS_METAL_DRAWABLES": "On: each frame is finished before the next one starts, so no frame waits in a queue. The "
+                          "picture is slightly more up to date, with a little less room for a slow frame. Works with "
+                          "vertical sync.",
+    "RS_METAL_MSAA": "Smooths the edges of the game's 3D scene. Higher settings take more graphics work, which "
+                     "matters most with graphics built into the processor: lower it if the frame rate drops.",
+    "RS_METAL_HUD": "Shows MangoHud over the game, if it is installed: frame rate, frame times, and processor and "
+                    "graphics load. With NVIDIA's driver the graphics load is left out, as reading it makes the "
+                    "picture hitch once a second.",
+    "RS_REARMED": "Off: the game's original title logo.",
+    "RS_AUDIO_FRAMES": "The size of each block of sound the game sends to the sound system, in frames (48,000 per "
+                       "second), from 32 to 4096. Smaller means less delay, with more risk of crackles. Default: 256, "
+                       "or 128 when the game's LatencyBuffer is 1, its usual setting. The sound system may use larger "
+                       "blocks than asked for.",
+    "RS_WINDOW_ANY_SHAPE": "Off: the window keeps the original game's 16:9 shape.",
+    "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
+                   "other programs are less likely to interrupt it. Off: normal priority, as in the original game.",
+    "RS_AUDIO_INPUT_LEAN": "Keeps no spare buffer of guitar input, for less delay: one buffer, 2.7 ms at 128 frames. "
+                           "For PipeWire and JACK. Works best when the guitar input and the sound output share a "
+                           "clock, as with an audio interface on PipeWire's Pro Audio profile. With PulseAudio, "
+                           "exclusive mode and ALSA the guitar input keeps no spare buffer anyway. Off: one spare "
+                           "buffer.",
+    "RS_AUDIO_INPUT_FILE": "A different file of per-device Channel and GainDb settings. Empty: guitar-input.ini in "
+                           "RS Re-ARMed's folder.",
+    "RS_GL_MTENGINE": "On: Mesa's multithreaded OpenGL, which runs the game's drawing calls on a separate driver "
+                      "thread. Off by default. No effect with NVIDIA's own driver, which isn't Mesa.",
+    "RS_FULLSCREEN": "Follows the game's Windowed Mode setting, or forces a window or full screen at every start. "
+                     "F11 or Alt+Enter switches while the game runs.",
+}
+# The page's own layout, which the Mac's lists leave as they are. Each option's line under it is short: what it is for
+# and whether to use it. Where its words are longer, they are behind the row's information button, and the line is
+# here. No line over BRIEF_MAX.
+BRIEF_MAX = 100
+LINUX_BRIEF = {
+    "RS_AUDIO_BACKEND": "Which sound system the game plays through. Automatic suits most systems.",
+    "RS_AUDIO_EXCLUSIVE": "Lower delay. Other programs can't play on the game's sound cards while it runs.",
+    "RS_AUDIO_EXCLUSIVE_OUTPUT": "Where the game's sound plays in exclusive mode or with ALSA.",
+    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 128 or 256.",
+    "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
+    "RS_AUDIO_INPUT_LEAN": "2.7 ms less guitar delay at 128 frames, on PipeWire or JACK. Off if the guitar crackles.",
+    "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
+    "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
+    "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",
+    "RS_AUDIO_RT": "Gives the game's sound priority over other programs, against dropouts. Leave it on.",
+    "RS_AUDIO_USB_STEADY": "Recommended for an audio interface or Real Tone Cable on PipeWire: lower, steadier delay.",
+    "RS_AUDIO_MIN_QUANTUM": "If the delay is high: limits PipeWire's buffers to the game's size while you play.",
+    "RS_WIFI_POWER_SAVE_OFF": "If sound drops out on Wi-Fi: turns power saving off while you play. Needs "
+                              "steamos-manager.",
+    "RS_FULLSCREEN": "A window or full screen at every start. Default: the game's setting; F11 switches.",
+    "RS_METAL_RETINA": "For a desktop scaled above 100%: draws every pixel of the screen, for up to 4x the work.",
+    "RS_METAL_SCALE": "Below 100% for speed on slow graphics, above for a cleaner picture on fast ones.",
+    "RS_METAL_UPSCALE": "A sharper picture when the render scale is below 100%. Leave it on.",
+    "RS_METAL_MSAA": "Smoother edges in 3D. Lower it if the frame rate drops.",
+    "RS_METAL_ANISO": "Sharper textures seen at an angle, as on the note highway. Lower it only on slow graphics.",
+    "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
+    "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
+    "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
+    "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
+    "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",
+}
+# What the Mac keeps under Advanced and this page shows in its group: the switches tried for less delay, steadier
+# sound or a lighter picture, which with Linux's many sound systems and graphics drivers are more than a diagnosis's.
+LINUX_NOT_ADVANCED = ("RS_AUDIO_RT", "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_INPUT_LEVEL",
+                      "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_GL_MTENGINE", "RS_METAL_SCALE", "RS_METAL_ANISO",
+                      "RS_METAL_DRAWABLES")
+# A group's order on this page, where the list's is not it; the rest follow in the list's order.
+LINUX_ORDER = (
+    # the sound system and its buffers, the guitar's input, then what steadies the sound
+    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES", "RS_LATENCY_BUFFER",
+    "RS_AUDIO_INPUT_CHANNEL", "RS_AUDIO_INPUT_GAIN_DB", "RS_AUDIO_INPUT_LEVEL", "RS_AUDIO_INPUT_LEAN",
+    "RS_AUDIO_INPUT_TRIM", "RS_AUDIO_ONE_CALLBACK", "RS_AUDIO_RT", "RS_AUDIO_USB_STEADY", "RS_AUDIO_MIN_QUANTUM",
+    "RS_WIFI_POWER_SAVE_OFF",
+    # the window and its frame rate, how much is drawn, how it is smoothed, then the rest
+    "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
+    "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
+)
+GROUPS = (AUDIO, PICTURE, SONGS, STARTUP)
+MOD_KEYS = tuple(m.key for m in MODS)
+OPTION = {o.key: o for o in ALL_OPTIONS}
+SOON = "Not in the Linux build yet."
+
+
+def title(option):
+    """An option's or a mod's name on this page."""
+    return LINUX_TITLE.get(option.key, option.title)
+
+
+def choices(option, value=""):
+    """A choice option's (title, value) pairs on this page; for the outputs, those this computer has, and VALUE, the
+    one set, where it is none of them (a card that isn't connected now, or a value written by hand)."""
+    if option.kind[0] == "outputs":
+        pairs = [("Automatic", "")] + alsa_outputs()
+        if value and value not in [v for _, v in pairs]:
+            pairs.append(("%s (not found)" % value, value))
+        return pairs
+    return LINUX_CHOICES.get(option.key, option.kind[1])
+
+
+# --- the sound cards' outputs, for the ALSA output's list ---
+# What ALSA has, as the game's ALSA backend reads it (linux/src/audio_exclusive.c): /proc/asound/cards for the cards
+# ("1 [NVidia ]: HDA-Intel - HDA NVidia"), /proc/asound/pcm for their outputs ("01-03: HDMI 0 : HDMI 0 : playback 1"),
+# and for a monitor's output the card's controls, through alsa-lib: its jack ("HDMI/DP,pcm=3 Jack", whether a monitor
+# is connected) and its ELD (what the monitor says of itself, its name among it).
+_DISPLAY = re.compile(r"HDMI|DisplayPort|\bDP\b", re.I)
+_CARD_LINE = re.compile(r"^\s*(\d+)\s+\[([^\]\s]+)\s*\]:\s*(\S+)\s+-\s+(.*?)\s*$")
+
+
+def alsa_outputs(proc="/proc/asound", display=None):
+    """The outputs of the sound cards: [(title, value)], value as RS_AUDIO_EXCLUSIVE_OUTPUT takes it (the card's id
+    and the output's device: "NVidia,3"). The title is short: a monitor's name with its output ("DELL U2720Q
+    (HDMI 0)"), a USB device's name ("Blender"), else the output's ("ALC1220 Analog"), with its card's where two cards
+    have outputs of the same name; a monitor's output with nothing connected says so, and comes last. DISPLAY(card,
+    device) is (connected: True, False or None where it can't be told, the monitor's name or ""); alsa_display by
+    default. Not ALSA's loopback and dummy cards, which play nowhere."""
+    display = display or alsa_display
+    cards = {}
+    for line in _lines(os.path.join(proc, "cards")):
+        m = _CARD_LINE.match(line)
+        if m:
+            cards[int(m.group(1))] = (m.group(2), m.group(3), m.group(4))
+    found = []  # (card, device, output's name, is a display's)
+    for line in _lines(os.path.join(proc, "pcm")):
+        m = re.match(r"^(\d+)-(\d+):\s*(.*)$", line)
+        if not m or int(m.group(1)) not in cards:
+            continue
+        fields = [f.strip() for f in m.group(3).split(" : ")]
+        if not any(f.startswith("playback") for f in fields[2:]) or fields[0] in ("Loopback PCM", "Dummy PCM"):
+            continue
+        name = fields[1] if len(fields) > 1 and fields[1] else fields[0]
+        found.append((int(m.group(1)), int(m.group(2)), name, bool(_DISPLAY.search(m.group(3)))))
+    shared = {n for n in {f[2] for f in found} if len({f[0] for f in found if f[2] == n}) > 1}
+    playing, idle = [], []
+    for card, device, name, is_display in found:
+        card_id, driver, card_name = cards[card]
+        value = "%s,%d" % (card_id, device)
+        if name in shared:
+            name = "%s %s" % (card_name, name)
+        if driver == "USB-Audio" and len([f for f in found if f[0] == card]) == 1:
+            name = card_name  # (a USB device's one output: "USB Audio" says nothing)
+        if not is_display:
+            playing.append((name, value))
+            continue
+        connected, monitor = display(card, device)
+        if connected is False:
+            idle.append(("%s (disconnected)" % name, value))
+        else:
+            playing.append(("%s (%s)" % (monitor, name) if monitor else name, value))
+    return playing + idle
+
+
+_asound = []  # alsa-lib, once loaded (or None where it isn't there)
+
+
+def _alsa():
+    if not _asound:
+        try:
+            import ctypes
+            lib = ctypes.CDLL("libasound.so.2")
+            p, c = ctypes.c_void_p, ctypes.c_char_p
+            for name, args, res in (("snd_ctl_open", [ctypes.POINTER(p), c, ctypes.c_int], ctypes.c_int),
+                                    ("snd_ctl_close", [p], ctypes.c_int),
+                                    ("snd_ctl_elem_id_malloc", [ctypes.POINTER(p)], ctypes.c_int),
+                                    ("snd_ctl_elem_id_free", [p], None),
+                                    ("snd_ctl_elem_value_malloc", [ctypes.POINTER(p)], ctypes.c_int),
+                                    ("snd_ctl_elem_value_free", [p], None),
+                                    ("snd_ctl_elem_id_set_interface", [p, ctypes.c_int], None),
+                                    ("snd_ctl_elem_id_set_name", [p, c], None),
+                                    ("snd_ctl_elem_id_set_device", [p, ctypes.c_uint], None),
+                                    ("snd_ctl_elem_value_set_id", [p, p], None),
+                                    ("snd_ctl_elem_read", [p, p], ctypes.c_int),
+                                    ("snd_ctl_elem_value_get_boolean", [p, ctypes.c_uint], ctypes.c_long),
+                                    ("snd_ctl_elem_value_get_bytes", [p], p)):
+                f = getattr(lib, name)
+                f.argtypes, f.restype = args, res
+            _asound.append((ctypes, lib))
+        except (OSError, AttributeError):
+            _asound.append(None)
+    return _asound[0]
+
+
+def alsa_display(card, device):
+    """(whether a monitor is connected to CARD's output DEVICE: True, False, or None where the card can't tell, the
+    monitor's name or ""), from the card's controls: its jack for that output, and its ELD, whose monitor name is
+    the bytes from the 20th on, as many as the low five bits of its 4th byte say (the HDMI audio ELD's baseline)."""
+    loaded = _alsa()
+    if not loaded:
+        return None, ""
+    ctypes, lib = loaded
+    ctl, elem, value = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    if lib.snd_ctl_open(ctypes.byref(ctl), b"hw:%d" % card, 0) < 0:
+        return None, ""
+    connected, monitor = None, ""
+    try:
+        if lib.snd_ctl_elem_id_malloc(ctypes.byref(elem)) < 0 or lib.snd_ctl_elem_value_malloc(ctypes.byref(value)) < 0:
+            return None, ""
+        lib.snd_ctl_elem_id_set_interface(elem, 0)  # SND_CTL_ELEM_IFACE_CARD
+        lib.snd_ctl_elem_id_set_name(elem, b"HDMI/DP,pcm=%d Jack" % device)
+        lib.snd_ctl_elem_value_set_id(value, elem)
+        if lib.snd_ctl_elem_read(ctl, value) >= 0:
+            connected = bool(lib.snd_ctl_elem_value_get_boolean(value, 0))
+        if connected:
+            lib.snd_ctl_elem_id_set_interface(elem, 3)  # SND_CTL_ELEM_IFACE_PCM
+            lib.snd_ctl_elem_id_set_name(elem, b"ELD")
+            lib.snd_ctl_elem_id_set_device(elem, device)
+            lib.snd_ctl_elem_value_set_id(value, elem)
+            if lib.snd_ctl_elem_read(ctl, value) >= 0:
+                at = lib.snd_ctl_elem_value_get_bytes(value)
+                eld = ctypes.string_at(at, 64) if at else b""
+                if len(eld) > 20:
+                    monitor = eld[20:20 + (eld[4] & 0x1f)].split(b"\0")[0].decode("latin-1").strip()
+    finally:
+        if value:
+            lib.snd_ctl_elem_value_free(value)
+        if elem:
+            lib.snd_ctl_elem_id_free(elem)
+        lib.snd_ctl_close(ctl)
+    return connected, monitor
+
+
+def detail(option):
+    """An option's or a mod's words on this page."""
+    return LINUX_DETAIL.get(option.key, option.detail)
+
+
+def brief(option):
+    """An option's or a mod's line on this page. Its detail, where that is another, is behind the row's information
+    button."""
+    return LINUX_BRIEF.get(option.key, detail(option))
+
+
+def advanced(option):
+    """Whether this page keeps an option under Advanced."""
+    return option.advanced and option.key not in LINUX_NOT_ADVANCED
+
+
+def shown():
+    """The options the page shows: all but those about what Linux has not got."""
+    return [o for o in ALL_OPTIONS if o.linux != "no"]
+
+
+def in_group(group, under_advanced=False):
+    """The options the page shows in GROUP, or with UNDER_ADVANCED those of it under Advanced, in the page's order."""
+    place = {k: i for i, k in enumerate(LINUX_ORDER)}
+    rows = [o for o in shown() if o.group == group and advanced(o) == under_advanced]
+    return sorted(rows, key=lambda o: place.get(o.key, len(place)))  # (sorted keeps the rest in the list's order)
+
+
+def valid(option, value):
+    """VALUE is one the option takes ("" is always: the default)."""
+    if value == "":
+        return True
+    kind = option.kind
+    if kind[0] == "toggle":
+        return value in ("0", "1")
+    if kind[0] == "choice":
+        return value in [v for _, v in kind[1]]
+    if kind[0] == "outputs":  # (any card's name or number, and an output's; the game says when there is none)
+        return "\n" not in value and "=" not in value
+    return kind[1] is None or bool(kind[1](value))
+
+
+def settings_file(home):
+    return os.path.join(home, "settings.env")
+
+
+def options_file(home):
+    return os.path.join(home, "options.env")
+
+
+def _lines(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().split("\n")
+    except OSError:
+        return []
+
+
+def read_mods_off(home):
+    """The built-in mods settings.env switches off, read as the launchers read it: whitespace ignored, # a comment,
+    KEY=0 or KEY=1 of the mods' keys, the first of a key counts."""
+    seen, off = set(), set()
+    for raw in _lines(settings_file(home)):
+        line = "".join(raw.split())
+        if line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        if key not in MOD_KEYS or value not in ("0", "1") or key in seen:
+            continue
+        seen.add(key)
+        if value == "0":
+            off.add(key)
+    return off
+
+
+def save_mods_off(home, off):
+    """The whole file: the mods switched off, or no file when none is."""
+    path = settings_file(home)
+    off = [k for k in MOD_KEYS if k in off]
+    if not off:
+        if os.path.exists(path):
+            os.unlink(path)
+        return
+    os.makedirs(home, exist_ok=True)
+    _write(path, "# The built-in mods switched off, written by the RS Re-ARMed Installer (Settings and switches…) and "
+                 "read at every\n# start of the game. KEY=0 is off; the switches are in docs/mac/INSTALL.md, "
+                 "\"Settings and switches\".\n" + "".join("%s=0\n" % k for k in off))
+
+
+def read_options(home):
+    """options.env's values by key: ends trimmed, # a comment, the first of a key counts, a toggle 0 or 1 (any
+    other value of one did nothing, and is not kept: saving it would turn it into "off")."""
+    out = {}
+    for raw in _lines(options_file(home)):
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if key not in OPTION or not value or key in out:
+            continue
+        if OPTION[key].kind[0] == "toggle" and value not in ("0", "1"):
+            continue
+        out[key] = value
+    return out
+
+
+def save_options(home, values):
+    """The whole file: the options set to something other than their default, or no file."""
+    path = options_file(home)
+    values = {k: v for k, v in values.items() if k in OPTION and v != ""}
+    if not values:
+        if os.path.exists(path):
+            os.unlink(path)
+        return
+    os.makedirs(home, exist_ok=True)
+    _write(path, "# The options set in the RS Re-ARMed Installer (Settings and switches…) and read at every\n# start of "
+                 "the game. Each line is KEY=value; the switches are in docs/mac/INSTALL.md, \"Settings and switches\".\n"
+           + "".join("%s=%s\n" % (o.key, values[o.key]) for o in ALL_OPTIONS if o.key in values))
+
+
+def _write(path, content):
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        f.write(content)
+    os.replace(path + ".new", path)
+
+
+def start_environment(home, env):
+    """What a start adds to the environment ENV from the two files, as the Mac launcher does: (the new environment,
+    a log line for each line used or not). A key the environment has with another value keeps that value; one it has
+    empty counts as not set, as in the Mac launcher's settings_env and options_env (launch.sh)."""
+    env, notes = dict(env), []
+    from_settings = [(k, "0" if k in read_mods_off(home) else None) for k in MOD_KEYS]
+    for name, pairs in (("settings", [(k, v) for k, v in from_settings if v is not None]),
+                        ("options", [(o.key, read_options(home)[o.key]) for o in ALL_OPTIONS if o.key in read_options(home)])):
+        for key, value in pairs:
+            if env.get(key) and env[key] != value:
+                notes.append("[%s] %s=%s not used: the environment has %s=%s" % (name, key, value, key, env[key]))
+            else:
+                env[key] = value
+                notes.append("[%s] %s=%s" % (name, key, value))
+    return env, notes
+
+# --- Steady latency for USB audio: WirePlumber's rule -------------------------------------------------------------
+# The WirePlumber rule behind "Steady latency for USB audio" (RS_AUDIO_USB_STEADY), which the installer's Settings and
+# switches page writes when the switch is saved on and removes when it is saved off.
+#
+# On an audio interface in PipeWire's Pro Audio profile PipeWire drives the card by its interrupts, and how much sound it
+# keeps queued for the card's output is set by where a start happens to fall: one period more in some starts than in
+# others, for the whole of that start (2.7 ms at 128 frames). Driven by PipeWire's timer, without its handling of USB's
+# batch transfers, every start has the lower of the two (docs/linux/PERFORMANCE.md, "Where the period is"). The rule says
+# that for every USB audio device's nodes, the Real Tone Cable's included. It is WirePlumber's, so every program using
+# those devices has it, and it takes effect when WirePlumber makes the devices' nodes again: apply_usb_rule() restarts it, which
+# stops other sound for a moment.
+#
+# The rule is in WirePlumber 0.5's form (wireplumber.conf.d); an older WirePlumber (0.4, with its Lua files) is told
+# apart, and nothing is written for it.
+
+USB_RULE_KEY = "RS_AUDIO_USB_STEADY"
+USB_RULE_NAME = "51-rs-rearmed-usb-audio.conf"
+USB_RULE = """\
+# Written by the RS Re-ARMed installer: "Steady latency for USB audio" in Settings and switches. PipeWire drives USB audio
+# devices by its timer, without its handling of USB's batch transfers, so that an interface on the Pro Audio profile has
+# the same, lower delay at every start. Switch it off there to remove this file (or delete it and restart WirePlumber).
+monitor.alsa.rules = [
+  {
+    matches = [ { node.name = "~alsa_(input|output)[.]usb-.*" } ]
+    actions = { update-props = { api.alsa.disable-tsched = false, api.alsa.disable-batch = true } }
+  }
+]
+"""
+
+
+def usb_rule_path(env=None):
+    """Where the rule goes: WirePlumber's folder in the user's configuration."""
+    env = os.environ if env is None else env
+    base = env.get("XDG_CONFIG_HOME") or os.path.join(env.get("HOME") or os.path.expanduser("~"), ".config")
+    return os.path.join(base, "wireplumber", "wireplumber.conf.d", USB_RULE_NAME)
+
+
+def usb_rule_installed(env=None):
+    """The rule is in place, as this installer writes it."""
+    try:
+        with open(usb_rule_path(env), encoding="utf-8") as f:
+            return f.read() == USB_RULE
+    except OSError:
+        return False
+
+
+def wireplumber_version(run=subprocess.run):
+    """WirePlumber's version as a tuple of numbers, or None when it is not there or doesn't say."""
+    try:
+        r = run(["wireplumber", "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"libwireplumber\s+([0-9]+)\.([0-9]+)(?:\.([0-9]+))?", (r.stdout or "") + (r.stderr or ""))
+    return tuple(int(x) for x in m.groups(default="0")) if m else None
+
+
+def apply_usb_rule(on, env=None, run=subprocess.run):
+    """Writes the rule (ON) or removes it, and restarts WirePlumber when that changed anything. (changed, what to tell the
+    player or None). Nothing is written for a WirePlumber older than 0.5, or none."""
+    path = usb_rule_path(env)
+    if on:
+        if usb_rule_installed(env):
+            return False, None
+        version = wireplumber_version(run)
+        if version is None:
+            return False, ("WirePlumber was not found, so the rule for USB audio was not written. It needs PipeWire with "
+                           "WirePlumber 0.5 or later.")
+        if version < (0, 5):
+            return False, ("This system has WirePlumber %s, and the rule for USB audio needs 0.5 or later, so it was not "
+                           "written." % ".".join(str(x) for x in version))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".new", "w", encoding="utf-8") as f:
+            f.write(USB_RULE)
+        os.replace(path + ".new", path)
+    else:
+        if not os.path.exists(path):
+            return False, None
+        os.unlink(path)
+    try:
+        r = run(["systemctl", "--user", "try-restart", "wireplumber.service"], capture_output=True, text=True, timeout=30)
+        restarted = r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        restarted = False
+    if restarted:
+        return True, None
+    return True, ("WirePlumber could not be restarted, so the change to USB audio takes effect when the devices are "
+                  "plugged in again or after logging in again.")
+
+
+def usb_audio_devices(cards="/proc/asound/cards"):
+    """The names of the USB audio devices plugged in, as ALSA lists its cards."""
+    try:
+        with open(cards, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return []
+    return re.findall(r"^\s*\d+\s+\[[^]]*\]:\s*USB-Audio\s+-\s+(.+?)\s*$", text, re.M)
+
+
+def usb_rule_suggested(home, env=None, run=subprocess.run, cards="/proc/asound/cards"):
+    """The USB audio devices to name in suggesting Steady latency for USB audio, or none: when the player has chosen
+    either way (the key in the options file), the rule is in place, no USB audio device is plugged in, or there is no
+    WirePlumber 0.5 to take the rule."""
+    if USB_RULE_KEY in read_options(home) or usb_rule_installed(env):
+        return []
+    names = usb_audio_devices(cards)
+    if not names:
+        return []
+    version = wireplumber_version(run)
+    return names if version is not None and version >= (0, 5) else []
+
+# --- PipeWire's minimum buffer while the game runs (RS_AUDIO_MIN_QUANTUM) -----------------------------------------
+# PipeWire runs its devices at the smallest buffer (quantum) their streams ask for, but not below its minimum,
+# clock.min-quantum: 32 frames as PipeWire ships it, and more on some systems (SteamOS: 256), where a game asking for
+# 128 has buffers of 256 at every step from the guitar to the sound (docs/linux/PERFORMANCE.md). With the switch on,
+# the launcher lowers the minimum to the game's buffer through PipeWire's settings metadata (as pw-metadata -n settings
+# 0 clock.min-quantum N does), and a helper of its puts it back when the game ends (rs_install.py). The metadata lasts
+# until PipeWire restarts: no file is written.
+
+MIN_QUANTUM_KEY = "RS_AUDIO_MIN_QUANTUM"
+
+
+def min_quantum(run=subprocess.run):
+    """PipeWire's minimum buffer in frames (its settings' clock.min-quantum), or None without PipeWire's pw-metadata or
+    an answer from it."""
+    try:
+        r = run(["pw-metadata", "-n", "settings"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"key:'clock\.min-quantum' value:'([0-9]+)'", r.stdout or "")
+    return int(m.group(1)) if m and r.returncode == 0 else None
+
+
+def set_min_quantum(frames, run=subprocess.run):
+    """PipeWire's minimum buffer set to FRAMES, until PipeWire restarts or it is set again; whether it took."""
+    try:
+        run(["pw-metadata", "-n", "settings", "0", "clock.min-quantum", str(frames)], capture_output=True, text=True,
+            timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return min_quantum(run) == frames
+
+# --- Wi-Fi power saving off while the game runs (RS_WIFI_POWER_SAVE_OFF) ------------------------------------------
+# With power saving on, a Wi-Fi driver can keep a processor for milliseconds at a time as it sends, without
+# preemption, and the game's real-time audio threads wait for it: the Realtek driver rtw88 held one for up to 4 ms, and
+# the sound dropped out (docs/linux/LOG.md, 2026-12-08). With the switch on, the launcher turns power saving off through
+# steamos-manager's service on the session's bus, as Steam's developer setting Enable Wi-Fi Power Management does (no
+# root), and a helper of its turns it on again when the game ends (rs_install.py). steamos-manager keeps the state in
+# NetworkManager's settings: a machine that stops while the game runs keeps it off, so the run leaves a mark in the
+# home that the helper takes away, and the next start that finds it switches power saving on again.
+
+WIFI_KEY = "RS_WIFI_POWER_SAVE_OFF"
+WIFI_PROPERTY = ["com.steampowered.SteamOSManager1", "/com/steampowered/SteamOSManager1",
+                 "com.steampowered.SteamOSManager1.WifiPowerManagement1", "WifiPowerManagementState"]
+
+
+def wifi_power_save(run=subprocess.run):
+    """Whether Wi-Fi power saving is on, as steamos-manager has it; None without steamos-manager or its answer."""
+    try:
+        r = run(["busctl", "--user", "get-property"] + WIFI_PROPERTY, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.fullmatch(r"u ([01])\s*", r.stdout or "")
+    return m.group(1) == "1" if m and r.returncode == 0 else None
+
+
+def set_wifi_power_save(on, run=subprocess.run):
+    """Wi-Fi power saving switched on or off through steamos-manager; whether it took."""
+    try:
+        run(["busctl", "--user", "set-property"] + WIFI_PROPERTY + ["u", "1" if on else "0"], capture_output=True,
+            text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return wifi_power_save(run) == on

@@ -14,6 +14,7 @@ release this is. It has had far less testing than the Mac port ([PLAN.md](PLAN.m
 | [TESTING.md](TESTING.md) | developers | the tests in the repository, installer tests, game runs, diagnostics, offline checks, release checks |
 
 The renderer is the Mac port's: [METAL.md](../mac/METAL.md). Code: [win-x86/README.md](../../win-x86/README.md).
-The shared recompiler: [docs/recompiler](../recompiler/README.md). The Mac port, for side-by-side reading (the same
-headings where the topics match): [docs/mac](../mac/README.md).
+The shared recompiler: [docs/recompiler](../recompiler/README.md). The Mac port and the Linux port (not released), for
+side-by-side reading (the same headings where the topics match): [docs/mac](../mac/README.md),
+[docs/linux](../linux/README.md).
 How the two games differ: [EDITIONS.md](../EDITIONS.md).

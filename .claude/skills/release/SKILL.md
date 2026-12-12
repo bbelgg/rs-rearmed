@@ -1,6 +1,6 @@
 ---
 name: release
-description: Make an RS Re-ARMed release (both editions): scope the checks by what changed, run them, bump the version, write the notes and the release commit, package the installer, and publish after the maintainer's go-ahead. Use when asked to release, cut, ship or prepare a version.
+description: Make an RS Re-ARMed release (every edition): scope the checks by what changed, run them, bump the version, write the notes and the release commit, package the installer and the Linux files, and publish after the maintainer's go-ahead. Use when asked to release, cut, ship or prepare a version.
 ---
 
 # Release RS Re-ARMed
@@ -26,18 +26,22 @@ Start `tools/release/check.py` in the background, then:
 
 - `docs/release/next.md`: compare with `git log v<last>..HEAD`. Every change a player or mod author notices has
   an entry; add the missing ones in the notes' voice (what is now true, then what it was like).
-- The Known issues of `README.md` and both `INSTALL.md` files: remove what this release fixes, add what it opens.
+- The Known issues of `README.md` and each edition's `INSTALL.md`: remove what this release fixes, add what it opens.
   The notes have no Known issues section; what this release left untested goes in the commit's "Checked" paragraph.
-- `README.md`'s "Mac and Windows compared" and the Status sections of both `PLAN.md` files, if what an edition
-  supports changed. Unreleased entries carry `(not released)`; `bump.py` turns them into `(new in X.Y.Z)`.
+- `README.md`'s "Mac, Windows and Linux compared" and the Status sections of the editions' `PLAN.md` files, if what
+  an edition supports changed. Unreleased entries carry `(not released)`; `bump.py` turns them into `(new in X.Y.Z)`.
 
 ## 3. Checks
 
 - `check.py` must end with no FAIL. Read the log of a failure before anything else; a skip is reported, not fixed.
+  Its `owed` lines are Linux's build and run, which it can't make on a Mac: its `linux` suite passing is not them.
 - Game runs, only for the editions `scope.py` names under "Game runs": `tools/release/smoke.sh --lp` and
   `--mac`, one after the other, never during a build. They need a current test build of that edition; build it
   (in the background, it takes a while) only if `scope.py` names the edition under "Game builds" and the test
   build is older than the change. Look at the last snapshot yourself.
+- Linux, where `scope.py` names it: its build is `make check` in the release's Linux job (`linux.sh`, step 5), and
+  its run an unattended run on an x86-64 Linux PC (`docs/linux/TESTING.md`, Unattended runs) in a copy of a set-up
+  home. Without such a PC, say in the commit that Linux's run was not made.
 - If a run can't be made here (no test build, no route command, no game files), don't work around it: ask
   whether the maintainer plays it by hand or the release goes out saying so, and record the answer in the commit.
 
@@ -55,12 +59,15 @@ Start `tools/release/check.py` in the background, then:
 - `RS_LP_SEED=<the seed> RS_UPDATE_KEY=<the update key> tools/release/package.sh`. The seed's and the key's
   places are the maintainer's; ask if they aren't in the environment or your notes. Never copy either into the
   tree, and never print the key or sign anything but a release's zip with it.
+- The Linux files: `tools/release/linux.sh` on an x86-64 Linux PC at the release commit, its `build/release`
+  files copied into this one's (the AppImage and `linux.txt`). Without such a PC, steps 5 and 6 run on GitHub
+  (below), whose Linux job makes them.
 - `tools/release/publish.sh X.Y.Z` (no `--yes`): every line must be `ok`.
   That includes `gh acts as` and `git pushes as` the repository's owner: never publish as another account, and
   never fix a NO there by switching `gh`'s active account (other repositories need it); give `GH_TOKEN` instead.
 - **Stop and ask.** Show: the version, the commits to be pushed, the notes, the checks made and not made, the
-  zip's size and SHA-256. Publishing needs the maintainer's yes in this conversation, for this version; an
-  earlier yes or a note saying they usually agree is not one.
+  zip's and the AppImage's sizes and SHA-256. Publishing needs the maintainer's yes in this conversation, for this
+  version; an earlier yes or a note saying they usually agree is not one.
 
 ## 6. Publish
 

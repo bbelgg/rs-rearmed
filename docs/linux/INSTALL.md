@@ -705,10 +705,6 @@ have a Linux build: [Known issues](#known-issues).
   the game runs; Full resolution's pointer on a real scaled desktop; a desktop as old as glibc 2.35, with a display
   and a graphics driver. No run of two players is recorded on Linux. Not checked: ENUMERATE, and the AppImage on a
   desktop without FUSE.
-- The guitar's input is trimmed of stale sound 300 and more times in a session on Linux, against a few on the Mac. A
-  trim drops a slot of the guitar's sound (2.7 ms at 128 frames), with a crossfade over the next. Nothing of them has
-  been heard in the sessions played, but why there are so many is not known yet
-  ([PLAN.md](PLAN.md#open-issues)).
 - In the game, and in any program it or a mod starts, no socket but a local one can be made (the network guard's
   system-call filter): IP is refused, loopback too, so a sound server or a display reached over TCP
   (`PULSE_SERVER=tcp:…`, `DISPLAY=localhost:10.0` from `ssh -X`) doesn't work in the game, where their usual local

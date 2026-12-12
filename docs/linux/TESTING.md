@@ -399,6 +399,17 @@ so through the same 12-channel USB mixer, within a millisecond of each other. Th
 the USB audio driver still had a `quirk_flags` switch set (PLAYBACK_FIRST) from earlier work on that mixer, and a
 restart cleared it. A reading far above the last one is worth that look ([LOG.md](LOG.md), 2026-11-28).
 
+**The input queue's trims**, with no one to play: an [unattended run](#unattended-runs) on a copy of a home, between
+made-up devices as `latency_test.py` makes them (a `pw-loopback` source as the one input, a null sink as the output,
+`RS_AUDIO_ONLY_INPUT`, `RS_AUDIO_OUTPUT_NODE`), with `RS_AUDIO_LOG=1`, `RS_LOAD_MODS=0`, `latency_test.py`'s keys to
+Edit Tone and `--frames` for the minutes wanted. `PIPEWIRE_QUANTUM=256/48000` in the game's environment holds PipeWire
+at a Steam Deck's 256 frames for that run (the log's `PipeWire gives the input 256 frames at a time` says it took);
+`RS_AUDIO_BACKEND=pulse` goes through PipeWire's PulseAudio service. Read the queue's running total,
+`N trims, M empty reads so far`, from a minute after Edit Tone is reached to the end: the `dropped` lines are printed
+for the first ten trims and every hundredth only. Each start sets the input's timing against the output's anew, so a
+condition takes several starts: at 256 frames two starts of five trimmed and three did not
+([PERFORMANCE.md](PERFORMANCE.md#audio-latency), 2026-12-12).
+
 ### Long runs
 
 Not yet: `tools/perf/soak.py` samples with macOS's tools, and no long run has been sampled on Linux. The longest

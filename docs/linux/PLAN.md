@@ -83,17 +83,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   crash there, in PipeWire's listing when the device watch and the game listed the inputs at once, is fixed: the
   listings take turns (2026-11-30).
 - **JACK's input in pieces** (found by reading, not seen): `src/audio_jack.c` never sets
-  `rs_audio_input_burst_frames` (PulseAudio's backend does): a JACK server at a period above 128 frames hands the
-  input over in pieces of several slots, and with the lean queue the input could run empty. PipeWire's JACK library
-  at 64 or 128 frames is not affected.
-- **Trims of the guitar input**: Linux's sessions show 300 and more trims each, where the Mac's show a few (3 or 4 on
-  2026-12-09, 6 and 2 on 2026-12-10). A trim drops a slot of the guitar's sound (2.7 ms at 128 frames), which could
-  click; the crossfade that now follows one is shared code, played on the Mac too
-  ([For the maintainer](#for-the-maintainer)). Nothing of them has been heard in the sessions played on Linux. A lead,
-  found by reading and not yet checked: PipeWire's backend (`on_capture` in `src/audio_pipewire.c`) hands a quantum
-  larger than the game's slot over as several slots back to back, and never sets `rs_audio_input_burst_frames`, as only
-  PulseAudio's (`src/audio_pulse.c`) does, so the trim keeps no room for such a burst and takes its slots for stale
-  ones. A session on a Steam Deck at its default minimum quantum (256 frames), with `RS_AUDIO_LOG=1`, would tell.
+  `rs_audio_input_burst_frames` (PipeWire's and PulseAudio's backends do), so at a server period above 128 frames the
+  input queue keeps no room for a piece of several slots. JACK runs the captures before the render in each callback, so
+  the pieces don't swap places with the reads as PipeWire's did at 256 frames; a period above 128 frames has not been
+  run. PipeWire's JACK library at 64 or 128 frames is not affected.
 - **The game's own songs not listed for one player** (issue 18): the songs of the player's DLC were listed and
   the game's own were not. The machines here list both (the song list against the Mac's,
   [the Log](LOG.md#log), 2026-12-08); the player's answer is still to come.
@@ -120,6 +113,14 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **The AppImage on a desktop as old as its base** (Ubuntu 22.04), with a display and a graphics driver: built and
   tested in the container, and run on the Bazzite host ([the Log](LOG.md#log), 2026-11-28).
 - **A throw through the game's code** ([open question 15](#open-questions)).
+- **The trims of the guitar input, on a Steam Deck** (not released): Linux's sessions had shown 300 and more trims each,
+  where the Mac's show a few. At a Steam Deck's 256 frames PipeWire's backend handed each quantum over as two slots back
+  to back without saying so, and in two starts of five the queue took them for stale and trimmed 46 and 77 times a
+  minute, with 23 and 55 empty reads a minute; at 128 frames it did not. PipeWire's backend now says the size of its
+  pieces, as PulseAudio's does, and the queue keeps room for a whole piece (none for PipeWire's pieces of two slots with
+  the lean queue): no start trimmed after that without Lower guitar latency, at 256 frames with made-up devices on the
+  Bazzite PC ([the Log](LOG.md#log), 2026-12-12). Not yet played on a Steam Deck: a session at its default minimum
+  quantum with `RS_AUDIO_LOG=1`, its trims and empty reads read from the log.
 
 ## Next work
 

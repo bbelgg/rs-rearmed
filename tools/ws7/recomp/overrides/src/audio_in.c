@@ -33,10 +33,16 @@
 // half a minute, and the next trim drops it. A miss within ten seconds of that takes the spare back at once, and
 // doubles the wait before the next try.
 //
-// An input layer that hands over its sound in larger pieces than a slot (Linux's PulseAudio: a fragment of 256
-// frames and more, two slots at once) says the largest in rs_audio_input_burst_frames, and the trim keeps room for
-// one more such piece: the reads and the pieces come in bursts each, and a queue cut to a burst's need runs empty
-// between them. 0, as the Mac and PipeWire have it: a slot at a time.
+// An input layer that hands over its sound in larger pieces than a slot (Linux's PulseAudio: a fragment of 256 frames
+// and more, two slots at once; PipeWire at a quantum above the slot, a Steam Deck's 256) says the largest in
+// rs_audio_input_burst_frames, and the trim keeps room for the rest of such a piece beside the spare slot: the reads
+// and the pieces come in bursts each, and a queue cut to a burst's need plus a slot runs empty between them, or trims a
+// piece that came just before the read. 0, as the Mac has it: a slot at a time. Where the pieces come in step with the
+// engine's reads (rs_audio_input_burst_in_step: PipeWire's, whose graph runs both), the lean queue keeps no room for a
+// piece of two slots, as it keeps no spare: its wait takes a piece that comes just after the read (at 256 frames,
+// measured on Linux, a third slot stood there for nothing), and a start whose timing keeps missing gets the spare and
+// the room back. PulseAudio's fragments keep theirs (without it the lean queue found nothing to read a few times in a
+// start's first minute), and so does a larger piece.
 //
 // With RS_AUDIO_LOG the queue's level goes to the log about every five seconds when it changes, and once a
 // minute: the slots waiting when the engine reads, how long that sound had waited (where the platform's input
@@ -62,6 +68,7 @@ static inline uint16_t next_slot(uint16_t i) { return (uint16_t)((i + 1u) % Q_SL
 
 static atomic_ulong g_trims, g_dropped, g_empty;
 _Atomic uint32_t rs_audio_input_burst_frames;
+_Atomic int rs_audio_input_burst_in_step;  // 1: those pieces come in step with the engine's reads (PipeWire's)
 // The slots kept beyond what a burst needs: 1, or 0 with the lean queue until a start's timing misses too often.
 // These and the rest below are the Wwise thread's alone, the one reader.
 static int g_spare = -1;
@@ -124,12 +131,15 @@ static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
   }
   unsigned burst = atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed);
   unsigned burst_slots = burst > slot_frames ? (burst + slot_frames - 1) / slot_frames : 1;
+  int waits = burst_slots == 2 && atomic_load_explicit(&rs_audio_input_burst_in_step, memory_order_relaxed);
   static unsigned told;
   if (burst_slots > 1 && burst_slots != told) {
     told = burst_slots;
-    rs_audio_log("input queue: the input comes %u slots at a time: room kept for %u more", burst_slots, burst_slots - 1);
+    rs_audio_log("input queue: the input comes %u slots at a time: room kept for %u more%s", burst_slots,
+                 burst_slots - 1, waits ? " (none while the queue is lean: its wait takes them)" : "");
   }
-  return per_block * blocks + (unsigned)g_spare + burst_slots - 1;
+  unsigned room = !g_spare && waits ? 0 : burst_slots - 1;
+  return per_block * blocks + (unsigned)g_spare + room;
 }
 
 // Drops all but the newest `limit` of the filled run that starts at the read index (offset 0).

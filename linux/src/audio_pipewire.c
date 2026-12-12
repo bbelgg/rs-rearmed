@@ -58,6 +58,8 @@ static uint64_t requested_of(const struct pw_buffer *b) {
 }
 
 extern _Atomic int64_t rs_audio_input_arrived_ns;  // for the input queue's report (overrides/src/audio_in.c)
+extern _Atomic uint32_t rs_audio_input_burst_frames;  // the largest piece of input handed over at once (the same)
+extern _Atomic int rs_audio_input_burst_in_step;      // and that it comes in step with the engine's reads (the same)
 
 // RS_AUDIO_EDGE_TRACE=1: once a second, where the output's callback falls against the input's in PipeWire's cycle (the
 // time since the input last came) and how long PipeWire says the sound just handed it takes to reach the device
@@ -349,6 +351,18 @@ static void on_capture(void *data) {
   if (d->data && d->chunk->size) {
     const float *in = (const float *)((const uint8_t *)d->data + d->chunk->offset);
     uint32_t n = d->chunk->size / (c->channels * sizeof(float));
+    // A quantum above the game's buffer (a Steam Deck's 256, the least it allows) comes as two slots or more at once,
+    // as PulseAudio's fragments do, but in step with the engine's reads, as PipeWire's graph runs both: the input queue
+    // then keeps room for such a piece, and none for one of two slots with the lean queue, whose wait takes it
+    // (overrides/src/audio_in.c). The session's largest, as PulseAudio's; each capture has a thread of its own, so a
+    // smaller piece on one is not to lower what another raised.
+    uint32_t was = atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed);
+    if (n > was) {
+      atomic_store_explicit(&rs_audio_input_burst_in_step, 1, memory_order_relaxed);
+      while (n > was && !atomic_compare_exchange_weak_explicit(&rs_audio_input_burst_frames, &was, n,
+                                                               memory_order_relaxed, memory_order_relaxed)) {
+      }
+    }
     if (!c->told) {
       c->told = 1;
       fprintf(stderr, "[audio] PipeWire gives the input %u frames at a time (%.1f ms); the game is given %u\n", n, 1000.0 * n / 48000.0, c->frames);

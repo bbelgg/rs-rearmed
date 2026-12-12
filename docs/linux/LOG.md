@@ -1413,3 +1413,22 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   loaded there after a whole setup. Both link `libGL.so.1` now, which exports every function `libOpenGL.so.0` does
   (3,470 functions against its 1,044 on the Bazzite PC) and which every desktop with OpenGL has; SDL loads it too. The
   renderer's own look-up (`gl/system_gl.c`) still tries `libOpenGL.so.0` first, then `libGL.so.1`.
+- **2026-12-12, the trims of the guitar input** (not released). Linux's sessions had shown 300 and more trims each, the
+  Mac's a few. Counted with no one to play: the game between made-up devices on the Bazzite PC, sitting in Edit Tone
+  with `RS_AUDIO_LOG=1` ([TESTING.md](TESTING.md#measured-runs)). At 128 frames, PipeWire's buffer there, no start
+  trimmed once in Edit Tone. Held at a Steam Deck's 256 frames (`PIPEWIRE_QUANTUM=256/48000`), two starts of five
+  trimmed 46 and 77 times a minute, with 23 and 55 empty reads a minute, and three none: PipeWire's backend handed each
+  quantum over as two slots back to back and never said so (`rs_audio_input_burst_frames`, which only PulseAudio's
+  backend set), so a read that came just after a pair took one slot of it for stale, and the read after found nothing.
+  Which way a start goes is set by its timing. PipeWire's backend now says the largest piece it hands over, and the
+  queue keeps room for the rest of a piece beside its spare slot (the two together a whole piece): eight starts at 256,
+  none trimmed after the first minute. With Lower guitar latency seven starts of eight did not trim, before or now, as
+  the lean queue's wait takes a piece that comes just after the read (the eighth's timing missed, and the lean queue
+  took its spare back, as it does), and room for the piece kept there held a third slot in three starts of four for
+  nothing: so the lean queue keeps none for PipeWire's pieces of two slots (`rs_audio_input_burst_in_step`), as it keeps
+  no spare slot, and a start whose timing keeps missing gets the room back with its spare. PulseAudio's pieces keep
+  their room, and so does a larger piece: through PipeWire's PulseAudio service, with Lower guitar latency, two starts
+  each, the lean queue without that room had no trims either and 2.0 slots against 3.0 and 2.0, but 5 and 3 empty reads
+  in the first minute against none. On the Mac, where nothing sets the size, the limit is as it was
+  (`overrides/src/audio_in.c`, shared). The figures are in [PERFORMANCE.md](PERFORMANCE.md#audio-latency). Not yet
+  played on a Steam Deck ([the plan](PLAN.md#open-issues)).

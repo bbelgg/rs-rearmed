@@ -432,6 +432,30 @@ No dropout in any. In the output's callback at 128 the cable's input ran empty f
 reads a run, with the rule and without), where at 256 with the rule it did not: the cable is a clock of its own beside
 the mixer's. With the cable, the rule alone at SteamOS's minimum comes within 2 ms of the rule at 128.
 
+**The input queue at 256 frames** (the Bazzite PC, 2026-12-12, [TESTING.md](TESTING.md#measured-runs)): the game
+between made-up devices on the system's clock, sitting in Edit Tone, with PipeWire held at a Steam Deck's 256 frames
+(`PIPEWIRE_QUANTUM=256/48000`); the trims and empty reads a minute once there, over two to five minutes a start.
+
+| At 256 frames | Starts | Trims a minute | Empty reads a minute | Slots waiting |
+|---|---|---|---|---|
+| Before: PipeWire's pieces of two slots not told to the queue | 5 | 0, 0, 0, 46, 77 | 0, 0, 0, 23, 55 | 2.1 to 3.0 |
+| Now: room for a whole piece (the spare slot and the piece's other slot) | 8 | 0 | 0 | 2.0 to 4.0 |
+| Lower guitar latency, before and now (no spare, no room for the piece) | 8 | 0, one start 0.4 | 0, one start 0.9 | 0.1 to 2.1 |
+| Lower guitar latency with room for the piece (tried, left out) | 4 | 0 | 0 | 2.0 to 3.0 |
+
+A start's timing decides. Before, two starts of five trimmed all along, a slot of the guitar's sound dropped and
+crossfaded each time, and the engine found nothing to read 23 and 55 times a minute: 300 trims in under seven minutes.
+Room for a whole piece stops it, at up to a slot (2.7 ms) more in some starts. With Lower guitar latency seven starts of
+eight never trimmed, as the lean queue's wait takes a piece that comes just after the read (the eighth's timing missed,
+the lean queue took its spare back, as it does, and each time it tried to give it up again a slot was trimmed or a read
+found nothing: 1 and 2 in 2.3 minutes), and room for the piece kept there added a slot in three starts of four: so the
+lean queue keeps none for PipeWire's pieces of two slots. PulseAudio's keep their room, and so does a larger piece:
+through PipeWire's PulseAudio service at 128 frames, whose pieces are 256 frames, with Lower guitar latency (two starts
+each), the lean queue without that room had 0 trims a minute too and 2.0 slots against 3.0 and 2.0, but 5 and 3 empty
+reads in the first minute against none; with the room, as now, a start of the final build had none, at 3.0 slots. At 128
+frames through PipeWire nothing changed: no trims once in Edit Tone. The Bazzite PC's own input (its onboard card, a
+clock of its own) against the made-up output: 0.4 trims and 0.4 empty reads a minute.
+
 **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini; the Bazzite PC, 2026-11-29): the
 game's cards through ALSA for it alone, measured through the mixer and its cable loop with
 `latency_test.py --interface NAME --exclusive`, the game's own backend playing the clicks and recording.
@@ -483,8 +507,10 @@ game with sound and inputs through PipeWire's JACK library on the Bazzite PC (20
 From its source: one client; the server must run at 48,000 Hz, or JACK is passed over for the next sound system; the
 cards JACK does not have (the Real Tone Cable, mostly, as JACK holds one card) are read through ALSA beside it, on their
 own clock, so input and output are on two clocks, as on PipeWire's default profile; and the size of the pieces it hands
-the input over in is not told to the trim, so at a server period above 128 frames, with the lean queue, the input could
-run empty ([PLAN.md](PLAN.md#open-issues)).
+the input over in is not told to the input queue, as PipeWire's and PulseAudio's backends tell it. JACK runs the
+captures before the render in each callback, so the pieces don't swap places with the reads as PipeWire's did at 256
+frames ([The input queue at 256 frames](#audio-latency)); a server period above 128 frames has not been run
+([PLAN.md](PLAN.md#open-issues)).
 
 What research of 2026-12-08 found in outside sources, not measured here (some sources could not be read):
 
@@ -637,7 +663,8 @@ Nothing on the CPU has been measured, so the order rests on the latency figures 
    buffer while playing lowers for each start. Its window could suggest it where the minimum is above the game's
    buffer, as it suggests the rule.
 3. **JACK's latency and its input pieces**: measured first through PipeWire's JACK library, then a jackd server, with
-   `latency_test.py` taught the client's name; the backend's input pieces told to the trim, as PulseAudio's are
+   `latency_test.py` taught the client's name; the backend's input pieces told to the input queue, as PipeWire's and
+   PulseAudio's are
    ([JACK](#jack), [PLAN.md](PLAN.md#next-work)).
 4. **One PipeWire loop for the inputs**: the game's ten inputs on the mixer are ten PipeWire loops, each with a
    real-time thread of its own, of the 25 RTKit gives a user ([PLAN.md](PLAN.md#next-work)).

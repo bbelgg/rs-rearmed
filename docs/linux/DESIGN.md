@@ -648,7 +648,27 @@ Mac's alone are compiled as they are:
   device, is unity, and 1 is +24 dB; a level saved before counts once calibration has run (`input-level-calibrated` in
   the home folder). `RS_AUDIO_INPUT_LEVEL=0` applies none.
 - **Devices that come and go.** The backend counts its changes; a watcher looks a few times a second and calls the
-  game's listeners. One listing at a time.
+  game's listeners when the list differs from the one it last told. One listing at a time. An input gone has its capture
+  stopped there, and the game's calls on it are answered as Core Audio answers for a device that isn't there (`'!dev'`),
+  the one failure the game's close of an input counts as done. Each input's UID is one string while it is listed or the
+  game has it open, as the game's device scan tells devices apart by the string's pointer (`RS_AUDIO_STABLE_UIDS`, as on
+  the Mac, which keeps one for each UID for the whole run); one put back after the game closed it gets a new one, so a
+  device that failed to open is tried again. The watcher keeps the inputs the game has started running, as a Mac's
+  devices run on their own: one put back before the game looked at its list again (once a second at most) has its
+  capture started again, as does one whose capture ended on its own (the backend's `capture_ended`); and the game's
+  start of an input never fails while it is listed, as a failed start would leave the game's input half open for the
+  rest of the run. A capture that can't be started, or that ends within 2 s of its start (a stream refused once
+  connected), is tried again after 2 s, then twice as long each time up to 30 s, with the other entries of its device;
+  one put back is tried at once. The game is told of each change once more 1.5 s on: it clears its mark of a change
+  only once it has looked at its list, so a change told while it looks would be lost. In exclusive mode a card's device
+  whose input stops on its own leaves the list until its reader has stopped, and the card goes back to the server (one
+  that stops within 2 s of its opening is opened again after 2 s, then less often); an input is read from its own
+  device of its card (a laptop's two microphones are two devices), one reader for all the entries of that device, and
+  one of a card the game holds never goes through the server, which has none of it. Inputs the server makes of a part
+  of one device's channels (some interfaces' default profile splits theirs into one input each) are not told apart
+  yet ([PLAN.md](PLAN.md)). PipeWire's
+  capture streams ask not to be linked to another device when theirs isn't there (`node.dont-fallback`, which
+  WirePlumber 0.5 otherwise does).
 - **Not here**: the Mac's test input (`RS_AUDIO_FAKE_INPUT`).
 
 `RS_AUDIO_LOG=1` logs the setup and every question the game asks once. Measured on the Bazzite PC at audio engine

@@ -1535,6 +1535,50 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   buffers, gave up 6 in the windows after it, and kept 4.5 ms (2.6 to 6.6) to the end, the queue 2 slots at every read
   and the sound read 2.7 ms old. Its level held to a tenth of a millisecond for minutes at a time, so the cable's clock
   and the output's barely drift apart there.
+- **2026-12-12, the cable pulled out and put back** (not released). On the Linux Mint PC the tester pulled the cable out
+  during a song and put it back, in the same USB port and in others, through PulseAudio and in exclusive mode: the
+  guitar never came back, and the game logged "SoundInput::InputOn -- OpenStream failed on deviceID 0" at each change of
+  its list. The layer (`linux/darwin/dw_audio.c`) answered the game's `AudioDeviceStop` and `AudioDeviceDestroyIOProcID`
+  on a device gone with `'!obj'`, where Core Audio answers `'!dev'`, the one failure the game's close counts as done:
+  the game had freed the input's place in its list first, its input stayed open there, and the cable put back was given
+  that place and refused before any call reached the layer. And each read of a device's UID made a new string, where the
+  game's device scan tells devices apart by the string's pointer: at each change of the list it opened the PC's own
+  input again in another place (exclusive mode's "deviceID 1"). Both date from the layer's first inputs, not from the
+  hand-over. Now the calls on an input gone answer `'!dev'` once its capture has stopped; each input has one UID string
+  while it is listed or the game has it open (`RS_AUDIO_STABLE_UIDS`, the Mac's switch, on; one put back after the game
+  closed it gets a new one, so a device that failed to open is tried again); and a UID that can't be read is an empty
+  one, as on the Mac. A review of that found three more ways to lose the guitar, each also older than the fix, and the
+  layer now keeps the inputs the game has started running, from its watch: a cable put back before the game had looked
+  at its list again (it looks once a second at most) would have been opened a second time, the first unheard, and now
+  has its capture started again where it was; the game's start of an input no longer fails while the input is listed (a
+  failed start leaves the game's input half open in a free place of its list for the rest of the run), its capture tried
+  again every 2 s; and a capture that ends on its own (PulseAudio's or PipeWire's stream, or exclusive mode's card read,
+  failing) is started again. In exclusive mode a card whose input stops on its own leaves the list until its reader has
+  stopped, so the game finds it gone and its name is given back to the server (over a sound server, a card the game held
+  stayed listed as it was), and a card's reader is shared by the entries of that device alone. The log says each input
+  gone and back. The layer's test plays the game's part: out and back twice beside another input, the second time with
+  the capture failing at first, and once out and back before the game looks; it fails 38 checks on the layer before and
+  14 on the first fix. A second review found the retries too eager: an input that can't be had was tried every 2 s for
+  the whole run, each try holding the game's own starts and stops up to a second in ALSA, and a stream refused once
+  connected was started again at each of the watch's looks; in exclusive mode a laptop's second microphone opened its
+  card's first device again (busy, then the server, which has none of a card the game holds); and a change told while
+  the game looks at its list is lost (the game clears its mark after the look). Now a failed start, or a capture that
+  ends within 2 s of its start, is tried again after 2 s and then twice as long each time up to 30 s, with the other
+  entries of its device; one put back is tried at once; the game is told of each change once more 1.5 s on; exclusive
+  mode reads each input from its own device of its card and never sends one of a card it holds through the server; and
+  PipeWire's capture asks not to be linked to another device (`node.dont-fallback`). The test now also ends the cable's
+  capture on its own, once after it has run and then at each start, and checks the second tell; on the layer before
+  these it fails 5 checks. A third review found the gone mark in exclusive mode still kept per card while readers are
+  per device (a DMIC failing would have taken the headset input with it), now per device; the entries of one device
+  sharing a reader now all stop before any starts again, so the one put back first doesn't find the old reader still
+  held; and a device whose reader stops within 2 s of its opening, which leaves the list and comes back rather than
+  ending a capture, is now opened again after 2 s and then less often. It also found exclusive mode averaging the
+  inputs of interfaces whose default profile splits a device's channels into one input each (older; recorded in the
+  plan). Then by hand on the Mint PC, one run in exclusive mode and one through PulseAudio, the cable pulled out
+  during a song and put back in its port, in another and at once: it came back each time, four times in each run,
+  with no failed open in the game's log. Through PulseAudio the one put back at once was not seen gone by the layer:
+  its stream ended, the start straight after found the cable not yet back ("could not be started: tried again"), and
+  the list's change that came next had the game close it and open it again. Through PipeWire not yet tried.
 - **2026-12-12, the Arch desktop's mixer with the hand-over** (not released). The tester played the build of the
   hand-over on the Arch desktop with the 12-channel mixer, Steady latency and the render in the callback on, the lean
   queue on: through PipeWire at 128 frames for 20 minutes, the input queue 1.9 slots when the engine read, 1 trim and no

@@ -49,6 +49,7 @@ const dw_audio_backend *rsl_audio_alsa(const dw_audio_backend *server, int exclu
 // An input read straight from its ALSA card (a backend whose server does not have the card: JACK's), or NULL
 void *rsl_alsa_capture_start(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture capture, void *ctx);
 void rsl_alsa_capture_stop(void *handle);
+int rsl_alsa_capture_ended(void *handle);  // its card's reader stopped on its own (pulled out, or failed)
 
 // --- the choice (audio_select.c) ---
 // The game's sound from the next start of its audio graph: RS_AUDIO_BACKEND's (pipewire, jack, pulse, alsa), else

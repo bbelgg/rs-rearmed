@@ -225,6 +225,9 @@ static void node_info(void *data, const struct pw_node_info *info) {
   const char *alsa_card = spa_dict_lookup(p, "api.alsa.pcm.card");
   if (!alsa_card) alsa_card = spa_dict_lookup(p, "alsa.card");
   in->card = alsa_card ? atoi(alsa_card) : -1;
+  const char *alsa_device = spa_dict_lookup(p, "api.alsa.pcm.device");
+  if (!alsa_device) alsa_device = spa_dict_lookup(p, "alsa.device");
+  in->device = alsa_device ? atoi(alsa_device) : 0;
   // A node that does not say which card it is of (SteamOS's loopback devices): the card its description names
   rsl_proc_card pc;
   int from_proc = !card && rsl_audio_proc_card(description ? description : nick, &pc);
@@ -340,6 +343,7 @@ struct capture {
   dw_audio_capture capture;
   void *ctx;
   uint32_t frames, channels, have, told;
+  atomic_int ended;  // its node gone (DONT_RECONNECT: the stream ends with it), or the stream failed
   float queue[8192 * DW_AUDIO_MAX_CHANNELS];
 };
 
@@ -387,7 +391,16 @@ static void on_capture(void *data) {
   pw_stream_queue_buffer(c->stream, b);
 }
 
-static const struct pw_stream_events k_capture_events = {PW_VERSION_STREAM_EVENTS, .process = on_capture};
+// A capture's stream unconnected once it was connected, or failed: ended on its own (capture_ended)
+static void on_capture_state(void *data, enum pw_stream_state old, enum pw_stream_state state, const char *error) {
+  struct capture *c = data;
+  (void)error;
+  if (state == PW_STREAM_STATE_ERROR || (state == PW_STREAM_STATE_UNCONNECTED && old != PW_STREAM_STATE_UNCONNECTED))
+    atomic_store(&c->ended, 1);
+}
+
+static const struct pw_stream_events k_capture_events = {PW_VERSION_STREAM_EVENTS, .state_changed = on_capture_state,
+                                                         .process = on_capture};
 
 static void *capture_start(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture capture, void *ctx) {
   if (frames < 16 || frames > 4096) return NULL;
@@ -403,8 +416,11 @@ static void *capture_start(const dw_audio_input *input, double rate, uint32_t fr
                                                   PW_KEY_APP_NAME, "Rocksmith 2014", PW_KEY_NODE_NAME, "rs-rearmed-input",
                                                   PW_KEY_TARGET_OBJECT, input->uid, PW_KEY_NODE_LATENCY, latency, PW_KEY_NODE_RATE, hz,
                                                   PW_KEY_STREAM_DONT_REMIX, "true",
-                                                  // (its device pulled out: the input ends; it is not another's)
-                                                  PW_KEY_NODE_DONT_RECONNECT, "true", NULL);
+                                                  // (its device pulled out, or not there when it starts: the input
+                                                  // ends; it is not another's. "node.dont-fallback": WirePlumber 0.5
+                                                  // otherwise links a stream whose device is not there to the default
+                                                  // input, and keeps it there; 0.4 does neither)
+                                                  PW_KEY_NODE_DONT_RECONNECT, "true", "node.dont-fallback", "true", NULL);
   c->stream = c->loop ? pw_stream_new_simple(pw_thread_loop_get_loop(c->loop), "Rocksmith 2014 guitar input", props, &k_capture_events, c) : NULL;
   uint8_t buffer[1024];
   struct spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof buffer);
@@ -490,10 +506,12 @@ static unsigned changes(void) {
 }
 
 static int realtime(void) { return rsl_audio_realtime(); }  // (the program's: audio_common.c)
+static int capture_ended(void *handle) { return atomic_load(&((struct capture *)handle)->ended); }
 
 static const dw_audio_backend k_backend = {"PipeWire", start,     stop,    inputs,   capture_start, capture_stop,
                                            level_get,  level_set, changes, realtime, 0,
-                                           0};  // its graph runs the input and the output: handed as captured
+                                           0,  // its graph runs the input and the output: handed as captured
+                                           capture_ended};
 
 // --- the module ---
 // PipeWire answers, and has sound: a node of audio (a desktop on PulseAudio may run PipeWire for its screen alone).

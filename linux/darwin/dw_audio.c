@@ -33,6 +33,7 @@ enum {
   noErr = 0,
   kUnknownProperty = (int)FOURCC('w', 'h', 'o', '?'),
   kBadObject = (int)FOURCC('!', 'o', 'b', 'j'),
+  kBadDevice = (int)FOURCC('!', 'd', 'e', 'v'),  // kAudioHardwareBadDeviceError: an AudioDevice call on no device
   kBadPropertySize = (int)FOURCC('!', 's', 'i', 'z'),
   kIllegalOperation = (int)FOURCC('n', 'o', 'p', 'e'),
   kUnspecified = (int)FOURCC('w', 'h', 'a', 't'),
@@ -132,6 +133,11 @@ typedef struct {
   float fixed;          // the settings' gain (GainDb, RS_AUDIO_INPUT_GAIN_DB), 1 without
   int order;            // its place in the list, as the entries were last counted
   int present;
+  void *uid_string;     // its 'uid ': one string while it is listed, or while the game has it open (refresh_inputs)
+  int started;          // the game has started it and not stopped it: its capture kept running (keep_started)
+  int failing;          // its capture's starts that have failed in a row (or ended as soon as they had started)
+  int64_t retry_ns;     // when its capture is tried again, after one failed (retry_wait)
+  int64_t begun_ns;     // when its capture last started
   uint32_t frames;  // its buffer, as the game set it
   float volume;     // 'volm', as the game set it
   float gain;       // what that is as a gain on the samples (1 where the hardware has the level)
@@ -198,6 +204,10 @@ static int rank_of(const dw_audio_input *in) {
 // crashed in PipeWire). The captures of devices gone stop after it, outside it.
 static pthread_mutex_t g_refresh_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_stopping[MAX_INPUTS];  // an entry's capture being stopped, outside the locks: not started meanwhile
+static int g_stop_hung[MAX_INPUTS];  // and waited for 5 s already, in vain: not waited for again (stop_ended)
+// The starts and stops of captures, by the game's calls and by the watch (keep_started), one at a time. Taken before
+// g_inputs_lock; refresh_inputs stops the captures of entries gone without it (g_stopping keeps them apart).
+static pthread_mutex_t g_capture_lock = PTHREAD_MUTEX_INITIALIZER;
 static int hand_off_end(input_device *d);
 static void hand_off_wait(void);
 
@@ -227,7 +237,8 @@ static void refresh_inputs(void) {
     for (int i = 0; i < n && count < MAX_INPUTS; i++) entry[count].dev = i, entry[count++].channel = -1;
   }
   pthread_mutex_lock(&g_inputs_lock);
-  for (int i = 0; i < g_ninputs; i++) g_inputs[i].present = 0;
+  int was[MAX_INPUTS], now[MAX_INPUTS] = {0}, known = g_ninputs;  // (each entry's presence written once, at the end)
+  for (int i = 0; i < g_ninputs; i++) was[i] = g_inputs[i].present;
   for (int k = 0; k < count; k++) {
     const dw_audio_input *in = &list[entry[k].dev];
     char uid[sizeof g_inputs[0].uid];
@@ -257,7 +268,23 @@ static void refresh_inputs(void) {
     d->shown = d->take >= 0 ? 1 : in->channels;
     d->fixed = settings[entry[k].dev].gain;
     d->order = k;
-    d->present = 1;
+    now[at] = 1;
+  }
+  // An entry gone from the list loses its UID string, unless the game has it open (a procedure on it): back, it has a
+  // new one, which the game's device scan takes for a device it has not tried (it tells devices apart by the string's
+  // pointer; one it failed to open is not tried again). One the game has open keeps it until the game closes it: back
+  // before the game has seen it gone (it looks at its list once a second at most), it is the device the game has open,
+  // and its capture starts again (keep_started), where a new string would have it opened a second time, the first
+  // unheard.
+  char moved[MAX_INPUTS][160];
+  int nmoved = 0;
+  for (int i = 0; i < g_ninputs; i++) {
+    g_inputs[i].present = now[i];
+    if (!g_inputs[i].present && !g_inputs[i].proc) g_inputs[i].uid_string = NULL;
+    if (i < known && !was[i] && now[i]) g_inputs[i].failing = 0, g_inputs[i].retry_ns = 0;  // (back: tried at once)
+    if (i < known && was[i] != g_inputs[i].present && nmoved < MAX_INPUTS)
+      snprintf(moved[nmoved++], sizeof moved[0], "input \"%.100s\" (device 0x%x): %s", g_inputs[i].name, DEVICE_IN(i),
+               g_inputs[i].present ? "back" : g_inputs[i].capture ? "gone, its capture stopped" : "gone");
   }
   // An entry whose device has gone while it was open: its capture ends here (the game is told its device list has
   // changed, finds the device gone, and can stop nothing on what is no device any more).
@@ -271,12 +298,14 @@ static void refresh_inputs(void) {
     }
   pthread_mutex_unlock(&g_inputs_lock);
   pthread_mutex_unlock(&g_refresh_lock);
+  for (int i = 0; i < nmoved; i++) fprintf(stderr, "[audio] %s\n", moved[i]);  // (rare: always said)
   if (handed) hand_off_wait();
-  for (int i = 0; i < ngone; i++) g_backend->capture_stop(gone[i]);
-  if (!ngone) return;
-  pthread_mutex_lock(&g_inputs_lock);
-  for (int i = 0; i < ngone; i++) g_stopping[gone_at[i]] = 0;
-  pthread_mutex_unlock(&g_inputs_lock);
+  for (int i = 0; i < ngone; i++) {
+    g_backend->capture_stop(gone[i]);
+    pthread_mutex_lock(&g_inputs_lock);
+    g_stopping[gone_at[i]] = 0, g_stop_hung[gone_at[i]] = 0;
+    pthread_mutex_unlock(&g_inputs_lock);
+  }
 }
 
 // What the game's list would be now, as one number: which entries are there.
@@ -301,9 +330,12 @@ static int hardware_level(const input_device *d) {
   float level;
   return is_cable(d) && g_backend && g_backend->level_get && g_backend->level_set && g_backend->level_get(&d->info, &level);
 }
-static float software_gain(const input_device *d) {
-  if (hardware_level(d) || !rs_audio_level_on()) return 1.0f;
-  return rs_audio_level_applied(d->volume);
+// D's gain made what its level is now (the game's set of it, and a start's, one after the other: the last level wins)
+static void gain_update(input_device *d) {
+  int hardware = hardware_level(d);
+  pthread_mutex_lock(&g_inputs_lock);
+  d->gain = hardware || !rs_audio_level_on() ? 1.0f : rs_audio_level_applied(d->volume);
+  pthread_mutex_unlock(&g_inputs_lock);
 }
 
 static input_device *input_of(uint32_t obj) {
@@ -370,7 +402,15 @@ static int get_input(input_device *d, uint32_t obj, const prop_address *a, uint3
   switch (a->selector) {
     case FOURCC('l', 'n', 'a', 'm'): PUT(void *, dw_cf_string(d->name));
     case FOURCC('l', 'm', 'a', 'k'): PUT(void *, dw_cf_string(d->info.maker));
-    case FOURCC('u', 'i', 'd', ' '): PUT(void *, dw_cf_string(d->uid));
+    case FOURCC('u', 'i', 'd', ' '): {  // the same string each time while the entry stays (RS_AUDIO_STABLE_UIDS, as the Mac's)
+      if (!rs_audio_env_on("RS_AUDIO_STABLE_UIDS", 1)) PUT(void *, dw_cf_string(d->uid));
+      pthread_mutex_lock(&g_inputs_lock);
+      if (d->present && !d->uid_string) d->uid_string = dw_cf_const_string(d->uid);
+      void *uid = d->present ? d->uid_string : NULL;  // (gone since input_of looked: none)
+      pthread_mutex_unlock(&g_inputs_lock);
+      if (!uid) return kBadObject;
+      PUT(void *, uid);
+    }
     case FOURCC('m', 'u', 'i', 'd'):
       if (!d->info.model[0]) return kUnknownProperty;
       PUT(void *, dw_cf_string(d->info.model));
@@ -478,7 +518,11 @@ static int get(uint32_t obj, const prop_address *a, uint32_t *size, void *out) {
   switch (sel) {
     case FOURCC('l', 'n', 'a', 'm'): PUT(void *, dw_cf_string("Speakers"));            // its name, a CFString the asker releases
     case FOURCC('l', 'm', 'a', 'k'): PUT(void *, dw_cf_string("RS Re-ARMed"));
-    case FOURCC('u', 'i', 'd', ' '): PUT(void *, dw_cf_string("rs-rearmed-output"));
+    case FOURCC('u', 'i', 'd', ' '): {
+      static void *uid;
+      if (!uid) uid = dw_cf_const_string("rs-rearmed-output");  // (the game's thread alone asks for it)
+      PUT(void *, uid);
+    }
     case FOURCC('t', 'r', 'a', 'n'): PUT(uint32_t, FOURCC('b', 'l', 't', 'n'));        // built in
     case FOURCC('l', 'i', 'v', 'n'): PUT(uint32_t, 1);                                  // alive
     case FOURCC('g', 'o', 'i', 'n'): PUT(uint32_t, 0);                                  // not running for anyone else
@@ -532,6 +576,13 @@ static int get(uint32_t obj, const prop_address *a, uint32_t *size, void *out) {
 int dw_AudioObjectGetPropertyData(uint32_t obj, const prop_address *a, uint32_t qsize, const void *q, uint32_t *size, void *out) {
   (void)qsize, (void)q;
   int r = get(obj, a, size, out);
+  // The device scan (0x10133ccb0) releases the UID it asked for even when the read failed (0x10133d840): an entry gone
+  // between its reads of the list and of the UID. An empty string in its place, which CFRelease leaves, as the Mac's.
+  static void *no_uid;
+  if (r != noErr && a->selector == FOURCC('u', 'i', 'd', ' ') && size && *size >= sizeof(void *) && out) {
+    if (!no_uid) no_uid = dw_cf_const_string("");
+    memcpy(out, &no_uid, sizeof(void *));
+  }
   note("get", obj, a, r == noErr);
   return r;
 }
@@ -587,10 +638,12 @@ int dw_AudioObjectSetPropertyData(uint32_t obj, const prop_address *a, uint32_t 
     memcpy(&level, in, 4);
     if (level < 0) level = 0;
     if (level > 1) level = 1;
+    pthread_mutex_lock(&g_inputs_lock);
     d->volume = level;
+    pthread_mutex_unlock(&g_inputs_lock);
     if (hardware_level(d)) g_backend->level_set(&d->info, level);
     else if (rs_audio_level_on()) rs_audio_level_set((uintptr_t)d, level);  // (a run of these is calibration)
-    d->gain = software_gain(d);
+    gain_update(d);
     if (audio_log()) fprintf(stderr, "[audio] input \"%s\": level %.3f (%s)\n", d->name, (double)level, hardware_level(d) ? "the hardware's control" : "a gain of ours");
     r = noErr;
   }
@@ -613,7 +666,28 @@ static struct {
 static pthread_mutex_t g_listeners_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int g_watching;
 static unsigned g_changes_seen;  // the backend's count when the game began to listen: what comes after is news
+static _Atomic uint64_t g_told;  // the list as the game was last told of it, or as it was when it began to listen
+static _Atomic int64_t g_again_ns;  // when the game is told once more of the last change (watch_devices), or 0
+static void keep_started(void);
 
+// The game's listeners called: its list of devices has changed
+static void tell_listeners(void) {
+  static const prop_address devices = {FOURCC('d', 'e', 'v', '#'), SCOPE_GLOBAL, 0};
+  for (int i = 0; i < MAX_LISTENERS; i++) {
+    pthread_mutex_lock(&g_listeners_lock);
+    listener_proc proc = g_listeners[i].proc;
+    void *client = g_listeners[i].client;
+    pthread_mutex_unlock(&g_listeners_lock);
+    if (proc) proc(SYSTEM, 1, &devices, client);
+  }
+}
+
+// The watch: the game told when its list of inputs changes, and the inputs it has started kept running (keep_started).
+// The list told is compared with the one the game was last told of, not with the one before this listing: the game's
+// own reads of its list list the devices too (get), and a change they saw first would otherwise never be told. Each
+// time it is told once more 1.5 s on: the game clears its mark of a change once it has looked at its list (0x10133cbe0,
+// once a second at most), so one told while it looks is lost, and a device that came meanwhile would not be opened
+// till the next change. A look at a list that has not changed opens and closes nothing.
 static void *watch_devices(void *arg) {
   (void)arg;
   pthread_setname_np(pthread_self(), "rs-audio-watch");
@@ -622,23 +696,27 @@ static void *watch_devices(void *arg) {
     struct timespec nap = {0, 400000000};
     nanosleep(&nap, NULL);
     const dw_audio_backend *backend = g_backend;
-    if (!backend || !backend->changes) continue;
-    unsigned now = backend->changes();
-    if (now == seen) continue;
+    if (!backend) continue;
+    unsigned now = backend->changes ? backend->changes() : seen;
+    if (now == seen) {
+      keep_started();
+      int64_t again = atomic_load(&g_again_ns);
+      if (again && edge_now() >= again && atomic_compare_exchange_strong(&g_again_ns, &again, 0)) {
+        if (audio_log()) fprintf(stderr, "[audio] the game is told once more that its inputs have changed\n");
+        tell_listeners();
+      }
+      continue;
+    }
     nanosleep(&nap, NULL);  // a device's nodes come one after another: the list once they are all there
     seen = backend->changes();
-    uint64_t before = inputs_signature();
     refresh_inputs();
-    if (inputs_signature() == before) continue;
+    keep_started();
+    uint64_t signature = inputs_signature();
+    if (atomic_exchange(&g_told, signature) == signature) continue;
     if (audio_log()) fprintf(stderr, "[audio] the inputs have changed: the game is told\n");
-    static const prop_address devices = {FOURCC('d', 'e', 'v', '#'), SCOPE_GLOBAL, 0};
-    for (int i = 0; i < MAX_LISTENERS; i++) {
-      pthread_mutex_lock(&g_listeners_lock);
-      listener_proc proc = g_listeners[i].proc;
-      void *client = g_listeners[i].client;
-      pthread_mutex_unlock(&g_listeners_lock);
-      if (proc) proc(SYSTEM, 1, &devices, client);
-    }
+    tell_listeners();
+    // (not with a new UID string at each read, RS_AUDIO_STABLE_UIDS=0: each look opens every device again)
+    atomic_store(&g_again_ns, rs_audio_env_on("RS_AUDIO_STABLE_UIDS", 1) ? edge_now() + 1500000000LL : 0);
   }
   return NULL;
 }
@@ -653,6 +731,9 @@ int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, void 
       break;
     }
   pthread_mutex_unlock(&g_listeners_lock);
+  refresh_inputs();
+  atomic_store(&g_told, inputs_signature());
+  atomic_store(&g_again_ns, 0);  // (a listener begins with the list as it is)
   if (!atomic_exchange(&g_watching, 1)) {
     g_changes_seen = g_backend && g_backend->changes ? g_backend->changes() : 0;
     pthread_t t;
@@ -1000,10 +1081,171 @@ static void hand_off_wait(void) {
   fprintf(stderr, "[audio] an input stopped while the output's thread was still handing it over, 5 s on\n");
 }
 
+// An entry's capture being stopped elsewhere (refresh_inputs, keep_started), waited for: 5 s at most, and once for a
+// stop (a capture stop that hangs holds up the game's thread once, not at every call on the entry). 1 once it has
+// ended, 0 when it is still under way.
+static int stop_ended(uint32_t i) {
+  const struct timespec nap = {0, 100000};
+  int64_t until = edge_now() + 5000000000LL;
+  for (;;) {
+    pthread_mutex_lock(&g_inputs_lock);
+    int stopping = g_stopping[i], hung = g_stop_hung[i], now_hung = stopping && !hung && edge_now() >= until;
+    if (now_hung) g_stop_hung[i] = 1;
+    pthread_mutex_unlock(&g_inputs_lock);
+    if (!stopping) return 1;
+    if (now_hung) fprintf(stderr, "[audio] the capture of device 0x%x was still being stopped 5 s on\n", DEVICE_IN(i));
+    if (hung || now_hung) return 0;
+    nanosleep(&nap, NULL);
+  }
+}
+
+// An AudioDevice call on an input not in the list now (pulled out; the game still has its number): CoreAudio's
+// answer, '!dev', once the capture the list's change stopped has ended, as a stop on a Mac has. The game counts a
+// stop and a procedure's end as done on noErr or '!dev' alone (0x10133aef0, 0x10133ae10): short of that, its
+// SoundInput stays open in a slot of its list that it has freed, and no device opens there again. A stop (LET_GO 1)
+// is the game letting it stop: not kept running; the procedure's end (2), letting it go: back, it is a device the
+// game has not seen.
+static int not_there(const char *call, uint32_t device, int let_go) {
+  uint32_t i = device - DEVICE_IN(0);
+  char name[sizeof g_inputs[0].name] = "";
+  pthread_mutex_lock(&g_inputs_lock);
+  int known = i < (uint32_t)g_ninputs, gone = known && !g_inputs[i].present;
+  if (known) memcpy(name, g_inputs[i].name, sizeof name);
+  if (gone && let_go) g_inputs[i].started = 0;
+  if (gone && let_go == 2) g_inputs[i].uid_string = NULL;
+  pthread_mutex_unlock(&g_inputs_lock);
+  if (known) {
+    stop_ended(i);
+    fprintf(stderr, "[audio] %s on input \"%s\" (device 0x%x), which has gone: no such device\n", call, name, device);
+  }
+  return kBadDevice;
+}
+
+// How long an input whose capture has failed FAILING times in a row waits to be tried again: 2 s, then twice as long
+// each time, 30 s at most. An input listed that can't be had (its card held by another program) is not tried a few
+// times a second for the whole run, each try holding up the game's own starts and stops (an ALSA card busy: 1 s).
+static int64_t retry_wait(int failing) {
+  int64_t ns = 2000000000LL << (failing < 2 ? 0 : failing < 5 ? failing - 1 : 4);
+  return ns < 30000000000LL ? ns : 30000000000LL;
+}
+
+// D's capture started for the game, its hand-over with it (under g_capture_lock; D listed, with a procedure, and not
+// running): 1 when it has. One that fails is tried again later (keep_started, retry_wait); said in the log the first
+// time in a row, and once one after that has kept running.
+static int capture_begin(input_device *d) {
+  gain_update(d);
+  if (!d->heard) d->heard = malloc(sizeof(float) * 4096 * DW_AUDIO_MAX_CHANNELS);  // (kept: an entry is opened again and again)
+  d->paced = g_backend->hand_input && rs_audio_env_on("RS_AUDIO_INPUT_HAND_OVER", 1) && pace_ready(d);
+  pthread_mutex_lock(&g_inputs_lock);
+  dw_audio_input info = d->info;  // (refresh_inputs may write it meanwhile)
+  pthread_mutex_unlock(&g_inputs_lock);
+  void *capture = g_backend->capture_start(&info, g_rate, d->frames, input_captured, d);
+  if (capture && d->paced && dw_audio_input_handed) dw_audio_input_handed(0);
+  int64_t now = edge_now();
+  pthread_mutex_lock(&g_inputs_lock);
+  void *late = capture && !d->present ? capture : NULL;  // (gone meanwhile: the list's change stopped nothing of it)
+  if (capture && !late) {
+    d->capture = capture, d->begun_ns = now, d->retry_ns = 0;
+    if (d->paced) {
+      atomic_store(&g_live[d - g_inputs], 1);
+      atomic_fetch_add(&g_handing_any, 1);
+    }
+  }
+  if (!capture) d->failing++, d->retry_ns = now + retry_wait(d->failing);
+  int failing = d->failing;
+  pthread_mutex_unlock(&g_inputs_lock);
+  if (late) g_backend->capture_stop(late);
+  if (!capture && failing == 1)
+    fprintf(stderr, "[audio] input \"%s\": could not be started: tried again while it is listed, after 2 s, then less often\n", d->name);
+  else if (capture && !late && !failing && audio_log())
+    fprintf(stderr, "[audio] input \"%s\": started, %u frames a call%s\n", d->name, d->frames,
+            d->paced ? ", handed to the game as the output asks" : "");
+  return capture && !late;
+}
+
+// D's capture stopped (under g_capture_lock), its hand-over ended first: what it was, or NULL
+static void *capture_end(input_device *d) {
+  pthread_mutex_lock(&g_inputs_lock);
+  void *capture = d->capture;
+  d->capture = NULL;
+  int handed = capture && hand_off_end(d);
+  if (capture) g_stopping[d - g_inputs] = 1;
+  pthread_mutex_unlock(&g_inputs_lock);
+  if (capture) {
+    if (handed) hand_off_wait();
+    g_backend->capture_stop(capture);
+    pthread_mutex_lock(&g_inputs_lock);
+    g_stopping[d - g_inputs] = 0, g_stop_hung[d - g_inputs] = 0;
+    pthread_mutex_unlock(&g_inputs_lock);
+  }
+  return capture;
+}
+
+// The inputs the game has started kept running (the watch's thread, a few times a second): one listed again after
+// it was pulled out, before the game saw it gone; one whose capture could not be started; one whose capture ended on
+// its own (its device gone and back between two listings, or failed). On a Mac the device itself would go on; the
+// game starts an input once and then only stops it. A capture that ends within 2 s of its start counts as a start
+// that failed (a stream connected and then refused: PipeWire's session manager's answer comes after the start), and
+// one that fails is tried again later (retry_wait), as are the other entries of its device meanwhile, which would
+// fail the same way. The captures that ended are all stopped first, then the starts made: the entries of one device
+// may share what reads it (an interface's channels, in ALSA and exclusive mode), which goes with the last of them.
+static void keep_started(void) {
+  const dw_audio_backend *backend = g_backend;
+  if (!backend || !backend->capture_start) return;
+  int again[MAX_INPUTS] = {0};  // an entry whose capture had run and ended: started again at once
+  for (int i = 0; i < MAX_INPUTS; i++) {
+    pthread_mutex_lock(&g_capture_lock);
+    pthread_mutex_lock(&g_inputs_lock);
+    input_device *d = &g_inputs[i];
+    int64_t now = edge_now();
+    int due = i < g_ninputs && d->started && d->present && d->proc && !g_stopping[i];
+    int ended = due && d->capture && backend->capture_ended && backend->capture_ended(d->capture);
+    int ran = due && d->capture && now - d->begun_ns >= 2000000000LL;  // (as long as that: it was running)
+    int back = ran && !ended && d->failing;                            // (started again after failing: said once)
+    if (ran) d->failing = 0;
+    int soon = ended && !ran, first = soon && !d->failing;
+    if (soon) d->failing++, d->retry_ns = now + retry_wait(d->failing);
+    again[i] = ended && ran;
+    pthread_mutex_unlock(&g_inputs_lock);
+    if (back) fprintf(stderr, "[audio] input \"%s\": started (tried again)\n", d->name);
+    if (first)
+      fprintf(stderr, "[audio] input \"%s\": its capture ended as soon as it had started: tried again while it is "
+                      "listed, after 2 s, then less often\n", d->name);
+    if (ended) capture_end(d);
+    pthread_mutex_unlock(&g_capture_lock);
+  }
+  char failed[sizeof g_inputs[0].info.uid] = "";  // a device whose start failed in this round, and when it is tried again
+  int failed_count = 0;
+  int64_t failed_retry = 0;
+  for (int i = 0; i < MAX_INPUTS; i++) {
+    pthread_mutex_lock(&g_capture_lock);
+    pthread_mutex_lock(&g_inputs_lock);
+    input_device *d = &g_inputs[i];
+    int start = i < g_ninputs && d->started && d->present && d->proc && !d->capture && !g_stopping[i] &&
+                edge_now() >= d->retry_ns;
+    if (start && failed[0] && !strcmp(d->info.uid, failed))
+      start = 0, d->failing = failed_count, d->retry_ns = failed_retry;
+    pthread_mutex_unlock(&g_inputs_lock);
+    int started = start && capture_begin(d);
+    if (again[i]) fprintf(stderr, "[audio] input \"%s\": its capture ended on its own%s\n", d->name, started ? ": started again" : "");
+    if (start && !started) {
+      pthread_mutex_lock(&g_inputs_lock);
+      snprintf(failed, sizeof failed, "%s", d->info.uid);
+      failed_count = d->failing, failed_retry = d->retry_ns;
+      pthread_mutex_unlock(&g_inputs_lock);
+    }
+    pthread_mutex_unlock(&g_capture_lock);
+  }
+}
+
 int dw_AudioDeviceCreateIOProcID(uint32_t device, void *proc, void *client, void **id) {
   input_device *d = input_of(device);
-  if (!d && device != DEVICE_OUT) return kBadObject;
-  if (d) d->proc = (io_proc)proc, d->client = client;
+  if (!d && device != DEVICE_OUT) return not_there("AudioDeviceCreateIOProcID", device, 0);
+  if (d) {
+    pthread_mutex_lock(&g_inputs_lock);
+    d->proc = (io_proc)proc, d->client = client;
+    pthread_mutex_unlock(&g_inputs_lock);
+  }
   if (audio_log()) fprintf(stderr, "[audio] an I/O procedure on device 0x%x%s\n", device, d ? "" : ": taken, never called");
   *id = proc;
   return noErr;
@@ -1014,60 +1256,64 @@ int dw_AudioDeviceStop(uint32_t device, void *id);
 
 int dw_AudioDeviceDestroyIOProcID(uint32_t device, void *id) {
   input_device *d = input_of(device);
-  if (!d) return device == DEVICE_OUT ? noErr : kBadObject;
+  if (!d && device != DEVICE_OUT) {
+    // (its procedure forgotten once its capture has stopped; its client, the game's SoundInput, made once, is left)
+    int r = not_there("AudioDeviceDestroyIOProcID", device, 2);
+    uint32_t i = device - DEVICE_IN(0);
+    pthread_mutex_lock(&g_inputs_lock);
+    if (i < (uint32_t)g_ninputs && !g_inputs[i].present && !g_inputs[i].capture && !g_stopping[i]) g_inputs[i].proc = NULL;
+    pthread_mutex_unlock(&g_inputs_lock);
+    return r;
+  }
+  if (!d) return noErr;
   dw_AudioDeviceStop(device, id);
+  pthread_mutex_lock(&g_inputs_lock);
   d->proc = NULL;
+  pthread_mutex_unlock(&g_inputs_lock);
   return noErr;
 }
 DW_FUNCTION("_AudioDeviceDestroyIOProcID", dw_AudioDeviceDestroyIOProcID);
 
+// The game's start of an input never fails while the input is there: its capture, where it can't be had now (its
+// card not yet given up by the desktop's sound server, just put back), is tried again by the watch (keep_started).
+// A failed start would leave the game's SoundInput half open in a free slot of its list (InputOn, 0x10133b610, closes
+// nothing on a failed start), where no device opens again. Nor one on an input gone since the game opened it: it is
+// started once it is back, or the game, told it has gone, stops it.
 int dw_AudioDeviceStart(uint32_t device, void *id) {
   (void)id;
-  input_device *d = input_of(device);
-  if (!d) return device == DEVICE_OUT ? noErr : kBadObject;
+  uint32_t i = device - DEVICE_IN(0);
+  if (device == DEVICE_OUT) return noErr;
+  if (i >= MAX_INPUTS) return kBadDevice;
+  pthread_mutex_lock(&g_capture_lock);
   pthread_mutex_lock(&g_inputs_lock);
-  int running = d->capture != NULL, stopping = g_stopping[d - g_inputs];
+  input_device *d = &g_inputs[i];
+  int known = i < (uint32_t)g_ninputs, there = known && d->present, proc = known && d->proc != NULL;
+  int can = proc && g_backend && g_backend->capture_start;
+  if (can) d->started = 1;
+  int start = can && there && !d->capture && !g_stopping[i];  // (a capture still stopping: the watch starts it after)
+  if (start) d->failing = 0;
   pthread_mutex_unlock(&g_inputs_lock);
-  if (running) return noErr;
-  if (stopping) return kIllegalOperation;  // (its last capture still ending: gone from the list and back at once)
-  if (!d->proc || !g_backend || !g_backend->capture_start) return kIllegalOperation;
-  d->gain = software_gain(d);
-  if (!d->heard) d->heard = malloc(sizeof(float) * 4096 * DW_AUDIO_MAX_CHANNELS);  // (kept: an entry is opened again and again)
-  d->paced = g_backend->hand_input && rs_audio_env_on("RS_AUDIO_INPUT_HAND_OVER", 1) && pace_ready(d);
-  void *capture = g_backend->capture_start(&d->info, g_rate, d->frames, input_captured, d);
-  if (capture && d->paced && dw_audio_input_handed) dw_audio_input_handed(0);
-  pthread_mutex_lock(&g_inputs_lock);
-  d->capture = capture;
-  if (capture && d->paced) {
-    atomic_store(&g_live[d - g_inputs], 1);
-    atomic_fetch_add(&g_handing_any, 1);
-  }
-  pthread_mutex_unlock(&g_inputs_lock);
-  if (audio_log() || !capture)
-    fprintf(stderr, "[audio] input \"%s\": %s, %u frames a call%s\n", d->name, capture ? "started" : "could not be started",
-            d->frames, capture && d->paced ? ", handed to the game as the output asks" : "");
-  return capture ? noErr : kUnspecified;
+  if (start) capture_begin(d);
+  pthread_mutex_unlock(&g_capture_lock);
+  if (!known || (!there && !proc)) return kBadDevice;  // (no such device, as CoreAudio answers)
+  if (!can) return kIllegalOperation;
+  if (!there) fprintf(stderr, "[audio] input \"%s\" (device 0x%x) started while it is gone: it starts once it is back\n", d->name, device);
+  return noErr;
 }
 DW_FUNCTION("_AudioDeviceStart", dw_AudioDeviceStart);
 
 int dw_AudioDeviceStop(uint32_t device, void *id) {
   (void)id;
   input_device *d = input_of(device);
-  if (!d) return device == DEVICE_OUT ? noErr : kBadObject;
-  pthread_mutex_lock(&g_inputs_lock);  // (taken once: the watch stops the captures of devices gone, refresh_inputs)
-  void *capture = d->capture;
-  d->capture = NULL;
-  int handed = capture && hand_off_end(d);
-  if (capture) g_stopping[d - g_inputs] = 1;
+  if (!d) return device == DEVICE_OUT ? noErr : not_there("AudioDeviceStop", device, 1);
+  pthread_mutex_lock(&g_capture_lock);
+  pthread_mutex_lock(&g_inputs_lock);
+  d->started = 0;
   pthread_mutex_unlock(&g_inputs_lock);
-  if (capture) {
-    if (handed) hand_off_wait();
-    g_backend->capture_stop(capture);
-    pthread_mutex_lock(&g_inputs_lock);
-    g_stopping[d - g_inputs] = 0;
-    pthread_mutex_unlock(&g_inputs_lock);
-    if (audio_log()) fprintf(stderr, "[audio] input \"%s\": stopped\n", d->name);
-  }
+  void *capture = capture_end(d);
+  pthread_mutex_unlock(&g_capture_lock);
+  stop_ended((uint32_t)(d - g_inputs));  // (its capture stopped by a listing meanwhile, gone and back: ended first)
+  if (capture && audio_log()) fprintf(stderr, "[audio] input \"%s\": stopped\n", d->name);
   return noErr;
 }
 DW_FUNCTION("_AudioDeviceStop", dw_AudioDeviceStop);

@@ -285,10 +285,16 @@ static int level_get(const dw_audio_input *input, float *level) { return rsl_als
 static int level_set(const dw_audio_input *input, float level) { return rsl_alsa_level_set(input->card, level); }
 static unsigned changes(void) { return atomic_load(&g.changes) + rsl_alsa_changes(); }
 static int realtime(void) { return rsl_audio_realtime(); }
+// A capture ended on its own: a card read beside JACK whose reader stopped (pulled out, or failed)
+static int capture_ended(void *handle) {
+  struct capture *c = handle;
+  return c->alsa && rsl_alsa_capture_ended(c->alsa_handle);
+}
 
 static const dw_audio_backend k_backend = {"JACK",    start,     stop,    inputs,   capture_start, capture_stop,
                                            level_get, level_set, changes, realtime, 0,
-                                           0};  // handed as captured: its ports come in its cycle (and a cable read beside it, for now)
+                                           0,  // handed as captured: its ports come in its cycle (and a cable read beside it, for now)
+                                           capture_ended};
 
 // A server answers, at the game's rate
 __attribute__((visibility("default"))) int rs_audio_module_running(void) {

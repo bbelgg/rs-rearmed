@@ -452,8 +452,19 @@ play have not been measured on Linux.
 - **An interface's channel and gain**: `RS_AUDIO_LOG=1`, with `guitar-input.ini` in the home (`RS_AUDIO_INPUT_FILE`
   for a test one). Each channel of an interface is an input of its own, `NAME channel N`; a 12-channel USB mixer listed
   ten and opened them at 128 frames each.
-- **Inputs that come and go**: a virtual input made to appear in PipeWire while the game ran, and the game was told.
-  Not yet tried by hand: a cable plugged in and pulled out.
+- **Inputs that come and go**: a virtual input made to appear in PipeWire while the game ran, and the game was told. The
+  cable pulled out during a song and put back, in its port and in another, on the Linux Mint PC through PulseAudio and
+  in exclusive mode, with `RS_AUDIO_LOG=1`: it never came back (2026-12-12); fixed since, it came back each time, put
+  back in its port, in another and at once, four times in each run (`RS_AUDIO_EXCLUSIVE=0` for PulseAudio). The
+  log has `input "…" (device 0x…): gone` and `back`; the game's stop and close of it answered `no such device`, then `an
+  I/O procedure on device 0x…` and the input started again; or, put back at once, no close and the input started again
+  by the layer; and no `OpenStream failed` or `StartStream failed`. `could not be started: tried again`, `its capture
+  ended on its own: started again`, `ended as soon as it had started: tried again` and `started (tried again)` are the
+  layer keeping an input running, and in exclusive mode `stopped as soon as it had started: opened again after 2 s`;
+  each is said once in a row. The layer's test plays the game's device scan: the cable
+  out and back twice beside another input, its capture failing at first the second time; once out and back before the
+  game looks; the game told once more 1.5 s on; and the cable's capture ending on its own, once after it has run
+  (started again at once) and then at each start (tried again after 2 s, not at each of the watch's looks).
 - **A second screen** (2026-12-10): `kwin_wayland --virtual --output-count 2 --width 1920 --height 1080 --socket
   NAME`, in a `dbus-run-session` of its own and with an `XDG_CONFIG_HOME` of its own, is a desktop of two screens with
   nothing on the real one (KWin keeps the layout and scale of its screens in `kwinoutputconfig.json`, and a nested

@@ -21,10 +21,10 @@
 // else an audio interface the game has as an input (a USB card that plays as well as records), else the first card
 // that plays and is not a display's (HDMI, DisplayPort). Its output is device 0 where the card has one; a graphics
 // card's sound has none, and plays on the HDMI or DisplayPort output a monitor is connected to (output_device). An
-// input is read the
-// same way, from its card, by one thread for the card whatever the number of the game's entries of it (an
-// interface's channels are an entry each). In exclusive mode what cannot be had for itself goes through the server as
-// before, said in the log.
+// input is read the same way, from its card's device (the one the server says: a laptop's microphones are two), by
+// one thread for the device whatever the number of the game's entries of it (an interface's channels are an entry
+// each). In exclusive mode what cannot be had for itself goes through the server as before, said in the log, unless
+// the game holds its card (the server then has none of it).
 //
 // Measured with an interface (a 12-channel USB mixer, a cable from its output to an input, linux/latency_test.py
 // --exclusive): at 64 frames 22.0 to 25.3 ms from its input to its output through the game, as through PipeWire on
@@ -278,9 +278,31 @@ static void unreserve(int card) {
 // In exclusive mode the server has no more of a card the game holds: its inputs would go from the list, and the game
 // would lose its guitar (an interface plays the game's sound and has the guitar too). So every input the server has
 // said is remembered, and one of a card the game holds stays in the list as it was, under the same identity.
+//
+// A card's device whose input stops on its own (read_card: pulled out, or failed) goes from the list, in every mode,
+// until its reader is stopped (capture_stop), so that the game finds it gone and the card is given back: held, it
+// would stay listed with nothing read from it, and the card put back would wait for its name to come free. It is then
+// known again only as the server next lists it, its card's number being any card's after it was pulled out.
 static dw_audio_input g_known[32];
 static int g_nknown;
 static pthread_mutex_t g_known_lock = PTHREAD_MUTEX_INITIALIZER;
+enum { MAX_CARDS = 64 };
+static atomic_uint g_card_gone[MAX_CARDS];  // a card's devices whose input stopped on its own, their readers not yet
+                                            // stopped: a bit each (the last for any device past 30)
+static atomic_uint g_cards_gone;            // the list's changes of this kind
+
+static unsigned device_bit(int device) { return 1u << (device >= 0 && device < 31 ? device : 31); }
+static int input_gone(int card, int device) {
+  return card >= 0 && card < MAX_CARDS && (atomic_load(&g_card_gone[card]) & device_bit(device));
+}
+
+// LIST's N inputs without those whose device has gone: how many are left
+static int without_gone(dw_audio_input *list, int n) {
+  int kept = 0;
+  for (int i = 0; i < n; i++)
+    if (!input_gone(list[i].card, list[i].device)) list[kept++] = list[i];
+  return kept;
+}
 
 static int card_held(int card) {
   int held = 0;
@@ -291,7 +313,7 @@ static int card_held(int card) {
 }
 
 static int inputs(dw_audio_input *list, int max) {
-  if (!g_pw) return rsl_alsa_inputs(list, max);
+  if (!g_pw) return without_gone(list, rsl_alsa_inputs(list, max));
   int n = g_pw->inputs ? g_pw->inputs(list, max) : 0;
   pthread_mutex_lock(&g_known_lock);
   for (int i = 0; i < n; i++) {
@@ -301,13 +323,17 @@ static int inputs(dw_audio_input *list, int max) {
     if (k == g_nknown && g_nknown < 32) g_nknown++;
     if (k < 32) g_known[k] = list[i];
   }
-  for (int k = 0; k < g_nknown && n < max; k++) {
-    int there = 0;
-    for (int i = 0; i < n && !there; i++) there = !strcmp(list[i].uid, g_known[k].uid);
-    if (!there && card_held(g_known[k].card)) list[n++] = g_known[k];
+  // (one the server no longer lists while it lists others of its card is not the card's now: another device has its
+  // number, or the card another profile)
+  int listed = n;
+  for (int k = 0; k < g_nknown; k++) {
+    int there = 0, card_there = 0;
+    for (int i = 0; i < listed; i++) there |= !strcmp(list[i].uid, g_known[k].uid), card_there |= list[i].card == g_known[k].card;
+    if (!there && card_there) g_known[k].card = -1;
+    else if (!there && n < max && card_held(g_known[k].card)) list[n++] = g_known[k];
   }
   pthread_mutex_unlock(&g_known_lock);
-  return n;
+  return without_gone(list, n);
 }
 
 // An output's delay: PERIODS kept queued in its buffer. It starts with them written, and its thread wakes when no
@@ -324,15 +350,26 @@ static int keep_queued(snd_pcm_t *pcm, unsigned periods) {
 }
 
 // --- a card opened through ALSA ---
+// The log's name of a card's PCM device: "card 1", or "card 1 device 3" where it is not the card's first
+static const char *pcm_name(char *name, size_t n, int card, int device) {
+  if (device) snprintf(name, n, "card %d device %d", card, device);
+  else snprintf(name, n, "card %d", card);
+  return name;
+}
+
+static int64_t now_ns(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
 // The card's PCM DEVICE for STREAM, float samples of CHANNELS at RATE, periods of FRAMES, two of them: NULL when it
 // cannot be had (still held by another program a second after it was asked for)
 static snd_pcm_t *open_card(int card, int device, snd_pcm_stream_t stream, unsigned channels, unsigned rate,
                             snd_pcm_uframes_t frames) {
   char dev[32], name[32];
   snprintf(dev, sizeof dev, "plughw:%d,%d", card, device);
-  // the log's name of it: "card 1", or "card 1 device 3" where it is not the card's first
-  if (device) snprintf(name, sizeof name, "card %d device %d", card, device);
-  else snprintf(name, sizeof name, "card %d", card);
+  pcm_name(name, sizeof name, card, device);
   snd_pcm_t *pcm = NULL;
   int err = -EBUSY;
   for (int tries = 0; tries < 20 && err == -EBUSY; tries++) {  // (the server closes it as it lets it go)
@@ -712,10 +749,13 @@ static void stop(void) {
 // --- the inputs: one reader of a card for all the game's entries of it ---
 #define MAX_LISTENERS 32
 typedef struct reader {
-  int card, channels;
+  int card, device, channels;  // the PCM device it reads, which every entry of it shares
+  int64_t opened_ns;           // when it was opened
+  _Atomic int64_t gone_ns;     // when its read stopped on its own
   snd_pcm_t *pcm;
   pthread_t thread;
   atomic_int run;
+  atomic_int gone;  // its card pulled out: its thread has ended
   atomic_ulong xruns;
   uint32_t frames;
   pthread_mutex_t lock;  // the listeners
@@ -751,7 +791,15 @@ static void *read_card(void *arg) {
     }
     if (got < 0) {
       if (snd_pcm_recover(r->pcm, (int)got, 1) < 0) {
-        fprintf(stderr, "[audio] %s: card %d's input stopped: %s\n", g_what, r->card, snd_strerror((int)got));
+        if (atomic_load(&r->run)) {  // (else capture_stop ended the read: nothing to say)
+          char name[32];
+          fprintf(stderr, "[audio] %s: %s's input stopped: %s\n", g_what, pcm_name(name, sizeof name, r->card, r->device),
+                  snd_strerror((int)got));
+          atomic_store(&r->gone_ns, now_ns());
+          if (r->card < MAX_CARDS) atomic_fetch_or(&g_card_gone[r->card], device_bit(r->device));
+          atomic_store(&r->gone, 1);
+          atomic_fetch_add(&g_cards_gone, 1);
+        }
         break;
       }
       continue;
@@ -770,24 +818,65 @@ static void deliver(reader *r, const float *buf, uint32_t got) {
   if (g_test.file && r->card == g_out.card) test_record(buf, got, r->channels);
 }
 
+// A device whose input stopped on its own within 2 s of its opening (one that can't run: its stream fails at once)
+// is not opened again for a while: 2 s, then twice as long each time, 30 s at most. Its stop takes it off the list
+// and back (without_gone), and the layer tries an input put back at once. (Under g_readers_lock.)
+static struct {
+  int card, device, streak;
+  int64_t not_before;
+} g_quick[16];
+static void quick_note(int card, int device, int quick) {
+  int at = -1, free_at = -1;
+  for (int i = 0; i < 16; i++) {
+    if (g_quick[i].streak && g_quick[i].card == card && g_quick[i].device == device) at = i;
+    if (!g_quick[i].streak && free_at < 0) free_at = i;
+  }
+  if (!quick) {
+    if (at >= 0) g_quick[at].streak = 0;
+    return;
+  }
+  if (at < 0 && (at = free_at) < 0) return;
+  int streak = ++g_quick[at].streak;
+  g_quick[at].card = card, g_quick[at].device = device;
+  int64_t wait = 2000000000LL << (streak < 2 ? 0 : streak < 5 ? streak - 1 : 4);
+  g_quick[at].not_before = now_ns() + (wait < 30000000000LL ? wait : 30000000000LL);
+  char name[32];
+  if (streak == 1)
+    fprintf(stderr, "[audio] %s: %s's input stopped as soon as it had started: opened again after 2 s, then less often\n",
+            g_what, pcm_name(name, sizeof name, card, device));
+}
+static int quick_wait(int card, int device) {
+  for (int i = 0; i < 16; i++)
+    if (g_quick[i].streak && g_quick[i].card == card && g_quick[i].device == device) return now_ns() < g_quick[i].not_before;
+  return 0;
+}
+
 // An input opened: from its card, else (FALLBACK, exclusive mode) through the server
 static void *capture_open(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture capture, void *ctx,
                           int fallback) {
   capture_handle *h = calloc(1, sizeof *h);
   if (!h) return NULL;
   reader *r = NULL;
+  int waiting = 0;
   if (input->card >= 0) {
     pthread_mutex_lock(&g_readers_lock);
-    for (int i = 0; i < 16 && !r; i++)
-      if (g_readers[i] && g_readers[i]->card == input->card) r = g_readers[i];
-    if (!r && reserve(input->card)) {
-      snd_pcm_t *pcm =
-          open_card(input->card, 0, SND_PCM_STREAM_CAPTURE, (unsigned)input->channels, (unsigned)rate, frames);
+    int busy = 0;  // the device read already for another input of other channels: not opened twice
+    for (int i = 0; i < 16 && !r && !busy; i++) {  // (one reader of the device for all its entries; none that has gone)
+      reader *o = g_readers[i];
+      if (!o || o->card != input->card || o->device != input->device || atomic_load(&o->gone)) continue;
+      if (o->channels == input->channels) r = o;
+      else busy = 1;
+    }
+    waiting = !r && !busy && quick_wait(input->card, input->device);
+    if (!r && !busy && !waiting && !input_gone(input->card, input->device) && reserve(input->card)) {
+      snd_pcm_t *pcm = open_card(input->card, input->device, SND_PCM_STREAM_CAPTURE, (unsigned)input->channels,
+                                 (unsigned)rate, frames);
       int slot = -1;
       for (int i = 0; i < 16 && slot < 0; i++)
         if (!g_readers[i]) slot = i;
       if (pcm && slot >= 0 && (r = calloc(1, sizeof *r))) {
-        r->card = input->card, r->channels = input->channels, r->pcm = pcm, r->frames = frames;
+        r->card = input->card, r->device = input->device, r->channels = input->channels, r->pcm = pcm, r->frames = frames;
+        r->opened_ns = now_ns();
         pthread_mutex_init(&r->lock, NULL);
         atomic_store(&r->run, 1);  // (the input starts with its thread's first read: none overruns before it)
         if (pthread_create(&r->thread, NULL, read_card, r)) {
@@ -815,7 +904,12 @@ static void *capture_open(const dw_audio_input *input, double rate, uint32_t fra
     pthread_mutex_unlock(&g_readers_lock);
   }
   if (h->exclusive) return h;
-  if (!fallback || !g_pw) {
+  if (waiting || input_gone(input->card, input->device)) {  // (its reader not yet stopped, or one ended at once: later)
+    free(h);
+    return NULL;
+  }
+  // (a card the game holds, for its sound or another input: the server has none of it, or has it suspended)
+  if (!fallback || !g_pw || (input->card >= 0 && card_held(input->card))) {
     fprintf(stderr, "[audio] %s: input \"%s\" could not be opened\n", g_what, input->name);
     free(h);
     return NULL;
@@ -859,6 +953,16 @@ static void capture_stop(void *handle) {
     for (int i = 0; i < 16; i++)
       if (g_readers[i] == r) g_readers[i] = NULL;
     unreserve(r->card);
+    int gone = atomic_load(&r->gone);
+    quick_note(r->card, r->device, gone && atomic_load(&r->gone_ns) - r->opened_ns < 2000000000LL);
+    if (gone) {  // its device known again only as the server lists it next, and listed again
+      pthread_mutex_lock(&g_known_lock);
+      for (int k = 0; k < g_nknown; k++)
+        if (g_known[k].card == r->card && g_known[k].device == r->device) g_known[k].card = -1;
+      pthread_mutex_unlock(&g_known_lock);
+      if (r->card < MAX_CARDS) atomic_fetch_and(&g_card_gone[r->card], ~device_bit(r->device));
+      atomic_fetch_add(&g_cards_gone, 1);
+    }
     pthread_mutex_destroy(&r->lock);
     free(r);
   }
@@ -867,11 +971,22 @@ static void capture_stop(void *handle) {
 }
 
 void rsl_alsa_capture_stop(void *handle) { capture_stop(handle); }
+static int capture_ended(void *handle);
+int rsl_alsa_capture_ended(void *handle) { return capture_ended(handle); }
 
 // --- the backend ---
 static int level_get(const dw_audio_input *input, float *level) { return rsl_alsa_level_get(input->card, level); }
 static int level_set(const dw_audio_input *input, float level) { return rsl_alsa_level_set(input->card, level); }
-static unsigned changes(void) { return g_pw && g_pw->changes ? g_pw->changes() : rsl_alsa_changes(); }
+static unsigned changes(void) {
+  return (g_pw && g_pw->changes ? g_pw->changes() : rsl_alsa_changes()) + atomic_load(&g_cards_gone);
+}
+// An input's capture ended on its own: its card's reader stopped (pulled out, or failed), or the server's
+static int capture_ended(void *handle) {
+  capture_handle *h = handle;
+  if (!h) return 0;
+  if (h->exclusive) return atomic_load(&h->r->gone);
+  return g_pw && g_pw->capture_ended && g_pw->capture_ended(h->pw);
+}
 static int realtime(void) { return rsl_audio_realtime(); }
 static dw_audio_backend g_backend;
 
@@ -880,7 +995,8 @@ const dw_audio_backend *rsl_audio_alsa(const dw_audio_backend *server, int exclu
   g_what = exclusive ? "exclusive mode" : "ALSA";
   g_backend = (dw_audio_backend){exclusive ? "ALSA (exclusive mode)" : "ALSA", start, stop, inputs, capture_start,
                                  capture_stop, level_get, level_set, changes, realtime, 0,
-                                 1};  // the inputs handed over as the output asks: a card is read on a thread of its own
+                                 1,  // the inputs handed over as the output asks: a card is read on a thread of its own
+                                 capture_ended};
   if (exclusive)
     fprintf(stderr, "[audio] exclusive mode: the sound cards are opened for the game alone, through ALSA%s%s\n",
             server ? "; the device list is " : "", server ? server->name : "");

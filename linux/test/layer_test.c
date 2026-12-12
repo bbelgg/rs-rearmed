@@ -574,7 +574,12 @@ static int g_capture_stopped;
 
 static int g_only_cable;       // the other devices pulled out
 static unsigned g_changes;     // what the backend says of that: a count that goes up
-static unsigned backend_changes(void) { return __atomic_load_n(&g_changes, __ATOMIC_RELAXED); }
+static unsigned g_changes_read;  // the count as the layer last read it
+static unsigned backend_changes(void) {
+  unsigned n = __atomic_load_n(&g_changes, __ATOMIC_RELAXED);
+  __atomic_store_n(&g_changes_read, n, __ATOMIC_RELAXED);
+  return n;
+}
 
 static int backend_inputs(dw_audio_input *list, int max) {
   if (max < 1) return 0;
@@ -634,7 +639,7 @@ static int g_told;
 static int devices_changed(uint32_t object, uint32_t count, const void *addresses, void *client) {
   const uint32_t *a = addresses;
   if (object == 1 && count == 1 && a[0] == ((uint32_t)'d' << 24 | 'e' << 16 | 'v' << 8 | '#') && client == &g_told)
-    __atomic_store_n(&g_told, 1, __ATOMIC_RELAXED);
+    __atomic_add_fetch(&g_told, 1, __ATOMIC_RELAXED);
   return 0;
 }
 
@@ -720,7 +725,7 @@ static void test_audio_input(void) {
   CHECK(g_io_calls == 1 && g_io_first == 0.0f && g_io_last == 63.0f / 64.0f);
   CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceStop")(cable, proc_id) == 0 && g_capture_stopped == 1);
   CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceDestroyIOProcID")(cable, proc_id) == 0);
-  CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceStart")(0x999, proc_id) == (int)CC('!', 'o', 'b', 'j'));
+  CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceStart")(0x999, proc_id) == (int)CC('!', 'd', 'e', 'v'));  // no such device
 
   // another input has no control the game may move: its level is a gain on the samples, unity at 0.375 and
   // +24 dB at 1, once calibration has run with it (a run of level changes on one input; a level saved before
@@ -837,7 +842,11 @@ static void test_audio_input(void) {
   CHECK(g_capture_stopped == stopped_before + 1);
   size = sizeof list;
   CHECK(get(1, &devices, 0, NULL, &size, list) == 0 && size == 8 && list[0] == cable);
-  CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceStart")(0x110 + 3, proc_id) == (int)CC('!', 'o', 'b', 'j'));  // gone: no device
+  // its close by the game, as on a Mac: a stop and the procedure's end on a device gone answer no such device, the one
+  // failure the game takes for done; then a start, of what is no device
+  CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceStop")(0x110 + 3, proc_id) == (int)CC('!', 'd', 'e', 'v'));
+  CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceDestroyIOProcID")(0x110 + 3, proc_id) == (int)CC('!', 'd', 'e', 'v'));
+  CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceStart")(0x110 + 3, proc_id) == (int)CC('!', 'd', 'e', 'v'));
   CHECK(FN(int (*)(uint32_t, const struct address *, void *, void *), "_AudioObjectRemovePropertyListener")(1, &devices, (void *)devices_changed, &g_told) == 0);
   g_only_cable = 0;
   char mark[256];
@@ -854,9 +863,8 @@ static void test_audio_input(void) {
 // ALSA's) has what it captures kept, and handed to the game's I/O procedure on the output's thread, a buffer for each
 // buffer's worth the output asks for.
 static int g_handed_calls, g_handed_started;
-static void input_handed(int64_t arrived_ns) {
-  if (arrived_ns) g_handed_calls++;
-  else g_handed_started++;
+static void input_handed(int64_t arrived_ns) {  // (a start of the watch's comes on its thread: keep_started)
+  __atomic_add_fetch(arrived_ns ? &g_handed_calls : &g_handed_started, 1, __ATOMIC_RELAXED);
 }
 static void capture_value(float value, int buffers) {  // BUFFERS of 64 frames, each sample VALUE
   float samples[64];
@@ -970,6 +978,282 @@ static void test_audio_handed(void) {
   dw_audio_set_backend(NULL);
 #undef CC
 }
+
+// The cable pulled out while the game plays and put back, beside the PC's own input, which stays (the Linux Mint PC,
+// through PulseAudio and in exclusive mode). The game's input manager as it does it (0x10133cbe0, once a second at
+// most when told): a scan of the list (0x10133ccb0) that tells devices apart by their UID string's pointer, ends at
+// the first device whose layout it can't read, and opens a new one in the first free of ten slots, each with a
+// SoundInput of its own, made once; then a pass (0x10133d8b0) that closes each slot whose UID, by its text, is no
+// longer listed. A SoundInput opens only when it is closed (0x10133befd), and counts its device's stop and its
+// procedure's end as done on noErr or '!dev' alone (0x10133aef0, 0x10133ae10): short of that it stays open in a slot
+// that is free, and no device opens there again ("OpenStream failed"); a failed start leaves it open too (InputOn).
+static int g_cable_out, g_replug_started, g_replug_stopped, g_replug_fail;
+static int g_cable_ended, g_cable_ends_soon;  // the cable's capture ended on its own; each one, as soon as it starts
+static dw_audio_capture g_cable_capture;
+static void *g_cable_ctx;
+static int replug_inputs(dw_audio_input *list, int max) {
+  int n = 0;
+  if (!__atomic_load_n(&g_cable_out, __ATOMIC_RELAXED) && n < max) {
+    memset(&list[n], 0, sizeof list[n]);
+    strcpy(list[n].name, "Rocksmith USB Guitar Adapter"), strcpy(list[n].maker, "Hercules");
+    strcpy(list[n].uid, "alsa_input.test-cable"), strcpy(list[n].model, "Rocksmith USB Guitar Adapter:12BA:00FF");
+    list[n].channels = 1, list[n].usb = 1, list[n++].card = 2;
+  }
+  if (n < max) {
+    memset(&list[n], 0, sizeof list[n]);
+    strcpy(list[n].name, "HDA Intel PCH"), strcpy(list[n].uid, "alsa_input.test-builtin");
+    list[n].channels = 2, list[n++].card = 1;
+  }
+  return n;
+}
+// A capture: the cable's fails while g_replug_fail is set (its card not yet given up by the server, just put back)
+static void *replug_capture_start(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture capture, void *ctx) {
+  (void)rate, (void)frames;
+  if (input->card == 2 && __atomic_load_n(&g_replug_fail, __ATOMIC_RELAXED)) return NULL;
+  __atomic_add_fetch(&g_replug_started, 1, __ATOMIC_RELAXED);
+  if (input->card == 2) {
+    __atomic_store_n(&g_cable_ended, __atomic_load_n(&g_cable_ends_soon, __ATOMIC_RELAXED), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_cable_ctx, ctx, __ATOMIC_RELAXED), __atomic_store_n(&g_cable_capture, capture, __ATOMIC_RELEASE);
+  }
+  return (void *)(intptr_t)(input->card + 1);
+}
+static int replug_capture_ended(void *handle) { return handle == (void *)3 && __atomic_load_n(&g_cable_ended, __ATOMIC_RELAXED); }
+static void replug_capture_stop(void *handle) {
+  __atomic_add_fetch(&g_replug_stopped, 1, __ATOMIC_RELAXED);
+  if (handle == (void *)3) __atomic_store_n(&g_cable_capture, NULL, __ATOMIC_RELEASE);
+}
+static int over_heard(uint32_t object, uint32_t count, const void *addresses, void *client) {
+  return (void)object, (void)count, (void)addresses, (void)client, 0;
+}
+
+typedef struct { uint32_t selector, scope, element; } replug_address;
+#define RCC(a, b, c, d) ((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))
+static const replug_address k_devices = {RCC('d', 'e', 'v', '#'), RCC('g', 'l', 'o', 'b'), 0};
+static const replug_address k_uid = {RCC('u', 'i', 'd', ' '), RCC('g', 'l', 'o', 'b'), 0};
+static const replug_address k_over = {RCC('o', 'v', 'e', 'r'), RCC('i', 'n', 'p', 't'), 0};
+static struct {
+  struct { int state; void *uid; uint32_t id; void *proc_id; } si[10];  // state: 2 closed, 0 open, 1 started (si_state)
+  int used[10];                                                         // the slots' flags
+  void *failed[16];                                                     // the UIDs that did not open
+  int nfailed, open_failed;
+} g_game;
+#define RGET FN(int (*)(uint32_t, const replug_address *, uint32_t, const void *, uint32_t *, void *), "_AudioObjectGetPropertyData")
+static uint32_t replug_list(uint32_t *list) {
+  uint32_t size = 0;
+  if (FN(int (*)(uint32_t, const replug_address *, uint32_t, const void *, uint32_t *), "_AudioObjectGetPropertyDataSize")(1, &k_devices, 0, NULL, &size)) return 0;
+  return RGET(1, &k_devices, 0, NULL, &size, list) ? 0 : size / 4;
+}
+static int replug_open(int k, uint32_t index) {  // InputOn (0x10133b610): the open (0x10133bee0), then the start
+  replug_address buffer = {RCC('f', 's', 'i', 'z'), RCC('i', 'n', 'p', 't'), 0};
+  uint32_t list[40], n = replug_list(list), frames = 64;
+  if (g_game.si[k].state != 2 || index >= n) return g_game.open_failed++, 0;
+  g_game.si[k].id = list[index];
+  if (FN(int (*)(uint32_t, const replug_address *, uint32_t, const void *, uint32_t, const void *), "_AudioObjectSetPropertyData")(g_game.si[k].id, &buffer, 0, NULL, 4, &frames) ||
+      FN(int (*)(uint32_t, void *, void *, void **), "_AudioDeviceCreateIOProcID")(g_game.si[k].id, (void *)io_proc, &g_io_calls, &g_game.si[k].proc_id) ||
+      FN(int (*)(uint32_t, const replug_address *, void *, void *), "_AudioObjectAddPropertyListener")(g_game.si[k].id, &k_over, (void *)over_heard, NULL))
+    return g_game.open_failed++, 0;
+  g_game.si[k].state = 0;
+  if (FN(int (*)(uint32_t, void *), "_AudioDeviceStart")(g_game.si[k].id, g_game.si[k].proc_id)) return 0;  // (left open)
+  g_game.si[k].state = 1, g_game.used[k] = 1;
+  return 1;
+}
+static void replug_close(int k) {  // InputOff (0x10133c460): its slot freed first
+  const int bad_device = (int)RCC('!', 'd', 'e', 'v'), bad_object = (int)RCC('!', 'o', 'b', 'j');
+  g_game.used[k] = 0;
+  if (g_game.si[k].state != 1) return;
+  int r = FN(int (*)(uint32_t, void *), "_AudioDeviceStop")(g_game.si[k].id, g_game.si[k].proc_id);
+  if (r && r != bad_device) return;
+  g_game.si[k].state = 0;
+  r = FN(int (*)(uint32_t, const replug_address *, void *, void *), "_AudioObjectRemovePropertyListener")(g_game.si[k].id, &k_over, (void *)over_heard, NULL);
+  if (r && r != bad_object) return;
+  r = FN(int (*)(uint32_t, void *), "_AudioDeviceDestroyIOProcID")(g_game.si[k].id, g_game.si[k].proc_id);
+  if (r && r != bad_device) return;
+  g_game.si[k].state = 2;
+}
+static void replug_update(void) {  // told the list has changed: the scan, then the pass
+  void (*release)(void *) = FN(void (*)(void *), "_CFRelease");
+  uint32_t list[40], n = replug_list(list);
+  for (uint32_t i = 0; i < n; i++) {
+    void *uid = NULL;
+    uint32_t size = sizeof uid;
+    if (RGET(list[i], &k_uid, 0, NULL, &size, &uid)) {  // (released all the same: 0x10133d840)
+      release(uid);
+      continue;
+    }
+    int known = 0;
+    for (int f = 0; f < g_game.nfailed; f++) known |= g_game.failed[f] == uid;
+    for (int k = 0; k < 10; k++) known |= g_game.used[k] && g_game.si[k].uid == uid;
+    if (known) {
+      release(uid);
+      continue;
+    }
+    struct { uint32_t count, pad, channels, bytes; void *data; } layout = {0};
+    replug_address in_layout = {RCC('s', 'l', 'a', 'y'), RCC('i', 'n', 'p', 't'), 0};
+    size = sizeof layout;
+    if (RGET(list[i], &in_layout, 0, NULL, &size, &layout)) {  // (the scan ends here: 0x10133d86e)
+      release(uid);
+      break;
+    }
+    int k = 0;
+    while (k < 10 && g_game.used[k]) k++;
+    if (!layout.channels || k == 10) continue;  // (no slot: on to the next, the UID kept, 0x10133d019)
+    if (g_game.si[k].uid != uid) release(g_game.si[k].uid);  // (0x10133cb10)
+    g_game.si[k].uid = uid;
+    if (!replug_open(k, i) && g_game.nfailed < 16) g_game.failed[g_game.nfailed++] = uid;
+  }
+  n = replug_list(list);
+  for (int k = 0; k < 10; k++) {
+    int listed = 0;
+    for (uint32_t i = 0; i < n && g_game.used[k] && !listed; i++) {
+      void *uid = NULL;
+      uint32_t size = sizeof uid;
+      if (RGET(list[i], &k_uid, 0, NULL, &size, &uid)) continue;
+      listed = FN(long (*)(const void *, const void *, unsigned long), "_CFStringCompare")(g_game.si[k].uid, uid, 1) == 0;
+      release(uid);
+    }
+    if (g_game.used[k] && !listed) replug_close(k);
+  }
+}
+static int replug_open_as(const char *uid_text) {  // the slots running that device
+  char text[64];
+  int n = 0;
+  for (int k = 0; k < 10; k++)
+    n += g_game.used[k] && g_game.si[k].state == 1 &&
+         FN(unsigned char (*)(const void *, char *, long, uint32_t), "_CFStringGetCString")(g_game.si[k].uid, text, sizeof text, 0x600) &&
+         !strcmp(text, uid_text);
+  return n;
+}
+static void replug_told(int cable_out) {  // the cable pulled out or put back: the game told, on the layer's thread
+  __atomic_store_n(&g_cable_out, cable_out, __ATOMIC_RELAXED);
+  unsigned change = __atomic_add_fetch(&g_changes, 1, __ATOMIC_RELAXED);
+  // (counted from when the layer has seen it: what it tells next is of this change, not the change before told once more)
+  for (int i = 0; i < 6000 && __atomic_load_n(&g_changes_read, __ATOMIC_RELAXED) != change; i++) usleep(1000);
+  __atomic_store_n(&g_told, 0, __ATOMIC_RELAXED);
+  for (int i = 0; i < 60 && !__atomic_load_n(&g_told, __ATOMIC_RELAXED); i++) usleep(100000);
+  CHECK(__atomic_load_n(&g_told, __ATOMIC_RELAXED) == 1);
+}
+static int replug_heard(int handed) {  // the cable's capture running, and (as captured) heard by the game
+  dw_audio_capture capture = NULL;
+  for (int i = 0; i < 50 && !(capture = __atomic_load_n(&g_cable_capture, __ATOMIC_ACQUIRE)); i++) usleep(100000);
+  if (!capture) return 0;
+  if (handed) return 1;
+  float samples[64];
+  for (int i = 0; i < 64; i++) samples[i] = (float)i / 64.0f;
+  g_io_calls = 0;
+  capture(__atomic_load_n(&g_cable_ctx, __ATOMIC_RELAXED), samples, 64);
+  return g_io_calls == 1 && g_io_last == 63.0f / 64.0f;
+}
+static void test_audio_replug(int handed) {
+  static const dw_audio_backend direct = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = replug_inputs,
+      .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .changes = backend_changes,
+      .capture_ended = replug_capture_ended};
+  static const dw_audio_backend handing = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = replug_inputs,
+      .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .changes = backend_changes, .hand_input = 1,
+      .capture_ended = replug_capture_ended};
+  const int bad_device = (int)RCC('!', 'd', 'e', 'v');
+  char home[] = "/tmp/rs-layer-test-XXXXXX";
+  CHECK(mkdtemp(home) != NULL);
+  setenv("RS_NATIVE_HOME", home, 1);
+  dw_audio_set_backend(handed ? &handing : &direct);
+  dw_audio_input_handed = handed ? input_handed : NULL;
+  memset(&g_game, 0, sizeof g_game);
+  for (int k = 0; k < 10; k++) g_game.si[k].state = 2;
+  __atomic_store_n(&g_replug_started, 0, __ATOMIC_RELAXED), __atomic_store_n(&g_replug_stopped, 0, __ATOMIC_RELAXED);
+  __atomic_store_n(&g_handed_started, 0, __ATOMIC_RELAXED), __atomic_store_n(&g_cable_out, 0, __ATOMIC_RELAXED);
+  CHECK(FN(int (*)(uint32_t, const replug_address *, void *, void *), "_AudioObjectAddPropertyListener")(1, &k_devices, (void *)devices_changed, &g_told) == 0);
+  replug_update();  // at start: both open, once each
+  CHECK(replug_open_as("alsa_input.test-cable") == 1 && replug_open_as("alsa_input.test-builtin") == 1 && g_replug_started == 2);
+  uint32_t list[40];
+  CHECK(replug_list(list) == 3);
+  uint32_t cable = list[0];
+  void *uid = NULL, *again = NULL;
+  uint32_t size = sizeof uid;
+  CHECK(RGET(list[1], &k_uid, 0, NULL, &size, &uid) == 0 && RGET(list[1], &k_uid, 0, NULL, &size, &again) == 0 && uid == again);  // one string
+  // pulled out and put back, the game seeing it gone each time, twice; the cable's capture failing at first the
+  // second time (started all the same, and tried again)
+  int starts = 2;
+  for (int round = 0; round < 2; round++) {
+    replug_told(1);  // pulled out: its capture ended, and it is closed, the PC's input left as it is
+    CHECK(__atomic_load_n(&g_replug_stopped, __ATOMIC_RELAXED) == round + 1 && !__atomic_load_n(&g_cable_capture, __ATOMIC_RELAXED));
+    replug_update();
+    CHECK(replug_open_as("alsa_input.test-cable") == 0 && replug_open_as("alsa_input.test-builtin") == 1 && g_game.si[0].state == 2);
+    CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceStart")(cable, NULL) == bad_device);  // CoreAudio's answer: no such device
+    void *gone = NULL;
+    size = sizeof gone;
+    CHECK(RGET(cable, &k_uid, 0, NULL, &size, &gone) != 0 && gone);  // (a string all the same, which the scan releases)
+    FN(void (*)(void *), "_CFRelease")(gone);
+    __atomic_store_n(&g_replug_fail, round == 1, __ATOMIC_RELAXED);
+    replug_told(0);  // put back: opened again, in the slot it had, and heard
+    replug_update();
+    CHECK(replug_open_as("alsa_input.test-cable") == 1 && replug_open_as("alsa_input.test-builtin") == 1 && g_game.open_failed == 0);
+    CHECK(g_game.used[0] && g_game.si[0].id == cable);
+    if (round == 1) {
+      CHECK(!__atomic_load_n(&g_cable_capture, __ATOMIC_RELAXED));
+      __atomic_store_n(&g_replug_fail, 0, __ATOMIC_RELAXED);  // (the watch tries again within 2 s)
+    }
+    CHECK(replug_heard(handed) && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts);
+  }
+  // pulled out and put back before the game looked at its list again: the same device to the game, open in the slot
+  // it had (not opened a second time, its first unheard), and heard again
+  int stopped = __atomic_load_n(&g_replug_stopped, __ATOMIC_RELAXED);
+  replug_told(1);
+  CHECK(__atomic_load_n(&g_replug_stopped, __ATOMIC_RELAXED) == stopped + 1);
+  replug_told(0);
+  replug_update();
+  CHECK(replug_open_as("alsa_input.test-cable") == 1 && replug_open_as("alsa_input.test-builtin") == 1 && g_game.si[0].state == 1);
+  CHECK(replug_heard(handed) && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts);
+  if (handed) CHECK(__atomic_load_n(&g_handed_started, __ATOMIC_RELAXED) == starts);  // (each start handed over)
+  // the game told once more 1.5 s on (a tell while it looks at its list is lost): its look then opens and closes nothing
+  __atomic_store_n(&g_told, 0, __ATOMIC_RELAXED);
+  for (int i = 0; i < 30 && !__atomic_load_n(&g_told, __ATOMIC_RELAXED); i++) usleep(100000);
+  CHECK(__atomic_load_n(&g_told, __ATOMIC_RELAXED) == 1);
+  replug_update();
+  CHECK(replug_open_as("alsa_input.test-cable") == 1 && replug_open_as("alsa_input.test-builtin") == 1 && g_game.open_failed == 0);
+  CHECK(__atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == starts);
+  // its capture ended on its own, its device listed all along (out and back between two of the watch's looks): started
+  // again at once, the game told nothing
+  usleep(600000);  // (it has run 2 s)
+  __atomic_store_n(&g_told, 0, __ATOMIC_RELAXED);
+  stopped = __atomic_load_n(&g_replug_stopped, __ATOMIC_RELAXED);
+  __atomic_store_n(&g_cable_ended, 1, __ATOMIC_RELAXED);
+  for (int i = 0; i < 20 && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == starts; i++) usleep(100000);
+  CHECK(__atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts && __atomic_load_n(&g_replug_stopped, __ATOMIC_RELAXED) == stopped + 1);
+  CHECK(replug_heard(handed) && !__atomic_load_n(&g_told, __ATOMIC_RELAXED));
+  if (!handed) {
+    // one that ends as soon as it has started (refused once connected) is tried again after 2 s, not at each look
+    usleep(2500000);  // (it has run 2 s)
+    __atomic_store_n(&g_cable_ends_soon, 1, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_cable_ended, 1, __ATOMIC_RELAXED);
+    for (int i = 0; i < 20 && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == starts; i++) usleep(100000);
+    CHECK(__atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts);  // (it had run: started again at once)
+    usleep(1600000);
+    CHECK(__atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == starts);
+    for (int i = 0; i < 20 && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == starts; i++) usleep(100000);
+    CHECK(__atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts);
+    // pulled out and put back: tried at once
+    __atomic_store_n(&g_cable_ends_soon, 0, __ATOMIC_RELAXED);
+    replug_told(1);
+    replug_told(0);
+    CHECK(replug_heard(handed) && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts);
+    replug_update();
+    CHECK(replug_open_as("alsa_input.test-cable") == 1 && g_game.si[0].state == 1 && g_game.open_failed == 0);
+  }
+  // without one string for each, a device's UID is a new string at every read, as CoreAudio's (RS_AUDIO_STABLE_UIDS=0)
+  setenv("RS_AUDIO_STABLE_UIDS", "0", 1);
+  CHECK(RGET(list[1], &k_uid, 0, NULL, &size, &uid) == 0 && RGET(list[1], &k_uid, 0, NULL, &size, &again) == 0 && uid != again);
+  FN(void (*)(void *), "_CFRelease")(uid), FN(void (*)(void *), "_CFRelease")(again);
+  unsetenv("RS_AUDIO_STABLE_UIDS");
+  for (int k = 0; k < 10; k++) replug_close(k);
+  CHECK(g_game.si[0].state == 2 && g_game.si[1].state == 2);
+  CHECK(FN(int (*)(uint32_t, const replug_address *, void *, void *), "_AudioObjectRemovePropertyListener")(1, &k_devices, (void *)devices_changed, &g_told) == 0);
+  dw_audio_input_handed = NULL;
+  __atomic_store_n(&g_handed_started, 0, __ATOMIC_RELAXED);
+  rmdir(home);
+  unsetenv("RS_NATIVE_HOME");
+  dw_audio_set_backend(NULL);
+}
+#undef RGET
+#undef RCC
 
 static void test_audio(void) {
   struct address { uint32_t selector, scope, element; };
@@ -1151,6 +1435,8 @@ int main(void) {
   test_audio();
   test_audio_input();
   test_audio_handed();
+  test_audio_replug(0);
+  test_audio_replug(1);
   test_accelerate();
   test_tables();
   test_errno();

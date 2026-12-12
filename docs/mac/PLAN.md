@@ -192,6 +192,18 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - The first play of a song after an install stutters briefly on Metal (pipelines built on first use). A draw that
   waits for a shader compile hurries it; the gain isn't measured.
 - Mods that draw with OpenGL show nothing on Metal; they need the overlay API.
+- A device that failed to open once (another program holding it) is not tried again when it is unplugged and plugged
+  back in: the stable identifiers keep one string for each UID for the whole run, and the game's device scan keeps
+  the strings of the devices that failed, by pointer. Linux gives a device put back after the game closed it a new one
+  (`linux/darwin/dw_audio.c`); here it would need the system's device list followed. Read in the code, not seen.
+- A cable pulled out and put back within a second (a loose cable), before the game looks at its list again, likely
+  stays silent: its UID string is the same, so the game's scan takes it for the device it has open, while the device
+  put back is a new one, on which nothing restarts the I/O procedure. The original game's new string at each read would
+  have opened it again. Linux restarts it (its layer's watch, `keep_started`). To try on a Mac; if silent, the runtime
+  would follow the system's device list and give a device put back a new string. Read in the code, not seen.
+- A change of the device list told while the game looks at its list is lost: the game clears its mark of a change
+  after it has looked (0x10133cbe0), so a device that came meanwhile isn't opened till the next change. Linux tells the
+  game once more 1.5 s on. The game's own race; read in the code, not seen.
 - The tuner's red peg has not been compared with the original game, and after the rule that brought it back this
   edition was run at the built-in screen's size only.
 - Renderer details: `RS_GL_CHECK` keeps one pending error per thread, not per context; `GL_TEXTURE_BASE_LEVEL` is

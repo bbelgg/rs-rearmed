@@ -58,6 +58,7 @@ typedef struct {
   char model[192];            // name and USB ids, as CoreAudio's model identifier has them; or empty
   int channels, usb;          // (channels: up to DW_AUDIO_MAX_CHANNELS)
   int card;                   // its ALSA card's number, or -1
+  int device;                 // its PCM device on that card (hw:CARD,DEVICE), as the backend says; else 0
   int outputs;                // its device plays as well as records (an audio interface, not a microphone)
 } dw_audio_input;
 // What an open input hears: FRAMES frames, the channels interleaved, on the backend's audio thread.
@@ -85,6 +86,9 @@ typedef struct {
   // 1: what an input captures is kept by the layer and handed to the game as the output asks for its sound, as its
   // captures come on a clock or a thread of their own (dw_audio.c, the hand-over); 0: as captured
   int hand_input;
+  // 1 when an input's capture has ended on its own (its device gone, or failed), and capture_stop is then still owed
+  // (NULL: never told). Called under the layer's lock, a few times a second: an answer at hand, no wait.
+  int (*capture_ended)(void *handle);
 } dw_audio_backend;
 void dw_audio_set_backend(const dw_audio_backend *backend);
 // The game's side of the output, where there is one (linux/src/audio_glue.c; none in a test of the layer alone):

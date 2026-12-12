@@ -646,15 +646,15 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing: where steamos-manager has it on, each start switches it off (as Steam's developer setting Enable Wi-Fi Power Management does) and a helper of the launcher's switches it on again when the game ends; after a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)) |
 | `RS_AUDIO_USB_STEADY=1` | off; the window suggests it while a USB audio device is plugged in | Steady latency for USB audio: saving it writes a WirePlumber rule (PipeWire's timer, without USB's batch handling, for USB audio devices) and restarts WirePlumber; off removes it. A lower delay, the same at every start, with an interface or the Real Tone Cable ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
+| `RS_AUDIO_STABLE_UIDS=0` | on | the game's own device scan, which opens each input again whenever a device comes or goes |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.so` in `mods/` | no mods; another folder of mods, or one library (in the environment only) |
 | `RS_NATIVE_HOME=DIR` | `~/.local/share/rs-rearmed` | another folder for the game files, settings, saves, logs and `guitar-input.ini`, as `--home DIR` |
 
 Not in the Linux build: `RS_METAL_COLORS` (the Metal renderer's colour choice), `RS_GL_BACKEND` (OpenGL is the only
-renderer), `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES`, `RS_AUDIO_STABLE_UIDS` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's
-device scan), `RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input), and `RS_D3D9_DISPLAY`
-(Learn & Play's).
+renderer), `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's device scan),
+`RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input), and `RS_D3D9_DISPLAY` (Learn & Play's).
 
 Without a switch: the offline Steam layer (`libsteam_api` with no client, saves in `steam/`), the game's own network
 calls refused, the network guard in the program, the Uplay sign-in prompt skipped, and the offline keys in
@@ -725,8 +725,9 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTA
   the game on another drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour
   choice (COLOR in Adv Display Settings) is the Metal renderer's, which Linux doesn't have.
 - Not tried yet: a JACK server of its own (jackd), and JACK's delay; a cable plugged in or pulled out by hand while
-  the game runs; Full resolution's pointer on a real scaled desktop. No run of two players is recorded on Linux. Not
-  checked: ENUMERATE, and the AppImage on a desktop without FUSE.
+  the game runs through PipeWire (tried through PulseAudio and in exclusive mode); Full resolution's pointer on a real
+  scaled desktop. No run of two players is recorded on Linux. Not checked: ENUMERATE, and the AppImage on a desktop
+  without FUSE.
 - In the game, and in any program it or a mod starts, no socket but a local one can be made (the network guard's
   system-call filter): IP is refused, loopback too, so a sound server or a display reached over TCP
   (`PULSE_SERVER=tcp:…`, `DISPLAY=localhost:10.0` from `ssh -X`) doesn't work in the game, where their usual local

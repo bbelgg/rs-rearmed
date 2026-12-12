@@ -152,8 +152,37 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **arm64**: investigated only ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.
-- **A cable plugged in and pulled out by hand** while the game runs: a virtual input made to appear was told to the
-  game, and the layer's test pulls out a made-up interface ([the Log](LOG.md#log), 2026-11-29).
+- **A cable plugged in and pulled out by hand** while the game runs: on the Linux Mint PC the cable put back never came
+  back, through PulseAudio and in exclusive mode, which the layer now fixes (not released): the game's close of an input
+  gone is answered as Core Audio does, each input keeps one UID string while it is listed or open, the inputs the game
+  has started are kept running by the layer's watch (put back before the game looked, a capture that could not be
+  started, tried again less and less often, or one ended on its own), the game is told of each change twice, and
+  exclusive mode lets go of a card pulled out. The layer's test pulls the cable out and puts it back, and on the Mint PC
+  the cable came back each time, through PulseAudio and in exclusive mode: put back in its port, in another, and at
+  once ([the Log](LOG.md#log), 2026-11-29 and 2026-12-12). To try through PipeWire, and in exclusive mode over
+  PipeWire. Left, read in the code and not seen:
+  - in exclusive mode an output card pulled out stops the game's sound and, with the hand-over, every input's with it,
+    and keeps its card from the desktop's sound server until the game ends; and an interface's input that stops on its
+    own while the game's output holds the card leaves the list for the rest of the run;
+  - with a JACK server of its own (jackd) the cable read beside JACK leaves the list once the game holds it, as the
+    check that it is free finds it busy;
+  - a sound server restarted while the game runs: its sound never comes back, and with PulseAudio its inputs are tried
+    on the connection that has gone;
+  - an input listed that can't be opened holds up the game's own start or stop of another input at each try, up to 1 s
+    in ALSA and exclusive mode while its card is busy (the tries 2 s apart at first, then up to 30 s);
+  - the layer's test has no card of ALSA's, so exclusive mode's handling of inputs is read in the code alone: a device
+    gone, its reader stopped and the device listed again; a reader shared by the entries of one device, and refused to
+    another input of other channels on that device; no input of a card the game holds sent through the server; and
+    the inputs of a held card kept in the list until the server lists other inputs of that card.
+- **Exclusive mode and an interface whose inputs the server splits**: the default (UCM) profile of some interfaces
+  (Behringer's UMC202HD, 204HD and 404HD, MOTU's M2 and M4, and others in alsa-ucm-conf) makes one input of each of
+  the device's channels. Exclusive mode reads the device at the input's channel count, so a mono input hears the
+  device's channels averaged (a guitar in input 2 heard 6 dB down, with input 1 mixed in), the same on each of them,
+  and an input of other channels on that device (the M4's stereo pair) is refused. Through PipeWire or PulseAudio each
+  is right. The fix: PipeWire says which channels of the device each is (`api.alsa.split.position` and
+  `api.alsa.split.hw-position`), so the reader would open the device at its own channel count and give each input
+  its channels. Read in the code and in alsa-ucm-conf and WirePlumber's sources; not seen (no such interface here).
+  Older than the readers per device: before, one reader per card did the same.
 - **Full resolution's pointer on a real scaled desktop**: checked on a virtual KWin screen only ([the Log](LOG.md#log),
   2026-11-29).
 - **The game on another screen, on GNOME or another compositor** (not released): rearmed-mods' Start On Secondary

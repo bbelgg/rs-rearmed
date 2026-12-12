@@ -286,6 +286,8 @@ static void on_source(pa_context *c, const pa_source_info *i, int eol, void *u) 
   const char *bus = pa_proplist_gets(i->proplist, "device.bus");
   const char *vid = pa_proplist_gets(i->proplist, "device.vendor.id"), *pid = pa_proplist_gets(i->proplist, "device.product.id");
   in->card = card ? atoi(card) : -1;
+  const char *device = pa_proplist_gets(i->proplist, "alsa.device");
+  in->device = device ? atoi(device) : 0;
   unsigned vendor = vid ? (unsigned)strtoul(vid, NULL, 16) : 0, product = pid ? (unsigned)strtoul(pid, NULL, 16) : 0;
   rsl_proc_card pc;
   if (!name && rsl_audio_proc_card(i->description, &pc)) {  // (a source that does not say its card)
@@ -320,6 +322,7 @@ struct capture {
   dw_audio_capture capture;
   void *ctx;
   uint32_t frames, channels, told;
+  atomic_int ended;  // its source gone (DONT_MOVE: the stream ends with it), or the stream failed
   float silence[1024 * DW_AUDIO_MAX_CHANNELS];  // (calloc's)
 };
 
@@ -349,6 +352,13 @@ static void on_read(pa_stream *s, size_t nbytes, void *u) {
   }
 }
 
+// A capture's stream connected, the lock held; one that fails or ends after has ended on its own (capture_ended)
+static void capture_state(pa_stream *s, void *u) {
+  struct capture *c = u;
+  if (!PA_STREAM_IS_GOOD(pa_stream_get_state(s))) atomic_store(&c->ended, 1);
+  signal_loop();
+}
+
 static void *capture_start(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture capture, void *ctx) {
   if (frames < 16 || frames > 4096 || !connected()) return NULL;
   struct capture *c = calloc(1, sizeof *c);
@@ -369,13 +379,15 @@ static void *capture_start(const dw_audio_input *input, double rate, uint32_t fr
   if (c->stream) {
     pa_buffer_attr attr = {(uint32_t)-1, (uint32_t)-1, (uint32_t)-1, (uint32_t)-1,
                            frames * c->channels * (uint32_t)sizeof(float)};  // fragments of the game's buffer
-    pa_stream_set_state_callback(c->stream, stream_state, NULL);
+    pa_stream_set_state_callback(c->stream, capture_state, c);
     pa_stream_set_read_callback(c->stream, on_read, c);
     // (the source's channels as they are, never remixed; its device pulled out, the input ends: it is not another's)
     ok = pa_stream_connect_record(c->stream, input->uid, &attr,
                                   PA_STREAM_ADJUST_LATENCY | PA_STREAM_DONT_MOVE | PA_STREAM_NO_REMIX_CHANNELS) >= 0 &&
          wait_ready(c->stream);
     if (!ok) {
+      pa_stream_set_state_callback(c->stream, NULL, NULL);  // (the stream outlives this, till the server answers)
+      pa_stream_set_read_callback(c->stream, NULL, NULL);
       pa_stream_disconnect(c->stream);
       pa_stream_unref(c->stream);
     }
@@ -391,6 +403,7 @@ static void *capture_start(const dw_audio_input *input, double rate, uint32_t fr
 static void capture_stop(void *handle) {
   struct capture *c = handle;
   pa_threaded_mainloop_lock(g_loop);
+  pa_stream_set_state_callback(c->stream, NULL, NULL);
   pa_stream_set_read_callback(c->stream, NULL, NULL);
   pa_stream_disconnect(c->stream);
   pa_stream_unref(c->stream);
@@ -401,11 +414,13 @@ static void capture_stop(void *handle) {
 static int level_get(const dw_audio_input *input, float *level) { return rsl_alsa_level_get(input->card, level); }
 static int level_set(const dw_audio_input *input, float level) { return rsl_alsa_level_set(input->card, level); }
 static unsigned changes(void) { return connected() ? atomic_load(&g_changes) : 0; }
+static int capture_ended(void *handle) { return atomic_load(&((struct capture *)handle)->ended); }
 static int realtime(void) { return rsl_audio_realtime(); }
 
 static const dw_audio_backend k_backend = {"PulseAudio", start,     stop,    inputs,   capture_start, capture_stop,
                                            level_get,    level_set, changes, realtime, 1,  // render when asked
-                                           1};  // the inputs handed over as the output asks
+                                           1,  // the inputs handed over as the output asks
+                                           capture_ended};
 
 __attribute__((visibility("default"))) int rs_audio_module_running(void) { return connected(); }
 __attribute__((visibility("default"))) const dw_audio_backend *rs_audio_module_backend(void) { return &k_backend; }

@@ -125,7 +125,7 @@ OPTIONS = (
            toggle(True), AUDIO, True, "no"),
     Option("RS_AUDIO_STABLE_UIDS", "Stable device identities",
            "An interface isn't lost when another device fails to open. Off: as the original.", toggle(True), AUDIO, True,
-           "no"),
+           "yes"),
     Option("RS_AUDIO_INPUTS_FIRST", "Inputs listed first",
            "An unreadable output-only device can't end the device scan. Off: as the original.", toggle(True), AUDIO, True,
            "no"),

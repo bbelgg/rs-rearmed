@@ -762,8 +762,9 @@ static void set_name(const char *name) {
   snprintf(g_stream_name, sizeof g_stream_name, "%s input", name);
 }
 
-void rs_audio_fake_live_source(const char *name, void (*run)(int on, uint32_t rate)) {
+void rs_audio_fake_live_source(const char *name, const char *uid, void (*run)(int on, uint32_t rate)) {
   if (name && *name) set_name(name);
+  if (uid && *uid) snprintf(g_uid, sizeof g_uid, "%s", uid);
   g_live_run = run;
 }
 

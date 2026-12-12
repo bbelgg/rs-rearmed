@@ -532,7 +532,7 @@ static OSStatus io_live(AudioObjectID dev, const AudioTimeStamp *now, const Audi
 }
 
 static void test_live(void) {
-  rs_audio_fake_live_source("Made-up Interface", run);
+  rs_audio_fake_live_source("Made-up Interface", "made-up", run);
   CHECK(rs_audio_fake_channels() == 3);
   char name[128];
   rs_audio_dev_name(RS_AUDIO_FAKE_DEV, name, sizeof name);
@@ -605,7 +605,7 @@ static void test_another(void) {
   rs_audio_fake_live_away();
   CHECK(!listed());
   uid_of(uid, sizeof uid);
-  CHECK(!strcmp(uid, RS_AUDIO_FAKE_UID));
+  CHECK(!strcmp(uid, "made-up"));
   atomic_store(&g_live_calls, 0);
   usleep(200000);
   CHECK(atomic_load(&g_live_calls) > 0);
@@ -617,7 +617,7 @@ static void test_another(void) {
   CHECK(rs_audio_hal_io_create(RS_AUDIO_FAKE_DEV, io_live, NULL, &id) == noErr);
   CHECK(!rs_audio_fake_live_back("Rocksmith USB Guitar Adapter", "cable", 1) && !listed());
   uid_of(uid, sizeof uid);
-  CHECK(!strcmp(uid, RS_AUDIO_FAKE_UID) && rs_audio_fake_channels() == 3);
+  CHECK(!strcmp(uid, "made-up") && rs_audio_fake_channels() == 3);
   CHECK(rs_audio_hal_io_destroy(RS_AUDIO_FAKE_DEV, id) == noErr);
   CHECK(rs_audio_fake_live_back("Rocksmith USB Guitar Adapter", "cable", 1));
   CHECK(listed());

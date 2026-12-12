@@ -81,10 +81,10 @@ int rs_audio_fake_wav(const void *data, size_t size, double rate, rs_audio_fake_
 int rs_audio_fake_wav_file(const char *path, double rate, rs_audio_fake_loop *out, char *err, size_t nerr);
 void rs_audio_fake_loop_free(rs_audio_fake_loop *l);
 
-// live: the capture. name names the device (NULL: RS_AUDIO_FAKE_NAME); run starts the capture at rate (on 1) when
-// the device starts and stops it (on 0) when it stops, from whichever thread starts or stops it: it shouldn't wait.
-// Called once, before the game sees the device.
-void rs_audio_fake_live_source(const char *name, void (*run)(int on, uint32_t rate));
+// live: the capture. name and uid are the device's (NULL: RS_AUDIO_FAKE_NAME, RS_AUDIO_FAKE_UID); run starts the
+// capture at rate (on 1) when the device starts and stops it (on 0) when it stops, from whichever thread starts or
+// stops it: it shouldn't wait. Called once, before the game sees the device.
+void rs_audio_fake_live_source(const char *name, const char *uid, void (*run)(int on, uint32_t rate));
 // The capture's frames, interleaved, `channels` each, at the device's rate: from its I/O thread (one writer), never
 // waiting. What the ring has no room for is dropped (and counted).
 void rs_audio_fake_live_write(const float *frames, uint32_t n, uint32_t channels);

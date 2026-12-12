@@ -369,8 +369,11 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   or Intel one through Vulkan, stays on the fork's `port/linux-stems` and `port/linux-stems-vulkan` for later
   ([the Log](LOG.md#log), 2026-12-09 and 2026-12-10).
 - **One release for every edition**: once the Linux edition is on `main`, each release needs a working Linux build
-  beside the installer (`publish.sh` refuses one without the Linux files). The first waits for rearmed-mods' own
-  release with its Linux build, so that it can say there is one; its version number is the maintainer's to choose.
+  beside the installer (`publish.sh` refuses one without the Linux files), and the notes' first entries announce it,
+  so the next release of any kind is the Linux edition's first. The first waits for rearmed-mods' own release with its
+  Linux build, so that it can say there is one; its version number is the maintainer's to choose. A Mac or Learn &
+  Play release before then would take the Linux entries out of `docs/release/next.md` for that release (the Release
+  workflow still builds the AppImage), or the edition would land on `main` only when its release is wanted.
 
 ## For the maintainer
 

@@ -901,7 +901,7 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods
-builds for Linux in a fork (its `port/linux` branch); RS Companion and rearmed-songbridge have no Linux build
+builds for Linux in a fork (its `port/linux` branch); RS Companion has no Linux build
 ([PLAN.md](PLAN.md)). `linux/test/mods/test_mod.c` is the tests' own mod.
 
 ## Installer and build

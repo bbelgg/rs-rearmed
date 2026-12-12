@@ -256,13 +256,14 @@ The program plays its own script: no keyfifo and no input device. What a run has
   before frame 900, and `--keys 1300:return` opened Learn a Song's song list. The script's output sent to a file has the
   launcher's copy of it (`--copy-output`) between the game and its log; sent to `/dev/null`, the game writes straight to
   `last-run.log`, as a start from the desktop's menu does.
-- **Mods**: `make -C linux ../build/linux/test/mods/test_mod.so` builds the loader test's mod; in `<home>/mods/` it
-  logs `[rc] mod loaded: test_mod.so` and `[test-mod]` lines (its hook on the game's frame, the edit groups
-  `RS_TEST_MOD_EDITS` names, `plain_packages` when it is not set, the mid points `RS_TEST_MOD_MIDS` names, its drawing over the frame with
-  `RS_TEST_MOD_OVERLAY=1`, and at its hundredth frame a mid point's hook asked for too late, refused). `RS_LOAD_MODS=0` loads none and `RS_MODS_PATH` names another folder or one library. A mod
-  of the other projects: rearmed-mods builds for Linux in a fork's `port/linux` branch, and RS Companion and
-  rearmed-songbridge have no Linux build ([PLAN.md](PLAN.md), For the maintainer). With `rearmed-mods.so` in `mods/`
-  the log must have `[rc] mod loaded: rearmed-mods.so` and no `[rc] mod not loaded` or `[rc] dlopen` line.
+- **Mods**: `make -C linux ../build/linux/test/mods/test_mod.so` builds the loader test's mod; in `<home>/mods/` it logs
+  `[rc] mod loaded: test_mod.so` and `[test-mod]` lines (its hook on the game's frame, the edit groups
+  `RS_TEST_MOD_EDITS` names, `plain_packages` when it is not set, the mid points `RS_TEST_MOD_MIDS` names, its drawing
+  over the frame with `RS_TEST_MOD_OVERLAY=1`, and at its hundredth frame a mid point's hook asked for too late,
+  refused). `RS_LOAD_MODS=0` loads none and `RS_MODS_PATH` names another folder or one library. A mod of the other
+  projects: rearmed-mods builds for Linux in a fork's `port/linux` branch, and RS Companion has no Linux build
+  ([PLAN.md](PLAN.md), For the maintainer). With `rearmed-mods.so` in `mods/` the log must have
+  `[rc] mod loaded: rearmed-mods.so` and no `[rc] mod not loaded` or `[rc] dlopen` line.
 
 **The screens by frame**, from runs on 2026-12-08 on the Bazzite PC: a home with an existing profile,
 `SDL_VIDEODRIVER=offscreen`, no `--size`, the player's render scale of 75%. Their pictures were 1024x768, not the

@@ -20,7 +20,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon; an Ubuntu 24.04 PC (an Intel Core i7-4790S with
   its HD Graphics 4600, Steam as Canonical's snap), where the setup took the game and its DLC from Steam and a song has
   been played; an Ubuntu 26.04.1 PC (an Intel Core i7-7700 with its HD Graphics 630; Mesa 26.0.8, Wayland, Steam as the
-  snap), the same, with mods and with PC archives; and a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics
+  snap), the same, with mods; and a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics
   4600; Ubuntu 22.04's base, whose glibc 2.35 is the AppImage's floor; PulseAudio 15.99.1, Ubuntu's own Steam package),
   where the setup took the game from Steam and it has been played through PulseAudio and in exclusive mode ([the
   Log](LOG.md#log), 2026-11-28 to 2026-12-12).
@@ -224,7 +224,7 @@ To do before a release, and after it, with no promise of when:
   path turned into the disk's, in two ways. The iOS one takes whichever match the folder lists first, and covers the
   runtime's file calls; this one takes the first in byte order, and covers the Darwin layer's too (`mkdir`, `rename`,
   `unlink`, `chdir`). One in the runtime, for both, would keep them alike; both turn a path before a mod's file provider
-  sees it, where the Mac passes the game's spelling, which rearmed-songbridge's provider would have to agree with.
+  sees it, where the Mac passes the game's spelling, which a mod's provider would have to agree with.
 - **Rocksmith.ini forced as the Mac's and the iPhone and iPad app's**: `offline_ini` in `install/rs_install.py` writes
   the same keys, but differs from the Mac launcher's and the iOS app's (`tools/play-native/test_settings.py`,
   IniForcing, holds those two alike) in three cases: a repeated `[Net]` gets `AutoLogin=0` in the first alone and the
@@ -366,7 +366,7 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 
 - **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
   fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK; every mod but Tone Host and
-  Song Stems); RS Companion and rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the
+  Song Stems); RS Companion has none. The headers, the names and the `rc_ctx` layout are the
   same as the Mac's. What a mod finds is not all the same ([mods](DESIGN.md#built-in-fixes-and-mods)):
   - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
     `~/Library/Application Support/RS Re-ARMed`; mods are in its `mods/` (`RS_MODS_PATH` and `RS_LOAD_MODS` as on

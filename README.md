@@ -141,7 +141,7 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
   when the desktop's Sound settings window records from the guitar's input: close it, or use exclusive mode, which
   bypasses PulseAudio.
 - Mods on Linux are Linux builds (`.so`): rearmed-mods has one in a fork, without ToneHost, whose helper is a Mac
-  program, and Song Stems, a Mac feature for now; RS Companion and rearmed-songbridge have none.
+  program, and Song Stems, a Mac feature for now; RS Companion has none.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 
 More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues),

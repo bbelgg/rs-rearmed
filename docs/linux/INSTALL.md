@@ -708,8 +708,7 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTA
 - Song archives: the Linux edition runs the Mac game, which reads the Mac files, `*_m.psarc`, not the PC `*_p.psarc`
   that a Windows or Proton setup has. Custom songs need the `_m.psarc` (Mac) version; a PC-only collection does not
   load. Official DLC comes in its Mac version, and the copy takes only `_m` archives
-  ([How the game finds DLC](#how-the-game-finds-dlc)). rearmed-songbridge, with which the Mac edition reads PC
-  archives, has no Linux build.
+  ([How the game finds DLC](#how-the-game-finds-dlc)).
 - The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
 - On a PulseAudio desktop (PulseAudio itself, not PipeWire's PulseAudio service), the guitar's input or PulseAudio's
   requests can come unevenly: on a Linux Mint 21.3 PC by 10 to 22 ms, from the start while the desktop's Sound settings
@@ -738,8 +737,8 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTA
 - Mods need a Linux build. rearmed-mods has one in a fork (the fork's `port/linux` branch, with its settings app in
   GTK), with all its mods but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature for now (its
   helper separates a song on the Mac's Neural Engine). Its note and highway colours run (the render API,
-  `shims/include/rs_render.h`, is here on OpenGL), with their pages in its settings app. RS Companion and
-  rearmed-songbridge have no Linux build.
+  `shims/include/rs_render.h`, is here on OpenGL), with their pages in its settings app. RS Companion has no Linux
+  build.
 
 ## Troubleshooting
 

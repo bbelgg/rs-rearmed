@@ -478,7 +478,7 @@ macOS key codes and stay.
   (`rc_mod.h` and the rest) are plain C; the app has no export list and exports the whole runtime, with
   `-rdynamic` on Linux, and a mod is built `-shared -fPIC`. What a mod sees stays the Mac's on any host: the
   `rc_ctx` layout, the hook names, macOS key codes at `input_sink`, an `AudioBufferList` at `si_io`.
-- **The mods players have are Mach-O.** rearmed-mods, RS Companion and rearmed-songbridge would each need a Linux
+- **The mods players have are Mach-O.** rearmed-mods and RS Companion would each need a Linux
   build of their own, in their own projects; their apps beside the game (the settings app, ToneHost's Audio Unit
   host, RS Companion's app) are Mac programs. Nothing breaks for a Mac player; a Linux player has no mods until
   then. This is for the maintainer and those projects to know before a Linux build is offered to anyone.

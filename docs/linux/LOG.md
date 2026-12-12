@@ -794,7 +794,7 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   cases and every block of 49 archives through the game's functions and the replacements: 140,848 checks the same.
   Inflating is 1.9 times as fast, AES-CTR 5 and CFB 7. Mounting the library did not change measurably. In the game
   (offscreen, a copy of the PC's home): the tuner read the 110 Hz tone as before (+507 cents), and the song started,
-  played and was heard. No mod names these functions (rearmed-mods, RS Companion and rearmed-songbridge checked).
+  played and was heard. No mod names these functions (the other projects' mods checked).
   FFmpeg's x86 assembly, also on the list, was tried and left out: no difference to the Bink decoder
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)). The Mac's rewrites are these same modules; its
   AES is the reference algorithm, and ARMv8's AES instructions are recorded as open work in its plan.
@@ -1447,9 +1447,8 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   `~/snap/steam/common/.steam/steam.pipe`, from outside the snap, and never needed Steam's own program: the game's depot
   (under `steamrt64/steamapps/content`, as on the Ubuntu 24.04 PC) and the DLC came that way, the first time a write of
   the setup into the snap's pipe has been seen. The program linked with `libGL.so.1` (875b094) starts on a desktop that
-  has no `libOpenGL.so.0`. The tester played songs without mods, with rearmed-mods' Linux build, and with PC archives
-  through a Linux build of rearmed-songbridge (not released), at the sound's default buffer, with no delay noticed and
-  nothing tuned.
+  has no `libOpenGL.so.0`. The tester played songs without mods, and with rearmed-mods' Linux build, at the sound's
+  default buffer, with no delay noticed and nothing tuned.
 - **2026-12-12, PulseAudio's gaps** (not released). On a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics
   4600; PulseAudio 15.99.1, the PC's own output, the Real Tone cable) the tester heard the sound crackle on PulseAudio
   from the first start, through the speakers and through headphones, and in exclusive mode too, where they had turned

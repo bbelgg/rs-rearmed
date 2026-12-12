@@ -118,7 +118,7 @@ The Linux edition is not released yet; it plays the Mac game on the PCs it has b
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; a newer release is told, not installed by it |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the app was shared; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
-| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ⚠️ the guitar to the sound in 22.7 ms; frames, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
+| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ⚠️ the guitar to the sound in 25.4 ms, 22.7 with Lower guitar latency (PipeWire, an interface on Pro Audio at 128 frames); frames, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`), the Mac game the Mac ones (`*_m.psarc`), on the Mac and on
 Linux. Official DLC has both, and the installer has Steam fetch what your account owns; custom songs often exist for
@@ -141,8 +141,9 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
   when the desktop's Sound settings window records from the guitar's input: close it, or use exclusive mode, which
   bypasses PulseAudio.
 - On Linux in exclusive mode, an interface whose inputs the sound server makes one per channel (Behringer UMC, MOTU M)
-  hears its channels averaged: play it through PipeWire or PulseAudio. A sound server restarted while the game runs
-  leaves it silent until it is started again.
+  may hear its channels averaged (found in the code): play it through PipeWire or PulseAudio.
+- On Linux, a sound server restarted while the game runs leaves the game without sound until the game is started
+  again (found in the code).
 - Mods on Linux are Linux builds (`.so`): rearmed-mods has one in a fork, without ToneHost, whose helper is a Mac
   program, and Song Stems, a Mac feature for now; RS Companion has none.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.

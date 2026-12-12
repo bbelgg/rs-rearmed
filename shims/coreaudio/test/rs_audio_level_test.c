@@ -48,7 +48,7 @@ int main(void) {
   setenv("RS_NATIVE_HOME", dir, 1);
   setenv("RS_AUDIO_FAKE_INPUT", "live", 1);
   const uint32_t dev = RS_AUDIO_FAKE_DEV;
-  rs_audio_fake_live_source("Microphone", run);
+  rs_audio_fake_live_source("Microphone", "Microphone", run);
   CHECK(rs_audio_fake_channels() == 1);
 
   // one level each for inputs that take turns is no calibration, which is many for one

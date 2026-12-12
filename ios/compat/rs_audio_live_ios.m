@@ -138,6 +138,11 @@ static NSString *port_key(AVAudioSessionPortDescription *p) {
   return [NSString stringWithFormat:@"%@|%u", p.UID, session_channels()];
 }
 
+// The same for an input at the start and later, when it is back after another.
+static NSString *device_uid(AVAudioSessionPortDescription *p) {
+  return [@RS_AUDIO_FAKE_UID "-" stringByAppendingString:p.UID];
+}
+
 static void follow(void) {
   AVAudioSessionPortDescription *p = [AVAudioSession sharedInstance].currentRoute.inputs.firstObject;
   if (!p) return;  // an interruption: the route is back after it
@@ -159,8 +164,7 @@ static void follow(void) {
     return;
   }
   uint32_t ch = session_channels();
-  if (!rs_audio_fake_live_back(p.portName.UTF8String,
-                               [@RS_AUDIO_FAKE_UID "-" stringByAppendingString:p.UID].UTF8String, (int)ch)) {
+  if (!rs_audio_fake_live_back(p.portName.UTF8String, device_uid(p).UTF8String, (int)ch)) {
     follow_soon();  // opened again since
     return;
   }
@@ -233,7 +237,7 @@ static void start(void) {
     snprintf(sw + strlen(sw), sizeof sw - strlen(sw), "%slive:%u", c > 1 ? "," : "", c);
   setenv("RS_AUDIO_FAKE_INPUT", sw, 1);
   g_shown = port_key(p);
-  rs_audio_fake_live_source(p.portName.UTF8String, run);
+  rs_audio_fake_live_source(p.portName.UTF8String, device_uid(p).UTF8String, run);
   rs_hal_ios_live(RS_AUDIO_FAKE_DEV, RS_AUDIO_INPUT_FRAMES);
   [[NSNotificationCenter defaultCenter] addObserverForName:AVAudioSessionRouteChangeNotification
                                                     object:nil

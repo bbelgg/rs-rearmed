@@ -7,12 +7,12 @@ notes and empties this file. -->
 
 - **The Mac edition and Learn & Play run on iPhone and iPad (experimental).** Built from a clone with your own Apple
   account (Xcode 26.5) and put on your device from your Mac with the game files, saves and settings from your install
-  ([ios/README.md](../../ios/README.md)); nothing is shared or published, because the app carries the game. Both are
-  played by touch alone (one finger the mouse, two fingers the wheel and Escape, a bar of the keys the menus name that
-  hides while a song is played), with guitar input from the Real Tone Cable or
-  a USB audio interface (in the Mac edition also one plugged in while the game runs). The Mac edition has been run on an
-  iPad Air (a free Apple account is enough): the game offline with the network guard in place, a song with a real
-  guitar, the sound and the input back after Siri or a trip to the background, 16:9 with bars on any screen
+  ([ios/README.md](https://github.com/bbelgg/rs-rearmed/blob/main/ios/README.md)); nothing is shared or published,
+  because the app carries the game. Both are played by touch alone (one finger the mouse, two fingers the wheel and
+  Escape, a bar of the keys the menus name that hides while a song is played), with guitar input from the Real Tone
+  Cable or a USB audio interface (in the Mac edition also one plugged in while the game runs). The Mac edition has been
+  run on an iPad Air (a free Apple account is enough): the game offline with the network guard in place, a song with a
+  real guitar, the sound and the input back after Siri or a trip to the background, 16:9 with bars on any screen
   (`RS_WINDOW_ANY_SHAPE=1` fills it). Learn & Play was run on an iPhone 15 Plus before the app became shared, and not on
   a device since. Your song library isn't copied with the game files, as it can be larger than the device: put songs
   into the app's `game/dlc` with the Files app, or give the app a song folder once (the key bar's MORE) to have them

@@ -350,6 +350,7 @@ static int g_live;                           // a channel is live
 static char g_name[128] = RS_AUDIO_FAKE_NAME, g_stream_name[160] = RS_AUDIO_FAKE_NAME " input";
 static char g_uid[256] = RS_AUDIO_FAKE_UID;  // these change only while the device is away and nothing has it open
 static _Atomic int g_away;                   // out of the system's list (rs_audio_fake_live_away)
+static _Atomic uint32_t g_swaps;             // times it came back (rs_audio_fake_live_back)
 static void (*g_live_run)(int on, uint32_t rate);
 static uint32_t g_live_margin = 64;
 
@@ -776,8 +777,11 @@ void rs_audio_fake_live_back(const char *name, const char *uid, int channels) {
   snprintf(g_uid, sizeof g_uid, "%s", uid);
   for (int c = 0; c < channels; c++) g_src[c] = (rs_audio_fake_source){.kind = RS_AUDIO_FAKE_LIVE, .channel = c};
   atomic_store(&g_channels, channels);
+  atomic_fetch_add(&g_swaps, 1);
   atomic_store(&g_away, 0);
 }
+
+uint32_t rs_audio_fake_live_swaps(void) { return atomic_load_explicit(&g_swaps, memory_order_relaxed); }
 
 int rs_audio_fake_in_use(void) {
   for (int i = 0; i < MAX_PROCS; i++)

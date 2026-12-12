@@ -94,6 +94,8 @@ void rs_audio_fake_live_write(const float *frames, uint32_t n, uint32_t channels
 // again with the name, UID and number of channels given, each one live. The caller tells the list's listeners of both.
 void rs_audio_fake_live_away(void);
 void rs_audio_fake_live_back(const char *name, const char *uid, int channels);
+// How many times it has come back: what is kept of the device by its id, which stays, is another input's after one.
+uint32_t rs_audio_fake_live_swaps(void);
 // 1 while an I/O function is registered: the game has the device open.
 int rs_audio_fake_in_use(void);
 

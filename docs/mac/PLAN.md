@@ -201,6 +201,10 @@ What the edition does today. What has not been tested is under [Open issues](#op
   put back is a new one, on which nothing restarts the I/O procedure. The original game's new string at each read would
   have opened it again. Linux restarts it (its layer's watch, `keep_started`). To try on a Mac; if silent, the runtime
   would follow the system's device list and give a device put back a new string. Read in the code, not seen.
+- An interface (not the cable) pulled out and put back while the game runs likely plays at unity, not at its
+  calibrated level, until the game sets its level again: the runtime keeps its gain by the device's id
+  (`audio_devs.c`, `soft_slot`), and a device put back has a new id. Linux keeps an input's level by its UID, and
+  puts the cable's back on its control at each start. Read in the code, not seen.
 - A change of the device list told while the game looks at its list is lost: the game clears its mark of a change
   after it has looked (0x10133cbe0), so a device that came meanwhile isn't opened till the next change. Linux tells the
   game once more 1.5 s on. The game's own race; read in the code, not seen.

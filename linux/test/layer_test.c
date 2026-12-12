@@ -1018,6 +1018,23 @@ static void *replug_capture_start(const dw_audio_input *input, double rate, uint
   return (void *)(intptr_t)(input->card + 1);
 }
 static int replug_capture_ended(void *handle) { return handle == (void *)3 && __atomic_load_n(&g_cable_ended, __ATOMIC_RELAXED); }
+// The cable's level control (its card's, as ALSA's): put at its top by its sound server when the cable comes back
+static float g_replug_level = 1.0f;
+static int replug_level_get(const dw_audio_input *input, float *level) {
+  if (input->card != 2) return 0;
+  __atomic_load(&g_replug_level, level, __ATOMIC_RELAXED);
+  return 1;
+}
+static int replug_level_set(const dw_audio_input *input, float level) {
+  if (input->card != 2) return 0;
+  __atomic_store(&g_replug_level, &level, __ATOMIC_RELAXED);
+  return 1;
+}
+static float replug_level(void) {
+  float level;
+  __atomic_load(&g_replug_level, &level, __ATOMIC_RELAXED);
+  return level;
+}
 static void replug_capture_stop(void *handle) {
   __atomic_add_fetch(&g_replug_stopped, 1, __ATOMIC_RELAXED);
   if (handle == (void *)3) __atomic_store_n(&g_cable_capture, NULL, __ATOMIC_RELEASE);
@@ -1124,6 +1141,8 @@ static int replug_open_as(const char *uid_text) {  // the slots running that dev
   return n;
 }
 static void replug_told(int cable_out) {  // the cable pulled out or put back: the game told, on the layer's thread
+  float top = 1.0f;
+  if (!cable_out) __atomic_store(&g_replug_level, &top, __ATOMIC_RELAXED);  // (the server's level for the card)
   __atomic_store_n(&g_cable_out, cable_out, __ATOMIC_RELAXED);
   unsigned change = __atomic_add_fetch(&g_changes, 1, __ATOMIC_RELAXED);
   // (counted from when the layer has seen it: what it tells next is of this change, not the change before told once more)
@@ -1145,11 +1164,11 @@ static int replug_heard(int handed) {  // the cable's capture running, and (as c
 }
 static void test_audio_replug(int handed) {
   static const dw_audio_backend direct = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = replug_inputs,
-      .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .changes = backend_changes,
-      .capture_ended = replug_capture_ended};
+      .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .level_get = replug_level_get,
+      .level_set = replug_level_set, .changes = backend_changes, .capture_ended = replug_capture_ended};
   static const dw_audio_backend handing = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = replug_inputs,
-      .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .changes = backend_changes, .hand_input = 1,
-      .capture_ended = replug_capture_ended};
+      .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .level_get = replug_level_get,
+      .level_set = replug_level_set, .changes = backend_changes, .hand_input = 1, .capture_ended = replug_capture_ended};
   const int bad_device = (int)RCC('!', 'd', 'e', 'v');
   char home[] = "/tmp/rs-layer-test-XXXXXX";
   CHECK(mkdtemp(home) != NULL);
@@ -1166,6 +1185,11 @@ static void test_audio_replug(int handed) {
   uint32_t list[40];
   CHECK(replug_list(list) == 3);
   uint32_t cable = list[0];
+  // the game's level for it, on the cable's own control; put back there each time its capture starts again
+  const replug_address level = {RCC('v', 'o', 'l', 'm'), RCC('i', 'n', 'p', 't'), 0};
+  const float given = 0.5f;
+  CHECK(FN(int (*)(uint32_t, const replug_address *, uint32_t, const void *, uint32_t, const void *), "_AudioObjectSetPropertyData")(cable, &level, 0, NULL, 4, &given) == 0);
+  CHECK(replug_level() == given);
   void *uid = NULL, *again = NULL;
   uint32_t size = sizeof uid;
   CHECK(RGET(list[1], &k_uid, 0, NULL, &size, &uid) == 0 && RGET(list[1], &k_uid, 0, NULL, &size, &again) == 0 && uid == again);  // one string
@@ -1192,6 +1216,7 @@ static void test_audio_replug(int handed) {
       __atomic_store_n(&g_replug_fail, 0, __ATOMIC_RELAXED);  // (the watch tries again within 2 s)
     }
     CHECK(replug_heard(handed) && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts);
+    CHECK(replug_level() == given);
   }
   // pulled out and put back before the game looked at its list again: the same device to the game, open in the slot
   // it had (not opened a second time, its first unheard), and heard again
@@ -1202,6 +1227,7 @@ static void test_audio_replug(int handed) {
   replug_update();
   CHECK(replug_open_as("alsa_input.test-cable") == 1 && replug_open_as("alsa_input.test-builtin") == 1 && g_game.si[0].state == 1);
   CHECK(replug_heard(handed) && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts);
+  CHECK(replug_level() == given);  // (started again by the layer, the game setting nothing)
   if (handed) CHECK(__atomic_load_n(&g_handed_started, __ATOMIC_RELAXED) == starts);  // (each start handed over)
   // the game told once more 1.5 s on (a tell while it looks at its list is lost): its look then opens and closes nothing
   __atomic_store_n(&g_told, 0, __ATOMIC_RELAXED);
@@ -1215,10 +1241,12 @@ static void test_audio_replug(int handed) {
   usleep(600000);  // (it has run 2 s)
   __atomic_store_n(&g_told, 0, __ATOMIC_RELAXED);
   stopped = __atomic_load_n(&g_replug_stopped, __ATOMIC_RELAXED);
+  const float top = 1.0f;
+  __atomic_store(&g_replug_level, &top, __ATOMIC_RELAXED);
   __atomic_store_n(&g_cable_ended, 1, __ATOMIC_RELAXED);
   for (int i = 0; i < 20 && __atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == starts; i++) usleep(100000);
   CHECK(__atomic_load_n(&g_replug_started, __ATOMIC_RELAXED) == ++starts && __atomic_load_n(&g_replug_stopped, __ATOMIC_RELAXED) == stopped + 1);
-  CHECK(replug_heard(handed) && !__atomic_load_n(&g_told, __ATOMIC_RELAXED));
+  CHECK(replug_heard(handed) && !__atomic_load_n(&g_told, __ATOMIC_RELAXED) && replug_level() == given);
   if (!handed) {
     // one that ends as soon as it has started (refused once connected) is tried again after 2 s, not at each look
     usleep(2500000);  // (it has run 2 s)

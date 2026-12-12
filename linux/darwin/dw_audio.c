@@ -140,6 +140,8 @@ typedef struct {
   int64_t begun_ns;     // when its capture last started
   uint32_t frames;  // its buffer, as the game set it
   float volume;     // 'volm', as the game set it
+  float given;      // the level the game last set (GIVEN set): put back on the cable's control at each start
+  int level_given;
   float gain;       // what that is as a gain on the samples (1 where the hardware has the level)
   io_proc proc;
   void *client;
@@ -639,7 +641,7 @@ int dw_AudioObjectSetPropertyData(uint32_t obj, const prop_address *a, uint32_t 
     if (level < 0) level = 0;
     if (level > 1) level = 1;
     pthread_mutex_lock(&g_inputs_lock);
-    d->volume = level;
+    d->volume = level, d->given = level, d->level_given = 1;
     pthread_mutex_unlock(&g_inputs_lock);
     if (hardware_level(d)) g_backend->level_set(&d->info, level);
     else if (rs_audio_level_on()) rs_audio_level_set((uintptr_t)d, level);  // (a run of these is calibration)
@@ -1131,14 +1133,20 @@ static int64_t retry_wait(int failing) {
 
 // D's capture started for the game, its hand-over with it (under g_capture_lock; D listed, with a procedure, and not
 // running): 1 when it has. One that fails is tried again later (keep_started, retry_wait); said in the log the first
-// time in a row, and once one after that has kept running.
+// time in a row, and once one after that has kept running. The level the game last set is put back on the cable's
+// control first: a cable put back has the level its sound server keeps for the card (in exclusive mode the server
+// never saw the game's, as the card was the game's), and the game sets none when it opens it again, or when the
+// capture is started again without it (keep_started).
 static int capture_begin(input_device *d) {
   gain_update(d);
   if (!d->heard) d->heard = malloc(sizeof(float) * 4096 * DW_AUDIO_MAX_CHANNELS);  // (kept: an entry is opened again and again)
   d->paced = g_backend->hand_input && rs_audio_env_on("RS_AUDIO_INPUT_HAND_OVER", 1) && pace_ready(d);
   pthread_mutex_lock(&g_inputs_lock);
   dw_audio_input info = d->info;  // (refresh_inputs may write it meanwhile)
+  int level_given = d->level_given;
+  float given = d->given;
   pthread_mutex_unlock(&g_inputs_lock);
+  if (level_given && hardware_level(d)) g_backend->level_set(&info, given);
   void *capture = g_backend->capture_start(&info, g_rate, d->frames, input_captured, d);
   if (capture && d->paced && dw_audio_input_handed) dw_audio_input_handed(0);
   int64_t now = edge_now();

@@ -644,7 +644,9 @@ Mac's alone are compiled as they are:
   gain applied, kept within -1 and 1, so the game's I/O function (the hook point `si_io`) and a mod's hook on it get
   that buffer, as on the Mac ([Mac design](../mac/DESIGN.md#audio)).
 - **An input's level.** The cable's level is its ALSA capture control, the game's level being the control's place in
-  its range (`linux/src/audio_alsa.c`). Any other input's is a gain of the layer's: 0.375, where the game starts a
+  its range (`linux/src/audio_alsa.c`). The level the game last set is put back there at each start of the cable's
+  capture: a cable put back has the level its sound server keeps for the card (which, in exclusive mode, never saw the
+  game's), and the game sets none when it opens the cable again. Any other input's is a gain of the layer's: 0.375, where the game starts a
   device, is unity, and 1 is +24 dB; a level saved before counts once calibration has run (`input-level-calibrated` in
   the home folder). `RS_AUDIO_INPUT_LEVEL=0` applies none.
 - **Devices that come and go.** The backend counts its changes; a watcher looks a few times a second and calls the

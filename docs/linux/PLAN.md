@@ -156,16 +156,25 @@ What the edition does today. What has not been tested or done is under [Open iss
   back, through PulseAudio and in exclusive mode, which the layer now fixes (not released): the game's close of an input
   gone is answered as Core Audio does, each input keeps one UID string while it is listed or open, the inputs the game
   has started are kept running by the layer's watch (put back before the game looked, a capture that could not be
-  started, tried again less and less often, or one ended on its own), the game is told of each change twice, and
-  exclusive mode lets go of a card pulled out. The layer's test pulls the cable out and puts it back, and on the Mint PC
-  the cable came back each time, through PulseAudio and in exclusive mode: put back in its port, in another, and at
-  once ([the Log](LOG.md#log), 2026-11-29 and 2026-12-12). To try through PipeWire, and in exclusive mode over
-  PipeWire. Left, read in the code and not seen:
+  started, tried again less and less often, or one ended on its own), the game is told of each change twice,
+  exclusive mode lets go of a card pulled out, and the level the game last set is put back on the cable's control at
+  each start of its capture. The layer's test pulls the cable out and puts it back, and on the Mint PC the cable came
+  back each time, through PulseAudio and in exclusive mode: put back in its port, in another, and at once ([the
+  Log](LOG.md#log), 2026-11-29 and 2026-12-12; its level put back by the test alone). To try through PipeWire, and in
+  exclusive mode over PipeWire. Left, read in the code and not seen:
   - in exclusive mode an output card pulled out stops the game's sound and, with the hand-over, every input's with it,
     and keeps its card from the desktop's sound server until the game ends; and an interface's input that stops on its
     own while the game's output holds the card leaves the list for the rest of the run;
   - with a JACK server of its own (jackd) the cable read beside JACK leaves the list once the game holds it, as the
-    check that it is free finds it busy;
+    check that it is free finds it busy: the game's scan closes it in the scan that opened it, so it is never heard;
+  - in exclusive mode over PipeWire, two inputs of one kind on different cards (an interface and a USB headset, or two
+    cables, as for two players): the server stops listing a card the game takes, and the layer lists that card's
+    inputs after the server's, so the list's order changes while the game's scan opens its inputs one by one by their
+    place in it; one input may then be opened in place of another, and the other not at all for the run. The fix: a
+    held card's inputs kept in the place they had (`audio_exclusive.c`, `inputs()`);
+  - with ALSA and no sound server (or the settings' ALSA choice), a card that isn't USB is listed with the channels its
+    device takes while it is free, and with two once the game holds it, so a guitar on such a card with other than two
+    channels is silent. The fix: the count last read kept while the device is busy (`audio_alsa.c`);
   - a sound server restarted while the game runs: its sound never comes back, and with PulseAudio its inputs are tried
     on the connection that has gone;
   - an input listed that can't be opened holds up the game's own start or stop of another input at each try, up to 1 s

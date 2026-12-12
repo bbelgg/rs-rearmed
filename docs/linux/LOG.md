@@ -1587,3 +1587,15 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   the same with rearmed-mods' drop pedal (its Linux fork's Pitch Shifter, whose hook on `si_io` runs on the output's
   thread with the hand-over), which worked: 2 trims, 2 empty reads, the sound read 3.5 ms old; four of the ten channels
   had 11 to 16 buffers made up and as many given up across the session, the rest none.
+- **2026-12-12, the cable's level after it is put back** (not released). The iOS app's fix for a cable put back had a
+  review whose findings were read against the layer. One holds here: the cable's level is its ALSA capture control, and
+  nothing put the game's back there. A cable put back has the level its sound server keeps for the card (in exclusive
+  mode the server never saw the game's writes, as the card was the game's), and the game sets no level when it opens
+  the cable again, nor when the layer starts its capture again without it. So after a replug the guitar could be heard
+  louder than calibrated, up to 11 dB with the control at its top (the input's level, 2026-11-28), until calibrated
+  again. Now the layer keeps the level the game last set for each input, and puts it back on the cable's control at
+  each start of its capture. The layer's test puts the control at its top when the cable comes back, as a server
+  would; on the layer before it fails 8 checks. Through PulseAudio, which follows the control and restores it, the Mint
+  PC's runs would not have shown it. Read in the code too, and recorded in the plan: in exclusive mode over PipeWire, a
+  card the game takes moves to the end of the list while the game's scan opens inputs by their place in it, and with
+  ALSA alone a card that isn't USB is listed as two channels once the game holds it.

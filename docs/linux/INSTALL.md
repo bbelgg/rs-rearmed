@@ -60,7 +60,7 @@ system, as any recording program has. What it needs from the desktop, and what h
 |---|---|---|
 | Opening the AppImage | FUSE: the AppImage's runtime mounts the image with it (`/dev/fuse` and `fusermount3`; the Bazzite PC has both). Nothing to answer. | Not checked on a desktop. The runtime can unpack the AppImage instead: `--appimage-extract` makes `squashfs-root/`, whose `AppRun` starts the same program ([TESTING.md](TESTING.md)). |
 | Any start | Python 3 (`python3`) | A message (started from the desktop, in a window where `zenity` or `kdialog` is installed), and nothing starts. Install Python 3 with your distribution's package manager. |
-| The installer's window | a display, and GTK 3 for Python | The setup runs in the terminal, or in `zenity`'s progress window, and the switches are set by hand in `settings.env` and `options.env` ([Settings and switches](#settings-and-switches)). |
+| The installer's window | a display, and GTK 3 for Python | The setup runs in the terminal, or in `zenity`'s progress window (opened from the desktop with neither, a message says what to install, and nothing starts), and the switches are set by hand in `settings.env` and `options.env` ([Settings and switches](#settings-and-switches)). |
 | The setup, at Steam's steps | Steam open and signed in, with the account that owns the game | The box above the log says what to do ([The steps](#the-steps)); the setup waits and goes on by itself. |
 | The game's sound starts | a real-time thread for the game's audio: from the scheduler where your limits allow it, else from the desktop's portal, which asks RTKit for the session's programs (RTKit itself turns away one started from another session), else from RTKit on the system's D-Bus. Nothing to answer. | An ordinary thread, as in the original game. |
 | Exclusive mode | the sound cards, from the sound server that holds them (D-Bus's device reservation), given back when the game ends | What can't be had goes through the sound server, as without exclusive mode, and the log says so. |
@@ -78,11 +78,11 @@ to do, with a button for it, and the setup goes on by itself when that is done. 
 what is done is kept, and the next run goes on from there.
 
 From a terminal (`./RS_Re-ARMed-<version>-x86_64.AppImage`) with nothing set up, the AppImage runs the setup in the
-terminal instead, then starts the game. Started from the desktop without GTK for Python, it shows the setup's
-progress and Steam's steps in a `zenity` window (Cancel stops it), then starts the game. Either way the setup adds
-RS Re-ARMed to the applications menu, as the window's box does. Run it as yourself, not as
-root or with `sudo`: the game is set up in your own home folder, with your own Steam, and it says so and stops when
-run as root.
+terminal instead, then starts the game. Started from the desktop without GTK for Python, it shows the setup's progress
+and Steam's steps in a `zenity` window (Cancel stops it), then starts the game; without `zenity` either, it says what to
+install and starts nothing, as a setup nobody could follow would download 7 GB unseen. Either way the setup adds
+RS Re-ARMed to the applications menu, as the window's box does. Run it as yourself, not as root or with `sudo`: the game
+is set up in your own home folder, with your own Steam, and it says so and stops when run as root.
 
 ### The steps
 
@@ -756,6 +756,7 @@ audio setup do.
 | Message | What to do |
 |---|---|
 | `RS Re-ARMed needs Python 3, which is not on this system` | Install Python 3 with your distribution's package manager, then start RS Re-ARMed again. |
+| `The first setup needs a window to show its progress and Steam's steps` | Opened from the desktop with neither GTK 3 for Python nor `zenity`: install one with your distribution's package manager (`python3-gobject`, or `python3-gi` with `gir1.2-gtk-3.0`; or `zenity`), or open RS Re-ARMed from a terminal. |
 | `The installer's window needs a desktop and GTK 3 for Python` | Install the package the message names (`python3-gobject`, or `python3-gi` with `gir1.2-gtk-3.0`), or do the same from a terminal: `setup`, `refresh` and `run`, with the switches in `settings.env` and `options.env`. |
 | `The setup needs the openssl program, which isn't on this system` | Install the `openssl` package with your distribution's package manager, then run the setup again. The setup's tools read the game's archives with it: the custom songs' AppIDs, the title logo and the menus' extra settings. |
 | `RS Re-ARMed has no copy of the game's files in … yet: install it first` | Open the installer and click Install, or run `setup`. |

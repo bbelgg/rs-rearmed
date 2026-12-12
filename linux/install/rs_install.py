@@ -1809,12 +1809,14 @@ def on_terminal():
 
 
 def tell(text, error=True):
-    """TEXT in a window where there is no terminal to read it in (zenity or kdialog), and on stderr."""
+    """TEXT in a window where there is no terminal to read it in (zenity or kdialog, else a notification), and on
+    stderr."""
     sys.stderr.write("rs-rearmed: %s\n" % text)
     if on_terminal() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         return
     for argv in (["zenity", "--error" if error else "--info", "--title", "RS Re-ARMed", "--width", "480", "--text", text],
-                 ["kdialog", "--title", "RS Re-ARMed", "--error" if error else "--msgbox", text]):
+                 ["kdialog", "--title", "RS Re-ARMed", "--error" if error else "--msgbox", text],
+                 ["notify-send", "--urgency", "critical" if error else "normal", "RS Re-ARMed", text]):
         if shutil.which(argv[0]):
             try:
                 subprocess.run(argv, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1908,6 +1910,13 @@ def start(args):
         argv = (["--home", home] if args.home else []) + (["--steam", args.steam] if args.steam else [])
         if not on_terminal() and have_window():
             return installer(args)  # the installer's window: Install there, then Play
+        if not on_terminal() and not shutil.which("zenity") and (os.environ.get("WAYLAND_DISPLAY") or
+                                                                 os.environ.get("DISPLAY")):
+            # opened from the desktop with nothing to show the setup in: not a download of 7 GB with no word of it,
+            # and Steam's steps unseen
+            raise Failure("The first setup needs a window to show its progress and Steam's steps: GTK 3 for Python "
+                          "(the package python3-gobject, or python3-gi with gir1.2-gtk-3.0), or zenity. Install one, "
+                          "or open RS Re-ARMed from a terminal.", 2)
         if on_terminal() or not shutil.which("zenity"):
             args.game, args.no_download, args.no_dlc, args.progress_lines = None, False, False, False
             with Logged(home, "setup"):

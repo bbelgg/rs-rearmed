@@ -1668,6 +1668,46 @@ class Menu(Base):
                                                          self.home), read(entry))
             os.unlink(entry)
 
+    def test_opened_from_the_desktop_with_nothing_to_show_the_setup_in_it_says_what_it_needs(self):
+        """From the desktop without GTK for Python or zenity the first setup doesn't start, and says what it needs: not
+        a download of 7 GB that nobody sees, with Steam's steps unseen. Without a display it runs as before, into its
+        log."""
+        args = argparse.Namespace(home=self.home, steam=None)
+        for display in (":0", None):
+            with mock.patch.dict(os.environ):
+                os.environ.pop("WAYLAND_DISPLAY", None)
+                os.environ.pop("DISPLAY", None)
+                if display:
+                    os.environ["DISPLAY"] = display
+                with mock.patch.object(rs_install, "set_up", return_value=False), \
+                        mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                        mock.patch.object(rs_install, "have_window", return_value=False), \
+                        mock.patch.object(rs_install.shutil, "which", return_value=None), \
+                        mock.patch.object(rs_install, "setup", return_value=0) as setup, \
+                        mock.patch.object(rs_install, "menu_entry", return_value="in the menu"), \
+                        mock.patch.object(rs_install, "run", return_value=0), \
+                        mock.patch("sys.stdout", io.StringIO()):
+                    if display:
+                        with self.assertRaises(rs_install.Failure) as said:
+                            rs_install.start(args)
+                        self.assertIn("GTK 3 for Python", str(said.exception))
+                        self.assertIn("zenity", str(said.exception))
+                        self.assertEqual(setup.call_count, 0)
+                    else:
+                        self.assertEqual(rs_install.start(args), 0)
+                        self.assertEqual(setup.call_count, 1)
+
+    def test_a_message_with_no_dialog_program_is_a_notification(self):
+        shown = []
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install.shutil, "which",
+                                  lambda name, *a, **k: "/usr/bin/notify-send" if name == "notify-send" else None), \
+                mock.patch.object(rs_install.subprocess, "run", lambda argv, **k: shown.append(argv)), \
+                mock.patch("sys.stderr", io.StringIO()):
+            rs_install.tell("what went wrong")
+        self.assertEqual(shown, [["notify-send", "--urgency", "critical", "RS Re-ARMed", "what went wrong"]])
+
     def sysfs(self, gpus, supplies):
         """A made-up /sys: GPUS PCI devices with a card each (and a connector), SUPPLIES (type, scope) power supplies."""
         root = os.path.join(self.tmp, "sys")

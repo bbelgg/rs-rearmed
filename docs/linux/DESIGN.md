@@ -996,7 +996,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   0.5 is there, the rule is not, and the options file has no answer, the window's box suggests it when the window opens
   and at an install's end, with Turn On and No Thanks; either answer goes in the options file as the switch's value, so
   it is asked once (`rs_settings.usb_rule_suggested`). The work is `rs_install.py`'s commands, run as a child that
-  writes progress lines. Without a terminal or GTK the setup's progress and Steam's steps are in zenity's window. The
+  writes progress lines. Without a terminal or GTK the setup's progress and Steam's steps are in zenity's window, and
+  opened from the desktop with neither GTK nor zenity the setup says what it needs and doesn't start. The
   setup's and refresh's output goes to `logs/installer.log` (the one before kept as `previous-installer.log`); each log
   starts with the version, and the commit where the package's `BUILD` names it.
 - **The applications menu** (`rs_install.py menu`): a desktop entry (`rs-rearmed.desktop`) and the icon in XDG's data

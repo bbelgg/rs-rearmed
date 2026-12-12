@@ -133,6 +133,9 @@ RULES = {
     "tools/ws7/recomp/runtime/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT
+    # (ct.audio: audio.level runs its inputs' levels)
+    "tools/ws7/recomp/overrides/src/audio_devs.c": rule(BOTH, build=BOTH, run=BOTH,
+                                                        suites=RECOMP + ("targets", "ct.audio")),
     "tools/targets/": rule(BOTH, build=BOTH, run=BOTH, suites=["targets", "hooks"]),
     "tools/targets/mac-x64/": rule([MAC], build=[MAC], run=[MAC], suites=["targets", "hooks", "inner64"]),
     "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32"]),

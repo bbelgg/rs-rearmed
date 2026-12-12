@@ -15,6 +15,16 @@ target_link_libraries(rs_audio_fake_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
 add_test(NAME audio.fake COMMAND rs_audio_fake_test)
 add_test(NAME audio.fake.off COMMAND rs_audio_fake_test --off)
 add_test(NAME audio.fake.live COMMAND rs_audio_fake_test --live)
+# the inputs' levels of the Mac game's device list (tools/ws7/recomp/overrides/src/audio_devs.c), kept by input when
+# another takes the live test input's place
+rs_target_names(mac-x64 rsa_target_dir)
+add_executable(rs_audio_level_test test/rs_audio_level_test.c
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides/src/audio_devs.c ${RS_AUDIO_SOURCES})
+target_include_directories(rs_audio_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${rsa_target_dir}
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/overrides/src
+  ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/runtime)
+target_link_libraries(rs_audio_level_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
+add_test(NAME audio.level COMMAND rs_audio_level_test)
 # which USB input the iOS audio session is asked for (ios/compat/rs_usb_pick.h), without a session
 add_executable(rs_usb_pick_test test/rs_usb_pick_test.c)
 target_include_directories(rs_usb_pick_test PRIVATE ${CMAKE_SOURCE_DIR}/ios/compat)

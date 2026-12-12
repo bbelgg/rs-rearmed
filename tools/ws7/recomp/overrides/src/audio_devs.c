@@ -36,6 +36,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "rs_audio_fake.h"
 #include "rs_audio_input.h"
 
 #define MAX_LIST 128
@@ -115,9 +116,16 @@ void *rs_audio_io_id(uint32_t id, void *given) {
 // alone. audio_chan.c applies it.
 #define MAX_SOFT 32
 static struct {
-  _Atomic uint32_t id;
+  _Atomic uint64_t key;  // level_key's; 0: free
   _Atomic float value;
 } g_soft[MAX_SOFT];
+
+// A level belongs to the input, not to the id: on iOS the test input's device keeps its id, and its channels theirs,
+// when another input takes its place (rs_audio_fake_live_back). The game sets the new one's level as it opens it.
+static uint64_t level_key(uint32_t id) {
+  uint64_t swaps = rs_audio_fake_is(rs_audio_real_dev(id)) ? rs_audio_fake_live_swaps() : 0;
+  return swaps << 32 | id;
+}
 
 static int soft_volume(uint32_t id, const AudioObjectPropertyAddress *a) {
   return a && a->mSelector == kAudioDevicePropertyVolumeScalar && a->mScope != kAudioObjectPropertyScopeOutput &&
@@ -128,20 +136,22 @@ static int soft_volume(uint32_t id, const AudioObjectPropertyAddress *a) {
 // A device plugged in again gets a new id, so the oldest entry makes room. Only the game's thread writes these.
 static _Atomic float *soft_slot(uint32_t id) {
   static int next;
+  uint64_t key = level_key(id);
   int i = 0;
-  while (i < MAX_SOFT && g_soft[i].id && g_soft[i].id != id) i++;
+  while (i < MAX_SOFT && g_soft[i].key && g_soft[i].key != key) i++;
   if (i == MAX_SOFT) i = next++ % MAX_SOFT;
-  if (g_soft[i].id != id) {
-    g_soft[i].id = 0;
+  if (g_soft[i].key != key) {
+    g_soft[i].key = 0;
     g_soft[i].value = RS_AUDIO_LEVEL_UNITY;
-    g_soft[i].id = id;
+    g_soft[i].key = key;
   }
   return &g_soft[i].value;
 }
 
 float rs_audio_soft_gain(uint32_t id) {
+  uint64_t key = level_key(id);
   for (int i = 0; i < MAX_SOFT; i++)
-    if (g_soft[i].id == id) return rs_audio_level_applied(g_soft[i].value);
+    if (g_soft[i].key == key) return rs_audio_level_applied(g_soft[i].value);
   return 1.0f;
 }
 
@@ -153,7 +163,7 @@ int32_t rs_audio_has_property(uint32_t obj, const void *addr) {
 
 int rs_audio_soft_volume_set(uint32_t obj, const void *addr, uint32_t size, const void *data) {
   if (!soft_volume(obj, addr) || size != sizeof(float)) return 0;
-  rs_audio_level_set(obj, *(const float *)data);  // first: the I/O thread finds the level once it's there
+  rs_audio_level_set(level_key(obj), *(const float *)data);  // first: the I/O thread finds the level once it's there
   *soft_slot(obj) = *(const float *)data;
   rs_audio_log("input level: 0x%x to %.4f, gain %.1f dB", obj, *(const float *)data,
                20.0 * log10(rs_audio_level_applied(*(const float *)data)));

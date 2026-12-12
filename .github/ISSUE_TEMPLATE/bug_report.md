@@ -52,8 +52,9 @@ paste your guitar-input.ini if you have one. -->
 **Actual behaviour**
 
 **Does it also happen in the original game (under Rosetta, or on Windows for Learn & Play)?**
-<!-- Yes / No / Not tried. If it also happens there, it is a bug in the game, not in this port. On Linux, the
-Windows game under Proton will do, if you have it. -->
+<!-- Yes / No / Not tried. If it also happens there, it is a bug in the game, not in this port. On Linux: the Mac
+edition, or the original under Rosetta, if you have a Mac; the Windows game under Proton is a weaker check, as it is
+another build of the game. -->
 
 **Logs**
 <!-- Attach last-run.log (and previous-run.log, netguard.log if relevant) from

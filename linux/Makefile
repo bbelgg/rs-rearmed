@@ -409,12 +409,19 @@ $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
-check: $(OUT)/rs-rearmed $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
+check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
     $(OUT)/test/netguard_test.so $(OUT)/crypto_test check-steam
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
 	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
+	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
+	 for n in $$(grep -v '^#' test/mod_names.list); do \
+	   echo "$$names" | grep -qx "$$n" || { echo "rs-rearmed does not export $$n, which a mod looks up by name"; bad=1; }; \
+	 done; \
+	 readelf -d $(OUT)/rs-rearmed | grep -q 'NEEDED.*libSDL3\.so' || { echo "rs-rearmed does not load SDL 3 as its own library"; bad=1; }; \
+	 [ $$bad = 0 ] && echo "the names a mod looks up: $$(grep -vc '^#' test/mod_names.list) exported, SDL 3 among the program's libraries"
 	@if [ -f "$(IMAGE)" ]; then rm -rf $(OUT)/check-home && mkdir -p $(OUT)/check-home && \
 	 RS_NATIVE_HOME=$(abspath $(OUT))/check-home RS_LOAD_MODS=0 $(OUT)/rs-rearmed --image "$(IMAGE)" --init-only && \
 	 $(OUT)/crypto_test "$(IMAGE)" $(RS_GAME_DIR); \

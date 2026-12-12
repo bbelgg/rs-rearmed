@@ -5,7 +5,7 @@ translated as the Mac edition translates it. Read from the tree at 1.20.0 on 202
 ran: the x86-64 edition, which runs the game's code as it is, is in [DESIGN.md](DESIGN.md), and much of what this page
 proposes for the ring around the game (the Darwin layer, the shell, the renderer on EGL, the sound on PipeWire, the
 install) has been built there since. The headings follow [how the Mac port works](../mac/DESIGN.md), so the two can be
-read side by side; the steps that come out of it are in [PLAN.md](PLAN.md).
+read side by side; the steps that come out of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
 Nothing in this file has run on arm64 Linux. What was measured, and how, is [at the end](#how-this-was-found); a
 statement that rests on general knowledge of Linux and not on this tree says "to check".
@@ -177,7 +177,7 @@ three call: 58 of the 597, among them all 31 of `libobjc`, the display link, the
 alerts, `Gestalt`, `NSLog` and the two CGL locks. Fourteen more have no call site at all. None of the game's 3,487 static
 initializers is in the ARC code or calls one of these imports, and nothing of the game proper calls into that code.
 A call through a pointer would not show in such a count, so a run of the Mac app with its imports counted remains
-the proof ([step 0 of the plan](PLAN.md#0-count-what-a-session-reaches-on-the-mac)).
+the proof ([step 0 of the plan](details/PLAN.md#0-count-what-a-session-reaches-on-the-mac)).
 
 ### The shape of the layer
 

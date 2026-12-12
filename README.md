@@ -38,7 +38,7 @@ it better. The priorities:
 Your Steam saves are copied in once and never written, and stored Ubisoft credentials are never copied. Every fix can
 be switched off, and the switches are set in the installer (**Settings and switches…**):
 [Mac](docs/mac/INSTALL.md#settings-and-switches), [Learn & Play](docs/windows/INSTALL.md#settings-and-switches),
-[Linux](docs/linux/INSTALL.md#settings-and-switches).
+[Linux](docs/linux/details/INSTALL.md#settings-and-switches).
 
 ## Requirements
 
@@ -67,7 +67,7 @@ Then start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from `~/Applications`
 To build by hand: [Mac](docs/mac/INSTALL.md#build-by-hand), [Learn & Play](docs/windows/INSTALL.md#install-from-a-clone).
 
 The Linux edition has no release yet, so there is no AppImage to download: make one from git
-([From git, in one step](docs/linux/INSTALL.md#from-git-in-one-step)) and open it.
+([From git, in one step](docs/linux/details/INSTALL.md#from-git-in-one-step)) and open it.
 
 ## Mac, Windows and Linux compared
 
@@ -139,7 +139,7 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 - Mods that draw with OpenGL themselves show nothing on Metal: use the overlay API or the OpenGL renderer.
 - The Linux edition is not released yet: it has been played on six machines. It reads only the Mac song archives
   (`*_m.psarc`), as the Mac game does: the PC ones (`*_p.psarc`) of a Windows or Proton setup are not read.
-- On Linux through PulseAudio itself (not PipeWire), the guitar can lag by up to about 20 ms more in some starts, as
+- On Linux through PulseAudio itself (not PipeWire), the guitar can lag by up to about 15 ms more in some starts, as
   when the desktop's Sound settings window records from the guitar's input: close it, or use exclusive mode, which
   bypasses PulseAudio.
 - On Linux in exclusive mode, an interface whose inputs the sound server makes one per channel (Behringer UMC, MOTU M)
@@ -187,7 +187,7 @@ to its page, and the new AppImage, opened once, updates it ([Linux](docs/linux/I
 **How do I get the lowest guitar delay?**
 Set the game's audio engine setting to 1 and restart it (2 if the sound crackles), and listen through headphones or
 a USB interface, not the built-in speakers: [details](docs/mac/INSTALL.md#audio-latency), and
-[on Linux](docs/linux/INSTALL.md#audio-latency).
+[on Linux](docs/linux/details/INSTALL.md#audio-latency).
 
 **My interface has several inputs, or the guitar is too quiet.**
 Set INPUT to DIRECT CONNECT in Path/Input and open Available Inputs. Play, pick the channel whose bar moves, then run

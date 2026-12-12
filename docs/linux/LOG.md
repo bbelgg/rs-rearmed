@@ -15,7 +15,7 @@ starts with `runtime/`, `overrides/` or `thunks/` is the recompiler's, under `to
 ## How the x86-64 edition was reached
 
 The plan's order for the two hosts, and its steps for x86-64, each with the work that ended it. The steps for arm64,
-still to come, are in [the plan](PLAN.md#arm64-the-steps).
+still to come, are in [the plan](details/PLAN.md#arm64-the-steps).
 
 ### Two hosts, one order
 
@@ -31,7 +31,7 @@ then arm64.
 - It proves the shared pieces with code known to be right. A fault on arm64 could be the layer's, the thunks' or
   the translation's; on x86-64 run directly it can only be the layer's or the shell's.
 - Its machine needs no reinstall, and its OpenGL driver is not a question.
-- What arm64 then adds is [its step 1](PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) without the
+- What arm64 then adds is [its step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) without the
   layer, and the questions that are Asahi's own.
 
 The cost is the second mechanism for hooks, mid points and edits ([x86-64, step 5](#x5-fixes-and-mods)), which can
@@ -80,7 +80,7 @@ report:
 
 - **The loader**, from `shims/game/harness/rsimage.c`: the image mapped at its own address, rebased, bound, its
   3,487 initializers run, an unanswered import named. About 400 lines.
-- **The Darwin layer, first cut**, as in [arm64's step 1](PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run),
+- **The Darwin layer, first cut**, as in [arm64's step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run),
   bound by name with no thunks: the `same` rows, the `adapt` and `emulate` rows the initializers reach, and
   a function that names itself for every other row.
 - **Tests without the game**: small programs built as x86-64 Mach-O (clang's Darwin target, LLVM's Mach-O linker;
@@ -121,7 +121,7 @@ all 3,487 initializers (a millisecond; the load takes 18).
 
 #### X2. A picture
 
-As [arm64's step 2](PLAN.md#2-a-picture) on a desktop GPU: the OpenGL path on EGL, the shims built as x86-64 libraries,
+As [arm64's step 2](details/PLAN.md#2-a-picture) on a desktop GPU: the OpenGL path on EGL, the shims built as x86-64 libraries,
 the shell, a silent audio layer. The seam's calls into the game are plain calls. The three functions in the place
 of the engine's Objective-C and the online stub's nine go in as jumps at their functions' entries, the first of
 [the patches](DESIGN.md).
@@ -251,12 +251,12 @@ level is its ALSA capture control, the level being the control's place in its ra
 is step 14 of 37, -1.2 dB), read back from the hardware; any other input's level is a gain of ours on what is
 captured, unity at 0.375 and +24 dB at 1.
 
-[arm64's step 3](PLAN.md#3-sound-and-the-guitar) as it is: the audio layer on PipeWire, the FFT, latency measured, here
+[arm64's step 3](details/PLAN.md#3-sound-and-the-guitar) as it is: the audio layer on PipeWire, the FFT, latency measured, here
 against the same machine's Proton route as well.
 
 #### X4. Install and play
 
-[arm64's step 4](PLAN.md#4-install-and-play-from-a-clean-machine), with Steam at hand: the depot through its console or
+[arm64's step 4](details/PLAN.md#4-install-and-play-from-a-clean-machine), with Steam at hand: the depot through its console or
 `steamcmd`. No build of the game: the install decrypts the image.
 
 **As an AppImage**, as asked. Run untranslated, the program holds none of the game's code: the loader, the Darwin
@@ -407,7 +407,7 @@ here with figures:
 
 ## Questions answered
 
-With the numbers they had in the plan, whose [open questions](PLAN.md#open-questions) are the rest.
+With the numbers they had in the plan, whose [open questions](details/PLAN.md#open-questions) are the rest.
 
 - **5.** **The cable's name** as ALSA gives it, against the name the game looks for. (Answered: "Rocksmith USB Guitar
   Adapter", the name the game knows it by; [X3](#x3-sound-and-the-guitar).)
@@ -771,7 +771,7 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   it is now PFFFT's (Julien Pommier's, FFTPACK's licence, `linux/third_party/pffft` as it is, its notice in
   THIRD_PARTY_NOTICES.md, which the AppImage carries), not FFTW, whose GPL the project's MIT licence can't take.
   Measured alone, a call with its copies is 5 to 6 times as fast: 8,192 points in 22.6 us on the Bazzite PC and
-  42.0 us on the Steam Deck, against 136.9 and 238.2 ([PERFORMANCE.md](PERFORMANCE.md#where-the-cpu-goes)). The
+  42.0 us on the Steam Deck, against 136.9 and 238.2 ([PERFORMANCE.md](details/PERFORMANCE.md#where-the-cpu-goes)). The
   layer test checks it against a DFT in doubles, forward and inverse, with a stride and the output over the input,
   and the radix-2 path below 16 points the same way (which, as the old code was, did not allow the output over the
   input: fixed). One PFFFT setup a size serves the run, as the game makes new vDSP setups for each song and destroys
@@ -796,7 +796,7 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   (offscreen, a copy of the PC's home): the tuner read the 110 Hz tone as before (+507 cents), and the song started,
   played and was heard. No mod names these functions (the other projects' mods checked).
   FFmpeg's x86 assembly, also on the list, was tried and left out: no difference to the Bink decoder
-  ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)). The Mac's rewrites are these same modules; its
+  ([PERFORMANCE.md](details/PERFORMANCE.md#opportunities-by-expected-payoff)). The Mac's rewrites are these same modules; its
   AES is the reference algorithm, and ARMv8's AES instructions are recorded as open work in its plan.
 - **2026-12-08, the engine's render in the output's callback** (not released), a trial, off by default. The engine's
   thread (`ak_lengine_thread`) is Linux's own now, as the Mac's is (`linux/src/audio_glue.c`): as the game has it, and
@@ -979,7 +979,7 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   `LatencyBuffer` from 4 to 1, `ExclusiveMode` and `Win32UltraLowLatencyMode` already on. It found PipeASIO and took the
   guitar from it at once. This edition as it is played there: PipeWire, the lean input queue, the render in the
   output's callback, `LatencyBuffer=1`. Plucks for 45 s with each, from the string to the game's sound: 21.4 ms
-  against 27.1 ms at 128 frames, 17.9 ms against 20.5 ms at 64 ([PERFORMANCE.md](PERFORMANCE.md#against-rosetta)),
+  against 27.1 ms at 128 frames, 17.9 ms against 20.5 ms at 64 ([PERFORMANCE.md](details/PERFORMANCE.md#against-rosetta)),
   the Windows game's stream at 64 counting 15 errors. A first take of this edition's at 128 gave 21.1 ms. On the way,
   `loop_test.py` took an effects unit's output on channel 9, the guitar 3.2 ms late, for the game's sound, and could
   not read the cable's channel at about 240 at its loudest: the figures are its reading of copies with that channel

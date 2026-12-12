@@ -87,7 +87,9 @@ structure in each part of the code and docs. So every change has to consider the
 
 `docs/mac`, `docs/windows` and `docs/linux` have the same set of files (README, INSTALL, CAPTURE, DESIGN,
 PERFORMANCE, PLAN, TESTING; Mac also has METAL, Linux ARM64 (the arm64 findings) and LOG (its plan's dated log))
-with **the same headings where the topics match**, so they can be read side by side. When you add or change a section in
+with **the same headings where the topics match**, so they can be read side by side. Linux's INSTALL, PERFORMANCE and
+PLAN are short pages for readers, and each one's full text, with the headings that match the other editions', is
+the page of the same name in `docs/linux/details`. When you add or change a section in
 one, add or adjust the matching section in the others, even if it only says "not yet" or "not applicable". Recompiler
 material goes in `docs/recompiler`, not in an edition's docs. What a release needs (the notes' entries, the known
 issues, the steps) goes in `docs/release`, once for all.
@@ -232,7 +234,7 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
   no Homebrew), or the installer (`tools/installer`, `tools/play-native/install.sh`).
 - Learn & Play: `tools/play-native/learn-play.sh`, or by hand per [win-x86/README.md](win-x86/README.md).
   Translating the game takes 15-25 minutes; run long builds in the background.
-- Linux, on x86-64 Linux alone: [docs/linux/INSTALL.md](docs/linux/INSTALL.md#build-by-hand). `make -C linux all`
+- Linux, on x86-64 Linux alone: [docs/linux/INSTALL.md](docs/linux/details/INSTALL.md#build-by-hand). `make -C linux all`
   builds the program into `build/linux`, `make -C linux gl` the renderer's and Cg's libraries (the videos' is the
   game's own); `linux/install/container-build.sh` builds the AppImage in a container of Ubuntu 22.04, and
   `linux/install/build-from-git.sh` does the whole of it from git. Nothing of the game is compiled or translated.

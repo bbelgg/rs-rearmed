@@ -4,6 +4,18 @@ What this repository can test of the Linux edition, how to run it, and how the g
 The edition is not released ([PLAN.md](PLAN.md#status)). The Mac edition's tests: [Mac testing](../mac/TESTING.md);
 Learn & Play's: [Windows testing](../windows/TESTING.md).
 
+The usual commands, from the repository's root:
+
+| To | Run | Where |
+|---|---|---|
+| build the program and run its tests | `make -C linux all check` | x86-64 Linux |
+| build and test the renderer and Cg | `make -C linux gl check-gl` | x86-64 Linux |
+| run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
+| run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
+| build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
+| play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
+| measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
+
 ## Tests in the repository
 
 The x86-64 build is `linux/Makefile`, not the root CMake build, and it builds on x86-64 Linux alone: anywhere else
@@ -518,7 +530,7 @@ has ...`), then what the program says: the network guard, the image's load, the 
 points, the graphics card and driver (`[rs-rearmed] graphics: ...`), the sound system (`[audio] sound through ...`).
 
 A switch for the game goes in the environment of `rs_install.py run` (or of the AppImage), which wins over the files,
-or in `options.env` through the installer's Settings and switches ([INSTALL.md](INSTALL.md#settings-and-switches));
+or in `options.env` through the installer's Settings and switches ([INSTALL.md](details/INSTALL.md#settings-and-switches));
 the four logs are under Advanced there. The files take only the page's keys, so the other switches below come from the
 environment alone. All off unless set.
 
@@ -537,7 +549,7 @@ environment alone. All off unless set.
 | `RS_CG_LOG=1` | the Cg library's own log |
 | `RS_AUDIO_OUTPUT_NODE=NAME`, `RS_AUDIO_ONLY_INPUT=PART` | a test's devices ([Unattended runs](#unattended-runs)) |
 | `RS_AUDIO=silent` | no sound system: the game's sound asked for and dropped |
-| `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](INSTALL.md#settings-and-switches) |
+| `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](details/INSTALL.md#settings-and-switches) |
 | `--count` | each import's calls counted, and listed at the end |
 | `--survey` | with `--boot` or `--run`: a function with no answer is noted and returns 0, and the run goes on, to list what a stage asks for; what follows such a call proves nothing |
 | `--bind-only`, `--init-only`, `--boot DIR` | who answers each of the image's imports, then stop; and the initializers run; and the game's `GameBootstrap` with `--frames N` calls of its frame |

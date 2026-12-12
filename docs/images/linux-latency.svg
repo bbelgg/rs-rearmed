@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" role="img" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>From the string to the game&#x27;s sound</title>
+<rect width="720" height="240" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="20" y="32" font-size="17" font-weight="600" fill="#1f2328">From the string to the game&#x27;s sound</text>
+<text x="20" y="52" font-size="12.5" fill="#59636e">The same PC, USB interface and PipeWire graph, measured one after the other (2026-12-09)</text>
+<text x="288" y="83" font-size="13.5" fill="#1f2328" text-anchor="end">Linux edition, 64 frames</text>
+<rect x="300" y="68" width="194.6" height="22" rx="3" fill="#e4002b"/>
+<text x="502.6" y="83" font-size="13.5" font-weight="600" fill="#1f2328">17.9 ms</text>
+<text x="288" y="117" font-size="13.5" fill="#1f2328" text-anchor="end">Windows game under Proton, 64 frames</text>
+<rect x="300" y="102" width="222.9" height="22" rx="3" fill="#9aa4ae"/>
+<text x="530.9" y="117" font-size="13.5" font-weight="600" fill="#1f2328">20.5 ms</text>
+<text x="288" y="151" font-size="13.5" fill="#1f2328" text-anchor="end">Linux edition, 128 frames</text>
+<rect x="300" y="136" width="232.7" height="22" rx="3" fill="#e4002b"/>
+<text x="540.7" y="151" font-size="13.5" font-weight="600" fill="#1f2328">21.4 ms</text>
+<text x="288" y="185" font-size="13.5" fill="#1f2328" text-anchor="end">Windows game under Proton, 128 frames</text>
+<rect x="300" y="170" width="294.6" height="22" rx="3" fill="#9aa4ae"/>
+<text x="602.6" y="185" font-size="13.5" font-weight="600" fill="#1f2328">27.1 ms</text>
+<text x="300" y="226" font-size="12" fill="#59636e">Shorter is better.</text>
+</svg>

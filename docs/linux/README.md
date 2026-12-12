@@ -1,21 +1,100 @@
 # Linux port
 
-RS Re-ARMed for Linux: the Steam macOS game of Rocksmith 2014 (Remastered), whose x86-64 code runs as it is on an x86-64
-Linux PC, under a loader and a Darwin layer of the project's, packaged as an AppImage. Not released yet. It plays on the
-PCs it has been tried on ([PLAN.md](PLAN.md#status)); arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
+RS Re-ARMed for Linux runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with Linux, a Steam
+Deck included, without Wine or Proton: the Mac game's own x86-64 code runs as it is, under RS Re-ARMed's loader. Steam
+sells the game as one app with a Windows and a Mac version, and the installer has Steam download the Mac one with
+your own account; the AppImage itself contains none of the game. Not released yet ([status](PLAN.md#status)).
 
-| Document | For | What |
+## Start here
+
+| To… | Read | Every detail |
 |---|---|---|
-| [INSTALL.md](INSTALL.md) | players | requirements, the installer, the build from git, game files, playing, switches, known issues, troubleshooting |
-| [CAPTURE.md](CAPTURE.md) | builders | why the Linux edition needs no capture |
-| [DESIGN.md](DESIGN.md) | developers | how the port works: the game image, the loader and the patches, the Darwin layer, the shell, the renderer on EGL, audio, Steam, online, mods and the network guard, the installer |
-| [ARM64.md](ARM64.md) | developers | what an arm64 Linux port needs, where the game would be translated as on the Mac |
-| [PERFORMANCE.md](PERFORMANCE.md) | both | measured runs, where the CPU goes, the renderer against Rosetta and Windows, audio latency (JACK too), start-up, the build |
-| [PLAN.md](PLAN.md) | developers | status, open issues, next work, risks, decisions, for the maintainer, the arm64 steps, open questions |
-| [LOG.md](LOG.md) | developers | what was done and when: the x86-64 steps X0 to X5, the questions answered, the dated log |
-| [TESTING.md](TESTING.md) | developers | the tests in the repository, installer tests, game runs, diagnostics, offline checks, release checks |
+| install it and play | [INSTALL.md](INSTALL.md): the installer step by step, settings, known issues, troubleshooting | [details/INSTALL.md](details/INSTALL.md) |
+| see how it performs | [PERFORMANCE.md](PERFORMANCE.md): guitar delay, the picture, start-up | [details/PERFORMANCE.md](details/PERFORMANCE.md) |
+| see where it stands and what's next | [PLAN.md](PLAN.md): status, the PCs it has been tested on, open issues, next work | [details/PLAN.md](details/PLAN.md) |
 
-Code: [linux/README.md](../../linux/README.md). The renderer is the Mac port's ([METAL.md](../mac/METAL.md) has its
-OpenGL path beside Metal). The shared recompiler: [docs/recompiler](../recompiler/README.md), which arm64 Linux would
-use and x86-64 Linux does not. The Mac port and the Windows port, for side-by-side reading (the same headings where the
-topics match): [docs/mac](../mac/README.md), [docs/windows](../windows/README.md).
+![The RS Re-ARMed installer on Linux](../images/linux-installer.png)
+
+## How it differs from Proton
+
+Proton, Valve's compatibility tool built on Wine and DXVK, runs the Windows version of Rocksmith 2014 on Linux: Wine
+provides the Windows functions the game calls. This edition takes another route: it runs the **Mac version**, which is
+already much closer to Linux. Where each game's calls go (black: the games; outlined in red: RS Re-ARMed's; grey:
+Linux, Wine and DXVK):
+
+```mermaid
+---
+config:
+  look: classic
+---
+flowchart TB
+  subgraph ed["This edition"]
+    mac["The Mac game<br>64-bit x86-64"]
+    layer["RS Re-ARMed's Darwin layer and libraries<br>where macOS differs: files, threads,<br>picture, sound, Steam"]
+  end
+  subgraph px["Proton"]
+    win["The Windows game<br>32-bit x86"]
+    dx["DXVK<br>Direct3D 9 to Vulkan"]
+    wine["Wine<br>the Windows API and its drivers"]
+  end
+  linux["Linux<br>its C and C++ libraries,<br>graphics drivers and sound servers"]
+  mac -->|"247 of its 681 imports, directly"| linux
+  mac --> layer --> linux
+  win --> dx --> wine
+  win --> wine --> linux
+  classDef game fill:#111,stroke:#888,color:#fff
+  classDef rs fill:#fff,stroke:#e4002b,stroke-width:2px,color:#111
+  classDef sys fill:#e6e6e6,stroke:#b3b3b3,color:#111
+  class mac,win game
+  class layer rs
+  class dx,wine,linux sys
+```
+
+- **Many of the game's calls go straight to Linux.** Wine doesn't translate code either, but it has to provide every
+  Windows function the Windows game calls. macOS and Linux are both Unix-like: on x86-64 they share the calling
+  convention and the sizes of C's types, and the Mac game uses GNU's C++ library, as Linux does. So 247 of the 681
+  functions and objects the Mac game imports, its maths, string, memory and C++ library calls among them, are bound
+  straight to Linux's own libraries. RS Re-ARMed's Darwin layer handles what macOS does differently, such as its file
+  flags, error numbers and thread locks, and stands in for its services, such as Core Audio.
+- **64-bit, like the system around it.** The Mac game is a 64-bit x86-64 program, so it runs in one 64-bit process
+  with Linux's own libraries and calls them directly. The Windows game is a 32-bit program: Wine runs it with 32-bit
+  builds of its Linux-side libraries or, in its newer WoW64 mode, by converting each call that crosses to the 64-bit
+  side, and what the game loads, such as an ASIO driver for low delay, needs a 32-bit build too.
+- **The picture and the sound.** The Mac game draws with OpenGL, which Linux's graphics drivers provide, through the
+  Mac edition's renderer; under Proton, DXVK translates the Windows game's Direct3D 9 to Vulkan. The Mac game's Core
+  Audio calls become PipeWire, PulseAudio or JACK streams, or go to the sound card through ALSA. For low delay, the
+  Windows game's sound goes around Wine's audio drivers, through RS_ASIO and an ASIO driver such as PipeASIO, which
+  players set up by hand. Measured on one PC with both games set for low delay (the Windows game under GE-Proton 11
+  with RS_ASIO and PipeASIO), from the string to the game's sound: 21.4 ms against 27.1 at 128 frames, and 17.9
+  against 20.5 at 64 ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The picture's cost hasn't been compared.
+- **One code base with the Mac edition.** The Mac edition's built-in fixes are built here from the same source, and
+  its hook points and mod interface keep their names and meaning, so a fix for the Mac game reaches Linux too.
+- **Set up by its installer.** The installer sets the game up with custom songs working, with no other tool to add;
+  the low-delay options are switches in its window.
+
+Where the two differ for a player:
+
+| | This edition | The Windows game under Proton |
+|---|---|---|
+| Learn & Play | not available: it has no Mac version | runs |
+| Custom songs | the Mac versions (`*_m.psarc`) | the PC versions (`*_p.psarc`) |
+| Your progress | a copy of your Steam saves, made at the first start; not copied back | Steam's own saves |
+| Disk space | Steam's download of the Mac game (6.4 GB and your DLC), and RS Re-ARMed's copy of it (none extra on btrfs or XFS, with Steam's folder on the same file system) | the Windows game, as Steam installs it |
+
+## For developers
+
+| Page | What it has |
+|---|---|
+| [DESIGN.md](DESIGN.md) | how the port works: the game image, the loader and the patches, the Darwin layer, the window, the renderer, audio, Steam, mods and the network guard, the installer |
+| [TESTING.md](TESTING.md) | the tests, game runs, diagnostics, offline checks and release checks |
+| [LOG.md](LOG.md) | what was done and when: the steps that brought the game up (X0 to X5), then a dated log |
+| [ARM64.md](ARM64.md) | what an arm64 Linux port would need, the game translated as on the Mac |
+| [CAPTURE.md](CAPTURE.md) | why the Linux edition needs no capture |
+
+The code: [linux/README.md](../../linux/README.md). The renderer is the Mac port's ([METAL.md](../mac/METAL.md) has
+its OpenGL path), and the shared recompiler is in [docs/recompiler](../recompiler/README.md). The Mac and
+Windows ports, for side-by-side reading: [docs/mac](../mac/README.md), [docs/windows](../windows/README.md). Their
+pages have the same headings where the topics match; each of their INSTALL, PERFORMANCE and PLAN holds in one file what
+this edition splits into a short page and one in `details/`.
+What each edition supports: [Mac, Windows and Linux compared](../../README.md#mac-windows-and-linux-compared). How the
+Mac game and Learn & Play differ: [EDITIONS.md](../EDITIONS.md).

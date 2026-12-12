@@ -563,7 +563,7 @@ def save_mods_off(home, off):
         return
     os.makedirs(home, exist_ok=True)
     _write(path, "# The built-in mods switched off, written by the RS Re-ARMed Installer (Settings and switches…) and "
-                 "read at every\n# start of the game. KEY=0 is off; the switches are in docs/mac/INSTALL.md, "
+                 "read at every\n# start of the game. KEY=0 is off; the switches are in docs/linux/details/INSTALL.md, "
                  "\"Settings and switches\".\n" + "".join("%s=0\n" % k for k in off))
 
 
@@ -595,7 +595,8 @@ def save_options(home, values):
         return
     os.makedirs(home, exist_ok=True)
     _write(path, "# The options set in the RS Re-ARMed Installer (Settings and switches…) and read at every\n# start of "
-                 "the game. Each line is KEY=value; the switches are in docs/mac/INSTALL.md, \"Settings and switches\".\n"
+                 "the game. Each line is KEY=value; the switches are in docs/linux/details/INSTALL.md, \"Settings and "
+                 "switches\".\n"
            + "".join("%s=%s\n" % (o.key, values[o.key]) for o in ALL_OPTIONS if o.key in values))
 
 
@@ -625,13 +626,13 @@ def start_environment(home, env):
 # The WirePlumber rule behind "Steady latency for USB audio" (RS_AUDIO_USB_STEADY), which the installer's Settings and
 # switches page writes when the switch is saved on and removes when it is saved off.
 #
-# On an audio interface in PipeWire's Pro Audio profile PipeWire drives the card by its interrupts, and how much sound it
-# keeps queued for the card's output is set by where a start happens to fall: one period more in some starts than in
-# others, for the whole of that start (2.7 ms at 128 frames). Driven by PipeWire's timer, without its handling of USB's
-# batch transfers, every start has the lower of the two (docs/linux/PERFORMANCE.md, "Where the period is"). The rule says
-# that for every USB audio device's nodes, the Real Tone Cable's included. It is WirePlumber's, so every program using
-# those devices has it, and it takes effect when WirePlumber makes the devices' nodes again: apply_usb_rule() restarts it, which
-# stops other sound for a moment.
+# On an audio interface in PipeWire's Pro Audio profile PipeWire drives the card by its interrupts, and how much sound
+# it keeps queued for the card's output is set by where a start happens to fall: one period more in some starts than
+# in others, for the whole of that start (2.7 ms at 128 frames). Driven by PipeWire's timer, without its handling of
+# USB's batch transfers, every start has the lower of the two (docs/linux/details/PERFORMANCE.md, "Where the period
+# is"). The rule says that for every USB audio device's nodes, the Real Tone Cable's included. It is WirePlumber's, so
+# every program using those devices has it, and it takes effect when WirePlumber makes the devices' nodes again:
+# apply_usb_rule() restarts it, which stops other sound for a moment.
 #
 # The rule is in WirePlumber 0.5's form (wireplumber.conf.d); an older WirePlumber (0.4, with its Lua files) is told
 # apart, and nothing is written for it.
@@ -735,10 +736,10 @@ def usb_rule_suggested(home, env=None, run=subprocess.run, cards="/proc/asound/c
 # --- PipeWire's minimum buffer while the game runs (RS_AUDIO_MIN_QUANTUM) -----------------------------------------
 # PipeWire runs its devices at the smallest buffer (quantum) their streams ask for, but not below its minimum,
 # clock.min-quantum: 32 frames as PipeWire ships it, and more on some systems (SteamOS: 256), where a game asking for
-# 128 has buffers of 256 at every step from the guitar to the sound (docs/linux/PERFORMANCE.md). With the switch on,
-# the launcher lowers the minimum to the game's buffer through PipeWire's settings metadata (as pw-metadata -n settings
-# 0 clock.min-quantum N does), and a helper of its puts it back when the game ends (rs_install.py). The metadata lasts
-# until PipeWire restarts: no file is written.
+# 128 has buffers of 256 at every step from the guitar to the sound (docs/linux/details/PERFORMANCE.md). With the
+# switch on, the launcher lowers the minimum to the game's buffer through PipeWire's settings metadata (as pw-metadata
+# -n settings 0 clock.min-quantum N does), and a helper of its puts it back when the game ends (rs_install.py). The
+# metadata lasts until PipeWire restarts: no file is written.
 
 MIN_QUANTUM_KEY = "RS_AUDIO_MIN_QUANTUM"
 

@@ -93,7 +93,7 @@ library, which Linux runs as the game's own code is run.
 ## Build and run
 
 The AppImage, for players: `install/build-from-git.sh`, or `install/container-build.sh` from a clone
-([INSTALL.md](../docs/linux/INSTALL.md#build-by-hand)). By hand, from the repository root, on x86-64 Linux:
+([INSTALL.md](../docs/linux/details/INSTALL.md#build-by-hand)). By hand, from the repository root, on x86-64 Linux:
 
 ```sh
 make -C linux all gl                      # build/linux: rs-rearmed (the shell where SDL 3's headers are), its libraries

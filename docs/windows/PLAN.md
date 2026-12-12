@@ -336,7 +336,7 @@ Being looked into, with no promise of if or when:
   ([docs/linux](../linux/README.md)); arm64 is investigated only. On arm64 this game would be the smaller port, as on
   the iPhone: of macOS it has its window (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which
   presents through Metal alone. The plan starts with the Mac game and writes the shell, the OpenGL window and the audio
-  layer for both ([its plan](../linux/PLAN.md#6-learn--play)). On x86-64 Proton runs the Windows game today, and nothing
+  layer for both ([its plan](../linux/details/PLAN.md#6-learn--play)). On x86-64 Proton runs the Windows game today, and nothing
   is planned.
 - **One code base for both games**: what is shared and what is still written twice is in the
   [Mac plan](../mac/PLAN.md#next-work).

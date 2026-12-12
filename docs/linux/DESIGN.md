@@ -808,7 +808,7 @@ The shell hands key, pointer and focus events to the engine through the Mac shel
   and Escape. The Super key counts as Command; Insert is the Mac's Help key and Num Lock the keypad's Clear, as a Mac
   has a PC keyboard's, and F13 to F20 are the Mac's (keys a mod can be bound to: rearmed-mods' settings app offers
   them). The keys the game's own table lacks come from the built-in fixes, as on
-  the Mac ([INSTALL.md](INSTALL.md#keys)). A modifier key (Control, Shift, Alt as Option, Super as Command, Caps Lock)
+  the Mac ([INSTALL.md](details/INSTALL.md#keys)). A modifier key (Control, Shift, Alt as Option, Super as Command, Caps Lock)
   is a change of the modifiers, as the Mac's `flagsChanged:`, which the shell passes on only while Control is down, as
   a key-down of the key's code with no character (`rsp_flags_changed_forwards`): Control's own press reaches the game
   (Path/Input at the main menu), its release and the other modifiers alone don't, and a held modifier doesn't
@@ -828,7 +828,7 @@ game's JSON tables, is never reached here.
 
 The fixes are the Mac app's, one source: every file of `tools/ws7/recomp/overrides/mods` is compiled as it is
 ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) has what each does), and they start from `mods.c`'s constructor
-(`rs_mods_start`), as on the Mac. The switches are the Mac's ([INSTALL.md](INSTALL.md#settings-and-switches));
+(`rs_mods_start`), as on the Mac. The switches are the Mac's ([INSTALL.md](details/INSTALL.md#settings-and-switches));
 `RS_MODS_LOG=1` logs what they apply. How they get into the game:
 
 - The thirteen functions of `tools/targets/names/overrides/mods.list` are overrides, jumps at their entries. One is
@@ -996,7 +996,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   USB audio (`RS_AUDIO_USB_STEADY`), when saved, puts a rule for WirePlumber 0.5 in
   `~/.config/wireplumber/wireplumber.conf.d/` that runs USB sound devices on PipeWire's timer rather than the card's
   interrupts, takes it away when switched off, and restarts WirePlumber either way
-  ([INSTALL.md](INSTALL.md#audio-latency)). While a USB audio device is plugged in (`/proc/asound/cards`), WirePlumber
+  ([INSTALL.md](details/INSTALL.md#audio-latency)). While a USB audio device is plugged in (`/proc/asound/cards`), WirePlumber
   0.5 is there, the rule is not, and the options file has no answer, the window's box suggests it when the window opens
   and at an install's end, with Turn On and No Thanks; either answer goes in the options file as the switch's value, so
   it is asked once (`rs_settings.usb_rule_suggested`). The work is `rs_install.py`'s commands, run as a child that

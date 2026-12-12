@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" role="img" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>A Steam Deck: from the interface&#x27;s input to its output</title>
+<rect width="720" height="240" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="20" y="32" font-size="17" font-weight="600" fill="#1f2328">A Steam Deck: from the interface&#x27;s input to its output</text>
+<text x="20" y="52" font-size="12.5" fill="#59636e">Through the game, with Lower guitar latency on (2026-12-08)</text>
+<text x="288" y="83" font-size="13.5" fill="#1f2328" text-anchor="end">As SteamOS ships</text>
+<rect x="300" y="68" width="294.6" height="22" rx="3" fill="#9aa4ae"/>
+<text x="602.6" y="83" font-size="13.5" font-weight="600" fill="#1f2328">38.5 ms</text>
+<text x="288" y="117" font-size="13.5" fill="#1f2328" text-anchor="end">Lower PipeWire&#x27;s minimum buffer</text>
+<rect x="300" y="102" width="225.8" height="22" rx="3" fill="#e4002b"/>
+<text x="533.8" y="117" font-size="13.5" font-weight="600" fill="#1f2328">29.5 ms</text>
+<text x="288" y="151" font-size="13.5" fill="#1f2328" text-anchor="end">Steady latency for USB audio</text>
+<rect x="300" y="136" width="195.2" height="22" rx="3" fill="#e4002b"/>
+<text x="503.2" y="151" font-size="13.5" font-weight="600" fill="#1f2328">25.5 ms</text>
+<text x="288" y="185" font-size="13.5" fill="#1f2328" text-anchor="end">Both settings</text>
+<rect x="300" y="170" width="161.5" height="22" rx="3" fill="#e4002b"/>
+<text x="469.5" y="185" font-size="13.5" font-weight="600" fill="#1f2328">21.1 ms</text>
+<text x="300" y="226" font-size="12" fill="#59636e">Shorter is better.</text>
+</svg>

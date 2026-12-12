@@ -613,7 +613,13 @@ static void test_another(void) {
   CHECK(rs_audio_hal_io_destroy(RS_AUDIO_FAKE_DEV, id) == noErr && !rs_audio_fake_in_use());
   CHECK(atomic_load(&g_run_on) == 0);
   cap_join();
-  rs_audio_fake_live_back("Rocksmith USB Guitar Adapter", "cable", 1);
+  // opened again at the last moment, as the old one: nothing changes until it is closed
+  CHECK(rs_audio_hal_io_create(RS_AUDIO_FAKE_DEV, io_live, NULL, &id) == noErr);
+  CHECK(!rs_audio_fake_live_back("Rocksmith USB Guitar Adapter", "cable", 1) && !listed());
+  uid_of(uid, sizeof uid);
+  CHECK(!strcmp(uid, RS_AUDIO_FAKE_UID) && rs_audio_fake_channels() == 3);
+  CHECK(rs_audio_hal_io_destroy(RS_AUDIO_FAKE_DEV, id) == noErr);
+  CHECK(rs_audio_fake_live_back("Rocksmith USB Guitar Adapter", "cable", 1));
   CHECK(listed());
   uid_of(uid, sizeof uid);
   rs_audio_dev_name(RS_AUDIO_FAKE_DEV, name, sizeof name);

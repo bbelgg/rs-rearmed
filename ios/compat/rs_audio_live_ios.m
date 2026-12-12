@@ -159,8 +159,11 @@ static void follow(void) {
     return;
   }
   uint32_t ch = session_channels();
-  rs_audio_fake_live_back(p.portName.UTF8String,
-                          [@RS_AUDIO_FAKE_UID "-" stringByAppendingString:p.UID].UTF8String, (int)ch);
+  if (!rs_audio_fake_live_back(p.portName.UTF8String,
+                               [@RS_AUDIO_FAKE_UID "-" stringByAppendingString:p.UID].UTF8String, (int)ch)) {
+    follow_soon();  // opened again since
+    return;
+  }
   g_away = 0;
   g_shown = port_key(p);
   rs_hal_ios_devices_changed();

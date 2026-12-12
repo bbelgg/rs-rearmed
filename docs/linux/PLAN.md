@@ -147,6 +147,18 @@ To do before a release, and after it, with no promise of when:
   here says (new in …) until a release has it"); the branch `port/linux-x86_64`, which `build-from-git.sh` and
   INSTALL.md's clone take and the Mac and Windows plans name; and "in a fork" for rearmed-mods' Linux build, where
   rearmed-mods releases it itself.
+- **One case-insensitive file lookup**: the iPhone and iPad app's (`ci_path` in `tools/ws7/recomp/runtime/rc_file.c`,
+  on iOS alone) and this edition's (`dw_path` in `linux/darwin/dw_file.c`) do the same job, the game's spelling of a
+  path turned into the disk's, in two ways. The iOS one takes whichever match the folder lists first, and covers the
+  runtime's file calls; this one takes the first in byte order, and covers the Darwin layer's too (`mkdir`, `rename`,
+  `unlink`, `chdir`). One in the runtime, for both, would keep them alike; both turn a path before a mod's file provider
+  sees it, where the Mac passes the game's spelling, which rearmed-songbridge's provider would have to agree with.
+- **Rocksmith.ini forced as the Mac's and the iPhone and iPad app's**: `offline_ini` in `install/rs_install.py` writes
+  the same keys, but differs from the Mac launcher's and the iOS app's (`tools/play-native/test_settings.py`,
+  IniForcing, holds those two alike) in three cases: a repeated `[Net]` gets `AutoLogin=0` in the first alone and the
+  key dropped from the rest (theirs: in each), `[Net] ` with a trailing space is taken as `[Net]` (theirs: not), and
+  blank lines at the end are dropped. None leaves `AutoLogin=1` in force. Linux's writer as a third in those tests
+  would say which way all three should go.
 - **`loop_test.py`'s choice of channels**: a loop channel whose loudest sample is under 400 is not read (the
   Bazzite PC's cable came in at about 240), and a channel with the guitar on it by another way, an effects unit's
   output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to

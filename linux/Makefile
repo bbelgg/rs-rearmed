@@ -154,7 +154,8 @@ LAYER_OBJ = $(LAYER:%.c=$(OUT)/%.o)
 # list's entries, the level), compiled as it is with compat's CoreAudio names; the audio layer uses it.
 POLICY = ../shims/coreaudio
 POLICY_OBJ = $(OUT)/darwin/rs_audio_input.o
-$(POLICY_OBJ): $(POLICY)/rs_audio_input.c $(POLICY)/rs_audio_input.h $(POLICY)/rs_audio_host.h $(wildcard compat/*/*.h compat/*.h)
+$(POLICY_OBJ): $(POLICY)/rs_audio_input.c $(POLICY)/rs_audio_input.h $(POLICY)/rs_audio_host.h $(POLICY)/rs_audio_fake.h \
+    $(wildcard compat/*/*.h compat/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -fno-strict-aliasing -pthread $(CFLAGS) -Icompat -I$(POLICY) -c -o $@ $<
 $(OUT)/darwin/dw_audio.o: ALL_CFLAGS += -Icompat -I$(POLICY)

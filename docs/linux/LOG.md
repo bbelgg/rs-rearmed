@@ -1441,3 +1441,12 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   Against GitHub's own answer: nothing for 1.22.0, and 1.22.0 with its page for a build said to be 1.0.0. The window
   drawn on the Bazzite PC (`--screenshot`, under `xvfb-run`) with a test's answer and without: the link on the version's
   line, and nothing else in the window moves when it appears.
+- **2026-12-12, a song played on the Ubuntu 26.04.1 PC.** A fresh Ubuntu 26.04.1 desktop (an Intel Core i7-7700 with its
+  HD Graphics 630, Mesa 26.0.8, the game's window through Wayland), with Steam as Canonical's snap, running when the
+  setup of e026a19 began. The setup took the snap (its pipe read) and wrote Steam's console commands into that pipe,
+  `~/snap/steam/common/.steam/steam.pipe`, from outside the snap, and never needed Steam's own program: the game's depot
+  (under `steamrt64/steamapps/content`, as on the Ubuntu 24.04 PC) and the DLC came that way, the first time a write of
+  the setup into the snap's pipe has been seen. The program linked with `libGL.so.1` (875b094) starts on a desktop that
+  has no `libOpenGL.so.0`. The tester played songs without mods, with rearmed-mods' Linux build, and with PC archives
+  through a Linux build of rearmed-songbridge (not released), at the sound's default buffer, with no delay noticed and
+  nothing tuned.

@@ -1,14 +1,14 @@
 # Installing the Linux port
 
-The Linux edition (not released) runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with
-Linux: the game's own x86-64 code, untranslated, under RS Re-ARMed's loader and Darwin layer, in an SDL 3 window,
-drawn with OpenGL on Mesa or NVIDIA's driver. The program is an AppImage that holds nothing of the game; its setup
-gets the game from your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes
-from your copy may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon
-graphics), and has been checked on a Steam Deck ([its settings](#on-a-steam-deck)) and on an Arch desktop with an
-NVIDIA GeForce RTX 2080 Ti and a PulseAudio daemon. It has been installed on an Ubuntu 24.04 PC (an Intel Core
-i7-4790S with its HD Graphics 4600, and Steam as Canonical's snap), and played there. What hasn't been tested is under
-[Known issues](#known-issues). arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
+The Linux edition (not released) runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with Linux:
+the game's own x86-64 code, untranslated, under RS Re-ARMed's loader and Darwin layer, in an SDL 3 window, drawn with
+OpenGL on Mesa or NVIDIA's driver. The program is an AppImage that holds nothing of the game; its setup gets the game
+from your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes from your copy
+may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics), and has been
+checked on a Steam Deck ([its settings](#on-a-steam-deck)) and on an Arch desktop with an NVIDIA GeForce RTX 2080 Ti and
+a PulseAudio daemon. It has been installed and played on two Ubuntu PCs with Steam as Canonical's snap: Ubuntu 24.04 (an
+Intel Core i7-4790S with its HD Graphics 4600) and Ubuntu 26.04.1 (an Intel Core i7-7700 with its HD Graphics 630). What
+hasn't been tested is under [Known issues](#known-issues). arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
 
 Rocksmith 2014 **Learn & Play**, which Steam sells for Windows only, has no Mac download, so it can't be used on
 Linux yet. Rocksmith 2014 Edition - Remastered is one app on Steam with a Windows and a Mac edition, and the setup
@@ -28,10 +28,10 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
   isn't. Steam can be Valve's or the distribution's package, Flathub's Flatpak or Canonical's snap; with more than one,
   the setup takes the one that runs, else the one the copy was made with, else the one used last, and starts it by its
   own program (`installer.log` and `status` say which, and why). Tried: Valve's (Bazzite, SteamOS, Arch) and the snap
-  (Ubuntu 24.04); not yet the Flatpak, or Debian's and Ubuntu's own package (`steam-installer`).
+  (Ubuntu 24.04 and 26.04.1); not yet the Flatpak, or Debian's and Ubuntu's own package (`steam-installer`).
 - A Real Tone cable, or an audio interface or another input the game accepts.
 - An OpenGL driver that gives a compatibility context through EGL: Mesa's, or NVIDIA's own. Played with Mesa on the
-  Bazzite PC's Radeon graphics, on a Steam Deck and on the Ubuntu PC's Intel HD Graphics 4600, and with NVIDIA's
+  Bazzite PC's Radeon graphics, on a Steam Deck and on the Ubuntu PCs' Intel HD Graphics 4600 and 630, and with NVIDIA's
   driver on the Arch desktop's GeForce; other graphics drivers: not checked.
 - A sound system: PipeWire (recommended), JACK, PulseAudio, or none, with the game on the sound cards through ALSA
   ([Audio latency](#audio-latency)). The AppImage carries SDL 3 and uses the system's own C and C++ libraries, ALSA,

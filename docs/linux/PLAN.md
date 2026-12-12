@@ -76,6 +76,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   (`first_run.py`), the x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`, the
   shell, the OpenGL libraries) and its tests, the install (`install/`), and the latency tools (`latency_test.py`, with
   `tools/latency/loop_test.py` beside it).
+- **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../ios/README.md))
+  builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
+  [the Mac's plan](../mac/PLAN.md#status), [Learn & Play's](../windows/PLAN.md#status).
 
 ## Open issues
 
@@ -226,17 +229,17 @@ To do before a release, and after it, with no promise of when:
 Proposed at the start, none final before the step that tests it; the x86-64 steps
 ([X0](LOG.md#x0-the-first-run-with-nothing-built) to [X5](LOG.md#x5-fixes-and-mods)) have tested those they reach.
 
-- **The Mac game first.** Learn & Play is the smaller port, and upstream's iPhone port began with it for that
-  reason; this one begins with the game it can run. The shell, the renderer's window, the audio layer and the
-  install are written for both.
+- **The Mac game first.** Learn & Play is the smaller port, and the iPhone and iPad app (`ios/`) began with it for that
+  reason; this one begins with the game it can run. The shell, the renderer's window, the audio layer and the install
+  are written for both.
 - **A Darwin layer of our own**, a table made from `darwin-imports.tsv`, and not an existing macOS layer for
   Linux: the game needs a few hundred functions, most of them libc's, linked into an ELF program.
 - **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
 - **No Objective-C runtime**: the engine's four functions become native.
 - **OpenGL on Mesa.** No Vulkan backend is planned: Mesa's OpenGL is not going away as Apple's is, and a Vulkan
   backend is the Metal core written again.
-- **CoreAudio's device model as the audio seam**, as upstream's iPhone port has it, so the audio policy stays one
-  source for every host.
+- **CoreAudio's device model as the audio seam**, as the iPhone and iPad app has it (`ios/compat`), so the audio policy
+  stays one source for every host.
 - **The game's own contracts stay the Mac's**: macOS key codes at the input sink, Darwin's layouts at the imports,
   the Mac target's names and tables, the folder layout and the process name. A Linux build of the Mac game is the
   Mac target on another host.

@@ -666,6 +666,12 @@ socket but a local one): where the filter can't be set, the game runs without mo
 as Learn & Play without its guard). How mods hook the game: [DESIGN.md](DESIGN.md#built-in-fixes-and-mods); which mods
 have a Linux build: [Known issues](#known-issues).
 
+## iPhone and iPad
+
+Not applicable: the iPhone and iPad app (experimental, not released, [ios/README.md](../../ios/README.md)) is the Mac
+and Learn & Play editions' arm64 code, built and put on the device from a Mac install of either, and this edition runs
+the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTALL.md#iphone-and-ipad).
+
 ## Update and uninstall
 
 - **Update**: the installer's window asks GitHub for the newest release when it opens, and when there is a newer one it

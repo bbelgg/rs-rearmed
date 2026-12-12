@@ -406,8 +406,8 @@ that framework's part has to exist:
 So Linux needs **CoreAudio's device model, as much as those calls use, on PipeWire**: one library that both the
 import thunks and the override module call, with the device objects and their selectors, the I/O callbacks, and a
 stand-in graph that pulls the render callback and applies the mixer's volumes. About 1,500 lines. Two precedents
-are in the project: upstream's iPhone port answers the same device calls from iOS's audio session
-(`ios/compat/CoreAudio/CoreAudio.h`, `rs_hal_ios.m`, 330 lines, the selectors' values kept so the audio code stays
+are in the project: the iPhone and iPad app (`ios/`) answers the same device calls from iOS's audio session
+(`ios/compat/CoreAudio/CoreAudio.h`, `rs_hal_ios.m`, 401 lines, the selectors' values kept so the audio code stays
 one source), and Learn & Play's WASAPI face on CoreAudio is the same job in the other direction
 (`win-x86/shims/audio`, 3,000 lines).
 
@@ -568,7 +568,7 @@ the game's libraries (`shims/game/test/no_network.cmake`) and the build's count 
 
 - **Read**: `AGENTS.md`, the README, `docs/` (both editions' design, plan, install and testing pages, the
   recompiler, the release pages), `win-x86/README.md`, `tools/targets/README.md`, and the sources named above.
-  Upstream's `ios-port` branch for how a second host was added.
+  The iPhone and iPad app (`ios/`, upstream's `ios-port` branch before it was merged) for how a second host was added.
 - **The imports**: `linux/import_census.py` on the decrypted image of the pinned build (`image_sha256` in
   `tools/targets/mac-x64/target.toml`): 597 called and 84 data imports, the same 597 as the thunk report of a
   1.20.0 build.

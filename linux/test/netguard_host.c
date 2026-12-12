@@ -1,7 +1,7 @@
 // The network guard's test on Linux: the guard linked into this program as it is into rs-rearmed (-rdynamic), and the
 // Mac's own self-test (tools/ws8/netguard/netguard_test.c) built as a library and loaded as a mod is, so its calls
-// find the guard the way a mod's do. Every refusal must be in the log: 16 (the Mac's 12 less getipnodebyname, which
-// glibc has not got, and five of Linux's own: sendmmsg, gethostbyname_r, xdg-open, and two sends to an unspecified
+// find the guard the way a mod's do. Every refusal must be in the log: 16 (the 12 both forms try, less getipnodebyname,
+// which glibc has not got, and five of Linux's own: sendmmsg, gethostbyname_r, xdg-open, and two sends to an unspecified
 // family, read as the kernel reads it).
 //
 // Then the system-call filter (rs_netguard_filter), in a child process so that the part above is not under it: a

@@ -559,16 +559,17 @@ driver compiles the game's programs as it loads them.
 The game's statically linked libraries (zlib, libpng, libjpeg, Lua, its crypto, `efd`, the DSP code) run as the
 original's, as nothing is translated, but for two, taken for speed. Its zlib is answered by the Mac app's `zlib`
 override module, all eight functions, over zlib-ng (`linux/zlib/build-zlib-ng.sh`: 2.3.3, downloaded and checked,
-static, its SIMD chosen as it runs; its names are `rs_z_*` and are not offered to the libraries in the process, so
-the system's libz, which Mesa and SDL load, is never met). The AES of its crypto is four functions of the `crypto`
-module (a block either way, and Crypto++'s CTR and CFB decryption: the songs' files and the archives' tables) on the
-processor's AES instructions (`shims/game/src/crypto_aes.c`, the reference algorithm where there are none). The
-game's own zlib 1.2 and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites (`png`,
-`jpeg`, `lua`, `efd`, `dsp`, the DSA check and the key unpacker of `crypto`) would put native code in the place of
-native code, and are not applied. `linux/test/crypto_test.c` holds the two against the game's own
-([TESTING.md](TESTING.md)). The game's C++ library is the system's GNU libstdc++ (91 of the 93 imports
-of `libstdc++.6.dylib` are `same` rows), as the Mac app takes Apple's copy of it; `shims/libstdcxx`, the Mac's link
-stub, is not used. The differential harness (`shims/game/harness`) is the Mac's ([TESTING.md](../mac/TESTING.md)).
+static, its SIMD chosen as it runs; its names are `rs_z_*` and are not offered to the libraries in the process, so the
+system's libz, which Mesa and SDL load, is never met). The AES of its crypto is four functions of the `crypto` module (a
+block either way, and Crypto++'s CTR and CFB decryption: the songs' files and the archives' tables) on the processor's
+AES instructions (`shims/game/src/crypto_aes.c`, the reference algorithm where there are none). The game's own zlib 1.2
+and Crypto++ are x86-64 code already, but with no SIMD and no AES-NI. The other rewrites (`png`, `jpeg`, `lua`, `efd`,
+`dsp`, the DSA check and the key unpacker of `crypto`) would put native code in the place of native code, and are not
+applied. `linux/test/crypto_test.c` holds the two against the game's own ([TESTING.md](TESTING.md)). The game's C++
+library is the system's GNU libstdc++ (91 of the 93 imports of `libstdc++.6.dylib` are `same` rows), as the Mac app
+takes Apple's copy of it; `shims/libstdcxx`, the Mac's link stub, is not used, nor is `shims/libstdcxx/gnu`, the GNU
+names libc++ lacks, which the iPhone and iPad app links: here the system's GNU libstdc++ is that library. The
+differential harness (`shims/game/harness`) is the Mac's ([TESTING.md](../mac/TESTING.md)).
 
 ## Audio
 
@@ -689,23 +690,25 @@ servers are unreachable. `crd` is never read.
 `getifaddrs` and the rest) are the Darwin layer's (`dw_net.c`): no socket is made, as on a machine with no network, and
 nothing in that file calls the host's socket functions.
 
-**The network guard** (`tools/ws8/netguard/netguard_linux.c`), linked into the program. Its rules are the Mac's, from the
-header both builds share (`netguard_rules.h`): every connection and datagram that isn't local refused (`connect`,
-`sendto`, `sendmsg`, `sendmmsg`: -1 with `ENETUNREACH`; local is `AF_UNIX` and loopback, on Linux also netlink; a
-send with no address, on a socket whose `connect` was checked, passes; on Linux `connect` to `AF_UNSPEC`, a disconnect,
+**The network guard** (`tools/ws8/netguard/netguard_linux.c`), linked into the program. Its rules are the Mac's, from
+the header both builds share (`netguard_rules.h`): every connection and datagram that isn't local refused (`connect`,
+`sendto`, `sendmsg`, `sendmmsg`: -1 with `ENETUNREACH`; local is `AF_UNIX` and loopback, on Linux also netlink; a send
+with no address, on a socket whose `connect` was checked, passes; on Linux `connect` to `AF_UNSPEC`, a disconnect,
 passes, and a send to `AF_UNSPEC` is judged as each address the kernel reads it as, IPv4 and from 24 bytes IPv6), every
 name lookup but `localhost`'s and a literal loopback address (`gethostbyname`, `gethostbyname2` and their `_r` forms: no
 host; `getaddrinfo`: `EAI_NONAME`), the reverse lookups for an address that isn't this machine's (`gethostbyaddr` and
 its `_r` form, `getnameinfo`, which answers with the number), and `system` and `popen` of a command that opens a web
 page (a URL, a `www.` address, `open`, and on Linux `xdg-open` and `kde-open`). The program exports its functions
 (`-rdynamic`), so every library loaded into the process, a mod above all, finds the guard's forms first, and each calls
-the C library's own after the check. It replaces the Mac's `libnetguard.dylib`, inserted at launch, and
-the Mac app's restart to insert it (`netguard_start` in `rc_main.c`): the guard is in the process from the start, on
-every start. `main.c` starts its log at `<home>/logs/netguard.log` (`RS_NETGUARD_LOG` names another) and says so in the
-game's log; each refusal is a line with the call and its caller. `RS_NETGUARD=log` logs without refusing, and
-`RS_NETGUARD_BT=1` adds each refused call's backtrace. As on the Mac, these forms don't cover a raw system call, the
-resolver's own library, or a program the game or a mod starts; the filter below does. Its test
-(`linux/test/netguard_host.c`) loads the Mac's own self-test as a mod is loaded and finds 16 refusals in the log.
+the C library's own after the check. It replaces the Mac's `libnetguard.dylib`, inserted at launch, and the Mac app's
+restart to insert it (`netguard_start` in `rc_main.c`): the guard is in the process from the start, on every start.
+`main.c` starts its log at `<home>/logs/netguard.log` (`RS_NETGUARD_LOG` names another) and says so in the game's log;
+each refusal is a line with the call and its caller. `RS_NETGUARD=log` logs without refusing, and `RS_NETGUARD_BT=1`
+adds each refused call's backtrace. As on the Mac, these forms don't cover a raw system call, the resolver's own
+library, or a program the game or a mod starts; the filter below does. Its test (`linux/test/netguard_host.c`) loads the
+Mac's own self-test as a mod is loaded and finds 16 refusals in the log. On iPhone and iPad the Mac edition's guard is
+narrower, with its decisions bound to the game image's imports and no mods ([the
+Mac's](../mac/DESIGN.md#online-services)).
 
 **The system-call filter** (`rs_netguard_filter`, in `netguard_linux.c`), which the Mac has no counterpart of: a seccomp
 filter that `main.c` sets before the image is loaded and any library or mod of the game's with it, on every thread

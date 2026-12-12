@@ -33,7 +33,7 @@ static float level_of(uint32_t id) {
 }
 static void swap(const char *name, int channels) {
   rs_audio_fake_live_away();
-  rs_audio_fake_live_back(name, name, channels);
+  CHECK(rs_audio_fake_live_back(name, name, channels));
 }
 
 int main(void) {

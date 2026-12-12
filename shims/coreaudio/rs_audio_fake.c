@@ -769,16 +769,23 @@ void rs_audio_fake_live_source(const char *name, void (*run)(int on, uint32_t ra
 
 void rs_audio_fake_live_away(void) { atomic_store(&g_away, 1); }
 
-void rs_audio_fake_live_back(const char *name, const char *uid, int channels) {
-  if (rs_audio_fake_channels() <= 0 || !g_live) return;
+int rs_audio_fake_live_back(const char *name, const char *uid, int channels) {
+  if (rs_audio_fake_channels() <= 0 || !g_live) return 0;
   if (channels < 1) channels = 1;
   if (channels > RS_AUDIO_FAKE_MAX_CHANNELS) channels = RS_AUDIO_FAKE_MAX_CHANNELS;
+  pthread_mutex_lock(&g_mu);  // a function is registered under it
+  if (rs_audio_fake_in_use()) {
+    pthread_mutex_unlock(&g_mu);
+    return 0;
+  }
   set_name(name);
   snprintf(g_uid, sizeof g_uid, "%s", uid);
   for (int c = 0; c < channels; c++) g_src[c] = (rs_audio_fake_source){.kind = RS_AUDIO_FAKE_LIVE, .channel = c};
   atomic_store(&g_channels, channels);
   atomic_fetch_add(&g_swaps, 1);
   atomic_store(&g_away, 0);
+  pthread_mutex_unlock(&g_mu);
+  return 1;
 }
 
 uint32_t rs_audio_fake_live_swaps(void) { return atomic_load_explicit(&g_swaps, memory_order_relaxed); }

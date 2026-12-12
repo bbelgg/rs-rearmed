@@ -37,7 +37,7 @@ build/test_vtables: tests/test_vtables.cpp $(SRCS) $(HDRS)
 # The tests run with a HOME of their own (no Steam there, unless a run makes one) and without the
 # settings the developer's environment may have for the game (README: launchctl setenv).
 unexport RS_STEAM_MODE RS_STEAM_DLC RS_STEAM_OWNED RS_STEAM_LANGUAGE RS_STEAM_ID RS_STEAM_PERSONA RS_STEAM_LOG \
-    RS_STEAM_DATA_DIR RS_STEAM_REAL_LIB SteamAppId
+    RS_STEAM_DATA_DIR RS_STEAM_REAL_LIB RS_STEAM_GAME_DIR SteamAppId
 TEST_ENV := RS_STEAM_MODE=stub RS_STEAM_DATA_DIR=$(CURDIR)/build/testdata
 NO_STEAM := HOME=$(CURDIR)/build/emptyhome
 

@@ -333,19 +333,19 @@ check-steam: $(OUT)/libsteam_api.so
 	$(OUT)/shims/test_enumerate
 	@rm -rf $(OUT)/shims/home $(OUT)/shims/data && mkdir -p $(OUT)/shims/home $(OUT)/shims/data
 	env -u RS_STEAM_LANGUAGE -u RS_STEAM_ID -u RS_STEAM_PERSONA -u RS_STEAM_LOG -u RS_STEAM_REAL_LIB -u SteamAppId \
-	    -u RS_STEAM_DIR RS_STEAM_MODE=stub \
+	    -u RS_STEAM_DIR -u RS_STEAM_GAME_DIR RS_STEAM_MODE=stub \
 	    RS_STEAM_DATA_DIR=$(abspath $(OUT))/shims/data HOME=$(abspath $(OUT))/shims/home \
 	    RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=206166,222041 $(OUT)/shims/test_shim
 	@rm -rf $(OUT)/shims/data && mkdir -p $(OUT)/shims/data  # started as a non-Steam shortcut: Steam's number for it passed over
 	env -u RS_STEAM_LANGUAGE -u RS_STEAM_ID -u RS_STEAM_PERSONA -u RS_STEAM_LOG -u RS_STEAM_REAL_LIB -u RS_STEAM_DIR \
-	    SteamAppId=3688439090 RS_STEAM_MODE=stub \
+	    -u RS_STEAM_GAME_DIR SteamAppId=3688439090 RS_STEAM_MODE=stub \
 	    RS_STEAM_DATA_DIR=$(abspath $(OUT))/shims/data HOME=$(abspath $(OUT))/shims/home \
 	    RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=206166,222041 $(OUT)/shims/test_shim
 	@rm -rf $(OUT)/shims/data $(OUT)/shims/steamdir && mkdir -p $(OUT)/shims/data $(OUT)/shims/steamdir/config
 	printf '"users"\n{\n\t"76561197960265738"\n\t{\n\t\t"PersonaName"\t\t"Named"\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n' \
 	    > $(OUT)/shims/steamdir/config/loginusers.vdf  # Steam's folder, as the start names it
 	env -u RS_STEAM_LANGUAGE -u RS_STEAM_ID -u RS_STEAM_PERSONA -u RS_STEAM_LOG -u RS_STEAM_REAL_LIB -u SteamAppId \
-	    RS_STEAM_DIR=$(abspath $(OUT))/shims/steamdir RS_TEST_PERSONA=Named \
+	    -u RS_STEAM_GAME_DIR RS_STEAM_DIR=$(abspath $(OUT))/shims/steamdir RS_TEST_PERSONA=Named \
 	    RS_STEAM_MODE=stub RS_STEAM_DATA_DIR=$(abspath $(OUT))/shims/data HOME=$(abspath $(OUT))/shims/home \
 	    RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=206166,222041 $(OUT)/shims/test_shim
 

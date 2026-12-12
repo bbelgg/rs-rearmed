@@ -7,6 +7,7 @@ runs on any machine: what only Linux has (clones by FICLONE, /proc) is checked f
 """
 import argparse
 import io
+import json
 import os
 import re
 import shutil
@@ -1706,6 +1707,85 @@ class Menu(Base):
     def test_an_argument_of_an_exec_line(self):
         self.assertEqual(rs_install.desktop_quote("/a b/c"), '"/a b/c"')
         self.assertEqual(rs_install.desktop_quote('a"b$c`d\\e%f'), '"a\\"b\\$c\\`d\\\\e%%f"')
+
+
+class NewerRelease(Base):
+    """The newest release as the installer's window asks for it: a test's answer from a file (RS_UPDATE_URL), and
+    GitHub's stood in for."""
+
+    PAGE = "https://github.com/bbelgg/rs-rearmed/releases/tag/v99.0.0"
+
+    def answer(self, body):
+        path = write(os.path.join(self.tmp, "latest.json"), body if isinstance(body, bytes) else json.dumps(body))
+        os.environ["RS_UPDATE_URL"] = "file://" + path
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(rs_install, "version", lambda build=True: "1.22.0")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_a_newer_release_is_told_with_its_page(self):
+        self.answer({"tag_name": "v1.23.0", "html_url": "https://example.com/a-test", "body": "notes"})
+        self.assertEqual(rs_install.latest_release(), ("1.23.0", "https://example.com/a-test"))  # (a test's page)
+        self.answer({"tag_name": "1.22.1", "html_url": self.PAGE})
+        self.assertEqual(rs_install.latest_release(), ("1.22.1", self.PAGE))
+
+    def test_this_release_or_an_older_one_is_not(self):
+        for tag in ("v1.22.0", "v1.21.9", "1.22", "v0.99.0"):
+            self.answer({"tag_name": tag, "html_url": self.PAGE})
+            self.assertIsNone(rs_install.latest_release(), tag)
+
+    def test_an_answer_that_makes_no_sense_is_none(self):
+        for body in (b"not json", b"\xff\xfe", b"[]", b"null", {"tag_name": "v9.0.0"}, {"html_url": self.PAGE},
+                     {"tag_name": 9, "html_url": self.PAGE}, {"tag_name": "v9.0.0", "html_url": None}):
+            self.answer(body)
+            self.assertIsNone(rs_install.latest_release(), body)
+        os.environ["RS_UPDATE_URL"] = "file://" + os.path.join(self.tmp, "none.json")
+        self.assertIsNone(rs_install.latest_release())
+        os.environ["RS_UPDATE_URL"] = "nothing://at/all"
+        self.assertIsNone(rs_install.latest_release())
+
+    def test_an_answer_too_large_is_not_read(self):
+        self.answer({"tag_name": "v9.0.0", "html_url": self.PAGE, "body": "x" * 1000})
+        self.assertIsNone(rs_install.latest_release(limit=500))
+        self.assertEqual(rs_install.latest_release(limit=5000), ("9.0.0", self.PAGE))
+
+    def github(self, body, status=200):
+        """GitHub's answer stood in for: what it was asked is kept in self.asked."""
+        self.asked = []
+
+        class Answer(io.BytesIO):
+            def __init__(self, data):
+                super().__init__(data)
+                self.status = status
+
+        def urlopen(request, timeout):
+            self.asked.append((request.full_url, request.get_header("Accept"), timeout))
+            return Answer(json.dumps(body).encode())
+        return mock.patch("urllib.request.urlopen", urlopen)
+
+    def test_githubs_answer_and_a_page_not_the_projects(self):
+        with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE}):
+            self.assertEqual(rs_install.latest_release(), ("1.23.0", self.PAGE))
+        self.assertEqual(self.asked, [(rs_install.RELEASES_URL, "application/vnd.github+json", 10)])
+        for page in ("https://example.com/rs-rearmed/releases/tag/v1.23.0", "https://github.com/bbelgg/rs-rearmed-x/",
+                     "https://github.com/bbelgg/rs-rearmed/releases"):
+            with self.github({"tag_name": "v1.23.0", "html_url": page}):
+                self.assertEqual(rs_install.latest_release(), ("1.23.0", rs_install.PROJECT_URL + "/releases"))
+        with self.github({"tag_name": "v1.23.0", "html_url": self.PAGE}, status=203):
+            self.assertIsNone(rs_install.latest_release())
+
+    def test_versions_compared_number_by_number(self):
+        newer = rs_install.version_is_newer
+        self.assertTrue(newer("1.10.0", "1.9.0"))
+        self.assertTrue(newer("1.22.1", "1.22"))
+        self.assertTrue(newer("2", "1.99.99"))
+        self.assertTrue(newer("1.23.0", "unknown"))
+        self.assertFalse(newer("1.22", "1.22.0"))
+        self.assertFalse(newer("1.9.0", "1.10.0"))
+        self.assertFalse(newer("1.22.0-rc1", "1.22.0"))
+        self.assertFalse(newer("unknown", "1.22.0"))
 
 
 class Window(Base):

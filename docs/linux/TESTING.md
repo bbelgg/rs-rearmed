@@ -121,12 +121,13 @@ cd linux/install && python3 -m unittest test_rs_install test_rs_settings
 ```
 
 - **`test_rs_install.py`** (ctest `linux.install`): where Steam's downloads are, the Mac's install tools with Linux's
-  answers (no step worded for the Mac app), the DLC list from Steam's caches and the ticket's precedence, a setup from
-  a folder and from Steam's download with the DLC depots' archives, the offline keys in `Rocksmith.ini`, the saves
-  seeded without the stored sign-in, one game at a time, and the progress window's lines. It takes `DISPLAY`,
-  `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_` and `LP_` variable out of its environment, so started without a
-  terminal (by `systemd-run`, from an editor) it opens no zenity dialog and no installer window; the tests that want a
-  window have a stand-in for zenity.
+  answers (no step worded for the Mac app), the DLC list from Steam's caches and the ticket's precedence, a setup from a
+  folder and from Steam's download with the DLC depots' archives, the offline keys in `Rocksmith.ini`, the saves seeded
+  without the stored sign-in, one game at a time, the progress window's lines, and the newest release asked for (a
+  test's answer through `RS_UPDATE_URL`, GitHub's stood in for, a page that isn't the project's, an answer too large or
+  not 200, versions compared number by number). It takes `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_`
+  and `LP_` variable out of its environment, so started without a terminal (by `systemd-run`, from an editor) it opens
+  no zenity dialog and no installer window; the tests that want a window have a stand-in for zenity.
 - **`test_rs_settings.py`** (ctest `linux.settings`): the page's built-in mods and options against the Mac installer's
   lists in `tools/installer/RSReARMedInstaller.swift` (keys, titles, order, defaults; skipped where that source is not
   there, as in a packaged build), the values an option takes, and `settings.env` and `options.env` read and written as
@@ -168,7 +169,10 @@ python3 linux/install/rs_install.py installer --home DIR --run install --screens
 ```
 
 `--page advanced` is the settings page with Advanced open, `--page info` with the first option's information bubble
-open, and `--run refresh` is Refresh Game Files. The window needs
+open, and `--run refresh` is Refresh Game Files. The window asks GitHub for the newest release when it opens; a
+picture (`--screenshot`) asks only `RS_UPDATE_URL`'s answer, a test's (`RS_UPDATE_URL=file:///…/latest.json`, a
+release's JSON as GitHub's API gives it, with a newer `tag_name` and its `html_url`, shows the title row's
+**Version … is available**). The window needs
 a display and GTK 3 for Python; without them `installer` says so, and that `setup`, `refresh` and `run` do the same
 from a terminal. Its work is `rs_install.py`'s own commands, run as a child with `--progress-lines`. Run on the Bazzite PC
 under a display of its own: an install into a test folder to "RS Re-ARMed is installed", and the settings page with the

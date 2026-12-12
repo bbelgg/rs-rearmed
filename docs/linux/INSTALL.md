@@ -126,7 +126,8 @@ run as root.
 - **Show Log File** opens the `logs` folder, with `installer.log`. Every setup and refresh writes it, the one before
   kept as `previous-installer.log`.
 - Closing the window while it works asks first (**Stop and Close** or **Keep Going**).
-- The Linux installer doesn't look for a newer release ([Update and uninstall](#update-and-uninstall)).
+- When a newer release is out, **Version … is available** shows beside the title, a link to the release's page
+  ([Update and uninstall](#update-and-uninstall)).
 
 When a run ends, the box above the log says how: **RS Re-ARMed is installed**, with **Play** and **Show Log File**
 and the folder for [custom songs](#how-the-game-finds-dlc); or that the install did not finish, with **Try Again**
@@ -667,11 +668,14 @@ have a Linux build: [Known issues](#known-issues).
 
 ## Update and uninstall
 
-- **Update**: the Linux installer doesn't look for a newer release. Build again (`sh build-from-git.sh` updates the
-  source and builds), then open the new AppImage once: with the game set up it opens the installer's window, and the
-  applications menu's copy in `app/` becomes that version (from a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage
-  menu`). Its first start makes the copy's menu overlay again where the tool for it changed
-  ([Game files](#game-files)). Your saves and the game files are kept.
+- **Update**: the installer's window asks GitHub for the newest release when it opens, and when there is a newer one it
+  shows **Version … is available**, a link to the release's page; it doesn't replace itself. Download the new AppImage,
+  or build again (`sh build-from-git.sh` updates the source and builds), then open the new AppImage once: with the game
+  set up it opens the installer's window, and the applications menu's copy in `app/` becomes that version (from a
+  terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage menu`). Its first start makes the copy's menu overlay again where
+  the tool for it changed ([Game files](#game-files)). Your saves and the game files are kept. Until the Linux edition's
+  first release, the release it names may be the Mac's alone, with no AppImage: a build from git has its version once
+  the Linux branch takes it.
 - **New DLC or custom songs**: a [refresh](#game-files).
 - **Uninstall**: where **Steady latency for USB audio** is on, switch it off first in Settings and switches, which
   takes away its rule for WirePlumber (or delete `~/.config/wireplumber/wireplumber.conf.d/51-rs-rearmed-usb-audio.conf`

@@ -962,5 +962,10 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   entry starts; an AppImage opened as downloaded, with the game set up, opens the installer's window and becomes that
   copy.
 - A release builds the AppImage on x86-64 Linux (`tools/release/linux.sh`, the Release workflow's Linux job) and
-  publishes it beside the Mac installer (not released). Not yet: the installer asks no server for a newer release
-  ([PLAN.md](PLAN.md#next-work)).
+  publishes it beside the Mac installer (not released).
+- **A newer release, told** (`latest_release`, as the Mac installer's `latestRelease`): the installer's window asks
+  GitHub's API for the newest release when it opens, in a thread of its own, with 10 s and 4 MB at most. When the
+  release is newer than the build (version numbers compared one by one), **Version … is available** shows in the title
+  row, a link to the release's page (the project's own, else its list of releases). Nothing is downloaded or
+  replaced: the Mac installer's self-update replaces a signed app, which has no Linux form. The game asks nothing,
+  and its network guard is not involved. `RS_UPDATE_URL` names a test's answer, a `file:` address too.

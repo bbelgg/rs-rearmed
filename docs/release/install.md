@@ -43,9 +43,9 @@ on Linux.
    you, a box above the log says what to do.
 4. When it's done, click **Play**. Later, start **RS Re-ARMed** from the applications menu.
 
-Updating: the Linux edition doesn't look for a newer release. Download the new AppImage, make it executable and open
-it once: it opens the installer's window, and from then the applications menu starts the new version. Your saves and
-game files are kept.
+Updating: the installer's window says when a newer release is out, with a link to its page. Download the new
+AppImage, make it executable and open it once: it opens the installer's window, and from then the applications menu
+starts the new version. Your saves and game files are kept.
 
 See the install guides for [the Mac game](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/mac/INSTALL.md),
 [Learn & Play](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/windows/INSTALL.md) and

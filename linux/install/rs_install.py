@@ -1653,6 +1653,47 @@ def status(args, out=sys.stdout):
     return 0
 
 
+# --- a newer release, told -----------------------------------------------------------------------------------
+# The installer's window asks GitHub for the newest release at each start, as the Mac installer does (latestRelease
+# in tools/installer/RSReARMedInstaller.swift), and shows a link to its page; the game asks nothing. RS_UPDATE_URL:
+# another answer to that question (a test's, a file: address too).
+RELEASES_URL = "https://api.github.com/repos/bbelgg/rs-rearmed/releases/latest"
+PROJECT_URL = "https://github.com/bbelgg/rs-rearmed"
+
+
+def version_is_newer(a, b):
+    """Is version A newer than B, number by number ("1.23.0" against "1.22.0"; a missing number counts as 0, a part
+    that isn't a number is left out)?"""
+    x, y = ([int(p) for p in v.split(".") if p.isdigit()] for v in (a, b))
+    n = max(len(x), len(y))
+    return x + [0] * (n - len(x)) > y + [0] * (n - len(y))
+
+
+def latest_release(timeout=10, limit=4 << 20):
+    """The newest release when it is newer than this build: (its version, its page), else None, whatever went wrong.
+    The page is the project's own, else its list of releases (a test's answer may name any)."""
+    import http.client
+    import urllib.request
+    test = os.environ.get("RS_UPDATE_URL")
+    try:
+        ask = urllib.request.Request(test or RELEASES_URL, headers={"Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(ask, timeout=timeout) as answer:
+            if getattr(answer, "status", None) not in (None, 200):  # (a file's has none)
+                return None
+            data = answer.read(limit + 1)
+        release = json.loads(data) if len(data) <= limit else None
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+    tag = release.get("tag_name") if isinstance(release, dict) else None
+    page = release.get("html_url") if isinstance(release, dict) else None
+    if not isinstance(tag, str) or not isinstance(page, str):
+        return None
+    newest = tag[1:] if tag.startswith("v") else tag
+    if not version_is_newer(newest, version(build=False)):
+        return None
+    return newest, page if test or page.startswith(PROJECT_URL + "/releases/") else PROJECT_URL + "/releases"
+
+
 # --- the applications menu -----------------------------------------------------------------------------------
 
 def desktop_quote(arg):

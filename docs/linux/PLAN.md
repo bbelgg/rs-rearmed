@@ -63,7 +63,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
-  has. The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
+  has, and tells of a newer release as the Mac's does, with a link to its page, though it doesn't replace itself.
+  The packaged edition is an AppImage built on Ubuntu 22.04 (glibc 2.35 and up).
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
@@ -142,11 +143,6 @@ To do before a release, and after it, with no promise of when:
   here says (new in …) until a release has it"); the branch `port/linux-x86_64`, which `build-from-git.sh` and
   INSTALL.md's clone take and the Mac and Windows plans name; and "in a fork" for rearmed-mods' Linux build, where
   rearmed-mods releases it itself.
-- **A newer release, told**: the Mac installer asks GitHub for the newest release at each start (`latestRelease` in
-  `tools/installer/RSReARMedInstaller.swift`) and offers it, its signature checked against the update key. Linux's
-  installer asks nothing, so a player hears of a release only from its page. To do: the same question from the
-  installer's window, outside the game and its network guard, with a link to the release's page; until then, the
-  release notes say there is no such notice on Linux.
 - **`loop_test.py`'s choice of channels**: a loop channel whose loudest sample is under 400 is not read (the
   Bazzite PC's cable came in at about 240), and a channel with the guitar on it by another way, an effects unit's
   output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to

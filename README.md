@@ -115,7 +115,7 @@ The Linux edition is not released yet; it plays the Mac game on the PCs it has b
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ⚠️ one frame a refresh of the display; not measured |
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
-| Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage |
+| Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; a newer release is told, not installed by it |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
 | Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ⚠️ the guitar to the sound in 22.7 ms; frames, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 
@@ -170,8 +170,8 @@ installer.
 **How do I update or uninstall?**
 To update, open the installer: it offers a newer release and replaces itself with it, and Build & Install then updates the game; your saves are kept. To uninstall, delete the app and the folder above, after
 backing up `steam/` if you want your progress: [Mac](docs/mac/INSTALL.md#update-and-uninstall),
-[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall). The Linux installer doesn't look for a newer release: a
-new build from git updates it ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
+[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall). The Linux installer tells of a newer release, with a link
+to its page, and the new AppImage, opened once, updates it ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
 
 **How do I get the lowest guitar delay?**
 Set the game's audio engine setting to 1 and restart it (2 if the sound crackles), and listen through headphones or

@@ -18,6 +18,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 
 import gi
 
@@ -56,6 +57,7 @@ CSS = """
 .rs-bar trough { border: none; background-color: alpha(@theme_fg_color, 0.12); }
 .rs-info { padding: 2px 4px; min-height: 0; min-width: 0; color: alpha(@theme_fg_color, 0.55); }
 .rs-info:hover, .rs-info:checked { color: @theme_fg_color; }
+.rs-newer { padding: 0 2px; min-height: 0; }
 .rs-info label { font-family: serif; font-weight: bold; font-size: 0.75em; border: 1.5px solid currentColor;
                  border-radius: 9999px; min-width: 13px; min-height: 13px; padding: 0; }
 """
@@ -394,6 +396,13 @@ class Installer(Gtk.Window):
         v.set_valign(Gtk.Align.END)
         v.set_margin_bottom(4)
         head.pack_start(v, False, False, 0)
+        # A newer release, when there is one (ask_release): a link to its page, as the Mac installer's title row has
+        self.newer = styled(Gtk.LinkButton(uri=rs_install.PROJECT_URL + "/releases", label=""), "rs-newer")
+        self.newer.set_valign(Gtk.Align.END)
+        self.newer.set_margin_bottom(4)  # (on the version's line, and no taller than the title, so nothing moves)
+        self.newer.connect("activate-link", lambda w: self.open_uri(w.get_uri()) or True)
+        self.newer.set_no_show_all(True)
+        head.pack_end(self.newer, False, False, 0)
         box.pack_start(head, False, False, 0)
         box.pack_start(styled(label("Sets up Rocksmith 2014 on Linux from your Steam copy of the game.", dim=True), "rs-hint"),
                        False, False, 0)
@@ -513,6 +522,21 @@ class Installer(Gtk.Window):
         # the first button with something to do has the focus, not the folder field (whose hint then shows)
         (self.play if self.play.get_visible() else self.install).grab_focus()
         self.suggest_usb_steady()
+
+    def ask_release(self):
+        """The newest release, asked of GitHub away from the window's thread: when it is newer than this build, a
+        link to its page in the title row."""
+        def ask():
+            found = rs_install.latest_release()
+            if found:
+                GLib.idle_add(lambda: self.show_release(*found) and False)
+        threading.Thread(target=ask, daemon=True).start()
+
+    def show_release(self, newest, page):
+        self.newer.set_label("Version %s is available" % newest)
+        self.newer.set_uri(page)
+        self.newer.set_tooltip_text("You are running v%s. The link opens the release's page." % version())
+        self.newer.show()
 
     # --- what is there, and the buttons that follow from it
 
@@ -836,6 +860,8 @@ def main(argv=None):
         sys.stderr.write("rs-rearmed: no display to open the installer's window on\n")
         return 1
     win = Installer(a.home, a.steam)
+    if not a.screenshot or os.environ.get("RS_UPDATE_URL"):  # (a test's picture: only a test's answer)
+        win.ask_release()
     if a.page in ("settings", "advanced", "info"):
         page = SettingsPage(win, win.home)
         if a.page in ("advanced", "info"):

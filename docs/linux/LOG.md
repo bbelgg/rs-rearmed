@@ -1432,3 +1432,12 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   in the first minute against none. On the Mac, where nothing sets the size, the limit is as it was
   (`overrides/src/audio_in.c`, shared). The figures are in [PERFORMANCE.md](PERFORMANCE.md#audio-latency). Not yet
   played on a Steam Deck ([the plan](PLAN.md#open-issues)).
+- **2026-12-12, a newer release, told** (not released). The Linux installer asked nothing, so a player heard of a
+  release only from its page. Its window now asks GitHub's API for the newest release when it opens (`latest_release`
+  in `install/rs_install.py`, as the Mac installer's `latestRelease`), in a thread of its own, and when that release is
+  newer than the build it shows **Version … is available** in the title row, a link to the release's page. It replaces
+  nothing, and the game asks nothing. Unit tests with a test's answers (`RS_UPDATE_URL`, a file) and GitHub's stood in
+  for: a newer release, this one or an older one, answers that make no sense, one too large, a page not the project's.
+  Against GitHub's own answer: nothing for 1.22.0, and 1.22.0 with its page for a build said to be 1.0.0. The window
+  drawn on the Bazzite PC (`--screenshot`, under `xvfb-run`) with a test's answer and without: the link on the version's
+  line, and nothing else in the window moves when it appears.

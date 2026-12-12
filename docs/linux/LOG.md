@@ -1478,4 +1478,69 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   1,800 and 2,600; and stalls of 0.4 to 0.5 s in most starts on that PC, an audio thread of the game (PulseAudio's, or
   the engine's when it renders on request) waiting outside the render, with either thread rendering and with the output
   written straight to the log. Exclusive mode, with real-time threads, had 72 and 269 trims and 14 and 107 empty reads
-  in two starts ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The tester has not listened to it yet.
+  in two starts ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The tester heard it mostly better, with a few crackles
+  now and then.
+- **2026-12-12, the guitar's input handed over as the output asks** (not released). On that PC PulseAudio's source gave
+  the cable's input in lumps of up to six slots (a level meter of the desktop's recorded from it too, and the source ran
+  at 44.1 kHz), and with its requests timed apart from them the input queue could not stay even: a start of the version
+  above found nothing to read 542 times. PipeWire's graph runs the input and the output in one cycle, so it never had
+  this; PulseAudio, and ALSA with its card read on a thread of its own (exclusive mode too), do. Now for those the layer
+  (`linux/darwin/dw_audio.c`) keeps each input's sound in a ring of its own and, on the output's thread before each
+  render, hands the game a block's worth of it per block the output has asked for, after two are kept at a start, with a
+  fade-in. A buffer that isn't there yet is made up from the last, played back and forth, up to eight in a row; an input
+  that has stopped for 25 ms fades out and starts again. A level that stays a buffer or more above need for two windows
+  of 2 s with nothing made up gives up what was over all along, crossfaded, and the windows double up to 32 when that
+  brings a shortfall within 10 s; more than twelve kept skips to the newest two. Each buffer is stamped with when it
+  reached the layer, for the queue's log. The shared input queue (`audio_in.c`, which the Mac and iPhone builds compile
+  but never hand so) keeps what a block reads and no more (a slot more for an output buffer that is no whole number of
+  blocks), trims at two blocks' first reads in a row, and makes no lean wait. A stop or a device gone ends the hand-over
+  under the inputs' lock and waits for a hand-over under way to end before the capture stops.
+  `RS_AUDIO_INPUT_HAND_OVER=0` turns it off. Reviewed for the threads' races, the signal (an odd buffer, a late render
+  in exclusive mode, a drop pending past a skip) and the docs, and each found fixed. Through PulseAudio four starts
+  trimmed 1 to 7 times and found nothing to read 0 to 3 times; the layer kept 6 to 7 ms on average until PulseAudio's
+  output ran dry, after which its requests swung by up to about 22 ms and it kept 10 to 15. Exclusive mode, through the
+  PC's HDMI: 16 and 3 trims, 5 and 1 empty reads, 4.4 ms kept, and a stall of 0.39 s of the output's own thread in one
+  start ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). rearmed-mods' Pitch Shifter, in its Linux fork, hooks `si_io`,
+  which now runs on the output's thread with these backends; not run with the mods. Not listened to yet.
+- **2026-12-12, the stalls of about 0.4 s: the Wi-Fi card's scans.** The Linux Mint PC's stalls, a real-time audio
+  thread stopped for 392 to 399 ms once or twice in most starts, were read again across the day's 46 starts. All 21 fall
+  on one wall-clock grid of 120.99 s, whatever the build, the sound system or the screen, as do 35 of the 39 times
+  PulseAudio's output ran dry and the starts whose PulseAudio requests grew. On that grid wpa_supplicant, the Wi-Fi's
+  service, spends 380 to 390 ms in the kernel on one CPU: the PC is on a cable, and its Wi-Fi card (a Realtek
+  RTL8192CE), on but not connected, is set to look for networks by NetworkManager every two minutes, and its driver,
+  which powers the card down between scans, powers it up for each with busy waits (up to 350 ms, its source says).
+  Ubuntu 22.04's kernel (5.15, voluntary preemption) lets no other thread have that CPU meanwhile, and a real-time
+  thread woken there stays there till it ends, as the scheduler moves a woken real-time thread off its CPU only for
+  another real-time thread; ordinary threads are woken on a free CPU, so the picture kept its 60 frames a second. So the
+  thread that stops is whichever real-time thread was woken there: the engine's, PulseAudio's client thread,
+  PulseAudio's own output thread, exclusive mode's. With no game running, a thread on each CPU sleeping 5 ms at a time
+  overslept 393 to 399 ms at three scans in a row, at the times the grid gave, on the scan's CPU alone, and at most 27
+  ms on the others. Not the game's, then, and nothing in it changes; the Install page's Troubleshooting has the symptom
+  and the remedy (turn the Wi-Fi off, or connect it). With the Wi-Fi switched off in the desktop's network menu, the
+  sleeping threads overslept 29 ms at most across three of the scans' times, wpa_supplicant's kernel time stayed as it
+  was, and seven starts of the game had no stall, where 19 of 46 had had one or two. Those starts also showed that the
+  hand-over's larger levels through PulseAudio were not the scans' doing alone: three of its five kept 9 to 11 ms from
+  their first seconds with no dry spell, two 5 to 6, while the version before found nothing to read 1,600 times in its
+  start ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)).
+- **2026-12-12, Ubuntu's own Steam, and the AppImage on its oldest base.** The Linux Mint 21.3 PC of the stalls above
+  (Ubuntu 22.04's base, glibc 2.35: the oldest the AppImage runs on) has Steam as Ubuntu's own package (`steam`, the
+  system's, `~/.steam/debian-installation`, started by `/usr/games/steam`). The setup found it running, its pipe read,
+  and the Flatpak and the snap absent, took the Mac game's depot through it and copied 272 files, 7.4 GB; the tester
+  played there through PulseAudio and in exclusive mode. So Ubuntu's own package has been tried, and the AppImage on a
+  desktop as old as its base, with its display and graphics driver; the Flatpak and Debian's `steam-installer` have not.
+- **2026-12-12, three songs through PulseAudio with the hand-over.** On the Linux Mint PC, with its Wi-Fi off and the
+  Sound settings window closed, at LatencyBuffer 1 with the trim on, the tester played three songs (18 minutes) and
+  heard the guitar right, its delay feeling good. The log: 3 trims, 2 empty reads, PulseAudio's output dry twice, the
+  engine rendering at every call; the layer kept 6.3 ms (4.6 to 8.6) for ten minutes, then at a dry spell made up 3
+  buffers, gave up 6 in the windows after it, and kept 4.5 ms (2.6 to 6.6) to the end, the queue 2 slots at every read
+  and the sound read 2.7 ms old. Its level held to a tenth of a millisecond for minutes at a time, so the cable's clock
+  and the output's barely drift apart there.
+- **2026-12-12, the Arch desktop's mixer with the hand-over** (not released). The tester played the build of the
+  hand-over on the Arch desktop with the 12-channel mixer, Steady latency and the render in the callback on, the lean
+  queue on: through PipeWire at 128 frames for 20 minutes, the input queue 1.9 slots when the engine read, 1 trim and no
+  empty read, the sound read 0.0 to 0.5 ms old, as before the shared queue's changes; at 64 frames not well, as before
+  on that desktop; in exclusive mode at 64 frames (the input's buffer 128) for 42 minutes, heard right: 3 trims, 4 empty
+  reads, the hand-over keeping 2.6 to 5.3 ms of each channel, none made up, the sound read 3.2 ms old. Then 50 minutes
+  the same with rearmed-mods' drop pedal (its Linux fork's Pitch Shifter, whose hook on `si_io` runs on the output's
+  thread with the hand-over), which worked: 2 trims, 2 empty reads, the sound read 3.5 ms old; four of the ten channels
+  had 11 to 16 buffers made up and as many given up across the session, the rest none.

@@ -17,13 +17,13 @@ notes and empties this file. -->
   and what needs Metal (MetalFX upscaling, the colour choice). Mods are Linux builds (`.so`), released on their own:
   rearmed-mods has one, with all its mods but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature
   for now; RS Companion and rearmed-songbridge have none.
-  Played on a Bazzite PC, a Steam Deck, an Arch desktop and two Ubuntu PCs (24.04 and 26.04.1).
+  Played on a Bazzite PC, a Steam Deck, an Arch desktop, two Ubuntu PCs (24.04 and 26.04.1) and a Linux Mint 21.3 PC.
   Before, RS Re-ARMed ran on Apple Silicon Macs alone. Install: below, and the
   [Linux install guide](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md).
-- **Mods for Linux** (Linux edition): a mod is a `.so` for x86-64 Linux, built against the same headers (`rc_mod.h`
-  and the rest), with the Mac target's hook points, edits, mid points and names, loaded from
-  `~/.local/share/rs-rearmed/mods/`; a Mac `.dylib` doesn't load there. The overlay API (`rs_overlay.h`) and the
-  render API (`rs_render.h`, on OpenGL, with the Mac edition's hashes) work as on the Mac. What differs from the Mac
+- **Mods for Linux** (Linux edition): a mod is a `.so` for x86-64 Linux, built against the same headers (`rc_mod.h` and
+  the rest), with the Mac target's hook points, edits, mid points and names, loaded from
+  `~/.local/share/rs-rearmed/mods/`; a Mac `.dylib` doesn't load there. The overlay API (`rs_overlay.h`) and the render
+  API (`rs_render.h`, on OpenGL, with the Mac edition's hashes) work as on the Mac. What differs from the Mac
   ([details](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/DESIGN.md#built-in-fixes-and-mods)): the process
   is `rs-rearmed`; `rc_slide` is 0, as the game's image is at its own addresses; there is no `game-dir` file and no
   `libnetguard.dylib`, as the network guard is in the program; its system-call filter lets a mod, and any program a mod
@@ -31,9 +31,10 @@ notes and empties this file. -->
   socket where the Mac's guard allows loopback; mods load only while that filter is in force (where it can't be set,
   none is loaded, as Learn & Play loads mods only with its guard); the mid points are written and the game's code made
   read-and-run once the mods have loaded, so a mod adds its mid points' hooks in its constructor (one added later is
-  refused, with a line in the log); and the program exports `rs_picture_grade`, a colour grade of the whole picture,
-  and `rs_window_screen`, the screen the game's window starts on.
-  rearmed-mods' Linux build has all its mods but Tone Host and Song Stems. Before, a mod was a Mac `.dylib` alone.
+  refused, with a line in the log); with PulseAudio and ALSA (exclusive mode too) a guitar input's buffer passes the
+  hook point `si_io` on the output's thread, not the input's; and the program exports `rs_picture_grade`, a colour grade
+  of the whole picture, and `rs_window_screen`, the screen the game's window starts on. rearmed-mods' Linux build has
+  all its mods but Tone Host and Song Stems. Before, a mod was a Mac `.dylib` alone.
 - **The Mac edition and Learn & Play run on iPhone and iPad (experimental).** Built from a clone with your own Apple
   account (Xcode 26.5) and put on your device from your Mac with the game files, saves and settings from your install
   ([ios/README.md](https://github.com/bbelgg/rs-rearmed/blob/main/ios/README.md)); nothing is shared or published,
@@ -62,13 +63,13 @@ notes and empties this file. -->
   own (221680) for a shortcut's number. (The Mac and Learn & Play editions, and Linux's from its start: the shared
   Steam layer. Found in a Steam Deck's Game Mode with the Linux edition.)
 - **Lower guitar latency**, a new switch under Audio and guitar input in Settings and switches (Advanced), off by
-  default: the guitar's input keeps no spare buffer, 2.7 ms less delay at the default 128 frames, if the interface
-  keeps up. When a session's timing keeps finding the input late, the spare comes back, and it goes again once it has
-  been unneeded for half a minute. Measured on Linux through an interface: 25.4 ms from its input to its output
-  without it, 22.7 ms with it. Played on a Mac with the output at 32 frames, with no problem heard, though at 32 it
-  may keep its spare all the same: off is the advice at 32 for now. (`RS_AUDIO_INPUT_LEAN=1`. The Mac edition, and
-  Linux's from its start: the Mac game's guitar input, which both run. Learn & Play's input queue has no spare of this
-  kind.)
+  default: the guitar's input keeps no spare buffer, 2.7 ms less delay at the default 128 frames, if the interface keeps
+  up. When a session's timing keeps finding the input late, the spare comes back, and it goes again once it has been
+  unneeded for half a minute. Measured on Linux through an interface: 25.4 ms from its input to its output without it,
+  22.7 ms with it. Played on a Mac with the output at 32 frames, with no problem heard, though at 32 it may keep its
+  spare all the same: off is the advice at 32 for now. (`RS_AUDIO_INPUT_LEAN=1`. The Mac edition, and Linux's from its
+  start with PipeWire and JACK: the Mac game's guitar input, which both run; with PulseAudio, exclusive mode and ALSA,
+  Linux's guitar input keeps no spare anyway. Learn & Play's input queue has no spare of this kind.)
 - **Dropping stale guitar input no longer clicks.** Drop stale guitar input (on by default) cut a buffer's worth of
   the guitar's sound out at once, 2.7 ms at 128 frames, a jump that could click; the sound now fades from the buffer
   it drops into the newest one over one buffer's length, with no added delay. (The Mac edition, and Linux's from its

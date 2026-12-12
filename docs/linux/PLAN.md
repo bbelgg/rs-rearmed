@@ -19,8 +19,11 @@ What the edition does today. What has not been tested or done is under [Open iss
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop (an NVIDIA
   GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon; an Ubuntu 24.04 PC (an Intel Core i7-4790S with
   its HD Graphics 4600, Steam as Canonical's snap), where the setup took the game and its DLC from Steam and a song has
-  been played; and an Ubuntu 26.04.1 PC (an Intel Core i7-7700 with its HD Graphics 630; Mesa 26.0.8, Wayland, Steam as
-  the snap), the same, with mods and with PC archives ([the Log](LOG.md#log), 2026-11-28 to 2026-12-12).
+  been played; an Ubuntu 26.04.1 PC (an Intel Core i7-7700 with its HD Graphics 630; Mesa 26.0.8, Wayland, Steam as the
+  snap), the same, with mods and with PC archives; and a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics
+  4600; Ubuntu 22.04's base, whose glibc 2.35 is the AppImage's floor; PulseAudio 15.99.1, Ubuntu's own Steam package),
+  where the setup took the game from Steam and it has been played through PulseAudio and in exclusive mode ([the
+  Log](LOG.md#log), 2026-11-28 to 2026-12-12).
 - **x86-64: played** (not released), first on the Bazzite PC on 2026-11-28. The Mac game's own code runs as it is, under
   a loader and a Darwin layer of the project's ([X1](LOG.md#x1-the-games-initializers-run) to
   [X5](LOG.md#x5-fixes-and-mods)). A player has played songs, official and custom, from a library of about 2,000, with
@@ -40,8 +43,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   output ring. The other sound systems, exclusive mode and the Steam Deck are measured in [the Log](LOG.md#log)
   (2026-11-29 to 2026-12-08). Against the Windows game under Proton on the same PC, with RS_ASIO and PipeASIO on the
   same PipeWire graph, by plucks: 21.4 ms to its 27.1 at 128 frames, 17.9 ms to its 20.5 at 64 (2026-12-09). On
-  PulseAudio the server is asked for 128 frames at a time, the engine renders when the output asks, and the input queue
-  keeps a slot more (2026-12-12).
+  PulseAudio the server is asked for 128 frames at a time and the engine renders when the output asks, and with
+  PulseAudio and ALSA (exclusive mode too) the guitar's input is handed to the game as the output asks (2026-12-12).
 - **Picture** (not released): the renderer's OpenGL path through EGL, on Mesa or NVIDIA's own driver, in a window of SDL
   3's. The render scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA,
   anisotropic filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are
@@ -96,25 +99,44 @@ What the edition does today. What has not been tested or done is under [Open iss
   the output keeps its sound, but it then reads the guitar's queue as many times at once: with the slot more the queue
   trimmed about 12 and 43 times a second and ran empty about 9 and 26 in two starts whose output had run dry (in one of
   them the requests were seen to grow), and with a version that kept room for a whole request it ran empty 5,214 times
-  and at least 1,800 and 2,600 times in two minutes. Not understood: why PulseAudio asks so in some starts. What would
-  take it, not tried: the input handed to the game's queue in step with the engine's reads, from a queue of the
-  backend's own, as PipeWire's graph runs both. Exclusive mode on that PC had 72 and 269 trims, 14 and 107 empty reads,
-  in two starts of two minutes. The changes for PulseAudio have not been listened to yet, nor tried with an audio
-  interface or on another PulseAudio desktop.
-- **Stalls of 0.4 to 0.5 s on the Linux Mint PC**: in most starts there, once or twice, at any point from the title
-  screen to the end of the run, a real-time audio thread of the game waited about 0.4 to 0.5 s outside the render (392
-  to 399 ms where a test build timed it), a gap in the sound: PulseAudio's thread (its requests and the input stopping,
-  the output dry), with either thread rendering, or, with the render in the output's callback, the engine's thread (five
-  of the seven starts of the final version, four of them the engine's thread, one PulseAudio's;
-  [PERFORMANCE.md](PERFORMANCE.md#audio-latency), 2026-12-12). The game's output written straight to its log, as a start
-  from the menu has it, did not change it. No sign of one on the Bazzite PC through PipeWire. Not understood: what the
-  threads wait on; a build that timed each audio thread's waits and log writes would say. Through PulseAudio the render
-  in the output's callback is the default now (not released), and a trial elsewhere.
-- **JACK's input in pieces** (found by reading, not seen): `src/audio_jack.c` never sets
-  `rs_audio_input_burst_frames` (PipeWire's and PulseAudio's backends do), so at a server period above 128 frames the
-  input queue keeps no room for a piece of several slots. JACK runs the captures before the render in each callback, so
-  the pieces don't swap places with the reads as PipeWire's did at 256 frames; a period above 128 frames has not been
-  run. PipeWire's JACK library at 64 or 128 frames is not affected.
+  and at least 1,800 and 2,600 times in two minutes. Why: its output ran dry at the Wi-Fi card's stalls (below; 35 of 39
+  dry spells on their grid), and after an underrun PulseAudio raises its output's watermark, by its source, to the end
+  of the start. Now the layer keeps the input and hands it to the game a block's worth before each render (not released;
+  also for ALSA and exclusive mode, whose card is read on a thread of its own; [DESIGN.md](DESIGN.md#audio)): four
+  starts trimmed 1 to 7 times and ran empty 0 to 3 times, at the start or a stall alone, where the version before ran
+  empty 542 times in a start, and exclusive mode had 16 and 3 trims, 5 and 1 empty reads, where it had had 72 and 269,
+  14 and 107. Its cost: what the layer keeps follows PulseAudio's timing, about 6 to 7 ms in a start whose output
+  doesn't run dry, but 10 to 15 ms (the sound read up to 21 ms old) once it has, as PulseAudio's requests then swing by
+  up to about 22 ms ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)); exclusive mode keeps 4.4 ms. With the Wi-Fi off,
+  five starts with the hand-over had no such dry spell to raise it, yet three kept 9 to 11 ms from their first seconds
+  (the sound read 11.5 to 12.9 ms old) and two 5 to 6 (3.4 and 4.4 ms old), the input coming in lumps; the version
+  before found nothing to read 1,600 times in a start there ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The lumps
+  were the desktop's Sound settings window's doing: its level meter recorded from the cable, so PulseAudio ran it at
+  44.1 kHz, resampled for the game; with it closed the cable ran at 48 kHz, and four starts kept 5.5 to 7.1 ms, the
+  sound read 3.0 to 6.6 ms old ([INSTALL.md](INSTALL.md#known-issues) says to close it). Open: whether the hand-over
+  could come down again when the swing stops (it gives up a buffer only after windows of 2 s with none made up).
+  Listened to there through PulseAudio (three songs, 18 minutes): the tester heard it right and the delay felt good; the
+  log had 3 trims, 2 empty reads and 2 dry spells, the layer keeping 6.3 ms and, after a dry spell, giving up six
+  buffers to keep 4.5 ms to the end, the sound read 2.7 ms old. Not yet tried with an audio interface or on another
+  PulseAudio desktop.
+- **Stalls of about 0.4 s on the Linux Mint PC, from its Wi-Fi card** (found 2026-12-12): in most starts there, once or
+  twice, a real-time audio thread of the game, or PulseAudio's own, stopped for 392 to 399 ms, a gap in the sound. The
+  PC is on a cable, with its Wi-Fi card (a Realtek RTL8192CE) on but not connected; NetworkManager has it look for
+  networks every two minutes, and its driver powers the card up for each scan with about 390 ms of busy waiting in the
+  kernel, on one CPU, which Ubuntu 22.04's kernel (5.15, voluntary preemption) gives to no other thread meanwhile. A
+  real-time thread woken on that CPU waits there, as the scheduler moves one off only for another real-time thread;
+  ordinary threads are woken elsewhere. All 21 stalls of 46 starts fall on the scans' 121 s wall-clock grid, and with no
+  game running a sleeping thread on each CPU overslept 393 to 399 ms on the scan's CPU alone, at three scans in a row
+  ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Not the game's: the desktop's own sound stops too, whenever
+  PulseAudio's thread is the one woken there. With the Wi-Fi off, seven starts had none (19 of 46 had had one or two),
+  and the sleeping threads none either. Left: whether the program should say so, as a troubleshooting line has it
+  ([INSTALL.md](INSTALL.md#troubleshooting)), when it finds an unconnected Wi-Fi card on a kernel without full
+  preemption.
+- **JACK's input in pieces** (found by reading, not seen): `src/audio_jack.c` never sets `rs_audio_input_burst_frames`
+  (PipeWire's backend does), so at a server period above 128 frames the input queue keeps no room for a piece of several
+  slots. JACK runs the captures before the render in each callback, so the pieces don't swap places with the reads as
+  PipeWire's did at 256 frames; a period above 128 frames has not been run. PipeWire's JACK library at 64 or 128 frames
+  is not affected.
 - **The game's own songs not listed for one player** (issue 18): the songs of the player's DLC were listed and
   the game's own were not. The machines here list both (the song list against the Mac's,
   [the Log](LOG.md#log), 2026-12-08); the player's answer is still to come.
@@ -138,14 +160,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   Monitor, through `rs_window_screen`, was checked in KWin's virtual session with two screens, and then played on a
   desktop with two real screens ([the Log](LOG.md#log), 2026-12-10 and 2026-12-11); not on GNOME or another
   compositor, whose Xwayland may not have KWin's coordinates.
-- **The AppImage on a desktop as old as its base** (Ubuntu 22.04), with a display and a graphics driver: built and
-  tested in the container, and run on the Bazzite host ([the Log](LOG.md#log), 2026-11-28).
 - **A throw through the game's code** ([open question 15](#open-questions)).
 - **The trims of the guitar input, on a Steam Deck** (not released): Linux's sessions had shown 300 and more trims each,
   where the Mac's show a few. At a Steam Deck's 256 frames PipeWire's backend handed each quantum over as two slots back
   to back without saying so, and in two starts of five the queue took them for stale and trimmed 46 and 77 times a
   minute, with 23 and 55 empty reads a minute; at 128 frames it did not. PipeWire's backend now says the size of its
-  pieces, as PulseAudio's does, and the queue keeps room for a whole piece (none for PipeWire's pieces of two slots with
+  pieces, as PulseAudio's did, and the queue keeps room for a whole piece (none for PipeWire's pieces of two slots with
   the lean queue): no start trimmed after that without Lower guitar latency, at 256 frames with made-up devices on the
   Bazzite PC ([the Log](LOG.md#log), 2026-12-12). Not yet played on a Steam Deck: a session at its default minimum
   quantum with `RS_AUDIO_LOG=1`, its trims and empty reads read from the log.
@@ -187,9 +207,13 @@ To do before a release, and after it, with no promise of when:
   output, is taken for the game's sound, 3 ms after the pluck. An answer that soon cannot be a game's; the level to
   look for could be the channel's own ([the Log](LOG.md#log), 2026-12-09).
 - **JACK's latency**, first through PipeWire's JACK library (`pw-jack`), then a jackd server of its own.
-  `latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is `Rocksmith 2014`. With it,
-  the JACK backend telling the trim the size of its input's pieces, as PulseAudio's does
-  ([Open issues](#open-issues)).
+  `latency_test.py` finds the game's stream by the name `rs-rearmed`; the JACK client is `Rocksmith 2014`. With it, the
+  JACK backend telling the trim the size of its input's pieces, as PipeWire's does ([Open issues](#open-issues)).
+- **JACK's cable read through ALSA, handed over as the output asks**: where JACK hasn't got the Real Tone Cable, its
+  backend reads it through ALSA beside the server, on the cable's own clock and thread, and hands it to the game as it
+  comes. The layer's hand-over, which PulseAudio's and ALSA's inputs have (`hand_input`, `linux/darwin/dw_audio.c`), is
+  made for such an input; it is a backend's whole, not an input's, so JACK's own ports would need to stay as they are.
+  To be measured with the cable on a JACK server.
 - **Steady latency for USB audio by default** (`RS_AUDIO_USB_STEADY`, off now): measured with the Blender and the Real
   Tone Cable on the Bazzite PC and on the Steam Deck (the Blender 21.1 ms at a minimum quantum of 128 and 25.5 at
   SteamOS's 256, against 23.8 to 26.8 and 34.1 to 38.5 without; the cable 22.2 and 24.5, against 27.2 and 32.5); then
@@ -216,12 +240,13 @@ To do before a release, and after it, with no promise of when:
 - **Song Stems on Linux**, after the first release ([Decisions](#decisions)): its helper and the GPU routes are on
   rearmed-mods' fork (`port/linux-stems`, `port/linux-stems-vulkan`); what was left on them is in
   [the Log](LOG.md#log) (2026-12-10).
-- **Steam as a Flatpak, and Debian's and Ubuntu's own package** (`steam-installer`): the setup run with each, on a
-  fresh Ubuntu 26.04.1 desktop: the Flatpak alone, opened before Steam has ever run and again signed in; the package
-  for another user; then both for one user, with the package's Steam left signed out and then used once. It finds each
-  (`steam_choice`, [DESIGN.md](DESIGN.md#installer-and-build)) and starts it by its own program (not released); none
-  tried. What to read there: whether a write into the Flatpak's pipe from outside its sandbox reaches its Steam,
-  where its `download_depot` puts the depot, and whether its Steam signs the other one out.
+- **Steam as a Flatpak, and Debian's own package** (`steam-installer`; Ubuntu's own, `steam` on Ubuntu 22.04's base, set
+  the game up on the Linux Mint 21.3 PC, found running and started by `/usr/games/steam`, 2026-12-12): the setup run
+  with each, on a fresh Ubuntu 26.04.1 desktop: the Flatpak alone, opened before Steam has ever run and again signed in;
+  the package for another user; then both for one user, with the package's Steam left signed out and then used once. It
+  finds each (`steam_choice`, [DESIGN.md](DESIGN.md#installer-and-build)) and starts it by its own program (not
+  released); neither tried. What to read there: whether a write into the Flatpak's pipe from outside its sandbox reaches
+  its Steam, where its `download_depot` puts the depot, and whether its Steam signs the other one out.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user ([the Log](LOG.md#log), 2026-11-29). On the Bazzite PC at 64 frames (2026-12-09)

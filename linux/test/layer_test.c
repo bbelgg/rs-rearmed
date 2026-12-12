@@ -850,6 +850,127 @@ static void test_audio_input(void) {
 #undef CC
 }
 
+// The hand-over (dw_audio.c): a backend whose input comes apart from its output (hand_input, as PulseAudio's and
+// ALSA's) has what it captures kept, and handed to the game's I/O procedure on the output's thread, a buffer for each
+// buffer's worth the output asks for.
+static int g_handed_calls, g_handed_started;
+static void input_handed(int64_t arrived_ns) {
+  if (arrived_ns) g_handed_calls++;
+  else g_handed_started++;
+}
+static void capture_value(float value, int buffers) {  // BUFFERS of 64 frames, each sample VALUE
+  float samples[64];
+  for (int b = 0; b < buffers; b++) {
+    for (int i = 0; i < 64; i++) samples[i] = value + 0.01f * (float)b;
+    if (g_capture) g_capture(g_capture_ctx, samples, 64);
+  }
+}
+static void test_audio_handed(void) {
+  struct address { uint32_t selector, scope, element; };
+#define CC(a, b, c, d) ((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))
+  static const dw_audio_backend backend = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = backend_inputs,
+                                           .capture_start = backend_capture_start, .capture_stop = backend_capture_stop,
+                                           .level_get = backend_level_get, .level_set = backend_level_set, .hand_input = 1};
+  char home[] = "/tmp/rs-layer-test-XXXXXX";
+  CHECK(mkdtemp(home) != NULL);
+  setenv("RS_NATIVE_HOME", home, 1);
+  dw_audio_set_backend(&backend);
+  dw_audio_input_handed = input_handed;
+  g_only_cable = 1;
+  int (*get)(uint32_t, const struct address *, uint32_t, const void *, uint32_t *, void *) =
+      FN(int (*)(uint32_t, const struct address *, uint32_t, const void *, uint32_t *, void *), "_AudioObjectGetPropertyData");
+  int (*set)(uint32_t, const struct address *, uint32_t, const void *, uint32_t, const void *) =
+      FN(int (*)(uint32_t, const struct address *, uint32_t, const void *, uint32_t, const void *), "_AudioObjectSetPropertyData");
+  int (*start)(uint32_t, void *) = FN(int (*)(uint32_t, void *), "_AudioDeviceStart");
+  int (*stop)(uint32_t, void *) = FN(int (*)(uint32_t, void *), "_AudioDeviceStop");
+  struct address in_device = {CC('d', 'I', 'n', ' '), CC('g', 'l', 'o', 'b'), 0}, buffer = {CC('f', 's', 'i', 'z'), CC('i', 'n', 'p', 't'), 0};
+  uint32_t cable = 0, size = 4, frames = 64;
+  CHECK(get(1, &in_device, 0, NULL, &size, &cable) == 0 && cable != 0);
+  CHECK(set(cable, &buffer, 0, NULL, 4, &frames) == 0);
+  // the output: a graph started on the backend, which asks for 64 frames at a time below
+  void *graph = NULL;
+  int32_t node = 0;
+  struct { uint32_t type, subtype, maker, flags, mask; } out_desc = {CC('a', 'u', 'o', 'u'), CC('a', 'h', 'a', 'l'), CC('a', 'p', 'p', 'l'), 0, 0};
+  CHECK(FN(int (*)(void **), "_NewAUGraph")(&graph) == 0 && graph);
+  CHECK(FN(int (*)(void *, const void *, int32_t *), "_AUGraphAddNode")(graph, &out_desc, &node) == 0);
+  g_backend_render = NULL;
+  CHECK(FN(int (*)(void *), "_AUGraphStart")(graph) == 0 && g_backend_render);
+  static float left[256], right[256];
+#define ASK(n) (g_backend_render ? g_backend_render(g_backend_ctx, left, right, (n)) : (void)0)
+  void *proc_id = NULL;
+  CHECK(FN(int (*)(uint32_t, void *, void *, void **), "_AudioDeviceCreateIOProcID")(cable, (void *)io_proc, &g_io_calls, &proc_id) == 0);
+  g_io_calls = 0;
+  CHECK(start(cable, proc_id) == 0 && g_handed_started == 1);
+  // nothing is handed until two buffers are kept, and the first fades in
+  capture_value(0.1f, 1);
+  ASK(64);
+  CHECK(g_io_calls == 0);  // not handed as captured, and not yet by the output
+  capture_value(0.2f, 1);
+  ASK(64);
+  CHECK(g_io_calls == 1 && g_io_first < 0.01f && fabsf(g_io_last - 0.1f) < 1e-3f && g_handed_calls == 1);
+  capture_value(0.3f, 1);
+  ASK(64);
+  CHECK(g_io_calls == 2 && g_io_first == 0.2f && g_io_last == 0.2f);
+  ASK(64);
+  CHECK(g_io_calls == 3 && g_io_first == 0.3f && g_io_last == 0.3f);
+  // short: the last buffer again, back and forth (of one value here: the same), while the input still comes; once it
+  // has stopped (nothing for 25 ms), faded out
+  ASK(64);
+  CHECK(g_io_calls == 4 && fabsf(g_io_first - 0.3f) < 1e-6f && fabsf(g_io_last - 0.3f) < 1e-6f && g_handed_calls == 3);
+  ASK(64);
+  CHECK(g_io_calls == 5 && fabsf(g_io_first - 0.3f) < 1e-6f && fabsf(g_io_last - 0.3f) < 1e-6f);
+  struct timespec quiet = {0, 30000000};
+  nanosleep(&quiet, NULL);
+  ASK(64);
+  CHECK(g_io_calls == 6 && g_io_first > 0.29f && g_io_last < 0.001f);
+  ASK(64);
+  CHECK(g_io_calls == 6);  // and a new start, from two kept
+  capture_value(0.4f, 2);
+  ASK(64);
+  CHECK(g_io_calls == 7 && g_io_first < 0.01f && fabsf(g_io_last - 0.4f) < 1e-3f);
+  // a larger ask: a buffer for each 64 frames of it
+  capture_value(0.5f, 2);
+  ASK(128);
+  CHECK(g_io_calls == 9 && g_io_last == 0.5f);
+  // more than twelve kept: on from the newest two, crossfaded into them
+  capture_value(0.6f, 20);
+  ASK(64);
+  CHECK(g_io_calls == 10 && fabsf(g_io_first - 0.51f) < 2e-3f && fabsf(g_io_last - 0.78f) < 2e-3f);
+  ASK(64);
+  CHECK(g_io_calls == 11 && fabsf(g_io_first - 0.79f) < 1e-6f);
+  // the ring full while no output asks: thrown away, and from what comes once it asks
+  capture_value(0.1f, 600);
+  ASK(64);
+  CHECK(g_io_calls == 11);
+  capture_value(0.9f, 2);
+  ASK(64);
+  CHECK(g_io_calls == 12 && fabsf(g_io_last - 0.9f) < 1e-3f);
+  // stopped: nothing more handed, whatever is kept
+  CHECK(stop(cable, proc_id) == 0);
+  capture_value(0.2f, 2);
+  ASK(64);
+  CHECK(g_io_calls == 12);
+  // RS_AUDIO_INPUT_HAND_OVER=0: handed to the game as captured
+  setenv("RS_AUDIO_INPUT_HAND_OVER", "0", 1);
+  CHECK(start(cable, proc_id) == 0);
+  capture_value(0.7f, 1);
+  CHECK(g_io_calls == 13 && g_io_first == 0.7f);
+  ASK(64);
+  CHECK(g_io_calls == 13);
+  CHECK(stop(cable, proc_id) == 0);
+  unsetenv("RS_AUDIO_INPUT_HAND_OVER");
+  CHECK(FN(int (*)(uint32_t, void *), "_AudioDeviceDestroyIOProcID")(cable, proc_id) == 0);
+#undef ASK
+  CHECK(FN(int (*)(void *), "_AUGraphStop")(graph) == 0);
+  CHECK(FN(int (*)(void *), "_DisposeAUGraph")(graph) == 0);
+  dw_audio_input_handed = NULL;
+  g_only_cable = 0;
+  rmdir(home);
+  unsetenv("RS_NATIVE_HOME");
+  dw_audio_set_backend(NULL);
+#undef CC
+}
+
 static void test_audio(void) {
   struct address { uint32_t selector, scope, element; };
 #define CC(a, b, c, d) ((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))
@@ -1029,6 +1150,7 @@ int main(void) {
   test_simd();
   test_audio();
   test_audio_input();
+  test_audio_handed();
   test_accelerate();
   test_tables();
   test_errno();

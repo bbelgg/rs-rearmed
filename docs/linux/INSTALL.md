@@ -7,8 +7,10 @@ from your own Steam account and makes RS Re-ARMed's copy of it in your home fold
 may not be shared. It is played on a PC with Bazzite (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics), and has been
 checked on a Steam Deck ([its settings](#on-a-steam-deck)) and on an Arch desktop with an NVIDIA GeForce RTX 2080 Ti and
 a PulseAudio daemon. It has been installed and played on two Ubuntu PCs with Steam as Canonical's snap: Ubuntu 24.04 (an
-Intel Core i7-4790S with its HD Graphics 4600) and Ubuntu 26.04.1 (an Intel Core i7-7700 with its HD Graphics 630). What
-hasn't been tested is under [Known issues](#known-issues). arm64 Linux is investigated only ([ARM64.md](ARM64.md)).
+Intel Core i7-4790S with its HD Graphics 4600) and Ubuntu 26.04.1 (an Intel Core i7-7700 with its HD Graphics 630); and
+on a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics 4600, on Ubuntu 22.04's base) with Ubuntu's own
+Steam package and a PulseAudio daemon. What hasn't been tested is under [Known issues](#known-issues). arm64 Linux is
+investigated only ([ARM64.md](ARM64.md)).
 
 Rocksmith 2014 **Learn & Play**, which Steam sells for Windows only, has no Mac download, so it can't be used on
 Linux yet. Rocksmith 2014 Edition - Remastered is one app on Steam with a Windows and a Mac edition, and the setup
@@ -27,8 +29,9 @@ is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the
   into Steam's own download folder. Steam must be on the PC and signed in for that; the setup says what to do when it
   isn't. Steam can be Valve's or the distribution's package, Flathub's Flatpak or Canonical's snap; with more than one,
   the setup takes the one that runs, else the one the copy was made with, else the one used last, and starts it by its
-  own program (`installer.log` and `status` say which, and why). Tried: Valve's (Bazzite, SteamOS, Arch) and the snap
-  (Ubuntu 24.04 and 26.04.1); not yet the Flatpak, or Debian's and Ubuntu's own package (`steam-installer`).
+  own program (`installer.log` and `status` say which, and why). Tried: Valve's (Bazzite, SteamOS, Arch), the snap
+  (Ubuntu 24.04 and 26.04.1) and Ubuntu's own package (`steam`, on Linux Mint 21.3); not yet the Flatpak, or Debian's
+  own package (`steam-installer`).
 - A Real Tone cable, or an audio interface or another input the game accepts.
 - An OpenGL driver that gives a compatibility context through EGL: Mesa's, or NVIDIA's own. Played with Mesa on the
   Bazzite PC's Radeon graphics, on a Steam Deck and on the Ubuntu PCs' Intel HD Graphics 4600 and 630, and with NVIDIA's
@@ -442,7 +445,7 @@ installed, so the game starts on any of them; `logs/last-run.log` says which it 
 |---|---|---|
 | PipeWire | 15.6 ms through the game alone; through a 12-channel USB mixer and a cable from its output to an input: 27.1 to 30.2 ms on the mixer's default profile, 25.4 ms on its Pro Audio profile, 22.7 ms on Pro Audio with Lower guitar latency | recommended |
 | JACK | not measured | the server must run at 48,000 Hz, or the game goes on to the next sound system; the cards JACK doesn't have (the Real Tone cable, mostly) are read through ALSA beside it, on their own clock |
-| PulseAudio | 31.6 ms through the game alone (PipeWire's PulseAudio service, at 64 frames) | works, with more delay; through PulseAudio itself the guitar can crackle in some starts ([Known issues](#known-issues)) |
+| PulseAudio | 31.6 ms through the game alone (PipeWire's PulseAudio service, at 64 frames) | works, with more delay; through PulseAudio itself the guitar can lag or crackle in some starts ([Known issues](#known-issues)) |
 | ALSA (exclusive mode) | through the same mixer and cable: 22.0 to 25.3 ms at 64 frames, 28.0 to 29.7 ms at 128 | other programs have no sound on the game's cards while it runs |
 
 "Through the game alone" is `linux/latency_test.py`: a second copy of the game between two made-up PipeWire devices,
@@ -636,7 +639,8 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_LATENCY_BUFFER=N` | the game's setting | the game's `LatencyBuffer`, 1-16, which each start then writes ([Audio latency](#audio-latency)) |
 | `RS_AUDIO_RT=0` | on | the game's audio thread is not a real-time thread |
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
-| `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames; best where the input and the output share one clock (an interface on Pro Audio, or exclusive mode). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute |
+| `RS_AUDIO_INPUT_LEAN=1` | off | Lower guitar latency: no spare buffer of guitar input, 2.7 ms less delay at 128 frames, with PipeWire and JACK; best where the input and the output share one clock (an interface on Pro Audio). A start whose timing keeps finding the buffer late takes the spare back, until it has gone unneeded for half a minute. With PulseAudio, exclusive mode and ALSA the guitar input keeps no spare buffer anyway (it is handed to the game as the output asks) |
+| `RS_AUDIO_INPUT_HAND_OVER=0` | on | with PulseAudio, exclusive mode and ALSA, the guitar input handed to the game as it comes, as with PipeWire and JACK, not kept and handed over as the output asks ([DESIGN.md](DESIGN.md#audio)) |
 | `RS_AUDIO_ONE_CALLBACK=1` | off; on with `RS_AUDIO_USB_STEADY`'s rule in place, and with PulseAudio (`=0`, or Off in the window, turns it off there) | Render sound when it is needed (trial): the game's sound engine renders in the output's own callback, a block when it is needed, rather than on its own thread a period ahead: 2.7 ms less delay at 128 frames, through an interface on Pro Audio with `RS_AUDIO_USB_STEADY` ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)) |
 | `RS_AUDIO_MIN_QUANTUM=1` | off | Lower PipeWire's minimum buffer while playing: where PipeWire's minimum quantum (`clock.min-quantum`) is larger than the game's buffer, each start lowers it to the game's and a helper of the launcher's puts it back when the game ends ([Audio latency](#audio-latency)) |
 | `RS_WIFI_POWER_SAVE_OFF=1` | off | Wi-Fi power saving off while playing: where steamos-manager has it on, each start switches it off (as Steam's developer setting Enable Wi-Fi Power Management does) and a helper of the launcher's switches it on again when the game ends; after a run that ended without it (power lost, the session killed), the next start does ([On a Steam Deck](#on-a-steam-deck)) |
@@ -700,29 +704,29 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTA
   at most, a calibration stopped partway still counts as run, two custom songs that share an arrangement ID or a song
   key can't both be listed, in Multiplayer each player chooses their input through their own profile, and 7-string
   charts need a Mac song archive (`_m.psarc`).
-- The Linux edition is not released yet: it has been played on four machines ([PLAN.md](PLAN.md#status)).
+- The Linux edition is not released yet: it has been played on six machines ([PLAN.md](PLAN.md#status)).
 - Song archives: the Linux edition runs the Mac game, which reads the Mac files, `*_m.psarc`, not the PC `*_p.psarc`
   that a Windows or Proton setup has. Custom songs need the `_m.psarc` (Mac) version; a PC-only collection does not
   load. Official DLC comes in its Mac version, and the copy takes only `_m` archives
   ([How the game finds DLC](#how-the-game-finds-dlc)). rearmed-songbridge, with which the Mac edition reads PC
   archives, has no Linux build.
 - The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
-- On a PulseAudio desktop (PulseAudio itself, not PipeWire's PulseAudio service), PulseAudio can go on to ask for the
-  game's sound in larger pieces in some starts, up to 448 to 640 frames at a time on a Linux Mint 21.3 PC, and the
-  guitar's input then runs short and is trimmed by turns, which sounds as crackle (heard before the changes made for it,
-  which have not been listened to yet). Exclusive mode, with **Real-time audio thread** on, does not go through
-  PulseAudio: try it if the guitar crackles. Through PulseAudio the guitar's input keeps a buffer more in its queue (2.7
-  ms at 128 frames), about 1.5 ms more delay on average on that PC.
-- On that Linux Mint PC the sound also stopped for 0.4 to 0.5 s once or twice in most starts, through PulseAudio; not
-  understood yet.
-- Not yet: Steam installed as a Flatpak, or as Debian's or Ubuntu's own package (`steam-installer`): the setup finds
-  them and starts each by its own program, but neither has been tried. Not yet either: a copy of the game on another
-  drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour choice
-  (COLOR in Adv Display Settings) is the Metal renderer's, which Linux doesn't have.
+- On a PulseAudio desktop (PulseAudio itself, not PipeWire's PulseAudio service), the guitar's input or PulseAudio's
+  requests can come unevenly: on a Linux Mint 21.3 PC by 10 to 22 ms, from the start while the desktop's Sound settings
+  window was open (its level meter records from the guitar's input, which PulseAudio then runs at 44.1 kHz and resamples
+  for the game: close it while you play), or after PulseAudio's output had run dry (there, at its Wi-Fi card's scans:
+  [Troubleshooting](#troubleshooting)). The guitar's input is handed to the game as the output asks, so it no longer
+  runs short and is trimmed by turns, which sounded as crackle, but it then waits about as long before the game reads
+  it, 10 to 20 ms in those starts, to the end of the start. With the window closed and the Wi-Fi off, it waited 3 to 5
+  ms there, and three songs through PulseAudio sounded right. Exclusive mode, with **Real-time audio thread** on, does
+  not go through PulseAudio and kept it to about 4 ms there: try it if the guitar crackles or lags.
+- Not yet: Steam installed as a Flatpak, or as Debian's own package (`steam-installer`): the setup finds them and starts
+  each by its own program, but neither has been tried (Ubuntu's own has, on Linux Mint 21.3). Not yet either: a copy of
+  the game on another drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour
+  choice (COLOR in Adv Display Settings) is the Metal renderer's, which Linux doesn't have.
 - Not tried yet: a JACK server of its own (jackd), and JACK's delay; a cable plugged in or pulled out by hand while
-  the game runs; Full resolution's pointer on a real scaled desktop; a desktop as old as glibc 2.35, with a display
-  and a graphics driver. No run of two players is recorded on Linux. Not checked: ENUMERATE, and the AppImage on a
-  desktop without FUSE.
+  the game runs; Full resolution's pointer on a real scaled desktop. No run of two players is recorded on Linux. Not
+  checked: ENUMERATE, and the AppImage on a desktop without FUSE.
 - In the game, and in any program it or a mod starts, no socket but a local one can be made (the network guard's
   system-call filter): IP is refused, loopback too, so a sound server or a display reached over TCP
   (`PULSE_SERVER=tcp:…`, `DISPLAY=localhost:10.0` from `ssh -X`) doesn't work in the game, where their usual local
@@ -765,6 +769,7 @@ audio setup do.
 | `the performance overlay: MANGOHUD_CONFIG is set, so MangoHud reads the GPU as it says` | With NVIDIA's driver, if the picture hitches once a second, add `gpu_stats=0` to your `MANGOHUD_CONFIG`, or turn the overlay off. |
 | `[rc] mods not loaded: the network guard's system-call filter could not be set` | The system refused the guard's filter (`logs/netguard.log` says why: a kernel without seccomp filters, or a sandbox that allows none), so the game runs without its mods, which could reach the network without it. Start it outside the sandbox, or on a kernel with seccomp. |
 | `[rs-rearmed] the game called …, which has no answer yet` | The game reached something the Linux build doesn't answer yet. Open an issue with `last-run.log`. |
+| The sound stops for about half a second every two minutes | A Wi-Fi card that is on but not connected: the desktop has it look for networks every two minutes, and some cards' drivers hold a processor for about 0.4 s to wake the card, on kernels that don't preempt there (Ubuntu 22.04's and Linux Mint 21's), and the sound's threads stop with it. Seen with a Realtek RTL8192CE. If the PC is on a cable, turn the Wi-Fi off (the desktop's network menu is enough); else connect it to a network. |
 | Other programs have no sound while the game runs | Exclusive mode, or ALSA as the sound system, has their cards: turn it off, or choose PipeWire. |
 | No sound from a monitor's speakers in exclusive mode | Choose the monitor's output under **ALSA output**: the list names the monitor connected to each HDMI and DisplayPort output. A card's number alone has the game look for the output with a monitor; one without a monitor plays nowhere. |
 | No guitar sound | Check the INPUT setting in the game (Real Tone cable, microphone, DIRECT CONNECT), and that the input is in its list; with `RS_AUDIO_LOG=1` the log has the inputs and each level set. |

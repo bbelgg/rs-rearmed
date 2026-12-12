@@ -7,9 +7,9 @@
 // rate, which PulseAudio is to ask for in steps of 128 frames (start); the game is asked in buffers of its own size,
 // so the frames between the two wait in a small queue, and its sound engine renders each when asked, as PulseAudio
 // can ask for several at once (on_write). An input is a record stream on a source (its monitors left out: they are
-// the outputs' own sound), whose fragments are handed to the game in its buffers' size, the game's queue keeping room
-// for two (capture_start). The inputs are named as their ALSA cards are; the level of one is its card's capture
-// control, through ALSA.
+// the outputs' own sound), whose fragments the layer keeps and hands to the game a buffer at a time as the output
+// asks for its sound (hand_input: dw_audio.c's hand-over), as the server times the two apart. The inputs are named
+// as their ALSA cards are; the level of one is its card's capture control, through ALSA.
 #define _GNU_SOURCE
 #include <pulse/pulseaudio.h>
 #include <stdatomic.h>
@@ -21,9 +21,6 @@
 
 #include "dw.h"
 #include "rsl_audio.h"
-
-extern _Atomic int64_t rs_audio_input_arrived_ns;  // for the input queue's report (overrides/src/audio_in.c)
-extern _Atomic uint32_t rs_audio_input_burst_frames;  // the largest piece of input handed over at once (the same)
 
 // --- the connection ---
 static pa_threaded_mainloop *g_loop;
@@ -322,10 +319,12 @@ struct capture {
   pa_stream *stream;
   dw_audio_capture capture;
   void *ctx;
-  uint32_t frames, channels, have, told;
-  float queue[8192 * DW_AUDIO_MAX_CHANNELS];
+  uint32_t frames, channels, told;
+  float silence[1024 * DW_AUDIO_MAX_CHANNELS];  // (calloc's)
 };
 
+// Each piece handed on as it comes: the layer keeps it and hands it to the game in the game's buffers as the output
+// asks (none held back here, which on the Linux Mint PC kept a part of a buffer, 1.3 ms on average)
 static void on_read(pa_stream *s, size_t nbytes, void *u) {
   (void)nbytes;
   struct capture *c = u;
@@ -334,8 +333,6 @@ static void on_read(pa_stream *s, size_t nbytes, void *u) {
   size_t got;
   while (pa_stream_readable_size(s) > 0 && pa_stream_peek(s, &data, &got) >= 0 && got) {
     uint32_t n = (uint32_t)(got / (c->channels * sizeof(float)));
-    if (n > atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed))
-      atomic_store_explicit(&rs_audio_input_burst_frames, n, memory_order_relaxed);
     if (!c->told && data) {
       c->told = 1;
       fprintf(stderr, "[audio] PulseAudio gives the input %u frames at a time (%.1f ms); the game is given %u\n", n,
@@ -343,22 +340,10 @@ static void on_read(pa_stream *s, size_t nbytes, void *u) {
     }
     const float *in = data;  // (NULL: a hole in the stream, of silence)
     while (n) {
-      uint32_t room = 8192 - c->have, take = n < room ? n : room;
-      if (in) memcpy(c->queue + (size_t)c->have * c->channels, in, (size_t)take * c->channels * sizeof(float));
-      else memset(c->queue + (size_t)c->have * c->channels, 0, (size_t)take * c->channels * sizeof(float));
-      c->have += take, n -= take;
+      uint32_t take = n < 1024 ? n : 1024;
+      c->capture(c->ctx, in ? in : c->silence, take);
+      n -= take;
       if (in) in += (size_t)take * c->channels;
-      uint32_t done = 0;
-      while (c->have - done >= c->frames) {
-        struct timespec now;
-        clock_gettime(CLOCK_MONOTONIC, &now);
-        atomic_store_explicit(&rs_audio_input_arrived_ns, (int64_t)now.tv_sec * 1000000000 + now.tv_nsec, memory_order_relaxed);
-        c->capture(c->ctx, c->queue + (size_t)done * c->channels, c->frames);
-        done += c->frames;
-      }
-      c->have -= done;
-      memmove(c->queue, c->queue + (size_t)done * c->channels, (size_t)c->have * c->channels * sizeof(float));
-      if (!take) break;
     }
     pa_stream_drop(s);
   }
@@ -390,16 +375,6 @@ static void *capture_start(const dw_audio_input *input, double rate, uint32_t fr
     ok = pa_stream_connect_record(c->stream, input->uid, &attr,
                                   PA_STREAM_ADJUST_LATENCY | PA_STREAM_DONT_MOVE | PA_STREAM_NO_REMIX_CHANNELS) >= 0 &&
          wait_ready(c->stream);
-    // Two of the game's buffers as the input's burst at the least, so that the queue keeps a slot more beside its spare
-    // (audio_in.c). The server times the input's fragments and the output's requests apart, and where it asks for
-    // several of the output's buffers at once the engine reads the queue as often in a row. On a Linux Mint PC, without
-    // the slot, a start asked for 128 frames at a time throughout and the queue trimmed and ran empty by turns 5,400
-    // and 5,000 times or more in two minutes, and in one that went on to ask for more at a time it did so about 60
-    // times a second; with the slot, seven of nine starts trimmed 2 to 53 times and ran empty 1 to 31, and two whose
-    // output had run dry trimmed about 12 and 43 times a second and ran empty about 9 and 26. The sound read is then
-    // older, 3 to 6 ms on average where it was 2 to 4. (Under the lock, as on_read raises it too.)
-    if (ok && 2 * frames > atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed))
-      atomic_store_explicit(&rs_audio_input_burst_frames, 2 * frames, memory_order_relaxed);
     if (!ok) {
       pa_stream_disconnect(c->stream);
       pa_stream_unref(c->stream);
@@ -429,7 +404,8 @@ static unsigned changes(void) { return connected() ? atomic_load(&g_changes) : 0
 static int realtime(void) { return rsl_audio_realtime(); }
 
 static const dw_audio_backend k_backend = {"PulseAudio", start,     stop,    inputs,   capture_start, capture_stop,
-                                           level_get,    level_set, changes, realtime, 1};  // render when asked
+                                           level_get,    level_set, changes, realtime, 1,  // render when asked
+                                           1};  // the inputs handed over as the output asks
 
 __attribute__((visibility("default"))) int rs_audio_module_running(void) { return connected(); }
 __attribute__((visibility("default"))) const dw_audio_backend *rs_audio_module_backend(void) { return &k_backend; }

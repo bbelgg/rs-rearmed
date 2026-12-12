@@ -135,8 +135,11 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 - Each edition supports one Steam build of its game.
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal: use the overlay API or the OpenGL renderer.
-- The Linux edition is not released yet: it has been played on four machines. It reads only the Mac song archives
+- The Linux edition is not released yet: it has been played on six machines. It reads only the Mac song archives
   (`*_m.psarc`), as the Mac game does: the PC ones (`*_p.psarc`) of a Windows or Proton setup are not read.
+- On Linux through PulseAudio itself (not PipeWire), the guitar can lag by up to about 20 ms more in some starts, as
+  when the desktop's Sound settings window records from the guitar's input: close it, or use exclusive mode, which
+  bypasses PulseAudio.
 - Mods on Linux are Linux builds (`.so`): rearmed-mods has one in a fork, without ToneHost, whose helper is a Mac
   program, and Song Stems, a Mac feature for now; RS Companion and rearmed-songbridge have none.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.

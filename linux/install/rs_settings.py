@@ -277,8 +277,10 @@ LINUX_DETAIL = {
     "RS_AUDIO_RT": "The game's audio thread runs with real-time priority, as the sound system's own threads do, so "
                    "other programs are less likely to interrupt it. Off: normal priority, as in the original game.",
     "RS_AUDIO_INPUT_LEAN": "Keeps no spare buffer of guitar input, for less delay: one buffer, 2.7 ms at 128 frames. "
-                           "Works best when the guitar input and the sound output share a clock, as with an audio "
-                           "interface on PipeWire's Pro Audio profile or in exclusive mode. Off: one spare buffer.",
+                           "For PipeWire and JACK. Works best when the guitar input and the sound output share a "
+                           "clock, as with an audio interface on PipeWire's Pro Audio profile. With PulseAudio, "
+                           "exclusive mode and ALSA the guitar input keeps no spare buffer anyway. Off: one spare "
+                           "buffer.",
     "RS_AUDIO_INPUT_FILE": "A different file of per-device Channel and GainDb settings. Empty: guitar-input.ini in "
                            "RS Re-ARMed's folder.",
     "RS_GL_MTENGINE": "On: Mesa's multithreaded OpenGL, which runs the game's drawing calls on a separate driver "
@@ -296,8 +298,7 @@ LINUX_BRIEF = {
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "Where the game's sound plays in exclusive mode or with ALSA.",
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 128 or 256.",
     "RS_AUDIO_INPUT_LEVEL": "Calibration can raise a quiet guitar input by up to 24 dB. Leave it on.",
-    "RS_AUDIO_INPUT_LEAN": "2.7 ms less delay from the guitar at 128 frames. Try it; switch it off if the guitar "
-                           "crackles.",
+    "RS_AUDIO_INPUT_LEAN": "2.7 ms less guitar delay at 128 frames, on PipeWire or JACK. Off if the guitar crackles.",
     "RS_AUDIO_INPUT_TRIM": "Old guitar input is dropped, not played late, so the delay can't grow. Leave it on.",
     "RS_AUDIO_INPUT_FILE": "Another file of per-device channel and gain settings. Empty: guitar-input.ini.",
     "RS_AUDIO_ONE_CALLBACK": "Trial: 2.7 ms less delay at 128 frames. Choose Off if the guitar ticks or drops out.",

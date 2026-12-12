@@ -590,7 +590,7 @@ Mac's alone are compiled as they are:
   the server is to ask for 128 frames at a time (the game's buffer where that is smaller), with four of those as its
   latency (two of the game's buffers where that is more), so that it asks evenly, and a record stream per input.
   PulseAudio can still ask for several of the game's buffers at once, so with it the engine renders when the output asks
-  (below), and the input queue keeps a slot more.
+  (below), and its inputs are handed over as the output asks (below).
 - **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in `Rocksmith.ini`; `linux/src/audio_exclusive.c`): the
   game's sound cards opened through ALSA for it alone, over whichever server answered, taken from the desktop by
   D-Bus device reservation and given back when the game ends. The output card is `RS_AUDIO_EXCLUSIVE_OUTPUT` (a card,
@@ -608,11 +608,22 @@ Mac's alone are compiled as they are:
   has passed with it full at every block's read (a miss in the ten seconds after takes it back, and doubles the wait);
   and where the input comes in pieces larger than a slot, as PipeWire's do at a quantum above 128 frames
   (`rs_audio_input_burst_frames`), room for the rest of such a piece beside the spare slot (the lean queue keeps none
-  for PipeWire's pieces of two slots, `rs_audio_input_burst_in_step`). PulseAudio's backend says two slots at the least:
-  its server times the input's pieces and the output's requests apart, and can ask for several of the output's buffers
-  at once, the engine then reading the queue as often in a row; with one spare slot the queue trimmed and ran empty by
-  turns in such starts, thousands of times. Two overrides put them in the game: `input_queue_read` and
-  `ak_sink_ring_init`.
+  for PipeWire's pieces of two slots, `rs_audio_input_burst_in_step`). Where the input is handed over as the output asks
+  (below, `rs_audio_input_handed`) the queue keeps what a block reads and no more, and the lean queue has nothing to
+  do. Two overrides put them in the game: `input_queue_read` and `ak_sink_ring_init`.
+- **The hand-over** (`linux/darwin/dw_audio.c`). Where a backend's inputs come apart from its output, on a thread or a
+  clock of their own (PulseAudio's, whose server times the input's pieces and the output's requests apart; ALSA's and
+  exclusive mode's, a thread for each card), the layer keeps what an input captures, as the game is to hear it, in a
+  ring of its own (0.68 s), and hands it to the game on the output's thread before the engine renders: a buffer of
+  the input's for each buffer's worth the output asks for. The engine then finds in the queue what a block reads each
+  time, where through PulseAudio on a Linux Mint PC it had found a slot missing or one over by turns, and trimmed and
+  ran empty from a few times to thousands of times in two minutes, by the start. The hand-over starts from two
+  buffers kept, fading in; a buffer short is made of the last one, played back and forth, and a second in a row fades
+  to silence and starts again; buffers that go unneeded through two windows of two seconds (the input's clock faster
+  than the output's) are given up with a crossfade, and a buffer short soon after doubles that wait; more than twelve
+  kept skips to the newest two. The game's I/O function, and a mod's hook on `si_io`, are then called on the output's
+  thread. PipeWire's graph and JACK's cycle run the input and the output together, and their inputs are handed over
+  as captured, JACK's cable read through ALSA beside it too for now ([PLAN.md](PLAN.md#next-work)).
 - **The engine's thread** (`ak_lengine_thread`, the module's third function, Linux's own in `linux/src/audio_glue.c`:
   the Mac's runs it in the output device's workgroup). As the game has it, it renders what the output's ring has room
   for and waits for the output to take some. With `RS_AUDIO_ONE_CALLBACK=1` (off by default, on with the installer's
@@ -865,6 +876,7 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
 | A socket | the guard's refusals (`connect`, `sendto`, the name lookups) | the same, and no socket but unix and netlink at all, by a raw call or in a program a mod starts too (the system-call filter) |
 | `rs_picture_grade`, `rs_window_screen` | not there | the Linux program's exports (`linux/src/rsl.h`) |
 | Core Audio's device calls | the system's | the Darwin layer's, found by name: `dw_AudioObjectGetPropertyData`, `…GetPropertyDataSize`, `…SetPropertyData`, `…HasProperty`, `dw_CFStringGetCString`, `dw_CFRelease` (the program links with `-rdynamic`); rearmed-mods' Override Input Volume uses them |
+| The thread of `si_io` (an input's buffer) | the input device's I/O thread | the input's capture thread with PipeWire and JACK; with PulseAudio and ALSA (exclusive mode too) the output's, as the layer hands the input over as the output asks ([Audio](#audio)) |
 | The modifier keys | AppKit's | SDL 3's `SDL_GetModState`, in the process (rearmed-mods' Control and Shift keys) |
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 

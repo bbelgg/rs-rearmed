@@ -147,8 +147,10 @@ and no test of this repository builds or runs them: a change here can break one 
   On Secondary Monitor use; the fork also finds the Darwin layer's Core Audio calls by their names
   (`dw_AudioObjectGetPropertyData`, `…GetPropertyDataSize`, `…SetPropertyData`, `…HasProperty`,
   `dw_CFStringGetCString`, `dw_CFRelease`: exported because the program links with `-rdynamic`) for Override Input
-  Volume, and SDL 3's `SDL_GetModState` for the Control and Shift keys. A change to any of these is a change to what
-  rearmed-mods' Linux build rests on.
+  Volume, and SDL 3's `SDL_GetModState` for the Control and Shift keys; and with PulseAudio and ALSA (exclusive mode
+  too) an input's buffer passes `si_io` on the output's thread, not the input's, as the layer hands the input over as
+  the output asks (the fork's Pitch Shifter hooks it). A change to any of these is a change to what rearmed-mods' Linux
+  build rests on.
 
 ### When a change touches any of that
 

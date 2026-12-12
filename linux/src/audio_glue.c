@@ -22,6 +22,9 @@ extern void (*dw_audio_output_started)(uint32_t frames);
 extern int (*dw_thread_special)(void *(*start)(void *));
 extern void (*dw_thread_begins)(void *(*start)(void *));
 extern void (*dw_audio_before_render)(uint32_t frames);
+extern void (*dw_audio_input_handed)(int64_t arrived_ns);
+extern _Atomic int rs_audio_input_handed;       // the input queue's (audio_in.c)
+extern _Atomic int64_t rs_audio_input_arrived_ns;
 int dw_semaphore_wait(unsigned port);
 int dw_audio_thread_realtime(void);
 int dw_audio_render_when_asked(void);
@@ -191,10 +194,18 @@ void RC_FN(ak_lengine_thread)(rc_ctx *c) {
   ov_ret_u32(c, 0);
 }
 
+// An input handed over as the output asks (dw_audio.c's hand-over): the queue's reader keeps what a block reads, and
+// has when the sound handed last came, for its report
+static void input_handed(int64_t arrived_ns) {
+  atomic_store_explicit(&rs_audio_input_handed, 1, memory_order_relaxed);
+  if (arrived_ns) atomic_store_explicit(&rs_audio_input_arrived_ns, arrived_ns, memory_order_relaxed);
+}
+
 __attribute__((constructor)) static void audio_glue_init(void) {
   dw_audio_output_cap = cap;
   dw_audio_output_started = started;
   dw_thread_special = engine_thread;
   dw_thread_begins = engine_thread_begins;
   dw_audio_before_render = before_render;
+  dw_audio_input_handed = input_handed;
 }

@@ -379,8 +379,8 @@ USB audio** (`RS_AUDIO_USB_STEADY`, [INSTALL.md](INSTALL.md#audio-latency)), for
 `RS_AUDIO_ONE_CALLBACK` is set.
 
 **PulseAudio** (the Bazzite PC, made-up devices at 64 frames, 2026-11-29): 31.6 ms through PipeWire's PulseAudio
-service, where PipeWire's own API takes 15.6. The input queue keeps room for PulseAudio's 256-frame fragments, and had no
-empty reads. On a PulseAudio daemon (the Arch desktop) the player plays in exclusive mode, measured there under
+service, where PipeWire's own API takes 15.6. The input queue kept room for PulseAudio's 256-frame fragments then, and
+had no empty reads. On a PulseAudio daemon (the Arch desktop) the player plays in exclusive mode, measured there under
 Exclusive mode below; through PulseAudio itself the delay has not been measured.
 
 **PulseAudio itself** (a Linux Mint 21.3 PC: PulseAudio 15.99.1, the PC's own output, the Real Tone cable; 2026-12-12).
@@ -401,15 +401,42 @@ seconds). In one the requests stayed at 128 frames and the queue trimmed and ran
 frames asked for at a time on purpose, the render in the output's callback (`RS_AUDIO_ONE_CALLBACK=1`) took the calls
 finding the ring empty from 625 of 1,875 in five seconds to none, but for a few at the main menu and at a stall (below).
 With it, a start whose requests grew after its output ran dry trimmed and ran empty about 60 times a second from then
-on. PulseAudio's backend now has both, and a slot more in the queue (not released). Of nine starts so (two of them a
-test build's with the same switches), seven trimmed 2 to 53 times and found nothing to read 1 to 31 times; in two, after
-the output had run dry, the queue trimmed about 12 and 43 times a second from then on and ran empty about 9 and 26. The
-sound read was 3.2 to 6.1 ms old on average in the nine, where it had been 2.2 to 3.9 in six starts without the slot and
-without the queue's turns. With the game's buffer at 384 frames (LatencyBuffer 3 and `RS_AUDIO_FRAMES=384`) the stream's
-latency is two of them, 16 ms, 10.7 of it in PulseAudio's buffer: in the first second the requests were 128 frames but
-for 3 of up to 256, the output never ran dry, and the queue was empty 814 times and never trimmed. In starts of a
-version that also kept room in the queue for PulseAudio's whole request, PulseAudio went on to ask for up to 448, 640
-and (at LatencyBuffer 2) 688 frames at a time, and the queue ran empty 5,214 times and at least 1,800 and 2,600 times.
+on. PulseAudio's backend now has both (not released). With a slot more in the queue as well, as it had before the
+guitar's input was handed over as the output asks (below), of nine starts (two of them a test build's with the same
+switches) seven trimmed 2 to 53 times and found nothing to read 1 to 31 times; in two, after the output had run dry, the
+queue trimmed about 12 and 43 times a second from then on and ran empty about 9 and 26. The sound read was 3.2 to 6.1 ms
+old on average in the nine, where it had been 2.2 to 3.9 in six starts without the slot and without the queue's turns.
+With the game's buffer at 384 frames (LatencyBuffer 3 and `RS_AUDIO_FRAMES=384`) the stream's latency is two of them, 16
+ms, 10.7 of it in PulseAudio's buffer: in the first second the requests were 128 frames but for 3 of up to 256, the
+output never ran dry, and the queue was empty 814 times and never trimmed. In starts of a version that also kept room in
+the queue for PulseAudio's whole request, PulseAudio went on to ask for up to 448, 640 and (at LatencyBuffer 2) 688
+frames at a time, and the queue ran empty 5,214 times and at least 1,800 and 2,600 times.
+
+**The hand-over** (not released; the same PC, 2026-12-12): the layer keeps the guitar's input and hands the game a
+block's worth before each render, and the queue keeps what a block reads ([DESIGN.md](DESIGN.md#audio)). Starts as
+above, at LatencyBuffer 1 with the trim on, while a level meter of the desktop's recorded from the cable too and
+PulseAudio's source, at 44.1 kHz, gave the input in lumps of up to six slots. A start of the version before trimmed none
+and found nothing to read 542 times, the sound read 7.3 to 11.6 ms old. Four starts with the hand-over (two of them
+earlier test builds) trimmed 1 to 7 times and found nothing 0 to 3 times, at the start and at a stall alone. How much of
+the input the layer kept when the output asked follows PulseAudio's timing: 6.0 to 7.0 ms on average (2.6 to 13.3) while
+PulseAudio's output had not run dry, the sound read 4.9 to 8.8 ms old; once it had (at the Wi-Fi card's scans, below),
+PulseAudio's requests swung by up to about 22 ms, and the layer kept 10.1 to 15.0 ms (up to 26) to cover them to the end
+of the start, the sound read 11.9 to 21.0 ms old. Buffers made up for an input that came late: 2 to 15 in a start, most
+of them at a dry spell. With the trim off, as that PC had it, a slot left over stood for the whole start (none trimmed,
+one empty read, 7.5 ms old); hence the trim's two-block rule. At LatencyBuffer 2 with a buffer of 192 frames, which is
+no whole number of blocks and keeps a slot more: 2 trims, 1 empty read, 11.6 ms kept. With the PC's Wi-Fi off (below),
+seven starts: five with the hand-over trimmed once or twice and found nothing to read once at most, and PulseAudio's
+output ran dry once in all five; two kept 5.3 and 6.3 ms (the sound read 3.4 and 4.4 ms old), three 9.0 to 10.7 ms from
+their first seconds, the least 3.8 to 4.8 and the most 15 to 17 (the sound read 11.5 to 12.9 ms old), with no dry spell
+to start it. The version before found nothing to read 1,600 times in a start, the sound read 8.9 ms old, and exclusive
+mode trimmed and found nothing once each, 4.4 ms kept and the sound read 4.6 ms old. The desktop's Sound settings window
+was open throughout, its level meter recording from the cable, and PulseAudio ran the cable at 44.1 kHz for it,
+resampled for the game. With the window closed, PulseAudio ran it at 48 kHz, and four starts trimmed once or twice and
+found nothing to read once or twice, kept 5.5 to 7.1 ms (the least 2.3 to 4.6, the most 7.0 to 14.3) and the sound read
+3.0 to 6.6 ms old; PulseAudio's output ran dry in two. In a session of three songs so (18 minutes), which the tester
+heard right: 3 trims, 2 empty reads, 2 dry spells; 6.3 ms kept (4.6 to 8.6) for its first ten minutes, then a dry spell,
+3 buffers made up and 6 given up, and 4.5 ms (2.6 to 6.6) to the end, the sound read 4.5 then 2.7 ms old; the engine
+rendered at every call.
 
 **Stalls of 0.4 to 0.5 s** on that PC: in most starts, once or twice, at any point from the title screen to the end of
 the run (up to about 100 s after the song list opened), a real-time audio thread of the game waited about 0.4 to 0.5 s
@@ -419,12 +446,29 @@ engine's thread, the output going on without it for 148 to 172 calls. Five of th
 LatencyBuffer 1 had one (four of them the engine's thread, one PulseAudio's), and two of the seven with the engine's own
 thread whose logs count PulseAudio's requests (PulseAudio's thread). With the game's output going straight to its log,
 as a start from the desktop's menu has it, rather than through the launcher's copy of it, two of three starts had one.
-No sign of one in 36 runs on the Bazzite PC through PipeWire, whose logs show one less surely. Not understood ([the
-plan](PLAN.md#open-issues)).
+In exclusive mode the output's own thread stalled for 0.39 s once (78 s into a start with the hand-over). The cause is
+the PC's Wi-Fi card (a Realtek RTL8192CE), switched on but not connected, as the PC is on a cable. NetworkManager has it
+look for networks every two minutes while it isn't connected, and its driver, which powers the card down between scans,
+powers it up for each: about 390 ms of busy waiting in the kernel on one CPU, in wpa_supplicant's call (the driver's
+source says up to 350 ms). Ubuntu 22.04's kernel, which Mint 21.3 has (5.15, with voluntary preemption), lets no other
+thread have that CPU meanwhile, and a real-time thread woken there stays there until it ends: the scheduler moves a
+woken real-time thread off its CPU only when another real-time thread is running on it. Ordinary threads are woken on a
+free CPU, so the picture kept its 60 frames a second. Hence one thread at a time, whichever real-time thread was woken
+there: the engine's, PulseAudio's client thread in the game, PulseAudio's own output thread, or exclusive mode's. All 21
+stalls in 46 starts that day, and 35 of the 39 times PulseAudio's output ran dry, fall on one wall-clock grid of 120.99
+s, as do wpa_supplicant's bursts of kernel time (380 to 390 ms each, and about 0.4 s a scan on average since the PC
+started). With no game running, a thread on each CPU sleeping 5 ms at a time overslept 393 to 399 ms at three scans in a
+row, at the times the grid gave, on the CPU of wpa_supplicant's burst alone, and at most 27 ms on the others. No sign of
+one in 36 runs on the Bazzite PC (a preemptible kernel, and no such card). With the Wi-Fi off (switched off in the
+desktop's network menu, which blocks the radio) the sleeping threads overslept 29 ms at most in 5.5 minutes across three
+of the scans' times, wpa_supplicant's kernel time did not move, and seven starts of the game had no stall, where 19 of
+46 had had one or two.
 
 Exclusive mode on that PC, in two starts: 72 and 269 trims, 14 and 107 empty reads, the output dry in the first five
 seconds alone; with Real-time audio thread off, as the tester had it, 600 trims and 262 empty reads in about half a
-minute. PipeWire's PulseAudio service on the Bazzite PC asks in its graph's quantum (256 frames there), with two of the
+minute. With the hand-over (the PC's HDMI output, two starts): 16 and 3 trims, 5 and 1 empty reads, all in the first 15
+s but at that stall, after which the layer skipped to the newest input and was back where it had been within ten
+seconds; 4.4 ms kept when the output asked (2.6 to 5.3), the sound read 3.1 to 3.8 ms old. PipeWire's PulseAudio service on the Bazzite PC asks in its graph's quantum (256 frames there), with two of the
 game's buffers as the latency or four steps, at about the same delay (18 to 26 ms by the client's latency, from start to
 start).
 
@@ -494,12 +538,13 @@ Room for a whole piece stops it, at up to a slot (2.7 ms) more in some starts. W
 eight never trimmed, as the lean queue's wait takes a piece that comes just after the read (the eighth's timing missed,
 the lean queue took its spare back, as it does, and each time it tried to give it up again a slot was trimmed or a read
 found nothing: 1 and 2 in 2.3 minutes), and room for the piece kept there added a slot in three starts of four: so the
-lean queue keeps none for PipeWire's pieces of two slots. PulseAudio's keep their room, and so does a larger piece:
-through PipeWire's PulseAudio service at 128 frames, whose pieces are 256 frames, with Lower guitar latency (two starts
-each), the lean queue without that room had 0 trims a minute too and 2.0 slots against 3.0 and 2.0, but 5 and 3 empty
-reads in the first minute against none; with the room, as now, a start of the final build had none, at 3.0 slots. At 128
-frames through PipeWire nothing changed: no trims once in Edit Tone. The Bazzite PC's own input (its onboard card, a
-clock of its own) against the made-up output: 0.4 trims and 0.4 empty reads a minute.
+lean queue keeps none for PipeWire's pieces of two slots. A larger piece keeps its room, and so did PulseAudio's before
+its input was handed over as the output asks (above): through PipeWire's PulseAudio service at 128 frames, whose pieces
+are 256 frames, with Lower guitar latency (two starts each), the lean queue without that room had 0 trims a minute too
+and 2.0 slots against 3.0 and 2.0, but 5 and 3 empty reads in the first minute against none; with the room, a start of
+that build had none, at 3.0 slots. At 128 frames through PipeWire nothing changed: no trims once in Edit Tone. The
+Bazzite PC's own input (its onboard card, a clock of its own) against the made-up output: 0.4 trims and 0.4 empty reads
+a minute.
 
 **Exclusive mode** (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in Rocksmith.ini; the Bazzite PC, 2026-11-29): the
 game's cards through ALSA for it alone, measured through the mixer and its cable loop with

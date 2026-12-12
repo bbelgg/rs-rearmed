@@ -6,9 +6,11 @@
 // an input device with an I/O procedure. Here there is one output device, stereo at 48,000 Hz, and the inputs
 // the sound backend has, each a device with an I/O procedure fed from what it captures. The graph is kept as the
 // game made it, and while it runs the backend the program chose (dw_audio_set_backend: PipeWire, JACK, PulseAudio
-// or ALSA, linux/src/audio_select.c) calls the game's callback for the sound and plays it. With no backend (none
-// that starts, RS_AUDIO=silent, or the layer's tests) a thread calls it once a buffer, on the clock, and throws the
-// sound away, so Wwise runs, and the game with it; there are no inputs then.
+// or ALSA, linux/src/audio_select.c) calls the game's callback for the sound and plays it. Where the backend's
+// inputs come apart from its output (PulseAudio's, ALSA's), what they capture is handed to the game on the output's
+// thread as it asks for its sound (the hand-over, below). With no backend (none that starts, RS_AUDIO=silent, or
+// the layer's tests) a thread calls it once a buffer, on the clock, and throws the sound away, so Wwise runs, and
+// the game with it; there are no inputs then.
 //
 // RS_AUDIO_LOG=1 logs every question once; a question with no answer is always logged once.
 #define _GNU_SOURCE
@@ -81,8 +83,9 @@ void (*dw_audio_output_started)(uint32_t frames);
 void (*dw_audio_before_render)(uint32_t frames);
 
 // RS_AUDIO_EDGE_TRACE=1: for a measurement with clicks (latency_test.py), the time from a click's edge reaching the
-// game's input procedure to the first loud sample the game hands the output's callback: the game's own share of the
-// delay, without the sound system's and the hardware's. Logged a click at a time.
+// layer from the backend (handed to the game's input procedure then, or kept for the hand-over) to the first loud
+// sample the game hands the output's callback: the program's own share of the delay, without the sound system's and
+// the hardware's. Logged a click at a time.
 static int g_edge_trace = -1;
 static _Atomic int64_t g_edge_in;  // when the last edge came (ns), 0: none waiting for its output
 static int64_t edge_now(void) {
@@ -119,6 +122,7 @@ static uint32_t out_frames(void) {
 #define STREAM_IN(i) (0x210 + (uint32_t)(i))
 typedef int (*io_proc)(uint32_t device, const void *now, const void *input, const void *input_time, void *output,
                        const void *output_time, void *client);
+typedef struct pace pace;  // what an input has captured, kept for the hand-over (below)
 typedef struct {
   dw_audio_input info;  // the device it is of
   char name[176], uid[208];  // the entry's own: "<name> channel 5", "<uid>#5"
@@ -137,8 +141,11 @@ typedef struct {
   float *heard;     // room for a buffer of what the game hears, when that is not what was captured as it is
   double sample;
   rs_audio_input_stats stats;  // what the game heard, for the log's report (RS_AUDIO_LOG)
+  int paced;                   // this start's captures are kept and handed over as the output asks
+  pace *pace;                  // (kept, as heard is)
 } input_device;
 static input_device g_inputs[MAX_INPUTS];
+static _Atomic int g_live[MAX_INPUTS];  // an entry handed over as the output asks: its pace and procedure set
 static int g_ninputs;
 static const dw_audio_backend *g_backend;
 static pthread_mutex_t g_inputs_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -190,6 +197,9 @@ static int rank_of(const dw_audio_input *in) {
 // backend's listing is not made for two at once (PipeWire's keeps its state in one place: a second listing over it
 // crashed in PipeWire). The captures of devices gone stop after it, outside it.
 static pthread_mutex_t g_refresh_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_stopping[MAX_INPUTS];  // an entry's capture being stopped, outside the locks: not started meanwhile
+static int hand_off_end(input_device *d);
+static void hand_off_wait(void);
 
 static void refresh_inputs(void) {
   if (!g_backend || !g_backend->inputs) return;
@@ -252,12 +262,21 @@ static void refresh_inputs(void) {
   // An entry whose device has gone while it was open: its capture ends here (the game is told its device list has
   // changed, finds the device gone, and can stop nothing on what is no device any more).
   void *gone[MAX_INPUTS];
-  int ngone = 0;
+  int ngone = 0, gone_at[MAX_INPUTS], handed = 0;
   for (int i = 0; i < g_ninputs; i++)
-    if (!g_inputs[i].present && g_inputs[i].capture) gone[ngone++] = g_inputs[i].capture, g_inputs[i].capture = NULL;
+    if (!g_inputs[i].present && g_inputs[i].capture) {
+      gone_at[ngone] = i, gone[ngone++] = g_inputs[i].capture, g_inputs[i].capture = NULL;
+      handed |= hand_off_end(&g_inputs[i]);
+      g_stopping[i] = 1;
+    }
   pthread_mutex_unlock(&g_inputs_lock);
   pthread_mutex_unlock(&g_refresh_lock);
+  if (handed) hand_off_wait();
   for (int i = 0; i < ngone; i++) g_backend->capture_stop(gone[i]);
+  if (!ngone) return;
+  pthread_mutex_lock(&g_inputs_lock);
+  for (int i = 0; i < ngone; i++) g_stopping[gone_at[i]] = 0;
+  pthread_mutex_unlock(&g_inputs_lock);
 }
 
 // What the game's list would be now, as one number: which entries are there.
@@ -661,8 +680,10 @@ DW_FUNCTION("_AudioObjectRemovePropertyListener", dw_AudioObjectRemovePropertyLi
 
 // A device's own I/O procedure: the guitar's input. The game makes one on an input device and starts it; from then
 // it is called on the backend's audio thread with each buffer the device captured, as CoreAudio calls it: the
-// input as a list of one buffer, and no output. One on the output device is taken and never called: the game's
-// sound goes through the graph below.
+// input as a list of one buffer, and no output (or on the output's thread, as it asks: the hand-over, below). One on
+// the output device is taken and never called: the game's sound goes through the graph below.
+static void pace_push(pace *p, const float *samples, uint32_t frames);
+static uint32_t pace_channels(const pace *p);
 static void input_captured(void *ctx, const float *samples, uint32_t frames) {
   input_device *d = ctx;
   io_proc proc = d->proc;
@@ -700,10 +721,283 @@ static void input_captured(void *ctx, const float *samples, uint32_t frames) {
         atomic_store(&g_edge_in, t);
       }
   }
+  if (d->paced) {  // kept for the hand-over, as the game is to hear it (its channels as the input started)
+    if (shown == pace_channels(d->pace)) pace_push(d->pace, samples, frames);
+    return;
+  }
   struct { uint32_t count; audio_buffer buffer; } input = {1, {shown, frames * 4u * shown, (void *)(uintptr_t)samples}};
   struct { uint32_t count; audio_buffer buffer; } output = {0, {0, 0, NULL}};
   proc(DEVICE_IN(d - g_inputs), &when, &input, &when, &output, &when, d->client);
   d->sample += frames;
+}
+
+// --- the hand-over ---
+// Where a backend's input comes on a clock or a thread of its own, apart from its output's (hand_input: PulseAudio,
+// whose server times the input's fragments and the output's requests apart; ALSA's cards, each read by a thread of
+// its own), what an input captures is not handed to the game as it comes. The layer keeps it, as the game is to hear
+// it, and hands it over on the output's thread before the game's sound engine renders (graph_render): one of the
+// input's buffers for each buffer's worth of frames the output asks for. The engine then finds in the game's queue
+// what a block reads each time it renders, where an input that came as it pleased left it a slot short or a slot
+// over by turns, which the queue's reader ran empty on or dropped (and the queue's reader keeps no slot beyond what a
+// block reads: dw_audio_input_handed). Measured on a Linux Mint PC through PulseAudio, the input came 48 to 96
+// frames at a time and the output asked for 128, and the queue ran empty or trimmed a few times to some thousands of
+// times a minute, by the start.
+//
+// The hand-over starts once two of the input's buffers are kept, fading in. A buffer short when the output asks (the
+// input late, or its clock slower than the output's) is made of the last one handed, played back and forth (backwards,
+// crossfaded into it forwards: it begins where that one ended and ends where the next begins), up to eight in a row;
+// where the input has stopped (nothing for 25 ms), the next fades to silence, and the hand-over starts again from two
+// buffers kept. Buffers never needed (the least kept when the output asked, over two seconds at a time, a buffer or
+// more over what a hand-over takes, twice running: the input's clock faster, or the input come in a lump) are given up,
+// crossfaded into what follows; a buffer short within ten seconds of that doubles the time before the next are given
+// up, to a minute at most. More than twelve kept (the output held up while the input went on) skips to the newest two,
+// crossfaded. The ring keeps 0.68 s: an input whose output has stopped asking starts again from what comes once it asks
+// again.
+//
+// The game's I/O procedure is then called on the output's thread, a mod's hooks on it with it (si_io's), with a
+// buffer of the layer's own that it may change in place. RS_AUDIO_INPUT_HAND_OVER=0: every input handed to the game as
+// it comes, as with PipeWire and JACK. With RS_AUDIO_LOG the log has, about every five seconds
+// when it changes and once a minute, how much was kept when the output asked, and the buffers made up, given up and
+// skipped.
+#define PACE_CAP 32768u  // frames kept at most (0.68 s): a power of two
+#define PACE_MAX_SLOT 1024u
+#define PACE_FAR 12u                     // buffers kept over which the hand-over skips to the newest two
+#define PACE_WINDOW_NS 2000000000LL      // the time over which the least kept is looked at
+#define PACE_AGAIN_NS 10000000000LL      // a buffer short this soon after some were given up: wait longer next time
+#define PACE_HOLD_MAX 32u                // windows, at most, that buffers go unneeded before they are given up
+#define PACE_MADE_MAX 8u                 // buffers made up in a row at most
+#define PACE_QUIET_NS 25000000LL         // the input stopped: nothing has come for this long (PulseAudio's pieces
+                                         // came up to 16 ms apart on the Linux Mint PC)
+struct pace {
+  float *ring;               // PACE_CAP frames of `channels`
+  float *out, *last;         // the buffer handed, and the last one as it was handed (the game may change its own)
+  uint32_t channels, slot;   // as the input started: the game's channels and its buffer's frames
+  uint32_t room;             // the channels the ring was made for
+  _Atomic uint64_t w, r;     // frames ever kept, and ever handed over or given up
+  _Atomic int64_t written;   // when the newest came (ns)
+  _Atomic unsigned long lost;  // frames that found the ring full (no output asking), thrown away
+  // the output's thread's alone, from here
+  unsigned long lost_seen;
+  uint32_t credit;           // frames the output has asked for that no buffer has been handed for yet
+  int primed, last_ok, fade_in, short_window;
+  uint32_t shorts;           // buffers made up in a row
+  uint32_t drop, spare, hold, drop_least;  // buffers to give up next; windows they went unneeded; how many it takes
+  uint64_t lo;               // the least kept when the output asked, this window
+  uint64_t rlo, rhi, rsum, rn;  // and the least, most and mean over this report's time
+  int64_t window_ns, report_ns, told_ns, dropped_ns;
+  unsigned long made, dropped, skipped, restarts;
+  unsigned told[3];
+  unsigned long told_counts;
+};
+static _Atomic unsigned g_hand_seq;  // odd while the output's thread hands over: a stop waits for it to end
+static _Atomic int g_handing_any;    // the entries handed over as the output asks
+void (*dw_audio_input_handed)(int64_t arrived_ns);
+
+static uint32_t pace_channels(const pace *p) { return p ? p->channels : 0; }
+
+// The input's capture thread: FRAMES more, kept where there is room (none: thrown away, and counted)
+static void pace_push(pace *p, const float *samples, uint32_t frames) {
+  uint64_t w = atomic_load_explicit(&p->w, memory_order_relaxed), r = atomic_load_explicit(&p->r, memory_order_acquire);
+  if (frames > PACE_CAP / 2 || w - r + frames > PACE_CAP) {
+    atomic_fetch_add_explicit(&p->lost, frames, memory_order_relaxed);
+    return;
+  }
+  for (uint32_t i = 0; i < frames;) {
+    uint32_t at = (uint32_t)((w + i) & (PACE_CAP - 1)), n = PACE_CAP - at < frames - i ? PACE_CAP - at : frames - i;
+    memcpy(p->ring + (size_t)at * p->channels, samples + (size_t)i * p->channels, (size_t)n * p->channels * sizeof(float));
+    i += n;
+  }
+  atomic_store_explicit(&p->written, edge_now(), memory_order_relaxed);
+  atomic_store_explicit(&p->w, w + frames, memory_order_release);
+}
+
+// A buffer's worth from frame FROM of the ring
+static void pace_read(const pace *p, uint64_t from, float *dst) {
+  for (uint32_t i = 0; i < p->slot;) {
+    uint32_t at = (uint32_t)((from + i) & (PACE_CAP - 1)), n = PACE_CAP - at < p->slot - i ? PACE_CAP - at : p->slot - i;
+    memcpy(dst + (size_t)i * p->channels, p->ring + (size_t)at * p->channels, (size_t)n * p->channels * sizeof(float));
+    i += n;
+  }
+}
+
+static float pace_rise(uint32_t k, uint32_t n) { return 0.5f - 0.5f * cosf(3.14159265f * ((float)k + 0.5f) / (float)n); }
+
+// OUT faded out into what INTO has, over the buffer
+static void pace_crossfade(const pace *p, float *out, const float *into) {
+  for (uint32_t k = 0; k < p->slot; k++) {
+    float w = pace_rise(k, p->slot);
+    for (uint32_t c = 0; c < p->channels; c++) {
+      size_t i = (size_t)k * p->channels + c;
+      out[i] = out[i] * (1.0f - w) + into[i] * w;
+    }
+  }
+}
+
+// What was kept when the output asked: the window's least, which says when buffers go unneeded, and the log's report
+static void pace_note(const input_device *d, pace *p, uint64_t have, int64_t now) {
+  if (have < p->lo) p->lo = have;
+  if (have < p->rlo) p->rlo = have;
+  if (have > p->rhi) p->rhi = have;
+  p->rsum += have, p->rn++;
+  if (now - p->window_ns < PACE_WINDOW_NS) return;
+  uint32_t over = p->lo != UINT64_MAX && p->lo >= p->slot ? (uint32_t)((p->lo - p->slot) / p->slot) : 0;
+  if (p->short_window || !over) {
+    p->spare = 0;
+  } else {
+    p->drop_least = p->spare && p->drop_least < over ? p->drop_least : over;
+    if (++p->spare >= p->hold) p->drop = p->drop_least, p->spare = 0;
+  }
+  p->lo = UINT64_MAX, p->short_window = 0, p->window_ns = now;
+  if (now - p->report_ns < 5000000000LL) return;
+  unsigned mean = (unsigned)(p->rsum * 10 / (p->rn ? p->rn : 1) / 48), lo = (unsigned)(p->rlo * 10 / 48),
+           hi = (unsigned)(p->rhi * 10 / 48);
+  unsigned long counts = p->made + p->dropped + p->skipped + p->restarts;
+  if (audio_log() && (mean != p->told[0] || lo != p->told[1] || hi != p->told[2] || counts != p->told_counts ||
+                      now - p->told_ns >= 60000000000LL)) {
+    fprintf(stderr, "[audio] input \"%s\": %u.%u ms of it kept when the output asks (%u.%u to %u.%u); %lu buffers made "
+            "up, %lu given up, %lu skips, %lu new starts so far\n", d->name, mean / 10, mean % 10, lo / 10, lo % 10,
+            hi / 10, hi % 10, p->made, p->dropped, p->skipped, p->restarts);
+    p->told[0] = mean, p->told[1] = lo, p->told[2] = hi, p->told_counts = counts, p->told_ns = now;
+  }
+  p->rlo = UINT64_MAX, p->rhi = 0, p->rsum = 0, p->rn = 0, p->report_ns = now;
+}
+
+// One buffer handed to the game's I/O procedure, as the output asks
+static void hand_one(input_device *d, pace *p, io_proc proc, int64_t now) {
+  uint32_t S = p->slot, C = p->channels;
+  uint64_t w = atomic_load_explicit(&p->w, memory_order_acquire), r = atomic_load_explicit(&p->r, memory_order_relaxed);
+  int64_t written = atomic_load_explicit(&p->written, memory_order_relaxed);
+  unsigned long lost = atomic_load_explicit(&p->lost, memory_order_relaxed);
+  if (lost != p->lost_seen) {  // the ring ran full while no output asked: from what comes next
+    p->lost_seen = lost;
+    r = w;
+    if (p->primed) p->restarts++;
+    p->primed = 0, p->last_ok = 0;
+    atomic_store_explicit(&p->r, r, memory_order_release);
+  }
+  uint64_t have = w - r;
+  if (!p->primed) {
+    if (have < 2 * (uint64_t)S) return;  // nothing handed until two are kept
+    p->primed = 1, p->fade_in = 1, p->shorts = 0, p->drop = 0, p->spare = 0;
+  }
+  pace_note(d, p, have, now);
+  int fresh = 1;
+  if (have > (uint64_t)PACE_FAR * S) {  // held up: on from the newest two, crossfaded
+    pace_read(p, r, p->out);
+    pace_read(p, w - 2 * (uint64_t)S, p->last);
+    pace_crossfade(p, p->out, p->last);
+    r = w - S;
+    p->skipped++, p->drop = 0, p->spare = 0;
+  } else if (p->drop && have >= (uint64_t)(p->drop + 1) * S) {  // the ones not needed given up, crossfaded
+    pace_read(p, r, p->out);
+    pace_read(p, r + (uint64_t)p->drop * S, p->last);
+    pace_crossfade(p, p->out, p->last);
+    r += (uint64_t)(p->drop + 1) * S;
+    p->dropped += p->drop, p->dropped_ns = now, p->drop = 0;
+  } else if (have >= S) {
+    pace_read(p, r, p->out);
+    r += S;
+  } else if (p->last_ok) {  // short: the last one back and forth; faded out where the input has stopped, and a new start
+    int ends = p->shorts && (p->shorts >= PACE_MADE_MAX || now - written > PACE_QUIET_NS);
+    for (uint32_t k = 0; k < S; k++) {
+      float u = pace_rise(k, S), gain = ends ? 1.0f - u : 1.0f;
+      for (uint32_t c = 0; c < C; c++)
+        p->out[(size_t)k * C + c] = (p->last[(size_t)(S - 1 - k) * C + c] * (1.0f - u) + p->last[(size_t)k * C + c] * u) * gain;
+    }
+    fresh = 0, p->short_window = 1, p->drop = 0;
+    if (ends) {
+      p->primed = 0, p->last_ok = 0, p->shorts = 0, p->restarts++;
+    } else {
+      p->shorts++, p->made++;
+      memcpy(p->last, p->out, (size_t)S * C * sizeof(float));
+    }
+    if (p->dropped_ns && now - p->dropped_ns < PACE_AGAIN_NS && p->hold < PACE_HOLD_MAX) p->hold *= 2;
+    p->dropped_ns = 0;
+  } else {
+    return;
+  }
+  if (fresh) {
+    if (p->fade_in) {
+      for (uint32_t k = 0; k < S; k++)
+        for (uint32_t c = 0; c < C; c++) p->out[(size_t)k * C + c] *= pace_rise(k, S);
+      p->fade_in = 0;
+    }
+    p->shorts = 0, p->last_ok = 1;
+    memcpy(p->last, p->out, (size_t)S * C * sizeof(float));
+    atomic_store_explicit(&p->r, r, memory_order_release);
+    // the newest of it came about as long before the newest kept as what is still kept lasts
+    if (dw_audio_input_handed) dw_audio_input_handed(written - (int64_t)((w - r) * 1000000000ull / 48000));
+  }
+  if (!proc) return;
+  time_stamp when = {.sample_time = d->sample, .host_time = (uint64_t)now, .rate_scalar = 1.0, .flags = 1 | 2 | 4};
+  struct { uint32_t count; audio_buffer buffer; } input = {1, {C, S * 4u * C, p->out}};
+  struct { uint32_t count; audio_buffer buffer; } output = {0, {0, 0, NULL}};
+  proc(DEVICE_IN(d - g_inputs), &when, &input, &when, &output, &when, d->client);
+  d->sample += S;
+}
+
+// The output's thread, before the game renders: each entry handed over as the output asks gets a buffer for each
+// buffer's worth of the FRAMES asked for
+static void hand_over(uint32_t frames) {
+  if (!atomic_load(&g_handing_any)) return;
+  atomic_fetch_add(&g_hand_seq, 1);
+  int64_t now = edge_now();
+  for (int i = 0; i < MAX_INPUTS; i++) {
+    if (!atomic_load(&g_live[i])) continue;
+    input_device *d = &g_inputs[i];
+    pace *p = d->pace;
+    io_proc proc = d->proc;
+    for (p->credit += frames; p->credit >= p->slot; p->credit -= p->slot) hand_one(d, p, proc, now);
+  }
+  atomic_fetch_add(&g_hand_seq, 1);
+}
+
+// The hand-over to D made ready for a start of it, as the game is to hear it now: 0 where there is no room
+static int pace_ready(input_device *d) {
+  uint32_t channels = d->shown > 0 ? (uint32_t)d->shown : 1, slot = d->frames;
+  if (slot < 16 || slot > PACE_MAX_SLOT) return 0;
+  pace *p = d->pace;
+  if (!p && !(p = d->pace = calloc(1, sizeof *p))) return 0;
+  if (p->room < channels) {  // (the smaller ones not freed: a hand-over the last stop gave up waiting for may read them)
+    p->ring = malloc((size_t)PACE_CAP * channels * sizeof(float));
+    p->out = malloc((size_t)PACE_MAX_SLOT * channels * sizeof(float));
+    p->last = malloc((size_t)PACE_MAX_SLOT * channels * sizeof(float));
+    p->room = p->ring && p->out && p->last ? channels : 0;
+    if (!p->room) return 0;
+    memset(p->ring, 0, (size_t)PACE_CAP * channels * sizeof(float));  // (its pages in now, not on the audio threads)
+    memset(p->out, 0, (size_t)PACE_MAX_SLOT * channels * sizeof(float));
+    memset(p->last, 0, (size_t)PACE_MAX_SLOT * channels * sizeof(float));
+  }
+  p->channels = channels, p->slot = slot;
+  atomic_store(&p->w, 0), atomic_store(&p->r, 0), atomic_store(&p->written, 0), atomic_store(&p->lost, 0);
+  p->lost_seen = 0, p->credit = 0, p->primed = 0, p->last_ok = 0, p->shorts = 0, p->fade_in = 0, p->short_window = 0;
+  p->drop = 0, p->spare = 0, p->hold = 2, p->drop_least = 0;
+  p->lo = p->rlo = UINT64_MAX, p->rhi = 0, p->rsum = 0, p->rn = 0;
+  p->window_ns = p->report_ns = p->told_ns = edge_now(), p->dropped_ns = 0;
+  p->made = p->dropped = p->skipped = p->restarts = 0;
+  memset(p->told, 0, sizeof p->told), p->told_counts = 0;
+  return 1;
+}
+
+// The hand-over to D ended (under g_inputs_lock, where its capture is taken): 1 when it was handed over, and then no
+// hand-over to it is begun once hand_off_wait has returned
+static int hand_off_end(input_device *d) {
+  if (!atomic_exchange(&g_live[d - g_inputs], 0)) return 0;
+  atomic_fetch_sub(&g_handing_any, 1);
+  return 1;
+}
+
+// The output's thread waited for, if it is handing over: it reads an entry's ring and calls its procedure. 5 s at
+// most, said in the log (the output's thread held up in a hook of a mod's, or in a write to the log)
+static void hand_off_wait(void) {
+  unsigned seq = atomic_load(&g_hand_seq);
+  if (!(seq & 1)) return;
+  const struct timespec nap = {0, 100000};
+  for (int i = 0; i < 50000; i++) {
+    if (atomic_load(&g_hand_seq) != seq) return;
+    nanosleep(&nap, NULL);
+  }
+  fprintf(stderr, "[audio] an input stopped while the output's thread was still handing it over, 5 s on\n");
 }
 
 int dw_AudioDeviceCreateIOProcID(uint32_t device, void *proc, void *client, void **id) {
@@ -731,14 +1025,28 @@ int dw_AudioDeviceStart(uint32_t device, void *id) {
   (void)id;
   input_device *d = input_of(device);
   if (!d) return device == DEVICE_OUT ? noErr : kBadObject;
-  if (d->capture) return noErr;
+  pthread_mutex_lock(&g_inputs_lock);
+  int running = d->capture != NULL, stopping = g_stopping[d - g_inputs];
+  pthread_mutex_unlock(&g_inputs_lock);
+  if (running) return noErr;
+  if (stopping) return kIllegalOperation;  // (its last capture still ending: gone from the list and back at once)
   if (!d->proc || !g_backend || !g_backend->capture_start) return kIllegalOperation;
   d->gain = software_gain(d);
   if (!d->heard) d->heard = malloc(sizeof(float) * 4096 * DW_AUDIO_MAX_CHANNELS);  // (kept: an entry is opened again and again)
-  d->capture = g_backend->capture_start(&d->info, g_rate, d->frames, input_captured, d);
-  if (audio_log() || !d->capture)
-    fprintf(stderr, "[audio] input \"%s\": %s, %u frames a call\n", d->name, d->capture ? "started" : "could not be started", d->frames);
-  return d->capture ? noErr : kUnspecified;
+  d->paced = g_backend->hand_input && rs_audio_env_on("RS_AUDIO_INPUT_HAND_OVER", 1) && pace_ready(d);
+  void *capture = g_backend->capture_start(&d->info, g_rate, d->frames, input_captured, d);
+  if (capture && d->paced && dw_audio_input_handed) dw_audio_input_handed(0);
+  pthread_mutex_lock(&g_inputs_lock);
+  d->capture = capture;
+  if (capture && d->paced) {
+    atomic_store(&g_live[d - g_inputs], 1);
+    atomic_fetch_add(&g_handing_any, 1);
+  }
+  pthread_mutex_unlock(&g_inputs_lock);
+  if (audio_log() || !capture)
+    fprintf(stderr, "[audio] input \"%s\": %s, %u frames a call%s\n", d->name, capture ? "started" : "could not be started",
+            d->frames, capture && d->paced ? ", handed to the game as the output asks" : "");
+  return capture ? noErr : kUnspecified;
 }
 DW_FUNCTION("_AudioDeviceStart", dw_AudioDeviceStart);
 
@@ -746,9 +1054,18 @@ int dw_AudioDeviceStop(uint32_t device, void *id) {
   (void)id;
   input_device *d = input_of(device);
   if (!d) return device == DEVICE_OUT ? noErr : kBadObject;
-  if (d->capture) {
-    g_backend->capture_stop(d->capture);
-    d->capture = NULL;
+  pthread_mutex_lock(&g_inputs_lock);  // (taken once: the watch stops the captures of devices gone, refresh_inputs)
+  void *capture = d->capture;
+  d->capture = NULL;
+  int handed = capture && hand_off_end(d);
+  if (capture) g_stopping[d - g_inputs] = 1;
+  pthread_mutex_unlock(&g_inputs_lock);
+  if (capture) {
+    if (handed) hand_off_wait();
+    g_backend->capture_stop(capture);
+    pthread_mutex_lock(&g_inputs_lock);
+    g_stopping[d - g_inputs] = 0;
+    pthread_mutex_unlock(&g_inputs_lock);
     if (audio_log()) fprintf(stderr, "[audio] input \"%s\": stopped\n", d->name);
   }
   return noErr;
@@ -805,6 +1122,7 @@ static void graph_render(void *ctx, float *left, float *right, uint32_t frames) 
   graph *g = ctx;
   float (*scratch)[4096 * 2] = g->scratch;
   if (frames > 4096) frames = 4096;
+  hand_over(frames);  // (before the render, which reads what is handed)
   if (dw_audio_before_render) dw_audio_before_render(frames);
   memset(left, 0, frames * sizeof(float));
   memset(right, 0, frames * sizeof(float));
@@ -844,7 +1162,7 @@ static void graph_render(void *ctx, float *left, float *right, uint32_t frames) 
     int64_t t = edge_now();
     for (uint32_t i = 0; i < frames; i++)
       if (left[i] > 0.02f || left[i] < -0.02f || right[i] > 0.02f || right[i] < -0.02f) {
-        fprintf(stderr, "[audio] edge: %.2f ms from the input's procedure to the output's callback (sample %u of %u)\n",
+        fprintf(stderr, "[audio] edge: %.2f ms from the input reaching the layer to the output's callback (sample %u of %u)\n",
                 (double)(t - edge) / 1e6, i, frames);
         atomic_store(&g_edge_in, 0);
         break;

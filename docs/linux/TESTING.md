@@ -30,7 +30,7 @@ tables hold addresses and counts, none of the game's bytes.
 
 | Area | Tests | What they check |
 |---|---|---|
-| Darwin layer | `make -C linux check` (`linux/test/layer_test.c`) | each of the layer's functions called as the game calls it, with Darwin's layouts and numbers: `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc, the files, the network refused, CoreFoundation's strings, the display's modes, the 4x4 inverse, the audio devices and graph (silent, with a made-up backend, the cable's level control, a made-up interface's channels and one pulled out while its input runs), vDSP's FFT (PFFFT's at 8,192 points and the radix-2 one at 8, against a DFT in doubles, forward and inverse, the output over the input) |
+| Darwin layer | `make -C linux check` (`linux/test/layer_test.c`) | each of the layer's functions called as the game calls it, with Darwin's layouts and numbers: `errno`, pthreads and Darwin's static initializers, threads, the rune table, Mach, `sysctl`, libc, the files, the network refused, CoreFoundation's strings, the display's modes, the 4x4 inverse, the audio devices and graph (silent, with a made-up backend, the cable's level control, a made-up interface's channels and one pulled out while its input runs, and an input handed over as the output asks: its start from two buffers, a buffer made up and one faded out, a skip, the ring run full and a stop), vDSP's FFT (PFFFT's at 8,192 points and the radix-2 one at 8, against a DFT in doubles, forward and inverse, the output over the input) |
 | Calls into the game | `make -C linux check` (`linux/test/call_test.c`) | the calls native code makes into the game's code (`linux/src/direct.c`): integer arguments in the six registers and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, a virtual call; on functions of the test's own |
 | Patches | `make -C linux check` (`linux/test/patch_test.c`) | what `linux/src/patch.c` writes into code, on code of the test's own: an edit group's four forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, a mid point by a jump, by a breakpoint and at an instruction an edit moved, and once the start's writes are done the stubs read and run only and a write refused; and the mods (`rsl_load_mods`) loaded only with the network guard's system-call filter in force, none without it and a line that says so |
 | Network guard | `make -C linux check` (`linux/test/netguard_host.c`, `tools/ws8/netguard/netguard_test.c`) | the guard linked into a program as it is into `rs-rearmed`, and the Mac's self-test built as a library and loaded as a mod is: every refusal in the log, 16 of them (the 12 both forms try, less `getipnodebyname`, which glibc has not got, and Linux's `sendmmsg`, `gethostbyname_r`, `xdg-open` and two sends to an unspecified family, `AF_UNSPEC`, judged as the kernel reads it), a send to loopback with that family and `connect` to `AF_UNSPEC`, the disconnect it is, let through, and the log's start line in block mode; then, in a child process, the system-call filter: an IP, IPv6, packet and vsock socket refused with `EACCES` (through the C library, logged, and by a raw system call), `io_uring_setup` answering `ENOSYS`, unix and netlink sockets, a socket pair and `localhost`'s lookup still working, and a program started from it refused too ([Offline checks](#offline-checks)) |
@@ -151,8 +151,9 @@ Run on the Bazzite PC: a full setup into a test folder, with the game found in S
 the running Steam in about eight minutes, the copy cloned and the image decrypted, then the game started from that
 folder to its profile screen ([LOG.md](LOG.md), 2026-11-28). Which Steam the setup took, and why, is in
 `installer.log`'s first lines and in `status`, with what each of the three is: its folder, a library, when it was last
-used, whether it runs (its pipe is read) and its program. Not yet: Steam installed as a Flatpak, or as Debian's or
-Ubuntu's own package; and a copy of the game on another drive than the home folder.
+used, whether it runs (its pipe is read) and its program. Not yet: Steam installed as a Flatpak, or as Debian's own
+package (Ubuntu's own set the game up on a Linux Mint 21.3 PC); and a copy of the game on another drive than the home
+folder.
 
 ### The installer app
 
@@ -394,10 +395,11 @@ python3 linux/latency_test.py --interface PART --exclusive   # the game with the
 - **Separate starts**: on an interface's default profile PipeWire runs its input and output on two timers, and where
   they fall is set again at each start, so measure several starts; on the Pro Audio profile nearly every start measures
   the same (eighteen starts of 2026-12-08: 22.7 ms, with one now and then a period less or more).
-- **The game's own share** (`RS_AUDIO_EDGE_TRACE=1` in the environment the test passes on): the log has, for each
-  click, the time from its edge reaching the game's input procedure to its first loud sample in the output's callback
-  (`[audio] edge: …`), and once a second where the output's callback falls against the input's and PipeWire's delay to
-  the device (`[audio] cycle: …`). With the clicks of the test alone: a guitar would set it off at every note.
+- **The game's own share** (`RS_AUDIO_EDGE_TRACE=1` in the environment the test passes on): the log has, for each click,
+  the time from its edge reaching the layer (handed to the game's input procedure then, or kept for the hand-over with
+  PulseAudio and ALSA) to its first loud sample in the output's callback (`[audio] edge: …`), and once a second where
+  the output's callback falls against the input's and PipeWire's delay to the device (`[audio] cycle: …`). With the
+  clicks of the test alone: a guitar would set it off at every note.
 - **A slow render** (`RS_AUDIO_TEST_STALL=MS[,SECONDS[,COUNT]]` in the environment the test passes on): one render of
   the sound engine's held MS milliseconds every SECONDS (default 5), COUNT times (default: throughout), as a song's
   start can take one, to see what the output does then, and the input queue after: a few early ones make the lean

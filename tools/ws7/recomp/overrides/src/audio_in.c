@@ -33,16 +33,25 @@
 // half a minute, and the next trim drops it. A miss within ten seconds of that takes the spare back at once, and
 // doubles the wait before the next try.
 //
-// An input layer that hands over its sound in larger pieces than a slot (Linux's PulseAudio: a fragment of 256 frames
-// and more, two slots at once; PipeWire at a quantum above the slot, a Steam Deck's 256) says the largest in
+// An input layer that hands over its sound in larger pieces than a slot (Linux's PipeWire at a quantum above the slot,
+// a Steam Deck's 256; Linux's PulseAudio, before its input was handed over as below) says the largest in
 // rs_audio_input_burst_frames, and the trim keeps room for the rest of such a piece beside the spare slot: the reads
 // and the pieces come in bursts each, and a queue cut to a burst's need plus a slot runs empty between them, or trims a
 // piece that came just before the read. 0, as the Mac has it: a slot at a time. Where the pieces come in step with the
 // engine's reads (rs_audio_input_burst_in_step: PipeWire's, whose graph runs both), the lean queue keeps no room for a
 // piece of two slots, as it keeps no spare: its wait takes a piece that comes just after the read (at 256 frames,
 // measured on Linux, a third slot stood there for nothing), and a start whose timing keeps missing gets the spare and
-// the room back. PulseAudio's fragments keep theirs (without it the lean queue found nothing to read a few times in a
-// start's first minute), and so does a larger piece.
+// the room back. A larger piece keeps its room, and so did PulseAudio's fragments of two slots (without it the lean
+// queue found nothing to read a few times in a start's first minute).
+//
+// An input layer that hands the input over as the output asks for its sound, a block's worth before each render
+// (rs_audio_input_handed: Linux's, for PulseAudio and ALSA, linux/darwin/dw_audio.c), keeps the queue to what a block
+// reads itself: the trim keeps that and no more (a slot more where the output's buffer is not a whole number of blocks
+// or a block's part), no spare and no room for a piece, and drops what is over that at two blocks' first reads in a
+// row, so a slot left over (a render the output went on without) goes at the next block, and a render that comes late
+// and makes two blocks at once reads what was handed for them. The lean queue's wait is not made (the one writer is
+// the output's thread, which either waits for the render meanwhile or has handed over the block's worth just before
+// the engine's thread is woken for it). Where it is 0, as on the Mac: the above.
 //
 // With RS_AUDIO_LOG the queue's level goes to the log about every five seconds when it changes, and once a
 // minute: the slots waiting when the engine reads, how long that sound had waited (where the platform's input
@@ -69,6 +78,7 @@ static inline uint16_t next_slot(uint16_t i) { return (uint16_t)((i + 1u) % Q_SL
 static atomic_ulong g_trims, g_dropped, g_empty;
 _Atomic uint32_t rs_audio_input_burst_frames;
 _Atomic int rs_audio_input_burst_in_step;  // 1: those pieces come in step with the engine's reads (PipeWire's)
+_Atomic int rs_audio_input_handed;         // 1: the input is handed over as the output asks (above)
 // The slots kept beyond what a burst needs: 1, or 0 with the lean queue until a start's timing misses too often.
 // These and the rest below are the Wwise thread's alone, the one reader.
 static int g_spare = -1;
@@ -124,6 +134,18 @@ static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
   unsigned blocks = (out_frames + AK_REFILL_FRAMES - 1) / AK_REFILL_FRAMES;
   if (!blocks) blocks = 1;
   unsigned per_block = (AK_REFILL_FRAMES + slot_frames - 1) / slot_frames;
+  if (atomic_load_explicit(&rs_audio_input_handed, memory_order_relaxed)) {
+    // an output buffer that is neither a whole number of blocks nor a block's part hands over a slot more or less
+    // between renders by turns (at 192 frames 2, 1, 3): one kept for it
+    unsigned odd = out_frames % AK_REFILL_FRAMES && AK_REFILL_FRAMES % out_frames, keep = per_block * blocks + (odd ? 1 : 0);
+    static unsigned told;
+    if (told != keep) {
+      told = keep;
+      rs_audio_log("input queue: handed over as the output asks: %u slot(s) kept, what a block reads%s", keep,
+                   odd ? " and one for the output's odd buffer" : "");
+    }
+    return keep;
+  }
   if (g_spare < 0) {
     g_lean = rs_audio_env_on("RS_AUDIO_INPUT_LEAN", 0);
     g_spare = !g_lean;
@@ -168,8 +190,9 @@ static void trim(uint8_t *q, unsigned limit) {
                  n, limit, t, d);
 }
 
-// When the input's last buffer was handed to the game (CLOCK_MONOTONIC, ns), where the platform's input layer is
-// ours and says (linux/src/audio_pipewire.c); 0 where it does not.
+// When the input's last buffer came (CLOCK_MONOTONIC, ns), where the platform's input layer is ours and says
+// (linux/src/audio_pipewire.c, and linux/darwin/dw_audio.c's hand-over: when the newest of what it handed came); 0
+// where it does not.
 _Atomic int64_t rs_audio_input_arrived_ns;
 
 // For the log: the slots waiting when the engine comes for a block's worth (the first read at a fresh slot after
@@ -235,9 +258,29 @@ static void lean_again(uint8_t *q, unsigned limit, int64_t now) {
 }
 
 // 0x10133b310 with the trim: limit >= Q_SLOTS reads exactly as the original.
+// Handed over (above): the trim at a block's first read (after a pause) only, and only of slots over the limit there
+// at the last block's first read as well, as a render that comes late may make two blocks at once of what is there
+static void trim_handed(uint8_t *q, unsigned limit) {
+  static int64_t last;
+  static int over;
+  int64_t now = mono_ns();
+  int first = now - last >= 1000000;
+  last = now;
+  if (!first) return;
+  unsigned n = 0;
+  uint16_t rd = Q_RD(q);
+  while (n < Q_SLOTS && flag_ld(q, (rd + n) % Q_SLOTS) == 1) n++;
+  if (n > limit && over) trim(q, limit);
+  over = n > limit;
+}
+
 static uint16_t rs_queue_read(uint8_t *q, void *dst, uint16_t req, unsigned limit) {
-  if (limit < Q_SLOTS && Q_OFF(q) == 0 && flag_ld(q, Q_RD(q)) == 1) trim(q, limit);
-  if (Q_OFF(q) == 0 && g_lean && g_spare && limit < Q_SLOTS) {
+  int handed = atomic_load_explicit(&rs_audio_input_handed, memory_order_relaxed);
+  if (limit < Q_SLOTS && Q_OFF(q) == 0 && flag_ld(q, Q_RD(q)) == 1) {
+    if (handed) trim_handed(q, limit);
+    else trim(q, limit);
+  }
+  if (Q_OFF(q) == 0 && g_lean && g_spare && limit < Q_SLOTS && !handed) {
     static int64_t last;  // the last read at a fresh slot: a block's first read comes after a pause
     int64_t now = mono_ns();
     if (now - last >= 1000000) lean_again(q, limit, now);
@@ -246,7 +289,7 @@ static uint16_t rs_queue_read(uint8_t *q, void *dst, uint16_t req, unsigned limi
   if (Q_OFF(q) == 0 && rs_audio_log_on()) waiting_report(q);
   uint16_t rd = Q_RD(q);
   int filled = flag_ld(q, rd) == 1;
-  if (!filled && g_spare == 0 && g_flowing && limit < Q_SLOTS) {
+  if (!filled && g_spare == 0 && g_flowing && limit < Q_SLOTS && !handed) {
     filled = wait_for_slot(q);
     int trial = !filled && g_lean_since && mono_ns() - g_lean_since < LEAN_TRIAL_NS;
     if (trial) {

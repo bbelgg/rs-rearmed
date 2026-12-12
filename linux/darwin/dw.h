@@ -82,6 +82,9 @@ typedef struct {
   // 1: the game's sound engine is to render when the output asks for a buffer (RS_AUDIO_ONE_CALLBACK's default
   // here), as the server may ask for more of the game's buffers at once than the game's ring holds
   int render_when_asked;
+  // 1: what an input captures is kept by the layer and handed to the game as the output asks for its sound, as its
+  // captures come on a clock or a thread of their own (dw_audio.c, the hand-over); 0: as captured
+  int hand_input;
 } dw_audio_backend;
 void dw_audio_set_backend(const dw_audio_backend *backend);
 // The game's side of the output, where there is one (linux/src/audio_glue.c; none in a test of the layer alone):
@@ -96,6 +99,9 @@ extern int (*dw_thread_special)(void *(*start)(void *));
 extern void (*dw_thread_begins)(void *(*start)(void *));
 extern uint32_t (*dw_audio_output_cap)(void);
 extern void (*dw_audio_output_started)(uint32_t frames);
+// An input is handed over as the output asks (hand_input): told as it starts (0), and with each buffer handed, when
+// the newest of it came (CLOCK_MONOTONIC, ns). The input queue's reader is then to keep what a block reads, no more.
+extern void (*dw_audio_input_handed)(int64_t arrived_ns);
 
 // errno: Darwin's number for the host's, and DW_ERR for a returned one.
 int dw_errno_from_host(int host);

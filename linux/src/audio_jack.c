@@ -287,7 +287,8 @@ static unsigned changes(void) { return atomic_load(&g.changes) + rsl_alsa_change
 static int realtime(void) { return rsl_audio_realtime(); }
 
 static const dw_audio_backend k_backend = {"JACK",    start,     stop,    inputs,   capture_start, capture_stop,
-                                           level_get, level_set, changes, realtime, 0};
+                                           level_get, level_set, changes, realtime, 0,
+                                           0};  // handed as captured: its ports come in its cycle (and a cable read beside it, for now)
 
 // A server answers, at the game's rate
 __attribute__((visibility("default"))) int rs_audio_module_running(void) {

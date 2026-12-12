@@ -622,8 +622,9 @@ linux/install/container-build.sh    # podman or docker (CONTAINER_ENGINE for ano
   `./RS_Re-ARMed-<version>-x86_64.AppImage --appimage-extract` unpacks it into `squashfs-root/`, and
   `squashfs-root/AppRun status` must run (`ls squashfs-root/usr/share/rs-rearmed` shows the files above). On the
   Bazzite host the AppImage's `status` ran, and the program of that build went through the menus into the Tone Designer
-  with the same 15.6 ms from input to output as before ([LOG.md](LOG.md), 2026-11-28). Not tried: a desktop
-  as old as the build's system, with a display and a graphics driver.
+  with the same 15.6 ms from input to output as before ([LOG.md](LOG.md), 2026-11-28). On a desktop as old as the
+  build's system, Linux Mint 21.3 (Ubuntu 22.04's base), with its display and graphics driver, the setup took the game
+  from Steam and it was played ([LOG.md](LOG.md), 2026-12-12).
 
 `make -C linux appimage` builds one on the system at hand, for that system and newer; `make -C linux appdir` makes the
 same folder unpacked (`build/linux/AppDir`, started as `AppDir/AppRun`). The builder's notes are in

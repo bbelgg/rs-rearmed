@@ -719,6 +719,13 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../mac/INSTA
   it, 10 to 20 ms in those starts, to the end of the start. With the window closed and the Wi-Fi off, it waited 3 to 5
   ms there, and three songs through PulseAudio sounded right. Exclusive mode, with **Real-time audio thread** on, does
   not go through PulseAudio and kept it to about 4 ms there: try it if the guitar crackles or lags.
+- In exclusive mode, an audio interface whose inputs the desktop's sound server makes one per channel (the default
+  profile of Behringer's UMC202HD, 204HD and 404HD, MOTU's M2 and M4, and others) is read at each input's own channel
+  count: a mono input hears the device's channels averaged (a guitar in input 2 about 6 dB down, with input 1 mixed in),
+  and a stereo pair of that device is refused. Through PipeWire or PulseAudio each input is right. Found in the code,
+  not seen ([PLAN.md](PLAN.md#open-issues)).
+- A sound server restarted while the game runs leaves the game without sound until it is started again. Found in the
+  code, not seen.
 - Not yet: Steam installed as a Flatpak, or as Debian's own package (`steam-installer`): the setup finds them and starts
   each by its own program, but neither has been tried (Ubuntu's own has, on Linux Mint 21.3). Not yet either: a copy of
   the game on another drive than the home folder ([Game files](#game-files)), Learn & Play, and arm64. The Mac's colour

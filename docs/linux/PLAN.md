@@ -17,7 +17,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   (`tools/release/linux.sh`, the Release workflow's Linux job) (not released).
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop (an NVIDIA
-  GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon; an Ubuntu 24.04 PC (an Intel Core i7-4790S with
+  GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon, PipeWire since; an Ubuntu 24.04 PC (an Intel Core i7-4790S with
   its HD Graphics 4600, Steam as Canonical's snap), where the setup took the game and its DLC from Steam and a song has
   been played; an Ubuntu 26.04.1 PC (an Intel Core i7-7700 with its HD Graphics 630; Mesa 26.0.8, Wayland, Steam as the
   snap), the same, with mods; and a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics

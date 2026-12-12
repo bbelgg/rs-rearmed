@@ -140,6 +140,9 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 - On Linux through PulseAudio itself (not PipeWire), the guitar can lag by up to about 20 ms more in some starts, as
   when the desktop's Sound settings window records from the guitar's input: close it, or use exclusive mode, which
   bypasses PulseAudio.
+- On Linux in exclusive mode, an interface whose inputs the sound server makes one per channel (Behringer UMC, MOTU M)
+  hears its channels averaged: play it through PipeWire or PulseAudio. A sound server restarted while the game runs
+  leaves it silent until it is started again.
 - Mods on Linux are Linux builds (`.so`): rearmed-mods has one in a fork, without ToneHost, whose helper is a Mac
   program, and Song Stems, a Mac feature for now; RS Companion has none.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.

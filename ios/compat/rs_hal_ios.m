@@ -91,9 +91,15 @@ static void prefer_usb_soon(int again) {
   });
 }
 
-static void usb_unplugged(void) {
+static void unplugged(AVAudioSessionRouteDescription *before) {
+  const char *uid[32];
+  int n = 0;
+  NS_VALID_UNTIL_END_OF_SCOPE NSArray<NSString *> *offered =
+      [[AVAudioSession sharedInstance].availableInputs valueForKey:@"UID"];
+  for (NSString *u in offered)
+    if (n < 32) uid[n++] = u.UTF8String;
   os_unfair_lock_lock(&g_usb_lock);
-  g_usb = (rs_usb_pick){0};
+  rs_usb_pick_unplugged(&g_usb, before.inputs.firstObject.UID.UTF8String, uid, n);
   os_unfair_lock_unlock(&g_usb_lock);
 }
 
@@ -116,8 +122,8 @@ static void route_changed(NSNotification *n) {
   NSUInteger why = [n.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
   all_channels([NSString stringWithFormat:@"route changed (reason %lu)", (unsigned long)why]);
   if (why == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
-    // it can be back already (both while the app slept), or still in the list for a moment
-    usb_unplugged();
+    // a cable can be back already (both while the app slept), or still in the list for a moment
+    unplugged(n.userInfo[AVAudioSessionRouteChangePreviousRouteKey]);
     prefer_usb_soon(0);
   } else {
     prefer_usb(0);
@@ -145,7 +151,9 @@ static void configure(void) {
   double frames = g_live_frames ? g_live_frames : IO_FRAMES;
   if (![s setPreferredIOBufferDuration:frames / RATE error:&e]) say([NSString stringWithFormat:@"buffer: %@", e]);
   if (![s setActive:YES error:&e]) say([NSString stringWithFormat:@"activate: %@", e]);
-  usb_unplugged();  // nothing asked for yet, or forgotten with the rest
+  os_unfair_lock_lock(&g_usb_lock);
+  g_usb = (rs_usb_pick){0};  // nothing asked for yet, or forgotten with the rest
+  os_unfair_lock_unlock(&g_usb_lock);
   prefer_usb(1);
 }
 

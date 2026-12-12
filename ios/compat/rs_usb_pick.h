@@ -5,6 +5,7 @@
 // alone until that input is unplugged: the player may have chosen another (iPadOS has a choice of microphone for each
 // app), and asking changes the route itself, which must not ask again. One unplugged and plugged in again while the app
 // slept looks as if it had never gone, but the route comes back with no input at all: then it is asked for again.
+// Something unplugged can be anything, headphones too: the choice stays if neither that input nor the chosen one went.
 #ifndef RS_USB_PICK_H
 #define RS_USB_PICK_H
 
@@ -21,7 +22,7 @@ enum { RS_USB_ROUTE_NONE, RS_USB_ROUTE_OTHER, RS_USB_ROUTE_USB };  // the route'
 
 // 1: ask for the input `offered`, the UID of the first USB input offered (NULL: none is). kind is the route's input,
 // and uid its UID when it is a USB one. again: ask once more for one asked for before (the session is active again, the
-// app is back in the foreground). All zero at the start, and again once an input is unplugged.
+// app is back in the foreground). All zero at the start, and again once an input is unplugged (rs_usb_pick_unplugged).
 static inline int rs_usb_pick_ask(rs_usb_pick *p, const char *offered, int kind, const char *uid, int again) {
   if (!offered || kind == RS_USB_ROUTE_USB) {
     memset(p, 0, sizeof *p);
@@ -37,6 +38,18 @@ static inline int rs_usb_pick_ask(rs_usb_pick *p, const char *offered, int kind,
   memset(p, 0, sizeof *p);
   snprintf(p->asked, sizeof p->asked, "%s", offered);
   return 1;
+}
+
+// Something was unplugged. was: the UID of the route's input before it (NULL: none); offered: the UIDs of the n inputs
+// offered now. What went can still be among them for a moment, so the USB input also went if the route had it.
+static inline void rs_usb_pick_unplugged(rs_usb_pick *p, const char *was, const char *const *offered, int n) {
+  int had = 0, chosen = !was;
+  for (int i = 0; i < n; i++) {
+    had |= !strcmp(offered[i], p->had);
+    chosen |= was && !strcmp(offered[i], was);
+  }
+  if (p->left && had && chosen && !(was && !strcmp(was, p->had))) return;
+  memset(p, 0, sizeof *p);
 }
 
 #endif

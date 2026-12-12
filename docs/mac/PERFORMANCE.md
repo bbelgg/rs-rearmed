@@ -222,6 +222,26 @@ On the same song, screen and settings Learn & Play takes 51.7-53.5% of a core wh
 1.38-1.39 GB where this takes 1.26-1.28 GB ([Measured runs](#measured-runs)). Where its extra time is:
 [Where the CPU goes](#where-the-cpu-goes) and [Toward the Mac edition](../windows/PERFORMANCE.md#toward-the-mac-edition).
 
+## Audio latency
+
+The delay a player hears: from a sound at the guitar's input to the game's sound at the output, the game hearing the
+input through a tone. Measured once, beside the Linux edition and with its tools
+([Linux](../linux/PERFORMANCE.md#audio-latency); its log, [LOG.md](../linux/LOG.md), 2026-11-28):
+`tools/latency/loop_test.py`, a cable from an output of a 12-channel USB mixer to a spare input, the guitar on another
+input, and the mixer recording the pluck beside the game's sound through one converter; the game in its Tone Designer
+at audio engine setting 1 (`LatencyBuffer=1`: the output device at 128 frames).
+
+| | from the string to the game's sound |
+|---|---|
+| This edition (Apple silicon, macOS) | 22.9 ms (22.0 to 24.1 of ten plucks); 38 ms at setting 4 |
+| The Linux edition, the same mixer and cable (PipeWire at 128 frames, the mixer's Pro Audio profile) | 23.3 ms (21.9 to 25.0 of nine) |
+
+Not measured here: Lower guitar latency (`RS_AUDIO_INPUT_LEAN=1`), which took 2.7 ms off on Linux, and an output
+device below 128 frames. Two sessions with both, the output at 32 frames, were played on the MacBook Air (2026-12-10)
+with no problem heard; the input queue's log had 6 trims and 6 empty reads in the first, 2 trims and none in the
+second. What a player sets for it: [INSTALL.md](INSTALL.md#audio-latency); how the audio layer works:
+[DESIGN.md](DESIGN.md#audio).
+
 ## Start-up and first play
 
 The apps the installer built from 1.4.0's code, each started with `open` in a test home, full screen on the 75 Hz

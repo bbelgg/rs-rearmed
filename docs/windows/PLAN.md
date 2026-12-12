@@ -315,6 +315,10 @@ Being looked into, with no promise of if or when:
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period, with no switch to
   keep less; the installer offers Lower guitar latency to the Mac edition only (the launcher's settings know the key,
   `lp_settings.c`).
+- **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it (2.7 ms less on
+  made-up devices there and 2.6 through an interface, the render asked of the engine's thread with a deadline of three
+  quarters of a period; the [Mac plan](../mac/PLAN.md#next-work) has it too): here the
+  Windows game's Wwise renders on its own thread into WASAPI's buffer (`win-x86/shims/audio`); not looked into.
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them: their
   rows take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game
   starts. It would need what the Mac's presenter does (`rsp_live_switch`): the layer set again by the next present
@@ -324,6 +328,16 @@ Being looked into, with no promise of if or when:
   or not safe to relax; the D3D9 layer's bookkeeping; zero-copy dynamic buffers; the index-range scan of the draw-time
   upload; memory (guest copies of D3D9 buffers).
 - **Measured runs**: what is left of `tools/perf` is in the [Mac plan](../mac/PLAN.md#next-work), for both editions.
+- **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports, so a report
+  that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11).
+  `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
+  Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
+- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, in the Linux edition (not released)
+  ([docs/linux](../linux/README.md)); arm64 is investigated only. On arm64 this game would be the smaller port, as on
+  the iPhone: of macOS it has its window (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which
+  presents through Metal alone. The plan starts with the Mac game and writes the shell, the OpenGL window and the audio
+  layer for both ([its plan](../linux/PLAN.md#6-learn--play)). On x86-64 Proton runs the Windows game today, and nothing
+  is planned.
 - **One code base for both games**: what is shared and what is still written twice is in the
   [Mac plan](../mac/PLAN.md#next-work).
 

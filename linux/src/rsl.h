@@ -1,0 +1,145 @@
+// rsl: the Mac game's image in an x86-64 Linux process, run as it is (docs/linux/DESIGN.md).
+//
+// The game is an x86-64 program with the calling convention Linux has too, and its code makes no system call of its
+// own: everything it wants of a system it asks through 681 imports. rsl_load() maps the decrypted image
+// (tools/steamless's output) at its own address and writes an answer into every import's slot:
+//
+//   - the host's own function or object of that name, where linux/darwin-imports.tsv says `same`;
+//   - the Darwin layer's (linux/darwin), where it has one;
+//   - one of the project's replacement libraries built for Linux (the Steam library, the renderer, Cg), where the
+//     table says `shim` and the library is beside this program;
+//   - the game's own Bink library, RAD's libBink2Macx64.dylib, where the table says `game`: a second Mach-O, which
+//     the setup copies beside the image and rsl_load() loads as it loads the image (its imports answered from the
+//     same table, linux/bink-imports.tsv having the ones the image lacks), where there is room, rebased;
+//   - else an address in a region with no access, one per import, so that the first call or read of it stops the
+//     run and names it.
+//
+// Nothing is translated and nothing in the image is changed: with no slide there is nothing to rebase.
+#ifndef RSL_H
+#define RSL_H
+
+#include <stdint.h>
+#include <stdio.h>
+
+enum { RSL_HOST, RSL_LAYER, RSL_SHIM, RSL_GAME, RSL_NONE };  // who answers an import
+enum { RSL_BY_GAME = 1, RSL_BY_BINK = 2 };                      // whose import it is: the image's, RAD's library's
+
+typedef struct {
+  const char *library, *symbol;  // `libSystem`, `_pthread_key_create`: as the table writes them
+  const char *cls;               // the table's class, or "?" for an import the table lacks
+  int how;                       // RSL_HOST, RSL_LAYER, RSL_SHIM, RSL_GAME or RSL_NONE
+  int who;                       // RSL_BY_GAME, RSL_BY_BINK or both
+  int called;                    // of those, the ones that call it (a lazy pointer) as well as, or instead of, holding
+                                 // its address
+  uint64_t at;                   // the answer
+  uint64_t stub;                 // with counting on: what the lazy pointer holds instead, a few counting instructions
+} rsl_import;
+
+typedef struct {
+  uint64_t lo, hi;            // the image's addresses
+  uint64_t text_lo, text_hi;  // its __TEXT
+  int ninits;                 // static initializers (__mod_init_func)
+  int unwind;                 // 1: its unwind tables are registered with the host's unwinder
+  uint64_t bink_lo, bink_hi;  // RAD's Bink library, where it was loaded; 0 when it was not beside the image
+  int bink_exports;           // the functions it exports
+} rsl_info;
+
+// 0, or -1 with the reason on stderr. With COUNT_CALLS every call of an import is counted (rsl_import_calls).
+int rsl_load(const char *path, int count_calls, rsl_info *info);
+
+// Runs the static initializers in the image's order, each as dyld calls it. Returns how many ran: all of them, as
+// one that faults or reaches an import with no answer ends the process (exit status 3 or 4, the reason on stderr).
+int rsl_run_initializers(int argc, char **argv, char **envp);
+// How many initializers have a frame description the host's unwinder finds: a C++ throw unwinds through those.
+int rsl_initializers_with_unwind(void);
+
+// A survey, to see what a part of the game asks for in one run: a call of a function with no answer is noted
+// (stderr, once each) and returns 0 instead of ending the run. What the game does after that proves nothing.
+void rsl_survey(int on);
+void rsl_report_survey(FILE *out);
+int rsl_survey_note(const rsl_import *im);  // 1 the first time
+
+// --- the shell (shell.c, where SDL 3 is there to build with) ---
+typedef struct {
+  const char *game_dir;   // the game's folder: the Mac depot as Steam downloaded it
+  int width, height;      // the window's size; 0: 1280 x 720
+  long frames;            // stop after this many; 0: run until the game quits
+  int survey;             // rsl_survey for the whole run
+  const char *picture;    // save frame number picture_frame there (a PPM file)
+  long picture_frame;
+  long picture_every;     // or every so many frames, as <picture>.<frame>.ppm
+  const char *keys;       // keys typed by a script: "600:return,900:down" (frame:key)
+} rsl_shell_options;
+int rsl_shell_run(const rsl_shell_options *opt);  // the window, the game's start and its frames; an exit status
+// A mod's colour grade over the shown frame (picture_grade.c); the shell runs it after the overlay, before the swap.
+// rs_picture_grade is the call mods make (by dlsym: it is exported, as the overlay's calls are).
+int rs_picture_grade(const float *cube, int size);
+void rsl_picture_grade_run(int width, int height);
+// rs_window_screen is another (shell.c): the game's window starts on the screen that holds the point (x, y) of the
+// desktop, in the desktop's own coordinates (pixels on X11; logical pixels on Wayland, and in a Wayland session when
+// SDL goes through Xwayland too). A mod asks from its constructor, before the window is made: 1 then, 0 once it is
+// (the window stays where it is).
+int rs_window_screen(int x, int y);
+// The render scale (RS_METAL_SCALE, 1 without it), its frame scaled up to the window's W x H after the game's frame,
+// and low-latency presentation after the swap (upscale.c)
+double rsl_render_scale(void);
+void rsl_upscale_run(int width, int height);
+void rsl_supersample_begin(int width, int height);  // before the game's frame: its 0 at the render size (above 100%)
+void rsl_supersample_end(int width, int height);    // after it: scaled down to the window
+void rsl_sharpen_run(int width, int height);        // RS_METAL_SHARPEN, after any scaling, before the overlay
+void rsl_set_sharpen(const char *value);            // Adv Display Settings' SHARPENING, as the game runs
+void rsl_after_swap(int vsync);
+void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
+// Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)
+int rsl_audio_exclusive_wanted(void);
+int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
+// A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
+void *rsl_shim_function(const char *library, const char *name);
+
+// --- sound: rsl_audio.h (the backends, and the choice of one: rsl_audio_choose) ---
+
+// --- native functions in the place of game functions (patch.c) ---
+struct rc_ctx;
+// The game function at ADDRESS becomes a jump to NATIVE, an override as rc_ov.h has them. 0, or -1.
+int rsl_override(uint64_t address, void (*native)(struct rc_ctx *), const char *name);
+// The override modules this build has (`online`: the game stays offline; the built-in fixes' replaced
+// functions). How many functions, or -1.
+int rsl_install_overrides(void);
+// A hook point (rc_hook.h) at the function at ADDRESS, with the index rc_hook.c knows it by. 0, or -1.
+int rsl_hook_point(uint64_t address, int index, const char *name);
+// Every hook point of the tables. How many were put in.
+int rsl_install_hooks(void);
+// The mid points (rc_mid.h) that have a hook. How many were put in, and how many of those by a breakpoint, where
+// no jump can be written (linux/patch-sites.tsv).
+int rsl_install_mids(void);
+int rsl_mid_breakpoints(void);
+// The mods of HOME/mods (or RS_MODS_PATH), loaded from the game's folder GAME (NULL: where the program is):
+// between the hook points and the mid points (direct.c, with the runtime's rc_mods.c), and only when GUARDED, the
+// network guard's system-call filter in force (else a line says they were not loaded). How many there were to try.
+int rsl_load_mods(const char *home, const char *game, int guarded);
+// The network guard (tools/ws8/netguard/netguard_linux.c), in the program from its start: its log file (RS_NETGUARD_LOG
+// wins) and the line that says it is on. A mod loads only with it there, as on every edition, and with its filter.
+void rs_netguard_start(const char *default_log);
+// And its system-call filter, from main's start for the process and every program it starts: no socket but a local
+// one (unix, netlink), no io_uring. 0, or -1 when it could not be set (said in the guard's log).
+int rs_netguard_filter(void);
+uint64_t rsl_image_end(void);  // the end of the loaded image (loader.c)
+// Once the start's writes are done (the overrides, hook points, the mods' edits and the mid points): the game's code
+// read and run only, every other page of a segment the file runs not run (loader.c). How many pages are code, or -1.
+int rsl_protect_image(void);
+// And the patches' stubs read and run only, a later write of the patch engine made around itself (patch.c). As above.
+int rsl_protect_code(void);
+void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for where the image is (direct.c)
+
+// --- the imports (imports.c) ---
+void rsl_imports_begin(int count_calls);
+rsl_import *rsl_answer(int who, const char *library, const char *symbol, int lazy);  // who: RSL_BY_GAME or _BINK
+void *rsl_bink_symbol(const char *name);         // a function RAD's library exports (loader.c), or NULL
+void rsl_imports_end(void);                      // the counting stubs become executable
+const rsl_import *rsl_import_at(uint64_t addr);  // the unanswered import whose no-access address this is, or NULL
+const rsl_import *rsl_imports(int *n);
+uint64_t rsl_import_calls(const rsl_import *im);
+void rsl_report_binding(FILE *out);
+void rsl_report_calls(FILE *out);
+
+#endif

@@ -32,8 +32,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **The guitar input's queue** (not released): a trim of stale input (`RS_AUDIO_INPUT_TRIM`, on) crossfades from the
   slot it drops into the newest over one slot, where it jumped and could click; and **Lower guitar latency**
   (`RS_AUDIO_INPUT_LEAN=1`, off) keeps no spare slot, 2.7 ms less at 128 frames, taking the spare back while a
-  session's timing keeps missing and giving it up again after 30 s unneeded (`audio_in.c`, from the Linux edition's
-  branch, where both were measured and played).
+  session's timing keeps missing and giving it up again after 30 s unneeded (`audio_in.c`, from the Linux edition,
+  where both were measured and played: [Linux](../linux/PERFORMANCE.md#audio-latency)).
 - **Game Mode**: the app's category is music, so macOS leaves Game Mode off, which made a plug-in host crackle.
 - **Trackpad scrolling** (new in 1.20.0): checked in game runs 2026-11-24. Lists scroll with
   the trackpad, as on Learn & Play, and with a mouse wheel, which did nothing before. The shell posts one
@@ -147,9 +147,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **Seven-String's frame given back** (not released): its WC1 edit grows the frame of `0x100110f60`, a function of the
   note detection that a note with some techniques reaches, from 0x30 bytes to 0x50, and the function's one epilogue
   gave back 0x30, so with the mod on it popped its caller's registers from 0x20 too low and returned astray. WC1b
-  (`tools/targets/mac-x64/edits.map`) gives back 0x50. The table has had WC1 since 1.13.0. Found on the Linux
-  edition's branch, where the game's code runs as it is and crashed mid-song on the note detection's thread
-  (2026-12-10); here its effect was inferred from the code, not seen. A Mac build with the fix played a seven-string
+  (`tools/targets/mac-x64/edits.map`) gives back 0x50. The table has had WC1 since 1.13.0. Found on Linux, where the
+  game's code runs as it is and crashed mid-song on the note detection's thread ([Linux's log](../linux/LOG.md#log),
+  2026-12-10); here its effect was inferred from the code, not seen. A Mac build with the fix played a seven-string
   song through with Seven-String on, with no crash (2026-12-10).
 - **What the game names for mods** (in `tools/targets`, the same names in both editions): the colors of notes and the
   highway, through the [render API](METAL.md#render-api-shimsincluders_renderh) on Metal by the game's small palette
@@ -193,6 +193,22 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - The first play of a song after an install stutters briefly on Metal (pipelines built on first use). A draw that
   waits for a shader compile hurries it; the gain isn't measured.
 - Mods that draw with OpenGL show nothing on Metal; they need the overlay API.
+- A device that failed to open once (another program holding it) is not tried again when it is unplugged and plugged
+  back in: the stable identifiers keep one string for each UID for the whole run, and the game's device scan keeps
+  the strings of the devices that failed, by pointer. Linux gives a device put back after the game closed it a new one
+  (`linux/darwin/dw_audio.c`); here it would need the system's device list followed. Read in the code, not seen.
+- A cable pulled out and put back within a second (a loose cable), before the game looks at its list again, likely
+  stays silent: its UID string is the same, so the game's scan takes it for the device it has open, while the device
+  put back is a new one, on which nothing restarts the I/O procedure. The original game's new string at each read would
+  have opened it again. Linux restarts it (its layer's watch, `keep_started`). To try on a Mac; if silent, the runtime
+  would follow the system's device list and give a device put back a new string. Read in the code, not seen.
+- An interface (not the cable) pulled out and put back while the game runs likely plays at unity, not at its
+  calibrated level, until the game sets its level again: the runtime keeps its gain by the device's id
+  (`audio_devs.c`, `soft_slot`), and a device put back has a new id. Linux keeps an input's level by its UID, and
+  puts the cable's back on its control at each start. Read in the code, not seen.
+- A change of the device list told while the game looks at its list is lost: the game clears its mark of a change
+  after it has looked (0x10133cbe0), so a device that came meanwhile isn't opened till the next change. Linux tells the
+  game once more 1.5 s on. The game's own race; read in the code, not seen.
 - The tuner's red peg has not been compared with the original game, and after the rule that brought it back this
   edition was run at the built-in screen's size only.
 - Renderer details: `RS_GL_CHECK` keeps one pending error per thread, not per context; `GL_TEXTURE_BASE_LEVEL` is
@@ -331,10 +347,37 @@ Being looked into, with no promise of if or when:
   input list is hard-wired to Player 1, and SWAP CABLE ASSIGNMENT could open it for Player 2.
 - **Performance**: what the profile found to work on, `dsp_fft` and the two Vorbis functions still fenced first
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)).
+- **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference
+  algorithm here; on x86-64 Linux the same file uses AES-NI, which decrypts the songs' files 5 times and the archives'
+  tables 7 times as fast as the game's own Crypto++ ([Linux](../linux/PERFORMANCE.md#zlib-and-aes)). Apple silicon has
+  AES instructions too (ARMv8's); whether a song's start would notice is not measured.
+- **The engine's render in the output's callback**: on Linux `RS_AUDIO_ONE_CALLBACK=1` has Wwise render in the
+  output's own callback, a block when the output needs it, where its thread renders a period ahead: 2.7 ms less at
+  128 frames on made-up devices, and 2.6 through an interface (22.7 ms to 20.1) once PipeWire is kept from queueing a
+  period more for the interface, a render taking about 0.1 ms of the 2.67 ms period
+  ([Linux](../linux/PERFORMANCE.md#audio-latency); `linux/src/audio_glue.c`). The callback asks the engine's thread for
+  the render and waits three quarters of its period at most, as a render can take 31 ms at a song's start, which in the
+  callback would hold the device's cycle. Here the same would be done in `audio_out.c`'s LEngine thread and the sink's
+  HAL callback, with its workgroup; not tried.
+- **The render API on the OpenGL renderer**: the note and highway colours are Metal's alone here; a Mac without Metal,
+  or the fallback, has `rs_render_api_version` 0. The Linux edition has the API on OpenGL, in its system OpenGL
+  library (`linux/gl/render_gl.c`: the rule found at upload, the mod's pixels in a texture of its own bound for the
+  draw, [Linux](../linux/DESIGN.md#renderer)). Here the same would go in front of Apple's OpenGL, in `rsgl.c`'s GL
+  backend or a library like Linux's; `rs_gfx.c` already takes the API from the system library where it has one.
+- **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports, so a report
+  that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11). The
+  app's `crash_handler` (`tools/ws7/recomp/app/rc_main.c`) writes its lines with `write` alone, then a backtrace
+  with `backtrace_symbols_fd`, which asks `dladdr` for each frame, with no such alarm, before the system's report;
+  Learn & Play's handler asks it once ([Windows plan](../windows/PLAN.md#next-work)). Never seen; not looked into.
 - **Measured runs** (`tools/perf`, [TESTING.md](TESTING.md#measured-runs)), for both editions. Left: the free frame
   rate and the GPU's time by pass in Learn & Play; a check of the GPU's heat before a run; the guitar input from a
   file, so that notes are hit and no interface is needed; draws and passes a frame, to see that two runs drew the same;
   and a loop of songs that watches the memory for leaks.
+- **Linux, arm64 and x86-64**: on x86-64 this game plays, in the Linux edition (not released)
+  ([docs/linux](../linux/README.md)): the game's own code runs untranslated, with a Darwin layer for the 681 symbols it
+  imports from macOS's libraries, a shell on SDL 3, the renderer's OpenGL path on Mesa, sound through PipeWire,
+  PulseAudio, JACK or ALSA, the built-in fixes and mods, and an AppImage whose setup takes the game from the player's
+  Steam. arm64 is investigated only: the translated game compiles for it as it is ([its plan](../linux/PLAN.md)).
 - **One code base for both games**: shared today are the recompiler with its two front ends, the renderer, CoreAudio,
   the offline Steam behaviour, the mod loader with its hook points and ABI, the per-game tables, the built-in fixes
   that need nothing of one game alone, the installer app, the game-file copy and Steam download, the measured runs and

@@ -10,6 +10,10 @@ included.
 | libpng | 1.5.13 (altered) | https://github.com/pnggroup/libpng, tag v1.5.13 | libpng licence | `shims/game/third_party/libpng-1.5.13` |
 | libjpeg | IJG 8d (15-Jan-2012) | https://www.ijg.org/files/jpegsrc.v8d.tar.gz | IJG licence | `shims/game/third_party/jpeg-8d` |
 | FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch` |
+| SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
+| AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains musl libc (MIT), libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2 (BSD-2-Clause), zstd 1.5.6 (BSD-3-Clause), zlib 1.3.1 (zlib licence) and mimalloc (MIT), each under its own licence | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
+| PFFFT (the Linux build only) | commit `67a4a6a` (2026-10-16) | https://bitbucket.org/jpommier/pffft | FFTPACK licence (BSD-style) | `linux/third_party/pffft`, unchanged |
+| zlib-ng (the Linux build only) | 2.3.3 | https://github.com/zlib-ng/zlib-ng, tag 2.3.3 (downloaded at build time) | zlib licence | not in this repo: `linux/zlib/build-zlib-ng.sh` downloads it (checked against its SHA-256) and builds it unchanged into the Linux program |
 | rs-mac-fixes (behaviour only) | commit `2a05c31` | https://github.com/glebb/rs-mac-fixes | MIT; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `mods_shared.c` beside it, `win-x86/shims/win32_overrides.c` |
 | RSMods (behaviour only: the Direct Connect, Enumerate and Exit Game menu entries) | — | https://github.com/Lovrom8/RSMods | upstream has no licence file; no upstream code or resources are included | `tools/play-native/cache_overlay.py`, `shims/steam/src/enumerate.h` |
 | RSBypass (behaviour only) | — | https://github.com/aik002/RSBypass | upstream has no licence file; no upstream code is included | `tools/ws7/recomp/overrides/mods/mods.c`, `win-x86/shims/win32_overrides.c` |
@@ -43,6 +47,111 @@ Copyright (C) 1991-2012, Thomas G. Lane, Guido Vollbeding. IJG licence: see "LEG
 `shims/game/third_party/jpeg-8d/README`. Only the library sources are included, with `jmemnobs.c`
 and `jconfig.txt` as `jconfig.h`.
 
+## SDL 3 (the Linux package)
+
+Copyright (C) Sam Lantinga. zlib licence (https://www.libsdl.org/license.php). SDL is not stored in this repo
+and its source is not altered: the Linux build links the build system's SDL 3 dynamically (`linux/src/shell.c`:
+the window, the keyboard and the mouse), and the packaged build (`make -C linux appdir`, the AppImage) carries a
+copy of that library beside the program for systems that have none. The Mac and Learn & Play builds do not use
+it.
+
+## AppImage runtime (the Linux AppImage)
+
+Copyright (c) 2004-23 probonopd. MIT licence (https://github.com/AppImage/type2-runtime/blob/main/LICENSE; that
+project lists the libraries its build includes). It is not stored in this repo and is not altered:
+`linux/install/appimage.sh` downloads a fixed release, checked against its SHA-256, and appimagetool puts it in
+front of the AppImage, the part that mounts the image and starts the program. appimagetool itself is used only to
+make the AppImage and is not part of it.
+
+The runtime is one static program with code from these in it, each under its own licence:
+
+| Part | Version | Licence |
+|---|---|---|
+| musl libc | Alpine Linux's, as the runtime's build has it | MIT (https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT) |
+| libfuse | 3.15.0, with the runtime's patch to its `mount.c` | LGPL-2.1 (https://github.com/libfuse/libfuse/blob/master/LGPL2.txt) |
+| squashfuse | 0.5.2 | BSD-2-Clause (https://github.com/vasi/squashfuse/blob/master/LICENSE) |
+| zstd | 1.5.6 | BSD-3-Clause (https://github.com/facebook/zstd/blob/dev/LICENSE) |
+| zlib | 1.3.1 | zlib licence (https://zlib.net/zlib_license.html) |
+| mimalloc | Alpine Linux's, as the runtime's build has it | MIT (https://github.com/microsoft/mimalloc/blob/main/LICENSE) |
+
+The runtime's release tag (https://github.com/AppImage/type2-runtime/tree/20251108) has its source and the build that
+makes it: `scripts/common/install-dependencies.sh` downloads libfuse and squashfuse, each checked against its SHA-256,
+and applies `patches/libfuse/mount.c.diff`; the rest are Alpine Linux's packages.
+`RS_Re-ARMed-<version>-x86_64.AppImage --appimage-help` prints the runtime's own list of them, which leaves out
+mimalloc.
+
+## PFFFT (the Linux build)
+
+Copyright (c) 2013 Julien Pommier, based on FFTPACKv4 by Paul Swarztrauber (NCAR, 1985). `pffft.c` and `pffft.h`
+are in `linux/third_party/pffft`, unchanged. The Linux build compiles them into its program, where the Darwin layer
+does vDSP's FFT with them (`linux/darwin/dw_accelerate.c`), and the AppImage carries this file. The Mac and Learn &
+Play builds do not use it. Its licence, as the source gives it:
+
+```
+Copyright (c) 2004 the University Corporation for Atmospheric
+Research ("UCAR"). All rights reserved. Developed by NCAR's
+Computational and Information Systems Laboratory, UCAR,
+www.cisl.ucar.edu.
+
+Redistribution and use of the Software in source and binary forms,
+with or without modification, is permitted provided that the
+following conditions are met:
+
+- Neither the names of NCAR's Computational and Information Systems
+Laboratory, the University Corporation for Atmospheric Research,
+nor the names of its sponsors or contributors may be used to
+endorse or promote products derived from this Software without
+specific prior written permission.
+
+- Redistributions of source code must retain the above copyright
+notices, this list of conditions, and the disclaimer below.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions, and the disclaimer below in the
+documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING, BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE CONTRIBUTORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+SOFTWARE.
+```
+
+## zlib-ng (the Linux build)
+
+zlib-ng 2.3.3, (C) 1995-2024 Jean-loup Gailly and Mark Adler, and the zlib-ng contributors. zlib licence. It is not
+stored in this repo and is not altered: `linux/zlib/build-zlib-ng.sh` downloads its release, checked against its
+SHA-256, and builds it as a static library (zlib's interface, its names prefixed `rs_z_` by its own configure
+option) that the Linux program links: the game's zlib functions are answered by it. The Mac and Learn & Play builds
+do not use it. Its licence:
+
+```
+(C) 1995-2024 Jean-loup Gailly and Mark Adler
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
+```
+
 ## FFmpeg 7.1.2 + Bink 2 decoder
 
 FFmpeg is not stored in this repo. `shims/bink/build-ffmpeg.sh` downloads the 7.1.2 release tarball
@@ -59,6 +168,10 @@ FFmpeg is linked only into the Bink shim, `libBink2Macx64.dylib`, a separate dyn
 can rebuild it against a modified FFmpeg (edit `build-ffmpeg.sh` or the patch, then rebuild the
 `bink2` target) and replace the dylib; nothing else links FFmpeg. Learn & Play doesn't use it: that edition
 translates the game's own `bink2w32.dll`.
+
+The Linux edition doesn't use it either: it loads the game's own Bink library, `libBink2Macx64.dylib` (RAD Game
+Tools'), from the player's copy of the game, as Learn & Play does `bink2w32.dll`. Neither the AppImage nor this
+repository has FFmpeg or RAD's library in it.
 
 ## rs-mac-fixes
 
@@ -84,6 +197,16 @@ unpacker).
 
 Read from the user's own files at build time, and never stored here: Microsoft's DLLs (Learn & Play) and the game's
 `bink2w32.dll`.
+
+Read at run time from the player's own copy of the game, and never stored here or in the AppImage: the game's
+`libBink2Macx64.dylib` (RAD Game Tools' Bink 2), with which the Linux edition plays the videos, as Learn & Play uses
+the game's `bink2w32.dll`.
+
+The system's own, which the Linux edition uses and does not carry: Python 3, with PyGObject and GTK 3 for the
+installer's window; EGL and OpenGL (`libEGL`, `libGL`, from Mesa or NVIDIA's driver); PipeWire's, PulseAudio's,
+JACK's and ALSA's libraries, and D-Bus's; the C++ library (libstdc++) and glibc's vector maths (libmvec); the
+`openssl` program; FUSE, with which the AppImage mounts itself; and, where they are installed, MangoHud and `zenity`
+(or `kdialog`).
 
 ## Trademarks
 

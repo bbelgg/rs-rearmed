@@ -91,6 +91,13 @@ static void prefer_usb_soon(int again) {
   });
 }
 
+// The session is active again, or the app in the foreground: now, and once the route has settled. Not on the caller's
+// thread, the main one: iOS can take half a second over it.
+static void prefer_usb_again(void) {
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ prefer_usb(1); });
+  prefer_usb_soon(1);
+}
+
 static void unplugged(AVAudioSessionRouteDescription *before) {
   const char *uid[32];
   int n = 0;
@@ -163,8 +170,8 @@ static void resume(int reset, NSString *why) {
   if (reset) configure();
   else if (![[AVAudioSession sharedInstance] setActive:YES error:&e])
     say([NSString stringWithFormat:@"activate: %@", e]);
-  if (!reset) prefer_usb(1);
-  prefer_usb_soon(1);  // the route settles after the session is active
+  if (reset) prefer_usb_soon(1);  // configure has asked
+  else prefer_usb_again();
   all_channels(why);
   if (rs_hal_ios_input) rs_hal_ios_input->resume(reset);
 }
@@ -185,9 +192,7 @@ static _Atomic int g_up;  // the session has been set up
 void rs_hal_ios_foreground(void) {
   if (atomic_exchange(&g_interrupted, 0)) resume(0, @"in the foreground after an interruption");
   else if (atomic_load(&g_up)) {  // a cable plugged in, or out and in, while the app was in the background
-    // not on the main thread: iOS can take half a second over it
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ prefer_usb(1); });
-    prefer_usb_soon(1);
+    prefer_usb_again();
     if (rs_hal_ios_input) rs_hal_ios_input->foreground();
   }
 }

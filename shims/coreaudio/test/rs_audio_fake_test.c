@@ -569,6 +569,69 @@ static void test_live(void) {
   printf("live: ok\n");
 }
 
+// Another input plugged in while the game has the device open: out of the list, still running until it is closed, then
+// listed as the new one.
+static void uid_of(char *buf, size_t n) {
+  CFStringRef s = NULL;
+  CHECK(rs_audio_dev_get(RS_AUDIO_FAKE_DEV, kAudioDevicePropertyDeviceUID, &s, sizeof s) && s);
+  CFStringGetCString(s, buf, (CFIndex)n, kCFStringEncodingUTF8);
+  CFRelease(s);
+}
+
+static OSStatus io_mono(AudioObjectID dev, const AudioTimeStamp *now, const AudioBufferList *in,
+                        const AudioTimeStamp *in_time, AudioBufferList *out, const AudioTimeStamp *out_time,
+                        void *client) {
+  (void)dev, (void)now, (void)in_time, (void)out, (void)out_time, (void)client;
+  if (in->mBuffers[0].mNumberChannels != 1) atomic_fetch_add(&g_live_bad, 1);
+  else if (*(const float *)in->mBuffers[0].mData == 0.25f) atomic_store(&g_primed_at, 1);
+  atomic_fetch_add(&g_live_calls, 1);
+  return noErr;
+}
+
+static int listed(void) {
+  AudioObjectID devs[128];
+  int n = system_devices(devs, 128);
+  for (int i = 0; i < n; i++)
+    if (devs[i] == RS_AUDIO_FAKE_DEV) return 1;
+  return 0;
+}
+
+static void test_another(void) {
+  char uid[256], name[128];
+  AudioDeviceIOProcID id = NULL;
+  CHECK(!rs_audio_fake_in_use() && listed());
+  CHECK(rs_audio_hal_io_create(RS_AUDIO_FAKE_DEV, io_live, NULL, &id) == noErr && rs_audio_fake_in_use());
+  CHECK(rs_audio_hal_start(RS_AUDIO_FAKE_DEV, id) == noErr);
+  rs_audio_fake_live_away();
+  CHECK(!listed());
+  uid_of(uid, sizeof uid);
+  CHECK(!strcmp(uid, RS_AUDIO_FAKE_UID));
+  atomic_store(&g_live_calls, 0);
+  usleep(200000);
+  CHECK(atomic_load(&g_live_calls) > 0);
+  CHECK(rs_audio_hal_stop(RS_AUDIO_FAKE_DEV, id) == noErr && rs_audio_fake_in_use());
+  CHECK(rs_audio_hal_io_destroy(RS_AUDIO_FAKE_DEV, id) == noErr && !rs_audio_fake_in_use());
+  CHECK(atomic_load(&g_run_on) == 0);
+  cap_join();
+  rs_audio_fake_live_back("Rocksmith USB Guitar Adapter", "cable", 1);
+  CHECK(listed());
+  uid_of(uid, sizeof uid);
+  rs_audio_dev_name(RS_AUDIO_FAKE_DEV, name, sizeof name);
+  CHECK(!strcmp(uid, "cable") && !strcmp(name, "Rocksmith USB Guitar Adapter"));
+  CHECK(rs_audio_is_cable(RS_AUDIO_FAKE_DEV));
+  CHECK(rs_audio_channels(RS_AUDIO_FAKE_DEV, kAudioObjectPropertyScopeInput) == 1);
+  // it runs as the new one, of one channel, the capture's first
+  atomic_store(&g_live_bad, 0);
+  atomic_store(&g_primed_at, 0);
+  CHECK(rs_audio_hal_io_create(RS_AUDIO_FAKE_DEV, io_mono, NULL, &id) == noErr);
+  CHECK(rs_audio_hal_start(RS_AUDIO_FAKE_DEV, id) == noErr && atomic_load(&g_run_on) == 1);
+  usleep(500000);
+  CHECK(rs_audio_hal_io_destroy(RS_AUDIO_FAKE_DEV, id) == noErr);
+  cap_join();
+  CHECK(atomic_load(&g_primed_at) && !atomic_load(&g_live_bad));
+  printf("live: another input in its place: ok\n");
+}
+
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--off")) {
     unsetenv("RS_AUDIO_FAKE_INPUT");
@@ -580,6 +643,7 @@ int main(int argc, char **argv) {
     setenv("RS_AUDIO_FAKE_INPUT", "live:2,tone:57,live", 1);
     setenv("RS_AUDIO_LOG", "1", 1);
     test_live();
+    test_another();
     printf("ok\n");
     return 0;
   }

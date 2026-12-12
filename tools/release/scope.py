@@ -198,6 +198,8 @@ RULES = {
     "ios/": rule(suites=["ios.compile"]),
     # (netguard: its bind_test compiles the binding of the game's imports to the guard)
     "ios/mac/rc_ios_bind.c": rule(suites=["ios.compile", "netguard"]),
+    # (ct.audio: audio.ios.pick runs its choice of a USB input)
+    "ios/compat/rs_usb_pick.h": rule(suites=["ct.audio", "ios.compile"]),
     # (settings: test_settings.py runs its Rocksmith.ini forcing beside the Mac launcher's)
     "ios/mac/rsp_ios_launch.c": rule(suites=["ios.compile", "settings"]),
 }

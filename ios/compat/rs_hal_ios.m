@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "CoreAudio/CoreAudio.h"
+#include "rs_usb_pick.h"
 
 enum { DEV_IN = 0x100, DEV_OUT = 0x101, STREAM_IN = 0x200, STREAM_OUT = 0x201 };
 #define RATE 48000.0
@@ -61,24 +62,72 @@ static AudioObjectID g_live_dev;  // rs_hal_ios_live's
 static UInt32 g_live_frames;
 static _Atomic int g_interrupted;
 
-static void route_changed(NSNotification *n) {
-  NSUInteger why = [n.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
-  all_channels([NSString stringWithFormat:@"route changed (reason %lu)", (unsigned long)why]);
-  NSString *key = route_key();
-  os_unfair_lock_lock(&g_route_lock);
-  BOOL same = [key isEqualToString:g_route];
-  g_route = key;
-  os_unfair_lock_unlock(&g_route_lock);
-  if (same) return;
+// A cable or an interface over the built-in microphone: iOS may keep the microphone with one plugged in (an iPad
+// did, with the Real Tone Cable offered, at the start and later). Which one, and when not: rs_usb_pick.h.
+static rs_usb_pick g_usb;
+static os_unfair_lock g_usb_lock = OS_UNFAIR_LOCK_INIT;
+
+static void prefer_usb(int again) {
+  AVAudioSession *s = [AVAudioSession sharedInstance];
+  AVAudioSessionPortDescription *usb = nil, *in = s.currentRoute.inputs.firstObject;
+  for (AVAudioSessionPortDescription *p in s.availableInputs)
+    if (!usb && [p.portType isEqualToString:AVAudioSessionPortUSBAudio]) usb = p;
+  int kind = !in                                                          ? RS_USB_ROUTE_NONE
+             : [in.portType isEqualToString:AVAudioSessionPortUSBAudio] ? RS_USB_ROUTE_USB
+                                                                          : RS_USB_ROUTE_OTHER;
+  os_unfair_lock_lock(&g_usb_lock);
+  int ask = rs_usb_pick_ask(&g_usb, usb.UID.UTF8String, kind, in.UID.UTF8String, again);
+  os_unfair_lock_unlock(&g_usb_lock);
+  if (!ask) return;
+  NSError *e = nil;
+  BOOL ok = [s setPreferredInput:usb error:&e];  // the route changes after it, or not at all in the background
+  say([NSString stringWithFormat:@"input \"%@\" asked for%@", usb.portName,
+                                 ok ? @"" : [NSString stringWithFormat:@": %@", e]]);
+}
+
+static void prefer_usb_soon(int again) {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+    prefer_usb(again);
+  });
+}
+
+static void usb_unplugged(void) {
+  os_unfair_lock_lock(&g_usb_lock);
+  g_usb = (rs_usb_pick){0};
+  os_unfair_lock_unlock(&g_usb_lock);
+}
+
+// The game's listeners of sel (0: of anything) hear of a change.
+static void tell(AudioObjectPropertySelector sel) {
   listener l[MAX_LISTENERS];
   os_unfair_lock_lock(&g_l_lock);
   memcpy(l, g_l, sizeof l);
   os_unfair_lock_unlock(&g_l_lock);
   for (int i = 0; i < MAX_LISTENERS; i++) {
-    if (!l[i].fn) continue;
+    if (!l[i].fn || (sel && l[i].sel != sel)) continue;
     AudioObjectPropertyAddress pa = {l[i].sel, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
     l[i].fn(kAudioObjectSystemObject, 1, &pa, l[i].arg);
   }
+}
+
+void rs_hal_ios_devices_changed(void) { tell(kAudioHardwarePropertyDevices); }
+
+static void route_changed(NSNotification *n) {
+  NSUInteger why = [n.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
+  all_channels([NSString stringWithFormat:@"route changed (reason %lu)", (unsigned long)why]);
+  if (why == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
+    // it can be back already (both while the app slept), or still in the list for a moment
+    usb_unplugged();
+    prefer_usb_soon(0);
+  } else {
+    prefer_usb(0);
+  }
+  NSString *key = route_key();
+  os_unfair_lock_lock(&g_route_lock);
+  BOOL same = [key isEqualToString:g_route];
+  g_route = key;
+  os_unfair_lock_unlock(&g_route_lock);
+  if (!same) tell(0);
 }
 
 // The session's setup, at the start and again after a reset of the media services (which forgets it).
@@ -96,14 +145,8 @@ static void configure(void) {
   double frames = g_live_frames ? g_live_frames : IO_FRAMES;
   if (![s setPreferredIOBufferDuration:frames / RATE error:&e]) say([NSString stringWithFormat:@"buffer: %@", e]);
   if (![s setActive:YES error:&e]) say([NSString stringWithFormat:@"activate: %@", e]);
-  // A cable or an interface over the built-in microphone: iOS may keep the microphone with one plugged in (an iPad
-  // did, with the Real Tone Cable offered).
-  for (AVAudioSessionPortDescription *p in s.availableInputs)
-    if ([p.portType isEqualToString:AVAudioSessionPortUSBAudio]) {
-      if (![s.preferredInput.UID isEqualToString:p.UID] && ![s setPreferredInput:p error:&e])
-        say([NSString stringWithFormat:@"input \"%@\": %@", p.portName, e]);
-      break;
-    }
+  usb_unplugged();  // nothing asked for yet, or forgotten with the rest
+  prefer_usb(1);
 }
 
 // An interruption over (or a reset, 1): the session active again, then the input and the game's sound.
@@ -112,6 +155,8 @@ static void resume(int reset, NSString *why) {
   if (reset) configure();
   else if (![[AVAudioSession sharedInstance] setActive:YES error:&e])
     say([NSString stringWithFormat:@"activate: %@", e]);
+  if (!reset) prefer_usb(1);
+  prefer_usb_soon(1);  // the route settles after the session is active
   all_channels(why);
   if (rs_hal_ios_input) rs_hal_ios_input->resume(reset);
 }
@@ -127,8 +172,16 @@ static void interrupted(NSNotification *n) {
   }
 }
 
+static _Atomic int g_up;  // the session has been set up
+
 void rs_hal_ios_foreground(void) {
   if (atomic_exchange(&g_interrupted, 0)) resume(0, @"in the foreground after an interruption");
+  else if (atomic_load(&g_up)) {  // a cable plugged in, or out and in, while the app was in the background
+    // not on the main thread: iOS can take half a second over it
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ prefer_usb(1); });
+    prefer_usb_soon(1);
+    if (rs_hal_ios_input) rs_hal_ios_input->foreground();
+  }
 }
 
 void rs_hal_ios_live(AudioObjectID dev, UInt32 frames) {
@@ -161,8 +214,20 @@ void rs_hal_ios_session(void) {
                  atomic_store(&g_interrupted, 0);
                  resume(1, @"after the reset");
                }];
+    // One plugged in later: before iOS 26 the route change tells, which an iPad on 26 doesn't post for it.
+    if (@available(iOS 26.0, *))
+      [c addObserverForName:AVAudioSessionAvailableInputsChangeNotification
+                     object:nil
+                      queue:nil
+                 usingBlock:^(NSNotification *n) {
+                   (void)n;
+                   say([NSString stringWithFormat:@"inputs offered changed: %@",
+                                                  ports([AVAudioSession sharedInstance].availableInputs)]);
+                   prefer_usb(0);
+                 }];
     all_channels(@"session");
     g_route = route_key();
+    atomic_store(&g_up, 1);
     if (rs_hal_ios_input) rs_hal_ios_input->start();
   });
 }

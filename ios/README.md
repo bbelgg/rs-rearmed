@@ -148,9 +148,9 @@ and ENTER on "Yes, continue without tuning"; in the song a two-finger tap pauses
 
 ### Audio
 
-The session's route, at 48 kHz with a 128-frame I/O buffer (2.7 ms). Plug the interface or the cable in
-before starting the game: the game lists its inputs once, at its start (a device plugged in later takes the game's
-sound, not its guitar input, until the game is started again).
+The session's route, at 48 kHz with a 128-frame I/O buffer (2.7 ms). In the Mac edition the interface or the cable can
+be plugged in at any time, also while the game runs ([below](#the-mac-game)). For Learn & Play plug it in before
+starting the game, which lists its inputs once, at its start.
 - A class-compliant USB interface is the input and the output, as one device, with an entry per channel as on the
   Mac: an HX Stomp is listed as "HX Stomp channel 1" to "channel 8", and its DI is channel 5. As the game lists ten
   inputs and the touch layout can't yet pick every entry, the channel can be set instead in `guitar-input.ini` in the
@@ -169,8 +169,8 @@ sound, not its guitar input, until the game is started again).
 - The sound comes from the interface when one is plugged in: iOS routes a USB interface's input and output together
   and ignores the speaker override while it is there, so the game's sound can't be on the phone's speaker with the
   guitar on the interface. Use the interface's own outputs or headphones.
-- If the game doesn't list the interface, unplug it and plug it in again (or start the game again): `RS_AUDIO_LOG=1`
-  in `options.env` logs the route iOS gives (`[rs-audio] ios:` lines, with every input it offers).
+- If the game doesn't list the interface, unplug it and plug it in again (with Learn & Play, start the game again):
+  `RS_AUDIO_LOG=1` in `options.env` logs the route iOS gives (`[rs-audio] ios:` lines, with every input it offers).
 
 ### Picture and heat
 
@@ -259,7 +259,7 @@ reaches it as the test input's device ([testing](../docs/mac/TESTING.md#unattend
 input port with an entry per channel, each a `live` channel that RemoteIO, input only, feeds at the game's rate
 (`compat/rs_audio_live_ios.m`). Its clock follows
 the capture's, and the session's I/O buffer stays at 128 frames whatever the game's latency setting asks. It needs
-the microphone permission and an input when the game starts, which lists its inputs only then. `RS_AUDIO_FAKE_INPUT`
+the microphone permission and an input (the built-in microphone is one) when the game starts. `RS_AUDIO_FAKE_INPUT`
 puts the test input in its place, as on the Mac, but only from the launch's environment: `options.env` takes only the
 installer's switches and ignores it, and `deploy_mac.sh launch` can't pass it, so launch the app with
 `xcrun devicectl device process launch --device <device> --environment-variables '{"RS_AUDIO_FAKE_INPUT":"calibrate"}'
@@ -268,16 +268,26 @@ capture started again (`compat/rs_hal_ios.m`; an interruption that ends while th
 comes back): seen after Siri and the background, a call not yet tried. After a reset of iOS's media services the
 session is set up again, but the game's sound can't start again (`audio: the sound could not start again (-50)`): the
 game stays silent, without a crash, until it is started again. Rebuilding the game's graph after a reset is open work
-(`audio_out.c`). `RS_AUDIO_LOG=1` logs the ring between the two every 10 s (`test input: live ring ...`). A USB input
-(the cable, an interface) offered when the session is set up is its input: iOS can keep the built-in microphone with
-one plugged in. One plugged in after that isn't taken yet: the game stays on the built-in microphone, through a route
-change and a return to the foreground (open work: prefer an offered USB input then too). The settings in
-`settings.env` and `options.env` are applied when the app loads, before the game's libraries read them.
+(`audio_out.c`). `RS_AUDIO_LOG=1` logs the ring between the two every 10 s (`test input: live ring ...`). The settings
+in `settings.env` and `options.env` are applied when the app loads, before the game's libraries read them.
+
+A USB input (the cable, an interface) is the session's input whenever it is plugged in: at the start, while the game
+runs, or while the app is in the background. iOS can keep the built-in microphone with one plugged in, so the app asks
+for the USB input when the inputs offered or the route change and at each return to the foreground, until the route has
+it; another input chosen after that stays (`compat/rs_usb_pick.h`). Unplugged, the built-in microphone is the input
+again. The game takes it as on the Mac, where it closes an input that is gone and opens a new one: the test input's
+device leaves the list, and comes back under the new port's name and channels once the game has closed it (2 to 3
+seconds, `follow` in `compat/rs_audio_live_ios.m`). A song pauses with the game's own message when the cable is pulled,
+and goes on with the cable back. Learn & Play shares only the first half: the session takes a later input, but its
+game's list stays the one of its start (not run on a device).
 
 On an iPad Air (M4) with the Real Tone Cable, which the game takes for the cable ("Found Rocksmith Cable"): listed,
 calibrated, a song played through with its notes detected, the ring at its 256 frames all along (never dry, skipped or
 dropped; the clock about -17 ppm from the output's); LatencyBuffer 1 to 4 each clean; Siri mid-song and a trip to the
-background, the sound and the input back each time.
+background, the sound and the input back each time. The cable plugged in at the main menu of a game started without
+it, pulled and plugged in again in a song, plugged in while the app was in the background, and pulled and plugged in
+again there: heard each time without starting the game again. Not tried: an interface plugged in while the game runs,
+and iOS before 26.
 
 It needs the Mac app built first (`tools/ws7/recomp/app/build-m4.sh`, or the installer's build): its translation of
 the game is the iOS one too. The generated C calls nothing but the runtime and three of libc's names, so `retarget.py`

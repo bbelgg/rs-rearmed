@@ -88,6 +88,14 @@ void rs_audio_fake_live_source(const char *name, void (*run)(int on, uint32_t ra
 // The capture's frames, interleaved, `channels` each, at the device's rate: from its I/O thread (one writer), never
 // waiting. What the ring has no room for is dropped (and counted).
 void rs_audio_fake_live_write(const float *frames, uint32_t n, uint32_t channels);
+// The capture is another input's from now on (iOS: a cable plugged in or out while the game runs), in the two steps
+// the game sees of a device unplugged and one plugged in: away takes the device out of the system's list, where it
+// still answers and runs, so the game can close it; back, once nothing has it open (rs_audio_fake_in_use), lists it
+// again with the name, UID and number of channels given, each one live. The caller tells the list's listeners of both.
+void rs_audio_fake_live_away(void);
+void rs_audio_fake_live_back(const char *name, const char *uid, int channels);
+// 1 while an I/O function is registered: the game has the device open.
+int rs_audio_fake_in_use(void);
 
 // The test input's channels, 0 when it is off. The switch is read once.
 int rs_audio_fake_channels(void);

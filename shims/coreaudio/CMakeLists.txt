@@ -15,3 +15,7 @@ target_link_libraries(rs_audio_fake_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
 add_test(NAME audio.fake COMMAND rs_audio_fake_test)
 add_test(NAME audio.fake.off COMMAND rs_audio_fake_test --off)
 add_test(NAME audio.fake.live COMMAND rs_audio_fake_test --live)
+# which USB input the iOS audio session is asked for (ios/compat/rs_usb_pick.h), without a session
+add_executable(rs_usb_pick_test test/rs_usb_pick_test.c)
+target_include_directories(rs_usb_pick_test PRIVATE ${CMAKE_SOURCE_DIR}/ios/compat)
+add_test(NAME audio.ios.pick COMMAND rs_usb_pick_test)

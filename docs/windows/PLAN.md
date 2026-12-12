@@ -285,20 +285,22 @@ Being looked into, with no promise of if or when:
   the bar's place on an iPad, a game controller. Left besides: a song played to the end, memory over a long session,
   the picture at the screen's own shape (the Mac edition found its game's 2D layer laid out 16:9 and stretched to the
   screen's shape, and is 16:9 with bars on iOS by default; Learn & Play's game very likely does the same, so its
-  default may want to follow, `RS_WINDOW_ANY_SHAPE=0`, after a look on a device), mods built into the app, an input plugged in while the game runs (the game
-  lists its inputs only at its start). The deploy copies the saves (`steam/`, `userdata/`) only to an app that has
-  none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (not released; not yet run with
-  Learn & Play). Left from the Mac edition's iOS work: holding a loading thread's GPU work in the background
+  default may want to follow, `RS_WINDOW_ANY_SHAPE=0`, after a look on a device), mods built into the app, an input
+  plugged in while the game runs (the session takes it, but the game lists its inputs only at its start; the Mac
+  edition's game looks again by itself). The deploy copies the saves (`steam/`, `userdata/`) only to an app that has
+  none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (not released; not yet run with Learn &
+  Play). Left from the Mac edition's iOS work: holding a loading thread's GPU work in the background
   (`rs_gl_background`, which only the Mac edition's face calls: Learn & Play's game thread goes on presenting slowly
-  there, which the iPhone allowed), to try on a device; starting the sound and the guitar input again after a call,
-  Siri or a reset of iOS's media services (the Mac edition's restarts its units after Siri, a call or the background,
+  there, which the iPhone allowed), to try on a device; starting the sound and the guitar input again after a call, Siri
+  or a reset of iOS's media services (the Mac edition's restarts its units after Siri, a call or the background,
   `ios/compat/rs_hal_ios.m`, but not yet after a reset; Learn & Play's RemoteIO units are not restarted yet). The
-  session takes a USB input over the built-in microphone when it is set up, for both editions (not released; not yet
-  run with Learn & Play), and not one plugged in later (open for both, [the Mac plan](../mac/PLAN.md#next-work)).
-  Open for this edition on iOS, in one place: the 16:9 bars (the Mac edition's default, not applied here: the stretch
-  of the 2D layer is not yet looked at on this game), the interruption restart, the background GPU gate, and a run of
-  the shared app on a device of its own. The song folder could be read in place (local, iCloud-downloaded, USB)
-  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred, for both editions).
+  session takes a USB input over the built-in microphone when it is set up and when it is plugged in later, for both
+  editions (not released; not yet run with Learn & Play): what this game does when the input under its open stream
+  changes is to be looked at on a device. Open for this edition on iOS, in one place: the 16:9 bars (the Mac edition's
+  default, not applied here: the stretch of the 2D layer is not yet looked at on this game), the interruption restart,
+  the background GPU gate, and a run of the shared app on a device of its own. The song folder could be read in place
+  (local, iCloud-downloaded, USB) instead of copied into `dlc/ios-import`; a network share may still want the copy
+  (deferred, for both editions).
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).

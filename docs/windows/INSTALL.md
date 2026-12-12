@@ -514,11 +514,11 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
   device since the app was shared with the Mac edition; not tried yet: a call mid-song, an iPad's trackpad or mouse,
   and Session Mode's and the Guitarcade's playing screens hiding the key bar. It isn't 16:9 with bars yet (it fills
   the screen), its sound and guitar input aren't started again after a call, and its loading thread's GPU work isn't
-  held in the background. The device's progress doesn't sync with the Mac's. An input plugged in while the game runs
-  isn't listed or used until the game is started again: the game stays on the one it started with (the built-in
-  microphone, when the cable comes later). The deploy can't read the device's free space: with `LP_IOS_DLC=1` check
-  it in Settings first. The Finder takes files only at the top of the app's folder: move songs into `game/dlc` in the
-  Files app.
+  held in the background. The device's progress doesn't sync with the Mac's. Plug the cable or the interface in before
+  starting the game: the game lists its inputs only at its start, so one plugged in later isn't in its list until it is
+  started again (the Mac edition takes it while the game runs). The deploy can't read the device's free space: with
+  `LP_IOS_DLC=1` check it in Settings first. The Finder takes files only at the top of the app's folder: move songs into
+  `game/dlc` in the Files app.
 
 ## Troubleshooting
 

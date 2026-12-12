@@ -159,8 +159,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
   bound, played by touch alone from the title to a song and back, with the Real Tone Cable calibrated and a song played
   with its notes detected, 16:9 with bars. Songs added on the device (not released): the deploy leaves `dlc/` out
   unless asked (`RS_IOS_DLC=1`); a song put in `game/dlc` with the Files app, and one copied in by the song folder,
-  each listed and played after ENUMERATE, and both left alone by a later deploy. Learn & Play's counterpart:
-  [its plan](../windows/PLAN.md#status).
+  each listed and played after ENUMERATE, and both left alone by a later deploy. A cable or an interface plugged in or
+  replugged while the game runs or is in the background is its guitar input (not released): run with the Real Tone
+  Cable. Learn & Play's counterpart: [its plan](../windows/PLAN.md#status).
 
 ## Open issues
 
@@ -288,14 +289,12 @@ Being looked into, with no promise of if or when:
   touch, a key bar following the game's current menu; an icon of the project's own pick. Left: the iPhone and the
   iPad mini (never tried), a FaceTime call mid-song, an iPad's trackpad or mouse, Session Mode's and the Guitarcade's
   playing screens hiding the key bar, the game's sound after a reset of iOS's media services (silent until the game
-  is started again: its graph has to be built again, `tools/ws7/recomp/overrides/src/audio_out.c`), a cable plugged
-  in after the start (the session stays on the built-in microphone, even after a route change or a return to the
-  foreground: an offered USB input wants preferring then too, as `configure()` in `ios/compat/rs_hal_ios.m` does at
-  the setup), a game controller, mods built into the app, a long session's memory, and
-  whether a paid account's `extended-virtual-addressing` is worth anything (the free account's
-  `increased-memory-limit` was enough). The song folder could be read in place (local, iCloud-downloaded, USB)
-  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred). Whether the project
-  takes iOS into `main` and its releases is the maintainer's call.
+  is started again: its graph has to be built again, `tools/ws7/recomp/overrides/src/audio_out.c`), a USB interface
+  plugged in while the game runs (the cable was run) and that on iOS before 26, a game controller, mods built into the
+  app, a long session's memory, and whether a paid account's `extended-virtual-addressing` is worth anything (the free
+  account's `increased-memory-limit` was enough). The song folder could be read in place (local, iCloud-downloaded, USB)
+  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred). Whether the project takes
+  iOS into `main` and its releases is the maintainer's call.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

@@ -709,13 +709,12 @@ install. `RS_IOS_DEVICE=<name or identifier>` chooses.
 - iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account
   stops opening after 7 days and is built and installed again; a free account allows 3 apps on a device. Not tried
   yet: a FaceTime call mid-song (Siri was), an iPhone or an iPad mini, an iPad's trackpad or mouse, and Session Mode's
-  and the Guitarcade's playing screens hiding the key bar. The device's progress doesn't sync with the Mac's. An input
-  plugged in while the game runs isn't listed or used until the game is started again: the game stays on the one it
-  started with (the built-in microphone, when the cable comes later). After a reset of iOS's media services (Settings >
-  Developer > Reset Media Services, or iOS's own) the game is silent until it is started again; after Siri or the
-  background its sound comes back. The deploy can't read the device's free space: with `RS_IOS_DLC=1` check it in
-  Settings first. The Finder takes files only at the top of the app's folder: move songs into `game/dlc` in the Files
-  app.
+  and the Guitarcade's playing screens hiding the key bar. The device's progress doesn't sync with the Mac's. A cable
+  or an interface plugged in while the game runs is its guitar input after 2 to 3 seconds (tried with the Real Tone
+  Cable, not yet with an interface). After a reset of iOS's media services (Settings > Developer > Reset Media Services,
+  or iOS's own) the game is silent until it is started again; after Siri or the background its sound comes back. The
+  deploy can't read the device's free space: with `RS_IOS_DLC=1` check it in Settings first. The Finder takes files only
+  at the top of the app's folder: move songs into `game/dlc` in the Files app.
 
 ## Troubleshooting
 

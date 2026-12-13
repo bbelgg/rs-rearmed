@@ -8,7 +8,11 @@
 #include <string.h>
 #include <time.h>
 #include <sys/resource.h>
+#ifdef __APPLE__
 #include <mach/mach.h>
+#else
+#include <dirent.h>
+#endif
 #include <mach/mach_time.h>
 #include <unistd.h>
 
@@ -69,48 +73,96 @@ static void note(int what, uint64_t ticks) {
 #define TCPU_MAX 256
 extern unsigned long w32_valloc_calls, w32_valloc_bytes, w32_vfree_calls, w32_threads_made, d3d9_programs_made;
 unsigned w32_handles_open(void);
+
+// The process's threads as the system has them: each one's id, CPU time so far (user + system, ns) and name, at
+// most TCPU_MAX of them. How many, or -1 when they can't be listed.
+typedef struct { uint64_t id, ns; char name[64]; } tcpu_thread;
+#ifdef __APPLE__
+static int tcpu_threads(tcpu_thread *t) {
+  thread_act_array_t th;
+  mach_msg_type_number_t n;
+  if (task_threads(mach_task_self(), &th, &n) != KERN_SUCCESS) return -1;
+  int got = 0;
+  for (mach_msg_type_number_t k = 0; k < n; k++) {
+    thread_extended_info_data_t x;
+    mach_msg_type_number_t cnt = THREAD_EXTENDED_INFO_COUNT;
+    thread_identifier_info_data_t idi;
+    mach_msg_type_number_t icnt = THREAD_IDENTIFIER_INFO_COUNT;
+    if (thread_info(th[k], THREAD_EXTENDED_INFO, (thread_info_t)&x, &cnt) == KERN_SUCCESS &&
+        thread_info(th[k], THREAD_IDENTIFIER_INFO, (thread_info_t)&idi, &icnt) == KERN_SUCCESS && got < TCPU_MAX) {
+      t[got].id = idi.thread_id;
+      t[got].ns = x.pth_user_time + x.pth_system_time;
+      snprintf(t[got++].name, sizeof t->name, "%s", x.pth_name);
+    }
+    mach_port_deallocate(mach_task_self(), th[k]);
+  }
+  vm_deallocate(mach_task_self(), (vm_address_t)th, n * sizeof *th);
+  return got;
+}
+#else
+// Linux: /proc/self/task/<id>/stat, "<id> (<name>) <state> ...", whose 14th and 15th fields are the user and system
+// time in clock ticks. The name may hold spaces and parentheses, so the fields are read after its last ')'.
+static int tcpu_threads(tcpu_thread *t) {
+  DIR *dir = opendir("/proc/self/task");
+  if (!dir) return -1;
+  uint64_t tick_ns = 1000000000ull / (uint64_t)sysconf(_SC_CLK_TCK);
+  int got = 0;
+  for (struct dirent *e; got < TCPU_MAX && (e = readdir(dir));) {
+    if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+    char path[300], s[512];
+    snprintf(path, sizeof path, "/proc/self/task/%s/stat", e->d_name);
+    FILE *f = fopen(path, "r");
+    if (!f) continue;  // (a thread that has just ended)
+    size_t n = fread(s, 1, sizeof s - 1, f);
+    fclose(f);
+    s[n] = 0;
+    char *open = strchr(s, '('), *close = strrchr(s, ')');
+    unsigned long long user, sys;
+    if (!open || !close || close < open ||
+        sscanf(close + 1, " %*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &user, &sys) != 2)
+      continue;
+    t[got].id = strtoull(e->d_name, NULL, 10);
+    t[got].ns = (user + sys) * tick_ns;
+    snprintf(t[got++].name, sizeof t->name, "%.*s", (int)(close - open - 1), open + 1);
+  }
+  closedir(dir);
+  return got;
+}
+#endif
+
 static void *thread_cpu(void *arg) {
   unsigned secs = (unsigned)(uintptr_t)arg;
+#ifdef __APPLE__
   pthread_setname_np("lp thread-cpu");
-  static struct { uint64_t id, ns; } last[TCPU_MAX], now[TCPU_MAX];
+#else
+  pthread_setname_np(pthread_self(), "lp thread-cpu");
+#endif
+  static tcpu_thread last[TCPU_MAX], now[TCPU_MAX];
   int nlast = 0;
   uint64_t t_last = lp_frame_now();
   for (;;) {
     sleep(secs);
-    thread_act_array_t th;
-    mach_msg_type_number_t n;
-    if (task_threads(mach_task_self(), &th, &n) != KERN_SUCCESS) return 0;
+    int nnow = tcpu_threads(now);
+    if (nnow < 0) return 0;
     uint64_t t = lp_frame_now();
     double dt = (double)(t - t_last);
     char line[4096];
     int o = snprintf(line, sizeof line, "lp: thread cpu (%.0f s):", dt / 1e9);
     double total = 0;
-    int nnow = 0;
-    for (mach_msg_type_number_t k = 0; k < n; k++) {
-      thread_extended_info_data_t x;
-      mach_msg_type_number_t cnt = THREAD_EXTENDED_INFO_COUNT;
-      thread_identifier_info_data_t idi;
-      mach_msg_type_number_t icnt = THREAD_IDENTIFIER_INFO_COUNT;
-      if (thread_info(th[k], THREAD_EXTENDED_INFO, (thread_info_t)&x, &cnt) == KERN_SUCCESS &&
-          thread_info(th[k], THREAD_IDENTIFIER_INFO, (thread_info_t)&idi, &icnt) == KERN_SUCCESS && nnow < TCPU_MAX) {
-        uint64_t ns = x.pth_user_time + x.pth_system_time, prev = 0;
-        int seen = 0;
-        for (int j = 0; j < nlast; j++)
-          if (last[j].id == idi.thread_id) {
-            prev = last[j].ns;
-            seen = 1;
-            break;
-          }
-        now[nnow].id = idi.thread_id;
-        now[nnow++].ns = ns;
-        double pc = 100.0 * (double)(ns - (seen ? prev : 0)) / dt;
-        total += pc;
-        if (pc >= 0.5 && o < (int)sizeof line - 80)
-          o += snprintf(line + o, sizeof line - (size_t)o, " [%s %.1f%%]", x.pth_name[0] ? x.pth_name : "?", pc);
-      }
-      mach_port_deallocate(mach_task_self(), th[k]);
+    for (int k = 0; k < nnow; k++) {
+      uint64_t prev = 0;
+      int seen = 0;
+      for (int j = 0; j < nlast; j++)
+        if (last[j].id == now[k].id) {
+          prev = last[j].ns;
+          seen = 1;
+          break;
+        }
+      double pc = 100.0 * (double)(now[k].ns - (seen ? prev : 0)) / dt;
+      total += pc;
+      if (pc >= 0.5 && o < (int)sizeof line - 80)
+        o += snprintf(line + o, sizeof line - (size_t)o, " [%s %.1f%%]", now[k].name[0] ? now[k].name : "?", pc);
     }
-    vm_deallocate(mach_task_self(), (vm_address_t)th, n * sizeof *th);
     fprintf(stderr, "%s total %.1f%%\n", line, total);
     fprintf(stderr, "lp: memory: arena %u MB, VirtualAlloc %lu (%lu MB), VirtualFree %lu, %lu threads made, %u handles open, %lu GL programs\n",
             rc32_arena_used() >> 20, w32_valloc_calls, w32_valloc_bytes >> 20, w32_vfree_calls, w32_threads_made,

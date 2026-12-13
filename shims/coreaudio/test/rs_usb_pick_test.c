@@ -18,10 +18,10 @@ static int mic(const char *offered, int again) { return rs_usb_pick_ask(&p, offe
 static int usb(const char *offered, const char *uid, int again) {
   return rs_usb_pick_ask(&p, offered, RS_USB_ROUTE_USB, uid, again);
 }
-// unplugged, with the route's input before it and the inputs offered now
-static void gone(const char *was, const char *a, const char *b) {
-  const char *offered[] = {a, b};
-  rs_usb_pick_unplugged(&p, was, offered, b ? 2 : 1);
+// unplugged, with the route's input before it and after, and up to three inputs offered now
+static void gone(const char *was, const char *now, const char *a, const char *b, const char *c) {
+  const char *offered[] = {a, b, c};
+  rs_usb_pick_unplugged(&p, was, now, offered, c ? 3 : b ? 2 : 1);
 }
 
 int main(void) {
@@ -60,25 +60,35 @@ int main(void) {
   // the player chooses the microphone, then headphones are unplugged: it stays, in the background too
   CHECK(!usb("cable", "cable", 0));
   CHECK(!mic("cable", 0));
-  gone("mic", "mic", "cable");
+  gone("mic", "mic", "mic", "cable", NULL);
   CHECK(!mic("cable", 0) && !mic("cable", 1));
-  gone(NULL, "mic", "cable");
+  gone("mic", NULL, "mic", "cable", NULL);
+  gone(NULL, NULL, "mic", "cable", NULL);
   CHECK(!mic("cable", 0) && !none("cable", 1));
-  // the chosen input itself goes, a headset's: the cable is asked for
-  gone("headset", "mic", "cable");
+  // the chosen input itself goes, a headset's: the cable is asked for, with the headset's still offered too
+  gone("headset", "mic", "mic", "cable", NULL);
+  CHECK(mic("cable", 0));
+  CHECK(!usb("cable", "cable", 0));
+  CHECK(!mic("cable", 0));
+  gone("headset", "mic", "mic", "cable", "headset");
   CHECK(mic("cable", 0));
   CHECK(!usb("cable", "cable", 0));
   // headphones unplugged with the cable in use change nothing
-  gone("cable", "mic", "cable");
+  gone("cable", "cable", "mic", "cable", NULL);
   CHECK(!usb("cable", "cable", 0));
   // the cable pulled, still offered as the route goes to the microphone, which is no choice: asked for when it is back
   CHECK(!mic("cable", 0));
-  gone("cable", "mic", "cable");
+  gone("cable", "mic", "mic", "cable", NULL);
   CHECK(mic("cable", 0));
   CHECK(!usb("cable", "cable", 0));
   // pulled while the microphone is chosen, and back before anything else is heard of it
   CHECK(!mic("cable", 0));
-  gone("mic", "mic", NULL);
+  gone("mic", "mic", "mic", NULL, NULL);
+  CHECK(mic("cable", 0));
+  CHECK(!usb("cable", "cable", 0));
+  // pulled and plugged in again while the app slept, told after all, with the route on the microphone already
+  CHECK(!none("cable", 0));
+  gone("cable", "mic", "mic", "cable", NULL);
   CHECK(mic("cable", 0));
   printf("ok\n");
   return 0;

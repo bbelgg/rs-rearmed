@@ -40,14 +40,17 @@ static inline int rs_usb_pick_ask(rs_usb_pick *p, const char *offered, int kind,
   return 1;
 }
 
-// Something was unplugged. was: the UID of the route's input before it (NULL: none); offered: the UIDs of the n inputs
-// offered now. What went can still be among them for a moment, so the USB input also went if the route had it.
-static inline void rs_usb_pick_unplugged(rs_usb_pick *p, const char *was, const char *const *offered, int n) {
-  int had = 0, chosen = !was;
+// Something was unplugged. was, now: the UID of the route's input before it and after (NULL: none); offered: the UIDs of
+// the n inputs offered now. What went can still be among them for a moment, so the route says first: the USB input also
+// went if the route had it, and the chosen one if the route has another now.
+static inline void rs_usb_pick_unplugged(rs_usb_pick *p, const char *was, const char *now, const char *const *offered,
+                                         int n) {
+  int had = 0, listed = 0;
   for (int i = 0; i < n; i++) {
     had |= !strcmp(offered[i], p->had);
-    chosen |= was && !strcmp(offered[i], was);
+    listed |= was && !strcmp(offered[i], was);
   }
+  int chosen = !was || (now ? !strcmp(now, was) : listed);
   if (p->left && had && chosen && !(was && !strcmp(was, p->had))) return;
   memset(p, 0, sizeof *p);
 }

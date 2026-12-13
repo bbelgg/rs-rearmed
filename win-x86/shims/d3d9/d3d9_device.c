@@ -39,9 +39,20 @@ __attribute__((weak)) void d3d9_platform_windowed(int windowed) { (void)windowed
 
 static d3d9_device *dev_of(uint32_t g) { return (d3d9_device *)d3d9_obj_get(g, D3D9K_DEVICE); }
 
+// On Linux the context is EGL's, current on one thread at a time: made current on a second thread while the first
+// still has it, it stays with the first (linux/gl/system_gl.c's CGLSetCurrentContext fails) and the second thread's
+// OpenGL calls go nowhere, with no error. Whether the game calls the device from any thread but the one that created
+// it isn't known yet: the Mac's backends take the calls on any thread, so a Mac run can't show it. On Linux the log
+// says so, once, the first time another thread does.
 void d3d9_dev_lock(d3d9_device *d) {
     pthread_mutex_lock(&d->mu);
-    if (rs_gfx_current() != d->ctx) rs_gfx_make_current(d->ctx);
+    if (rs_gfx_current() != d->ctx) {
+        rs_gfx_make_current(d->ctx);
+#ifdef __linux__
+        if (!pthread_equal(d->owner, pthread_self()))
+            d3d9_log_once("d3d9: a second thread called the device: on Linux its OpenGL calls there may be lost\n");
+#endif
+    }
 }
 void d3d9_dev_unlock(d3d9_device *d) { pthread_mutex_unlock(&d->mu); }
 
@@ -1924,6 +1935,9 @@ uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, 
     pthread_mutexattr_settype(&at, PTHREAD_MUTEX_RECURSIVE);
     pthread_mutex_init(&d->mu, &at);
     pthread_mutexattr_destroy(&at);
+#ifdef __linux__
+    d->owner = pthread_self();
+#endif
     d->d3d = d3d;
     d->adapter = a[1];
     d->devtype = a[2];

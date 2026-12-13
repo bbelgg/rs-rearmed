@@ -193,6 +193,9 @@ struct d3d9_device {
     d3d9_obj o;
     pthread_mutex_t mu;
     rs_gfx_context *ctx;
+#ifdef __linux__
+    pthread_t owner;           // the thread that created it: EGL lets the context be current on one thread at a time
+#endif
     uint32_t d3d;              // the IDirect3D9 guest object that made it
     uint32_t adapter, devtype, focus, behavior;
     uint32_t pp[14];           // D3DPRESENT_PARAMETERS as last applied

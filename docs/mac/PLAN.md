@@ -292,12 +292,12 @@ Being looked into, with no promise of if or when:
   is started again: its graph has to be built again, `tools/ws7/recomp/overrides/src/audio_out.c`), a USB interface
   plugged in while the game runs (the cable was run) and that on iOS before 26, a way to play on the microphone with a
   cable plugged in (the choice in iPadOS's Control Center is undone at the return to the game,
-  [ios/README.md](../../ios/README.md#the-mac-game)) and headphones unplugged then (a host test only), a game
-  controller, mods built into the app, a long session's memory, and whether a paid account's
-  `extended-virtual-addressing` is worth anything (the free account's `increased-memory-limit` was enough). The song
-  folder could be read in place (local, iCloud-downloaded, USB)
-  instead of copied into `dlc/ios-import`; a network share may still want the copy (deferred). Whether the project takes
-  iOS into `main` and its releases is the maintainer's call.
+  [ios/README.md](../../ios/README.md#the-mac-game)) and headphones unplugged then (a host test only; with two USB
+  inputs the other is asked for), a game controller, mods built into the app, a long session's memory, and whether a
+  paid account's `extended-virtual-addressing` is worth anything (the free account's `increased-memory-limit` was
+  enough). The song folder could be read in place (local, iCloud-downloaded, USB) instead of copied into
+  `dlc/ios-import`; a network share may still want the copy (deferred). Whether the project takes iOS into `main` and
+  its releases is the maintainer's call.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's

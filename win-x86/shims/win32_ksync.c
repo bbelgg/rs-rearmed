@@ -742,8 +742,13 @@ static void *thread_main(void *p) {
   free(p);
   {
     char name[32];  // the guest's start address: for sample, Instruments and LP_THREAD_CPU
+#ifdef __linux__
+    snprintf(name, sizeof name, "w32 %x", a.start);  // (Linux keeps 15 characters of a thread's name)
+    pthread_setname_np(pthread_self(), name);
+#else
     snprintf(name, sizeof name, "w32 thread %x", a.start);
     pthread_setname_np(name);
+#endif
   }
   rc32_thread_stack(a.stack);
   rc_ctx *c = rc32_thread_ctx();

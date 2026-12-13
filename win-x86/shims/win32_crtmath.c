@@ -251,8 +251,15 @@ static const struct { const char *name; rc_fn fn; } overrides[] = {
 // for each access, and the game copies through memcpy_s all the time. Fenced once around the call, as a
 // `rep movs` is (rc32_gen.h): each RC_LD is followed by a load fence and each RC_ST preceded by a store fence,
 // so the two ends need only the other half. The CRT's memcpy copes with overlap, as memmove does.
+// (The fences as rc.h has them: arm64's instructions; on another host the C11 fences, which on x86-64 order only
+// the compiler, the host's own memory order being the guest's.)
+#if defined(__aarch64__)
 static inline void mem_fence_in(void) { __asm__ volatile("dmb ishst" ::: "memory"); }
 static inline void mem_fence_out(void) { __asm__ volatile("dmb ishld" ::: "memory"); }
+#else
+static inline void mem_fence_in(void) { __atomic_thread_fence(__ATOMIC_RELEASE); }
+static inline void mem_fence_out(void) { __atomic_thread_fence(__ATOMIC_ACQUIRE); }
+#endif
 
 static void c_memmove(rc_ctx *c) {
   uint32_t d = carg_u(c, 0), s = carg_u(c, 4), n = carg_u(c, 8);

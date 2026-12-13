@@ -18,7 +18,7 @@
 #                  <name>/             generated C, <name>/obj/libgame_rc.a
 #   LP_PY        a Python with capstone (default python3)
 #   RS_NINJA     ninja (default: the one next to the Python, else ninja on PATH)
-#   LP_JOBS      parallelism (default: hw.ncpu)
+#   LP_JOBS      parallelism (default: the cores, hw.ncpu on the Mac)
 #   LP_MODULES   the modules to build (default: all five)
 #   LP_CFLAGS    extra compiler flags for the generated C (the iOS build's target and SDK: ios/build_lp.sh)
 set -eu
@@ -27,7 +27,7 @@ root=$(cd "$here/../.." && pwd)
 recomp=$root/tools/ws7/recomp
 out=${LP_BUILD:?set LP_BUILD to the build root}/modules
 py=${LP_PY:-python3}
-jobs=${LP_JOBS:-$(sysctl -n hw.ncpu)}
+jobs=${LP_JOBS:-$(if [ "$(uname -s)" = Darwin ]; then sysctl -n hw.ncpu; else getconf _NPROCESSORS_ONLN; fi)}
 ninja=${RS_NINJA:-$(dirname "$py")/ninja}
 [ -n "${RS_NINJA:-}" ] || [ -x "$ninja" ] || ninja=ninja
 mods=${LP_MODULES:-msvcr100 msvcp100 d3dx9_42 d3dcompiler_42 bink2w32}

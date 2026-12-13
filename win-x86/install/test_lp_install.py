@@ -1133,11 +1133,35 @@ class FakeRun:
 
 class Jobs(unittest.TestCase):
     def test_jobs_follow_cores_and_memory(self):
-        self.assertEqual(lp_build.default_jobs(8, 8 << 30), 6)
-        self.assertEqual(lp_build.default_jobs(8, 16 << 30), 8)
-        self.assertEqual(lp_build.default_jobs(10, 24 << 30), 10)
-        self.assertEqual(lp_build.default_jobs(8, 1 << 30), 1)
+        clang = "Apple clang version 17.0.0"
+        self.assertEqual(lp_build.default_jobs(8, 8 << 30, clang), 6)
+        self.assertEqual(lp_build.default_jobs(8, 16 << 30, clang), 8)
+        self.assertEqual(lp_build.default_jobs(10, 24 << 30, clang), 10)
+        self.assertEqual(lp_build.default_jobs(8, 1 << 30, clang), 1)
         self.assertGreaterEqual(lp_build.default_jobs(), 1)
+
+    def test_gcc_jobs_take_twice_the_memory(self):
+        self.assertEqual(lp_build.default_jobs(8, 16 << 30, "clang version 18.1.3"), 8)
+        self.assertEqual(lp_build.default_jobs(8, 16 << 30, "gcc (GCC) 16.2.1"), 6)
+        self.assertEqual(lp_build.default_jobs(8, 8 << 30, "cc (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0"), 3)
+        self.assertEqual(lp_build.default_jobs(8, 1 << 30, "gcc"), 1)
+
+
+class TranslateKey(unittest.TestCase):
+    def test_linux_key_names_the_compiler(self):
+        # build.ninja names the compiler: on Linux another $CC is another translation; the Mac's is always clang
+        d = tempfile.mkdtemp(prefix="lp-key-test-")
+        self.addCleanup(shutil.rmtree, d)
+        src = os.path.join(d, "a.dll")
+        write(src, b"MZ")
+        u = lp_build.Unit("a", src, "a", os.path.join(d, "gen"), os.path.join(d, "obj"))
+
+        def key(platform, cc):
+            with mock.patch.object(lp_build.sys, "platform", platform), mock.patch.dict(os.environ, CC=cc):
+                return u.translate_key()
+        self.assertNotEqual(key("linux", "gcc"), key("linux", "clang"))
+        self.assertEqual(key("linux", "gcc"), key("linux", "gcc"))
+        self.assertEqual(key("darwin", "gcc"), key("darwin", "clang"))
 
 
 class BuildBase(unittest.TestCase):

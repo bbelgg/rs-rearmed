@@ -8,11 +8,11 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 
 | | |
 |---|---|
-| **Release** | Not released yet: it comes with the first release of RS Re-ARMed after its work is merged into the main branch. Until then it can be built from git and played ([INSTALL.md](INSTALL.md#1-get-the-installer)). |
+| **Release** | Released from 1.23.0: an AppImage beside the Mac installer ([INSTALL.md](INSTALL.md#1-get-the-installer)). It can also be built from git. |
 | **The game** | Played: menus, official and custom songs from a library of about 2,000, the tuner, calibration, note detection, lessons with their videos, full screen. |
 | **Sound** | PipeWire, JACK or PulseAudio, or the sound cards through ALSA, with an exclusive mode. About 21 ms from the string to the game's sound ([Performance](PERFORMANCE.md)). |
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver: render scale, sharpening, MSAA, anisotropic filtering, the performance overlay (MangoHud's). |
-| **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build in a fork, with every mod but Tone Host and Song Stems. |
+| **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but Tone Host and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
 | **Learn & Play** | Not in this edition: Steam has no Mac download of it. |
 | **arm64** | Investigated only ([ARM64.md](ARM64.md)). |
@@ -51,14 +51,9 @@ AppImage on a desktop without FUSE. Every issue in full: [Open issues](details/P
 
 ## Next work
 
-**For the first release**
+With no promise of when:
 
-- The release's Linux job run for real: the AppImage built, uploaded with the installer, downloaded again to check
-  it, and played.
-- The "not released" notes removed throughout, which the release does itself.
-
-**After it**, with no promise of when:
-
+- The first release's AppImage, downloaded from its page, played.
 - Song Stems on Linux: its helper is on branches of rearmed-mods' fork, with work left.
 - Steam as a Flatpak, and Debian's own package.
 - JACK: its delay measured, and its input handled as PipeWire's is.

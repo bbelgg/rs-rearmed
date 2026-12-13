@@ -2,7 +2,7 @@
 
 The short guide, with pictures and the known issues: [INSTALL.md](../INSTALL.md).
 
-The Linux edition (not released) runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with Linux:
+The Linux edition runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with Linux:
 the game's own x86-64 code, untranslated, under RS Re-ARMed's loader and Darwin layer, in an SDL 3 window, drawn with
 OpenGL on Mesa or NVIDIA's driver. The program is an AppImage that holds nothing of the game; its setup gets the game
 from your own Steam account and makes RS Re-ARMed's copy of it in your home folder. What the setup makes from your copy
@@ -68,11 +68,11 @@ system, as any recording program has. What it needs from the desktop, and what h
 
 ## Install with the installer
 
-There is no release of the Linux edition yet, so there is no AppImage to download: make one from git
-([From git, in one step](#from-git-in-one-step)). Then open it, `RS_Re-ARMed-<version>-x86_64.AppImage`, from the file
-manager. With nothing set up yet, it opens **RS Re-ARMed Installer**, the Linux counterpart of the Mac installer's
-window: the game folder, **Settings and switches…**, **Install** with its progress, what Steam needs from you in a
-box of its own, and the log.
+Download `RS_Re-ARMed-<version>-x86_64.AppImage` from the [latest
+release](https://github.com/bbelgg/rs-rearmed/releases/latest), or make one from git ([From git, in one
+step](#from-git-in-one-step)). Make it executable and open it from the file manager. With nothing set up yet, it opens
+**RS Re-ARMed Installer**, the Linux counterpart of the Mac installer's window: the game folder, **Settings and
+switches…**, **Install** with its progress, what Steam needs from you in a box of its own, and the log.
 
 Leave **Mac game folder** empty and click **Install**. Whenever the setup needs you, the box above the log says what
 to do, with a button for it, and the setup goes on by itself when that is done. **Stop** in the box ends the run;

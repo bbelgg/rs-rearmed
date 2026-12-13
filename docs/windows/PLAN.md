@@ -196,7 +196,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 - **Seven-String's frame edits against their functions' ends**: the Mac table's WC1 grew a function's frame
   without giving it back at its end, which crashed the Linux edition mid-song; WC1b mends it for the Mac game
-  (not released). This game's four frame edits (NGP `0x01365243`, PUBNL `0x01067b03`, RQ1 `0x01339533`, WC1
+  (new in 1.23.0). This game's four frame edits (NGP `0x01365243`, PUBNL `0x01067b03`, RQ1 `0x01339533`, WC1
   `0x013f60b3`) haven't been read against their functions' epilogues: one that ends with `mov esp, ebp` needs nothing
   more, one that ends with `add esp` needs its partner.
 - **The published installer**: recent releases' hasn't been run, nor a full install from the tag; the install scripts
@@ -280,10 +280,10 @@ Being looked into, with no promise of if or when:
 
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
-  reaches its menus. Played by touch alone (not released): one finger the mouse, two fingers the wheel and Escape, a
+  reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a
   key bar of the keys the menus name that hides while a song is played (the game's current menu, `lp_current_menu`);
   from the title through the menus, the tuner and a song, its pause menu and Riff Repeater, tried on the iPhone. Guitar
-  input played on the device (not released): an HX Stomp (listed per channel, its DI on channel 5 by `guitar-input.ini`
+  input played on the device (new in 1.23.0): an HX Stomp (listed per channel, its DI on channel 5 by `guitar-input.ini`
   in the app's folder, the game's sound out of the Stomp) and the Real Tone Cable, each calibrated and heard in a song,
   at a 128-frame I/O buffer. Left of the touch layout: Session Mode's and the Guitarcade's playing screens hiding the
   bar (their menu names are a guess until a run logs them), the Tone Designer and the Multiplayer screens by touch,
@@ -293,14 +293,14 @@ Being looked into, with no promise of if or when:
   default may want to follow, `RS_WINDOW_ANY_SHAPE=0`, after a look on a device), mods built into the app, an input
   plugged in while the game runs (the session takes it, but the game lists its inputs only at its start; the Mac
   edition's game looks again by itself). The deploy copies the saves (`steam/`, `userdata/`) only to an app that has
-  none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (not released; not yet run with Learn &
+  none, as the Mac edition's does, and `ios/deploy_lp.sh pull` brings them back (new in 1.23.0; not yet run with Learn &
   Play). Left from the Mac edition's iOS work: holding a loading thread's GPU work in the background
   (`rs_gl_background`, which only the Mac edition's face calls: Learn & Play's game thread goes on presenting slowly
   there, which the iPhone allowed), to try on a device; starting the sound and the guitar input again after a call, Siri
   or a reset of iOS's media services (the Mac edition's restarts its units after Siri, a call or the background,
   `ios/compat/rs_hal_ios.m`, but not yet after a reset; Learn & Play's RemoteIO units are not restarted yet). The
   session takes a USB input over the built-in microphone when it is set up and when it is plugged in later, for both
-  editions (not released; not yet run with Learn & Play): what this game does when the input under its open stream
+  editions (new in 1.23.0; not yet run with Learn & Play): what this game does when the input under its open stream
   changes is to be looked at on a device before a release. The choice of the microphone with a cable plugged in is open
   for both editions ([the Mac plan](../mac/PLAN.md#next-work)). Open for this edition on iOS, in one place: the 16:9
   bars (the Mac edition's default, not applied here: the stretch of the 2D layer is not yet looked at on this game),
@@ -332,7 +332,7 @@ Being looked into, with no promise of if or when:
   that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11).
   `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
   Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
-- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, in the Linux edition (not released)
+- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, in the Linux edition (new in 1.23.0)
   ([docs/linux](../linux/README.md)); arm64 is investigated only. On arm64 this game would be the smaller port, as on
   the iPhone: of macOS it has its window (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which
   presents through Metal alone. The plan starts with the Mac game and writes the shell, the OpenGL window and the audio

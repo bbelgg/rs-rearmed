@@ -15,9 +15,8 @@ under `linux/`; one that starts with `runtime/`, `overrides/` or `thunks/` is th
 
 What the edition does today. What has not been tested or done is under [Open issues](#open-issues).
 
-- **Released**: not yet. The edition is on `main`, and an entry here says (not released) until a release has it. A
-  release builds the AppImage in a container of Ubuntu 22.04 (`tools/release/linux.sh`, the Release workflow's Linux
-  job) (not released).
+- **Released**: from 1.23.0, its first release; an item marked as not released is on `main` only. A release builds the
+  AppImage in a container of Ubuntu 22.04 (`tools/release/linux.sh`, the Release workflow's Linux job).
 - **Checked on**: the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa
   26.3.1, PipeWire 1.6.11), where it is played; a Steam Deck (SteamOS 3.9, PipeWire 1.6.8); an Arch desktop (an NVIDIA
   GeForce RTX 2080 Ti on NVIDIA's own driver) with a PulseAudio daemon, PipeWire since; an Ubuntu 24.04 PC (an Intel Core i7-4790S with
@@ -27,12 +26,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   4600; Ubuntu 22.04's base, whose glibc 2.35 is the AppImage's floor; PulseAudio 15.99.1, Ubuntu's own Steam package),
   where the setup took the game from Steam and it has been played through PulseAudio and in exclusive mode ([the
   Log](../LOG.md#log), 2026-11-28 to 2026-12-12).
-- **x86-64: played** (not released), first on the Bazzite PC on 2026-11-28. The Mac game's own code runs as it is, under
+- **x86-64: played** (new in 1.23.0), first on the Bazzite PC on 2026-11-28. The Mac game's own code runs as it is, under
   a loader and a Darwin layer of the project's ([X1](../LOG.md#x1-the-games-initializers-run) to
   [X5](../LOG.md#x5-fixes-and-mods)). A player has played songs, official and custom, from a library of about 2,000,
   with the Real Tone Cable and with a 12-channel USB interface: menus, videos, full screen, the tuner and calibration,
   note detection, no crackle.
-- **Sound** (not released): the game's Core Audio calls go to PipeWire, JACK or PulseAudio, each a module beside the
+- **Sound** (new in 1.23.0): the game's Core Audio calls go to PipeWire, JACK or PulseAudio, each a module beside the
   program, else to the sound cards through ALSA itself (`src/audio_select.c`: the installer's Sound system,
   `RS_AUDIO_BACKEND`, else the first that answers); exclusive mode (`RS_AUDIO_EXCLUSIVE=1`, or `ExclusiveMode=1` in
   Rocksmith.ini) opens the game's cards through ALSA for it alone. On PipeWire the game's calls are PipeWire streams,
@@ -49,28 +48,28 @@ What the edition does today. What has not been tested or done is under [Open iss
   (2026-12-09). On PulseAudio the server is asked for 128 frames at a time and the engine renders when the output asks,
   and with PulseAudio and ALSA (exclusive mode too) the guitar's input is handed to the game as the output asks
   (2026-12-12).
-- **Picture** (not released): the renderer's OpenGL path through EGL, on Mesa or NVIDIA's own driver, in a window of SDL
+- **Picture** (new in 1.23.0): the renderer's OpenGL path through EGL, on Mesa or NVIDIA's own driver, in a window of SDL
   3's. The render scale (50 to 200%, supersampling above 100), sharpening, full resolution on a scaled desktop, MSAA,
   anisotropic filtering, low-latency presentation and the performance overlay (MangoHud's, where it is installed) are
   done on OpenGL. Adv Display Settings lists eleven of the picture switches, the Mac's thirteen without RENDERER and
   COLOR (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
-- **Videos** (not released), since 2026-12-10: the game's own Bink library, RAD's `libBink2Macx64.dylib`, loaded beside
+- **Videos** (new in 1.23.0), since 2026-12-10: the game's own Bink library, RAD's `libBink2Macx64.dylib`, loaded beside
   the image as the image is, plays them, as Learn & Play's own `bink2w32.dll` does there; the setup copies it beside the
   image, and a start copies it when an older setup left none. The AppImage carries no FFmpeg, and a release no FFmpeg
   source ([DESIGN.md](../DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite PC.
-- **Fixes and mods** (not released): the built-in fixes whole (hook points, mid points, edit groups); the overlay
+- **Fixes and mods** (new in 1.23.0): the built-in fixes whole (hook points, mid points, edit groups); the overlay
   API, and the render API on OpenGL with the Mac edition's hashes; mods load as `.so` files, behind the network
   guard linked into the program (`tools/ws8/netguard/netguard_linux.c`) and its system-call filter, which holds for
   a raw system call and for the programs a mod starts too. Mods load only once that filter is in force: where it
   can't be set, none is loaded, as Learn & Play loads mods only with its guard in the process
-  ([Decisions](#decisions)). `rearmed-mods` builds for Linux from its own sources, with its settings app in GTK (a
-  fork's `port/linux` branch), and has all its mods but Tone Host, whose helper is a Mac program, and Song Stems, the
+  ([Decisions](#decisions)). `rearmed-mods` builds for Linux from its own sources, with its settings app in GTK (from
+  its 0.22.0), and has all its mods but Tone Host, whose helper is a Mac program, and Song Stems, the
   Mac's for now ([Decisions](#decisions)); its note and highway colours run with the render API, and Sunlight's
   picture grade and Start On Secondary Monitor's choice of screen are the Linux shell's own (`rs_picture_grade`,
   `rs_window_screen`). Seven-String Guitar plays a 7-string chart in a Mac
   archive, and a song with it on no longer crashes on the note detection's thread now that WC1b gives back the frame
   its WC1 edit grows ([the Log](../LOG.md#log), 2026-12-10).
-- **Install** (not released): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
+- **Install** (new in 1.23.0): `install/rs_install.py` sets the game up from the player's own Steam (the Mac depot,
   the DLC, the first Rocksmith's DLC the account owns), puts it in the applications menu, and starts it; its window
   (`install/rs_gui.py`, GTK) follows the Mac installer's, Settings and switches with every option the Linux build
   has, and tells of a newer release as the Mac's does, with a link to its page, though it doesn't replace itself.
@@ -79,7 +78,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
   Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix, not yet at hand.
-- **In the tree** (not released): in `docs/linux`, the edition's pages, the arm64 findings ([ARM64.md](../ARM64.md)),
+- **In the tree** (new in 1.23.0): in `docs/linux`, the edition's pages, the arm64 findings ([ARM64.md](../ARM64.md)),
   this plan and its log ([LOG.md](../LOG.md)); in `linux/`, the table of the Mac game's 681 imports with what the Linux
   build does about each (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run
   (`first_run.py`), the x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`, the
@@ -99,13 +98,13 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **PulseAudio asking in larger pieces**: on a Linux Mint 21.3 PC PulseAudio went on to ask for the game's sound in
   larger pieces in some starts, up to 448 to 640 frames at a time (688 at LatencyBuffer 2) to the end of the start, most
   often after its output had run dry at the main menu or the song list; in the others it asked for 128 frames at a time,
-  or 128 to 256 ([the Log](../LOG.md#log), 2026-12-12). The engine renders when the output asks there (not released), so
+  or 128 to 256 ([the Log](../LOG.md#log), 2026-12-12). The engine renders when the output asks there (new in 1.23.0), so
   the output keeps its sound, but it then reads the guitar's queue as many times at once: with the slot more the queue
   trimmed about 12 and 43 times a second and ran empty about 9 and 26 in two starts whose output had run dry (in one of
   them the requests were seen to grow), and with a version that kept room for a whole request it ran empty 5,214 times
   and at least 1,800 and 2,600 times in two minutes. Why: its output ran dry at the Wi-Fi card's stalls (below; 35 of 39
   dry spells on their grid), and after an underrun PulseAudio raises its output's watermark, by its source, to the end
-  of the start. Now the layer keeps the input and hands it to the game a block's worth before each render (not released;
+  of the start. Now the layer keeps the input and hands it to the game a block's worth before each render (new in 1.23.0;
   also for ALSA and exclusive mode, whose card is read on a thread of its own; [DESIGN.md](../DESIGN.md#audio)): four
   starts trimmed 1 to 7 times and ran empty 0 to 3 times, at the start or a stall alone, where the version before ran
   empty 542 times in a start, and exclusive mode had 16 and 3 trims, 5 and 1 empty reads, where it had had 72 and 269,
@@ -157,7 +156,7 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.
 - **A cable plugged in and pulled out by hand** while the game runs: on the Linux Mint PC the cable put back never came
-  back, through PulseAudio and in exclusive mode, which the layer now fixes (not released): the game's close of an input
+  back, through PulseAudio and in exclusive mode, which the layer now fixes (new in 1.23.0): the game's close of an input
   gone is answered as Core Audio does, each input keeps one UID string while it is listed or open, the inputs the game
   has started are kept running by the layer's watch (put back before the game looked, a capture that could not be
   started, tried again less and less often, or one ended on its own), the game is told of each change twice,
@@ -198,12 +197,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   Older than the readers per device: before, one reader per card did the same.
 - **Full resolution's pointer on a real scaled desktop**: checked on a virtual KWin screen only ([the
   Log](../LOG.md#log), 2026-11-29).
-- **The game on another screen, on GNOME or another compositor** (not released): rearmed-mods' Start On Secondary
+- **The game on another screen, on GNOME or another compositor** (new in 1.23.0): rearmed-mods' Start On Secondary
   Monitor, through `rs_window_screen`, was checked in KWin's virtual session with two screens, and then played on a
   desktop with two real screens ([the Log](../LOG.md#log), 2026-12-10 and 2026-12-11); not on GNOME or another
   compositor, whose Xwayland may not have KWin's coordinates.
 - **A throw through the game's code** ([open question 15](#open-questions)).
-- **The trims of the guitar input, on a Steam Deck** (not released): Linux's sessions had shown 300 and more trims each,
+- **The trims of the guitar input, on a Steam Deck** (new in 1.23.0): Linux's sessions had shown 300 and more trims each,
   where the Mac's show a few. At a Steam Deck's 256 frames PipeWire's backend handed each quantum over as two slots back
   to back without saying so, and in two starts of five the queue took them for stale and trimmed 46 and 77 times a
   minute, with 23 and 55 empty reads a minute; at 128 frames it did not. PipeWire's backend now says the size of its
@@ -216,21 +215,11 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
-- **The release's Linux job on GitHub** (not released): `tools/release/linux.sh` and the Release workflow's Linux job
-  build the AppImage for the release, `publish.sh` uploads it with the installer and checks it by download, and
-  `bump.py` marks this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman,
-  and the job with Docker on GitHub's runner, on a fork's test branch with the signing job off and nothing published
-  (2026-12-10); the AppImage it made is still to be played. The upload, its check by download and `bump.py`'s marks run
-  first in a release.
-- **Linux in what a release says** (not released): done are the notes' entries (`docs/release/next.md`: the edition for
-  players, and what a mod finds on Linux for mods' authors), their Install section (`install.md`: the AppImage's steps
-  and its update beside the installer's), the issue template's Linux fields and logs, and the Known issues of README.md
-  and INSTALL.md (no PC archives, no ToneHost, no Song Stems) ([the Log](../LOG.md#log), 2026-12-10). Left for the
-  release itself, once the edition is on `main`: the words that it is not released or has no AppImage to download
-  (README.md's opening, Install, comparison and Known issues; AGENTS.md's table; `docs/release/README.md`; this
-  edition's README.md, INSTALL.md, TESTING.md's Release checks and [Status](#status), whose Released line `bump.py`
-  would turn into "an entry here says (new in …) until a release has it"); and "in a fork" for rearmed-mods' Linux
-  build, where rearmed-mods releases it itself (`docs/release/next.md` already says it has one: true only once it has).
+- **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
+  AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
+  this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job
+  with Docker on GitHub's runner, on a fork's test branch with the signing job off and nothing published (2026-12-10).
+  1.23.0 is the first release made with them; its AppImage, downloaded from the release's page, is still to be played.
 - **One case-insensitive file lookup**: the iPhone and iPad app's (`ci_path` in `tools/ws7/recomp/runtime/rc_file.c`,
   on iOS alone) and this edition's (`dw_path` in `linux/darwin/dw_file.c`) do the same job, the game's spelling of a
   path turned into the disk's, in two ways. The iOS one takes whichever match the folder lists first, and covers the
@@ -286,7 +275,7 @@ To do before a release, and after it, with no promise of when:
   2026-12-12): the setup run with each, on a fresh Ubuntu 26.04.1 desktop: the Flatpak alone, opened before Steam has
   ever run and again signed in; the package for another user; then both for one user, with the package's Steam left
   signed out and then used once. It finds each (`steam_choice`, [DESIGN.md](../DESIGN.md#installer-and-build)) and
-  starts it by its own program (not released); neither tried. What to read there: whether a write into the Flatpak's
+  starts it by its own program (new in 1.23.0); neither tried. What to read there: whether a write into the Flatpak's
   pipe from outside its sandbox reaches its Steam, where its `download_depot` puts the depot, and whether its Steam
   signs the other one out.
 - **A copy of the game on another drive** than the home folder.
@@ -399,8 +388,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 
 ## For the maintainer
 
-- **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
-  fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK; every mod but Tone Host and
+- **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build from
+  its 0.22.0 (its sources as they are, a compat folder, the settings app in GTK; every mod but Tone Host and
   Song Stems); RS Companion has none. The headers, the names and the `rc_ctx` layout are the
   same as the Mac's. What a mod finds is not all the same ([mods](../DESIGN.md#built-in-fixes-and-mods)):
   - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
@@ -412,11 +401,11 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
     among it (`__TEXT`'s `__const`, writable and not run here) as the game runs, not its instructions, and switches
     its edit groups on and adds its mid points' hooks in its constructor;
   - there is no `game-dir` file and no `libnetguard.dylib`: the network guard is linked into the program;
-  - `rs_picture_grade` and `rs_window_screen` are exports of the Linux program's alone (`src/rsl.h`), which the
-    fork's Sunlight and Start On Secondary Monitor use.
+  - `rs_picture_grade` and `rs_window_screen` are exports of the Linux program's alone (`src/rsl.h`), which
+    rearmed-mods' Sunlight and Start On Secondary Monitor use.
 
   A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. A
-  change to any of these is a change to what the fork's build rests on.
+  change to any of these is a change to what rearmed-mods' Linux build rests on.
 - **The network guard.** Mods load only behind it, as Learn & Play's rule has it, and only once its system-call
   filter (below) is in force: where the filter can't be set, no mod is loaded. The guard is the Mac's rules
   (`tools/ws8/netguard/netguard_rules.h`, shared with the Mac's `netguard.c`) in the program
@@ -428,7 +417,7 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   system call and its `curl` or helper are kept off the network too; loopback IP is refused with the rest. It sets
   `no_new_privs`: a setuid program started from the game runs without its privileges. A mod that needs a local server
   has a unix socket.
-- **Shared code** (not released). What the Linux edition changed outside `linux/` and `docs/linux`. What reaches the
+- **Shared code** (new in 1.23.0). What the Linux edition changed outside `linux/` and `docs/linux`. What reaches the
   Mac and Learn & Play came in commits of its own before the edition's, each with what was checked on the Mac in its
   message: among them the guitar input queue's crossfade, Lower guitar latency and the hand-over's two values
   (`audio_in.c`), the game-file copy's account, the Steam layer's rule for a non-Steam shortcut, Seven-String's WC1b,

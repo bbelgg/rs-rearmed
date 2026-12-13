@@ -767,7 +767,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   Known issues in INSTALL.md. The Steam Deck, given the same 1,987 archives, mounted them all and listed 2,088: one of
   the game's own songs fewer (Sabaka's Monochromic). Its own copy of the profile, last written on 2026-12-02, doesn't
   show that song. With a copy of the PC's profile it listed the PC's 2,089, the same keys from the same sources.
-- **2026-12-08, vDSP's FFT by PFFFT** (not released). The layer's `vDSP_fft_zop` was a plain radix-2 transform in C;
+- **2026-12-08, vDSP's FFT by PFFFT** (new in 1.23.0). The layer's `vDSP_fft_zop` was a plain radix-2 transform in C;
   it is now PFFFT's (Julien Pommier's, FFTPACK's licence, `linux/third_party/pffft` as it is, its notice in
   THIRD_PARTY_NOTICES.md, which the AppImage carries), not FFTW, whose GPL the project's MIT licence can't take.
   Measured alone, a call with its copies is 5 to 6 times as fast: 8,192 points in 22.6 us on the Bazzite PC and
@@ -780,12 +780,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   +507 cents, as the radix-2 build gave on the same run ([TESTING.md](TESTING.md#unattended-runs)). Not played with
   a guitar yet. The Mac edition has Apple's Accelerate and Learn & Play an FFT of its own, so neither has a
   counterpart.
-- **2026-12-08, vForce by libmvec** (not released). The game calls vForce's `vcosf` and `vpowf` tens of thousands of
+- **2026-12-08, vForce by libmvec** (new in 1.23.0). The game calls vForce's `vcosf` and `vpowf` tens of thousands of
   times a second at the tuner (13.9 and 3.6 million calls in 6,000 frames); the layer did each as four calls of
   `cosf` and `powf`. They are glibc's vector functions now (libmvec, a part of glibc on x86-64): 4 to 5 times and 1.5
   times as fast, within 2 and 0.6 units in the last place of double precision (the layer test holds them to vForce's
   4). The Mac has Accelerate's vForce itself, so there is no counterpart.
-- **2026-12-08, zlib-ng and AES-NI** (not released). Two more of the native library swaps. The game's zlib (its own
+- **2026-12-08, zlib-ng and AES-NI** (new in 1.23.0). Two more of the native library swaps. The game's zlib (its own
   zlib 1.2, plain C) is answered by zlib-ng 2.3.3, through the Mac's `zlib` override module, all eight functions;
   built static from its release (checked against its SHA-256, which matches Fedora's record of the same file), its
   names `rs_z_*` and kept out of the program's exported names. Its AES (the game's Crypto++ has no AES-NI) by the
@@ -798,7 +798,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   FFmpeg's x86 assembly, also on the list, was tried and left out: no difference to the Bink decoder
   ([PERFORMANCE.md](details/PERFORMANCE.md#opportunities-by-expected-payoff)). The Mac's rewrites are these same modules; its
   AES is the reference algorithm, and ARMv8's AES instructions are recorded as open work in its plan.
-- **2026-12-08, the engine's render in the output's callback** (not released), a trial, off by default. The engine's
+- **2026-12-08, the engine's render in the output's callback** (new in 1.23.0), a trial, off by default. The engine's
   thread (`ak_lengine_thread`) is Linux's own now, as the Mac's is (`linux/src/audio_glue.c`): as the game has it, and
   with `RS_AUDIO_LOG=1` each five seconds' renders timed. With `RS_AUDIO_ONE_CALLBACK=1` the render is made in the
   output's callback (`dw_audio_before_render`, every backend), so a block is made when it is needed rather than a period
@@ -813,7 +813,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   the desktop's volume for the game lost. What is left at 128 frames is PipeWire's and the interface's
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The Mac and Learn & Play have the same thread, and have it as open
   work in their plans.
-- **2026-12-08, steady latency for USB audio** (not released). The render in the output's callback came out 20.1 ms
+- **2026-12-08, steady latency for USB audio** (new in 1.23.0). The render in the output's callback came out 20.1 ms
   through the Blender in some starts and 22.7 in most, and the streams alone 10.1 or 12.8: in a slow start PipeWire
   keeps a period more queued for the interface's output (the kernel's `delay` for it, 384 to 496 frames against 288 to
   352), which on Pro Audio, where PipeWire drives a card by its interrupts, stays where the start put it. Measured
@@ -834,7 +834,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   the callback the lean queue held two slots of the cable's sound, the cable being a clock of its own
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). Not tried: the Steam Deck, other interfaces, a played session. The
   Mac and Learn & Play have no PipeWire; nothing to carry over.
-- **2026-12-08, the Steam Deck with steady latency** (not released). The Blender and its loop on the Deck, with the
+- **2026-12-08, the Steam Deck with steady latency** (new in 1.23.0). The Blender and its loop on the Deck, with the
   container's AppImage of 7d6746e run from a copy (`latency_test.py --program`, a home of copies and links: the Deck's
   ext4 has no clones), the lean queue: as SteamOS ships 38.5 ms on the engine's thread and 34.1 in the callback; at a
   minimum quantum of 128, 29.5 and 23.8 to 26.8; with the installer's rule as well, 23.8 and 21.1 to 22.1; with the rule
@@ -846,7 +846,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The AppImage's build had stopped at RS_AUDIO_EDGE_TRACE's newer
   PipeWire calls, which Ubuntu 22.04 lacks (7d6746e); the checks every change runs use the system's PipeWire, so the
   container's build is the only one to catch that.
-- **2026-12-08, the render API on OpenGL** (not released). rearmed-mods' note and highway colours need the render API
+- **2026-12-08, the render API on OpenGL** (new in 1.23.0). rearmed-mods' note and highway colours need the render API
   (`shims/include/rs_render.h`), which was the Metal core's alone. It is on the OpenGL path now: `gl/render_gl.c`, in
   `libRSSystemGL.so`, keeps the rules, finds a texture's rule at its upload by the hash of the same bytes the Metal
   core hashes (with the same function, now shared: `shims/opengl/src/rs_hash.h`), and at a draw with that texture bound
@@ -864,7 +864,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   reach the renderer as on the Mac; the renderer's record of the program in use and `RS_GL_CHECK`'s checks had missed
   them too. Not checked: the gutters' colour, which no draw of the run used, and Mesa's `glthread`. The Mac's OpenGL
   renderer still has no render API; the same rules would go in front of Apple's OpenGL ([its plan](../mac/PLAN.md)).
-- **2026-12-08, the render asked of the engine's thread** (not released). Played on the Steam Deck with the render in
+- **2026-12-08, the render asked of the engine's thread** (new in 1.23.0). Played on the Steam Deck with the render in
   the output's callback, the sound broke up for a few seconds at a song's start: a render there took 31 ms, and in the
   callback it held PipeWire's cycle that long, the input and every stream with it. The callback now asks the engine's
   thread (`ak_lengine_thread`) for the render and waits three quarters of its period at most, and does not ask while a
@@ -877,7 +877,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   queue ran empty a few times and kept its spare slot for the rest of it (the guitar's sound 3.6 ms old when read,
   against 1.5 before): about 2 ms that a played start can still lose. The Mac and Learn & Play render on
   the engine's thread, as the game does; their plans' entries for the render in the callback say to ask it of the thread.
-- **2026-12-08, PipeWire's minimum buffer lowered while playing** (not released). SteamOS keeps PipeWire's minimum
+- **2026-12-08, PipeWire's minimum buffer lowered while playing** (new in 1.23.0). SteamOS keeps PipeWire's minimum
   quantum at 256 frames, so the game's 128 runs at 256 and the Deck measured 25.5 ms against 21.1 at 128; lowering it
   took `pw-metadata` in a terminal before each session. **Lower PipeWire's minimum buffer while playing**
   (`RS_AUDIO_MIN_QUANTUM`, off by default) in Settings and switches does it: a start where the minimum is above the
@@ -889,7 +889,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   game had ended, and the AppImage Steam started had taken its mount (the helper's folder) away by then. It loads it
   before it waits now, and a test runs it from a copy that is deleted while it waits. INSTALL.md has the settings of that session under "On a Steam Deck". The Mac and Learn &
   Play have no PipeWire; nothing to carry over.
-- **2026-12-08, a start from Steam as a non-Steam game** (not released). Added to Steam and started in the Steam
+- **2026-12-08, a start from Steam as a non-Steam game** (new in 1.23.0). Added to Steam and started in the Steam
   Deck's Game Mode, the game asked for a new profile: Steam gives such a program the shortcut's number as
   `SteamAppId` (3688439090 there), and the offline Steam layer took it for the game's, so the saves, the stats and the
   appmanifest were looked for under `steam/<account>/3688439090/`, empty. A shortcut's number has the top bit set,
@@ -899,7 +899,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   either app to Steam as a non-Steam game had the same; their tests (the Mac's `make test`, `win-x86`'s) were not run
   here. The rest of Game Mode is being tried: Steam's overlay in `LD_PRELOAD` (its 32-bit library is refused by the
   64-bit program, six harmless lines in the log), the window through gamescope's X11, the controls.
-- **2026-12-08, sound in Game Mode** (not released). Played in the Deck's Game Mode with the settings of "On a Steam
+- **2026-12-08, sound in Game Mode** (new in 1.23.0). Played in the Deck's Game Mode with the settings of "On a Steam
   Deck", the sound dropped out, more than on the desktop; Steam's overlay, the game's logs, a fixed GPU clock, tearing
   and a fixed memory clock made no difference. A thread at the game's audio priority (round-robin 20 from rtkit),
   woken every 2.67 ms (`systemd-run --user`: rtkit refuses an SSH session), woke 1 to 4 ms late 2 to 8 times a minute
@@ -917,7 +917,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   Strings) and Prevent Buggy Tones on, the sound dropped out; with them off it played clean. Prevent Buggy Tones
   never acted in that run, so the colours are the likelier; not narrowed down further, and rearmed-mods' to look at.
   Nothing to carry over: the Mac and Learn & Play have neither this driver nor gamescope.
-- **2026-12-08, Wi-Fi power saving off while playing** (not released). A switch in Settings and switches
+- **2026-12-08, Wi-Fi power saving off while playing** (new in 1.23.0). A switch in Settings and switches
   (`RS_WIFI_POWER_SAVE_OFF`, off by default) for a player who keeps power saving on otherwise: a start where
   steamos-manager has it on switches it off through steamos-manager's service on the session's bus, as Steam's
   developer setting does, without root, and a helper switches it on again when the game ends, unless it was switched
@@ -929,7 +929,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   PipeWire's minimum back to 256) once the game had ended.
   The installer's tests run the helper with a stand-in for `busctl`, from a copy deleted while it waits as the
   PipeWire helper's do. The Mac and Learn & Play have no steamos-manager; nothing to carry over.
-- **2026-12-08, the Performance overlay on NVIDIA** (not released). On the Arch desktop (an RTX 2080 Ti, NVIDIA's open
+- **2026-12-08, the Performance overlay on NVIDIA** (new in 1.23.0). On the Arch desktop (an RTX 2080 Ti, NVIDIA's open
   kernel module 595.71.05, X11) the main menu hitched about once a second. Not the mods (`RS_LOAD_MODS=0`), the frame
   pacing (`RS_FPS=144`) or NVIDIA's queue of frames (`__GL_MaxFramesAllowed=1`); gone with the overlay off
   (`RS_METAL_HUD=0`), and with it on without MangoHud's GPU readings (`MANGOHUD_CONFIG=gpu_stats=0`): MangoHud reads an
@@ -939,7 +939,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   `read_cfg` reads the file first and the variable's options over it), unless `MANGOHUD_CONFIG` is set, which the log
   then says (`rs_install.py`, `hud_settings`). Then played there with the launcher's setting and the
   overlay on, without the hitch. The Mac edition and Learn & Play show Metal's overlay; nothing to carry over.
-- **2026-12-08, the Arch desktop's delay** (not released). Measured for the first time, as the player plays there: the
+- **2026-12-08, the Arch desktop's delay** (new in 1.23.0). Measured for the first time, as the player plays there: the
   Blender in exclusive mode at 128 frames, the card list from ALSA (`RS_AUDIO_BACKEND=alsa`, the PulseAudio daemon's
   own path not being used), Lower guitar latency and the render in the output's callback on. 24.0 ms from the
   interface's input to its output (23.8 to 24.0 over twelve clicks), against 28.0 to 29.7 ms on the Bazzite PC in
@@ -949,7 +949,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   without a dropout, and no output run dry or input run over in the log. At 32 frames, the launcher's least, 18.0 ms
   (18.0 over twelve clicks): each halving took three periods off, so the three figures are 16 ms and three periods,
   and below 32 little is left to gain from the period. Not played at 32.
-- **2026-12-08, exclusive mode's own choice of card** (not released). With no audio interface plugged in and
+- **2026-12-08, exclusive mode's own choice of card** (new in 1.23.0). With no audio interface plugged in and
   `RS_AUDIO_EXCLUSIVE_OUTPUT` empty, exclusive mode plays on the first card that plays and is no display's. On the Arch
   desktop that was card 0, ALSA's loopback card (snd-aloop), whose sound comes back on its own capture side and reaches
   no speaker. That card and the dummy card are passed over now, by the names their drivers give their PCM
@@ -957,7 +957,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   which has no loopback card: not run with one. Run from the installed AppImage, unpacked, on a
   home of copies and links (the game's archives linked), with `latency_test.py --interface Blender --exclusive`, which
   now names the game's input by the interface's part of the name, so that ALSA's list has it.
-- **2026-12-08, the settings page tidied** (not released). The page had grown paragraphs under Linux's own options
+- **2026-12-08, the settings page tidied** (new in 1.23.0). The page had grown paragraphs under Linux's own options
   and those in Linux's words, up to 600 characters each, and a few switches took half the window. Each option now has
   one line of at most 100 characters, what it is for and whether to use it (`rs_settings.LINUX_BRIEF`), and an ⓘ
   after it with the whole description: on hover as a tooltip, and at a click or a touch in a bubble with the option's
@@ -1008,7 +1008,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   install's CUDA 12.6 won't do: ONNX Runtime 1.32's CUDA 12 build calls functions of CUDA 12.8. The settings app
   runs `gpu.sh` from Song Stems' settings (Set Up GPU where `nvidia-smi` finds a card, Download NVIDIA's Copies when
   the system's CUDA won't do, Remove), with what it says in a box under them. Not yet played in a game on the GPU.
-- **2026-12-09, Ctrl reaches the game** (not released). At the main menu Ctrl opens Path/Input, and on Linux it did
+- **2026-12-09, Ctrl reaches the game** (new in 1.23.0). At the main menu Ctrl opens Path/Input, and on Linux it did
   nothing, since the shell's first keys: its table had no modifier keys. The Mac's shell passes a modifier on from
   `flagsChanged:`, only while Control is down, as a key-down of the key's code with no character
   (`rsp_flags_changed_forwards`); the Linux shell now does the same with the Mac's rule, Super as Command and Alt as
@@ -1022,7 +1022,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   guitar latency row: the queue as in [For the maintainer](PLAN.md#for-the-maintainer); rearmed-mods 0.19.0 loaded, with its
   highway colours and Rainbow Notes on (the render API's rules by `rs_hash`), the profile found, the network guard
   blocking; and a start on the OpenGL renderer.
-- **2026-12-10, two of the review's shoulds in the sound** (not released). The audio graph's buffers for the game's
+- **2026-12-10, two of the review's shoulds in the sound** (new in 1.23.0). The audio graph's buffers for the game's
   callbacks (256 KB) were thread-local, so every thread of the process had a copy taken out of its stack; they are now
   the graph's, made as it starts. The program's thread-local storage went from 0x40210 bytes to 0x210. They were what
   the 1 MB minimum stack was for: the game asks for 64 KB to 512 KB, and without the minimum the earlier build had a
@@ -1036,7 +1036,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   nothing 0.81 to 0.83 ms (four in about 25 s of one start, none in another start of the earlier build, whose waits
   that found their slot ran to 1.6 ms). The Bazzite PC's profile seems to be on Direct Connect now: `latency_test.py`
   answered no click with `--cable`, and twelve without.
-- **2026-12-10, the videos by the game's own Bink library** (not released). The review's should: the AppImage carried
+- **2026-12-10, the videos by the game's own Bink library** (new in 1.23.0). The review's should: the AppImage carried
   an FFmpeg with an unmerged Bink 2 patch, and a release FFmpeg's source beside it, to play what the game's own library
   plays. Now `linux/src/loader.c` loads RAD's `libBink2Macx64.dylib` from beside the image before the image's binds:
   one Mach-O reader for both, the library mapped where there is room and rebased by dyld's rebase opcodes, its exports
@@ -1051,7 +1051,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   same pictures with the library and without, and no Bink call. Without the library the game's calls of it answer 0
   and it goes on without its videos. `make check`, the loader's tests (with a made-up library: a rebase, an export,
   its own import, a fault placed in it), the census's and the setup's passed there.
-- **2026-12-10, the calls that change a folder find names in any case** (not released). `mkdir`, `rename`, `unlink`,
+- **2026-12-10, the calls that change a folder find names in any case** (new in 1.23.0). `mkdir`, `rename`, `unlink`,
   `remove` and `chdir` were `same` rows, the C library's own, while `open`, `fopen`, `stat` and `opendir` went through
   the layer's case lookup: a path the game wrote in another case than the one on disk would have made a second folder
   beside the first, or failed to rename or delete (the pre-merge review; not seen in a game). They are the layer's now
@@ -1059,7 +1059,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   kept as written in the folder found for it, and a new name there in another case taken as that one, as the Mac's
   file system does (`mkdir` says it exists, `rename` replaces it). The game imports no `rmdir`. The layer's test makes,
   renames, removes and changes into folders by names in other cases.
-- **2026-12-10, Wi-Fi power saving left off by a run that ended badly** (not released). steamos-manager keeps Wi-Fi
+- **2026-12-10, Wi-Fi power saving left off by a run that ended badly** (new in 1.23.0). steamos-manager keeps Wi-Fi
   power saving in NetworkManager's settings, so a run whose helper never switched it on again (the battery ran out,
   the session was killed) left it off for good, which costs a Deck's battery (the pre-merge review). A start that
   switches it off now leaves a mark in the home (`logs/wifi-power-save-off`) that the helper takes away once power
@@ -1067,7 +1067,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   off and says it was "left off by an earlier run", or, where the switch is still on, keeps it off for its own run and
   starts its own helper (`install/rs_install.py`: `wifi_awake`, `restore_wifi`). The option's description says so. The
   tests stand in for steamos-manager, as the others do; the machines' own setting was not touched.
-- **2026-12-10, a release's scope knows Linux** (not released). `tools/release/scope.py` had no Linux edition: a
+- **2026-12-10, a release's scope knows Linux** (new in 1.23.0). `tools/release/scope.py` had no Linux edition: a
   change to the shared code the program compiles (the input queue, the runtime's files, mods and mid points, the Steam
   layer, the renderer, the guard) called for no Linux build and no Linux game run, only the `linux` suite, whose
   Python tests build nothing off Linux (the pre-merge review). Now Linux is the third edition: `linux/` reaches it
@@ -1077,7 +1077,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   lists them as owed, and `checks.json` carries them into the release commit's Checked paragraph (`bump.py`). The
   release tools' test reads `linux/Makefile` and fails on a file of the other editions it names without such a rule.
   On this branch, since `upstream/main`: all three editions, their builds and their runs.
-- **2026-12-10, the project's own pages name Linux as an edition** (not released). `AGENTS.md` and `README.md` said
+- **2026-12-10, the project's own pages name Linux as an edition** (new in 1.23.0). `AGENTS.md` and `README.md` said
   Linux was a branch, so an agent's rules for "the other edition" and a player's comparison left it out (the
   pre-merge review). `AGENTS.md` now has three editions: Linux's column in its table, what Linux shares (the
   recompiler's runtime, the renderer's OpenGL path, the guitar input, the Steam layer, every built-in fix, the
@@ -1088,7 +1088,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   opening, a Linux column in "Mac, Windows and Linux compared" (each row from this plan, INSTALL.md and TESTING.md:
   what was played marked as tested, the rest as present or not there), a Known issue, and Linux's links beside the
   others; `docs/release/README.md`, the `/release` skill and `bump.py`'s help say every edition where they said both.
-- **2026-12-10, a mid point's hook after the start is refused** (not released). A mid point is written into the
+- **2026-12-10, a mid point's hook after the start is refused** (new in 1.23.0). A mid point is written into the
   game's code once the mods have loaded, and only where it has a hook by then (`rsl_install_mids`), so a hook added
   later was taken and never run, with nothing said. `rsl_install_mids` now tells the runtime the points are written
   (`rc_mids_fix`, `rc_mid.c`), and from then `rc_mid_add_name` refuses a hook with a log line (`too late, the mid
@@ -1096,7 +1096,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   takes a late one as before (the hooks test, `tools/ws7/recomp/test/hooks`, checks both). `rc_mid.h` now says, for
   every edition, that a mod adds a mid point's hook in its constructor, a comment only. Every `rc_mid_add_name` of
   rearmed-mods (the Mac's and the Linux fork's) and of the built-in fixes is in a constructor: nothing refused.
-- **2026-12-10, the network guard's system-call filter** (not released). The guard's forms of the C library's calls,
+- **2026-12-10, the network guard's system-call filter** (new in 1.23.0). The guard's forms of the C library's calls,
   as the Mac's, can't see a raw system call, the resolver's own code, or a program the game or a mod starts. `main.c`
   now sets a seccomp filter (`rs_netguard_filter`, `netguard_linux.c`; the families in `netguard_rules.h`) before the
   image and any mod load, on every thread, and every program started from the game keeps it: no socket but unix and
@@ -1109,7 +1109,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   sound and gave the input; `netguard.log` had the two start lines and no refusal. `rs_install.py`'s helpers are
   started before the filter and haven't got it. Not run: `RS_NETGUARD=log`, Steam's overlay in a game (its library
   makes unix sockets only), a sound server or display over TCP.
-- **2026-12-10, the game's code read and run only** (not released). The loader mapped every segment writable as well
+- **2026-12-10, the game's code read and run only** (new in 1.23.0). The loader mapped every segment writable as well
   as what the file asks, for the whole run (rearmed-mods on Linux, 2026-11-28), so the game's code was writable and
   executable throughout. Nothing writes an instruction once the game runs: what writes into `__TEXT` then is
   rearmed-mods' Non-Stop Play timer, its limit in `__const`; Seven-String's bass table goes there from its
@@ -1122,7 +1122,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   written before, the song played, no fault. `make -C linux check` and `test_loader.py` (the test mod reads the
   protections and writes a constant of `__const`) passed. The Mac and Learn & Play translate the code: their image is
   data, and stays writable.
-- **2026-12-10, the ALSA output chosen from a list, a monitor's too** (not released). On the Arch desktop, exclusive
+- **2026-12-10, the ALSA output chosen from a list, a monitor's too** (new in 1.23.0). On the Arch desktop, exclusive
   mode to the monitor's speakers had no sound whatever the ALSA output said: the game opened a card's device 0 alone
   (`plughw:N,0`), and a graphics card's sound has none, its outputs being devices 3, 7, 8 and on, one for each HDMI or
   DisplayPort connector. `RS_AUDIO_EXCLUSIVE_OUTPUT` now takes an output after the card (`NVidia,3`, or ALSA's
@@ -1136,7 +1136,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   what they name, `NVidia` went through PipeWire with "no card"; the page listed the four outputs. On the Arch desktop,
   whose monitor has speakers on the graphics card's HDMI, the list showed its outputs and exclusive mode played through
   the monitor. The Mac and Learn & Play have no ALSA: their output is the system's.
-- **2026-12-10, the pre-merge review's nits** (not released). A processor without SSSE3, which the game's code uses
+- **2026-12-10, the pre-merge review's nits** (new in 1.23.0). A processor without SSSE3, which the game's code uses
   (with SSE3, and nothing newer), is told so by the setup, each start and the program, where it had a SIGILL report: an
   AMD Phenom or Athlon II, an Intel Pentium 4. The home's folders are made with their parents, and a line says when they
   can't be. Of two names in one folder that differ in case alone, the lookup finds the first in byte order, not
@@ -1149,7 +1149,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   why, and `dw_audio.c`'s header says the backends play the sound. Output device buffer says at least 32 frames, as
   every edition takes, and the settings' Linux descriptions are shorter and plainer. On the Bazzite PC: `make check` and
   the container's build passed; a home under a missing folder was made, one that can't be was said.
-- **2026-12-10, Linux in what a release says** (not released). The release's texts named the Mac and Learn & Play
+- **2026-12-10, Linux in what a release says** (new in 1.23.0). The release's texts named the Mac and Learn & Play
   alone: the notes' What's new had no entry for the edition, their Install section said the release held only the
   installer, and the issue template asked a Linux player for the macOS version and the Mac model. Now `next.md` has
   the edition's entry for players (the Mac game on x86-64 Linux, an AppImage for glibc 2.35 and up set up from the
@@ -1164,7 +1164,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   longer lists FFmpeg's source among the Linux files. `bump.py --notes` gave the notes as a player reads them (the
   AppImage's name and the Linux guide's link at the version's tag), `bump.py --dry-run` found the template's example
   version, and the release tools' tests passed. What the release itself still changes is in [Next work](PLAN.md#next-work).
-- **2026-12-10, the blank second and the cabinet, looked at again** (not released). Offscreen on the Bazzite PC, a
+- **2026-12-10, the blank second and the cabinet, looked at again** (new in 1.23.0). Offscreen on the Bazzite PC, a
   run from a cold disk cache (the home's files dropped from it with `posix_fadvise`) and one from a warm one show the
   same frames: Loading profile, then for some 50 frames the room's bare wall, bright, then the amps dropping in and the
   camera turning to the menu. So the room's textures are not late from the disk. A colour texture the game makes with
@@ -1176,19 +1176,19 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   same list of extensions as on the Mac (none dropped by Mesa), so it loads its textures the same way. Neither is
   compared with the Mac edition yet: the Mac game with that amp shows whether the stands are open there too, and its
   first second after Loading profile whether the bare wall is the game's own.
-- **2026-12-10, a seven-string chart played** (not released). On the Arch desktop (NVIDIA's driver), with
+- **2026-12-10, a seven-string chart played** (new in 1.23.0). On the Arch desktop (NVIDIA's driver), with
   rearmed-mods' Linux build and Seven-String Guitar and Plain Packages on: a seven-string chart from RS Extended
   Range, which comes as a PC archive (`_rsxr_p.psarc`, its own `PSXR` format, not encrypted), converted to the Mac's
   (`_rsxr_m.psarc`) by RS Convert, is listed in Learn a Song and plays. RS Convert renames the archive's PC paths to
   the Mac's (`songs/bin/generic` to `macos`, `audio/windows` to `mac`) and leaves the charts and the sound as they
   were; the PC archive only renamed does not play. So the Linux edition takes 7-string charts as the Mac edition does,
   in a Mac archive, and the comparison in README.md says so.
-- **2026-12-10, two issues that are not the port's** (not released). The main menu's open stands under a two-cabinet
+- **2026-12-10, two issues that are not the port's** (new in 1.23.0). The main menu's open stands under a two-cabinet
   stack are the game's own model: the Mac edition, with the same amp, shows the same open rack. The TC-Helicon
   Blender's silence until it is sent its sampling rate is the device's and Linux's USB audio driver's, as the issue
   said: it is nothing the game or the port does, so it is no longer one of the [Open issues](PLAN.md#open-issues) or of
   INSTALL.md's Known issues.
-- **2026-12-10, the blank second, found and fixed** (not released). On the Steam Deck's own screen in Game Mode,
+- **2026-12-10, the blank second, found and fixed** (new in 1.23.0). On the Steam Deck's own screen in Game Mode,
   recorded ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)), about one start in three showed it, with Mesa's
   multithreaded OpenGL on or off (2 of 6 off): as the main menu's room fades in, while the game enumerates its
   downloadable content, the room is flat white or flat black for about two seconds, the smoke and the menu drawn over
@@ -1202,7 +1202,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   it showed none. Offscreen runs had not shown it (2026-12-08), presumably as the block held another value there. Not
   checked: whether the bright bare wall that offscreen runs show after Loading profile (the blank second looked at
   again, above) was the same.
-- **2026-12-10, the archives mounted at 16 ms a frame** (not released). The DLC mounting's budget, 50 ms a frame as
+- **2026-12-10, the archives mounted at 16 ms a frame** (new in 1.23.0). The DLC mounting's budget, 50 ms a frame as
   on the Mac, held the main menu's room to 15 frames a second on the Steam Deck while 1,987 archives mounted (8.0 s);
   at 16 ms it ran at 33 (9.0 s), at 8 ms at 48 (10.1 s) ([PERFORMANCE.md](PERFORMANCE.md#start-up-and-first-play)).
   Linux's default is 16 ms now (`mods_shared.h`, `RS_MODS_BUDGET_DEFAULT_S`); `RS_MODS_BUDGET_MS` sets another, and
@@ -1210,7 +1210,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   `DLC: N archives mounted in F frames`. Open: whether worker threads could take a step's reading, decrypting and
   inflating off the game's thread (a profile of the game's thread during a mounting says what a step spends its time
   on), and a first start with the archives not in the page cache.
-- **2026-12-10, the DLC downloads without a window for each** (not released). On Ubuntu 24.04, each DLC's
+- **2026-12-10, the DLC downloads without a window for each** (new in 1.23.0). On Ubuntu 24.04, each DLC's
   `download_depot`, handed to Steam on its program's command line, brought up Steam's "Starting Steam..." window,
   which took the focus, one DLC after another (the tester's install). Steam's program does nothing more, when
   Steam runs, than write its command line into Steam's pipe: Steam's log has it as `ExecCommandLine:
@@ -1246,7 +1246,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   brought up Steam's window then, above), and the game has run to its menus, by hand (Learn a Song's list among them)
   and in unattended runs (offscreen and silent, in homes of their own). No song is recorded as played there. The
   plan's Checked on lists it.
-- **2026-12-10, a crash mid-song, and the frame Seven-String's WC1 edit grows given back** (not released). On the
+- **2026-12-10, a crash mid-song, and the frame Seven-String's WC1 edit grows given back** (new in 1.23.0). On the
   Arch desktop, with rearmed-mods' Linux build and Seven-String Guitar on, songs stopped mid-way with a segmentation
   fault on the game's note detection thread ("ND"), the CPU sent to an address in the heap. The fault report said
   little more than that address, so it now names the thread and gives the registers, the caller and the return
@@ -1262,7 +1262,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   ends ([its plan](../windows/PLAN.md#open-issues)). Wayland had no part in it: the game ran on SDL's default there,
   Wayland, in a KDE Plasma Wayland session, which plays; forced to X11 in that session (`SDL_VIDEO_DRIVER=x11`), it
   ran at about 2 frames a second on NVIDIA's driver.
-- **2026-12-10, Lower guitar latency at 32 frames on the Mac** (not released). The shared input queue
+- **2026-12-10, Lower guitar latency at 32 frames on the Mac** (new in 1.23.0). The shared input queue
   (`overrides/src/audio_in.c`) at the least frames the launcher takes, in a build of this branch (38884d0, with the
   wait for a late slot by the clock) on a MacBook Air, two sessions of songs with Lower guitar latency on and
   `RS_AUDIO_LOG=1`: 2.0 slots waited when the engine read, with 6 trims and 6 empty reads in the first session and 2
@@ -1281,7 +1281,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   (an R9 390, older than ROCm's, has Vulkan with the amdgpu driver) beside another GPU, and the frame times with the
   game on the same card. After the first release, a BS-RoFormer model on the GPU, and the other parts' levels in the
   game (a stem mixer)."
-- **2026-12-10, the start takes only the four Steam keys of `steam.env`** (not released). A start passed the game
+- **2026-12-10, the start takes only the four Steam keys of `steam.env`** (new in 1.23.0). A start passed the game
   every key of `game/.rearmed/steam.env` that the environment had not set, so a line such as `RS_NETGUARD=log` or
   `RS_STEAM_KEEP_CREDENTIALS=1` there would have taken effect in the game. The start (`install/rs_install.py`'s
   `steam_facts`) now takes `RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE` and `RS_STEAM_ID` and nothing else, as
@@ -1294,7 +1294,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   the Mac's `[steam] first Rocksmith DLC counted as owned` line.
   `test_rs_install.py`'s Start cases are the Mac launcher's (`test_settings.py`), run against the start
   ([DESIGN.md](DESIGN.md#online-services), What the start passes).
-- **2026-12-10, a send to an unspecified address judged as the kernel reads it** (not released). The guard's rules
+- **2026-12-10, a send to an unspecified address judged as the kernel reads it** (new in 1.23.0). The guard's rules
   took `AF_UNSPEC` for local on Linux, so that `connect` with it, a datagram socket's disconnect, would pass; but the
   guard's `sendto`, `sendmsg` and `sendmmsg` judged with the same rule, and Linux's IPv4 datagram and raw sends read
   such an address of an IPv4 one's size as `AF_INET` (`udp_sendmsg`, `raw_sendmsg`): a mod could have sent to any IPv4
@@ -1307,7 +1307,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   loopback as IPv4 but 2001:db8::1 as IPv6 refused, one to a loopback port let through, and `connect`'s disconnect:
   `netguard_host`'s refusals went from 14 to 16, and on the Bazzite PC the guard from before fails it (14 refusals,
   the two sends let through).
-- **2026-12-10, a mod chooses the screen the game starts on** (not released). rearmed-mods' Start On Secondary
+- **2026-12-10, a mod chooses the screen the game starts on** (new in 1.23.0). rearmed-mods' Start On Secondary
   Monitor, tried on an Arch desktop with two screens, left the game on the main one. The fork's mod sent full screen to
   the chosen screen once the game's first menu was up (`SDL_SetWindowFullscreenMode` with that screen's mode), but the
   window was full screen by then, and KWin keeps a full-screen window on its output. In KWin's virtual session with two
@@ -1331,7 +1331,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   content scale at 2. Now the X11 window is moved in to lie on its screen, a screen's corner is looked for before a
   point within one, and through Xwayland in a Wayland session the point is looked for in SDL's bounds over the
   content scale first: both cases went to the chosen screen.
-- **2026-12-10, no filter, no mods** (not released). The program went on loading mods where the guard's system-call
+- **2026-12-10, no filter, no mods** (new in 1.23.0). The program went on loading mods where the guard's system-call
   filter could not be set (a kernel without seccomp filters, a sandbox that allows none, a processor the filter isn't
   written for), and the guard's forms in the C library see neither a mod's raw system calls nor the programs it
   starts. `rsl_load_mods` (`src/patch.c`) now takes whether the filter is in force: without it, and with mods to load,
@@ -1340,12 +1340,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   with `RS_NETGUARD=log` the filter is set in its logging form and mods load ([Decisions](PLAN.md#decisions)).
   `test/patch_test.c` checks it in three cases: none loaded without the filter, with the line; nothing said when there
   are none; loaded with it.
-- **2026-12-11, Insert, Num Lock and F13 to F20 reach the game** (not released). A review of rearmed-mods' Linux
+- **2026-12-11, Insert, Num Lock and F13 to F20 reach the game** (new in 1.23.0). A review of rearmed-mods' Linux
   branch found its settings app's key recorder taking Insert, Num Lock and F13 to F20, which the mods know (their key
   table has the Mac's codes for them), while the shell's table (`src/shell.c`, `mac_keycode`) had none of them, so a
   mod's key bound to one did nothing. They now go as a Mac has them: Insert as the Help key (0x72), Num Lock as the
   keypad's Clear (0x47), F13 to F20 as the Mac's, with the characters Cocoa gives them.
-- **2026-12-11, the game on another screen, on real screens** (not released). Start On Secondary Monitor, with
+- **2026-12-11, the game on another screen, on real screens** (new in 1.23.0). Start On Secondary Monitor, with
   rearmed-mods' Linux branch and `rs_window_screen`, put the game on the chosen screen of a desktop with two real
   screens (the maintainer's). A second review of that branch found it lacked nothing of the program but a word in
   [AGENTS.md](../../AGENTS.md#projects-that-build-on-this-one): besides `rs_picture_grade` and `rs_window_screen`, it
@@ -1353,7 +1353,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   [DESIGN.md](DESIGN.md#built-in-fixes-and-mods) does; and that F11, like Alt+Enter, is the shell's full-screen key,
   never the game's, so its settings app no longer offers it for a mod's key on Linux. The plan's entry for the
   fork's line for a missing render API is gone: its `port/linux` has it.
-- **2026-12-11, `realloc` under `_FORTIFY_SOURCE=3`** (not released). The Tests workflow's Linux suite, run as
+- **2026-12-11, `realloc` under `_FORTIFY_SOURCE=3`** (new in 1.23.0). The Tests workflow's Linux suite, run as
   GitHub's Ubuntu 24.04 runner has it (gcc 13, which builds with `_FORTIFY_SOURCE=3` unasked), stopped in
   `test_loader.py`'s layer test with `*** buffer overflow detected ***`: `dw_realloc` (`darwin/dw_libc.c`, the blank
   second's fix above) zeroes what a block grows by up to its usable end, and at that level the compiler takes
@@ -1362,12 +1362,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   Fedora's gcc (no level unasked) were not touched. An empty `asm` now hides where the block came from. In a container
   of Ubuntu 24.04: the layer test, `make check` and `test_loader.py` pass; and the Tests workflow's Linux job, run on
   the Bazzite PC with podman, and again as Docker runs it (as the caller, the tree the caller's), passed.
-- **2026-12-11, `operator new`'s nothrow form zeroed too** (not released). A review of the blank second's fix found
+- **2026-12-11, `operator new`'s nothrow form zeroed too** (new in 1.23.0). A review of the blank second's fix found
   the game's third way to ask for C++ memory, `operator new(size_t, const std::nothrow_t &)`, still the host's own,
   so a block from it kept what glibc left in it, where a Mac's is zero. The layer now zeroes it up to 32 KiB as it
   does the other two (`darwin/dw_libc.c`; `darwin-imports.tsv` has it as adapted), and the layer test checks it on a
   block the host dirtied and freed. Not seen to change anything in a run: no fault of the game's was traced to it.
-- **2026-12-11, a crash report that cannot hang** (not released). The fault handler (`src/loader.c`) says where a
+- **2026-12-11, a crash report that cannot hang** (new in 1.23.0). The fault handler (`src/loader.c`) says where a
   fault was before the process ends, and that could wait for ever. Its lines went out through `dprintf`, which in
   glibc 2.35 (Ubuntu 22.04's, measured in the build's container) takes its buffer from `malloc`, once a call, where
   2.44 (Fedora's) takes none: a fault in `malloc` itself, as a heap written over gives, would leave its lock held and
@@ -1387,7 +1387,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   pipe: Steam's log has 308 `ExecCommandLine` lines for them, each in the form of Steam's own program's forward
   (`'~/.steam/root/ubuntu12_32/steam' '-no-cef-sandbox' '+download_depot' …`), none written by the setup; the later
   setups had no DLC left to fetch. So a command written into the snap's pipe by the setup is still to be seen.
-- **2026-12-11, which Steam** (not released). Steam for Linux comes as Valve's or the distribution's package, Flathub's
+- **2026-12-11, which Steam** (new in 1.23.0). Steam for Linux comes as Valve's or the distribution's package, Flathub's
   Flatpak or Canonical's snap, each with its own folder, pipe and program. The setup took the first folder in a fixed
   order that had a library, so a folder left by one Steam hid the Steam in use, and it started any `steam` on the
   `PATH`, whichever Steam that was; a Steam not yet started had no folder to find, and the setup kept the wrong one
@@ -1406,14 +1406,14 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   (`make check-steam`). A review that tried to break the rule found a copy's Steam taken after its package was removed,
   Open Steam opening another Steam than the setup's, and links that made a folder another Steam's, all fixed before this
   was committed. Not yet run with a real Flatpak or Debian's package: [the plan](PLAN.md#next-work).
-- **2026-12-11, no `libOpenGL.so.0` needed** (not released). The program needed libglvnd's `libOpenGL.so.0`, for the
+- **2026-12-11, no `libOpenGL.so.0` needed** (new in 1.23.0). The program needed libglvnd's `libOpenGL.so.0`, for the
   overlay's own OpenGL calls, and so did the renderer's library where its linker keeps every library it is given
   (Ubuntu's drops the unused, so the AppImage's did not). Ubuntu 26.04's desktop doesn't install it (26.04.1's desktop
   manifest has `libgl1`, `libegl1` and `libglx0`, and no `libopengl0`, which 24.04's has), so the program would not have
   loaded there after a whole setup. Both link `libGL.so.1` now, which exports every function `libOpenGL.so.0` does
   (3,470 functions against its 1,044 on the Bazzite PC) and which every desktop with OpenGL has; SDL loads it too. The
   renderer's own look-up (`gl/system_gl.c`) still tries `libOpenGL.so.0` first, then `libGL.so.1`.
-- **2026-12-12, the trims of the guitar input** (not released). Linux's sessions had shown 300 and more trims each, the
+- **2026-12-12, the trims of the guitar input** (new in 1.23.0). Linux's sessions had shown 300 and more trims each, the
   Mac's a few. Counted with no one to play: the game between made-up devices on the Bazzite PC, sitting in Edit Tone
   with `RS_AUDIO_LOG=1` ([TESTING.md](TESTING.md#measured-runs)). At 128 frames, PipeWire's buffer there, no start
   trimmed once in Edit Tone. Held at a Steam Deck's 256 frames (`PIPEWIRE_QUANTUM=256/48000`), two starts of five
@@ -1432,7 +1432,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   in the first minute against none. On the Mac, where nothing sets the size, the limit is as it was
   (`overrides/src/audio_in.c`, shared). The figures are in [PERFORMANCE.md](PERFORMANCE.md#audio-latency). Not yet
   played on a Steam Deck ([the plan](PLAN.md#open-issues)).
-- **2026-12-12, a newer release, told** (not released). The Linux installer asked nothing, so a player heard of a
+- **2026-12-12, a newer release, told** (new in 1.23.0). The Linux installer asked nothing, so a player heard of a
   release only from its page. Its window now asks GitHub's API for the newest release when it opens (`latest_release`
   in `install/rs_install.py`, as the Mac installer's `latestRelease`), in a thread of its own, and when that release is
   newer than the build it shows **Version … is available** in the title row, a link to the release's page. It replaces
@@ -1449,7 +1449,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   the setup into the snap's pipe has been seen. The program linked with `libGL.so.1` (875b094) starts on a desktop that
   has no `libOpenGL.so.0`. The tester played songs without mods, and with rearmed-mods' Linux build, at the sound's
   default buffer, with no delay noticed and nothing tuned.
-- **2026-12-12, PulseAudio's gaps** (not released). On a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics
+- **2026-12-12, PulseAudio's gaps** (new in 1.23.0). On a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics
   4600; PulseAudio 15.99.1, the PC's own output, the Real Tone cable) the tester heard the sound crackle on PulseAudio
   from the first start, through the speakers and through headphones, and in exclusive mode too, where they had turned
   Real-time audio thread off (`RS_AUDIO_RT=0`; it is on again there). Runs of about two minutes at the main menu and the
@@ -1479,7 +1479,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   written straight to the log. Exclusive mode, with real-time threads, had 72 and 269 trims and 14 and 107 empty reads
   in two starts ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The tester heard it mostly better, with a few crackles
   now and then.
-- **2026-12-12, the guitar's input handed over as the output asks** (not released). On that PC PulseAudio's source gave
+- **2026-12-12, the guitar's input handed over as the output asks** (new in 1.23.0). On that PC PulseAudio's source gave
   the cable's input in lumps of up to six slots (a level meter of the desktop's recorded from it too, and the source ran
   at 44.1 kHz), and with its requests timed apart from them the input queue could not stay even: a start of the version
   above found nothing to read 542 times. PipeWire's graph runs the input and the output in one cycle, so it never had
@@ -1534,7 +1534,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   buffers, gave up 6 in the windows after it, and kept 4.5 ms (2.6 to 6.6) to the end, the queue 2 slots at every read
   and the sound read 2.7 ms old. Its level held to a tenth of a millisecond for minutes at a time, so the cable's clock
   and the output's barely drift apart there.
-- **2026-12-12, the cable pulled out and put back** (not released). On the Linux Mint PC the tester pulled the cable out
+- **2026-12-12, the cable pulled out and put back** (new in 1.23.0). On the Linux Mint PC the tester pulled the cable out
   during a song and put it back, in the same USB port and in others, through PulseAudio and in exclusive mode: the
   guitar never came back, and the game logged "SoundInput::InputOn -- OpenStream failed on deviceID 0" at each change of
   its list. The layer (`linux/darwin/dw_audio.c`) answered the game's `AudioDeviceStop` and `AudioDeviceDestroyIOProcID`
@@ -1578,7 +1578,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   with no failed open in the game's log. Through PulseAudio the one put back at once was not seen gone by the layer:
   its stream ended, the start straight after found the cable not yet back ("could not be started: tried again"), and
   the list's change that came next had the game close it and open it again. Through PipeWire not yet tried.
-- **2026-12-12, the Arch desktop's mixer with the hand-over** (not released). The tester played the build of the
+- **2026-12-12, the Arch desktop's mixer with the hand-over** (new in 1.23.0). The tester played the build of the
   hand-over on the Arch desktop with the 12-channel mixer, Steady latency and the render in the callback on, the lean
   queue on: through PipeWire at 128 frames for 20 minutes, the input queue 1.9 slots when the engine read, 1 trim and no
   empty read, the sound read 0.0 to 0.5 ms old, as before the shared queue's changes; at 64 frames not well, as before
@@ -1587,7 +1587,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   the same with rearmed-mods' drop pedal (its Linux fork's Pitch Shifter, whose hook on `si_io` runs on the output's
   thread with the hand-over), which worked: 2 trims, 2 empty reads, the sound read 3.5 ms old; four of the ten channels
   had 11 to 16 buffers made up and as many given up across the session, the rest none.
-- **2026-12-12, the cable's level after it is put back** (not released). The iOS app's fix for a cable put back had a
+- **2026-12-12, the cable's level after it is put back** (new in 1.23.0). The iOS app's fix for a cable put back had a
   review whose findings were read against the layer. One holds here: the cable's level is its ALSA capture control, and
   nothing put the game's back there. A cable put back has the level its sound server keeps for the card (in exclusive
   mode the server never saw the game's writes, as the card was the game's), and the game sets no level when it opens
@@ -1599,7 +1599,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   PC's runs would not have shown it. Read in the code too, and recorded in the plan: in exclusive mode over PipeWire, a
   card the game takes moves to the end of the list while the game's scan opens inputs by their place in it, and with
   ALSA alone a card that isn't USB is listed as two channels once the game holds it.
-- **2026-12-13, the review of the pull request** (not released). The maintainer's review found nothing to stop a
+- **2026-12-13, the review of the pull request** (new in 1.23.0). The maintainer's review found nothing to stop a
   release; what it found was read against the code, and these are fixed. The installer window's **Play** started the
   game with the window's own copy of the AppImage's files, which the AppImage's runtime takes away when the last process
   holding its pipe ends: closing the window after Play would have left the game without its program's files (on the

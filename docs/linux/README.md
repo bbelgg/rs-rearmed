@@ -3,7 +3,7 @@
 RS Re-ARMed for Linux runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with Linux, a Steam
 Deck included, without Wine or Proton: the Mac game's own x86-64 code runs as it is, under RS Re-ARMed's loader. Steam
 sells the game as one app with a Windows and a Mac version, and the installer has Steam download the Mac one with
-your own account; the AppImage itself contains none of the game. Not released yet ([status](PLAN.md#status)).
+your own account; the AppImage itself contains none of the game. First released in 1.23.0 ([status](PLAN.md#status)).
 
 ## Start here
 

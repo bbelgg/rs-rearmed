@@ -2,7 +2,7 @@
 
 The short version, with charts: [PERFORMANCE.md](../PERFORMANCE.md).
 
-Measurements of the Linux build (not released), where the Mac game's own x86-64 code runs untranslated. Most were made
+Measurements of the Linux build, where the Mac game's own x86-64 code runs untranslated. Most were made
 on the Bazzite PC (an AMD Ryzen 5 PRO 4650GE with its Radeon graphics; Bazzite 45, glibc 2.44, Mesa 26.3.1, PipeWire
 1.6.11), the sound through a 12-channel USB mixer (a TC-Helicon Blender) with a cable from one of its outputs back to
 one of its inputs; the rest on a Steam Deck (SteamOS 3.9, PipeWire 1.6.8) and, in exclusive mode through the same mixer,
@@ -403,7 +403,7 @@ seconds). In one the requests stayed at 128 frames and the queue trimmed and ran
 frames asked for at a time on purpose, the render in the output's callback (`RS_AUDIO_ONE_CALLBACK=1`) took the calls
 finding the ring empty from 625 of 1,875 in five seconds to none, but for a few at the main menu and at a stall (below).
 With it, a start whose requests grew after its output ran dry trimmed and ran empty about 60 times a second from then
-on. PulseAudio's backend now has both (not released). With a slot more in the queue as well, as it had before the
+on. PulseAudio's backend now has both. With a slot more in the queue as well, as it had before the
 guitar's input was handed over as the output asks (below), of nine starts (two of them a test build's with the same
 switches) seven trimmed 2 to 53 times and found nothing to read 1 to 31 times; in two, after the output had run dry, the
 queue trimmed about 12 and 43 times a second from then on and ran empty about 9 and 26. The sound read was 3.2 to 6.1 ms
@@ -414,7 +414,7 @@ output never ran dry, and the queue was empty 814 times and never trimmed. In st
 the queue for PulseAudio's whole request, PulseAudio went on to ask for up to 448, 640 and (at LatencyBuffer 2) 688
 frames at a time, and the queue ran empty 5,214 times and at least 1,800 and 2,600 times.
 
-**The hand-over** (not released; the same PC, 2026-12-12): the layer keeps the guitar's input and hands the game a
+**The hand-over** (the same PC, 2026-12-12): the layer keeps the guitar's input and hands the game a
 block's worth before each render, and the queue keeps what a block reads ([DESIGN.md](../DESIGN.md#audio)). Starts as
 above, at LatencyBuffer 1 with the trim on, while a level meter of the desktop's recorded from the cable too and
 PulseAudio's source, at 44.1 kHz, gave the input in lumps of up to six slots. A start of the version before trimmed none

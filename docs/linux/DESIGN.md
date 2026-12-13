@@ -5,7 +5,7 @@ translates that code to C for arm64; here the CPU is the one the code was built 
 under a loader and a Darwin layer of the project's (`linux/`). The parts of the game that tie it to macOS, Steam,
 Ubisoft's services and the Mac's system libraries are answered as the Mac app answers them, mostly from the Mac app's
 own sources. On an arm64 Linux machine the game would be translated as the Mac edition does it; [ARM64.md](ARM64.md)
-has that analysis. The edition is not released ([PLAN.md](PLAN.md#status)). User side: [INSTALL.md](INSTALL.md).
+has that analysis. User side: [INSTALL.md](INSTALL.md).
 Status: [PLAN.md](PLAN.md). Builder's notes: [linux/README.md](../../linux/README.md).
 
 ## Overview
@@ -905,7 +905,7 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods
-builds for Linux in a fork (its `port/linux` branch); RS Companion has no Linux build
+has a Linux build from its 0.22.0; RS Companion has no Linux build
 ([PLAN.md](PLAN.md)). `linux/test/mods/test_mod.c` is the tests' own mod.
 
 ## Installer and build
@@ -1010,7 +1010,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   entry starts; an AppImage opened as downloaded, with the game set up, opens the installer's window and becomes that
   copy.
 - A release builds the AppImage on x86-64 Linux (`tools/release/linux.sh`, the Release workflow's Linux job) and
-  publishes it beside the Mac installer (not released).
+  publishes it beside the Mac installer, from 1.23.0.
 - **A newer release, told** (`latest_release`, as the Mac installer's `latestRelease`): the installer's window asks
   GitHub's API for the newest release when it opens, in a thread of its own, with 10 s and 4 MB at most. When the
   release is newer than the build (version numbers compared one by one), **Version … is available** shows in the title

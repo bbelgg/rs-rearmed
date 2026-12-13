@@ -1,7 +1,7 @@
 # Testing the Linux port
 
 What this repository can test of the Linux edition, how to run it, and how the game is run unattended and by hand.
-The edition is not released ([PLAN.md](PLAN.md#status)). The Mac edition's tests: [Mac testing](../mac/TESTING.md);
+Its status: [PLAN.md](PLAN.md#status). The Mac edition's tests: [Mac testing](../mac/TESTING.md);
 Learn & Play's: [Windows testing](../windows/TESTING.md).
 
 The usual commands, from the repository's root:
@@ -274,7 +274,7 @@ The program plays its own script: no keyfifo and no input device. What a run has
   `RS_TEST_MOD_EDITS` names, `plain_packages` when it is not set, the mid points `RS_TEST_MOD_MIDS` names, its drawing
   over the frame with `RS_TEST_MOD_OVERLAY=1`, and at its hundredth frame a mid point's hook asked for too late,
   refused). `RS_LOAD_MODS=0` loads none and `RS_MODS_PATH` names another folder or one library. A mod of the other
-  projects: rearmed-mods builds for Linux in a fork's `port/linux` branch, and RS Companion has no Linux build
+  projects: rearmed-mods has a Linux build from its 0.22.0, and RS Companion has no Linux build
   ([PLAN.md](PLAN.md), For the maintainer). With `rearmed-mods.so` in `mods/` the log must have
   `[rc] mod loaded: rearmed-mods.so` and no `[rc] mod not loaded` or `[rc] dlopen` line.
 
@@ -599,7 +599,7 @@ The game must never call home.
 
 ## Release checks
 
-The Linux edition is in no release yet. A release's `tools/release/linux.sh` builds the AppImage in the build container,
+A release's `tools/release/linux.sh` builds the AppImage in the build container,
 which runs `make check` (the C tests; the game's initializers only where it has the image). `tools/release/scope.py`
 knows Linux as an edition: a change under `linux/`, or to a file of the other editions that `linux/Makefile` compiles or
 reads as it is (the runtime's hook points, mid points, files and mods, the built-in fixes, the input queue, the shell's

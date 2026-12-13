@@ -1,6 +1,6 @@
 # Performance of the Linux port
 
-How the Linux edition (not released) performs: how soon you hear the guitar, what the picture costs the graphics card,
+How the Linux edition performs: how soon you hear the guitar, what the picture costs the graphics card,
 and how long the game takes to start. Every figure here, with how it was measured, is in
 [the measurements in full](details/PERFORMANCE.md). The other editions: [Mac](../mac/PERFORMANCE.md),
 [Windows](../windows/PERFORMANCE.md).

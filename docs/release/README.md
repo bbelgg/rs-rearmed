@@ -1,7 +1,7 @@
 # Making a release
 
 One release covers every edition: one version, one tag, one installer for the Mac game and Learn & Play, and the
-Linux edition's AppImage (not released yet: [Linux's plan](../linux/PLAN.md#status)). The steps that are the same
+Linux edition's AppImage (from 1.23.0). The steps that are the same
 every time are scripts in `tools/release`, and what has to be built, tested and run is decided by what changed since
 the last release, not by habit. With Claude Code, `/release` walks through all of it and stops before anything is
 sent.

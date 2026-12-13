@@ -29,7 +29,7 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **Guitar input**: the Real Tone cable, the microphone and other interfaces through Direct Connect, with lower latency
   than under Rosetta; every channel in the input list, input channel and gain, calibration that can boost.
 - **Output**: follows the system's default.
-- **The guitar input's queue** (not released): a trim of stale input (`RS_AUDIO_INPUT_TRIM`, on) crossfades from the
+- **The guitar input's queue** (new in 1.23.0): a trim of stale input (`RS_AUDIO_INPUT_TRIM`, on) crossfades from the
   slot it drops into the newest over one slot, where it jumped and could click; and **Lower guitar latency**
   (`RS_AUDIO_INPUT_LEAN=1`, off) keeps no spare slot, 2.7 ms less at 128 frames, taking the spare back while a
   session's timing keeps missing and giving it up again after 30 s unneeded (`audio_in.c`, from the Linux edition,
@@ -144,7 +144,7 @@ What the edition does today. What has not been tested is under [Open issues](#op
   larger chords in both editions. Also, new in 1.21.0: what the mod needs for RS Extended Range's native charts,
   eight-string guitars, five- and six-string basses and local co-op, and the edit groups `seven_line` (and Learn &
   Play's `seven_glow`, `seven_barre`); a 7-string and an 8-string chart played in both editions, bass and co-op not yet.
-- **Seven-String's frame given back** (not released): its WC1 edit grows the frame of `0x100110f60`, a function of the
+- **Seven-String's frame given back** (new in 1.23.0): its WC1 edit grows the frame of `0x100110f60`, a function of the
   note detection that a note with some techniques reaches, from 0x30 bytes to 0x50, and the function's one epilogue
   gave back 0x30, so with the mod on it popped its caller's registers from 0x20 too low and returned astray. WC1b
   (`tools/targets/mac-x64/edits.map`) gives back 0x50. The table has had WC1 since 1.13.0. Found on Linux, where the
@@ -169,10 +169,10 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../ios/README.md#the-mac-game)):
   the Mac game runs on an iPad Air 11" (M4) in an app signed with a free Apple account, offline with the network guard
   bound, played by touch alone from the title to a song and back, with the Real Tone Cable calibrated and a song played
-  with its notes detected, 16:9 with bars. Songs added on the device (not released): the deploy leaves `dlc/` out
+  with its notes detected, 16:9 with bars. Songs added on the device (new in 1.23.0): the deploy leaves `dlc/` out
   unless asked (`RS_IOS_DLC=1`); a song put in `game/dlc` with the Files app, and one copied in by the song folder,
   each listed and played after ENUMERATE, and both left alone by a later deploy. A cable or an interface plugged in or
-  replugged while the game runs or is in the background is its guitar input (not released): run with the Real Tone
+  replugged while the game runs or is in the background is its guitar input (new in 1.23.0): run with the Real Tone
   Cable. Learn & Play's counterpart: [its plan](../windows/PLAN.md#status).
 
 ## Open issues
@@ -244,7 +244,7 @@ What the edition does today. What has not been tested is under [Open issues](#op
   is started directly, and the launcher forcing the game's offline settings when there is no `Rocksmith.ini` yet.
 - **Auto Save**: the skip with a Real Tone cable or a Microphone profile. The title screen's own call of the dialog,
   which Learn & Play's title has ([Windows plan](../windows/PLAN.md#open-issues)), has not been read in this game.
-- **The guitar input's queue** (not released): the trim's crossfade and Lower guitar latency, built for the Mac and
+- **The guitar input's queue** (new in 1.23.0): the trim's crossfade and Lower guitar latency, built for the Mac and
   played on an M1 with a TC-Helicon Blender at 128 frames, LatencyBuffer 1, Metal, two sessions of songs with a guitar
   (2026-12-09, a build of the Linux branch): with the defaults 3 slots waited when the engine read (8.0 ms of sound),
   with 4 trims, each crossfaded, and no empty read; with Lower guitar latency 2 slots (5.3 ms), with 3 trims and 2
@@ -373,7 +373,7 @@ Being looked into, with no promise of if or when:
   rate and the GPU's time by pass in Learn & Play; a check of the GPU's heat before a run; the guitar input from a
   file, so that notes are hit and no interface is needed; draws and passes a frame, to see that two runs drew the same;
   and a loop of songs that watches the memory for leaks.
-- **Linux, arm64 and x86-64**: on x86-64 this game plays, in the Linux edition (not released)
+- **Linux, arm64 and x86-64**: on x86-64 this game plays, in the Linux edition (new in 1.23.0)
   ([docs/linux](../linux/README.md)): the game's own code runs untranslated, with a Darwin layer for the 681 symbols it
   imports from macOS's libraries, a shell on SDL 3, the renderer's OpenGL path on Mesa, sound through PipeWire,
   PulseAudio, JACK or ALSA, the built-in fixes and mods, and an AppImage whose setup takes the game from the player's

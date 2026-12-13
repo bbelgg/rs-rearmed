@@ -9,7 +9,7 @@ services. It builds from either of two games:
 - **The Mac game**: the Steam macOS version of Rocksmith 2014 Remastered. [Docs](docs/mac/README.md).
 - **Learn & Play**: a purchased edition that Steam offers for Windows only. [Docs](docs/windows/README.md).
 
-A third edition, for Linux, is not released yet: it runs the Mac game's own x86-64 code, untranslated, on an x86-64 PC
+A third edition, for Linux, runs the Mac game's own x86-64 code, untranslated, on an x86-64 PC
 with Linux, under a loader and a Darwin layer of the project's, packaged as an AppImage. [Docs](docs/linux/README.md).
 
 This project contains no game code or assets, so you need your own copy of the game. Not affiliated with or
@@ -66,18 +66,20 @@ Then start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from `~/Applications`
 
 To build by hand: [Mac](docs/mac/INSTALL.md#build-by-hand), [Learn & Play](docs/windows/INSTALL.md#install-from-a-clone).
 
-The Linux edition has no release yet, so there is no AppImage to download: make one from git
-([From git, in one step](docs/linux/details/INSTALL.md#from-git-in-one-step)) and open it.
+On Linux, download `RS_Re-ARMed-<version>-x86_64.AppImage` from
+[Releases](https://github.com/bbelgg/rs-rearmed/releases), make it executable and open it ([the Linux install
+guide](docs/linux/INSTALL.md)), or build it from git ([From git, in one
+step](docs/linux/details/INSTALL.md#from-git-in-one-step)).
 
 ## Mac, Windows and Linux compared
 
 The Mac and Learn & Play editions are released and play. Learn & Play has had far less testing than the Mac edition.
-The Linux edition is not released yet; it plays the Mac game on the PCs it has been tried on
+The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been tried on
 ([status](docs/linux/PLAN.md#status)).
 
 ✅ works (tested) · ⚠️ present, not tested · ❌ not implemented
 
-| Feature | Mac | Windows (Learn & Play) | Linux (not released) |
+| Feature | Mac | Windows (Learn & Play) | Linux |
 |---|---|---|---|
 | Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ | ✅ songs, Session Mode, lessons with video, Guitarcade; ⚠️ Score Attack, Nonstop Play |
 | Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
@@ -85,7 +87,7 @@ The Linux edition is not released yet; it plays the Mac game on the PCs it has b
 | DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |
 | Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ all 21 hook points | ✅ the same dylib, built with `rc_mod.h`; 20 of the 21 hook points | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
-| [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ a Linux build of a fork (its `port/linux` branch): all its mods but ToneHost and Song Stems, the Mac's for now |
+| [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ its Linux build (`rearmed-mods.so`, from 0.22.0): all its mods but ToneHost and Song Stems, the Mac's for now |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |
 | 7-string charts (rearmed-mods' Seven-String Guitar, after [rs7string](https://github.com/SomeeName/rs-extended-range)) | ✅ a chart needs a Mac archive (`_m.psarc`) | ✅ | ✅ the Mac's: a chart needs a Mac archive (`_m.psarc`) |
 | Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
@@ -137,7 +139,7 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
   the game's own behaviour).
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal: use the overlay API or the OpenGL renderer.
-- The Linux edition is not released yet: it has been played on six machines. It reads only the Mac song archives
+- The Linux edition is new: it has been played on six machines. It reads only the Mac song archives
   (`*_m.psarc`), as the Mac game does: the PC ones (`*_p.psarc`) of a Windows or Proton setup are not read.
 - On Linux through PulseAudio itself (not PipeWire), the guitar can lag by up to about 15 ms more in some starts, as
   when the desktop's Sound settings window records from the guitar's input: close it, or use exclusive mode, which
@@ -146,7 +148,7 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
   may hear its channels averaged (found in the code): play it through PipeWire or PulseAudio.
 - On Linux, a sound server restarted while the game runs leaves the game without sound until the game is started
   again (found in the code).
-- Mods on Linux are Linux builds (`.so`): rearmed-mods has one in a fork, without ToneHost, whose helper is a Mac
+- Mods on Linux are Linux builds (`.so`): rearmed-mods has one from 0.22.0, without ToneHost, whose helper is a Mac
   program, and Song Stems, a Mac feature for now; RS Companion has none.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 

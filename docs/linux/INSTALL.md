@@ -1,6 +1,6 @@
 # Installing the Linux port
 
-The Linux edition (not released) runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with
+The Linux edition runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with
 Linux. Its installer gets the game from your own Steam account and sets it up in your home folder; RS Re-ARMed itself
 contains none of the game. This page takes you through the install. Every detail (each setting, the game files,
 building it yourself, the machines it has been played on) is in [the install guide in full](details/INSTALL.md).
@@ -28,7 +28,7 @@ Rocksmith 2014 **Learn & Play** has no Mac version, so the Linux edition can't p
 Download `RS_Re-ARMed-<version>-x86_64.AppImage` from the
 [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest).
 
-Until a release has the Linux edition, build the AppImage from git instead:
+Or build the AppImage from git:
 [From git, in one step](details/INSTALL.md#from-git-in-one-step).
 
 ### 2. Open it
@@ -140,7 +140,7 @@ The game runs offline: no Steam, no Ubisoft login, no network.
   - of two custom songs that share an arrangement ID or a song key, one may not be listed (on Linux, which one can
     differ from the Mac, as it follows the order of the files in `game/dlc`, which depends on the file system);
   - in Multiplayer, each player chooses their input through their own profile.
-- The Linux edition is not released yet: it has been played on [six machines](PLAN.md#tested-on).
+- The Linux edition is new: it has been played on [six machines](PLAN.md#tested-on).
 - Only Mac song archives (`*_m.psarc`) load, 7-string charts included. Official DLC comes in its Mac version; custom
   songs in their PC versions (`*_p.psarc`) don't load, and RS Re-ARMed has no converter
   ([How the game finds DLC](details/INSTALL.md#how-the-game-finds-dlc)).
@@ -165,8 +165,8 @@ The game runs offline: no Steam, no Ubisoft login, no network.
 - The game, and any program it or a mod starts, can open no network connection, even to this PC: only local
   sockets. A sound server or display reached over the network (`PULSE_SERVER=tcp:…`, or `DISPLAY=localhost:10.0`
   from `ssh -X`) doesn't work with the game; the usual local ones do.
-- Mods need a Linux build (`.so`); a Mac `.dylib` doesn't load. rearmed-mods has one in a fork (its `port/linux`
-  branch), with every mod but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature for now.
+- Mods need a Linux build (`.so`); a Mac `.dylib` doesn't load. rearmed-mods has one from its 0.22.0, with
+  every mod but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature for now.
   RS Companion has no Linux build.
 
 ## Troubleshooting

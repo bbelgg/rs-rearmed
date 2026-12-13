@@ -293,7 +293,7 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
 - **The guitar input's channel and gain**: the capture stream reads the device's channels and gives the game the
   one `guitar-input.ini` sets, with the gain and a clip at full scale ([INSTALL.md](INSTALL.md#guitar-input)).
   The stream is ours, so the settings need no hook point.
-- **A mod on the guitar input** (not released). The Mac game's input function is the hook point `si_io`; here the
+- **A mod on the guitar input** (new in 1.18.0). The Mac game's input function is the hook point `si_io`; here the
   capture stream runs a mod's hooks on that name (`wa_engine.h`). In each I/O cycle the device's frames become the
   game's channels with the settings above, the hooks see them as one buffer of floats at the device's rate, on the
   device's I/O thread, and what they leave is resampled if need be and goes into the ring: the game's note detection
@@ -535,8 +535,8 @@ What differs, fix by fix:
     game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
     `input_sink` and `set_app_focus` (the game has window messages and an inlined tick) are `win32_input.c`'s, with the
     Mac's values: macOS key codes, the character, the pointer from the bottom left. `si_io` (the game reads its input
-    through PortAudio) is the capture stream's ([Audio](#audio); not released): the Mac's arguments, a buffer a hook may
-    change in place, on the device's I/O thread. One is `unsupported`, and a hook on it gives -1 and a log line:
+    through PortAudio) is the capture stream's ([Audio](#audio); new in 1.18.0): the Mac's arguments, a buffer a hook
+    may change in place, on the device's I/O thread. One is `unsupported`, and a hook on it gives -1 and a log line:
     `input_mode_is_cable` is inlined into its caller, which the built-in fix replaces.
 
     What differs with the call the same:

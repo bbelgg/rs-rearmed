@@ -133,7 +133,7 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
   does the rest. Settings: `guitar-input.ini` ([INSTALL.md](INSTALL.md#guitar-input)).
 - **A mod on the guitar input.** `si_io` is a hook point for mods too. A mod's hook comes after the one above, so it
   has that mono buffer, or the device's own with nothing set, and what it writes there is what the game's note
-  detection and tones get. Learn & Play runs the same point from its capture stream (not released;
+  detection and tones get. Learn & Play runs the same point from its capture stream (new in 1.18.0;
   [Windows design](../windows/DESIGN.md#audio)).
 - **The list of inputs.** Each channel of an interface is an input of its own (`shims/coreaudio/rs_audio_input.c`,
   `audio_devs.c`). The game opens a device per slot, 10 at most, so a channel is a device to it: the list it reads has

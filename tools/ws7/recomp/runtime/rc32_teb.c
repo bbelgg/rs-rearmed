@@ -87,7 +87,11 @@ rc_ctx *rc32_thread_ctx(void) {
   st32(teb + RC32_TEB_STACKLIMIT, stk);
   st32(teb + RC32_TEB_SELF, teb);
   st32(teb + RC32_TEB_PID, (uint32_t)getpid());
+#ifdef __linux__
+  st32(teb + RC32_TEB_TID, (uint32_t)gettid());  // the kernel's number for the thread, as Mach's port is on the Mac
+#else
   st32(teb + RC32_TEB_TID, (uint32_t)(uintptr_t)pthread_mach_thread_np(pthread_self()));
+#endif
   st32(teb + 0x30, peb);
   if (ntls) {  // ThreadLocalStoragePointer[index]: this thread's copy of each image's template
     if (m.ntls != ntls) m.arr = 0;  // an image with TLS came since: a new array and blocks

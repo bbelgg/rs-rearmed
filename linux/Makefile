@@ -363,6 +363,20 @@ check-gl: gl
 	RS_GL_BACKEND=gl RS_CG_BACKEND=arb $(GLDIR)/cg_render_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
 
+# Learn & Play's D3D9 layer (win-x86/shims/d3d9, with the pieces of its Win32 layer and runtime it is linked with)
+# and its host test, as win-x86/test/d3d9_test.sh runs them on the Mac: no game and no guest code, the layer's draws
+# read back pixel by pixel, here on the renderer's OpenGL backend with every call checked for an OpenGL error. The
+# layer takes Darwin's clock from compat/, as the renderer does.
+LP = ../win-x86
+D3D9_TEST_SRC = $(LP)/test/d3d9_test.c $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/shims/win32_d3d9.c \
+    $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c
+check-d3d9: gl
+	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
+	    -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OGL)/src \
+	    -I$(PLATFORM)/include $(D3D9_TEST_SRC) $(OUT)/shims/compat.o -o $(GLDIR)/d3d9_test \
+	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/d3d9_test
+
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
@@ -491,5 +505,5 @@ clean:
 	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR)
 
-.PHONY: all gl check check-steam check-gl appdir appimage clean
+.PHONY: all gl check check-steam check-gl check-d3d9 appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d

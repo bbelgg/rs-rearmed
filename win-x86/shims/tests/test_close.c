@@ -68,6 +68,9 @@ static void *caller(void *arg) {
     uint32_t dup = w32_handle_dup(h);
     if (dup) w32_handle_close(dup);
   }
+  // done with guest code, as a thread CreateThread made ends: its context is freed (on Linux the address sanitizer
+  // looks for leaks too)
+  rc32_thread_end();
   return 0;
 }
 

@@ -168,6 +168,20 @@ jobs:
           RS_LP_SEED="$RUNNER_TEMP/seed.bin" RS_UPDATE_KEY="$key" tools/release/package.sh
           { echo; echo '```'; cat "$RS_RELEASE_OUT/package.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      # A run that doesn't publish keeps what it would have published, to try before a run that does: the installer's
+      # zip, its signature and the notes, beside the Linux job's AppImage (docs/release/README.md, On GitHub)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !inputs.publish }}
+        with:
+          name: installer
+          path: |
+            ${{ runner.temp }}/release/RS.Re-ARMed.Installer.app.zip
+            ${{ runner.temp }}/release/RS.Re-ARMed.Installer.app.zip.sig
+            ${{ runner.temp }}/release/package.txt
+            ${{ runner.temp }}/release/notes-${{ inputs.version }}.md
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Ready?
         if: ${{ !inputs.publish }}
         run: tools/release/publish.sh "$VERSION" ${{ inputs.resume && '--resume' || '' }}

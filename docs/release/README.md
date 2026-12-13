@@ -126,8 +126,13 @@ Steps 6 to 8 can also be run on GitHub, by the same scripts: the **Release** wor
 release commit is made as above and pushed to `main` first, which is a push to ask about like any other. The
 workflow then checks that the head of `main` is that commit, writes the notes
 (`bump.py --notes --next-from HEAD^`, since the release commit has emptied `next.md`), builds and signs the
-installer, builds the Linux files on a Linux runner (`linux.sh`, in its container) and runs `publish.sh`. With **Publish** off it stops where step 7 does, having sent nothing; **Resume**
-is `--resume`.
+installer, builds the Linux files on a Linux runner (`linux.sh`, in its container) and runs `publish.sh`. With
+**Publish** off it stops where step 7 does, having sent nothing, and keeps for a week the files it would have
+published, to try first: the run's artifacts `installer` (the zip, its signature, `package.txt` and the notes) and
+`linux` (the AppImage and `linux.txt`). Its installer is tried with `RS_SOURCE_URL` ([The installer of a
+release](#the-installer-of-a-release)), which can be GitHub's archive of the release commit,
+`https://github.com/bbelgg/rs-rearmed/archive/<commit>.tar.gz`. A run with Publish on builds them again from the same
+commit. **Resume** is `--resume`.
 
 Only the maintainers can run it, and only from `main`:
 

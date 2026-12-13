@@ -296,8 +296,10 @@ Being looked into, with no promise of if or when:
   `ios/compat/rs_hal_ios.m`, but not yet after a reset; Learn & Play's RemoteIO units are not restarted yet). The
   session takes a USB input over the built-in microphone when it is set up and when it is plugged in later, for both
   editions (not released; not yet run with Learn & Play): what this game does when the input under its open stream
-  changes is to be looked at on a device. Open for this edition on iOS, in one place: the 16:9 bars (the Mac edition's
-  default, not applied here: the stretch of the 2D layer is not yet looked at on this game), the interruption restart,
+  changes is to be looked at on a device before a release. The choice of the microphone with a cable plugged in is open
+  for both editions ([the Mac plan](../mac/PLAN.md#next-work)). Open for this edition on iOS, in one place: the 16:9
+  bars (the Mac edition's default, not applied here: the stretch of the 2D layer is not yet looked at on this game),
+  the interruption restart,
   the background GPU gate, and a run of the shared app on a device of its own. The song folder could be read in place
   (local, iCloud-downloaded, USB) instead of copied into `dlc/ios-import`; a network share may still want the copy
   (deferred, for both editions).

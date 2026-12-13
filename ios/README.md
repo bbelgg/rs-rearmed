@@ -274,8 +274,11 @@ in `settings.env` and `options.env` are applied when the app loads, before the g
 A USB input (the cable, an interface) is the session's input whenever it is plugged in: at the start, while the game
 runs, or while the app is in the background. iOS can keep the built-in microphone with one plugged in, so the app asks
 for the USB input when the inputs offered or the route change and at each return to the foreground, until the route has
-it; another input chosen after that stays (`compat/rs_usb_pick.h`). Unplugged, the built-in microphone is the input
-again. The game takes it as on the Mac, where it closes an input that is gone and opens a new one: the test input's
+it; after that it doesn't ask again while the route has another input (`compat/rs_usb_pick.h`). But iOS keeps what the
+app asked for above the player's choice in Control Center: on an iPad Air with iPadOS 26 the microphone chosen there with
+the cable plugged in lasted until the return to the game. To play on the microphone, unplug the cable. (The app can't
+drop its request: without it that iPad went back to the microphone at once.) Unplugged, the built-in microphone is the
+input again. The game takes it as on the Mac, where it closes an input that is gone and opens a new one: the test input's
 device leaves the list, and comes back under the new port's name and channels once the game has closed it (2 to 3
 seconds, `follow` in `compat/rs_audio_live_ios.m`). A song pauses with the game's own message when the cable is pulled,
 and goes on with the cable back. Learn & Play shares only the first half: the session takes a later input, but its

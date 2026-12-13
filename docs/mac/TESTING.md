@@ -662,7 +662,10 @@ files. Learn & Play's counterpart: [its notes](../windows/TESTING.md#iphone-and-
   for`, then `Found Rocksmith Cable` 2 to 3 seconds after the plug, and the guitar is heard. Pulled in a song the game
   pauses with its own message; plugged in again, the song goes on with its notes detected. Then the same with the app
   in the background: plugged in there, and pulled and plugged in again there (iOS says nothing of the second; the log
-  has `nothing from the guitar input since the background: started again`).
+  has `nothing from the guitar input since the background: started again`). That the cable doesn't keep the microphone's
+  level: with a calibration run before (`input-level-calibrated`), `RS_AUDIO_INPUT_GAIN_DB=1` at the launch (with nothing
+  set the cable has no level of ours), start without the cable, load a profile (`input level: ... gain 12.1 dB`), plug the
+  cable in and strum: its `peak` lines were 11 to 12 dB below those of a build that kept the level.
 - **Not yet tried**: a USB interface plugged in while the game runs, an iPhone, an iPad mini, an iPad's trackpad or
   mouse, a FaceTime call mid-song (Siri stood in), Session Mode's and the Guitarcade's playing screens (their menu names
   are not logged yet), a game controller.

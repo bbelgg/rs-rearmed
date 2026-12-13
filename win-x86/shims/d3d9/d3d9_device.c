@@ -963,6 +963,8 @@ __attribute__((weak)) void rsp_overlay_run(int width, int height) { (void)width;
 // draw, as when the render target changes with a clear pending, a buffer's old storage, an attachment's texture):
 // left to the thread's own pool they stay for the whole run, two render encoders a frame and every buffer that
 // was replaced, 5 MB a minute in a song. So the thread has a pool of its own from one present to the next.
+// (Linux has no Metal backend and no Objective-C runtime: nothing to turn there.)
+#ifdef __APPLE__
 extern void *objc_autoreleasePoolPush(void);
 extern void objc_autoreleasePoolPop(void *pool);
 static _Thread_local void *t_frame_pool;
@@ -970,6 +972,9 @@ static void frame_pool_turn(void) {
     if (t_frame_pool) objc_autoreleasePoolPop(t_frame_pool);
     t_frame_pool = objc_autoreleasePoolPush();
 }
+#else
+static void frame_pool_turn(void) {}
+#endif
 
 uint32_t d3d9_dev_present(d3d9_device *d) {
     w32_input_frame();

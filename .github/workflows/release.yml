@@ -59,7 +59,7 @@ jobs:
           # Both: who started the run, and who started it again.
           for who in "$ACTOR" "$TRIGGERING_ACTOR"; do
             case $who in
-              bbelgg|glebb) ;;
+              bbelgg|glebb|manbearpig3130) ;;
               *) echo "::error::$who is not one of the maintainers who make releases"; exit 1 ;;
             esac
           done

@@ -101,12 +101,14 @@ static void prefer_usb_again(void) {
 static void unplugged(AVAudioSessionRouteDescription *before) {
   const char *uid[32];
   int n = 0;
-  NS_VALID_UNTIL_END_OF_SCOPE NSArray<NSString *> *offered =
-      [[AVAudioSession sharedInstance].availableInputs valueForKey:@"UID"];
+  AVAudioSession *s = [AVAudioSession sharedInstance];
+  NS_VALID_UNTIL_END_OF_SCOPE NSArray<NSString *> *offered = [s.availableInputs valueForKey:@"UID"];
+  NS_VALID_UNTIL_END_OF_SCOPE NSString *was = before.inputs.firstObject.UID;
+  NS_VALID_UNTIL_END_OF_SCOPE NSString *now = s.currentRoute.inputs.firstObject.UID;
   for (NSString *u in offered)
     if (n < 32) uid[n++] = u.UTF8String;
   os_unfair_lock_lock(&g_usb_lock);
-  rs_usb_pick_unplugged(&g_usb, before.inputs.firstObject.UID.UTF8String, uid, n);
+  rs_usb_pick_unplugged(&g_usb, was.UTF8String, now.UTF8String, uid, n);
   os_unfair_lock_unlock(&g_usb_lock);
 }
 

@@ -33,8 +33,8 @@ notes and empties this file. -->
   constructor (one added later is refused, with a line in the log); with PulseAudio and ALSA (exclusive mode too) a
   guitar input's buffer passes the hook point `si_io` on the output's thread, not the input's; and the program exports
   `rs_picture_grade`, a colour grade of the whole picture, and `rs_window_screen`, the screen the game's window starts
-  on. rearmed-mods' Linux build has all its mods but Tone Host, whose helper is a Mac program, and Song Stems, a Mac
-  feature for now; RS Companion has none. Before, a mod was a Mac `.dylib` alone.
+  on. rearmed-mods' Linux build, from its 0.22.0, has all its mods but Tone Host, whose helper is a Mac program, and
+  Song Stems, a Mac feature for now; RS Companion has none. Before, a mod was a Mac `.dylib` alone.
 - **The Mac edition and Learn & Play run on iPhone and iPad (experimental).** Built from a clone with your own Apple
   account (Xcode 26.5) and put on your device from your Mac with the game files, saves and settings from your install
   ([ios/README.md](https://github.com/bbelgg/rs-rearmed/blob/main/ios/README.md)); nothing is shared or published,

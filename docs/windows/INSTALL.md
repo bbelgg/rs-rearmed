@@ -516,9 +516,10 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
   the screen), its sound and guitar input aren't started again after a call, and its loading thread's GPU work isn't
   held in the background. The device's progress doesn't sync with the Mac's. Plug the cable or the interface in before
   starting the game: the game lists its inputs only at its start, so one plugged in later isn't in its list until it is
-  started again (the Mac edition takes it while the game runs). The deploy can't read the device's free space: with
-  `LP_IOS_DLC=1` check it in Settings first. The Finder takes files only at the top of the app's folder: move songs into
-  `game/dlc` in the Files app.
+  started again (the Mac edition takes it while the game runs). With the cable plugged in, the microphone can't be
+  chosen (seen with the Mac edition): unplug the cable to play on it. The deploy can't read the device's free space:
+  with `LP_IOS_DLC=1` check it in Settings first. The Finder takes files only at the top of the app's folder: move
+  songs into `game/dlc` in the Files app.
 
 ## Troubleshooting
 

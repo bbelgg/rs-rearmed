@@ -65,9 +65,10 @@ flowchart TB
   Mac edition's renderer; under Proton, DXVK translates the Windows game's Direct3D 9 to Vulkan. The Mac game's Core
   Audio calls become PipeWire, PulseAudio or JACK streams, or go to the sound card through ALSA. For low delay, the
   Windows game's sound goes around Wine's audio drivers, through RS_ASIO and an ASIO driver such as PipeASIO, which
-  players set up by hand. Measured on one PC with both games set for low delay (the Windows game under GE-Proton 11
-  with RS_ASIO and PipeASIO), from the string to the game's sound: 21.4 ms against 27.1 at 128 frames, and 17.9
-  against 20.5 at 64 ([PERFORMANCE.md](PERFORMANCE.md#audio-latency)). The picture's cost hasn't been compared.
+  players set up by hand. Measured on one PC, with both games set for low delay, from the string to the game's sound:
+  this edition 21.4 ms and the Windows game under GE-Proton 11 (with RS_ASIO and PipeASIO) 27.1 ms at 128 frames, 17.9
+  and 20.5 ms at 64 ([PERFORMANCE.md](PERFORMANCE.md#audio-latency): which PC, and how). The picture's cost hasn't
+  been compared.
 - **One code base with the Mac edition.** The Mac edition's built-in fixes are built here from the same source, and
   its hook points and mod interface keep their names and meaning, so a fix for the Mac game reaches Linux too.
 - **Set up by its installer.** The installer sets the game up with custom songs working, with no other tool to add;

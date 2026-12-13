@@ -6,9 +6,11 @@
 //
 //   d3d9_test                 device, textured quad, readback (exact pixels), Present flip,
 //                             vs_3_0 / ps_3_0 constants, DrawIndexedPrimitive with a base
-//                             vertex, a render-target texture, viewport, fixed-function draws
-//                             (pre-transformed, transformed and textured, lit, fogged, and mixed
-//                             with shaders); prints "N passed, 0 failed"
+//                             vertex, a render-target texture, viewport, each texture format the
+//                             layer maps (DXT, half and single floats, luminance and alpha),
+//                             fixed-function draws (pre-transformed, transformed and textured, lit,
+//                             fogged, and mixed with shaders), no OpenGL error left; prints
+//                             "N passed, 0 failed"
 //   d3d9_test --corpus DIR    also create every shader blob in DIR (vs_*.bin / ps_*.bin, e.g. the
 //                             ones embedded in the game image) and link each in a draw
 #include <dirent.h>
@@ -200,6 +202,7 @@ static void read_target(uint32_t dev, uint32_t rt, int w, int h, uint32_t *out) 
 }
 
 static void corpus(uint32_t dev, const char *dir);
+static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
 static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb, uint32_t vs, uint32_t ps);
 
 // the seam's display size (win32_user32.c in the game): a fixed 1920x1080 desktop here
@@ -488,8 +491,12 @@ int main(int argc, char **argv) {
         check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer again");
     }
 
+    formats(dev, bb, rts, vb, decl, vs, ps);
     fixed_function(dev, bb, tex, vb, vs, ps);
     if (corpus_dir) corpus(dev, corpus_dir);
+    // nothing above left an OpenGL error (with RS_GL_CHECK=1: no call made one)
+    GLenum gl_error = glGetError();
+    check(gl_error == 0, "no OpenGL error left (0x%04x)", gl_error);
 
     // release everything; the device goes last
     uint32_t objs[] = {sb, q, ib, vb2, decl2, vs3, ps3, rtt, vb, decl, vs, ps, tex, bb};
@@ -500,6 +507,113 @@ int main(int argc, char **argv) {
 done:
     printf("%d passed, %d failed\n", passed, failed);
     return failed != 0;
+}
+
+// --- texture formats -----------------------------------------------------------------------------
+// Each format the layer maps for textures (d3d9_tex_format), filled through LockRect and drawn 1:1 by the ps_2_0
+// quad into the A8R8G8B8 render target. The values are ones every decoder gives exactly: DXT colours of whole or
+// no channels and alphas at a block's first value; float channels to within 1 of 255 times them.
+static const uint16_t blk565[8] = {0xF800, 0x07E0, 0x001F, 0xFFFF, 0x0000, 0xFFE0, 0xF81F, 0x07FF};
+static const uint8_t blk_a4[8] = {15, 0, 8, 4, 12, 1, 15, 7}, blk_a8[8] = {255, 0, 128, 64, 200, 17, 255, 99};
+static uint32_t rgb565(uint16_t c) {
+    return (c & 0xF800 ? 0xFF0000u : 0) | (c & 0x07E0 ? 0xFF00u : 0) | (c & 0x001F ? 0xFFu : 0);
+}
+// 0, 0.25, 0.5, 0.75, 1 as halves, and the 8-bit channel each draws as
+static const uint16_t half_q[5] = {0x0000, 0x3400, 0x3800, 0x3A00, 0x3C00};
+static const uint8_t half_q8[5] = {0, 64, 128, 191, 255};
+
+static uint32_t format_want(uint32_t fmt, int x, int y) {
+    int b = (y / 4) * (W / 4) + x / 4;  // the 4x4 block
+    uint32_t l = (uint32_t)(x * 16 + y), a = (uint32_t)(255 - x * 8 - y);
+    switch (fmt) {
+    case FMT_DXT1: return 0xFF000000u | rgb565(blk565[b]);
+    case FMT_DXT3: return (uint32_t)blk_a4[b] * 17 << 24 | rgb565(blk565[b]);
+    case FMT_DXT5: return (uint32_t)blk_a8[b] << 24 | rgb565(blk565[b]);
+    case FMT_A16B16G16R16F:
+        return (uint32_t)half_q8[y < 4 ? 4 : 2] << 24 | (uint32_t)half_q8[x & 3] << 16 | (uint32_t)half_q8[(y & 1) * 4] << 8 |
+               half_q8[x / 4];
+    case FMT_R32F: return (uint32_t)(17 * x) << 16;
+    case FMT_L8: return 0xFF000000u | l << 16 | l << 8 | l;
+    case FMT_A8L8: return a << 24 | l << 16 | l << 8 | l;
+    case FMT_A8: return a << 24;
+    case FMT_X8R8G8B8: return texel(x, y);
+    }
+    return 0;
+}
+
+static void format_fill(uint32_t fmt, uint8_t *bits, uint32_t pitch) {
+    if (fmt == FMT_DXT1 || fmt == FMT_DXT3 || fmt == FMT_DXT5) {
+        for (int by = 0; by < H / 4; by++)
+            for (int bx = 0; bx < W / 4; bx++) {
+                int b = by * (W / 4) + bx;
+                uint8_t *p = bits + (uint32_t)by * pitch + (uint32_t)bx * (fmt == FMT_DXT1 ? 8 : 16);
+                if (fmt == FMT_DXT3) memset(p, blk_a4[b] * 17, 8), p += 8;  // 4 bits a texel, the same for all
+                if (fmt == FMT_DXT5) memset(p, 0, 8), p[0] = blk_a8[b], p += 8;  // every texel index 0: alpha0
+                // colour0 = colour1, every texel index 0
+                p[0] = p[2] = (uint8_t)blk565[b], p[1] = p[3] = (uint8_t)(blk565[b] >> 8);
+                memset(p + 4, 0, 4);
+            }
+        return;
+    }
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            uint8_t *row = bits + (uint32_t)y * pitch;
+            uint32_t l = (uint32_t)(x * 16 + y), a = (uint32_t)(255 - x * 8 - y);
+            switch (fmt) {
+            case FMT_A16B16G16R16F: {  // R, G, B, A in memory
+                uint16_t h[4] = {half_q[x & 3], half_q[(y & 1) * 4], half_q[x / 4], half_q[y < 4 ? 4 : 2]};
+                memcpy(row + 8 * x, h, 8);
+                break;
+            }
+            case FMT_R32F: { float r = (float)x / 15; memcpy(row + 4 * x, &r, 4); break; }
+            case FMT_L8: row[x] = (uint8_t)l; break;
+            case FMT_A8L8: row[2 * x] = (uint8_t)l, row[2 * x + 1] = (uint8_t)a; break;
+            case FMT_A8: row[x] = (uint8_t)a; break;
+            case FMT_X8R8G8B8: { uint32_t v = texel(x, y) & 0x00FFFFFFu; memcpy(row + 4 * x, &v, 4); break; }  // (Bink's 0 alpha)
+            }
+        }
+}
+
+static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps) {
+    static const struct { uint32_t fmt; const char *name; uint32_t mask; int tol; } fm[] = {
+        {FMT_DXT1, "DXT1", ~0u, 0}, {FMT_DXT3, "DXT3", ~0u, 0}, {FMT_DXT5, "DXT5", ~0u, 0},
+        {FMT_A16B16G16R16F, "A16B16G16R16F", ~0u, 1},
+        {FMT_R32F, "R32F (red)", 0x00FF0000u, 1},  // (its red alone: D3D and GL 2.1 fill the others differently)
+        {FMT_L8, "L8", ~0u, 0}, {FMT_A8L8, "A8L8", ~0u, 0}, {FMT_A8, "A8", ~0u, 0},
+        {FMT_X8R8G8B8, "X8R8G8B8 (alpha 1)", ~0u, 0},
+    };
+    uint32_t out = galloc(4), lr = galloc(8), px[W * H];
+    check(com(dev, DEV_SetRenderTarget, 2, 0, rt) == D3D_OK, "SetRenderTarget (formats)");
+    com(dev, DEV_SetVertexDeclaration, 1, decl);
+    com(dev, DEV_SetStreamSource, 4, 0, vb, 0, 24);
+    com(dev, DEV_SetVertexShader, 1, vs);
+    com(dev, DEV_SetPixelShader, 1, ps);
+    for (size_t k = 0; k < sizeof fm / sizeof fm[0]; k++) {
+        if (com(dev, DEV_CreateTexture, 8, W, H, 1, 0, fm[k].fmt, POOL_MANAGED, out, 0) != D3D_OK) {
+            check(0, "CreateTexture %s", fm[k].name);
+            continue;
+        }
+        uint32_t t = gptr(out);
+        check(com(t, TEX_LockRect, 4, 0, lr, 0, 0) == D3D_OK, "%s LockRect", fm[k].name);
+        format_fill(fm[k].fmt, RC32_H(gptr(lr + 4)), gptr(lr));
+        check(com(t, TEX_UnlockRect, 1, 0) == D3D_OK, "%s UnlockRect", fm[k].name);
+        com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET, 0xFF102030u, fbits(1.0f), 0);
+        com(dev, DEV_SetTexture, 2, 0, t);
+        com(dev, DEV_BeginScene, 0);
+        check(com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, 0, 2) == D3D_OK, "%s draw", fm[k].name);
+        com(dev, DEV_EndScene, 0);
+        read_target(dev, rt, W, H, px);
+        int bad = 0;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                uint32_t v = px[y * W + x] & fm[k].mask, w = format_want(fm[k].fmt, x, y) & fm[k].mask;
+                if (!near(v, w, fm[k].tol) && bad++ < 2) printf("  %s (%d,%d) = %08x, want %08x\n", fm[k].name, x, y, v, w);
+            }
+        check(bad == 0, "texture format %s sampled as D3D does (%d wrong)", fm[k].name, bad);
+        com(dev, DEV_SetTexture, 2, 0, 0);
+        com(t, RES_Release, 0);
+    }
+    check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer after the formats");
 }
 
 // --- fixed function ------------------------------------------------------------------------------

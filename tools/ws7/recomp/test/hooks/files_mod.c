@@ -26,7 +26,7 @@ static void *fm_open(void *user, const char *path, rc_file_info *info) {
     return 0;
   }
   info->size = st.st_size;
-  info->mtime = st.st_mtimespec.tv_sec;
+  info->mtime = st.st_mtime;
   long n = atomic_fetch_add(&opens, 1) + 1;
   if (n <= 40 || n % 500 == 0) {
     const char *base = strrchr(path, '/');
@@ -49,7 +49,7 @@ static int fm_stat(void *user, const char *path, rc_file_info *info) {
   struct stat st;
   if (!is_archive(path) || stat(path, &st) || !S_ISREG(st.st_mode)) return 0;
   info->size = st.st_size;
-  info->mtime = st.st_mtimespec.tv_sec;
+  info->mtime = st.st_mtime;
   return 1;
 }
 

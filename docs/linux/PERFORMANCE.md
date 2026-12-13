@@ -5,10 +5,11 @@ and how long the game takes to start. Every figure here, with how it was measure
 [the measurements in full](details/PERFORMANCE.md). The other editions: [Mac](../mac/PERFORMANCE.md),
 [Windows](../windows/PERFORMANCE.md).
 
-These are figures from a few machines, not from every kind of PC. Most were measured on one PC, the Bazzite PC (an
-AMD Ryzen 5 PRO 4650GE with its Radeon graphics, 16 GB of RAM, Bazzite 45), with a 12-channel USB mixer as its audio
-interface, on PipeWire; the rest on a Steam Deck, through the same mixer. Another PC, interface or sound system will
-give other figures.
+These are figures from a few machines, not from every kind of PC. Most were measured on one PC, the Bazzite PC (an AMD
+Ryzen 5 PRO 4650GE with its Radeon graphics, 16 GB of RAM, Bazzite 45), with a 12-channel USB mixer as its audio
+interface, on PipeWire; the rest on a Steam Deck, through the same mixer, and PulseAudio's on a Linux Mint PC (an
+Intel Core i7-4790S with its HD Graphics 4600, the Real Tone cable). Another PC, interface or sound system will give
+other figures.
 
 ## Summary
 
@@ -35,7 +36,7 @@ says otherwise:
 | Setting | Effect |
 |---|---|
 | **The audio engine setting** (in the game's Audio settings) | Set it to 1, or 2 if the sound crackles. At the game's default, 4, the Mac edition measured 38 ms where it measured 22.9 at 1. |
-| **Sound system** | Of those measured, PipeWire was the quickest: between made-up devices, with no interface, the game took 16 ms more through PipeWire's PulseAudio service than through PipeWire. PulseAudio itself works, but its delay hasn't been measured, and it can differ each time the game starts ([Known issues](INSTALL.md#known-issues)). JACK hasn't been measured. |
+| **Sound system** | Of those measured, PipeWire was the quickest: between made-up devices, with no interface, the game took 16 ms more through PipeWire's PulseAudio service than through PipeWire. PulseAudio itself was measured on the Linux Mint PC from the game's log, not from the string to the sound: about 8 ms in PulseAudio's buffer at 128 frames, and the guitar's sound 3 to 9 ms old when the game read it, but 12 to 21 ms in some starts ([Known issues](INSTALL.md#known-issues)). JACK hasn't been measured. |
 | **Your interface's Pro Audio profile** (in the desktop's sound settings) | 25.4 ms in each of five starts of the game, by clicks sent round a cable (which read about 2 ms more than plucks); 27.1 to 30.2 ms on the default profile. |
 | **Lower guitar latency** | 2.7 ms less at 128 frames, measured on PipeWire: no spare block of guitar input is kept (on PipeWire and JACK; the other sound paths keep none anyway). Turn it off if the guitar crackles. |
 | **Steady latency for USB audio** | With Render sound when it is needed, which it turns on: 2.6 ms less on the Bazzite PC, and the same delay each time the game starts; 13 ms less on a Steam Deck (38.5 to 25.5 ms). |

@@ -541,8 +541,12 @@ macOS it has:
 | `lp_main.c`: the bundle, paths | 540 | paths |
 
 So once the shell, the renderer's window on OpenGL and the audio layer exist for the Mac game, Learn & Play is
-mostly a build. It also needs its 4 GB guest window low in the address space (to check: nothing of Linux's sits
-there) and its game image, which comes from a release's seed as on the Mac. Nobody working on the Linux edition owns
+mostly a build. Its 4 GB guest window needs no particular place: the runtime reserves it wherever the system puts
+4 GB (`rc32_mem.c`, an `mmap` with no address asked for) and reads every guest address as an offset from its start,
+as on the Mac. What has to stay out of the low 4 GB is the program's own memory: a mod's call into the game takes a
+value there for a guest's word, not a pointer (`rc32_hook.c`, `guest_word`), so the program and its translated code
+are position-independent (on x86-64 Linux they are built so: [the plan](details/PLAN.md#next-work)). It needs its game
+image too, which comes from a release's seed as on the Mac. Nobody working on the Linux edition owns
 Learn & Play, so its part would be written and not run.
 
 ## Tests

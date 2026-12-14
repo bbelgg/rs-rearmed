@@ -223,8 +223,10 @@ network guard's rules; the setup's game-file copy, decryption and menu overlay; 
 (`tools/loadscreen/tag.png`), which the Mac's install and the Linux setup each put on the logo with a tool of their
 own.
 
-Learn & Play is not part of this edition: when Steam says the signed-in account can't download the Mac game, the setup
-says that Learn & Play can't be used on Linux yet. What a port of it would need: [ARM64.md](ARM64.md#learn--play).
+Learn & Play is not part of this edition yet: when Steam says the signed-in account can't download the Mac game, the
+setup says that Learn & Play can't be used on Linux yet. A Linux build of it, the Windows game translated as on the
+Mac, is being written (not released): where it stands and what it still needs, [the plan](details/PLAN.md#next-work);
+on arm64, [ARM64.md](ARM64.md#learn--play).
 
 ## Getting the game image
 

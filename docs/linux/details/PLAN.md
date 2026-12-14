@@ -84,6 +84,27 @@ What the edition does today. What has not been tested or done is under [Open iss
   (`first_run.py`), the x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`, the
   shell, the OpenGL libraries) and its tests, the install (`install/`), and the latency tools (`latency_test.py`, with
   `tools/latency/loop_test.py` beside it).
+- **Learn & Play** (not released): not in this edition yet, whose setup says so when Steam won't give the account the
+  Mac game. A Linux build of it is being written in three stages: the Windows game translated to C as on the Mac, on
+  the same Win32 layer (`win-x86/shims`), drawn by its Direct3D 9 layer through the renderer's OpenGL path, carried by
+  the AppImage and built by its setup on the player's PC. Stage 1 is done (2026-12-14, [the Log](../LOG.md#log)): what
+  of it needs no window, no sound and no game builds on x86-64 Linux, with gcc and with clang, and passes its tests
+  ([TESTING.md](../TESTING.md#tests-in-the-repository)):
+  - the Win32 layer, the Steam face and the online layer, with the names of macOS they use from `compat/`, and their
+    tests: kernel32's waits and files, the input, the Steam face's guest ABI, the online layer's vtables;
+  - the 32-bit runtime: a guest thread's ID is the kernel's number for it, and a guest's `ldmxcsr` sets an x86-64
+    host's rounding and flushing as it sets arm64's;
+  - the recompiler: `build.ninja` with the host's compiler and `ar`, position-independent code, the hook tests (their
+    mods `.so` files, which Learn & Play's mod loader finds `rc_mod_abi` in), and the 32-bit hand cases, inner cases
+    and differential test;
+  - the translation's scripts (`win-x86/build/translate.sh`, `win-x86/install/lp_build.py`): Linux's cores, memory and
+    compiler;
+  - the Direct3D 9 layer and its host test, on the OpenGL backend (`make -C linux check-d3d9`, 1,818 checks); its
+    `LP_THREAD_CPU` reads each thread's time from `/proc`; and the device logs once when a thread other than its own
+    calls it, as EGL, unlike the Mac's CGL, lets a context be current on one thread at a time.
+
+  Nobody working on it owns Learn & Play yet, so the game has not been translated or run on Linux. What is left:
+  [Next work](#next-work).
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
   builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
   [the Mac's plan](../../mac/PLAN.md#status), [Learn & Play's](../../windows/PLAN.md#status).
@@ -304,8 +325,27 @@ To do before a release, and after it, with no promise of when:
     FFmpeg's.
 - **Left from X1**: the test programs built as x86-64 Mach-O, and `shims/libstdcxx`'s ABI test against the system's
   library ([X1](../LOG.md#x1-the-games-initializers-run)).
-- **Learn & Play**: on arm64, [step 6](#6-learn--play); on x86-64 nothing is planned, Proton running the Windows game
-  ([Decisions](#decisions)).
+- **Learn & Play on x86-64 Linux** (not released), after stage 1 ([Status](#status)); on arm64,
+  [step 6](#6-learn--play):
+  - **Stage 2, its program**, designed, not written. Its sound: Learn & Play's WASAPI and waveIn faces on this
+    edition's Core Audio layer (`darwin/dw_audio.c`), so its sound systems, exclusive mode, the cable and its level and
+    the hand-over are this edition's, with the Mac's Core Audio units moved out of `wa_engine.c` into a file of their
+    own. Its window: SDL 3's, the counterpart of `lp_window.m`, the frame presented from the game's thread, the one
+    EGL context passed to a thread that calls the device and let go of before a Win32 wait. Its start, `lp_main.c` on
+    Linux: the home, the network guard and its system-call filter first, and mods only with it in force, as this
+    edition's program has them. To settle in a game run: whether the game calls the device from a second thread (the
+    log line of stage 1), and SDL's swap from the game's thread on X11, Xwayland, KWin, Mutter and NVIDIA's driver.
+  - **Stage 3, its setup**: the Windows build's depot from the player's Steam, as the Mac installer has Steam download
+    it; the game image unpacked with the release's seed, which the AppImage would carry; the redistributables'
+    cabinets taken apart, which `lp_install.py` does with `tar`, the Mac's `bsdtar`, and GNU tar can't (its 11
+    `TestRedist` tests fail on Linux); the translation compiled on the player's PC, by a compiler still to choose (gcc
+    and clang both build the generated C; gcc takes about twice clang's memory a job, which `lp_build.py` counts);
+    a `learn-play/` folder in the home, as on the Mac; and an entry of its own in the applications menu.
+  - **Left from stage 1**: gcc optimizing takes the runtime's weak one-element tables (`runtime/rc_hook.c`,
+    `runtime/rc_mid.c`) for their one element, so with gcc those two are compiled at `-O0` (as this edition's
+    `Makefile` already did); the release tools name Linux's build as the AppImage's `make check`, which has neither
+    `check-gl` nor `check-d3d9`, and have no suite for Learn & Play's tests on Linux; rearmed-mods has no Learn &
+    Play build for Linux.
 - **arm64**: [the steps](#arm64-the-steps), from step 0 on the Mac; the Asahi machine is not at hand.
 
 ## Risks
@@ -341,7 +381,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 
 - **The Mac game first.** Learn & Play is the smaller port, and the iPhone and iPad app (`ios/`) began with it for that
   reason; this one begins with the game it can run. The shell, the renderer's window, the audio layer and the install
-  are written for both.
+  are written for both. Learn & Play follows on x86-64 too (not released), translated as on the Mac, so that it has
+  the same built-in fixes, switches and folders there as in the other editions.
 - **A Darwin layer of our own**, a table made from `darwin-imports.tsv`, and not an existing macOS layer for
   Linux: the game needs a few hundred functions, most of them libc's, linked into an ELF program.
 - **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
@@ -430,6 +471,12 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   `/release` skill, THIRD_PARTY_NOTICES.md, and the Mac's and Windows' pages where they link Linux's). A change to any
   of it reaches Linux too (`tools/release/scope.py` says which suites). What of the input queue was played on the
   Mac, and what was not reached there, is in [its plan](../../mac/PLAN.md#open-issues).
+- **Learn & Play on Linux** (not released). What its stage 1 changed outside `linux/` and `docs/` is compiled out on
+  the Mac, or leaves the Mac's objects as they were (compared byte for byte), but for two changes that are meant:
+  `LP_THREAD_CPU`'s reading of the threads (`win-x86/shims/win32_frame.c`), whose line reads the same on the Mac, and
+  the 32-bit differential test's runner, which sets each case's rounding and flushing on the Mac too. On Linux, Learn & Play's mod
+  loader takes a library with `rc_mod_abi` among its ELF names (`runtime/rc_mods.c`), so a mod for it there would be a
+  `.so` file built with `rc_mod.h`, as the hook tests' are; no released program has that yet.
 - **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
   ([Next work](#next-work)).
 

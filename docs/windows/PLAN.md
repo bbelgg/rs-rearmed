@@ -148,6 +148,16 @@ edition" is described there. What has not been tested is under [Open issues](#op
   tried with this game on a device. The Mac edition's counterpart, run on an iPad Air:
   [its plan](../mac/PLAN.md#status).
 
+**Linux**
+
+- **x86-64 Linux** (not released): being written, in three stages, as a part of the Linux edition: this game translated
+  as here, on the same Win32 layer, drawn by the D3D9 layer through the renderer's OpenGL path, and built by the
+  Linux setup on the player's PC. Stage 1 is done: the Win32 layer, the Steam face, the online layer, the 32-bit
+  runtime, the translation's scripts and the D3D9 layer build on x86-64 Linux with gcc and with clang, and their tests,
+  the hook tests and the recompiler's 32-bit tests pass there ([TESTING.md](TESTING.md#tests-in-the-repository)). The
+  game has not been translated or run there. Where it stands, and stages 2 and 3:
+  [the Linux plan](../linux/details/PLAN.md#status).
+
 ## Open issues
 
 **Faults and limits**
@@ -333,11 +343,13 @@ Being looked into, with no promise of if or when:
   `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
   Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
 - **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, in the Linux edition (new in 1.23.0)
-  ([docs/linux](../linux/README.md)); arm64 is investigated only. On arm64 this game would be the smaller port, as on
-  the iPhone: of macOS it has its window (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which
-  presents through Metal alone. The plan starts with the Mac game and writes the shell, the OpenGL window and the audio
-  layer for both ([its plan](../linux/details/PLAN.md#6-learn--play)). On x86-64 Proton runs the Windows game today, and nothing
-  is planned.
+  ([docs/linux](../linux/README.md)); arm64 is investigated only. This game on x86-64 Linux is being written (not
+  released, [Status](#status)): next its program, which is its sound on the Linux edition's audio layer, an SDL 3
+  window presented from the game's thread, and `lp_main.c`'s start on Linux; then its setup, which translates and
+  builds the game on the player's PC ([the Linux plan](../linux/details/PLAN.md#next-work)). Proton runs the Windows
+  game as it is meanwhile. On arm64 this game would be the smaller port, as on the iPhone: of macOS it has its window
+  (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which presents through Metal alone
+  ([its plan](../linux/details/PLAN.md#6-learn--play)).
 - **One code base for both games**: what is shared and what is still written twice is in the
   [Mac plan](../mac/PLAN.md#next-work).
 

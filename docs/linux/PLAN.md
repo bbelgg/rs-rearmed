@@ -14,7 +14,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver: render scale, sharpening, MSAA, anisotropic filtering, the performance overlay (MangoHud's). |
 | **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but Tone Host and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
-| **Learn & Play** | Not in this edition: Steam has no Mac download of it. |
+| **Learn & Play** | Not in this edition yet: Steam has no Mac download of it. A Linux build of it, the Windows game translated as on the Mac, is being written (not released): its Win32 layer, its Direct3D 9 layer and the recompiler's tests build and pass on x86-64 Linux. Its sound, window and start come next, then its setup ([Next work](details/PLAN.md#next-work)). |
 | **arm64** | Investigated only ([ARM64.md](ARM64.md)). |
 
 The edition was asked for in the project's issue 18, by a player on Bazzite. It was first played on 2026-11-28.
@@ -61,6 +61,8 @@ With no promise of when:
 - Steady latency for USB audio on by default, once more interfaces have been tried.
 - Buffers of 32 frames, and one PipeWire loop for all the game's inputs.
 - One case-insensitive file lookup shared with the iPhone and iPad app.
+- Learn & Play on x86-64 Linux (not released): its sound, its window and its start, then a setup that translates the
+  game on the player's PC.
 - The review's smaller points: the guard's list of link openers, the program checking the image itself, and
   edge cases in exclusive mode and the real-time limits.
 
@@ -68,8 +70,9 @@ Every item in full: [Next work](details/PLAN.md#next-work).
 
 ## Decisions
 
-- **The Mac game, not the Windows one.** Its 64-bit code runs as it is on an x86-64 Linux PC, and the Mac edition's
-  fixes, hook points and names fit it. The Windows games already run under Proton.
+- **The Mac game first.** Its 64-bit code runs as it is on an x86-64 Linux PC, and the Mac edition's fixes, hook
+  points and names fit it. The Windows games already run under Proton; Learn & Play comes after, translated as on
+  the Mac (not released).
 - **Run the code, don't translate it**, behind the same interface the Mac edition's translated code has, so the fixes
   and mods stay one source.
 - **A Darwin layer of our own**, not an existing macOS layer for Linux: the game needs a few hundred functions, most of
@@ -89,6 +92,8 @@ Why each was decided: [Decisions](details/PLAN.md#decisions).
   that keeps the game, and any program a mod starts, from opening a network socket, loopback included.
 - **Shared code**: the edition's changes that reach the Mac and Learn & Play came first, in commits of their own,
   each checked on the Mac; its changes outside `linux/` that only Linux uses came with the edition's own commit.
+- **Learn & Play on Linux** (not released): its changes to shared code so far leave the Mac's builds as they were, but
+  for two that are meant; on Linux its mod loader takes a `.so` file.
 
 Each in full: [For the maintainer](details/PLAN.md#for-the-maintainer). The risks, the arm64 steps and the open
 questions: [Risks](details/PLAN.md#risks), [arm64: the steps](details/PLAN.md#arm64-the-steps),

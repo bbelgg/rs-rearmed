@@ -320,6 +320,19 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
+- **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, an environment switch in no settings
+  screen, and with it unset nothing of this is read or run). The game is made for two players. So far there is the
+  sound's data: what one player has of their own in the sound engine is a chain of seven buses, four effects and a
+  dozen parameters in `init.bnk`, the input's sound and its four events in `core.bnk`, and an entry of the tone
+  manager's settings; the gear and the rest of the mix are shared. `tools/play-native/bank_players.py` makes copies
+  of the player's own two banks with Player 2's set twice more, and the menu overlay, made with the switch set
+  (`RS_MODS_PLAYERS=4 tools/play-native/install.sh --refresh-game`), holds them and the settings under `players/`.
+  A game run with the switch opens them in place of its own (`rs_mods_players_name`, [DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
+  the sound engine then has `Play_Player3_Input`, `Mixer_Player4` and the rest, and one and two players play as
+  before. Left, in this order: inputs 3 and 4 bound and detected (the game binds four inputs, two of them
+  microphones, and makes two note detectors), a sound played through a copy, then the picture (the split screen is
+  an upper and a lower band of two sub-games), the menus and the profiles. Not known: what four tone chains cost
+  on the audio thread.
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game
   runs on an iPad Air. How it got there, for whoever changes it: the Mac shell on UIKit (`ios/mac/rsp_ios.m`,
   `shims/platform/src/rsp_frame.c`) sharing Learn & Play's UIKit part; the game's GNU C++ runtime, which iOS lacks,

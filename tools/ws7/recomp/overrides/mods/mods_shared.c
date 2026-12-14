@@ -30,6 +30,20 @@ int rs_mods_env_on(const char *name, int dflt) {
   return !(v[0] == '0' || v[0] == 'n' || v[0] == 'N' || v[0] == 'f' || v[0] == 'F');
 }
 
+int rs_mods_players_asked(void) {
+  const char *v = getenv("RS_MODS_PLAYERS");
+  return v && (v[0] == '3' || v[0] == '4') && !v[1] ? v[0] - '0' : 0;
+}
+
+// The editions a third and a fourth player have been run on: the Mac game on a Mac
+static int players_here(void) {
+#ifdef __linux__
+  return 0;
+#else
+  return rc_guest_ptr_size == 8;
+#endif
+}
+
 void rs_mods_reload_config(void) {
   rs_mods_cfg.log = rs_mods_env_on("RS_MODS_LOG", 0);
   rs_mods_cfg.bypass = rs_mods_env_on("RS_MODS_BYPASS", 1);
@@ -41,6 +55,7 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.guitarcade_skip = rs_mods_env_on("RS_MODS_GUITARCADE_SKIP", 1);
   rs_mods_cfg.menu_retry = rs_mods_env_on("RS_MODS_MENU_RETRY", 1);
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
+  rs_mods_cfg.players = players_here() ? rs_mods_players_asked() : 0;
   rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
   const char *b = getenv("RS_MODS_BUDGET_MS");
   if (b && *b) {
@@ -103,6 +118,24 @@ int rs_mods_overlay_name(const char *path, char *alt, size_t n) {
   const char *m = views_movie(path);
   size_t k = m ? strlen(m) : 0;
   if (!m || pn + k + 1 > n) return 0;
+  memcpy(alt, pre, pn);
+  for (size_t i = 0; i <= k; i++) alt[pn + i] = m[i] == '\\' ? '/' : (char)tolower((unsigned char)m[i]);
+  return 1;
+}
+
+int rs_mods_players_name(const char *path, char *alt, size_t n) {
+  static const char pre[] = "patchupdate/players/";
+  const size_t pn = sizeof pre - 1;
+  if (!path || !alt || !strncasecmp(path, pre, sizeof "patchupdate/" - 1)) return 0;
+  if (is_cache_7z(path)) return snprintf(alt, n, "%s%s", pre, path) < (int)n;
+  if (strncasecmp(path, "data", 4) || !is_sep(path[4]) || strncasecmp(path + 5, "audio", 5) || !is_sep(path[10]))
+    return 0;
+  const char *name = path + 11;  // <platform>/<name>
+  while (*name && !is_sep(*name)) name++;
+  if (name == path + 11 || !*name || (strcasecmp(name + 1, "init.bnk") && strcasecmp(name + 1, "core.bnk"))) return 0;
+  const char *m = path + 5;
+  size_t k = strlen(m);
+  if (pn + k + 1 > n) return 0;
   memcpy(alt, pre, pn);
   for (size_t i = 0; i <= k; i++) alt[pn + i] = m[i] == '\\' ? '/' : (char)tolower((unsigned char)m[i]);
   return 1;
@@ -1499,6 +1532,8 @@ void rs_mods_start(void) {
   rs_mods_logf("fixes %s, bypass %s, overlay %s, intro skip %s, autosave %s, budget %.0f ms",
                rs_mods_cfg.fixes ? "on" : "off", rs_mods_cfg.bypass ? "on" : "off", rs_mods_cfg.overlay ? "on" : "off",
                rs_mods_cfg.intro ? "on" : "off", rs_mods_cfg.autosave ? "on" : "off", rs_mods_cfg.budget_s * 1000);
+  if (rs_mods_cfg.players) rs_mods_logf("players: %d", rs_mods_cfg.players);
+  else if (rs_mods_players_asked()) rs_mods_logf("players: RS_MODS_PLAYERS is not for this edition yet");
   int fr = rs_framerate_init();  // framerate.c: its own switch, RS_MODS_FRAME_RATE
   if (fr < 0) rs_mods_logf("frame rate: off");
   else rs_mods_logf("frame rate: on, %d of %d points", fr, RS_FR_POINTS);

@@ -359,6 +359,16 @@ What each does:
   pre hook on `input_bind` finds Player 2's saved input first. It has to be that early: moving the input of a running
   stream crashes the I/O thread. The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player 2 must
   use the cable.
+- **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, off by default and then nothing of it
+  is read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left). So far the sound's data. The
+  game opens its two main sound banks through FrontEnd_OpenFile, as `data/audio/mac/init.bnk` and `core.bnk` (after
+  a try in the language's folder), and the tone manager's settings come from a `cacheN.7z`. With the switch on, the
+  hook that opens the menu overlay's files opens `patchupdate/players/audio/mac/<name>` and
+  `patchupdate/players/cacheN.7z` first (`rs_mods_players_name` in `mods_shared.c`), which the overlay holds when it
+  was made with the same switch (`cache_overlay.py`'s `plan_players`, with `bank_players.py`): the banks with
+  Player 2's buses, effects, parameters, input sound and events twice more, and `ToneManager.audio_nodes` with four
+  entries. A bank the overlay doesn't have is the game's own, with a line in the log. Not with `RS_MODS_OVERLAY=0`.
+  Refused, with a log line, on Learn & Play and Linux, where it has not been run.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

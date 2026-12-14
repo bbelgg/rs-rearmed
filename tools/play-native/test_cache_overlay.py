@@ -7,6 +7,7 @@ that has the entries already, and gamefiles.py making it after a copy. With the 
     python3 tools/play-native/test_cache_overlay.py
 """
 import io
+import json
 import lzma
 import os
 import re
@@ -457,14 +458,14 @@ def make_songs_list(edited=False, pool=SONGS_POOL, bar=True, registers=10, more=
 
 
 def make_cache(path, startup=STARTUP, mission=MISSION, coder="lzma1", main=MAIN, notices=NOTICES, songs_list=None,
-               songs_7z=None, options=OPTIONS):
+               songs_7z=None, options=OPTIONS, more=()):
     a = make_7z([("jsonloadlist.txt", b"list"), ("manifests/other.json", b"{}")], coder)
     n = make_7z([("localization/maingame.csv", notices.encode()), ("sparkactionmap.actionmap", b"m")], coder)
     b = make_7z([("manifests/ui_menu_pillar_main.database.json", main.encode("latin-1")),  # not UTF-8, as the game's
                  ("manifests/ui_menu_pillar_mission.database.json", mission.encode()),
                  ("manifests/ui_menu_pillar_startup.database.json", startup.encode()),
                  ("manifests/ui_menu_pillar_options.database.json", options.encode()),
-                 ("manifests/zz.json", b"z" * 70000)], coder)
+                 ("manifests/zz.json", b"z" * 70000)] + list(more), coder)
     archives = [("cache0.7z", a), ("cache4.7z", n), ("cache7.7z", b)]
     if songs_list is not None:
         songs_7z = make_7z([("gfxassets/views/las_songslist.gfx", songs_list), ("gfxassets/views/other.gfx", b"GFX")],
@@ -1036,6 +1037,108 @@ class Overlay(TmpDir):
             sys.stdout, sys.stderr = old
         self.assertIn("cache7.7z: manifests/ui_menu_pillar_startup.database.json", out.getvalue())
         self.assertTrue(os.path.isfile(os.path.join(game, "Update", "patcharchives.psarc")))
+
+
+class Players(TmpDir):
+    """Players 3 and 4 (RS_MODS_PLAYERS when the overlay is made): the banks of a made-up audio.psarc and the tone
+    manager's settings, under players/."""
+
+    def game(self, tone=True, audio=True, modded=False):
+        import test_bank_players as tb
+        game = os.path.join(self.tmp, "game")
+        os.makedirs(game)
+        more = [(co.TONE_MANAGER, json.dumps(tb.SETTINGS).encode())] if tone else []
+        if modded:
+            make_cache(os.path.join(game, "cache.psarc"), co.edit_startup(STARTUP), co.edit_mission(MISSION), "lzma2",
+                       co.edit_main(MAIN), co.edit_maingame(NOTICES), options=co.edit_options(OPTIONS), more=more)
+        else:
+            make_cache(os.path.join(game, "cache.psarc"), more=more)
+        if audio:
+            with open(os.path.join(game, "audio.psarc"), "wb") as f:
+                f.write(co.write_psarc([("audio/mac/core.bnk", tb.core_bank()), ("audio/mac/init.bnk", tb.init_bank()),
+                                        ("audio/mac/other.bnk", b"BKHD")]))
+        return game, tb
+
+    def make(self, game, edition="mac", switch="4"):
+        err = io.StringIO()
+        sys.stderr, old = err, sys.stderr
+        try:
+            with mock.patch.dict(os.environ, {co.PLAYERS_ENV: switch}):
+                names = co.make(game, edition)
+        finally:
+            sys.stderr = old
+        return names, err.getvalue()
+
+    def test_wanted(self):
+        for v, want in (("3", True), ("4", True), (" 4 ", True), ("", False), ("0", False), ("2", False),
+                        ("5", False), ("on", False)):
+            self.assertEqual(co.players_wanted({co.PLAYERS_ENV: v}), want, v)
+        self.assertFalse(co.players_wanted({}))
+
+    def test_made(self):
+        game, tb = self.game()
+        import bank_players as bp
+        names, err = self.make(game)
+        self.assertEqual(err, "")
+        self.assertEqual(names[-3:], ["players/audio/mac/core.bnk", "players/audio/mac/init.bnk",
+                                      "players/cache7.7z"])
+        ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+        self.assertEqual(sorted(ps.names), ["cache4.7z", "cache7.7z", "players/audio/mac/core.bnk",
+                                            "players/audio/mac/init.bnk", "players/cache7.7z"])
+        init, core, _ = bp.make(tb.init_bank(), tb.core_bank())
+        self.assertEqual(ps.read("players/audio/mac/init.bnk"), init)
+        self.assertEqual(ps.read("players/audio/mac/core.bnk"), core)
+        z = co.SevenZip(ps.read("players/cache7.7z"))
+        nodes = json.loads(z.read(co.TONE_MANAGER))["Static"]["ToneManager"]["audio_nodes"]
+        self.assertEqual([n["name"] for n in nodes], ["Player_1", "Player_2", "Player_3", "Player_4"])
+        # the players' archive is the overlay's: the menu's edits are in it too, and the rest as it was
+        self.assertIn("othercable", z.read("manifests/ui_menu_pillar_startup.database.json").decode())
+        self.assertEqual(z.read("manifests/zz.json"), b"z" * 70000)
+        # and the overlay's own archive has the settings as the game's
+        own = co.SevenZip(ps.read("cache7.7z"))
+        self.assertEqual(json.loads(own.read(co.TONE_MANAGER)), tb.SETTINGS)
+        ps.close()
+
+    def test_not_asked(self):
+        game, _ = self.game()
+        for switch in ("", "0", "2"):
+            names, err = self.make(game, switch=switch)
+            self.assertEqual((err, [n for n in names if n.startswith("players/")]), ("", []))
+        ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+        self.assertEqual(ps.names, ["cache4.7z", "cache7.7z"])  # an overlay made again without the switch has none
+        ps.close()
+
+    def test_a_cache_with_nothing_else_to_change(self):
+        game, _ = self.game(modded=True)
+        names, err = self.make(game, switch="3")
+        self.assertEqual((names, err), (["players/audio/mac/core.bnk", "players/audio/mac/init.bnk",
+                                         "players/cache7.7z"], ""))
+        ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+        z = co.SevenZip(ps.read("players/cache7.7z"))
+        self.assertEqual(len(json.loads(z.read(co.TONE_MANAGER))["Static"]["ToneManager"]["audio_nodes"]), 4)
+        ps.close()
+
+    def test_left_out(self):
+        # what can't be made costs the players' files alone, with a line saying why
+        for kwargs, edition, why in (({"audio": False}, "mac", "no audio.psarc"),
+                                     ({"tone": False}, "mac", "no manifests/tonemanager.database.json"),
+                                     ({}, "learn-play", "not for the learn-play game yet")):
+            game, _ = self.game(**kwargs)
+            names, err = self.make(game, edition)
+            self.assertIn("players 3 and 4: not in the overlay (%s" % why, err)
+            self.assertTrue(names and not [n for n in names if n.startswith("players/")])
+            ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+            self.assertEqual(ps.names, ["cache4.7z", "cache7.7z"])
+            ps.close()
+            shutil.rmtree(game)
+
+    def test_banks_that_are_not_the_games(self):
+        game, _ = self.game()
+        with open(os.path.join(game, "audio.psarc"), "wb") as f:
+            f.write(co.write_psarc([("audio/mac/core.bnk", b"BKHD"), ("audio/mac/init.bnk", b"nothing")]))
+        names, err = self.make(game)
+        self.assertIn("players 3 and 4: not in the overlay (", err)
+        self.assertFalse([n for n in names if n.startswith("players/")])
 
 
 class GameFiles(TmpDir):

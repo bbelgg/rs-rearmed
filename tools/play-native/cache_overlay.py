@@ -50,10 +50,26 @@ with only those files changed, into the patch container the engine mounts at sta
       cache4.7z, cache7.7z, ...     the cache.psarc archives with the changed files (whichever cacheN.7z has them)
       gfxassets/views/<name>.gfx    the static.psarc menu movies with the changed lists
 
+      players/...                   players 3 and 4, on request (below)
+
 The engine's own patch layer takes only .new/.delta archives from the container, so the game reads them from
 there through a hook: FrontEnd_OpenFile opens PatchUpdate/cacheN.7z or PatchUpdate/gfxassets/views/<name>.gfx
 first and the game's own when the overlay has none (rs_mods_overlay_name in
 tools/ws7/recomp/overrides/mods/mods_shared.c, both editions). Without the hook the overlay does nothing.
+
+Players 3 and 4 (not released). With RS_MODS_PLAYERS=3 or 4 in the environment when the overlay is made, it also
+holds the Mac game's sound for a third and a fourth player (bank_players.py, next to this file, which says what
+that is), made from the user's own audio.psarc and cache.psarc:
+
+      players/audio/mac/init.bnk    the two sound banks with Player 2's sound twice more
+      players/audio/mac/core.bnk
+      players/cacheN.7z             the overlay's archive (or the game's) that has
+                                    manifests/tonemanager.database.json, with the two players in ToneManager.audio_nodes
+
+The game opens these in place of its own only when it runs with the same switch (rs_mods_players_name, beside
+rs_mods_overlay_name); without it they are never read. When they can't be made (no audio.psarc, banks that aren't
+the game's) the overlay is made without them, with a line saying why. An overlay made again without the switch has
+none. Learn & Play's banks have not been read yet: its overlay has none either.
 
 cache.psarc itself is never written, so a modded cache works too: files that already have the entries are left
 as they are, and with nothing to change there is no overlay. Both editions use it (gamefiles.py runs it after a copy
@@ -63,6 +79,7 @@ Standard library only (any Python 3.9+); the archive tables are AES-encrypted, d
 the key read from the player's own game (psarc_key.py, next to this file).
 """
 import hashlib
+import json
 import lzma
 import os
 import re
@@ -1578,9 +1595,78 @@ def plan(cache_path, edition="mac"):
     return out
 
 
-def build(cache_path, static_path=None, edition="mac"):
+# --- players 3 and 4 ---------------------------------------------------------------------------------------
+
+PLAYERS_ENV = "RS_MODS_PLAYERS"  # the game's switch (mods_shared.h): 3 or 4
+PLAYERS_DIR = "players/"
+PLAYERS_AUDIO = {"mac": "audio/mac"}  # where an edition's audio.psarc has the two banks
+PLAYERS_BANKS = ("init.bnk", "core.bnk")
+TONE_MANAGER = "manifests/tonemanager.database.json"
+
+
+def players_wanted(env=None):
+    """Whether the overlay is to hold players 3 and 4: the game's switch, set when the overlay is made."""
+    return (os.environ if env is None else env).get(PLAYERS_ENV, "").strip() in ("3", "4")
+
+
+def plan_players(cache_path, audio_path, changes, edition="mac"):
+    """[(name in the overlay, bytes)] of players 3 and 4 for EDITION's cache.psarc and audio.psarc: the two banks,
+    and the archive with the tone manager's settings, which also gets what the overlay changes in it (CHANGES,
+    plan's). Raises Unsupported when they can't be made."""
+    folder = PLAYERS_AUDIO.get(edition)
+    if folder is None:
+        raise Unsupported("not for the %s game yet" % edition)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python3 -I, as psarc_key above)
+    try:
+        import bank_players
+    except ImportError:
+        raise Unsupported("bank_players.py is not beside cache_overlay.py")
+    finally:
+        del sys.path[0]
+    if not audio_path or not os.path.isfile(audio_path):
+        raise Unsupported("no audio.psarc beside cache.psarc")
+    try:
+        au = Psarc(audio_path)
+        try:
+            banks = [au.read("%s/%s" % (folder, b)) for b in PLAYERS_BANKS]
+        finally:
+            au.close()
+        init, core, _ = bank_players.make(*banks)
+        out = [("%s%s/%s" % (PLAYERS_DIR, folder, b), data) for b, data in zip(PLAYERS_BANKS, (init, core))]
+        ps = Psarc(cache_path)
+        try:
+            for name in ps.names:
+                if not name.lower().endswith(".7z"):
+                    continue
+                data = ps.read(name)
+                try:
+                    z = SevenZip(data)
+                except Unsupported:
+                    continue
+                inner = next((n for n in z.names() if n.lower() == TONE_MANAGER), None)
+                if inner is None:
+                    continue
+                text = z.read(inner).decode("utf-8")
+                settings = json.loads(text)
+                bank_players.add_nodes(settings)
+                files = dict(changes.get(name, {}))
+                files[inner] = json.dumps(settings, indent=2, ensure_ascii=False).encode("utf-8")
+                return out + [(PLAYERS_DIR + name, rewrite_7z(data, files))]
+        finally:
+            ps.close()
+    except (bank_players.BankError, KeyError, ValueError, TypeError) as e:
+        raise Unsupported(str(e) or type(e).__name__)
+    raise Unsupported("no %s in cache.psarc" % TONE_MANAGER)
+
+
+def audio_of(game_dir):
+    return os.path.join(game_dir, "audio.psarc")
+
+
+def build(cache_path, static_path=None, edition="mac", players=False, audio_path=None):
     """(patcharchives.psarc as bytes, [changed file names]) for EDITION's cache.psarc and the static.psarc beside it;
-    (None, []) when they need no change. The psarc holds the changed cacheN.7z archives under their own names and
+    (None, []) when they need no change. With PLAYERS also players 3 and 4 from AUDIO_PATH (plan_players), left out
+    with a line on stderr when they can't be made. The psarc holds the changed cacheN.7z archives under their own names and
     the changed menu movies under theirs. An archive with a menu file that can't be rewritten (Unsupported: a solid
     one) costs the whole overlay, one with only BYTE_EDITS files only those."""
     edits = edits_of(edition)[0]
@@ -1602,6 +1688,13 @@ def build(cache_path, static_path=None, edition="mac"):
             ps.close()
     entries += sorted(movies.items())
     names += movies
+    if players:
+        try:
+            more = plan_players(cache_path, audio_path, changes, edition)
+            entries += more
+            names += [n for n, _ in more]
+        except Unsupported as e:
+            sys.stderr.write("players 3 and 4: not in the overlay (%s)\n" % e)
     if not entries:
         return None, []
     return write_psarc(entries, (cache_path,)), sorted(names)
@@ -1615,7 +1708,8 @@ def make(game_dir, edition="mac"):
     dst = os.path.join(game_dir, PATCH_DIR, PATCH_NAME)
     cache = os.path.join(game_dir, "cache.psarc")
     try:
-        data, names = build(cache, static_of(game_dir), edition) if os.path.isfile(cache) else (None, [])
+        data, names = (build(cache, static_of(game_dir), edition, players_wanted(), audio_of(game_dir))
+                       if os.path.isfile(cache) else (None, []))
     except Unsupported:
         remove(game_dir)
         raise

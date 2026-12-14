@@ -466,7 +466,7 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
 static const char *const SWITCHES[] = {"RS_MODS_LOG", "RS_MODS_BYPASS", "RS_MODS_FIXES", "RS_MODS_INTRO",
                                        "RS_MODS_OVERLAY", "RS_MODS_AUTOSAVE", "RS_MODS_MULTIPLAYER",
                                        "RS_MODS_BUDGET_MS", "RS_MODS_FRAME_RATE", "RS_MODS_GUITARCADE_SKIP",
-                                       "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS"};
+                                       "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_PLAYERS"};
 static void no_switches(void) {
   for (size_t k = 0; k < sizeof SWITCHES / sizeof *SWITCHES; k++) unsetenv(SWITCHES[k]);
 }
@@ -1232,6 +1232,48 @@ static void overlay_names(void) {
   CHECK(!rs_mods_overlay_name(NULL, alt, sizeof alt));
   CHECK(!rs_mods_overlay_name("data\\gfxassets\\views\\a_name_too_long_for_the_buffer.gfx", alt, 40));
   CHECK(!rs_mods_overlay_name("cache8.7z", alt, 21) && rs_mods_overlay_name("cache8.7z", alt, 22));
+}
+
+// A third and a fourth player (RS_MODS_PLAYERS): 3 or 4 and nothing else; on in the Mac game on a Mac alone. Their
+// files' names in the overlay (rs_mods_players_name): any cacheN.7z and the two banks of a platform's folder.
+static void players(void) {
+  no_switches();
+  rs_mods_reload_config();
+  CHECK(!rs_mods_players_asked() && !rs_mods_cfg.players);
+  const char *off[] = {"", "0", "1", "2", "5", "on", "33", "4 ", "3p"};
+  for (size_t i = 0; i < sizeof off / sizeof *off; i++) {
+    setenv("RS_MODS_PLAYERS", off[i], 1);
+    rs_mods_reload_config();
+    CHECK(!rs_mods_players_asked() && !rs_mods_cfg.players);
+  }
+  for (int k = 3; k <= 4; k++) {
+    setenv("RS_MODS_PLAYERS", k == 3 ? "3" : "4", 1);
+    rs_mods_reload_config();
+    CHECK_EQ(rs_mods_players_asked(), k);
+#ifdef __linux__
+    CHECK_EQ(rs_mods_cfg.players, 0);
+#else
+    CHECK_EQ(rs_mods_cfg.players, rc_guest_ptr_size == 8 ? k : 0);
+#endif
+  }
+  no_switches();
+  rs_mods_reload_config();
+
+  char alt[64];
+  CHECK(rs_mods_players_name("cache7.7z", alt, sizeof alt) && !strcmp(alt, "patchupdate/players/cache7.7z"));
+  CHECK(rs_mods_players_name("data/audio/mac/init.bnk", alt, sizeof alt) &&
+        !strcmp(alt, "patchupdate/players/audio/mac/init.bnk"));
+  CHECK(rs_mods_players_name("Data\\Audio\\Windows\\Core.bnk", alt, sizeof alt) &&
+        !strcmp(alt, "patchupdate/players/audio/windows/core.bnk"));
+  const char *not[] = {"data/audio/mac/english(us)/init.bnk", "data/audio/mac/boot.bnk", "data/audio/init.bnk",
+                       "data/audio//init.bnk", "data/audio/mac/init.bnk.x", "audio/mac/init.bnk",
+                       "data/audiox/mac/init.bnk", "patchupdate/cache7.7z", "PatchUpdate/players/cache7.7z",
+                       "patchupdate/players/audio/mac/init.bnk", "data\\gfxassets\\views\\x.gfx", "cache.7z", ""};
+  for (size_t i = 0; i < sizeof not / sizeof *not; i++) CHECK(!rs_mods_players_name(not[i], alt, sizeof alt));
+  CHECK(!rs_mods_players_name(NULL, alt, sizeof alt));
+  CHECK(!rs_mods_players_name("cache7.7z", alt, 29) && rs_mods_players_name("cache7.7z", alt, 30));
+  CHECK(!rs_mods_players_name("data/audio/mac/init.bnk", alt, 38) &&
+        rs_mods_players_name("data/audio/mac/init.bnk", alt, 39));
 }
 
 // A step's file questions: one the step before had "no" for is asked of the archive this step mounted alone, by
@@ -2393,6 +2435,7 @@ int main(void) {
   mounting_edges();
   file_questions();
   overlay_names();
+  players();
   printf("mods_shared: ok (%s)\n", rc_guest_ptr_size == 4 ? "32-bit guest" : "64-bit guest");
   return 0;
 }

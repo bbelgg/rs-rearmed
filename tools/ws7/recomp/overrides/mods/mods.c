@@ -783,7 +783,9 @@ const int OV_MODS_COUNT = (int)(sizeof ov_mods_entries / sizeof ov_mods_entries[
 // archives from there, so for a cacheN.7z or a menu movie this opens its name in PatchUpdate/ first
 // (rs_mods_overlay_name, one rule with Learn & Play), and the path itself when the overlay has no such file (or
 // there is no overlay). cache.psarc and static.psarc are never changed. The pre hook calls the hook point again,
-// which passes the patch path through unchanged.
+// which passes the patch path through unchanged. With a third and a fourth player (RS_MODS_PLAYERS) the overlay's
+// players/ folder comes before both for the files it has (rs_mods_players_name): the sound banks and the tone
+// manager's settings with those players in them.
 // ------------------------------------------------------------------------------------------------
 
 // Two players on any input. A player's input mode and input live in their profile, but the Multiplayer screens
@@ -809,7 +811,19 @@ static int before_open_file(rc_ctx *c, void *user) {
   uint64_t out = OV_U64(a);
   const char *path = OV_PTR(a, const char);
   char alt[160];
-  if (!rs_mods_cfg.overlay || !out || !path || !rs_mods_overlay_name(path, alt, sizeof alt)) return 0;
+  if (!rs_mods_cfg.overlay || !out || !path) return 0;
+  if (rs_mods_cfg.players && rs_mods_players_name(path, alt, sizeof alt)) {
+    OV_GUEST(frontend_open_file, out, (uint64_t)(uintptr_t)alt);
+    if (*(uint64_t *)(uintptr_t)out) {
+      COUNT(g_overlaid);
+      rs_mods_logf("players: %s from Update/patcharchives.psarc", path);
+      ov_ret_u64(c, out);
+      return 1;
+    }
+    if (!rs_mods_overlay_name(path, alt, sizeof alt))  // a bank: the game's own, with two players' sound
+      rs_mods_logf("players: no %s in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)", alt + 12);
+  }
+  if (!rs_mods_overlay_name(path, alt, sizeof alt)) return 0;
   OV_GUEST(frontend_open_file, out, (uint64_t)(uintptr_t)alt);
   if (!*(uint64_t *)(uintptr_t)out) return 0;  // not in the overlay: the original opens it from the game's archive
   COUNT(g_overlaid);

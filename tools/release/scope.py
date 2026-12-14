@@ -163,8 +163,8 @@ RULES = {
     "tools/play-native/warm-shaders.sh": rule(BOTH, run=BOTH, installer=True),
     "tools/play-native/learn-play.sh": rule([LP], run=[LP], installer=True),
     "tools/play-native/cache_overlay.py": rule(ALL, run=ALL, suites=["cache_overlay"]),
-    # (no install runs it yet: four players are not released)
-    "tools/play-native/bank_players.py": rule(suites=["bank_players"]),
+    # (the overlay runs it when asked, RS_MODS_PLAYERS, for the Mac game alone: not released)
+    "tools/play-native/bank_players.py": rule([MAC], suites=["bank_players", "cache_overlay"]),
     "tools/play-native/test_bank_players.py": rule(suites=["bank_players"]),
     "tools/psarc_extract.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
     "tools/psarc_pack.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),

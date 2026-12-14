@@ -278,6 +278,11 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
+- **A third and a fourth player** (not released, and not in this edition yet: [the Mac's plan](../mac/PLAN.md#next-work)
+  says what there is). `RS_MODS_PLAYERS` is refused here with a line in the log. This game's banks
+  (`audio/windows/init.bnk`, `core.bnk`) have not been read with `bank_players.py`, the overlay leaves the players'
+  files out for this edition, and this edition's hook on FrontEnd_OpenFile (`win32_overrides.c`) doesn't ask
+  `rs_mods_players_name`. Each needs a run on this game.
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
   reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a

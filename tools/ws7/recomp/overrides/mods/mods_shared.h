@@ -30,6 +30,11 @@
 //   RS_MODS_ARRANGEMENTS=0 Learn a Song's page fills a slot for every arrangement of a song, as in the original: a song
 //                      with more than five arrangements crashes it (default: the page shows four alternates at a time, and the
 //                      arrow keys and the mouse wheel scroll the rest)
+//   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (not released; the Mac alone, refused with a log line on
+//                      Learn & Play and Linux, where it has not been run). So far their sound's data: the sound
+//                      banks and the tone manager's settings come from the overlay's players/ folder
+//                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0. Any other value, or unset: the game
+//                      as it is, with nothing of this read or run (default)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
 // The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
 // mounting holds the start's room to 15 frames a second, one of 16 ms to 33, for a second more in all (1,987
@@ -51,6 +56,7 @@ typedef struct {
   int guitarcade_skip;  // Skip Tuner in a Guitarcade game's tuner
   int menu_retry;       // a rejected menu movie request asked again
   int arrangements;     // four alternate arrangements at a time on Learn a Song's page, scrolled by the arrows and the wheel
+  int players;          // 3 or 4: a third and a fourth player; 0: the game's two
 } rs_mods_config;
 // The switches as they were last read; the defaults until then.
 extern rs_mods_config rs_mods_cfg;
@@ -69,6 +75,17 @@ void rs_mods_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 // data\gfxassets\views\<name>.gfx), is patchupdate/gfxassets/views/<name>.gfx in lower case. 0 for any other file
 // (the game opens it as it is) and for a patchupdate/ path, which is the overlay's already.
 int rs_mods_overlay_name(const char *path, char *alt, size_t n);
+
+// Players 3 and 4 (RS_MODS_PLAYERS). What RS_MODS_PLAYERS asks for, 3 or 4, or 0: for an edition's own reading of
+// the switch, and the tests.
+int rs_mods_players_asked(void);
+// Their sound's files, which the overlay holds under players/ when it was made with the same switch
+// (cache_overlay.py's plan_players): the name there of a file the game opens through FrontEnd_OpenFile, into alt (n
+// bytes), for the hook to open in place of the overlay's or the game's own when the switch is on. A cacheN.7z (one
+// of them has the tone manager's settings) is patchupdate/players/<path>; the two sound banks with a player's own
+// objects, data/audio/<platform>/init.bnk and core.bnk, are patchupdate/players/audio/<platform>/<name> in lower
+// case. 0 for any other file, a bank in a language's folder and a patchupdate/ path.
+int rs_mods_players_name(const char *path, char *alt, size_t n);
 
 // The start of the built-in fixes, once the edition's environment is final and before the game runs: the Mac's
 // from a constructor (the launcher has set it), Learn & Play's from lp_mods_init (after settings.env). Reads the

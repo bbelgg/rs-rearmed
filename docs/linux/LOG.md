@@ -1641,4 +1641,19 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   `win-x86/install`'s tests fail 11 of their cabinet cases on Linux, where `tar` is GNU tar, as they did before. The
   Mac's objects were compared byte for byte; what changed there is meant ([For the
   maintainer](details/PLAN.md#for-the-maintainer)). Designs for stage 2, the sound and the window with the program's
+- **2026-12-14, Learn & Play on Linux: stage 1** (not released). On a branch of its own, Learn & Play's parts that need
+  no window, no sound and no game were made to build on x86-64 Linux, on the Bazzite PC in a container with gcc 16 and
+  clang 23, in three pieces each reviewed and tested alone, then together: the Win32 layer (the names of macOS it uses
+  added to `linux/compat`; a guest thread's ID the kernel's, a file's times from `st_mtim`, the CRT's fences C11's off
+  arm64); the recompiler (`build.ninja`'s compiler and archiver, the differential test's runners, a guest's `ldmxcsr` on
+  an x86-64 host, the translation's scripts, the mod loader on ELF libraries, the hook tests); and the Direct3D 9 layer
+  (its test's texture formats, `LP_THREAD_CPU` from `/proc`, a line when a second thread calls the device, and the
+  target `check-d3d9`). With each compiler: `check-d3d9`'s 1,818 checks, the seam's, the Steam face's, the online
+  layer's and the hook tests, the 696 hand cases and the inner cases pass, and so do `make check` and `check-gl` as
+  before. The differential test, with Wine's 32-bit DLLs from Proton for inputs (no Microsoft DLL was at hand):
+  `kernelbase.dll` (1,500 functions sampled) and `msvcrt.dll` match; `ucrtbase.dll` has 9 mismatches in 7 functions, the
+  same on the Mac and before this work, each a case where Unicorn isn't the hardware
+  ([TESTING.md](TESTING.md#the-recompiler)). `win-x86/install`'s tests fail 11 of their cabinet cases on Linux, where
+  `tar` is GNU tar, as they did before. The Mac's objects were compared byte for byte; what changed there is meant ([For
+  the maintainer](details/PLAN.md#for-the-maintainer)). Designs for stage 2, the sound and the window with the program's
   start, were written and judged; nothing of them is built. Next: stage 2 ([Next work](details/PLAN.md#next-work)).

@@ -86,10 +86,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   `tools/latency/loop_test.py` beside it).
 - **Learn & Play** (not released): not in this edition yet, whose setup says so when Steam won't give the account the
   Mac game. A Linux build of it is being written in three stages: the Windows game translated to C as on the Mac, on
-  the same Win32 layer (`win-x86/shims`), drawn by its Direct3D 9 layer through the renderer's OpenGL path, carried by
-  the AppImage and built by its setup on the player's PC. Stage 1 is done (2026-12-14, [the Log](../LOG.md#log)): what
-  of it needs no window, no sound and no game builds on x86-64 Linux, with gcc and with clang, and passes its tests
-  ([TESTING.md](../TESTING.md#tests-in-the-repository)):
+  the same Win32 layer (`win-x86/shims`), drawn by its Direct3D 9 layer through the renderer's OpenGL path, to be
+  carried by the AppImage and built by its setup on the player's PC. Stage 1 is done (2026-12-14,
+  [the Log](../LOG.md#log)): what of it needs no window, no sound and no game builds on x86-64 Linux, with gcc and
+  with clang, and passes its tests ([TESTING.md](../TESTING.md#tests-in-the-repository)):
   - the Win32 layer, the Steam face and the online layer, with the names of macOS they use from `compat/`, and their
     tests: kernel32's waits and files, the input, the Steam face's guest ABI, the online layer's vtables;
   - the 32-bit runtime: a guest thread's ID is the kernel's number for it, and a guest's `ldmxcsr` sets an x86-64
@@ -474,9 +474,9 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 - **Learn & Play on Linux** (not released). What its stage 1 changed outside `linux/` and `docs/` is compiled out on
   the Mac, or leaves the Mac's objects as they were (compared byte for byte), but for two changes that are meant:
   `LP_THREAD_CPU`'s reading of the threads (`win-x86/shims/win32_frame.c`), whose line reads the same on the Mac, and
-  the 32-bit differential test's runner, which sets each case's rounding and flushing on the Mac too. On Linux, Learn & Play's mod
-  loader takes a library with `rc_mod_abi` among its ELF names (`runtime/rc_mods.c`), so a mod for it there would be a
-  `.so` file built with `rc_mod.h`, as the hook tests' are; no released program has that yet.
+  the 32-bit differential test's runner, which sets each case's rounding and flushing on the Mac too. On Linux,
+  Learn & Play's mod loader takes a library with `rc_mod_abi` among its ELF names (`runtime/rc_mods.c`), so a mod for
+  it there would be a `.so` file built with `rc_mod.h`, as the hook tests' are; no released program has that yet.
 - **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
   ([Next work](#next-work)).
 

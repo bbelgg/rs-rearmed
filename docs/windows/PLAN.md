@@ -151,8 +151,8 @@ edition" is described there. What has not been tested is under [Open issues](#op
 **Linux**
 
 - **x86-64 Linux** (not released): being written, in three stages, as a part of the Linux edition: this game translated
-  as here, on the same Win32 layer, drawn by the D3D9 layer through the renderer's OpenGL path, and built by the
-  Linux setup on the player's PC. Stage 1 is done: the Win32 layer, the Steam face, the online layer, the 32-bit
+  as here, on the same Win32 layer, drawn by the D3D9 layer through the renderer's OpenGL path, to be built by
+  the Linux setup on the player's PC. Stage 1 is done: the Win32 layer, the Steam face, the online layer, the 32-bit
   runtime, the translation's scripts and the D3D9 layer build on x86-64 Linux with gcc and with clang, and their tests,
   the hook tests and the recompiler's 32-bit tests pass there ([TESTING.md](TESTING.md#tests-in-the-repository)). The
   game has not been translated or run there. Where it stands, and stages 2 and 3:

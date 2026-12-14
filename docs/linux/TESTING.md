@@ -54,7 +54,7 @@ tables hold addresses and counts, none of the game's bytes.
 | The game's initializers | `make -C linux check`, with the image | `rs-rearmed --init-only` in a home of its own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`): the image mapped and bound, the game's functions replaced, every initializer run. Without the image its line says they were not run |
 | zlib and AES | `make -C linux check`, with the image; `RS_GAME_DIR=` the game's folder adds its archives and songs | `linux/test/crypto_test.c`: the image loaded as the program loads it, nothing replaced, and what the program puts in the place of the game's zlib (zlib-ng) and AES (AES-NI) run against the game's own on the same inputs. The shared crypto cases (`shims/game/test/crypto_cases.h`) that reach the AES, each run on the game's functions and on the Linux build's mix and the transcripts compared: rijndael, ctr, cfb and preview, and with the game's folder every archive's table and the songs' files; every compressed block of the game's own archives and of one DLC archive in fifty, and made-up streams, inflated by both (an error the same error), with `crc32`; and the time each side took. On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files |
 | Renderer | `make -C linux check-gl` | `shims/opengl`'s offscreen test with every call checked for an OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends, built for Linux over `libRSSystemGL.so`. They draw: a GPU or Mesa's software renderer, and no display. The offscreen test's render API cases run here on OpenGL (`linux/gl/render_gl.c`): a texture replaced, hidden and given back, on another unit, from a mipmapped texture, and a compressed one, with the game's binding, active unit and pixel-store state (an unpack buffer bound) found as they were |
-| Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | the layer's host test (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend with every call checked for an OpenGL error: 1,818 checks of fixed-function draws read back pixel by pixel. It draws as `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display |
+| Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | the layer's host test (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend with every call checked for an OpenGL error; its 1,818 checks pass. It draws as `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display |
 | Import table | `python3 linux/test_import_census.py` (ctest `linux.imports`) | the census on a made-up Mach-O, the table's form, and with the image that `linux/darwin-imports.tsv` names exactly its imports (`python3 linux/import_census.py --check` does that last part by itself); and that what [DESIGN.md](DESIGN.md)'s Overview (its drawing of the process included) and Per-game tables, and `linux/README.md`, say of the imports, the patch sites, the edits and the overrides is the tables' own: the imports by class and library, the hook points, mid points, breakpoints and edits of `patch-sites.tsv` and `patch-edits.tsv`, the overrides the Makefile takes from `tools/targets/names`, and the built-in fixes' mid points (not the image's 3,487 initializers, nor the 49 imports of RAD's Bink library) |
 | First run | `python3 linux/test_first_run.py` (ctest `linux.first_run`) | the game's code run untranslated in the Python process: a made-up image's initializer and its counted import, an unanswered import named, and with the image its 3,487 initializers; on arm64 only its tables |
 | Loader | `python3 linux/test_loader.py` (ctest `linux.loader`) | on any machine: the C table made from the import table, the mid points' and the edits' tables as the build takes them, `latency_test.py`'s reading of a recording, and that the layer answers only what the table gives it. On x86-64 Linux with `make` and a C compiler: the build into a folder of its own with no warning, `check`'s layer, call and patch tests and the Steam library's, a made-up image (an initializer's import counted, `--bind-only`, an unanswered import named, a file that is no image refused), with the image its initializers and their counts, and with `RS_GAME_DIR` the game's start (`--boot`). Where `pkg-config` finds SDL 3, EGL and OpenGL: `check-gl`, and with `RS_GAME_DIR` the game run with no display: its first screens, a fixed frame rate with the window's switches, a mod from the mods folder (its hook, its edit group, its drawing read back through the overlay API, a mid point's hook asked for after its constructor refused, the game's code read and run only and a constant among it written as the game runs), every edit and mid point of the tables put in, and Enter on the title screen leading to the profiles past the sign-in, with the intro skip |
@@ -67,11 +67,16 @@ The network guard's test is in `make -C linux check` alone; `test_loader.py` bui
 `make -C linux check` runs the setup's tests, the import table's and the first run's too, with the build system's
 Python: in the AppImage's build, Ubuntu 22.04's 3.10, the oldest a player's system has to start the setup with. It
 leaves out `test_loader.py`, which builds and runs `check`'s programs itself.
-Learn & Play's other tests that need no game build and pass on x86-64 Linux too (not released: [PLAN.md](PLAN.md#status)),
-with `CC=gcc` or `CC=clang` (and `CXX=g++` or `CXX=clang++` for the Steam face's C++), as their `Makefile`s take the
-host's compiler and the names of macOS in `linux/compat` off the Mac: the Win32 layer's kernel32 and input tests, the
-Steam face's and the online layer's ([Windows testing](../windows/TESTING.md#tests-in-the-repository) says what each
-checks), and the recompiler's ([below](#the-recompiler)):
+Of the shared tests in the Mac's CTest run, `play-native.cache_overlay` has the Linux menu's list of options (no
+renderer's choice, and of Metal's rows only those the Linux build has), and `play-native.gamefiles` the account Steam
+last signed in, where Steam for Linux keeps no ticket.
+
+Besides `check-d3d9`, Learn & Play's tests that need no game also build and pass on x86-64 Linux (not released:
+[PLAN.md](PLAN.md#status)), with `CC=gcc` or `CC=clang` (and `CXX=g++` or `CXX=clang++` for the Steam face's C++), as
+their `Makefile`s take the host's compiler and the names of macOS in `linux/compat` off the Mac: the Win32 layer's
+kernel32 and input tests, the Steam face's and the online layer's ([Windows
+testing](../windows/TESTING.md#tests-in-the-repository) says what each checks), and the recompiler's
+([below](#the-recompiler)):
 
 ```sh
 make -C win-x86/shims/tests test OUT=DIR CC=gcc     # kernel32's waits and files, the input (test_close under ASan)
@@ -81,10 +86,8 @@ make -C win-x86/online test OUT=DIR CC=gcc
 
 Learn & Play's installer tests (`python3 -m unittest discover -s win-x86/install -p 'test_*.py'`) fail 11 of their
 `TestRedist` cases on Linux: `lp_install.py` takes the redistributables' cabinets apart with `tar`, which on the Mac is
-`bsdtar` and on Linux GNU tar, which can't. Its audio layer's test and its window rules have not been tried on Linux.
-Of the shared tests in the Mac's CTest run, `play-native.cache_overlay` has the Linux menu's list of options (no
-renderer's choice, and of Metal's rows only those the Linux build has), and `play-native.gamefiles` the account Steam
-last signed in, where Steam for Linux keeps no ticket.
+`bsdtar` and on Linux GNU tar, which can't. Learn & Play's audio layer test and window rules have not been tried on
+Linux.
 
 ### The recompiler
 
@@ -92,12 +95,12 @@ Not applicable on x86-64 to the Mac game: nothing of it is translated, its own c
 [its README](../recompiler/README.md#tests); an arm64 Linux port would translate the game as the Mac does
 ([ARM64.md](ARM64.md#tests)).
 
-Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game build and pass on
-x86-64 Linux with gcc or clang (`CC`), with a Python that has Capstone and Unicorn (`$PY`), as on the Mac
+Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game also build and pass
+on x86-64 Linux with gcc or clang (`CC`), with a Python that has Capstone and Unicorn (`$PY`), as on the Mac
 ([Windows testing](../windows/TESTING.md#the-recompiler)):
 
 ```sh
-make -C tools/ws7/recomp/test/hooks test OUT=DIR CC=gcc     # hook points and mods, both runtimes; the mods are .so files
+make -C tools/ws7/recomp/test/hooks test OUT=DIR CC=gcc   # hook points and mods, both runtimes; the mods are .so files
 cd tools/ws7/recomp
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR
@@ -648,15 +651,16 @@ reads as it is (the runtime's hook points, mid points, files and mods, the built
 C half and the seam, the renderer's OpenGL backend, Cg, the Steam layer and its tests, the guard's rules, the game
 libraries' AES and online stub, the Mac target's tables), calls for Linux's build and a Linux game run, under "Linux's
 build" and "Linux's run". Learn & Play's D3D9 layer, and what of the Win32 layer and the runtime its test links, call
-for Linux's build alone: `check-d3d9` builds them, and no Linux player has them yet. The setup (`linux/install/`) and the machine report (`linux/first_run.py`), Python the
-AppImage carries, call for a run alone, the C tests (`linux/test/`) for the build alone. The `linux` suite is the Python
-tests (`test_import_census.py`, `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`),
-which `tools/release/check.py` runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so
-`check.py` lists Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
-build is `make -C linux check` and `check-gl` here (and `check-d3d9`, for a change to that layer: `scope.py` names Linux's
-build as the AppImage's `make check`, which has neither), the release's Linux job, or the Tests workflow's for a pushed
-commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy of a set-up home. The
-release tools' test holds the rules to `linux/Makefile`.
+for Linux's build alone: `check-d3d9` builds them, and no Linux player has them yet. The setup (`linux/install/`) and
+the machine report (`linux/first_run.py`), Python the AppImage carries, call for a run alone, the C tests
+(`linux/test/`) for the build alone. The `linux` suite is the Python tests (`test_import_census.py`,
+`test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`), which `tools/release/check.py`
+runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so `check.py` lists
+Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
+build is `make -C linux check` and `check-gl` here (and `check-d3d9`, for a change to that layer: `scope.py` names
+Linux's build as the AppImage's `make check`, which runs neither of the two), the release's Linux job, or the Tests
+workflow's for a pushed commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy
+of a set-up home. The release tools' test holds the rules to `linux/Makefile`.
 
 The AppImage to hand out is built in a container of an old system, so that it runs there and on everything newer:
 

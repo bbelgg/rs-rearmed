@@ -11,6 +11,7 @@ tools/play-native/install.sh --refresh-game   # sync the install's copy of the g
 tools/play-native/warm-shaders.sh [APP]       # compile the Metal shaders again (after a macOS update)
 python3 tools/play-native/test_gamefiles.py   # the copy's tests
 python3 tools/play-native/test_cache_overlay.py   # the menu overlay's tests
+python3 tools/play-native/test_bank_players.py   # players 3 and 4 in the sound banks
 python3 tools/play-native/test_settings.py   # settings.env, options.env and the copy's steam.env, as both editions read them
 ```
 
@@ -26,6 +27,7 @@ or on the game's drive, moving a copy that is in the other place).
 | `launch.sh`, `launch-stub.c` | the launcher in `RS Re-ARMed.app`; the small program runs the script, so macOS's privacy answers go to the app |
 | `learn-play.sh` | Learn & Play, from the game files to the installed app (the steps are `win-x86/install/lp_install.py`'s) |
 | `gamefiles.py` | the install's own copy of the game files, for both editions: `sync`, `refresh`, `check`, `dlc-fetch`, and the Mac game found or downloaded by Steam (`mac-game`, with the download code Learn & Play's installer shares); APFS clones when the game is on the same volume, else a real copy |
+| `bank_players.py` | players 3 and 4 in the game's sound: copies of the user's own `init.bnk` and `core.bnk` and of the tone manager's settings with Player 2's sound twice more (not released: no install runs it) |
 | `cache_overlay.py` | the menu overlay (Direct Connect, Enumerate, Exit Game), a patch archive made from the user's own `cache.psarc` |
 | `psarc_key.py` | the archives' key, read from the player's own game image; nothing of it is in the repository |
 | `warm-shaders.sh` | runs the installed app with `--warm-shaders`, either edition's |

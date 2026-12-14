@@ -39,6 +39,7 @@ SUITES = {
     "perf":          ("the measuring tools", "cmd", "{py} tools/perf/test_perf.py"),
     "gamefiles":     ("the game-file copy", "cmd", "{py} tools/play-native/test_gamefiles.py"),
     "cache_overlay": ("the menu overlay", "cmd", "{py} tools/play-native/test_cache_overlay.py"),
+    "bank_players":  ("players 3 and 4 in the sound banks", "cmd", "{py} tools/play-native/test_bank_players.py"),
     "settings":      ("settings.env", "cmd", "{py} tools/play-native/test_settings.py"),
     "update":        ("the installer replacing itself with a newer release", "cmd", "tools/installer/test_update.sh"),
     "logo":          ("the title logo without Pillow", "cmd", "{py} tools/loadscreen/test_logo.py"),
@@ -162,6 +163,9 @@ RULES = {
     "tools/play-native/warm-shaders.sh": rule(BOTH, run=BOTH, installer=True),
     "tools/play-native/learn-play.sh": rule([LP], run=[LP], installer=True),
     "tools/play-native/cache_overlay.py": rule(ALL, run=ALL, suites=["cache_overlay"]),
+    # (no install runs it yet: four players are not released)
+    "tools/play-native/bank_players.py": rule(suites=["bank_players"]),
+    "tools/play-native/test_bank_players.py": rule(suites=["bank_players"]),
     "tools/psarc_extract.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
     "tools/psarc_pack.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
     "tools/steamless/": rule(MAC_GAME, suites=["decrypt"], installer=True),

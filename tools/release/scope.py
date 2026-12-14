@@ -191,6 +191,9 @@ RULES = {
     **{"tools/ws7/recomp/app/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME) for f in ("seam.h", "seam_platform.c")},
     # tools/ws7/'s, and the iOS builds' (IOS_BUILT)
     "tools/ws7/recomp/runtime/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
+    # (the 32-bit guest window, which Learn & Play's D3D9 test links too: lp.d3d9 on the Mac, and make -C linux
+    # check-d3d9 on x86-64 Linux, below)
+    "tools/ws7/recomp/runtime/rc32_mem.c": rule(BOTH, build=ALL, run=BOTH, suites=RECOMP + ("targets", "lp.d3d9")),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT
     # (ct.audio: audio.level runs its inputs' levels)
@@ -276,13 +279,17 @@ RULES = {
     "win-x86/shims/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
     "win-x86/shims/audio/": rule([LP], build=[LP], run=[LP], suites=["lp.audio"]),
     "win-x86/shims/steam/": rule([LP], build=[LP], run=[LP], suites=["lp.steam"]),
-    "win-x86/shims/d3d9/": rule([LP], build=[LP], run=[LP], suites=["lp.d3d9"]),
-    "win-x86/shims/win32_d3d9.c": rule([LP], build=[LP], run=[LP], suites=["lp.d3d9"]),
+    # (the D3D9 layer: on x86-64 Linux make -C linux check-d3d9 builds it and its host test, win-x86/test/d3d9_test.c,
+    # with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend. That is a Linux
+    # build, though no Linux player has the layer yet: Learn & Play on Linux is not released, docs/linux/PLAN.md)
+    "win-x86/shims/d3d9/": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.d3d9"]),
+    "win-x86/shims/win32_d3d9.c": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.d3d9"]),
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
     "win-x86/shims/win32_overrides.c": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.shims"]),
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
-    # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them)
-    **{"win-x86/shims/" + f: rule([LP], build=[LP], run=[LP],
+    # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
+    # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9)
+    **{"win-x86/shims/" + f: rule([LP], build=[LP] if f == "win32_ksync.c" else [LP, LINUX], run=[LP],
                                   suites=["lp.shims", "lp.audio", "lp.steam", "lp.online", "lp.d3d9"])
        for f in ("win32_ksync.c", "win32_guestobj.c", "win32_guestobj.h", "win32_frame.c", "win32_handles.h",
                  "win32_shims.h")},
@@ -290,6 +297,7 @@ RULES = {
     # (settings: the test compiles lp_settings.c beside the Mac launcher's reader)
     "win-x86/app/": rule([LP], build=[LP], run=[LP], suites=["lp.screen", "settings"]),
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
+    "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/README.md": NOTHING,
 
     # iPhone and iPad (experimental, not in a release's installer).

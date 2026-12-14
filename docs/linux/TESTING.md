@@ -606,12 +606,14 @@ knows Linux as an edition: a change under `linux/`, or to a file of the other ed
 reads as it is (the runtime's hook points, mid points, files and mods, the built-in fixes, the input queue, the shell's
 C half and the seam, the renderer's OpenGL backend, Cg, the Steam layer and its tests, the guard's rules, the game
 libraries' AES and online stub, the Mac target's tables), calls for Linux's build and a Linux game run, under "Linux's
-build" and "Linux's run". The setup (`linux/install/`) and the machine report (`linux/first_run.py`), Python the
+build" and "Linux's run". Learn & Play's D3D9 layer, and what of the Win32 layer and the runtime its test links, call
+for Linux's build alone: `check-d3d9` builds them, and no Linux player has them yet. The setup (`linux/install/`) and the machine report (`linux/first_run.py`), Python the
 AppImage carries, call for a run alone, the C tests (`linux/test/`) for the build alone. The `linux` suite is the Python
 tests (`test_import_census.py`, `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`),
 which `tools/release/check.py` runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so
 `check.py` lists Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
-build is `make -C linux check` and `check-gl` here, the release's Linux job, or the Tests workflow's for a pushed
+build is `make -C linux check` and `check-gl` here (and `check-d3d9`, for a change to that layer: `scope.py` names Linux's
+build as the AppImage's `make check`, which has neither), the release's Linux job, or the Tests workflow's for a pushed
 commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy of a set-up home. The
 release tools' test holds the rules to `linux/Makefile`.
 

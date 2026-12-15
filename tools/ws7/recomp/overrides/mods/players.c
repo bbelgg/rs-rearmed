@@ -152,6 +152,32 @@ int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max) {
   return n;
 }
 
+// A player of the game's (0 or 1) given the slot of the input of that name, in place of the one their guitar
+// had: the game keeps a slot once given, whatever the profile then says, so a change of input in the menus moves
+// it here. A null name gives the slot up, for the game to find one by the profile's mode. 0, with nothing
+// changed, when the input is another player's or not there.
+int rs_players_game_input(int player, const char *name) {
+  if (player < 0 || player >= RS_PLAYERS_GAME || (name && strlen(name) >= NAME)) return 0;
+  int32_t *binding = (int32_t *)(uintptr_t)RC_GA(input_binding);
+  const int id = 2 * player;
+  int slot = -1;
+  if (name) {
+    static _Thread_local char *mem;  // what the game is handed has to be memory it can reach
+    if (!mem && !(mem = rc_guest_alloc(NAME))) return 0;
+    snprintf(mem, NAME, "%s", name);
+    const uint8_t *in = RC_HOST(OV_GUEST(input_by_name, OV_GUESTV(input_manager, NULL, 0), (uint64_t)(uintptr_t)mem));
+    if (!in) return 0;
+    slot = (int)RC_LD(uint32_t, in + RC_OFF(input_slot));
+    if (slot < 0 || slot >= SLOTS) return 0;
+    int32_t held = binding[slot];
+    if (held != INPUT_NONE && held != INPUT_P1_MIC && held != INPUT_P2_MIC && held != id) return 0;
+  }
+  for (int k = 0; k < SLOTS; k++)
+    if (binding[k] == id) binding[k] = INPUT_NONE;
+  if (slot >= 0) binding[slot] = id;
+  return 1;
+}
+
 const char *rs_players_input_name(int player) {
   int i = player - RS_PLAYERS_GAME;
   return g_inputs && i >= 0 && i < more() ? g_p[i].want : NULL;

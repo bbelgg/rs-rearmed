@@ -637,13 +637,17 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   `[rs-mods] players: 4 profiles` at the start, and with `RS_MODS_PLAYER3_PROFILE=NAME` (a profile's name)
   `[rs-mods] player 3 profile: "NAME" (read, never written)` half a second into the run. The overlay has to be made with the switch
   (`RS_MODS_PLAYERS=4 python3 tools/play-native/cache_overlay.py make GAME`): then Return on CONTINUE of the
-  Multiplayer options shows PLAYER 3 and PLAYER 4 (the focus on CONTINUE again; Up twice is PLAYER 4's
+  Multiplayer options (where Up seven times from CONTINUE is Player 2's INPUT and thirteen Player 1's, and a change
+  of either is in the log as `[rs-mods] player 2 input: Direct Connect, NAME` and is saved with the profile: a
+  run that changes a test profile's input has to put it back) shows PLAYER 3 and PLAYER 4 (the focus on CONTINUE again; Up twice is PLAYER 4's
   OVERRIDE TO MAX, six times its PATH, seven its INPUT, eight its PROFILE and nine Player 3's OVERRIDE TO MAX;
   Left and Right change a row, Right on INPUT takes the next input no other player has, with
   `[rs-mods] player 4 on "NAME" (slot N, input 8)` in the log (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`
   gives four channels to choose from), and Right on PROFILE
   takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read, never written)` in the log), and Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
-  two seconds with a capture in between, fall behind by about a second in ten. CONTINUE saves both players' profiles, Player 2's last, and the
+  two seconds with a capture in between, fall behind by about a second in ten. Keys sent before the title takes them
+  run ahead: Return and six Downs meant for the main menu then land on the profile list's New profile, which answers
+  "Unable to create profile" (Return, and the title is back); look at the screen after the title's Return. CONTINUE saves both players' profiles, Player 2's last, and the
   profile lists show the last saved first: after a Multiplayer run the first profile of the list is Player 2's,
   which a run that takes the first one then plays with. To put a profile first again enter it and go through
   Path/Input (Control on the main menu, then Escape), which saves it; entering it alone does not. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player

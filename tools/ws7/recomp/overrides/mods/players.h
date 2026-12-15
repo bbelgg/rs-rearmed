@@ -36,6 +36,10 @@ int rs_players_choose(int player, const char *name);
 int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max);
 const char *rs_players_input_name(int player);
 int rs_players_set_input(int player, const char *name);
+// A player of the game's (0 or 1) given the slot of the input of that name in place of the one their guitar had,
+// or with a null none, for the game to find one by the profile's mode: 1 when done, 0 with nothing changed when
+// the input is another player's or not there.
+int rs_players_game_input(int player, const char *name);
 
 // The Multiplayer options' page for players 3 and 4 (players_menu.c). Called by rs_players_start; does nothing
 // with RS_MODS_PLAYERS unset.

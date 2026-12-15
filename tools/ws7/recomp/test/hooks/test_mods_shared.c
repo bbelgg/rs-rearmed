@@ -34,10 +34,11 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        FSEXISTS = 14, DETINIT, MIDS = 16,
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
-       G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD };
+       G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
+       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY };
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
-enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
+enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
        D_LAS_VTABLE = 0xc0, D_OTHER_VTABLE = 0xd0, D_NODE_VTABLE = 0xe0, D_COOP_VTABLE = 0xf0, D_SIZE = 0x100 };
 #ifdef RC_GUEST32
 const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x10}, {"boot_intro_playing", 0x2d},
@@ -122,6 +123,12 @@ const rc_target_value rc_target_symbols[] = {
     {"ui_slider_refresh", ADDR(G_SREFRESH), RC_CC_SYSV},
     {"profile_get_bool", ADDR(G_PGET), RC_CC_SYSV},
     {"profile_set_bool", ADDR(G_PSET), RC_CC_SYSV},
+    {"profile_set_u8", ADDR(G_PSETU8), RC_CC_SYSV},
+    {"profile_set_string", ADDR(G_PSETSTR), RC_CC_SYSV},
+    {"input_mode_changed", ADDR(G_MCHANGED), RC_CC_SYSV},
+    {"input_apply_holder", ADDR(G_HOLDER), RC_CC_SYSV},
+    {"input_mode_apply", ADDR(G_MAPPLY), RC_CC_SYSV},
+    {"input_key_mode", DATA + D_KEY_MODE, -1},
     {"ui_slider_text", ADDR(G_STXT), RC_CC_SYSV},
     {"mp_options_row_changed", ADDR(G_TOLD), RC_CC_SYSV},
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
@@ -593,6 +600,9 @@ static const char *const OP_GAME_ROW[4] = {"Instrument", "Hand", "HeadStock", "S
 static uint8_t op_pslider[8][0x100], op_gslider[4][4][0x100];  // (the last four: the row INPUT's)
 static char op_pdef[8][8], op_ptext[8][32];
 static int op_profile_row[8], op_quiet_fills, op_told, op_told_loud;
+static int gi_player, gi_modes, gi_names, gi_changed, gi_applied;
+static char gi_direct[32];
+static uint8_t gi_holder[8];
 static const char *op_string(const uint8_t *s) {  // the game's string, a long one: the text, its end, and a room
   const char *text = get_ptr(s), *end = get_ptr(s + 16);  // that is not the end's own place
   if (get_ptr(s + 24) == s + 16 || strlen(text) != (size_t)(end - text)) return op_bad++, "";
@@ -659,6 +669,29 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
       if (ints[0] >= 4 || strcmp(as_host(ints[1]), "DDOverrideMax")) return op_bad++, 0;
       *(uint8_t *)as_host(ints[2]) = (uint8_t)op_max[ints[0]];
       return 1;
+    // INPUT of a player of the game's: the profile's mode and Direct Connect input written (and then what the
+    // game's lookups answer), and the mode put to work for that player's input
+    case ADDR(G_PSETU8):
+      CHECK_EQ(nint, 3);
+      if (ints[0] > 1 || as_host(ints[1]) != (void *)(data + D_TEXT_MODE) || ints[2] > 3) return op_bad++, 0;
+      gi_player = (int)ints[0];
+      game_mode_is = (int)ints[2];
+      gi_modes++;
+      return 0;
+    case ADDR(G_PSETSTR):
+      CHECK_EQ(nint, 3);
+      if (ints[0] > 1 || as_host(ints[1]) != (void *)(data + D_TEXT_DIRECT)) return op_bad++, 0;
+      snprintf(gi_direct, sizeof gi_direct, "%s", op_string(as_host(ints[2])));
+      profile_text = gi_direct;
+      gi_names++;
+      return 0;
+    case ADDR(G_MCHANGED): CHECK_EQ(nint, 1); if ((int)ints[0] != gi_player) op_bad++; gi_changed++; return 0;
+    case ADDR(G_HOLDER): return as_game(gi_holder);
+    case ADDR(G_MAPPLY):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != (void *)gi_holder || (int)ints[1] != 2 * gi_player || gi_changed != gi_applied + 1) op_bad++;
+      gi_applied++;
+      return 0;
     case ADDR(G_PSET):
       CHECK_EQ(nint, 3);
       if (ints[0] >= 4 || strcmp(as_host(ints[1]), "DDOverrideMax") || ints[2] > 1) return op_bad++, 0;
@@ -2135,6 +2168,51 @@ static void player_inputs(void) {
     CHECK(INPUT(2) == none && !strcmp(op_ptext[4 + 2], "Disconnected"));
     CHECK_EQ(binding[2], NONE);
     CHECK(binding[0] == P1_GUITAR && binding[1] == P2_GUITAR);
+    // INPUT of players 1 and 2, on the game's page: the profile's. Player 2's has Direct Connect on B, and is
+    // shown there (three modes, then the inputs); a profile whose input isn't there, at the modes' end, by its name
+    op_has[0] = op_has[1] = 0;
+    for (int i = 0; i < 2; i++) {
+      put_ptr(op_pslider[4 + i] + 0x10, op_pdef[4 + i]);
+      INPUT(i) = unset;
+    }
+    op_profile_row[4 + 1] = 1;
+    game_mode_is = 3;
+    profile_text = "B";
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == 4.0f && !strcmp(op_ptext[4 + 1], "B") && INPUT(0) == unset);
+    CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
+    // the slider telling of the place it has: nothing is written
+    ctx->r[6] = as_game(op_pslider[4 + 1]);
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
+    CHECK_EQ(binding[1], P2_GUITAR);
+    // to A, Player 1's: passed over, down to Disconnected; the guitar's slot is given up and the mode written
+    INPUT(1) = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(1) == 2.0f && !strcmp(op_ptext[4 + 1], "Disconnected"));
+    CHECK(gi_modes == 1 && gi_names == 0 && gi_applied == 1 && gi_player == 1 && game_mode_is == 2);
+    CHECK(binding[1] == NONE && binding[0] == P1_GUITAR);
+    // to the last place, and past it: C, as the Direct Connect input, and the guitar has its slot
+    INPUT(1) = 9.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(1) == 5.0f && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C"));
+    CHECK(gi_modes == 2 && gi_names == 1 && gi_applied == 2 && game_mode_is == 3);
+    CHECK(binding[2] == P2_GUITAR && binding[1] == NONE);
+    // to the microphone's place: the mode alone
+    INPUT(1) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Microphone") && game_mode_is == 1);
+    CHECK(gi_modes == 3 && gi_names == 1 && gi_applied == 3 && binding[2] == NONE);
+    // an input that isn't among the game's: shown at the modes' end by its name, and not written from there
+    game_mode_is = 3;
+    profile_text = "Gone";
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == 2.0f && !strcmp(op_ptext[4 + 1], "Gone"));
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(gi_modes == 3 && gi_applied == 3 && !strcmp(op_ptext[4 + 1], "Gone"));
+    op_profile_row[4 + 1] = 0;
+    profile_text = NULL;
+    game_mode_is = 0;
     in_list(NULL, NULL, NULL);
     CHECK_EQ(rs_players_inputs(listed, 4), 0);
     #undef INPUT
@@ -3297,6 +3375,8 @@ int main(void) {
   strcpy((char *)data + D_TEXT_MIC, "MicKey");
   put_ptr(data + D_KEY_DIRECT, data + D_TEXT_DIRECT);
   put_ptr(data + D_KEY_MIC, data + D_TEXT_MIC);
+  strcpy((char *)data + D_TEXT_MODE, "Mode");
+  put_ptr(data + D_KEY_MODE, data + D_TEXT_MODE);
   put_ptr(data + D_NODE_VTABLE, as_host(ADDR(G_ADDREF)));  // the nodes' reference methods (the 32-bit runtime calls
   put_ptr(data + D_NODE_VTABLE + rc_guest_ptr_size, as_host(ADDR(G_RELEASE)));  // these; the 64-bit test dispatches by slot)
   input_obj = game_alloc(64);

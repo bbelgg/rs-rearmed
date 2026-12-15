@@ -367,8 +367,11 @@ Being looked into, with no promise of if or when:
   passed over the two channels players 1 and 2 had and took the third, the fourth and the microphone in turn,
   each with its slot and sound, and gave them up on the way back to Disconnected; Player 3 then took the third.
   A long input's name runs on over the meter beside it. Left on
-  that screen: the count asked in the menus, Player 2's profile chosen there, INPUT for players 1 and 2 (theirs
-  is their profile's) and a third and a fourth player's kept after the run, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
+  Players 1 and 2 have INPUT on the game's page, and it is their profile's (Real Tone Cable, Microphone,
+  Disconnected, or an input as the Direct Connect input): in a run Player 2's and Player 1's went through the
+  test input's channels, each passing over the other's, and Player 1's on to Disconnected and Microphone, with
+  the meters following; the game saved Player 1's profile with the choice. Left on
+  that screen: the count asked in the menus, Player 2's profile chosen there, a third and a fourth player's input kept after the run, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
   second page (it is the game's, for players 1 and 2), and the way back from the Multiplayer menu (the first
   page). The menus' design (the
   count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the

@@ -427,7 +427,14 @@ What each does:
   device's name, `input_name_slot`). The one chosen is the player's from then on, in place of
   `RS_MODS_PLAYER3_INPUT`'s: the slot the player had is given up and its sound stopped, and the new one gets
   the player's id, detector and sound as at the start. An input another player has is passed over, on to the
-  next free one, and with none that way the slider goes back. It is kept for the run, not saved.
+  next free one, and with none that way the slider goes back. It is kept for the run, not saved. Players 1 and
+  2 have INPUT on the game's page, and theirs is their profile's, as the game's own Options writes it: Real
+  Tone Cable, Microphone (the one the profile has), Disconnected, then each input as the profile's Direct
+  Connect input. A choice is written to the profile (`profile_set_u8` with the mode's key, `profile_set_string`
+  with the input's name) and put to work as the game does after it has written a mode (`input_mode_changed`,
+  `input_mode_apply`: the player's sound stopped and started). The game keeps the slot a guitar once has
+  whatever the profile then says (it binds an input that has none), so the fix moves the guitar's slot to the
+  input chosen, or gives it up for a mode without one. The game saves the profile.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

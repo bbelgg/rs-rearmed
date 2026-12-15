@@ -35,6 +35,11 @@
 // chosen is the player's from then on (players.c gives it a slot, a detector and the player's sound, as it does
 // RS_MODS_PLAYER3_INPUT's); one that another player has is passed over, on to the next free one.
 //
+// Players 1 and 2 have INPUT on the game's page too, and theirs is their profile's, as the game's own Options
+// writes it: Real Tone Cable, Microphone (the one the profile has), Disconnected, and each of the game's inputs
+// as the profile's Direct Connect input. A choice is written to the profile (the mode, and the input's name) and
+// put to work with the game's own calls, which bind every input again; CONTINUE then saves it with the profile.
+//
 // Not here yet: the two meters at the right are Player 1's and Player 2's on every page, and MP_Main's way back is
 // the first page.
 #include <math.h>
@@ -53,7 +58,9 @@
 #define PROFILE_ROW "Profile"    // the row of a player of ours: ProfileP<n>
 #define PROFILES 16
 #define INPUT_ROW "Input"
-#define INPUTS 10              // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
+#define INPUTS 10
+#define INPUT_P2 2    // the game's input of Player 2's guitar (Player 1's is 0)
+#define GAME_MODES 3  // a player of the game's has these places before the inputs: the modes without an input              // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
 
 // the scratch block, in the game's memory
 enum { OUT = 0, KEY = 8, KEYTEXT = 24, TEXT = 56, PATH = 56 + 256 + 16, STRING = PATH + 32, SIZE = STRING + RS_MODS_TEXT };
@@ -193,6 +200,84 @@ static void on_input(uint64_t s, int player) {
   OV_GUEST(ui_slider_text, s, string(now ? now : "Disconnected"));
 }
 
+// INPUT of a player of the game's. The place the profile has: its mode's, or its Direct Connect input's among
+// the game's inputs after those; -1 for a profile with no mode, or with an input that isn't there. `direct` gets
+// the name of that input.
+static int g_game_inputs, g_game_busy, g_game_shown[RS_PLAYERS_GAME] = {-1, -1};
+
+static const void *key(uint64_t word) { return rc_mod_ptr((const void *)(uintptr_t)word); }
+
+static int game_place(int player, char (*names)[NAME], int n, char *direct) {
+  uint8_t mode = (uint8_t)OV_GUEST(input_mode, (uint64_t)player);
+  const void *k = key(RC_GA(input_key_direct));
+  direct[0] = 0;
+  if (mode < GAME_MODES) return mode;
+  if (mode != RS_MODS_MODE_DIRECT || !k) return -1;
+  rs_mods_text_begin(g_mem + STRING);
+  OV_GUEST(input_profile_string, (uint64_t)player, (uint64_t)(uintptr_t)k, RC_GUEST(g_mem + STRING));
+  rs_mods_text_end(g_mem + STRING, direct, NAME);
+  for (int i = 0; i < n; i++)
+    if (!strcmp(names[i], direct)) return GAME_MODES + i;
+  return -1;
+}
+
+static void game_word(uint64_t s, int place, const char *direct) {
+  static const char *const MODE[GAME_MODES] = {"Real Tone Cable", "Microphone", "Disconnected"};
+  OV_GUEST(ui_slider_text, s, string(place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? direct : "-"));
+}
+
+static void fill_game_input(const uint8_t *page, int player) {
+  uint64_t s = g_game_inputs ? slider(page, INPUT_ROW, player) : 0;
+  if (!s) return;
+  static char names[INPUTS][NAME], direct[NAME];
+  int n = rs_players_inputs(names, INPUTS);
+  int place = game_place(player, names, n < 0 ? 0 : n, direct);
+  g_game_shown[player] = place < 0 ? RS_MODS_MODE_DIRECT - 1 : place;  // (an input that isn't there: the slider at the modes' end)
+  g_game_busy = 1;
+  slide(s, (float)g_game_shown[player]);
+  g_game_busy = 0;
+  game_word(s, place, direct);
+}
+
+// It moved to a place: the guitar's slot is the input's, the profile gets the mode, and for an input its name as
+// the Direct Connect input, and the game puts the mode to work (it stops and starts the player's sound). Only a place other than the one shown is written, so a slider that tells of
+// itself again changes nothing.
+static void on_game_input(uint64_t s, int player) {
+  static char names[INPUTS][NAME], direct[NAME];
+  if (g_game_busy) return;
+  int n = rs_players_inputs(names, INPUTS);
+  if (n < 0) n = 0;
+  int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value)));
+  int want = to < 0 ? 0 : to > GAME_MODES - 1 + n ? GAME_MODES - 1 + n : to;
+  const void *mode = key(RC_GA(input_key_mode)), *name = key(RC_GA(input_key_direct));
+  if (want != g_game_shown[player] && mode && name) {
+    // an input another player has is passed over, on to the next free one, as for a player of ours; with none
+    // that way the place stays. The game keeps the slot a guitar has, so it is moved here (players.c).
+    const int step = want > g_game_shown[player] ? 1 : -1;
+    while (want >= GAME_MODES && want <= GAME_MODES - 1 + n && !rs_players_game_input(player, names[want - GAME_MODES]))
+      want += step;
+    if (want > GAME_MODES - 1 + n) want = g_game_shown[player];
+    else if (want < GAME_MODES) rs_players_game_input(player, NULL);
+  }
+  if (want != g_game_shown[player] && mode && name) {
+    if (want >= GAME_MODES)
+      OV_GUEST(profile_set_string, (uint64_t)player, (uint64_t)(uintptr_t)name, string(names[want - GAME_MODES]));
+    OV_GUEST(profile_set_u8, (uint64_t)player, (uint64_t)(uintptr_t)mode,
+             (uint64_t)(want < GAME_MODES ? want : RS_MODS_MODE_DIRECT));
+    OV_GUEST(input_mode_changed, (uint64_t)player);
+    OV_GUEST(input_mode_apply, OV_GUESTV(input_apply_holder, NULL, 0), (uint64_t)(player ? INPUT_P2 : 0));
+    rs_mods_logf("player %d input: %s%s", player + 1, want >= GAME_MODES ? "Direct Connect, " : "mode ",
+                 want >= GAME_MODES ? names[want - GAME_MODES] : want == 0 ? "0 (Real Tone Cable)" : want == 1 ? "1 (Microphone)" : "2 (Disconnected)");
+    g_game_shown[player] = want;
+  }
+  if (want != to) {
+    g_game_busy = 1;
+    slide(s, (float)want);
+    g_game_busy = 0;
+  }
+  game_word(s, game_place(player, names, n, direct), direct);
+}
+
 static void fill_max(const uint8_t *page, int player);
 
 // A player's rows filled again, from a profile just read, as the page's build fills them: the game's function
@@ -266,6 +351,10 @@ static void on_row(rc_mid_frame *f, void *user) {
     if (page) on_profile(page, RC_GUEST(s), id[m] - '1');
     return;
   }
+  if (!strncmp(id, INPUT_ROW "P", in) && g_game_inputs && id[in] >= '1' && id[in] <= '0' + RS_PLAYERS_GAME && !id[in + 1]) {
+    on_game_input(RC_GUEST(s), id[in] - '1');
+    return;
+  }
   if (!strncmp(id, INPUT_ROW "P", in) && g_profiles && id[in] > '0' + RS_PLAYERS_GAME &&
       id[in] <= '0' + RS_PLAYERS_GAME + rs_players_more() && !id[in + 1]) {
     on_input(RC_GUEST(s), id[in] - '1');
@@ -286,7 +375,10 @@ static void on_options(rc_mid_frame *f, void *user) {
   if (!find(rows, "NameP3")) {  // the game's page: on to the next players' where the overlay has one
     uint64_t action = find(find(rows, "ready"), "OnSelect");
     if (find(action, "Players")) set_text(action, "StageId", more > 1 ? "MP_Options34" : "MP_Options3");
-    for (int player = 0; player < RS_PLAYERS_GAME; player++) fill_max(page, player);
+    for (int player = 0; player < RS_PLAYERS_GAME; player++) {
+      fill_max(page, player);
+      fill_game_input(page, player);
+    }
     return;
   }
   for (int i = 0; i < more; i++) {
@@ -325,6 +417,9 @@ void rs_players_menu_start(void) {
       g_rows = 1;
   }
   g_profiles = g_rows && RC_ADDR(ui_slider_text) && RC_ADDR(mp_options_row_changed) && RC_HAS_OFF(ui_slider_changed);
+  g_game_inputs = g_profiles && RC_ADDR(input_mode) && RC_ADDR(input_profile_string) && RC_ADDR(profile_set_u8) &&
+                  RC_ADDR(profile_set_string) && RC_ADDR(input_mode_changed) && RC_ADDR(input_apply_holder) &&
+                  RC_ADDR(input_mode_apply) && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");
   if (started < 0) rs_mods_logf("players: no options page for players 3 and 4 (a name or the mid point is missing)");
 }

@@ -87,6 +87,11 @@ mp_options_player_rows                                           unsupported  no
 mp_options_row_changed                                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_get_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_set_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_set_u8                                                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_set_string                                               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_mode_changed                                               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_apply_holder                                               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_mode_apply                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_find                                                          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_slider_set                                                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_slider_refresh                                                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -98,6 +103,7 @@ input_by_name                                                    0x017c3890  std
 input_binding                                                    0x1ed87b0  data      int[10]
 input_key_direct                                                 0x1e69558  data      const char *  # the Mac's table of pointers to the profile keys is in .data here too, in the same order ("InputMode" at 0x1e69554 before this one). No code reads the word: where the Mac loads it, this game pushes its value 0x1d57a4c, the text "DirectConnectDefaultInput", as a literal (0x11dec45 for input_profile_string, 0x13e7419)
 input_key_mic                                                    0x1e6955c  data      const char *  # the next word of that table, as on the Mac: 0x1d57a34, "MicrophoneDefaultInput", a literal in the code too (0x11dec55, 0x13e742f)
+input_key_mode                                                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 autosave_signin_query                                            unsupported  inlined into 0x120adf0: the global 0x1ef5e90, made by 0x1438320
 autosave_query_arg                                               unsupported  folded: push 1 at 0x120ae60
 input_mode_restore                                               unsupported  inlined into 0x120adf0, 0x120ae72-0x120ae8d: 0x13e3ed0 and 0x13e3de0 (edi = the player), then 0x1342300 and 0x1342400

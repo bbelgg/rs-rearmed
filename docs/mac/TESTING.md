@@ -641,10 +641,11 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   of either is in the log as `[rs-mods] player 2 input: Direct Connect, NAME` and is saved with the profile: a
   run that changes a test profile's input has to put it back) shows PLAYER 3 and PLAYER 4 (the focus on CONTINUE again; Up twice is PLAYER 4's
   OVERRIDE TO MAX, six times its PATH, seven its INPUT, eight its PROFILE and nine Player 3's OVERRIDE TO MAX;
-  Left and Right change a row, Right on INPUT takes the next input no other player has, with
+  Left and Right change a row, Right on INPUT takes the next input no other player has (a player's seven rows are seven presses apart), with
   `[rs-mods] player 4 on "NAME" (slot N, input 8)` in the log (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`
   gives four channels to choose from), and Right on PROFILE
-  takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read, never written)` in the log), and Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
+  takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read, never written)` and
+  `[rs-mods] players: 4 playing` in the log; Left to "-" takes the player out, and Player 4 with Player 3), and Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
   two seconds with a capture in between, fall behind by about a second in ten. Keys sent before the title takes them
   run ahead: Return and six Downs meant for the main menu then land on the profile list's New profile, which answers
   "Unable to create profile" (Return, and the title is back); look at the screen after the title's Return. CONTINUE saves both players' profiles, Player 2's last, and the

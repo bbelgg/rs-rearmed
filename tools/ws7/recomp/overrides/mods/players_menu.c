@@ -28,8 +28,9 @@
 // And one for players 3 and 4 on their page: PROFILE, ProfileP<n>, a slider whose places are "-" and the saved
 // profiles in the game's order, worded here as the page words a row's value. One chosen is read into the player's
 // as RS_MODS_PLAYER3_PROFILE's is (players.c: read, never written), and the player's rows are filled again from
-// it, as the page's build fills them. The movie keeps the reach a slider was made with, so the row has places for PROFILES of them, and a move
-// past the last profile is put back; so is one to "-" once a profile is read, as it can't be taken out again.
+// it, as the page's build fills them. The movie keeps the reach a slider was made with, so the row has places for
+// PROFILES of them, and a move past the last profile is put back. The row is also who plays: "-" is a player that
+// is out, so two, three or four play by the profiles chosen (rs_players_playing), up to the switch's count.
 //
 // And INPUT, InputP<n>, made the same way: "Disconnected" and the inputs the game has, by their names. The one
 // chosen is the player's from then on (players.c gives it a slot, a detector and the player's sound, as it does
@@ -308,7 +309,9 @@ static void fill_again(const uint8_t *page, int player) {
 
 // A player's PROFILE moved to a place: the profile there is read into the player's, whose rows are filled again;
 // a place with no profile to read, the slider is put back from; and the place is worded, by the name of the
-// profile the player now has
+// profile the player now has. The first place is no profile, and that is who plays: a player with a profile is
+// in, one with none is out. They stay in order: Player 4 has a profile only while Player 3 has one, and loses it
+// with Player 3's.
 static void on_profile(const uint8_t *page, uint64_t s, int player) {
   static char names[PROFILES][NAME];
   static int busy;  // (setting a slider comes here again, for this one and for each of the rows filled)
@@ -316,14 +319,23 @@ static void on_profile(const uint8_t *page, uint64_t s, int player) {
     int n = rs_players_saved(names, PROFILES);
     if (n < 0) n = 0;
     int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = profile_place(player, names, n);
-    int want = to > n ? n : to < 1 && at ? 1 : to;
+    int want = to > n ? n : to < 0 ? 0 : to;
+    if (want && player > RS_PLAYERS_GAME && !rs_players_profile(player - 1)) want = 0;
     busy = 1;
-    if (want >= 1 && want != at) {
-      if (rs_players_choose(player, names[want - 1])) {
+    if (want != at) {
+      if (!want) {
+        for (int p = player; p < RS_PLAYERS_GAME + rs_players_more(); p++) {
+          if (!rs_players_profile(p)) continue;
+          rs_players_choose(p, NULL);
+          uint64_t next = p > player ? slider(page, PROFILE_ROW, p) : 0;
+          if (next) slide(next, 0.0f);
+        }
+      } else if (rs_players_choose(player, names[want - 1])) {
         fill_again(page, player);
       } else {
         want = at;
       }
+      rs_mods_logf("players: %d playing", rs_players_playing());
     }
     if (want != to) slide(s, (float)want);
     busy = 0;

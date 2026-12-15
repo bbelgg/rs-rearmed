@@ -433,8 +433,20 @@ static int profiles_load(void) {
   return 1;
 }
 
+int rs_players_playing(void) {
+  int n = RS_PLAYERS_GAME;
+  while (n < RS_PLAYERS_GAME + more() && g_profile_read[n - RS_PLAYERS_GAME]) n++;
+  return n;
+}
+
 int rs_players_choose(int player, const char *name) {
   int i = player - RS_PLAYERS_GAME;
+  if (!name && i >= 0 && i < more()) {  // out: what was read stays in the player's entry, with no one to play it
+    g_profile[i] = NULL;
+    g_profile_read[i] = 0;
+    rs_mods_logf("player %d profile: none", player + 1);
+    return 1;
+  }
   if (i < 0 || i >= more() || !name || !*name || !g_entry[i] || !profiles_can_load()) return 0;
   char was[NAME];
   const int had = g_profile_read[i];

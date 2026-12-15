@@ -321,63 +321,55 @@ What the edition does today. What has not been tested is under [Open issues](#op
 Being looked into, with no promise of if or when:
 
 - **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, an environment switch in no settings
-  screen, and with it unset nothing of this is read or run). The game is made for two players. So far there is the
-  sound's data: what one player has of their own in the sound engine is a chain of seven buses, four effects and a
-  dozen parameters in `init.bnk`, the input's sound and its four events in `core.bnk`, and an entry of the tone
-  manager's settings; the gear and the rest of the mix are shared. `tools/play-native/bank_players.py` makes copies
-  of the player's own two banks with Player 2's set twice more, and the menu overlay, made with the switch set
-  (`RS_MODS_PLAYERS=4 tools/play-native/install.sh --refresh-game`), holds them and the settings under `players/`.
-  A game run with the switch opens them in place of its own (`rs_mods_players_name`, [DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
-  the sound engine then has `Play_Player3_Input`, `Mixer_Player4` and the rest, and one and two players play as
-  before. Their inputs (`players.c`): `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input as
-  the game lists it; the named input's slot gets the player's id (6 and 8), a note detector is made for it and
-  the game's two lookups give it out (`play_detect_input` and `detect_for_input`, hook points now), and the input
-  manager starts its sound with the player's own events once it has started Player 1's. In a run with the test
-  input on four channels both had their slots and detectors, the sound engine read their inputs' queues as it
-  reads Player 1's, and a song for one player played as before with Player 3 on a second channel. Not shown: that
-  they are heard at the output, and with which tone. Left, in this order: the players themselves (a detector
-  listens once a song starts its input, by code that asks for the input's player and their profile: the tables
-  from an input to a player are four wide, the players' two), then the picture (the split screen is an upper and
-  a lower band of two sub-games), the menus and the profiles; and for the inputs a place in the settings in place
-  of the two environment names, and their sound stopped when Player 1's is. Not known: what four tone chains
-  cost on the audio thread. Profiles (not released): with the switch the game sets four profiles up, not two (the
-  edit group `four_players`, the mid point `players_profiles`), so the game's own lookups answer for players 3 and
-  4 with a profile of defaults; run to the Multiplayer options and through a song for one player, switch on and
-  off. A saved profile is read into the third's and the fourth's by its name (`RS_MODS_PLAYER3_PROFILE`,
-  `RS_MODS_PLAYER4_PROFILE`; read by the game's own storage and parser, never written): in a run the third
-  player's lookups then gave that profile's input mode and Override to Max, and no profile's file changed. Left
-  for the profiles: choosing one in the menus in place of the two environment names (the profile list opens from
-  the Multiplayer options once its name button is made focusable, and leaves out the profiles taken, but a choice
-  there does nothing: the game's code behind it stops at two players), saving what a player changes (the game's
-  save objects are two, and that side writes profiles' files: to be read first, and tried on copies), and what
-  the game does to the list when a player signs out. The Multiplayer options have a page for players 3 and 4
-  (`players_menu.c`, and two stages the overlay made with the switch adds: PLAYER 3 alone, or PLAYER 3 and
-  PLAYER 4): CONTINUE on the game's page goes to it, CONTINUE there to the Multiplayer menu and Escape back; its
-  rows (PATH, HANDEDNESS, HEADSTOCK, INVERT STRINGS) are filled by the game's own function from the player's
-  profile and a change goes into it, kept for the run. In a run Player 4's PATH set to bass changed its
-  HEADSTOCK row as the game does for two, was still there on coming back to the page, and the profile files of
-  players 3 and 4 were not written (the game saved Player 1's and Player 2's at CONTINUE, as it does). Every
-  player also has OVERRIDE TO MAX there, a row of ours on both pages (the profile's switch, which the game has
-  in a song's pause menu alone): in a run it showed each profile's, Player 2's set to NO was in the saved
-  profile after CONTINUE, and Player 4's changed nothing saved. And players 3 and 4 each have PROFILE on their
-  page, which goes through the saved profiles: the one chosen is read into the player's (never written) and the
-  player's rows show it. In a run Player 4's went through all four profiles and back, each with its own path,
-  headstock and Override to Max, a move past the last one or to "-" was put back, and no saved profile
-  changed. And INPUT, their input from the game's list: in a run with the test input on four channels Player 4's
-  passed over the two channels players 1 and 2 had and took the third, the fourth and the microphone in turn,
-  each with its slot and sound, and gave them up on the way back to Disconnected; Player 3 then took the third.
-  A long input's name runs on over the meter beside it. Left on
-  Players 1 and 2 have INPUT on the game's page, and it is their profile's (Real Tone Cable, Microphone,
-  Disconnected, or an input as the Direct Connect input): in a run Player 2's and Player 1's went through the
-  test input's channels, each passing over the other's, and Player 1's on to Disconnected and Microphone, with
-  the meters following; the game saved Player 1's profile with the choice. Left on
-  that screen: the count asked in the menus, Player 2's profile chosen there, a third and a fourth player's input kept after the run, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
-  second page (it is the game's, for players 1 and 2), and the way back from the Multiplayer menu (the first
-  page). The menus' design (the
-  count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the
-  tuner in pairs, lyrics once on the screen) is the maintainer's and not built; found for it: rows added to the
-  Multiplayer options' definition are drawn, and Override to Max is the profile's `DDOverrideMax`, read by the
-  song for its own player.
+  screen, and with it unset nothing of this is read or run; branch `four-players`). The game is made for two
+  players. The aim: three or four on one screen, each on an input of their own, in Play a Song and Nonstop Play,
+  at 60 frames a second. How each built part works is in [DESIGN.md](DESIGN.md#built-in-fixes-and-mods), how to
+  run it in [TESTING.md](TESTING.md). Built, each run on this game:
+  - **The sound's data.** What one player has of their own in the sound engine (a chain of seven buses, four
+    effects and a dozen parameters in `init.bnk`, the input's sound and its four events in `core.bnk`, an entry
+    of the tone manager's settings) is there twice more: `tools/play-native/bank_players.py` copies Player 2's,
+    and the menu overlay made with the switch (`RS_MODS_PLAYERS=4 tools/play-native/install.sh --refresh-game`)
+    holds the banks under `players/`, which a run with the switch opens in place of the game's.
+  - **Inputs** (`players.c`). A player's input gets a slot with the player's id (6 and 8), a note detector the
+    game's two lookups give out, and its sound started with the player's own events. In a run with the test input
+    on four channels both had slots and detectors and the sound engine read their queues. Not shown: that they
+    are heard at the output, and with which tone.
+  - **Profiles.** The game sets four profiles up, not two (the edit group `four_players`), so its lookups answer
+    for players 3 and 4. A saved profile is read into one, never written.
+  - **The Multiplayer options** (`players_menu.c`, with the overlay's pages). A second page for players 3 and 4
+    after the game's. Every player has INPUT and OVERRIDE TO MAX beside the game's rows; players 3 and 4 have
+    PROFILE. PROFILE is who plays: a player with a profile is in, one at "-" is out (Player 4 only while Player 3
+    is in), so two, three or four play with no count asked (`rs_players_playing`). Players 1 and 2's INPUT is
+    their profile's and the game saves it; a third and a fourth player's is kept for the run. In runs each row
+    was changed for each player, and no saved profile of players 3 and 4 was written.
+
+  Left, in the order to take it:
+  1. **The menus' rest.** Player 2's profile chosen on the options (the game asks on a screen before them, to be
+     skipped); two players can choose one saved profile, which is to be refused; the two meters at the right are
+     Player 1's and Player 2's on both pages; SWAP CABLE ASSIGNMENT is to be enabled only while two Real Tone Cables are connected, and shown
+     disabled otherwise (on the second page it is the game's, for players 1 and 2); Escape on the Multiplayer menu goes to the first page; Microphone takes the profile's microphone
+     with no choice of which, and players 3 and 4 have no mode (theirs is used as a Direct Connect input); a long
+     input's name runs over the meter. Then the Multiplayer menu with three or four in: only Play a Song and
+     Nonstop Play, the rest shown locked. The two environment names for inputs and profiles then go.
+  2. **Saving for players 3 and 4**: their input, and what they change on the page. The game's save objects are
+     two, and that side writes profiles' files: to be read first, and tried on copies.
+  3. **The players in a song.** A detector listens once a song starts its input, by code that asks for the
+     input's player and their profile: the tables from an input to a player are four wide, the players' two.
+     Each player's arrangement on the song's page (in pairs, the game's way), the tuner by arrangement, in pairs
+     of the game's two-neck tuner, and the lyrics once on the screen.
+  4. **The picture.** The split screen is an upper and a lower band of two sub-games. First a probe: does writing
+     the camera's frustum place a band on Metal (two players side by side). Then where the split game is built,
+     a second pair of sub-games always there (three players have a phantom fourth), the views and cameras of
+     players 3 and 4 in a 2x2 grid, and each table that is two wide (HUD, colours, results), one at a time.
+  5. **Life cycle**: pause and resume, quitting from pause, the song's end and results, the phantom player kept
+     out of scoring and profiles.
+  6. **The look**: highways on black, no venue and no headstocks at three or more; then a camera a player can
+     change, composed with the layout.
+  7. **Performance** to 60 frames a second with four (`tools/perf`), and what four tone chains cost on the audio
+     thread, which is not known.
+  8. **The rest**: the switch and its settings in the settings screens, the README's table and the release
+     notes; Linux (the Mac's code and tables; the setup doesn't make the overlay's pages, and it has not been
+     built or run with any of this) and Learn & Play (every name found again in that game; `unsupported` now).
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game
   runs on an iPad Air. How it got there, for whoever changes it: the Mac shell on UIKit (`ios/mac/rsp_ios.m`,
   `shims/platform/src/rsp_frame.c`) sharing Learn & Play's UIKit part; the game's GNU C++ runtime, which iOS lacks,

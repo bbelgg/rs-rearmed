@@ -421,8 +421,10 @@ What each does:
   telling the page nothing (their `ui_slider_changed` emptied for the call), then the page told of each
   (`mp_options_row_changed`). Told as they are set, the page takes the path's row for the player changing the
   path, and gives the profile that path's first headstock before the headstock's row is read. The movie keeps
-  the reach a slider was made with, so the row has sixteen places, and a move past the last profile, or to "-"
-  from a profile, is put back. INPUT (`InputP<n>`) is made the same way: "Disconnected" and the game's inputs
+  the reach a slider was made with, so the row has sixteen places, and a move past the last profile is put
+  back. The row is also who plays: a player with a profile is in, one at "-" is out, and they stay in order
+  (Player 4 has a profile only while Player 3 has one, and loses it with Player 3's), so two, three or four
+  play by the profiles chosen (`rs_players_playing`), up to the switch's count, with no count asked. INPUT (`InputP<n>`) is made the same way: "Disconnected" and the game's inputs
   by their names (the manager holds its ten one after another, `input_first`, `input_size`, each with its
   device's name, `input_name_slot`). The one chosen is the player's from then on, in place of
   `RS_MODS_PLAYER3_INPUT`'s: the slot the player had is given up and its sound stopped, and the new one gets

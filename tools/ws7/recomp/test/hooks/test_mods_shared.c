@@ -2107,13 +2107,39 @@ static void player_inputs(void) {
     PROFILE(3) = 9.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(PROFILE(3) == one && !strcmp(op_ptext[3], "Ann") && !strcmp(rs_players_profile(3), "Ann"));
-    // to "-": a profile can't be taken out, and the first place is the least
+    CHECK_EQ(rs_players_playing(), 4);
+    // to "-": the player is out, and three play; and in again
     PROFILE(3) = none;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(PROFILE(3) == one && !strcmp(op_ptext[3], "Ann"));
-    CHECK_EQ(op_slider_sets, sets + 3);
+    CHECK(PROFILE(3) == none && !strcmp(op_ptext[3], "-") && !rs_players_profile(3));
+    CHECK_EQ(rs_players_playing(), 3);
+    CHECK_EQ(op_slider_sets, sets + 2);
     CHECK_EQ(sv_merges, merges + 1);
     CHECK_EQ(op_told, 4);
+    PROFILE(3) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == one && !strcmp(rs_players_profile(3), "Ann"));
+    CHECK_EQ(rs_players_playing(), 4);
+    // Player 3 out takes Player 4 out, whose slider goes to "-" too; and Player 4 can't come in before Player 3
+    ctx->r[6] = as_game(op_pslider[2]);
+    PROFILE(2) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(2) == none && PROFILE(3) == none && !rs_players_profile(2) && !rs_players_profile(3));
+    CHECK_EQ(rs_players_playing(), 2);
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == none && !rs_players_profile(3));
+    ctx->r[6] = as_game(op_pslider[2]);
+    PROFILE(2) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(2) == one && !strcmp(rs_players_profile(2), "Ann"));
+    CHECK_EQ(rs_players_playing(), 3);
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(rs_players_playing(), 4);
+    merges = sv_merges - 1, fills = op_fills - 3;
     // Player 3's on its own place: worded, nothing read
     ctx->r[6] = as_game(op_pslider[2]);
     rc_mid_call(M_OPTROW, ctx, &fl);

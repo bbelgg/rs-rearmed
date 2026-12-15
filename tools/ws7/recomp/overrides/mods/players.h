@@ -26,8 +26,12 @@ const char *rs_players_profile(int player);
 int rs_players_saved(char (*names)[RS_PLAYERS_NAME], int max);
 
 // A saved profile chosen for a player of ours, counted from 0: read into the player's as the one of the switch
-// is, over what the player had, and never written. 1 when it was read.
+// is, over what the player had, and never written. 1 when it was read. A null name: the player has none again.
 int rs_players_choose(int player, const char *name);
+
+// How many play: the game's two, and each player of ours that has a profile, as far as they follow one another
+// (a fourth with a profile and a third with none are two players). The switch is the most there can be.
+int rs_players_playing(void);
 
 // The names of the inputs the game has, in its order, into `names` (at most `max`): how many, -1 when they can't
 // be listed. The input a player of ours has asked for (null: none). And that player given the input of a name

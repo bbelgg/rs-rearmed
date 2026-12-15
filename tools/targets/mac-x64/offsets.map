@@ -48,6 +48,7 @@ input_stop_slot                   0x7     # +0x38: 0x10131bea0 posts the stop ev
 profile_storage_json_slot         0x2c    # +0x160: (&out, storage, "LocalProfiles.json") at 0x100a1621d; the document, its object by json_node_object_slot
 mp_options_buttons                0x290   # mp_options_player_rows: json_find([page+0x290], "NameP1") at 0x10079ed07
 ui_control_definition             0x10    # the Multiplayer options' slider handler: [slider+0x10] at 0x10079d926
+ui_slider_changed                 0xe8    # ui_slider_refresh: (*[slider+0xe8])(slider, [slider+0xf0]) at 0x100521d0e; set by 0x100521ee0
 autosave_menu                     0x418   # UI event handler: created-dialog slot
 autosave_timer                    0x428   # UI event handler: state-machine timer double
 autosave_query_slot               0x1f    # sign-in query object vtable: the dialog predicate

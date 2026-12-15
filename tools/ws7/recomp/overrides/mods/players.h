@@ -21,6 +21,14 @@ int rs_players_more(void);
 // RS_MODS_PLAYER4_PROFILE); null for the game's own two, and until one is read
 const char *rs_players_profile(int player);
 
+// The saved profiles' names, in the game's order, up to `max` of them: how many, or -1 when the list can't be read
+#define RS_PLAYERS_NAME 256  // a profile's name, at most
+int rs_players_saved(char (*names)[RS_PLAYERS_NAME], int max);
+
+// A saved profile chosen for a player of ours, counted from 0: read into the player's as the one of the switch
+// is, over what the player had, and never written. 1 when it was read.
+int rs_players_choose(int player, const char *name);
+
 // The Multiplayer options' page for players 3 and 4 (players_menu.c). Called by rs_players_start; does nothing
 // with RS_MODS_PLAYERS unset.
 void rs_players_menu_start(void);

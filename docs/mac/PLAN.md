@@ -359,8 +359,12 @@ Being looked into, with no promise of if or when:
   players 3 and 4 were not written (the game saved Player 1's and Player 2's at CONTINUE, as it does). Every
   player also has OVERRIDE TO MAX there, a row of ours on both pages (the profile's switch, which the game has
   in a song's pause menu alone): in a run it showed each profile's, Player 2's set to NO was in the saved
-  profile after CONTINUE, and Player 4's changed nothing saved. Left on
-  that screen: the count asked in the menus, choosing the profile and the input there, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
+  profile after CONTINUE, and Player 4's changed nothing saved. And players 3 and 4 each have PROFILE on their
+  page, which goes through the saved profiles: the one chosen is read into the player's (never written) and the
+  player's rows show it. In a run Player 4's went through all four profiles and back, each with its own path,
+  headstock and Override to Max, a move past the last one or to "-" was put back, and no saved profile
+  changed. Left on
+  that screen: the count asked in the menus, Player 2's profile and each player's input chosen there, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
   second page (it is the game's, for players 1 and 2), and the way back from the Multiplayer menu (the first
   page). The menus' design (the
   count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the

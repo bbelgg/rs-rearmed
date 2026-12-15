@@ -222,6 +222,7 @@ static uint64_t g_entry[RS_PLAYERS_MORE];    // the two entries made here, as th
 static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from the environment; null: none asked for
 static int g_profile_read[RS_PLAYERS_MORE];  // it is in the player's entry
 static int g_profile_tries;                  // looks left for the list of profiles; 0: done, or given up
+static char g_chosen[RS_PLAYERS_MORE][NAME]; // a name chosen in the menus (players_menu.c), which g_profile then is
 
 #define PROFILE_TRIES 20  // ten seconds from the first frame: the storage and the list are there well before
 #define PROFILE_ID 40
@@ -263,22 +264,60 @@ static void member_text(uint64_t object, uint8_t *s, const char *key, char *text
 
 // The profiles asked for, read into the players' entries: 1 when there is no more to do, 0 to look again later
 // (the list of profiles could not be read yet)
-static int profiles_load(void) {
-  enum { OUT = 0, STRING = 8, KEY = STRING + RS_MODS_TEXT, FILE_ = KEY + 16, SIZE = FILE_ + PROFILE_FILE };
-  static uint8_t *mem;
-  if (!mem && !(mem = rc_guest_alloc(SIZE))) return 1;
-  char *key = (char *)mem + KEY, *file = (char *)mem + FILE_;
-  uint64_t all = 0, list = 0;
+enum { OUT = 0, STRING = 8, KEY = STRING + RS_MODS_TEXT, FILE_ = KEY + 16, SIZE = FILE_ + PROFILE_FILE };
+static uint8_t *g_mem;  // room in the game's memory for what its calls read and write here
+
+// The list of saved profiles as the game's document, with a reference for the caller, and its array in `list`
+// with how many it has in `n`; 0 when it can't be read
+static uint64_t saved_profiles(uint64_t *list, uint32_t *n) {
+  char *key = (char *)g_mem + KEY, *file = (char *)g_mem + FILE_;
+  uint64_t all = 0;
+  *list = 0;
   snprintf(file, PROFILE_FILE, "LocalProfiles.json");
-  uint64_t doc = document(mem + OUT, file, &all);
-  if (!doc) return 0;
-  if (all) {
+  uint64_t doc = document(g_mem + OUT, file, &all);
+  if (doc && all) {
     snprintf(key, 16, "Profiles");
-    list = OV_GUEST(json_find_array, all, (uint64_t)(uintptr_t)key);
+    *list = OV_GUEST(json_find_array, all, (uint64_t)(uintptr_t)key);
   }
-  uint32_t n = list ? (uint32_t)OV_GUEST(json_array_count, list) : 0;
+  *n = *list ? (uint32_t)OV_GUEST(json_array_count, *list) : 0;
+  return doc;
+}
+
+static int profiles_can_load(void);
+
+int rs_players_saved(char (*names)[RS_PLAYERS_NAME], int max) {
+  if (!profiles_can_load() || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return -1;
+  uint8_t *mem = g_mem;
+  char *key = (char *)mem + KEY;
+  uint64_t list = 0;
+  uint32_t n = 0;
+  uint64_t doc = saved_profiles(&list, &n);
+  if (!doc) return -1;
+  int count = 0;
+  for (uint32_t k = 0; k < n && count < max; k++) {
+    OV_GUEST(json_array_at, (uint64_t)(uintptr_t)(mem + OUT), list, k);
+    uint64_t value = get_ptr(mem + OUT), o = value ? OV_VCALL(value, RC_SLOT(json_node_object)) : 0;
+    if (o) {
+      snprintf(key, 16, "PlayerName");
+      member_text(o, mem + STRING, key, names[count], RS_PLAYERS_NAME);
+      if (*names[count]) count++;
+    }
+    if (value) OV_VCALL(value, RC_SLOT(json_node_release));
+  }
+  OV_VCALL(doc, RC_SLOT(json_node_release));
+  return count;
+}
+
+static int profiles_load(void) {
+  if (!g_mem && !(g_mem = rc_guest_alloc(SIZE))) return 1;
+  uint8_t *mem = g_mem;
+  char *key = (char *)mem + KEY, *file = (char *)mem + FILE_;
+  uint64_t list = 0;
+  uint32_t n = 0;
+  uint64_t doc = saved_profiles(&list, &n);
+  if (!doc) return 0;
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
-    if (!g_profile[i] || !g_entry[i]) continue;
+    if (!g_profile[i] || !g_entry[i] || g_profile_read[i]) continue;
     char id[PROFILE_ID] = "";
     int named = 0;
     for (uint32_t k = 0; k < n && !named; k++) {
@@ -318,6 +357,24 @@ static int profiles_load(void) {
   }
   OV_VCALL(doc, RC_SLOT(json_node_release));
   return 1;
+}
+
+int rs_players_choose(int player, const char *name) {
+  int i = player - RS_PLAYERS_GAME;
+  if (i < 0 || i >= more() || !name || !*name || !g_entry[i] || !profiles_can_load()) return 0;
+  char was[NAME];
+  const int had = g_profile_read[i];
+  snprintf(was, sizeof was, "%s", had ? g_profile[i] : "");
+  snprintf(g_chosen[i], sizeof g_chosen[i], "%s", name);
+  g_profile[i] = g_chosen[i];
+  g_profile_read[i] = 0;
+  profiles_load();
+  if (g_profile_read[i]) return 1;
+  if (had) {  // the one the player has stays
+    snprintf(g_chosen[i], sizeof g_chosen[i], "%s", was);
+    g_profile_read[i] = 1;
+  }
+  return 0;
 }
 
 // Twice a second from the frame hook, until the profiles asked for are read or the looks run out

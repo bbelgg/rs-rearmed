@@ -53,6 +53,7 @@ input_stop_slot           # the input manager's vtable: (manager, int slot, bool
 profile_storage_json_slot # the storage's vtable: (&out, storage, const char *file), the file read and parsed, with a reference of its own; null when it can't
 mp_options_buttons        # the Multiplayer options' page: its rows' definitions, an object with one member a row
 ui_control_definition     # a control of a page (a slider, a button): its definition object, the row's of the page's
+ui_slider_changed         # RSSlider: the function it calls when its value changed (its argument is the next word)
 autosave_menu             # UI event handler: created-dialog slot
 autosave_timer            # UI event handler: state-machine timer double
 autosave_query_slot       # sign-in query object vtable: the dialog predicate

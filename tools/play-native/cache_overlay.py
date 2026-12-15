@@ -1614,6 +1614,41 @@ def players_wanted(env=None):
 PLAYERS_MENU = "manifests/ui_menu_pillar_multiplayer.database.json"
 PLAYERS_ROWS = ("Name", "Instrument", "Hand", "HeadStock", "Strings")  # a player's rows on the Multiplayer options
 PLAYERS_MAX = ("Max", "OVERRIDE TO MAX")  # a row of ours after them: Override to Max, the profile's (players_menu.c)
+PLAYERS_PROFILE = ("Profile", "PROFILE")  # and one after the name of a player of ours: the saved profile to read
+PLAYERS_PROFILES = 16  # its places after the first, a profile each (players_menu.c's PROFILES)
+
+
+def _players_row(text, nl, after, name, label, more=()):
+    """TEXT with the row NAME, labelled LABEL, after the row AFTER and made from the row "Strings" + its player
+    (a slider), with the (pattern, replacement) pairs of MORE applied to it; None when a row isn't there."""
+    player = after[-2:]
+    made = next(iter(_entries(text, "Strings" + player)), None)
+    at = next(iter(_entries(text, after)), None)
+    if made is None or at is None:
+        return None
+    row = text[made[0]:made[2]].replace("Strings" + player, name)
+    for pat, new in ((r'("Label"\s*:\s*")[^"]*', r'\g<1>%s' % label),) + tuple(more):
+        row, n = re.subn(pat, new, row, count=1)
+        if n != 1:
+            return None
+    return text[:at[2]] + "," + nl + _layout(text, at[0])[1] + row + text[at[2]:]
+
+
+def _players_places(text, rows, first):
+    """TEXT with the rows ROWS, a player's in their order, sharing the five places from FIRST that the game's five
+    had: the movie puts a row at its place in the order, and a player's panel has room for five. None when a row
+    isn't there."""
+    for i in reversed(range(1, len(rows))):
+        found = next(iter(_entries(text, rows[i])), None)
+        if found is None:
+            return None
+        k, _, end = found
+        at = ("%.3f" % (first + i * len(PLAYERS_ROWS) / len(rows))).rstrip("0").rstrip(".")
+        row, n = re.subn(r'("SortOrder"\s*:\s*)[\d.]+', r'\g<1>%s' % at, text[k:end], count=1)
+        if n != 1:
+            return None
+        text = text[:k] + row + text[end:]
+    return text
 PLAYERS_PAGES = (("MP_Options3", {1: 3}), ("MP_Options34", {1: 3, 2: 4}))  # a page: whose rows become whose
 
 
@@ -1624,7 +1659,8 @@ def edit_players_options(text):
     action of MP_Options' CONTINUE, by which the game knows the pages are there (an empty object: the game's
     lookup of a member finds objects). Every player also gets a row the game doesn't have, MaxP<n> after
     StringsP<n> and made from it (a slider of NO and YES; the player's six rows then share the five places of the
-    game's order, where the movie draws them), which the game shows and players_menu.c fills and reads. None when the file is not the expected one, or has the pages."""
+    game's order, where the movie draws them), which the game shows and players_menu.c fills and reads; and a
+    player of the next pages ProfileP<n> after the name, a slider of no words and a place for each of PLAYERS_PROFILES profiles, which that file words. None when the file is not the expected one, or has the pages."""
     stage = next(iter(_entries(text, "MP_Options")), None)
     if stage is None or '"MP_Options3"' in text:
         return None
@@ -1639,27 +1675,15 @@ def edit_players_options(text):
         return None
     body = body[:ready[1]] + marked + body[ready[2]:]
     for player in (2, 1):
-        found = next(iter(_entries(body, "StringsP%d" % player)), None)
-        if found is None:
+        body = _players_row(body, nl, "StringsP%d" % player, "%sP%d" % (PLAYERS_MAX[0], player), PLAYERS_MAX[1])
+        if body is None:
             return None
-        k, _, end = found
-        row = body[k:end].replace("StringsP%d" % player, "%sP%d" % (PLAYERS_MAX[0], player))
-        row, n = re.subn(r'("Label"\s*:\s*")[^"]*', r'\g<1>%s' % PLAYERS_MAX[1], row, count=1)
-        if n != 1:
+    first = body
+    for player in (2, 1):
+        first = _players_places(first, ["%sP%d" % (r, player) for r in PLAYERS_ROWS + PLAYERS_MAX[:1]],
+                                (player - 1) * len(PLAYERS_ROWS))
+        if first is None:
             return None
-        body = body[:end] + "," + nl + _layout(body, k)[1] + row + body[end:]
-        # the movie puts a row at its place in the order, and a player's panel has room for five: the six share it
-        rows = PLAYERS_ROWS + PLAYERS_MAX[:1]
-        for i in reversed(range(1, len(rows))):
-            found = next(iter(_entries(body, "%sP%d" % (rows[i], player))), None)
-            if found is None:
-                return None
-            k, _, end = found
-            at = "%.3f" % ((player - 1) * len(PLAYERS_ROWS) + i * len(PLAYERS_ROWS) / len(rows))
-            row, n = re.subn(r'("SortOrder"\s*:\s*)[\d.]+', r'\g<1>%s' % at.rstrip("0").rstrip("."), body[k:end], count=1)
-            if n != 1:
-                return None
-            body = body[:k] + row + body[end:]
     pages = ""
     for name, who in PLAYERS_PAGES:
         page = body
@@ -1686,7 +1710,19 @@ def edit_players_options(text):
                     if n != 1:
                         return None
                 page = page[:k] + entry + page[end:]
+        for player in sorted(who, reverse=True):  # a player of ours: the profile's row after the name, of no words
+            n = who[player]
+            page = _players_row(page, nl, "NameP%d" % n, "%sP%d" % (PLAYERS_PROFILE[0], n), PLAYERS_PROFILE[1],
+                                ((r'("ValueText"\s*:\s*)\[(?:\s*"[^"]*"\s*,?)*\s*\]', r'\g<1>[]'),
+                                 (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]', r'\g<1>[0, %d]' % PLAYERS_PROFILES)))
+            if page is None:
+                return None
+            rows = PLAYERS_ROWS[:1] + PLAYERS_PROFILE[:1] + PLAYERS_ROWS[1:] + PLAYERS_MAX[:1]
+            page = _players_places(page, ["%sP%d" % (r, n) for r in rows], (player - 1) * len(PLAYERS_ROWS))
+            if page is None:
+                return None
         pages += ',%s%s"%s" : %s' % (nl, ind, name, page)
+    body = first
     return text[:o] + body + pages + text[e:]
 
 

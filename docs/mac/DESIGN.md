@@ -414,6 +414,15 @@ What each does:
   `profile_get_bool`, `ui_slider_set`, `ui_slider_refresh`), and at the mid point `players_options_row`, where
   the page hears of a slider that changed, one named `MaxP<n>` is written to that player's profile
   (`profile_set_bool`). CONTINUE then saves it with the profile for players 1 and 2, as the rest of the page.
+  Players 3 and 4 also have PROFILE on their page (`ProfileP<n>`, made from the name's row): a slider with no
+  words in its definition, whose places are "-" and the saved profiles in the game's order, worded by the fix
+  where the page would word it (`ui_slider_text`). The one chosen is read into the player's, never written, and
+  the player's rows are filled again as the page's build fills them: the game's function with the four sliders
+  telling the page nothing (their `ui_slider_changed` emptied for the call), then the page told of each
+  (`mp_options_row_changed`). Told as they are set, the page takes the path's row for the player changing the
+  path, and gives the profile that path's first headstock before the headstock's row is read. The movie keeps
+  the reach a slider was made with, so the row has sixteen places, and a move past the last profile, or to "-"
+  from a profile, is put back.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

@@ -638,7 +638,8 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   `[rs-mods] player 3 profile: "NAME" (read, never written)` half a second into the run. The overlay has to be made with the switch
   (`RS_MODS_PLAYERS=4 python3 tools/play-native/cache_overlay.py make GAME`): then Return on CONTINUE of the
   Multiplayer options shows PLAYER 3 and PLAYER 4 (the focus on CONTINUE again; Up twice is PLAYER 4's
-  OVERRIDE TO MAX, six times its PATH; Left and Right change a row), and Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
+  OVERRIDE TO MAX, six times its PATH, seven its PROFILE; Left and Right change a row, and Right on PROFILE
+  takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read, never written)` in the log), and Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
   two seconds with a capture in between, fall behind by about a second in ten. CONTINUE saves both players' profiles, Player 2's last, and the
   profile lists show the last saved first: after a Multiplayer run the first profile of the list is Player 2's,
   which a run that takes the first one then plays with. To put a profile first again enter it and go through

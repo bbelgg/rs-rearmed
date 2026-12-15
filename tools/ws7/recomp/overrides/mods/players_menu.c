@@ -14,7 +14,8 @@
 // the rows of P3 and MP_Options34 with those of P3 and P4, back from which is MP_Options; and a mark, "Players", in
 // the action of MP_Options' CONTINUE. Here, where the class is about to fill the two players' rows:
 //   - on a page that has rows of P3 the function is called for players 2 and 3 as well (as many as the switch
-//     asks for), and the name row's label gets the name of the saved profile read for the player (players.c);
+//     asks for), and on a page without the row PROFILE below the name row's label gets the name of the saved
+//     profile read for the player (players.c);
 //   - on the first page CONTINUE's action goes to the page of this run's count, where the overlay left its mark.
 //
 // A row of our own, for every player on every page: OVERRIDE TO MAX, the "DDOverrideMax" of the profile's Options,
@@ -24,8 +25,15 @@
 // page hears of a slider that changed (the mid point players_options_row) one named MaxP<n> is written to that
 // player's profile. Players 1 and 2's is then saved with their profile by CONTINUE, as the rest of the page.
 //
+// And one for players 3 and 4 on their page: PROFILE, ProfileP<n>, a slider whose places are "-" and the saved
+// profiles in the game's order, worded here as the page words a row's value. One chosen is read into the player's
+// as RS_MODS_PLAYER3_PROFILE's is (players.c: read, never written), and the player's rows are filled again from
+// it, as the page's build fills them. The movie keeps the reach a slider was made with, so the row has places for PROFILES of them, and a move
+// past the last profile is put back; so is one to "-" once a profile is read, as it can't be taken out again.
+//
 // Not here yet: the two meters at the right are Player 1's and Player 2's on every page, and MP_Main's way back is
 // the first page.
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -34,15 +42,17 @@
 #include "mods_shared.h"
 #include "players.h"
 
-#define NAME 256  // a profile's name, at most (players.c)
+#define NAME RS_PLAYERS_NAME
 
 #define MAX_ROW "Max"            // our row of a player: MaxP<n>
 #define MAX_KEY "DDOverrideMax"  // the switch of the profile's Options it shows
+#define PROFILE_ROW "Profile"    // the row of a player of ours: ProfileP<n>
+#define PROFILES 16              // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
 
 // the scratch block, in the game's memory
 enum { OUT = 0, KEY = 8, KEYTEXT = 24, TEXT = 56, PATH = 56 + 256 + 16, STRING = PATH + 32, SIZE = STRING + RS_MODS_TEXT };
 static uint8_t *g_mem;
-static int g_page_value = -1, g_row_slider = -1, g_rows;
+static int g_page_value = -1, g_row_page = -1, g_row_slider = -1, g_rows, g_profiles;
 
 static int mem(void) { return g_mem || (g_mem = rc_guest_alloc(SIZE)); }
 
@@ -71,18 +81,35 @@ static void set_text(uint64_t object, const char *name, const char *text) {
   OV_GUEST(json_key_free, (uint64_t)(uintptr_t)key);
 }
 
+// One of the game's strings for a call to read, in the scratch block: the text (cut to its room), made as a long
+// one is: the text's place, its end, its room's
+static uint64_t string(const char *text) {
+  char *copy = (char *)g_mem + TEXT;
+  uint8_t *s = g_mem + PATH;
+  int n = snprintf(copy, PATH - TEXT, "%s", text);
+  if (n >= PATH - TEXT) n = PATH - TEXT - 1;
+  uint64_t at = RC_GUEST(copy), end = at + (uint64_t)n, room = end + 1;
+  memset(s, 0, 32);
+  memcpy(s, &at, 8);
+  memcpy(s + 16, &end, 8);
+  memcpy(s + 24, &room, 8);
+  return RC_GUEST(s);
+}
+
 // The slider of a player's row on the page, or 0: the page's control at "Buttons.<row>P<n>.States", as the game
-// looks its own up. The path is one of the game's strings, made here as a long one: the text, its end, its room's
+// looks its own up
 static uint64_t slider(const uint8_t *page, const char *row, int player) {
-  char *text = (char *)g_mem + TEXT;
-  uint8_t *path = g_mem + PATH;
-  int n = snprintf(text, SIZE - TEXT, "Buttons.%sP%d.States", row, player + 1);
-  uint64_t at = RC_GUEST(text), end = at + (uint64_t)n, room = end + 1;
-  memset(path, 0, 32);
-  memcpy(path, &at, 8);
-  memcpy(path + 16, &end, 8);
-  memcpy(path + 24, &room, 8);
-  return OV_GUEST(ui_find, RC_GUEST(page), RC_GUEST(path));
+  char path[48];
+  snprintf(path, sizeof path, "Buttons.%sP%d.States", row, player + 1);
+  return OV_GUEST(ui_find, RC_GUEST(page), string(path));
+}
+
+static void slide(uint64_t s, float value) {  // a slider set as the game sets a row of its own
+  uint32_t bits;
+  memcpy(&bits, &value, 4);
+  const uint64_t args[] = {bits, s, 0};
+  rc_call_name_f("ui_slider_set", args, 3, 1u << 0);
+  OV_GUEST(ui_slider_refresh, s);
 }
 
 // A player's OVERRIDE TO MAX on the page, where it has the row: the profile's, set as the game sets a row of its own
@@ -92,12 +119,80 @@ static void fill_max(const uint8_t *page, int player) {
   g_mem[OUT] = 0;
   snprintf((char *)g_mem + KEYTEXT, TEXT - KEYTEXT, "%s", MAX_KEY);
   OV_GUEST(profile_get_bool, (uint64_t)player, RC_GUEST(g_mem + KEYTEXT), RC_GUEST(g_mem + OUT));
-  float value = g_mem[OUT] ? 1.0f : 0.0f;
-  uint32_t bits;
-  memcpy(&bits, &value, 4);
-  const uint64_t args[] = {bits, s, 0};
-  rc_call_name_f("ui_slider_set", args, 3, 1u << 0);
-  OV_GUEST(ui_slider_refresh, s);
+  slide(s, g_mem[OUT] ? 1.0f : 0.0f);
+}
+
+// The place of the player's profile among the saved ones' `names`, from 1; 0 with none read
+static int profile_place(int player, char (*names)[NAME], int n) {
+  const char *now = rs_players_profile(player);
+  for (int k = 0; now && k < n; k++)
+    if (!strcmp(names[k], now)) return k + 1;
+  return 0;
+}
+
+// A player's PROFILE on the page, where it has the row: 1 when it has
+static int fill_profile(const uint8_t *page, int player) {
+  uint64_t s = g_profiles ? slider(page, PROFILE_ROW, player) : 0;
+  if (!s) return 0;
+  static char names[PROFILES][NAME];
+  int n = rs_players_saved(names, PROFILES);
+  if (n < 0) n = 0;
+  slide(s, (float)profile_place(player, names, n));
+  return 1;
+}
+
+static void fill_max(const uint8_t *page, int player);
+
+// A player's rows filled again, from a profile just read, as the page's build fills them: the game's function
+// with no slider telling the page of its change, and then the page told of each in turn. (Told as they are set,
+// the page takes a path set as the player's change of path, and gives the profile that path's first headstock
+// before the headstock's row is read from it.)
+static void fill_again(const uint8_t *page, int player) {
+  static const char *const ROWS[] = {  // the game's own of a player, in the page's order
+      "Instrument", "Hand", "HeadStock", "Strings",
+  };
+  enum { N = sizeof ROWS / sizeof *ROWS };
+  const size_t word = (size_t)rc_guest_ptr_size;
+  uint64_t s[N], told[N], none = 0;
+  for (int k = 0; k < N; k++) {
+    s[k] = slider(page, ROWS[k], player);
+    if (!s[k]) continue;
+    told[k] = get_ptr((const uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed));
+    memcpy((uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed), &none, word);
+  }
+  OV_GUEST(mp_options_player_rows, RC_GUEST(page), (uint64_t)player);
+  for (int k = 0; k < N; k++) {
+    if (!s[k]) continue;
+    OV_GUEST(mp_options_row_changed, RC_GUEST(page), s[k]);
+    memcpy((uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed), &told[k], word);
+  }
+  fill_max(page, player);
+}
+
+// A player's PROFILE moved to a place: the profile there is read into the player's, whose rows are filled again;
+// a place with no profile to read, the slider is put back from; and the place is worded, by the name of the
+// profile the player now has
+static void on_profile(const uint8_t *page, uint64_t s, int player) {
+  static char names[PROFILES][NAME];
+  static int busy;  // (setting a slider comes here again, for this one and for each of the rows filled)
+  if (!busy) {
+    int n = rs_players_saved(names, PROFILES);
+    if (n < 0) n = 0;
+    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = profile_place(player, names, n);
+    int want = to > n ? n : to < 1 && at ? 1 : to;
+    busy = 1;
+    if (want >= 1 && want != at) {
+      if (rs_players_choose(player, names[want - 1])) {
+        fill_again(page, player);
+      } else {
+        want = at;
+      }
+    }
+    if (want != to) slide(s, (float)want);
+    busy = 0;
+  }
+  const char *now = rs_players_profile(player);
+  OV_GUEST(ui_slider_text, s, string(now ? now : "-"));
 }
 
 // A slider of the page changed (and each one as it is filled): ours goes to its player's profile
@@ -112,7 +207,13 @@ static void on_row(rc_mid_frame *f, void *user) {
   rs_mods_text_begin(g_mem + STRING);
   OV_GUEST(json_get_text, RC_GUEST(g_mem + STRING), definition, RC_GUEST(g_mem + KEYTEXT));
   rs_mods_text_end(g_mem + STRING, id, sizeof id);
-  size_t n = strlen(MAX_ROW "P");
+  size_t n = strlen(MAX_ROW "P"), m = strlen(PROFILE_ROW "P");
+  if (!strncmp(id, PROFILE_ROW "P", m) && g_profiles && id[m] > '0' + RS_PLAYERS_GAME &&
+      id[m] <= '0' + RS_PLAYERS_GAME + rs_players_more() && !id[m + 1]) {
+    const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_row_page);
+    if (page) on_profile(page, RC_GUEST(s), id[m] - '1');
+    return;
+  }
   if (strncmp(id, MAX_ROW "P", n) || id[n] < '1' || id[n] >= '1' + RS_PLAYERS_GAME + RS_PLAYERS_MORE || id[n + 1]) return;
   int on = RC_LD(float, s + RC_OFF(ui_slider_value)) >= 0.5f;
   snprintf((char *)g_mem + KEYTEXT, TEXT - KEYTEXT, "%s", MAX_KEY);
@@ -136,8 +237,9 @@ static void on_options(rc_mid_frame *f, void *user) {
     char row[16], label[NAME + 16];
     OV_GUEST(mp_options_player_rows, RC_GUEST(page), (uint64_t)player);
     fill_max(page, player);
+    if (fill_profile(page, player)) continue;
     // the game's name of a player is beside the row's label, by a text the movie has for players 1 and 2 alone:
-    // the name of the profile read for this one goes into the label
+    // on a page without the row PROFILE the name of the profile read for this one goes into the label
     const char *name = rs_players_profile(player);
     snprintf(row, sizeof row, "NameP%d", player + 1);
     uint64_t r = name ? find(rows, row) : 0;
@@ -160,8 +262,11 @@ void rs_players_menu_start(void) {
   if (started > 0 && RC_ADDR(ui_find) && RC_ADDR(ui_slider_set) && RC_ADDR(ui_slider_refresh) && RC_ADDR(profile_get_bool) &&
       RC_ADDR(profile_set_bool) && RC_ADDR(json_get_text) && RC_HAS_OFF(ui_control_definition) && RC_HAS_OFF(ui_slider_value)) {
     int point = rc_mid_add_name("players_options_row", on_row, NULL);
-    if (point >= 0 && !rc_mid_is_none(point) && (g_row_slider = rc_mid_value(point, "slider")) >= 0) g_rows = 1;
+    if (point >= 0 && !rc_mid_is_none(point) && (g_row_page = rc_mid_value(point, "page")) >= 0 &&
+        (g_row_slider = rc_mid_value(point, "slider")) >= 0)
+      g_rows = 1;
   }
+  g_profiles = g_rows && RC_ADDR(ui_slider_text) && RC_ADDR(mp_options_row_changed) && RC_HAS_OFF(ui_slider_changed);
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");
   if (started < 0) rs_mods_logf("players: no options page for players 3 and 4 (a name or the mid point is missing)");
 }

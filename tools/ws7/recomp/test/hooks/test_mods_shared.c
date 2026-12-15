@@ -34,7 +34,7 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        FSEXISTS = 14, DETINIT, MIDS = 16,
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
-       G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET };
+       G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD };
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -82,7 +82,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"property_object_ref_slot", 22},
                                              {"profile_storage_json_slot", 23},
                                              {"json_node_object_slot", 24},
-                                             {"mp_options_buttons", 0x290}, {"ui_control_definition", 0x10},
+                                             {"mp_options_buttons", 0x290}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
                                              {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
@@ -121,6 +121,8 @@ const rc_target_value rc_target_symbols[] = {
     {"ui_slider_refresh", ADDR(G_SREFRESH), RC_CC_SYSV},
     {"profile_get_bool", ADDR(G_PGET), RC_CC_SYSV},
     {"profile_set_bool", ADDR(G_PSET), RC_CC_SYSV},
+    {"ui_slider_text", ADDR(G_STXT), RC_CC_SYSV},
+    {"mp_options_row_changed", ADDR(G_TOLD), RC_CC_SYSV},
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
     {"json_find", ADDR(G_FIND), RC_CC_SYSV},
     {"json_key_make", ADDR(G_KEY), RC_CC_SYSV},         // (&out, text)
@@ -567,30 +569,58 @@ static void *op_find(int v, const char *name) {
 static uint8_t op_slider[4][0x100];
 static char op_def[4][8], op_id[4][16];
 static int op_max_row[4], op_max[4], op_slider_sets, op_refreshes, op_max_sets;
-static void *op_ui_find(const uint8_t *page, const uint8_t *path) {
-  // the game's string, a long one: the text, its end, and a room that is not the end's own place
-  const char *text = get_ptr(path), *end = get_ptr(path + 16);
-  int n = 0;
-  if (page != op_page || get_ptr(path + 24) == path + 16 || strlen(text) != (size_t)(end - text) ||
-      sscanf(text, "Buttons.MaxP%d.States", &n) != 1 || n < 1 || n > 4)
-    return op_bad++, NULL;
-  return op_max_row[n - 1] ? op_slider[n - 1] : NULL;
+// And the row PROFILE of a player of ours, where `op_profile_row` says the page has it, with the text the page
+// was given beside it; and the game's own four rows of each player, whose sliders tell the page of a change by
+// the function at their ui_slider_changed
+static const char *const OP_GAME_ROW[4] = {"Instrument", "Hand", "HeadStock", "Strings"};
+static uint8_t op_pslider[4][0x100], op_gslider[4][4][0x100];
+static char op_pdef[4][8], op_ptext[4][32];
+static int op_profile_row[4], op_quiet_fills, op_told, op_told_loud;
+static const char *op_string(const uint8_t *s) {  // the game's string, a long one: the text, its end, and a room
+  const char *text = get_ptr(s), *end = get_ptr(s + 16);  // that is not the end's own place
+  if (get_ptr(s + 24) == s + 16 || strlen(text) != (size_t)(end - text)) return op_bad++, "";
+  return text;
 }
-static int op_slider_of(const void *s) {
-  for (int i = 0; i < 4; i++)
-    if (s == (void *)op_slider[i]) return i;
-  return op_bad++, 0;
+static void *op_ui_find(const uint8_t *page, const uint8_t *path) {
+  char row[16] = "";
+  const char *text = op_string(path), *end = strstr(text, ".States");
+  // "Buttons.<row>P<n>.States"
+  if (page != op_page || strncmp(text, "Buttons.", 8) || !end || end - text < 11 || end - text > 8 + 15 || end[7] ||
+      end[-2] != 'P' || end[-1] < '1' || end[-1] > '4')
+    return op_bad++, NULL;
+  memcpy(row, text + 8, (size_t)(end - 2 - (text + 8)));
+  const int n = end[-1] - '0';
+  if (!strcmp(row, "Max")) return op_max_row[n - 1] ? op_slider[n - 1] : NULL;
+  if (!strcmp(row, "Profile")) return op_profile_row[n - 1] ? op_pslider[n - 1] : NULL;
+  for (int k = 0; k < 4; k++)
+    if (!strcmp(row, OP_GAME_ROW[k])) return op_gslider[n - 1][k];
+  return op_bad++, NULL;
+}
+static uint8_t *op_slider_of(void *s) {  // a slider of the page, or one nothing reads
+  static uint8_t none[0x100];
+  uint8_t *at = s;
+  if ((at >= op_slider[0] && at < op_slider[0] + sizeof op_slider) || (at >= op_pslider[0] && at < op_pslider[0] + sizeof op_pslider)) return at;
+  return op_bad++, none;
+}
+static int op_quiet(int player) {  // none of the player's own four rows would tell the page of a change
+  for (int k = 0; k < 4; k++)
+    if (get_ptr(op_gslider[player][k] + 0xe8)) return 0;
+  return 1;
 }
 // json_get_text of a slider's definition; of anything else it is the saved profiles' (sv_text)
 static uint64_t op_text(uint8_t *out, const void *object, const char *name) {
   uint8_t *end = out + rc_off("efd_str_size");
-  for (int i = 0; i < 4; i++)
-    if (object == (void *)op_def[i] && !strcmp(name, "ID")) {
+  for (int i = 0; i < 8; i++) {
+    char profile[16];
+    snprintf(profile, sizeof profile, "ProfileP%d", i - 3);
+    const char *id = i < 4 ? op_id[i] : profile;
+    if (object == (void *)(i < 4 ? op_def[i] : op_pdef[i - 4]) && !strcmp(name, "ID")) {
       profile_out = out;
-      memcpy(out, op_id[i], strlen(op_id[i]));
-      put_ptr(end, out + strlen(op_id[i]));
+      memcpy(out, id, strlen(id));
+      put_ptr(end, out + strlen(id));
       return 1;
     }
+  }
   return sv_text(out, object, name);
 }
 static void op_set(uint8_t *out, const void *object, const char *key, const char *text) {
@@ -622,11 +652,28 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
       CHECK_EQ(ndbl, 1);
       CHECK_EQ((uint32_t)ints[1], 0);
       uint32_t bits = (uint32_t)dbls[0];
-      memcpy(op_slider[op_slider_of(as_host(ints[0]))] + 0xb8, &bits, 4);
+      memcpy(op_slider_of(as_host(ints[0])) + 0xb8, &bits, 4);
       op_slider_sets++;
       return 0;
     }
     case ADDR(G_SREFRESH): op_slider_of(as_host(ints[0])); op_refreshes++; return 0;
+    case ADDR(G_STXT): {
+      CHECK_EQ(nint, 2);
+      uint8_t *s = as_host(ints[0]);
+      if (s < op_pslider[0] || s >= op_pslider[0] + sizeof op_pslider) return op_bad++, 0;
+      snprintf(op_ptext[(s - op_pslider[0]) / sizeof op_pslider[0]], sizeof op_ptext[0], "%s", op_string(as_host(ints[1])));
+      return 0;
+    }
+    case ADDR(G_TOLD): {  // a row of the game's own, in the page's order, while it tells the page nothing itself
+      CHECK_EQ(nint, 2);
+      uint8_t *s = as_host(ints[1]);
+      if (as_host(ints[0]) != (void *)op_page || s < op_gslider[0][0] || s >= op_gslider[0][0] + sizeof op_gslider) return op_bad++, 0;
+      size_t at = (size_t)(s - op_gslider[0][0]) / sizeof op_gslider[0][0];
+      if ((int)(at % 4) != op_told % 4) op_bad++;
+      if (get_ptr(s + 0xe8)) op_told_loud++;
+      op_told++;
+      return 0;
+    }
     case ADDR(G_FIND): return op_of(as_host(ints[0])) < 0 ? (op_bad++, 0) : as_game(op_find(op_of(as_host(ints[0])), as_host(ints[1])));
     case ADDR(G_KEY): put_ptr(as_host(ints[0]), as_host(ints[1])); op_keys++; return 0;
     case ADDR(G_KFREE): op_keys--; return 0;
@@ -639,6 +686,7 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
       if (as_host(ints[0]) != (void *)op_page || ints[1] >= 4) return op_bad++, 0;
       op_filled[ints[1]]++;
       op_fills++;
+      op_quiet_fills += op_quiet((int)ints[1]);
       return 0;
   }
   switch (fn - rc_slide) {
@@ -1920,6 +1968,7 @@ static void player_inputs(void) {
     setenv("RS_MODS_PLAYERS", "4", 1);
     rs_mods_reload_config();
     rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();  // (Player 3's profile read again)
     for (int i = 0; i < 4; i++) put_ptr(op_slider[i] + 0x10, op_def[i]), snprintf(op_id[i], sizeof op_id[i], "MaxP%d", i + 1);
     const float one = 1.0f, none = 0.0f, unset = 7.0f;
     #define SLIDER(i) (*(float *)(void *)(op_slider[i] + 0xb8))
@@ -1958,16 +2007,80 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTROW, ctx, &fl);
     ctx->r[6] = 0;
     rc_mid_call(M_OPTROW, ctx, &fl);
+
+    // the row PROFILE of players 3 and 4, on their page: the slider at the place of the profile the player has
+    // among the saved ones, from 1 (Player 3 has the first, Ann; Player 4 none), and no name in the label
+    #define PROFILE(i) (*(float *)(void *)(op_pslider[i] + 0xb8))
+    for (int i = 0; i < 4; i++) {
+      put_ptr(op_pslider[i] + 0x10, op_pdef[i]);
+      PROFILE(i) = unset;
+      for (int k = 0; k < 4; k++) put_ptr(op_gslider[i][k] + 0xe8, op_obj[OP_MARK]);  // (any handler)
+    }
+    op_profile_row[2] = op_profile_row[3] = 1;
+    *op_shown[0] = 0;
+    op_quiet_fills = 0;
+    int fills = op_fills, fills4 = op_filled[3], merges = sv_merges, sets = op_slider_sets;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE(2) == one && PROFILE(3) == none);
+    CHECK(!*op_shown[0]);
+    CHECK_EQ(op_fills, fills + 2);
+    CHECK_EQ(op_quiet_fills, 0);  // as the page is built, the game's function fills the rows as it is
+    CHECK_EQ(sv_merges, merges);
+    // Player 4's moved to the first place: Ann is read into the player's, and the player's rows are filled again
+    // as the build fills them, the game's function with the sliders quiet and the page told of each after
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = one;
+    sets = op_slider_sets;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(sv_merges, merges + 1);
+    CHECK_EQ(op_fills, fills + 3);
+    CHECK_EQ(op_filled[3], fills4 + 2);
+    CHECK_EQ(op_quiet_fills, 1);
+    CHECK_EQ(op_told, 4);
+    CHECK_EQ(op_told_loud, 0);
+    CHECK(!op_quiet(3) && get_ptr(op_gslider[3][2] + 0xe8) == (void *)op_obj[OP_MARK]);  // each handler back
+    CHECK(!strcmp(op_ptext[3], "Ann") && PROFILE(3) == one);
+    CHECK_EQ(op_slider_sets, sets);  // (this page has no OVERRIDE TO MAX of Player 4, and the slider stays)
+    CHECK(!strcmp(rs_players_profile(3), "Ann") && !strcmp(rs_players_profile(2), "Ann"));
+    // to a profile whose file can't be read (Bo's), and past the last one (whose can't either): the slider is put
+    // back where the player's profile is, and the player keeps it
+    PROFILE(3) = 2.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == one && !strcmp(op_ptext[3], "Ann") && !strcmp(rs_players_profile(3), "Ann"));
+    CHECK_EQ(op_slider_sets, sets + 1);
+    PROFILE(3) = 9.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == one && !strcmp(op_ptext[3], "Ann") && !strcmp(rs_players_profile(3), "Ann"));
+    // to "-": a profile can't be taken out, and the first place is the least
+    PROFILE(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == one && !strcmp(op_ptext[3], "Ann"));
+    CHECK_EQ(op_slider_sets, sets + 3);
+    CHECK_EQ(sv_merges, merges + 1);
+    CHECK_EQ(op_told, 4);
+    // Player 3's on its own place: worded, nothing read
+    ctx->r[6] = as_game(op_pslider[2]);
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(!strcmp(op_ptext[2], "Ann"));
+    CHECK_EQ(sv_merges, merges + 1);
+    CHECK_EQ(op_fills, fills + 3);
+    #undef PROFILE
     // the switch unset: nothing is filled, and a change is the game's alone
     no_switches();
     rs_mods_reload_config();
     rs_players_start();
     snprintf(op_id[3], sizeof op_id[3], "MaxP4");
     ctx->r[6] = as_game(op_slider[3]);
+    sets = op_slider_sets, fills = op_fills, merges = sv_merges;
+    int max_sets = op_max_sets;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    ctx->r[6] = as_game(op_pslider[3]);
     rc_mid_call(M_OPTROW, ctx, &fl);
     rc_mid_call(M_OPTIONS, ctx, &fl);
-    CHECK_EQ(op_max_sets, 2);
-    CHECK_EQ(op_slider_sets, 3);
+    CHECK_EQ(op_max_sets, max_sets);
+    CHECK_EQ(op_slider_sets, sets);
+    CHECK_EQ(op_fills, fills);
+    CHECK_EQ(sv_merges, merges);
     #undef SLIDER
     CHECK_EQ(op_keys, 0);  // every key freed, every reference given back
     CHECK_EQ(op_bad, 0);

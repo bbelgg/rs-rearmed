@@ -343,9 +343,14 @@ Being looked into, with no promise of if or when:
   cost on the audio thread. Profiles (not released): with the switch the game sets four profiles up, not two (the
   edit group `four_players`, the mid point `players_profiles`), so the game's own lookups answer for players 3 and
   4 with a profile of defaults; run to the Multiplayer options and through a song for one player, switch on and
-  off. Left for the profiles: a saved profile loaded into the third and fourth (the profile list opens from the
-  Multiplayer options once its name button is made focusable, and leaves out the profiles taken, but a choice
-  there does nothing yet), and that nothing of theirs is saved into another player's. The menus' design (the
+  off. A saved profile is read into the third's and the fourth's by its name (`RS_MODS_PLAYER3_PROFILE`,
+  `RS_MODS_PLAYER4_PROFILE`; read by the game's own storage and parser, never written): in a run the third
+  player's lookups then gave that profile's input mode and Override to Max, and no profile's file changed. Left
+  for the profiles: choosing one in the menus in place of the two environment names (the profile list opens from
+  the Multiplayer options once its name button is made focusable, and leaves out the profiles taken, but a choice
+  there does nothing: the game's code behind it stops at two players), saving what a player changes (the game's
+  save objects are two, and that side writes profiles' files: to be read first, and tried on copies), and what
+  the game does to the list when a player signs out. The menus' design (the
   count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the
   tuner in pairs, lyrics once on the screen) is the maintainer's and not built; found for it: rows added to the
   Multiplayer options' definition are drawn, and Override to Max is the profile's `DDOverrideMax`, read by the

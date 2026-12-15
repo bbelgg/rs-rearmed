@@ -36,7 +36,9 @@
 //                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0; and their inputs (players.c):
 //                      RS_MODS_PLAYER3_INPUT and RS_MODS_PLAYER4_INPUT each name an input as the game lists it
 //                      ("<device> channel <n>" for a device with several), which gets a slot, a note detector
-//                      and the player's sound. Any other value, or unset: the game as it is, with nothing of
+//                      and the player's sound; and their profiles (four entries in the game's list), where
+//                      RS_MODS_PLAYER3_PROFILE and RS_MODS_PLAYER4_PROFILE each name a saved profile, which is
+//                      read into the player's and never written. Any other value, or unset: the game as it is, with nothing of
 //                      this read or run (default)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
 // The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
@@ -70,6 +72,13 @@ int rs_mods_env_on(const char *name, int dflt);
 
 // A line of what a fix did, `[rs-mods] ...`, with RS_MODS_LOG=1; nothing without.
 void rs_mods_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+// The game's small string as a place for one of its functions to write a text (mods_shared.c): rs_mods_text_begin
+// makes `s`, RS_MODS_TEXT bytes of the game's memory, an empty one; rs_mods_text_end copies the text into `text`
+// (`room` bytes, cut to fit) and destroys the string
+#define RS_MODS_TEXT 64  // room for the string in either game
+void rs_mods_text_begin(uint8_t *s);
+void rs_mods_text_end(uint8_t *s, char *text, size_t room);
 
 // The cache overlay (tools/play-native/cache_overlay.py: <game>/Update/patcharchives.psarc, which the engine mounts at
 // PatchUpdate/): the name a file the game opens through FrontEnd_OpenFile has there, into alt (n bytes), for each

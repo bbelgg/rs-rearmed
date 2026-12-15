@@ -33,7 +33,7 @@ const char rc_target_id[] = "test";
 enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFILE, MANAGER, BYNAME, DESTROY,
        FSEXISTS = 14, DETINIT, MIDS = 16,
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
-       G_CBUILD, G_ALLOC, G_PCTOR, G_AADD };
+       G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT };
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -78,7 +78,9 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"detector_size", 0x40}, {"input_start_slot", 20},
                                              {"input_stop_slot", 21},
                                              {"rs_object_size_property_object", 0x78},
-                                             {"property_object_ref_slot", 22}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
+                                             {"property_object_ref_slot", 22},
+                                             {"profile_storage_json_slot", 23},
+                                             {"json_node_object_slot", 24}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
                                         {"input_bind", ADDR(BIND), ADDR(BIND)},
@@ -103,6 +105,11 @@ const rc_target_value rc_target_symbols[] = {
     {"efd_alloc", ADDR(G_ALLOC), RC_CC_SYSV},
     {"property_object_ctor", ADDR(G_PCTOR), RC_CC_SYSV},
     {"json_array_add", ADDR(G_AADD), RC_CC_SYSV},
+    {"profile_storage", ADDR(G_STORAGE), RC_CC_SYSV},
+    {"json_find_array", ADDR(G_FARRAY), RC_CC_SYSV},
+    {"json_array_count", ADDR(G_ACOUNT), RC_CC_SYSV},
+    {"json_array_at", ADDR(G_AAT), RC_CC_SYSV},
+    {"json_get_text", ADDR(G_GTEXT), RC_CC_SYSV},
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
     {"json_find", ADDR(G_FIND), RC_CC_SYSV},
     {"json_key_make", ADDR(G_KEY), RC_CC_SYSV},         // (&out, text)
@@ -468,9 +475,76 @@ static void prof_next(const void *o, int step) {
   if (i < 0 || prof_step[i] != step - 1) prof_bad++;
   else prof_step[i] = step;
 }
+// The saved profiles players.c reads. The storage gives a document for a file's name: LocalProfiles.json's object
+// has the array "Profiles" of three values, each an object with a name and an id; the file of the first one's id
+// has an object, the second one's does not exist, and the third's id is no file's name. `sv_refs` counts the
+// references the reader holds: each back to 0 when it is done.
+enum { SV_STORAGE, SV_LIST_DOC, SV_LIST_OBJ, SV_ARRAY, SV_VALUE, SV_ENTRY = SV_VALUE + 3, SV_FILE_DOC = SV_ENTRY + 3,
+       SV_FILE_OBJ, SV_N };
+static char sv[SV_N][8];
+static const char *const SV_NAME[3] = {"Ann", "Bo", "Cy"}, *const SV_ID[3] = {"AAAA1111", "BBBB2222", "../AAAA1111"};
+static int sv_refs[SV_N], sv_reads, sv_there, sv_merges, sv_bad;
+static void *sv_merged[2];
+static int sv_of(const void *o) {
+  for (int i = 0; i < SV_N; i++)
+    if (o == sv[i]) return i;
+  return -1;
+}
+static uint64_t sv_vcall(int v, int slot, const uint64_t *args, int nargs) {
+  if (slot == (int)rc_off("profile_storage_json_slot")) {
+    const char *file = as_host(args[2]);
+    void *doc = NULL;
+    CHECK_EQ(nargs, 3);
+    CHECK_EQ(v, SV_STORAGE);
+    CHECK_EQ(args[1], as_game(sv[SV_STORAGE]));
+    sv_reads++;
+    if (!strcmp(file, "LocalProfiles.json")) doc = sv_there ? sv[SV_LIST_DOC] : NULL;
+    else if (!strcmp(file, "AAAA1111_PRFLDB")) doc = sv[SV_FILE_DOC];
+    else if (strcmp(file, "BBBB2222_PRFLDB")) sv_bad++;  // nothing else is ever asked for
+    if (doc) sv_refs[sv_of(doc)]++;
+    put_ptr(as_host(args[0]), doc);
+    return args[0];
+  }
+  CHECK_EQ(nargs, 1);
+  if (slot == (int)rc_off("json_node_release_slot")) sv_refs[v]--;
+  else if (slot != (int)rc_off("json_node_object_slot")) sv_bad++;
+  else if (v == SV_LIST_DOC) return as_game(sv[SV_LIST_OBJ]);
+  else if (v == SV_FILE_DOC) return as_game(sv[SV_FILE_OBJ]);
+  else if (v >= SV_VALUE && v < SV_VALUE + 3) return as_game(sv[v - SV_VALUE + SV_ENTRY]);
+  else sv_bad++;
+  return 0;
+}
+// json_get_text(string *out, object, name): the game's small string, given empty, with the text in place
+static uint64_t sv_text(uint8_t *out, const void *object, const char *name) {
+  uint8_t *end = out + rc_off("efd_str_size"), *in_place = out + rc_off("efd_str_inline");
+  int v = sv_of(object) - SV_ENTRY;
+  const char *t = v < 0 || v >= 3 ? NULL : !strcmp(name, "PlayerName") ? SV_NAME[v] : !strcmp(name, "UniqueID") ? SV_ID[v] : NULL;
+  CHECK(get_ptr(end) == out && get_ptr(in_place) == end);
+  profile_out = out;  // the string efd_str_destroy is to see next
+  if (!t) return sv_bad++, 0;
+  CHECK(strlen(t) < (size_t)rc_off("efd_str_size"));
+  memcpy(out, t, strlen(t));
+  put_ptr(end, out + strlen(t));
+  return 1;
+}
 uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *dbls, int ndbl, uint64_t *xmm0) {
   (void)dbls; (void)ndbl; (void)xmm0;
   switch (fn - rc_slide) {
+    case ADDR(G_STORAGE): return as_game(sv[SV_STORAGE]);
+    case ADDR(G_FARRAY):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != (void *)sv[SV_LIST_OBJ] || strcmp(as_host(ints[1]), "Profiles")) return sv_bad++, 0;
+      return as_game(sv[SV_ARRAY]);
+    case ADDR(G_ACOUNT): return as_host(ints[0]) == (void *)sv[SV_ARRAY] ? 3 : (sv_bad++, 0);
+    case ADDR(G_AAT):
+      CHECK_EQ(nint, 3);
+      if (as_host(ints[1]) != (void *)sv[SV_ARRAY] || ints[2] >= 3) return sv_bad++, 0;
+      sv_refs[SV_VALUE + ints[2]]++;
+      put_ptr(as_host(ints[0]), sv[SV_VALUE + ints[2]]);
+      return ints[0];
+    case ADDR(G_GTEXT):
+      CHECK_EQ(nint, 3);
+      return sv_text(as_host(ints[0]), as_host(ints[1]), as_host(ints[2]));
     case ADDR(G_ALLOC):
       CHECK_EQ(nint, 2);
       CHECK_EQ(ints[0], 0x78);
@@ -512,7 +586,16 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     }
     case ADDR(G_FIND): return as_game(g_find(as_host(ints[0]), as_host(ints[1])));
     case ADDR(G_REMOVE): return (uint64_t)g_remove(as_host(ints[0]), as_host(ints[1]));
-    case ADDR(G_MERGE): g_merge(as_host(ints[0]), as_host(ints[1]), (uint32_t)ints[2]); return 0;
+    case ADDR(G_MERGE):
+      if (as_host(ints[1]) == (void *)sv[SV_FILE_OBJ]) {  // a saved profile into a player's entry, replacing
+        CHECK_EQ(nint, 3);
+        CHECK_EQ(ints[2], 1);
+        if (sv_merges < 2) sv_merged[sv_merges] = as_host(ints[0]);
+        sv_merges++;
+        return 0;
+      }
+      g_merge(as_host(ints[0]), as_host(ints[1]), (uint32_t)ints[2]);
+      return 0;
     case ADDR(G_SET): g_set(as_host(ints[0]), as_host(ints[1]), as_host(ints[2])); return 0;
     case ADDR(G_KEY): g_key(as_host(ints[1]), as_host(ints[0])); return 0;
     case ADDR(G_BUILD): g_build(as_host(ints[0])); return 0;
@@ -525,6 +608,7 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
 }
 // OV_VCALL, the Mac app's (overrides/src/rc_ov.c): the one virtual call the fixes here make
 uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
+  if (sv_of(as_host(obj)) >= 0) return sv_vcall(sv_of(as_host(obj)), slot, args, nargs);
   if (prof_of(as_host(obj)) >= 0) {
     CHECK_EQ(nargs, 1);
     if (slot == (int)rc_off("property_object_ref_slot")) prof_next(as_host(obj), 3);
@@ -1607,9 +1691,62 @@ static void player_inputs(void) {
   CHECK_EQ(logged_lines("[rs-mods] player 4 input: none (RS_MODS_PLAYER4_INPUT names it)"), 1);
   CHECK_EQ(call_detect(8), 0);
   CHECK_EQ(orig_ran, 0);
-  no_switches();
-  unsetenv("RS_MODS_PLAYER3_INPUT");
+
+  // a saved profile for each: looked for twice a second until the list of profiles can be read, then the file of
+  // the profile of that name is merged into the player's entry, and every reference taken is given back
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  setenv("RS_MODS_PLAYER4_PROFILE", "Bo", 1);
+  rs_players_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  CHECK_EQ(sv_reads, 1);  // no list yet
+  CHECK_EQ(sv_merges, 0);
+  sv_there = 1;
+  log_start();
+  for (int k = 0; k < 60; k++) call_frame();  // read at the first look, and not again
+  log_stop();
+  CHECK_EQ(sv_reads, 4);  // the list, and a file each
+  CHECK_EQ(sv_merges, 1);
+  CHECK(sv_merged[0] == prof_obj[0]);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" (read, never written)"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 4 has no profile: the file of \"Bo\" could not be read"), 1);
+  // a name no profile has, and one whose id is no file's name: no file is asked for
+  setenv("RS_MODS_PLAYER3_PROFILE", "Cy", 1);
+  setenv("RS_MODS_PLAYER4_PROFILE", "Dee", 1);
+  rs_players_start();
+  log_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  log_stop();
+  CHECK_EQ(sv_reads, 5);
+  CHECK_EQ(sv_merges, 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 has no profile: the file of \"Cy\" could not be read"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 4 has no profile: none is named \"Dee\""), 1);
+  // three players: the fourth's is not read; and never the list's, when it stays away: ten seconds of looks
+  setenv("RS_MODS_PLAYERS", "3", 1);
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  setenv("RS_MODS_PLAYER4_PROFILE", "Ann", 1);
   rs_mods_reload_config();
+  rs_players_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  CHECK_EQ(sv_merges, 2);
+  CHECK(sv_merged[1] == prof_obj[0]);
+  sv_there = 0;
+  rs_players_start();
+  log_start();
+  for (int k = 0; k < 30 * 30; k++) call_frame();
+  log_stop();
+  CHECK_EQ(sv_reads, 7 + 20);
+  CHECK_EQ(logged_lines("[rs-mods] players: no saved profiles (the list of profiles could not be read)"), 1);
+  for (int v = 0; v < SV_N; v++) CHECK_EQ(sv_refs[v], 0);
+  CHECK_EQ(sv_bad, 0);
+  // the switch unset: nothing is read, whatever is named
+  no_switches();
+  rs_mods_reload_config();
+  rs_players_start();
+  for (int k = 0; k < 60; k++) call_frame();
+  CHECK_EQ(sv_reads, 7 + 20);
+  unsetenv("RS_MODS_PLAYER3_INPUT");
+  unsetenv("RS_MODS_PLAYER3_PROFILE");
+  unsetenv("RS_MODS_PLAYER4_PROFILE");
 #endif
 }
 

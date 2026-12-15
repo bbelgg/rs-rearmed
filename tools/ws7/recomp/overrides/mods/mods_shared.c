@@ -604,7 +604,7 @@ void rs_mods_mount_end(void) {
 #define INPUT_P2_MIC 3
 #define INPUT_NONE 5
 #define INPUT_SLOTS 10
-#define P2_STRING 64  // room for the game's small string in either game
+#define P2_STRING RS_MODS_TEXT
 #define P2_NAME 256
 
 // A pointer for the game, at its own width
@@ -613,26 +613,37 @@ static void put_ptr(uint8_t *at, const void *p) {
   memcpy(at, &g, (size_t)rc_guest_ptr_size);
 }
 
-// The string of Player 2's profile under `key`, as text in `name` (P2_NAME bytes of the game's memory, as is `s`):
-// empty when the profile has none. The game writes it into a small string of its own: the text in place or behind
-// a pointer at its start, its end at efd_str_size, and efd_str_inline holds the address of that word while the
-// text is in place. A text behind the pointer is the game's allocation, for a name too long to be in place: once
-// the name is copied the string is destroyed as the game's own callers of input_profile_string destroy theirs
-// (efd_str_destroy, a call in Learn & Play at 0x11dee5e, the same steps inlined on the Mac at 0x1003594b9), which
-// frees that text and nothing when it is in place.
-static void profile_string(const void *key, uint8_t *s, char *name) {
+// The game's small string, which its functions write a text into: the text in place or behind a pointer at its
+// start, its end at efd_str_size, and efd_str_inline holds the address of that word while the text is in place.
+// rs_mods_text_begin makes `s` (RS_MODS_TEXT bytes of the game's memory) an empty one. rs_mods_text_end copies its
+// text out and destroys it: a text behind the pointer is the game's allocation, for one too long to be in place,
+// and the string is destroyed as the game's own callers of input_profile_string destroy theirs (efd_str_destroy, a
+// call in Learn & Play at 0x11dee5e, the same steps inlined on the Mac at 0x1003594b9), which frees that text and
+// nothing when it is in place.
+void rs_mods_text_begin(uint8_t *s) {
   uint8_t *end = s + RC_OFF(efd_str_size), *in_place = s + RC_OFF(efd_str_inline);
-  memset(s, 0, P2_STRING);
+  memset(s, 0, RS_MODS_TEXT);
   put_ptr(end, s);
   put_ptr(in_place, end);
-  OV_GUEST(input_profile_string, RS_MODS_PLAYER_2, (uint64_t)(uintptr_t)key, (uint64_t)(uintptr_t)s);
+}
+
+void rs_mods_text_end(uint8_t *s, char *text, size_t room) {
+  uint8_t *end = s + RC_OFF(efd_str_size), *in_place = s + RC_OFF(efd_str_inline);
   const char *from = rc_mod_ptr(in_place) == (void *)end ? (const char *)s : rc_mod_ptr(s);
   const char *to = rc_mod_ptr(end);
   size_t len = from && to > from ? (size_t)(to - from) : 0;
-  if (len >= P2_NAME) len = P2_NAME - 1;
-  if (len) memcpy(name, from, len);
-  name[len] = 0;
+  if (len >= room) len = room - 1;
+  if (len) memcpy(text, from, len);
+  text[len] = 0;
   OV_GUEST(efd_str_destroy, (uint64_t)(uintptr_t)s);
+}
+
+// The string of Player 2's profile under `key`, as text in `name` (P2_NAME bytes of the game's memory, as is `s`):
+// empty when the profile has none
+static void profile_string(const void *key, uint8_t *s, char *name) {
+  rs_mods_text_begin(s);
+  OV_GUEST(input_profile_string, RS_MODS_PLAYER_2, (uint64_t)(uintptr_t)key, (uint64_t)(uintptr_t)s);
+  rs_mods_text_end(s, name, P2_NAME);
 }
 
 static int before_input_bind(rc_ctx *c, void *user) {

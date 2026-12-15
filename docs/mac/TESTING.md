@@ -634,7 +634,8 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   takes the second profile on SELECT A PROFILE, and the options come up with the focus on CONTINUE (Up goes
   through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's window is at
   layer 25, not 0. With `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rc] edits four_players: on (12)` and
-  `[rs-mods] players: 4 profiles` at the start. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
+  `[rs-mods] players: 4 profiles` at the start, and with `RS_MODS_PLAYER3_PROFILE=NAME` (a profile's name)
+  `[rs-mods] player 3 profile: "NAME" (read, never written)` half a second into the run. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
   2's saved input its slot. Not played since that fix became one source with Learn & Play
   ([PLAN.md](PLAN.md#open-issues)).
 - **Fallback**: two forced kills (`kill -9`) of Metal starts in a row; the next start must use OpenGL and write

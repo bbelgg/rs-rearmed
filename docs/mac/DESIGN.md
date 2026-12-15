@@ -388,7 +388,14 @@ What each does:
   path, hand, Override to Max, 134 calls of one lookup) is that list's entry at the player's number. Its setup makes
   two entries and calls twelve per-player setups with the count 2. The edit group `four_players` makes those counts
   4, and at the mid point `players_profiles`, before the first of them, `players.c` adds two entries made as the
-  game makes its own: both players then have a profile of defaults. Loading a saved profile into one is not built.
+  game makes its own: both players then have a profile of defaults. A saved profile for one
+  (`RS_MODS_PLAYER3_PROFILE`, `RS_MODS_PLAYER4_PROFILE`: its name) is read and never written. The game's own way
+  stops at two players in every layer (the profile list's command and the profile service refuse a third, and the
+  object that loads and saves a player's file exists for two) and writes the file back, so it is not used: the
+  game's storage reads and parses a file of the save folder (`profile_storage`, as the service has it read
+  `LocalProfiles.json`), that list gives the id of the profile of that name, and the members of the profile's own
+  file are merged into the player's entry, over the defaults. Nothing of the game's saves entries 2 and 3: what
+  the player changes lasts for the run.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

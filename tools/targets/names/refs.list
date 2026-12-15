@@ -33,6 +33,11 @@ input_manager            # () -> SoundInput manager
 input_by_name            # (manager, const char *name) -> the input of that name, or null
 input_binding            # int[10]: what each slot serves: 0-3 an input, 5 nothing
 detector_init            # (detector, int input): a note detector's constructor
+profile_storage          # (): the storage the game reads its save folder's files from (LocalProfiles.json, a profile's file); players.c
+json_find_array          # (object, const char *name): its array of that name, borrowed, or null
+json_array_count         # (array): how many values it has
+json_array_at            # (&out, array, unsigned index): the value at an index with a reference of its own, null past the end
+json_get_text            # (string *out, object, const char *name): 1 with its text of that name in the game's small string; 0 when it has none
 input_key_direct         # const char *: profile key of the Direct Connect input's name
 input_key_mic            # const char *: profile key of the microphone's name
 autosave_signin_query    # object answering the sign-in predicate gating the Auto Save dialog

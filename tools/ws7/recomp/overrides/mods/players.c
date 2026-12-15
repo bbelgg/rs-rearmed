@@ -24,7 +24,7 @@
 //
 // Not here yet: a detector's listening parts are made when a song starts the input (the Mac's 0x1002315d0), which
 // asks for the input's player and their profile, so nothing listens on these until the game has those players;
-// their sound is not stopped when Player 1's is; and nothing is saved in a profile.
+// their sound is not stopped when Player 1's is; and nothing is saved in a profile (one is read: see the profiles).
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -175,12 +175,17 @@ static int before_post_event(rc_ctx *c, void *user) {
   return 0;
 }
 
+static void profiles_look(void);
+
 static int before_frame(rc_ctx *c, void *user) {
   (void)c; (void)user;
   // the game's first binding of its inputs passes no hook point, and an input can be plugged in later: a player
   // without a slot is looked at again twice a second
   static unsigned frames;
-  if (++frames % BIND_FRAMES == 0) bind();
+  if (++frames % BIND_FRAMES == 0) {
+    bind();
+    profiles_look();
+  }
   if (!atomic_exchange(&g_sound_due, 0)) return 0;
   uint64_t manager = 0;
   for (int i = 0; i < more(); i++) {
@@ -203,7 +208,116 @@ static int before_frame(rc_ctx *c, void *user) {
 // the player's number. It makes two entries and runs the setups for two; the edit group four_players has the
 // setups run for four, and here, at the mid point before the first of them, the list gets its two more entries,
 // made as the game makes its own. Always two: three players have a fourth profile nobody uses.
+//
+// A saved profile for a player (RS_MODS_PLAYER3_PROFILE, RS_MODS_PLAYER4_PROFILE: its name, as the profile list
+// shows it). The game's own way to give a player one stops at two players in every layer (the list's command and
+// the profile service refuse a third, and the object that loads and saves a player's file exists for two), and that
+// way writes the file back. Here the file is only read: the game's storage reads and parses a file of the save
+// folder, as the service has it read LocalProfiles.json, the list of profiles with each one's name and id; the
+// profile's own file is the id and "_PRFLDB", and its members are merged into the player's entry over the defaults
+// the setups left. Nothing of the game's saves entries 2 and 3, so what the player changes lasts for the run.
 static int g_profiles_value = -1;
+static uint64_t g_entry[RS_PLAYERS_MORE];    // the two entries made here, as the game holds them; 0 until made
+static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from the environment; null: none asked for
+static int g_profile_tries;                  // looks left for the list of profiles; 0: done, or given up
+
+#define PROFILE_TRIES 20  // ten seconds from the first frame: the storage and the list are there well before
+#define PROFILE_ID 40
+#define PROFILE_FILE 64
+
+static uint64_t get_ptr(const uint8_t *at) {
+  uint64_t g = 0;
+  memcpy(&g, at, (size_t)rc_guest_ptr_size);
+  return g;
+}
+
+// A file of the save folder as the game's document, with a reference for the caller, and its object in `object`
+// (the caller's `out` is a pointer's room in the game's memory, `file` the name there); 0 when it can't be read
+static uint64_t document(uint8_t *out, const char *file, uint64_t *object) {
+  uint64_t storage = OV_GUESTV(profile_storage, NULL, 0);
+  memset(out, 0, 8);
+  *object = 0;
+  if (!storage) return 0;
+  // the method gives its result through a first argument before the storage itself, so not OV_VCALL's order
+  const uint64_t args[] = {(uint64_t)(uintptr_t)out, storage, (uint64_t)(uintptr_t)file};
+  ov_vcall_n(storage, RC_SLOT(profile_storage_json), args, 3);
+  uint64_t doc = get_ptr(out);
+  if (doc) *object = OV_VCALL(doc, RC_SLOT(json_node_object));
+  return doc;
+}
+
+// The text of an object's member, in `text` (`room` bytes); empty when it has none. `s` and `key` are the game's
+// memory: a small string's room, and the member's name
+static void member_text(uint64_t object, uint8_t *s, const char *key, char *text, size_t room) {
+  rs_mods_text_begin(s);
+  OV_GUEST(json_get_text, (uint64_t)(uintptr_t)s, object, (uint64_t)(uintptr_t)key);
+  rs_mods_text_end(s, text, room);
+}
+
+// The profiles asked for, read into the players' entries: 1 when there is no more to do, 0 to look again later
+// (the list of profiles could not be read yet)
+static int profiles_load(void) {
+  enum { OUT = 0, STRING = 8, KEY = STRING + RS_MODS_TEXT, FILE_ = KEY + 16, SIZE = FILE_ + PROFILE_FILE };
+  static uint8_t *mem;
+  if (!mem && !(mem = rc_guest_alloc(SIZE))) return 1;
+  char *key = (char *)mem + KEY, *file = (char *)mem + FILE_;
+  uint64_t all = 0, list = 0;
+  snprintf(file, PROFILE_FILE, "LocalProfiles.json");
+  uint64_t doc = document(mem + OUT, file, &all);
+  if (!doc) return 0;
+  if (all) {
+    snprintf(key, 16, "Profiles");
+    list = OV_GUEST(json_find_array, all, (uint64_t)(uintptr_t)key);
+  }
+  uint32_t n = list ? (uint32_t)OV_GUEST(json_array_count, list) : 0;
+  for (int i = 0; i < RS_PLAYERS_MORE; i++) {
+    if (!g_profile[i] || !g_entry[i]) continue;
+    char id[PROFILE_ID] = "";
+    int named = 0;
+    for (uint32_t k = 0; k < n && !named; k++) {
+      OV_GUEST(json_array_at, (uint64_t)(uintptr_t)(mem + OUT), list, k);
+      uint64_t value = get_ptr(mem + OUT), o = value ? OV_VCALL(value, RC_SLOT(json_node_object)) : 0;
+      if (o) {
+        char name[NAME];
+        snprintf(key, 16, "PlayerName");
+        member_text(o, mem + STRING, key, name, sizeof name);
+        if (!strcmp(name, g_profile[i])) {
+          named = 1;
+          snprintf(key, 16, "UniqueID");
+          member_text(o, mem + STRING, key, id, sizeof id);
+        }
+      }
+      if (value) OV_VCALL(value, RC_SLOT(json_node_release));
+    }
+    // the id becomes a file's name: letters and digits, as the game makes them, or it is not used
+    int plain = *id != 0;
+    for (const char *c = id; *c; c++)
+      if (!((*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z'))) plain = 0;
+    uint64_t one = 0, saved = 0;
+    if (plain) {
+      snprintf(file, PROFILE_FILE, "%s_PRFLDB", id);
+      one = document(mem + OUT, file, &saved);
+    }
+    if (saved) {
+      OV_GUEST(json_object_merge, g_entry[i], saved, 1);
+      rs_mods_logf("player %d profile: \"%s\" (read, never written)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
+    } else if (named) {
+      rs_mods_logf("player %d has no profile: the file of \"%s\" could not be read", i + RS_PLAYERS_GAME + 1, g_profile[i]);
+    } else {
+      rs_mods_logf("player %d has no profile: none is named \"%s\"", i + RS_PLAYERS_GAME + 1, g_profile[i]);
+    }
+    if (one) OV_VCALL(one, RC_SLOT(json_node_release));
+  }
+  OV_VCALL(doc, RC_SLOT(json_node_release));
+  return 1;
+}
+
+// Twice a second from the frame hook, until the profiles asked for are read or the looks run out
+static void profiles_look(void) {
+  if (g_profile_tries <= 0) return;
+  if (profiles_load()) g_profile_tries = 0;
+  else if (!--g_profile_tries) rs_mods_logf("players: no saved profiles (the list of profiles could not be read)");
+}
 
 static void on_profiles(rc_mid_frame *f, void *user) {
   (void)user;
@@ -217,6 +331,7 @@ static void on_profiles(rc_mid_frame *f, void *user) {
     OV_VCALL(o, RC_SLOT(property_object_ref));  // the maker's reference, as the game takes it
     OV_GUEST(json_array_add, list, o);         // the list takes its own
     OV_VCALL(o, RC_SLOT(json_node_release));
+    g_entry[i] = o;
   }
   rs_mods_logf("players: %d profiles", RS_PLAYERS_GAME + RS_PLAYERS_MORE);
 }
@@ -234,6 +349,14 @@ static int profiles_start(void) {
   return g_profiles_value >= 0 && !rc_edit_enable("four_players");
 }
 
+// What reading a saved profile needs of the game
+static int profiles_can_load(void) {
+  return RC_ADDR(profile_storage) && RC_ADDR(json_find_array) && RC_ADDR(json_array_count) && RC_ADDR(json_array_at) &&
+         RC_ADDR(json_get_text) && RC_ADDR(json_object_merge) && RC_ADDR(efd_str_destroy) &&
+         RC_HAS_OFF(profile_storage_json_slot) && RC_HAS_OFF(json_node_object_slot) && RC_HAS_OFF(efd_str_size) &&
+         RC_HAS_OFF(efd_str_inline);
+}
+
 void rs_players_start(void) {
   static const char *const ENV[RS_PLAYERS_MORE] = {[0] = "RS_MODS_PLAYER3_INPUT", [1] = "RS_MODS_PLAYER4_INPUT"};
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
@@ -247,6 +370,17 @@ void rs_players_start(void) {
   if (!profiles) {
     profiles = profiles_start() ? 1 : -1;
     if (profiles < 0) rs_mods_logf("players: no profiles for players 3 and 4 (a name, the mid point or the edits are missing)");
+  }
+  static const char *const SAVED[RS_PLAYERS_MORE] = {[0] = "RS_MODS_PLAYER3_PROFILE", [1] = "RS_MODS_PLAYER4_PROFILE"};
+  int saved = 0;
+  for (int i = 0; i < RS_PLAYERS_MORE; i++) {
+    const char *v = getenv(SAVED[i]);
+    g_profile[i] = i < more() && profiles > 0 && v && *v && strlen(v) < NAME ? v : NULL;
+    saved += g_profile[i] != NULL;
+  }
+  if (saved && !profiles_can_load()) {
+    rs_mods_logf("players: no saved profiles (a name is missing)");
+    saved = 0;
   }
   static int hooked;  // the hooks are added once: a second start reads the settings again
   if (!hooked)
@@ -262,6 +396,7 @@ void rs_players_start(void) {
     for (int i = 0; i < RS_PLAYERS_MORE; i++) g_p[i].want = NULL;
     return;
   }
+  g_profile_tries = saved ? PROFILE_TRIES : 0;
   for (int i = 0; i < more(); i++)
     if (g_p[i].want) rs_mods_logf("player %d input: \"%s\"", i + RS_PLAYERS_GAME + 1, g_p[i].want);
     else rs_mods_logf("player %d input: none (%s names it)", i + RS_PLAYERS_GAME + 1, ENV[i]);

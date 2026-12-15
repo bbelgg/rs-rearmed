@@ -288,7 +288,8 @@ Being looked into, with no promise of if or when:
   constructor and the input manager's start and stop of a slot's sound are `unsupported` in this target's maps,
   not looked for yet.
   Their profiles (the edit group `four_players`, the mid point `players_profiles`) are `unsupported` in this
-  game's maps: its database service's setup has not been looked for.
+  game's maps: its database service's setup has not been looked for. A saved profile read into one (the Mac's
+  `RS_MODS_PLAYER3_PROFILE`) needs this game's storage and four of its JSON functions too, `unsupported` here.
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
   reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a

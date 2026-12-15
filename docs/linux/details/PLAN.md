@@ -218,7 +218,9 @@ To do before a release, and after it, with no promise of when:
 - **A third and a fourth player** (not released, and not in this edition yet: [the Mac's plan](../../mac/PLAN.md#next-work)
   says what there is). The files are the Mac game's, so the overlay's `players/` folder would be the same, and the
   hook that opens it is the Mac's; `RS_MODS_PLAYERS` is refused here with a line in the log until it has been run
-  on Linux, and the setup doesn't make the overlay with it.
+  on Linux, and the setup doesn't make the overlay with it. Their inputs (`players.c`) are the Mac's code and the
+  Mac's names, and the jumps for its two new hook points are in `patch-sites.tsv`; an input's name is what this
+  edition's audio layer lists.
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
   this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job

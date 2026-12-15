@@ -33,8 +33,11 @@
 //   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (not released; the Mac alone, refused with a log line on
 //                      Learn & Play and Linux, where it has not been run). So far their sound's data: the sound
 //                      banks and the tone manager's settings come from the overlay's players/ folder
-//                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0. Any other value, or unset: the game
-//                      as it is, with nothing of this read or run (default)
+//                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0; and their inputs (players.c):
+//                      RS_MODS_PLAYER3_INPUT and RS_MODS_PLAYER4_INPUT each name an input as the game lists it
+//                      ("<device> channel <n>" for a device with several), which gets a slot, a note detector
+//                      and the player's sound. Any other value, or unset: the game as it is, with nothing of
+//                      this read or run (default)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
 // The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
 // mounting holds the start's room to 15 frames a second, one of 16 ms to 33, for a second more in all (1,987

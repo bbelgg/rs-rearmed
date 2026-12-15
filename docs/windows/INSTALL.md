@@ -502,7 +502,7 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - Metal only: there is no OpenGL choice or fallback, and none is planned (`RS_GL_BACKEND=gl` draws offscreen,
   for the tests).
 - Mods: mods built without `rc_mod.h` are left out, with a line in the log. While a mod hooks `input_sink` or
-  `set_app_focus`, input reaches the game a frame later. 20 of the 21 hook points, the overlay API and `OV_VCALL` are
+  `set_app_focus`, input reaches the game a frame later. 20 of the 23 hook points, the overlay API and `OV_VCALL` are
   there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point

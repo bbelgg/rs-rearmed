@@ -369,6 +369,21 @@ What each does:
   Player 2's buses, effects, parameters, input sound and events twice more, and `ToneManager.audio_nodes` with four
   entries. A bank the overlay doesn't have is the game's own, with a line in the log. Not with `RS_MODS_OVERLAY=0`.
   Refused, with a log line, on Learn & Play and Linux, where it has not been run.
+  Their inputs (`players.c`, the same switch; `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input
+  as the game lists it, `<device> channel <n>` for a device with several). The game gives each input an id (0 and 2
+  the two guitars, 1 and 3 the microphones, 5 none), each of its ten slots of open devices serves one id, and its
+  detection service has a note detector for ids 0 and 2. Players 3 and 4 get the ids 6 and 8, which no code of the
+  game's gives a meaning. After each bind of the game's (`input_bind`), and twice a second while a player has no
+  slot (the game's first binding passes no hook point), the slot of the named input gets the player's id unless a
+  guitar has it. A detector is made for the id first, by the game's constructor (`detector_init`), and the game's
+  two lookups give it out while the id is in a slot: `play_detect_input`, by 91 calls, and `detect_for_input`,
+  the same as the service's method, which the feed of an input's sound calls on the I/O thread. Both are hook
+  points for it. The sound: the input manager starts a slot's sound from the names of two events, so at the frame
+  after the game starts Player 1's (`Play_Player1_Input`), or after a player gets a slot later, it is asked to
+  start theirs with `Play_Player3_Input` and `Play_Player4_Input`, the bank copies above; for a slot that plays
+  already it says yes and does nothing. Not there yet: a detector's listening parts are made when a song starts
+  the input, by code that asks for the input's player and profile; which tone their sound gets has not been
+  looked at, and it is not stopped when Player 1's is.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window
@@ -522,7 +537,7 @@ What each does:
   runtime, and `tools/ws7/recomp/runtime/rc_mod.h` is what a mod includes: one source and one arm64 dylib for
   this edition and Learn & Play ([recompiler](../recompiler/README.md#overrides-and-hook-points)). What a mod
   has:
-  - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The 21 hook points
+  - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The 23 hook points
     are listed in `tools/targets/names/hooks.list`; all are functions of this game (Learn & Play has 20 of them).
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`

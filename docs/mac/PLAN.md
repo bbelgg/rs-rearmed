@@ -329,10 +329,18 @@ Being looked into, with no promise of if or when:
   (`RS_MODS_PLAYERS=4 tools/play-native/install.sh --refresh-game`), holds them and the settings under `players/`.
   A game run with the switch opens them in place of its own (`rs_mods_players_name`, [DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
   the sound engine then has `Play_Player3_Input`, `Mixer_Player4` and the rest, and one and two players play as
-  before. Left, in this order: inputs 3 and 4 bound and detected (the game binds four inputs, two of them
-  microphones, and makes two note detectors), a sound played through a copy, then the picture (the split screen is
-  an upper and a lower band of two sub-games), the menus and the profiles. Not known: what four tone chains cost
-  on the audio thread.
+  before. Their inputs (`players.c`): `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input as
+  the game lists it; the named input's slot gets the player's id (6 and 8), a note detector is made for it and
+  the game's two lookups give it out (`play_detect_input` and `detect_for_input`, hook points now), and the input
+  manager starts its sound with the player's own events once it has started Player 1's. In a run with the test
+  input on four channels both had their slots and detectors, the sound engine read their inputs' queues as it
+  reads Player 1's, and a song for one player played as before with Player 3 on a second channel. Not shown: that
+  they are heard at the output, and with which tone. Left, in this order: the players themselves (a detector
+  listens once a song starts its input, by code that asks for the input's player and their profile: the tables
+  from an input to a player are four wide, the players' two), then the picture (the split screen is an upper and
+  a lower band of two sub-games), the menus and the profiles; and for the inputs a place in the settings in place
+  of the two environment names, and their sound stopped when Player 1's is. Not known: what four tone chains
+  cost on the audio thread.
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game
   runs on an iPad Air. How it got there, for whoever changes it: the Mac shell on UIKit (`ios/mac/rsp_ios.m`,
   `shims/platform/src/rsp_frame.c`) sharing Learn & Play's UIKit part; the game's GNU C++ runtime, which iOS lacks,

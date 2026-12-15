@@ -17,6 +17,7 @@
 #include "rc_mid.h"
 
 #include "mods_shared.h"
+#include "players.h"
 
 static void log_end(void);  // a failure while the log is captured is said on the real stderr
 #define CHECK(x) do { if (!(x)) { log_end(); \
@@ -29,7 +30,8 @@ const char rc_target_id[] = "test";
 
 // --- the target's tables: the hook points of the fixes, each game's own convention and field offsets, and what
 // the fixes call and read in the game by name: its functions at ADDR, its data at DATA
-enum { INTRO, OWNED, BIND, FRAME, NPOINTS, MODE = 8, PROFILE, MANAGER, BYNAME, DESTROY, FSEXISTS = 14, MIDS = 16,
+enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFILE, MANAGER, BYNAME, DESTROY,
+       FSEXISTS = 14, DETINIT, MIDS = 16,
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
        G_CBUILD };
 #define ADDR(k) (0x401000u + 0x100u * (k))
@@ -57,7 +59,7 @@ const rc_hook_name rc_target_hooks[] = {
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NPOINTS] = {4, 4, 0, 0};
+  static const short pops[NPOINTS] = {4, 4, 0, 0};  // (the last three points are the 64-bit game's alone)
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -72,11 +74,16 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"menu_page_focus_lists", 0x308}, {"las_page_records", 0x500},
                                              {"las_page_records2", 0x518}, {"las_page_selected", 0x530},
                                              {"las_page_slot_counter", 0x534}, {"arr_record_size", 0x180},
-                                             {"arr_coop_records", 0x4e0}, {"arr_coop_selected", 0x4f8}, {0, 0}};
+                                             {"arr_coop_records", 0x4e0}, {"arr_coop_selected", 0x4f8},
+                                             {"detector_size", 0x40}, {"input_start_slot", 20},
+                                             {"input_stop_slot", 21}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
                                         {"input_bind", ADDR(BIND), ADDR(BIND)},
-                                        {"game_frame", ADDR(FRAME), ADDR(FRAME)}, {0, 0, 0}};
+                                        {"game_frame", ADDR(FRAME), ADDR(FRAME)},
+                                        {"detect_for_input", ADDR(DETECT), ADDR(DETECT)},
+                                        {"ak_post_event_name", ADDR(POST), ADDR(POST)},
+                                        {"play_detect_input", ADDR(LOOKUP), ADDR(LOOKUP)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {
@@ -90,6 +97,7 @@ const rc_target_value rc_target_symbols[] = {
     {"json_find_ecx", ADDR(G_FIND), RC_CC_THISCALL},          // (node), the name in eax
     {"json_key_intern", ADDR(G_KEY), RC_CC_THISCALL},         // (text, &out)
 #else
+    {"detector_init", ADDR(DETINIT), RC_CC_SYSV},       // a third and a fourth player are this game's alone
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
     {"json_find", ADDR(G_FIND), RC_CC_SYSV},
     {"json_key_make", ADDR(G_KEY), RC_CC_SYSV},         // (&out, text)
@@ -100,7 +108,7 @@ const rc_target_value rc_target_symbols[] = {
     {"menu_focus_down", ADDR(G_FDOWN), CC(THISCALL)},    {"arr_record_dtor", ADDR(G_DTOR), CC(THISCALL)},
     {"arr_coop_vtable", DATA + D_COOP_VTABLE, -1},       {"arr_coop_build", ADDR(G_CBUILD), CC(THISCALL)},
     {0, 0, 0}};
-const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), 0};
+const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP), 0};
 const int rc_hook_npoints = NPOINTS;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -287,6 +295,32 @@ static void *game_by_name(void *manager, const char *name) {
   return input_name && !strcmp(name, input_name) ? input_obj : 0;
 }
 
+// A third and a fourth player (players.c): the detector's constructor, and the manager's start and stop of a slot's
+// sound
+static int det_inits, start_calls, stop_calls, start_answer;
+static uint8_t *det_made[4];
+static uint32_t det_input[4], start_slot, stop_slot;
+static char start_play[40], start_stop[40];
+static void game_detector_init(uint8_t *det, uint32_t input) {
+  CHECK(det && det_inits < 4);
+  memset(det, 0xee, (size_t)rc_off("detector_size"));
+  det_made[det_inits] = det;
+  det_input[det_inits++] = input;
+}
+static uint32_t game_input_start(void *manager, uint32_t slot, const char *play, const char *stop) {
+  CHECK(manager == manager_obj && play && stop);
+  start_calls++;
+  start_slot = slot;
+  snprintf(start_play, sizeof start_play, "%s", play);
+  snprintf(start_stop, sizeof start_stop, "%s", stop);
+  return 0xffffff00u | (uint32_t)start_answer;
+}
+static void game_input_stop(void *manager, uint32_t slot, uint32_t keep) {
+  CHECK(manager == manager_obj && !keep);
+  stop_calls++;
+  stop_slot = slot;
+}
+
 // The game's request for a menu movie (the white loading screen's resend): what it was given, and its answer
 static void game_request(const void *movie, uint32_t lo, uint32_t hi);
 
@@ -424,6 +458,10 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     case ADDR(MANAGER):
       manager_calls++;
       return as_game(manager_obj);
+    case ADDR(DETINIT):
+      CHECK_EQ(nint, 2);
+      game_detector_init(as_host(ints[0]), (uint32_t)ints[1]);
+      return 0;
     case ADDR(BYNAME):
       CHECK_EQ(nint, 2);
       return as_game(game_by_name(as_host(ints[0]), as_host(ints[1])));
@@ -454,6 +492,15 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
 uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
   if (slot == (int)rc_off("json_node_add_ref_slot") || slot == (int)rc_off("json_node_release_slot")) {
     g_ref(as_host(obj), slot == (int)rc_off("json_node_add_ref_slot"));
+    return 0;
+  }
+  if (slot == (int)rc_off("input_start_slot")) {
+    CHECK_EQ(nargs, 4);
+    return game_input_start(as_host(obj), (uint32_t)args[1], as_host(args[2]), as_host(args[3]));
+  }
+  if (slot == (int)rc_off("input_stop_slot")) {
+    CHECK_EQ(nargs, 3);
+    game_input_stop(as_host(obj), (uint32_t)args[1], (uint32_t)args[2]);
     return 0;
   }
   CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("fs_exists_slot"));
@@ -715,6 +762,54 @@ static void call_frame(void) {
   rc_hook_call(FRAME, ctx, o_frame);
   CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
   CHECK_EQ(orig_ran, 1);
+}
+// (service, input) -> the game's detector; and PostEvent(name, ...) -> a playing id
+#define GAME_DETECTOR 0x7001u
+static void o_detect(rc_ctx *c) {
+  orig_ran++;
+  orig_arg = (uint32_t)c->r[6];
+  c->r[0] = GAME_DETECTOR;
+  c->r[4] += 8;
+}
+static uint64_t call_detect(uint32_t input) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)obj;
+  ctx->r[6] = input;
+  orig_ran = 0;
+  rc_hook_call(DETECT, ctx, o_detect);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0];
+}
+static void o_lookup(rc_ctx *c) {  // (input)
+  orig_ran++;
+  orig_arg = (uint32_t)c->r[7];
+  c->r[0] = GAME_DETECTOR + 1;
+  c->r[4] += 8;
+}
+static uint64_t call_lookup(uint32_t input) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = input;
+  orig_ran = 0;
+  rc_hook_call(LOOKUP, ctx, o_lookup);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0];
+}
+static void o_post(rc_ctx *c) {
+  orig_ran++;
+  c->r[0] = 77;
+  c->r[4] += 8;
+}
+static void call_post(const char *name) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)name;
+  orig_ran = 0;
+  rc_hook_call(POST, ctx, o_post);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  CHECK_EQ(orig_ran, 1);
+  CHECK_EQ(ctx->r[0], 77);
 }
 rc_ctx *rc_thread_ctx(void) { return ctx; }  // the runtime's (rc_thread.c): this test's one context
 #define OBJ_AS_GIVEN ((uint32_t)(uintptr_t)obj)
@@ -1274,6 +1369,174 @@ static void players(void) {
   CHECK(!rs_mods_players_name("cache7.7z", alt, 29) && rs_mods_players_name("cache7.7z", alt, 30));
   CHECK(!rs_mods_players_name("data/audio/mac/init.bnk", alt, 38) &&
         rs_mods_players_name("data/audio/mac/init.bnk", alt, 39));
+}
+
+// A third and a fourth player's inputs (players.c), the 64-bit game's: nothing until the switch, then the named
+// input's slot, a detector the lookup gives out, and the sound started after Player 1's. Last of the tests: its hooks
+// stay.
+static void player_inputs(void) {
+  CHECK_EQ(rs_players_input(0), -1);
+  CHECK_EQ(rs_players_input(1), -1);
+  CHECK_EQ(rs_players_input(2), 6);
+  CHECK_EQ(rs_players_input(3), 8);
+  CHECK_EQ(rs_players_input(4), -1);
+#ifndef RC_GUEST32
+  static const char BOX[] = "Box channel 3";
+  // the switch unset: nothing is hooked, whatever names an input
+  no_switches();
+  setenv("RS_MODS_LOG", "1", 1);
+  setenv("RS_MODS_PLAYER3_INPUT", BOX, 1);
+  rs_mods_reload_config();
+  log_start();
+  rs_players_start();
+  log_stop();
+  CHECK(!strstr(logged, "player"));
+  bind_at(0, 0, BOX, 4);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set());
+  CHECK_EQ(manager_calls + by_name_calls + det_inits, 0);
+  CHECK_EQ(call_detect(6), GAME_DETECTOR);
+  CHECK_EQ(call_lookup(6), GAME_DETECTOR + 1);
+  CHECK_EQ(start_calls, 0);
+
+  // three players: Player 3's input alone, whatever is named for a fourth
+  setenv("RS_MODS_PLAYERS", "3", 1);
+  setenv("RS_MODS_PLAYER4_INPUT", "Other", 1);
+  rs_mods_reload_config();
+  log_start();
+  rs_players_start();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 input: \"Box channel 3\""), 1);
+  CHECK(!strstr(logged, "player 4"));
+  // the game's lookups are the game's; Player 3's has nothing before a bind, and Player 4's id is nobody's
+  CHECK_EQ(call_detect(0), GAME_DETECTOR);
+  CHECK_EQ(call_detect(2), GAME_DETECTOR);
+  CHECK_EQ(call_detect(8), GAME_DETECTOR);
+  CHECK_EQ(call_lookup(0), GAME_DETECTOR + 1);
+  CHECK_EQ(call_lookup(8), GAME_DETECTOR + 1);
+  CHECK_EQ(call_detect(6), 0);
+  CHECK_EQ(orig_ran, 0);
+  CHECK_EQ(call_lookup(6), 0);
+  CHECK_EQ(orig_ran, 0);
+  // no input of that name
+  bind_at(0, 0, "Another", 4);
+  log_start();
+  bind(P1_GUITAR);
+  seen = 0;
+  bind(P1_MIC);
+  log_stop();
+  CHECK(!strcmp(by_name_seen, BOX));
+  CHECK(slots_as_set());
+  CHECK_EQ(logged_lines("[rs-mods] player 3 has no input: none is named \"Box channel 3\""), 1);  // said once
+  CHECK_EQ(det_inits, 0);
+  // a slot a guitar holds stays that guitar's
+  bind_at(0, 0, BOX, 0);
+  log_start();
+  bind(P1_GUITAR);
+  log_stop();
+  CHECK(slots_as_set());
+  CHECK_EQ(logged_lines("[rs-mods] player 3 has no input: \"Box channel 3\" is another player's"), 1);
+  CHECK_EQ(det_inits, 0);
+  // a free slot: the detector is made first, then the id is in the slot; a second bind changes nothing
+  bind_at(0, 0, BOX, 4);
+  log_start();
+  bind(P1_GUITAR);
+  CHECK_EQ(binding[4], 6);
+  CHECK_EQ(det_inits, 1);
+  CHECK_EQ(det_input[0], 6);
+  CHECK_EQ(call_detect(6), as_game(det_made[0]));
+  CHECK_EQ(orig_ran, 0);
+  CHECK_EQ(call_lookup(6), as_game(det_made[0]));
+  CHECK_EQ(orig_ran, 0);
+  int asked = by_name_calls;
+  seen = 0;
+  bind(P1_MIC);
+  log_stop();
+  CHECK_EQ(by_name_calls, asked);
+  CHECK_EQ(det_inits, 1);
+  CHECK_EQ(binding[4], 6);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 on \"Box channel 3\" (slot 4, input 6)"), 1);
+  binding[4] = NONE;
+  CHECK(slots_as_set());
+  CHECK_EQ(call_detect(6), 0);  // the id in no slot: no detector, as the game says of its own
+  CHECK_EQ(call_lookup(6), 0);
+  binding[4] = 6;
+  // the sound: not before the game has started Player 1's; then at the next frame, and after each start of
+  // Player 1's; no other event starts it
+  start_answer = 1;
+  log_start();
+  call_frame();
+  CHECK_EQ(start_calls, 0);
+  call_post("Play_Player1_Input");
+  call_frame();
+  CHECK_EQ(start_calls, 1);
+  CHECK_EQ(start_slot, 4);
+  CHECK(!strcmp(start_play, "Play_Player3_Input") && !strcmp(start_stop, "Stop_Player3_Input"));
+  call_frame();
+  call_post("Play_Player2_Input");
+  call_post("Stop_Player1_Input");
+  call_frame();
+  CHECK_EQ(start_calls, 1);
+  call_post("Play_Player1_Input");
+  CHECK_EQ(start_calls, 1);  // not inside the game's own start
+  call_frame();
+  call_frame();
+  log_stop();
+  CHECK_EQ(start_calls, 2);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 sound: started (Play_Player3_Input, slot 4)"), 1);
+  CHECK_EQ(stop_calls, 0);
+  // the game clears the slots and the input is in another: the old slot's sound is stopped, the same detector serves
+  memcpy(input_obj + rc_off("input_slot"), &(uint32_t){7}, 4);
+  for (int k = 0; k < SLOTS; k++) binding[k] = k ? NONE : P1_GUITAR;
+  seen = 0;
+  bind(P1_GUITAR);
+  CHECK_EQ(stop_calls, 1);
+  CHECK_EQ(stop_slot, 4);
+  CHECK_EQ(binding[7], 6);
+  CHECK_EQ(binding[4], NONE);
+  CHECK_EQ(det_inits, 1);
+  call_frame();
+  CHECK_EQ(start_calls, 3);
+  CHECK_EQ(start_slot, 7);
+  // a microphone's slot is taken, as Player 2's saved input takes one
+  memcpy(input_obj + rc_off("input_slot"), &(uint32_t){2}, 4);
+  for (int k = 0; k < SLOTS; k++) binding[k] = k ? NONE : P1_GUITAR;
+  binding[2] = P2_MIC;
+  seen = 0;
+  bind(P1_GUITAR);
+  CHECK_EQ(binding[2], 6);
+  // a start the manager refuses is said, and asked again at Player 1's next
+  start_answer = 0;
+  log_start();
+  call_frame();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 sound: not started (Play_Player3_Input, slot 2)"), 0);  // it was not playing
+  start_answer = 1;
+  call_post("Play_Player1_Input");
+  log_start();
+  call_frame();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 sound: started (Play_Player3_Input, slot 2)"), 1);
+  // the slots cleared with no bind of the game's after it, as at its start: found again within half a second
+  for (int k = 0; k < SLOTS; k++) binding[k] = k ? NONE : P1_GUITAR;
+  for (int k = 0; k < 30; k++) call_frame();
+  CHECK_EQ(binding[2], 6);
+  CHECK_EQ(det_inits, 1);
+
+  // four players: both, the fourth's detector for input 8
+  setenv("RS_MODS_PLAYERS", "4", 1);
+  unsetenv("RS_MODS_PLAYER4_INPUT");
+  rs_mods_reload_config();
+  log_start();
+  rs_players_start();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 4 input: none (RS_MODS_PLAYER4_INPUT names it)"), 1);
+  CHECK_EQ(call_detect(8), 0);
+  CHECK_EQ(orig_ran, 0);
+  no_switches();
+  unsetenv("RS_MODS_PLAYER3_INPUT");
+  rs_mods_reload_config();
+#endif
 }
 
 // A step's file questions: one the step before had "no" for is asked of the archive this step mounted alone, by
@@ -2436,6 +2699,7 @@ int main(void) {
   file_questions();
   overlay_names();
   players();
+  player_inputs();
   printf("mods_shared: ok (%s)\n", rc_guest_ptr_size == 4 ? "32-bit guest" : "64-bit guest");
   return 0;
 }

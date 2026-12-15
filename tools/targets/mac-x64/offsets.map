@@ -42,6 +42,9 @@ json_number_value                 0x10    # number object: double value
 json_number_add_ref_slot          0x0     # number object vtable: AddRef
 json_number_release_slot          0x1     # number object vtable: Release
 input_slot                        0x14    # SoundInput: its slot (0x10131acb0)
+detector_size                     0x100   # the service's init: new(0x100) before each detector_init (0x10021acb0)
+input_start_slot                  0x6     # the manager's vtable (0x101863328) +0x30: 0x10131bf40 opens the slot (+0x28), posts the stop event, then the play event with the slot's callback; 1 at once when it plays already
+input_stop_slot                   0x7     # +0x38: 0x10131bea0 posts the stop event when it plays
 autosave_menu                     0x418   # UI event handler: created-dialog slot
 autosave_timer                    0x428   # UI event handler: state-machine timer double
 autosave_query_slot               0x1f    # sign-in query object vtable: the dialog predicate

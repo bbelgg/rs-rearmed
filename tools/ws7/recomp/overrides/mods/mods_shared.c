@@ -17,6 +17,7 @@
 
 #include "framerate.h"
 #include "mods_shared.h"
+#include "players.h"
 
 // ------------------------------------------------------------------------------------------------
 // Configuration
@@ -1534,6 +1535,7 @@ void rs_mods_start(void) {
                rs_mods_cfg.intro ? "on" : "off", rs_mods_cfg.autosave ? "on" : "off", rs_mods_cfg.budget_s * 1000);
   if (rs_mods_cfg.players) rs_mods_logf("players: %d", rs_mods_cfg.players);
   else if (rs_mods_players_asked()) rs_mods_logf("players: RS_MODS_PLAYERS is not for this edition yet");
+  rs_players_start();  // players.c: the inputs of a third and a fourth player
   int fr = rs_framerate_init();  // framerate.c: its own switch, RS_MODS_FRAME_RATE
   if (fr < 0) rs_mods_logf("frame rate: off");
   else rs_mods_logf("frame rate: on, %d of %d points", fr, RS_FR_POINTS);

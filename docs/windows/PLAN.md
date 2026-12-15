@@ -115,9 +115,10 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 **Mods**
 
-- **Loading and hook points**: 20 of the 21 hook points. `si_io`, a guitar input's buffers before the game has them,
+- **Loading and hook points**: 20 of the 23 hook points. `si_io`, a guitar input's buffers before the game has them,
   is the latest (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the capture stream
-  runs the hooks; `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces. The overlay API,
+  runs the hooks; `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces, and `play_detect_input` and
+  `detect_for_input` (a third and a fourth player's note detectors, not released) have not been looked for here. The overlay API,
   the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
   `rearmed-mods.dylib` runs as the same file. No mod code runs without the network guard.
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
@@ -282,7 +283,10 @@ Being looked into, with no promise of if or when:
   says what there is). `RS_MODS_PLAYERS` is refused here with a line in the log. This game's banks
   (`audio/windows/init.bnk`, `core.bnk`) have not been read with `bank_players.py`, the overlay leaves the players'
   files out for this edition, and this edition's hook on FrontEnd_OpenFile (`win32_overrides.c`) doesn't ask
-  `rs_mods_players_name`. Each needs a run on this game.
+  `rs_mods_players_name`. Each needs a run on this game. Their inputs (`players.c`, compiled into this edition
+  and idle in it) need this game's note detectors found: the two lookups the Mac's hooks answer, the detector's
+  constructor and the input manager's start and stop of a slot's sound are `unsupported` in this target's maps,
+  not looked for yet.
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
   reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a

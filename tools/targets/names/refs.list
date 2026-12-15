@@ -32,6 +32,7 @@ input_profile_string     # (int player, const char *key, string *out): a string 
 input_manager            # () -> SoundInput manager
 input_by_name            # (manager, const char *name) -> the input of that name, or null
 input_binding            # int[10]: what each slot serves: 0-3 an input, 5 nothing
+detector_init            # (detector, int input): a note detector's constructor
 input_key_direct         # const char *: profile key of the Direct Connect input's name
 input_key_mic            # const char *: profile key of the microphone's name
 autosave_signin_query    # object answering the sign-in predicate gating the Auto Save dialog

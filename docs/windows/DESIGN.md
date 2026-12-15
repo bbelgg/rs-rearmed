@@ -417,7 +417,7 @@ editions; this section says what differs here, and why.
 
 How a fix gets into this app:
 
-- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`) are built into it as a mod is
+- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, `players.c`) are built into it as a mod is
   built. `lp_mods_init()` starts them from `lp_main.c`, once `settings.env` and `options.env` are in the environment, where the Mac edition
   starts them from a constructor.
 - **This edition's own** are in `win-x86/shims/win32_overrides.c`, written against the 32-bit runtime. A function named
@@ -530,7 +530,7 @@ What differs, fix by fix:
   ([Online services](#online-services)). With mods the installed app goes to `LP_GAME_DIR`, the Mac edition's working
   directory, before it loads them, so a mod finds its settings there. What a mod has:
   - **Hook points.** `rc_hook_add_name` as on the Mac; the hooks run on a view of the call, the Mac's SysV one, made
-    from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 21 hook
+    from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 23 hook
     points (`tools/targets/names/hooks.list`) 20 work here. Seventeen are functions of this game, nine of them in this
     game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
     `input_sink` and `set_app_focus` (the game has window messages and an inlined tick) are `win32_input.c`'s, with the

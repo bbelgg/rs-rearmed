@@ -47,6 +47,9 @@ json_number_value         # number object: double value
 json_number_add_ref_slot  # number object vtable: AddRef
 json_number_release_slot  # number object vtable: Release
 input_slot                # SoundInput: its slot
+detector_size             # a note detector: its size
+input_start_slot          # the input manager's vtable: bool(manager, int slot, const char *play, const char *stop), starts a slot's sound by its two events
+input_stop_slot           # the input manager's vtable: (manager, int slot, bool keep the events' names), stops it
 autosave_menu             # UI event handler: created-dialog slot
 autosave_timer            # UI event handler: state-machine timer double
 autosave_query_slot       # sign-in query object vtable: the dialog predicate

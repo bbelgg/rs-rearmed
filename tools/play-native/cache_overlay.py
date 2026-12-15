@@ -1616,6 +1616,8 @@ PLAYERS_ROWS = ("Name", "Instrument", "Hand", "HeadStock", "Strings")  # a playe
 PLAYERS_MAX = ("Max", "OVERRIDE TO MAX")  # a row of ours after them: Override to Max, the profile's (players_menu.c)
 PLAYERS_PROFILE = ("Profile", "PROFILE")  # and one after the name of a player of ours: the saved profile to read
 PLAYERS_PROFILES = 16  # its places after the first, a profile each (players_menu.c's PROFILES)
+PLAYERS_INPUT = ("Input", "INPUT")  # and one after that: the player's input
+PLAYERS_INPUTS = 10  # its places after the first, an input each (players_menu.c's INPUTS)
 
 
 def _players_row(text, nl, after, name, label, more=()):
@@ -1660,7 +1662,8 @@ def edit_players_options(text):
     lookup of a member finds objects). Every player also gets a row the game doesn't have, MaxP<n> after
     StringsP<n> and made from it (a slider of NO and YES; the player's six rows then share the five places of the
     game's order, where the movie draws them), which the game shows and players_menu.c fills and reads; and a
-    player of the next pages ProfileP<n> after the name, a slider of no words and a place for each of PLAYERS_PROFILES profiles, which that file words. None when the file is not the expected one, or has the pages."""
+    player of the next pages ProfileP<n> and InputP<n> after the name, sliders of no words with a place for each of
+    PLAYERS_PROFILES profiles and PLAYERS_INPUTS inputs, which that file words. None when the file is not the expected one, or has the pages."""
     stage = next(iter(_entries(text, "MP_Options")), None)
     if stage is None or '"MP_Options3"' in text:
         return None
@@ -1712,12 +1715,14 @@ def edit_players_options(text):
                 page = page[:k] + entry + page[end:]
         for player in sorted(who, reverse=True):  # a player of ours: the profile's row after the name, of no words
             n = who[player]
-            page = _players_row(page, nl, "NameP%d" % n, "%sP%d" % (PLAYERS_PROFILE[0], n), PLAYERS_PROFILE[1],
-                                ((r'("ValueText"\s*:\s*)\[(?:\s*"[^"]*"\s*,?)*\s*\]', r'\g<1>[]'),
-                                 (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]', r'\g<1>[0, %d]' % PLAYERS_PROFILES)))
-            if page is None:
-                return None
-            rows = PLAYERS_ROWS[:1] + PLAYERS_PROFILE[:1] + PLAYERS_ROWS[1:] + PLAYERS_MAX[:1]
+            for (row, label), places in ((PLAYERS_INPUT, PLAYERS_INPUTS), (PLAYERS_PROFILE, PLAYERS_PROFILES)):
+                page = _players_row(page, nl, "NameP%d" % n, "%sP%d" % (row, n), label,
+                                    ((r'("ValueText"\s*:\s*)\[(?:\s*"[^"]*"\s*,?)*\s*\]', r'\g<1>[]'),
+                                     (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]', r'\g<1>[0, %d]' % places)))
+                if page is None:
+                    return None
+            rows = (PLAYERS_ROWS[:1] + PLAYERS_PROFILE[:1] + PLAYERS_INPUT[:1] + PLAYERS_ROWS[1:] +
+                    PLAYERS_MAX[:1])
             page = _players_places(page, ["%sP%d" % (r, n) for r in rows], (player - 1) * len(PLAYERS_ROWS))
             if page is None:
                 return None

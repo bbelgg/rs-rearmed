@@ -52,6 +52,8 @@ static struct {
   int playing;                 // the manager was asked to start that slot's sound
   int said;                    // what the log last said of its input (a line once, not at every bind)
 } g_p[RS_PLAYERS_MORE];
+static int g_inputs;            // the hooks are in: players 3 and 4 can have inputs
+static char g_set[RS_PLAYERS_MORE][NAME];  // an input chosen in the menus (players_menu.c), which `want` then is
 static atomic_int g_p1_played;  // the game has started Player 1's sound, at least once
 static atomic_int g_sound_due;  // it did so just now, or a player got a slot since: start theirs at the next frame
 
@@ -131,6 +133,52 @@ static void bind(void) {
 static void after_input_bind(rc_ctx *c, void *user) {
   (void)c; (void)user;
   bind();
+}
+
+static uint64_t get_ptr(const uint8_t *at);
+
+// The inputs the game has, by their names and in its order: what a player chooses from in the menus
+// (players_menu.c). -1 when they can't be listed
+int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max) {
+  if (!g_inputs || !RC_HAS_OFF(input_first) || !RC_HAS_OFF(input_size) || !RC_HAS_OFF(input_name_slot)) return -1;
+  uint64_t manager = OV_GUESTV(input_manager, NULL, 0);
+  int n = 0;
+  for (int k = 0; manager && k < SLOTS && n < max; k++) {
+    // a SoundInput's first word is its device's object, which has the name
+    uint64_t device = get_ptr(RC_HOST(manager + (uint64_t)(RC_OFF(input_first) + k * RC_OFF(input_size))));
+    const char *name = device ? RC_HOST(OV_VCALL(device, RC_SLOT(input_name))) : NULL;
+    if (name && *name && strlen(name) < NAME) snprintf(names[n++], RS_PLAYERS_NAME, "%s", name);
+  }
+  return n;
+}
+
+const char *rs_players_input_name(int player) {
+  int i = player - RS_PLAYERS_GAME;
+  return g_inputs && i >= 0 && i < more() ? g_p[i].want : NULL;
+}
+
+// A player of ours takes the input of that name in place of the one they had, or none for a null: 1 when they
+// then have it. 0 leaves the player with none (the input is another player's, or there is none of the name).
+int rs_players_set_input(int player, const char *name) {
+  int i = player - RS_PLAYERS_GAME;
+  if (!g_inputs || i < 0 || i >= more() || (name && strlen(name) >= NAME)) return 0;
+  if (g_p[i].slot >= 0) {
+    int32_t *binding = (int32_t *)(uintptr_t)RC_GA(input_binding);
+    stop_sound(OV_GUESTV(input_manager, NULL, 0), i);
+    if (binding[g_p[i].slot] == rs_players_input(player)) binding[g_p[i].slot] = INPUT_NONE;
+    g_p[i].slot = -1;
+  }
+  g_p[i].said = 0;
+  if (!name || !*name) {
+    g_p[i].want = NULL;
+    rs_mods_logf("player %d input: none", player + 1);
+    return 1;
+  }
+  if (name != g_set[i]) snprintf(g_set[i], NAME, "%s", name);
+  g_p[i].want = g_set[i];
+  if (g_p[i].name) snprintf(g_p[i].name, NAME, "%s", g_set[i]);
+  bind();
+  return g_p[i].slot >= 0;
 }
 
 // The detector of one of their inputs, as the game holds it, into *out: 0 while the input has no slot, as the game's
@@ -431,6 +479,7 @@ void rs_players_start(void) {
     g_p[i].playing = g_p[i].said = 0;
   }
   if (!more()) return;
+  g_inputs = 0;
   rs_players_menu_start();
   static int profiles;  // once, as the hooks below
   if (!profiles) {
@@ -463,6 +512,7 @@ void rs_players_start(void) {
     for (int i = 0; i < RS_PLAYERS_MORE; i++) g_p[i].want = NULL;
     return;
   }
+  g_inputs = 1;
   g_profile_tries = saved ? PROFILE_TRIES : 0;
   for (int i = 0; i < more(); i++)
     if (g_p[i].want) rs_mods_logf("player %d input: \"%s\"", i + RS_PLAYERS_GAME + 1, g_p[i].want);

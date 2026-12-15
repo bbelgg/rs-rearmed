@@ -29,6 +29,14 @@ int rs_players_saved(char (*names)[RS_PLAYERS_NAME], int max);
 // is, over what the player had, and never written. 1 when it was read.
 int rs_players_choose(int player, const char *name);
 
+// The names of the inputs the game has, in its order, into `names` (at most `max`): how many, -1 when they can't
+// be listed. The input a player of ours has asked for (null: none). And that player given the input of a name
+// in place of theirs, or none for a null: 1 when they then have it, 0 when it is another player's or not there,
+// which leaves the player with none.
+int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max);
+const char *rs_players_input_name(int player);
+int rs_players_set_input(int player, const char *name);
+
 // The Multiplayer options' page for players 3 and 4 (players_menu.c). Called by rs_players_start; does nothing
 // with RS_MODS_PLAYERS unset.
 void rs_players_menu_start(void);

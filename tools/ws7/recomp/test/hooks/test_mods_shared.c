@@ -83,6 +83,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"profile_storage_json_slot", 23},
                                              {"json_node_object_slot", 24},
                                              {"mp_options_buttons", 0x290}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
+    {"input_first", 0x20}, {"input_size", 0x20}, {"input_name_slot", 22},
                                              {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
@@ -317,11 +318,27 @@ static void game_str_destroy(uint8_t *s) {
   text_live = 0;
   text_frees++;
 }
+// The manager's ten inputs where `in_names` has any (a third and a fourth player's choice of input): each one's
+// first word its device's object, whose name the device's vtable gives, and its slot its place
+static const char *in_names[10];
+static uint8_t in_dev[10][8];
+static void in_list(const char *a, const char *b, const char *c) {
+  const char *const names[3] = {a, b, c};
+  for (int k = 0; k < 10; k++) {
+    uint8_t *in = manager_obj + 0x20 + k * 0x20;
+    uint32_t slot = (uint32_t)k;
+    in_names[k] = k < 3 ? names[k] : NULL;
+    put_ptr(in, a ? in_dev[k] : NULL);
+    memcpy(in + rc_off("input_slot"), &slot, 4);
+  }
+}
 // input_by_name(manager, name) -> the input, or null
 static void *game_by_name(void *manager, const char *name) {
   by_name_calls++;
   CHECK(manager == manager_obj && name);
   snprintf(by_name_seen, sizeof by_name_seen, "%s", name);
+  for (int k = 0; k < 10; k++)
+    if (in_names[k] && !strcmp(name, in_names[k])) return manager_obj + 0x20 + k * 0x20;
   return input_name && !strcmp(name, input_name) ? input_obj : 0;
 }
 
@@ -573,9 +590,9 @@ static int op_max_row[4], op_max[4], op_slider_sets, op_refreshes, op_max_sets;
 // was given beside it; and the game's own four rows of each player, whose sliders tell the page of a change by
 // the function at their ui_slider_changed
 static const char *const OP_GAME_ROW[4] = {"Instrument", "Hand", "HeadStock", "Strings"};
-static uint8_t op_pslider[4][0x100], op_gslider[4][4][0x100];
-static char op_pdef[4][8], op_ptext[4][32];
-static int op_profile_row[4], op_quiet_fills, op_told, op_told_loud;
+static uint8_t op_pslider[8][0x100], op_gslider[4][4][0x100];  // (the last four: the row INPUT's)
+static char op_pdef[8][8], op_ptext[8][32];
+static int op_profile_row[8], op_quiet_fills, op_told, op_told_loud;
 static const char *op_string(const uint8_t *s) {  // the game's string, a long one: the text, its end, and a room
   const char *text = get_ptr(s), *end = get_ptr(s + 16);  // that is not the end's own place
   if (get_ptr(s + 24) == s + 16 || strlen(text) != (size_t)(end - text)) return op_bad++, "";
@@ -592,6 +609,7 @@ static void *op_ui_find(const uint8_t *page, const uint8_t *path) {
   const int n = end[-1] - '0';
   if (!strcmp(row, "Max")) return op_max_row[n - 1] ? op_slider[n - 1] : NULL;
   if (!strcmp(row, "Profile")) return op_profile_row[n - 1] ? op_pslider[n - 1] : NULL;
+  if (!strcmp(row, "Input")) return op_profile_row[4 + n - 1] ? op_pslider[4 + n - 1] : NULL;
   for (int k = 0; k < 4; k++)
     if (!strcmp(row, OP_GAME_ROW[k])) return op_gslider[n - 1][k];
   return op_bad++, NULL;
@@ -610,9 +628,9 @@ static int op_quiet(int player) {  // none of the player's own four rows would t
 // json_get_text of a slider's definition; of anything else it is the saved profiles' (sv_text)
 static uint64_t op_text(uint8_t *out, const void *object, const char *name) {
   uint8_t *end = out + rc_off("efd_str_size");
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 12; i++) {
     char profile[16];
-    snprintf(profile, sizeof profile, "ProfileP%d", i - 3);
+    snprintf(profile, sizeof profile, i < 8 ? "ProfileP%d" : "InputP%d", i < 8 ? i - 3 : i - 7);
     const char *id = i < 4 ? op_id[i] : profile;
     if (object == (void *)(i < 4 ? op_def[i] : op_pdef[i - 4]) && !strcmp(name, "ID")) {
       profile_out = out;
@@ -772,6 +790,11 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
     if (slot == (int)rc_off("json_node_release_slot")) op_keys -= 16;
     else op_bad++;
     return 0;
+  }
+  if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
+    CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("input_name_slot"));
+    CHECK_EQ(nargs, 1);
+    return as_game(in_names[((uint8_t *)as_host(obj) - in_dev[0]) / sizeof in_dev[0]]);
   }
   if (sv_of(as_host(obj)) >= 0) return sv_vcall(sv_of(as_host(obj)), slot, args, nargs);
   if (prof_of(as_host(obj)) >= 0) {
@@ -2065,6 +2088,56 @@ static void player_inputs(void) {
     CHECK_EQ(sv_merges, merges + 1);
     CHECK_EQ(op_fills, fills + 3);
     #undef PROFILE
+    // the row INPUT of players 3 and 4: "Disconnected" and the game's inputs by name. Three here, A Player 1's
+    // and B Player 2's; Player 3 has asked for one that isn't there, Player 4 for none
+    #define INPUT(i) (*(float *)(void *)(op_pslider[4 + i] + 0xb8))
+    char listed[4][RS_PLAYERS_NAME];
+    in_list("A", "B", "C");
+    input_name = NULL;
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
+    CHECK_EQ(rs_players_inputs(listed, 4), 3);
+    CHECK(!strcmp(listed[0], "A") && !strcmp(listed[2], "C"));
+    CHECK_EQ(rs_players_inputs(listed, 2), 2);
+    for (int i = 2; i < 4; i++) {
+      put_ptr(op_pslider[4 + i] + 0x10, op_pdef[4 + i]);
+      INPUT(i) = unset;
+      op_profile_row[4 + i] = 1;
+    }
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(2) == none && INPUT(3) == none);
+    // Player 4's moved to the first place: A and B are other players', and C is taken
+    ctx->r[6] = as_game(op_pslider[4 + 3]);
+    INPUT(3) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == 3.0f && !strcmp(op_ptext[4 + 3], "C") && !strcmp(rs_players_input_name(3), "C"));
+    CHECK_EQ(binding[2], 8);
+    CHECK(binding[0] == P1_GUITAR && binding[1] == P2_GUITAR);
+    // Player 3's to it: another player's, none further on, and the slider goes back
+    ctx->r[6] = as_game(op_pslider[4 + 2]);
+    INPUT(2) = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == none && !strcmp(op_ptext[4 + 2], "Disconnected") && !rs_players_input_name(2));
+    CHECK_EQ(binding[2], 8);
+    // Player 4's to none gives the slot up, and Player 3 can have it; past the last place is the last
+    ctx->r[6] = as_game(op_pslider[4 + 3]);
+    INPUT(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == none && !strcmp(op_ptext[4 + 3], "Disconnected") && !rs_players_input_name(3));
+    CHECK_EQ(binding[2], NONE);
+    ctx->r[6] = as_game(op_pslider[4 + 2]);
+    INPUT(2) = 9.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 3.0f && !strcmp(op_ptext[4 + 2], "C"));
+    CHECK_EQ(binding[2], 6);
+    // down from it: B and A are passed over, to none
+    INPUT(2) = 2.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == none && !strcmp(op_ptext[4 + 2], "Disconnected"));
+    CHECK_EQ(binding[2], NONE);
+    CHECK(binding[0] == P1_GUITAR && binding[1] == P2_GUITAR);
+    in_list(NULL, NULL, NULL);
+    CHECK_EQ(rs_players_inputs(listed, 4), 0);
+    #undef INPUT
     // the switch unset: nothing is filled, and a change is the game's alone
     no_switches();
     rs_mods_reload_config();
@@ -3227,7 +3300,7 @@ int main(void) {
   put_ptr(data + D_NODE_VTABLE, as_host(ADDR(G_ADDREF)));  // the nodes' reference methods (the 32-bit runtime calls
   put_ptr(data + D_NODE_VTABLE + rc_guest_ptr_size, as_host(ADDR(G_RELEASE)));  // these; the 64-bit test dispatches by slot)
   input_obj = game_alloc(64);
-  manager_obj = game_alloc(16);
+  manager_obj = game_alloc(0x20 + 10 * 0x20);
   text_heap = game_alloc(TEXT_HEAP);
   // the file system objects: in Learn & Play's kind of image each has a vtable with the question's function
   uint8_t *vtable = game_alloc(64);

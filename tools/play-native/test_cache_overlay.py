@@ -1114,7 +1114,8 @@ class Players(TmpDir):
             self.assertEqual(page["Controller"], {"ClassName": "MP_Options", "Id": name, "Alias": name.lower(),
                                                   "BackStage": back})
             rows = page["View"]["Definition"]["Buttons"]
-            mine = ours if name == "MP_Options" else ours[:1] + co.PLAYERS_PROFILE[:1] + ours[1:]
+            mine = ours if name == "MP_Options" else (ours[:1] + co.PLAYERS_PROFILE[:1] + co.PLAYERS_INPUT[:1] +
+                                                      ours[1:])
             want = ["%sP%d" % (r, p) for p in players for r in mine]
             self.assertEqual(sorted(rows), sorted(want + ["ready"]))
             self.assertEqual([rows[r]["ID"] for r in want], want)
@@ -1124,7 +1125,7 @@ class Players(TmpDir):
             for n in range(len(players)):
                 theirs = places[len(mine) * n:len(mine) * (n + 1)]
                 self.assertEqual(theirs[0], 5 * n)
-                self.assertLess(theirs[-1], 5 * n + 4.3)
+                self.assertLess(theirs[-1], 5 * n + 4.4)
                 for a, b in zip(theirs, theirs[1:]):
                     self.assertAlmostEqual(b - a, 5 / len(mine), places=2)
             first_player = players[0]
@@ -1139,16 +1140,17 @@ class Players(TmpDir):
                     del r["ID"], r["SortOrder"], r["Label"]
                 self.assertEqual(row, strings)
                 # and a player of ours has the profile's: a slider with no words of its own, a place a profile
-                if p > 2:
-                    row = dict(rows["ProfileP%d" % p])
-                    self.assertEqual((row["Label"], row["ValueText"], row["AcceptedRange"]),
-                                     ("PROFILE", [], [0, co.PLAYERS_PROFILES]))
+                for (made, label), places in ((co.PLAYERS_PROFILE, co.PLAYERS_PROFILES),
+                                              (co.PLAYERS_INPUT, co.PLAYERS_INPUTS)):
+                    if p <= 2:
+                        self.assertNotIn("%sP%d" % (made, p), rows)
+                        continue
+                    row = dict(rows["%sP%d" % (made, p)])
+                    self.assertEqual((row["Label"], row["ValueText"], row["AcceptedRange"]), (label, [], [0, places]))
                     for key in ("ID", "SortOrder", "Label", "ValueText", "AcceptedRange"):
                         del row[key]
                         strings.pop(key, None)
                     self.assertEqual(row, strings)
-                else:
-                    self.assertNotIn("ProfileP%d" % p, rows)
             self.assertEqual(rows["ready"], ready)
         # once: a file with the pages is left as it is; and so is one without the stage, or without a row of it
         self.assertIsNone(co.edit_players_options(co.edit_players_options(MP_MENUS)))
@@ -1157,10 +1159,12 @@ class Players(TmpDir):
         self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"ready":', '"go":')))
 
     def test_profile_places_match_the_native_count(self):
-        """The row PROFILE has a place for each profile players_menu.c offers."""
+        """The rows PROFILE and INPUT have a place for each profile and input players_menu.c offers."""
         with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
                                "mods", "players_menu.c")) as f:
-            self.assertEqual(int(re.search(r"^#define PROFILES (\d+)\b", f.read(), re.M).group(1)), co.PLAYERS_PROFILES)
+            text = f.read()
+        self.assertEqual(int(re.search(r"^#define PROFILES (\d+)\b", text, re.M).group(1)), co.PLAYERS_PROFILES)
+        self.assertEqual(int(re.search(r"^#define INPUTS (\d+)\b", text, re.M).group(1)), co.PLAYERS_INPUTS)
 
     def test_made_with_menus(self):
         """The players' archive has the Multiplayer menus with the pages; the overlay's own archive not."""

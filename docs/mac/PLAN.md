@@ -363,8 +363,12 @@ Being looked into, with no promise of if or when:
   page, which goes through the saved profiles: the one chosen is read into the player's (never written) and the
   player's rows show it. In a run Player 4's went through all four profiles and back, each with its own path,
   headstock and Override to Max, a move past the last one or to "-" was put back, and no saved profile
-  changed. Left on
-  that screen: the count asked in the menus, Player 2's profile and each player's input chosen there, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
+  changed. And INPUT, their input from the game's list: in a run with the test input on four channels Player 4's
+  passed over the two channels players 1 and 2 had and took the third, the fourth and the microphone in turn,
+  each with its slot and sound, and gave them up on the way back to Disconnected; Player 3 then took the third.
+  A long input's name runs on over the meter beside it. Left on
+  that screen: the count asked in the menus, Player 2's profile chosen there, INPUT for players 1 and 2 (theirs
+  is their profile's) and a third and a fourth player's kept after the run, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
   second page (it is the game's, for players 1 and 2), and the way back from the Multiplayer menu (the first
   page). The menus' design (the
   count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the

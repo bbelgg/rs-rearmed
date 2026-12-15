@@ -31,6 +31,10 @@
 // it, as the page's build fills them. The movie keeps the reach a slider was made with, so the row has places for PROFILES of them, and a move
 // past the last profile is put back; so is one to "-" once a profile is read, as it can't be taken out again.
 //
+// And INPUT, InputP<n>, made the same way: "Disconnected" and the inputs the game has, by their names. The one
+// chosen is the player's from then on (players.c gives it a slot, a detector and the player's sound, as it does
+// RS_MODS_PLAYER3_INPUT's); one that another player has is passed over, on to the next free one.
+//
 // Not here yet: the two meters at the right are Player 1's and Player 2's on every page, and MP_Main's way back is
 // the first page.
 #include <math.h>
@@ -47,7 +51,9 @@
 #define MAX_ROW "Max"            // our row of a player: MaxP<n>
 #define MAX_KEY "DDOverrideMax"  // the switch of the profile's Options it shows
 #define PROFILE_ROW "Profile"    // the row of a player of ours: ProfileP<n>
-#define PROFILES 16              // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
+#define PROFILES 16
+#define INPUT_ROW "Input"
+#define INPUTS 10              // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
 
 // the scratch block, in the game's memory
 enum { OUT = 0, KEY = 8, KEYTEXT = 24, TEXT = 56, PATH = 56 + 256 + 16, STRING = PATH + 32, SIZE = STRING + RS_MODS_TEXT };
@@ -141,6 +147,52 @@ static int fill_profile(const uint8_t *page, int player) {
   return 1;
 }
 
+// A player's INPUT: the place of the input the player has among the game's, from 1; 0 with none
+static int input_place(int player, char (*names)[NAME], int n) {
+  const char *now = rs_players_input_name(player);
+  for (int k = 0; now && k < n; k++)
+    if (!strcmp(names[k], now)) return k + 1;
+  return 0;
+}
+
+static void fill_input(const uint8_t *page, int player) {
+  uint64_t s = g_profiles ? slider(page, INPUT_ROW, player) : 0;
+  if (!s) return;
+  static char names[INPUTS][NAME];
+  int n = rs_players_inputs(names, INPUTS);
+  if (n < 0) n = 0;
+  slide(s, (float)input_place(player, names, n));
+}
+
+// A player's INPUT moved to a place: the player takes the input there, or the next one on that no other player
+// has; with none on that way the slider is put back. The first place is no input. And the place is worded.
+static void on_input(uint64_t s, int player) {
+  static char names[INPUTS][NAME];
+  static int busy;  // (setting the slider comes here again)
+  if (!busy) {
+    int n = rs_players_inputs(names, INPUTS);
+    if (n < 0) n = 0;
+    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = input_place(player, names, n);
+    int want = to > n ? n : to < 0 ? 0 : to;
+    busy = 1;
+    if (want != at) {
+      const int step = want > at ? 1 : -1;
+      while (want >= 1 && want <= n && !rs_players_set_input(player, names[want - 1])) want += step;
+      if (want < 1) {
+        want = 0;
+        rs_players_set_input(player, NULL);
+      } else if (want > n) {
+        want = at;
+        rs_players_set_input(player, at ? names[at - 1] : NULL);
+      }
+    }
+    if (want != to) slide(s, (float)want);
+    busy = 0;
+  }
+  const char *now = rs_players_input_name(player);
+  OV_GUEST(ui_slider_text, s, string(now ? now : "Disconnected"));
+}
+
 static void fill_max(const uint8_t *page, int player);
 
 // A player's rows filled again, from a profile just read, as the page's build fills them: the game's function
@@ -207,11 +259,16 @@ static void on_row(rc_mid_frame *f, void *user) {
   rs_mods_text_begin(g_mem + STRING);
   OV_GUEST(json_get_text, RC_GUEST(g_mem + STRING), definition, RC_GUEST(g_mem + KEYTEXT));
   rs_mods_text_end(g_mem + STRING, id, sizeof id);
-  size_t n = strlen(MAX_ROW "P"), m = strlen(PROFILE_ROW "P");
+  size_t n = strlen(MAX_ROW "P"), m = strlen(PROFILE_ROW "P"), in = strlen(INPUT_ROW "P");
   if (!strncmp(id, PROFILE_ROW "P", m) && g_profiles && id[m] > '0' + RS_PLAYERS_GAME &&
       id[m] <= '0' + RS_PLAYERS_GAME + rs_players_more() && !id[m + 1]) {
     const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_row_page);
     if (page) on_profile(page, RC_GUEST(s), id[m] - '1');
+    return;
+  }
+  if (!strncmp(id, INPUT_ROW "P", in) && g_profiles && id[in] > '0' + RS_PLAYERS_GAME &&
+      id[in] <= '0' + RS_PLAYERS_GAME + rs_players_more() && !id[in + 1]) {
+    on_input(RC_GUEST(s), id[in] - '1');
     return;
   }
   if (strncmp(id, MAX_ROW "P", n) || id[n] < '1' || id[n] >= '1' + RS_PLAYERS_GAME + RS_PLAYERS_MORE || id[n + 1]) return;
@@ -237,6 +294,7 @@ static void on_options(rc_mid_frame *f, void *user) {
     char row[16], label[NAME + 16];
     OV_GUEST(mp_options_player_rows, RC_GUEST(page), (uint64_t)player);
     fill_max(page, player);
+    fill_input(page, player);
     if (fill_profile(page, player)) continue;
     // the game's name of a player is beside the row's label, by a text the movie has for players 1 and 2 alone:
     // on a page without the row PROFILE the name of the profile read for this one goes into the label

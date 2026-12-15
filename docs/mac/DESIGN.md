@@ -422,7 +422,12 @@ What each does:
   (`mp_options_row_changed`). Told as they are set, the page takes the path's row for the player changing the
   path, and gives the profile that path's first headstock before the headstock's row is read. The movie keeps
   the reach a slider was made with, so the row has sixteen places, and a move past the last profile, or to "-"
-  from a profile, is put back.
+  from a profile, is put back. INPUT (`InputP<n>`) is made the same way: "Disconnected" and the game's inputs
+  by their names (the manager holds its ten one after another, `input_first`, `input_size`, each with its
+  device's name, `input_name_slot`). The one chosen is the player's from then on, in place of
+  `RS_MODS_PLAYER3_INPUT`'s: the slot the player had is given up and its sound stopped, and the new one gets
+  the player's id, detector and sound as at the start. An input another player has is passed over, on to the
+  next free one, and with none that way the slider goes back. It is kept for the run, not saved.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

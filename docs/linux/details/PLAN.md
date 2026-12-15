@@ -223,7 +223,7 @@ To do before a release, and after it, with no promise of when:
   edition's audio layer lists. Their profiles are the Mac's edit group `four_players` and mid point
   `players_profiles`, in this edition's tables too (the point's jump can be written); not run here. A saved
   profile read into one (`RS_MODS_PLAYER3_PROFILE`) is the Mac's code calling the Mac game's storage, with nothing
-  of this edition's own; not run here either. The Multiplayer options' page for them, its row PROFILE and the row OVERRIDE TO MAX (`players_menu.c`, the mid
+  of this edition's own; not run here either. The Multiplayer options' page for them, its rows PROFILE and INPUT and the row OVERRIDE TO MAX (`players_menu.c`, the mid
   points `players_options` and `players_options_row`, whose jumps can be written) needs the overlay's pages, which the setup doesn't make.
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks

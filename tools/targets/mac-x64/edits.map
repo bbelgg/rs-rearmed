@@ -654,3 +654,20 @@ plain_packages  0x100161893  4:010fdda3   =4c897da0f645d4047431                #
 seven_line   0x1001f4247  3:83cb63a0   +2=08                        # N13 in 0x1001f1f70: the back-fill loop over strings 0-7
 seven_glow      unsupported the Mac's glow points call Entity_SetScale themselves (seven_frg*_setscale)
 seven_barre     unsupported the Mac's barre point calls Entity_SetScale itself (seven_pubbc_setscale)
+
+# A third and a fourth player (overrides/mods/players.c, RS_MODS_PLAYERS; not released). The database service's setup
+# 0x10009a330 makes the list Persistent.Profiles two entries long and then calls twelve per-player setups with
+# (service, 2), each a loop over the players that asks for a player's profile (0x10009d390): `mov esi, 2` -> 4. The
+# list is made two entries longer at the mid point players_profiles, before the first of them.
+four_players  0x10009ad6a  5:717212bc  +1=04                    # PP1 in 0x10009a330: the player count of the per-player setup call at 0x10009ad72
+four_players  0x10009ad7c  5:717212bc  +1=04                    # PP2 in 0x10009a330: the player count of the per-player setup call at 0x10009ad84
+four_players  0x10009ad89  5:717212bc  +1=04                    # PP3 in 0x10009a330: the player count of the per-player setup call at 0x10009ad91
+four_players  0x10009ad96  5:717212bc  +1=04                    # PP4 in 0x10009a330: the player count of the per-player setup call at 0x10009ad9e
+four_players  0x10009ada3  5:717212bc  +1=04                    # PP5 in 0x10009a330: the player count of the per-player setup call at 0x10009adab
+four_players  0x10009adb0  5:717212bc  +1=04                    # PP6 in 0x10009a330: the player count of the per-player setup call at 0x10009adb8
+four_players  0x10009adbd  5:717212bc  +1=04                    # PP7 in 0x10009a330: the player count of the per-player setup call at 0x10009adc5
+four_players  0x10009adca  5:717212bc  +1=04                    # PP8 in 0x10009a330: the player count of the per-player setup call at 0x10009add2
+four_players  0x10009add7  5:717212bc  +1=04                    # PP9 in 0x10009a330: the player count of the per-player setup call at 0x10009addf
+four_players  0x10009ade4  5:717212bc  +1=04                    # PP10 in 0x10009a330: the player count of the per-player setup call at 0x10009adec
+four_players  0x10009adf1  5:717212bc  +1=04                    # PP11 in 0x10009a330: the player count of the per-player setup call at 0x10009adf9
+four_players  0x10009adfe  5:717212bc  +1=04                    # PP12 in 0x10009a330: the player count of the per-player setup call at 0x10009ae06

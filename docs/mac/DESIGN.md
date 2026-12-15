@@ -383,7 +383,12 @@ What each does:
   start theirs with `Play_Player3_Input` and `Play_Player4_Input`, the bank copies above; for a slot that plays
   already it says yes and does nothing. Not there yet: a detector's listening parts are made when a song starts
   the input, by code that asks for the input's player and profile; which tone their sound gets has not been
-  looked at, and it is not stopped when Player 1's is.
+  looked at, and it is not stopped when Player 1's is. Their profiles: the database service keeps a list,
+  Persistent.Profiles, of one property object a player, and every option the game reads for a player (input mode,
+  path, hand, Override to Max, 134 calls of one lookup) is that list's entry at the player's number. Its setup makes
+  two entries and calls twelve per-player setups with the count 2. The edit group `four_players` makes those counts
+  4, and at the mid point `players_profiles`, before the first of them, `players.c` adds two entries made as the
+  game makes its own: both players then have a profile of defaults. Loading a saved profile into one is not built.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

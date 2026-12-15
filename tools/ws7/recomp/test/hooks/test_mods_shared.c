@@ -33,7 +33,7 @@ const char rc_target_id[] = "test";
 enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFILE, MANAGER, BYNAME, DESTROY,
        FSEXISTS = 14, DETINIT, MIDS = 16,
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
-       G_CBUILD };
+       G_CBUILD, G_ALLOC, G_PCTOR, G_AADD };
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -76,7 +76,9 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"las_page_slot_counter", 0x534}, {"arr_record_size", 0x180},
                                              {"arr_coop_records", 0x4e0}, {"arr_coop_selected", 0x4f8},
                                              {"detector_size", 0x40}, {"input_start_slot", 20},
-                                             {"input_stop_slot", 21}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
+                                             {"input_stop_slot", 21},
+                                             {"rs_object_size_property_object", 0x78},
+                                             {"property_object_ref_slot", 22}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
                                         {"input_bind", ADDR(BIND), ADDR(BIND)},
@@ -98,6 +100,9 @@ const rc_target_value rc_target_symbols[] = {
     {"json_key_intern", ADDR(G_KEY), RC_CC_THISCALL},         // (text, &out)
 #else
     {"detector_init", ADDR(DETINIT), RC_CC_SYSV},       // a third and a fourth player are this game's alone
+    {"efd_alloc", ADDR(G_ALLOC), RC_CC_SYSV},
+    {"property_object_ctor", ADDR(G_PCTOR), RC_CC_SYSV},
+    {"json_array_add", ADDR(G_AADD), RC_CC_SYSV},
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
     {"json_find", ADDR(G_FIND), RC_CC_SYSV},
     {"json_key_make", ADDR(G_KEY), RC_CC_SYSV},         // (&out, text)
@@ -116,7 +121,7 @@ const int rc_hook_npoints = NPOINTS;
 // register, the game's call not yet made.
 #define SKIP_LOCAL (-0x1d)
 enum { M_SKIP, M_REQUEST, M_RESPONSE, M_MOUNT, M_EXISTS, M_ASKED, M_LOCATE, M_LOCATED, M_INDEXED, M_ALT, M_LABEL, M_ROOT,
-       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL };
+       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES };
 #ifdef RC_GUEST32
 const rc_mid_name rc_target_mids[] = {
     {"tuner_skip_offer", ADDR(DESTROY + 1), 0, 1, {{"offer", 'b', RC_MID_MEM | 5, SKIP_LOCAL}}, 0, {0}, 0},
@@ -165,7 +170,10 @@ const rc_mid_name rc_target_mids[] = {
     {"coop_sort_order", ADDR(MIDS + 14), 0, 3,
      {{"row", 'd', 16, 0}, {"record", 'i', 13, 0}, {"page", 'p', RC_MID_MEM | 5, -0x2e8}}, 0, {0}, 0},
     {"coop_select", ADDR(MIDS + 15), 0, 2, {{"record", 'i', 0, 0}, {"page", 'p', 14, 0}}, 0, {0}, 0},
+    {"players_profiles", ADDR(MIDS + 16), 0, 1, {{"profiles", 'p', RC_MID_MEM | 5, -0x678}}, 0, {0}, 0},
     {0}};
+// (the one edit group a built-in fix switches on; the 32-bit game has none of it)
+const rc_edit_name rc_target_edits[] = {{"four_players", 12, 0}, {0, 0, 0}};
 #endif
 #define OFF(name) ((uint32_t)rc_off(name))
 
@@ -445,9 +453,36 @@ int rc32_tls_images(const rc32_tls_image **out) {
   return 0;
 }
 #else
+// The profile entries players.c makes: each allocated at the property object's size, constructed, referenced,
+// added to the list and released, in that order (`prof_step` of an entry goes 1 to 5)
+enum { PROF_MAX = 4 };
+static void *prof_obj[PROF_MAX], *prof_list;
+static int prof_n, prof_step[PROF_MAX], prof_bad;
+static int prof_of(const void *o) {
+  for (int i = 0; i < prof_n; i++)
+    if (prof_obj[i] == o) return i;
+  return -1;
+}
+static void prof_next(const void *o, int step) {
+  int i = prof_of(o);
+  if (i < 0 || prof_step[i] != step - 1) prof_bad++;
+  else prof_step[i] = step;
+}
 uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *dbls, int ndbl, uint64_t *xmm0) {
   (void)dbls; (void)ndbl; (void)xmm0;
   switch (fn - rc_slide) {
+    case ADDR(G_ALLOC):
+      CHECK_EQ(nint, 2);
+      CHECK_EQ(ints[0], 0x78);
+      if (prof_n == PROF_MAX) return 0;
+      prof_step[prof_n] = 1;
+      return as_game(prof_obj[prof_n++] = calloc(1, 0x78));
+    case ADDR(G_PCTOR): prof_next(as_host(ints[0]), 2); return 0;
+    case ADDR(G_AADD):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != prof_list) prof_bad++;
+      prof_next(as_host(ints[1]), 4);
+      return 1;
     case ADDR(MODE):
       CHECK_EQ(nint, 1);
       return game_mode((uint32_t)ints[0]);
@@ -490,6 +525,13 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
 }
 // OV_VCALL, the Mac app's (overrides/src/rc_ov.c): the one virtual call the fixes here make
 uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
+  if (prof_of(as_host(obj)) >= 0) {
+    CHECK_EQ(nargs, 1);
+    if (slot == (int)rc_off("property_object_ref_slot")) prof_next(as_host(obj), 3);
+    else if (slot == (int)rc_off("json_node_release_slot")) prof_next(as_host(obj), 5);
+    else prof_bad++;
+    return 0;
+  }
   if (slot == (int)rc_off("json_node_add_ref_slot") || slot == (int)rc_off("json_node_release_slot")) {
     g_ref(as_host(obj), slot == (int)rc_off("json_node_add_ref_slot"));
     return 0;
@@ -1398,6 +1440,16 @@ static void player_inputs(void) {
   CHECK_EQ(call_detect(6), GAME_DETECTOR);
   CHECK_EQ(call_lookup(6), GAME_DETECTOR + 1);
   CHECK_EQ(start_calls, 0);
+  CHECK(!rc_edit_is_on("four_players"));
+  {  // and the list of profiles stays the game's
+    static char list[8];
+    uint32_t fl = 0;
+    char frame[0x700];
+    ctx->r[5] = as_game(frame + sizeof frame);
+    put_ptr(frame + sizeof frame - 0x678, list);
+    rc_mid_call(M_PROFILES, ctx, &fl);
+    CHECK_EQ(prof_n, 0);
+  }
 
   // three players: Player 3's input alone, whatever is named for a fourth
   setenv("RS_MODS_PLAYERS", "3", 1);
@@ -1408,6 +1460,28 @@ static void player_inputs(void) {
   log_stop();
   CHECK_EQ(logged_lines("[rs-mods] player 3 input: \"Box channel 3\""), 1);
   CHECK(!strstr(logged, "player 4"));
+  // the game is to set four profiles up, and at its list's point the list gets two more entries, made as the game
+  // makes its own; always two, whatever the count
+  CHECK(!strstr(logged, "no profiles"));
+  CHECK(rc_edit_is_on("four_players"));
+  {
+    static char list[8];
+    uint32_t fl = 0;
+    char frame[0x700];
+    ctx->r[5] = as_game(frame + sizeof frame);
+    put_ptr(frame + sizeof frame - 0x678, prof_list = list);
+    log_start();
+    CHECK_EQ((uint32_t)rc_mid_call(M_PROFILES, ctx, &fl), 0);
+    log_stop();
+    CHECK_EQ(prof_n, 2);
+    CHECK_EQ(prof_step[0], 5);
+    CHECK_EQ(prof_step[1], 5);
+    CHECK_EQ(prof_bad, 0);
+    CHECK_EQ(logged_lines("[rs-mods] players: 4 profiles"), 1);
+    put_ptr(frame + sizeof frame - 0x678, NULL);  // no list: nothing is made
+    rc_mid_call(M_PROFILES, ctx, &fl);
+    CHECK_EQ(prof_n, 2);
+  }
   // the game's lookups are the game's; Player 3's has nothing before a bind, and Player 4's id is nobody's
   CHECK_EQ(call_detect(0), GAME_DETECTOR);
   CHECK_EQ(call_detect(2), GAME_DETECTOR);

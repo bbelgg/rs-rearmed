@@ -630,7 +630,11 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   MULTIPLAYER, Return on any notice, Return on the second profile, Return on CONTINUE, a mode and song, Play
   Song: a split-screen song with each player on their channel. SWAP CABLE ASSIGNMENT is lit with both on Direct
   Connect, and swaps the channels. A second player with no input stops the song at "It sounds like Player 2's
-  cable is unplugged". With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
+  cable is unplugged". By keys: from LEARN A SONG on the main menu Down six times and Return is MULTIPLAYER, Return
+  takes the second profile on SELECT A PROFILE, and the options come up with the focus on CONTINUE (Up goes
+  through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's window is at
+  layer 25, not 0. With `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rc] edits four_players: on (12)` and
+  `[rs-mods] players: 4 profiles` at the start. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
   2's saved input its slot. Not played since that fix became one source with Learn & Play
   ([PLAN.md](PLAN.md#open-issues)).
 - **Fallback**: two forced kills (`kill -9`) of Metal starts in a row; the next start must use OpenGL and write

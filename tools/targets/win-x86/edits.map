@@ -772,3 +772,4 @@ seven_string   0x013f3cb5  5:49c633c4  =83fa030f86fcffffffb91700000083fa040f840f
 # plain
 plain_packages  0x010d9fca  11:5e80f013  =837c2468017404837c2468030f852f060000  # PP_SNGF the song file loader 0x10d9f80: its flags check takes 1 (compressed, not encrypted) as it takes 3 and goes on to the signature check; any other value goes to the reject path as before
 plain_packages  0x01422f13  5:ecc17232   =8b558c8b3af645ac047442b910000000      # PP_TOC the table of contents reader 0x1422d10, at the start of its decrypt block: the two registers the block leaves (the archive buffer's holder and the buffer) set first, then archive flags without 4 (a plain table of contents) go on after the block, others run it as before
+four_players    unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far

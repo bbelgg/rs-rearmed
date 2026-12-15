@@ -340,7 +340,16 @@ Being looked into, with no promise of if or when:
   from an input to a player are four wide, the players' two), then the picture (the split screen is an upper and
   a lower band of two sub-games), the menus and the profiles; and for the inputs a place in the settings in place
   of the two environment names, and their sound stopped when Player 1's is. Not known: what four tone chains
-  cost on the audio thread.
+  cost on the audio thread. Profiles (not released): with the switch the game sets four profiles up, not two (the
+  edit group `four_players`, the mid point `players_profiles`), so the game's own lookups answer for players 3 and
+  4 with a profile of defaults; run to the Multiplayer options and through a song for one player, switch on and
+  off. Left for the profiles: a saved profile loaded into the third and fourth (the profile list opens from the
+  Multiplayer options once its name button is made focusable, and leaves out the profiles taken, but a choice
+  there does nothing yet), and that nothing of theirs is saved into another player's. The menus' design (the
+  count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the
+  tuner in pairs, lyrics once on the screen) is the maintainer's and not built; found for it: rows added to the
+  Multiplayer options' definition are drawn, and Override to Max is the profile's `DDOverrideMax`, read by the
+  song for its own player.
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game
   runs on an iPad Air. How it got there, for whoever changes it: the Mac shell on UIKit (`ios/mac/rsp_ios.m`,
   `shims/platform/src/rsp_frame.c`) sharing Learn & Play's UIKit part; the game's GNU C++ runtime, which iOS lacks,

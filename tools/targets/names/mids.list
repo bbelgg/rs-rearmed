@@ -246,3 +246,6 @@ menu_focus_step_up    # a menu's focus step up (arrow Up, the mouse wheel): the 
 menu_focus_step_down  # the same, down
 coop_sort_order       # the co-op arrangement list's builder, an entry's SortOrder (the movie's row) about to be set: the entry's record index; the row, which the page may change
 coop_select           # the co-op list's select handler, about to store the record that was selected: the record, which the page may replace
+# --- A third and a fourth player (overrides/mods/players.c, RS_MODS_PLAYERS; not released): begin
+players_profiles      # the database service's setup, its list of profiles made with the game's two entries and no per-player setup run yet: the list, which players.c makes two entries longer
+# --- A third and a fourth player: end

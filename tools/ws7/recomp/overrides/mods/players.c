@@ -196,8 +196,46 @@ static int before_frame(rc_ctx *c, void *user) {
   return 0;
 }
 
+// --- profiles ----------------------------------------------------------------------------------------------
+// The game's database service keeps a list of profiles, Persistent.Profiles, one entry a player: an empty property
+// object each, which a dozen per-player setups then fill (the options' defaults among them) and a profile loaded
+// for the player replaces the contents of. Every "this player's option" the game reads goes through that list by
+// the player's number. It makes two entries and runs the setups for two; the edit group four_players has the
+// setups run for four, and here, at the mid point before the first of them, the list gets its two more entries,
+// made as the game makes its own. Always two: three players have a fourth profile nobody uses.
+static int g_profiles_value = -1;
+
+static void on_profiles(rc_mid_frame *f, void *user) {
+  (void)user;
+  void *found = (void *)(uintptr_t)rc_mid_get(f, g_profiles_value);
+  if (!found) return;
+  uint64_t list = RC_GUEST(found);
+  for (int i = 0; i < RS_PLAYERS_MORE; i++) {
+    uint64_t o = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_property_object), 0);
+    if (!o) return;
+    OV_GUEST(property_object_ctor, o);
+    OV_VCALL(o, RC_SLOT(property_object_ref));  // the maker's reference, as the game takes it
+    OV_GUEST(json_array_add, list, o);         // the list takes its own
+    OV_VCALL(o, RC_SLOT(json_node_release));
+  }
+  rs_mods_logf("players: %d profiles", RS_PLAYERS_GAME + RS_PLAYERS_MORE);
+}
+
+// 1 when the game will set four profiles up. The edit group goes on only once the mid point is hooked: four setups
+// over a list of two would ask for profiles that are not there.
+static int profiles_start(void) {
+  if (!RC_ADDR(efd_alloc) || !RC_ADDR(property_object_ctor) || !RC_ADDR(json_array_add) ||
+      !RC_HAS_OFF(rs_object_size_property_object) || !RC_HAS_OFF(property_object_ref_slot) ||
+      !RC_HAS_OFF(json_node_release_slot))
+    return 0;
+  int point = rc_mid_add_name("players_profiles", on_profiles, NULL);
+  if (point < 0 || rc_mid_is_none(point)) return 0;
+  g_profiles_value = rc_mid_value(point, "profiles");
+  return g_profiles_value >= 0 && !rc_edit_enable("four_players");
+}
+
 void rs_players_start(void) {
-  static const char *const ENV[RS_PLAYERS_MORE] = {"RS_MODS_PLAYER3_INPUT", "RS_MODS_PLAYER4_INPUT"};
+  static const char *const ENV[RS_PLAYERS_MORE] = {[0] = "RS_MODS_PLAYER3_INPUT", [1] = "RS_MODS_PLAYER4_INPUT"};
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     const char *v = getenv(ENV[i]);
     g_p[i].want = i < more() && v && *v && strlen(v) < NAME ? v : NULL;
@@ -205,6 +243,11 @@ void rs_players_start(void) {
     g_p[i].playing = g_p[i].said = 0;
   }
   if (!more()) return;
+  static int profiles;  // once, as the hooks below
+  if (!profiles) {
+    profiles = profiles_start() ? 1 : -1;
+    if (profiles < 0) rs_mods_logf("players: no profiles for players 3 and 4 (a name, the mid point or the edits are missing)");
+  }
   static int hooked;  // the hooks are added once: a second start reads the settings again
   if (!hooked)
     hooked = !RC_ADDR(detector_init) || !RC_HAS_OFF(detector_size) || !RC_HAS_OFF(input_start_slot) ||

@@ -274,3 +274,4 @@ coop_sort_order       0x011c716c  (double row@st0, uint32_t record@[esp+0x38], v
 coop_select           0x011c82cf  (uint32_t record@ecx, void *page@ebx)  # the co-op list's select handler 0x11c8260 (the Mac's 0x100740730): the store of the selected record (ecx = the map's entry for the focus's position in the focus id list, 0x1082e30 at 0x11c82c2) into page+0x37c: rs7string's COAS 0x6474DF
 players_profiles      unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
 players_options       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+players_options_row   unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far

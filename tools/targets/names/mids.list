@@ -249,4 +249,5 @@ coop_select           # the co-op list's select handler, about to store the reco
 # --- A third and a fourth player (overrides/mods/players.c, RS_MODS_PLAYERS; not released): begin
 players_profiles      # the database service's setup, its list of profiles made with the game's two entries and no per-player setup run yet: the list, which players.c makes two entries longer
 players_options       # the Multiplayer options' build, about to fill the two players' rows: the page, for which players_menu.c fills the next players' or sends CONTINUE to their page
+players_options_row   # the Multiplayer options' handler of a slider that changed: the page and the slider, for the rows that are players_menu.c's own
 # --- A third and a fourth player: end

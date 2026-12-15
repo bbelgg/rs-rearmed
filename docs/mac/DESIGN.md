@@ -405,7 +405,15 @@ What each does:
   a mark in the action of the game's CONTINUE; at the mid point `players_options`, where the class is about to
   fill the rows, the fix sends a marked CONTINUE to the page of the run's count, and on such a page calls the
   game's function for players 2 and 3 and puts the name of the profile read into the name row's label (the
-  movie has the name's own text for players 1 and 2 alone).
+  movie has the name's own text for players 1 and 2 alone). Every player also has a row the game's screen
+  doesn't: OVERRIDE TO MAX, the `DDOverrideMax` of the profile's options, which the game offers in a song's
+  pause menu alone. The overlay makes the row from INVERT STRINGS' (`MaxP<n>`, a slider of NO and YES), and as
+  the movie draws a row at its place in the order and a panel has room for five, a player's six rows share
+  the five places. The game shows and moves the slider as any of the page, and knows no more of it: where the
+  rows are filled the fix sets it from the player's profile with the game's own calls (`ui_find`,
+  `profile_get_bool`, `ui_slider_set`, `ui_slider_refresh`), and at the mid point `players_options_row`, where
+  the page hears of a slider that changed, one named `MaxP<n>` is written to that player's profile
+  (`profile_set_bool`). CONTINUE then saves it with the profile for players 1 and 2, as the rest of the page.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

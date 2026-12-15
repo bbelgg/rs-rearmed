@@ -84,6 +84,11 @@ json_array_count                                                 unsupported  no
 json_array_at                                                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 json_get_text                                                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_options_player_rows                                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_get_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_set_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_find                                                          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_slider_set                                                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_slider_refresh                                                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 input_mode                                                       0x013e3fb0  cdecl     uint8_t(int player)  # al = the mode
 input_profile_string                                             0x013e2080  cdecl     bool(int player, const char *key, void *out)
 input_manager                                                    0x017c3200  cdecl     void *(void)

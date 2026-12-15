@@ -1613,6 +1613,7 @@ def players_wanted(env=None):
 
 PLAYERS_MENU = "manifests/ui_menu_pillar_multiplayer.database.json"
 PLAYERS_ROWS = ("Name", "Instrument", "Hand", "HeadStock", "Strings")  # a player's rows on the Multiplayer options
+PLAYERS_MAX = ("Max", "OVERRIDE TO MAX")  # a row of ours after them: Override to Max, the profile's (players_menu.c)
 PLAYERS_PAGES = (("MP_Options3", {1: 3}), ("MP_Options34", {1: 3, 2: 4}))  # a page: whose rows become whose
 
 
@@ -1621,8 +1622,9 @@ def edit_players_options(text):
     stages of the options' class and movie, MP_Options3 with Player 1's rows as Player 3's and none of Player 2's,
     MP_Options34 with Player 2's as Player 4's too, back from which is MP_Options; and the mark "Players" in the
     action of MP_Options' CONTINUE, by which the game knows the pages are there (an empty object: the game's
-    lookup of a member finds objects). None when the file is not the
-    expected one, or has the pages."""
+    lookup of a member finds objects). Every player also gets a row the game doesn't have, MaxP<n> after
+    StringsP<n> and made from it (a slider of NO and YES; the player's six rows then share the five places of the
+    game's order, where the movie draws them), which the game shows and players_menu.c fills and reads. None when the file is not the expected one, or has the pages."""
     stage = next(iter(_entries(text, "MP_Options")), None)
     if stage is None or '"MP_Options3"' in text:
         return None
@@ -1635,6 +1637,29 @@ def edit_players_options(text):
     marked, n = re.subn(r'("OnSelect"\s*:\s*\{)', r'\1 "Players" : {},', body[ready[1]:ready[2]], count=1)
     if n != 1:
         return None
+    body = body[:ready[1]] + marked + body[ready[2]:]
+    for player in (2, 1):
+        found = next(iter(_entries(body, "StringsP%d" % player)), None)
+        if found is None:
+            return None
+        k, _, end = found
+        row = body[k:end].replace("StringsP%d" % player, "%sP%d" % (PLAYERS_MAX[0], player))
+        row, n = re.subn(r'("Label"\s*:\s*")[^"]*', r'\g<1>%s' % PLAYERS_MAX[1], row, count=1)
+        if n != 1:
+            return None
+        body = body[:end] + "," + nl + _layout(body, k)[1] + row + body[end:]
+        # the movie puts a row at its place in the order, and a player's panel has room for five: the six share it
+        rows = PLAYERS_ROWS + PLAYERS_MAX[:1]
+        for i in reversed(range(1, len(rows))):
+            found = next(iter(_entries(body, "%sP%d" % (rows[i], player))), None)
+            if found is None:
+                return None
+            k, _, end = found
+            at = "%.3f" % ((player - 1) * len(PLAYERS_ROWS) + i * len(PLAYERS_ROWS) / len(rows))
+            row, n = re.subn(r'("SortOrder"\s*:\s*)[\d.]+', r'\g<1>%s' % at.rstrip("0").rstrip("."), body[k:end], count=1)
+            if n != 1:
+                return None
+            body = body[:k] + row + body[end:]
     pages = ""
     for name, who in PLAYERS_PAGES:
         page = body
@@ -1645,7 +1670,7 @@ def edit_players_options(text):
             page, n = re.subn(pat, new, page, count=1)
             if n != 1:
                 return None
-        for row in PLAYERS_ROWS:
+        for row in PLAYERS_ROWS + PLAYERS_MAX[:1]:
             for player in (2, 1):
                 found = next(iter(_entries(page, "%sP%d" % (row, player))), None)
                 if found is None:
@@ -1662,7 +1687,6 @@ def edit_players_options(text):
                         return None
                 page = page[:k] + entry + page[end:]
         pages += ',%s%s"%s" : %s' % (nl, ind, name, page)
-    body = body[:ready[1]] + marked + body[ready[2]:]
     return text[:o] + body + pages + text[e:]
 
 

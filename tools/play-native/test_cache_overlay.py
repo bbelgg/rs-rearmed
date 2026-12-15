@@ -1095,29 +1095,47 @@ class Players(TmpDir):
         self.assertFalse(co.players_wanted({}))
 
     def test_options_pages(self):
-        """The Multiplayer options get a page for Player 3 and one for players 3 and 4, and CONTINUE its mark."""
+        """The Multiplayer options get a page for Player 3 and one for players 3 and 4, CONTINUE its mark, and
+        every player the row OVERRIDE TO MAX."""
         out = json.loads(co.edit_players_options(MP_MENUS))["Static"]
         self.assertEqual(list(out), ["MP_Options", "MP_Options3", "MP_Options34", "MP_Main"])
         game = json.loads(MP_MENUS)["Static"]
+        ours = co.PLAYERS_ROWS + co.PLAYERS_MAX[:1]
+        self.assertEqual(ours[-2:], ("Strings", "Max"))
         first = out["MP_Options"]
-        self.assertEqual(first["View"]["Definition"]["Buttons"]["ready"]["OnSelect"],
-                         {"Players": {}, "id": "ChangeMenu", "StageId": "MP_Main"})
-        del first["View"]["Definition"]["Buttons"]["ready"]["OnSelect"]["Players"]
-        self.assertEqual(first, game["MP_Options"])
+        ready = dict(first["View"]["Definition"]["Buttons"]["ready"])
+        self.assertEqual(ready["OnSelect"], {"Players": {}, "id": "ChangeMenu", "StageId": "MP_Main"})
         self.assertEqual(out["MP_Main"], game["MP_Main"])
-        for name, players in (("MP_Options3", (3,)), ("MP_Options34", (3, 4))):
+        for name, players, back in (("MP_Options", (1, 2), "MainMenu"), ("MP_Options3", (3,), "MP_Options"),
+                                    ("MP_Options34", (3, 4), "MP_Options")):
             page = out[name]
             self.assertEqual(page["Controller"], {"ClassName": "MP_Options", "Id": name, "Alias": name.lower(),
-                                                  "BackStage": "MP_Options"})
+                                                  "BackStage": back})
             rows = page["View"]["Definition"]["Buttons"]
-            want = ["%sP%d" % (r, p) for p in players for r in co.PLAYERS_ROWS]
+            want = ["%sP%d" % (r, p) for p in players for r in ours]
             self.assertEqual(list(rows), want + ["ready"])
             self.assertEqual([rows[r]["ID"] for r in want], want)
-            # a row keeps its place on the page and its label; the name row is the player's
-            self.assertEqual([rows[r]["SortOrder"] for r in want], list(range(len(want))))
-            self.assertEqual(rows["NameP3"]["Label"], "PLAYER 3")
-            self.assertEqual(rows["HandP3"]["Label"], "$[1]HANDP1")
-            self.assertEqual(rows["ready"], game["MP_Options"]["View"]["Definition"]["Buttons"]["ready"])
+            # a player's six rows share the five places the game's had, in their order; the name row keeps its own
+            places = [rows[r]["SortOrder"] for r in want]
+            self.assertEqual(places, sorted(places))
+            for n in range(len(players)):
+                mine = places[6 * n:6 * n + 6]
+                self.assertEqual(mine[0], 5 * n)
+                self.assertLess(mine[-1], 5 * n + 4.2)
+                for a, b in zip(mine, mine[1:]):
+                    self.assertAlmostEqual(b - a, 5 / 6, places=2)
+            first_player = players[0]
+            self.assertEqual(rows["NameP%d" % first_player]["Label"],
+                             "$[1]NAMEP1" if name == "MP_Options" else "PLAYER 3")
+            self.assertEqual(rows["HandP%d" % first_player]["Label"], "$[1]HANDP1")
+            # our row is the strings' but for its name, its label and its place
+            for p in players:
+                row, strings = dict(rows["MaxP%d" % p]), dict(rows["StringsP%d" % p])
+                self.assertEqual(row["Label"], "OVERRIDE TO MAX")
+                for r in (row, strings):
+                    del r["ID"], r["SortOrder"], r["Label"]
+                self.assertEqual(row, strings)
+            self.assertEqual(rows["ready"], ready)
         # once: a file with the pages is left as it is; and so is one without the stage, or without a row of it
         self.assertIsNone(co.edit_players_options(co.edit_players_options(MP_MENUS)))
         self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"MP_Options" :', '"MP_Other" :')))

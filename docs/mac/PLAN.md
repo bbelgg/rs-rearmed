@@ -356,9 +356,11 @@ Being looked into, with no promise of if or when:
   rows (PATH, HANDEDNESS, HEADSTOCK, INVERT STRINGS) are filled by the game's own function from the player's
   profile and a change goes into it, kept for the run. In a run Player 4's PATH set to bass changed its
   HEADSTOCK row as the game does for two, was still there on coming back to the page, and the profile files of
-  players 3 and 4 were not written (the game saved Player 1's and Player 2's at CONTINUE, as it does). Left on
-  that screen: the count asked in the menus, choosing the profile and the input there, Override to Max as a
-  row, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
+  players 3 and 4 were not written (the game saved Player 1's and Player 2's at CONTINUE, as it does). Every
+  player also has OVERRIDE TO MAX there, a row of ours on both pages (the profile's switch, which the game has
+  in a song's pause menu alone): in a run it showed each profile's, Player 2's set to NO was in the saved
+  profile after CONTINUE, and Player 4's changed nothing saved. Left on
+  that screen: the count asked in the menus, choosing the profile and the input there, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
   second page (it is the game's, for players 1 and 2), and the way back from the Multiplayer menu (the first
   page). The menus' design (the
   count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the

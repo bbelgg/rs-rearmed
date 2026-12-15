@@ -39,6 +39,11 @@ json_array_count         # (array): how many values it has
 json_array_at            # (&out, array, unsigned index): the value at an index with a reference of its own, null past the end
 json_get_text            # (string *out, object, const char *name): 1 with its text of that name in the game's small string; 0 when it has none
 mp_options_player_rows   # (page, int player): the Multiplayer options fill the rows named for a player from their profile; players_menu.c
+profile_get_bool         # (int player, const char *key, bool *out): 1 with a switch of the Options of the player's profile
+profile_set_bool         # (int player, const char *key, bool on): sets one
+ui_find                  # (page, string *path): a page's control by its path, "Buttons.<row>.States"; null when it has none
+ui_slider_set            # (float value, slider, bool always): a slider's value, with what it shows
+ui_slider_refresh        # (slider): its thumb put at its value, and its page told of the change
 input_key_direct         # const char *: profile key of the Direct Connect input's name
 input_key_mic            # const char *: profile key of the microphone's name
 autosave_signin_query    # object answering the sign-in predicate gating the Auto Save dialog

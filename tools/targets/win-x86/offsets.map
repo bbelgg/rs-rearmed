@@ -155,6 +155,7 @@ input_start_slot                  unsupported  not looked for: a third and a fou
 input_stop_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_storage_json_slot         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_options_buttons                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_control_definition             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 autosave_menu                     0x14    # 0x120aece: the slot's reference at +4 (0x120aedd), not the Mac's +8
 autosave_timer                    0x20    # 0x120af2f: 4.0 from 0x1d18d48
 autosave_query_slot               0x1e    # 0x120ae5a: [edx + 0x78]

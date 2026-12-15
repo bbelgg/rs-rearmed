@@ -395,7 +395,17 @@ What each does:
   game's storage reads and parses a file of the save folder (`profile_storage`, as the service has it read
   `LocalProfiles.json`), that list gives the id of the profile of that name, and the members of the profile's own
   file are merged into the player's entry, over the defaults. Nothing of the game's saves entries 2 and 3: what
-  the player changes lasts for the run.
+  the player changes lasts for the run. In the menus (`players_menu.c`) the Multiplayer options have a page for
+  them. The game's screen is a list of rows from its definition, five a player, which its movie draws a panel a
+  player for without scrolling, and its class fills by one function a player (`mp_options_player_rows`, called
+  with 0 and 1), which looks for the rows named for the player's number plus one and does nothing when there are
+  none; a row then carries its player's number, and a change goes to that player's profile by it. So the overlay
+  made with the switch adds two stages of the same class and movie to the menus' manifest (`MP_Options3` with
+  rows named for Player 3, `MP_Options34` with Player 4's too; `edit_players_options` in `cache_overlay.py`) and
+  a mark in the action of the game's CONTINUE; at the mid point `players_options`, where the class is about to
+  fill the rows, the fix sends a marked CONTINUE to the page of the run's count, and on such a page calls the
+  game's function for players 2 and 3 and puts the name of the profile read into the name row's label (the
+  movie has the name's own text for players 1 and 2 alone).
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window

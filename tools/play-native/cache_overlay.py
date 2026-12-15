@@ -65,6 +65,8 @@ that is), made from the user's own audio.psarc and cache.psarc:
       players/audio/mac/core.bnk
       players/cacheN.7z             the overlay's archive (or the game's) that has
                                     manifests/tonemanager.database.json, with the two players in ToneManager.audio_nodes
+                                    and, where the same archive has the Multiplayer menus (the game's does), the
+                                    options' pages for players 3 and 4 (edit_players_options)
 
 The game opens these in place of its own only when it runs with the same switch (rs_mods_players_name, beside
 rs_mods_overlay_name); without it they are never read. When they can't be made (no audio.psarc, banks that aren't
@@ -1609,6 +1611,61 @@ def players_wanted(env=None):
     return (os.environ if env is None else env).get(PLAYERS_ENV, "").strip() in ("3", "4")
 
 
+PLAYERS_MENU = "manifests/ui_menu_pillar_multiplayer.database.json"
+PLAYERS_ROWS = ("Name", "Instrument", "Hand", "HeadStock", "Strings")  # a player's rows on the Multiplayer options
+PLAYERS_PAGES = (("MP_Options3", {1: 3}), ("MP_Options34", {1: 3, 2: 4}))  # a page: whose rows become whose
+
+
+def edit_players_options(text):
+    """The Multiplayer menus with the options' pages for players 3 and 4 (the game's players_menu.c): two more
+    stages of the options' class and movie, MP_Options3 with Player 1's rows as Player 3's and none of Player 2's,
+    MP_Options34 with Player 2's as Player 4's too, back from which is MP_Options; and the mark "Players" in the
+    action of MP_Options' CONTINUE, by which the game knows the pages are there (an empty object: the game's
+    lookup of a member finds objects). None when the file is not the
+    expected one, or has the pages."""
+    stage = next(iter(_entries(text, "MP_Options")), None)
+    if stage is None or '"MP_Options3"' in text:
+        return None
+    key, o, e = stage
+    nl, ind = _layout(text, key)
+    body = text[o:e]
+    ready = next(iter(_entries(body, "ready")), None)
+    if ready is None:
+        return None
+    marked, n = re.subn(r'("OnSelect"\s*:\s*\{)', r'\1 "Players" : {},', body[ready[1]:ready[2]], count=1)
+    if n != 1:
+        return None
+    pages = ""
+    for name, who in PLAYERS_PAGES:
+        page = body
+        for old, new in (('"Id" : "MP_Options"', '"Id" : "%s"' % name),
+                         ('"Alias" : "mp_options"', '"Alias" : "%s"' % name.lower()),
+                         ('"BackStage" : "MainMenu"', '"BackStage" : "MP_Options"')):
+            pat = re.escape(old).replace(r'\ :\ ', r'\s*:\s*')
+            page, n = re.subn(pat, new, page, count=1)
+            if n != 1:
+                return None
+        for row in PLAYERS_ROWS:
+            for player in (2, 1):
+                found = next(iter(_entries(page, "%sP%d" % (row, player))), None)
+                if found is None:
+                    return None
+                k, _, end = found
+                if player not in who:  # the row goes, with the comma after it
+                    end = re.compile(r'\s*,?').match(page, end).end()
+                    page = page[:k] + page[end:]
+                    continue
+                entry = page[k:end].replace("%sP%d" % (row, player), "%sP%d" % (row, who[player]))
+                if row == "Name":
+                    entry, n = re.subn(r'("Label"\s*:\s*")[^"]*', r'\g<1>PLAYER %d' % who[player], entry, count=1)
+                    if n != 1:
+                        return None
+                page = page[:k] + entry + page[end:]
+        pages += ',%s%s"%s" : %s' % (nl, ind, name, page)
+    body = body[:ready[1]] + marked + body[ready[2]:]
+    return text[:o] + body + pages + text[e:]
+
+
 def plan_players(cache_path, audio_path, changes, edition="mac"):
     """[(name in the overlay, bytes)] of players 3 and 4 for EDITION's cache.psarc and audio.psarc: the two banks,
     and the archive with the tone manager's settings, which also gets what the overlay changes in it (CHANGES,
@@ -1651,6 +1708,12 @@ def plan_players(cache_path, audio_path, changes, edition="mac"):
                 bank_players.add_nodes(settings)
                 files = dict(changes.get(name, {}))
                 files[inner] = json.dumps(settings, indent=2, ensure_ascii=False).encode("utf-8")
+                # the menus' pages for them, where the same archive has the Multiplayer menus (the game's does)
+                menu = next((n for n in z.names() if n.lower() == PLAYERS_MENU), None)
+                if menu is not None:
+                    paged = edit_players_options(files.get(menu, z.read(menu)).decode("utf-8"))
+                    if paged is not None:
+                        files[menu] = paged.encode("utf-8")
                 return out + [(PLAYERS_DIR + name, rewrite_7z(data, files))]
         finally:
             ps.close()

@@ -207,3 +207,4 @@ menu_focus_step_down	0x1002ee9c4	7	yes
 coop_sort_order	0x10073f444	7	yes	
 coop_select	0x10074080b	7	yes	
 players_profiles	0x10009ad6f	8	yes	
+players_options	0x10079eb25	5	yes	

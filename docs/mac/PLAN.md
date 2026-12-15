@@ -350,7 +350,17 @@ Being looked into, with no promise of if or when:
   the Multiplayer options once its name button is made focusable, and leaves out the profiles taken, but a choice
   there does nothing: the game's code behind it stops at two players), saving what a player changes (the game's
   save objects are two, and that side writes profiles' files: to be read first, and tried on copies), and what
-  the game does to the list when a player signs out. The menus' design (the
+  the game does to the list when a player signs out. The Multiplayer options have a page for players 3 and 4
+  (`players_menu.c`, and two stages the overlay made with the switch adds: PLAYER 3 alone, or PLAYER 3 and
+  PLAYER 4): CONTINUE on the game's page goes to it, CONTINUE there to the Multiplayer menu and Escape back; its
+  rows (PATH, HANDEDNESS, HEADSTOCK, INVERT STRINGS) are filled by the game's own function from the player's
+  profile and a change goes into it, kept for the run. In a run Player 4's PATH set to bass changed its
+  HEADSTOCK row as the game does for two, was still there on coming back to the page, and the profile files of
+  players 3 and 4 were not written (the game saved Player 1's and Player 2's at CONTINUE, as it does). Left on
+  that screen: the count asked in the menus, choosing the profile and the input there, Override to Max as a
+  row, the two meters at the right (Player 1's and Player 2's on every page), SWAP CABLE ASSIGNMENT on the
+  second page (it is the game's, for players 1 and 2), and the way back from the Multiplayer menu (the first
+  page). The menus' design (the
   count first, profile, input, path, hand, strings, headstock and Override to Max a player, arrangements, the
   tuner in pairs, lyrics once on the screen) is the maintainer's and not built; found for it: rows added to the
   Multiplayer options' definition are drawn, and Override to Max is the profile's `DDOverrideMax`, read by the

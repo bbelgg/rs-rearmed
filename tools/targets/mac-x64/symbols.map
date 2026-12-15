@@ -215,6 +215,7 @@ json_find_array                                                  0x1001063a0  sy
 json_array_count                                                 0x1000ee940  sysv  size_t(void *array)  # (+0x28 - +0x20) / 8
 json_array_at                                                    0x1000ee960  sysv  void *(void **out, void *array, unsigned index)  # takes a reference for out ([vtbl+0]); the caller releases it
 json_get_text                                                    0x100105ee0  sysv  bool(void *out, void *object, const char *name)  # "UniqueID" and "PlayerName" of a profile's entry at 0x100a1642e, 0x100a1646a
+mp_options_player_rows                                           0x10079ec90  sysv  void(void *page, int player)  # "NameP%i" of the player's number plus one in +0x290, nothing when it is not there; called with 0 and 1 by the build 0x10079ea00, and at a change of profile
 input_mode                                                       0x1001c2530  sysv  uint8_t(int player)
 input_profile_string                                             0x1001c15f0  sysv  bool(int player, const char *key, void *out)
 input_manager                                                    0x10133ddc0  sysv  void *(void)

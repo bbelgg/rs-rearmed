@@ -635,7 +635,14 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's window is at
   layer 25, not 0. With `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rc] edits four_players: on (12)` and
   `[rs-mods] players: 4 profiles` at the start, and with `RS_MODS_PLAYER3_PROFILE=NAME` (a profile's name)
-  `[rs-mods] player 3 profile: "NAME" (read, never written)` half a second into the run. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
+  `[rs-mods] player 3 profile: "NAME" (read, never written)` half a second into the run. The overlay has to be made with the switch
+  (`RS_MODS_PLAYERS=4 python3 tools/play-native/cache_overlay.py make GAME`): then Return on CONTINUE of the
+  Multiplayer options shows PLAYER 3 and PLAYER 4 (the focus on CONTINUE again; Up five times is PLAYER 4's
+  PATH), and Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
+  two seconds with a capture in between, fall behind by about a second in ten. CONTINUE saves both players' profiles, Player 2's last, and the
+  profile lists show the last saved first: after a Multiplayer run the first profile of the list is Player 2's,
+  which a run that takes the first one then plays with. To put a profile first again enter it and go through
+  Path/Input (Control on the main menu, then Escape), which saves it; entering it alone does not. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
   2's saved input its slot. Not played since that fix became one source with Learn & Play
   ([PLAN.md](PLAN.md#open-issues)).
 - **Fallback**: two forced kills (`kill -9`) of Metal starts in a row; the next start must use OpenGL and write

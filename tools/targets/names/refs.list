@@ -38,6 +38,7 @@ json_find_array          # (object, const char *name): its array of that name, b
 json_array_count         # (array): how many values it has
 json_array_at            # (&out, array, unsigned index): the value at an index with a reference of its own, null past the end
 json_get_text            # (string *out, object, const char *name): 1 with its text of that name in the game's small string; 0 when it has none
+mp_options_player_rows   # (page, int player): the Multiplayer options fill the rows named for a player from their profile; players_menu.c
 input_key_direct         # const char *: profile key of the Direct Connect input's name
 input_key_mic            # const char *: profile key of the microphone's name
 autosave_signin_query    # object answering the sign-in predicate gating the Auto Save dialog

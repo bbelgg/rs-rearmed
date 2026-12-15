@@ -51,6 +51,7 @@ detector_size             # a note detector: its size
 input_start_slot          # the input manager's vtable: bool(manager, int slot, const char *play, const char *stop), starts a slot's sound by its two events
 input_stop_slot           # the input manager's vtable: (manager, int slot, bool keep the events' names), stops it
 profile_storage_json_slot # the storage's vtable: (&out, storage, const char *file), the file read and parsed, with a reference of its own; null when it can't
+mp_options_buttons        # the Multiplayer options' page: its rows' definitions, an object with one member a row
 autosave_menu             # UI event handler: created-dialog slot
 autosave_timer            # UI event handler: state-machine timer double
 autosave_query_slot       # sign-in query object vtable: the dialog predicate

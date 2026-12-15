@@ -1039,15 +1039,34 @@ class Overlay(TmpDir):
         self.assertTrue(os.path.isfile(os.path.join(game, "Update", "patcharchives.psarc")))
 
 
+def _mp_row(name, order):
+    return '\t\t\t\t"%s": { "ID" : "%s", "Label" : "$[1]%s", "SortOrder" : %d, "OnSelect" : { "id" : "X" } }' % (
+        name, name, name.upper(), order)
+
+
+# The Multiplayer menus as the game's manifest has them, cut down: the options' stage, with five rows a player and
+# two buttons, and the stage after it
+MP_MENUS = ('{\n\t"Static" : {\n\t\t"MP_Options" : {\n\t\t\t"Controller" : { "ClassName" : "MP_Options", '
+            '"Id" : "MP_Options", "Alias" : "mp_options", "BackStage" : "MainMenu" },\n'
+            '\t\t\t"View" : { "Definition" : { "Buttons" : {\n'
+            + ",\n".join(_mp_row("%sP%d" % (r, p), 5 * (p - 1) + i)
+                         for p in (1, 2) for i, r in enumerate(co.PLAYERS_ROWS))
+            + ',\n\t\t\t\t"ready": { "ID" : "ready", "SortOrder" : 11, "OnSelect" : { "id" : "ChangeMenu", '
+            '"StageId" : "MP_Main" } }\n\t\t\t} } }\n\t\t},\n'
+            '\t\t"MP_Main" : { "Controller" : { "Id" : "MP_Main", "BackStage" : "MP_Options" } }\n\t}\n}\n')
+
+
 class Players(TmpDir):
     """Players 3 and 4 (RS_MODS_PLAYERS when the overlay is made): the banks of a made-up audio.psarc and the tone
     manager's settings, under players/."""
 
-    def game(self, tone=True, audio=True, modded=False):
+    def game(self, tone=True, audio=True, modded=False, menus=False):
         import test_bank_players as tb
         game = os.path.join(self.tmp, "game")
         os.makedirs(game)
         more = [(co.TONE_MANAGER, json.dumps(tb.SETTINGS).encode())] if tone else []
+        if menus:
+            more.append((co.PLAYERS_MENU, MP_MENUS.encode()))
         if modded:
             make_cache(os.path.join(game, "cache.psarc"), co.edit_startup(STARTUP), co.edit_mission(MISSION), "lzma2",
                        co.edit_main(MAIN), co.edit_maingame(NOTICES), options=co.edit_options(OPTIONS), more=more)
@@ -1074,6 +1093,47 @@ class Players(TmpDir):
                         ("5", False), ("on", False)):
             self.assertEqual(co.players_wanted({co.PLAYERS_ENV: v}), want, v)
         self.assertFalse(co.players_wanted({}))
+
+    def test_options_pages(self):
+        """The Multiplayer options get a page for Player 3 and one for players 3 and 4, and CONTINUE its mark."""
+        out = json.loads(co.edit_players_options(MP_MENUS))["Static"]
+        self.assertEqual(list(out), ["MP_Options", "MP_Options3", "MP_Options34", "MP_Main"])
+        game = json.loads(MP_MENUS)["Static"]
+        first = out["MP_Options"]
+        self.assertEqual(first["View"]["Definition"]["Buttons"]["ready"]["OnSelect"],
+                         {"Players": {}, "id": "ChangeMenu", "StageId": "MP_Main"})
+        del first["View"]["Definition"]["Buttons"]["ready"]["OnSelect"]["Players"]
+        self.assertEqual(first, game["MP_Options"])
+        self.assertEqual(out["MP_Main"], game["MP_Main"])
+        for name, players in (("MP_Options3", (3,)), ("MP_Options34", (3, 4))):
+            page = out[name]
+            self.assertEqual(page["Controller"], {"ClassName": "MP_Options", "Id": name, "Alias": name.lower(),
+                                                  "BackStage": "MP_Options"})
+            rows = page["View"]["Definition"]["Buttons"]
+            want = ["%sP%d" % (r, p) for p in players for r in co.PLAYERS_ROWS]
+            self.assertEqual(list(rows), want + ["ready"])
+            self.assertEqual([rows[r]["ID"] for r in want], want)
+            # a row keeps its place on the page and its label; the name row is the player's
+            self.assertEqual([rows[r]["SortOrder"] for r in want], list(range(len(want))))
+            self.assertEqual(rows["NameP3"]["Label"], "PLAYER 3")
+            self.assertEqual(rows["HandP3"]["Label"], "$[1]HANDP1")
+            self.assertEqual(rows["ready"], game["MP_Options"]["View"]["Definition"]["Buttons"]["ready"])
+        # once: a file with the pages is left as it is; and so is one without the stage, or without a row of it
+        self.assertIsNone(co.edit_players_options(co.edit_players_options(MP_MENUS)))
+        self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"MP_Options" :', '"MP_Other" :')))
+        self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"HandP2":', '"HandQ2":')))
+        self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"ready":', '"go":')))
+
+    def test_made_with_menus(self):
+        """The players' archive has the Multiplayer menus with the pages; the overlay's own archive not."""
+        game, _ = self.game(menus=True)
+        names, err = self.make(game)
+        self.assertEqual(err, "")
+        ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+        theirs = co.SevenZip(ps.read("players/cache7.7z")).read(co.PLAYERS_MENU).decode()
+        self.assertEqual(theirs, co.edit_players_options(MP_MENUS))
+        self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.PLAYERS_MENU).decode(), MP_MENUS)
+        ps.close()
 
     def test_made(self):
         game, tb = self.game()

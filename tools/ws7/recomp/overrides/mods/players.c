@@ -60,6 +60,7 @@ int rs_players_input(int player) {
 }
 
 static int more(void) { return rs_mods_cfg.players > RS_PLAYERS_GAME ? rs_mods_cfg.players - RS_PLAYERS_GAME : 0; }
+int rs_players_more(void) { return more(); }
 
 static void say(int i, int what, const char *fmt, ...) {
   if (g_p[i].said == what) return;
@@ -219,11 +220,17 @@ static int before_frame(rc_ctx *c, void *user) {
 static int g_profiles_value = -1;
 static uint64_t g_entry[RS_PLAYERS_MORE];    // the two entries made here, as the game holds them; 0 until made
 static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from the environment; null: none asked for
+static int g_profile_read[RS_PLAYERS_MORE];  // it is in the player's entry
 static int g_profile_tries;                  // looks left for the list of profiles; 0: done, or given up
 
 #define PROFILE_TRIES 20  // ten seconds from the first frame: the storage and the list are there well before
 #define PROFILE_ID 40
 #define PROFILE_FILE 64
+
+const char *rs_players_profile(int player) {
+  int i = player - RS_PLAYERS_GAME;
+  return i >= 0 && i < RS_PLAYERS_MORE && g_profile_read[i] ? g_profile[i] : NULL;
+}
 
 static uint64_t get_ptr(const uint8_t *at) {
   uint64_t g = 0;
@@ -300,6 +307,7 @@ static int profiles_load(void) {
     }
     if (saved) {
       OV_GUEST(json_object_merge, g_entry[i], saved, 1);
+      g_profile_read[i] = 1;
       rs_mods_logf("player %d profile: \"%s\" (read, never written)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
     } else if (named) {
       rs_mods_logf("player %d has no profile: the file of \"%s\" could not be read", i + RS_PLAYERS_GAME + 1, g_profile[i]);
@@ -366,6 +374,7 @@ void rs_players_start(void) {
     g_p[i].playing = g_p[i].said = 0;
   }
   if (!more()) return;
+  rs_players_menu_start();
   static int profiles;  // once, as the hooks below
   if (!profiles) {
     profiles = profiles_start() ? 1 : -1;
@@ -376,6 +385,7 @@ void rs_players_start(void) {
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     const char *v = getenv(SAVED[i]);
     g_profile[i] = i < more() && profiles > 0 && v && *v && strlen(v) < NAME ? v : NULL;
+    g_profile_read[i] = 0;
     saved += g_profile[i] != NULL;
   }
   if (saved && !profiles_can_load()) {

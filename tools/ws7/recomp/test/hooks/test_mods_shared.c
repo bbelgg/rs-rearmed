@@ -33,7 +33,8 @@ const char rc_target_id[] = "test";
 enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFILE, MANAGER, BYNAME, DESTROY,
        FSEXISTS = 14, DETINIT, MIDS = 16,
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
-       G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT };
+       G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
+       G_ROWS, G_STEXT, G_KFREE };
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -80,7 +81,8 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"rs_object_size_property_object", 0x78},
                                              {"property_object_ref_slot", 22},
                                              {"profile_storage_json_slot", 23},
-                                             {"json_node_object_slot", 24}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
+                                             {"json_node_object_slot", 24},
+                                             {"mp_options_buttons", 0x290}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
                                         {"input_bind", ADDR(BIND), ADDR(BIND)},
@@ -110,6 +112,9 @@ const rc_target_value rc_target_symbols[] = {
     {"json_array_count", ADDR(G_ACOUNT), RC_CC_SYSV},
     {"json_array_at", ADDR(G_AAT), RC_CC_SYSV},
     {"json_get_text", ADDR(G_GTEXT), RC_CC_SYSV},
+    {"mp_options_player_rows", ADDR(G_ROWS), RC_CC_SYSV},
+    {"json_set_text", ADDR(G_STEXT), RC_CC_SYSV},
+    {"json_key_free", ADDR(G_KFREE), RC_CC_SYSV},
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
     {"json_find", ADDR(G_FIND), RC_CC_SYSV},
     {"json_key_make", ADDR(G_KEY), RC_CC_SYSV},         // (&out, text)
@@ -128,7 +133,7 @@ const int rc_hook_npoints = NPOINTS;
 // register, the game's call not yet made.
 #define SKIP_LOCAL (-0x1d)
 enum { M_SKIP, M_REQUEST, M_RESPONSE, M_MOUNT, M_EXISTS, M_ASKED, M_LOCATE, M_LOCATED, M_INDEXED, M_ALT, M_LABEL, M_ROOT,
-       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES };
+       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES, M_OPTIONS };
 #ifdef RC_GUEST32
 const rc_mid_name rc_target_mids[] = {
     {"tuner_skip_offer", ADDR(DESTROY + 1), 0, 1, {{"offer", 'b', RC_MID_MEM | 5, SKIP_LOCAL}}, 0, {0}, 0},
@@ -178,6 +183,7 @@ const rc_mid_name rc_target_mids[] = {
      {{"row", 'd', 16, 0}, {"record", 'i', 13, 0}, {"page", 'p', RC_MID_MEM | 5, -0x2e8}}, 0, {0}, 0},
     {"coop_select", ADDR(MIDS + 15), 0, 2, {{"record", 'i', 0, 0}, {"page", 'p', 14, 0}}, 0, {0}, 0},
     {"players_profiles", ADDR(MIDS + 16), 0, 1, {{"profiles", 'p', RC_MID_MEM | 5, -0x678}}, 0, {0}, 0},
+    {"players_options", ADDR(MIDS + 17), 0, 1, {{"page", 'p', 13, 0}}, 0, {0}, 0},
     {0}};
 // (the one edit group a built-in fix switches on; the 32-bit game has none of it)
 const rc_edit_name rc_target_edits[] = {{"four_players", 12, 0}, {0, 0, 0}};
@@ -527,8 +533,53 @@ static uint64_t sv_text(uint8_t *out, const void *object, const char *name) {
   put_ptr(end, out + strlen(t));
   return 1;
 }
+// The Multiplayer options' page players_menu.c works on: its rows' object at the page's mp_options_buttons, with
+// the name rows of players 3 and 4 when it is their page (`op_has`), and CONTINUE ("ready") with its action, marked
+// by the overlay or not. While `op_on`, a key is the address of its text.
+enum { OP_ROWS, OP_READY, OP_ACTION, OP_MARK, OP_NAME, OP_SET = OP_NAME + 2, OP_N };
+static char op_obj[OP_N][8];
+static uint8_t op_page[0x300];
+static int op_on, op_has[2], op_marked, op_filled[4], op_fills, op_keys, op_bad;
+static char op_stage[32], op_shown[2][32];
+static int op_of(const void *o) {
+  for (int i = 0; i < OP_N; i++)
+    if (o == op_obj[i]) return i;
+  return -1;
+}
+static void *op_find(int v, const char *name) {
+  if (v == OP_ROWS && !strcmp(name, "ready")) return op_obj[OP_READY];
+  if (v == OP_ROWS && !strcmp(name, "NameP3")) return op_has[0] ? op_obj[OP_NAME] : NULL;
+  if (v == OP_ROWS && !strcmp(name, "NameP4")) return op_has[1] ? op_obj[OP_NAME + 1] : NULL;
+  if (v == OP_READY && !strcmp(name, "OnSelect")) return op_obj[OP_ACTION];
+  if (v == OP_ACTION && !strcmp(name, "Players")) return op_marked ? op_obj[OP_MARK] : NULL;
+  op_bad++;
+  return NULL;
+}
+static void op_set(uint8_t *out, const void *object, const char *key, const char *text) {
+  int v = op_of(object);
+  if (v == OP_ACTION && !strcmp(key, "StageId")) snprintf(op_stage, sizeof op_stage, "%s", text);
+  else if (v >= OP_NAME && v < OP_NAME + 2 && !strcmp(key, "Label")) snprintf(op_shown[v - OP_NAME], sizeof op_shown[0], "%s", text);
+  else op_bad++;
+  put_ptr(out, op_obj[OP_SET]);  // what was set, with a reference for the caller
+  op_keys += 16;
+}
 uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *dbls, int ndbl, uint64_t *xmm0) {
   (void)dbls; (void)ndbl; (void)xmm0;
+  if (op_on) switch (fn - rc_slide) {
+    case ADDR(G_FIND): return op_of(as_host(ints[0])) < 0 ? (op_bad++, 0) : as_game(op_find(op_of(as_host(ints[0])), as_host(ints[1])));
+    case ADDR(G_KEY): put_ptr(as_host(ints[0]), as_host(ints[1])); op_keys++; return 0;
+    case ADDR(G_KFREE): op_keys--; return 0;
+    case ADDR(G_STEXT):
+      CHECK_EQ(nint, 4);
+      op_set(as_host(ints[0]), as_host(ints[1]), get_ptr(as_host(ints[2])), as_host(ints[3]));
+      return 0;
+    case ADDR(G_ROWS):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != (void *)op_page || ints[1] >= 4) return op_bad++, 0;
+      op_filled[ints[1]]++;
+      op_fills++;
+      return 0;
+  }
   switch (fn - rc_slide) {
     case ADDR(G_STORAGE): return as_game(sv[SV_STORAGE]);
     case ADDR(G_FARRAY):
@@ -608,6 +659,11 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
 }
 // OV_VCALL, the Mac app's (overrides/src/rc_ov.c): the one virtual call the fixes here make
 uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
+  if (as_host(obj) == (void *)op_obj[OP_SET]) {  // the reference json_set_text gave, given back
+    if (slot == (int)rc_off("json_node_release_slot")) op_keys -= 16;
+    else op_bad++;
+    return 0;
+  }
   if (sv_of(as_host(obj)) >= 0) return sv_vcall(sv_of(as_host(obj)), slot, args, nargs);
   if (prof_of(as_host(obj)) >= 0) {
     CHECK_EQ(nargs, 1);
@@ -1744,6 +1800,61 @@ static void player_inputs(void) {
   rs_players_start();
   for (int k = 0; k < 60; k++) call_frame();
   CHECK_EQ(sv_reads, 7 + 20);
+
+  // the Multiplayer options with four players and Player 3's profile read. On the game's page CONTINUE goes to
+  // the page of players 3 and 4 where the overlay left its mark, and nowhere else without it; on their page the
+  // game's function fills the rows of both, and Player 3's name row's label has the profile's name
+  setenv("RS_MODS_PLAYERS", "4", 1);
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  unsetenv("RS_MODS_PLAYER4_PROFILE");
+  rs_mods_reload_config();
+  sv_there = 1;
+  rs_players_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  {
+    uint32_t fl = 0;
+    put_ptr(op_page + 0x290, op_obj[OP_ROWS]);
+    ctx->r[13] = as_game(op_page);
+    op_on = 1;
+    CHECK_EQ((uint32_t)rc_mid_call(M_OPTIONS, ctx, &fl), 0);
+    CHECK(!*op_stage);
+    op_marked = 1;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!strcmp(op_stage, "MP_Options34"));
+    CHECK_EQ(op_fills, 0);
+    op_has[0] = op_has[1] = 1;
+    *op_stage = 0;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!*op_stage);
+    CHECK_EQ(op_fills, 2);
+    CHECK_EQ(op_filled[2], 1);
+    CHECK_EQ(op_filled[3], 1);
+    CHECK(!strcmp(op_shown[0], "PLAYER 3 - Ann") && !*op_shown[1]);
+    // three players: their page is another, and the fourth's rows are not filled
+    setenv("RS_MODS_PLAYERS", "3", 1);
+    rs_mods_reload_config();
+    rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();
+    op_has[0] = op_has[1] = 0;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!strcmp(op_stage, "MP_Options3"));
+    op_has[0] = 1;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK_EQ(op_fills, 3);
+    CHECK_EQ(op_filled[2], 2);
+    // the switch unset: the page is the game's
+    no_switches();
+    rs_mods_reload_config();
+    rs_players_start();
+    *op_stage = 0;
+    op_has[0] = 0;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!*op_stage);
+    CHECK_EQ(op_fills, 3);
+    CHECK_EQ(op_keys, 0);  // every key freed, every reference given back
+    CHECK_EQ(op_bad, 0);
+    op_on = 0;
+  }
   unsetenv("RS_MODS_PLAYER3_INPUT");
   unsetenv("RS_MODS_PLAYER3_PROFILE");
   unsetenv("RS_MODS_PLAYER4_PROFILE");

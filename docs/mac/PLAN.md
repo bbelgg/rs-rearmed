@@ -351,26 +351,31 @@ Being looked into, with no promise of if or when:
     About 59 frames a second with either on an M2 (16.5 ms a frame in the middle, some 7 of it the game's work). Not
     played with real guitars, or on a chart with more than six strings.
 
-  Left, in the order to take it:
-  1. **The menus' rest.** Player 2's profile chosen on the options (the game asks on a screen before them, to be
-     skipped); two players can choose one saved profile, which is to be refused; the two meters at the right are
-     Player 1's and Player 2's on both pages; SWAP CABLE ASSIGNMENT is to be enabled only while two Real Tone Cables are connected, and shown
-     disabled otherwise (on the second page it is the game's, for players 1 and 2); Escape on the Multiplayer menu goes to the first page; Microphone takes the profile's microphone
-     with no choice of which, and players 3 and 4 have no mode (theirs is used as a Direct Connect input); a long
-     input's name runs over the meter. Then the Multiplayer menu with three or four in: only Play a Song and
-     Nonstop Play, the rest shown locked. The two environment names for inputs and profiles then go.
-  2. **Saving for players 3 and 4**: their input, and what they change on the page. The game's save objects are
-     two, and that side writes profiles' files: to be read first, and tried on copies.
-  3. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH), in
+  Left, in the order to take it: what could still change the design, then what keeps four from playing, then what
+  they miss.
+  1. **What is built, put to the test.** With real guitars: every run so far was on the test input, whose channels
+     are in step and clean, and none with a Real Tone Cable for each or with more than one device. What four
+     tone chains cost on the audio thread, which is not known, and measured runs (`tools/perf`) with four on the
+     Mac's own screen: a frame at 16.5 ms has next to nothing to spare. Nonstop Play, which has not been run with
+     more than two.
+  2. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH), in
      pairs, the game's way, and the tuner by arrangement, in pairs of the game's two-neck tuner, which shows players 1
-     and 2 alone. Nonstop Play has not been run with more than two.
-  4. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
+     and 2 alone: players 3 and 4 have no way to tune.
+  3. **The menus' rest.** Two players can choose one saved profile, which is to be refused. Player 2's profile chosen
+     on the options (the game asks on a screen before them, to be skipped). The Multiplayer menu with three or four
+     in: only Play a Song and Nonstop Play, the rest shown locked. The two meters at the right are Player 1's and
+     Player 2's on both pages. SWAP CABLE ASSIGNMENT is to be enabled only while two Real Tone Cables are connected,
+     and shown disabled otherwise (on the second page it is the game's, for players 1 and 2). Escape on the
+     Multiplayer menu goes to the first page. Microphone takes the profile's microphone with no choice of which, and
+     players 3 and 4 have no mode (theirs is used as a Direct Connect input). A long input's name runs over the
+     meter. The two environment names for inputs and profiles then go.
+  4. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
+  5. **Saving for players 3 and 4**: their input, chosen again in each run now, and what they change on the page. The
+     game's save objects are two, and that side writes profiles' files: to be read first, and tried on copies.
+  6. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
      the lyrics over the third player's highway; the note being played and the Override to Max boxes are for two.
      Strings' colors of their own for players 3 and 4, and the bar of the song's phrases. Then a camera a player can
      change, composed with the layout.
-  5. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
-  6. **Performance**: measured runs (`tools/perf`) with four, on the Mac's own screen, and what four tone chains cost
-     on the audio thread, which is not known.
   7. **The rest**: the switch and its settings in the settings screens, the README's table and the release
      notes; Linux (the Mac's code and tables; the setup doesn't make the overlay's pages, and it has not been
      built or run with any of this) and Learn & Play (every name found again in that game; `unsupported` now).

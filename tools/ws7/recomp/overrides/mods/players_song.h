@@ -59,14 +59,23 @@ int rs_players_layout(int players, int player, rs_players_cell *out);
 void rs_players_see(const float own[4], const rs_players_cell *cell, float out[4]);
 
 // The closer view of a highway with another beside it (players_camera.c): what the player's camera sees, `own`, made
-// the piece of it that the anchor being played is in. `own` stays for a cell of the whole width, and until the game
-// has said which frets. And the piece itself, its left edge and its width: from where the anchor's lowest and highest
-// fret are across the picture, on the strings and then up the highway (`now`), the same of the next anchor (null:
-// none near) and the seconds until that is played. `near_` is how much of the way from the whole picture to the piece
-// is made, 0 to 1.
+// the piece of it with the frets being played in the middle. `own` stays for a cell of the whole width, and until the
+// game has said which frets. And its choice of a place on the neck, from the N spans of time known, the one that is
+// played first, each with its frets; `p` is kept from one time to the next, all 0 before the first. And a step of DT
+// seconds towards a place.
+typedef struct {
+  int low, high;  // frets
+  float start;    // seconds of the song
+} rs_players_span;
+typedef struct {
+  int chosen;
+  float middle;  // the place, a fret
+  float half;    // how many frets to either side a larger piece has to have, 0 for the usual one
+  float goal;    // where the view goes now: the place, or as near it as the frets still played let it
+} rs_players_place;
 void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell, float own[4]);
-void rs_players_piece(const float own[4], const float now[4], const float *next, float until, float near_,
-                      float *left, float *width);
+void rs_players_place_for(const rs_players_span *spans, int n, float time, rs_players_place *p);
+void rs_players_follow(float want, float dt, float *at, float *speed);
 void rs_players_camera_song(void);   // a song begins or has ended
 void rs_players_camera_start(void);  // its hook; without it the highways are as small as their places
 

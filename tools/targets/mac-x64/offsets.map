@@ -560,6 +560,8 @@ frustum_rect                       0x24        # 0x100291009
 camera_range_part                  0x8         # 0x10041df80 (the updater): where it keeps the part; read by 0x10041d6a0
 camera_range_spans                 0x30        # 0x10041d6a0
 camera_range_spans_end             0x38        # 0x10041d6a0
+camera_range_low                   0x10        # 0x10041d6a0: the least of each
+camera_range_high                  0x20        # and the most
 camera_span_size                   0x2c        # 0x10041d830
 camera_span_frets                  0x0         # 0x10041d6d3, 0x10041d749
 camera_span_placed                 0x2         # 0x10041d73f

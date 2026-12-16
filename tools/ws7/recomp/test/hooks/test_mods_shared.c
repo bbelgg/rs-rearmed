@@ -1767,34 +1767,37 @@ static void players_layout(void) {
   rs_players_see(OWN, &c, s);
   CHECK(!memcmp(s, OWN, sizeof s));  // the third of three has a whole screen's, and is seen in half of it
   CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the third's is the whole width
-  // a highway beside another: half of the picture's width, with the frets that are played in it
-  const float now[4] = {-.1f, .1f, .1f, .15f}, back[4] = {.1f, -.1f, .15f, .1f};
-  float left, width, l, w;
-  rs_players_piece(OWN, now, NULL, 0, 1, &left, &width);
-  CHECK(fabsf(width - .5f) < 1e-5f && left < -.1f && left + width > .15f);
-  rs_players_piece(OWN, back, NULL, 0, 1, &l, &w);
-  CHECK(l == left && w == width);  // a neck the other way round
-  rs_players_piece(OWN, now, NULL, 0, 0, &l, &w);
-  CHECK(w == 1);  // as a song begins, the whole picture
-  // an anchor wider than that has a larger piece, but not much
-  const float wide[4] = {-.22f, .2f, .1f, .2f}, wider[4] = {-.5f, .5f, 0, .2f};
-  rs_players_piece(OWN, wide, NULL, 0, 1, &l, &w);
-  CHECK(w > .5f && w < .59f && l < -.22f && l + w > .2f);
-  rs_players_piece(OWN, wider, NULL, 0, 1, &l, &w);
-  CHECK(w < .59f && fabsf(l + w / 2) < 1e-5f);
-  // the next one far off: nothing yet, then towards it with the played frets still whole, there when it is played
-  const float next[4] = {.5f, .75f, .3f, .4f};
-  rs_players_piece(OWN, now, next, 2, 1, &l, &w);
-  CHECK(l == left && w == width);
-  float last = left;
-  for (float until = 1.3f; until >= .35f; until -= .05f, last = l) {
-    rs_players_piece(OWN, now, next, until, 1, &l, &w);
-    CHECK(l >= last && l <= -.1f && l + w >= .1f);
+  // a highway beside another. Its view stays in one place for hands that are near each other
+  static const rs_players_span SONG[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {5, 8, 6}, {6, 9, 9},
+                                         {2, 5, 12}, {10, 13, 14}, {2, 5, 14.5f}, {2, 5, 30}};
+  rs_players_place p = {0};
+  for (float at = 0; at < 4.7f; at += .1f) {
+    rs_players_place_for(SONG, 5, at, &p);
+    CHECK(p.middle == 3 && p.goal == 3 && p.half == 0);
   }
-  float there;
-  rs_players_piece(OWN, now, next, 0, 1, &l, &w);
-  rs_players_piece(OWN, next, NULL, 0, 1, &there, &w);
-  CHECK(fabsf(l - there) < 1e-5f);
+  // others: there for what comes after too, first only as far as keeps the frets still played in the picture
+  rs_players_place_for(SONG, 5, 5, &p);
+  CHECK(p.middle == 7 && p.goal > 4 && p.goal < 5.5f);
+  rs_players_place_for(SONG, 5, 5.8f, &p);
+  CHECK(p.middle == 7 && p.goal == 7);
+  // far away and straight back: a larger piece with both, and then the usual one
+  p = (rs_players_place){0};
+  rs_players_place_for(SONG + 5, 4, 12, &p);
+  CHECK(p.middle == 3.5f && p.half == 0);
+  rs_players_place_for(SONG + 5, 4, 13.2f, &p);
+  CHECK(p.middle == 7.5f && p.half == 5.5f && p.goal == 7.5f);
+  rs_players_place_for(SONG + 6, 3, 14.2f, &p);
+  CHECK(p.middle == 7.5f && p.half == 5.5f);
+  rs_players_place_for(SONG + 7, 2, 14.6f, &p);
+  CHECK(p.middle == 3.5f && p.half == 0);
+  // it goes there without a jerk and never past, the same in short frames and long
+  float at = 0, speed = 0, last = 0, at2 = 0, speed2 = 0;
+  for (int i = 0; i < 60; i++, last = at) {
+    rs_players_follow(1, 1 / 60.f, &at, &speed);
+    if (i % 2) rs_players_follow(1, 1 / 30.f, &at2, &speed2);
+    CHECK(at >= last && at <= 1 && at - last < .04f);
+  }
+  CHECK(at > .9f && fabsf(at - at2) < 1e-3f);
   static const int ID[] = {0, 0, 3, 4, 0}, OF[] = {-1, -1, -1, 2, 3, -1};
   for (int k = 0; k < 5; k++) CHECK_EQ(rs_players_game_id(k), ID[k]);
   for (int k = 0; k < 6; k++) CHECK_EQ(rs_players_of_game_id(k), OF[k]);

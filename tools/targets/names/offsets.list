@@ -577,6 +577,8 @@ frustum_rect                        # the part of the screen that is seen, four 
 camera_range_part                   # a song camera's range: the part of the song (a Learn a Song game) it is for
 camera_range_spans                  # its anchors' spans of time, a list
 camera_range_spans_end              # its end
+camera_range_low                    # the place in the world of the lowest fret of them all, three floats
+camera_range_high                   # the highest's
 camera_span_size                    # a span
 camera_span_frets                   # in it: the lowest and the highest fret, two bytes
 camera_span_placed                  # whether it is an anchor's, whose places are worked out, a byte

@@ -567,6 +567,8 @@ frustum_rect                       unsupported  not looked for: a third and a fo
 camera_range_part                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_range_spans                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_range_spans_end             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_range_low                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_range_high                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_span_size                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_span_frets                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_span_placed                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

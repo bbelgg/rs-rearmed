@@ -92,7 +92,6 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"signin_as_slot", 27}, {"signin_out_slot", 28}, {"signin_start_slot", 29},
                                              {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
                                              {"profiles_entry_size", 0x40}, {"profiles_entry_name", 0x10},
-                                             {"mp_options_signed", 0x3f0},
                                              {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
@@ -168,7 +167,7 @@ const int rc_hook_npoints = NALL;
 #define SKIP_LOCAL (-0x1d)
 enum { M_SKIP, M_REQUEST, M_RESPONSE, M_MOUNT, M_EXISTS, M_ASKED, M_LOCATE, M_LOCATED, M_INDEXED, M_ALT, M_LABEL, M_ROOT,
        M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES, M_OPTIONS, M_OPTROW, M_METER1,
-       M_METER2, M_MAIN, M_MAINUP, M_MAINDOWN };
+       M_METER2, M_MAIN, M_MAINUP, M_MAINDOWN, M_SIGNED };
 #ifdef RC_GUEST32
 const rc_mid_name rc_target_mids[] = {
     {"tuner_skip_offer", ADDR(DESTROY + 1), 0, 1, {{"offer", 'b', RC_MID_MEM | 5, SKIP_LOCAL}}, 0, {0}, 0},
@@ -227,6 +226,7 @@ const rc_mid_name rc_target_mids[] = {
      {{"session_locked", 'i', RC_MID_MEM | 5, -0x6c}, {"others_open", 'i', 0, 0}}, 0, {0}, 0},
     {"mp_main_down", ADDR(MIDS + 23), 0, 2,
      {{"session_locked", 'i', RC_MID_MEM | 5, -0x6c}, {"others_open", 'i', 0, 0}}, 0, {0}, 0},
+    {"mp_options_signed", ADDR(PRESS_AT + 1), 0, 0, {{0}}, 0, {0}, 0},
     {0}};
 // (the one edit group a built-in fix switches on; the 32-bit game has none of it)
 const rc_edit_name rc_target_edits[] = {{"four_players", 12, 0}, {0, 0, 0}};
@@ -2836,7 +2836,6 @@ static void player_inputs(void) {
     // PROFILE of Player 2, on the game's page, by the game's sign-in. Nobody is signed in: the first place, and
     // CONTINUE does nothing. (A page without the row is the game's.)
     #define PROFILE2 (*(float *)(void *)(op_pslider[1] + 0xb8))
-    uint8_t *const ended = op_page + rc_off("mp_options_signed");
     game_mode_is = 2;
     gi_player = 1;
     si_fill();
@@ -2856,10 +2855,10 @@ static void player_inputs(void) {
     for (int k = 0; k < 44; k++) meters_frame();
     CHECK(si_ases + si_starts + si_outs == 0 && !op_quiet(1));
     si_busy = 1;
-    *ended = 1;  // (of an earlier one)
+    rc_mid_call(M_SIGNED, ctx, &fl);  // (of an earlier one)
     const int applied = gi_applied, p2_fills = op_filled[1], p2_told = op_told;
     for (int k = 0; k < 4; k++) meters_frame();
-    CHECK(si_ases == 1 && si_starts == 3 && si_outs == 0 && si_as == 1 && op_quiet(1) && !*ended);
+    CHECK(si_ases == 1 && si_starts == 3 && si_outs == 0 && si_as == 1 && op_quiet(1));
     // while it is signed in the row stays, CONTINUE waits, and Player 4 can't have it
     PROFILE2 = 3.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
@@ -2868,7 +2867,7 @@ static void player_inputs(void) {
     for (int k = 0; k < 9; k++) meters_frame();
     CHECK(si_starts == 4 && op_filled[1] == p2_fills);
     // the game has it loaded: the rows are filled from it, the input put to work, and each row tells again
-    *ended = 1;
+    rc_mid_call(M_SIGNED, ctx, &fl);
     for (int k = 0; k < 3; k++) meters_frame();
     CHECK(op_filled[1] == p2_fills + 1 && op_told == p2_told + 4 && gi_applied == applied + 1 && !op_quiet(1));
     CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di") && press_runs("ready"));
@@ -2896,7 +2895,7 @@ static void player_inputs(void) {
     CHECK(PROFILE2 == two && !press_runs("ready"));
     for (int k = 0; k < 2; k++) meters_frame();
     CHECK(si_as == 1 && si_starts == 6);
-    *ended = 1;
+    rc_mid_call(M_SIGNED, ctx, &fl);
     for (int k = 0; k < 3; k++) meters_frame();
     CHECK(PROFILE2 == two && press_runs("ready"));
     // and back to the first place there is no way: the profile stays

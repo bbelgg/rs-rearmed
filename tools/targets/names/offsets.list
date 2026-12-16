@@ -56,7 +56,6 @@ input_name_slot           # the vtable of a SoundInput's device (the object its 
 input_cable_slot          # the same vtable: bool(device), it is a Real Tone Cable
 profile_storage_json_slot # the storage's vtable: (&out, storage, const char *file), the file read and parsed, with a reference of its own; null when it can't
 mp_options_buttons        # the Multiplayer options' page: its rows' definitions, an object with one member a row
-mp_options_signed         # the same page: u8, a sign-in has ended (the event OnSignInFlowComplete)
 menu_page_definition      # a page of the menus: its stage's definition, an object (Controller.BackStage is the stage Escape goes to)
 ui_control_definition     # a control of a page (a slider, a button): its definition object, the row's of the page's
 ui_slider_changed         # RSSlider: the function it calls when its value changed (its argument is the next word)

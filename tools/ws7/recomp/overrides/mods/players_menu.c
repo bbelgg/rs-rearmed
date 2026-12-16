@@ -584,7 +584,7 @@ static void second_frame(uint8_t *page) {
   if (!g_second_signing) {
     if (!*g_second || (--g_second_rest > 0 && focus_on(page, PROFILE_ROW "P2"))) return;
     const int same = game_profile(SECOND, now) && !strcmp(now, g_second);
-    if (!same && rs_players_sign_in(page, g_second)) {
+    if (!same && rs_players_sign_in(g_second)) {
       rows_quiet(page, SECOND, &g_second_rows);
       g_second_signing = 1;
     }
@@ -592,7 +592,7 @@ static void second_frame(uint8_t *page) {
     if (!same && !g_second_signing) fill_second(page);  // (not in the game's list)
     return;
   }
-  const int came = rs_players_sign_in_frame(page);
+  const int came = rs_players_sign_in_frame();
   if (!came) return;
   g_second_signing = 0;
   for (int k = 0; k < GAME_ROWS_N; k++) row_tells(&g_second_rows, k);

@@ -6,7 +6,7 @@
 // profiles in a list, each with its id, its name and the player who has it. A player who signs in is given a pad, and
 // then a machine of states asks for the profile on a screen, unless the player is signed in as one already; loads
 // it, with a dialog that says so; and tells the menus with the event OnSignInFlowComplete, which the Multiplayer
-// options' page marks in itself. The screen that asks does one thing with the answer: it has the object sign the
+// options' page takes up in its next frame (the mid point mp_options_signed). The screen that asks does one thing with the answer: it has the object sign the
 // player in as that id.
 //
 // Here that answer is given first, so that no screen is asked: the player is signed out, as the main menu signs out
@@ -27,7 +27,7 @@
 #define SETTLED 2     // and frames after the event that it is done: what else hears of it has
 
 static enum { IDLE, STARTING, WAITING } g_state;
-static int g_able, g_frames, g_done;
+static int g_able, g_frames, g_ended, g_done;  // (ended: the page has heard so)
 static uint8_t *g_uid;
 static char g_name[RS_PLAYERS_NAME];
 
@@ -57,20 +57,19 @@ static int pad(uint64_t service) { return (int32_t)OV_VCALL(service, RC_SLOT(sig
 
 const char *rs_players_signing_in(void) { return g_state == IDLE ? NULL : g_name; }
 
-int rs_players_sign_in(uint8_t *page, const char *name) {
-  uint64_t service = g_able && page ? OV_GUESTV(autosave_signin_query, NULL, 0) : 0;
+int rs_players_sign_in(const char *name) {
+  uint64_t service = g_able ? OV_GUESTV(autosave_signin_query, NULL, 0) : 0;
   if (!service || g_state != IDLE || !(g_uid || (g_uid = rc_guest_alloc(UID))) || !find_uid(service, name)) return 0;
   snprintf(g_name, sizeof g_name, "%s", name);
   if (pad(service) != -1) OV_VCALL(service, RC_SLOT(signin_out), SECOND, 0);
   OV_VCALL(service, RC_SLOT(signin_as), SECOND, RC_GUEST(g_uid));
-  page[RC_OFF(mp_options_signed)] = 0;
   g_state = STARTING;
-  g_frames = g_done = 0;
+  g_frames = g_ended = g_done = 0;
   rs_mods_logf("player 2 profile: %s, signing in", name);
   return 1;
 }
 
-int rs_players_sign_in_frame(uint8_t *page) {
+int rs_players_sign_in_frame(void) {
   uint64_t service = g_state != IDLE ? OV_GUESTV(autosave_signin_query, NULL, 0) : 0;
   if (!service) return 0;
   g_frames++;
@@ -95,7 +94,7 @@ int rs_players_sign_in_frame(uint8_t *page) {
     g_state = IDLE;
     return -1;
   }
-  if (!page[RC_OFF(mp_options_signed)] || ++g_done < SETTLED) return 0;
+  if (!g_ended || ++g_done < SETTLED) return 0;
   rs_mods_logf("player 2 profile: %s", g_name);
   g_state = IDLE;
   return 1;
@@ -103,11 +102,20 @@ int rs_players_sign_in_frame(uint8_t *page) {
 
 void rs_players_sign_in_forget(void) { g_state = IDLE; }
 
+// The page has heard that a sign-in ended, and clears its mark of it in the same frame
+static void on_ended(rc_mid_frame *f, void *user) {
+  (void)f, (void)user;
+  g_ended = 1;
+}
+
 int rs_players_sign_in_start(void) {
   g_able = RC_ADDR(autosave_signin_query) && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_as_slot) &&
            RC_HAS_OFF(signin_out_slot) && RC_HAS_OFF(signin_start_slot) && RC_HAS_OFF(signin_is_slot) &&
            RC_HAS_OFF(signin_profiles) && RC_HAS_OFF(profiles_list) && RC_HAS_OFF(profiles_entry_size) &&
-           RC_HAS_OFF(profiles_entry_name) && RC_HAS_OFF(efd_str_size) && RC_HAS_OFF(efd_str_inline) &&
-           RC_HAS_OFF(mp_options_signed);
+           RC_HAS_OFF(profiles_entry_name) && RC_HAS_OFF(efd_str_size) && RC_HAS_OFF(efd_str_inline);
+  if (g_able) {
+    const int mid = rc_mid_add_name("mp_options_signed", on_ended, NULL);
+    g_able = mid >= 0 && !rc_mid_is_none(mid);
+  }
   return g_able;
 }

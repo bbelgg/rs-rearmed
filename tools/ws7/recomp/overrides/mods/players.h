@@ -62,8 +62,8 @@ void rs_players_menu_frame(void);
 // after that, 0 until it is done (1, the profile loaded) or has failed (-1, nobody signed in); the profile's name
 // meanwhile, else null; and the page gone, with what was begun left to the game
 int rs_players_sign_in_start(void);
-int rs_players_sign_in(uint8_t *page, const char *name);
-int rs_players_sign_in_frame(uint8_t *page);
+int rs_players_sign_in(const char *name);
+int rs_players_sign_in_frame(void);
 const char *rs_players_signing_in(void);
 void rs_players_sign_in_forget(void);
 

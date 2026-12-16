@@ -1493,6 +1493,7 @@ json_clear                 unsupported  not looked for: a third and a fourth pla
 tone_let_go                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_load         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 detect_stop                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+detect_start               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 input_levels               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_entity               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_entity_group         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

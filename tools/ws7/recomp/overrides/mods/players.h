@@ -48,6 +48,8 @@ int rs_players_game_input(int player, const char *name);
 // The Multiplayer options' page for players 3 and 4 (players_menu.c). Called by rs_players_start; does nothing
 // with RS_MODS_PLAYERS unset.
 void rs_players_menu_start(void);
+// Each frame: the page's meters stop listening once it has gone
+void rs_players_menu_frame(void);
 
 // Their volumes on the mixer (players_mixer.c). Called by rs_mods_start after rs_players_start; does nothing with
 // RS_MODS_PLAYERS unset.

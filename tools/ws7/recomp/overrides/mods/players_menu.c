@@ -49,7 +49,9 @@
 // each frame the page asks for the level of two inputs, by their ids, and those are the players' there (the two mid
 // points mp_options_meter). The graph beside each is drawn by one object all the pages' meters share, which the
 // meters of a page that closes turn off, after those of the page that follows are made: so the page that is
-// shown turns it on.
+// shown turns it on. The level itself is the input's note detector's, which hears nothing until it is started. The
+// game has those of its two inputs listen in the menus; a player's of ours is started here when the page is shown,
+// and stopped when the page has gone, as a song or its tuner starts them for itself.
 //
 // With more than two in, the Multiplayer menu (MP_Main) has Play a Song and Nonstop Play. The other three are for two,
 // and the game has a way of its own to lock them: a missing session mode, and one for both Head-to-Head and Duet.
@@ -204,6 +206,35 @@ static void fill_input(const uint8_t *page, int player) {
   slide(s, (float)input_place(player, names, n));
 }
 
+// The detectors the page has listening, by the meter's place
+#define GONE_FRAMES 30  // without the page for so many, it has gone
+static uint8_t g_listens[RS_PLAYERS_MORE];
+static int g_unseen;
+
+static void listen(int k) {  // each frame of the page: an input that came, or came back, is started
+  uint64_t input = (uint64_t)rs_players_input(RS_PLAYERS_GAME + k);
+  if (!RC_ADDR(play_detect_input) || !RC_ADDR(detect_start) || !RC_ADDR(detect_stop)) return;
+  g_unseen = 0;
+  if (!OV_GUEST(play_detect_input, input)) {
+    g_listens[k] = 0;
+  } else if (!g_listens[k]) {
+    OV_GUEST(detect_start, input);
+    g_listens[k] = 1;
+    rs_mods_logf("player %d meter: listening", RS_PLAYERS_GAME + k + 1);
+  }
+}
+
+static void listen_end(int k) {
+  if (!g_listens[k]) return;
+  g_listens[k] = 0;
+  OV_GUEST(detect_stop, (uint64_t)rs_players_input(RS_PLAYERS_GAME + k));
+}
+
+void rs_players_menu_frame(void) {
+  if ((g_listens[0] || g_listens[1]) && ++g_unseen >= GONE_FRAMES)
+    for (int k = 0; k < RS_PLAYERS_MORE; k++) listen_end(k);
+}
+
 // A player's INPUT moved to a place: the player takes the input there, or the next one on that no other player
 // has; with none on that way the slider is put back. The first place is no input. And the place is worded.
 static void on_input(uint64_t s, int player) {
@@ -216,6 +247,7 @@ static void on_input(uint64_t s, int player) {
     int want = to > n ? n : to < 0 ? 0 : to;
     busy = 1;
     if (want != at) {
+      listen_end(player - RS_PLAYERS_GAME);  // (while it still has the input: the page starts it on the next one)
       const int step = want > at ? 1 : -1;
       while (want >= 1 && want <= n && !rs_players_set_input(player, names[want - 1])) want += step;
       if (want < 1) {
@@ -502,8 +534,10 @@ static void on_meter(rc_mid_frame *f, void *user) {
   const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_meter_page[k]);
   uint64_t meter = rc_mid_get(f, g_meter_meter[k]);
   if (!page || !meter || !rs_players_more() || !mem()) return;
-  if (find(get_ptr(page + RC_OFF(mp_options_buttons)), "NameP3"))
+  if (find(get_ptr(page + RC_OFF(mp_options_buttons)), "NameP3")) {
     rc_mid_set(f, g_meter_input[k], (uint64_t)rs_players_input(RS_PLAYERS_GAME + k));
+    listen(k);
+  }
   OV_GUEST(intensity_meter_on, meter);
   static unsigned frames;  // twice a second is soon enough for a profile a player of the game's has chosen
   if (!k && ++frames % 30 == 0) profiles_apart(page);

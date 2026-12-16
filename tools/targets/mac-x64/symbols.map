@@ -1450,6 +1450,7 @@ json_clear                 0x1000f3830  sysv  void(void *object)
 tone_let_go                0x1002c1560  sysv  void(void *manager, unsigned player)
 guitar_keeper_load         0x1001a81b0  sysv  void(void *keeper)
 detect_stop                0x100231670  sysv  void(unsigned input)
+detect_start               0x1002315d0  sysv  void(unsigned input)  # detector_tune with the instrument 0x10017a8f0 gives the input's player
 input_levels               0x1001cf5a0  sysv  void(int player, float *floor, float *level)
 scene_entity               0x1000dcfc0  sysv  void *(void *holder, const void *id)
 scene_entity_group         0x10029b810  sysv  int(void *place)

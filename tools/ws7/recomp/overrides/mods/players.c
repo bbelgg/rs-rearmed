@@ -269,6 +269,7 @@ static int before_frame(rc_ctx *c, void *user) {
     bind();
     profiles_look();
   }
+  rs_players_menu_frame();
   if (!atomic_exchange(&g_sound_due, 0)) return 0;
   uint64_t manager = 0;
   for (int i = 0; i < more(); i++) {

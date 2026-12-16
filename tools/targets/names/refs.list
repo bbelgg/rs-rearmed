@@ -590,6 +590,7 @@ json_clear                # (object): takes all its values out
 tone_let_go               # (tone manager, unsigned player): the player's tone goes, and the one asked for next, as a song ends
 guitar_keeper_load        # (keeper): the packages its guitars' parts are in are loaded; called once guitars have been asked for
 detect_stop               # (input): its detector stops listening, as a song ends
+detect_start              # (input): its detector listens, tuned as its player is; nothing without a slot
 input_levels              # (int player, float *noise floor, float *level): those of the player's profile
 scene_entity              # (holder, &entity id) -> its place among the drawn, or null
 scene_entity_group        # (that) -> its group

@@ -41,6 +41,10 @@
 // as the profile's Direct Connect input. A choice is written to the profile (the mode, and the input's name) and
 // put to work with the game's own calls, which bind every input again; CONTINUE then saves it with the profile.
 //
+// SWAP CABLE ASSIGNMENT trades the slots of players 1 and 2's guitars. The game offers it when both are in one mode,
+// whatever that is; with INPUT on the page it is for two Real Tone Cables, and off otherwise. The game asks one
+// function wherever it matters (the button, the footer's Swap Cables, and the swap itself).
+//
 // The two meters at the right are players 1 and 2's on the game's page. On the next one they are players 3 and 4's:
 // each frame the page asks for the level of two inputs, by their ids, and those are the players' there (the two mid
 // points mp_options_meter). The graph beside each is drawn by one object all the pages' meters share, which the
@@ -502,6 +506,20 @@ static int meters_start(void) {
          meter_values(1, rc_mid_value(two, "page"), rc_mid_value(two, "meter"), rc_mid_value(two, "input"));
 }
 
+// "Can the cables be swapped?": no, unless players 1 and 2 are both on a Real Tone Cable and two are there. With that
+// the game answers.
+static int before_can_swap(rc_ctx *c, void *user) {
+  (void)user;
+  if (!rs_players_more()) return 0;
+  static char names[INPUTS][NAME];
+  int cables = 0, n = rs_players_inputs(names, INPUTS);
+  if (n < 0) return 0;
+  for (int k = 0; k < n; k++) cables += strstr(names[k], "Rocksmith USB") != NULL;  // the game's own test of a name
+  if (cables >= 2 && !(uint8_t)OV_GUEST(input_mode, 0) && !(uint8_t)OV_GUEST(input_mode, 1)) return 0;
+  ov_ret_u32(c, 0);
+  return 1;
+}
+
 // The Multiplayer menu has asked the game which of its entries are open
 typedef struct { int session, others; } main_values;
 
@@ -577,6 +595,8 @@ void rs_players_menu_start(void) {
   if (started > 0 && !meters_start()) rs_mods_logf("players: no meters of players 3 and 4 (a name or a mid point is missing)");
   if (started > 0 && !main_start())
     rs_mods_logf("players: the Multiplayer menu has every entry with more than two (a name or a mid point is missing)");
+  if (g_game_inputs && rc_hook_add_name("cables_can_swap", before_can_swap, NULL, NULL))
+    rs_mods_logf("players: Swap Cable Assignment is the game's (a hook point is missing)");
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");
   if (started < 0) rs_mods_logf("players: no options page for players 3 and 4 (a name or the mid point is missing)");
 }

@@ -55,4 +55,21 @@ void rs_players_menu_frame(void);
 // RS_MODS_PLAYERS unset.
 void rs_players_mixer_start(void);
 
+// What they chose, kept from one run to the next in a file of our own (players_saved.c). With RS_MODS_PLAYERS unset
+// none of these does anything. `start` reads the file, and after it a player's last profile and input have their
+// names (null: none), for where no switch names one. `chose`: the menus gave a player an input or a profile, or none,
+// to be kept; `moved`: a row of the options page is about to change a player's option; `options`: a profile was read
+// into a player's, which gets what was kept over it; `frame`: twice a second, to write what is new. A volume goes by
+// its profile's name and key; with none kept *volume stays.
+void rs_players_saved_start(void);
+const char *rs_players_saved_profile(int player);
+const char *rs_players_saved_input(int player);
+void rs_players_saved_chose_input(int player);
+void rs_players_saved_chose_profile(int player);
+void rs_players_saved_moved(int player);
+void rs_players_saved_options(int player);
+void rs_players_saved_frame(void);
+void rs_players_saved_volume(const char *profile, const char *key, float *volume);
+void rs_players_saved_set_volume(const char *profile, const char *key, float volume);
+
 #endif

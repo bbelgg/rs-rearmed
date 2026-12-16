@@ -24,7 +24,7 @@
 // nothing to follow for players 3 and 4 that Player 2 has.
 //
 // A volume starts as the player's own profile has it ("GuitarVolume", "BassVolume": what the player set for
-// themselves as Player 1) and is kept for the run, until another profile is chosen: the profile is never written.
+// themselves as Player 1), or as it was last set here (players_saved.c): the profile is never written.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -84,6 +84,7 @@ static float *volumes(int player) {
       *out = FULL;
       if ((uint8_t)OV_GUEST(profile_get_float, (uint64_t)player, text(KEY[kind]), RC_GUEST(out))) v = *out;
     }
+    if (*now) rs_players_saved_volume(now, KEY[kind], &v);
     g_p[i].volume[kind] = v >= 0 && v <= FULL ? v : FULL;
   }
   snprintf(g_p[i].profile, sizeof g_p[i].profile, "%s", now);
@@ -186,7 +187,11 @@ static void on_moved(rc_mid_frame *f, void *user) {
   const int player = row_player(get_ptr(s + RC_OFF(ui_control_definition)), &kind);
   if (player < 0) return;
   const float v = RC_LD(float, s + RC_OFF(ui_slider_value));
-  volumes(player)[kind] = fminf(fmaxf(v, 0), FULL);
+  float *volume = &volumes(player)[kind];
+  if (fminf(fmaxf(v, 0), FULL) == *volume) return;
+  *volume = fminf(fmaxf(v, 0), FULL);
+  if (*g_p[player - RS_PLAYERS_GAME].profile)
+    rs_players_saved_set_volume(g_p[player - RS_PLAYERS_GAME].profile, KEY[kind], *volume);
   apply(0);
 }
 

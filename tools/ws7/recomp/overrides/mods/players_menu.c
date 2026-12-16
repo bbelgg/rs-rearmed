@@ -257,6 +257,7 @@ static void on_input(uint64_t s, int player) {
         want = at;
         rs_players_set_input(player, at ? names[at - 1] : NULL);
       }
+      rs_players_saved_chose_input(player);
     }
     if (want != to) slide(s, (float)want);
     busy = 0;
@@ -451,6 +452,7 @@ static void on_profile(const uint8_t *page, uint64_t s, int player) {
         put_out(page, player);
       }
       rs_mods_logf("players: %d playing", rs_players_playing());
+      rs_players_saved_chose_profile(player);
     }
     if (want != to) slide(s, (float)want);
     busy = 0;
@@ -471,6 +473,7 @@ static void on_row(rc_mid_frame *f, void *user) {
   rs_mods_text_begin(g_mem + STRING);
   OV_GUEST(json_get_text, RC_GUEST(g_mem + STRING), definition, RC_GUEST(g_mem + KEYTEXT));
   rs_mods_text_end(g_mem + STRING, id, sizeof id);
+  if (*id) rs_players_saved_moved(id[strlen(id) - 1] - '1');
   size_t n = strlen(MAX_ROW "P"), m = strlen(PROFILE_ROW "P"), in = strlen(INPUT_ROW "P");
   if (!strncmp(id, PROFILE_ROW "P", m) && g_profiles && id[m] > '0' + RS_PLAYERS_GAME &&
       id[m] <= '0' + RS_PLAYERS_GAME + rs_players_more() && !id[m + 1]) {

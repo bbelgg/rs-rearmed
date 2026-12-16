@@ -23,7 +23,8 @@
 //     slot that plays already.
 //
 // Not here: their sound is not stopped when Player 1's is, and nothing is saved in a profile (one is read: see the
-// profiles). A song for them is players_song.c, players_view.c and players_tones.c.
+// profiles); what they choose is kept by players_saved.c. A song for them is players_song.c, players_view.c and
+// players_tones.c.
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -45,7 +46,7 @@
 #define BIND_FRAMES 30
 
 static struct {
-  const char *want;            // the input's name, from the environment; null: none asked for
+  const char *want;            // the input's name, from the environment or the last run; null: none asked for
   char *name, *play, *stop;    // the same and the two events' names, where the game can read them
   _Atomic uint64_t detector;   // as the game holds it; 0 until made
   int slot;                    // the slot its id was last put in, -1: none
@@ -268,6 +269,7 @@ static int before_frame(rc_ctx *c, void *user) {
   if (++frames % BIND_FRAMES == 0) {
     bind();
     profiles_look();
+    rs_players_saved_frame();
   }
   rs_players_menu_frame();
   if (!atomic_exchange(&g_sound_due, 0)) return 0;
@@ -299,10 +301,11 @@ static int before_frame(rc_ctx *c, void *user) {
 // way writes the file back. Here the file is only read: the game's storage reads and parses a file of the save
 // folder, as the service has it read LocalProfiles.json, the list of profiles with each one's name and id; the
 // profile's own file is the id and "_PRFLDB", and its members are merged into the player's entry over the defaults
-// the setups left. Nothing of the game's saves entries 2 and 3, so what the player changes lasts for the run.
+// the setups left. Nothing of the game's saves entries 2 and 3, so what the player changes is kept
+// beside it (players_saved.c).
 static int g_profiles_value = -1;
 static uint64_t g_entry[RS_PLAYERS_MORE];    // the two entries made here, as the game holds them; 0 until made
-static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from the environment; null: none asked for
+static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from there too; null: none asked for
 static int g_profile_read[RS_PLAYERS_MORE];  // it is in the player's entry
 static int g_profile_tries;                  // looks left for the list of profiles; 0: done, or given up
 static char g_chosen[RS_PLAYERS_MORE][NAME]; // a name chosen in the menus (players_menu.c), which g_profile then is
@@ -431,6 +434,7 @@ static int profiles_load(void) {
       OV_GUEST(json_object_merge, g_entry[i], saved, 1);
       g_profile_read[i] = 1;
       rs_mods_logf("player %d profile: \"%s\" (read, never written)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
+      rs_players_saved_options(i + RS_PLAYERS_GAME);
     } else if (named) {
       rs_mods_logf("player %d has no profile: the file of \"%s\" could not be read", i + RS_PLAYERS_GAME + 1, g_profile[i]);
     } else {
@@ -519,8 +523,10 @@ static int profiles_can_load(void) {
 
 void rs_players_start(void) {
   static const char *const ENV[RS_PLAYERS_MORE] = {[0] = "RS_MODS_PLAYER3_INPUT", [1] = "RS_MODS_PLAYER4_INPUT"};
+  rs_players_saved_start();
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     const char *v = getenv(ENV[i]);
+    if (!v) v = rs_players_saved_input(i + RS_PLAYERS_GAME);
     g_p[i].want = i < more() && v && *v && strlen(v) < NAME ? v : NULL;
     g_p[i].slot = -1;
     g_p[i].playing = g_p[i].said = 0;
@@ -537,6 +543,7 @@ void rs_players_start(void) {
   int saved = 0;
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     const char *v = getenv(SAVED[i]);
+    if (!v) v = rs_players_saved_profile(i + RS_PLAYERS_GAME);
     g_profile[i] = i < more() && profiles > 0 && v && *v && strlen(v) < NAME ? v : NULL;
     g_profile_read[i] = 0;
     saved += g_profile[i] != NULL;

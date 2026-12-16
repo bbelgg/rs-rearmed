@@ -1,6 +1,6 @@
 // The volumes of players 3 and 4 (overrides/mods/players_mixer.c), without a game: which volume the sound gets for
-// a guitar and for a bass, and none for a player without an input. The mixer's page is the game's, and
-// not here.
+// a guitar and for a bass, none for a player without an input, and one kept from the last run. The mixer's page
+// is the game's, and not here.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +71,10 @@ int rs_players_more(void) { return 2; }
 int rs_players_playing(void) { return g_playing; }
 int rs_players_input(int player) { return player == 2 ? 6 : 8; }
 const char *rs_players_profile(int player) { return g_profile[player]; }
+void rs_players_saved_set_volume(const char *profile, const char *key, float v) { (void)profile; (void)key; (void)v; }
+void rs_players_saved_volume(const char *profile, const char *key, float *v) {
+  if (!strcmp(profile, "Four") && !strcmp(key, "GuitarVolume")) *v = 25;
+}
 
 static void half_a_second(void) {
   static rc_ctx c;
@@ -91,7 +95,7 @@ int main(void) {
   CHECK(g_set[3] == 70 && g_set[4] == 0 && g_sets == 3);
   g_binding[7] = 8;
   half_a_second();
-  CHECK(g_set[4] == 70 && g_sets == 4);
+  CHECK(g_set[4] == 25 && g_sets == 4);  // the kept one, over the profile's
   half_a_second();
   CHECK(g_sets == 4);
 
@@ -100,7 +104,7 @@ int main(void) {
   CHECK(g_set[3] == 60 && g_sets == 5);
   g_binding[4] = 5;  // pulled out
   g_applied(&c, NULL);  // and the game sets every volume
-  CHECK(g_set[3] == 0 && g_set[4] == 70 && g_sets == 7);
+  CHECK(g_set[3] == 0 && g_set[4] == 25 && g_sets == 7);
 
   g_playing = 3;  // Player 4 is out: not theirs any more
   g_applied(&c, NULL);

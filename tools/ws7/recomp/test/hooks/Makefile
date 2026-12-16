@@ -7,7 +7,8 @@
 #                        fixes, overrides/mods/framerate.h); test_fftsetup (the Mac game's FFT setups, kept and
 #                        handed out again, overrides/mods/fftsetup.c); test_quit_tables (the quit's teardown of the
 #                        JSON tables: freed when empty, kept when a load left entries, overrides/mods/quit_tables.c);
-#                        test_players_mixer (the volumes of players 3 and 4, overrides/mods/players_mixer.c); test_shared64, test_shared32 (the built-in fixes both
+#                        test_players_saved (what players 3 and 4 chose, kept in a file, overrides/mods/players_saved.c); test_players_mixer (their
+#                        volumes, overrides/mods/players_mixer.c); test_shared64, test_shared32 (the built-in fixes both
 #                        editions share, overrides/mods/mods_shared.c: one object, built as a mod is, on both runtimes)
 OUT      ?= build
 root     := ../../../../..
@@ -20,9 +21,9 @@ MOD      := $(CC) -dynamiclib -undefined dynamic_lookup $(CFLAGS)
 builtin  := $(recomp)/overrides/mods
 SHARED   := $(OUT)/mods_shared.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o \
             $(OUT)/players_song.o $(OUT)/players_view.o $(OUT)/players_tones.o $(OUT)/players_guitars.o $(OUT)/players_scene.o \
-            $(OUT)/players_camera.o $(OUT)/players_mixer.o $(OUT)/players_tuner.o $(OUT)/players_results.o $(OUT)/players_arrangement.o
+            $(OUT)/players_camera.o $(OUT)/players_mixer.o $(OUT)/players_tuner.o $(OUT)/players_results.o $(OUT)/players_arrangement.o $(OUT)/players_saved.o
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(OUT)/test_fftsetup $(OUT)/test_quit_tables $(OUT)/test_players_mixer $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.dylib $(OUT)/mods/hooks_mod.dylib $(OUT)/plain/plain_mod.dylib $(OUT)/probe_mod.dylib
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(OUT)/test_fftsetup $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.dylib $(OUT)/mods/hooks_mod.dylib $(OUT)/plain/plain_mod.dylib $(OUT)/probe_mod.dylib
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -47,6 +48,8 @@ $(OUT)/test_fftsetup: test_fftsetup.c $(builtin)/fftsetup.c $(builtin)/mods_shar
 	$(CC) $(CFLAGS) -I$(builtin) test_fftsetup.c $(builtin)/fftsetup.c -o $@
 $(OUT)/test_quit_tables: test_quit_tables.c $(builtin)/quit_tables.c | $(OUT)
 	$(CC) $(CFLAGS) test_quit_tables.c $(builtin)/quit_tables.c -o $@
+$(OUT)/test_players_saved: test_players_saved.c $(OUT)/players_saved.o $(wildcard $(builtin)/*.h) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_players_saved.c $(OUT)/players_saved.o -o $@
 $(OUT)/test_players_mixer: test_players_mixer.c $(OUT)/players_mixer.o $(wildcard $(builtin)/*.h) | $(OUT)
 	$(CC) $(CFLAGS) -I$(builtin) test_players_mixer.c $(OUT)/players_mixer.o -o $@
 # the shared fixes as both apps build them: one object for either runtime (no RC_GUEST32), names at run time
@@ -68,6 +71,7 @@ test: all
 	$(OUT)/test_framerate
 	$(OUT)/test_fftsetup
 	$(OUT)/test_quit_tables
+	$(OUT)/test_players_saved $(OUT)
 	$(OUT)/test_players_mixer
 	$(OUT)/test_shared64
 	$(OUT)/test_shared32

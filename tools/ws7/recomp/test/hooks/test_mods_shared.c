@@ -922,6 +922,7 @@ static const char *const SWITCHES[] = {"RS_MODS_LOG", "RS_MODS_BYPASS", "RS_MODS
                                        "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_PLAYERS"};
 static void no_switches(void) {
   for (size_t k = 0; k < sizeof SWITCHES / sizeof *SWITCHES; k++) unsetenv(SWITCHES[k]);
+  unsetenv("RS_NATIVE_HOME");  // (nor a home to keep players 3 and 4 in: test_players_saved.c)
 }
 
 // The switches: the defaults, what turns one off, and the budget's range

@@ -657,7 +657,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
 - **Three and four players in a song** (not released): the overlay made with the switch (it writes
   `Update/game_split.psarc` too; without that file the log has `songs are for two`), the Multiplayer options as
   above with a profile and an input for each, then Play a Song: the song's page has a choice for players 1 and 2
-  alone, the tuner is theirs too, and the song starts with a highway for each. The log has `[rs-mods] players: a song
+  alone, the tuner comes twice (Skip Tuner, forward delete, in each), and the song starts with a highway for each. The log has `[rs-mods] players: a song
   for 4, 2 of 2 parts made` (for 3, 1 of 1), `[rs-mods] player 3 tone: on` at the start and at each change of tone
   that is in their arrangement, and when the song is left or over `[rs-mods] player N notes: X hit, Y missed` for
   every player. For the notes, a file an input in `RS_AUDIO_FAKE_INPUT` with a chord the song has all through (an E5 for
@@ -666,6 +666,12 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   is silent: at the output is the one note whose turn it is. For the look, several fresh starts, as it goes by
   what has loaded first: the dots on each fretboard have their colors, and the arrows at a wrong fret are yellow
   (gray is the engine's stand-in for a missing shader). The pause menu, its way out and a quit work as with two.
+  Look in the log for `[rsp] renderer: metal` before judging a picture or a cost: two runs that ended badly leave the
+  next ones on OpenGL. The closer view logs `[rs-mods] player N view: about fret …` once a song.
+  Learn a Song's pause menu has RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT (its tuner is `LearnASong_PauseTunerMP`).
+  Nonstop Play is the Multiplayer menu's second entry: START is at the top of `NonStopPlay_Main`, `NonStopPlay_Hub`
+  counts 7 seconds down, `NonStopPlay_PreSongTunerMP` takes Skip Tuner and Return on its warning, then
+  `NonStopPlay_Game`; Escape there has SKIP, RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT, which returns to `MP_Main`.
 - **Fallback**: two forced kills (`kill -9`) of Metal starts in a row; the next start must use OpenGL and write
   `opengl` into `renderer` and `renderer-fallback.txt`; a clean quit removes `metal-session`. To take a test
   install back, write `metal` into its `renderer` and delete `renderer-fallback.txt`.

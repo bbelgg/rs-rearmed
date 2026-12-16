@@ -352,38 +352,40 @@ Being looked into, with no promise of if or when:
     on Metal, on an M2 and its own 60 Hz screen (1470x956 upscaled to 2940x1912): 60 frames a second, 6.5 ms of the
     game's work a frame, the GPU busy 87% of the time, 70% of a core. The audio thread at `LatencyBuffer` 1 makes a
     buffer in 0.56 ms in the middle with four and 1.0 ms at the most, of the 5.33 it has (two on OpenGL: 0.3 and
-    0.8), and no buffer came late. Nonstop Play with four (OpenGL): the first song starts and plays with four
-    highways, parts and tones. Not played with real guitars, or on a chart with more than six strings.
+    0.8), and no buffer came late. Those costs are from before the closer view. On Metal since: the notes hit, a second
+    song, songs to their end, and Nonstop Play with four and with three, from song to song and out of it. Not played
+    with real guitars, or on a chart with more than six strings.
+  - **The menus for more than two** (`players_menu.c`, the overlay's pages). A saved profile is one player's: PROFILE
+    passes over a taken one, and a player of ours is out when player 1 or 2 signs in with theirs. The Multiplayer
+    menu locks what is for two (Session Mode, Head-to-Head, Duet). Swap Cable Assignment is for two Real Tone
+    Cables. The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
+  - **The tuner** (`players_tuner.c`): shown twice before a song, for players 1 and 2 and then for 3 and 4 with their
+    names, inputs and own necks, and in the same pairs from the pause menu. Run with four on Metal.
+  - **The mixer** (`players_mixer.c`): a guitar and a bass volume for each of players 3 and 4 too, kept for the run.
+  - **A closer view where highways are side by side** (`players_camera.c`): built three times. One that moved with
+    every anchor, and one that kept every fret in the middle, were too restless to play by. The third stays in one
+    place on the neck until the hand leaves it. It is being tried: see the first item.
 
   Left, in the order to take it: what could still change the design, then what keeps four from playing, then what
   they miss.
-  1. **What is built, put to the test.** With real guitars: every run so far was on the test input, whose channels
-     are in step and clean, and none with a Real Tone Cable for each or with more than one device. On Metal:
-     the notes hit, a second song and a song to its end, which were run on OpenGL alone, and where the GPU's time
-     goes, as 87% leaves little for a larger screen or for three, whose run was partly behind another window.
-     Nonstop Play from one song to the next and out of it, and with three.
-  2. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH), in
-     pairs, the game's way, and the tuner by arrangement, in pairs of the game's two-neck tuner, which shows players 1
-     and 2 alone: players 3 and 4 have no way to tune.
-  3. **The menus' rest.** Two players can choose one saved profile, which is to be refused. Player 2's profile chosen
-     on the options (the game asks on a screen before them, to be skipped). The Multiplayer menu with three or four
-     in: only Play a Song and Nonstop Play, the rest shown locked. On the page of players 3 and 4 the two input meters
-     at the right draw no graph: the frame, the scale and the pointer are there, and the level that should move with
-     their playing isn't (they were made for players 1 and 2). Each is to show its own player's input. SWAP CABLE
-     ASSIGNMENT is to be enabled only while two Real Tone Cables are connected, and shown disabled otherwise (on the
-     second page it is the game's, for players 1 and 2). Escape on the Multiplayer menu goes to the first page.
-     Microphone takes the profile's microphone with no choice of which, and players 3 and 4 have no mode (theirs is
-     used as a Direct Connect input). A long input's name runs over the meter. The two environment names for inputs
-     and profiles then go.
-  4. **A closer view where highways are side by side.** At half the screen's width a highway is too small to read. It is
-     to be zoomed in until its frets and strings are roughly the size they have in the game's own two-player screen,
-     where each highway has half the height and the full width. Less of the neck then fits, so the camera may have to
-     shift with what is played: along the neck to the notes that are coming, smoothly, with none of them outside the
-     picture. With three, the one at full width below stays as it is. To settle: how far ahead it looks, what it does
-     with a wide jump or a chord and a far note together, and whether the game's own camera moves can carry it.
-  5. **The mixer for players 3 and 4.** The pause menu's MIXER (the one in the options too, if it is the same page) has
-     a guitar and a bass volume for each of players 1 and 2; players 3 and 4 have no rows, and theirs can't be
-     changed while playing. Their tone chains and the volume parameters in the banks are there twice more already.
+  1. **The closer view, finished.** In runs it stands still for ten to twenty seconds at a time in one song, and the
+     frets played were outside the picture in 1 to 2% of the samples of three Nonstop songs, nearly all of it where a
+     song starts far from where the view began. To do: be at the first frets before they are played, also after a
+     jump in the song; move less often in a part that goes between two places every few seconds (one of the Nonstop
+     songs, where the view went two frets to and fro); then a look at it by players, and what it costs the GPU.
+  2. **What is built, put to the test.** With three since the tuner, the mixer and the view came. With real guitars:
+     every run so far was on the test input, whose channels are in step and clean, and none with a Real Tone Cable for
+     each or with more than one device. The hooks test (`test_mods_shared.c`) still has players 3 and 4 share a
+     profile and fails there, and the checks of a whole change (`tools/release/check.py`) were not run since.
+  3. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH):
+     two more buttons beside the game's two, if the page's movie draws them, which a run has to show.
+  4. **The menus' rest.** Player 2's profile chosen on the options (the game asks on a screen before them, to be
+     skipped). Swap Cable Assignment follows a changed INPUT only at the next visit. Escape on the Multiplayer menu
+     goes to the first page. Microphone takes the profile's microphone with no choice of which, and players 3 and 4
+     have no mode (theirs is used as a Direct Connect input). The two environment names for inputs and profiles then go.
+  5. **The tuner's and the mixer's rest.** The switch for bass emulation does nothing for the second pair, and a
+     microphone as player 2 hides the tuner from players 3 and 4. The game's own fades, and its mute for a missing
+     cable, don't reach the volumes of players 3 and 4.
   6. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
   7. **Saving for players 3 and 4**: their input, chosen again in each run now, and what they change on the page. The
      game's save objects are two, and that side writes profiles' files: to be read first, and tried on copies.

@@ -464,6 +464,14 @@ What each does:
   light service takes off again those out of reach, for groups it has as a player's, so `four_players` adds 12 and 13.
   Left on, they were for a shader the game doesn't have: gray dots on the fretboard, and gray squares for the arrows
   that say which way a wrong fret was off.
+  *The closer view* (`players_camera.c`): a highway beside another would have frets half the size they have with two
+  players, so it shows a piece of its camera's picture, 1.65 times as close. The game works out for each frame which
+  frets are played now and in the seconds to come, and where they are in the world (`song_camera_range`). From that
+  list a place on the neck is chosen that does for as many of the coming anchors as fit together, and the view stays
+  there while what is played is near it. Then it goes to the next place in one even move, with the frets still played
+  kept in the picture until the next are due (`rs_players_place_for`). A hand that goes far and comes straight back has
+  a larger piece with both in it. The game's camera is told of that place in place of its range, and the piece is put
+  round it through the camera as it is in that frame, so the camera's own easing isn't seen.
   *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a
   keeper each, a copy with empty places whose second player they are, worked with the game's own methods, the one
   that loads the packages the parts are in included.
@@ -475,6 +483,19 @@ What each does:
   is tuned from their own profile and arrangement. A change of tone ends when the player's rack of gear in the room
   has it; players 3 and 4 have no rack, so theirs ends when the tone is on. With the song their tones go and their
   detectors stop, as the game has it for its two.
+  *The tuner* (`players_tuner.c`): the game's stage for two is shown twice, for players 1 and 2 and then for 3 and 4,
+  with their profiles, inputs, names and own necks; inside an event sent from there the answers are the game's own.
+  Players 3 and 4's guitars are made as their turn begins and emptied as it ends, because making a guitar seems to hide
+  those already on the screen; the song makes its own. A skipped tuner is ended with the game's own `tuner_end` before
+  it is let go, since it has picks in the picture and a light in the guitar's list. The pause menu's tuner has the
+  game's picture for two, pair by pair, and the song's highways come back as it is left.
+  *The mixer* (`players_mixer.c`): the game keeps every volume, Player 2's too, in Player 1's profile, by a key for each
+  row's ID. A row with an ID it doesn't know is shown and moved but written nowhere, so the rows of players 3 and 4 are
+  such rows: their values are in memory for the run, starting from the volumes of the player's own profile, which is
+  only read. The sound is set where the game sets its own (`volumes_apply`), and when a volume, a profile or an
+  instrument changes.
+  *The meters*: a meter's level is its input's note detector's, which the game starts in the menus for its own two
+  inputs. The options page starts those of players 3 and 4 while it is shown and stops them half a second after.
   With more than two, the strings' colors of players 3 and 4 are the second player's, the bar of the song's phrases is
   not drawn for them, and the text on the screen (title, lyrics, tone names) is where two players have it.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid

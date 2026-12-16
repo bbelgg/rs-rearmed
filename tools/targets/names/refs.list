@@ -609,4 +609,5 @@ tuner_drop                # (tuner manager, unsigned place): the tuner there is 
 tuning_differs            # (int player) -> bool: the strings of the tuning the session has for the player are not those of their profile's
 tuning_capo_differs       # (int player) -> bool: nor the capo
 tuning_cents_differ       # (int player) -> bool: nor the cents
+player_path               # (int player) -> u8: the path their profile has, by which a panel picks its picture
 # --- A third and a fourth player in a song: end

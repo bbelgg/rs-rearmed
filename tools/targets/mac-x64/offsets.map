@@ -583,4 +583,6 @@ tone_volume                        0x14        # 0x10017c02b
 detector_input                     0x3c        # 0x1002348cd
 tuner_stage_ended                  0x2a4       # 0x1008ab1f0
 tuner_manager_split_before         0x39        # 0x1005317f0
+ui_stage_state                     0x18c       # 0x1002f1620, by its slot 7: 0xf is told to the movie as OnChange
+ui_stage_data                      0x250       # 0x1002f18fd
 # --- A third and a fourth player in a song: end

@@ -590,4 +590,6 @@ tone_volume                        unsupported  not looked for: a third and a fo
 detector_input                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_ended                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_manager_split_before         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_stage_state                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_stage_data                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

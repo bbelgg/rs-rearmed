@@ -13,6 +13,9 @@
 // profile of player 0 and 1 are those of 2 and 3. Outside that work they are whose they always were. With three
 // playing the second neck is let go as soon as it is made.
 //
+// Who they are is on a panel of its own, with a name, a path and an input for each of the two, which is written again
+// as the stage changes hands.
+//
 // What else is asked during that work is not the stage's, and gets the game's own answer about player 0 and 1: what
 // is told to the rest of the game (an event is heard by everyone before the stage goes on, the one that the song may
 // begin by the keeper of guitars, which makes a guitar again when it isn't as the player's profile has it), and the
@@ -30,6 +33,8 @@
 #include "players_song.h"
 
 #define ID 33         // an arrangement's identity as text: 32 letters and digits
+#define STAYS 0x12    // ui_stage_state: on the screen, with nothing new to show
+#define CHANGED 0xf
 #define PLACE(p) (2 * (p))  // where the stage has the tuner of player 0 and 1
 
 static int g_ours;                  // the stage is at our pair
@@ -175,6 +180,9 @@ static void drop_both(uint64_t m) {
   for (int i = 0; i < RS_PLAYERS_GAME; i++) OV_GUEST(tuner_drop, m, PLACE(i));
 }
 
+static uint64_t g_panel;
+static void no_second(uint64_t stage);
+
 // (stage): both have ended, or have been skipped, and the stage goes on. From the first pair to ours, and from ours
 // to what comes after it, which is told at once and is the game's own.
 static int before_complete(rc_ctx *c, void *user) {
@@ -196,6 +204,7 @@ static int before_complete(rc_ctx *c, void *user) {
   drop_both(m);
   ended[0] = ended[1] = 0;
   g_ours = 1;
+  g_panel = 0;
   // As the stage is shown it makes the tuners that aren't there. It also has the manager split the screen, which takes
   // a screen that is split by now for someone else's, to be left so at the end
   uint8_t *left = &AT(uint8_t, m, RC_OFF(tuner_manager_split_before));
@@ -213,7 +222,10 @@ static int before_complete(rc_ctx *c, void *user) {
   if (n < RS_PLAYERS_MAX) {
     OV_GUEST(tuner_drop, m, PLACE(1));
     ended[1] = 1;
+    no_second(stage);
   }
+  uint32_t *state = &AT(uint32_t, stage, RC_OFF(ui_stage_state));
+  if (*state == STAYS) *state = CHANGED;  // its lines have the tunings of ours by now
   rs_mods_logf("players: the tuner is for player%s", n < RS_PLAYERS_MAX ? " 3" : "s 3 and 4");
   ov_ret_void(c);
   return 1;
@@ -230,6 +242,112 @@ static int before_switch(rc_ctx *c, void *user) {
   if (!g_ours) return 0;
   ov_ret_void(c);
   return 1;
+}
+
+// --- their names -------------------------------------------------------------------------------------------
+// The panel's data is written by the game for its two, and ours go over them; it has it written again when the
+// second pair's turn begins, and when it has ended.
+enum { OUT = 0, KEY = 16, NAME = 32, TEXT = 96, SIZE = NAME + 2 * TEXT };  // what a call into the game reads or writes
+static uint8_t *g_mem;
+
+static uint64_t key_begin(const char *name) {
+  memset(g_mem, 0, NAME);
+  snprintf((char *)g_mem + NAME, TEXT, "%s", name);
+  OV_GUEST(json_key_make, RC_GUEST(g_mem + KEY), RC_GUEST(g_mem + NAME));
+  return RC_GUEST(g_mem + KEY);
+}
+static void key_end(void) {
+  uint64_t set = 0;
+  memcpy(&set, g_mem + OUT, (size_t)rc_guest_ptr_size);
+  if (set) OV_VCALL(set, RC_SLOT(json_node_release));
+  OV_GUEST(json_key_free, RC_GUEST(g_mem + KEY));
+}
+static void set_text(uint64_t object, const char *name, const char *text) {
+  const uint64_t key = key_begin(name);
+  snprintf((char *)g_mem + NAME + TEXT, TEXT, "%s", text);
+  OV_GUEST(json_set_text, RC_GUEST(g_mem + OUT), object, key, RC_GUEST(g_mem + NAME + TEXT));
+  key_end();
+}
+static void set_number(uint64_t object, const char *name, double v) {
+  const uint64_t ints[] = {RC_GUEST(g_mem + OUT), object, key_begin(name)};
+  uint64_t d;
+  memcpy(&d, &v, sizeof d);
+  rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
+  key_end();
+}
+static void take_out(uint64_t object, const char *name) {
+  OV_GUEST(json_object_remove, object, key_begin(name));
+  key_end();
+}
+static uint64_t child(uint64_t object, const char *name) {
+  if (!object) return 0;
+  snprintf((char *)g_mem + NAME, TEXT, "%s", name);
+  return OV_GUEST(json_find, object, RC_GUEST(g_mem + NAME));
+}
+
+static uint64_t g_panel;      // the one that has ours, for as long as the stage is there
+static uint64_t g_filled;     // the one being written
+
+static int named(void) { return g_ours || (g_done && g_panel); }
+
+static int before_fill(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  g_filled = OV_U64(a);
+  return 0;
+}
+static void after_fill(rc_ctx *c, void *user) {
+  (void)user;
+  const uint64_t was = c->r[0], panel = g_filled, data = AT(uint64_t, panel, RC_OFF(ui_stage_data));
+  if (!named()) {
+    if (g_panel == panel) g_panel = 0;
+    return;
+  }
+  if (!data || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return;
+  static const char *const field[RS_PLAYERS_GAME][3] = {{"Player1Name", "Player1Path", "Player1InputMode"},
+                                                        {"Player2Name", "Player2Path", "Player2InputMode"}};
+  const int n = players();
+  for (int i = 0; i < RS_PLAYERS_GAME; i++) {
+    const uint64_t player = (uint64_t)(i + RS_PLAYERS_GAME);
+    const char *name = (int)player < n ? rs_players_profile((int)player) : NULL;
+    set_text(data, field[i][0], name ? name : "");
+    if (name) {
+      set_number(data, field[i][1], (uint8_t)OV_GUEST(player_path, player));
+      set_number(data, field[i][2], (uint8_t)OV_GUEST(input_mode, player));
+    } else {  // as the game has it for one player
+      take_out(data, field[i][1]);
+      take_out(data, field[i][2]);
+    }
+  }
+  if (g_panel != panel) rs_mods_logf("players: the tuner's names are those of players 3 and 4");
+  g_panel = panel;
+  c->r[0] = was;
+}
+
+static _Thread_local uint64_t g_drawn;
+static int before_draw(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  g_drawn = OV_U64(a);
+  return 0;
+}
+static void after_draw(rc_ctx *c, void *user) {
+  (void)user;
+  const uint64_t panel = g_drawn;
+  if (named() ? g_panel != 0 : g_panel != panel) return;
+  if (AT(uint32_t, panel, RC_OFF(ui_stage_state)) != STAYS) return;
+  const uint64_t was = c->r[0];
+  OV_GUEST(input_names_fill, panel, 1);
+  if (g_ours) g_panel = panel;  // once, whatever came of it
+  else g_panel = 0;
+  c->r[0] = was;
+}
+
+// With three, the stage's line of the second tuning is nobody's
+static void no_second(uint64_t stage) {
+  if (!g_mem && !(g_mem = rc_guest_alloc(SIZE))) return;
+  const uint64_t line = child(child(AT(uint64_t, stage, RC_OFF(ui_stage_data)), "TextFields"), "P2Tuning");
+  if (line) set_text(line, "Text", "");
 }
 
 // --- whose -------------------------------------------------------------------------------------------------
@@ -265,7 +383,7 @@ static int before_save(rc_ctx *c, void *user) {
 
 void rs_players_tuner_start(void) {
   if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) || !RC_ADDR(tuning_capo_differs) ||
-      !RC_ADDR(tuner_manager) || !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(tuner_manager_split_before) ||
+      !RC_ADDR(tuner_manager) || !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(ui_stage_state) || !RC_HAS_OFF(tuner_manager_split_before) ||
       // whose comes first: the stage is not asked to begin for ours unless they are in
       rc_hook_add_name("player_tuner_start", before_start, NULL, NULL) ||
       rc_hook_add_name("session_tuning", before_entry, NULL, NULL) ||
@@ -285,4 +403,7 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("song_tuning_set", before_set, after_set, NULL) ||
       rc_hook_add_name("nonstop_tuning_set", before_set, after_set, (void *)1))
     rs_mods_logf("players: no tuner for players 3 and 4 (a hook point is missing)");
+  else if (rc_hook_add_name("input_names_fill", before_fill, after_fill, NULL) ||
+           rc_hook_add_name("input_names_update", before_draw, after_draw, NULL))
+    rs_mods_logf("players: the tuner has the names of players 1 and 2 for 3 and 4 too (a hook point is missing)");
 }

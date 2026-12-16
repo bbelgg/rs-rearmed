@@ -127,4 +127,6 @@ tuning_done               # (int player) -> bool: the player has tuned to the tu
 song_tuning_set           # (song's page, int player, the arrangement's identity in two registers): the session keeps its tuning for the player
 nonstop_tuning_set        # (Nonstop Play's page, ...): the same
 event_send                # (events, event): everyone who listens for it is told, before it returns
+input_names_fill          # (panel, bool redraw): the panel with the players' names, paths and inputs has them written in its data
+input_names_update        # (panel): a frame of it
 # --- A third and a fourth player in a song: end

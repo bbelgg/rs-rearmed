@@ -66,7 +66,11 @@ that is), made from the user's own audio.psarc and cache.psarc:
       players/cacheN.7z             the overlay's archive (or the game's) that has
                                     manifests/tonemanager.database.json, with the two players in ToneManager.audio_nodes
                                     and, where the same archive has the Multiplayer menus (the game's does), the
-                                    options' pages for players 3 and 4 (edit_players_options)
+                                    options' pages for players 3 and 4 (edit_players_options) and an entry for each
+                                    in what a song keeps for a player (edit_players_session)
+
+and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 and 4 in the scene of a song for several
+(edit_players_scene), which the game gets in that file's place (players_scene.c).
 
 The game opens these in place of its own only when it runs with the same switch (rs_mods_players_name, beside
 rs_mods_overlay_name); without it they are never read. When they can't be made (no audio.psarc, banks that aren't
@@ -1604,6 +1608,18 @@ PLAYERS_DIR = "players/"
 PLAYERS_AUDIO = {"mac": "audio/mac"}  # where an edition's audio.psarc has the two banks
 PLAYERS_BANKS = ("init.bnk", "core.bnk")
 TONE_MANAGER = "manifests/tonemanager.database.json"
+# what a song keeps for each player while it is on, a list entry a player: the song's place, the Riff Repeater's
+# settings and a replay's name, and the tuner's
+PLAYERS_SESSION = {"manifests/games.transient.json": ("Song", "GamePlayers", "Replay", "Beats/VisualDensities"),
+                   "manifests/tuning.transient.json": ("Tuning",)}
+
+# the scene a song for several is in, and the second player's things there. The engine loads its archive whole, not
+# by a name the overlay can have: the changed one is a file of its own, which the game is given for it (players_scene.c)
+SPLIT_ARCHIVE = "base/game_split.psarc"
+SPLIT_NAME = "game_split.psarc"
+SPLIT_SCENE = "gamexblocks/games/game_split.xblock"
+PLAYERS_SCENE = {"GuitarReferencePositionB": ("Position",), "GRCameraBotB": ("Position",),
+                 "GRGame_PlaySong_FlowB": ("GameId", "mRenderingViewOverwrite")}
 
 
 def players_wanted(env=None):
@@ -1740,6 +1756,89 @@ def edit_players_options(text):
     return text[:o] + body + pages + text[e:]
 
 
+def edit_players_session(text, keys):
+    """A session file with an entry for players 3 and 4 in each list of KEYS (a list in an object: its path, with
+    slashes), a copy of the second player's."""
+    data = json.loads(text)
+    for key in keys:
+        entries = data
+        for part in key.split("/"):
+            entries = entries[part]
+        if not isinstance(entries, list) or len(entries) < 2:
+            raise ValueError("%s has no entry for each player" % key)
+        while len(entries) < 4:
+            entries.append(json.loads(json.dumps(entries[1])))
+    return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+def edit_players_scene(text):
+    """The split game's scene with a highway's place, a camera and a part of the song for players 3 and 4: copies of
+    the second player's three, one further along each, with the player's number and group of drawn things."""
+    ends = text.rindex("</entitySet>")
+    entities = {}
+    for m in re.finditer(r"[ \t]*<entity\s(?:(?!<entity\s).)*?</entity>\r?\n", text[:ends], re.S):
+        name = re.search(r'\sname="([^"]*)"', m.group())
+        entities[name.group(1) if name else ""] = m.group()
+    second = {}
+    for name in PLAYERS_SCENE:
+        found = re.search(r'\sid="([0-9a-f]{32})"', entities.get(name, ""))
+        if not found:
+            raise ValueError("%s has no %s" % (SPLIT_SCENE, name))
+        second[name] = found.group(1)
+
+    def dashed(i):
+        return "-".join((i[:8], i[8:12], i[12:16], i[16:20], i[20:]))
+
+    def value(entity, prop, change):
+        new, n = re.subn(r'(name="%s">\s*<set\s+value=")([^"]*)' % prop,
+                         lambda m: m.group(1) + change(m.group(2)), entity)
+        if n != 1:
+            raise ValueError("%s: no %s" % (SPLIT_SCENE, prop))
+        return new
+
+    def further(player):  # the first player's highway is at 0 of the second axis, the second's at 1000
+        def change(v):
+            x, y, z = v.split(",")
+            return "%s, %s,%s" % (x, repr(float(y) + 1000 * (player - 2)), z)
+        return change
+
+    out = ""
+    for player in (3, 4):
+        for name, props in PLAYERS_SCENE.items():
+            entity = entities[name]
+            for old in second.values():
+                new = hashlib.md5(("%s player %d" % (old, player)).encode()).hexdigest()
+                entity = entity.replace(old, new).replace(dashed(old), dashed(new))
+            entity = entity.replace('name="%s"' % name, 'name="%s"' % (name[:-1] + "ABCD"[player - 1]))
+            for prop in props:
+                entity = value(entity, prop, {"GameId": lambda v: str(player), "Position": further(player),
+                                              "mRenderingViewOverwrite": lambda v: str(9 + player)}[prop])
+            out += entity
+    at = text.rindex("\n", 0, ends) + 1
+    return text[:at] + out + text[at:]
+
+
+def plan_players_scene(path):
+    """The archive PATH, base/game_split.psarc, with players 3 and 4 in its scene."""
+    if not os.path.isfile(path):
+        raise Unsupported("no %s" % SPLIT_ARCHIVE)
+    ps = Psarc(path)
+    try:
+        files = [(n, ps.read(n)) for n in ps.names]
+    finally:
+        ps.close()
+    packed = SPLIT_SCENE + ".7z"
+    data = next((d for n, d in files if n.lower() == packed), None)
+    if data is None:
+        raise Unsupported("no %s in %s" % (packed, SPLIT_ARCHIVE))
+    try:
+        new = edit_players_scene(SevenZip(data).read(SPLIT_SCENE).decode("utf-8")).encode("utf-8")
+    except (KeyError, ValueError) as e:
+        raise Unsupported(str(e) or type(e).__name__)
+    data = rewrite_7z(data, {SPLIT_SCENE: new})
+    return write_psarc([(n, data if n.lower() == packed else d) for n, d in files], (path,))
+
+
 def plan_players(cache_path, audio_path, changes, edition="mac"):
     """[(name in the overlay, bytes)] of players 3 and 4 for EDITION's cache.psarc and audio.psarc: the two banks,
     and the archive with the tone manager's settings, which also gets what the overlay changes in it (CHANGES,
@@ -1788,6 +1887,10 @@ def plan_players(cache_path, audio_path, changes, edition="mac"):
                     paged = edit_players_options(files.get(menu, z.read(menu)).decode("utf-8"))
                     if paged is not None:
                         files[menu] = paged.encode("utf-8")
+                for n in z.names():  # and what a song keeps for each of them
+                    if n.lower() in PLAYERS_SESSION:
+                        text = files.get(n, z.read(n)).decode("utf-8")
+                        files[n] = edit_players_session(text, PLAYERS_SESSION[n.lower()]).encode("utf-8")
                 return out + [(PLAYERS_DIR + name, rewrite_7z(data, files))]
         finally:
             ps.close()
@@ -1853,20 +1956,31 @@ def make(game_dir, edition="mac"):
     if data is None:
         remove(game_dir)
         return []
+    scene = None
+    if any(n.startswith(PLAYERS_DIR) for n in names):
+        try:
+            scene = plan_players_scene(os.path.join(game_dir, *SPLIT_ARCHIVE.split("/")))
+            names = names + [PATCH_DIR + "/" + SPLIT_NAME]
+        except Unsupported as e:
+            sys.stderr.write("players 3 and 4: no scene for a song of theirs (%s)\n" % e)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    tmp = dst + ".part"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    os.replace(tmp, dst)
+    split = os.path.join(game_dir, PATCH_DIR, SPLIT_NAME)
+    if scene is None and os.path.isfile(split):
+        os.unlink(split)
+    for to, what in ((dst, data), (split, scene)):
+        if what is not None:
+            with open(to + ".part", "wb") as f:
+                f.write(what)
+            os.replace(to + ".part", to)
     return names
 
 
 def remove(game_dir):
     """Remove the overlay (and Update/ when that leaves it empty)."""
     d = os.path.join(game_dir, PATCH_DIR)
-    p = os.path.join(d, PATCH_NAME)
-    if os.path.isfile(p):
-        os.unlink(p)
+    for p in (os.path.join(d, PATCH_NAME), os.path.join(d, SPLIT_NAME)):
+        if os.path.isfile(p):
+            os.unlink(p)
     try:
         os.rmdir(d)
     except OSError:

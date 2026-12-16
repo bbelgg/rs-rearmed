@@ -16,6 +16,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from xml.etree import ElementTree
 from unittest import mock
 import zlib
 
@@ -1062,13 +1063,30 @@ class Players(TmpDir):
     """Players 3 and 4 (RS_MODS_PLAYERS when the overlay is made): the banks of a made-up audio.psarc and the tone
     manager's settings, under players/."""
 
-    def game(self, tone=True, audio=True, modded=False, menus=False):
+    ID = "%08x0011223344556677889900aa"
+
+    @classmethod
+    def scene(cls):
+        """A split game's scene: the second player's three things among others, one of them without properties."""
+        def thing(n, name, **props):
+            return '    <entity\n      id="%s"\n      name="%s">\n%s    </entity>\n' % (cls.ID % n, name, "".join(
+                '      <property\n        name="%s">\n        <set\n          value="%s" />\n      </property>\n' % p
+                for p in props.items()))
+        return ('<game>\n  <entitySet>\n' + thing(1, "GuitarReferencePositionA", Position="0, 0, 0")
+                + '    <entity\n      id="%s"\n      name="Light" />\n' % (cls.ID % 2)
+                + thing(3, "GuitarReferencePositionB", Position="0, 1000, 0")
+                + thing(4, "GRCameraBotB", Position="307.5, 270.25, 118")
+                + thing(5, "GRGame_PlaySong_FlowB", GameId="2", mRenderingViewOverwrite="11",
+                        GuitarRefPoint="00000003-0011-2233-4455-6677889900aa") + '  </entitySet>\n</game>\n')
+
+    def game(self, tone=True, audio=True, modded=False, menus=False, session=None, scene=True):
         import test_bank_players as tb
         game = os.path.join(self.tmp, "game")
         os.makedirs(game)
         more = [(co.TONE_MANAGER, json.dumps(tb.SETTINGS).encode())] if tone else []
         if menus:
             more.append((co.PLAYERS_MENU, MP_MENUS.encode()))
+        more += [(n, json.dumps(v).encode()) for n, v in (session or {}).items()]
         if modded:
             make_cache(os.path.join(game, "cache.psarc"), co.edit_startup(STARTUP), co.edit_mission(MISSION), "lzma2",
                        co.edit_main(MAIN), co.edit_maingame(NOTICES), options=co.edit_options(OPTIONS), more=more)
@@ -1078,6 +1096,11 @@ class Players(TmpDir):
             with open(os.path.join(game, "audio.psarc"), "wb") as f:
                 f.write(co.write_psarc([("audio/mac/core.bnk", tb.core_bank()), ("audio/mac/init.bnk", tb.init_bank()),
                                         ("audio/mac/other.bnk", b"BKHD")]))
+        if scene:
+            os.makedirs(os.path.join(game, "base"))
+            with open(os.path.join(game, *co.SPLIT_ARCHIVE.split("/")), "wb") as f:
+                f.write(co.write_psarc([(co.SPLIT_SCENE + ".7z", make_7z([("behaviors/a.lua", b"a"),
+                                                                          (co.SPLIT_SCENE, self.scene().encode())]))]))
         return game, tb
 
     def make(self, game, edition="mac", switch="4"):
@@ -1185,8 +1208,8 @@ class Players(TmpDir):
         import bank_players as bp
         names, err = self.make(game)
         self.assertEqual(err, "")
-        self.assertEqual(names[-3:], ["players/audio/mac/core.bnk", "players/audio/mac/init.bnk",
-                                      "players/cache7.7z"])
+        self.assertEqual(names[-4:], ["players/audio/mac/core.bnk", "players/audio/mac/init.bnk",
+                                      "players/cache7.7z", "Update/game_split.psarc"])
         ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
         self.assertEqual(sorted(ps.names), ["cache4.7z", "cache7.7z", "players/audio/mac/core.bnk",
                                             "players/audio/mac/init.bnk", "players/cache7.7z"])
@@ -1204,6 +1227,69 @@ class Players(TmpDir):
         self.assertEqual(json.loads(own.read(co.TONE_MANAGER)), tb.SETTINGS)
         ps.close()
 
+    def test_session(self):
+        """What a song keeps for each player has four entries, the last two as the second; the rest stays."""
+        games = {"Song": [{"SongId": "a"}, {"SongId": "b"}], "GamePlayers": [{}, {"X": 1}], "Replay": [{}, {}],
+                 "Beats": {"Current": 1, "VisualDensities": [{}, {"Y": 2}]}, "Playnexts": {"Workspaces": [{}, {}]}}
+        game, _ = self.game(session={"manifests/games.transient.json": games,
+                                     "manifests/tuning.transient.json": {"Tuning": [{"n": 1}, {"n": 2}]}})
+        _, err = self.make(game)
+        self.assertEqual(err, "")
+        ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+        z = co.SevenZip(ps.read("players/cache7.7z"))
+        got = json.loads(z.read("manifests/games.transient.json"))
+        self.assertEqual([e["SongId"] for e in got["Song"]], ["a", "b", "b", "b"])
+        self.assertEqual(got["GamePlayers"], [{}, {"X": 1}, {"X": 1}, {"X": 1}])
+        self.assertEqual(got["Beats"], {"Current": 1, "VisualDensities": [{}, {"Y": 2}, {"Y": 2}, {"Y": 2}]})
+        self.assertEqual((len(got["Replay"]), got["Playnexts"]), (4, games["Playnexts"]))
+        tuning = json.loads(z.read("manifests/tuning.transient.json"))["Tuning"]
+        self.assertEqual([e["n"] for e in tuning], [1, 2, 2, 2])
+        ps.close()
+        with self.assertRaises(ValueError):
+            co.edit_players_session('{"Song": [{}]}', ("Song",))
+
+    def test_scene(self):
+        """Players 3 and 4 have a place, a camera and a part of the song each, which name each other."""
+        game, _ = self.game()
+        names, err = self.make(game)
+        self.assertEqual(err, "")
+        ps = co.Psarc(os.path.join(game, "Update", "game_split.psarc"))
+        self.assertEqual(ps.names, [co.SPLIT_SCENE + ".7z"])
+        z = co.SevenZip(ps.read(co.SPLIT_SCENE + ".7z"))
+        ps.close()
+        self.assertEqual(z.read("behaviors/a.lua"), b"a")
+        text = z.read(co.SPLIT_SCENE).decode()
+        self.assertTrue(text.startswith(self.scene()[:-len("  </entitySet>\n</game>\n")]))
+        root = ElementTree.fromstring(text)
+        things = {e.get("name"): (e.get("id"), {p.get("name"): p.find("set").get("value") for p in e}) for e in root[0]}
+        self.assertEqual(len({i for i, _ in things.values()}), 11)
+        for end, player, y in (("C", 3, 2000), ("D", 4, 3000)):
+            place, at = things["GuitarReferencePosition" + end]
+            self.assertEqual([float(v) for v in at["Position"].split(",")], [0, y, 0])
+            camera = things["GRCameraBot" + end][1]["Position"]
+            self.assertEqual([float(v) for v in camera.split(",")], [307.5, y - 729.75, 118])
+            part = things["GRGame_PlaySong_Flow" + end][1]
+            self.assertEqual((part["GameId"], part["mRenderingViewOverwrite"]), (str(player), str(player + 9)))
+            self.assertEqual(part["GuitarRefPoint"].replace("-", ""), place)
+        with self.assertRaises(ValueError):
+            co.edit_players_scene(self.scene().replace("GRCameraBotB", "GRCameraBotX"))
+
+    def test_no_scene(self):
+        game, _ = self.game(scene=False)
+        names, err = self.make(game)
+        self.assertIn("no " + co.SPLIT_ARCHIVE, err)
+        self.assertEqual(names[-1], "players/cache7.7z")
+        self.assertEqual(os.listdir(os.path.join(game, "Update")), ["patcharchives.psarc"])
+
+    def test_scene_goes(self):
+        """Without the switch, and without the overlay, the scene's archive is gone."""
+        game, _ = self.game()
+        for away in (lambda: self.make(game, switch=""), lambda: co.remove(game)):
+            self.make(game)
+            self.assertTrue(os.path.isfile(os.path.join(game, "Update", co.SPLIT_NAME)))
+            away()
+            self.assertFalse(os.path.exists(os.path.join(game, "Update", co.SPLIT_NAME)))
+
     def test_not_asked(self):
         game, _ = self.game()
         for switch in ("", "0", "2"):
@@ -1217,7 +1303,7 @@ class Players(TmpDir):
         game, _ = self.game(modded=True)
         names, err = self.make(game, switch="3")
         self.assertEqual((names, err), (["players/audio/mac/core.bnk", "players/audio/mac/init.bnk",
-                                         "players/cache7.7z"], ""))
+                                         "players/cache7.7z", "Update/game_split.psarc"], ""))
         ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
         z = co.SevenZip(ps.read("players/cache7.7z"))
         self.assertEqual(len(json.loads(z.read(co.TONE_MANAGER))["Static"]["ToneManager"]["audio_nodes"]), 4)

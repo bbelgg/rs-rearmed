@@ -76,6 +76,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 
 #define NAME RS_PLAYERS_NAME
 
@@ -96,12 +97,6 @@ static int g_page_value = -1, g_row_page = -1, g_row_slider = -1, g_rows, g_prof
 
 static int mem(void) { return g_mem || (g_mem = rc_guest_alloc(SIZE)); }
 
-static uint64_t get_ptr(const uint8_t *at) {
-  uint64_t g = 0;
-  memcpy(&g, at, (size_t)rc_guest_ptr_size);
-  return g;
-}
-
 // An object's member, borrowed, or 0
 static uint64_t find(uint64_t object, const char *name) {
   if (!object) return 0;
@@ -114,26 +109,36 @@ static void set_text(uint64_t object, const char *name, const char *text) {
   memset(g_mem, 0, KEYTEXT);
   snprintf((char *)g_mem + KEYTEXT, TEXT - KEYTEXT, "%s", name);
   snprintf((char *)g_mem + TEXT, SIZE - TEXT, "%s", text);
-  OV_GUEST(json_key_make, (uint64_t)(uintptr_t)key, (uint64_t)(uintptr_t)(g_mem + KEYTEXT));
+  rs_g_key(key, (const char *)g_mem + KEYTEXT);
   OV_GUEST(json_set_text, (uint64_t)(uintptr_t)out, object, (uint64_t)(uintptr_t)key, (uint64_t)(uintptr_t)(g_mem + TEXT));
-  uint64_t set = get_ptr(out);
+  uint64_t set = rs_g_ptr(out);
   if (set) OV_VCALL(set, RC_SLOT(json_node_release));
-  OV_GUEST(json_key_free, (uint64_t)(uintptr_t)key);
+  rs_g_key_free(key);
 }
 
-// One of the game's strings for a call to read, in the scratch block: the text (cut to its room), made as a long
-// one is: the text's place, its end, its room's
+// One of the game's strings for a call to read, in the scratch block, with the text (cut to its room) outside it
 static uint64_t string(const char *text) {
   char *copy = (char *)g_mem + TEXT;
   uint8_t *s = g_mem + PATH;
   int n = snprintf(copy, PATH - TEXT, "%s", text);
   if (n >= PATH - TEXT) n = PATH - TEXT - 1;
-  uint64_t at = RC_GUEST(copy), end = at + (uint64_t)n, room = end + 1;
-  memset(s, 0, 32);
-  memcpy(s, &at, 8);
-  memcpy(s + 16, &end, 8);
-  memcpy(s + 24, &room, 8);
+  rs_g_string_over(s, copy, (size_t)n + 1);
   return RC_GUEST(s);
+}
+
+// The text beside a slider. Learn & Play takes the string itself as the argument, six words, and destroys it: its
+// text is then a block of the game's
+static void slider_text(uint64_t s, const char *text) {
+  if (RS_G64()) {
+    OV_GUEST(ui_slider_text, s, string(text));
+    return;
+  }
+  enum { HINT = 0x400 };  // how the game asks for a string's block
+  const size_t room = strlen(text) + 1;
+  const uint64_t block = OV_GUEST(efd_malloc, room, HINT);
+  if (!block) return;
+  memcpy(RC_HOST(block), text, room);
+  OV_GUEST(ui_slider_text, s, block, 0, 0, 0, block + room - 1, block + room);
 }
 
 // An input's name as the page has room for it beside the slider, where the meters begin: about `wide` characters. A
@@ -234,9 +239,9 @@ static int g_unseen;
 
 static void listen(int k) {  // each frame of the page: an input that came, or came back, is started
   uint64_t input = (uint64_t)rs_players_input(RS_PLAYERS_GAME + k);
-  if (!RC_ADDR(play_detect_input) || !RC_ADDR(detect_start) || !RC_ADDR(detect_stop)) return;
+  if (!RC_ADDR(detect_start) || !RC_ADDR(detect_stop)) return;
   g_unseen = 0;
-  if (!OV_GUEST(play_detect_input, input)) {
+  if (!rs_players_hears(RS_PLAYERS_GAME + k)) {
     g_listens[k] = 0;
   } else if (!g_listens[k]) {
     OV_GUEST(detect_start, input);
@@ -264,7 +269,7 @@ static void on_input(uint64_t s, int player) {
   static int busy;  // (setting the slider comes here again)
   if (!busy) {
     int direct, n = input_choices(names, &direct);
-    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = input_place(player, names, direct, n);
+    int to = (int)lrintf(RC_LD(float, (const uint8_t *)RC_HOST(s) + RC_OFF(ui_slider_value))), at = input_place(player, names, direct, n);
     int want = to > n ? n : to < 0 ? 0 : to;
     busy = 1;
     if (want != at) {
@@ -287,7 +292,7 @@ static void on_input(uint64_t s, int player) {
   char text[NAME], mic[NAME + 8];
   const int is_mic = rs_players_is_mic(player);
   if (now) snprintf(mic, sizeof mic, "%s%s", is_mic ? "Mic: " : "", shown(now, is_mic ? WIDE - 5 : WIDE, text));
-  OV_GUEST(ui_slider_text, s, string(now ? mic : "Disconnected"));
+  slider_text(s, now ? mic : "Disconnected");
 }
 
 // The game's own rows of a player, in the page's order, kept from telling the page of their change, and let again
@@ -301,13 +306,13 @@ static void rows_quiet(const uint8_t *page, int player, quiet_rows *q) {
   const uint64_t none = 0;
   for (int k = 0; k < GAME_ROWS_N; k++) {
     if (!(q->s[k] = slider(page, GAME_ROWS[k], player))) continue;
-    q->told[k] = get_ptr((const uint8_t *)(uintptr_t)q->s[k] + RC_OFF(ui_slider_changed));
-    memcpy((uint8_t *)(uintptr_t)q->s[k] + RC_OFF(ui_slider_changed), &none, (size_t)rc_guest_ptr_size);
+    q->told[k] = rs_g_ptr((const uint8_t *)RC_HOST(q->s[k]) + RC_OFF(ui_slider_changed));
+    memcpy((uint8_t *)RC_HOST(q->s[k]) + RC_OFF(ui_slider_changed), &none, (size_t)rc_guest_ptr_size);
   }
 }
 
 static void row_tells(quiet_rows *q, int k) {
-  if (q->s[k]) memcpy((uint8_t *)(uintptr_t)q->s[k] + RC_OFF(ui_slider_changed), &q->told[k], (size_t)rc_guest_ptr_size);
+  if (q->s[k]) memcpy((uint8_t *)RC_HOST(q->s[k]) + RC_OFF(ui_slider_changed), &q->told[k], (size_t)rc_guest_ptr_size);
   q->s[k] = 0;
 }
 
@@ -349,7 +354,7 @@ static int game_place(int player, char (*names)[NAME], int n, char *direct) {
 static void game_word(uint64_t s, int place, const char *direct) {
   static const char *const MODE[GAME_MODES] = {"Real Tone Cable", "Microphone", "Disconnected"};
   char text[NAME];
-  OV_GUEST(ui_slider_text, s, string(place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? shown(direct, WIDE, text) : "-"));
+  slider_text(s, place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? shown(direct, WIDE, text) : "-");
 }
 
 static void fill_game_input(const uint8_t *page, int player) {
@@ -365,6 +370,25 @@ static void fill_game_input(const uint8_t *page, int player) {
   game_word(s, place, direct);
 }
 
+// What the game does when it has written a player's input mode: the tuning kept for the player goes, every input is
+// bound again, and the player's sound and detector stop and start. Three functions of the Mac's; Learn & Play has the
+// first in place, and the last in two parts.
+static int has_mode_changed(void) {
+  if (RS_G64()) return RC_ADDR(input_mode_changed) && RC_ADDR(input_apply_holder) && RC_ADDR(input_mode_apply);
+  return RC_ADDR(tuning_save) && RC_ADDR(input_mode_stop) && RC_ADDR(input_mode_start);
+}
+static void mode_changed(int player) {
+  const uint64_t input = player ? INPUT_P2 : 0;
+  if (RS_G64()) {
+    OV_GUEST(input_mode_changed, (uint64_t)player);
+    OV_GUEST(input_mode_apply, OV_GUESTV(input_apply_holder, NULL, 0), input);
+  } else {
+    OV_GUEST(tuning_save, (uint64_t)player, 0);
+    OV_GUEST(input_mode_stop, input);
+    OV_GUEST(input_mode_start, input);
+  }
+}
+
 // It moved to a place: the guitar's slot is the input's, the profile gets the mode, and for an input its name as
 // the Direct Connect input, and the game puts the mode to work (it stops and starts the player's sound). Only a place other than
 // the one shown is written, so a slider that tells of itself again changes nothing. The page asks whether the cables
@@ -374,7 +398,7 @@ static void on_game_input(const uint8_t *page, uint64_t s, int player) {
   if (g_game_busy) return;
   int n = rs_players_inputs(names, INPUTS);
   if (n < 0) n = 0;
-  int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value)));
+  int to = (int)lrintf(RC_LD(float, (const uint8_t *)RC_HOST(s) + RC_OFF(ui_slider_value)));
   int want = to < 0 ? 0 : to > GAME_MODES - 1 + n ? GAME_MODES - 1 + n : to;
   const void *mode = key(RC_GA(input_key_mode)), *name = key(RC_GA(input_key_direct));
   if (want != g_game_shown[player] && mode && name) {
@@ -391,8 +415,7 @@ static void on_game_input(const uint8_t *page, uint64_t s, int player) {
       OV_GUEST(profile_set_string, (uint64_t)player, (uint64_t)(uintptr_t)name, string(names[want - GAME_MODES]));
     OV_GUEST(profile_set_u8, (uint64_t)player, (uint64_t)(uintptr_t)mode,
              (uint64_t)(want < GAME_MODES ? want : RS_MODS_MODE_DIRECT));
-    OV_GUEST(input_mode_changed, (uint64_t)player);
-    OV_GUEST(input_mode_apply, OV_GUESTV(input_apply_holder, NULL, 0), (uint64_t)(player ? INPUT_P2 : 0));
+    mode_changed(player);
     rs_mods_logf("player %d input: %s%s", player + 1, want >= GAME_MODES ? "Direct Connect, " : "mode ",
                  want >= GAME_MODES ? names[want - GAME_MODES] : want == 0 ? "0 (Real Tone Cable)" : want == 1 ? "1 (Microphone)" : "2 (Disconnected)");
     g_game_shown[player] = want;
@@ -406,16 +429,21 @@ static void on_game_input(const uint8_t *page, uint64_t s, int player) {
   game_word(s, game_place(player, names, n, direct), direct);
 }
 
+// Who answers for the profiles signed in: a function of the Mac's, the object it answers with in Learn & Play
+static int has_signin(void) { return RS_G64() ? RC_ADDR(autosave_signin_query) != 0 : RC_ADDR(rs_connect_service) != 0; }
+static uint64_t signin_service(void) {
+  if (RS_G64()) return OV_GUESTV(autosave_signin_query, NULL, 0);
+  return rs_g_ptr((const void *)(uintptr_t)RC_GA(rs_connect_service));
+}
+
 // The name of the profile a player of the game's has signed in with, in `name` (NAME bytes), as the page puts it
 // beside PLAYER 1: 0 with none
 static int game_profile(int player, char *name) {
   name[0] = 0;
-  uint64_t service = OV_GUESTV(autosave_signin_query, NULL, 0);
+  uint64_t service = signin_service();
   if (!service || (int32_t)OV_VCALL(service, RC_SLOT(signin_player), (uint64_t)player) == -1) return 0;
   rs_mods_text_begin(g_mem + STRING);
-  // the method gives its result through a first argument before the service itself, so not OV_VCALL's order
-  const uint64_t args[] = {RC_GUEST(g_mem + STRING), service, (uint64_t)player};
-  ov_vcall_n(service, RC_SLOT(signin_name), args, 3);
+  rs_g_vcall_out(g_mem + STRING, service, (int)RC_SLOT(signin_name), (uint64_t)player);
   rs_mods_text_end(g_mem + STRING, name, NAME);
   return *name != 0;
 }
@@ -479,7 +507,7 @@ static void on_profile(const uint8_t *page, uint64_t s, int player) {
   if (!busy) {
     int n = rs_players_saved(names, PROFILES);
     if (n < 0) n = 0;
-    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = profile_place(player, names, n);
+    int to = (int)lrintf(RC_LD(float, (const uint8_t *)RC_HOST(s) + RC_OFF(ui_slider_value))), at = profile_place(player, names, n);
     int want = to > n ? n : to < 0 ? 0 : to;
     if (want && player > RS_PLAYERS_GAME && !rs_players_profile(player - 1)) want = 0;
     busy = 1;
@@ -503,7 +531,7 @@ static void on_profile(const uint8_t *page, uint64_t s, int player) {
     busy = 0;
   }
   const char *now = rs_players_profile(player);
-  OV_GUEST(ui_slider_text, s, string(now ? now : "-"));
+  slider_text(s, now ? now : "-");
 }
 
 // Player 2's PROFILE. The name it shows: the one that is coming, else the one signed in
@@ -549,7 +577,7 @@ static void on_second(uint64_t s) {
   if (!busy) {
     int n = rs_players_saved(names, PROFILES);
     if (n < 0) n = 0;
-    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = second_place(names, n);
+    int to = (int)lrintf(RC_LD(float, (const uint8_t *)RC_HOST(s) + RC_OFF(ui_slider_value))), at = second_place(names, n);
     int want = g_second_signing ? at : to > n ? n : to < 0 ? 0 : to;
     const int step = want > at ? 1 : -1;
     if (want != at) {
@@ -565,7 +593,7 @@ static void on_second(uint64_t s) {
     busy = 0;
   }
   const char *now = second_name();
-  OV_GUEST(ui_slider_text, s, string(now ? now : "-"));
+  slider_text(s, now ? now : "-");
 }
 
 // The focus of a page of the menus, "Buttons.<id>.States": is it on the button of that id?
@@ -598,8 +626,7 @@ static void second_frame(uint8_t *page) {
   for (int k = 0; k < GAME_ROWS_N; k++) row_tells(&g_second_rows, k);
   if (came > 0) {
     game_profile(SECOND, g_second_last);
-    OV_GUEST(input_mode_changed, SECOND);
-    OV_GUEST(input_mode_apply, OV_GUESTV(input_apply_holder, NULL, 0), INPUT_P2);
+    mode_changed(SECOND);
   }
   fill_again(page, SECOND, came > 0);
   fill_max(page, SECOND);
@@ -626,7 +653,7 @@ static void on_row(rc_mid_frame *f, void *user) {
   (void)user;
   const uint8_t *s = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_row_slider);
   if (!s || !rs_players_more() || !mem()) return;
-  uint64_t definition = get_ptr(s + RC_OFF(ui_control_definition));
+  uint64_t definition = rs_g_ptr(s + RC_OFF(ui_control_definition));
   if (!definition) return;
   char id[RS_MODS_TEXT] = "";
   snprintf((char *)g_mem + KEYTEXT, TEXT - KEYTEXT, "ID");
@@ -669,7 +696,7 @@ static void on_options(rc_mid_frame *f, void *user) {
   const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_page_value);
   int more = rs_players_more();
   if (!page || !more || !mem()) return;
-  uint64_t rows = get_ptr(page + RC_OFF(mp_options_buttons));
+  uint64_t rows = rs_g_ptr(page + RC_OFF(mp_options_buttons));
   if (!find(rows, "NameP3")) {  // the game's page: on to the next players' where the overlay has one
     uint64_t action = find(find(rows, "ready"), "OnSelect");
     if (find(action, "Players")) set_text(action, "StageId", next_page());
@@ -703,18 +730,33 @@ static void on_options(rc_mid_frame *f, void *user) {
 // The page is about to read the level of a meter's input (`user`: the first or the second meter)
 static int g_meter_page[2], g_meter_meter[2], g_meter_input[2];
 
+// A meter's graph drawn: the flag of its renderer's click, which Learn & Play sets in place
+static int has_meter_on(void) {
+  if (RS_G64()) return RC_ADDR(intensity_meter_on) != 0;
+  return RC_HAS_OFF(intensity_meter_renderer) && RC_HAS_OFF(intensity_renderer_click) && RC_HAS_OFF(intensity_click_on);
+}
+static void meter_on(const uint8_t *meter) {
+  if (RS_G64()) {
+    OV_GUEST(intensity_meter_on, RC_GUEST(meter));
+    return;
+  }
+  const uint64_t renderer = rs_g_ptr(meter + RC_OFF(intensity_meter_renderer));
+  const uint64_t click = renderer ? rs_g_ptr((const uint8_t *)RC_HOST(renderer) + RC_OFF(intensity_renderer_click)) : 0;
+  if (click) RC_ST(uint8_t, (uint8_t *)RC_HOST(click) + RC_OFF(intensity_click_on), 1);
+}
+
 static void on_meter(rc_mid_frame *f, void *user) {
   const int k = user != NULL;
   const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_meter_page[k]);
-  uint64_t meter = rc_mid_get(f, g_meter_meter[k]);
+  const uint8_t *meter = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_meter_meter[k]);
   if (!page || !meter || !rs_players_more() || !mem()) return;
-  if (find(get_ptr(page + RC_OFF(mp_options_buttons)), "NameP3")) {
+  if (find(rs_g_ptr(page + RC_OFF(mp_options_buttons)), "NameP3")) {
     rc_mid_set(f, g_meter_input[k], (uint64_t)rs_players_input(RS_PLAYERS_GAME + k));
     listen(k);
   } else if (!k && g_second_able) {
     second_frame((uint8_t *)(uintptr_t)page);
   }
-  OV_GUEST(intensity_meter_on, meter);
+  meter_on(meter);
   static unsigned frames;  // twice a second is soon enough for a profile a player of the game's has chosen
   if (!k && ++frames % 30 == 0) profiles_apart(page);
 }
@@ -726,7 +768,7 @@ static int meter_values(int k, int page, int meter, int input) {
 
 static int meters_start(void) {
   static int second;  // (its address is the second meter's `user`)
-  if (!RC_ADDR(intensity_meter_on)) return 0;
+  if (!has_meter_on()) return 0;
   int one = rc_mid_add_name("mp_options_meter1", on_meter, NULL);
   if (one < 0 || rc_mid_is_none(one) ||
       !meter_values(0, rc_mid_value(one, "page"), rc_mid_value(one, "meter"), rc_mid_value(one, "input")))
@@ -784,7 +826,7 @@ static int before_main_back(rc_ctx *c, void *user) {
   OV_ARGS(a, c);
   const uint8_t *page = OV_PTR(a, const uint8_t);
   if (!page || !rs_players_more() || !mem()) return 0;
-  uint64_t controller = find(get_ptr(page + RC_OFF(menu_page_definition)), "Controller");
+  uint64_t controller = find(rs_g_ptr(page + RC_OFF(menu_page_definition)), "Controller");
   if (controller) set_text(controller, "BackStage", g_last_options);
   return 0;
 }
@@ -810,8 +852,8 @@ void rs_players_menu_start(void) {
   static int started;  // once: the hook stays, and does nothing without players
   if (started || !rs_players_more()) return;
   started = -1;
-  if (RC_ADDR(mp_options_player_rows) && RC_ADDR(json_find) && RC_ADDR(json_key_make) && RC_ADDR(json_set_text) &&
-      RC_ADDR(json_key_free) && RC_HAS_OFF(mp_options_buttons) && RC_HAS_OFF(json_node_release_slot)) {
+  if (RC_ADDR(mp_options_player_rows) && RC_ADDR(json_find) && rs_g_has_keys() && RC_ADDR(json_set_text) &&
+      RC_HAS_OFF(mp_options_buttons) && RC_HAS_OFF(json_node_release_slot)) {
     int point = rc_mid_add_name("players_options", on_options, NULL);
     if (point >= 0 && !rc_mid_is_none(point) && (g_page_value = rc_mid_value(point, "page")) >= 0) started = 1;
   }
@@ -824,10 +866,9 @@ void rs_players_menu_start(void) {
       g_rows = 1;
   }
   g_profiles = g_rows && RC_ADDR(ui_slider_text) && RC_ADDR(mp_options_row_changed) && RC_HAS_OFF(ui_slider_changed);
-  g_signed = g_profiles && RC_ADDR(autosave_signin_query) && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_name_slot);
+  g_signed = g_profiles && has_signin() && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_name_slot);
   g_game_inputs = g_profiles && RC_ADDR(input_mode) && RC_ADDR(input_profile_string) && RC_ADDR(profile_set_u8) &&
-                  RC_ADDR(profile_set_string) && RC_ADDR(input_mode_changed) && RC_ADDR(input_apply_holder) &&
-                  RC_ADDR(input_mode_apply) && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
+                  RC_ADDR(profile_set_string) && has_mode_changed() && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
   g_second_able = g_signed && g_game_inputs && RC_HAS_OFF(menu_page_focus) && RC_HAS_OFF(efd_str_size) &&
                   RC_HAS_OFF(efd_str_inline) && rs_players_sign_in_start() &&
                   !rc_hook_add_name("mp_options_select", before_options_select, NULL, NULL);

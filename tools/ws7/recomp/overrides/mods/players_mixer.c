@@ -33,6 +33,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define U64(p) ((uint64_t)(uintptr_t)(p))
@@ -62,12 +63,6 @@ static int mem(void) { return t_mem || (t_mem = rc_guest_alloc(SIZE)); }
 static uint64_t text(const char *s) {
   snprintf((char *)t_mem + TEXT, TEXT_SIZE, "%s", s);
   return RC_GUEST(t_mem + TEXT);
-}
-
-static uint64_t get_ptr(const uint8_t *at) {
-  uint64_t g = 0;
-  memcpy(&g, at, (size_t)rc_guest_ptr_size);
-  return g;
 }
 
 // --- the volumes -------------------------------------------------------------------------------------------
@@ -160,7 +155,7 @@ static int row_player(uint64_t definition, int *kind) {
 static void on_rows(rc_mid_frame *f, void *user) {
   (void)user;
   const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_page);
-  const uint64_t rows = page ? get_ptr(page + RC_OFF(menu_definition)) : 0;
+  const uint64_t rows = page ? rs_g_ptr(page + RC_OFF(menu_definition)) : 0;
   if (!rows || !mem()) return;
   for (int player = rs_players_playing(); player < RS_PLAYERS_MAX; player++)
     for (int k = 0; k < KINDS; k++) {
@@ -184,7 +179,7 @@ static void on_moved(rc_mid_frame *f, void *user) {
   const uint8_t *s = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_slider);
   if (!s || !mem()) return;
   int kind = 0;
-  const int player = row_player(get_ptr(s + RC_OFF(ui_control_definition)), &kind);
+  const int player = row_player(rs_g_ptr(s + RC_OFF(ui_control_definition)), &kind);
   if (player < 0) return;
   const float v = RC_LD(float, s + RC_OFF(ui_slider_value));
   float *volume = &volumes(player)[kind];

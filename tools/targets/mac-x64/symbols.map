@@ -230,6 +230,8 @@ profile_set_string                                               0x1001c1d10  sy
 input_mode_changed                                               0x10053b760  sysv  void(int player)
 input_apply_holder                                               0x1000dc450  sysv  void *(void)
 input_mode_apply                                                 0x1000dc460  sysv  void(void *holder, int input)  # 0x1001c2420: (input_apply_holder(), 0x1000eb750(player)), which is 2 for a player but the first
+input_mode_stop                                                  unsupported  input_mode_apply does both
+input_mode_start                                                 unsupported  input_mode_apply does both
 ui_find                                                          0x10062f090  sysv  void *(void *page, void *path)  # mp_options_player_rows with "Buttons.%s%i.States"
 ui_slider_set                                                    0x100521ab0  sysv  void(float value, void *slider, bool always)  # mp_options_player_rows for a row from the profile
 ui_slider_refresh                                                0x100521ca0  sysv  void(void *slider)  # after each ui_slider_set there; calls the slider's handler at +0xe8

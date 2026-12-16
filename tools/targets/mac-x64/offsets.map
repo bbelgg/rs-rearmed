@@ -67,6 +67,9 @@ signin_profiles                   0x18    # 0x100a028c0: [object+0x18]
 profiles_list                     0xd8    # 0x100a161d0; filled from LocalProfiles.json by 0x100a162f0
 profiles_entry_size               0x40    # 0x100a028c0: the id compared, 16 bytes, and the player written at +0x38
 profiles_entry_name               0x10    # 0x100a162f0: "PlayerName" read there
+intensity_meter_renderer          0xc0    # intensity_meter_on (0x10086d504)
+intensity_renderer_click          0x3100
+intensity_click_on                0x38    # 0x100810b60, what intensity_meter_on calls
 frontend_fs_open_slot             unsupported  not located: see frontend_fs in symbols.map
 stream_add_ref_slot               unsupported  not located: see frontend_fs in symbols.map
 menu_refs                         0x8     # the dialog at autosave_menu: int32 reference count (the handler 0x1005e48b0 drops it)
@@ -150,6 +153,7 @@ game_color_table                  0x690   # 0x1006eacc0: GetColour 0x1006eac80 r
 song_search_key                   0x2c    # `/`: this game's binding, seen in the song lists (docs/mac/TESTING.md)
 song_search_key2                  0x2c
 detection_service_detector        0x18    # Player 1's: made for input 0 by its init (0x10021acc1); +0x20 is Player 2's (input 2)
+detection_service_by_input        unsupported  the two lookups are functions here, and hook points: play_detect_input, detect_for_input
 detector_detection                0x8     # the note check 0x10022dca0: [this + 8]
 detection_instrument              0x1300  # set at 0x10021bda0 from the input's +0x7c; 0x10022dcf0 compares it with 2
 detection_note                    0x70c   # 0x10022dd05: compared with the note asked for

@@ -15,6 +15,9 @@ void rs_players_start(void);
 // are 0 and 2) and anyone else
 int rs_players_input(int player);
 
+// Whether the game finds a note detector for that input now: it has a slot
+int rs_players_hears(int player);
+
 // How many players the switch asks for beyond the game's two: 0, 1 or 2
 int rs_players_more(void);
 

@@ -49,6 +49,8 @@ profile_set_string       # (int player, const char *key, string *text): sets a s
 input_mode_changed       # (int player): the game's call after it has written a player's input mode
 input_apply_holder       # () -> the object input_mode_apply is called on
 input_mode_apply         # (holder, int input): a player's changed input mode put to work: every input bound again (input_bind) and the player's sound started; input is 0 for Player 1, 2 for Player 2
+input_mode_stop          # (int input): its first part: the input's sound and its detector stopped
+input_mode_start         # (int input): input_mode_apply's second part where it is in two: every input bound again, the sound and the detector started
 ui_find                  # (page, string *path): a page's control by its path, "Buttons.<row>.States"; null when it has none
 ui_slider_set            # (float value, slider, bool always): a slider's value, with what it shows
 ui_slider_refresh        # (slider): its thumb put at its value, and its page told of the change

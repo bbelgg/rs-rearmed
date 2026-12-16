@@ -72,6 +72,9 @@ signin_profiles           # the same object: the profile service, a pointer
 profiles_list             # the profile service: the saved profiles, a pointer to {begin, end} of their entries
 profiles_entry_size       # an entry of it: its id first, 16 bytes
 profiles_entry_name       # an entry of it: the profile's name, a string of the game's
+intensity_meter_renderer  # an input meter: what draws its graph
+intensity_renderer_click  # the renderer: that click
+intensity_click_on        # the click a meter's graph is drawn with: u8 whether it draws
 
 # Learn & Play's built-in fixes (win-x86/shims/win32_overrides.c)
 frontend_fs_open_slot     # front-end file system vtable: Open(const char *path, DataStream **) -> bool
@@ -164,6 +167,7 @@ game_color_table     # GameColorManager: pointers to each string's color (three 
 song_search_key      # a macOS key code: the key the game's song lists open their search with
 song_search_key2     # a macOS key code: the other key that does, or the same
 detection_service_detector  # DetectionService: Player 1's detector (what the song asks whether a note is played)
+detection_service_by_input  # the same table asked by the input's id, two bytes each: 0 and 2, and 6 and 8 where the edit group four_players has made the service larger (players.c)
 detector_detection          # the detector: its pitch detection
 detection_instrument        # pitch detection: u32 instrument, 2 = bass
 detection_note              # pitch detection: s32 the note played (MIDI), a guitar's

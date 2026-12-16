@@ -75,8 +75,8 @@ rs_object_size_steam_service      0xd0    # rsconnect_factory: efd_alloc size (0
 rs_object_size_connect_service    0x10c   # rsconnect_factory (0x143ca07)
 rs_object_size_dlc_service        0xf0    # rsconnect_factory (0x143caa9)
 rs_object_size_profile_service    0xd0    # rsconnect_factory (0x143cb26)
-rs_object_size_property_object    unsupported  not needed: see property_object_ctor
-property_object_ref_slot          0x0     # empty property object vtable (before the destructor, so the Mac's; not checked)
+rs_object_size_property_object    0x2c    # 0x14126d5: efd_alloc(0x2c, 0) before property_object_ctor
+property_object_ref_slot          0x0     # 0x14126f4: the reference its maker takes, [vtable+0]
 profile_regs_pad                  0x4     # RSProfileService: int[2] pad of each player (signin_start_no_uplay, names.tsv)
 profile_pad_player                0xc     # RSProfileService: int[4] player of each pad, -1 = none
 profile_active                    0x24    # RSProfileService: byte[2]
@@ -117,6 +117,7 @@ game_color_table                  0x350   # read in a run; RSMods' StringState, 
 song_search_key                   0x38    # left Shift: the list's own label, SEARCH [SHIFT]
 song_search_key2                  0x3c    # right Shift: the same virtual key to the game (win32_input.c)
 detection_service_detector        0x10    # Player 1's: made for input 0 by its init (0x105bfd8); +0x14 is Player 2's; RSMods' ptr_guitarSpeakOffets
+detection_service_by_input        0x10    # the places the edit group four_players changes: [service + input * 2 + 0x10] for an even input
 detector_detection                0x4     # the note check 0x1067130: [this + 4] (0x1067186)
 detection_instrument              0x11ec  # set at 0x105cbe9; 0x1067189 compares it with 2
 detection_note                    0x5fc   # 0x1067190, RSMods' GetCurrentNote
@@ -150,23 +151,23 @@ ui_score_attack_stats             0x4c    # RSMods' ptr_scoreAttackNoteDataOffse
 score_attack_hits                 0x4c    # RSMods' ScoreAttackNoteData totalNotesHit; seen in that run
 score_attack_misses               0x50    # RSMods' ScoreAttackNoteData totalNotesMissed; seen in that run
 input_slot                        0xc     # 0x11decca: [eax + 0xc]
-detector_size                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_start_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_stop_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_first                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_size                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_name_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+detector_size                     0xc0    # the service's init 0x105bfb0: new(0xc0) before each detector_init
+input_start_slot                  0x6     # the manager's vtable +0x18, thiscall with the slot and the two names: 0x110b70b
+input_stop_slot                   0x7     # +0x1c, thiscall (slot, 0): 0x110b6b6
+input_first                       0x214   # input_by_name (0x17c3890) compares the name with that of manager+0x214, +0x428 .. in turn, ten of them
+input_size                        0x214
+input_name_slot                   0x6     # the same: [vtable+0x18] of the device, the first word of an input
 input_cable_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profile_storage_json_slot         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-mp_options_buttons                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_storage_json_slot         0x2b    # 0x1440eff: [vtable+0xac], thiscall (storage, &out, "LocalProfiles.json"), one slot before the Mac's as after every destructor
+mp_options_buttons                0x1c4   # mp_options_player_rows: [page+0x1c4] asked for "NameP1" at 0x11ec906; menu_definition
 menu_page_definition              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ui_control_definition             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ui_slider_changed                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_control_definition             0x8     # the Multiplayer options' slider handler: [slider+8] at 0x11efd49
+ui_slider_changed                 0xb8    # ui_slider_refresh: (*[slider+0xb8])(slider, [slider+0xbc]) at 0x114551a; set at 0x11ec7ca
 autosave_menu                     0x14    # 0x120aece: the slot's reference at +4 (0x120aedd), not the Mac's +8
 autosave_timer                    0x20    # 0x120af2f: 4.0 from 0x1d18d48
 autosave_query_slot               0x1e    # 0x120ae5a: [edx + 0x78]
-signin_player_slot                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-signin_name_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_player_slot                0xe     # mp_options_player_rows: [vtable+0x38](player), compared with -1 (0x11ec9c4)
+signin_name_slot                  0x32    # the same: [vtable+0xc8](&string, player) at 0x11ec9e0
 signin_as_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 signin_out_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 signin_start_slot                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -175,6 +176,9 @@ signin_profiles                   unsupported  not looked for: a third and a fou
 profiles_list                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profiles_entry_size               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profiles_entry_name               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+intensity_meter_renderer          0x90    # 0x126e4cf
+intensity_renderer_click          0x30d4  # 0x126e4de
+intensity_click_on                0x1c    # 0x126e4e8
 frontend_fs_open_slot             0x4     # 0x101ba80: call [vtable + 0x10], thiscall bool(const char *, DataStream **)
 stream_add_ref_slot               0x1     # 0x101ba80: call [vtable + 4] on the stream it opened
 menu_refs                         0x4     # 0x120aedd: the reference of the dialog stored at autosave_menu; its release is vtable +4
@@ -604,7 +608,7 @@ tone_name_size                     unsupported  not looked for: a third and a fo
 tone_store_record_size             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tone_player                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tone_volume                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-detector_input                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+detector_input                     0x20        # detector_init: the one argument (the Mac's 0x1002348cd)
 tuner_stage_ended                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_manager_split_before         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_state                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

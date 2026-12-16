@@ -17,7 +17,10 @@
 //     after each bind of the game's, and twice a second while a player has none, the slot of that name gets the
 //     player's id if no guitar has it, as Player 2's saved input gets its slot (mods_shared.c);
 //   - a detector each, made by the game's constructor before the id is in a slot, and given out by the two lookups
-//     while it is in one: so the game's code, and the feed on the I/O thread, find it as they find the game's;
+//     while it is in one: so the game's code, and the feed on the I/O thread, find it as they find the game's. Learn &
+//     Play has the two lookups in place wherever one is asked, each of which looks for the input's slot first: the edit
+//     group four_players has them take the detector from the service by the input's id, for which the service is made
+//     larger, and the detector is put there;
 //   - the mode the game's two have in their profile, in the player's own in memory: Microphone for an input asked for
 //     as one (the detector and the song then take it as such, and the gain is the one for it), Real Tone Cable for a
 //     cable and Direct Connect for any other, so that what the saved profile was played with last doesn't decide;
@@ -38,6 +41,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define SLOTS 10
@@ -127,12 +131,24 @@ static void set_mode(int i) {
                mode == RS_MODS_MODE_MIC ? "Microphone" : mode == RS_MODS_MODE_CABLE ? "Real Tone Cable" : "Direct Connect");
 }
 
+// Where the game itself looks a detector up in the service by the input's id (Learn & Play, with the edits in): the
+// player's is put there, again at each bind as the service may be another by then
+static void put_detector(int i) {
+  if (!RC_HAS_OFF(detection_service_by_input)) return;
+  const uint64_t service = rs_g_ptr((const void *)(uintptr_t)RC_GA(detection_service));
+  const int id = rs_players_input(i + RS_PLAYERS_GAME);
+  if (service)
+    RC_ST(uint32_t, (uint8_t *)RC_HOST(service) + RC_OFF(detection_service_by_input) + 2 * id,
+          (uint32_t)atomic_load(&g_p[i].detector));
+}
+
 // The players' ids into their slots: after each bind of the game's, and harmless when nothing changed
 static void bind(void) {
   int32_t *binding = (int32_t *)(uintptr_t)RC_GA(input_binding);
   uint64_t manager = 0;
   for (int i = 0; i < more(); i++) {
     if (!g_p[i].want) continue;
+    put_detector(i);
     int id = rs_players_input(i + RS_PLAYERS_GAME);
     if (g_p[i].slot >= 0 && binding[g_p[i].slot] == id) continue;
     if (!manager) manager = OV_GUESTV(input_manager, NULL, 0);
@@ -165,6 +181,7 @@ static void bind(void) {
       if (!d) continue;
       OV_GUEST(detector_init, (uint64_t)(uintptr_t)d, (uint64_t)id);
       atomic_store(&g_p[i].detector, RC_GUEST(d));
+      put_detector(i);
     }
     binding[slot] = id;
     g_p[i].slot = (int)slot;
@@ -179,8 +196,6 @@ static void after_input_bind(rc_ctx *c, void *user) {
   bind();
 }
 
-static uint64_t get_ptr(const uint8_t *at);
-
 // The inputs the game has, by their names and in its order: what a player chooses from in the menus
 // (players_menu.c). -1 when they can't be listed
 int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max) {
@@ -189,7 +204,7 @@ int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max) {
   int n = 0;
   for (int k = 0; manager && k < SLOTS && n < max; k++) {
     // a SoundInput's first word is its device's object, which has the name
-    uint64_t device = get_ptr(RC_HOST(manager + (uint64_t)(RC_OFF(input_first) + k * RC_OFF(input_size))));
+    uint64_t device = rs_g_ptr(RC_HOST(manager + (uint64_t)(RC_OFF(input_first) + k * RC_OFF(input_size))));
     const char *name = device ? RC_HOST(OV_VCALL(device, RC_SLOT(input_name))) : NULL;
     if (name && *name && strlen(name) < NAME) snprintf(names[n++], RS_PLAYERS_NAME, "%s", name);
   }
@@ -263,6 +278,11 @@ static int detector_of(uint32_t input, uint64_t *out) {
       return 1;
     }
   return 0;
+}
+
+int rs_players_hears(int player) {
+  uint64_t d = 0;
+  return detector_of((uint32_t)rs_players_input(player), &d) && d;
 }
 
 static int before_play_detect_input(rc_ctx *c, void *user) {
@@ -362,12 +382,6 @@ const char *rs_players_profile(int player) {
   return i >= 0 && i < RS_PLAYERS_MORE && g_profile_read[i] ? g_profile[i] : NULL;
 }
 
-static uint64_t get_ptr(const uint8_t *at) {
-  uint64_t g = 0;
-  memcpy(&g, at, (size_t)rc_guest_ptr_size);
-  return g;
-}
-
 // A file of the save folder as the game's document, with a reference for the caller, and its object in `object`
 // (the caller's `out` is a pointer's room in the game's memory, `file` the name there); 0 when it can't be read
 static uint64_t document(uint8_t *out, const char *file, uint64_t *object) {
@@ -375,10 +389,8 @@ static uint64_t document(uint8_t *out, const char *file, uint64_t *object) {
   memset(out, 0, 8);
   *object = 0;
   if (!storage) return 0;
-  // the method gives its result through a first argument before the storage itself, so not OV_VCALL's order
-  const uint64_t args[] = {(uint64_t)(uintptr_t)out, storage, (uint64_t)(uintptr_t)file};
-  ov_vcall_n(storage, RC_SLOT(profile_storage_json), args, 3);
-  uint64_t doc = get_ptr(out);
+  rs_g_vcall_out(out, storage, (int)RC_SLOT(profile_storage_json), (uint64_t)(uintptr_t)file);
+  uint64_t doc = rs_g_ptr(out);
   if (doc) *object = OV_VCALL(doc, RC_SLOT(json_node_object));
   return doc;
 }
@@ -408,7 +420,7 @@ static uint64_t saved_profiles(uint64_t *list, uint32_t *n) {
     snprintf(key, 16, "Profiles");
     *list = OV_GUEST(json_find_array, all, (uint64_t)(uintptr_t)key);
   }
-  *n = *list ? (uint32_t)OV_GUEST(json_array_count, *list) : 0;
+  *n = *list ? rs_g_count(*list) : 0;
   return doc;
 }
 
@@ -425,7 +437,7 @@ int rs_players_saved(char (*names)[RS_PLAYERS_NAME], int max) {
   int count = 0;
   for (uint32_t k = 0; k < n && count < max; k++) {
     OV_GUEST(json_array_at, (uint64_t)(uintptr_t)(mem + OUT), list, k);
-    uint64_t value = get_ptr(mem + OUT), o = value ? OV_VCALL(value, RC_SLOT(json_node_object)) : 0;
+    uint64_t value = rs_g_ptr(mem + OUT), o = value ? OV_VCALL(value, RC_SLOT(json_node_object)) : 0;
     if (o) {
       snprintf(key, 16, "PlayerName");
       member_text(o, mem + STRING, key, names[count], RS_PLAYERS_NAME);
@@ -451,7 +463,7 @@ static int profiles_load(void) {
     int named = 0;
     for (uint32_t k = 0; k < n && !named; k++) {
       OV_GUEST(json_array_at, (uint64_t)(uintptr_t)(mem + OUT), list, k);
-      uint64_t value = get_ptr(mem + OUT), o = value ? OV_VCALL(value, RC_SLOT(json_node_object)) : 0;
+      uint64_t value = rs_g_ptr(mem + OUT), o = value ? OV_VCALL(value, RC_SLOT(json_node_object)) : 0;
       if (o) {
         char name[NAME];
         snprintf(key, 16, "PlayerName");
@@ -558,9 +570,16 @@ static int profiles_start(void) {
   return g_profiles_value >= 0 && !rc_edit_enable("four_players");
 }
 
+// The game finds their detectors: by its two lookups, or in the service, where the edits of profiles_start have it look
+static int detectors_start(void) {
+  if (!RS_G64()) return RC_HAS_OFF(detection_service_by_input) && RC_ADDR(detection_service) && rc_edit_is_on("four_players");
+  return !rc_hook_add_name("play_detect_input", before_play_detect_input, NULL, NULL) &&
+         !rc_hook_add_name("detect_for_input", before_detect_for_input, NULL, NULL);
+}
+
 // What reading a saved profile needs of the game
 static int profiles_can_load(void) {
-  return RC_ADDR(profile_storage) && RC_ADDR(json_find_array) && RC_ADDR(json_array_count) && RC_ADDR(json_array_at) &&
+  return RC_ADDR(profile_storage) && RC_ADDR(json_find_array) && rs_g_has_count() && RC_ADDR(json_array_at) &&
          RC_ADDR(json_get_text) && RC_ADDR(json_object_merge) && RC_ADDR(efd_str_destroy) &&
          RC_HAS_OFF(profile_storage_json_slot) && RC_HAS_OFF(json_node_object_slot) && RC_HAS_OFF(efd_str_size) &&
          RC_HAS_OFF(efd_str_inline);
@@ -604,8 +623,7 @@ void rs_players_start(void) {
   if (!hooked)
     hooked = !RC_ADDR(detector_init) || !RC_HAS_OFF(detector_size) || !RC_HAS_OFF(input_start_slot) ||
              !RC_HAS_OFF(input_stop_slot) ||
-             rc_hook_add_name("play_detect_input", before_play_detect_input, NULL, NULL) ||
-             rc_hook_add_name("detect_for_input", before_detect_for_input, NULL, NULL) ||
+             !detectors_start() ||
              rc_hook_add_name("input_bind", NULL, after_input_bind, NULL) ||
              rc_hook_add_name("ak_post_event_name", before_post_event, NULL, NULL) ||
              rc_hook_add_name("game_frame", before_frame, NULL, NULL) ? -1 : 1;

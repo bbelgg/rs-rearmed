@@ -19,6 +19,7 @@ boot_intro_update   # RSBootService intro tick (this) -> bool still loading: the
 steam_dlc_owned     # (Steam wrapper, int app id) -> bool: the game's DLC list has the AppID, installed; mods_shared.c, in both editions (songs added while the game runs)
 frontend_open_file  # FrontEnd_OpenFile(DataStream **out, const char *path): opens a game file through the VFS; mods.c (cache overlay)
 input_mode_is_cable # (int player) -> bool: the player is in Real Tone mode; the Multiplayer screens ask it of Player 2 and force the mode when not; mods.c
+mp_main_select      # (page): the Multiplayer menu's entry with the focus is chosen; players_menu.c passes the ones for two players by when more play
 input_bind          # (int input, int force): finds a slot for an input (0 Player 1's guitar, 2 Player 2's); force is 0 in every call of the game's; mods_shared.c finds Player 2's saved input first, in both editions
 play_detect_input   # (int input) -> the input's note detector, or null when the input has no slot: the detection service has one for input 0 and one for input 2; the game's lookup, by 91 calls (and Seven-String Guitar's, rearmed-mods); players.c answers for a third and a fourth player's inputs
 detect_for_input    # (detection service, int input) -> the same, as the service's method: its one caller is the feed of an input's sound, on the I/O thread; players.c

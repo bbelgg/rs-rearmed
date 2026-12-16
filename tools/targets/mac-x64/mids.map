@@ -275,3 +275,6 @@ players_options       0x10079eb25  (void *page@r13)  # the Multiplayer options' 
 players_options_row   0x10079d93c  (void *page@r12, void *slider@rsi)  # the handler 0x10079d900(page, slider), the slider known to have a definition, before the game looks at it
 mp_options_meter1     0x1007a0968  (void *page@r15, void *meter@rbx, int input@rdi)  # the page's frame 0x1007a0500 (vtable slot 7), at the call of the input's level 0x100232220 with 0, for the meter at +0x408
 mp_options_meter2     0x1007a09d8  (void *page@r15, void *meter@rbx, int input@rdi)  # the same with 2, for the meter at +0x410
+mp_main_build         0x1007a59e6  (int session_locked@r13, int others_open@r12)  # MP_Main's build 0x1007a5740, after 0x1002b1910 (r13b its answer inverted) and the service's [vtable+0x98] (r12b), before it writes "Disabled" to playSessionModeMP, playH2H and playDuet
+mp_main_up            0x1007a6a1b  (int session_locked@[rbp-0x6c], int others_open@rax)  # its step up 0x1007a6990, the same two asked; with either one shut it passes over the buttons by their ids
+mp_main_down          0x1007a6cbe  (int session_locked@[rbp-0x6c], int others_open@rax)  # its step down 0x1007a6c30

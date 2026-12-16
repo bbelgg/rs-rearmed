@@ -47,6 +47,11 @@
 // meters of a page that closes turn off, after those of the page that follows are made: so the page that is
 // shown turns it on.
 //
+// With more than two in, the Multiplayer menu (MP_Main) has Play a Song and Nonstop Play. The other three are for two,
+// and the game has a way of its own to lock them: a missing session mode, and one for both Head-to-Head and Duet.
+// It asks where it builds the menu and at each step up or down, and there (the mid points mp_main) the answers are
+// made "locked". One that gets the focus all the same, by the mouse say, does nothing when it is chosen.
+//
 // Not here yet: MP_Main's way back is the first page.
 #include <math.h>
 #include <stdio.h>
@@ -497,6 +502,56 @@ static int meters_start(void) {
          meter_values(1, rc_mid_value(two, "page"), rc_mid_value(two, "meter"), rc_mid_value(two, "input"));
 }
 
+// The Multiplayer menu has asked the game which of its entries are open
+typedef struct { int session, others; } main_values;
+
+static void on_main(rc_mid_frame *f, void *user) {
+  const main_values *v = user;
+  if (rs_players_playing() <= RS_PLAYERS_GAME) return;
+  rc_mid_set(f, v->session, 1);  // locked
+  rc_mid_set(f, v->others, 0);   // not open
+}
+
+// One of its entries is chosen: the locked ones are passed by. The page's focus is the entry's "Buttons.<id>.States".
+static int before_main_select(rc_ctx *c, void *user) {
+  (void)user;
+  static const char *const LOCKED[] = {  // the entries for two players
+      "playSessionModeMP", "playH2H", "playDuet",
+  };
+  OV_ARGS(a, c);
+  const uint8_t *page = OV_PTR(a, const uint8_t);
+  if (!page || rs_players_playing() <= RS_PLAYERS_GAME) return 0;
+  const uint8_t *s = page + RC_OFF(menu_page_focus), *end = s + RC_OFF(efd_str_size);
+  const char *from = rc_mod_ptr(s + RC_OFF(efd_str_inline)) == (const void *)end ? (const char *)s : rc_mod_ptr(s);
+  const char *to = rc_mod_ptr(end);
+  char focus[64];
+  snprintf(focus, sizeof focus, "%.*s", from && to > from ? (int)(to - from) : 0, from ? from : "");
+  for (size_t k = 0; k < sizeof LOCKED / sizeof *LOCKED; k++)
+    if (strstr(focus, LOCKED[k])) {
+      rs_mods_logf("players: %s is for two, and %d play", LOCKED[k], rs_players_playing());
+      ov_ret_void(c);
+      return 1;
+    }
+  return 0;
+}
+
+static int main_start(void) {
+  static main_values build, up, down;
+  if (!RC_HAS_OFF(menu_page_focus) || !RC_HAS_OFF(efd_str_size) || !RC_HAS_OFF(efd_str_inline) ||
+      rc_hook_add_name("mp_main_select", before_main_select, NULL, NULL))
+    return 0;
+  int b = rc_mid_add_name("mp_main_build", on_main, &build);
+  if (b < 0 || rc_mid_is_none(b)) return 0;
+  build = (main_values){rc_mid_value(b, "session_locked"), rc_mid_value(b, "others_open")};
+  int u = rc_mid_add_name("mp_main_up", on_main, &up);
+  if (u < 0 || rc_mid_is_none(u)) return 0;
+  up = (main_values){rc_mid_value(u, "session_locked"), rc_mid_value(u, "others_open")};
+  int d = rc_mid_add_name("mp_main_down", on_main, &down);
+  if (d < 0 || rc_mid_is_none(d)) return 0;
+  down = (main_values){rc_mid_value(d, "session_locked"), rc_mid_value(d, "others_open")};
+  return 1;
+}
+
 void rs_players_menu_start(void) {
   static int started;  // once: the hook stays, and does nothing without players
   if (started || !rs_players_more()) return;
@@ -520,6 +575,8 @@ void rs_players_menu_start(void) {
                   RC_ADDR(profile_set_string) && RC_ADDR(input_mode_changed) && RC_ADDR(input_apply_holder) &&
                   RC_ADDR(input_mode_apply) && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
   if (started > 0 && !meters_start()) rs_mods_logf("players: no meters of players 3 and 4 (a name or a mid point is missing)");
+  if (started > 0 && !main_start())
+    rs_mods_logf("players: the Multiplayer menu has every entry with more than two (a name or a mid point is missing)");
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");
   if (started < 0) rs_mods_logf("players: no options page for players 3 and 4 (a name or the mid point is missing)");
 }

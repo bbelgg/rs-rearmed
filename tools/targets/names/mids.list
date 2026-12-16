@@ -252,4 +252,7 @@ players_options       # the Multiplayer options' build, about to fill the two pl
 players_options_row   # the Multiplayer options' handler of a slider that changed: the page and the slider, for the rows that are players_menu.c's own
 mp_options_meter1     # the Multiplayer options' frame, about to read the level of the first meter's input: the page, the meter and the input, which players_menu.c makes the page's own player's
 mp_options_meter2     # the same of the second meter
+mp_main_build         # the Multiplayer menu's build, the game asked which entries are open: Session Mode locked, the others (Head-to-Head and Duet) open, which players_menu.c answers for more than two players
+mp_main_up            # the same at a step up in the menu
+mp_main_down          # the same at a step down
 # --- A third and a fourth player: end

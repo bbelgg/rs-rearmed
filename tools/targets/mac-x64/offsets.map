@@ -511,6 +511,7 @@ rs_object_size_guitar_keeper       0x38        # (its sized free 0x1001a4510)
 guitar_keeper_guitars              0x20        # 0x1001a4529
 song_banner_game                   0x10        # 0x10026270e
 song_part_player                   0xc         # 0x100262719
+song_part_time                     0x4dc       # 0x10041d6b8, 0x10041e021
 guitar_entry_state                 0x20        # 0x1001a9d14
 guitar_state_stage                 0x28        # 0x1001a81f9
 guitar_keeper_busy                 0x31        # 0x1001a47b4
@@ -557,8 +558,14 @@ frustum_size                       0x34        # 0x100290f80
 frustum_offset                     0x20        # 0x100290ff1
 frustum_rect                       0x24        # 0x100291009
 camera_range_part                  0x8         # 0x10041df80 (the updater): where it keeps the part; read by 0x10041d6a0
-camera_range_low                   0x10        # 0x10041d6a0: fret places, the least
-camera_range_high                  0x20        # 0x10041d6a0: and the most
+camera_range_spans                 0x30        # 0x10041d6a0
+camera_range_spans_end             0x38        # 0x10041d6a0
+camera_span_size                   0x2c        # 0x10041d830
+camera_span_frets                  0x0         # 0x10041d6d3, 0x10041d749
+camera_span_placed                 0x2         # 0x10041d73f
+camera_span_start                  0x4         # 0x10041d7d3
+camera_span_low                    0x14        # 0x10041d806
+camera_span_high                   0x20        # 0x10041d81a
 tone_players                       0x58        # 0x1002c0f70
 tone_player_size                   0x50        # 0x1002c0f75
 tone_player_events                 0x30        # 0x1002c0f7d

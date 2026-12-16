@@ -528,6 +528,7 @@ rs_object_size_guitar_keeper        # the keeper of guitars
 guitar_keeper_guitars               # in it: an entry for each player, two pointers
 song_banner_game                    # the bar of a song's phrases: whose part it is, a pointer
 song_part_player                    # a Learn a Song game: its player, a u32
+song_part_time                      # the part: where the song is now, in seconds, a float
 guitar_entry_state                  # a guitar's entry: how far it has come, a pointer
 guitar_state_stage                  # in that: 0 asked for, 1 loading, 2 being put together, 3 made
 guitar_keeper_busy                  # a guitar is being made, a byte
@@ -574,8 +575,14 @@ frustum_size                        # the frustum: thirteen floats
 frustum_offset                      # how far the picture is moved up, a float
 frustum_rect                        # the part of the screen that is seen, four floats
 camera_range_part                   # a song camera's range: the part of the song (a Learn a Song game) it is for
-camera_range_low                    # the least of the places of its frets in the world, three floats
-camera_range_high                   # and the most
+camera_range_spans                  # its anchors' spans of time, a list
+camera_range_spans_end              # its end
+camera_span_size                    # a span
+camera_span_frets                   # in it: the lowest and the highest fret, two bytes
+camera_span_placed                  # whether it is an anchor's, whose places are worked out, a byte
+camera_span_start                   # when it begins in the song, a float
+camera_span_low                     # the lowest fret's place in the world, three floats
+camera_span_high                    # the highest's
 tone_players                        # the tone system: a record for each player, a list
 tone_player_size                    # such a record
 tone_player_events                  # in it: the names of the events that start and stop the sound, a list

@@ -1767,27 +1767,34 @@ static void players_layout(void) {
   rs_players_see(OWN, &c, s);
   CHECK(!memcmp(s, OWN, sizeof s));  // the third of three has a whole screen's, and is seen in half of it
   CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the third's is the whole width
-  // a highway beside another: half of the picture's width and height, its lower edge, with the frets in it
-  const float far[2] = {.1f, .15f};
-  float hand[2] = {-.1f, .1f};
-  rs_players_piece(OWN, hand, far, 2, s);
-  CHECK(fabsf(s[1] - s[0] - .5f) < 1e-5f && fabsf(s[2] - s[3] - .25f) < 1e-5f && s[3] == OWN[3]);
-  CHECK(s[0] < -.1f && s[1] > .15f);
-  const float back[2] = {.1f, -.1f};
-  float r[4];
-  rs_players_piece(OWN, back, far, 2, r);
-  CHECK(!memcmp(r, s, sizeof s));  // a neck the other way round
-  rs_players_piece(OWN, hand, far, 1, s);
-  CHECK(!memcmp(s, OWN, sizeof s));  // no closer is the whole picture
-  hand[0] = -.3f, hand[1] = .2f;
-  rs_players_piece(OWN, hand, far, 2, s);
-  CHECK(s[1] - s[0] > .5f && s[0] < -.3f && s[1] > .2f);  // too far apart for half of it: a larger piece
-  hand[0] = -.9f, hand[1] = .9f;
-  rs_players_piece(OWN, hand, far, 2, s);
-  CHECK(fabsf(s[0] + .5f) < 1e-5f && fabsf(s[1] - .5f) < 1e-5f);  // and no more than the whole
-  hand[0] = .4f, hand[1] = .48f;
-  rs_players_piece(OWN, hand, far, 2, s);
-  CHECK(fabsf(s[1] - .5f) < 1e-5f && fabsf(s[0]) < 1e-5f);  // at the edge the piece stops there
+  // a highway beside another: half of the picture's width, with the frets that are played in it
+  const float now[4] = {-.1f, .1f, .1f, .15f}, back[4] = {.1f, -.1f, .15f, .1f};
+  float left, width, l, w;
+  rs_players_piece(OWN, now, NULL, 0, 1, &left, &width);
+  CHECK(fabsf(width - .5f) < 1e-5f && left < -.1f && left + width > .15f);
+  rs_players_piece(OWN, back, NULL, 0, 1, &l, &w);
+  CHECK(l == left && w == width);  // a neck the other way round
+  rs_players_piece(OWN, now, NULL, 0, 0, &l, &w);
+  CHECK(w == 1);  // as a song begins, the whole picture
+  // an anchor wider than that has a larger piece, but not much
+  const float wide[4] = {-.22f, .2f, .1f, .2f}, wider[4] = {-.5f, .5f, 0, .2f};
+  rs_players_piece(OWN, wide, NULL, 0, 1, &l, &w);
+  CHECK(w > .5f && w < .59f && l < -.22f && l + w > .2f);
+  rs_players_piece(OWN, wider, NULL, 0, 1, &l, &w);
+  CHECK(w < .59f && fabsf(l + w / 2) < 1e-5f);
+  // the next one far off: nothing yet, then towards it with the played frets still whole, there when it is played
+  const float next[4] = {.5f, .75f, .3f, .4f};
+  rs_players_piece(OWN, now, next, 2, 1, &l, &w);
+  CHECK(l == left && w == width);
+  float last = left;
+  for (float until = 1.3f; until >= .35f; until -= .05f, last = l) {
+    rs_players_piece(OWN, now, next, until, 1, &l, &w);
+    CHECK(l >= last && l <= -.1f && l + w >= .1f);
+  }
+  float there;
+  rs_players_piece(OWN, now, next, 0, 1, &l, &w);
+  rs_players_piece(OWN, next, NULL, 0, 1, &there, &w);
+  CHECK(fabsf(l - there) < 1e-5f);
   static const int ID[] = {0, 0, 3, 4, 0}, OF[] = {-1, -1, -1, 2, 3, -1};
   for (int k = 0; k < 5; k++) CHECK_EQ(rs_players_game_id(k), ID[k]);
   for (int k = 0; k < 6; k++) CHECK_EQ(rs_players_of_game_id(k), OF[k]);

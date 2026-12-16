@@ -56,11 +56,14 @@ int rs_players_layout(int players, int player, rs_players_cell *out);
 void rs_players_see(const float own[4], const rs_players_cell *cell, float out[4]);
 
 // The closer view of a highway with another beside it (players_camera.c): what the player's camera sees, `own`, made
-// the piece of it that their frets are in. `own` stays for a cell of the whole width, and until the game has said
-// which frets. And the piece itself: from where the lowest and the highest fret are across the picture, on the
-// strings (`hand`) and up the highway (`far`), at most `closer` times as large as the whole.
+// the piece of it that the anchor being played is in. `own` stays for a cell of the whole width, and until the game
+// has said which frets. And the piece itself, its left edge and its width: from where the anchor's lowest and highest
+// fret are across the picture, on the strings and then up the highway (`now`), the same of the next anchor (null:
+// none near) and the seconds until that is played. `near_` is how much of the way from the whole picture to the piece
+// is made, 0 to 1.
 void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell, float own[4]);
-void rs_players_piece(const float own[4], const float hand[2], const float far[2], float closer, float out[4]);
+void rs_players_piece(const float own[4], const float now[4], const float *next, float until, float near_,
+                      float *left, float *width);
 void rs_players_camera_song(void);   // a song begins or has ended
 void rs_players_camera_start(void);  // its hook; without it the highways are as small as their places
 

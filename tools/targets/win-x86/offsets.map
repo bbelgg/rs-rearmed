@@ -518,6 +518,7 @@ rs_object_size_guitar_keeper       unsupported  not looked for: a third and a fo
 guitar_keeper_guitars              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_banner_game                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_part_player                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_part_time                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_entry_state                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_state_stage                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_busy                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -564,8 +565,14 @@ frustum_size                       unsupported  not looked for: a third and a fo
 frustum_offset                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 frustum_rect                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_range_part                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_range_low                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_range_high                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_range_spans                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_range_spans_end             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_span_size                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_span_frets                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_span_placed                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_span_start                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_span_low                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_span_high                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tone_players                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tone_player_size                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tone_player_events                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

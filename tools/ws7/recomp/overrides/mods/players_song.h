@@ -71,6 +71,8 @@ typedef struct {
   int chosen;
   float middle;  // the place, a fret
   float half;    // how many frets to either side a larger piece has to have, 0 for the usual one
+  float time;    // the song's when it was last asked about
+  float from, to;  // and when the first and the last of what the place was chosen for begin
   float goal;    // where the view goes now: the place, or as near it as the frets still played let it
 } rs_players_place;
 void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell, float own[4]);

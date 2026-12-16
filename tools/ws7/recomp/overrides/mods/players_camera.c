@@ -27,14 +27,17 @@
 
 // The view's numbers, all of them. Frets are counted from the middle of one to the middle of another
 #define CLOSER 1.65f    // how many times as large as the whole picture: 2 would have the frets as with two players
-#define NEAR 2.75f      // frets to either side of the place that need no move: a hand is 1.5
-#define SEEN 2.9f       // and that are in the picture, whole
+#define NEAR 2.5f       // frets to either side of the place that need no move: a hand is 1.5
+#define SEEN 3.1f       // and that are in the picture, whole, which does for what is soon over
+#define SOON_S 3.f      // seconds of the song that are soon over
 #define TOGETHER 5      // frets from the lowest to the highest that can have one place
-#define LEAD_S 1.2f     // seconds of the song before other frets are played for the move to begin
+#define LEAD_S 1.2f     // seconds before other frets are played for the move to begin
 #define DUE_S .3f       // and for the ones still played to be let go
 #define BACK_S 1.2f     // a hand that is gone for less than this comes straight back
-#define SETTLED_S 3.f   // and one place has to do for this long before the larger piece is let go
-#define WIDE_MAX 7.f    // the most frets to either side that a larger piece has
+#define WIDE_MAX 7.f    // the most frets to either side that a larger piece has for that
+#define AGAIN_S 8.f     // seconds in which a third place, so a second move, means a part that goes to and fro
+#define AGAIN_MAX 5.f   // and the most frets to either side that a larger piece has for that
+#define SETTLED_S 8.f   // how long one place has to do before the larger piece is let go
 #define HAND 1.5f       // frets to either side that the game's camera is told of, or those of a larger piece
 #define WHOLE_MAX 1.2f  // the most of the picture's width a larger piece has: the camera is slow to go back
 #define STIFF 4.f       // how fast a move is: most of the way in 3 / STIFF seconds
@@ -61,55 +64,79 @@ static int holds(const rs_players_span *s, float middle, float half) {
   return s->low >= middle - half && s->high <= middle + half;
 }
 
-// Those from FROM on that can have one place: its middle, and the first that is not among them
-static int together(const rs_players_span *s, int n, int from, float *middle) {
-  int low = s[from].low, high = s[from].high, i = from + 1;
-  for (; i < n; i++) {
-    const int l = s[i].low < low ? s[i].low : low, h = s[i].high > high ? s[i].high : high;
-    if (h - l > TOGETHER) break;
-    low = l;
-    high = h;
+// The frets of those from FROM to before TO: how many to either side of the middle
+static float around(const rs_players_span *s, int from, int to, float *middle) {
+  int low = s[from].low, high = s[from].high;
+  for (int i = from + 1; i < to; i++) {
+    if (s[i].low < low) low = s[i].low;
+    if (s[i].high > high) high = s[i].high;
   }
   *middle = (float)(low + high) / 2;
+  return (float)(high - low) / 2;
+}
+
+// Those from FROM on that can have one place: the first that is not among them
+static int together(const rs_players_span *s, int n, int from) {
+  float middle;
+  int i = from + 1;
+  while (i < n && around(s, from, i + 1, &middle) <= TOGETHER / 2.f) i++;
   return i;
 }
 
+// Whether the place does for one: it is near enough, or in the picture and soon over
+static int does(const rs_players_span *s, int n, int i, const rs_players_place *p) {
+  if (p->half > 0) return holds(&s[i], p->middle, p->half);
+  if (holds(&s[i], p->middle, NEAR)) return 1;
+  if (!holds(&s[i], p->middle, SEEN)) return 0;
+  int next = i + 1;
+  while (next < n && !holds(&s[next], p->middle, NEAR) && holds(&s[next], p->middle, SEEN)) next++;
+  return next < n && holds(&s[next], p->middle, NEAR) && s[next].start - s[i].start < SOON_S;
+}
+
+// Another place, for the one at I and what comes after it, while NOW is played or is the first to come
+static void choose(const rs_players_span *s, int n, float time, int now, int i, rs_players_place *p) {
+  const int next = together(s, n, i);
+  int places = 1 + (i > now), end = next;
+  for (int from = next; from < n && s[from].start < s[i].start + AGAIN_S; from = end, places++) end = together(s, n, from);
+  while (end > next && s[end - 1].start >= s[i].start + AGAIN_S) end--;
+  float middle, half = around(s, now, end, &middle);
+  if (places < 3 || half > AGAIN_MAX) {  // not to and fro; but there and straight away again?
+    half = WIDE_MAX + 1;
+    if (next < n && s[next].start - s[i].start < BACK_S)
+      half = around(s, now, end = next + 1, &middle);
+    else if (i > now && s[now].start > time && s[i].start - s[now].start < BACK_S)
+      half = around(s, now, end = next, &middle);
+    if (half > WIDE_MAX) around(s, i, end = next, &middle), half = 0;
+  }
+  p->middle = middle;
+  p->half = half > TOGETHER / 2.f ? half : 0;
+  p->from = s[i].start;
+  p->to = s[end - 1].start;
+}
+
 void rs_players_place_for(const rs_players_span *s, int n, float time, rs_players_place *p) {
-  int now = 0, i;
+  int now = 0;
   while (now + 1 < n && s[now + 1].start <= time) now++;
-  if (!p->chosen) together(s, n, now, &p->middle);
+  if (!p->chosen || time < p->time - 1) choose(s, n, time, now, now, p);  // the first, or the song went back
   p->chosen = 1;
-  const float half = p->half > NEAR ? p->half : NEAR;
-  i = now;
-  if (now + 1 < n && s[now + 1].start <= time + LEAD_S) i++;  // what is played is as good as over: the next count
-  while (i < n && s[i].start <= time + LEAD_S && holds(&s[i], p->middle, half)) i++;
+  p->time = time;
+  // one thing at a time: what a place was chosen for has begun before another is, and is not asked about again
+  int i = now;
+  while (i < n && s[i].start <= p->to) i++;
+  while (i < n && s[i].start <= time + LEAD_S && does(s, n, i, p)) i++;
   if (i < n && s[i].start <= time + LEAD_S) {
-    float middle;
-    const int next = together(s, n, i, &middle);
-    p->half = 0;
-    if (i > now && next < n && s[next].start - s[i].start < BACK_S) {  // there and straight away again
-      int low = s[now].low, high = s[now].high;
-      for (int k = now + 1; k <= next; k++) {
-        if (s[k].low < low) low = s[k].low;
-        if (s[k].high > high) high = s[k].high;
-      }
-      if (high - low <= 2 * WIDE_MAX) {
-        middle = (float)(low + high) / 2;
-        p->half = (float)(high - low) / 2;
-      }
-    }
-    p->middle = middle;
-  } else if (p->half > 0) {  // the larger piece, until one place does for all that is known to come
-    float middle;
-    const int other = together(s, n, now, &middle);
+    if (time >= p->from) choose(s, n, time, now, i, p);
+  } else if (p->half > 0 && time >= p->from) {  // the larger piece, until one place does for long
+    const int other = together(s, n, now);
     if (other == n || s[other].start > time + SETTLED_S) {
-      p->middle = middle;
+      around(s, now, other, &p->middle);
       p->half = 0;
+      p->to = s[other - 1].start;
     }
   }
   // the frets that are played stay in the picture till the next are due
   p->goal = p->middle;
-  if (p->half > 0 || (now + 1 < n && s[now + 1].start <= time + DUE_S)) return;
+  if (p->half > 0 || s[now].start > time || (now + 1 < n && s[now + 1].start <= time + DUE_S)) return;
   if (s[now].high - s[now].low > 2 * SEEN) return;
   p->goal = fmaxf(fminf(p->goal, (float)s[now].low + SEEN), (float)s[now].high - SEEN);
 }

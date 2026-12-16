@@ -1888,28 +1888,55 @@ static void players_layout(void) {
   CHECK(!memcmp(s, OWN, sizeof s));  // the third of three has a whole screen's, and is seen in half of it
   CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the third's is the whole width
   // a highway beside another. Its view stays in one place for hands that are near each other
-  static const rs_players_span SONG[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {5, 8, 6}, {6, 9, 9},
-                                         {2, 5, 12}, {10, 13, 14}, {2, 5, 14.5f}, {2, 5, 30}};
+  static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {5, 8, 6}, {6, 9, 30}};
   rs_players_place p = {0};
   for (float at = 0; at < 4.7f; at += .1f) {
-    rs_players_place_for(SONG, 5, at, &p);
+    rs_players_place_for(NEAR_BY, 5, at, &p);
     CHECK(p.middle == 3 && p.goal == 3 && p.half == 0);
   }
-  // others: there for what comes after too, first only as far as keeps the frets still played in the picture
-  rs_players_place_for(SONG, 5, 5, &p);
+  // others, for long: there, first only as far as keeps the frets still played in the picture
+  rs_players_place_for(NEAR_BY, 5, 5, &p);
   CHECK(p.middle == 7 && p.goal > 4 && p.goal < 5.5f);
-  rs_players_place_for(SONG, 5, 5.8f, &p);
-  CHECK(p.middle == 7 && p.goal == 7);
-  // far away and straight back: a larger piece with both, and then the usual one
+  rs_players_place_for(NEAR_BY, 5, 5.8f, &p);
+  CHECK(p.middle == 7 && p.goal == 7 && p.half == 0);
+  // to the side of it but in the picture: no move for what is soon over, one for what stays
+  static const rs_players_span ASIDE[] = {{2, 5, 0}, {4, 6, 10}, {2, 5, 11}, {4, 6, 20}};
   p = (rs_players_place){0};
-  rs_players_place_for(SONG + 5, 4, 12, &p);
+  rs_players_place_for(ASIDE, 1, 0, &p);
+  CHECK(p.middle == 3.5f);
+  for (float at = 0; at < 12; at += .1f) {
+    rs_players_place_for(ASIDE, 3, at, &p);
+    CHECK(p.middle == 3.5f);
+  }
+  rs_players_place_for(ASIDE, 4, 19.5f, &p);
+  CHECK(p.middle == 3.5f);  // (2.5 to a side is near enough)
+  // far away and straight back: a larger piece with both, until one place does for long
+  static const rs_players_span BACK[] = {{2, 5, 0}, {10, 13, 14}, {2, 5, 14.5f}, {2, 5, 60}};
+  p = (rs_players_place){0};
+  rs_players_place_for(BACK, 4, 12, &p);
   CHECK(p.middle == 3.5f && p.half == 0);
-  rs_players_place_for(SONG + 5, 4, 13.2f, &p);
+  rs_players_place_for(BACK, 4, 13.2f, &p);
   CHECK(p.middle == 7.5f && p.half == 5.5f && p.goal == 7.5f);
-  rs_players_place_for(SONG + 6, 3, 14.2f, &p);
+  rs_players_place_for(BACK, 4, 14.2f, &p);
   CHECK(p.middle == 7.5f && p.half == 5.5f);
-  rs_players_place_for(SONG + 7, 2, 14.6f, &p);
+  rs_players_place_for(BACK, 4, 14.6f, &p);
   CHECK(p.middle == 3.5f && p.half == 0);
+  // a part that goes to and fro: one larger piece for all of it, and not a move
+  static const rs_players_span FRO[] = {{2, 5, 0}, {7, 10, 4}, {2, 5, 8}, {7, 10, 12}, {2, 5, 16}, {2, 5, 60}};
+  p = (rs_players_place){0};
+  for (float at = 3; at < 15.5f; at += .1f) {
+    rs_players_place_for(FRO, 6, at, &p);
+    CHECK(p.middle == 6 && p.half == 4);
+  }
+  rs_players_place_for(FRO, 6, 17, &p);
+  CHECK(p.middle == 3.5f && p.half == 0);
+  // frets for a moment before others, as a song begins: one choice, and not one after the other each frame
+  static const rs_players_span FIRST[] = {{9, 12, 10}, {2, 5, 10.5f}, {2, 5, 60}};
+  p = (rs_players_place){0};
+  for (float at = 8; at < 10; at += .1f) {
+    rs_players_place_for(FIRST, 3, at, &p);
+    CHECK(p.middle == 7 && p.half == 5);
+  }
   // it goes there without a jerk and never past, the same in short frames and long
   float at = 0, speed = 0, last = 0, at2 = 0, speed2 = 0;
   for (int i = 0; i < 60; i++, last = at) {

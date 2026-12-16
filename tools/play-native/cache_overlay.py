@@ -895,6 +895,7 @@ def edit_notice(text):
 SONGS_LIST = "gfxassets/views/las_songslist.gfx"
 LIST_SCENE, THUMB_ID = "ListScene", "ListSceneThumb"
 DO_INIT_ACTION = 59  # Flash tag: a sprite's script
+DO_ACTION = 12  # and a frame's
 A_CONSTANT_POOL, A_PUSH, A_GET_MEMBER, A_SET_MEMBER, A_CALL_METHOD, A_JUMP, A_POP = (
     0x88, 0x96, 0x4E, 0x4F, 0x52, 0x99, 0x17)
 P_STRING, P_REGISTER, P_DOUBLE, P_INT, P_POOL = 0, 4, 6, 7, 8  # a push's value kinds
@@ -1460,24 +1461,25 @@ def _edit_list_scroll(script):
     return _as_replace(script, at, at + 1, _scroll_install(pool) + b"\x00")
 
 
-def _edit_scripts(data, *edits):
-    """A movie with each of EDITS made, in turn, in each class's script (an edit gives the new script, or None for one
-    it leaves); None when no script changes or DATA is not a movie this can read. A script gets longer: its tag and
-    the movie say their new lengths."""
+def _edit_scripts(data, *edits, tag=DO_INIT_ACTION):
+    """A movie with each of EDITS made, in turn, in each class's script (with TAG DO_ACTION, each of its frames'; an
+    edit gives the new script, or None for one it leaves); None when no script changes or DATA is not a movie this can
+    read. A script gets longer: its tag and the movie say their new lengths."""
     if len(data) < 9 or data[:3] not in (b"GFX", b"FWS"):  # (an uncompressed movie, as the game's is)
         return None
     try:
         out, last = [], 0
         for code, start, body, end in _swf_tag_list(data):
-            if code != DO_INIT_ACTION:
+            if code != tag:
                 continue
-            old = data[body + 2:end]  # (after the sprite's id)
+            own = body + (2 if tag == DO_INIT_ACTION else 0)  # (after the sprite's id)
+            old = data[own:end]
             script = old
             for edit in edits:
                 script = edit(script) or script
             if script == old:
                 continue
-            content = data[body:body + 2] + script
+            content = data[body:own] + script
             out += [data[last:start], struct.pack("<HI", (code << 6) | 0x3F, len(content)), content]
             last = end
         if not out:
@@ -1585,6 +1587,49 @@ def edit_multiplayer(data):
     """The Multiplayer menu's movie with its locked entries grey; None when it has that already or is not the expected
     file."""
     return _edit_scripts(data, _edit_locked_entries)
+
+
+# --- the notices over a song, with a place given ------------------------------------------------------------
+# A song's title, a switch of tone and the rest are clips of one movie, each kind at a place of its own on the whole
+# screen. Its UpdateFromObject makes one from the data the game gives:
+#
+#   mNotifications[data.ID] = this.attachMovie(data.Style, "notificationMC_" + data.ID, ..., {_x: ..., _y: ..., ...});
+#   mNotifications[data.ID].Init(data);
+#
+# The edit, between the two, puts it where the data says when that has a PlaceScale, which only a song for three or
+# four gives (players_text.c): its corner in PlaceX and PlaceY, and its size in percent.
+NOTIFICATIONS = "gfxassets/views/notifications.gfx"
+NOTICE_PLACE = (("_x", "PlaceX"), ("_y", "PlaceY"), ("_xscale", "PlaceScale"), ("_yscale", "PlaceScale"))
+
+
+def _edit_notice_place(script):
+    """The movie's script with a notice's place (above); None when it has that already or is not the script this
+    knows."""
+    pool = _as_pool(script)
+    if pool is None or any(n not in pool for n in ("attachMovie", "mNotifications", "ID", "Init")):
+        return None
+    if any(_as_text(key) in script for _, key in NOTICE_PLACE):
+        return None
+    get = A_GET_MEMBER
+    made = _as_asm(pool, [("push", 4, ("r", 1), "attachMovie"), A_CALL_METHOD, A_SET_MEMBER])
+    rest = _as_value(pool, 1) + _as_name(pool, "mNotifications")  # (after the register that has the data)
+    push = bytes([A_PUSH]) + struct.pack("<H", 2 + len(rest)) + bytes([P_REGISTER])
+    found = [(m.start() + len(made), m.group(1)[0]) for m in re.finditer(
+        re.escape(made + push) + b"(.)" + re.escape(rest + bytes([A_GET_VARIABLE])), script, re.S)]
+    if len(found) != 1 or found[0][0] not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    at, data = found[0][0], ("r", found[0][1])
+    place = [("push", data, "PlaceScale"), get, A_NOT, ("if", "own")]
+    for member, key in NOTICE_PLACE:
+        place += [("push", "mNotifications"), A_GET_VARIABLE, ("push", data, "ID"), get, get,
+                  ("push", member, data, key), get, A_SET_MEMBER]
+    return _as_replace(script, at, at, _as_asm(pool, place + [("label", "own")]))
+
+
+def edit_notifications(data):
+    """The notices' movie with a place for one that is given it; None when it has that already or is not the expected
+    file."""
+    return _edit_scripts(data, _edit_notice_place, tag=DO_ACTION)
 
 
 EDITS = {STARTUP: edit_startup, MISSION: edit_mission, MAIN: edit_main, NOTICES: edit_maingame,
@@ -1972,7 +2017,8 @@ def edit_players_arrangements(text):
 def plan_movie(static_path, movie, edit):
     """MOVIE of static.psarc with its EDIT made, or None when it can't be. Without the mixer's (edit_mixer) the mixer
     gets no rows for players 3 and 4 either, as they would run off its panel; without the Multiplayer menu's
-    (edit_multiplayer) its locked entries look like the others."""
+    (edit_multiplayer) its locked entries look like the others; without the notices' (edit_notifications) a song's
+    title and the names of its tones are where the game has them."""
     try:
         ps = Psarc(static_path) if static_path else None
         if ps is None:
@@ -2179,8 +2225,9 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
         try:
             more = plan_players(cache_path, audio_path, changes, edition,
                                 plan_movie(static_path, MIXER, edit_mixer))
-            menu = plan_movie(static_path, MP_MAIN, edit_multiplayer)
-            more += [(MP_MAIN, menu)] if menu is not None else []
+            for name, edit in ((MP_MAIN, edit_multiplayer), (NOTIFICATIONS, edit_notifications)):
+                movie = plan_movie(static_path, name, edit)
+                more += [(name, movie)] if movie is not None else []
             entries += more
             names += [n for n, _ in more]
         except Unsupported as e:

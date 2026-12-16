@@ -1904,6 +1904,23 @@ static void players_layout(void) {
   // the colours of a player's strings: the profile's word for the colour-blind ones, and the usual without one
   CHECK(rs_players_colour_set("ColorBlindMild") == 1 && rs_players_colour_set("ColorBlindExtreme") == 1);
   CHECK(rs_players_colour_set("ColorBlindNone") == 0 && rs_players_colour_set("") == 0);
+  // the game's notices: the title once, a tone's name in its player's cell, no difficulty, the rest as they were
+  rs_players_place_of notice;
+  for (int n = 3; n <= RS_PLAYERS_MAX; n++)
+    for (int i = 0; i < n; i++) {
+      CHECK(rs_players_notice(n, i, RS_PLAYERS_NOTICE_TITLE, &notice) ==
+            (i ? RS_PLAYERS_NOTICE_NONE : RS_PLAYERS_NOTICE_PLACED));
+      CHECK(rs_players_notice(n, i, RS_PLAYERS_NOTICE_DIFFICULTY, &notice) == RS_PLAYERS_NOTICE_NONE);
+      CHECK(rs_players_notice(n, i, 9, &notice) == RS_PLAYERS_NOTICE_OWN);
+      CHECK(rs_players_notice(n, i, RS_PLAYERS_NOTICE_TONE, &notice) == RS_PLAYERS_NOTICE_PLACED);
+      CHECK(rs_players_layout(n, i, &c));
+      const float right = (notice.x + .945f * 1280 * notice.scale / 100) / 1280;
+      const float top = (notice.y + .2f * 720 * notice.scale / 100) / 720;
+      CHECK(right < c.cut[1] && right > c.cut[1] - .05f);
+      CHECK(top > 1 - c.cut[2] + .118f && top < 1 - c.cut[3]);  // below the bar of the song's phrases
+    }
+  CHECK(rs_players_notice(2, 1, RS_PLAYERS_NOTICE_TONE, &notice) == RS_PLAYERS_NOTICE_OWN);
+  CHECK(rs_players_notice(0, 0, RS_PLAYERS_NOTICE_DIFFICULTY, &notice) == RS_PLAYERS_NOTICE_OWN);
   // a highway beside another. Its view stays in one place for hands that are near each other
   static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {5, 8, 6}, {6, 9, 30}};
   rs_players_place p = {0};

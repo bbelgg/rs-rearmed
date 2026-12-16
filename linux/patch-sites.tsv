@@ -52,6 +52,9 @@ session_level_active	0x1002b5a90	6	yes
 song_banner_update	0x1002626c0	6	yes	
 string_colour	0x1006eac80	6	yes	
 string_colour_at	0x1006eace0	7	yes	
+lyrics_update	0x10013cf30	6	yes	
+notification_show	0x1005b7400	6	yes	
+notification_queue	0x1005c3f80	6	yes	
 arrangement_for_player	0x100738bd0	6	yes	
 session_last_song	0x1002b4ab0	5	yes	
 session_last_song_clear	0x1002b4b00	5	yes	

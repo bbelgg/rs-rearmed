@@ -336,6 +336,24 @@ def make_multiplayer(pool=MM_POOL):
                       + b"\x00")
 
 
+# A made-up notices' movie: a clip for the data in r2, which then gets it, in a frame's script
+NT_POOL = ["attachMovie", "mNotifications", "ID", "Style", "Init"]
+
+
+def make_notifications(pool=NT_POOL):
+    get = co.A_GET_MEMBER
+    body = co._as_asm(pool, [
+        ("push", None), ("if", "made"), ("push", "mNotifications"), co.A_GET_VARIABLE, ("push", ("r", 2), "ID"), get,
+        ("push", 0, "depth", "clip", ("r", 2), "Style"), get, ("push", 4, ("r", 1), "attachMovie"), co.A_CALL_METHOD,
+        co.A_SET_MEMBER, ("push", ("r", 2), 1, "mNotifications"), co.A_GET_VARIABLE, ("push", ("r", 2), "ID"), get, get,
+        ("push", "Init"), co.A_CALL_METHOD, co.A_POP, ("label", "made")])
+    names = b"".join(n.encode() + b"\x00" for n in pool)
+    script = bytes([co.A_CONSTANT_POOL]) + struct.pack("<HH", len(names) + 2, len(pool)) + names + body + b"\x00"
+    frame = b"\x00" + struct.pack("<HH", 24 << 8, 1)
+    tags = struct.pack("<HI", (co.DO_ACTION << 6) | 0x3F, len(script)) + script + b"\x00\x00"
+    return b"GFX\x08" + struct.pack("<I", 8 + len(frame) + len(tags)) + frame + tags
+
+
 class AS2:
     """Enough of ActionScript 2 to run the overlay's own actions: objects are dicts (a missing member undefined, None),
     a native method a Python function of (this, *args), a script's method its body run with this in r1."""
@@ -1398,16 +1416,40 @@ class Players(TmpDir):
             AS2(MM_POOL, {"rs": prefs}).run(script, start, regs, len(script) - 1)
             self.assertEqual(regs[3], {"label": "a"} if colour is None else {"label": "a", "fontColor": colour})
 
+    def test_notice_place(self):
+        """A notice goes where its data says before it gets that data; one without a place stays the movie's."""
+        movie = make_notifications()
+        out = co.edit_notifications(movie)
+        self.assertEqual(struct.unpack_from("<I", out, 4)[0], len(out))
+        self.assertIsNone(co.edit_notifications(out))  # once
+        self.assertIsNone(co.edit_notifications(make_mixer()))
+        self.assertIsNone(co.edit_notifications(movie[:-9]))
+        (_, _, start, end), = [t for t in co._swf_tag_list(out) if t[0] == co.DO_ACTION]
+        place = {"PlaceX": 640, "PlaceY": 360, "PlaceScale": 60}
+        for given, want in (({}, {}), (place, {"_x": 640, "_y": 360, "_xscale": 60, "_yscale": 60})):
+            seen, shown = [], {}
+            clip = {"Init": lambda this, data: seen.append({k: v for k, v in this.items() if k != "Init"})}
+            root = {"attachMovie": lambda this, style, *_: clip if style == "Tone" else None}
+            AS2(NT_POOL, {"mNotifications": shown}).run(
+                out[start:end], co._as_actions(out[start:end])[1][0], [None, root, dict(given, ID="a", Style="Tone")])
+            self.assertEqual((list(shown), seen), (["a"], [want]))
+        with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
+                               "mods", "players_text.c")) as f:  # the native half gives them by these names
+            self.assertEqual(re.findall(r'set_number\(\*data, "(\w+)"', f.read()), list(place))
+
     def test_made_with_multiplayer(self):
-        """The Multiplayer menu's movie is in the overlay with the switch alone, whatever the mixer's does."""
+        """The Multiplayer menu's movie and the notices' are in the overlay with the switch alone, whatever the mixer's
+        does."""
         game, _ = self.game(mixer=True)
         with open(os.path.join(game, "static.psarc"), "wb") as f:
-            f.write(co.write_psarc([(co.MP_MAIN, make_multiplayer())]))
+            f.write(co.write_psarc([(co.MP_MAIN, make_multiplayer()), (co.NOTIFICATIONS, make_notifications())]))
         names, err = self.make(game)
         self.assertEqual(err, "")
         self.assertIn(co.MP_MAIN, names)
+        self.assertIn(co.NOTIFICATIONS, names)
         self.assertNotIn(co.MIXER, names)
-        self.assertNotIn(co.MP_MAIN, self.make(game, switch="")[0])
+        names = self.make(game, switch="")[0]
+        self.assertFalse({co.MP_MAIN, co.NOTIFICATIONS} & set(names))
 
     def test_made_with_mixer(self):
         """The rows are in the players' archive and the movie beside it; neither without the other."""

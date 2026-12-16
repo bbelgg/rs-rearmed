@@ -1423,6 +1423,9 @@ session_level_active       unsupported  not looked for: a third and a fourth pla
 song_banner_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 string_colour              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 string_colour_at           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+lyrics_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+notification_show          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+notification_queue         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 arrangement_for_player     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 session_last_song          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 session_last_song_clear    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

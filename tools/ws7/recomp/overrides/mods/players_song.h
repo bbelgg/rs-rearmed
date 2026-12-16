@@ -1,7 +1,7 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): what its parts have for each other.
 // players_song.c the games that play their arrangements, players_view.c where each highway is on the screen,
 // players_camera.c how close it is seen, players_colours.c the colours of its strings,
-// players_skyline.c the bar of the song's phrases,
+// players_skyline.c the bar of the song's phrases, players_text.c the lyrics and the game's notices,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it.
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_arrangement.c which
@@ -89,6 +89,17 @@ int rs_players_layout(int players, int player, rs_players_cell *out);
 // What a camera sees (left, right, top, bottom at distance 1) for its picture to be in the cell's view of a screen
 // that is drawn whole, from what it sees for a picture of its own
 void rs_players_see(const float own[4], const rs_players_cell *cell, float out[4]);
+
+// The game's words over the highways (players_text.c): its hooks; and what becomes of a notice of a kind (the game's
+// own numbers) for a player. Placed: `out` has its corner, in a screen of 1280 by 720 down from its top, and its
+// size in percent.
+enum { RS_PLAYERS_NOTICE_TITLE = 1, RS_PLAYERS_NOTICE_TONE = 7, RS_PLAYERS_NOTICE_DIFFICULTY = 23 };
+enum { RS_PLAYERS_NOTICE_OWN, RS_PLAYERS_NOTICE_NONE, RS_PLAYERS_NOTICE_PLACED };  // the game's, not shown
+typedef struct {
+  float x, y, scale;
+} rs_players_place_of;
+int rs_players_notice(int players, int player, int kind, rs_players_place_of *out);
+void rs_players_text_start(void);
 
 // The closer view of a highway with another beside it (players_camera.c): what the player's camera sees, `own`, made
 // the piece of it with the frets being played in the middle. `own` stays for a cell of the whole width, and until the

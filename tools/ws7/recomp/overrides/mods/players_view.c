@@ -584,5 +584,6 @@ int rs_players_view_start(void) {
   }
   rs_players_camera_start();
   rs_players_colours_start();
+  rs_players_text_start();
   return 1;
 }

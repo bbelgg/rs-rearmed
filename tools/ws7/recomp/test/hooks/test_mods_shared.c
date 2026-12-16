@@ -37,8 +37,8 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
-       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT };
-enum { SWAP = NPOINTS, SELECT, NALL };  // (the hook points of the menus, after the others)
+       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT };
+enum { SWAP = NPOINTS, SELECT, BACK, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -64,7 +64,7 @@ const rc_hook_name rc_target_hooks[] = {
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NALL] = {4, 4, 0, 0};  // (the last five points are the 64-bit game's alone)
+  static const short pops[NALL] = {4, 4, 0, 0};  // (the last six points are the 64-bit game's alone)
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -86,7 +86,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"property_object_ref_slot", 22},
                                              {"profile_storage_json_slot", 23},
                                              {"json_node_object_slot", 24},
-                                             {"mp_options_buttons", 0x290}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
+                                             {"mp_options_buttons", 0x290}, {"menu_page_definition", 0x140}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
     {"input_first", 0x20}, {"input_size", 0x20}, {"input_name_slot", 22},
                                              {"signin_player_slot", 25}, {"signin_name_slot", 26},
                                              {"signin_as_slot", 27}, {"signin_out_slot", 28}, {"signin_start_slot", 29},
@@ -102,7 +102,8 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"ak_post_event_name", ADDR(POST), ADDR(POST)},
                                         {"play_detect_input", ADDR(LOOKUP), ADDR(LOOKUP)},
                                         {"cables_can_swap", ADDR(SWAP_AT), ADDR(SWAP_AT)},
-                                        {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)}, {0, 0, 0}};
+                                        {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)},
+                                        {"mp_main_back", ADDR(BACK_AT), ADDR(BACK_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {
@@ -157,7 +158,7 @@ const rc_target_value rc_target_symbols[] = {
     {"arr_coop_vtable", DATA + D_COOP_VTABLE, -1},       {"arr_coop_build", ADDR(G_CBUILD), CC(THISCALL)},
     {0, 0, 0}};
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
-                                   ADDR(SWAP_AT), ADDR(SELECT_AT), 0};
+                                   ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -597,11 +598,11 @@ static uint64_t sv_text(uint8_t *out, const void *object, const char *name) {
 // The Multiplayer options' page players_menu.c works on: its rows' object at the page's mp_options_buttons, with
 // the name rows of players 3 and 4 when it is their page (`op_has`), and CONTINUE ("ready") with its action, marked
 // by the overlay or not. While `op_on`, a key is the address of its text.
-enum { OP_ROWS, OP_READY, OP_ACTION, OP_MARK, OP_NAME, OP_SET = OP_NAME + 2, OP_N };
+enum { OP_ROWS, OP_READY, OP_ACTION, OP_MARK, OP_NAME, OP_SET = OP_NAME + 2, OP_MAIN, OP_WAY, OP_N };
 static char op_obj[OP_N][8];
 static uint8_t op_page[0x400];
 static int op_on, op_has[2], op_marked, op_filled[4], op_fills, op_keys, op_bad;
-static char op_stage[32], op_shown[2][32];
+static char op_stage[32], op_shown[2][32], op_back[32];
 static int op_of(const void *o) {
   for (int i = 0; i < OP_N; i++)
     if (o == op_obj[i]) return i;
@@ -613,6 +614,7 @@ static void *op_find(int v, const char *name) {
   if (v == OP_ROWS && !strcmp(name, "NameP4")) return op_has[1] ? op_obj[OP_NAME + 1] : NULL;
   if (v == OP_READY && !strcmp(name, "OnSelect")) return op_obj[OP_ACTION];
   if (v == OP_ACTION && !strcmp(name, "Players")) return op_marked ? op_obj[OP_MARK] : NULL;
+  if (v == OP_MAIN && !strcmp(name, "Controller")) return op_obj[OP_WAY];
   op_bad++;
   return NULL;
 }
@@ -739,6 +741,7 @@ static void op_set(uint8_t *out, const void *object, const char *key, const char
   int v = op_of(object);
   if (v == OP_ACTION && !strcmp(key, "StageId")) snprintf(op_stage, sizeof op_stage, "%s", text);
   else if (v >= OP_NAME && v < OP_NAME + 2 && !strcmp(key, "Label")) snprintf(op_shown[v - OP_NAME], sizeof op_shown[0], "%s", text);
+  else if (v == OP_WAY && !strcmp(key, "BackStage")) snprintf(op_back, sizeof op_back, "%s", text);
   else op_bad++;
   put_ptr(out, op_obj[OP_SET]);  // what was set, with a reference for the caller
   op_keys += 16;
@@ -2337,6 +2340,7 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK(!strcmp(op_stage, "MP_Options34"));
     CHECK_EQ(op_fills, 0);
+    CHECK(!strcmp(back_to(), "MP_Options"));  // (the last page shown)
     op_has[0] = op_has[1] = 1;
     *op_stage = 0;
     rc_mid_call(M_OPTIONS, ctx, &fl);
@@ -2345,6 +2349,7 @@ static void player_inputs(void) {
     CHECK_EQ(op_filled[2], 1);
     CHECK_EQ(op_filled[3], 1);
     CHECK(!strcmp(op_shown[0], "PLAYER 3 - Ann") && !*op_shown[1]);
+    CHECK(!strcmp(back_to(), "MP_Options34"));
     // three players: their page is another, and the fourth's rows are not filled
     setenv("RS_MODS_PLAYERS", "3", 1);
     rs_mods_reload_config();
@@ -2357,6 +2362,7 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK_EQ(op_fills, 3);
     CHECK_EQ(op_filled[2], 2);
+    CHECK(!strcmp(back_to(), "MP_Options3"));
     // the switch unset: the page is the game's
     no_switches();
     rs_mods_reload_config();
@@ -2364,7 +2370,7 @@ static void player_inputs(void) {
     *op_stage = 0;
     op_has[0] = 0;
     rc_mid_call(M_OPTIONS, ctx, &fl);
-    CHECK(!*op_stage);
+    CHECK(!*op_stage && !*back_to());
     CHECK_EQ(op_fills, 3);
     CHECK_EQ(op_slider_sets, 0);  // no page had our row so far, and nothing was set
     CHECK_EQ(op_max_sets, 0);

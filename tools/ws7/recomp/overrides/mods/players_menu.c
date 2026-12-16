@@ -64,8 +64,8 @@
 // and the game has a way of its own to lock them: a missing session mode, and one for both Head-to-Head and Duet.
 // It asks where it builds the menu and at each step up or down, and there (the mid points mp_main) the answers are
 // made "locked". One that gets the focus all the same, by the mouse say, does nothing when it is chosen.
-//
-// Not here yet: MP_Main's way back is the first page.
+// Its way back is MP_Options by its definition; here it is the last page of the options that was shown, the next
+// players' when one went through it.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -634,6 +634,10 @@ static void on_row(rc_mid_frame *f, void *user) {
   OV_GUEST(profile_set_bool, (uint64_t)(id[n] - '1'), RC_GUEST(g_mem + KEYTEXT), (uint64_t)on);
 }
 
+static const char *g_last_options = "MP_Options";  // the last of the options' pages that was shown
+
+static const char *next_page(void) { return rs_players_more() > 1 ? "MP_Options34" : "MP_Options3"; }
+
 static void on_options(rc_mid_frame *f, void *user) {
   (void)user;
   const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_page_value);
@@ -642,7 +646,8 @@ static void on_options(rc_mid_frame *f, void *user) {
   uint64_t rows = get_ptr(page + RC_OFF(mp_options_buttons));
   if (!find(rows, "NameP3")) {  // the game's page: on to the next players' where the overlay has one
     uint64_t action = find(find(rows, "ready"), "OnSelect");
-    if (find(action, "Players")) set_text(action, "StageId", more > 1 ? "MP_Options34" : "MP_Options3");
+    if (find(action, "Players")) set_text(action, "StageId", next_page());
+    g_last_options = "MP_Options";
     for (int player = 0; player < RS_PLAYERS_GAME; player++) {
       fill_max(page, player);
       fill_game_input(page, player);
@@ -650,6 +655,7 @@ static void on_options(rc_mid_frame *f, void *user) {
     second_shown(page);
     return;
   }
+  g_last_options = next_page();
   for (int i = 0; i < more; i++) {
     int player = RS_PLAYERS_GAME + i;
     char row[16], label[NAME + 16];
@@ -746,6 +752,17 @@ static int before_main_select(rc_ctx *c, void *user) {
   return 0;
 }
 
+// Escape on the Multiplayer menu, which goes to the stage its definition names: the options' last page
+static int before_main_back(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  const uint8_t *page = OV_PTR(a, const uint8_t);
+  if (!page || !rs_players_more() || !mem()) return 0;
+  uint64_t controller = find(get_ptr(page + RC_OFF(menu_page_definition)), "Controller");
+  if (controller) set_text(controller, "BackStage", g_last_options);
+  return 0;
+}
+
 static int main_start(void) {
   static main_values build, up, down;
   if (!RC_HAS_OFF(menu_page_focus) || !RC_HAS_OFF(efd_str_size) || !RC_HAS_OFF(efd_str_inline) ||
@@ -795,6 +812,8 @@ void rs_players_menu_start(void) {
     rs_mods_logf("players: the Multiplayer menu has every entry with more than two (a name or a mid point is missing)");
   if (g_game_inputs && rc_hook_add_name("cables_can_swap", before_can_swap, NULL, NULL))
     rs_mods_logf("players: Swap Cable Assignment is the game's (a hook point is missing)");
+  if (started > 0 && (!RC_HAS_OFF(menu_page_definition) || rc_hook_add_name("mp_main_back", before_main_back, NULL, NULL)))
+    rs_mods_logf("players: back from the Multiplayer menu is the first page of the options (a name or a hook point is missing)");
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");
   if (started < 0) rs_mods_logf("players: no options page for players 3 and 4 (a name or the mid point is missing)");
 }

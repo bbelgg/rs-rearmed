@@ -20,6 +20,8 @@ boot_intro_update	0x1002b10b0	6	yes
 steam_dlc_owned	0x100a07800	11	yes	
 frontend_open_file	0x1003c7810	6	yes	
 input_mode_is_cable	0x1001c3af0	8	yes	
+cables_can_swap	0x1001d0c60	5	yes	
+mp_main_select	0x1007a5c20	6	yes	
 input_bind	0x10044aaf0	6	yes	
 play_detect_input	0x10021ac20	6	yes	
 detect_for_input	0x10021ac60	6	yes	
@@ -289,3 +291,8 @@ coop_select	0x10074080b	7	yes
 players_profiles	0x10009ad6f	8	yes	
 players_options	0x10079eb25	5	yes	
 players_options_row	0x10079d93c	7	yes	
+mp_options_meter1	0x1007a0968	5	yes	
+mp_options_meter2	0x1007a09d8	5	yes	
+mp_main_build	0x1007a59e6	7	yes	
+mp_main_up	0x1007a6a1b	6	yes	
+mp_main_down	0x1007a6cbe	6	yes	

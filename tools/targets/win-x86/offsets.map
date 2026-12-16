@@ -504,30 +504,30 @@ arr_coop_records        0x370   # the co-op arrangement list page's records, beg
 arr_coop_selected       0x37c   # the selected record's index (0x11c6e58, 0x11c82cf); the Mac's 0x4f8
 
 # --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
-split_game_make_slot               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_first                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_second                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_ready_first                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_ready_second                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_refs                          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_destroy_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_init_slot                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_load_slot                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_update_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_end_slot                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_input_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_pause_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_can_slot                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_message_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_by_id_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_leave_slot               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_restart_slot             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_id                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_places                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_places_size              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_frames                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-message_first                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-message_next                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+split_game_make_slot               0xd         # +0x34: 0x136f102
+split_game_first                   0x30        # 0x136f137
+split_game_second                  0x34        # 0x136f197
+split_ready_first                  0x50        # 0x1360506
+split_ready_second                 0x52        # 0x136050f
+game_refs                          0x4         # 0x136f0c0 counts with it
+game_destroy_slot                  0x1         # +0x4: 0x136f0c0, when the count is 0
+game_init_slot                     0x3         # +0xc: 0x136f0c0
+game_load_slot                     0x4         # +0x10: 0x136f440
+game_update_slot                   0x5         # +0x14: 0x136f5d0
+game_end_slot                      0x6         # +0x18: 0x136f740
+game_input_slot                    0x7         # +0x1c: 0x136f7e0
+game_pause_slot                    0x8         # +0x20: 0x136f820
+game_can_slot                      0x9         # +0x24: 0x136f8b0
+game_message_slot                  0xb         # +0x2c: 0x136fd40
+game_by_id_slot                    0xa         # +0x28: 0x136fd90
+song_game_leave_slot               0x20        # +0x80: 0x136fcd0
+song_game_restart_slot             0x38        # +0xe0: 0x136f920
+song_game_id                       0x378       # 0x136fd90
+song_game_places                   0x548       # 0x136f440 writes +0x548 to +0x580
+song_game_places_size              0x38        # 0x548 to 0x580
+song_game_frames                   0x54c       # 0x136f720
+message_first                      0x8         # 0x136fd40
+message_next                       0x14        # 0x136fd40
 rs_object_size_guitar_keeper       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_guitars              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_banner_game                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -541,48 +541,48 @@ song_part_time                     unsupported  not looked for: a third and a fo
 guitar_entry_state                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_state_stage                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_busy                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-json_node_copy_slot                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-json_node_remove_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-arrangement_entry_id               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-rs_object_size_arrangement_entry   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+json_node_copy_slot                0x4         # +0x10: 0x136e690, the object and the place for the copy
+json_node_remove_slot              0x1c        # +0x70 of 0x1d5a1c0; the next, +0x74, lists the members (json_clear 0x13fbafd), as +0xf0 on the Mac
+arrangement_entry_id               0x4         # the first of the two strings before the flags at +0x34, as the Mac's +0x8 before +0x48 (the destructor 0x106e51c)
+rs_object_size_arrangement_entry   0xfc        # 0x11a84ff, and the page's arr_record_size
 scene_pipeline                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_spawner                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_spawner_part                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_object_refs                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_object_delete_slot           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_frames                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_frames_end                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_frame_step                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_steps                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_step_clicks                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_closed                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_split                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_lower                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_halves_cut                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_camera_list                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-rs_object_size_scene_view          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_view_sorter                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_view_camera                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_view_add_slot                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_view_remove_slot             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-rs_object_size_scene_click         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_flags                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_port                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_cut                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_clear                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_views                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_processor              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-rs_object_size_scene_processor     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_service_id                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-service_find_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-object_query_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_record_refs                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_record_camera               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_frustum                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_port                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-frustum_size                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-frustum_offset                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-frustum_rect                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_spawner                      0x138       # 0x136f0c0, 0x1340750
+scene_spawner_part                 0x20        # 0x136f0c0, 0x1340750
+scene_object_refs                  0x4         # 0x1348418 counts it down, 0x1348439 up
+scene_object_delete_slot           0x1         # +0x4: 0x1348426, when the count is 0
+scene_frames                       0xc         # 0x134bd7c
+scene_frames_end                   0x10        # 0x134bd79
+scene_frame_step                   0x10        # 0x134bdae
+scene_steps                        0xd0        # 0x134bdb1 to 0x134bdf8, seven in the Mac's order
+scene_step_clicks                  0x2c        # its first entry at +0x30: 0x134be3e
+scene_closed                       0x4d        # 0x134d44d
+scene_split                        0x58        # 0x134c1f6
+scene_click_lower                  0x98        # 0x134c3d0
+scene_halves_cut                   0x16c       # 0x134c20d, and the lower at 0x134c3e0
+scene_camera_list                  0x118       # 0x134d0b2
+rs_object_size_scene_view          unsupported  not matched: the pipeline's own views are 0x40 bytes here (0x13482b3), where the Mac's are 0x120
+scene_view_sorter                  0x28        # 0x13483da, the one scene_sorter_new made
+scene_view_camera                  0x24        # 0x134c6cb
+scene_view_add_slot                0x6         # +0x18: 0x134d45b
+scene_view_remove_slot             0x8         # +0x20: 0x134d53b
+rs_object_size_scene_click         0x94        # 0x13483ee
+scene_click_flags                  0x8         # bit 0 of the u16 set at 0x13484e8, cleared at 0x13484fa
+scene_click_port                   0x14        # 0x134c65a
+scene_click_cut                    0x24        # 0x134c3bc to 0x134c3d0
+scene_click_clear                  0x44        # 7 at 0x13497a7, 0 at 0x1348571
+scene_click_views                  0x60        # the list's vtable is set there, 0x10971cb; its first at 0x134c66e
+scene_click_processor              0x70        # 0x1348673
+rs_object_size_scene_processor     0x90        # 0x13485c1
+camera_service_id                  0x7002002   # 0x134d060
+service_find_slot                  0xf         # +0x3c: 0x134d05d
+object_query_slot                  0x5         # +0x14: 0x134d075
+camera_record_refs                 0x0         # 0x15393f7
+camera_record_camera               0x10        # 0x134c32a
+camera_frustum                     0x114       # 0x134c34b
+camera_port                        0x150       # 0x134c628
+frustum_size                       0x34        # 0x134c355, 13 words
+frustum_offset                     0x20        # 0x134c367
+frustum_rect                       0x24        # 0x134c37a
 camera_range_part                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_range_spans                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_range_spans_end             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

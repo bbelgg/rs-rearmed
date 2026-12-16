@@ -1404,23 +1404,23 @@ arr_coop_vtable          0x01d36640  data      void *[]  # the co-op arrangement
 arr_coop_build           0x011c6d40  thiscall  void(void *page)  # the co-op list page's builder (vtable +0xb0); plain ret
 
 # --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
-split_game_def             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_init            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_load            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_update          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_end             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_input           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_pause           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_can             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_message         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_by_id           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_restart         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_leave           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_refresh         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_idle            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_ready           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-split_game_destroy         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-player_of_part             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+split_game_def             0x0136e690  custom  void(void **out, void *part, const char *name@ecx)  # plain ret, the caller drops the two; name "GameSplitLAS" at 0xff25a6, "Player1" and "Player2" in it; `part` is the object itself
+split_game_init            0x0136f0c0  thiscall  int(void *split, void *def)  # slot 3 of 0x1d21ce0; "Player1", "Player2"; the definition itself, with a reference it gives back
+split_game_load            0x0136f440  thiscall  int(void *split)  # slot 4
+split_game_update          0x0136f5d0  thiscall  int(void *split)  # slot 5
+split_game_end             0x0136f740  thiscall  int(void *split)  # slot 6
+split_game_input           0x0136f7e0  thiscall  int(void *split, int event)  # slot 7
+split_game_pause           0x0136f820  thiscall  int(void *split, int on, int how)  # slot 8
+split_game_can             0x0136f8b0  thiscall  int(void *split, uint32_t what)  # slot 9; 1, 8 and 16 as the Mac's
+split_game_message         0x0136fd40  thiscall  void(void *split, void **message)  # slot 11: this and the next are the other way round than the Mac's
+split_game_by_id           0x0136fd90  thiscall  int(void *split, uint32_t what, uint16_t id)  # slot 10
+split_game_restart         0x0136f920  thiscall  void(void *split)  # slot 14
+split_game_leave           0x0136fcd0  thiscall  void(void *split)  # slot 19
+split_game_refresh         0x0136fde0  thiscall  int(void *split)  # slot 21
+split_game_idle            0x0136f990  thiscall  int(void *split)  # slot 15
+split_game_ready           0x013604f0  thiscall  int(void *game, uint16_t moment)  # a game's own method, which asks for its split game (+0x39c) and has the Mac's inlined
+split_game_destroy         0x0136e530  thiscall  void(void *split)  # the destructor, from the deleting one 0xfecb30
+player_of_part             unsupported  inlined: the part number is read at 0x10b37c5
 player_of_input            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 input_of_player            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 session_level_active       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1430,30 +1430,30 @@ string_colour_at           unsupported  not looked for: a third and a fourth pla
 lyrics_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 notification_show          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 notification_queue         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-arrangement_for_player     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_last_song          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_last_song_clear    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_level_up           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_level_up_set       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_level_down         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_level_down_set     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_add                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_remove               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+arrangement_for_player     0x011a8420  custom  int(int player@ecx, const void *list@eax)  # 10000000 for the path, 100000 for the default one; plain ret
+session_last_song          0x00f9b750  custom  void(void **out@edi, void *session@ecx, int player@eax)  # "LastSong", "LastSong_Player2" (0x1e70184)
+session_last_song_clear    unsupported  inlined: session_last_song, then json_clear of what it gave (0xfed588, 0xff2822)
+session_level_up           0x00f9c430  stdcall  int(void *session, int player)  # DD_LevelUpEnabledP1 (0x1e7014c)
+session_level_up_set       0x00f9c4b0  custom  void(void *session, int player@ecx, int on)  # ret 8
+session_level_down         0x00f9c540  stdcall  int(void *session, int player)  # DD_LevelDownEnabledP1 (0x1e70154)
+session_level_down_set     0x00f9c5c0  custom  void(void *session, int player@ecx, int on)  # ret 8
+scene_add                  0x0134d2d0  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # the id itself, 64 bits, where the Mac has its place; sets scene_changed
+scene_remove               0x0134d370  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # as scene_add
 entity_group_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 part_group                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 entity_spawn               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_camera                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_add_to               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_remove_from          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_remove_all           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_add_halves           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_cameras              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_add_to               0x0134d580  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the groups by the table at 0x134d6c8
+scene_remove_from          0x0134d7a0  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the table at 0x134d8e8
+scene_remove_all           0x0134d530  thiscall  void(void *pipeline, const void *id, void *node)  # out of the views at +0x60, +0x6c and the halves'; the id is not read
+scene_add_halves           0x0134d430  thiscall  void(void *pipeline, const void *id, void *node, int split, int upper, int lower)  # ret 0x14; the id is not read
+scene_cameras              0x0134cfe0  custom  void(void *pipeline@eax)  # services 0x7002001 and 0x7002002, then camera_update for the cameras at +0x1c0 and +0x1c8
 song_camera_range          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_draw           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_clip                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_click_draw           unsupported  not located
+scene_clip                 unsupported  not there: the renderer (vtable 0x1d99f10) is Direct3D 9's
 scene_target               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_draw                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-game_part_set              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_draw                 unsupported  inlined into the pipeline's draw (0x134bc60): its loops are from 0x134c7ec to 0x134c8c4
+game_part_set              unsupported  inlined: [[service_holder] + scene_spawner] + scene_spawner_part, wherever the number is set
 guitar_request_song        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_update       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_empty        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1481,40 +1481,40 @@ tone_set_parameter         unsupported  not looked for: a third and a fourth pla
 tone_apply                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 pedal_add                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 pedal_drop                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_sound_start          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_sound_again          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_sound_stop           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_sound_start          0x0110b460  cdecl  int(int input, const char *play, const char *stop, float level, float floor)  # 0x40 bytes for each input at [0x1ee05b8], as for 0 to 4
+input_sound_again          0x0110b670  cdecl  int(int input)  # calls input_sound_stop and input_sound_start with what it has kept (0x110b7a1, 0x110b7b4)
+input_sound_stop           0x0110b8a0  custom  void(int input@eax)  # plain ret
 part_volume_name           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 volumes_apply              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 detector_tune              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuning              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_follow           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_split            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_ready            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_input            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_go               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_idle             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_game_refresh          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_game_follow           unsupported  inlined: the field is written in place, by split_game_init (0x136f1ae: +0x395 to 1, +0x398 to the other game)
+song_game_split            unsupported  inlined: the field is written in place, by split_game_init (0x136f151: +0x39c)
+song_game_ready            unsupported  inlined: the field is written in place, by split_game_init (0x136f32b: byte 1 of what +0x334 points to)
+song_game_input            unsupported  inlined: the field is written in place, by split_game_init (0x136f378: +0x1c)
+song_game_go               unsupported  inlined twice in split_game_update (0x136f660, 0x136f6c1: the moment +0x390, the one waited for +0x392, with 0x1360400 and 0x1360240)
+song_game_idle             0x013615e0  custom  int(void *game@edi)  # split_game_idle asks it of its second game, and has it inlined for its first
+song_game_refresh          0x0135f0c0  stdcall  void(void *game)  # split_game_refresh calls it for both
 guitar_request             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-json_clear                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+json_clear                 0x013fbaf0  custom  void(void *object@eax)  # what session_last_song gave at 0xfed593 and 0xff282d
 tone_let_go                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_load         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-detect_stop                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-detect_start               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+detect_stop                0x01069990  fastcall  void(unsigned input)  # the same two lookups; 0x133c716
+detect_start               0x01069830  fastcall  void(unsigned input)  # only for an input input_binding has a slot for, and then 0 or 2 as the detectors are looked up; 0x12c52c3 starts a player's
 input_levels               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_entity               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_entity_group         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_entity               unsupported  not located
+scene_entity_group         unsupported  not located
 entity_group_set           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_view_ctor            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_sorter_new           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_ctor           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_processor_ctor       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_find                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_view_ctor            unsupported  inlined where the pipeline makes its views (0x13482c6 to 0x13482e9)
+scene_sorter_new           0x0164f2c0  cdecl  void *(void)  # makes one of 0xbc bytes
+scene_click_ctor           0x010971b0  custom  void(void *click@eax)  # vtable 0x1d28550
+scene_processor_ctor       0x01345670  custom  void *(void *self@esi, float e, float f, float g)  # ret 0xc; given 0, 0 and the float at 0x1d0f8bc (0x13485fb), where the Mac has four ints and two floats
+camera_find                0x01539380  custom  void(void **out, uint32_t id, uint32_t id_high, void *service@eax)  # ret 0xc; the id itself, where the Mac has its place
 gl_switch                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_changed              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-player_instrument_fixed    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-player_instrument          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_update              0x015393d0  stdcall  void(void *service, void *list, uint32_t id, uint32_t id_high)  # ret 0x10; the id itself and last
+scene_changed              0x01ee0c24  data  uint8_t  # 0x134bc6c reads and clears it, scene_add (0x134d359) sets it
+player_instrument_fixed    unsupported  the table is there (0x1e6e530, two entries of 0xff), and with two pointers of the game's right after it: no room for a third and a fourth
+player_instrument          0x01115620  custom  uint32_t(int player@ecx)  # the table at 0x1e6e530, else the profile's "GuitarClass"; plain ret
 tuner_stage_show           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_leave          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

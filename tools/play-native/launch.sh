@@ -112,7 +112,7 @@ options_keys=(RS_AUDIO_FRAMES RS_LATENCY_BUFFER RS_AUDIO_RT RS_AUDIO_INPUT_TRIM 
     RS_METAL_SCALE RS_METAL_UPSCALE RS_METAL_COLORS RS_METAL_ANISO RS_METAL_MSAA
     RS_METAL_SHARPEN RS_METAL_DRAWABLES RS_METAL_HUD RS_FULLSCREEN
     RS_D3D9_DISPLAY RS_STEAM_DLC RS_STEAM_OWNED RS_STEAM_LANGUAGE RS_STEAM_ID
-    RS_STEAM_PERSONA RS_MODS_BUDGET_MS RS_MODS_LOG RS_LOAD_MODS RS_AUDIO_LOG RS_STEAM_LOG
+    RS_STEAM_PERSONA RS_MODS_PLAYERS RS_MODS_BUDGET_MS RS_MODS_LOG RS_LOAD_MODS RS_AUDIO_LOG RS_STEAM_LOG
     RS_FILE_LOG)
 options_toggles=" RS_AUDIO_RT RS_AUDIO_INPUT_TRIM RS_AUDIO_INPUT_LEAN RS_AUDIO_INPUT RS_AUDIO_INPUT_LEVEL RS_AUDIO_SET_RATE RS_AUDIO_RS_NAMES RS_AUDIO_STABLE_UIDS RS_AUDIO_INPUTS_FIRST RS_WINDOW_ANY_SHAPE RS_GL_MTENGINE RS_METAL_RETINA RS_METAL_UPSCALE RS_METAL_HUD RS_LOAD_MODS RS_MODS_LOG RS_AUDIO_LOG RS_STEAM_LOG RS_FILE_LOG "
 options_env() {  # FILE -> options_args (--env K=V, the value used) and options_log; K set here
@@ -156,6 +156,19 @@ if [[ -f "$stage/static.psarc.rearmed" && "${RS_REARMED:-1}" != 0 ]]; then
 else
     ln -sfn static.psarc.original "$stage/static.psarc"
 fi
+# Players (RS_MODS_PLAYERS=3 or 4): the menu overlay has a third and a fourth player only when it is made for them. When
+# the setting has changed since it was made (the copy has a note of that), it is made again, some seconds' work.
+players_overlay() {  # sets players_log
+    players_log=()
+    local want=0 have=0 line
+    [[ ${RS_MODS_PLAYERS:-} == [34] ]] && want=1
+    [[ -f "$stage/.rearmed/overlay-players" ]] && have=1
+    [[ $want != "$have" && -f "$HOME_DIR/cache_overlay.py" ]] || return 0
+    while IFS= read -r line; do
+        players_log+=("[menus] $line")
+    done < <(RS_MODS_PLAYERS=${RS_MODS_PLAYERS:-2} python3 -I "$HOME_DIR/cache_overlay.py" players "$stage" 2>&1)
+}
+players_overlay
 # [Audio] LatencyBuffer, the game's output buffer in steps of 256 frames (see README, FAQ): RS_LATENCY_BUFFER=N
 # (1-16) when set, else the value in the copy, which the game's Audio settings save there, else the install's.
 lb=${RS_LATENCY_BUFFER:-}
@@ -271,6 +284,7 @@ fi
 # The game's output is added after these lines (open --stdout appends).
 { [[ ${#settings_log[@]} == 0 ]] || printf '%s\n' "${settings_log[@]}";
   [[ ${#options_log[@]} == 0 ]] || printf '%s\n' "${options_log[@]}";
+  [[ ${#players_log[@]} == 0 ]] || printf '%s\n' "${players_log[@]}";
   printf '%s\n' "${steam_log[@]}"; } > "$logs/last-run.log"
 # Started through LaunchServices as an app of its own: exec'ing the game from this (LSUIElement)
 # launcher leaves it without a window when the launcher itself was opened from the Finder. The

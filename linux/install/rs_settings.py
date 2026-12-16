@@ -89,6 +89,7 @@ def full_match(pattern):
 
 
 AUDIO, PICTURE, SONGS, STARTUP = "Audio and guitar input", "Picture", "Songs and Steam account", "Startup and logging"
+MULTIPLAYER = "Multiplayer"
 
 # In the Mac installer's order (its optionSpecs), every one of them: the Mac launcher takes them all from the file,
 # and a file brought over from a Mac keeps its lines.
@@ -175,6 +176,10 @@ OPTIONS = (
            text(full_match(r"[0-9]+"), "SteamID64"), SONGS, True, "yes"),
     Option("RS_STEAM_PERSONA", "Player name", "Empty: the name of the account Steam last logged in, else Player.",
            text(None, "Player"), SONGS, True, "yes"),
+    Option("RS_MODS_PLAYERS", "Players",
+           "Experimental: three or four players on one screen, each with an input and a saved profile of their own. Needs "
+           "Menu additions. The first start after a change takes some seconds longer.",
+           choice(("Default (2)", ""), ("3", "3"), ("4", "4")), MULTIPLAYER, False, "soon"),
     Option("RS_MODS_BUDGET_MS", "DLC mounting budget",
            "Ms per frame for mounting archives; 0 mounts one a frame. Default 16.", text(int_range(0, 1000), "16"),
            STARTUP, False, "yes"),
@@ -316,6 +321,7 @@ LINUX_BRIEF = {
     "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
     "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
     "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
+    "RS_MODS_PLAYERS": "Experimental: three or four players on one screen, each with their own input and profile.",
     "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
     "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",
 }
@@ -335,7 +341,7 @@ LINUX_ORDER = (
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
-GROUPS = (AUDIO, PICTURE, SONGS, STARTUP)
+GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
 SOON = "Not in the Linux build yet."

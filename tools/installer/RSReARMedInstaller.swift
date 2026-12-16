@@ -2532,6 +2532,8 @@ let optionSpecs: [OptionSpec] = [
                kind: .text(check: fullMatch("^[0-9]+$"), hint: "SteamID64"), editions: "both", group: "Songs and Steam account", advanced: true),
     OptionSpec(key: "RS_STEAM_PERSONA", title: "Player name", detail: "Empty: the name of the account Steam last logged in, else Player.",
                kind: .text(check: nil, hint: "Player"), editions: "both", group: "Songs and Steam account", advanced: true),
+    OptionSpec(key: "RS_MODS_PLAYERS", title: "Players", detail: "Experimental: three or four players on one screen, each with an input and a saved profile of their own. Needs Menu additions. The first start after a change takes some seconds longer.",
+               kind: .choice([("Default (2)", ""), ("3", "3"), ("4", "4")]), editions: "mac", group: "Multiplayer", advanced: false),
     OptionSpec(key: "RS_MODS_BUDGET_MS", title: "DLC mounting budget", detail: "Ms per frame for mounting archives; 0 mounts one a frame. Default 50.",
                kind: .text(check: intRange(0, 1000), hint: "50"), editions: "both", group: "Startup and logging", advanced: false),
     OptionSpec(key: "RS_MODS_LOG", title: "Log the built-in fixes", detail: "To last-run.log.",
@@ -2763,7 +2765,7 @@ final class OptionsSheet: NSObject {
         stack.setCustomSpacing(16, after: stack.arrangedSubviews.last!)
 
         func shows(_ spec: OptionSpec) -> Bool { spec.editions == "both" || (spec.editions == "lp") == lp }
-        for group in ["Audio and guitar input", "Picture", "Songs and Steam account", "Startup and logging"] {
+        for group in ["Audio and guitar input", "Picture", "Multiplayer", "Songs and Steam account", "Startup and logging"] {
             let common = optionSpecs.filter { $0.group == group && !$0.advanced && shows($0) }
             guard !common.isEmpty else { continue }
             stack.addArrangedSubview(header(group))

@@ -202,6 +202,45 @@ class Used(unittest.TestCase):
         self.assertEqual(at, sorted(at))
 
 
+    def test_the_launcher_has_the_menu_overlay_follow_the_players(self):
+        """Made again (cache_overlay.py players, here a stand-in that says what it was run with) only when the copy's
+        note of what it was made for and RS_MODS_PLAYERS differ, and before the game's start."""
+        src = read(LAUNCH)
+        fn = re.search(r"^players_overlay\(\) \{.*?^\}$", src, re.M | re.S)
+        at = [src.index(s) for s in ('\noptions_env "$HOME_DIR/options.env"', "\nplayers_overlay\n",
+                                     'printf \'%s\\n\' "${players_log[@]}"', "exec /usr/bin/open")]
+        self.assertEqual(at, sorted(at))
+        home = tempfile.mkdtemp(prefix="rs-players-test-")
+        self.addCleanup(shutil.rmtree, home, True)
+        stage = os.path.join(home, "game")
+        os.makedirs(os.path.join(stage, ".rearmed"))
+
+        def start(players):
+            env = {"PATH": os.environ["PATH"], "HOME": home, "HOME_DIR": home, "stage": stage}
+            if players is not None:
+                env["RS_MODS_PLAYERS"] = players
+            r = subprocess.run(["/bin/bash", "-c", "set -u\n" + fn.group(0) + "\nplayers_overlay\n"
+                                "[[ ${#players_log[@]} == 0 ]] || printf '%s\\n' \"${players_log[@]}\""],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            return r.stdout.replace(stage, "GAME").splitlines()
+        self.assertEqual(start("4"), [])  # no tool in the home (an install from before it)
+        with open(os.path.join(home, "cache_overlay.py"), "w") as f:
+            f.write("import os, sys\nprint(os.environ['RS_MODS_PLAYERS'], *sys.argv[1:])\nsys.exit('a reason')\n")
+        for players in (None, "", "2", "5", "33"):
+            self.assertEqual(start(players), [], players)
+        for players in ("3", "4"):
+            self.assertEqual(start(players), ["[menus] %s players GAME" % players, "[menus] a reason"])
+        with open(os.path.join(stage, ".rearmed", "overlay-players"), "w"):
+            pass
+        self.assertEqual([start("3"), start("4")], [[], []])
+        self.assertEqual(start(None), ["[menus] 2 players GAME", "[menus] a reason"])
+
+    def test_learn_and_play_is_not_offered_the_players(self):
+        spec = re.search(r'OptionSpec\(key: "RS_MODS_PLAYERS".*?editions: "(\w+)"', read(INSTALLER), re.S)
+        self.assertEqual(spec.group(1), "mac")
+
+
 class Readers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

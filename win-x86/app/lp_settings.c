@@ -22,8 +22,8 @@ const char *const lp_options_keys[] = {
     "RS_METAL_SCALE", "RS_METAL_UPSCALE", "RS_METAL_COLORS", "RS_METAL_ANISO", "RS_METAL_MSAA",
     "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_METAL_HUD", "RS_FULLSCREEN",
     "RS_D3D9_DISPLAY", "RS_STEAM_DLC", "RS_STEAM_OWNED", "RS_STEAM_LANGUAGE", "RS_STEAM_ID",
-    "RS_STEAM_PERSONA", "RS_MODS_BUDGET_MS", "RS_MODS_LOG", "RS_LOAD_MODS", "RS_AUDIO_LOG", "RS_STEAM_LOG",
-    "RS_FILE_LOG", NULL,
+    "RS_STEAM_PERSONA", "RS_MODS_PLAYERS", "RS_MODS_BUDGET_MS", "RS_MODS_LOG", "RS_LOAD_MODS", "RS_AUDIO_LOG",
+    "RS_STEAM_LOG", "RS_FILE_LOG", NULL,
 };
 enum { NKEYS = sizeof lp_settings_keys / sizeof lp_settings_keys[0] - 1 };
 enum { NOKEYS = sizeof lp_options_keys / sizeof lp_options_keys[0] - 1 };

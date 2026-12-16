@@ -2306,9 +2306,10 @@ def make(game_dir, edition="mac", players=None):
         os.unlink(split)
     for to, what in ((dst, data), (split, scene)):
         if what is not None:
-            with open(to + ".part", "wb") as f:
+            part = "%s.%d.part" % (to, os.getpid())  # (two starts at once: each its own)
+            with open(part, "wb") as f:
                 f.write(what)
-            os.replace(to + ".part", to)
+            os.replace(part, to)
     mark_players(game_dir, players)
     return names
 

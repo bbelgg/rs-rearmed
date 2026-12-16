@@ -89,6 +89,10 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"mp_options_buttons", 0x290}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
     {"input_first", 0x20}, {"input_size", 0x20}, {"input_name_slot", 22},
                                              {"signin_player_slot", 25}, {"signin_name_slot", 26},
+                                             {"signin_as_slot", 27}, {"signin_out_slot", 28}, {"signin_start_slot", 29},
+                                             {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
+                                             {"profiles_entry_size", 0x40}, {"profiles_entry_name", 0x10},
+                                             {"mp_options_signed", 0x3f0},
                                              {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
@@ -595,7 +599,7 @@ static uint64_t sv_text(uint8_t *out, const void *object, const char *name) {
 // by the overlay or not. While `op_on`, a key is the address of its text.
 enum { OP_ROWS, OP_READY, OP_ACTION, OP_MARK, OP_NAME, OP_SET = OP_NAME + 2, OP_N };
 static char op_obj[OP_N][8];
-static uint8_t op_page[0x300];
+static uint8_t op_page[0x400];
 static int op_on, op_has[2], op_marked, op_filled[4], op_fills, op_keys, op_bad;
 static char op_stage[32], op_shown[2][32];
 static int op_of(const void *o) {
@@ -630,7 +634,50 @@ static uint8_t gi_holder[8];
 // The name of the profile each player of the game's has signed in with (null: none), as the game's service has it;
 // the meters turned on; and the detectors told to listen and to stop, by their inputs
 static const char *signed_in[2];
-static uint8_t signin_service[8], op_meter[8];
+static uint8_t signin_service[0x40], op_meter[8];
+// The sign-in of Player 2: the profile service with its list, an entry for each saved profile but Cy's, whose id is
+// a byte over and over; the player signed in as one (`si_as`, -1: none); and what was asked: signed out, and the
+// start, which is refused while `si_busy`
+static uint8_t si_profiles[0x40], si_list[16], si_entries[SV_SAVED - 1][0x40];
+static int si_as = -1, si_outs, si_ases, si_starts, si_busy;
+static uint64_t si_vcall(int slot, const uint64_t *args, int nargs) {
+  CHECK(args[1] == 1);
+  if (slot == (int)rc_off("signin_is_slot")) return 0xffffff00u | (si_as >= 0);
+  if (slot == (int)rc_off("signin_out_slot")) {
+    CHECK(nargs == 3 && !args[2]);
+    signed_in[1] = NULL;
+    si_as = -1;
+    si_outs++;
+  } else if (slot == (int)rc_off("signin_as_slot")) {
+    const uint8_t *id = as_host(args[2]);
+    CHECK(nargs == 3 && id[0] >= 0x10 && id[0] < 0x10 + SV_SAVED - 1 && id[15] == id[0]);  // (one not there: a crash)
+    si_as = id[0] - 0x10;
+    si_ases++;
+  } else {
+    CHECK_EQ(slot, (int)rc_off("signin_start_slot"));
+    CHECK(nargs == 3 && args[2] == 1 && si_as >= 0);  // (signed in before it is started, so it asks nobody)
+    si_starts++;
+    if (si_busy) return 0xffffff00u;
+    signed_in[1] = SV_NAME[si_as];
+    return 0xffffff01u;
+  }
+  return 0;
+}
+static void si_fill(void) {
+  put_ptr(signin_service + 0x18, si_profiles);
+  put_ptr(si_profiles + 0x30, si_list);
+  put_ptr(si_list, si_entries);
+  put_ptr(si_list + 8, si_entries + SV_SAVED - 1);
+  for (int i = 0; i < SV_SAVED - 1; i++) {  // a short name in its own place, but the last one's
+    uint8_t *s = si_entries[i] + 0x10;
+    memset(si_entries[i], 0x10 + i, 16);
+    const int own = i < SV_SAVED - 2;
+    if (own) memcpy(s, SV_NAME[i], strlen(SV_NAME[i]) + 1);
+    else put_ptr(s, SV_NAME[i]);
+    put_ptr(s + 16, (own ? (const char *)s : SV_NAME[i]) + strlen(SV_NAME[i]));
+    put_ptr(s + 24, own ? s + 16 : s);
+  }
+}
 static int op_meters, det_listens, det_deafs;
 static uint32_t det_listened, det_deafened;
 static uint64_t call_lookup(uint32_t input);
@@ -874,6 +921,7 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
       CHECK(args[1] < 2);
       return signed_in[args[1]] ? args[1] : 0xffffffffu;
     }
+    if (slot != (int)rc_off("signin_name_slot")) return si_vcall(slot, args, nargs);
     CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("signin_name_slot"));  // (string *out, service, player)
     CHECK_EQ(nargs, 3);
     CHECK(args[1] == obj && args[2] < 2 && signed_in[args[2]]);
@@ -1253,6 +1301,7 @@ static int select_runs(const char *id) {  // the Multiplayer menu's entry of tha
   *ctx = was;
   return orig_ran;
 }
+
 // What the Multiplayer menu works with at one of its points, given the game's own "all open": 1 all open, 0 locked
 static int main_open(int point) {
   static uint8_t frame[0x100];
@@ -2678,6 +2727,80 @@ static void player_inputs(void) {
     in_list(NULL, NULL, NULL);
     CHECK_EQ(rs_players_inputs(listed, 4), 0);
     #undef INPUT
+    // PROFILE of Player 2, on the game's page, by the game's sign-in. Nobody is signed in: the first place, and
+    // CONTINUE does nothing. (A page without the row is the game's.)
+    #define PROFILE2 (*(float *)(void *)(op_pslider[1] + 0xb8))
+    uint8_t *const ended = op_page + rc_off("mp_options_signed");
+    game_mode_is = 2;
+    gi_player = 1;
+    si_fill();
+    CHECK(rs_players_choose(2, "Ann"));
+    signed_in[0] = "Someone", signed_in[1] = NULL;
+    CHECK(press_runs("ready"));
+    op_profile_row[1] = 1;
+    PROFILE2 = unset;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE2 == none && !press_runs("ready") && press_runs("cableswap"));
+    // one step on: Ann is Player 3's, so Di, shown at once and signed in when the slider has rested a while
+    ctx->r[6] = as_game(op_pslider[1]);
+    PROFILE2 = one;
+    CHECK(press_runs("ProfileP2"));  // (the focus is on the row)
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di"));
+    for (int k = 0; k < 44; k++) meters_frame();
+    CHECK(si_ases + si_starts + si_outs == 0 && !op_quiet(1));
+    si_busy = 1;
+    *ended = 1;  // (of an earlier one)
+    const int applied = gi_applied, p2_fills = op_filled[1], p2_told = op_told;
+    for (int k = 0; k < 4; k++) meters_frame();
+    CHECK(si_ases == 1 && si_starts == 3 && si_outs == 0 && si_as == 1 && op_quiet(1) && !*ended);
+    // while it is signed in the row stays, CONTINUE waits, and Player 4 can't have it
+    PROFILE2 = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di") && !press_runs("ready"));
+    si_busy = 0;
+    for (int k = 0; k < 9; k++) meters_frame();
+    CHECK(si_starts == 4 && op_filled[1] == p2_fills);
+    // the game has it loaded: the rows are filled from it, the input put to work, and each row tells again
+    *ended = 1;
+    for (int k = 0; k < 3; k++) meters_frame();
+    CHECK(op_filled[1] == p2_fills + 1 && op_told == p2_told + 4 && gi_applied == applied + 1 && !op_quiet(1));
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di") && press_runs("ready"));
+    // to Bo, and the focus leaves the row: Di is signed out and Bo in, without the wait
+    press_runs("ProfileP2");
+    PROFILE2 = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(!press_runs("ready"));
+    meters_frame();
+    CHECK(si_outs == 1 && si_as == 2 && si_ases == 2);
+    meters_frame();
+    CHECK(si_starts == 5 && op_quiet(1));
+    // which fails: nobody is signed in, and the row says so
+    signed_in[1] = NULL, si_as = -1;
+    meters_frame();
+    rc_mid_call(M_OPTROW, ctx, &fl);  // (the slider telling of the place it was set to)
+    CHECK(PROFILE2 == none && !strcmp(op_ptext[1], "-") && !op_quiet(1) && !press_runs("ready"));
+    // the last place, whose profile the game's list hasn't: as it was, and nothing is asked of the game
+    PROFILE2 = 4.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    meters_frame();
+    CHECK(PROFILE2 == none && si_ases == 2 && si_outs == 1);
+    // the page's next visit, Player 2 signed out by the main menu: the last one signed in is taken up again
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE2 == two && !press_runs("ready"));
+    for (int k = 0; k < 2; k++) meters_frame();
+    CHECK(si_as == 1 && si_starts == 6);
+    *ended = 1;
+    for (int k = 0; k < 3; k++) meters_frame();
+    CHECK(PROFILE2 == two && press_runs("ready"));
+    // and back to the first place there is no way: the profile stays
+    PROFILE2 = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di"));
+    op_profile_row[1] = 0;
+    signed_in[0] = signed_in[1] = NULL;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    #undef PROFILE2
     // the switch unset: nothing is filled, and a change is the game's alone
     no_switches();
     rs_mods_reload_config();

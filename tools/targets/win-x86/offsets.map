@@ -158,6 +158,8 @@ input_size                        unsupported  not looked for: a third and a fou
 input_name_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_storage_json_slot         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_options_buttons                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mp_options_signed                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+menu_page_definition              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_control_definition             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_slider_changed                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 autosave_menu                     0x14    # 0x120aece: the slot's reference at +4 (0x120aedd), not the Mac's +8
@@ -165,6 +167,14 @@ autosave_timer                    0x20    # 0x120af2f: 4.0 from 0x1d18d48
 autosave_query_slot               0x1e    # 0x120ae5a: [edx + 0x78]
 signin_player_slot                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 signin_name_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_as_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_out_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_start_slot                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_is_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_profiles                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profiles_list                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profiles_entry_size               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profiles_entry_name               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 frontend_fs_open_slot             0x4     # 0x101ba80: call [vtable + 0x10], thiscall bool(const char *, DataStream **)
 stream_add_ref_slot               0x1     # 0x101ba80: call [vtable + 4] on the stream it opened
 menu_refs                         0x4     # 0x120aedd: the reference of the dialog stored at autosave_menu; its release is vtable +4

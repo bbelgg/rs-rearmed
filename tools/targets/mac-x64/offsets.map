@@ -50,6 +50,8 @@ input_size                        0x220
 input_name_slot                   0x6     # the same: (*(*device + 0x30))(device), device = [input]
 profile_storage_json_slot         0x2c    # +0x160: (&out, storage, "LocalProfiles.json") at 0x100a1621d; the document, its object by json_node_object_slot
 mp_options_buttons                0x290   # mp_options_player_rows: json_find([page+0x290], "NameP1") at 0x10079ed07
+mp_options_signed                 0x400   # 0x1007a2890; cleared by the page's constructor (0x10079cd2e)
+menu_page_definition              0x140   # the way back 0x1002ef3f0: "Controller.BackStage" read from [page+0x140] (0x1002ef578)
 ui_control_definition             0x10    # the Multiplayer options' slider handler: [slider+0x10] at 0x10079d926
 ui_slider_changed                 0xe8    # ui_slider_refresh: (*[slider+0xe8])(slider, [slider+0xf0]) at 0x100521d0e; set by 0x100521ee0
 autosave_menu                     0x418   # UI event handler: created-dialog slot
@@ -57,6 +59,14 @@ autosave_timer                    0x428   # UI event handler: state-machine time
 autosave_query_slot               0x1f    # sign-in query object vtable: the dialog predicate
 signin_player_slot                0xf     # mp_options_player_rows: [vtable+0x78](object, player), compared with -1 (0x10079ed7b)
 signin_name_slot                  0x33    # the same: [vtable+0x198](&string, object, player) at 0x10079ed9f, the name that goes beside the player's
+signin_as_slot                    0x18    # RSConnect 0x100a028c0: marks the entry of signin_profiles' list with the player, and signs the player in by its name; ProfileSelect's call at 0x1005e7bc9. An id not in the list writes through null
+signin_out_slot                   0x1c    # 0x100a10340 of the profile service; the main menu signs Player 2 out with (1, 0) at 0x100356c9f and 0x10035d769
+signin_start_slot                 0x20    # 0x100a13950: refused unless the machine of states (0x100a13ee0) is at 0; the main menu's call with (1, 1) in 0x10035d340
+signin_is_slot                    0x35    # 0x100a02710: "SignedInPlayers.<n>" "IsSignedIn"; asked in state 1 at 0x100a13f84
+signin_profiles                   0x18    # 0x100a028c0: [object+0x18]
+profiles_list                     0xd8    # 0x100a161d0; filled from LocalProfiles.json by 0x100a162f0
+profiles_entry_size               0x40    # 0x100a028c0: the id compared, 16 bytes, and the player written at +0x38
+profiles_entry_name               0x10    # 0x100a162f0: "PlayerName" read there
 frontend_fs_open_slot             unsupported  not located: see frontend_fs in symbols.map
 stream_add_ref_slot               unsupported  not located: see frontend_fs in symbols.map
 menu_refs                         0x8     # the dialog at autosave_menu: int32 reference count (the handler 0x1005e48b0 drops it)

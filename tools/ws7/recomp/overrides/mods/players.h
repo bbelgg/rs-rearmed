@@ -1,6 +1,7 @@
 // A third and a fourth player (RS_MODS_PLAYERS, mods_shared.h): what players.c has for the other built-in fixes.
 #ifndef RS_PLAYERS_H
 #define RS_PLAYERS_H
+#include <stdint.h>
 
 #define RS_PLAYERS_GAME 2  // the game's own players, 0 and 1
 #define RS_PLAYERS_MORE 2  // players 2 and 3 here, "Player 3" and "Player 4" to a person
@@ -50,6 +51,16 @@ int rs_players_game_input(int player, const char *name);
 void rs_players_menu_start(void);
 // Each frame: the page's meters stop listening once it has gone
 void rs_players_menu_frame(void);
+
+// Player 2's profile by the game's own sign-in (players_signin.c), for the options' page: 1 when the names it needs
+// are there; a saved profile, by its name, begun to be signed in on that page, 1 when it was; each frame of the page
+// after that, 0 until it is done (1, the profile loaded) or has failed (-1, nobody signed in); the profile's name
+// meanwhile, else null; and the page gone, with what was begun left to the game
+int rs_players_sign_in_start(void);
+int rs_players_sign_in(uint8_t *page, const char *name);
+int rs_players_sign_in_frame(uint8_t *page);
+const char *rs_players_signing_in(void);
+void rs_players_sign_in_forget(void);
 
 // Their volumes on the mixer (players_mixer.c). Called by rs_mods_start after rs_players_start; does nothing with
 // RS_MODS_PLAYERS unset.

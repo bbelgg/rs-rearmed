@@ -32,7 +32,7 @@ done
 # the built-in fixes' part that is the Mac's source (overrides/mods: mods_shared.c, the switches, the log and the start;
 # framerate.c, the frame rate fixes; players*.c, a third and a fourth player, which this game does not have yet;
 # menu_options_common.c, Adv Display Settings' options): built as a mod is, by the game's names at run time
-for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_arrangement players_saved players_colours players_skyline players_text menu_options_common; do
+for f in mods_shared framerate players players_menu players_song players_view players_camera players_tones players_guitars players_scene players_mixer players_tuner players_results players_arrangement players_saved players_colours players_skyline players_text players_signin menu_options_common; do
   clang -arch arm64 -O2 -g -Wall -I"$runtime" -I"$root/tools/ws7/recomp/overrides" -I"$root/shims/platform/include" \
     -c "$mods/$f.c" -o "$obj/shims/$f.o"
 done

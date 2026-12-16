@@ -21,6 +21,7 @@ steam_dlc_owned	0x100a07800	11	yes
 frontend_open_file	0x1003c7810	6	yes	
 input_mode_is_cable	0x1001c3af0	8	yes	
 cables_can_swap	0x1001d0c60	5	yes	
+mp_options_select	0x1007a21a0	6	yes	
 mp_main_select	0x1007a5c20	6	yes	
 input_bind	0x10044aaf0	6	yes	
 play_detect_input	0x10021ac20	6	yes	

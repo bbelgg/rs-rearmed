@@ -55,6 +55,8 @@ input_size                # a SoundInput's size there
 input_name_slot           # the vtable of a SoundInput's device (the object its first word points to): const char *(device), its name
 profile_storage_json_slot # the storage's vtable: (&out, storage, const char *file), the file read and parsed, with a reference of its own; null when it can't
 mp_options_buttons        # the Multiplayer options' page: its rows' definitions, an object with one member a row
+mp_options_signed         # the same page: u8, a sign-in has ended (the event OnSignInFlowComplete)
+menu_page_definition      # a page of the menus: its stage's definition, an object (Controller.BackStage is the stage Escape goes to)
 ui_control_definition     # a control of a page (a slider, a button): its definition object, the row's of the page's
 ui_slider_changed         # RSSlider: the function it calls when its value changed (its argument is the next word)
 autosave_menu             # UI event handler: created-dialog slot
@@ -62,6 +64,14 @@ autosave_timer            # UI event handler: state-machine timer double
 autosave_query_slot       # sign-in query object vtable: the dialog predicate
 signin_player_slot        # the same object's vtable: int(object, int player), -1 when the player has no profile signed in
 signin_name_slot          # its vtable: (string *out, object, int player), the name of the player's profile; the string is the caller's to destroy
+signin_as_slot            # its vtable: (object, int player, const uint8_t *id), the player signed in as the saved profile of that id (16 bytes), which has to be in the list
+signin_out_slot           # its vtable: (object, int player, bool), the player signed out and the pad given back
+signin_start_slot         # its vtable: bool(object, int player, int pad), the sign-in begun: false while the service is busy
+signin_is_slot            # its vtable: bool(object, int player), the player is signed in as a profile; the machine then asks nobody for one
+signin_profiles           # the same object: the profile service, a pointer
+profiles_list             # the profile service: the saved profiles, a pointer to {begin, end} of their entries
+profiles_entry_size       # an entry of it: its id first, 16 bytes
+profiles_entry_name       # an entry of it: the profile's name, a string of the game's
 
 # Learn & Play's built-in fixes (win-x86/shims/win32_overrides.c)
 frontend_fs_open_slot     # front-end file system vtable: Open(const char *path, DataStream **) -> bool

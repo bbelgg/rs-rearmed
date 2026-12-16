@@ -1871,7 +1871,7 @@ def edit_players_options(text):
     game's order, where the movie draws them), which the game shows and players_menu.c fills and reads; and a
     player of the next pages ProfileP<n> and InputP<n> after the name, sliders of no words with a place for each of
     PLAYERS_PROFILES profiles and PLAYERS_INPUTS inputs, which that file words; players 1 and 2 have InputP<n> on the
-    game's page, with PLAYERS_MODES places before the inputs. None when the file is not the expected one, or has the pages."""
+    game's page, with PLAYERS_MODES places before the inputs, and Player 2 ProfileP2 (edit_players_main). None when the file is not the expected one, or has the pages."""
     stage = next(iter(_entries(text, "MP_Options")), None)
     if stage is None or '"MP_Options3"' in text:
         return None
@@ -1894,9 +1894,14 @@ def edit_players_options(text):
         first = _players_row(first, nl, "NameP%d" % player, "%sP%d" % (PLAYERS_INPUT[0], player), PLAYERS_INPUT[1],
                              (PLAYERS_NO_WORDS, (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]',
                                                  r'\g<1>[0, %d]' % (PLAYERS_MODES - 1 + PLAYERS_INPUTS))))
+        profile = PLAYERS_PROFILE[:1] if player == 2 else ()  # Player 2's profile, which a screen before this asked for
+        if first is not None and profile:
+            first = _players_row(first, nl, "NameP2", "ProfileP2", PLAYERS_PROFILE[1],
+                                 (PLAYERS_NO_WORDS, (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]',
+                                                     r'\g<1>[0, %d]' % PLAYERS_PROFILES)))
         if first is None:
             return None
-        rows = PLAYERS_ROWS[:1] + PLAYERS_INPUT[:1] + PLAYERS_ROWS[1:] + PLAYERS_MAX[:1]
+        rows = PLAYERS_ROWS[:1] + profile + PLAYERS_INPUT[:1] + PLAYERS_ROWS[1:] + PLAYERS_MAX[:1]
         first = _players_places(first, ["%sP%d" % (r, player) for r in rows],
                                 (player - 1) * len(PLAYERS_ROWS))
         if first is None:
@@ -2198,6 +2203,11 @@ def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
                     paged = edit_players_options(files.get(menu, z.read(menu)).decode("utf-8"))
                     if paged is not None:
                         files[menu] = paged.encode("utf-8")
+                        main = next((n for n in z.names() if n.lower() == MAIN), None)
+                        if main is not None:  # (not UTF-8, the game's)
+                            way = edit_players_main(files.get(main, z.read(main)).decode("latin-1"))
+                            if way is not None:
+                                files[main] = way.encode("latin-1")
                 options = next((n for n in z.names() if n.lower() == OPTIONS), None)
                 if options is not None and mixer is not None:  # and their volumes on the mixer
                     rows = edit_players_mixer(files.get(options, z.read(options)).decode("utf-8"))

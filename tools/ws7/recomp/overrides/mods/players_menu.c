@@ -124,6 +124,24 @@ static uint64_t string(const char *text) {
   return RC_GUEST(s);
 }
 
+// An input's name as the page has room for it beside the slider, where the meters begin: about WIDE characters. A
+// longer one loses the middle, so that the channel stays: "Focusrite... ch 2". `out` is NAME bytes.
+#define WIDE 18
+static const char *shown(const char *name, char *out) {
+  const char *channel = strstr(name, " channel ");
+  char tail[16] = "...";
+  int chars = 0;
+  for (const char *c = name; *c; c++) chars += (*c & 0xc0) != 0x80;  // (UTF-8: not the bytes that go on with one)
+  if (chars <= WIDE) return name;
+  if (channel && strlen(channel) < sizeof tail) snprintf(tail, sizeof tail, "... ch %.4s", channel + strlen(" channel "));
+  int left = WIDE - (int)strlen(tail), n = 0;
+  for (; name[n]; n++)
+    if ((name[n] & 0xc0) != 0x80 && left-- == 0) break;
+  while (n > 0 && name[n - 1] == ' ') n--;
+  snprintf(out, NAME, "%.*s%s", n, name, tail);
+  return out;
+}
+
 // The slider of a player's row on the page, or 0: the page's control at "Buttons.<row>P<n>.States", as the game
 // looks its own up
 static uint64_t slider(const uint8_t *page, const char *row, int player) {
@@ -212,7 +230,8 @@ static void on_input(uint64_t s, int player) {
     busy = 0;
   }
   const char *now = rs_players_input_name(player);
-  OV_GUEST(ui_slider_text, s, string(now ? now : "Disconnected"));
+  char text[NAME];
+  OV_GUEST(ui_slider_text, s, string(now ? shown(now, text) : "Disconnected"));
 }
 
 // INPUT of a player of the game's. The place the profile has: its mode's, or its Direct Connect input's among
@@ -238,7 +257,8 @@ static int game_place(int player, char (*names)[NAME], int n, char *direct) {
 
 static void game_word(uint64_t s, int place, const char *direct) {
   static const char *const MODE[GAME_MODES] = {"Real Tone Cable", "Microphone", "Disconnected"};
-  OV_GUEST(ui_slider_text, s, string(place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? direct : "-"));
+  char text[NAME];
+  OV_GUEST(ui_slider_text, s, string(place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? shown(direct, text) : "-"));
 }
 
 static void fill_game_input(const uint8_t *page, int player) {

@@ -179,7 +179,7 @@ OPTIONS = (
     Option("RS_MODS_PLAYERS", "Players",
            "Experimental: three or four players on one screen, each with an input and a saved profile of their own. Needs "
            "Menu additions. The first start after a change takes some seconds longer.",
-           choice(("Default (2)", ""), ("3", "3"), ("4", "4")), MULTIPLAYER, False, "soon"),
+           choice(("Default (2)", ""), ("3", "3"), ("4", "4")), MULTIPLAYER, False, "yes"),
     Option("RS_MODS_BUDGET_MS", "DLC mounting budget",
            "Ms per frame for mounting archives; 0 mounts one a frame. Default 16.", text(int_range(0, 1000), "16"),
            STARTUP, False, "yes"),

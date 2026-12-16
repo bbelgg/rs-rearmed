@@ -746,19 +746,25 @@ def make_title_logo(home, say):
 
 
 def overlay_stamp():
-    """What stands for the tool that makes the menu overlay: its own contents' hash."""
+    """What stands for the tool that makes the menu overlay (with players 3 and 4, its other file): their contents'
+    hash."""
     import hashlib
+    h = hashlib.sha256()
     try:
-        with open(os.path.join(TOOLS, "play-native", "cache_overlay.py"), "rb") as f:
-            return hashlib.sha256(f.read()).hexdigest()
+        for name in ("cache_overlay.py", "bank_players.py"):
+            with open(os.path.join(TOOLS, "play-native", name), "rb") as f:
+                h.update(f.read())
+        return h.hexdigest()
     except (OSError, TypeError):
         return ""
 
 
-def menu_overlay(home, made=False):
+def menu_overlay(home, made=False, players=False):
     """The copy's menu overlay (Update/patcharchives.psarc: the menus' added rows) is the work of this program's
     cache_overlay.py: a newer program, as a new AppImage is, makes it again at the first start, where the Mac
-    installer's Build & Install would have. MADE: a setup or refresh has just made it. Returns a note or None."""
+    installer's Build & Install would have. So does a start with a third and a fourth player switched on or off since it
+    was made (PLAYERS: this start has them), as the Mac's launcher does. MADE: a setup or refresh has just made it.
+    Returns a note or None."""
     game = os.path.join(home, "game")
     path, stamp = os.path.join(game, ".rearmed", "overlay-tool"), overlay_stamp()
     if not stamp:
@@ -767,16 +773,18 @@ def menu_overlay(home, made=False):
     if not made:
         try:
             with open(path) as f:
-                if f.read().strip() == stamp:
-                    return None
+                same = f.read().strip() == stamp
         except OSError:
-            pass
+            same = False
         try:
             gamefiles, _ = the_tools()
-            if gamefiles.cache_overlay is None:
+            overlay = gamefiles.cache_overlay
+            if overlay is None or (same and overlay.players_marked(game) == players):
                 return None
-            names = gamefiles.cache_overlay.make(game, "mac")
-            note = "[menus] the menu overlay made again by this version (%d files)" % len(names)
+            names = overlay.make(game, "mac", players)
+            note = ("[menus] the menu overlay made again %s (%d files)"
+                    % ("by this version" if not same else "%s players 3 and 4" % ("with" if players else "without"),
+                       len(names)))
         except Exception as e:  # noqa: BLE001  (a cache it cannot read: the game runs without the overlay)
             return "[menus] the menu overlay was not made again: %s" % e
     with open(path, "w") as f:
@@ -1578,7 +1586,7 @@ def prepare(home, steam, base=None):
         if not there:
             notes.append("[videos] the game's Bink library (%s) is not in %s, nor in the Mac game's folder: the game "
                          "runs without its videos. Run the setup again." % (BINK_LIBRARY, os.path.join(home, "image")))
-    note = menu_overlay(home)
+    note = menu_overlay(home, players=env.get("RS_MODS_PLAYERS") in ("3", "4"))
     if note:
         notes.append(note)
     title_logo(game, env)

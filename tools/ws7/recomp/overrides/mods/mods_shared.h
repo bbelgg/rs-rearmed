@@ -30,8 +30,8 @@
 //   RS_MODS_ARRANGEMENTS=0 Learn a Song's page fills a slot for every arrangement of a song, as in the original: a song
 //                      with more than five arrangements crashes it (default: the page shows four alternates at a time, and the
 //                      arrow keys and the mouse wheel scroll the rest)
-//   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (not released; the Mac alone, refused with a log line on
-//                      Learn & Play and Linux, where it has not been run). So far their sound's data: the sound
+//   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (experimental, not released; the Mac and Linux, where it has not
+//                      been run; refused with a log line on Learn & Play, iPhone and iPad). Their sound's data: the sound
 //                      banks and the tone manager's settings come from the overlay's players/ folder
 //                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0; and their inputs (players.c):
 //                      RS_MODS_PLAYER3_INPUT and RS_MODS_PLAYER4_INPUT each name an input as the game lists it

@@ -1799,7 +1799,7 @@ static void overlay_names(void) {
   CHECK(!rs_mods_overlay_name("cache8.7z", alt, 21) && rs_mods_overlay_name("cache8.7z", alt, 22));
 }
 
-// A third and a fourth player (RS_MODS_PLAYERS): 3 or 4 and nothing else; on in the Mac game on a Mac alone. Their
+// A third and a fourth player (RS_MODS_PLAYERS): 3 or 4 and nothing else; on in the Mac game alone. Their
 // files' names in the overlay (rs_mods_players_name): any cacheN.7z and the two banks of a platform's folder.
 static void players(void) {
   no_switches();
@@ -1815,11 +1815,7 @@ static void players(void) {
     setenv("RS_MODS_PLAYERS", k == 3 ? "3" : "4", 1);
     rs_mods_reload_config();
     CHECK_EQ(rs_mods_players_asked(), k);
-#ifdef __linux__
-    CHECK_EQ(rs_mods_cfg.players, 0);
-#else
     CHECK_EQ(rs_mods_cfg.players, rc_guest_ptr_size == 8 ? k : 0);
-#endif
   }
   no_switches();
   rs_mods_reload_config();

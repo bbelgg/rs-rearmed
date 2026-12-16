@@ -486,7 +486,8 @@ static void profiles_look(void) {
 static void on_profiles(rc_mid_frame *f, void *user) {
   (void)user;
   void *found = (void *)(uintptr_t)rc_mid_get(f, g_profiles_value);
-  if (!found) return;
+  // (on Linux the edits are written after this was hooked, and a group that can't be is off again: two profiles then)
+  if (!found || !rc_edit_is_on("four_players")) return;
   uint64_t list = RC_GUEST(found);
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     uint64_t o = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_property_object), 0);

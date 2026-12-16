@@ -11,6 +11,9 @@
 #include <string.h>
 #include <strings.h>
 #include <time.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include "rc_mod.h"
 #include "rc_nofile.h"
@@ -36,9 +39,10 @@ int rs_mods_players_asked(void) {
   return v && (v[0] == '3' || v[0] == '4') && !v[1] ? v[0] - '0' : 0;
 }
 
-// The editions a third and a fourth player have been run on: the Mac game on a Mac
+// The editions a third and a fourth player are in: the Mac game's on a Mac and on Linux. Not the iPhone and iPad app's,
+// which takes the Mac's options.env but has one guitar input and a copy whose overlay may not have them.
 static int players_here(void) {
-#ifdef __linux__
+#if defined(__APPLE__) && TARGET_OS_IPHONE
   return 0;
 #else
   return rc_guest_ptr_size == 8;

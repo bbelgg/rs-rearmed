@@ -1418,12 +1418,12 @@ class Start(Base):
         stamp = os.path.join(game, ".rearmed", "overlay-tool")
         self.assertEqual(read(stamp).strip(), rs_install.overlay_stamp())  # the setup's
         made = []
-        with mock.patch.object(gamefiles.cache_overlay, "make", lambda g, e: made.append((g, e)) or ["a", "b"]):
+        with mock.patch.object(gamefiles.cache_overlay, "make", lambda g, e, p: made.append((g, e, p)) or ["a", "b"]):
             _, notes = rs_install.prepare(self.home, self.steam, {})
             self.assertEqual((made, [n for n in notes if "menus" in n]), ([], []))  # the same program: nothing
             write(stamp, "an older program's\n")
             _, notes = rs_install.prepare(self.home, self.steam, {})
-            self.assertEqual(made, [(game, "mac")])
+            self.assertEqual(made, [(game, "mac", False)])
             self.assertIn("[menus] the menu overlay made again by this version (2 files)", notes)
             rs_install.prepare(self.home, self.steam, {})
             self.assertEqual(len(made), 1)  # once
@@ -1431,6 +1431,41 @@ class Start(Base):
             write(stamp, "an older program's\n")
             _, notes = rs_install.prepare(self.home, self.steam, {})  # never the start's end
             self.assertIn("[menus] the menu overlay was not made again: a cache it cannot read", notes)
+
+    def test_the_menu_overlay_follows_the_number_of_players(self):
+        """Players 3 and 4 switched on or off in the settings (or the environment): made again once, with them or not."""
+        gamefiles = self.tools()
+        game, overlay, made = self.made(), gamefiles.cache_overlay, []
+
+        def make(g, edition, players):
+            made.append(players)
+            overlay.mark_players(g, players)
+            return ["a"]
+
+        def start(env=None):
+            made.clear()
+            env, notes = rs_install.prepare(self.home, self.steam, env or {})
+            return env.get("RS_MODS_PLAYERS"), list(made), [n for n in notes if "[menus]" in n]
+        options = os.path.join(self.home, "options.env")
+        with mock.patch.object(overlay, "make", make):
+            self.assertEqual(start(), (None, [], []))
+            write(options, "RS_MODS_PLAYERS=4\n")
+            self.assertEqual(start(), ("4", [True], ["[menus] the menu overlay made again with players 3 and 4 (1 files)"]))
+            self.assertEqual(start({"RS_MODS_PLAYERS": "3"}), ("3", [], []))
+            self.assertEqual(start({"RS_MODS_PLAYERS": "2"})[1], [False])
+            self.assertEqual(start()[1], [True])
+            os.unlink(options)
+            self.assertEqual(start(), (None, [False],
+                                       ["[menus] the menu overlay made again without players 3 and 4 (1 files)"]))
+            self.assertEqual(start()[1], [])
+        self.assertFalse(overlay.players_marked(game))
+
+    def test_the_appimage_has_the_overlays_tools(self):
+        makefile = os.path.join(HERE, "..", "Makefile")
+        if not os.path.exists(makefile):
+            self.skipTest("the Makefile is not here (a packaged build)")
+        for name in ("gamefiles.py", "cache_overlay.py", "bank_players.py", "psarc_key.py"):
+            self.assertIn("../tools/play-native/%s " % name, read(makefile))
 
     def test_no_copy_no_start(self):
         with self.assertRaises(rs_install.Failure) as e:

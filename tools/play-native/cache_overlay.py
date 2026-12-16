@@ -1822,7 +1822,7 @@ PLAYERS_MAX = ("Max", "OVERRIDE TO MAX")  # a row of ours after them: Override t
 PLAYERS_PROFILE = ("Profile", "PROFILE")  # and one after the name of a player of ours: the saved profile to read
 PLAYERS_PROFILES = 16  # its places after the first, a profile each (players_menu.c's PROFILES)
 PLAYERS_INPUT = ("Input", "INPUT")  # and one after that: the player's input
-PLAYERS_INPUTS = 10  # its places after the first, an input each (players_menu.c's INPUTS)
+PLAYERS_INPUTS = 10  # its places after the first, an input each (players_menu.c's INPUTS), and again as microphones
 PLAYERS_MODES = 3  # a player of the game's has that many places before the inputs (its GAME_MODES)
 PLAYERS_NO_WORDS = r'("ValueText"\s*:\s*)\[(?:\s*"[^"]*"\s*,?)*\s*\]', r'\g<1>[]'  # a row worded by that file
 
@@ -1870,8 +1870,9 @@ def edit_players_options(text):
     StringsP<n> and made from it (a slider of NO and YES; the player's six rows then share the five places of the
     game's order, where the movie draws them), which the game shows and players_menu.c fills and reads; and a
     player of the next pages ProfileP<n> and InputP<n> after the name, sliders of no words with a place for each of
-    PLAYERS_PROFILES profiles and PLAYERS_INPUTS inputs, which that file words; players 1 and 2 have InputP<n> on the
-    game's page, with PLAYERS_MODES places before the inputs, and Player 2 ProfileP2 (edit_players_main). None when the file is not the expected one, or has the pages."""
+    PLAYERS_PROFILES profiles and PLAYERS_INPUTS inputs twice, the second time as microphones, which that file words;
+    players 1 and 2 have InputP<n> on the game's page, with PLAYERS_MODES places before the inputs, and Player 2
+    ProfileP2 (edit_players_main). None when the file is not the expected one, or has the pages."""
     stage = next(iter(_entries(text, "MP_Options")), None)
     if stage is None or '"MP_Options3"' in text:
         return None
@@ -1934,7 +1935,7 @@ def edit_players_options(text):
                 page = page[:k] + entry + page[end:]
         for player in sorted(who, reverse=True):  # a player of ours: the profile's row after the name, of no words
             n = who[player]
-            for (row, label), places in ((PLAYERS_INPUT, PLAYERS_INPUTS), (PLAYERS_PROFILE, PLAYERS_PROFILES)):
+            for (row, label), places in ((PLAYERS_INPUT, 2 * PLAYERS_INPUTS), (PLAYERS_PROFILE, PLAYERS_PROFILES)):
                 page = _players_row(page, nl, "NameP%d" % n, "%sP%d" % (row, n), label,
                                     (PLAYERS_NO_WORDS,
                                      (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]', r'\g<1>[0, %d]' % places)))

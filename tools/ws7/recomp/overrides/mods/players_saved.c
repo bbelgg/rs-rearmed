@@ -7,7 +7,8 @@
 //
 //     version=1
 //     player3.profile=<a profile's name>      the last choice of each on the options page: who plays, and on which
-//     player3.input=<an input's name>         input. RS_MODS_PLAYER3_PROFILE, ..3_INPUT and the same of 4 win
+//     player3.input=<an input's name>         input ("mic:" in front: as a microphone).
+//                                             RS_MODS_PLAYER3_PROFILE, ..3_INPUT and the same of 4 win
 //     [<a profile's name>]
 //     GuitarVolume=80                         and by the profile what was changed with it as player 3 or 4: the two
 //     LeftHandGuitar=1                        volumes of the mixer and the OPTIONS below, by the profile's own names
@@ -220,7 +221,11 @@ static void chosen(int player, int c, const char *name) {
 static int ours(int player) { return player >= RS_PLAYERS_GAME && player < RS_PLAYERS_GAME + rs_players_more(); }
 
 void rs_players_saved_chose_input(int player) {
-  if (ours(player)) chosen(player, INPUT, rs_players_input_name(player));
+  if (!ours(player)) return;
+  const char *name = rs_players_input_name(player);
+  char mic[NAME + sizeof RS_PLAYERS_MIC];
+  snprintf(mic, sizeof mic, RS_PLAYERS_MIC "%s", name ? name : "");
+  chosen(player, INPUT, name && rs_players_is_mic(player) ? mic : name);
 }
 
 void rs_players_saved_chose_profile(int player) {

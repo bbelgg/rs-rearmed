@@ -167,6 +167,7 @@ unsigned rs_mods_loader_pause_us(void);
 // is on a cable, is each edition's own (the games have it in different functions: mods.c, win32_overrides.c); the
 // second, Player 2's saved input, is here.
 #define RS_MODS_PLAYER_2 1
+#define RS_MODS_MODE_CABLE 0
 #define RS_MODS_MODE_MIC 1
 #define RS_MODS_MODE_DIRECT 3
 static inline int rs_mods_any_input(uint8_t mode) { return mode == RS_MODS_MODE_MIC || mode == RS_MODS_MODE_DIRECT; }

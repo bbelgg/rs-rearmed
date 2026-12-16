@@ -7,7 +7,7 @@
 #define RS_PLAYERS_MORE 2  // players 2 and 3 here, "Player 3" and "Player 4" to a person
 
 // The inputs of players 3 and 4 (RS_MODS_PLAYER3_INPUT, RS_MODS_PLAYER4_INPUT: each the name of an input as the game
-// lists it, "<device> channel <n>" for a device with several): the hooks that give each a slot, a note detector and
+// lists it, "<device> channel <n>" for a device with several, and with "mic:" in front of it a microphone): the hooks that give each a slot, a note detector and
 // its sound. Called by rs_mods_start once the switches are read; does nothing with RS_MODS_PLAYERS unset.
 void rs_players_start(void);
 
@@ -36,11 +36,16 @@ int rs_players_playing(void);
 
 // The names of the inputs the game has, in its order, into `names` (at most `max`): how many, -1 when they can't
 // be listed. The input a player of ours has asked for (null: none). And that player given the input of a name
-// in place of theirs, or none for a null: 1 when they then have it, 0 when it is another player's or not there,
+// in place of theirs, as a microphone with `mic`, or none for a null: 1 when they then have it, 0 when it is another player's or not there,
 // which leaves the player with none.
 int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max);
 const char *rs_players_input_name(int player);
-int rs_players_set_input(int player, const char *name);
+int rs_players_set_input(int player, const char *name, int mic);
+// Whether the input of a name can be a microphone (it is there, and no Real Tone Cable). And whether a player, any of
+// them counted from 0, plays on a microphone: one of the game's by the profile's mode, one of ours by their input's
+#define RS_PLAYERS_MIC "mic:"  // in front of an input's name, in the switch and in what is kept: as a microphone
+int rs_players_can_mic(const char *name);
+int rs_players_is_mic(int player);
 // A player of the game's (0 or 1) given the slot of the input of that name in place of the one their guitar had,
 // or with a null none, for the game to find one by the profile's mode: 1 when done, 0 with nothing changed when
 // the input is another player's or not there.
@@ -68,7 +73,7 @@ void rs_players_mixer_start(void);
 
 // What they chose, kept from one run to the next in a file of our own (players_saved.c). With RS_MODS_PLAYERS unset
 // none of these does anything. `start` reads the file, and after it a player's last profile and input have their
-// names (null: none), for where no switch names one. `chose`: the menus gave a player an input or a profile, or none,
+// names (null: none; a microphone's as the switch has it), for where no switch names one. `chose`: the menus gave a player an input or a profile, or none,
 // to be kept; `moved`: a row of the options page is about to change a player's option; `options`: a profile was read
 // into a player's, which gets what was kept over it; `frame`: twice a second, to write what is new. A volume goes by
 // its profile's name and key; with none kept *volume stays.

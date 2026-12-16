@@ -72,6 +72,8 @@ static const char *g_profile[4], *g_input[4];
 int rs_players_more(void) { return g_more; }
 const char *rs_players_profile(int player) { return g_profile[player]; }
 const char *rs_players_input_name(int player) { return g_input[player]; }
+static int g_mic[4];
+int rs_players_is_mic(int player) { return g_mic[player]; }
 
 // --- a run ---------------------------------------------------------------------------------------------------
 static char g_path[1024], g_part[1024];
@@ -80,6 +82,7 @@ static void run(void) {  // a new one, in which nobody has a profile yet
   memset(g_option, 0, sizeof g_option);
   memset(g_profile, 0, sizeof g_profile);
   memset(g_input, 0, sizeof g_input);
+  memset(g_mic, 0, sizeof g_mic);
   g_sets = 0;
   *g_log = 0;
   rs_players_saved_start();
@@ -170,6 +173,24 @@ static void test_kept(void) {
   rs_players_saved_frame();
   run();
   CHECK(!rs_players_saved_profile(2) && !rs_players_saved_profile(3) && rs_players_saved_input(2));
+
+  // the same input as a microphone is another choice, kept as the switch names one; and back, and none
+  g_input[2] = "Box channel 2";
+  g_mic[2] = 1;
+  rs_players_saved_chose_input(2);
+  rs_players_saved_frame();
+  run();
+  CHECK(is(rs_players_saved_input(2), "mic:Box channel 2"));
+  g_input[2] = "Box channel 2";
+  rs_players_saved_chose_input(2);
+  rs_players_saved_frame();
+  run();
+  CHECK(is(rs_players_saved_input(2), "Box channel 2"));
+  g_mic[2] = 1;  // (with no input)
+  rs_players_saved_chose_input(2);
+  rs_players_saved_frame();
+  run();
+  CHECK(!rs_players_saved_input(2));
 }
 
 static void test_passed_over(void) {

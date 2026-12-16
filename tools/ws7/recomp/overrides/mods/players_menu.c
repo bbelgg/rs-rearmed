@@ -34,7 +34,9 @@
 //
 // And INPUT, InputP<n>, made the same way: "Disconnected" and the inputs the game has, by their names. The one
 // chosen is the player's from then on (players.c gives it a slot, a detector and the player's sound, as it does
-// RS_MODS_PLAYER3_INPUT's); one that another player has is passed over, on to the next free one.
+// RS_MODS_PLAYER3_INPUT's); one that another player has is passed over, on to the next free one. After them each
+// input but a Real Tone Cable is there once more, as a microphone: "Mic: <name>". Which it is makes the mode in the
+// player's profile in memory, by which the game listens and sets the gain.
 //
 // Players 1 and 2 have INPUT on the game's page too, and theirs is their profile's, as the game's own Options
 // writes it: Real Tone Cable, Microphone (the one the profile has), Disconnected, and each of the game's inputs
@@ -83,6 +85,7 @@
 #define PROFILES 16  // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
 #define INPUT_ROW "Input"
 #define INPUTS 10
+#define CHOICES (2 * INPUTS)  // a player of ours has each again after them, as a microphone
 #define INPUT_P2 2    // the game's input of Player 2's guitar (Player 1's is 0)
 #define GAME_MODES 3  // a player of the game's has these places before the inputs: the modes without an input
 
@@ -133,17 +136,17 @@ static uint64_t string(const char *text) {
   return RC_GUEST(s);
 }
 
-// An input's name as the page has room for it beside the slider, where the meters begin: about WIDE characters. A
+// An input's name as the page has room for it beside the slider, where the meters begin: about `wide` characters. A
 // longer one loses the middle, so that the channel stays: "Focusrite... ch 2". `out` is NAME bytes.
 #define WIDE 18
-static const char *shown(const char *name, char *out) {
+static const char *shown(const char *name, int wide, char *out) {
   const char *channel = strstr(name, " channel ");
   char tail[16] = "...";
   int chars = 0;
   for (const char *c = name; *c; c++) chars += (*c & 0xc0) != 0x80;  // (UTF-8: not the bytes that go on with one)
-  if (chars <= WIDE) return name;
+  if (chars <= wide) return name;
   if (channel && strlen(channel) < sizeof tail) snprintf(tail, sizeof tail, "... ch %.4s", channel + strlen(" channel "));
-  int left = WIDE - (int)strlen(tail), n = 0;
+  int left = wide - (int)strlen(tail), n = 0;
   for (; name[n]; n++)
     if ((name[n] & 0xc0) != 0x80 && left-- == 0) break;
   while (n > 0 && name[n - 1] == ' ') n--;
@@ -196,10 +199,22 @@ static int fill_profile(const uint8_t *page, int player) {
   return 1;
 }
 
-// A player's INPUT: the place of the input the player has among the game's, from 1; 0 with none
-static int input_place(int player, char (*names)[NAME], int n) {
+// What a player of ours chooses from on INPUT, into `names`: the game's inputs (as many as `direct` gets), then those
+// that can be a microphone again, as one: how many in all
+static int input_choices(char (*names)[NAME], int *direct) {
+  int n = rs_players_inputs(names, INPUTS);
+  if (n < 0) n = 0;
+  *direct = n;
+  for (int k = 0; k < *direct; k++)
+    if (rs_players_can_mic(names[k])) memcpy(names[n++], names[k], NAME);
+  return n;
+}
+
+// The place of the player's own among them, from 1; 0 with none
+static int input_place(int player, char (*names)[NAME], int direct, int n) {
   const char *now = rs_players_input_name(player);
-  for (int k = 0; now && k < n; k++)
+  const int mic = rs_players_is_mic(player);
+  for (int k = mic ? direct : 0; now && k < (mic ? n : direct); k++)
     if (!strcmp(names[k], now)) return k + 1;
   return 0;
 }
@@ -207,10 +222,9 @@ static int input_place(int player, char (*names)[NAME], int n) {
 static void fill_input(const uint8_t *page, int player) {
   uint64_t s = g_profiles ? slider(page, INPUT_ROW, player) : 0;
   if (!s) return;
-  static char names[INPUTS][NAME];
-  int n = rs_players_inputs(names, INPUTS);
-  if (n < 0) n = 0;
-  slide(s, (float)input_place(player, names, n));
+  static char names[CHOICES][NAME];
+  int direct, n = input_choices(names, &direct);
+  slide(s, (float)input_place(player, names, direct, n));
 }
 
 // The detectors the page has listening, by the meter's place
@@ -243,26 +257,26 @@ void rs_players_menu_frame(void) {
 }
 
 // A player's INPUT moved to a place: the player takes the input there, or the next one on that no other player
-// has; with none on that way the slider is put back. The first place is no input. And the place is worded.
+// has; with none on that way the slider is put back. The first place is no input. And the place is worded, a
+// microphone as "Mic: <name>".
 static void on_input(uint64_t s, int player) {
-  static char names[INPUTS][NAME];
+  static char names[CHOICES][NAME];
   static int busy;  // (setting the slider comes here again)
   if (!busy) {
-    int n = rs_players_inputs(names, INPUTS);
-    if (n < 0) n = 0;
-    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = input_place(player, names, n);
+    int direct, n = input_choices(names, &direct);
+    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = input_place(player, names, direct, n);
     int want = to > n ? n : to < 0 ? 0 : to;
     busy = 1;
     if (want != at) {
       listen_end(player - RS_PLAYERS_GAME);  // (while it still has the input: the page starts it on the next one)
       const int step = want > at ? 1 : -1;
-      while (want >= 1 && want <= n && !rs_players_set_input(player, names[want - 1])) want += step;
+      while (want >= 1 && want <= n && !rs_players_set_input(player, names[want - 1], want > direct)) want += step;
       if (want < 1) {
         want = 0;
-        rs_players_set_input(player, NULL);
+        rs_players_set_input(player, NULL, 0);
       } else if (want > n) {
         want = at;
-        rs_players_set_input(player, at ? names[at - 1] : NULL);
+        rs_players_set_input(player, at ? names[at - 1] : NULL, at > direct);
       }
       rs_players_saved_chose_input(player);
     }
@@ -270,8 +284,10 @@ static void on_input(uint64_t s, int player) {
     busy = 0;
   }
   const char *now = rs_players_input_name(player);
-  char text[NAME];
-  OV_GUEST(ui_slider_text, s, string(now ? shown(now, text) : "Disconnected"));
+  char text[NAME], mic[NAME + 8];
+  const int is_mic = rs_players_is_mic(player);
+  if (now) snprintf(mic, sizeof mic, "%s%s", is_mic ? "Mic: " : "", shown(now, is_mic ? WIDE - 5 : WIDE, text));
+  OV_GUEST(ui_slider_text, s, string(now ? mic : "Disconnected"));
 }
 
 // The game's own rows of a player, in the page's order, kept from telling the page of their change, and let again
@@ -333,7 +349,7 @@ static int game_place(int player, char (*names)[NAME], int n, char *direct) {
 static void game_word(uint64_t s, int place, const char *direct) {
   static const char *const MODE[GAME_MODES] = {"Real Tone Cable", "Microphone", "Disconnected"};
   char text[NAME];
-  OV_GUEST(ui_slider_text, s, string(place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? shown(direct, text) : "-"));
+  OV_GUEST(ui_slider_text, s, string(place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? shown(direct, WIDE, text) : "-"));
 }
 
 static void fill_game_input(const uint8_t *page, int player) {

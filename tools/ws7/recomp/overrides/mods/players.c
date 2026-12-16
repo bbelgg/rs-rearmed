@@ -18,6 +18,9 @@
 //     player's id if no guitar has it, as Player 2's saved input gets its slot (mods_shared.c);
 //   - a detector each, made by the game's constructor before the id is in a slot, and given out by the two lookups
 //     while it is in one: so the game's code, and the feed on the I/O thread, find it as they find the game's;
+//   - the mode the game's two have in their profile, in the player's own in memory: Microphone for an input asked for
+//     as one (the detector and the song then take it as such, and the gain is the one for it), Real Tone Cable for a
+//     cable and Direct Connect for any other, so that what the saved profile was played with last doesn't decide;
 //   - their sound: each time the game starts Player 1's, and when a player gets a slot after that, at the next
 //     frame the manager is asked to start theirs with their own two events. The manager says yes at once for a
 //     slot that plays already.
@@ -47,6 +50,7 @@
 
 static struct {
   const char *want;            // the input's name, from the environment or the last run; null: none asked for
+  int mic;                     // it is asked for as a microphone
   char *name, *play, *stop;    // the same and the two events' names, where the game can read them
   _Atomic uint64_t detector;   // as the game holds it; 0 until made
   int slot;                    // the slot its id was last put in, -1: none
@@ -83,6 +87,44 @@ static void stop_sound(uint64_t manager, int i) {
   if (!g_p[i].playing || g_p[i].slot < 0) return;
   OV_VCALL(manager, RC_SLOT(input_stop), (uint64_t)g_p[i].slot, 0);
   g_p[i].playing = 0;
+}
+
+static int g_profile_read[RS_PLAYERS_MORE];  // a saved profile is in the player's entry (see the profiles)
+
+// Whether an input can be one's microphone: any that isn't a Real Tone Cable, which has a mode of its own. 0 when
+// there is none of the name, or the modes can't be set.
+int rs_players_can_mic(const char *name) {
+  if (!name || strlen(name) >= NAME || !RC_HAS_OFF(input_cable_slot) || !RC_ADDR(profile_set_u8) || !RC_ADDR(input_mode) ||
+      !rc_mod_ptr((const void *)(uintptr_t)RC_GA(input_key_mode)))
+    return 0;
+  static _Thread_local char *mem;  // what the game is handed has to be memory it can reach
+  if (!mem && !(mem = rc_guest_alloc(NAME))) return 0;
+  snprintf(mem, NAME, "%s", name);
+  uint64_t device = OV_GUEST(input_by_name, OV_GUESTV(input_manager, NULL, 0), (uint64_t)(uintptr_t)mem);
+  return device && !(uint8_t)OV_VCALL(device, RC_SLOT(input_cable));
+}
+
+int rs_players_is_mic(int player) {
+  int i = player - RS_PLAYERS_GAME;
+  if (player >= 0 && player < RS_PLAYERS_GAME)
+    return RC_ADDR(input_mode) && (uint8_t)OV_GUEST(input_mode, (uint64_t)player) == RS_MODS_MODE_MIC;
+  return i >= 0 && i < more() && g_p[i].want && g_p[i].mic;
+}
+
+// The mode of a player's input into their profile in memory, once they have both
+static void set_mode(int i) {
+  if (!g_profile_read[i] || g_p[i].slot < 0 || !g_p[i].name || !RC_HAS_OFF(input_cable_slot) || !RC_ADDR(profile_set_u8) ||
+      !RC_ADDR(input_mode))
+    return;
+  const void *key = rc_mod_ptr((const void *)(uintptr_t)RC_GA(input_key_mode));
+  if (!key) return;
+  const uint64_t player = (uint64_t)(i + RS_PLAYERS_GAME);
+  const int mode = !rs_players_can_mic(g_p[i].name) ? RS_MODS_MODE_CABLE : g_p[i].mic ? RS_MODS_MODE_MIC : RS_MODS_MODE_DIRECT;
+  if (mode == RS_MODS_MODE_CABLE) g_p[i].mic = 0;
+  if ((uint8_t)OV_GUEST(input_mode, player) == mode) return;
+  OV_GUEST(profile_set_u8, player, (uint64_t)(uintptr_t)key, (uint64_t)mode);
+  rs_mods_logf("player %d input mode: %s", (int)player + 1,
+               mode == RS_MODS_MODE_MIC ? "Microphone" : mode == RS_MODS_MODE_CABLE ? "Real Tone Cable" : "Direct Connect");
 }
 
 // The players' ids into their slots: after each bind of the game's, and harmless when nothing changed
@@ -128,6 +170,7 @@ static void bind(void) {
     g_p[i].slot = (int)slot;
     say(i, 3 + (int)slot, "on \"%s\" (slot %u, input %d)", g_p[i].name, slot, id);
     if (atomic_load(&g_p1_played)) atomic_store(&g_sound_due, 1);
+    set_mode(i);
   }
 }
 
@@ -184,9 +227,9 @@ const char *rs_players_input_name(int player) {
   return g_inputs && i >= 0 && i < more() ? g_p[i].want : NULL;
 }
 
-// A player of ours takes the input of that name in place of the one they had, or none for a null: 1 when they
-// then have it. 0 leaves the player with none (the input is another player's, or there is none of the name).
-int rs_players_set_input(int player, const char *name) {
+// A player of ours takes the input of that name in place of the one they had, as a microphone with `mic`, or none
+// for a null: 1 when they then have it. 0 leaves the player with none (the input is another player's, or there is none of the name).
+int rs_players_set_input(int player, const char *name, int mic) {
   int i = player - RS_PLAYERS_GAME;
   if (!g_inputs || i < 0 || i >= more() || (name && strlen(name) >= NAME)) return 0;
   if (g_p[i].slot >= 0) {
@@ -196,6 +239,7 @@ int rs_players_set_input(int player, const char *name) {
     g_p[i].slot = -1;
   }
   g_p[i].said = 0;
+  g_p[i].mic = mic && rs_players_can_mic(name);
   if (!name || !*name) {
     g_p[i].want = NULL;
     rs_mods_logf("player %d input: none", player + 1);
@@ -306,7 +350,6 @@ static int before_frame(rc_ctx *c, void *user) {
 static int g_profiles_value = -1;
 static uint64_t g_entry[RS_PLAYERS_MORE];    // the two entries made here, as the game holds them; 0 until made
 static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from there too; null: none asked for
-static int g_profile_read[RS_PLAYERS_MORE];  // it is in the player's entry
 static int g_profile_tries;                  // looks left for the list of profiles; 0: done, or given up
 static char g_chosen[RS_PLAYERS_MORE][NAME]; // a name chosen in the menus (players_menu.c), which g_profile then is
 
@@ -435,6 +478,7 @@ static int profiles_load(void) {
       g_profile_read[i] = 1;
       rs_mods_logf("player %d profile: \"%s\" (read, never written)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
       rs_players_saved_options(i + RS_PLAYERS_GAME);
+      set_mode(i);
     } else if (named) {
       rs_mods_logf("player %d has no profile: the file of \"%s\" could not be read", i + RS_PLAYERS_GAME + 1, g_profile[i]);
     } else {
@@ -528,7 +572,10 @@ void rs_players_start(void) {
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     const char *v = getenv(ENV[i]);
     if (!v) v = rs_players_saved_input(i + RS_PLAYERS_GAME);
+    g_p[i].mic = v && !strncmp(v, RS_PLAYERS_MIC, strlen(RS_PLAYERS_MIC));
+    if (g_p[i].mic) v += strlen(RS_PLAYERS_MIC);
     g_p[i].want = i < more() && v && *v && strlen(v) < NAME ? v : NULL;
+    if (g_p[i].want && g_p[i].name) snprintf(g_p[i].name, NAME, "%s", g_p[i].want);
     g_p[i].slot = -1;
     g_p[i].playing = g_p[i].said = 0;
   }
@@ -572,6 +619,7 @@ void rs_players_start(void) {
   if (!song++) rs_players_song_start();
   g_profile_tries = saved ? PROFILE_TRIES : 0;
   for (int i = 0; i < more(); i++)
-    if (g_p[i].want) rs_mods_logf("player %d input: \"%s\"", i + RS_PLAYERS_GAME + 1, g_p[i].want);
+    if (g_p[i].want)
+      rs_mods_logf("player %d input: \"%s\"%s", i + RS_PLAYERS_GAME + 1, g_p[i].want, g_p[i].mic ? " as a microphone" : "");
     else rs_mods_logf("player %d input: none (%s names it)", i + RS_PLAYERS_GAME + 1, ENV[i]);
 }

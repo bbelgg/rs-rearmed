@@ -87,7 +87,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"profile_storage_json_slot", 23},
                                              {"json_node_object_slot", 24},
                                              {"mp_options_buttons", 0x290}, {"menu_page_definition", 0x140}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
-    {"input_first", 0x20}, {"input_size", 0x20}, {"input_name_slot", 22},
+                                             {"input_first", 0x20}, {"input_size", 0x20}, {"input_cable_slot", 31}, {"input_name_slot", 22},
                                              {"signin_player_slot", 25}, {"signin_name_slot", 26},
                                              {"signin_as_slot", 27}, {"signin_out_slot", 28}, {"signin_start_slot", 29},
                                              {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
@@ -306,7 +306,9 @@ static uint8_t *profile_out;      // the string the profile's text was last writ
 static int text_live, text_frees, destroy_calls;  // text_heap holds a text the game has not freed; frees of it
 
 // input_mode(player) -> al, the rest of eax whatever it was
+static int more_mode[2], more_modes;  // players 3 and 4's, and how often one was set
 static uint32_t game_mode(uint32_t player) {
+  if (player == 2 || player == 3) return 0xffffff00u | (uint32_t)more_mode[player - 2];
   mode_calls++;
   mode_player = player;
   return 0xffffff00u | (uint32_t)game_mode_is;
@@ -762,7 +764,12 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     // game's lookups answer), and the mode put to work for that player's input
     case ADDR(G_PSETU8):
       CHECK_EQ(nint, 3);
-      if (ints[0] > 1 || as_host(ints[1]) != (void *)(data + D_TEXT_MODE) || ints[2] > 3) return op_bad++, 0;
+      if (ints[0] > 3 || as_host(ints[1]) != (void *)(data + D_TEXT_MODE) || ints[2] > 3) return op_bad++, 0;
+      if (ints[0] > 1) {  // (in memory alone: nothing is put to work)
+        more_mode[ints[0] - 2] = (int)ints[2];
+        more_modes++;
+        return 0;
+      }
       gi_player = (int)ints[0];
       game_mode_is = (int)ints[2];
       gi_modes++;
@@ -936,6 +943,12 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
     put_ptr(out + rc_off("efd_str_size"), out + strlen(signed_in[args[2]]));
     return args[0];
   }
+  if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_cable_slot")) return 0xffffff00u;
+  for (int k = 0; k < 10; k++)
+    if (in_names[k] && as_host(obj) == (void *)(manager_obj + 0x20 + k * 0x20)) {  // (as input_by_name gives one)
+      CHECK(slot == (int)rc_off("input_cable_slot") && nargs == 1);
+      return 0xffffff00u | !strncmp(in_names[k], "Cable", 5);
+    }
   if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
     CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("input_name_slot"));
     CHECK_EQ(nargs, 1);
@@ -2658,7 +2671,7 @@ static void player_inputs(void) {
     ctx->r[6] = as_game(op_pslider[4 + 2]);
     INPUT(2) = 9.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(INPUT(2) == 3.0f && !strcmp(op_ptext[4 + 2], "C"));
+    CHECK(INPUT(2) == 6.0f && !strcmp(op_ptext[4 + 2], "Mic: C"));  // (each input is there again, as a microphone)
     CHECK_EQ(binding[2], 6);
     // the two meters: the levels of players 1 and 2's inputs on the game's page, of ours on theirs, and the meters
     // are turned on every frame. Player 3's detector is started once, and Player 4, with no input, has none
@@ -2715,6 +2728,49 @@ static void player_inputs(void) {
       CHECK(!rs_players_input_name(2));
     }
     in_list("A", "B", "C");
+    // as microphones: after the inputs each is there again but the cable. The mode of what is chosen is the
+    // profile's in memory, once there is one; and a player has one input, as either
+    in_list("A", "Cable", "C");
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : NONE;
+    CHECK(rs_players_choose(2, "Ann"));
+    CHECK(rs_players_can_mic("C") && !rs_players_can_mic("Cable") && !rs_players_can_mic("Z") && !rs_players_can_mic(NULL));
+    ctx->r[6] = as_game(op_pslider[4 + 2]);
+    INPUT(2) = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 3.0f && !strcmp(op_ptext[4 + 2], "C") && more_mode[0] == 3 && !rs_players_is_mic(2));
+    INPUT(2) = 4.0f;  // A as a microphone is Player 1's input: on to C
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 5.0f && !strcmp(op_ptext[4 + 2], "Mic: C") && more_mode[0] == 1 && rs_players_is_mic(2));
+    CHECK(binding[2] == 6 && !rs_players_is_mic(3) && !strcmp(rs_players_input_name(2), "C"));
+    const int set = more_modes;
+    INPUT(2) = unset;
+    rc_mid_call(M_OPTIONS, ctx, &fl);  // the page's next visit
+    CHECK(INPUT(2) == 5.0f && more_modes == set);
+    more_mode[0] = 0;  // a profile read anew has the mode it was saved with
+    CHECK(rs_players_choose(2, "Bo") || rs_players_choose(2, "Di"));
+    CHECK(more_mode[0] == 1 && more_modes == set + 1);
+    INPUT(2) = 2.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == two && !strcmp(op_ptext[4 + 2], "Cable") && more_mode[0] == 0 && !rs_players_is_mic(2));
+    // the longest name has room with it
+    in_list("A", "Cable", "Scarlett 18i20 USB channel 2");
+    INPUT(2) = 5.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 5.0f && !strcmp(op_ptext[4 + 2], "Mic: Scarl... ch 2"));
+    INPUT(2) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(!rs_players_is_mic(2) && !rs_players_input_name(2));
+    // and by the environment
+    setenv("RS_MODS_PLAYER3_INPUT", "mic:C", 1);
+    in_list("A", "B", "C");
+    more_mode[0] = 0;
+    rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK(!strcmp(rs_players_input_name(2), "C") && rs_players_is_mic(2) && binding[2] == 6);
+    CHECK(rs_players_choose(2, "Ann") && more_mode[0] == 1);
+    CHECK(rs_players_set_input(2, NULL, 0));
+    unsetenv("RS_MODS_PLAYER3_INPUT");
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
     // INPUT of players 1 and 2, on the game's page: the profile's. Player 2's has Direct Connect on B, and is
     // shown there (three modes, then the inputs); a profile whose input isn't there, at the modes' end, by its name
     op_has[0] = op_has[1] = 0;

@@ -156,6 +156,7 @@ input_stop_slot                   unsupported  not looked for: a third and a fou
 input_first                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 input_size                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 input_name_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_cable_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_storage_json_slot         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_options_buttons                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_options_signed                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

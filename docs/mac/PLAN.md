@@ -356,8 +356,8 @@ Being looked into, with no promise of if or when:
   1. **What is built, put to the test.** With real guitars: every run so far was on the test input, whose channels
      are in step and clean, and none with a Real Tone Cable for each or with more than one device. What four
      tone chains cost on the audio thread, which is not known, and measured runs (`tools/perf`) with four on the
-     Mac's own screen: a frame at 16.5 ms has next to nothing to spare. Nonstop Play, which has not been run with
-     more than two.
+     Mac's own screen: the 16.5 ms a frame above is mostly the wait for the 60 Hz screen, and what is left of it has
+     not been measured. Nonstop Play, which has not been run with more than two.
   2. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH), in
      pairs, the game's way, and the tuner by arrangement, in pairs of the game's two-neck tuner, which shows players 1
      and 2 alone: players 3 and 4 have no way to tune.

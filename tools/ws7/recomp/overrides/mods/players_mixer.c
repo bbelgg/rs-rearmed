@@ -16,7 +16,12 @@
 //   - where the page has its rows, those of a player who isn't in are taken out, as the game takes out its own;
 //   - where a row of ours is made, it gets the player's volume, and where one moved, the volume is kept;
 //   - Mixer_Player3 and Mixer_Player4 (bank_players.py's copies of the second's) are set where the game sets its
-//     own, and when the volume, the profile or what the player plays has changed since.
+//     own, and when the volume, the profile, the input or what the player plays has changed since; at 0 while the
+//     player has no input, as the game mutes one of its own whose cable isn't there.
+//
+// The game fades none of the Mixer_PlayerN: it glides three parameters of its sound by name, and of a player's only
+// P1_Instrument_Volume, Player 1's part of a song. Its other fades (the music, the whole) are nobody's. So there is
+// nothing to follow for players 3 and 4 that Player 2 has.
 //
 // A volume starts as the player's own profile has it ("GuitarVolume", "BassVolume": what the player set for
 // themselves as Player 1) and is kept for the run, until another profile is chosen: the profile is never written.
@@ -32,6 +37,7 @@
 
 #define U64(p) ((uint64_t)(uintptr_t)(p))
 #define FRAMES 30     // a look at what changed, every so many of the game's
+#define SLOTS 10      // the game's slots of open inputs
 #define FULL 100.0f   // a volume's most, and what it is without a profile's
 
 enum { GUITAR, BASS, KINDS };
@@ -85,6 +91,14 @@ static float *volumes(int player) {
   return g_p[i].volume;
 }
 
+// Whether the player has an input: one of the game's slots serves theirs
+static int has_input(int player) {
+  const int32_t *binding = (const int32_t *)(uintptr_t)RC_GA(input_binding);
+  for (int k = 0; k < SLOTS; k++)
+    if (binding[k] == rs_players_input(player)) return 1;
+  return 0;
+}
+
 // The sound of each player of ours given the volume of what they play, when it is another one than it has, or `again`
 static void apply(int again) {
   if (!mem()) return;
@@ -93,7 +107,8 @@ static void apply(int again) {
     const uint32_t plays = (uint32_t)OV_GUEST(player_instrument, (uint64_t)player);  // 1 a guitar, 2 a bass
     if (plays != 1 && plays != 2) continue;
     const int kind = plays == 2 ? BASS : GUITAR;
-    const float v = volumes(player)[kind];
+    const int heard = has_input(player);
+    const float v = heard ? volumes(player)[kind] : 0;
     const int other = v != g_p[i].set;
     if (!other && !again) continue;
     rs_game_string *name = (rs_game_string *)(void *)(t_mem + STRING);
@@ -104,7 +119,7 @@ static void apply(int again) {
     memcpy(&xmm, &v, sizeof v);
     rc_call_guest(RC_GA(tone_set_parameter), ints, 1, &xmm, 1, NULL);
     g_p[i].set = v;
-    if (other) rs_mods_logf("player %d mixer: %s %.0f", player + 1, WORD[kind], v);
+    if (other) rs_mods_logf("player %d mixer: %s %.0f%s", player + 1, WORD[kind], v, heard ? "" : " (no input)");
   }
 }
 
@@ -181,6 +196,7 @@ void rs_players_mixer_start(void) {
   started = 1;
   for (int i = 0; i < RS_PLAYERS_MORE; i++) g_p[i].set = -1;
   if (!RC_ADDR(profile_get_float) || !RC_ADDR(player_instrument) || !RC_ADDR(tone_set_parameter) ||
+      !RC_ADDR(input_binding) ||
       rc_hook_add_name("volumes_apply", NULL, after_volumes, NULL) ||
       rc_hook_add_name("game_frame", before_frame, NULL, NULL)) {
     rs_mods_logf("players: no volumes for players 3 and 4 (a name or hook point is missing)");

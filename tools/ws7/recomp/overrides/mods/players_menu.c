@@ -41,6 +41,13 @@
 // as the profile's Direct Connect input. A choice is written to the profile (the mode, and the input's name) and
 // put to work with the game's own calls, which bind every input again; CONTINUE then saves it with the profile.
 //
+// PROFILE is there for Player 2 too, who signs in with it (players_signin.c: the game's own sign-in, loading and
+// saving), so the screen that asks for Player 2's profile before this page is passed by (the overlay takes it from
+// the main menu's way here). The game says "loading" in a dialog for each sign-in, so the profile is the slider's
+// once the slider has rested, or the focus has left it. Until it is signed in the page tells the profile of no
+// change. The main menu signs Player 2 out, so the first place, "-", is where the row begins: the page of the next
+// visit takes up the profile of the last one, and CONTINUE does nothing while there is none.
+//
 // SWAP CABLE ASSIGNMENT trades the slots of players 1 and 2's guitars. The game offers it when both are in one mode,
 // whatever that is; with INPUT on the page it is for two Real Tone Cables, and off otherwise. The game asks one
 // function wherever it matters (the button, the footer's Swap Cables, and the swap itself).
@@ -57,8 +64,8 @@
 // and the game has a way of its own to lock them: a missing session mode, and one for both Head-to-Head and Duet.
 // It asks where it builds the menu and at each step up or down, and there (the mid points mp_main) the answers are
 // made "locked". One that gets the focus all the same, by the mouse say, does nothing when it is chosen.
-//
-// Not here yet: MP_Main's way back is the first page.
+// Its way back is MP_Options by its definition; here it is the last page of the options that was shown, the next
+// players' when one went through it.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -267,6 +274,41 @@ static void on_input(uint64_t s, int player) {
   OV_GUEST(ui_slider_text, s, string(now ? shown(now, text) : "Disconnected"));
 }
 
+// The game's own rows of a player, in the page's order, kept from telling the page of their change, and let again
+static const char *const GAME_ROWS[] = {
+    "Instrument", "Hand", "HeadStock", "Strings",
+};
+enum { GAME_ROWS_N = sizeof GAME_ROWS / sizeof *GAME_ROWS };
+typedef struct { uint64_t s[GAME_ROWS_N], told[GAME_ROWS_N]; } quiet_rows;
+
+static void rows_quiet(const uint8_t *page, int player, quiet_rows *q) {
+  const uint64_t none = 0;
+  for (int k = 0; k < GAME_ROWS_N; k++) {
+    if (!(q->s[k] = slider(page, GAME_ROWS[k], player))) continue;
+    q->told[k] = get_ptr((const uint8_t *)(uintptr_t)q->s[k] + RC_OFF(ui_slider_changed));
+    memcpy((uint8_t *)(uintptr_t)q->s[k] + RC_OFF(ui_slider_changed), &none, (size_t)rc_guest_ptr_size);
+  }
+}
+
+static void row_tells(quiet_rows *q, int k) {
+  if (q->s[k]) memcpy((uint8_t *)(uintptr_t)q->s[k] + RC_OFF(ui_slider_changed), &q->told[k], (size_t)rc_guest_ptr_size);
+  q->s[k] = 0;
+}
+
+// A player's rows filled again as the page's build fills them: the game's function, with no slider telling the page
+// of its change. With `tell`, from a profile just read, the page is then told of each in turn. (Told as they are set,
+// the page takes a path set as the player's change of path, and gives the profile that path's first headstock
+// before the headstock's row is read from it.)
+static void fill_again(const uint8_t *page, int player, int tell) {
+  quiet_rows q;
+  rows_quiet(page, player, &q);
+  OV_GUEST(mp_options_player_rows, RC_GUEST(page), (uint64_t)player);
+  for (int k = 0; k < GAME_ROWS_N; k++) {
+    if (tell && q.s[k]) OV_GUEST(mp_options_row_changed, RC_GUEST(page), q.s[k]);
+    row_tells(&q, k);
+  }
+}
+
 // INPUT of a player of the game's. The place the profile has: its mode's, or its Direct Connect input's among
 // the game's inputs after those; -1 for a profile with no mode, or with an input that isn't there. `direct` gets
 // the name of that input.
@@ -308,9 +350,10 @@ static void fill_game_input(const uint8_t *page, int player) {
 }
 
 // It moved to a place: the guitar's slot is the input's, the profile gets the mode, and for an input its name as
-// the Direct Connect input, and the game puts the mode to work (it stops and starts the player's sound). Only a place other than the one shown is written, so a slider that tells of
-// itself again changes nothing.
-static void on_game_input(uint64_t s, int player) {
+// the Direct Connect input, and the game puts the mode to work (it stops and starts the player's sound). Only a place other than
+// the one shown is written, so a slider that tells of itself again changes nothing. The page asks whether the cables
+// can be swapped as it fills a player's rows, so it fills them again: Swap Cable Assignment follows the change.
+static void on_game_input(const uint8_t *page, uint64_t s, int player) {
   static char names[INPUTS][NAME], direct[NAME];
   if (g_game_busy) return;
   int n = rs_players_inputs(names, INPUTS);
@@ -337,6 +380,7 @@ static void on_game_input(uint64_t s, int player) {
     rs_mods_logf("player %d input: %s%s", player + 1, want >= GAME_MODES ? "Direct Connect, " : "mode ",
                  want >= GAME_MODES ? names[want - GAME_MODES] : want == 0 ? "0 (Real Tone Cable)" : want == 1 ? "1 (Microphone)" : "2 (Disconnected)");
     g_game_shown[player] = want;
+    if (page) fill_again(page, player, 0);
   }
   if (want != to) {
     g_game_busy = 1;
@@ -344,34 +388,6 @@ static void on_game_input(uint64_t s, int player) {
     g_game_busy = 0;
   }
   game_word(s, game_place(player, names, n, direct), direct);
-}
-
-static void fill_max(const uint8_t *page, int player);
-
-// A player's rows filled again, from a profile just read, as the page's build fills them: the game's function
-// with no slider telling the page of its change, and then the page told of each in turn. (Told as they are set,
-// the page takes a path set as the player's change of path, and gives the profile that path's first headstock
-// before the headstock's row is read from it.)
-static void fill_again(const uint8_t *page, int player) {
-  static const char *const ROWS[] = {  // the game's own of a player, in the page's order
-      "Instrument", "Hand", "HeadStock", "Strings",
-  };
-  enum { N = sizeof ROWS / sizeof *ROWS };
-  const size_t word = (size_t)rc_guest_ptr_size;
-  uint64_t s[N], told[N], none = 0;
-  for (int k = 0; k < N; k++) {
-    s[k] = slider(page, ROWS[k], player);
-    if (!s[k]) continue;
-    told[k] = get_ptr((const uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed));
-    memcpy((uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed), &none, word);
-  }
-  OV_GUEST(mp_options_player_rows, RC_GUEST(page), (uint64_t)player);
-  for (int k = 0; k < N; k++) {
-    if (!s[k]) continue;
-    OV_GUEST(mp_options_row_changed, RC_GUEST(page), s[k]);
-    memcpy((uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed), &told[k], word);
-  }
-  fill_max(page, player);
 }
 
 // The name of the profile a player of the game's has signed in with, in `name` (NAME bytes), as the page puts it
@@ -388,9 +404,20 @@ static int game_profile(int player, char *name) {
   return *name != 0;
 }
 
+// Player 2's PROFILE: the one chosen that is to be signed in once the slider rests, and the frames until then
+#define SECOND 1       // Player 2
+#define REST_FRAMES 45
+static char g_second[NAME], g_second_last[NAME];  // (and the last one signed in on the page)
+static int g_second_able, g_second_rest, g_second_signing;
+static quiet_rows g_second_rows;
+
+// The profile Player 2 is about to have, or null
+static const char *second_coming(void) { return *g_second ? g_second : rs_players_signing_in(); }
+
 // The player, counted from 0, other than `player` who has the profile of that name; -1 for none
 static int profile_holder(const char *profile, int player) {
   static char name[NAME];
+  if (player != SECOND && second_coming() && !strcmp(second_coming(), profile)) return SECOND;
   for (int p = 0; g_signed && p < RS_PLAYERS_GAME; p++)
     if (p != player && game_profile(p, name) && !strcmp(name, profile)) return p;
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_GAME + rs_players_more(); p++) {
@@ -445,9 +472,14 @@ static void on_profile(const uint8_t *page, uint64_t s, int player) {
       while (want >= 1 && want <= n &&
              (profile_holder(names[want - 1], player) >= 0 || !rs_players_choose(player, names[want - 1])))
         want += step;
-      if (want > n) want = at;
-      else if (want) fill_again(page, player);
-      else put_out(page, player);
+      if (want > n) {
+        want = at;
+      } else if (want) {
+        fill_again(page, player, 1);
+        fill_max(page, player);
+      } else {
+        put_out(page, player);
+      }
       rs_mods_logf("players: %d playing", rs_players_playing());
       rs_players_saved_chose_profile(player);
     }
@@ -456,6 +488,121 @@ static void on_profile(const uint8_t *page, uint64_t s, int player) {
   }
   const char *now = rs_players_profile(player);
   OV_GUEST(ui_slider_text, s, string(now ? now : "-"));
+}
+
+// Player 2's PROFILE. The name it shows: the one that is coming, else the one signed in
+static const char *second_name(void) {
+  static char name[NAME];
+  return second_coming() ? second_coming() : game_profile(SECOND, name) ? name : NULL;
+}
+
+static int second_place(char (*names)[NAME], int n) {
+  const char *now = second_name();
+  for (int k = 0; now && k < n; k++)
+    if (!strcmp(names[k], now)) return k + 1;
+  return 0;
+}
+
+static void fill_second(const uint8_t *page) {
+  uint64_t s = g_second_able ? slider(page, PROFILE_ROW, SECOND) : 0;
+  if (!s) return;
+  static char names[PROFILES][NAME];
+  int n = rs_players_saved(names, PROFILES);
+  slide(s, (float)second_place(names, n < 0 ? 0 : n));
+}
+
+// The page is built: the profile of its last visit, unless another player has it by now, where nobody is signed in
+static void second_shown(const uint8_t *page) {
+  static char name[NAME];
+  rs_players_sign_in_forget();
+  *g_second = 0;
+  g_second_signing = 0;
+  if (!g_second_able || !slider(page, PROFILE_ROW, SECOND)) return;
+  if (*g_second_last && !game_profile(SECOND, name) && profile_holder(g_second_last, SECOND) < 0) {
+    snprintf(g_second, sizeof g_second, "%s", g_second_last);
+    g_second_rest = 1;
+  }
+  fill_second(page);
+}
+
+// It moved to a place: the profile there, or the next one on that way no other player has, is Player 2's once the
+// slider rests. There is no way back to none, and no change while one is being signed in.
+static void on_second(uint64_t s) {
+  static char names[PROFILES][NAME];
+  static int busy;
+  if (!busy) {
+    int n = rs_players_saved(names, PROFILES);
+    if (n < 0) n = 0;
+    int to = (int)lrintf(RC_LD(float, s + RC_OFF(ui_slider_value))), at = second_place(names, n);
+    int want = g_second_signing ? at : to > n ? n : to < 0 ? 0 : to;
+    const int step = want > at ? 1 : -1;
+    if (want != at) {
+      while (want >= 1 && want <= n && profile_holder(names[want - 1], SECOND) >= 0) want += step;
+      if (want < 1 || want > n) want = at;
+    }
+    if (want != at) {
+      snprintf(g_second, sizeof g_second, "%s", names[want - 1]);
+      g_second_rest = REST_FRAMES;
+    }
+    busy = 1;
+    if (want != to) slide(s, (float)want);
+    busy = 0;
+  }
+  const char *now = second_name();
+  OV_GUEST(ui_slider_text, s, string(now ? now : "-"));
+}
+
+// The focus of a page of the menus, "Buttons.<id>.States": is it on the button of that id?
+static int focus_on(const uint8_t *page, const char *id) {
+  const uint8_t *s = page + RC_OFF(menu_page_focus), *end = s + RC_OFF(efd_str_size);
+  const char *from = rc_mod_ptr(s + RC_OFF(efd_str_inline)) == (const void *)end ? (const char *)s : rc_mod_ptr(s);
+  const char *to = rc_mod_ptr(end);
+  char focus[64];
+  snprintf(focus, sizeof focus, "%.*s", from && to > from ? (int)(to - from) : 0, from ? from : "");
+  return strstr(focus, id) != NULL;
+}
+
+// Each frame of the game's page: a choice that has rested is signed in, and what came of it is shown
+static void second_frame(uint8_t *page) {
+  static char now[NAME];
+  if (!g_second_signing) {
+    if (!*g_second || (--g_second_rest > 0 && focus_on(page, PROFILE_ROW "P2"))) return;
+    const int same = game_profile(SECOND, now) && !strcmp(now, g_second);
+    if (!same && rs_players_sign_in(page, g_second)) {
+      rows_quiet(page, SECOND, &g_second_rows);
+      g_second_signing = 1;
+    }
+    *g_second = 0;
+    if (!same && !g_second_signing) fill_second(page);  // (not in the game's list)
+    return;
+  }
+  const int came = rs_players_sign_in_frame(page);
+  if (!came) return;
+  g_second_signing = 0;
+  for (int k = 0; k < GAME_ROWS_N; k++) row_tells(&g_second_rows, k);
+  if (came > 0) {
+    game_profile(SECOND, g_second_last);
+    OV_GUEST(input_mode_changed, SECOND);
+    OV_GUEST(input_mode_apply, OV_GUESTV(input_apply_holder, NULL, 0), INPUT_P2);
+  }
+  fill_again(page, SECOND, came > 0);
+  fill_max(page, SECOND);
+  fill_game_input(page, SECOND);
+  fill_second(page);
+}
+
+// CONTINUE on the game's page goes on once Player 2 is there
+static int before_options_select(rc_ctx *c, void *user) {
+  (void)user;
+  static char name[NAME];
+  OV_ARGS(a, c);
+  const uint8_t *page = OV_PTR(a, const uint8_t);
+  if (!page || !rs_players_more() || !mem() || !focus_on(page, "Buttons.ready.") ||
+      !slider(page, PROFILE_ROW, SECOND) || (!second_coming() && game_profile(SECOND, name)))
+    return 0;
+  rs_mods_logf("players: CONTINUE waits for Player 2's profile");
+  ov_ret_void(c);
+  return 1;
 }
 
 // A slider of the page changed (and each one as it is filled): ours goes to its player's profile
@@ -478,8 +625,12 @@ static void on_row(rc_mid_frame *f, void *user) {
     if (page) on_profile(page, RC_GUEST(s), id[m] - '1');
     return;
   }
+  if (!strcmp(id, PROFILE_ROW "P2") && g_second_able) {
+    on_second(RC_GUEST(s));
+    return;
+  }
   if (!strncmp(id, INPUT_ROW "P", in) && g_game_inputs && id[in] >= '1' && id[in] <= '0' + RS_PLAYERS_GAME && !id[in + 1]) {
-    on_game_input(RC_GUEST(s), id[in] - '1');
+    on_game_input((const uint8_t *)(uintptr_t)rc_mid_get(f, g_row_page), RC_GUEST(s), id[in] - '1');
     return;
   }
   if (!strncmp(id, INPUT_ROW "P", in) && g_profiles && id[in] > '0' + RS_PLAYERS_GAME &&
@@ -493,6 +644,10 @@ static void on_row(rc_mid_frame *f, void *user) {
   OV_GUEST(profile_set_bool, (uint64_t)(id[n] - '1'), RC_GUEST(g_mem + KEYTEXT), (uint64_t)on);
 }
 
+static const char *g_last_options = "MP_Options";  // the last of the options' pages that was shown
+
+static const char *next_page(void) { return rs_players_more() > 1 ? "MP_Options34" : "MP_Options3"; }
+
 static void on_options(rc_mid_frame *f, void *user) {
   (void)user;
   const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_page_value);
@@ -501,13 +656,16 @@ static void on_options(rc_mid_frame *f, void *user) {
   uint64_t rows = get_ptr(page + RC_OFF(mp_options_buttons));
   if (!find(rows, "NameP3")) {  // the game's page: on to the next players' where the overlay has one
     uint64_t action = find(find(rows, "ready"), "OnSelect");
-    if (find(action, "Players")) set_text(action, "StageId", more > 1 ? "MP_Options34" : "MP_Options3");
+    if (find(action, "Players")) set_text(action, "StageId", next_page());
+    g_last_options = "MP_Options";
     for (int player = 0; player < RS_PLAYERS_GAME; player++) {
       fill_max(page, player);
       fill_game_input(page, player);
     }
+    second_shown(page);
     return;
   }
+  g_last_options = next_page();
   for (int i = 0; i < more; i++) {
     int player = RS_PLAYERS_GAME + i;
     char row[16], label[NAME + 16];
@@ -537,6 +695,8 @@ static void on_meter(rc_mid_frame *f, void *user) {
   if (find(get_ptr(page + RC_OFF(mp_options_buttons)), "NameP3")) {
     rc_mid_set(f, g_meter_input[k], (uint64_t)rs_players_input(RS_PLAYERS_GAME + k));
     listen(k);
+  } else if (!k && g_second_able) {
+    second_frame((uint8_t *)(uintptr_t)page);
   }
   OV_GUEST(intensity_meter_on, meter);
   static unsigned frames;  // twice a second is soon enough for a profile a player of the game's has chosen
@@ -584,7 +744,7 @@ static void on_main(rc_mid_frame *f, void *user) {
   rc_mid_set(f, v->others, 0);   // not open
 }
 
-// One of its entries is chosen: the locked ones are passed by. The page's focus is the entry's "Buttons.<id>.States".
+// One of its entries is chosen: the locked ones are passed by.
 static int before_main_select(rc_ctx *c, void *user) {
   (void)user;
   static const char *const LOCKED[] = {  // the entries for two players
@@ -593,17 +753,23 @@ static int before_main_select(rc_ctx *c, void *user) {
   OV_ARGS(a, c);
   const uint8_t *page = OV_PTR(a, const uint8_t);
   if (!page || rs_players_playing() <= RS_PLAYERS_GAME) return 0;
-  const uint8_t *s = page + RC_OFF(menu_page_focus), *end = s + RC_OFF(efd_str_size);
-  const char *from = rc_mod_ptr(s + RC_OFF(efd_str_inline)) == (const void *)end ? (const char *)s : rc_mod_ptr(s);
-  const char *to = rc_mod_ptr(end);
-  char focus[64];
-  snprintf(focus, sizeof focus, "%.*s", from && to > from ? (int)(to - from) : 0, from ? from : "");
   for (size_t k = 0; k < sizeof LOCKED / sizeof *LOCKED; k++)
-    if (strstr(focus, LOCKED[k])) {
+    if (focus_on(page, LOCKED[k])) {
       rs_mods_logf("players: %s is for two, and %d play", LOCKED[k], rs_players_playing());
       ov_ret_void(c);
       return 1;
     }
+  return 0;
+}
+
+// Escape on the Multiplayer menu, which goes to the stage its definition names: the options' last page
+static int before_main_back(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  const uint8_t *page = OV_PTR(a, const uint8_t);
+  if (!page || !rs_players_more() || !mem()) return 0;
+  uint64_t controller = find(get_ptr(page + RC_OFF(menu_page_definition)), "Controller");
+  if (controller) set_text(controller, "BackStage", g_last_options);
   return 0;
 }
 
@@ -646,11 +812,18 @@ void rs_players_menu_start(void) {
   g_game_inputs = g_profiles && RC_ADDR(input_mode) && RC_ADDR(input_profile_string) && RC_ADDR(profile_set_u8) &&
                   RC_ADDR(profile_set_string) && RC_ADDR(input_mode_changed) && RC_ADDR(input_apply_holder) &&
                   RC_ADDR(input_mode_apply) && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
+  g_second_able = g_signed && g_game_inputs && RC_HAS_OFF(menu_page_focus) && RC_HAS_OFF(efd_str_size) &&
+                  RC_HAS_OFF(efd_str_inline) && rs_players_sign_in_start() &&
+                  !rc_hook_add_name("mp_options_select", before_options_select, NULL, NULL);
+  if (started > 0 && !g_second_able)
+    rs_mods_logf("players: Player 2's profile can't be chosen on the options (a name or a hook point is missing)");
   if (started > 0 && !meters_start()) rs_mods_logf("players: no meters of players 3 and 4 (a name or a mid point is missing)");
   if (started > 0 && !main_start())
     rs_mods_logf("players: the Multiplayer menu has every entry with more than two (a name or a mid point is missing)");
   if (g_game_inputs && rc_hook_add_name("cables_can_swap", before_can_swap, NULL, NULL))
     rs_mods_logf("players: Swap Cable Assignment is the game's (a hook point is missing)");
+  if (started > 0 && (!RC_HAS_OFF(menu_page_definition) || rc_hook_add_name("mp_main_back", before_main_back, NULL, NULL)))
+    rs_mods_logf("players: back from the Multiplayer menu is the first page of the options (a name or a hook point is missing)");
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");
   if (started < 0) rs_mods_logf("players: no options page for players 3 and 4 (a name or the mid point is missing)");
 }

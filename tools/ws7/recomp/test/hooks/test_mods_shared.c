@@ -37,8 +37,8 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
-       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT };
-enum { SWAP = NPOINTS, SELECT, NALL };  // (the hook points of the menus, after the others)
+       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT };
+enum { SWAP = NPOINTS, SELECT, BACK, PRESS, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -64,7 +64,7 @@ const rc_hook_name rc_target_hooks[] = {
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NALL] = {4, 4, 0, 0};  // (the last five points are the 64-bit game's alone)
+  static const short pops[NALL] = {4, 4, 0, 0};  // (the last seven points are the 64-bit game's alone)
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -86,9 +86,13 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"property_object_ref_slot", 22},
                                              {"profile_storage_json_slot", 23},
                                              {"json_node_object_slot", 24},
-                                             {"mp_options_buttons", 0x290}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
+                                             {"mp_options_buttons", 0x290}, {"menu_page_definition", 0x140}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
     {"input_first", 0x20}, {"input_size", 0x20}, {"input_name_slot", 22},
                                              {"signin_player_slot", 25}, {"signin_name_slot", 26},
+                                             {"signin_as_slot", 27}, {"signin_out_slot", 28}, {"signin_start_slot", 29},
+                                             {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
+                                             {"profiles_entry_size", 0x40}, {"profiles_entry_name", 0x10},
+                                             {"mp_options_signed", 0x3f0},
                                              {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
@@ -98,7 +102,9 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"ak_post_event_name", ADDR(POST), ADDR(POST)},
                                         {"play_detect_input", ADDR(LOOKUP), ADDR(LOOKUP)},
                                         {"cables_can_swap", ADDR(SWAP_AT), ADDR(SWAP_AT)},
-                                        {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)}, {0, 0, 0}};
+                                        {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)},
+                                        {"mp_main_back", ADDR(BACK_AT), ADDR(BACK_AT)},
+                                        {"mp_options_select", ADDR(PRESS_AT), ADDR(PRESS_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {
@@ -153,7 +159,7 @@ const rc_target_value rc_target_symbols[] = {
     {"arr_coop_vtable", DATA + D_COOP_VTABLE, -1},       {"arr_coop_build", ADDR(G_CBUILD), CC(THISCALL)},
     {0, 0, 0}};
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
-                                   ADDR(SWAP_AT), ADDR(SELECT_AT), 0};
+                                   ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -594,11 +600,11 @@ static uint64_t sv_text(uint8_t *out, const void *object, const char *name) {
 // The Multiplayer options' page players_menu.c works on: its rows' object at the page's mp_options_buttons, with
 // the name rows of players 3 and 4 when it is their page (`op_has`), and CONTINUE ("ready") with its action, marked
 // by the overlay or not. While `op_on`, a key is the address of its text.
-enum { OP_ROWS, OP_READY, OP_ACTION, OP_MARK, OP_NAME, OP_SET = OP_NAME + 2, OP_N };
+enum { OP_ROWS, OP_READY, OP_ACTION, OP_MARK, OP_NAME, OP_SET = OP_NAME + 2, OP_MAIN, OP_WAY, OP_N };
 static char op_obj[OP_N][8];
-static uint8_t op_page[0x300];
+static uint8_t op_page[0x400];
 static int op_on, op_has[2], op_marked, op_filled[4], op_fills, op_keys, op_bad;
-static char op_stage[32], op_shown[2][32];
+static char op_stage[32], op_shown[2][32], op_back[32];
 static int op_of(const void *o) {
   for (int i = 0; i < OP_N; i++)
     if (o == op_obj[i]) return i;
@@ -610,6 +616,7 @@ static void *op_find(int v, const char *name) {
   if (v == OP_ROWS && !strcmp(name, "NameP4")) return op_has[1] ? op_obj[OP_NAME + 1] : NULL;
   if (v == OP_READY && !strcmp(name, "OnSelect")) return op_obj[OP_ACTION];
   if (v == OP_ACTION && !strcmp(name, "Players")) return op_marked ? op_obj[OP_MARK] : NULL;
+  if (v == OP_MAIN && !strcmp(name, "Controller")) return op_obj[OP_WAY];
   op_bad++;
   return NULL;
 }
@@ -631,7 +638,50 @@ static uint8_t gi_holder[8];
 // The name of the profile each player of the game's has signed in with (null: none), as the game's service has it;
 // the meters turned on; and the detectors told to listen and to stop, by their inputs
 static const char *signed_in[2];
-static uint8_t signin_service[8], op_meter[8];
+static uint8_t signin_service[0x40], op_meter[8];
+// The sign-in of Player 2: the profile service with its list, an entry for each saved profile but Cy's, whose id is
+// a byte over and over; the player signed in as one (`si_as`, -1: none); and what was asked: signed out, and the
+// start, which is refused while `si_busy`
+static uint8_t si_profiles[0x40], si_list[16], si_entries[SV_SAVED - 1][0x40];
+static int si_as = -1, si_outs, si_ases, si_starts, si_busy;
+static uint64_t si_vcall(int slot, const uint64_t *args, int nargs) {
+  CHECK(args[1] == 1);
+  if (slot == (int)rc_off("signin_is_slot")) return 0xffffff00u | (si_as >= 0);
+  if (slot == (int)rc_off("signin_out_slot")) {
+    CHECK(nargs == 3 && !args[2]);
+    signed_in[1] = NULL;
+    si_as = -1;
+    si_outs++;
+  } else if (slot == (int)rc_off("signin_as_slot")) {
+    const uint8_t *id = as_host(args[2]);
+    CHECK(nargs == 3 && id[0] >= 0x10 && id[0] < 0x10 + SV_SAVED - 1 && id[15] == id[0]);  // (one not there: a crash)
+    si_as = id[0] - 0x10;
+    si_ases++;
+  } else {
+    CHECK_EQ(slot, (int)rc_off("signin_start_slot"));
+    CHECK(nargs == 3 && args[2] == 1 && si_as >= 0);  // (signed in before it is started, so it asks nobody)
+    si_starts++;
+    if (si_busy) return 0xffffff00u;
+    signed_in[1] = SV_NAME[si_as];
+    return 0xffffff01u;
+  }
+  return 0;
+}
+static void si_fill(void) {
+  put_ptr(signin_service + 0x18, si_profiles);
+  put_ptr(si_profiles + 0x30, si_list);
+  put_ptr(si_list, si_entries);
+  put_ptr(si_list + 8, si_entries + SV_SAVED - 1);
+  for (int i = 0; i < SV_SAVED - 1; i++) {  // a short name in its own place, but the last one's
+    uint8_t *s = si_entries[i] + 0x10;
+    memset(si_entries[i], 0x10 + i, 16);
+    const int own = i < SV_SAVED - 2;
+    if (own) memcpy(s, SV_NAME[i], strlen(SV_NAME[i]) + 1);
+    else put_ptr(s, SV_NAME[i]);
+    put_ptr(s + 16, (own ? (const char *)s : SV_NAME[i]) + strlen(SV_NAME[i]));
+    put_ptr(s + 24, own ? s + 16 : s);
+  }
+}
 static int op_meters, det_listens, det_deafs;
 static uint32_t det_listened, det_deafened;
 static uint64_t call_lookup(uint32_t input);
@@ -693,6 +743,7 @@ static void op_set(uint8_t *out, const void *object, const char *key, const char
   int v = op_of(object);
   if (v == OP_ACTION && !strcmp(key, "StageId")) snprintf(op_stage, sizeof op_stage, "%s", text);
   else if (v >= OP_NAME && v < OP_NAME + 2 && !strcmp(key, "Label")) snprintf(op_shown[v - OP_NAME], sizeof op_shown[0], "%s", text);
+  else if (v == OP_WAY && !strcmp(key, "BackStage")) snprintf(op_back, sizeof op_back, "%s", text);
   else op_bad++;
   put_ptr(out, op_obj[OP_SET]);  // what was set, with a reference for the caller
   op_keys += 16;
@@ -875,6 +926,7 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
       CHECK(args[1] < 2);
       return signed_in[args[1]] ? args[1] : 0xffffffffu;
     }
+    if (slot != (int)rc_off("signin_name_slot")) return si_vcall(slot, args, nargs);
     CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("signin_name_slot"));  // (string *out, service, player)
     CHECK_EQ(nargs, 3);
     CHECK(args[1] == obj && args[2] < 2 && signed_in[args[2]]);
@@ -1253,6 +1305,37 @@ static int select_runs(const char *id) {  // the Multiplayer menu's entry of tha
   CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
   *ctx = was;
   return orig_ran;
+}
+static int press_runs(const char *id) {  // the options' button of that id pressed: does the game hear of it?
+  static char focus[64];
+  const rc_ctx was = *ctx;
+  uint8_t *str = op_page + rc_off("menu_page_focus"), *end = str + rc_off("efd_str_size");
+  snprintf(focus, sizeof focus, "Buttons.%s.States", id);
+  put_ptr(str, focus);
+  put_ptr(end, focus + strlen(focus));
+  put_ptr(str + rc_off("efd_str_inline"), focus + sizeof focus);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = as_game(op_page);
+  orig_ran = 0;
+  rc_hook_call(PRESS, ctx, o_select);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  *ctx = was;
+  return orig_ran;
+}
+static const char *back_to(void) {  // Escape on the Multiplayer menu: where its definition then says it goes ("": as it was)
+  static uint8_t page[0x400];
+  const rc_ctx was = *ctx;
+  put_ptr(page + rc_off("menu_page_definition"), op_obj[OP_MAIN]);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)page;
+  orig_ran = *op_back = 0;
+  rc_hook_call(BACK, ctx, o_select);
+  CHECK(orig_ran);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  *ctx = was;
+  return op_back;
 }
 // What the Multiplayer menu works with at one of its points, given the game's own "all open": 1 all open, 0 locked
 static int main_open(int point) {
@@ -2289,6 +2372,7 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK(!strcmp(op_stage, "MP_Options34"));
     CHECK_EQ(op_fills, 0);
+    CHECK(!strcmp(back_to(), "MP_Options"));  // (the last page shown)
     op_has[0] = op_has[1] = 1;
     *op_stage = 0;
     rc_mid_call(M_OPTIONS, ctx, &fl);
@@ -2297,6 +2381,7 @@ static void player_inputs(void) {
     CHECK_EQ(op_filled[2], 1);
     CHECK_EQ(op_filled[3], 1);
     CHECK(!strcmp(op_shown[0], "PLAYER 3 - Ann") && !*op_shown[1]);
+    CHECK(!strcmp(back_to(), "MP_Options34"));
     // three players: their page is another, and the fourth's rows are not filled
     setenv("RS_MODS_PLAYERS", "3", 1);
     rs_mods_reload_config();
@@ -2309,6 +2394,7 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK_EQ(op_fills, 3);
     CHECK_EQ(op_filled[2], 2);
+    CHECK(!strcmp(back_to(), "MP_Options3"));
     // the switch unset: the page is the game's
     no_switches();
     rs_mods_reload_config();
@@ -2316,7 +2402,7 @@ static void player_inputs(void) {
     *op_stage = 0;
     op_has[0] = 0;
     rc_mid_call(M_OPTIONS, ctx, &fl);
-    CHECK(!*op_stage);
+    CHECK(!*op_stage && !*back_to());
     CHECK_EQ(op_fills, 3);
     CHECK_EQ(op_slider_sets, 0);  // no page had our row so far, and nothing was set
     CHECK_EQ(op_max_sets, 0);
@@ -2642,11 +2728,13 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK(INPUT(1) == 4.0f && !strcmp(op_ptext[4 + 1], "B") && INPUT(0) == unset);
     CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
-    // the slider telling of the place it has: nothing is written
+    // the slider telling of the place it has: nothing is written, and the page is not filled again
+    const int was_filled = op_filled[1], was_told = op_told, was_loud = op_fills - op_quiet_fills;
     ctx->r[6] = as_game(op_pslider[4 + 1]);
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
     CHECK_EQ(binding[1], P2_GUITAR);
+    CHECK_EQ(op_filled[1], was_filled);
     // to A, Player 1's: passed over, down to Disconnected; the guitar's slot is given up and the mode written
     INPUT(1) = 3.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
@@ -2664,6 +2752,10 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Microphone") && game_mode_is == 1);
     CHECK(gi_modes == 3 && gi_names == 1 && gi_applied == 3 && binding[2] == NONE);
+    // after each of the three the page has filled the player's rows again, which is where it asks about the cables,
+    // with no row telling of itself and none told of; a row tells again as before
+    CHECK(op_filled[1] == was_filled + 3 && op_told == was_told && op_fills - op_quiet_fills == was_loud);
+    CHECK(!op_quiet(1));
     // an input that isn't among the game's: shown at the modes' end by its name, and not written from there
     game_mode_is = 3;
     profile_text = "Gone";
@@ -2685,6 +2777,80 @@ static void player_inputs(void) {
     in_list(NULL, NULL, NULL);
     CHECK_EQ(rs_players_inputs(listed, 4), 0);
     #undef INPUT
+    // PROFILE of Player 2, on the game's page, by the game's sign-in. Nobody is signed in: the first place, and
+    // CONTINUE does nothing. (A page without the row is the game's.)
+    #define PROFILE2 (*(float *)(void *)(op_pslider[1] + 0xb8))
+    uint8_t *const ended = op_page + rc_off("mp_options_signed");
+    game_mode_is = 2;
+    gi_player = 1;
+    si_fill();
+    CHECK(rs_players_choose(2, "Ann"));
+    signed_in[0] = "Someone", signed_in[1] = NULL;
+    CHECK(press_runs("ready"));
+    op_profile_row[1] = 1;
+    PROFILE2 = unset;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE2 == none && !press_runs("ready") && press_runs("cableswap"));
+    // one step on: Ann is Player 3's, so Di, shown at once and signed in when the slider has rested a while
+    ctx->r[6] = as_game(op_pslider[1]);
+    PROFILE2 = one;
+    CHECK(press_runs("ProfileP2"));  // (the focus is on the row)
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di"));
+    for (int k = 0; k < 44; k++) meters_frame();
+    CHECK(si_ases + si_starts + si_outs == 0 && !op_quiet(1));
+    si_busy = 1;
+    *ended = 1;  // (of an earlier one)
+    const int applied = gi_applied, p2_fills = op_filled[1], p2_told = op_told;
+    for (int k = 0; k < 4; k++) meters_frame();
+    CHECK(si_ases == 1 && si_starts == 3 && si_outs == 0 && si_as == 1 && op_quiet(1) && !*ended);
+    // while it is signed in the row stays, CONTINUE waits, and Player 4 can't have it
+    PROFILE2 = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di") && !press_runs("ready"));
+    si_busy = 0;
+    for (int k = 0; k < 9; k++) meters_frame();
+    CHECK(si_starts == 4 && op_filled[1] == p2_fills);
+    // the game has it loaded: the rows are filled from it, the input put to work, and each row tells again
+    *ended = 1;
+    for (int k = 0; k < 3; k++) meters_frame();
+    CHECK(op_filled[1] == p2_fills + 1 && op_told == p2_told + 4 && gi_applied == applied + 1 && !op_quiet(1));
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di") && press_runs("ready"));
+    // to Bo, and the focus leaves the row: Di is signed out and Bo in, without the wait
+    press_runs("ProfileP2");
+    PROFILE2 = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(!press_runs("ready"));
+    meters_frame();
+    CHECK(si_outs == 1 && si_as == 2 && si_ases == 2);
+    meters_frame();
+    CHECK(si_starts == 5 && op_quiet(1));
+    // which fails: nobody is signed in, and the row says so
+    signed_in[1] = NULL, si_as = -1;
+    meters_frame();
+    rc_mid_call(M_OPTROW, ctx, &fl);  // (the slider telling of the place it was set to)
+    CHECK(PROFILE2 == none && !strcmp(op_ptext[1], "-") && !op_quiet(1) && !press_runs("ready"));
+    // the last place, whose profile the game's list hasn't: as it was, and nothing is asked of the game
+    PROFILE2 = 4.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    meters_frame();
+    CHECK(PROFILE2 == none && si_ases == 2 && si_outs == 1);
+    // the page's next visit, Player 2 signed out by the main menu: the last one signed in is taken up again
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE2 == two && !press_runs("ready"));
+    for (int k = 0; k < 2; k++) meters_frame();
+    CHECK(si_as == 1 && si_starts == 6);
+    *ended = 1;
+    for (int k = 0; k < 3; k++) meters_frame();
+    CHECK(PROFILE2 == two && press_runs("ready"));
+    // and back to the first place there is no way: the profile stays
+    PROFILE2 = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di"));
+    op_profile_row[1] = 0;
+    signed_in[0] = signed_in[1] = NULL;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    #undef PROFILE2
     // the switch unset: nothing is filled, and a change is the game's alone
     no_switches();
     rs_mods_reload_config();

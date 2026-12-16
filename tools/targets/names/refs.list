@@ -574,3 +574,31 @@ menu_focus_down         # (page, steps): the same, down
 arr_record_dtor         # (record): an arrangement record's destructor (a menu page keeps a vector of them)
 arr_coop_vtable         # the co-op arrangement list page's vtable: a page is that one when its first word is its address
 arr_coop_build          # (page): the co-op list page's builder (the page vtable's +0xb0 on Learn & Play)
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+song_game_follow          # (game, the first player's game)
+song_game_split           # (game, its split game)
+song_game_ready           # (game): its last step of being made
+song_game_input           # (game, int input): the input it is played on
+song_game_go              # (game, u16 moment): the others are there too
+song_game_idle            # (game) -> bool
+song_game_refresh         # (game)
+guitar_request            # (keeper, int player, string *kind) -> bool: a guitar for the player as the kind describes it
+json_clear                # (object): takes all its values out
+tone_let_go               # (tone manager, unsigned player): the player's tone goes, and the one asked for next, as a song ends
+guitar_keeper_load        # (keeper): the packages its guitars' parts are in are loaded; called once guitars have been asked for
+detect_stop               # (input): its detector stops listening, as a song ends
+input_levels              # (int player, float *noise floor, float *level): those of the player's profile
+scene_entity              # (holder, &entity id) -> its place among the drawn, or null
+scene_entity_group        # (that) -> its group
+entity_group_set          # (holder, entity, int group)
+scene_view_ctor           # a view's constructor
+scene_sorter_new          # () -> what puts the things of a view in order
+scene_click_ctor          # a render click's constructor
+scene_processor_ctor      # the constructor of a click's processor
+camera_find               # (&out, camera service, &entity id): the camera's record, counted
+gl_switch                 # (GLenum, bool): glEnable or glDisable
+camera_update             # (camera service, &entity id, list): a camera follows its entity
+scene_changed             # the scene has other things in it since the last frame
+player_instrument_fixed   # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
+# --- A third and a fourth player in a song: end

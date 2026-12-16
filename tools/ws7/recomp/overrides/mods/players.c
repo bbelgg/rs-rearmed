@@ -22,9 +22,8 @@
 //     frame the manager is asked to start theirs with their own two events. The manager says yes at once for a
 //     slot that plays already.
 //
-// Not here yet: a detector's listening parts are made when a song starts the input (the Mac's 0x1002315d0), which
-// asks for the input's player and their profile, so nothing listens on these until the game has those players;
-// their sound is not stopped when Player 1's is; and nothing is saved in a profile (one is read: see the profiles).
+// Not here: their sound is not stopped when Player 1's is, and nothing is saved in a profile (one is read: see the
+// profiles). A song for them is players_song.c, players_view.c and players_tones.c.
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -35,6 +34,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_song.h"
 
 #define SLOTS 10
 #define INPUT_P1_MIC 1
@@ -248,6 +248,14 @@ static int before_post_event(rc_ctx *c, void *user) {
     atomic_store(&g_sound_due, 1);
   }
   return 0;
+}
+
+// A song asks for a player's sound again: at the next frame, as the manager is asked for all of them
+int rs_players_sound(int player) {
+  int i = player - RS_PLAYERS_GAME;
+  if (!g_inputs || i < 0 || i >= more() || g_p[i].slot < 0) return 0;
+  atomic_store(&g_sound_due, 1);
+  return 1;
 }
 
 static void profiles_look(void);
@@ -551,6 +559,8 @@ void rs_players_start(void) {
     return;
   }
   g_inputs = 1;
+  static int song;  // once, as the hooks
+  if (!song++) rs_players_song_start();
   g_profile_tries = saved ? PROFILE_TRIES : 0;
   for (int i = 0; i < more(); i++)
     if (g_p[i].want) rs_mods_logf("player %d input: \"%s\"", i + RS_PLAYERS_GAME + 1, g_p[i].want);

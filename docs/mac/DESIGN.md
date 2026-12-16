@@ -381,9 +381,8 @@ What each does:
   points for it. The sound: the input manager starts a slot's sound from the names of two events, so at the frame
   after the game starts Player 1's (`Play_Player1_Input`), or after a player gets a slot later, it is asked to
   start theirs with `Play_Player3_Input` and `Play_Player4_Input`, the bank copies above; for a slot that plays
-  already it says yes and does nothing. Not there yet: a detector's listening parts are made when a song starts
-  the input, by code that asks for the input's player and profile; which tone their sound gets has not been
-  looked at, and it is not stopped when Player 1's is. Their profiles: the database service keeps a list,
+  already it says yes and does nothing. A detector's listening parts are made when a song starts the input, below; their
+  sound is not stopped when Player 1's is. Their profiles: the database service keeps a list,
   Persistent.Profiles, of one property object a player, and every option the game reads for a player (input mode,
   path, hand, Override to Max, 134 calls of one lookup) is that list's entry at the player's number. Its setup makes
   two entries and calls twelve per-player setups with the count 2. The edit group `four_players` makes those counts
@@ -437,6 +436,43 @@ What each does:
   `input_mode_apply`: the player's sound stopped and started). The game keeps the slot a guitar once has
   whatever the profile then says (it binds an input that has none), so the fix moves the guitar's slot to the
   input chosen, or gives it up for a mode without one. The game saves the profile.
+  A song for them (Play a Song; `players_song.h` says which file has what). *The games* (`players_song.c`): a song of
+  the Multiplayer menu is a split game, a small object that makes two Learn a Song games, gives each its player's part
+  of the song's definition (`Player1`, `Player2`) and passes every call on to both; a number (`game_part_set`: 1, 2, 0
+  between) says whose part is worked on, and what is made then is that player's. Players 3 and 4 get a part each in
+  the definition (the second's, with their number and arrangement) and a Learn a Song game each, made, loaded,
+  updated, paused, asked and ended by hook points on the split game's own methods, which knows nothing of them. The
+  moments of a song at which each of the two waits for the other wait for all. Their arrangement is what the game
+  picks for their profile's PATH, as the song's page has no choice for them. With three playing there are three games,
+  and no hidden fourth.
+  *The scene* (`players_scene.c`): the second player's place in the world, camera and starting object are three
+  entities of `base/game_split.psarc`. The overlay made with the switch has a copy of that archive with three more for
+  each of players 3 and 4 (`plan_players_scene`), `Update/game_split.psarc`. The engine opens the archive as a file,
+  so a file provider (`rc_file.h`) gives it the copy's bytes. Without the copy a song is for two, with a line in the
+  log. The same overlay lengthens the lists of two in what a song keeps for each player (`edit_players_session`).
+  *The picture* (`players_view.c`): everything drawn is in a group, 10 and 11 for the two players', and each of the
+  two has a view (a list of what is drawn) and a click (a view drawn through a camera into a part of the screen).
+  Players 3 and 4 have groups 12 and 13, a view and a click each, put after the game's in the same step of the frame.
+  Four highways are a quarter of the screen each; with three, the third has the lower half (`rs_players_layout`). A
+  click has two rectangles, where its picture goes and what is seen of it, and only the second changes: the glow of
+  the strings is a step of its own that takes every picture for a whole screen, so each is drawn over the whole of it
+  and gets to its place in the camera, whose frustum is made as much wider as the place is smaller (`rs_players_see`).
+  The game hands OpenGL a scissor box and never turns the test on, as two pictures one above the other don't meet;
+  here it is on for a click that has a part of the screen, and off before the next target is begun, whose clearing it
+  would cut. The room's four steps are off, so the highways are on black, and the guitars' heads are hidden.
+  *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a
+  keeper each, a copy with empty places whose second player they are, worked with the game's own methods, the one
+  that loads the packages the parts are in included.
+  *The tones and the listening* (`players_tones.c`): the tone system keeps all it has for a player in pairs, some with
+  no room after them. The edit group `four_players` makes the object larger, puts those pairs at its end with room for
+  four, and raises the counts; every reader of a moved field has to be among the edits, also those outside the tone
+  system (one missed read kept players 1 and 2 on their first tone). Their tones' definitions are in a store of their
+  own, their effects are made from Player 1's stored ones, listening to `<knob>_02` and `<knob>_03`, and the detector
+  is tuned from their own profile and arrangement. A change of tone ends when the player's rack of gear in the room
+  has it; players 3 and 4 have no rack, so theirs ends when the tone is on. With the song their tones go and their
+  detectors stop, as the game has it for its two.
+  With more than two, the strings' colors of players 3 and 4 are the second player's, the bar of the song's phrases is
+  not drawn for them, and the text on the screen (title, lyrics, tone names) is where two players have it.
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window
@@ -590,8 +626,9 @@ What each does:
   runtime, and `tools/ws7/recomp/runtime/rc_mod.h` is what a mod includes: one source and one arm64 dylib for
   this edition and Learn & Play ([recompiler](../recompiler/README.md#overrides-and-hook-points)). What a mod
   has:
-  - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The 23 hook points
-    are listed in `tools/targets/names/hooks.list`; all are functions of this game (Learn & Play has 20 of them).
+  - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points
+    are listed in `tools/targets/names/hooks.list`: 23 that are there for mods (Learn & Play has 20 of them) and, not
+    released, 79 of the song for three and four players, this game's alone and free to change.
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`
     and `mids.map`) are for rearmed-mods: its Seven-String Guitar has the group `seven_string` (620 edits: the game's

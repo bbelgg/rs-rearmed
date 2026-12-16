@@ -332,8 +332,7 @@ Being looked into, with no promise of if or when:
     holds the banks under `players/`, which a run with the switch opens in place of the game's.
   - **Inputs** (`players.c`). A player's input gets a slot with the player's id (6 and 8), a note detector the
     game's two lookups give out, and its sound started with the player's own events. In a run with the test input
-    on four channels both had slots and detectors and the sound engine read their queues. Not shown: that they
-    are heard at the output, and with which tone.
+    on four channels both had slots and detectors and the sound engine read their queues.
   - **Profiles.** The game sets four profiles up, not two (the edit group `four_players`), so its lookups answer
     for players 3 and 4. A saved profile is read into one, never written.
   - **The Multiplayer options** (`players_menu.c`, with the overlay's pages). A second page for players 3 and 4
@@ -342,6 +341,15 @@ Being looked into, with no promise of if or when:
     is in), so two, three or four play with no count asked (`rs_players_playing`). Players 1 and 2's INPUT is
     their profile's and the game saves it; a third and a fourth player's is kept for the run. In runs each row
     was changed for each player, and no saved profile of players 3 and 4 was written.
+  - **A song for four and for three** (`players_song.c`, `players_scene.c`, `players_view.c`, `players_guitars.c`,
+    `players_tones.c`; Play a Song). Four highways, a quarter of the screen each, or with three two above and one
+    below at full width, on black with no room and no headstocks, each with the arrangement of the player's PATH,
+    their own tone and their own note detection. Played to the end with four and with three (two leads, a rhythm and a
+    bass on the test input): hits for the players with a guitar in their channel and next to none for the one in
+    silence, each one's own note at the output in turn in the pause menu, the tone changes of the third player's
+    arrangement; pause, restart, a second song, ten songs in one run, eight fresh starts in a row, and the way out.
+    About 59 frames a second with either on an M2 (16.5 ms a frame in the middle, some 7 of it the game's work). Not
+    played with real guitars, or on a chart with more than six strings.
 
   Left, in the order to take it:
   1. **The menus' rest.** Player 2's profile chosen on the options (the game asks on a screen before them, to be
@@ -353,21 +361,19 @@ Being looked into, with no promise of if or when:
      Nonstop Play, the rest shown locked. The two environment names for inputs and profiles then go.
   2. **Saving for players 3 and 4**: their input, and what they change on the page. The game's save objects are
      two, and that side writes profiles' files: to be read first, and tried on copies.
-  3. **The players in a song.** A detector listens once a song starts its input, by code that asks for the
-     input's player and their profile: the tables from an input to a player are four wide, the players' two.
-     Each player's arrangement on the song's page (in pairs, the game's way), the tuner by arrangement, in pairs
-     of the game's two-neck tuner, and the lyrics once on the screen.
-  4. **The picture.** The split screen is an upper and a lower band of two sub-games. First a probe: does writing
-     the camera's frustum place a band on Metal (two players side by side). Then where the split game is built,
-     a second pair of sub-games always there (three players have a phantom fourth), the views and cameras of
-     players 3 and 4 in a 2x2 grid, and each table that is two wide (HUD, colours, results), one at a time.
-  5. **Life cycle**: pause and resume, quitting from pause, the song's end and results, the phantom player kept
-     out of scoring and profiles.
-  6. **The look**: highways on black, no venue and no headstocks at three or more; then a camera a player can
-     change, composed with the layout.
-  7. **Performance** to 60 frames a second with four (`tools/perf`), and what four tone chains cost on the audio
-     thread, which is not known.
-  8. **The rest**: the switch and its settings in the settings screens, the README's table and the release
+  3. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH), in
+     pairs, the game's way, and the tuner by arrangement, in pairs of the game's two-neck tuner, which shows players 1
+     and 2 alone. Nonstop Play has not been run with more than two.
+  4. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
+     the lyrics over the third player's highway; the note being played and the Override to Max boxes are for two.
+     Strings' colors of their own for players 3 and 4, the bar of the song's phrases, and the arrows that say which
+     way a wrong fret was off, which at times show for players 3 and 4 as gray squares for a few frames (drawn with no
+     texture; in other runs they were right; why isn't known). Then a camera a player can change, composed with the
+     layout.
+  5. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
+  6. **Performance**: measured runs (`tools/perf`) with four, on the Mac's own screen, and what four tone chains cost
+     on the audio thread, which is not known.
+  7. **The rest**: the switch and its settings in the settings screens, the README's table and the release
      notes; Linux (the Mac's code and tables; the setup doesn't make the overlay's pages, and it has not been
      built or run with any of this) and Learn & Play (every name found again in that game; `unsupported` now).
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game

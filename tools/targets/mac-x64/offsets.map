@@ -479,3 +479,93 @@ las_page_slot_counter   0x534   # raised by the builder for each slot it fills (
 arr_record_size         0x180   # an arrangement record (0x1003394a6: lea rax,[rax+2*rax]; shl rax,7); Learn & Play's 0xfc
 arr_coop_records        0x4e0   # the co-op arrangement list page's records, begin and end (0x10073ef8a, 0x10073f23a); Learn & Play's 0x370
 arr_coop_selected       0x4f8   # the selected record's index (0x10073efc8, 0x10074080b); Learn & Play's 0x37c
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+split_game_make_slot               0xe         # +0x70, (split, u16 part): 0x100449311
+split_game_first                   0x50        # 0x100449317
+split_game_second                  0x58        # 0x100449396
+split_ready_first                  0x78        # 0x100449ce0
+split_ready_second                 0x7a        # 0x100449ce0
+game_refs                          0x8         # 0x10044934b
+game_destroy_slot                  0x2         # +0x10: 0x10044933d
+game_init_slot                     0x4         # +0x20
+game_load_slot                     0x5         # +0x28: 0x10044978b
+game_update_slot                   0x6         # +0x30: 0x100449803
+game_end_slot                      0x7         # +0x38: 0x1004498d3
+game_input_slot                    0x8         # +0x40: 0x100449957
+game_pause_slot                    0x9         # +0x48: 0x1004499b3
+game_can_slot                      0xa         # +0x50: 0x100449a63
+game_message_slot                  0xb         # +0x58: 0x100449d9c
+game_by_id_slot                    0xc         # +0x60: 0x100449de9
+song_game_leave_slot               0x21        # +0x108: 0x100449d27
+song_game_restart_slot             0x39        # +0x1c8: 0x100449b07
+song_game_id                       0x488       # 0x100449ddb
+song_game_places                   0x6d4       # 0x100449670 writes +0x6d4 to +0x70c
+song_game_places_size              0x38        # 0x6d4 to 0x70c
+song_game_frames                   0x6d8       # 0x100449894
+message_first                      0x10        # 0x100449d8e
+message_next                       0x20        # 0x100449d92
+rs_object_size_guitar_keeper       0x38        # (its sized free 0x1001a4510)
+guitar_keeper_guitars              0x20        # 0x1001a4529
+song_banner_game                   0x10        # 0x10026270e
+song_part_player                   0xc         # 0x100262719
+guitar_entry_state                 0x20        # 0x1001a9d14
+guitar_state_stage                 0x28        # 0x1001a81f9
+guitar_keeper_busy                 0x31        # 0x1001a47b4
+json_node_copy_slot                0x4         # +0x20: 0x1004488e0
+arrangement_entry_id               0x8         # 0x1000390f0
+rs_object_size_arrangement_entry   0x180       # (the page's destructor 0x100342490)
+scene_pipeline                     0x48        # 0x10044968e
+scene_spawner                      0x1e8       # 0x1000e4c74
+scene_spawner_part                 0x3c        # 0x1000e4c80
+scene_object_refs                  0x8         # 0x10028cb7c
+scene_object_delete_slot           0x2         # +0x10: 0x10028cb6a
+scene_frames                       0x18        # 0x100290ad3
+scene_frames_end                   0x20        # 0x100290ad7
+scene_frame_step                   0x20        # 0x1011799d4
+scene_steps                        0x170       # 0x100290bcd to 0x100290c00
+scene_step_clicks                  0x48        # 0x10028ca61
+scene_closed                       0x79        # 0x1002922f0
+scene_split                        0x84        # 0x100290d9a
+scene_click_lower                  0x100       # 0x100291043
+scene_halves_cut                   0x258       # 0x100290b0d, 0x100290b45
+scene_camera_list                  0x200       # 0x100291996
+rs_object_size_scene_view          0x120       # 0x10028cb2a
+scene_view_sorter                  0x48        # 0x10028cbd0
+scene_view_camera                  0x40        # 0x1002916e0
+scene_view_add_slot                0x7         # +0x38: 0x100292322
+scene_view_remove_slot             0x9         # +0x48: 0x1002923c4
+rs_object_size_scene_click         0xe0        # 0x10028cc13
+scene_click_flags                  0xc         # 0x10028ccb1
+scene_click_port                   0x20        # 0x10029165c
+scene_click_cut                    0x30        # 0x10029103b
+scene_click_clear                  0x60        # 0x10028cdab
+scene_click_views                  0x80        # 0x10028ccf6
+scene_click_processor              0xa0        # 0x10028ce54
+rs_object_size_scene_processor     0xc8        # 0x10028cdc4
+camera_service_id                  0x7002002   # 0x100290a5b
+service_find_slot                  0xf         # +0x78: 0x100290a63
+object_query_slot                  0x4         # +0x20: 0x100290a8b
+camera_record_refs                 0x0         # 0x100290e86
+camera_record_camera               0x10        # 0x1011668c4
+camera_frustum                     0x168       # 0x100e43909
+camera_port                        0x1a4       # 0x100291630
+frustum_size                       0x34        # 0x100290f80
+frustum_offset                     0x20        # 0x100290ff1
+frustum_rect                       0x24        # 0x100291009
+tone_players                       0x58        # 0x1002c0f70
+tone_player_size                   0x50        # 0x1002c0f75
+tone_player_events                 0x30        # 0x1002c0f7d
+tone_now                           0x2f8       # TS0: +0xf4 without
+tone_next                          0x308       # TX0: +0x104 without
+tone_playing                       0x318       # TP0: +0xfc without
+tone_changing                      0x31c       # TC0: +0x100 without
+tone_drop                          0x320       # TD0: +0x10c without
+tone_reload                        0x324       # TR0: +0x10e without
+tone_name                          0x328       # TN0: +0x1f0 without
+tone_name_size                     0xc         # 0x1002c2c34
+tone_store_record_size             0x18        # 0x1007f6537
+tone_player                        0xc         # 0x1002be66b
+tone_volume                        0x14        # 0x10017c02b
+detector_input                     0x3c        # 0x1002348cd
+# --- A third and a fourth player in a song: end

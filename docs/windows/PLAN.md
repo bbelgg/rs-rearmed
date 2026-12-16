@@ -292,6 +292,9 @@ Being looked into, with no promise of if or when:
   `RS_MODS_PLAYER3_PROFILE`) needs this game's storage and four of its JSON functions too, `unsupported` here. The Multiplayer options'
   page for them, its rows PROFILE and INPUT and the row OVERRIDE TO MAX (`players_menu.c`) need this game's function that fills a player's
   rows and the one that hears of a row's change, where its input manager keeps its inputs and their names, its calls for a slider and a profile's switch, and two mid points in the screen's class, `unsupported` here, and the overlay's pages, made for the Mac game's manifest alone so far.
+  A song for them (`players_song.c` and the files beside it, compiled in and idle) needs this game's split game, its
+  views and clicks, its keeper of guitars and its tone system found, about a hundred names, all `unsupported` here, and
+  the changes of the edit group made for its layout of the tone system.
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
   reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a

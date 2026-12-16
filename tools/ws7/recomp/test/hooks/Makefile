@@ -17,7 +17,8 @@ CC       := clang -arch arm64
 CFLAGS   := -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -I$(runtime) -I$(recomp)/overrides -I$(root)/shims/include
 MOD      := $(CC) -dynamiclib -undefined dynamic_lookup $(CFLAGS)
 builtin  := $(recomp)/overrides/mods
-SHARED   := $(OUT)/mods_shared.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o
+SHARED   := $(OUT)/mods_shared.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o \
+            $(OUT)/players_song.o $(OUT)/players_view.o $(OUT)/players_tones.o $(OUT)/players_guitars.o $(OUT)/players_scene.o
 
 all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(OUT)/test_fftsetup $(OUT)/test_quit_tables $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.dylib $(OUT)/mods/hooks_mod.dylib $(OUT)/plain/plain_mod.dylib $(OUT)/probe_mod.dylib
 
@@ -47,11 +48,12 @@ $(OUT)/test_quit_tables: test_quit_tables.c $(builtin)/quit_tables.c | $(OUT)
 # the shared fixes as both apps build them: one object for either runtime (no RC_GUEST32), names at run time
 $(OUT)/%.o: $(builtin)/%.c $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(OUT)/test_shared64: test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c
-	$(CC) $(CFLAGS) -I$(builtin) test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c -o $@
+$(OUT)/test_shared64: test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c $(runtime)/rc_file.c
+	$(CC) $(CFLAGS) -I$(builtin) test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c \
+	    $(runtime)/rc_file.c -o $@
 $(OUT)/test_shared32: test_mods_shared.c $(SHARED) $(wildcard $(runtime)/*.c) $(wildcard $(runtime)/rc*.h)
 	$(CC) $(CFLAGS) -DRC_GUEST32 -I$(builtin) test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c \
-	    $(runtime)/rc32_hook.c $(runtime)/rc32_mem.c $(runtime)/rc32_teb.c -o $@
+	    $(runtime)/rc_file.c $(runtime)/rc32_hook.c $(runtime)/rc32_mem.c $(runtime)/rc32_teb.c -o $@
 $(OUT):
 	mkdir -p $@
 

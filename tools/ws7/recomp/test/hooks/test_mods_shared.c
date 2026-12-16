@@ -18,6 +18,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_song.h"
 
 static void log_end(void);  // a failure while the log is captured is said on the real stderr
 #define CHECK(x) do { if (!(x)) { log_end(); \
@@ -1716,6 +1717,58 @@ static void players(void) {
   CHECK(!rs_mods_players_name("cache7.7z", alt, 29) && rs_mods_players_name("cache7.7z", alt, 30));
   CHECK(!rs_mods_players_name("data/audio/mac/init.bnk", alt, 38) &&
         rs_mods_players_name("data/audio/mac/init.bnk", alt, 39));
+}
+
+// The scene's archive that is opened in place of the game's, and no other file's
+static void players_scene(void) {
+  char copy[64];
+  CHECK(rs_players_scene_path("/a/game/base/game_split.psarc", copy, sizeof copy) &&
+        !strcmp(copy, "/a/game/Update/game_split.psarc"));
+  CHECK(rs_players_scene_path("/a/game/Base/Game_Split.psarc", copy, sizeof copy));
+  const char *not[] = {"", "/base/game_split.psarc", "/a/base/game_flow.psarc", "/a/game/Update/game_split.psarc",
+                       "/a/base/game_split.psarc.x", "/a/xbase/game_split.psarc", "base/game_split.psarc"};
+  for (size_t i = 0; i < sizeof not / sizeof *not; i++) CHECK(!rs_players_scene_path(not[i], copy, sizeof copy));
+  CHECK(!rs_players_scene_path("/a/game/base/game_split.psarc", copy, sizeof "/a/game/Update/game_split.psarc" - 1));
+}
+
+// Where each highway goes with three or four players (players_view.c), and the numbers of their parts of a song
+static double cell_area(const rs_players_cell *c) { return (double)(c->cut[1] - c->cut[0]) * (c->cut[2] - c->cut[3]); }
+static void players_layout(void) {
+  rs_players_cell c, d;
+  for (int n = 0; n < 7; n++)
+    for (int p = -1; p < 5; p++) CHECK_EQ(rs_players_layout(n, p, &c), (n == 3 || n == 4) && p >= 0 && p < n);
+  for (int n = 3; n <= 4; n++) {
+    double all = 0;
+    for (int p = 0; p < n; p++) {
+      CHECK(rs_players_layout(n, p, &c));
+      all += cell_area(&c);
+      CHECK(c.cut[0] >= c.view[0] && c.cut[1] <= c.view[1] && c.cut[2] <= c.view[2] && c.cut[3] >= c.view[3]);
+      for (int q = 0; q < p; q++) {  // no two on the same part of the screen
+        rs_players_layout(n, q, &d);
+        CHECK(c.cut[0] >= d.cut[1] || d.cut[0] >= c.cut[1] || c.cut[3] >= d.cut[2] || d.cut[3] >= c.cut[2]);
+      }
+      // players 1 and 2 side by side above, the others below
+      CHECK(p < 2 ? c.cut[3] == .5f && c.cut[0] == p * .5f : c.cut[2] == .5f);
+    }
+    CHECK(all == 1);  // and nothing of it left over
+  }
+  // a camera that sees what is twice as wide and high has its old picture in a quarter, and the point in the middle
+  // of that where the quarter's middle is
+  static const float OWN[4] = {-.5f, .5f, .25f, -.25f};
+  float s[4];
+  for (int p = 0; p < 4; p++) {
+    rs_players_layout(4, p, &c);
+    rs_players_see(OWN, &c, s);
+    CHECK(s[1] - s[0] == 2 && s[2] - s[3] == 1);
+    CHECK(-s[0] / 2 == (c.view[0] + c.view[1]) / 2 && -s[3] == (c.view[2] + c.view[3]) / 2);
+  }
+  rs_players_layout(3, 2, &c);
+  rs_players_see(OWN, &c, s);
+  CHECK(!memcmp(s, OWN, sizeof s));  // the third of three has a whole screen's, and is seen in half of it
+  CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the third's is the whole width
+  static const int ID[] = {0, 0, 3, 4, 0}, OF[] = {-1, -1, -1, 2, 3, -1};
+  for (int k = 0; k < 5; k++) CHECK_EQ(rs_players_game_id(k), ID[k]);
+  for (int k = 0; k < 6; k++) CHECK_EQ(rs_players_of_game_id(k), OF[k]);
 }
 
 // A third and a fourth player's inputs (players.c), the 64-bit game's: nothing until the switch, then the named
@@ -3431,6 +3484,8 @@ int main(void) {
   file_questions();
   overlay_names();
   players();
+  players_scene();
+  players_layout();
   player_inputs();
   printf("mods_shared: ok (%s)\n", rc_guest_ptr_size == 4 ? "32-bit guest" : "64-bit guest");
   return 0;

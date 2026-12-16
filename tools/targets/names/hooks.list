@@ -26,3 +26,85 @@ autosave_warning    # UI event handler (menu, category, event): shows the Auto S
 tone_change         # (tone system, int player, int tone): asks for a player's tone; waits while a change is under way (tone_change_busy); rearmed-mods' Prevent Buggy Tones
 song_list_name      # (song lists, efd string *out, int id) -> bool: names a song list for the menus ("SONG LIST 1"; 0 All Songs, 1 Favorites, 2 the first of the profile's lists); rearmed-mods' Custom Song List Titles
 ak_src_submit       # (source, int16 *samples, uint16 frames, uint32 rate, uint32 channel mask, AkPipelineBuffer *state): a Wwise source hands a decoded block (16-bit interleaved for Vorbis) to the mixer, on the audio thread; its file (ak_src_pbi, ak_pbi_src_info, ak_src_info_file_id) and position (ak_src_position); rearmed-mods' Song Stems
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+split_game_def            # (&out, &part, const char *name): the definition of a split game, with the two players' parts of it; players_song.c
+split_game_init           # (split game, &definition): makes its two games and gives each its part
+split_game_load           # (split game) -> 2 when both have loaded; called until then
+split_game_update         # (split game): a frame of both
+split_game_end            # (split game) -> 2 when both have ended; called until then
+split_game_input          # (split game, event) -> bool: either took it
+split_game_pause          # (split game, int, int) -> whether both did
+split_game_can            # (split game, what) -> bool: 1 and 8 both can, 16 either can
+split_game_message        # (split game, &message): passed on to both
+split_game_by_id          # (split game, what, u16 id): to the one of that id (song_game_id)
+split_game_restart        # (split game): both start the song over
+split_game_leave          # (split game): both are told the song is left
+split_game_refresh        # (split game): song_game_refresh on both
+split_game_idle           # (split game) -> bool: song_game_idle of both
+split_game_ready          # (split game, game, u16 moment): one of its two waits for the other at a moment of the song
+split_game_destroy        # (split game): its base destructor, which lets go of the two
+player_of_part            # (int part) -> the player whose part of a song has that number: 1 and 2; -1 for others
+player_of_input           # (int input) -> the player of an input's id, -1 for none
+input_of_player           # (int player) -> the id of their guitar input: 0 or 2
+session_level_active      # (session, int player) -> bool: the song's difficulty follows the player (DD_ActiveP<n>)
+song_banner_update        # (banner): the bar of a song's phrases, a frame; two players have one
+string_colour             # (colours, int player, int what, int string, float rgb[3]) -> bool: a string's colour for a player, by the set they play with
+string_colour_at          # (colours, int player, int what, int string) -> the same, where it is kept, or null
+arrangement_for_player    # (int player, list of a song's arrangements) -> the index of the one for the player's path, -1
+session_last_song         # (&out, session, int player): what is kept of the song a player played last (LastSong, LastSong_Player2), counted
+session_last_song_clear   # (session, int player): empties it, with no check that there is one
+session_level_up          # (session, int player) -> bool: DD_LevelUpEnabledP<n>
+session_level_up_set      # (session, int player, bool): sets it
+session_level_down        # (session, int player) -> bool: DD_LevelDownEnabledP<n>
+session_level_down_set    # (session, int player, bool): sets it
+scene_add                 # (pipeline, &entity id, node): a drawn thing appears; players_view.c
+scene_remove              # (pipeline, &entity id, node): it goes
+entity_group_now          # (holder, entity): puts an entity in the group of the part being worked on (game_part_set)
+part_group                # (holder) -> that group: 0, 10 or 11
+entity_spawn              # (&out, spawner, name, bool, int): an entity is made from a stored one
+song_camera               # (pipeline, &entity id, u16 part): the camera of a part of the song
+scene_add_to              # (pipeline, int group, node): put in the view of a group: what is drawn many at once, and is no entity's
+scene_remove_from         # (pipeline, int group, node): out of it again
+scene_remove_all          # (pipeline, &entity id, node): out of the single picture's view and both halves'
+scene_add_halves          # (pipeline, &entity id, node, bool, bool, bool): put in the views of the halves that are asked for
+scene_cameras             # (pipeline): the parts' cameras follow their entities, each frame
+scene_click_draw          # (click, frame): draws the views of a click, each in its part of the screen
+scene_clip                # (renderer, float rect[4]: left, right, top, bottom in parts of the screen): glScissor for a click's views. Its test is never on, and its numbers are the corners of the part from above, not a box as OpenGL has it
+scene_target              # (renderer, target, uint32 what to clear: 1 colour, 2 stencil, 4 depth): begins to draw in a target, and clears it
+scene_draw                # (frame): draws the steps of a frame, whose clicks have their cameras and places by now
+game_part_set             # (holder, int part): whose part of a song is worked on: 1 or 2, 0 between
+guitar_request_song       # (keeper of guitars, &definition) -> bool: the guitars a song's highways are drawn on are asked for; players_guitars.c
+guitar_keeper_update      # (keeper): its work of a frame
+guitar_keeper_empty       # (keeper): lets go of all it has
+guitar_keeper_is_busy     # (keeper) -> bool: a guitar is still being made
+guitar_new                # (entry, int player): the constructor of the keeper's entry for a player, with their guitar
+guitar_describe           # (int player, description) -> bool: what their guitar is to be, from their profile
+guitar_entry              # (keeper, int player) -> their entry, or null
+guitar_is                 # (keeper, int player) -> bool: the player has an entry
+guitar_inlays             # (inlays, entry) -> bool: the inlays the player has chosen are asked for, once; drops other requests unless the other player's guitar is being made
+guitar_has                # (keeper, int player, int what) -> bool
+guitar_of_player          # (&out, keeper, int player): their guitar, counted
+guitar_piece_on           # (&out, keeper, int player, int what): an entity of it, switched on
+guitar_piece_off          # (&out, keeper, int player, int what): the same, switched off
+guitar_piece_set          # (keeper, int player, int what, &entity) -> bool: put in its place
+tone_update               # (tone system): its work of a frame; players_tones.c
+tone_store_put            # (store, &definition, int player, int slot): a tone's definition in one of the player's four
+tone_store_add            # (store, &definition, int player, int slot): in one of their five others
+tone_store_drop           # (store, int player): lets go of all nine
+tone_store_clear          # (store): of everyone's
+tone_effect_load          # (effect, definition, int player): an effect of a tone, a copy of a stored one
+ak_effect_listen          # (effect, u32 parameter, ...): the engine's effect follows a sound parameter by its number
+tone_knob_slot            # (slot, int, name, int player, float): a knob's value, when the tone is put on
+tone_knob                 # (effect, int player, int id, name, out, float): the same of an effect that plays
+tone_set_parameter        # (string *name, float): sets a sound parameter; the knobs go through it
+tone_apply                # (tone, lists of buses): its effects go on
+pedal_add                 # (pedals, int player, ...): a piece of the gear of a player's tone is asked for, for the two racks in the room
+pedal_drop                # (pedals, int player): what is asked for and not there yet is dropped, as the tone changes. A rack that is done ends the change of its player's tone (tone_change_busy)
+input_sound_start         # (int input, play event, stop event, float level, float noise floor) -> bool: an input's sound
+input_sound_again         # (int input) -> bool: started again as it was
+input_sound_stop          # (int input): stopped
+part_volume_name          # (part) -> the name of the sound parameter of a volume: 1 and 2 the instruments of a song's parts
+detector_tune             # (detector, int): a detector starts to listen: its slot and its player's tuning
+player_tuning             # (int player): the tuning a detector is to listen for; asked for Player 1 or, for any other input, 2
+# --- A third and a fourth player in a song: end

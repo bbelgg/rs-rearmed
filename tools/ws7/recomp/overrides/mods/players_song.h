@@ -1,0 +1,73 @@
+// A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): what its parts have for each other.
+// players_song.c the games that play their arrangements, players_view.c where each highway is on the screen,
+// players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
+// players_scene.c the scene it is all in.
+#ifndef RS_PLAYERS_SONG_H
+#define RS_PLAYERS_SONG_H
+
+#include <stdint.h>
+#include <string.h>
+
+#define RS_PLAYERS_MAX 4
+
+// Called by rs_players_start, once; each does nothing but its own hooks and says in the log when it can't
+void rs_players_song_start(void);
+int rs_players_view_start(void);   // 1 when the hooks are in
+int rs_players_tones_start(void);  // the same
+int rs_players_guitars_start(void);
+int rs_players_scene_start(void);
+
+// Whether the scene of a song has what players 3 and 4 need (players_scene.c); and the path of the archive that is
+// opened in place of PATH, 0 for any other file
+int rs_players_scene(void);
+int rs_players_scene_path(const char *path, char *copy, size_t n);
+
+// The number the game knows a player's part of a song by (1 and 2 for its own two, so 3 and 4) and back;
+// 0 and -1 for none of ours
+int rs_players_game_id(int player);
+int rs_players_of_game_id(int id);
+
+// How many play the song that is on, 0 when it is the game's own business (two players, or no song)
+int rs_players_in_song(void);
+
+// How many players a split game's definition has parts for (its guest address)
+int rs_players_of_def(uint64_t def);
+
+// The picture: a song with `players` begins (3 or 4), or has ended (0)
+void rs_players_view_song(int players);
+
+// Where a highway goes: rectangles as the game has them, the left, right, top and bottom edges in parts of the
+// screen, up from its bottom. `view` is what the player's whole picture fills, `cut` what is seen of it. (The
+// game's own two players each have the whole screen for a picture and see the half of it the highway is in.)
+typedef struct {
+  float view[4], cut[4];
+} rs_players_cell;
+// Four players: a quarter each. Three: the upper quarters, and for the third the lower half, as the game gives it
+// to its second player. 0, with nothing written, for any other number, whose places are the game's own.
+int rs_players_layout(int players, int player, rs_players_cell *out);
+// What a camera sees (left, right, top, bottom at distance 1) for its picture to be in the cell's view of a screen
+// that is drawn whole, from what it sees for a picture of its own
+void rs_players_see(const float own[4], const rs_players_cell *cell, float out[4]);
+
+// A song for them has ended: their tones go, and nothing listens to them until the next
+void rs_players_tones_end(void);
+
+// A player of ours has the sound of their input started when the game starts Player 1's (players.c): asked again
+// at the next frame. 1 when their input has a slot.
+int rs_players_sound(int player);
+
+// A field of one of the game's objects, by the guest address and the table's offset
+#define AT(T, object, off) (*(T *)((uint8_t *)RC_HOST(object) + (off)))
+
+// The game's small string with its text outside: where the text is, its end, and the end of its room
+typedef struct {
+  uint64_t text, unused, end, room;
+} rs_game_string;
+static inline void rs_game_string_over(rs_game_string *s, char *text, size_t room) {
+  s->text = (uint64_t)(uintptr_t)text;
+  s->unused = 0;
+  s->end = s->text + strlen(text);
+  s->room = s->text + room;
+}
+
+#endif

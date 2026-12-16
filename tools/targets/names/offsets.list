@@ -496,3 +496,93 @@ las_page_slot_counter   # the Learn a Song page: the count the builder raises fo
 arr_record_size         # an arrangement record's size
 arr_coop_records        # the co-op arrangement list page: its record vector (begin, end pointers)
 arr_coop_selected       # the co-op arrangement list page: the selected record's index, 32 bits
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+split_game_make_slot                # a split game's vtable: makes one of its games
+split_game_first                    # a split game: the first player's game
+split_game_second                   # the second's
+split_ready_first                   # the moment the first waits at, a u16
+split_ready_second                  # the second
+game_refs                           # a game: its reference count
+game_destroy_slot                   # its vtable: destroys it
+game_init_slot                      # takes its definition
+game_load_slot                      # loads, 2 when done
+game_update_slot                    # a frame
+game_end_slot                       # ends, 2 when done
+game_input_slot                     # an event
+game_pause_slot                     # (int, int)
+game_can_slot                       # (u32 what) -> bool
+game_message_slot                   # (&message)
+game_by_id_slot                     # (what, u16 id)
+song_game_leave_slot                # a Learn a Song game's vtable: the song is left
+song_game_restart_slot              # it starts over
+song_game_id                        # a Learn a Song game: its id, a u16
+song_game_places                    # where its highway is in the picture: numbers the split game gives its two
+song_game_places_size               # their size
+song_game_frames                    # frames since it loaded, an int
+message_first                       # a game message: its first part
+message_next                        # the part read next
+rs_object_size_guitar_keeper        # the keeper of guitars
+guitar_keeper_guitars               # in it: an entry for each player, two pointers
+song_banner_game                    # the bar of a song's phrases: whose part it is, a pointer
+song_part_player                    # a Learn a Song game: its player, a u32
+guitar_entry_state                  # a guitar's entry: how far it has come, a pointer
+guitar_state_stage                  # in that: 0 asked for, 1 loading, 2 being put together, 3 made
+guitar_keeper_busy                  # a guitar is being made, a byte
+json_node_copy_slot                 # JSON value vtable: (&out, value): a copy
+arrangement_entry_id                # an arrangement in such a list: its identity, a game string
+rs_object_size_arrangement_entry    # its size
+scene_pipeline                      # the service holder: the render pipeline
+scene_spawner                       # what makes entities from stored ones
+scene_spawner_part                  # that: the number game_part_set has set
+scene_object_refs                   # a render object: its reference count
+scene_object_delete_slot            # its vtable: destroys it
+scene_frames                        # the pipeline: its frames, a list of pointers
+scene_frames_end                    # the list's end
+scene_frame_step                    # a frame: its step
+scene_steps                         # the pipeline: seven more steps, pointers
+scene_step_clicks                   # a step: its list of clicks
+scene_closed                        # the pipeline: takes nothing in now, a byte
+scene_split                         # 0 one picture, 1 halves with one above the other, 2 side by side
+scene_click_lower                   # the click of the second half
+scene_halves_cut                    # what is seen of them
+scene_camera_list                   # what camera_update is given
+rs_object_size_scene_view           # a view
+scene_view_sorter                   # a view: its sorter
+scene_view_camera                   # its camera
+scene_view_add_slot                 # a view's vtable: (node) takes a thing in
+scene_view_remove_slot              # lets it go
+rs_object_size_scene_click          # a render click
+scene_click_flags                   # a click: bit 0, it is on
+scene_click_port                    # where its picture goes, four floats
+scene_click_cut                     # what is seen of it
+scene_click_clear                   # what it clears first
+scene_click_views                   # its list of views
+scene_click_processor               # its processor
+rs_object_size_scene_processor      # a click's processor
+camera_service_id                   # the camera service's number
+service_find_slot                   # the service manager's vtable: (id) -> the service
+object_query_slot                   # an object's vtable: (id, &out) -> bool: its interface of that number
+camera_record_refs                  # a camera's record: its count, an int
+camera_record_camera                # the camera
+camera_frustum                      # a camera: its frustum, as camera_set_frustum takes it
+camera_port                         # where its picture goes, four floats
+frustum_size                        # the frustum: thirteen floats
+frustum_offset                      # how far the picture is moved up, a float
+frustum_rect                        # the part of the screen that is seen, four floats
+tone_players                        # the tone system: a record for each player, a list
+tone_player_size                    # such a record
+tone_player_events                  # in it: the names of the events that start and stop the sound, a list
+tone_now                            # the tone system with the edit group four_players: the tone each player has, ints
+tone_next                           # the one asked for while another loads, ints, -1 none
+tone_playing                        # their sound plays, bytes
+tone_changing                       # a change has begun, bytes
+tone_drop                           # the tone is to go, bytes
+tone_reload                         # it is to be read again, bytes
+tone_name                           # its name, twelve bytes each
+tone_name_size                      # the size of one
+tone_store_record_size              # a record of the store (tone_store_records)
+tone_player                         # a tone: its player
+tone_volume                         # how loud, a float
+detector_input                      # a note detector: its input
+# --- A third and a fourth player in a song: end

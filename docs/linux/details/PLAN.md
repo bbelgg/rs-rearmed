@@ -225,6 +225,9 @@ To do before a release, and after it, with no promise of when:
   profile read into one (`RS_MODS_PLAYER3_PROFILE`) is the Mac's code calling the Mac game's storage, with nothing
   of this edition's own; not run here either. The Multiplayer options' page for them, its rows PROFILE and INPUT and the row OVERRIDE TO MAX (`players_menu.c`, the mid
   points `players_options` and `players_options_row`, whose jumps can be written) needs the overlay's pages, which the setup doesn't make.
+  A song for three or four (`players_song.c` and the files beside it) is the Mac's code, names and edits too, its hook
+  points' jumps in `patch-sites.tsv`; the overlay's copy of the split game's scene, `Update/game_split.psarc`, is another
+  file the setup doesn't make; not run here.
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
   this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job

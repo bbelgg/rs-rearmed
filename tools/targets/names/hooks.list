@@ -130,4 +130,22 @@ event_send                # (events, event): everyone who listens for it is told
 input_names_fill          # (panel, bool redraw): the panel with the players' names, paths and inputs has them written in its data
 input_names_update        # (panel): a frame of it
 neck_light_set            # (lights, int player, ...): the light on a player's neck, kept by the number in the guitar, put where the neck is
+song_stat_get             # (statistics, int which, int player, &identity of an arrangement, double *out, int) -> bool; players_results.c
+song_stat_set             # (double, statistics, int which, int player, &identity, int how): one statistic of a song, in the player's profile
+session_performance       # (&out, session, int player): what the player did in the song, a JSON object, counted
+session_song_id           # (session, int player, &identity out) -> bool: the arrangement the player plays
+song_level_now            # (int player, &identity, out): the levels of a song's parts as the player has them, for the results' picture
+song_level_ahead          # (int player, &identity, in, out): the rest of that
+ranks_ask                 # (panel, int player, &identity) -> 1 when the leaderboard is asked for, else the page has the words for none
+songs_played_count        # (awards, int player): the songs played are counted and what hangs on it given, as the results page is made
+songs_played_count_second # (awards, int player): the rest of that
+movie_profile_name        # (unused, &call): a menu's movie asks for the name of player 0 or 1
+movie_text_make           # (movie, &value, text): a text of the movie's own
+review_init               # (page, &definition) -> bool: the results page after a song (LearnASong_SongReview)
+review_gather             # (page): what it shows of the song and of Player 1
+review_fill               # (page): all of it into the data of its movie
+review_ranks              # (page): the leaderboard's
+review_image              # (page, u32 movie): its movie is there, and gets its pictures of the levels
+review_leave              # (page) -> 2 when it has gone
+review_continue           # (page): CONTINUE: on to "Controller.NextStage" of its definition, else the song's page
 # --- A third and a fourth player in a song: end

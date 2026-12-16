@@ -86,7 +86,7 @@ static int any_to_tune(int n) {
 
 // --- the page ----------------------------------------------------------------------------------------------
 // The identity goes in two registers, its bytes as a GUID's are in memory
-static void id_text(const uint64_t id[2], char text[ID]) {
+void rs_players_id_text(const uint64_t id[2], char text[ID]) {
   uint32_t a;
   uint16_t b[2];
   uint8_t d[8];
@@ -133,7 +133,7 @@ static void after_set(rc_ctx *c, void *user) {
   if (n <= RS_PLAYERS_GAME) return;
   const uint64_t was = c->r[0], page = g_set.page, second[] = {g_set.id[0], g_set.id[1]};
   char text[ID];
-  id_text(second, text);
+  rs_players_id_text(second, text);
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {  // always both: the second neck looks for one, if briefly
     uint64_t id[] = {second[0], second[1]};
     const char *theirs = rs_players_arrangement(p, text);

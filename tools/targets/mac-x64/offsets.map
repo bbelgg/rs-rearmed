@@ -589,4 +589,11 @@ ui_stage_state                     0x18c       # 0x1002f1620, by its slot 7: 0xf
 ui_stage_data                      0x250       # 0x1002f18fd
 guitar_entry_guitar                0x8         # 0x1001a9cc9
 player_tuner_live                  0x10        # 0x100526c0a
+ui_stage_definition                0x140       # 0x1002f093d
+review_song_info                   0x448       # 0x100467464
+context_session_holder             0x28        # 0x1002baea6, 0x100469fda
+session_holder_session             0x20        # 0x100469fde
+session_holder_data                0x40        # 0x1002b4909
+movie_call_args                    0x20        # 0x10009161a
+movie_value_number                 0x10        # 0x10009162f
 # --- A third and a fourth player in a song: end

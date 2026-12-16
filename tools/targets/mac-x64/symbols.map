@@ -1491,4 +1491,23 @@ player_path                0x1001c3400  sysv  uint32_t(int player)  # a byte of 
 neck_light_set             0x1008b8610  sysv  void(void *lights, int player, float *a, float *b, int, int, float *c)  # a tuner's at 0x10052505f, with the number at tuner +8
 guitar_group_now           0x10019f4b0  sysv  void(void *guitar)  # each entity of it to 0x1000e3ad0 (entity_group_now); the song's at 0x10042ef8f, a tuner's at 0x100527d3b
 tuner_end                  0x100526c00  sysv  void(void *tuner)  # a tuner's own, in its last state (0x100524e9f), with its part at work (game_part_set)
+song_stat_get              0x100579460  sysv  int(void *stats, int which, int player, const void *id, double *out, int how)  # 0 for a player past the game's two
+song_stat_set              0x100577d20  sysv  void(double v, void *stats, int which, int player, const void *id, int how)  # nothing for a player past the game's two; how: 0 set, 1 the greater, 2 the less, 3 added, 4 taken away
+session_performance        0x1002bae90  sysv  void *(void **out, void *session, int player)  # "Performance" of "GamePlayers"
+session_song_id            0x1002ba330  sysv  int(void *session, int player, void *id)  # "SongId" of "Song"
+song_level_now             0x100210840  sysv  uint64_t(int player, const void *id, void *out)  # 0x1007fec20
+song_level_ahead           0x100210cc0  sysv  uint64_t(int player, const void *id, void *in, void *out)  # 0x1007fec32
+ranks_ask                  0x10089db90  sysv  int(void *panel, int player, const void *id)  # 0x1004698dc
+songs_played_count         0x100882970  sysv  void(void *awards, int player)  # 0x100468a1a
+songs_played_count_second  0x100882c90  sysv  void(void *awards, int player)  # 0x1004689ca
+movie_profile_name         0x1000915d0  sysv  void(void *unused, void *call)  # GetPlayerProfileName of the movies' db; LAS_SongReview.gfx alone calls it
+movie_text_make            0x100c68160  sysv  void(void *movie, void *value, const char *text)  # 0x10009168c
+review_init                0x100467340  sysv  int(void *page, void **def)  # class LAS_SongReview, its vtable's 0x101801230
+review_gather              0x100468570  sysv  void(void *page)  # 0x100467f9e
+review_fill                0x100468a80  sysv  void(void *page)  # 0x100467fa6
+review_ranks               0x1004698a0  sysv  void(void *page)  # 0x100467fae
+review_image               0x100469fb0  sysv  void(void *page, uint32_t movie)  # the vtable's 0x1018012e0
+review_leave               0x100469e40  sysv  int(void *page)  # the vtable's 0x101801248
+review_continue            0x100469aa0  sysv  int(void *page)  # the button's 0x100469e70 and the update's 0x100469990
+ui_stage_find              0x100305a70  sysv  void *(void **out, void *context, const char *name)  # a stage's definition; 0x100303994
 # --- A third and a fourth player in a song: end

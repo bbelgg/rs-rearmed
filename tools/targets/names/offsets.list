@@ -606,4 +606,11 @@ ui_stage_state                      # a stage or a panel of the menus: how far i
 ui_stage_data                       # the data its movie shows, a JSON object
 guitar_entry_guitar                 # a guitar's entry: the guitar
 player_tuner_live                   # a tuner: it has begun and not ended, a byte
+ui_stage_definition                 # its definition, a JSON object
+review_song_info                    # the results page: what the song's page knew ("PreSongInfo"), a JSON object
+context_session_holder              # the tone context: what holds the session
+session_holder_session              # in that: the session
+session_holder_data                 # the session's data, a JSON object
+movie_call_args                     # a call from a menu's movie: its arguments
+movie_value_number                  # a value of a movie: the number, a double
 # --- A third and a fourth player in a song: end

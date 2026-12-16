@@ -1852,6 +1852,19 @@ static void players_scene(void) {
   CHECK(!rs_players_scene_path("/a/game/base/game_split.psarc", copy, sizeof "/a/game/Update/game_split.psarc" - 1));
 }
 
+// A statistic of players 3 and 4, kept beside the game's (players_results.c), and an arrangement's identity as text
+static void players_results(void) {
+  static const double WANT[] = {0.5, 0.75, 0.5, 1.25, 0.25};  // 0.75 and 0.5: set, the greater, the less, added, off
+  for (int how = 0; how < 5; how++) CHECK(rs_players_stat(0.75, 0.5, how) == WANT[how]);
+  CHECK(rs_players_stat(0, 0.5, 1) == 0.5 && rs_players_stat(0.75, 0.9, 2) == 0.75);
+  static const uint8_t ID[] = {0x44, 0x33, 0x22, 0x11, 0x66, 0x55, 0x88, 0x77, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0};
+  uint64_t id[2];
+  char text[33];
+  memcpy(id, ID, sizeof id);
+  rs_players_id_text(id, text);
+  CHECK(!strcmp(text, "112233445566778899AABBCCDDEEFF00"));
+}
+
 // Where each highway goes with three or four players (players_view.c), and the numbers of their parts of a song
 static double cell_area(const rs_players_cell *c) { return (double)(c->cut[1] - c->cut[0]) * (c->cut[2] - c->cut[3]); }
 static void players_layout(void) {
@@ -3804,6 +3817,7 @@ int main(void) {
   overlay_names();
   players();
   players_scene();
+  players_results();
   players_layout();
   player_inputs();
   printf("mods_shared: ok (%s)\n", rc_guest_ptr_size == 4 ? "32-bit guest" : "64-bit guest");

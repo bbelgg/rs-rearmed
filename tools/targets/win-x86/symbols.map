@@ -1534,4 +1534,23 @@ player_path                unsupported  not looked for: a third and a fourth pla
 neck_light_set             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_group_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_end                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_stat_get              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_stat_set              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+session_performance        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+session_song_id            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_level_now             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_level_ahead           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ranks_ask                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+songs_played_count         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+songs_played_count_second  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+movie_profile_name         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+movie_text_make            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+review_init                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+review_gather              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+review_fill                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+review_ranks               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+review_image               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+review_leave               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+review_continue            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_stage_find              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

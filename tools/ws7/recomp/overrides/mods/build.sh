@@ -33,6 +33,7 @@ $CC -c "$here/players_camera.c" -o "$out/obj/mods/players_camera.o"
 $CC -c "$here/players_tones.c" -o "$out/obj/mods/players_tones.o"
 $CC -c "$here/players_guitars.c" -o "$out/obj/mods/players_guitars.o"
 $CC -c "$here/players_tuner.c" -o "$out/obj/mods/players_tuner.o"
+$CC -c "$here/players_results.c" -o "$out/obj/mods/players_results.o"
 $CC -c "$here/players_scene.c" -o "$out/obj/mods/players_scene.o"
 $CC -c "$here/players_mixer.c" -o "$out/obj/mods/players_mixer.o"
 # this edition's own, apart from the game's tables: the FFT setups the game's import thunks ask for
@@ -48,6 +49,7 @@ ar rcs "$out/lib/liboverrides_mods.a" "$out/obj/mods/mods.o" "$out/obj/mods/mods
     "$out/obj/mods/players.o" "$out/obj/mods/players_menu.o" \
     "$out/obj/mods/players_song.o" "$out/obj/mods/players_view.o" "$out/obj/mods/players_tones.o" "$out/obj/mods/players_guitars.o" \
     "$out/obj/mods/players_scene.o" "$out/obj/mods/players_camera.o" "$out/obj/mods/players_mixer.o" "$out/obj/mods/players_tuner.o" \
+    "$out/obj/mods/players_results.o" \
     "$out/obj/mods/fftsetup.o" "$out/obj/mods/quit_tables.o" "$out/obj/mods/menu_options.o" "$out/obj/mods/menu_options_common.o"
 
 # the crypto module with the DSA verifier renamed (the wrapper in mods.c calls it)

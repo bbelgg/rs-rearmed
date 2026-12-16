@@ -224,6 +224,7 @@ static void after_split_init(rc_ctx *c, void *user) {
   if (!g_mem) return;
   uint64_t def = get_ptr(RC_HOST(g_init_def)), leader = AT(uint64_t, g_init_self, RC_OFF(split_game_first));
   const int n = rs_players_of_def(def) - RS_PLAYERS_GAME;
+  rs_players_results_song(n + RS_PLAYERS_GAME);
   if (!n || !leader) {
     rs_players_view_song(0);
     return;
@@ -706,4 +707,5 @@ void rs_players_song_start(void) {
     return;
   }
   rs_players_tuner_start();
+  rs_players_results_start();
 }

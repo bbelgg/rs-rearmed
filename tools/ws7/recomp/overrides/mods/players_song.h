@@ -2,7 +2,7 @@
 // players_song.c the games that play their arrangements, players_view.c where each highway is on the screen,
 // players_camera.c how close it is seen,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
-// players_scene.c the scene it is all in, players_tuner.c the tuner before it.
+// players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it.
 #ifndef RS_PLAYERS_SONG_H
 #define RS_PLAYERS_SONG_H
 
@@ -18,6 +18,7 @@ int rs_players_tones_start(void);  // the same
 int rs_players_guitars_start(void);
 int rs_players_scene_start(void);
 void rs_players_tuner_start(void);
+void rs_players_results_start(void);
 
 // Whether the scene of a song has what players 3 and 4 need (players_scene.c); and the path of the archive that is
 // opened in place of PATH, 0 for any other file
@@ -35,6 +36,15 @@ const char *rs_players_arrangement(int player, const char *second);
 
 // How many play the song that is on, 0 when it is the game's own business (two players, or no song)
 int rs_players_in_song(void);
+
+// The results after a song (players_results.c): a song for several has begun, with so many, 2 for the game's own. And
+// what a statistic of theirs becomes: HAD and V put together as the game does it, 0 the new one, 1 the greater,
+// 2 the less, 3 added, 4 taken away
+void rs_players_results_song(int players);
+double rs_players_stat(double had, double v, int mode);
+
+// An arrangement's identity as text, 32 letters and digits, from its bytes as a GUID's are in memory
+void rs_players_id_text(const uint64_t id[2], char text[33]);
 
 // How many players a split game's definition has parts for (its guest address)
 int rs_players_of_def(uint64_t def);

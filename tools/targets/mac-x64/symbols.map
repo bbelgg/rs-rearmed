@@ -1490,4 +1490,5 @@ input_names_update         0x1003622a0  sysv  int(void *panel)  # vtable 0x1017f
 player_path                0x1001c3400  sysv  uint32_t(int player)  # a byte of the profile, by the name at 0x101878078
 neck_light_set             0x1008b8610  sysv  void(void *lights, int player, float *a, float *b, int, int, float *c)  # a tuner's at 0x10052505f, with the number at tuner +8
 guitar_group_now           0x10019f4b0  sysv  void(void *guitar)  # each entity of it to 0x1000e3ad0 (entity_group_now); the song's at 0x10042ef8f, a tuner's at 0x100527d3b
+tuner_end                  0x100526c00  sysv  void(void *tuner)  # a tuner's own, in its last state (0x100524e9f), with its part at work (game_part_set)
 # --- A third and a fourth player in a song: end

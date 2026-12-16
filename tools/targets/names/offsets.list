@@ -603,4 +603,5 @@ tuner_manager_split_before          # the tuner manager: the screen was split be
 ui_stage_state                      # a stage or a panel of the menus: how far it is, 0x12 as it stays on the screen, 0xf for its data to be shown again
 ui_stage_data                       # the data its movie shows, a JSON object
 guitar_entry_guitar                 # a guitar's entry: the guitar
+player_tuner_live                   # a tuner: it has begun and not ended, a byte
 # --- A third and a fourth player in a song: end

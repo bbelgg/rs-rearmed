@@ -178,9 +178,28 @@ static void after_aside(rc_ctx *c, void *user) {
   g_asides--;
 }
 
-// Skipped tuners are there still, fading, at work on necks that the song is about to have
-static void drop_both(uint64_t m) {
-  for (int i = 0; i < RS_PLAYERS_GAME; i++) OV_GUEST(tuner_drop, m, PLACE(i));
+static uint64_t part_now(uint64_t *holder) {
+  *holder = OV_GUESTV(input_apply_holder, NULL, 0);
+  const uint64_t spawner = *holder ? AT(uint64_t, *holder, RC_OFF(scene_spawner)) : 0;
+  return spawner ? AT(uint32_t, spawner, RC_OFF(scene_spawner_part)) : 0;
+}
+
+// Skipped tuners are there still, fading, at work on necks that the song is about to have. One ends as it does when it
+// has faded, with its part at work: let go before that it leaves the picks on the highway, and its light in the
+// guitar's list of them, which stops the game when the guitar's next light goes. It has none of them until its neck
+// is there.
+static void end_both(uint64_t m) {
+  uint64_t holder;
+  const uint64_t was = part_now(&holder);
+  for (int i = 0; i < RS_PLAYERS_GAME; i++) {
+    const uint64_t tuner = tuner_at(m, PLACE(i));
+    if (tuner && AT(uint8_t, tuner, RC_OFF(player_tuner_live)) && AT(uint64_t, tuner, RC_OFF(player_tuner_guitar))) {
+      OV_GUEST(game_part_set, holder, (uint64_t)(i + 1));
+      OV_GUEST(tuner_end, tuner);
+      OV_GUEST(game_part_set, holder, was);
+    }
+    OV_GUEST(tuner_drop, m, PLACE(i));
+  }
 }
 
 static uint64_t g_panel;
@@ -204,10 +223,9 @@ static void after_show(rc_ctx *c, void *user) {
 
 // A tuner has put their guitars in the game's halves of the picture
 static void necks_back(void) {
-  const uint64_t holder = OV_GUESTV(input_apply_holder, NULL, 0);
-  const uint64_t spawner = holder ? AT(uint64_t, holder, RC_OFF(scene_spawner)) : 0;
-  if (!spawner) return;
-  const uint64_t was = AT(uint32_t, spawner, RC_OFF(scene_spawner_part));
+  uint64_t holder;
+  const uint64_t was = part_now(&holder);
+  if (!holder) return;
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {
     const uint64_t guitar = rs_players_guitar(p);
     if (!guitar) continue;
@@ -226,7 +244,7 @@ static int before_complete(rc_ctx *c, void *user) {
   const int n = players();
   g_ask = 0;
   if (g_ours && m) {
-    drop_both(m);
+    end_both(m);
     g_ours = 0;
     g_done = 1;
     rs_mods_logf("players: the tuner for players 3 and 4 has ended");
@@ -235,7 +253,7 @@ static int before_complete(rc_ctx *c, void *user) {
   if (g_done || !m || n <= RS_PLAYERS_GAME || (!rs_players_in_song() && !any_to_tune(n))) return 0;
   uint8_t *ended = &AT(uint8_t, stage, RC_OFF(tuner_stage_ended));
   const uint8_t was[] = {ended[0], ended[1]};
-  drop_both(m);
+  end_both(m);
   ended[0] = ended[1] = 0;
   g_ours = 1;
   g_panel = 0;
@@ -247,7 +265,7 @@ static int before_complete(rc_ctx *c, void *user) {
   *left = left_was;
   if (!tuner_at(m, PLACE(0))) {  // nothing came of it: on, as without us
     rs_mods_logf("players: no tuner for players 3 and 4 (the stage made none)");
-    drop_both(m);
+    end_both(m);
     memcpy(ended, was, sizeof was);
     g_ours = 0;
     g_done = 1;
@@ -429,9 +447,10 @@ static int before_save(rc_ctx *c, void *user) {
 }
 
 void rs_players_tuner_start(void) {
-  if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) || !RC_ADDR(tuning_capo_differs) ||
-      !RC_ADDR(tuner_manager) || !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(ui_stage_state) ||
-      !RC_ADDR(guitar_group_now) || !RC_HAS_OFF(guitar_entry_guitar) || !RC_HAS_OFF(tuner_manager_split_before) ||
+  if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuner_end) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) ||
+      !RC_ADDR(tuning_capo_differs) || !RC_ADDR(tuner_manager) || !RC_ADDR(guitar_group_now) ||
+      !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(tuner_manager_split_before) || !RC_HAS_OFF(ui_stage_state) ||
+      !RC_HAS_OFF(player_tuner_live) || !RC_HAS_OFF(guitar_entry_guitar) ||
       // whose comes first: the stage is not asked to begin for ours unless they are in
       rc_hook_add_name("neck_light_set", before_light, NULL, NULL) ||
       rc_hook_add_name("player_tuner_start", before_start, NULL, NULL) ||

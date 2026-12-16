@@ -1533,4 +1533,5 @@ input_names_update         unsupported  not looked for: a third and a fourth pla
 player_path                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 neck_light_set             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_group_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_end                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

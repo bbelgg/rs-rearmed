@@ -593,4 +593,5 @@ tuner_manager_split_before         unsupported  not looked for: a third and a fo
 ui_stage_state                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_data                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_entry_guitar                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+player_tuner_live                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

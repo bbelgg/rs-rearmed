@@ -373,17 +373,23 @@ Being looked into, with no promise of if or when:
      Multiplayer menu goes to the first page. Microphone takes the profile's microphone with no choice of which, and
      players 3 and 4 have no mode (theirs is used as a Direct Connect input). A long input's name runs over the
      meter. The two environment names for inputs and profiles then go.
-  4. **The mixer for players 3 and 4.** The pause menu's MIXER (the one in the options too, if it is the same page) has
+  4. **A closer view where highways are side by side.** At half the screen's width a highway is too small to read. It is
+     to be zoomed in until its frets and strings are roughly the size they have in the game's own two-player screen,
+     where each highway has half the height and the full width. Less of the neck then fits, so the camera may have to
+     shift with what is played: along the neck to the notes that are coming, smoothly, with none of them outside the
+     picture. With three, the one at full width below stays as it is. To settle: how far ahead it looks, what it does
+     with a wide jump or a chord and a far note together, and whether the game's own camera moves can carry it.
+  5. **The mixer for players 3 and 4.** The pause menu's MIXER (the one in the options too, if it is the same page) has
      a guitar and a bass volume for each of players 1 and 2; players 3 and 4 have no rows, and theirs can't be
      changed while playing. Their tone chains and the volume parameters in the banks are there twice more already.
-  5. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
-  6. **Saving for players 3 and 4**: their input, chosen again in each run now, and what they change on the page. The
+  6. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
+  7. **Saving for players 3 and 4**: their input, chosen again in each run now, and what they change on the page. The
      game's save objects are two, and that side writes profiles' files: to be read first, and tried on copies.
-  7. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
+  8. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
      the lyrics over the third player's highway; the note being played and the Override to Max boxes are for two.
      Strings' colors of their own for players 3 and 4, and the bar of the song's phrases. Then a camera a player can
      change, composed with the layout.
-  8. **The rest**: the switch and its settings in the settings screens, the README's table and the release
+  9. **The rest**: the switch and its settings in the settings screens, the README's table and the release
      notes; Linux (the Mac's code and tables; the setup doesn't make the overlay's pages, and it has not been
      built or run with any of this) and Learn & Play (every name found again in that game; `unsupported` now).
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game

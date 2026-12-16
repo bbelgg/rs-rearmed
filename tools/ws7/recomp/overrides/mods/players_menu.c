@@ -73,11 +73,11 @@
 #define MAX_ROW "Max"            // our row of a player: MaxP<n>
 #define MAX_KEY "DDOverrideMax"  // the switch of the profile's Options it shows
 #define PROFILE_ROW "Profile"    // the row of a player of ours: ProfileP<n>
-#define PROFILES 16
+#define PROFILES 16  // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
 #define INPUT_ROW "Input"
 #define INPUTS 10
 #define INPUT_P2 2    // the game's input of Player 2's guitar (Player 1's is 0)
-#define GAME_MODES 3  // a player of the game's has these places before the inputs: the modes without an input              // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
+#define GAME_MODES 3  // a player of the game's has these places before the inputs: the modes without an input
 
 // the scratch block, in the game's memory
 enum { OUT = 0, KEY = 8, KEYTEXT = 24, TEXT = 56, PATH = 56 + 256 + 16, STRING = PATH + 32, SIZE = STRING + RS_MODS_TEXT };

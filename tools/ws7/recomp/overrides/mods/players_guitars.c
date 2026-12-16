@@ -10,6 +10,9 @@
 // are. It is asked, updated and emptied after the game's own, with the game's own methods, and while it is at work
 // the second player's number is theirs: in the description, in the guitar, and in the part of the song that what it
 // makes belongs to.
+//
+// The tuner before the song (players_tuner.c) has them made earlier, while it is at the game's two, and takes them as
+// its own two's when it is at ours. The song then finds them made.
 #include <stdio.h>
 #include <string.h>
 
@@ -20,11 +23,13 @@
 #include "players_song.h"
 
 #define SECOND 1        // the second player's number, whose place theirs is
+#define MADE 3          // guitar_state_stage
 #define ANY_KIND 0xff   // player_instrument_fixed: by the player's arrangement
 
 static uint64_t g_game;                      // the game's keeper
 static uint64_t g_keeper[RS_PLAYERS_MORE];   // theirs
 static int g_wanted;                         // how many play the song the guitars were last asked for
+static int g_tuner_wanted;                   // and for how many the tuner before it has asked
 static int g_at_work;                        // the player whose keeper is at work, 0: none of ours
 
 static int ours(uint32_t player) { return player >= RS_PLAYERS_GAME && player < RS_PLAYERS_MAX; }
@@ -53,18 +58,16 @@ static int before_request(rc_ctx *c, void *user) {
   return 0;
 }
 
-static void after_request(rc_ctx *c, void *user) {
-  (void)user;
-  const int n = g_wanted = rs_players_of_def(g_def);
-  if (n <= RS_PLAYERS_GAME) return;
+// Theirs of N who play, as the game asks for its second player's: 1 when there is one to make
+static int request(int n) {
   static uint8_t *mem;
-  if (!mem && !(mem = rc_guest_alloc(64))) return;
+  if (!g_game || n <= RS_PLAYERS_GAME || (!mem && !(mem = rc_guest_alloc(64)))) return 0;
   strcpy((char *)mem + sizeof(rs_game_string), "GameSplitLAS1");
   rs_game_string_over((rs_game_string *)mem, (char *)mem + sizeof(rs_game_string), 64 - sizeof(rs_game_string));
   // the game looks up what a player's instrument is in a table first, which says "ask" for its two
   uint32_t *fixed = (uint32_t *)(uintptr_t)RC_GA(player_instrument_fixed);
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) fixed[p] = ANY_KIND;
-  uint64_t result = c->r[0];
+  int result = 0;
   for (int p = RS_PLAYERS_GAME; p < n; p++) {
     uint64_t k = keeper_of(p);
     if (!k) continue;
@@ -73,7 +76,29 @@ static void after_request(rc_ctx *c, void *user) {
     OV_GUEST(guitar_keeper_load, k);  // as the game does for its own, next: a bass has packages of its own
     g_at_work = 0;
   }
-  c->r[0] = result;
+  return result;
+}
+
+static void after_request(rc_ctx *c, void *user) {
+  (void)user;
+  const uint64_t result = c->r[0];
+  g_wanted = rs_players_of_def(g_def);
+  g_tuner_wanted = 0;
+  c->r[0] = request(g_wanted) ? 1 : result;
+}
+
+void rs_players_guitars_ask(int n) {
+  if (!g_game) return;
+  request(n);
+  g_tuner_wanted = n;
+}
+
+uint64_t rs_players_guitar(int player) {
+  const uint64_t k = ours((uint32_t)player) ? g_keeper[player - RS_PLAYERS_GAME] : 0;
+  const uint64_t entry = k ? AT(uint64_t, k, RC_OFF(guitar_keeper_guitars) + SECOND * rc_guest_ptr_size) : 0;
+  const uint64_t state = entry ? AT(uint64_t, entry, RC_OFF(guitar_entry_state)) : 0;
+  if (!state || AT(int32_t, state, RC_OFF(guitar_state_stage)) != MADE) return 0;
+  return AT(uint64_t, entry, RC_OFF(guitar_entry_guitar));
 }
 
 static uint64_t g_updated;
@@ -82,6 +107,7 @@ static int before_update(rc_ctx *c, void *user) {
   OV_ARGS(a, c);
   uint64_t k = OV_U64(a);
   if (!g_at_work) g_updated = k;
+  if (!g_game) g_game = k;  // there is one, and the tuner comes before the first song
   return 0;
 }
 static void after_update(rc_ctx *c, void *user) {
@@ -113,7 +139,9 @@ static int before_empty(rc_ctx *c, void *user) {
 // Whether it still makes one: what a song waits for
 static void after_busy(rc_ctx *c, void *user) {
   (void)user;
-  for (int i = 0; i < g_wanted - RS_PLAYERS_GAME; i++)  // not for one left from a song for more
+  int n = g_wanted;  // not for one left from a song for more
+  if (g_tuner_wanted) n = rs_players_tuner_at_ours() ? g_tuner_wanted : 0;  // the game's two don't wait for ours there
+  for (int i = 0; i < n - RS_PLAYERS_GAME; i++)
     if (g_keeper[i] && AT(uint8_t, g_keeper[i], RC_OFF(guitar_keeper_busy))) c->r[0] = 1;
 }
 
@@ -196,6 +224,11 @@ static int before_ask_out(rc_ctx *c, void *user) {
   return 0;
 }
 
+static int before_guitar(rc_ctx *c, void *user) {  // (&out, keeper, player)
+  c->r[2] = (uint64_t)rs_players_tuner_neck((int)(uint32_t)c->r[2]);
+  return before_ask_out(c, user);
+}
+
 int rs_players_guitars_start(void) {
   if (rc_hook_add_name("guitar_request_song", before_request, after_request, NULL) ||
       rc_hook_add_name("guitar_keeper_update", before_update, after_update, NULL) ||
@@ -209,7 +242,7 @@ int rs_players_guitars_start(void) {
       rc_hook_add_name("guitar_entry", before_entry, NULL, NULL) ||
       rc_hook_add_name("guitar_has", before_ask, NULL, NULL) ||
       rc_hook_add_name("guitar_piece_set", before_ask, NULL, NULL) ||
-      rc_hook_add_name("guitar_of_player", before_ask_out, NULL, NULL) ||
+      rc_hook_add_name("guitar_of_player", before_guitar, NULL, NULL) ||
       rc_hook_add_name("guitar_piece_on", before_ask_out, NULL, NULL) ||
       rc_hook_add_name("guitar_piece_off", before_ask_out, NULL, NULL)) {
     rs_mods_logf("players: no guitars for players 3 and 4 (a hook point is missing)");

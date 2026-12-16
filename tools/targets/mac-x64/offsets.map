@@ -585,4 +585,5 @@ tuner_stage_ended                  0x2a4       # 0x1008ab1f0
 tuner_manager_split_before         0x39        # 0x1005317f0
 ui_stage_state                     0x18c       # 0x1002f1620, by its slot 7: 0xf is told to the movie as OnChange
 ui_stage_data                      0x250       # 0x1002f18fd
+guitar_entry_guitar                0x8         # 0x1001a9cc9
 # --- A third and a fourth player in a song: end

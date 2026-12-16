@@ -1488,4 +1488,6 @@ event_send                 0x1002726c0  sysv  void(void *events, void *event)  #
 input_names_fill           0x100362b40  sysv  void(void *panel, int redraw)  # the stage PanelBib (class InputBib): Player1Name, Player1Path, Player1InputMode and Player2's
 input_names_update         0x1003622a0  sysv  int(void *panel)  # vtable 0x1017fd2c0, slot 2
 player_path                0x1001c3400  sysv  uint32_t(int player)  # a byte of the profile, by the name at 0x101878078
+neck_light_set             0x1008b8610  sysv  void(void *lights, int player, float *a, float *b, int, int, float *c)  # a tuner's at 0x10052505f, with the number at tuner +8
+guitar_group_now           0x10019f4b0  sysv  void(void *guitar)  # each entity of it to 0x1000e3ad0 (entity_group_now); the song's at 0x10042ef8f, a tuner's at 0x100527d3b
 # --- A third and a fourth player in a song: end

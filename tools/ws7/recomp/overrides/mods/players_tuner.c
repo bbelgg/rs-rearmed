@@ -8,10 +8,10 @@
 // which it asks the session for the tuning and the profile for the instrument. When both have ended it goes on.
 //
 // What is added for players 3 and 4. The page's question is also theirs. The stage is the game's, with its two
-// players, and as they end it begins again for ours as a pair, instead of going on: the same necks, places and
-// numbers, on the inputs of players 3 and 4, and while a tuner or the stage is at work the session's tuning and the
-// profile of player 0 and 1 are those of 2 and 3. Outside that work they are whose they always were. With three
-// playing the second neck is let go as soon as it is made.
+// players, and as they end it begins again for ours as a pair, instead of going on: the same places and numbers, on
+// the inputs of players 3 and 4, and while a tuner or the stage is at work the session's tuning and the profile of
+// player 0 and 1 are those of 2 and 3. Outside that work they are whose they always were. With three playing the
+// second neck is let go as soon as it is made.
 //
 // Who they are is on a panel of its own, with a name, a path and an input for each of the two, which is written again
 // as the stage changes hands.
@@ -21,8 +21,11 @@
 // begin by the keeper of guitars, which makes a guitar again when it isn't as the player's profile has it), and the
 // guitars' descriptions. And the stage's end is the game's: our two tuners are gone by then.
 //
-// Not here: a bass on a guitar and back (the stage's button for it) does nothing for ours, and the necks are the
-// guitars the game made for its own two, whatever ours play.
+// The necks are those of ours, with the strings they have: the guitars of players_guitars.c, asked for as the stage
+// comes up for the first pair. A tuner puts all of its guitar in the half of the picture it is for, and when the stage
+// is left they go back to where the song has them. Without a guitar of their own a player gets the game's.
+//
+// Not here: a bass on a guitar and back (the stage's button for it) does nothing for ours.
 #include <stdio.h>
 #include <string.h>
 
@@ -183,6 +186,37 @@ static void drop_both(uint64_t m) {
 static uint64_t g_panel;
 static void no_second(uint64_t stage);
 
+int rs_players_tuner_at_ours(void) { return g_ours; }
+int rs_players_tuner_neck(int player) {
+  const int theirs = player + RS_PLAYERS_GAME;
+  return ours_at_work() && player >= 0 && player < RS_PLAYERS_GAME && rs_players_guitar(theirs) ? theirs : player;
+}
+
+// (stage) -> 2 when it is up: the necks of ours are made while the first pair tunes. In a song they are there.
+static void after_show(rc_ctx *c, void *user) {
+  after_work(c, user);
+  if (g_ours || g_done || (uint32_t)c->r[0] != 2 || rs_players_in_song()) return;
+  const int n = players();
+  if (n <= RS_PLAYERS_GAME || !any_to_tune(n)) return;
+  rs_players_guitars_ask(n);
+  c->r[0] = 2;
+}
+
+// A tuner has put their guitars in the game's halves of the picture
+static void necks_back(void) {
+  const uint64_t holder = OV_GUESTV(input_apply_holder, NULL, 0);
+  const uint64_t spawner = holder ? AT(uint64_t, holder, RC_OFF(scene_spawner)) : 0;
+  if (!spawner) return;
+  const uint64_t was = AT(uint32_t, spawner, RC_OFF(scene_spawner_part));
+  for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {
+    const uint64_t guitar = rs_players_guitar(p);
+    if (!guitar) continue;
+    OV_GUEST(game_part_set, holder, (uint64_t)rs_players_game_id(p));
+    OV_GUEST(guitar_group_now, guitar);
+  }
+  OV_GUEST(game_part_set, holder, was);
+}
+
 // (stage): both have ended, or have been skipped, and the stage goes on. From the first pair to ours, and from ours
 // to what comes after it, which is told at once and is the game's own.
 static int before_complete(rc_ctx *c, void *user) {
@@ -232,7 +266,10 @@ static int before_complete(rc_ctx *c, void *user) {
 }
 
 static void after_leave(rc_ctx *c, void *user) {
-  (void)c; (void)user;
+  (void)user;
+  const uint64_t was = c->r[0];
+  if (g_ours || g_done) necks_back();
+  c->r[0] = was;
   g_ours = g_done = g_ask = 0;
 }
 
@@ -363,6 +400,16 @@ static int before_start(rc_ctx *c, void *user) {
   return 0;
 }
 
+// (lights, player, ...): where the neck's light is. The guitar has its player's number there, the tuner its own
+static int before_light(rc_ctx *c, void *user) {
+  (void)user;
+  const int player = (int)(uint32_t)c->r[6], neck = rs_players_tuner_neck(player);
+  if (neck == player) return 0;
+  const uint64_t m = manager(), tuner = m ? tuner_at(m, PLACE(player)) : 0;
+  if (tuner && AT(uint64_t, tuner, RC_OFF(player_tuner_guitar)) == rs_players_guitar(neck)) c->r[6] = (uint64_t)neck;
+  return 0;
+}
+
 static void whose(uint64_t *player) {
   if (ours_at_work() && (uint32_t)*player < RS_PLAYERS_GAME) *player = (uint32_t)*player + RS_PLAYERS_GAME;
 }
@@ -383,8 +430,10 @@ static int before_save(rc_ctx *c, void *user) {
 
 void rs_players_tuner_start(void) {
   if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) || !RC_ADDR(tuning_capo_differs) ||
-      !RC_ADDR(tuner_manager) || !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(ui_stage_state) || !RC_HAS_OFF(tuner_manager_split_before) ||
+      !RC_ADDR(tuner_manager) || !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(ui_stage_state) ||
+      !RC_ADDR(guitar_group_now) || !RC_HAS_OFF(guitar_entry_guitar) || !RC_HAS_OFF(tuner_manager_split_before) ||
       // whose comes first: the stage is not asked to begin for ours unless they are in
+      rc_hook_add_name("neck_light_set", before_light, NULL, NULL) ||
       rc_hook_add_name("player_tuner_start", before_start, NULL, NULL) ||
       rc_hook_add_name("session_tuning", before_entry, NULL, NULL) ||
       rc_hook_add_name("profile_of_player", before_entry, NULL, NULL) ||
@@ -392,7 +441,7 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("event_send", before_aside, after_aside, NULL) ||
       rc_hook_add_name("guitar_describe", before_aside, after_aside, NULL) ||
       rc_hook_add_name("tuners_update", before_work, after_work, NULL) ||
-      rc_hook_add_name("tuner_stage_show", before_work, after_work, NULL) ||
+      rc_hook_add_name("tuner_stage_show", before_work, after_show, NULL) ||
       rc_hook_add_name("tuner_stage_update", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_button", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_back", before_work, after_work, NULL) ||

@@ -128,6 +128,7 @@ nonstop_tuning_set	0x1006b1660	6	yes
 event_send	0x1002726c0	6	yes	
 input_names_fill	0x100362b40	6	yes	
 input_names_update	0x1003622a0	6	yes	
+neck_light_set	0x1008b8610	6	yes	
 sng_verify	0x10137683d	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	

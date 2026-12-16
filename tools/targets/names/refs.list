@@ -610,4 +610,5 @@ tuning_differs            # (int player) -> bool: the strings of the tuning the 
 tuning_capo_differs       # (int player) -> bool: nor the capo
 tuning_cents_differ       # (int player) -> bool: nor the cents
 player_path               # (int player) -> u8: the path their profile has, by which a panel picks its picture
+guitar_group_now          # (guitar): all it is made of goes to the half of the picture of the part that is at work (game_part_set)
 # --- A third and a fourth player in a song: end

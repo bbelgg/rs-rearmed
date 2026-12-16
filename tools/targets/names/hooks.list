@@ -129,4 +129,5 @@ nonstop_tuning_set        # (Nonstop Play's page, ...): the same
 event_send                # (events, event): everyone who listens for it is told, before it returns
 input_names_fill          # (panel, bool redraw): the panel with the players' names, paths and inputs has them written in its data
 input_names_update        # (panel): a frame of it
+neck_light_set            # (lights, int player, ...): the light on a player's neck, kept by the number in the guitar, put where the neck is
 # --- A third and a fourth player in a song: end

@@ -67,6 +67,16 @@ void rs_players_piece(const float own[4], const float now[4], const float *next,
 void rs_players_camera_song(void);   // a song begins or has ended
 void rs_players_camera_start(void);  // its hook; without it the highways are as small as their places
 
+// The tuner before a song has their guitars made, of N who play, before the song asks for them; and a player's guitar
+// (its guest address, borrowed), 0 until it is made
+void rs_players_guitars_ask(int n);
+uint64_t rs_players_guitar(int player);
+
+// Whether the tuner is at ours; and whose neck a tuner at work has that asks for that of player 0 or 1: the player
+// of ours it is for, when their guitar is made, else the same
+int rs_players_tuner_at_ours(void);
+int rs_players_tuner_neck(int player);
+
 // A song for them has ended: their tones go, and nothing listens to them until the next
 void rs_players_tones_end(void);
 

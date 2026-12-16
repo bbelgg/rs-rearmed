@@ -389,8 +389,9 @@ Being looked into, with no promise of if or when:
      game's save objects are two, and that side writes profiles' files: to be read first, and tried on copies.
   8. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
      the lyrics over the third player's highway; the note being played and the Override to Max boxes are for two.
-     Strings' colors of their own for players 3 and 4, and the bar of the song's phrases. Then a camera a player can
-     change, composed with the layout.
+     Strings' colors of their own for players 3 and 4. When the rest is done, an idea: one skyline (the bars of the
+     song's phrases) along the top of the screen while three or four play, Player 1's for example, as the pause menu
+     shows two. Then a camera a player can change, composed with the layout.
   9. **The rest**: the switch and its settings in the settings screens, the README's table and the release
      notes; Linux (the Mac's code and tables; the setup doesn't make the overlay's pages, and it has not been
      built or run with any of this) and Learn & Play (every name found again in that game; `unsupported` now).

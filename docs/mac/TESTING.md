@@ -633,7 +633,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   cable is unplugged". By keys: from LEARN A SONG on the main menu Down six times and Return is MULTIPLAYER, Return
   takes the second profile on SELECT A PROFILE, and the options come up with the focus on CONTINUE (Up goes
   through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's window is at
-  layer 25, not 0. With `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rc] edits four_players: on (69)` and
+  layer 25, not 0. With `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rc] edits four_players: on (70)` and
   `[rs-mods] players: 4 profiles` at the start, and with `RS_MODS_PLAYER3_PROFILE=NAME` (a profile's name)
   `[rs-mods] player 3 profile: "NAME" (read, never written)` half a second into the run. The overlay has to be made with the switch
   (`RS_MODS_PLAYERS=4 python3 tools/play-native/cache_overlay.py make GAME`): then Return on CONTINUE of the
@@ -663,7 +663,9 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   every player. For the notes, a file an input in `RS_AUDIO_FAKE_INPUT` with a chord the song has all through (an E5 for
   a lead or rhythm path tuned to E) and silence for one of the others: only the players with the chord have
   hits. For the tones, files that take turns, each with a note of its own, and the pause menu, where the song
-  is silent: at the output is the one note whose turn it is. The pause menu, its way out and a quit work as with two.
+  is silent: at the output is the one note whose turn it is. For the look, several fresh starts, as it goes by
+  what has loaded first: the dots on each fretboard have their colors, and the arrows at a wrong fret are yellow
+  (gray is the engine's stand-in for a missing shader). The pause menu, its way out and a quit work as with two.
 - **Fallback**: two forced kills (`kill -9`) of Metal starts in a row; the next start must use OpenGL and write
   `opengl` into `renderer` and `renderer-fallback.txt`; a clean quit removes `metal-session`. To take a test
   install back, write `metal` into its `renderer` and delete `renderer-fallback.txt`.

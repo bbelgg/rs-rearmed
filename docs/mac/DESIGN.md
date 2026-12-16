@@ -460,6 +460,10 @@ What each does:
   The game hands OpenGL a scissor box and never turns the test on, as two pictures one above the other don't meet;
   here it is on for a click that has a part of the screen, and off before the next target is begun, whose clearing it
   would cut. The room's four steps are off, so the highways are on black, and the guitars' heads are hidden.
+  The scene's lights go by the groups too: a thing that appears before its group is set gets all of them, and the
+  light service takes off again those out of reach, for groups it has as a player's, so `four_players` adds 12 and 13.
+  Left on, they were for a shader the game doesn't have: gray dots on the fretboard, and gray squares for the arrows
+  that say which way a wrong fret was off.
   *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a
   keeper each, a copy with empty places whose second player they are, worked with the game's own methods, the one
   that loads the packages the parts are in included.

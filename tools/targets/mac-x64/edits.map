@@ -724,6 +724,7 @@ four_players  0x1002c2c38  9:481d4fb3  +5=28030000  # TN6 its name (tone_name)
 four_players  0x1002c2c45  9:95051862  +5=30030000  # TN7 its name (tone_name)
 four_players  0x1005200f1  5:25257c37  +1=58030000  # TZ0 the tone system's size (its allocation)
 four_players  0x1002be45e  5:90efb8d7  +1=58030000  # TZ1 the tone system's size (its sized free)
+four_players  0x1000ce36f  3:1244fafc  +2=04  # SL0 a light of the scene is for what is in a player's group: 10 and 11, and ours, 12 and 13
 four_players  0x1002beba3  4:593f66f3  +3=04  # TL0 the players the tone system looks at each frame
 four_players  0x1002bf323  4:593f66f3  +3=04  # TL1 the players whose tones are read again
 four_players  0x1002c1564  3:fb07f5cc  +2=03  # TG0 the last player whose tone can be dropped

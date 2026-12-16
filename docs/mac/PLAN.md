@@ -366,10 +366,8 @@ Being looked into, with no promise of if or when:
      and 2 alone. Nonstop Play has not been run with more than two.
   4. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
      the lyrics over the third player's highway; the note being played and the Override to Max boxes are for two.
-     Strings' colors of their own for players 3 and 4, the bar of the song's phrases, and the arrows that say which
-     way a wrong fret was off, which at times show for players 3 and 4 as gray squares for a few frames (drawn with no
-     texture; in other runs they were right; why isn't known). Then a camera a player can change, composed with the
-     layout.
+     Strings' colors of their own for players 3 and 4, and the bar of the song's phrases. Then a camera a player can
+     change, composed with the layout.
   5. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
   6. **Performance**: measured runs (`tools/perf`) with four, on the Mac's own screen, and what four tone chains cost
      on the audio thread, which is not known.

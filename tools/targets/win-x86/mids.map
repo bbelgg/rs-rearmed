@@ -275,3 +275,5 @@ coop_select           0x011c82cf  (uint32_t record@ecx, void *page@ebx)  # the c
 players_profiles      unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
 players_options       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
 players_options_row   unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mp_options_meter1     unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mp_options_meter2     unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far

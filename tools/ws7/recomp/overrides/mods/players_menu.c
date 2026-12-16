@@ -41,8 +41,13 @@
 // as the profile's Direct Connect input. A choice is written to the profile (the mode, and the input's name) and
 // put to work with the game's own calls, which bind every input again; CONTINUE then saves it with the profile.
 //
-// Not here yet: the two meters at the right are Player 1's and Player 2's on every page, and MP_Main's way back is
-// the first page.
+// The two meters at the right are players 1 and 2's on the game's page. On the next one they are players 3 and 4's:
+// each frame the page asks for the level of two inputs, by their ids, and those are the players' there (the two mid
+// points mp_options_meter). The graph beside each is drawn by one object all the pages' meters share, which the
+// meters of a page that closes turn off, after those of the page that follows are made: so the page that is
+// shown turns it on.
+//
+// Not here yet: MP_Main's way back is the first page.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -411,6 +416,36 @@ static void on_options(rc_mid_frame *f, void *user) {
   }
 }
 
+// The page is about to read the level of a meter's input (`user`: the first or the second meter)
+static int g_meter_page[2], g_meter_meter[2], g_meter_input[2];
+
+static void on_meter(rc_mid_frame *f, void *user) {
+  const int k = user != NULL;
+  const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_meter_page[k]);
+  uint64_t meter = rc_mid_get(f, g_meter_meter[k]);
+  if (!page || !meter || !rs_players_more() || !mem()) return;
+  if (find(get_ptr(page + RC_OFF(mp_options_buttons)), "NameP3"))
+    rc_mid_set(f, g_meter_input[k], (uint64_t)rs_players_input(RS_PLAYERS_GAME + k));
+  OV_GUEST(intensity_meter_on, meter);
+}
+
+static int meter_values(int k, int page, int meter, int input) {
+  g_meter_page[k] = page, g_meter_meter[k] = meter, g_meter_input[k] = input;
+  return page >= 0 && meter >= 0 && input >= 0;
+}
+
+static int meters_start(void) {
+  static int second;  // (its address is the second meter's `user`)
+  if (!RC_ADDR(intensity_meter_on)) return 0;
+  int one = rc_mid_add_name("mp_options_meter1", on_meter, NULL);
+  if (one < 0 || rc_mid_is_none(one) ||
+      !meter_values(0, rc_mid_value(one, "page"), rc_mid_value(one, "meter"), rc_mid_value(one, "input")))
+    return 0;
+  int two = rc_mid_add_name("mp_options_meter2", on_meter, &second);
+  return two >= 0 && !rc_mid_is_none(two) &&
+         meter_values(1, rc_mid_value(two, "page"), rc_mid_value(two, "meter"), rc_mid_value(two, "input"));
+}
+
 void rs_players_menu_start(void) {
   static int started;  // once: the hook stays, and does nothing without players
   if (started || !rs_players_more()) return;
@@ -432,6 +467,7 @@ void rs_players_menu_start(void) {
   g_game_inputs = g_profiles && RC_ADDR(input_mode) && RC_ADDR(input_profile_string) && RC_ADDR(profile_set_u8) &&
                   RC_ADDR(profile_set_string) && RC_ADDR(input_mode_changed) && RC_ADDR(input_apply_holder) &&
                   RC_ADDR(input_mode_apply) && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
+  if (started > 0 && !meters_start()) rs_mods_logf("players: no meters of players 3 and 4 (a name or a mid point is missing)");
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");
   if (started < 0) rs_mods_logf("players: no options page for players 3 and 4 (a name or the mid point is missing)");
 }

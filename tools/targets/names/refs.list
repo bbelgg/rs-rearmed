@@ -40,6 +40,7 @@ json_array_at            # (&out, array, unsigned index): the value at an index 
 json_get_text            # (string *out, object, const char *name): 1 with its text of that name in the game's small string; 0 when it has none
 mp_options_player_rows   # (page, int player): the Multiplayer options fill the rows named for a player from their profile; players_menu.c
 mp_options_row_changed   # (page, slider): the Multiplayer options hear of a slider that changed: its value worded, and written to its player's profile
+intensity_meter_on       # (meter): an input meter's graph drawn; every page's meters share the one that draws, and a meter that is closed turns it off
 profile_get_bool         # (int player, const char *key, bool *out): 1 with a switch of the Options of the player's profile
 profile_set_bool         # (int player, const char *key, bool on): sets one
 profile_set_u8           # (int player, const char *key, u8 value): sets a number of the player's profile, as the input mode is

@@ -85,6 +85,7 @@ json_array_at                                                    unsupported  no
 json_get_text                                                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_options_player_rows                                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_options_row_changed                                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+intensity_meter_on                                               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_get_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_set_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_set_u8                                                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

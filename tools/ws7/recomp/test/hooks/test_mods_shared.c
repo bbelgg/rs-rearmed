@@ -1963,6 +1963,45 @@ static void players_layout(void) {
   for (int k = 0; k < 6; k++) CHECK_EQ(rs_players_of_game_id(k), OF[k]);
 }
 
+// What players 3 and 4 chose to play, a song at a time, and their button's words (players_arrangement.c)
+static void players_arrangement(void) {
+  static const char ONE[][RS_PLAYERS_ID] = {"A1", "A2", "", "A3"}, TWO[][RS_PLAYERS_ID] = {"B1", "B2"};
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), -1);
+  rs_players_choice_keep(2, ONE, 4, 1);
+  rs_players_choice_keep(3, ONE, 4, 3);
+  rs_players_choice_keep(2, TWO, 2, 0);
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), 1);
+  CHECK_EQ(rs_players_choice_on(3, ONE, 4), 3);
+  CHECK_EQ(rs_players_choice_on(2, TWO, 2), 0);
+  CHECK_EQ(rs_players_choice_on(3, TWO, 2), -1);
+  rs_players_choice_keep(2, ONE, 4, 0);  // another of the same song's
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), 0);
+  CHECK_EQ(rs_players_choice_on(2, TWO, 2), 0);
+  rs_players_choice_keep(2, ONE, 4, 2);  // none of these is one, nor has anyone else a choice
+  rs_players_choice_keep(2, ONE, 4, 4);
+  rs_players_choice_keep(2, ONE, 4, -1);
+  rs_players_choice_keep(1, ONE, 4, 1);
+  rs_players_choice_keep(4, ONE, 4, 1);
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), 0);
+  CHECK_EQ(rs_players_choice_on(1, ONE, 4), -1);
+  CHECK_EQ(rs_players_choice_on(4, ONE, 4), -1);
+  for (int i = 0; i < 64; i++) {  // the oldest goes when there are many
+    char more[1][RS_PLAYERS_ID];
+    snprintf(more[0], sizeof more[0], "C%d", i);
+    rs_players_choice_keep(2, more, 1, 0);
+    CHECK_EQ(rs_players_choice_on(2, more, 1), 0);
+  }
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), -1);
+  CHECK_EQ(rs_players_choice_on(3, ONE, 4), 3);
+  char label[40];
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 2, "Lead");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS PLAYER 3: Lead"));
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 3, "");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS PLAYER 4"));
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 3, "A long name that has no room");
+  CHECK_EQ(strlen(label), sizeof label - 1);
+}
+
 // A third and a fourth player's inputs (players.c), the 64-bit game's: nothing until the switch, then the named
 // input's slot, a detector the lookup gives out, and the sound started after Player 1's. Last of the tests: its hooks
 // stay.
@@ -3819,6 +3858,7 @@ int main(void) {
   players_scene();
   players_results();
   players_layout();
+  players_arrangement();
   player_inputs();
   printf("mods_shared: ok (%s)\n", rc_guest_ptr_size == 4 ? "32-bit guest" : "64-bit guest");
   return 0;

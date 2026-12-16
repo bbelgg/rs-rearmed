@@ -149,6 +149,9 @@ review_leave	0x100469e40	5	yes
 review_continue	0x100469aa0	6	yes	
 mission_done	0x1004eb850	6	yes	
 mission_event	0x1004eacc0	6	yes	
+song_page_arrangements	0x100339240	6	yes	
+song_page_words	0x10033aa00	6	yes	
+song_page_open	0x1003388e0	6	yes	
 sng_verify	0x10137683d	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	

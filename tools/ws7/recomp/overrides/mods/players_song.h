@@ -3,6 +3,8 @@
 // players_camera.c how close it is seen,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it.
+// players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_arrangement.c which
+// arrangement they play.
 #ifndef RS_PLAYERS_SONG_H
 #define RS_PLAYERS_SONG_H
 
@@ -10,6 +12,7 @@
 #include <string.h>
 
 #define RS_PLAYERS_MAX 4
+#define RS_PLAYERS_ID 64  // room for an arrangement's identity: 32 letters and digits
 
 // Called by rs_players_start, once; each does nothing but its own hooks and says in the log when it can't
 void rs_players_song_start(void);
@@ -33,6 +36,20 @@ int rs_players_of_game_id(int id);
 // The arrangement picked for a player of ours on the song's page, by its identity (32 letters and digits), when that
 // page is the one the second player's, SECOND, is on; null: they play the second player's
 const char *rs_players_arrangement(int player, const char *second);
+
+// Their choice of it (players_arrangement.c). The start, with SONG 0 when there are no songs for them, which takes
+// their buttons off the page; and whether it is the song's page that asks for the arrangements now.
+void rs_players_arrangement_start(int song);
+int rs_players_song_page(void);
+// The place of a player's arrangement among those of the page, -1 for none; and the one at a place made theirs, for
+// this song and for the run: 1 when there is one
+int rs_players_on_page(int player);
+int rs_players_pick(int player, int at);
+// What was chosen, of the N arrangements of a page: the place of a player's, -1 for none; the one at a place kept, in
+// place of another of these. And a button's words, from Player 2's and the arrangement's name.
+int rs_players_choice_on(int player, const char (*page)[RS_PLAYERS_ID], int n);
+void rs_players_choice_keep(int player, const char (*page)[RS_PLAYERS_ID], int n, int at);
+void rs_players_choice_label(char *out, size_t room, const char *second, int player, const char *name);
 
 // How many play the song that is on, 0 when it is the game's own business (two players, or no song)
 int rs_players_in_song(void);

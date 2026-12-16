@@ -1512,4 +1512,7 @@ review_continue            0x100469aa0  sysv  int(void *page)  # the button's 0x
 ui_stage_find              0x100305a70  sysv  void *(void **out, void *context, const char *name)  # a stage's definition; 0x100303994
 mission_done               0x1004eb850  sysv  void(void *missions, int player, int kind, void **key, ...)  # 0x10024c4ae, 0x10024f147, 0x100432a38
 mission_event              0x1004eacc0  sysv  void(void *missions, void *event)  # a song's end, 0x100432726 and 0x10043752a
+song_page_arrangements     0x100339240  sysv  int(void *page)
+song_page_words            0x10033aa00  sysv  void(void *page)  # the page's vtable +0x1f0
+song_page_open             0x1003388e0  sysv  void(void *page, const void *id)  # a press at 0x10033fdd5; "songOptions2P" at 0x100339172 sets LAS_PlayerIndex to 1
 # --- A third and a fourth player in a song: end

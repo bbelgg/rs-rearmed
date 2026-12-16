@@ -603,4 +603,7 @@ session_holder_session             unsupported  not looked for: a third and a fo
 session_holder_data                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 movie_call_args                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 movie_value_number                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+context_session                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+session_document                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+arrangement_entry_name             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

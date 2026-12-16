@@ -596,4 +596,7 @@ session_holder_session             0x20        # 0x100469fde
 session_holder_data                0x40        # 0x1002b4909
 movie_call_args                    0x20        # 0x10009161a
 movie_value_number                 0x10        # 0x10009162f
+context_session                    0x28        # 0x1003392c8
+session_document                   0x40        # 0x1002b4900
+arrangement_entry_name             0x28        # 0x10073b130
 # --- A third and a fourth player in a song: end

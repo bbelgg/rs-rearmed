@@ -613,4 +613,7 @@ session_holder_session              # in that: the session
 session_holder_data                 # the session's data, a JSON object
 movie_call_args                     # a call from a menu's movie: its arguments
 movie_value_number                  # a value of a movie: the number, a double
+context_session                     # the object tone_context points to: the session
+session_document                    # the session: what it keeps by name, a JSON object
+arrangement_entry_name              # an arrangement in a page's list: its name, a string of the game's
 # --- A third and a fourth player in a song: end

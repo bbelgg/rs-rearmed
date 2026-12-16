@@ -1121,6 +1121,40 @@ MIXER_MENUS = (OPTIONS.replace("\r\n", "\n").rstrip()[:-1].rstrip() + ',\n\t"Mix
                    "microphoneVolume", "voiceoverVolume", "soundEffectsVolume"))) + '\n\t\t\t} } }\n\t}\n}\n').replace("\n", "\r\n")
 
 
+# Learn a Song's menus: a stage that goes to the song's page, and the page, as the game writes it
+LAS_MENUS = """{
+\t"Static" :
+\t{
+\t\t"LearnASong_Songs" :
+\t\t{
+\t\t\t"Transitions" : { "To" : { "LearnASong_SongOptions" : { "Type" : "Open" } } }
+\t\t},
+\t\t"LearnASong_SongOptions" :
+\t\t{
+\t\t\t"View" :
+\t\t\t{
+\t\t\t\t"Definition" :
+\t\t\t\t{
+\t\t\t\t\t"Buttons" :
+\t\t\t\t\t{
+\t\t\t\t\t\t"songOptions1P" :
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"ID" : "songOptions1P", "Label" : "$[1]ONE", "SortOrder" : 1, "NotInSP" : true, "Set2P" : false
+\t\t\t\t\t\t},
+\t\t\t\t\t\t"songOptions2P" :
+\t\t\t\t\t\t{
+\t\t\t\t\t\t\t"ID" : "songOptions2P", "Label" : "$[1]ONE", "SortOrder" : 2, "NotInSP" : true, "Set2P" : true,
+\t\t\t\t\t\t\t"ChangeMenu" : { "id" : "ChangeMenu", "StageId" : "Arrangements" }
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+}
+""".replace("\n", "\r\n")
+
+
 class Players(TmpDir):
     """Players 3 and 4 (RS_MODS_PLAYERS when the overlay is made): the banks of a made-up audio.psarc and the tone
     manager's settings, under players/."""
@@ -1295,6 +1329,26 @@ class Players(TmpDir):
                                "mods", "players_mixer.c")) as f:  # the native half knows the rows by these names
             self.assertEqual(re.findall(r'\] = "(\w+)Player"', f.read()), [r for r, _ in co.PLAYERS_MIXER])
 
+    def test_arrangements(self):
+        """A song's page gets a button for each of players 3 and 4, Player 2's but for its name and place."""
+        out = co.edit_players_arrangements(LAS_MENUS)
+        stages, game = json.loads(out)["Static"], json.loads(LAS_MENUS)["Static"]
+        self.assertEqual(stages["LearnASong_Songs"], game["LearnASong_Songs"])
+        rows = stages["LearnASong_SongOptions"]["View"]["Definition"]["Buttons"]
+        theirs = game["LearnASong_SongOptions"]["View"]["Definition"]["Buttons"]
+        self.assertEqual(list(rows), ["songOptions1P", "songOptions2P"] + list(co.PLAYERS_CHOICES))
+        for i, name in enumerate(rows):
+            want = theirs[name] if name in theirs else dict(theirs["songOptions2P"], ID=name, SortOrder=i + 1)
+            self.assertEqual(rows[name], want)
+        self.assertNotIn("\n", out.replace("\r\n", ""))
+        self.assertIsNone(co.edit_players_arrangements(out))  # once
+        self.assertIsNone(co.edit_players_arrangements(MIXER_MENUS))  # no such page
+        self.assertIsNone(co.edit_players_arrangements(LAS_MENUS.replace("songOptions2P", "songOptionsP2")))
+        with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
+                               "mods", "players_arrangement.c")) as f:  # the native half knows them by these names
+            found = re.search(r'BUTTON\[RS_PLAYERS_MORE\] = \{\s*"(\w+)",\s*"(\w+)",?\s*\}', f.read())
+        self.assertEqual(found.groups(), co.PLAYERS_CHOICES)
+
     def test_mixer_places(self):
         """The mixer's eight rows are where the game has them; ten and twelve share a place from higher up."""
         movie = make_mixer()
@@ -1386,6 +1440,8 @@ class Players(TmpDir):
         ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
         theirs = co.SevenZip(ps.read("players/cache7.7z")).read(co.PLAYERS_MENU).decode()
         self.assertEqual(theirs, co.edit_players_options(MP_MENUS))
+        songs = co.SevenZip(ps.read("players/cache7.7z")).read(co.LAS_MENU).decode()
+        self.assertEqual(songs, co.edit_players_arrangements(LAS_MENUS))
         self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.PLAYERS_MENU).decode(), MP_MENUS)
         theirs = co.SevenZip(ps.read("players/cache7.7z")).read(co.PLAYERS_REVIEW_MENU).decode()
         self.assertEqual(theirs, co.edit_players_review(LAS_MENUS))

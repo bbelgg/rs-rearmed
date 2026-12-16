@@ -150,4 +150,7 @@ review_leave              # (page) -> 2 when it has gone
 review_continue           # (page): CONTINUE: on to "Controller.NextStage" of its definition, else the song's page
 mission_done              # (missions, int player, int kind, &key, ...): the player has done what a mission may ask for; the one list is Player 1's
 mission_event             # (missions, &event): the same of something with no player in it
+song_page_arrangements    # (song's page) -> bool: asks which arrangement is each player's (arrangement_for_player) and has the session keep Player 2's; players_arrangement.c
+song_page_words           # (song's page): the words of the two players' buttons, in multiplayer
+song_page_open            # (song's page, &ID of the pressed button): opens what the button leads to, and says in the session whose list it is
 # --- A third and a fourth player in a song: end

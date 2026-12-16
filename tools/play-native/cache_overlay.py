@@ -72,6 +72,8 @@ that is), made from the user's own audio.psarc and cache.psarc:
                                     (edit_players_review)
                                     and, where it has the options' menus, the mixer's rows for their volumes
                                     (edit_players_mixer)
+                                    and, where it has Learn a Song's menus, a button for each on a song's page that
+                                    lists the arrangements for them (edit_players_arrangements)
       gfxassets/views/mixermenu.gfx the mixer's movie of static.psarc with room for those rows (edit_mixer); without it
                                     the mixer gets no rows for them
       gfxassets/views/mp_main.gfx   the Multiplayer menu's movie with its locked entries grey (edit_multiplayer)
@@ -1934,6 +1936,39 @@ def edit_players_mixer(text):
     return text[:stage[1]] + body + text[stage[2]:]
 
 
+LAS_MENU = "manifests/ui_menu_pillar_learnasong.database.json"
+PLAYERS_CHOICES = ("techniquesMP", "guitarcadeMP")  # players 3 and 4's on a song's page (players_arrangement.c)
+
+
+def edit_players_arrangements(text):
+    """The menus of Learn a Song with a button for each of players 3 and 4 on a song's page (the stage
+    LearnASong_SongOptions), after Player 2's (songOptions2P) and made from it: the list of the song's arrangements,
+    for that player. The page's movie places a button by its ID, and one it doesn't know nowhere; the IDs of
+    PLAYERS_CHOICES are two it has for multiplayer that the game gives no button. players_arrangement.c takes off those
+    of a player who isn't in, gives the rest their words and makes the list theirs. None when the file is not the
+    expected one, or has a button of those IDs."""
+    if any('"%s"' % b in text for b in PLAYERS_CHOICES):
+        return None
+    stage = next((s for s in _entries(text, "LearnASong_SongOptions") if '"songOptions2P"' in text[s[1]:s[2]]), None)
+    if stage is None:
+        return None
+    body = text[stage[1]:stage[2]]
+    second = next(iter(_entries(body, "songOptions2P")), None)
+    if second is None:
+        return None
+    nl, ind = _layout(body, second[0])
+    made, rows = body[second[0]:second[2]], ""
+    order = re.search(r'"SortOrder"\s*:\s*(\d+)', made)
+    if order is None:
+        return None
+    for i, button in enumerate(PLAYERS_CHOICES):
+        row = made.replace('"songOptions2P"', '"%s"' % button)
+        row = re.sub(r'("SortOrder"\s*:\s*)\d+', r'\g<1>%d' % (int(order.group(1)) + 1 + i), row, count=1)
+        rows += "," + nl + ind + row
+    at = stage[1] + second[2]
+    return text[:at] + rows + text[at:]
+
+
 def plan_movie(static_path, movie, edit):
     """MOVIE of static.psarc with its EDIT made, or None when it can't be. Without the mixer's (edit_mixer) the mixer
     gets no rows for players 3 and 4 either, as they would run off its panel; without the Multiplayer menu's
@@ -2094,6 +2129,11 @@ def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
                     if rows is not None:
                         files[options] = rows.encode("utf-8")
                         out.append((MIXER, mixer))
+                songs = next((n for n in z.names() if n.lower() == LAS_MENU), None)
+                if songs is not None:  # and their arrangements on a song's page
+                    chosen = edit_players_arrangements(files.get(songs, z.read(songs)).decode("utf-8"))
+                    if chosen is not None:
+                        files[songs] = chosen.encode("utf-8")
                 for n in z.names():  # and what a song keeps for each of them
                     if n.lower() in PLAYERS_SESSION:
                         text = files.get(n, z.read(n)).decode("utf-8")

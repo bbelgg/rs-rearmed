@@ -15,8 +15,8 @@
 //     at two.
 // With three playing there is no fourth game.
 //
-// The arrangement is the one the game itself would pick for the player's path (their profile's PATH), among those
-// of the song that Player 1 has on the song's page: the page has no pick of their own for them yet.
+// The arrangement is the one chosen for them on the song's page (players_arrangement.c), and until one is, the one the
+// game itself would pick for the player's path (their profile's PATH), among those of the song on that page.
 #include <stdio.h>
 #include <string.h>
 
@@ -26,7 +26,7 @@
 #include "players.h"
 #include "players_song.h"
 
-#define ID 64    // an arrangement's identity: 32 letters and digits
+#define ID RS_PLAYERS_ID
 #define TEXT 32
 #define DONE 2   // what the methods that are called until they are done return then
 
@@ -128,13 +128,26 @@ int rs_players_of_def(uint64_t def) {
 
 // Ours were picked for a song when the second player's arrangement is one of the page they were picked on
 static int page_has(const char *id) {
-  for (int i = 0; i < g_page_n; i++)
+  for (int i = 0; *id && i < g_page_n; i++)
     if (!strcmp(g_page[i], id)) return 1;
   return 0;
 }
 const char *rs_players_arrangement(int player, const char *second) {
   const int i = player - RS_PLAYERS_GAME;
   return i >= 0 && i < RS_PLAYERS_MORE && *g_song[i] && page_has(second) ? g_song[i] : NULL;
+}
+int rs_players_on_page(int player) {
+  const int i = player - RS_PLAYERS_GAME;
+  for (int at = 0; i >= 0 && i < RS_PLAYERS_MORE && *g_song[i] && at < g_page_n; at++)
+    if (!strcmp(g_page[at], g_song[i])) return at;
+  return -1;
+}
+int rs_players_pick(int player, int at) {
+  const int i = player - RS_PLAYERS_GAME;
+  if (i < 0 || i >= RS_PLAYERS_MORE || at < 0 || at >= g_page_n || !*g_page[at]) return 0;
+  memcpy(g_song[i], g_page[at], ID);
+  rs_players_choice_keep(player, g_page, g_page_n, at);
+  return 1;
 }
 static int on_page(uint64_t song) {
   char id[ID];
@@ -650,11 +663,12 @@ static int before_mission_event(rc_ctx *c, void *user) {  // (missions, &event),
 
 // --- the arrangement ---------------------------------------------------------------------------------------
 // A song's page has a list of the song's arrangements, and asks which of them a player's path means, for the first
-// of its two or both. The same question for ours says which is theirs: until the page has a pick of their own.
+// of its two or both. The same question for ours says which is theirs, where none of the song's was chosen.
 static int entry_id(uint64_t entry, char id[ID]) {
   // a string of the game's: long ones, as these are, have their text's place first
   uint64_t text = get_ptr((uint8_t *)RC_HOST(entry) + RC_OFF(arrangement_entry_id));
   const char *s = text ? RC_HOST(text) : NULL;
+  *id = 0;
   if (!s || strlen(s) >= ID) return 0;
   snprintf(id, ID, "%s", s);
   return 1;
@@ -679,12 +693,12 @@ static void after_arrangement(rc_ctx *c, void *user) {
   const int n = end > first ? (int)((int64_t)(end - first) / size) : 0;
   g_asking = 1;
   g_page_n = 0;
-  for (int i = 0; i < n && g_page_n < PAGE; i++)
-    if (entry_id(first + (uint64_t)(i * size), g_page[g_page_n])) g_page_n++;
+  for (int i = 0; i < n && g_page_n < PAGE; i++) entry_id(first + (uint64_t)(i * size), g_page[g_page_n++]);
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     *g_song[i] = 0;
     if (i + RS_PLAYERS_GAME >= rs_players_playing() || !n) continue;
-    int at = (int)OV_GUEST(arrangement_for_player, (uint64_t)(i + RS_PLAYERS_GAME), g_list);
+    int at = rs_players_song_page() ? rs_players_choice_on(i + RS_PLAYERS_GAME, g_page, g_page_n) : -1;
+    if (at < 0) at = (int)OV_GUEST(arrangement_for_player, (uint64_t)(i + RS_PLAYERS_GAME), g_list);
     if (at < 0 || at >= n) continue;
     entry_id(first + (uint64_t)(at * size), g_song[i]);
   }
@@ -694,8 +708,10 @@ static void after_arrangement(rc_ctx *c, void *user) {
 
 void rs_players_song_start(void) {
   if (!rs_players_view_start() || !rs_players_tones_start() || !rs_players_guitars_start() ||
-      !rs_players_scene_start())
+      !rs_players_scene_start()) {
+    rs_players_arrangement_start(0);
     return;
+  }
   if (rc_hook_add_name("split_game_def", before_split_def, after_split_def, NULL) ||
       rc_hook_add_name("split_game_init", before_split_init, after_split_init, NULL) ||
       rc_hook_add_name("split_game_load", before_split_load, after_split_load, NULL) ||
@@ -726,8 +742,10 @@ void rs_players_song_start(void) {
       rc_hook_add_name("session_last_song_clear", before_last_song_clear, NULL, NULL) ||
       rc_hook_add_name("arrangement_for_player", before_arrangement, after_arrangement, NULL)) {
     rs_mods_logf("players: no song for players 3 and 4 (a hook point is missing)");
+    rs_players_arrangement_start(0);
     return;
   }
+  rs_players_arrangement_start(1);
   rs_players_tuner_start();
   rs_players_results_start();
 }

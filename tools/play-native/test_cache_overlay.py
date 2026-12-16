@@ -232,7 +232,7 @@ SONGS_POOL = ["ListScene", "ListSceneThumb", "xMin", "yMin", "xMax", "yMax", "mS
               "depth", "getDepth", "_x", "_y", "_width", "_height", "id", "UpdateScrollBar"] + list(co.BAR_NAMES)
 GET, SET, ADD = bytes([co.A_GET_MEMBER]), bytes([co.A_SET_MEMBER]), b"\x47"
 # What the interpreter below runs and the overlay's own actions don't have
-A_GET_VARIABLE, A_SUBTRACT, A_MULTIPLY, A_DIVIDE, A_OR = 0x1C, 0x0B, 0x0C, 0x0D, 0x11
+A_GET_VARIABLE, A_SUBTRACT, A_MULTIPLY, A_DIVIDE, A_OR, A_INIT_OBJECT = 0x1C, 0x0B, 0x0C, 0x0D, 0x11, 0x43
 METHOD_FLAGS = 0x29  # preload this, suppress arguments and super: as the game's methods
 
 
@@ -307,10 +307,33 @@ def make_mixer(pool=MX_POOL):
     script = (bytes([co.A_CONSTANT_POOL]) + struct.pack("<HH", len(names) + 2, len(pool)) + names
               + co._as_asm(pool, [("push", True), ("if", "row"), ("push", "length"), co.A_POP, ("label", "row")])
               + row + b"\x00")
+    return one_script(script)
+
+
+def one_script(script):
+    """A movie of one class's script."""
     data = b"\x02\x00" + script
     frame = b"\x00" + struct.pack("<HH", 24 << 8, 1)
     tags = struct.pack("<HI", (co.DO_INIT_ACTION << 6) | 0x3F, len(data)) + data + b"\x00\x00"
     return b"GFX\x08" + struct.pack("<I", 8 + len(frame) + len(tags)) + frame + tags
+
+
+# A made-up Multiplayer menu's movie: a button (r4) becomes an entry (r3) with its label, and the demo's colour
+MM_POOL = ["MPMainScene", "mDataObj", "IsE3MainMenu", "label", "Label", "fontColor", "rs", "common", "Prefs",
+           "GREY_CLR", "sessionmode"]
+
+
+def make_multiplayer(pool=MM_POOL):
+    get = co.A_GET_MEMBER
+    body = co._as_asm(pool, [
+        ("push", "label", ("r", 4), "Label"), get, ("push", 1), A_INIT_OBJECT, ("store", 3), co.A_POP,
+        ("push", ("r", 1), "mDataObj"), get, ("push", "IsE3MainMenu"), get, co.A_NOT, ("if", "drawn"),
+        ("push", ("r", 2), "sessionmode"), co.A_EQUALS2, co.A_NOT, co.A_NOT, ("if", "drawn"),
+        ("push", ("r", 3), "fontColor", "rs"), co.A_GET_VARIABLE, ("push", "common"), get, ("push", "Prefs"), get,
+        ("push", "GREY_CLR"), get, co.A_SET_MEMBER, ("label", "drawn")])
+    names = b"".join(n.encode() + b"\x00" for n in pool)
+    return one_script(bytes([co.A_CONSTANT_POOL]) + struct.pack("<HH", len(names) + 2, len(pool)) + names + body
+                      + b"\x00")
 
 
 class AS2:
@@ -384,6 +407,9 @@ class AS2:
                 stack.pop()
             elif op == co.A_NOT:
                 stack.append(not stack.pop())
+            elif op == A_INIT_OBJECT:
+                pairs = [(stack.pop(), stack.pop()) for _ in range(stack.pop())]
+                stack.append({name: value for value, name in pairs})
             else:
                 b, a = stack.pop(), stack.pop()
                 stack.append({co.A_ADD2: lambda: a + b, A_SUBTRACT: lambda: a - b, A_MULTIPLY: lambda: a * b,
@@ -1277,6 +1303,35 @@ class Players(TmpDir):
             self.assertEqual((got[0], got[-1]), (co.MIXER_TOP, co.MIXER_LAST))
             for a, b in zip(got, got[1:]):
                 self.assertAlmostEqual(b - a, 516 / (rows - 1))
+
+    def test_locked_entries(self):
+        """An entry of the Multiplayer menu the game marks "Disabled" is grey, the others as they were."""
+        movie = make_multiplayer()
+        out = co.edit_multiplayer(movie)
+        self.assertEqual(struct.unpack_from("<I", out, 4)[0], len(out))
+        self.assertIsNone(co.edit_multiplayer(out))  # once
+        self.assertIsNone(co.edit_multiplayer(make_mixer()))
+        self.assertIsNone(co.edit_multiplayer(movie[:-9]))
+        (_, _, body, end), = [t for t in co._swf_tag_list(out) if t[0] == co.DO_INIT_ACTION]
+        script = out[body + 2:end]
+        start = co._as_actions(script)[1][0]  # (past the pool)
+        prefs = {"common": {"Prefs": {"GREY_CLR": 7}}}
+        for button, colour in (({"Label": "a"}, None), ({"Label": "a", "Disabled": False}, None),
+                               ({"Label": "a", "Disabled": True}, 7)):
+            regs = [None, {"mDataObj": {}}, "playDuet", None, button]
+            AS2(MM_POOL, {"rs": prefs}).run(script, start, regs, len(script) - 1)
+            self.assertEqual(regs[3], {"label": "a"} if colour is None else {"label": "a", "fontColor": colour})
+
+    def test_made_with_multiplayer(self):
+        """The Multiplayer menu's movie is in the overlay with the switch alone, whatever the mixer's does."""
+        game, _ = self.game(mixer=True)
+        with open(os.path.join(game, "static.psarc"), "wb") as f:
+            f.write(co.write_psarc([(co.MP_MAIN, make_multiplayer())]))
+        names, err = self.make(game)
+        self.assertEqual(err, "")
+        self.assertIn(co.MP_MAIN, names)
+        self.assertNotIn(co.MIXER, names)
+        self.assertNotIn(co.MP_MAIN, self.make(game, switch="")[0])
 
     def test_made_with_mixer(self):
         """The rows are in the players' archive and the movie beside it; neither without the other."""

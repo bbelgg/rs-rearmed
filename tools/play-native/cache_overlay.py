@@ -72,6 +72,7 @@ that is), made from the user's own audio.psarc and cache.psarc:
                                     (edit_players_mixer)
       gfxassets/views/mixermenu.gfx the mixer's movie of static.psarc with room for those rows (edit_mixer); without it
                                     the mixer gets no rows for them
+      gfxassets/views/mp_main.gfx   the Multiplayer menu's movie with its locked entries grey (edit_multiplayer)
 
 and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 and 4 in the scene of a song for several
 (edit_players_scene), which the game gets in that file's place (players_scene.c).
@@ -1535,6 +1536,53 @@ def edit_mixer(data):
     return _edit_scripts(data, _edit_mixer_places)
 
 
+# --- the Multiplayer menu, with its locked entries greyed ---------------------------------------------------
+# The game marks an entry of the Multiplayer menu that is not open with "Disabled", and the arrow keys pass it by, but
+# the menu's movie draws it as it draws the others. With more than two players three entries are locked so
+# (players_menu.c). MPMainScene's PopulateButtons has a colour for a demo's menu, though:
+#
+#   if (this.mDataObj.IsE3MainMenu && id != "sessionmode") entry.fontColor = rs.common.Prefs.GREY_CLR;
+#
+# and it is the grey of a button that is off on the options (SWAP CABLE ASSIGNMENT). The edit asks the button's own
+# "Disabled" in place of the demo.
+MP_MAIN = "gfxassets/views/mp_main.gfx"
+
+
+def _edit_locked_entries(script):
+    """MPMainScene's script with a locked entry grey (above); None when it has that already or is not the script this
+    knows."""
+    pool = _as_pool(script)
+    names = ("MPMainScene", "mDataObj", "IsE3MainMenu", "label", "Label", "fontColor", "rs", "common", "Prefs",
+             "GREY_CLR")
+    if pool is None or any(n not in pool for n in names):
+        return None
+    get = A_GET_MEMBER
+    demo = _as_asm(pool, [("push", ("r", 1), "mDataObj"), get, ("push", "IsE3MainMenu"), get, A_NOT]) + bytes([A_IF])
+    at = script.find(demo)
+    if at < 0 or script.count(demo) != 1 or at not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    body = at + len(demo) + 4  # (the branch's offset, past the colour)
+    end = body + struct.unpack_from("<h", script, body - 2)[0]
+    # the button is the register `"label": button.Label` reads, where the entry starts; the entry the one coloured
+    label = re.escape(bytes([A_PUSH]) + struct.pack("<H", 6) + _as_name(pool, "label") + bytes([P_REGISTER]))
+    button = re.findall(label + b"(.)" + re.escape(_as_name(pool, "Label")), script[:at], re.S)
+
+    def grey(entry):
+        return _as_asm(pool, [("push", ("r", entry), "fontColor", "rs"), A_GET_VARIABLE, ("push", "common"), get,
+                              ("push", "Prefs"), get, ("push", "GREY_CLR"), get, A_SET_MEMBER])
+    colour = [c for c in map(grey, range(256)) if script[body:end].endswith(c)]
+    if len(button) != 1 or len(colour) != 1:
+        return None
+    return _as_replace(script, at, end, _as_asm(pool, [("push", ("r", button[0][0]), "Disabled"), get, A_NOT])
+                       + _as_branch(A_IF, len(colour[0])) + colour[0])
+
+
+def edit_multiplayer(data):
+    """The Multiplayer menu's movie with its locked entries grey; None when it has that already or is not the expected
+    file."""
+    return _edit_scripts(data, _edit_locked_entries)
+
+
 EDITS = {STARTUP: edit_startup, MISSION: edit_mission, MAIN: edit_main, NOTICES: edit_maingame,
          OPTIONS: edit_options}
 BYTE_EDITS = {SONGS_LIST: edit_songs_list}  # (a movie, not text)
@@ -1861,16 +1909,17 @@ def edit_players_mixer(text):
     return text[:stage[1]] + body + text[stage[2]:]
 
 
-def plan_mixer(static_path):
-    """The mixer's movie of static.psarc with the places of a longer list, or None when it can't be made: then the
-    mixer gets no rows for players 3 and 4 either, as they would run off its panel."""
+def plan_movie(static_path, movie, edit):
+    """MOVIE of static.psarc with its EDIT made, or None when it can't be. Without the mixer's (edit_mixer) the mixer
+    gets no rows for players 3 and 4 either, as they would run off its panel; without the Multiplayer menu's
+    (edit_multiplayer) its locked entries look like the others."""
     try:
         ps = Psarc(static_path) if static_path else None
         if ps is None:
             return None
         try:
-            name = next((n for n in ps.names if n.lower() == MIXER), None)
-            return None if name is None else edit_mixer(ps.read(name))
+            name = next((n for n in ps.names if n.lower() == movie), None)
+            return None if name is None else edit(ps.read(name))
         finally:
             ps.close()
     except Exception:  # (any damage: optional, as plan_movies' are)
@@ -1963,7 +2012,7 @@ def plan_players_scene(path):
 def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
     """[(name in the overlay, bytes)] of players 3 and 4 for EDITION's cache.psarc and audio.psarc: the two banks,
     and the archive with the tone manager's settings, which also gets what the overlay changes in it (CHANGES,
-    plan's). With MIXER, the mixer's movie with room for their rows (plan_mixer's), also that and the rows. Raises
+    plan's). With MIXER, the mixer's movie with room for their rows (plan_movie's), also that and the rows. Raises
     Unsupported when they can't be made."""
     folder = PLAYERS_AUDIO.get(edition)
     if folder is None:
@@ -2058,7 +2107,10 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
     names += movies
     if players:
         try:
-            more = plan_players(cache_path, audio_path, changes, edition, plan_mixer(static_path))
+            more = plan_players(cache_path, audio_path, changes, edition,
+                                plan_movie(static_path, MIXER, edit_mixer))
+            menu = plan_movie(static_path, MP_MAIN, edit_multiplayer)
+            more += [(MP_MAIN, menu)] if menu is not None else []
             entries += more
             names += [n for n, _ in more]
         except Unsupported as e:

@@ -140,6 +140,18 @@ class HookAbi(unittest.TestCase):
         self.assertIsNone(self.abi("custom", "int(void *a, int b)")["args"])
         self.assertIsNone(self.abi("custom", "-")["args"])
 
+    def test_custom_call_by_name(self):
+        def at(proto, conv="custom"):
+            t = targets.Target.__new__(targets.Target)
+            t.id, t.symbols = "t", {"f": (0x401000, conv, proto)}
+            return targets.custom_call(t, "f")
+        self.assertEqual(at("void(void **out@edi, void *o, int f=0, void **key, int n@eax)"),
+                         [~7, 0, targets.CUSTOM_FOLDED, 1, ~0])
+        for proto in ("-", "int(void *a, int b)", "int(int a@eax, double b)", "int(int a@eax, int b=hidden)",
+                      "int(int a@eax, ...)"):
+            self.assertIsNone(at(proto), proto)
+        self.assertIsNone(at("int(int a)", "cdecl"))
+
     def test_variadic_stdcall_has_no_size(self):
         self.assertEqual(self.abi("stdcall", "int(int a, ...)")["pops"], -1)
         self.assertEqual(self.abi("cdecl", "int(int a, ...)")["pops"], 0)

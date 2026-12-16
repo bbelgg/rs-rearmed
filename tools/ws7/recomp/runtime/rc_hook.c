@@ -14,6 +14,7 @@ __attribute__((weak)) const int rc_hook_npoints = 0;
 __attribute__((weak)) const rc_hook_name rc_target_hooks[1] = {{0, 0, 0}};
 __attribute__((weak)) const rc_target_value rc_target_offsets[1] = {{0, 0}};
 __attribute__((weak)) const rc_target_value rc_target_symbols[1] = {{0, 0}};
+__attribute__((weak)) const rc_target_custom rc_target_customs[1] = {{0}};
 __attribute__((weak)) const char rc_target_id[1] = "";
 
 #ifdef RC_GUEST32
@@ -185,6 +186,27 @@ __attribute__((weak)) int rc_call_seam(const char *name, const uint64_t *ints, i
   return -1;
 }
 
+#ifdef RC_GUEST32
+// A `custom` function called with the arguments its prototype has: 1, and its eax in *out; 0 when the table doesn't
+// have it, or the count is another
+static int call_custom(const rc_target_value *v, const char *name, const uint64_t *args, int nargs, uint64_t *out) {
+  const rc_target_custom *t = rc_target_customs;
+  while (t->name && strcmp(t->name, name)) t++;
+  if (!t->name || t->nargs != nargs) return 0;
+  uint64_t regs[8] = {0}, stack[RC_HOOK_MAXARGS] = {0};
+  uint32_t mask = 0;
+  int n = 0;
+  for (int k = 0; k < nargs; k++) {
+    const int at = t->at[k];
+    if (at == RC_CUSTOM_FOLDED) continue;
+    if (at < 0) regs[~at] = args[k], mask |= 1u << ~at;
+    else stack[at] = args[k], n = at >= n ? at + 1 : n;
+  }
+  *out = rc32_call_regs((uint32_t)v->value, name, stack, n, regs, mask);
+  return 1;
+}
+#endif
+
 uint64_t rc_call_name_f(const char *name, const uint64_t *args, int nargs, uint32_t floats) {
   const rc_target_value *v = find_name(rc_target_symbols, name);
   if (!v && !rc_call_seam(name, args, nargs)) return 0;
@@ -194,6 +216,8 @@ uint64_t rc_call_name_f(const char *name, const uint64_t *args, int nargs, uint3
   }
 #ifdef RC_GUEST32
   (void)floats;  // a float is a word on the stack like the others
+  uint64_t out;
+  if (v->cc == RC_CC_CUSTOM && call_custom(v, name, args, nargs, &out)) return out;
   return rc32_call_cc((uint32_t)v->value, v->cc, name, args, nargs);
 #else
   if (!floats) return rc_call_guest(RC_A((uint64_t)v->value), args, nargs, 0, 0, 0);

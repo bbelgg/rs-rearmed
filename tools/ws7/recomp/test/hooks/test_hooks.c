@@ -32,7 +32,9 @@ const char rc_target_id[] = "test";
 const rc_target_value rc_target_offsets[] = {{"fld", 0x48}, {"fn_slot", 3}, {0, 0}};
 #ifdef RC_GUEST32
 const rc_target_value rc_target_symbols[] = {{"glob", 0x500000, -1}, {"obj_thiscall", ADDR(OBJ), RC_CC_THISCALL},
-                                             {"regs_custom", ADDR(REGS), RC_CC_CUSTOM}, {0, 0}};
+                                             {"regs_custom", ADDR(REGS), RC_CC_CUSTOM},
+                                             {"regs_named", ADDR(REGS), RC_CC_CUSTOM}, {0, 0}};
+const rc_target_custom rc_target_customs[] = {{"regs_named", 6, {~1, 0, ~6, RC_CUSTOM_FOLDED, 1, ~0}}, {0}};
 const rc_hook_name rc_target_hooks[] = {
     {"mix_cdecl", ADDR(MIX), 1, 0, RC_CC_CDECL, 'i', 0, 7,
      {{'p', 0}, {'b', 1}, {'h', 2}, {'i', 3}, {'q', 4}, {'f', 6}, {'d', 7}}},
@@ -605,6 +607,18 @@ static void by_name(void) {
   CHECK_EQ(rc_call_name_regs("regs_custom", st, 2, regs, 1u << 4), 0);  // esp: refused, not called
   CHECK_EQ(got[0], 0);
   CHECK_EQ(rc_call_name_regs("no_such_function", st, 2, regs, 1), 0);
+  // one whose prototype names them: called with the prototype's arguments, the folded one left out
+  const uint64_t named[6] = {31, 32, block_host(), 33, 34, 35};
+  CHECK_EQ(rc_call_name("regs_named", named, 6) & 0xff, 1);
+  CHECK_EQ(got[0], 35);
+  CHECK_EQ(got[1], block);
+  CHECK_EQ(got[2], 31);
+  CHECK_EQ(got[4], 32);
+  CHECK_EQ(got[5], 34);
+  CHECK_EQ(ctx->r[4], esp0 - 1024);
+  got[0] = 0;
+  CHECK_EQ(rc_call_name("regs_named", named, 5), 0);  // another count: refused, not called
+  CHECK_EQ(got[0], 0);
 }
 
 // rc_args on the guest's own context, as an override reads it (OV_ARGS_CC; rc_hook.h shows the hooks SysV)

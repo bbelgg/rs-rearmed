@@ -86,6 +86,10 @@ Play's `input_sink` and `set_app_focus`, `win-x86/shims/win32_input.c`, and `si_
 it lacks `input_mode_is_cable`, and the two of a third and a fourth player's note detectors, `play_detect_input` and
 `detect_for_input`, which have not been looked for in it.
 
+A call by name (`rc_call_name`, a mod's `OV_GUEST`) to a `custom` function passes the prototype's arguments, which
+are the Mac's in the Mac's order, where the prototype says: so a prototype with every register named is all it takes,
+and one that names none is refused.
+
 A `custom` function without an `@register` is refused too, and so is a stdcall, thiscall or fastcall one whose
 stack arguments don't match its own `ret N`. A cdecl or `custom` function's `ret` says nothing of its arguments,
 so no check stands behind those prototypes: 10 of the 17 points `win-x86` has.

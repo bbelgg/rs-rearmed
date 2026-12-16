@@ -58,7 +58,8 @@ int64_t rc_off(const char *name);
 uint64_t rc_addr(const char *name);  // unslid; the host address is RC_A(rc_addr(...))
 // Calls the game function `name` with integer arguments by its convention; a guest pointer may be given as
 // a host pointer. Returns eax / rax, as the guest has it (rc_mod.h: RC_HOST). 0 with a log line for a name
-// this target doesn't have, or a `custom` function.
+// this target doesn't have, or a `custom` function whose prototype doesn't name its registers; with them named
+// (rc_target_customs) the arguments are the prototype's, in its order, which is the Mac's.
 uint64_t rc_call_name(const char *name, const uint64_t *ints, int nint);
 // The same with floats among the arguments: bit k of `floats` says args[k] is a float's bits, which go where this
 // target's convention has them (xmm, or a word on the stack in its place).
@@ -113,6 +114,15 @@ typedef struct {
   int64_t value;
   int cc;
 } rc_target_value;
+// rc_target.c's table of the `custom` functions a call by name can make, sorted by name: where each argument of the
+// prototype goes, the word above the return address, ~register (x86 encoding), or RC_CUSTOM_FOLDED for one the code
+// here doesn't take (`int force=0`).
+#define RC_CUSTOM_FOLDED 127
+typedef struct {
+  const char *name;
+  int8_t nargs;
+  int8_t at[RC_HOOK_MAXARGS];
+} rc_target_custom;
 
 // A point of the target's table that has no function in this game, run by the platform layer instead (Learn &
 // Play's input_sink and set_app_focus, win32_input.c, and si_io, audio/wa_engine.h). 0 when the layer has taken the

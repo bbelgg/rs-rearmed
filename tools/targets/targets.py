@@ -394,6 +394,33 @@ def hook_abi(t, name, mac=None):
     return d
 
 
+CUSTOM_FOLDED = 127  # RC_CUSTOM_FOLDED
+
+
+def custom_call(t, name):
+    """Where a call by name puts each argument of a `custom` function (rc_hook.h's rc_target_custom): stack words,
+    ~registers, CUSTOM_FOLDED; None when the prototype doesn't say, or has what such a call doesn't pass: an
+    argument the Mac's call doesn't have, or one of two words."""
+    _, conv, proto = t.symbols[name]
+    if conv != "custom" or proto == "-" or "@" not in proto:  # one without a register can be in free form
+        return None
+    _, args, variadic = parse_proto(proto, "%s/symbols.map: %s" % (t.id, name))
+    if variadic or len(args) > MAX_HOOK_ARGS or not any(reg for _, reg in args):
+        return None
+    out, word = [], 0
+    for kind, reg in args:
+        if kind == "=hidden" or kind in ("q", "d"):
+            return None
+        if kind[0] == "=":
+            out.append(CUSTOM_FOLDED)
+        elif reg:
+            out.append(~REGS[reg])
+        else:
+            out.append(word)
+            word += 1
+    return out
+
+
 # Mid points (runtime/rc_mid.h): where each value of a point is. A location is a register (an x86 encoding index:
 # 0-15 rax..r15 / eax..edi, 16-31 xmm0..15, 32-39 st0..st7, an x87 register counted from the top), or memory at a
 # register plus an offset (`[esp+0x18]`), which RC_MID_MEM marks.
@@ -565,6 +592,12 @@ def gen_runtime_c(t, lists):
     L += ["  {0, 0},", "};", "const rc_target_value rc_target_symbols[] = {"]
     L += ['  {"%s", 0x%x, %d},' % (n, t.symbols[n][0], CC_IDS.get(t.symbols[n][1], -1)) for n in sorted(t.symbols)]
     L += ["  {0, 0},", "};", ""]
+    customs = [(n, custom_call(t, n)) for n in sorted(t.symbols)]
+    if any(at is not None for _, at in customs):
+        L += ["// symbols.map's `custom` functions whose prototype says where each argument goes (rc_call_name)",
+              "const rc_target_custom rc_target_customs[] = {"]
+        L += ['  {"%s", %d, {%s}},' % (n, len(at), ", ".join(map(str, at))) for n, at in customs if at is not None]
+        L += ["  {0},", "};", ""]
     # edit groups and mid points, in their lists' order (the generated code's indexes)
     L += ["// names/edits.list: how many edits each group has here, or why it has none (rc_edit_enable)",
           "const rc_edit_name rc_target_edits[] = {"]

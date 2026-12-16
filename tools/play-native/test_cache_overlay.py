@@ -1192,8 +1192,7 @@ class Players(TmpDir):
                 + thing(5, "GRGame_PlaySong_FlowB", GameId="2", mRenderingViewOverwrite="11",
                         GuitarRefPoint="00000003-0011-2233-4455-6677889900aa") + '  </entitySet>\n</game>\n')
 
-    def game(self, tone=True, audio=True, modded=False, menus=False, session=None, scene=True, mixer=False,
-             main=MAIN):
+    def game(self, tone=True, audio=True, modded=False, menus=False, session=None, scene=True, mixer=False):
         import test_bank_players as tb
         game = os.path.join(self.tmp, "game")
         os.makedirs(game)
@@ -1205,8 +1204,7 @@ class Players(TmpDir):
             make_cache(os.path.join(game, "cache.psarc"), co.edit_startup(STARTUP), co.edit_mission(MISSION), "lzma2",
                        co.edit_main(MAIN), co.edit_maingame(NOTICES), options=co.edit_options(OPTIONS), more=more)
         else:
-            make_cache(os.path.join(game, "cache.psarc"), main=main,
-                       options=MIXER_MENUS if mixer else OPTIONS, more=more)
+            make_cache(os.path.join(game, "cache.psarc"), options=MIXER_MENUS if mixer else OPTIONS, more=more)
         if audio:
             with open(os.path.join(game, "audio.psarc"), "wb") as f:
                 f.write(co.write_psarc([("audio/mac/core.bnk", tb.core_bank()), ("audio/mac/init.bnk", tb.init_bank()),
@@ -1310,17 +1308,19 @@ class Players(TmpDir):
             self.assertEqual(page["Controller"], {"ClassName": "MP_Options", "Id": name, "Alias": name.lower(),
                                                   "BackStage": back})
             rows = page["View"]["Definition"]["Buttons"]
-            mine = ours[:1] + co.PLAYERS_PROFILE[:1] + co.PLAYERS_INPUT[:1] + ours[1:]
-            want = ["%sP%d" % (r, p) for p in players for r in mine if (r, p) != (co.PLAYERS_PROFILE[0], 1)]
+            mine = ours[:1] + (() if name == "MP_Options" else co.PLAYERS_PROFILE[:1]) + co.PLAYERS_INPUT[:1] + ours[1:]
+            want = ["%sP%d" % (r, p) for p in players for r in mine]
             self.assertEqual(sorted(rows), sorted(want + ["ready"]))
             self.assertEqual([rows[r]["ID"] for r in want], want)
             # a player's rows share the five places the game's had, in their order; the name row keeps its own
-            for n, p in enumerate(players):
-                theirs = [rows[r]["SortOrder"] for r in want if r.endswith(str(p))]
+            places = [rows[r]["SortOrder"] for r in want]
+            self.assertEqual(places, sorted(places))
+            for n in range(len(players)):
+                theirs = places[len(mine) * n:len(mine) * (n + 1)]
                 self.assertEqual(theirs[0], 5 * n)
                 self.assertLess(theirs[-1], 5 * n + 4.4)
                 for a, b in zip(theirs, theirs[1:]):
-                    self.assertAlmostEqual(b - a, 5 / len(theirs), places=2)
+                    self.assertAlmostEqual(b - a, 5 / len(mine), places=2)
             first_player = players[0]
             self.assertEqual(rows["NameP%d" % first_player]["Label"],
                              "$[1]NAMEP1" if name == "MP_Options" else "PLAYER 3")
@@ -1333,12 +1333,13 @@ class Players(TmpDir):
                     del r["ID"], r["SortOrder"], r["Label"]
                 self.assertEqual(row, strings)
                 # and a player of ours has the profile's: a slider with no words of its own, a place a profile
-                # (Player 1 has the input's alone; with the modes' places before the inputs for the game's two)
+                # (a player of the game's has the input's alone, with the modes' places before the inputs)
                 for (made, label), places in ((co.PLAYERS_PROFILE, co.PLAYERS_PROFILES),
                                               (co.PLAYERS_INPUT, co.PLAYERS_INPUTS)):
-                    if p == 1 and made == co.PLAYERS_PROFILE[0]:
+                    if p <= 2 and made == co.PLAYERS_PROFILE[0]:
+                        self.assertNotIn("%sP%d" % (made, p), rows)
                         continue
-                    if p <= 2 and made == co.PLAYERS_INPUT[0]:
+                    if p <= 2:
                         places += co.PLAYERS_MODES - 1
                     row = dict(rows["%sP%d" % (made, p)])
                     self.assertEqual((row["Label"], row["ValueText"], row["AcceptedRange"]), (label, [], [0, places]))
@@ -1366,20 +1367,6 @@ class Players(TmpDir):
         self.assertIsNone(co.edit_players_review(co.edit_players_review(LAS_MENUS)))
         self.assertIsNone(co.edit_players_review(LAS_MENUS.replace('"LearnASong_SongReview" :\r\n', '"Other" :\r\n')))
         self.assertIsNone(co.edit_players_review(LAS_MENUS.replace('"las_songreview"', '"other"')))
-    MAIN_MP = ('{ "Buttons" : {\r\n\t"ge": { "OnSelect" : { "StageId" : "GE" } },\r\n\t"multiplayer":\r\n\t{\r\n'
-               '\t\t"ID": "multiplayer",%s\r\n\t\t"OnSelect" :\r\n\t\t{\r\n\t\t\t"id" : "ChangeMenu",\r\n'
-               '\t\t\t"StageId" :"MP_Options"\r\n\t\t}\r\n\t}\r\n} }\r\n')
-    ASKS = ('\r\n\t\t"OnSelectMP" :\r\n\t\t{\r\n\t\t\t"id" : "ChangeMenu",\r\n\t\t\t"StageId" :"ProfileSelect"\r\n'
-            '\t\t},')
-
-    def test_straight_to_the_options(self):
-        """MULTIPLAYER goes to the options without the screen that asks for Player 2's profile, and nothing else
-        of the main menu changes; a file that isn't the expected one is left."""
-        text = self.MAIN_MP % self.ASKS
-        self.assertEqual(co.edit_players_main(text), self.MAIN_MP % "")
-        for other in (self.MAIN_MP % "", text.replace("multiplayer", "other"), text.replace("ProfileSelect", "Else"),
-                      text.replace("MP_Options", "Else")):
-            self.assertIsNone(co.edit_players_main(other))
 
     def test_profile_places_match_the_native_count(self):
         """The rows PROFILE and INPUT have a place for each profile and input players_menu.c offers."""
@@ -1545,10 +1532,8 @@ class Players(TmpDir):
         self.assertNotIn(co.MIXER, self.make(game, switch="")[0])  # without the switch
 
     def test_made_with_menus(self):
-        """The players' archive has the Multiplayer menus with the pages, and the main menu's way straight to them;
-        the overlay's own archive not."""
-        asks = self.MAIN_MP % self.ASKS
-        game, _ = self.game(menus=True, main=asks)
+        """The players' archive has the Multiplayer menus with the pages; the overlay's own archive not."""
+        game, _ = self.game(menus=True)
         names, err = self.make(game)
         self.assertEqual(err, "")
         ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))

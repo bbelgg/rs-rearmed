@@ -23,8 +23,8 @@
 //
 // The necks are those of ours, with the strings they have: the guitars of players_guitars.c, asked for as their turn
 // begins, which waits for them, and emptied as it ends. In a song's pause menu they are the song's: a tuner puts all
-// of its guitar in the half of the picture it is for, and they go back to where the song has them. Without a guitar
-// of their own a player gets the game's.
+// of its guitar in the half of the picture it is for, and they go back to where the song has them. The picture is the
+// game's for two while the stage is there (players_view.c). Without a guitar of their own a player gets the game's.
 //
 // Not here: a bass on a guitar and back (the stage's button for it) does nothing for ours.
 #include <stdio.h>
@@ -281,6 +281,11 @@ static int before_complete(rc_ctx *c, void *user) {
   return 1;
 }
 
+static int before_show(rc_ctx *c, void *user) {  // (stage): called until it is up
+  if (rs_players_in_song()) rs_players_view_tuner(1);
+  return before_work(c, user);
+}
+
 static int before_leave(rc_ctx *c, void *user) {  // cancelled, or on the way to the calibration
   (void)c; (void)user;
   const uint64_t m = manager();
@@ -288,7 +293,10 @@ static int before_leave(rc_ctx *c, void *user) {  // cancelled, or on the way to
   return 0;
 }
 static void after_leave(rc_ctx *c, void *user) {
-  (void)c; (void)user;
+  (void)user;
+  const uint64_t was = c->r[0];
+  rs_players_view_tuner(0);
+  c->r[0] = was;
   g_ours = g_done = g_ask = 0;
 }
 
@@ -461,7 +469,7 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("event_send", before_aside, after_aside, NULL) ||
       rc_hook_add_name("guitar_describe", before_aside, after_aside, NULL) ||
       rc_hook_add_name("tuners_update", before_work, after_work, NULL) ||
-      rc_hook_add_name("tuner_stage_show", before_work, after_work, NULL) ||
+      rc_hook_add_name("tuner_stage_show", before_show, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_update", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_button", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_back", before_work, after_work, NULL) ||

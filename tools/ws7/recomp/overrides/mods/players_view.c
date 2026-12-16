@@ -17,6 +17,9 @@
 // in its place (rs_players_see), and a box for what is seen of it, which is not to outlast the click: it would cut
 // what is cleared next. What is drawn many at once has no entity and goes by the part that is worked on. The room is
 // left out, and the guitars' heads: ours never come into a view, the two of the game's are hidden for each frame.
+//
+// The tuner of a song's pause menu is for two, one above the other, and so is the picture while it is on: the game's
+// own, with the room and the heads, and ours off. The song's comes back as the tuner is left.
 #include <string.h>
 
 #include "rc_mod.h"
@@ -60,6 +63,7 @@ static struct {
   uint64_t camera;  // the entity their part of the song has for a camera, as the game numbers them; 0: none
 } g_v[RS_PLAYERS_MORE];
 static int g_players;         // how many play the song that is on; 0: the picture is the game's own business
+static int g_tuner;           // and how many do while its tuner has the picture, 0 when it hasn't
 static uint64_t g_pipeline;   // the one the two were made in
 // The steps of a frame that draw the room (the background, the loft and what is drawn after its blur, the venue), the
 // first of the pipeline's own: off while more than two play, whose highways are on black
@@ -429,11 +433,17 @@ static void see(int player, uint64_t camera, uint8_t *frustum, const rs_players_
 // The game gives the camera of its upper half an offset that moves the highway up into it: here it has none
 static int before_frustum(rc_ctx *c, void *user) {
   (void)user;
-  if (!g_players) return 0;
+  if (!g_players && !g_tuner) return 0;
   OV_ARGS(a, c);
   uint64_t camera = OV_U64(a);
   uint8_t *f = OV_PTR(a, uint8_t);
   if (!f) return 0;
+  // at the tuner they see what they did before it was made to fit a cell: the game begins with what the camera has
+  for (int player = 0; g_tuner && player < RS_PLAYERS_GAME; player++)
+    if (!memcmp(&AT(float, U64(f), RC_OFF(frustum_rect)), g_was[player], sizeof g_was[player]) &&
+        !memcmp(f, g_seen[player].set, sizeof g_seen[player].set))
+      memcpy(f, g_seen[player].own, sizeof g_seen[player].own);
+  if (g_tuner) return 0;
   for (int player = 0; player < RS_PLAYERS_GAME; player++) {
     rs_players_cell cell;
     rs_players_layout(g_players, player, &cell);
@@ -523,9 +533,8 @@ static void after_draw(rc_ctx *c, void *user) {
     if (g_v[i].click) AT(uint16_t, g_v[i].click, RC_OFF(scene_click_flags)) &= (uint16_t)~1;
 }
 
-void rs_players_view_song(int players) {
-  uint64_t pipe = g_pipeline;
-  if (!pipe || players == g_players) return;
+// The picture is for PLAYERS from now on, 0: as the game has it
+static void picture(uint64_t pipe, int players) {
   float *cuts = &AT(float, pipe, RC_OFF(scene_halves_cut));
   if (!g_players) memcpy(g_was, cuts, sizeof g_was);
   for (int i = 0; i < RS_PLAYERS_GAME; i++) {
@@ -533,8 +542,6 @@ void rs_players_view_song(int players) {
     const int ours = rs_players_layout(players, i, &cell);
     memcpy(cuts + 4 * i, ours ? cell.cut : g_was[i], sizeof g_was[i]);
   }
-  memset(g_seen, 0, sizeof g_seen);
-  rs_players_camera_song();
   for (int i = 0; i < ROOM_STEPS; i++) {
     uint64_t step = *(&AT(uint64_t, pipe, RC_OFF(scene_steps)) + i);
     if (!step) continue;
@@ -542,12 +549,29 @@ void rs_players_view_song(int players) {
     if (!g_players) g_room[i] = *on;
     *on = players ? 0 : g_room[i];
   }
-  for (int i = 0; i < RS_PLAYERS_MORE; i++) g_v[i].camera = 0;
   for (int i = 0; i < HEADS; i++) {
     if (g_heads[i] && g_own[i] == SHOWN) hide(g_heads[i], 0);
     g_own[i] = 0;
   }
   g_players = players;
+}
+
+void rs_players_view_song(int players) {
+  uint64_t pipe = g_pipeline;
+  rs_players_view_tuner(0);
+  if (!pipe || players == g_players) return;
+  memset(g_seen, 0, sizeof g_seen);
+  rs_players_camera_song();
+  for (int i = 0; i < RS_PLAYERS_MORE; i++) g_v[i].camera = 0;
+  picture(pipe, players);
+}
+
+// What the song has given stays for after it: the cameras of ours, and what each camera sees
+void rs_players_view_tuner(int on) {
+  if (!g_pipeline || !on == !g_tuner || (on && !g_players)) return;
+  const int players = on ? g_players : g_tuner;
+  g_tuner = on ? players : 0;
+  picture(g_pipeline, on ? 0 : players);
 }
 
 int rs_players_view_start(void) {

@@ -42,6 +42,9 @@ int rs_players_of_def(uint64_t def);
 // The picture: a song with `players` begins (3 or 4), or has ended (0)
 void rs_players_view_song(int players);
 
+// The tuner of that song's pause menu has the picture, which is the game's for two meanwhile, or has been left
+void rs_players_view_tuner(int on);
+
 // Where a highway goes: rectangles as the game has them, the left, right, top and bottom edges in parts of the
 // screen, up from its bottom. `view` is what the player's whole picture fills, `cut` what is seen of it. (The
 // game's own two players each have the whole screen for a picture and see the half of it the highway is in.)

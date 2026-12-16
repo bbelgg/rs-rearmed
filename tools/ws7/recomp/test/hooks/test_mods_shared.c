@@ -2690,11 +2690,13 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK(INPUT(1) == 4.0f && !strcmp(op_ptext[4 + 1], "B") && INPUT(0) == unset);
     CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
-    // the slider telling of the place it has: nothing is written
+    // the slider telling of the place it has: nothing is written, and the page is not filled again
+    const int was_filled = op_filled[1], was_told = op_told, was_loud = op_fills - op_quiet_fills;
     ctx->r[6] = as_game(op_pslider[4 + 1]);
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
     CHECK_EQ(binding[1], P2_GUITAR);
+    CHECK_EQ(op_filled[1], was_filled);
     // to A, Player 1's: passed over, down to Disconnected; the guitar's slot is given up and the mode written
     INPUT(1) = 3.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
@@ -2712,6 +2714,10 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Microphone") && game_mode_is == 1);
     CHECK(gi_modes == 3 && gi_names == 1 && gi_applied == 3 && binding[2] == NONE);
+    // after each of the three the page has filled the player's rows again, which is where it asks about the cables,
+    // with no row telling of itself and none told of; a row tells again as before
+    CHECK(op_filled[1] == was_filled + 3 && op_told == was_told && op_fills - op_quiet_fills == was_loud);
+    CHECK(!op_quiet(1));
     // an input that isn't among the game's: shown at the modes' end by its name, and not written from there
     game_mode_is = 3;
     profile_text = "Gone";

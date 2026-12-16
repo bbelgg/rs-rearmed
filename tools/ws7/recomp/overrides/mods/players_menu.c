@@ -275,6 +275,7 @@ static void on_input(uint64_t s, int player) {
 }
 
 
+
 // INPUT of a player of the game's. The place the profile has: its mode's, or its Direct Connect input's among
 // the game's inputs after those; -1 for a profile with no mode, or with an input that isn't there. `direct` gets
 // the name of that input.
@@ -316,9 +317,10 @@ static void fill_game_input(const uint8_t *page, int player) {
 }
 
 // It moved to a place: the guitar's slot is the input's, the profile gets the mode, and for an input its name as
-// the Direct Connect input, and the game puts the mode to work (it stops and starts the player's sound). Only a place other than the one shown is written, so a slider that tells of
-// itself again changes nothing.
-static void on_game_input(uint64_t s, int player) {
+// the Direct Connect input, and the game puts the mode to work (it stops and starts the player's sound). Only a place other than
+// the one shown is written, so a slider that tells of itself again changes nothing. The page asks whether the cables
+// can be swapped as it fills a player's rows, so it fills them again: Swap Cable Assignment follows the change.
+static void on_game_input(const uint8_t *page, uint64_t s, int player) {
   static char names[INPUTS][NAME], direct[NAME];
   if (g_game_busy) return;
   int n = rs_players_inputs(names, INPUTS);
@@ -345,6 +347,7 @@ static void on_game_input(uint64_t s, int player) {
     rs_mods_logf("player %d input: %s%s", player + 1, want >= GAME_MODES ? "Direct Connect, " : "mode ",
                  want >= GAME_MODES ? names[want - GAME_MODES] : want == 0 ? "0 (Real Tone Cable)" : want == 1 ? "1 (Microphone)" : "2 (Disconnected)");
     g_game_shown[player] = want;
+    if (page) fill_again(page, player, 0);
   }
   if (want != to) {
     g_game_busy = 1;
@@ -352,34 +355,6 @@ static void on_game_input(uint64_t s, int player) {
     g_game_busy = 0;
   }
   game_word(s, game_place(player, names, n, direct), direct);
-}
-
-static void fill_max(const uint8_t *page, int player);
-
-// A player's rows filled again, from a profile just read, as the page's build fills them: the game's function
-// with no slider telling the page of its change, and then the page told of each in turn. (Told as they are set,
-// the page takes a path set as the player's change of path, and gives the profile that path's first headstock
-// before the headstock's row is read from it.)
-static void fill_again(const uint8_t *page, int player) {
-  static const char *const ROWS[] = {  // the game's own of a player, in the page's order
-      "Instrument", "Hand", "HeadStock", "Strings",
-  };
-  enum { N = sizeof ROWS / sizeof *ROWS };
-  const size_t word = (size_t)rc_guest_ptr_size;
-  uint64_t s[N], told[N], none = 0;
-  for (int k = 0; k < N; k++) {
-    s[k] = slider(page, ROWS[k], player);
-    if (!s[k]) continue;
-    told[k] = get_ptr((const uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed));
-    memcpy((uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed), &none, word);
-  }
-  OV_GUEST(mp_options_player_rows, RC_GUEST(page), (uint64_t)player);
-  for (int k = 0; k < N; k++) {
-    if (!s[k]) continue;
-    OV_GUEST(mp_options_row_changed, RC_GUEST(page), s[k]);
-    memcpy((uint8_t *)(uintptr_t)s[k] + RC_OFF(ui_slider_changed), &told[k], word);
-  }
-  fill_max(page, player);
 }
 
 // The name of the profile a player of the game's has signed in with, in `name` (NAME bytes), as the page puts it
@@ -620,7 +595,7 @@ static void on_row(rc_mid_frame *f, void *user) {
     return;
   }
   if (!strncmp(id, INPUT_ROW "P", in) && g_game_inputs && id[in] >= '1' && id[in] <= '0' + RS_PLAYERS_GAME && !id[in + 1]) {
-    on_game_input(RC_GUEST(s), id[in] - '1');
+    on_game_input((const uint8_t *)(uintptr_t)rc_mid_get(f, g_row_page), RC_GUEST(s), id[in] - '1');
     return;
   }
   if (!strncmp(id, INPUT_ROW "P", in) && g_profiles && id[in] > '0' + RS_PLAYERS_GAME &&

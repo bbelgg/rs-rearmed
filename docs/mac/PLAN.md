@@ -348,16 +348,20 @@ Being looked into, with no promise of if or when:
     bass on the test input): hits for the players with a guitar in their channel and next to none for the one in
     silence, each one's own note at the output in turn in the pause menu, the tone changes of the third player's
     arrangement; pause, restart, a second song, ten songs in one run, eight fresh starts in a row, and the way out.
-    About 59 frames a second with either on an M2 (16.5 ms a frame in the middle, some 7 of it the game's work). Not
-    played with real guitars, or on a chart with more than six strings.
+    Those runs were on OpenGL, and ninety seconds of a song each on Metal since, with four and with three. With four
+    on Metal, on an M2 and its own 60 Hz screen (1470x956 upscaled to 2940x1912): 60 frames a second, 6.5 ms of the
+    game's work a frame, the GPU busy 87% of the time, 70% of a core. The audio thread at `LatencyBuffer` 1 makes a
+    buffer in 0.56 ms in the middle with four and 1.0 ms at the most, of the 5.33 it has (two on OpenGL: 0.3 and
+    0.8), and no buffer came late. Nonstop Play with four (OpenGL): the first song starts and plays with four
+    highways, parts and tones. Not played with real guitars, or on a chart with more than six strings.
 
   Left, in the order to take it: what could still change the design, then what keeps four from playing, then what
   they miss.
   1. **What is built, put to the test.** With real guitars: every run so far was on the test input, whose channels
-     are in step and clean, and none with a Real Tone Cable for each or with more than one device. What four
-     tone chains cost on the audio thread, which is not known, and measured runs (`tools/perf`) with four on the
-     Mac's own screen: the 16.5 ms a frame above is mostly the wait for the 60 Hz screen, and what is left of it has
-     not been measured. Nonstop Play, which has not been run with more than two.
+     are in step and clean, and none with a Real Tone Cable for each or with more than one device. On Metal:
+     the notes hit, a second song and a song to its end, which were run on OpenGL alone, and where the GPU's time
+     goes, as 87% leaves little for a larger screen or for three, whose run was partly behind another window.
+     Nonstop Play from one song to the next and out of it, and with three.
   2. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH), in
      pairs, the game's way, and the tuner by arrangement, in pairs of the game's two-neck tuner, which shows players 1
      and 2 alone: players 3 and 4 have no way to tune.
@@ -369,14 +373,17 @@ Being looked into, with no promise of if or when:
      Multiplayer menu goes to the first page. Microphone takes the profile's microphone with no choice of which, and
      players 3 and 4 have no mode (theirs is used as a Direct Connect input). A long input's name runs over the
      meter. The two environment names for inputs and profiles then go.
-  4. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
-  5. **Saving for players 3 and 4**: their input, chosen again in each run now, and what they change on the page. The
+  4. **The mixer for players 3 and 4.** The pause menu's MIXER (the one in the options too, if it is the same page) has
+     a guitar and a bass volume for each of players 1 and 2; players 3 and 4 have no rows, and theirs can't be
+     changed while playing. Their tone chains and the volume parameters in the banks are there twice more already.
+  5. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
+  6. **Saving for players 3 and 4**: their input, chosen again in each run now, and what they change on the page. The
      game's save objects are two, and that side writes profiles' files: to be read first, and tried on copies.
-  6. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
+  7. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
      the lyrics over the third player's highway; the note being played and the Override to Max boxes are for two.
      Strings' colors of their own for players 3 and 4, and the bar of the song's phrases. Then a camera a player can
      change, composed with the layout.
-  7. **The rest**: the switch and its settings in the settings screens, the README's table and the release
+  8. **The rest**: the switch and its settings in the settings screens, the README's table and the release
      notes; Linux (the Mac's code and tables; the setup doesn't make the overlay's pages, and it has not been
      built or run with any of this) and Learn & Play (every name found again in that game; `unsupported` now).
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game

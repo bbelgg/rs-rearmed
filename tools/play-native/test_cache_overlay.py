@@ -296,6 +296,23 @@ def make_display_settings(into=False):
     return b"GFX\x08" + struct.pack("<I", 8 + len(frame) + len(tags)) + frame + tags
 
 
+# A made-up mixer movie: what its list does for a row's y (row r5, as the game's), in a class's script
+MX_POOL = ["MixerScene", "yPos", "MIXER_ENTRY_STARTPOS_Y", "mEntryHeight", "mSortedData", "length"]
+
+
+def make_mixer(pool=MX_POOL):
+    row = co._as_asm(pool, [("push", "yPos", ("r", 1), "MIXER_ENTRY_STARTPOS_Y"), co.A_GET_MEMBER,
+                            ("push", ("r", 5), ("r", 1), "mEntryHeight"), co.A_GET_MEMBER, A_MULTIPLY, co.A_ADD2])
+    names = b"".join(n.encode() + b"\x00" for n in pool)
+    script = (bytes([co.A_CONSTANT_POOL]) + struct.pack("<HH", len(names) + 2, len(pool)) + names
+              + co._as_asm(pool, [("push", True), ("if", "row"), ("push", "length"), co.A_POP, ("label", "row")])
+              + row + b"\x00")
+    data = b"\x02\x00" + script
+    frame = b"\x00" + struct.pack("<HH", 24 << 8, 1)
+    tags = struct.pack("<HI", (co.DO_INIT_ACTION << 6) | 0x3F, len(data)) + data + b"\x00\x00"
+    return b"GFX\x08" + struct.pack("<I", 8 + len(frame) + len(tags)) + frame + tags
+
+
 class AS2:
     """Enough of ActionScript 2 to run the overlay's own actions: objects are dicts (a missing member undefined, None),
     a native method a Python function of (this, *args), a script's method its body run with this in r1."""
@@ -1059,6 +1076,17 @@ MP_MENUS = ('{\n\t"Static" : {\n\t\t"MP_Options" : {\n\t\t\t"Controller" : { "Cl
             '\t\t"MP_Main" : { "Controller" : { "Id" : "MP_Main", "BackStage" : "MP_Options" } }\n\t}\n}\n')
 
 
+def _mixer_row(name, label, order):
+    return ('\t\t\t\t"%s": { "ID": "%s", "Label": "$[1]%s", "State": "up", "SortOrder" : %d, "Component": "RSSlider", '
+            '"AcceptedRange" : [0, 100] }' % (name, name, label, order))
+
+
+MIXER_MENUS = (OPTIONS.replace("\r\n", "\n").rstrip()[:-1].rstrip() + ',\n\t"MixerMenu" :\n\t{\n\t\t"View" : { "Definition" : '
+               '{ "Buttons": {\n' + ",\n".join(_mixer_row(n, n.upper(), i) for i, n in enumerate((
+                   "musicVolume", "guitarVolume", "bassVolume", "guitarVolumePlayer2", "bassVolumePlayer2",
+                   "microphoneVolume", "voiceoverVolume", "soundEffectsVolume"))) + '\n\t\t\t} } }\n\t}\n}\n').replace("\n", "\r\n")
+
+
 class Players(TmpDir):
     """Players 3 and 4 (RS_MODS_PLAYERS when the overlay is made): the banks of a made-up audio.psarc and the tone
     manager's settings, under players/."""
@@ -1079,7 +1107,7 @@ class Players(TmpDir):
                 + thing(5, "GRGame_PlaySong_FlowB", GameId="2", mRenderingViewOverwrite="11",
                         GuitarRefPoint="00000003-0011-2233-4455-6677889900aa") + '  </entitySet>\n</game>\n')
 
-    def game(self, tone=True, audio=True, modded=False, menus=False, session=None, scene=True):
+    def game(self, tone=True, audio=True, modded=False, menus=False, session=None, scene=True, mixer=False):
         import test_bank_players as tb
         game = os.path.join(self.tmp, "game")
         os.makedirs(game)
@@ -1091,7 +1119,7 @@ class Players(TmpDir):
             make_cache(os.path.join(game, "cache.psarc"), co.edit_startup(STARTUP), co.edit_mission(MISSION), "lzma2",
                        co.edit_main(MAIN), co.edit_maingame(NOTICES), options=co.edit_options(OPTIONS), more=more)
         else:
-            make_cache(os.path.join(game, "cache.psarc"), more=more)
+            make_cache(os.path.join(game, "cache.psarc"), options=MIXER_MENUS if mixer else OPTIONS, more=more)
         if audio:
             with open(os.path.join(game, "audio.psarc"), "wb") as f:
                 f.write(co.write_psarc([("audio/mac/core.bnk", tb.core_bank()), ("audio/mac/init.bnk", tb.init_bank()),
@@ -1191,6 +1219,87 @@ class Players(TmpDir):
         self.assertEqual(int(re.search(r"^#define PROFILES (\d+)\b", text, re.M).group(1)), co.PLAYERS_PROFILES)
         self.assertEqual(int(re.search(r"^#define INPUTS (\d+)\b", text, re.M).group(1)), co.PLAYERS_INPUTS)
         self.assertEqual(int(re.search(r"^#define GAME_MODES (\d+)\b", text, re.M).group(1)), co.PLAYERS_MODES)
+
+    def test_mixer_rows(self):
+        """The mixer gets two volumes for each of players 3 and 4 after Player 2's, in multiplayer alone."""
+        out = co.edit_players_mixer(MIXER_MENUS)
+        menus, game = json.loads(out), json.loads(MIXER_MENUS)
+        self.assertEqual(menus["AdvancedDisplaySettings"], game["AdvancedDisplaySettings"])
+        rows = menus["MixerMenu"]["View"]["Definition"]["Buttons"]
+        theirs = game["MixerMenu"]["View"]["Definition"]["Buttons"]
+        self.assertEqual(sorted(rows, key=lambda r: rows[r]["SortOrder"]), [
+            "musicVolume", "guitarVolume", "bassVolume", "guitarVolumePlayer2", "bassVolumePlayer2",
+            "guitarVolumePlayer3", "bassVolumePlayer3", "guitarVolumePlayer4", "bassVolumePlayer4",
+            "microphoneVolume", "voiceoverVolume", "soundEffectsVolume"])
+        self.assertEqual(sorted(r["SortOrder"] for r in rows.values()), list(range(12)))
+        for name, row in rows.items():
+            if name in theirs:
+                self.assertEqual(dict(row, SortOrder=0), dict(theirs[name], SortOrder=0))
+                continue
+            self.assertEqual((row["ID"], row["NotInSP"]), (name, True))
+            self.assertEqual(row["Label"], "PLAYER %s %s VOLUME" % (name[-1], "BASS" if "bass" in name else "GUITAR"))
+            self.assertEqual((row["Component"], row["AcceptedRange"]), ("RSSlider", [0, 100]))
+        self.assertNotIn("\n", out.replace("\r\n", ""))
+        self.assertIsNone(co.edit_players_mixer(out))  # once
+        self.assertIsNone(co.edit_players_mixer(OPTIONS))  # no mixer
+        self.assertIsNone(co.edit_players_mixer(MIXER_MENUS.replace("bassVolumePlayer2", "bassVolumeP2")))
+        with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
+                               "mods", "players_mixer.c")) as f:  # the native half knows the rows by these names
+            self.assertEqual(re.findall(r'\] = "(\w+)Player"', f.read()), [r for r, _ in co.PLAYERS_MIXER])
+
+    def test_mixer_places(self):
+        """The mixer's eight rows are where the game has them; ten and twelve share a place from higher up."""
+        movie = make_mixer()
+        out = co.edit_mixer(movie)
+        self.assertEqual(struct.unpack_from("<I", out, 4)[0], len(out))
+        self.assertIsNone(co.edit_mixer(out))
+        self.assertIsNone(co.edit_mixer(make_display_settings()))
+        self.assertIsNone(co.edit_mixer(movie[:-9]))
+        (_, _, body, end), = [t for t in co._swf_tag_list(out) if t[0] == co.DO_INIT_ACTION]
+        script = out[body + 2:end]
+        row = co._as_asm(MX_POOL, [("push", "yPos")])
+        tail = co._as_asm(MX_POOL, [  # out.put(name, y), of the two the actions leave
+            ("store", 7), co.A_POP, ("store", 6), co.A_POP, ("push", ("r", 7), ("r", 6), 2, "out"), A_GET_VARIABLE,
+            ("push", "put"), co.A_CALL_METHOD, co.A_POP])
+
+        def places(rows):
+            got, scene = [], {"mSortedData": [None] * rows, "MIXER_ENTRY_STARTPOS_Y": 157, "mEntryHeight": 59}
+            for i in range(rows):
+                kept = []
+                vm = AS2(MX_POOL, {"out": {"put": lambda this, name, y: kept.append((name, y))}})
+                vm.run(script[script.index(row):-1] + tail, 0, [None, scene, None, None, None, i, None, None])
+                self.assertEqual(kept[0][0], "yPos")
+                got.append(kept[0][1])
+            return got
+        self.assertEqual(places(8), [157 + 59 * i for i in range(8)])
+        for rows in (10, 12):
+            got = places(rows)
+            self.assertEqual((got[0], got[-1]), (co.MIXER_TOP, co.MIXER_LAST))
+            for a, b in zip(got, got[1:]):
+                self.assertAlmostEqual(b - a, 516 / (rows - 1))
+
+    def test_made_with_mixer(self):
+        """The rows are in the players' archive and the movie beside it; neither without the other."""
+        game, _ = self.game(mixer=True)
+        own = os.path.join(game, "static.psarc")
+        for static, there in ((None, False), (co.write_psarc([(co.DISPLAY_SETTINGS, b"GFX")]), False),
+                              (co.write_psarc([(co.MIXER, make_display_settings())]), False),
+                              (co.write_psarc([(co.MIXER, make_mixer())]), True)):
+            if static is not None:
+                with open(own, "wb") as f:
+                    f.write(static)
+            names, err = self.make(game)
+            self.assertEqual(err, "")
+            self.assertEqual(co.MIXER in names, there)
+            ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+            theirs = co.SevenZip(ps.read("players/cache7.7z")).read(co.OPTIONS).decode()
+            self.assertEqual('"guitarVolumePlayer3"' in theirs, there)
+            self.assertIn('"rsFrameRate"', theirs)  # (with the overlay's own rows)
+            if there:
+                self.assertEqual(ps.read(co.MIXER), co.edit_mixer(make_mixer()))
+            self.assertNotIn('"guitarVolumePlayer3"', co.SevenZip(ps.read("cache7.7z")).read(co.OPTIONS).decode())
+            ps.close()
+        self.assertNotIn(co.MIXER, self.make(game, switch="")[0])  # without the switch
 
     def test_made_with_menus(self):
         """The players' archive has the Multiplayer menus with the pages; the overlay's own archive not."""

@@ -68,6 +68,10 @@ that is), made from the user's own audio.psarc and cache.psarc:
                                     and, where the same archive has the Multiplayer menus (the game's does), the
                                     options' pages for players 3 and 4 (edit_players_options) and an entry for each
                                     in what a song keeps for a player (edit_players_session)
+                                    and, where it has the options' menus, the mixer's rows for their volumes
+                                    (edit_players_mixer)
+      gfxassets/views/mixermenu.gfx the mixer's movie of static.psarc with room for those rows (edit_mixer); without it
+                                    the mixer gets no rows for them
 
 and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 and 4 in the scene of a song for several
 (edit_players_scene), which the game gets in that file's place (players_scene.c).
@@ -1451,9 +1455,10 @@ def _edit_list_scroll(script):
     return _as_replace(script, at, at + 1, _scroll_install(pool) + b"\x00")
 
 
-def edit_display_settings(data):
-    """Adv Display Settings' movie with a locked row greyed and its list scrolled; None when it has that already
-    or is not the expected file. Each script it edits gets longer: its tag and the movie say their new lengths."""
+def _edit_scripts(data, *edits):
+    """A movie with each of EDITS made, in turn, in each class's script (an edit gives the new script, or None for one
+    it leaves); None when no script changes or DATA is not a movie this can read. A script gets longer: its tag and
+    the movie say their new lengths."""
     if len(data) < 9 or data[:3] not in (b"GFX", b"FWS"):  # (an uncompressed movie, as the game's is)
         return None
     try:
@@ -1462,8 +1467,9 @@ def edit_display_settings(data):
             if code != DO_INIT_ACTION:
                 continue
             old = data[body + 2:end]  # (after the sprite's id)
-            script = _edit_row_color(old) or old
-            script = _edit_list_scroll(script) or script
+            script = old
+            for edit in edits:
+                script = edit(script) or script
             if script == old:
                 continue
             content = data[body:body + 2] + script
@@ -1476,6 +1482,57 @@ def edit_display_settings(data):
         return bytes(movie)
     except (struct.error, ValueError, IndexError, Unsupported):
         return None
+
+
+def edit_display_settings(data):
+    """Adv Display Settings' movie with a locked row greyed and its list scrolled; None when it has that already
+    or is not the expected file."""
+    return _edit_scripts(data, _edit_row_color, _edit_list_scroll)
+
+
+# --- the mixer's list, with rows for players 3 and 4 ------------------------------------------------------
+# MixerScene (the one list of the mixer's movie) draws row i at MIXER_ENTRY_STARTPOS_Y (157) + i * mEntryHeight, a
+# slider's height and 8: its eight rows end at about 570 on a panel that ends at 680, and it has no scroll. With the
+# rows edit_players_mixer adds there are ten or twelve. The edit makes a row's y, where there are more than eight,
+#
+#   yPos: this.mSortedData.length < 9 ? <as it was> : MIXER_TOP + i * (MIXER_LAST - MIXER_TOP) / (length - 1)
+#
+# so a longer list starts higher, its rows closer together as far as it takes. Eight rows are drawn as before.
+MIXER = "gfxassets/views/mixermenu.gfx"
+MIXER_ROWS, MIXER_TOP, MIXER_LAST = 8, 84, 600  # the game's rows; the first and last row's y in a longer list
+
+
+def _edit_mixer_places(script):
+    """MixerScene's script with the places of a list longer than the game's (above); None when it has them already or
+    is not the script this knows."""
+    pool = _as_pool(script)
+    names = ("MixerScene", "yPos", "MIXER_ENTRY_STARTPOS_Y", "mEntryHeight", "mSortedData", "length")
+    if pool is None or any(n not in pool for n in names):
+        return None
+    this = bytes([P_REGISTER, 1])
+    head = _as_push(_as_name(pool, "yPos"), this, _as_name(pool, "MIXER_ENTRY_STARTPOS_Y")) + bytes([A_GET_MEMBER])
+    tail = this + _as_name(pool, "mEntryHeight")
+    step = bytes([A_PUSH]) + struct.pack("<H", 2 + len(tail)) + bytes([P_REGISTER])
+    found = [(m.start(), m.end(), m.group(1)[0]) for m in re.finditer(  # (the row's register)
+        re.escape(head + step) + b"(.)" + re.escape(tail + bytes([A_GET_MEMBER, A_MULTIPLY, A_ADD2])), script, re.S)]
+    if len(found) != 1:
+        return None
+    at, end, row = found[0]
+    if at not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    this, row, get = ("r", 1), ("r", row), A_GET_MEMBER
+    count = [("push", this, "mSortedData"), get, ("push", "length"), get]
+    return _as_replace(script, at, end, _as_asm(pool, [
+        ("push", "yPos")] + count + [("push", MIXER_ROWS + 1), A_LESS2, ("if", "game"),
+        ("push", MIXER_TOP, row, MIXER_LAST - MIXER_TOP), A_MULTIPLY] + count + [
+        ("push", 1), A_SUBTRACT, A_DIVIDE, A_ADD2, ("jump", "placed"), ("label", "game"),
+        ("push", this, "MIXER_ENTRY_STARTPOS_Y"), get, ("push", row, this, "mEntryHeight"), get, A_MULTIPLY, A_ADD2,
+        ("label", "placed")]))
+
+
+def edit_mixer(data):
+    """The mixer's movie with the places of a longer list; None when it has them already or is not the expected file."""
+    return _edit_scripts(data, _edit_mixer_places)
 
 
 EDITS = {STARTUP: edit_startup, MISSION: edit_mission, MAIN: edit_main, NOTICES: edit_maingame,
@@ -1756,6 +1813,70 @@ def edit_players_options(text):
     return text[:o] + body + pages + text[e:]
 
 
+PLAYERS_MIXER = (("guitarVolume", "GUITAR"), ("bassVolume", "BASS"))  # a player's rows on the mixer: <row>Player<n>
+
+
+def edit_players_mixer(text):
+    """The options' menus with rows for players 3 and 4 on the mixer (the stage MixerMenu, the options' and the pause
+    menu's): guitarVolumePlayer<n> and bassVolumePlayer<n>, after Player 2's and made from them, the rows after them
+    four places down. Only in multiplayer (the game takes a row marked NotInSP from the list in single player);
+    players_mixer.c takes those of a player who isn't in, gives the rest their value and makes their sound follow.
+    None when the file is not the expected one, or has the rows."""
+    stage = next(iter(_entries(text, "MixerMenu")), None)
+    if stage is None:
+        return None
+    body = text[stage[1]:stage[2]]
+    if '"guitarVolumePlayer3"' in body:
+        return None
+    last = next(iter(_entries(body, PLAYERS_MIXER[-1][0] + "Player2")), None)
+    if last is None:
+        return None
+    nl, ind = _layout(body, last[0])
+    sort = r'("SortOrder"\s*:\s*)(\d+)'
+    order = re.search(sort, body[last[1]:last[2]])
+    if order is None:
+        return None
+    after, rows = int(order.group(2)), ""
+    for player in (3, 4):
+        for row, word in PLAYERS_MIXER:
+            made = next(iter(_entries(body, row + "Player2")), None)
+            if made is None:
+                return None
+            after += 1
+            entry = body[made[0]:made[2]].replace(row + "Player2", "%sPlayer%d" % (row, player))
+            for pat, new in ((r'("Label"\s*:\s*")[^"]*', r'\g<1>PLAYER %d %s VOLUME' % (player, word)),
+                             (sort, r'\g<1>%d, "NotInSP" : true' % after)):
+                entry, n = re.subn(pat, new, entry, count=1)
+                if n != 1:
+                    return None
+            rows += "," + nl + ind + entry
+    old, more = int(order.group(2)), 2 * len(PLAYERS_MIXER)
+    buttons = _open_of(body, last[0])
+    end = _close(body, buttons)
+
+    def down(m):
+        return m.group(1) + str(int(m.group(2)) + (more if int(m.group(2)) > old else 0))
+    body = (body[:buttons] + re.sub(sort, down, body[buttons:last[2]]) + rows + re.sub(sort, down, body[last[2]:end])
+            + body[end:])
+    return text[:stage[1]] + body + text[stage[2]:]
+
+
+def plan_mixer(static_path):
+    """The mixer's movie of static.psarc with the places of a longer list, or None when it can't be made: then the
+    mixer gets no rows for players 3 and 4 either, as they would run off its panel."""
+    try:
+        ps = Psarc(static_path) if static_path else None
+        if ps is None:
+            return None
+        try:
+            name = next((n for n in ps.names if n.lower() == MIXER), None)
+            return None if name is None else edit_mixer(ps.read(name))
+        finally:
+            ps.close()
+    except Exception:  # (any damage: optional, as plan_movies' are)
+        return None
+
+
 def edit_players_session(text, keys):
     """A session file with an entry for players 3 and 4 in each list of KEYS (a list in an object: its path, with
     slashes), a copy of the second player's."""
@@ -1839,10 +1960,11 @@ def plan_players_scene(path):
     return write_psarc([(n, data if n.lower() == packed else d) for n, d in files], (path,))
 
 
-def plan_players(cache_path, audio_path, changes, edition="mac"):
+def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
     """[(name in the overlay, bytes)] of players 3 and 4 for EDITION's cache.psarc and audio.psarc: the two banks,
     and the archive with the tone manager's settings, which also gets what the overlay changes in it (CHANGES,
-    plan's). Raises Unsupported when they can't be made."""
+    plan's). With MIXER, the mixer's movie with room for their rows (plan_mixer's), also that and the rows. Raises
+    Unsupported when they can't be made."""
     folder = PLAYERS_AUDIO.get(edition)
     if folder is None:
         raise Unsupported("not for the %s game yet" % edition)
@@ -1887,6 +2009,12 @@ def plan_players(cache_path, audio_path, changes, edition="mac"):
                     paged = edit_players_options(files.get(menu, z.read(menu)).decode("utf-8"))
                     if paged is not None:
                         files[menu] = paged.encode("utf-8")
+                options = next((n for n in z.names() if n.lower() == OPTIONS), None)
+                if options is not None and mixer is not None:  # and their volumes on the mixer
+                    rows = edit_players_mixer(files.get(options, z.read(options)).decode("utf-8"))
+                    if rows is not None:
+                        files[options] = rows.encode("utf-8")
+                        out.append((MIXER, mixer))
                 for n in z.names():  # and what a song keeps for each of them
                     if n.lower() in PLAYERS_SESSION:
                         text = files.get(n, z.read(n)).decode("utf-8")
@@ -1930,7 +2058,7 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
     names += movies
     if players:
         try:
-            more = plan_players(cache_path, audio_path, changes, edition)
+            more = plan_players(cache_path, audio_path, changes, edition, plan_mixer(static_path))
             entries += more
             names += [n for n, _ in more]
         except Unsupported as e:

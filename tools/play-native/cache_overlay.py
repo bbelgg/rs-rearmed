@@ -1945,7 +1945,7 @@ def edit_players_options(text):
     return text[:o] + body + pages + text[e:]
 
 
-PLAYERS_REVIEW_MENU = "manifests/ui_menu_pillar_learnasong.database.json"
+LAS_MENU = "manifests/ui_menu_pillar_learnasong.database.json"
 PLAYERS_REVIEW = ("LearnASong_SongReview", "las_songreview")  # the results page after a song: its stage and alias
 
 
@@ -2016,7 +2016,6 @@ def edit_players_mixer(text):
     return text[:stage[1]] + body + text[stage[2]:]
 
 
-LAS_MENU = "manifests/ui_menu_pillar_learnasong.database.json"
 PLAYERS_CHOICES = ("techniquesMP", "guitarcadeMP")  # players 3 and 4's on a song's page (players_arrangement.c)
 
 
@@ -2199,11 +2198,6 @@ def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
                     paged = edit_players_options(files.get(menu, z.read(menu)).decode("utf-8"))
                     if paged is not None:
                         files[menu] = paged.encode("utf-8")
-                review = next((n for n in z.names() if n.lower() == PLAYERS_REVIEW_MENU), None)
-                if review is not None:  # their page of the results after a song
-                    paged = edit_players_review(files.get(review, z.read(review)).decode("utf-8"))
-                    if paged is not None:
-                        files[review] = paged.encode("utf-8")
                 options = next((n for n in z.names() if n.lower() == OPTIONS), None)
                 if options is not None and mixer is not None:  # and their volumes on the mixer
                     rows = edit_players_mixer(files.get(options, z.read(options)).decode("utf-8"))
@@ -2211,10 +2205,11 @@ def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
                         files[options] = rows.encode("utf-8")
                         out.append((MIXER, mixer))
                 songs = next((n for n in z.names() if n.lower() == LAS_MENU), None)
-                if songs is not None:  # and their arrangements on a song's page
-                    chosen = edit_players_arrangements(files.get(songs, z.read(songs)).decode("utf-8"))
-                    if chosen is not None:
-                        files[songs] = chosen.encode("utf-8")
+                for edit in (edit_players_review, edit_players_arrangements) if songs is not None else ():
+                    # and their page of the results after a song, and their arrangements on a song's page
+                    more = edit(files.get(songs, z.read(songs)).decode("utf-8"))
+                    if more is not None:
+                        files[songs] = more.encode("utf-8")
                 for n in z.names():  # and what a song keeps for each of them
                     if n.lower() in PLAYERS_SESSION:
                         text = files.get(n, z.read(n)).decode("utf-8")

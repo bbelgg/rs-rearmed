@@ -97,6 +97,7 @@ static void empty(void) {
 
 void rs_players_guitars_ask(int n) {
   if (n) {
+    rs_players_colours_read();
     request(n);
   } else {
     empty();

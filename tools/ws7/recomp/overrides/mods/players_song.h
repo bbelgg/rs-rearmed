@@ -1,6 +1,6 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): what its parts have for each other.
 // players_song.c the games that play their arrangements, players_view.c where each highway is on the screen,
-// players_camera.c how close it is seen,
+// players_camera.c how close it is seen, players_colours.c the colours of its strings,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it.
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_arrangement.c which
@@ -107,6 +107,12 @@ void rs_players_place_for(const rs_players_span *spans, int n, float time, rs_pl
 void rs_players_follow(float want, float dt, float *at, float *speed);
 void rs_players_camera_song(void);   // a song begins or has ended
 void rs_players_camera_start(void);  // its hook; without it the highways are as small as their places
+
+// The colours of their strings and notes (players_colours.c): which of the game's two sets a profile's
+// ColorBlindMode means, 0 the usual; each one's set read from their profile; and the hooks
+int rs_players_colour_set(const char *mode);
+void rs_players_colours_read(void);
+void rs_players_colours_start(void);
 
 // The tuner before a song has their guitars made, of N who play, and with 0 emptied again, before the song asks for
 // them; and a player's guitar (its guest address, borrowed), 0 until it is made

@@ -510,6 +510,9 @@ message_next                       0x20        # 0x100449d92
 rs_object_size_guitar_keeper       0x38        # (its sized free 0x1001a4510)
 guitar_keeper_guitars              0x20        # 0x1001a4529
 song_banner_game                   0x10        # 0x10026270e
+colours_set                        0x688       # 0x1006eac97
+colours_rgb                        0x690       # 0x1006eacc0
+colours_packed                     0x1110      # 0x1006ead17
 song_part_player                   0xc         # 0x100262719
 song_part_time                     0x4dc       # 0x10041d6b8, 0x10041e021
 guitar_entry_state                 0x20        # 0x1001a9d14

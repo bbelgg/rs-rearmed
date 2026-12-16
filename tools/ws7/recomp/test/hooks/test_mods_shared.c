@@ -1901,6 +1901,9 @@ static void players_layout(void) {
   rs_players_see(OWN, &c, s);
   CHECK(!memcmp(s, OWN, sizeof s));  // the third of three has a whole screen's, and is seen in half of it
   CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the third's is the whole width
+  // the colours of a player's strings: the profile's word for the colour-blind ones, and the usual without one
+  CHECK(rs_players_colour_set("ColorBlindMild") == 1 && rs_players_colour_set("ColorBlindExtreme") == 1);
+  CHECK(rs_players_colour_set("ColorBlindNone") == 0 && rs_players_colour_set("") == 0);
   // a highway beside another. Its view stays in one place for hands that are near each other
   static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {5, 8, 6}, {6, 9, 30}};
   rs_players_place p = {0};

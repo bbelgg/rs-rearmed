@@ -319,13 +319,6 @@ static int before_group(rc_ctx *c, void *user) {
   return 1;
 }
 
-// The colours of strings and notes are a player's, and none, which is black, for a third: the second's are theirs
-static int before_colour(rc_ctx *c, void *user) {
-  (void)user;
-  if ((uint32_t)c->r[6] >= RS_PLAYERS_GAME && (uint32_t)c->r[6] < RS_PLAYERS_MAX) c->r[6] = RS_PLAYERS_GAME - 1;
-  return 0;
-}
-
 // The bar of the song's phrases is a picture of its own, made for two: ours have none
 static int before_banner(rc_ctx *c, void *user) {
   (void)user;
@@ -562,6 +555,7 @@ void rs_players_view_song(int players) {
   if (!pipe || players == g_players) return;
   memset(g_seen, 0, sizeof g_seen);
   rs_players_camera_song();
+  if (players) rs_players_colours_read();
   for (int i = 0; i < RS_PLAYERS_MORE; i++) g_v[i].camera = 0;
   picture(pipe, players);
 }
@@ -585,8 +579,6 @@ int rs_players_view_start(void) {
       rc_hook_add_name("entity_group_now", before_group_set, NULL, NULL) ||
       rc_hook_add_name("part_group", before_group, NULL, NULL) ||
       rc_hook_add_name("entity_spawn", before_spawn, after_spawn, NULL) ||
-      rc_hook_add_name("string_colour", before_colour, NULL, NULL) ||
-      rc_hook_add_name("string_colour_at", before_colour, NULL, NULL) ||
       rc_hook_add_name("song_banner_update", before_banner, NULL, NULL) ||
       rc_hook_add_name("song_camera", before_song_camera, NULL, NULL) ||
       rc_hook_add_name("scene_cameras", NULL, after_cameras, NULL) ||
@@ -599,5 +591,6 @@ int rs_players_view_start(void) {
     return 0;
   }
   rs_players_camera_start();
+  rs_players_colours_start();
   return 1;
 }

@@ -517,6 +517,7 @@ message_next                       unsupported  not looked for: a third and a fo
 rs_object_size_guitar_keeper       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_guitars              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_banner_game                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_banner_shown                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_set                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_rgb                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_packed                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

@@ -319,16 +319,6 @@ static int before_group(rc_ctx *c, void *user) {
   return 1;
 }
 
-// The bar of the song's phrases is a picture of its own, made for two: ours have none
-static int before_banner(rc_ctx *c, void *user) {
-  (void)user;
-  OV_ARGS(a, c);
-  uint64_t banner = OV_U64(a), game = banner ? AT(uint64_t, banner, RC_OFF(song_banner_game)) : 0;
-  if (!game || AT(uint32_t, game, RC_OFF(song_part_player)) < RS_PLAYERS_GAME) return 0;
-  ov_ret_u64(c, 1);
-  return 1;
-}
-
 // An entity made from a stored one gets its group in the maker: 10 or 11, or stays in none
 #define DEEP 16
 static _Thread_local uint64_t g_spawned[DEEP];
@@ -568,6 +558,8 @@ void rs_players_view_tuner(int on) {
   picture(g_pipeline, on ? 0 : players);
 }
 
+int rs_players_view_at_tuner(void) { return g_tuner != 0; }
+
 int rs_players_view_start(void) {
   if (rc_hook_add_name("game_frame", before_frame, NULL, NULL) ||
       rc_hook_add_name("scene_add", before_add, NULL, NULL) ||
@@ -579,7 +571,7 @@ int rs_players_view_start(void) {
       rc_hook_add_name("entity_group_now", before_group_set, NULL, NULL) ||
       rc_hook_add_name("part_group", before_group, NULL, NULL) ||
       rc_hook_add_name("entity_spawn", before_spawn, after_spawn, NULL) ||
-      rc_hook_add_name("song_banner_update", before_banner, NULL, NULL) ||
+      !rs_players_skyline_start() ||
       rc_hook_add_name("song_camera", before_song_camera, NULL, NULL) ||
       rc_hook_add_name("scene_cameras", NULL, after_cameras, NULL) ||
       rc_hook_add_name("camera_set_frustum", before_frustum, NULL, NULL) ||

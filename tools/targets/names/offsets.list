@@ -527,6 +527,7 @@ message_next                        # the part read next
 rs_object_size_guitar_keeper        # the keeper of guitars
 guitar_keeper_guitars               # in it: an entry for each player, two pointers
 song_banner_game                    # the bar of a song's phrases: whose part it is, a pointer
+song_banner_shown                   # and whether it is to be on the screen, a byte the next song_banner_update goes by
 colours_set                         # the strings' colours (string_colour): the set each of two players has, an int
 colours_rgb                         # their table of three floats, by pointer: [set 2][what 28][string 6]
 colours_packed                      # and the same as a u32

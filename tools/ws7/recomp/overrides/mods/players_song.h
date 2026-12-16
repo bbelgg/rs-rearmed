@@ -1,6 +1,7 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): what its parts have for each other.
 // players_song.c the games that play their arrangements, players_view.c where each highway is on the screen,
 // players_camera.c how close it is seen, players_colours.c the colours of its strings,
+// players_skyline.c the bar of the song's phrases,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it.
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_arrangement.c which
@@ -71,6 +72,10 @@ void rs_players_view_song(int players);
 
 // The tuner of that song's pause menu has the picture, which is the game's for two meanwhile, or has been left
 void rs_players_view_tuner(int on);
+int rs_players_view_at_tuner(void);  // 1 while it has
+
+// The bar of the song's phrases, one for them all (players_skyline.c): its hook, 1 when it is in
+int rs_players_skyline_start(void);
 
 // Where a highway goes: rectangles as the game has them, the left, right, top and bottom edges in parts of the
 // screen, up from its bottom. `view` is what the player's whole picture fills, `cut` what is seen of it. (The

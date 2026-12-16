@@ -11,8 +11,9 @@
 // the second player's number is theirs: in the description, in the guitar, and in the part of the song that what it
 // makes belongs to.
 //
-// The tuner before the song (players_tuner.c) has them made earlier, while it is at the game's two, and takes them as
-// its own two's when it is at ours. The song then finds them made.
+// The tuner before the song (players_tuner.c) has them made for itself as it comes to ours, takes them as its own
+// two's, and has them emptied as it ends: the song makes its own. Not while it is at the game's two: a guitar is
+// hidden as it is made, and those that are on the screen went with it.
 #include <stdio.h>
 #include <string.h>
 
@@ -29,7 +30,6 @@
 static uint64_t g_game;                      // the game's keeper
 static uint64_t g_keeper[RS_PLAYERS_MORE];   // theirs
 static int g_wanted;                         // how many play the song the guitars were last asked for
-static int g_tuner_wanted;                   // and for how many the tuner before it has asked
 static int g_at_work;                        // the player whose keeper is at work, 0: none of ours
 
 static int ours(uint32_t player) { return player >= RS_PLAYERS_GAME && player < RS_PLAYERS_MAX; }
@@ -83,14 +83,25 @@ static void after_request(rc_ctx *c, void *user) {
   (void)user;
   const uint64_t result = c->r[0];
   g_wanted = rs_players_of_def(g_def);
-  g_tuner_wanted = 0;
   c->r[0] = request(g_wanted) ? 1 : result;
 }
 
+static void empty(void) {
+  for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {
+    if (!g_keeper[p - RS_PLAYERS_GAME]) continue;
+    g_at_work = p;
+    OV_GUEST(guitar_keeper_empty, g_keeper[p - RS_PLAYERS_GAME]);
+    g_at_work = 0;
+  }
+}
+
 void rs_players_guitars_ask(int n) {
-  if (!g_game) return;
-  request(n);
-  g_tuner_wanted = n;
+  if (n) {
+    request(n);
+  } else {
+    empty();
+  }
+  g_wanted = n;
 }
 
 uint64_t rs_players_guitar(int player) {
@@ -127,21 +138,14 @@ static int before_empty(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   if (g_at_work || OV_U64(a) != g_game) return 0;
-  for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {
-    if (!g_keeper[p - RS_PLAYERS_GAME]) continue;
-    g_at_work = p;
-    OV_GUEST(guitar_keeper_empty, g_keeper[p - RS_PLAYERS_GAME]);
-    g_at_work = 0;
-  }
+  empty();
   return 0;
 }
 
 // Whether it still makes one: what a song waits for
 static void after_busy(rc_ctx *c, void *user) {
   (void)user;
-  int n = g_wanted;  // not for one left from a song for more
-  if (g_tuner_wanted) n = rs_players_tuner_at_ours() ? g_tuner_wanted : 0;  // the game's two don't wait for ours there
-  for (int i = 0; i < n - RS_PLAYERS_GAME; i++)
+  for (int i = 0; i < g_wanted - RS_PLAYERS_GAME; i++)  // not for one left from a song for more
     if (g_keeper[i] && AT(uint8_t, g_keeper[i], RC_OFF(guitar_keeper_busy))) c->r[0] = 1;
 }
 

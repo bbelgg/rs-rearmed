@@ -574,4 +574,6 @@ tone_store_record_size             0x18        # 0x1007f6537
 tone_player                        0xc         # 0x1002be66b
 tone_volume                        0x14        # 0x10017c02b
 detector_input                     0x3c        # 0x1002348cd
+tuner_stage_ended                  0x2a4       # 0x1008ab1f0
+tuner_manager_split_before         0x39        # 0x1005317f0
 # --- A third and a fourth player in a song: end

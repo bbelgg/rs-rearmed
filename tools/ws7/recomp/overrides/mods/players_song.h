@@ -2,7 +2,7 @@
 // players_song.c the games that play their arrangements, players_view.c where each highway is on the screen,
 // players_camera.c how close it is seen,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
-// players_scene.c the scene it is all in.
+// players_scene.c the scene it is all in, players_tuner.c the tuner before it.
 #ifndef RS_PLAYERS_SONG_H
 #define RS_PLAYERS_SONG_H
 
@@ -17,6 +17,7 @@ int rs_players_view_start(void);   // 1 when the hooks are in
 int rs_players_tones_start(void);  // the same
 int rs_players_guitars_start(void);
 int rs_players_scene_start(void);
+void rs_players_tuner_start(void);
 
 // Whether the scene of a song has what players 3 and 4 need (players_scene.c); and the path of the archive that is
 // opened in place of PATH, 0 for any other file
@@ -27,6 +28,10 @@ int rs_players_scene_path(const char *path, char *copy, size_t n);
 // 0 and -1 for none of ours
 int rs_players_game_id(int player);
 int rs_players_of_game_id(int id);
+
+// The arrangement picked for a player of ours on the song's page, by its identity (32 letters and digits), when that
+// page is the one the second player's, SECOND, is on; null: they play the second player's
+const char *rs_players_arrangement(int player, const char *second);
 
 // How many play the song that is on, 0 when it is the game's own business (two players, or no song)
 int rs_players_in_song(void);

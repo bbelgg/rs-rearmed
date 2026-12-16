@@ -591,4 +591,6 @@ tone_store_record_size              # a record of the store (tone_store_records)
 tone_player                         # a tone: its player
 tone_volume                         # how loud, a float
 detector_input                      # a note detector: its input
+tuner_stage_ended                   # the tuner's stage for two: which of its players have ended, a byte each
+tuner_manager_split_before          # the tuner manager: the screen was split before the tuner, and stays so after it
 # --- A third and a fourth player in a song: end

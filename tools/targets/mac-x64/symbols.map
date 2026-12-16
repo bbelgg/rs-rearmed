@@ -1464,4 +1464,23 @@ camera_update              0x1011685e0  sysv  void(void *service, const void *id
 scene_changed              0x1018eb008  data  uint8_t  # the scene has other things in it since the last frame
 player_instrument_fixed    0x101877cc4  data  uint32_t []  # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
 player_instrument          0x1001a2ad0  sysv  uint32_t(int player)  # the table at 0x1001a2af8, the profile's string at 0x1001a2b28
+tuner_stage_show           0x1008aa220  sysv  int(void *stage)  # vtable 0x101817360, slot 6; its two tuners' places are the inputs 0 and 2 at 0x2b0
+tuner_stage_update         0x1008aae20  sysv  int(void *stage)  # slot 7
+tuner_stage_leave          0x1008abd20  sysv  int(void *stage)  # slot 8
+tuner_stage_back           0x1008abf00  sysv  int(void *stage, uint32_t what, void **with)  # slot 12
+tuner_stage_button         0x1008ac040  sysv  void(void *stage, uint64_t a, uint32_t key, uint32_t what, ...)  # slot 18
+tuner_stage_switch         0x1008ace10  sysv  void(void *stage, int player)  # 0x1008ac2f1
+tuner_stage_complete       0x1008aafd0  sysv  void(void *stage)  # 0x1008aaea8, and the skip's 0x1008ab38e
+tuners_update              0x1005315c0  sysv  int(void *manager)  # calls 0x100524d00 for each of the four
+player_tuner_start         0x100526cf0  sysv  void(void *tuner, int mode, int how)  # 0x100526d9c: 0x1002315d0(input)
+session_tuning             0x10053a290  sysv  void *(void **out, void *session, int player)  # every reader and writer of it: 0x10053a350, 0x10053a530, 0x10053a5f0, 0x10053a6c0
+profile_of_player          0x10009d390  sysv  void *(void **out, void *database, int player)  # what the profile_get and profile_set functions ask
+tuning_save                0x10053af30  sysv  void(int player, void **tuning)  # 0x1008ab295, 0x10054626d
+tuning_done                0x10053c270  sysv  int(int player)  # "Completed"; the song's page asks at 0x100340755 and 0x100340860
+song_tuning_set            0x100341ef0  sysv  void(void *page, int player, uint64_t id0, uint64_t id1)  # 0x10034073e, 0x10034083d; the identity as a GUID is in memory (0x10009fe80)
+nonstop_tuning_set         0x1006b1660  sysv  void(void *page, int player, uint64_t id0, uint64_t id1)  # 0x1006aff1d, 0x1006affde
+tuner_drop                 0x1005317c0  sysv  void(void *manager, unsigned place)  # 0x1008abd20 calls it for both
+tuning_differs             0x10053be00  sysv  int(int player)  # 0x100340763
+tuning_capo_differs        0x10053c0c0  sysv  int(int player)  # 0x10034076e; "CapoFret"
+tuning_cents_differ        0x10053c170  sysv  int(int player)  # 0x100340779; "CentOffset"
 # --- A third and a fourth player in a song: end

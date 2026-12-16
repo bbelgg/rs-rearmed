@@ -111,4 +111,19 @@ part_volume_name          # (part) -> the name of the sound parameter of a volum
 volumes_apply             # (int player): every volume of the mixer set from the profile of that player, who is Player 1: Mixer_Player1 and 2 by what each plays; players_mixer.c
 detector_tune             # (detector, int): a detector starts to listen: its slot and its player's tuning
 player_tuning             # (int player): the tuning a detector is to listen for; asked for Player 1 or, for any other input, 2
+tuner_stage_show          # (stage) -> 2 when the tuner for two is on the screen: called until then; makes the tuners that aren't there; players_tuner.c
+tuner_stage_update        # (stage): a frame; when both tuners have ended it calls tuner_stage_complete
+tuner_stage_leave         # (stage): lets go of its tuners
+tuner_stage_back          # (stage, what, &with) -> bool: a message of the menus, which a tuner may take
+tuner_stage_button        # (stage, ...): a button, of either player
+tuner_stage_switch        # (stage, int player): from a bass to a bass played on a guitar, or back; writes the profile
+tuner_stage_complete      # (stage): both have tuned or were skipped, and what comes after the stage is asked for (OnComplete)
+tuners_update             # (tuner manager): a frame of each tuner; one that has ended is let go
+player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the detection of its input
+session_tuning            # (&out, session, int player): what the session keeps of a player's tunings ("Tuning" in tuning.transient.json), counted
+profile_of_player         # (&out, database, int player): a player's entry of Persistent.Profiles, counted, or null
+tuning_save               # (int player, &tuning): the profile's current tuning, for the instrument the player has
+tuning_done               # (int player) -> bool: the player has tuned to the tuning the session has for them
+song_tuning_set           # (song's page, int player, the arrangement's identity in two registers): the session keeps its tuning for the player
+nonstop_tuning_set        # (Nonstop Play's page, ...): the same
 # --- A third and a fourth player in a song: end

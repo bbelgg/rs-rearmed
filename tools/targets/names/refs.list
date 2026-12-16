@@ -604,4 +604,8 @@ camera_update             # (camera service, &entity id, list): a camera follows
 scene_changed             # the scene has other things in it since the last frame
 player_instrument_fixed   # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
 player_instrument         # (int player) -> 1 a guitar, 2 a bass, 0xff neither: by that table, else by the arrangement of the player's profile
+tuner_drop                # (tuner manager, unsigned place): the tuner there is let go, if there is one; 0 and 2 the stage's, players_tuner.c
+tuning_differs            # (int player) -> bool: the strings of the tuning the session has for the player are not those of their profile's
+tuning_capo_differs       # (int player) -> bool: nor the capo
+tuning_cents_differ       # (int player) -> bool: nor the cents
 # --- A third and a fourth player in a song: end

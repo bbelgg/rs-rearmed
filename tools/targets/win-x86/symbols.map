@@ -1507,4 +1507,23 @@ camera_update              unsupported  not looked for: a third and a fourth pla
 scene_changed              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_instrument_fixed    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_instrument          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_show           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_leave          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_back           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_button         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_switch         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_complete       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuners_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+player_tuner_start         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+session_tuning             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_of_player          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuning_save                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuning_done                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_tuning_set            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+nonstop_tuning_set         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_drop                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuning_differs             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuning_cents_differ        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuning_capo_differs        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

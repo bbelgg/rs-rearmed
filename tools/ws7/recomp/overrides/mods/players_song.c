@@ -122,15 +122,22 @@ int rs_players_of_def(uint64_t def) {
   return n;
 }
 
-// Whether ours were picked for this song: the second player's arrangement is one of the page they were picked on
+// Ours were picked for a song when the second player's arrangement is one of the page they were picked on
+static int page_has(const char *id) {
+  for (int i = 0; i < g_page_n; i++)
+    if (!strcmp(g_page[i], id)) return 1;
+  return 0;
+}
+const char *rs_players_arrangement(int player, const char *second) {
+  const int i = player - RS_PLAYERS_GAME;
+  return i >= 0 && i < RS_PLAYERS_MORE && *g_song[i] && page_has(second) ? g_song[i] : NULL;
+}
 static int on_page(uint64_t song) {
   char id[ID];
   rs_mods_text_begin(g_mem + READ);
   OV_GUEST(json_get_text, U64(g_mem + READ), song, U64(text_at(NAME, "PersistentID")));
   rs_mods_text_end(g_mem + READ, id, sizeof id);
-  for (int i = 0; i < g_page_n; i++)
-    if (!strcmp(g_page[i], id)) return 1;
-  return 0;
+  return page_has(id);
 }
 
 // The split game's definition has been made: ours get their parts of it, "Player3" and "Player4"
@@ -698,4 +705,5 @@ void rs_players_song_start(void) {
     rs_mods_logf("players: no song for players 3 and 4 (a hook point is missing)");
     return;
   }
+  rs_players_tuner_start();
 }

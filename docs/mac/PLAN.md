@@ -367,12 +367,14 @@ Being looked into, with no promise of if or when:
      and 2 alone: players 3 and 4 have no way to tune.
   3. **The menus' rest.** Two players can choose one saved profile, which is to be refused. Player 2's profile chosen
      on the options (the game asks on a screen before them, to be skipped). The Multiplayer menu with three or four
-     in: only Play a Song and Nonstop Play, the rest shown locked. The two meters at the right are Player 1's and
-     Player 2's on both pages. SWAP CABLE ASSIGNMENT is to be enabled only while two Real Tone Cables are connected,
-     and shown disabled otherwise (on the second page it is the game's, for players 1 and 2). Escape on the
-     Multiplayer menu goes to the first page. Microphone takes the profile's microphone with no choice of which, and
-     players 3 and 4 have no mode (theirs is used as a Direct Connect input). A long input's name runs over the
-     meter. The two environment names for inputs and profiles then go.
+     in: only Play a Song and Nonstop Play, the rest shown locked. On the page of players 3 and 4 the two input meters
+     at the right draw no graph: the frame, the scale and the pointer are there, and the level that should move with
+     their playing isn't (they were made for players 1 and 2). Each is to show its own player's input. SWAP CABLE
+     ASSIGNMENT is to be enabled only while two Real Tone Cables are connected, and shown disabled otherwise (on the
+     second page it is the game's, for players 1 and 2). Escape on the Multiplayer menu goes to the first page.
+     Microphone takes the profile's microphone with no choice of which, and players 3 and 4 have no mode (theirs is
+     used as a Direct Connect input). A long input's name runs over the meter. The two environment names for inputs
+     and profiles then go.
   4. **A closer view where highways are side by side.** At half the screen's width a highway is too small to read. It is
      to be zoomed in until its frets and strings are roughly the size they have in the game's own two-player screen,
      where each highway has half the height and the full width. Less of the neck then fits, so the camera may have to

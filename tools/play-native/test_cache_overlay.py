@@ -1102,6 +1102,14 @@ MP_MENUS = ('{\n\t"Static" : {\n\t\t"MP_Options" : {\n\t\t\t"Controller" : { "Cl
             '\t\t"MP_Main" : { "Controller" : { "Id" : "MP_Main", "BackStage" : "MP_Options" } }\n\t}\n}\n')
 
 
+LAS_MENUS = ('{\n\t"Static" : {\n\t\t"LearnASong_Pause" : { "Controller" : { "Id" : "LearnASong_Pause" },\n'
+             '\t\t\t"Transitions" : { "To" : { "LearnASong_SongReview" : { "Type" : "FadeOut" } } } },\n'
+             '\t\t"LearnASong_SongReview" :\n\t\t{\n\t\t\t"Controller" : { "ClassName" : "LAS_SongReview", '
+             '"Id" : "LearnASong_SongReview", "Alias" : "las_songreview" },\n'
+             '\t\t\t"View" : { "MovieName" : "LAS_SongReview" }\n\t\t},\n'
+             '\t\t"LearnASong_SongOptions" : { "Controller" : { "Id" : "LearnASong_SongOptions" } }\n\t}\n}\n')
+
+
 def _mixer_row(name, label, order):
     return ('\t\t\t\t"%s": { "ID": "%s", "Label": "$[1]%s", "State": "up", "SortOrder" : %d, "Component": "RSSlider", '
             '"AcceptedRange" : [0, 100] }' % (name, name, label, order))
@@ -1139,7 +1147,7 @@ class Players(TmpDir):
         os.makedirs(game)
         more = [(co.TONE_MANAGER, json.dumps(tb.SETTINGS).encode())] if tone else []
         if menus:
-            more.append((co.PLAYERS_MENU, MP_MENUS.encode()))
+            more += [(co.PLAYERS_MENU, MP_MENUS.encode()), (co.PLAYERS_REVIEW_MENU, LAS_MENUS.encode())]
         more += [(n, json.dumps(v).encode()) for n, v in (session or {}).items()]
         if modded:
             make_cache(os.path.join(game, "cache.psarc"), co.edit_startup(STARTUP), co.edit_mission(MISSION), "lzma2",
@@ -1236,6 +1244,20 @@ class Players(TmpDir):
         self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"MP_Options" :', '"MP_Other" :')))
         self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"HandP2":', '"HandQ2":')))
         self.assertIsNone(co.edit_players_options(MP_MENUS.replace('"ready":', '"go":')))
+
+    def test_review_page(self):
+        """The results after a song have a second stage, the game's but for its name; the rest of the file stays."""
+        out = json.loads(co.edit_players_review(LAS_MENUS))["Static"]
+        game = json.loads(LAS_MENUS)["Static"]
+        page = out.pop("LearnASong_SongReview34")
+        self.assertEqual(out, game)
+        self.assertEqual(page["Controller"], {"ClassName": "LAS_SongReview", "Id": "LearnASong_SongReview34",
+                                              "Alias": "las_songreview34"})
+        self.assertEqual(page["View"], game["LearnASong_SongReview"]["View"])
+        # once, and only with the stage itself there
+        self.assertIsNone(co.edit_players_review(co.edit_players_review(LAS_MENUS)))
+        self.assertIsNone(co.edit_players_review(LAS_MENUS.replace('"LearnASong_SongReview" :\n', '"Other" :\n')))
+        self.assertIsNone(co.edit_players_review(LAS_MENUS.replace('"las_songreview"', '"other"')))
 
     def test_profile_places_match_the_native_count(self):
         """The rows PROFILE and INPUT have a place for each profile and input players_menu.c offers."""
@@ -1365,6 +1387,9 @@ class Players(TmpDir):
         theirs = co.SevenZip(ps.read("players/cache7.7z")).read(co.PLAYERS_MENU).decode()
         self.assertEqual(theirs, co.edit_players_options(MP_MENUS))
         self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.PLAYERS_MENU).decode(), MP_MENUS)
+        theirs = co.SevenZip(ps.read("players/cache7.7z")).read(co.PLAYERS_REVIEW_MENU).decode()
+        self.assertEqual(theirs, co.edit_players_review(LAS_MENUS))
+        self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.PLAYERS_REVIEW_MENU).decode(), LAS_MENUS)
         ps.close()
 
     def test_made(self):

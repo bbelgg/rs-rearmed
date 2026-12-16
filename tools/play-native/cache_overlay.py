@@ -68,6 +68,8 @@ that is), made from the user's own audio.psarc and cache.psarc:
                                     and, where the same archive has the Multiplayer menus (the game's does), the
                                     options' pages for players 3 and 4 (edit_players_options) and an entry for each
                                     in what a song keeps for a player (edit_players_session)
+                                    and, where it has the Learn a Song menus, their page of the results after a song
+                                    (edit_players_review)
                                     and, where it has the options' menus, the mixer's rows for their volumes
                                     (edit_players_mixer)
       gfxassets/views/mixermenu.gfx the mixer's movie of static.psarc with room for those rows (edit_mixer); without it
@@ -1861,6 +1863,29 @@ def edit_players_options(text):
     return text[:o] + body + pages + text[e:]
 
 
+PLAYERS_REVIEW_MENU = "manifests/ui_menu_pillar_learnasong.database.json"
+PLAYERS_REVIEW = ("LearnASong_SongReview", "las_songreview")  # the results page after a song: its stage and alias
+
+
+def edit_players_review(text):
+    """The Learn a Song menus with a second stage of the results page after a song, LearnASong_SongReview34, the
+    game's again under a name of its own: a page can't lead to itself, and the game's leads to this one for players 3
+    and 4 (players_results.c). None when the file is not the expected one, or has the stage."""
+    name, alias = PLAYERS_REVIEW
+    # (other stages have an entry of its name, of how the one page gives way to the other)
+    stage = next((s for s in _entries(text, name) if '"Controller"' in text[s[1]:s[2]]), None)
+    if stage is None or '"%s34"' % name in text:
+        return None
+    key, o, e = stage
+    nl, ind = _layout(text, key)
+    page = text[o:e]
+    for member, value in (("Id", name), ("Alias", alias)):
+        page, n = re.subn(r'("%s"\s*:\s*"%s)"' % (member, value), r'\g<1>34"', page, count=1)
+        if n != 1:
+            return None
+    return text[:e] + ',%s%s"%s34" : %s' % (nl, ind, name, page) + text[e:]
+
+
 PLAYERS_MIXER = (("guitarVolume", "GUITAR"), ("bassVolume", "BASS"))  # a player's rows on the mixer: <row>Player<n>
 
 
@@ -2058,6 +2083,11 @@ def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
                     paged = edit_players_options(files.get(menu, z.read(menu)).decode("utf-8"))
                     if paged is not None:
                         files[menu] = paged.encode("utf-8")
+                review = next((n for n in z.names() if n.lower() == PLAYERS_REVIEW_MENU), None)
+                if review is not None:  # their page of the results after a song
+                    paged = edit_players_review(files.get(review, z.read(review)).decode("utf-8"))
+                    if paged is not None:
+                        files[review] = paged.encode("utf-8")
                 options = next((n for n in z.names() if n.lower() == OPTIONS), None)
                 if options is not None and mixer is not None:  # and their volumes on the mixer
                     rows = edit_players_mixer(files.get(options, z.read(options)).decode("utf-8"))

@@ -532,6 +532,7 @@ guitar_entry_state                  # a guitar's entry: how far it has come, a p
 guitar_state_stage                  # in that: 0 asked for, 1 loading, 2 being put together, 3 made
 guitar_keeper_busy                  # a guitar is being made, a byte
 json_node_copy_slot                 # JSON value vtable: (&out, value): a copy
+json_node_remove_slot               # an object's vtable: (object, member): takes the member out
 arrangement_entry_id                # an arrangement in such a list: its identity, a game string
 rs_object_size_arrangement_entry    # its size
 scene_pipeline                      # the service holder: the render pipeline

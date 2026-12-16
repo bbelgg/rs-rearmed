@@ -255,4 +255,7 @@ mp_options_meter2     # the same of the second meter
 mp_main_build         # the Multiplayer menu's build, the game asked which entries are open: Session Mode locked, the others (Head-to-Head and Duet) open, which players_menu.c answers for more than two players
 mp_main_up            # the same at a step up in the menu
 mp_main_down          # the same at a step down
+mixer_rows            # the mixer's load, its rows there and not yet listed: the page, from which players_mixer.c takes the rows of a player who isn't in
+mixer_row_value       # the mixer's build, a row about to be made: its definition and the value read for it from Player 1's profile, 0 for a row it has no key for
+mixer_row_moved       # the mixer's handler of a slider that changed: the slider, for the rows that are players_mixer.c's
 # --- A third and a fourth player: end

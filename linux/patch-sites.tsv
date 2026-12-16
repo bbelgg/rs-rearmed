@@ -107,6 +107,7 @@ input_sound_start	0x1002d9cb0	6	yes
 input_sound_again	0x1002da070	6	yes	
 input_sound_stop	0x1002da2e0	6	yes	
 part_volume_name	0x100265630	11	yes	
+volumes_apply	0x1002d8260	6	yes	
 detector_tune	0x1002348c0	6	yes	
 player_tuning	0x10053b2a0	6	yes	
 sng_verify	0x10137683d	6	yes	
@@ -296,3 +297,6 @@ mp_options_meter2	0x1007a09d8	5	yes
 mp_main_build	0x1007a59e6	7	yes	
 mp_main_up	0x1007a6a1b	6	yes	
 mp_main_down	0x1007a6cbe	6	yes	
+mixer_rows	0x1006dd8aa	7	yes	
+mixer_row_value	0x1006de410	7	yes	
+mixer_row_moved	0x1006ddf62	8	yes	

@@ -42,6 +42,7 @@ mp_options_player_rows   # (page, int player): the Multiplayer options fill the 
 mp_options_row_changed   # (page, slider): the Multiplayer options hear of a slider that changed: its value worded, and written to its player's profile
 intensity_meter_on       # (meter): an input meter's graph drawn; every page's meters share the one that draws, and a meter that is closed turns it off
 profile_get_bool         # (int player, const char *key, bool *out): 1 with a switch of the Options of the player's profile
+profile_get_float        # (int player, const char *key, float *out): 1 with a number of the Options of the player's profile, as a volume is
 profile_set_bool         # (int player, const char *key, bool on): sets one
 profile_set_u8           # (int player, const char *key, u8 value): sets a number of the player's profile, as the input mode is
 profile_set_string       # (int player, const char *key, string *text): sets a string of it, as a saved input's name is
@@ -602,4 +603,5 @@ gl_switch                 # (GLenum, bool): glEnable or glDisable
 camera_update             # (camera service, &entity id, list): a camera follows its entity
 scene_changed             # the scene has other things in it since the last frame
 player_instrument_fixed   # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
+player_instrument         # (int player) -> 1 a guitar, 2 a bass, 0xff neither: by that table, else by the arrangement of the player's profile
 # --- A third and a fourth player in a song: end

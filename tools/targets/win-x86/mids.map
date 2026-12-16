@@ -280,3 +280,6 @@ mp_options_meter2     unsupported not looked for: a third and a fourth player (p
 mp_main_build         unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_main_up            unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mp_main_down          unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mixer_rows            unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mixer_row_value       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mixer_row_moved       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far

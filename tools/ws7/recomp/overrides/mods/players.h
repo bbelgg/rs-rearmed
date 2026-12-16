@@ -49,4 +49,8 @@ int rs_players_game_input(int player, const char *name);
 // with RS_MODS_PLAYERS unset.
 void rs_players_menu_start(void);
 
+// Their volumes on the mixer (players_mixer.c). Called by rs_mods_start after rs_players_start; does nothing with
+// RS_MODS_PLAYERS unset.
+void rs_players_mixer_start(void);
+
 #endif

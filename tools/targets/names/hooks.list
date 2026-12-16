@@ -108,6 +108,7 @@ input_sound_start         # (int input, play event, stop event, float level, flo
 input_sound_again         # (int input) -> bool: started again as it was
 input_sound_stop          # (int input): stopped
 part_volume_name          # (part) -> the name of the sound parameter of a volume: 1 and 2 the instruments of a song's parts
+volumes_apply             # (int player): every volume of the mixer set from the profile of that player, who is Player 1: Mixer_Player1 and 2 by what each plays; players_mixer.c
 detector_tune             # (detector, int): a detector starts to listen: its slot and its player's tuning
 player_tuning             # (int player): the tuning a detector is to listen for; asked for Player 1 or, for any other input, 2
 # --- A third and a fourth player in a song: end

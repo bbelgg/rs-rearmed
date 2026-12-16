@@ -278,3 +278,6 @@ mp_options_meter2     0x1007a09d8  (void *page@r15, void *meter@rbx, int input@r
 mp_main_build         0x1007a59e6  (int session_locked@r13, int others_open@r12)  # MP_Main's build 0x1007a5740, after 0x1002b1910 (r13b its answer inverted) and the service's [vtable+0x98] (r12b), before it writes "Disabled" to playSessionModeMP, playH2H and playDuet
 mp_main_up            0x1007a6a1b  (int session_locked@[rbp-0x6c], int others_open@rax)  # its step up 0x1007a6990, the same two asked; with either one shut it passes over the buttons by their ids
 mp_main_down          0x1007a6cbe  (int session_locked@[rbp-0x6c], int others_open@rax)  # its step down 0x1007a6c30
+mixer_rows            0x1006dd8aa  (void *page@r15)  # the mixer's load 0x1006dd870, after the menus' own 0x10062b1c0 has answered 1 and before the rows' IDs are listed (+0x320)
+mixer_row_value       0x1006de410  (void *row@[rbp-0xc0], float value@[rbp-0xc4])  # the mixer's build 0x1006de1c0, after its call of profile_get_float: InitialValue and Value are set from it next
+mixer_row_moved       0x1006ddf62  (void *slider@rsi)  # the handler 0x1006ddf40(page, slider), before it reads the slider's value

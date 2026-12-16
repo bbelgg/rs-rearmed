@@ -515,6 +515,7 @@ guitar_entry_state                 0x20        # 0x1001a9d14
 guitar_state_stage                 0x28        # 0x1001a81f9
 guitar_keeper_busy                 0x31        # 0x1001a47b4
 json_node_copy_slot                0x4         # +0x20: 0x1004488e0
+json_node_remove_slot              0x1d        # +0xe8: 0x1000fcd80, by the member's pointer; a menu's load 0x10062b1c0 takes out its rows marked NotInSP with it (0x10062b421)
 arrangement_entry_id               0x8         # 0x1000390f0
 rs_object_size_arrangement_entry   0x180       # (the page's destructor 0x100342490)
 scene_pipeline                     0x48        # 0x10044968e

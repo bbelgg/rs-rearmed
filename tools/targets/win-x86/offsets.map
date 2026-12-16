@@ -522,6 +522,7 @@ guitar_entry_state                 unsupported  not looked for: a third and a fo
 guitar_state_stage                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_busy                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 json_node_copy_slot                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+json_node_remove_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 arrangement_entry_id               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 rs_object_size_arrangement_entry   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_pipeline                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

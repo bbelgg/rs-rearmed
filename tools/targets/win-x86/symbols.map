@@ -89,6 +89,7 @@ mp_options_player_rows                                           unsupported  no
 mp_options_row_changed                                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 intensity_meter_on                                               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_get_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_get_float                                                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_set_bool                                                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_set_u8                                                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_set_string                                               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1477,6 +1478,7 @@ input_sound_start          unsupported  not looked for: a third and a fourth pla
 input_sound_again          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 input_sound_stop           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 part_volume_name           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+volumes_apply              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 detector_tune              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuning              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_game_follow           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1504,4 +1506,5 @@ gl_switch                  unsupported  not looked for: a third and a fourth pla
 camera_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_changed              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_instrument_fixed    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+player_instrument          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

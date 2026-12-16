@@ -221,6 +221,7 @@ mp_options_player_rows                                           0x10079ec90  sy
 mp_options_row_changed                                           0x10079d900  sysv  void(void *page, void *slider)  # the build 0x10079ea00 calls it for each slider at 0x10079ebd5, then makes it the slider's handler (by the thunk 0x10079d8e0)
 intensity_meter_on                                               0x10086d500  sysv  void(void *meter)  # the flag of its renderer's click ([[meter+0xc0]+0x3100]+0x38), which its constructor sets and its close 0x10086d400 clears; the calibration page calls it (0x1003e7cd5)
 profile_get_bool                                                 0x1001c1260  sysv  bool(int player, const char *key, bool *out)  # the entry of the player (0x10009d390), its "Options", the member; the game's own for "DDOverrideMax" at 0x1001c2f90
+profile_get_float                                                0x1001c1540  sysv  bool(int player, const char *key, float *out)  # as profile_get_bool; the mixer's build 0x1006de1c0 reads a row's value with it, from Player 1's
 profile_set_bool                                                 0x1001c1720  sysv  void(int player, const char *key, bool on)  # the Multiplayer options' handler for a hand at 0x10079e016
 profile_set_u8                                                   0x1001c1850  sysv  void(int player, const char *key, uint8_t value)  # 0x1001c2420 writes the input mode with it (key 0x101878330), then calls input_mode_changed and input_mode_apply
 profile_set_string                                               0x1001c1d10  sysv  void(int player, const char *key, void *text)
@@ -1434,6 +1435,7 @@ input_sound_start          0x1002d9cb0  sysv  int(int input, const char *play, c
 input_sound_again          0x1002da070  sysv  int(int input)
 input_sound_stop           0x1002da2e0  sysv  void(int input)
 part_volume_name           0x100265630  sysv  const char *(uint64_t part)
+volumes_apply              0x1002d8260  sysv  void(int player)  # from the profile's change 0x1002dd150 and where a song starts; nothing for Player 2
 detector_tune              0x1002348c0  sysv  void(void *detector, int how)
 player_tuning              0x10053b2a0  sysv  void(int player)
 song_game_follow           0x100440db0  sysv  void(void *game, void *first)
@@ -1461,4 +1463,5 @@ gl_switch                  0x10112e240  sysv  void(uint32_t what, int on)
 camera_update              0x1011685e0  sysv  void(void *service, const void *id, void *list)
 scene_changed              0x1018eb008  data  uint8_t  # the scene has other things in it since the last frame
 player_instrument_fixed    0x101877cc4  data  uint32_t []  # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
+player_instrument          0x1001a2ad0  sysv  uint32_t(int player)  # the table at 0x1001a2af8, the profile's string at 0x1001a2b28
 # --- A third and a fourth player in a song: end

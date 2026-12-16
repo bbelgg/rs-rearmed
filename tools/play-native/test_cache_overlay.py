@@ -1233,6 +1233,64 @@ class Players(TmpDir):
             self.assertEqual(co.players_wanted({co.PLAYERS_ENV: v}), want, v)
         self.assertFalse(co.players_wanted({}))
 
+    def test_wanted_by_the_settings_file(self):
+        """options.env as the launchers read it: the ends trimmed, # a comment, the first of a key; the environment wins."""
+        path = os.path.join(self.tmp, "options.env")
+        self.assertFalse(co.players_wanted({}, path))  # no file
+        for text, want in (("RS_MODS_PLAYERS=4\n", True), ("# a note\n RS_MODS_PLAYERS = 3 \r\n", True),
+                           ("#RS_MODS_PLAYERS=4\n", False), ("RS_MODS_PLAYERS=2\nRS_MODS_PLAYERS=4\n", False),
+                           ("RS_MODS_PLAYERS=\nRS_MODS_PLAYERS=4\n", True), ("RS_MODS_PLAYERS\n", False)):
+            with open(path, "w", newline="") as f:
+                f.write(text)
+            self.assertEqual(co.players_wanted({}, path), want, text)
+            self.assertFalse(co.players_wanted({co.PLAYERS_ENV: "2"}, path), text)
+            self.assertTrue(co.players_wanted({co.PLAYERS_ENV: "3"}, path), text)
+
+    def test_the_overlay_follows_the_setting(self):
+        """Made again when the setting changes and not otherwise, and without it the game's two players' overlay."""
+        game, _ = self.game()
+        os.makedirs(os.path.join(game, ".rearmed"))
+        patch, split = (os.path.join(game, "Update", n) for n in (co.PATCH_NAME, co.SPLIT_NAME))
+
+        def setting(text):
+            with open(os.path.join(self.tmp, "options.env"), "w") as f:
+                f.write(text)
+
+        def read():
+            with open(patch, "rb") as f:
+                return f.read()
+        with mock.patch.dict(os.environ, {co.PLAYERS_ENV: ""}):
+            co.make(game)
+            two = read()
+            self.assertIsNone(co.follow_players(game))
+            setting("RS_MODS_PLAYERS=4\n")
+            self.assertIn("players/cache7.7z", co.follow_players(game))
+            four = read()
+            self.assertTrue(os.path.isfile(split) and co.players_marked(game))
+            setting("RS_MODS_PLAYERS=3\n")  # the same files
+            self.assertIsNone(co.follow_players(game))
+            co.make(game)  # a refresh of the game files keeps them
+            self.assertEqual(read(), four)
+            setting("")
+            self.assertNotIn("players/cache7.7z", co.follow_players(game))
+            self.assertEqual(read(), two)
+            self.assertFalse(os.path.exists(split) or co.players_marked(game))
+            self.assertIsNone(co.follow_players(game))
+
+    def test_the_setting_is_tried_once_where_it_cannot_be_made(self):
+        game, _ = self.game(audio=False)
+        os.makedirs(os.path.join(game, ".rearmed"))
+        with mock.patch.dict(os.environ, {co.PLAYERS_ENV: "4"}), mock.patch.object(sys, "stderr", io.StringIO()) as err:
+            co.follow_players(game)
+            self.assertIn("no audio.psarc", err.getvalue())
+            self.assertIsNone(co.follow_players(game))
+
+    def test_learn_and_play_has_no_such_setting(self):
+        game, _ = self.game()
+        with open(os.path.join(self.tmp, "options.env"), "w") as f:
+            f.write("RS_MODS_PLAYERS=4\n")
+        self.assertEqual(self.make(game, "learn-play", switch="")[1], "")
+
     def test_options_pages(self):
         """The Multiplayer options get a page for Player 3 and one for players 3 and 4, CONTINUE its mark, every
         player the row OVERRIDE TO MAX, and a player of the next pages the row PROFILE."""

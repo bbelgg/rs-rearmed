@@ -5,6 +5,7 @@ static.psarc.
 
     cache_overlay.py make GAME_DIR [EDITION]     write GAME_DIR/Update/patcharchives.psarc (or remove it: nothing
                                                  to change)
+    cache_overlay.py players GAME_DIR            make it again when players 3 and 4 were switched on or off since
     cache_overlay.py show CACHE.psarc [EDITION]  print what the overlay would change, write nothing (with the
                                                  static.psarc beside it: static_of)
     EDITION                                      the game's: mac (when not given) or learn-play
@@ -57,8 +58,8 @@ there through a hook: FrontEnd_OpenFile opens PatchUpdate/cacheN.7z or PatchUpda
 first and the game's own when the overlay has none (rs_mods_overlay_name in
 tools/ws7/recomp/overrides/mods/mods_shared.c, both editions). Without the hook the overlay does nothing.
 
-Players 3 and 4 (not released). With RS_MODS_PLAYERS=3 or 4 in the environment when the overlay is made, it also
-holds the Mac game's sound for a third and a fourth player (bank_players.py, next to this file, which says what
+Players 3 and 4 (the setting Players, RS_MODS_PLAYERS: the environment's, else the one in the options.env beside
+GAME_DIR, where Settings and switches writes it). With 3 or 4 when the overlay is made, it also holds the Mac game's sound for a third and a fourth player (bank_players.py, next to this file, which says what
 that is), made from the user's own audio.psarc and cache.psarc:
 
       players/audio/mac/init.bnk    the two sound banks with Player 2's sound twice more
@@ -84,7 +85,9 @@ and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 an
 The game opens these in place of its own only when it runs with the same switch (rs_mods_players_name, beside
 rs_mods_overlay_name); without it they are never read. When they can't be made (no audio.psarc, banks that aren't
 the game's) the overlay is made without them, with a line saying why. An overlay made again without the switch has
-none. Learn & Play's banks have not been read yet: its overlay has none either.
+none. GAME_DIR/.rearmed/overlay-players is there when the overlay was made with the switch, so that a start can tell
+whether it has to be made again: the Mac launcher runs `players` then (launch.sh), and Linux's start does the same
+(linux/install/rs_install.py). Learn & Play's banks have not been read yet: its overlay has none either.
 
 cache.psarc itself is never written, so a modded cache works too: files that already have the entries are left
 as they are, and with nothing to change there is no overlay. Both editions use it (gamefiles.py runs it after a copy
@@ -1776,9 +1779,41 @@ PLAYERS_SCENE = {"GuitarReferencePositionB": ("Position",), "GRCameraBotB": ("Po
                  "GRGame_PlaySong_FlowB": ("GameId", "mRenderingViewOverwrite")}
 
 
-def players_wanted(env=None):
-    """Whether the overlay is to hold players 3 and 4: the game's switch, set when the overlay is made."""
-    return (os.environ if env is None else env).get(PLAYERS_ENV, "").strip() in ("3", "4")
+def players_wanted(env=None, options=None):
+    """Whether the overlay is to hold players 3 and 4: the game's switch as a start has it, the environment's (ENV) when
+    it has one, else the first line for it in OPTIONS, the install's options.env."""
+    value = (os.environ if env is None else env).get(PLAYERS_ENV, "").strip()
+    if not value and options:
+        try:
+            with open(options, encoding="utf-8", errors="replace") as f:
+                lines = [[p.strip() for p in line.split("=", 1)] for line in f if "=" in line]
+        except OSError:
+            lines = []
+        value = next((v for k, v in lines if k == PLAYERS_ENV and v), "")
+    return value in ("3", "4")
+
+
+def options_of(game_dir):
+    """The options.env of the install whose copy GAME_DIR is (<home>/game, which may be a link to another drive)."""
+    return os.path.join(os.path.dirname(os.path.abspath(game_dir)), "options.env")
+
+
+PLAYERS_MARK = (".rearmed", "overlay-players")  # in the copy: its overlay was made with players 3 and 4 asked for
+
+
+def players_marked(game_dir):
+    return os.path.isfile(os.path.join(game_dir, *PLAYERS_MARK))
+
+
+def mark_players(game_dir, players):
+    """Keep what the overlay was made for, also where they could not be made: a start doesn't try that each time."""
+    mark = os.path.join(game_dir, *PLAYERS_MARK)
+    if not players:
+        if os.path.isfile(mark):
+            os.unlink(mark)
+    elif os.path.isdir(os.path.dirname(mark)):  # (a game folder that is no copy of ours gets no note)
+        with open(mark, "w") as f:
+            f.write("Update/ was made with RS_MODS_PLAYERS (cache_overlay.py)\n")
 
 
 PLAYERS_MENU = "manifests/ui_menu_pillar_multiplayer.database.json"
@@ -2237,21 +2272,26 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
     return write_psarc(entries, (cache_path,)), sorted(names)
 
 
-def make(game_dir, edition="mac"):
+def make(game_dir, edition="mac", players=None):
     """Write (or remove) GAME_DIR/Update/patcharchives.psarc for GAME_DIR/cache.psarc and its static.psarc, for
-    EDITION's game (gamefiles.py's).
+    EDITION's game (gamefiles.py's), with players 3 and 4 if PLAYERS (None: as the settings say, players_wanted; Learn &
+    Play's have no such setting, so there only the environment asks).
     Returns the names of the files the overlay changes ([] when there is none). Raises Unsupported when the cache
     cannot be read (the overlay is then removed)."""
     dst = os.path.join(game_dir, PATCH_DIR, PATCH_NAME)
     cache = os.path.join(game_dir, "cache.psarc")
+    if players is None:
+        players = players_wanted(options=options_of(game_dir) if edition in PLAYERS_AUDIO else None)
     try:
-        data, names = (build(cache, static_of(game_dir), edition, players_wanted(), audio_of(game_dir))
+        data, names = (build(cache, static_of(game_dir), edition, players, audio_of(game_dir))
                        if os.path.isfile(cache) else (None, []))
     except Unsupported:
         remove(game_dir)
+        mark_players(game_dir, players)
         raise
     if data is None:
         remove(game_dir)
+        mark_players(game_dir, players)
         return []
     scene = None
     if any(n.startswith(PLAYERS_DIR) for n in names):
@@ -2269,7 +2309,15 @@ def make(game_dir, edition="mac"):
             with open(to + ".part", "wb") as f:
                 f.write(what)
             os.replace(to + ".part", to)
+    mark_players(game_dir, players)
     return names
+
+
+def follow_players(game_dir):
+    """Make the Mac game's overlay again when players 3 and 4 were switched on or off since it was made. Returns make's
+    names, or None when it is as the settings ask."""
+    players = players_wanted(options=options_of(game_dir))
+    return None if players == players_marked(game_dir) else make(game_dir, "mac", players)
 
 
 def remove(game_dir):
@@ -2286,7 +2334,8 @@ def remove(game_dir):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    if not 2 <= len(argv) <= 3 or argv[0] not in ("make", "show") or argv[2:] and argv[2] not in EDITIONS:
+    if not 2 <= len(argv) <= 3 or argv[0] not in ("make", "players", "show") or \
+            argv[2:] and (argv[0] == "players" or argv[2] not in EDITIONS):
         sys.stderr.write(__doc__.split("\n\n")[1] + "\n")
         return 64
     try:
@@ -2296,6 +2345,11 @@ def main(argv=None):
                     print("%s: %s" % (name, f))
             for f in sorted(plan_movies(static_of(os.path.dirname(os.path.abspath(argv[1]))), *argv[2:])):
                 print("%s: %s" % (STATIC, f))
+        elif argv[0] == "players":
+            names = follow_players(argv[1])
+            if names is not None:
+                print("menu overlay: made again %s players 3 and 4" % (
+                    "with" if any(n.startswith(PLAYERS_DIR) for n in names) else "without"))
         else:
             names = make(*argv[1:])
             print("overlay: %s" % (", ".join(names) if names else "nothing to change"))

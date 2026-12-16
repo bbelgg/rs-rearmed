@@ -29,6 +29,7 @@ $CC -c "$here/players.c" -o "$out/obj/mods/players.o"
 $CC -c "$here/players_menu.c" -o "$out/obj/mods/players_menu.o"
 $CC -c "$here/players_song.c" -o "$out/obj/mods/players_song.o"
 $CC -c "$here/players_view.c" -o "$out/obj/mods/players_view.o"
+$CC -c "$here/players_camera.c" -o "$out/obj/mods/players_camera.o"
 $CC -c "$here/players_tones.c" -o "$out/obj/mods/players_tones.o"
 $CC -c "$here/players_guitars.c" -o "$out/obj/mods/players_guitars.o"
 $CC -c "$here/players_scene.c" -o "$out/obj/mods/players_scene.o"
@@ -44,7 +45,7 @@ rm -f "$out/lib/liboverrides_mods.a"
 ar rcs "$out/lib/liboverrides_mods.a" "$out/obj/mods/mods.o" "$out/obj/mods/mods_shared.o" "$out/obj/mods/framerate.o" \
     "$out/obj/mods/players.o" "$out/obj/mods/players_menu.o" \
     "$out/obj/mods/players_song.o" "$out/obj/mods/players_view.o" "$out/obj/mods/players_tones.o" "$out/obj/mods/players_guitars.o" \
-    "$out/obj/mods/players_scene.o" \
+    "$out/obj/mods/players_scene.o" "$out/obj/mods/players_camera.o" \
     "$out/obj/mods/fftsetup.o" "$out/obj/mods/quit_tables.o" "$out/obj/mods/menu_options.o" "$out/obj/mods/menu_options_common.o"
 
 # the crypto module with the DSA verifier renamed (the wrapper in mods.c calls it)

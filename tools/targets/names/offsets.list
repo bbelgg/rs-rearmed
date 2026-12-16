@@ -570,6 +570,9 @@ camera_port                         # where its picture goes, four floats
 frustum_size                        # the frustum: thirteen floats
 frustum_offset                      # how far the picture is moved up, a float
 frustum_rect                        # the part of the screen that is seen, four floats
+camera_range_part                   # a song camera's range: the part of the song (a Learn a Song game) it is for
+camera_range_low                    # the least of the places of its frets in the world, three floats
+camera_range_high                   # and the most
 tone_players                        # the tone system: a record for each player, a list
 tone_player_size                    # such a record
 tone_player_events                  # in it: the names of the events that start and stop the sound, a list

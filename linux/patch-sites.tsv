@@ -68,6 +68,7 @@ scene_remove_from	0x100292770	6	yes
 scene_remove_all	0x100292520	6	yes	
 scene_add_halves	0x100292440	6	yes	
 scene_cameras	0x1002918d0	6	yes	
+song_camera_range	0x10041d6a0	6	yes	
 scene_click_draw	0x10088b800	6	yes	
 scene_clip	0x10110ce90	6	yes	
 scene_target	0x10110aad0	6	yes	

@@ -553,6 +553,9 @@ camera_port                        0x1a4       # 0x100291630
 frustum_size                       0x34        # 0x100290f80
 frustum_offset                     0x20        # 0x100290ff1
 frustum_rect                       0x24        # 0x100291009
+camera_range_part                  0x8         # 0x10041df80 (the updater): where it keeps the part; read by 0x10041d6a0
+camera_range_low                   0x10        # 0x10041d6a0: fret places, the least
+camera_range_high                  0x20        # 0x10041d6a0: and the most
 tone_players                       0x58        # 0x1002c0f70
 tone_player_size                   0x50        # 0x1002c0f75
 tone_player_events                 0x30        # 0x1002c0f7d

@@ -1,5 +1,6 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): what its parts have for each other.
 // players_song.c the games that play their arrangements, players_view.c where each highway is on the screen,
+// players_camera.c how close it is seen,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
 // players_scene.c the scene it is all in.
 #ifndef RS_PLAYERS_SONG_H
@@ -48,6 +49,15 @@ int rs_players_layout(int players, int player, rs_players_cell *out);
 // What a camera sees (left, right, top, bottom at distance 1) for its picture to be in the cell's view of a screen
 // that is drawn whole, from what it sees for a picture of its own
 void rs_players_see(const float own[4], const rs_players_cell *cell, float out[4]);
+
+// The closer view of a highway with another beside it (players_camera.c): what the player's camera sees, `own`, made
+// the piece of it that their frets are in. `own` stays for a cell of the whole width, and until the game has said
+// which frets. And the piece itself: from where the lowest and the highest fret are across the picture, on the
+// strings (`hand`) and up the highway (`far`), at most `closer` times as large as the whole.
+void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell, float own[4]);
+void rs_players_piece(const float own[4], const float hand[2], const float far[2], float closer, float out[4]);
+void rs_players_camera_song(void);   // a song begins or has ended
+void rs_players_camera_start(void);  // its hook; without it the highways are as small as their places
 
 // A song for them has ended: their tones go, and nothing listens to them until the next
 void rs_players_tones_end(void);

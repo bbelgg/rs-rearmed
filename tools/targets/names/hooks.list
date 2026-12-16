@@ -69,6 +69,7 @@ scene_remove_from         # (pipeline, int group, node): out of it again
 scene_remove_all          # (pipeline, &entity id, node): out of the single picture's view and both halves'
 scene_add_halves          # (pipeline, &entity id, node, bool, bool, bool): put in the views of the halves that are asked for
 scene_cameras             # (pipeline): the parts' cameras follow their entities, each frame
+song_camera_range         # (range on the stack): from which fret to which a song camera has to see, worked out before it is told, each frame; players_camera.c
 scene_click_draw          # (click, frame): draws the views of a click, each in its part of the screen
 scene_clip                # (renderer, float rect[4]: left, right, top, bottom in parts of the screen): glScissor for a click's views. Its test is never on, and its numbers are the corners of the part from above, not a box as OpenGL has it
 scene_target              # (renderer, target, uint32 what to clear: 1 colour, 2 stencil, 4 depth): begins to draw in a target, and clears it

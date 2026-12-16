@@ -2,6 +2,7 @@
 // runtimes (Makefile): the same object, built as a mod is, beside a 64-bit runtime with the Mac's kind of tables
 // and a 32-bit one with Learn & Play's. The tables below are what targets.py generates in a real build, with
 // values of the test's own.
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1766,6 +1767,27 @@ static void players_layout(void) {
   rs_players_see(OWN, &c, s);
   CHECK(!memcmp(s, OWN, sizeof s));  // the third of three has a whole screen's, and is seen in half of it
   CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the third's is the whole width
+  // a highway beside another: half of the picture's width and height, its lower edge, with the frets in it
+  const float far[2] = {.1f, .15f};
+  float hand[2] = {-.1f, .1f};
+  rs_players_piece(OWN, hand, far, 2, s);
+  CHECK(fabsf(s[1] - s[0] - .5f) < 1e-5f && fabsf(s[2] - s[3] - .25f) < 1e-5f && s[3] == OWN[3]);
+  CHECK(s[0] < -.1f && s[1] > .15f);
+  const float back[2] = {.1f, -.1f};
+  float r[4];
+  rs_players_piece(OWN, back, far, 2, r);
+  CHECK(!memcmp(r, s, sizeof s));  // a neck the other way round
+  rs_players_piece(OWN, hand, far, 1, s);
+  CHECK(!memcmp(s, OWN, sizeof s));  // no closer is the whole picture
+  hand[0] = -.3f, hand[1] = .2f;
+  rs_players_piece(OWN, hand, far, 2, s);
+  CHECK(s[1] - s[0] > .5f && s[0] < -.3f && s[1] > .2f);  // too far apart for half of it: a larger piece
+  hand[0] = -.9f, hand[1] = .9f;
+  rs_players_piece(OWN, hand, far, 2, s);
+  CHECK(fabsf(s[0] + .5f) < 1e-5f && fabsf(s[1] - .5f) < 1e-5f);  // and no more than the whole
+  hand[0] = .4f, hand[1] = .48f;
+  rs_players_piece(OWN, hand, far, 2, s);
+  CHECK(fabsf(s[1] - .5f) < 1e-5f && fabsf(s[0]) < 1e-5f);  // at the edge the piece stops there
   static const int ID[] = {0, 0, 3, 4, 0}, OF[] = {-1, -1, -1, 2, 3, -1};
   for (int k = 0; k < 5; k++) CHECK_EQ(rs_players_game_id(k), ID[k]);
   for (int k = 0; k < 6; k++) CHECK_EQ(rs_players_of_game_id(k), OF[k]);

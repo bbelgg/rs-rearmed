@@ -408,17 +408,19 @@ static void after_cameras(rc_ctx *c, void *user) {
 // A song camera's own picture is for a whole screen, and every picture is drawn over the whole of it, as the game's
 // two are: the glow of the strings is a step of its own that takes each for that. So a player's picture gets to its
 // place in the camera: what the camera sees is made as much wider and higher as the place is smaller, on the sides
-// the rest of the screen is on.
+// the rest of the screen is on. Beside another highway it is a piece of the camera's picture (rs_players_closer).
 static struct {
   float own[4], set[4];  // left, right, top and bottom, as the camera's and as they were made
 } g_seen[RS_PLAYERS_MAX];
 
-static void see(int player, uint8_t *frustum, const rs_players_cell *cell) {
-  float f[4];
+static void see(int player, uint64_t camera, uint8_t *frustum, const rs_players_cell *cell) {
+  float f[4], own[4];
   memcpy(f, frustum, sizeof f);
   // a camera that nothing has set since has what was made here
   if (memcmp(f, g_seen[player].set, sizeof f)) memcpy(g_seen[player].own, f, sizeof f);
-  rs_players_see(g_seen[player].own, cell, f);
+  memcpy(own, g_seen[player].own, sizeof own);
+  rs_players_closer(player, camera, cell, own);
+  rs_players_see(own, cell, f);
   memcpy(g_seen[player].set, f, sizeof f);
   memcpy(frustum, f, sizeof f);
   AT(float, U64(frustum), RC_OFF(frustum_offset)) = 0;
@@ -429,13 +431,13 @@ static int before_frustum(rc_ctx *c, void *user) {
   (void)user;
   if (!g_players) return 0;
   OV_ARGS(a, c);
-  (void)OV_U64(a);
+  uint64_t camera = OV_U64(a);
   uint8_t *f = OV_PTR(a, uint8_t);
   if (!f) return 0;
   for (int player = 0; player < RS_PLAYERS_GAME; player++) {
     rs_players_cell cell;
     rs_players_layout(g_players, player, &cell);
-    if (!memcmp(&AT(float, U64(f), RC_OFF(frustum_rect)), cell.cut, sizeof cell.cut)) see(player, f, &cell);
+    if (!memcmp(&AT(float, U64(f), RC_OFF(frustum_rect)), cell.cut, sizeof cell.cut)) see(player, camera, f, &cell);
   }
   return 0;
 }
@@ -458,7 +460,7 @@ static int before_draw(rc_ctx *c, void *user) {
     uint8_t *f = g_mem + FRUSTUM;
     memcpy(f, &AT(uint8_t, camera, RC_OFF(camera_frustum)), (size_t)RC_OFF(frustum_size));
     memcpy(&AT(float, U64(f), RC_OFF(frustum_rect)), cell.cut, sizeof cell.cut);
-    see(i + RS_PLAYERS_GAME, f, &cell);
+    see(i + RS_PLAYERS_GAME, camera, f, &cell);
     OV_GUEST(camera_set_frustum, camera, U64(f));
     memcpy(&AT(float, camera, RC_OFF(camera_port)), WHOLE, sizeof WHOLE);
     memcpy(&AT(float, g_v[i].click, RC_OFF(scene_click_port)), WHOLE, sizeof WHOLE);
@@ -532,6 +534,7 @@ void rs_players_view_song(int players) {
     memcpy(cuts + 4 * i, ours ? cell.cut : g_was[i], sizeof g_was[i]);
   }
   memset(g_seen, 0, sizeof g_seen);
+  rs_players_camera_song();
   for (int i = 0; i < ROOM_STEPS; i++) {
     uint64_t step = *(&AT(uint64_t, pipe, RC_OFF(scene_steps)) + i);
     if (!step) continue;
@@ -571,5 +574,6 @@ int rs_players_view_start(void) {
     rs_mods_logf("players: no picture for players 3 and 4 (a hook point is missing)");
     return 0;
   }
+  rs_players_camera_start();
   return 1;
 }

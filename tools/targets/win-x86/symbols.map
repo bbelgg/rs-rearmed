@@ -1437,6 +1437,7 @@ scene_remove_from          unsupported  not looked for: a third and a fourth pla
 scene_remove_all           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_add_halves           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_cameras              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_camera_range          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_click_draw           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_clip                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_target               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

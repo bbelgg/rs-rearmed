@@ -1394,6 +1394,7 @@ scene_remove_from          0x100292770  sysv  void(void *pipeline, int group, vo
 scene_remove_all           0x100292520  sysv  void(void *pipeline, const void *id, void *node)
 scene_add_halves           0x100292440  sysv  void(void *pipeline, const void *id, void *node, int split, int upper, int lower)
 scene_cameras              0x1002918d0  sysv  void(void *pipeline)
+song_camera_range          0x10041d6a0  sysv  void(void *range)
 scene_click_draw           0x10088b800  sysv  void(void *click, uint32_t frame)
 scene_clip                 0x10110ce90  sysv  void(void *renderer, const float *rect)
 scene_target               0x10110aad0  sysv  uint64_t(void *renderer, void *target, uint32_t clear)

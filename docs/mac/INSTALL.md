@@ -101,7 +101,7 @@ ends the run; what is done is kept, and Build & Install goes on from there.
   ([Game files](#game-files)).
 - **Settings and switches…** (also ⌘,) sets the game chosen above: the built-in mods (custom songs,
   the rs-mac-fixes fixes, the intro and Auto Save skips, the menu additions, two players on any input, Skip
-  Tuner in the Guitarcade, the frame rate fixes, the title logo) and the other switches below, grouped with the
+  Tuner in the Guitarcade, the frame rate fixes, the title logo), the number of players (experimental) and the other switches below, grouped with the
   common ones first and the rest under Advanced, which is open when one of its switches is set. A change takes
   effect the next time the game starts, with nothing to reinstall, once the game has been installed by a version
   after 1.16.0, except the branding's Dock, menu and launcher names, which wait for the next install, so Build &
@@ -483,6 +483,29 @@ original. With both players in the same mode, SWAP CABLE ASSIGNMENT swaps their 
 For two channels of one interface, leave `Channel` out of `guitar-input.ini` for it, so its channels are listed.
 `RS_MODS_MULTIPLAYER=0` is the original rule: Player 2 takes a Real Tone cable only.
 
+### Three and four players
+
+Experimental, and not released yet: a third and a fourth player on the same screen, each with a highway, an input, a tone
+and a note detection of their own, in Multiplayer's Play a Song and Nonstop Play. Played on test signals so far, not with
+guitars. It is off until you choose it:
+
+1. In the installer's **Settings and switches…**, set **Players** to 3 or 4 and Save. **Menu additions** has to be on, as it
+   is by default. The next start of the game takes some seconds longer, as it makes the menu overlay for that number of
+   players.
+2. Save a profile for each player first, as for [two players](#two-players). A saved profile is one player's.
+3. MULTIPLAYER: Player 2's profile, as before. On the options, CONTINUE leads to a second page with Player 3 and, with
+   Players at 4, Player 4. PROFILE says who plays: choose a saved profile, or "-" for no one. INPUT is the player's input,
+   and every player has OVERRIDE TO MAX.
+4. Play a Song or Nonstop Play. Session Mode, Head-to-Head and Duet are for two players, and locked while more play. The
+   tuner comes twice: players 1 and 2, then 3 and 4.
+
+For now players 3 and 4 get the arrangement of their profile's PATH, with no choice on the song's page; their input is
+chosen again in each run; their profiles are only read, so nothing they play is saved; and the results at the song's end
+are players 1 and 2's. Three or four highways are more work for the graphics.
+
+Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own
+menus again.
+
 ## Settings and switches
 
 Every `RS_*` switch below is set in the installer (**Settings and switches…**), except `RS_GL_BACKEND` (the
@@ -551,6 +574,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and the lists' scroll bars as the game has them ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
+| `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after a change makes the overlay again |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)); set for the install, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
@@ -710,7 +734,8 @@ install. `RS_IOS_DEVICE=<name or identifier>` chooses.
   click Build & Install again to have it done first.
 - Mods that draw with OpenGL themselves show nothing with Metal; the rest of the mod works. Use a version
   that draws through the overlay API (`shims/include/rs_overlay.h`), or the OpenGL renderer.
-- In Multiplayer each player chooses their input through their own profile, not on the Multiplayer screen.
+- In Multiplayer each player chooses their input through their own profile, not on the Multiplayer screen (with
+  [three or four players](#three-and-four-players), an experiment, on that screen).
 - 7-string charts (rearmed-mods' Seven-String Guitar) need a Mac song archive (`_m.psarc`); one published for Windows
   doesn't load here, and RS Re-ARMed has no converter.
 - iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account

@@ -215,19 +215,17 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
-- **A third and a fourth player** (not released, and not in this edition yet: [the Mac's plan](../../mac/PLAN.md#next-work)
-  says what there is). The files are the Mac game's, so the overlay's `players/` folder would be the same, and the
-  hook that opens it is the Mac's; `RS_MODS_PLAYERS` is refused here with a line in the log until it has been run
-  on Linux, and the setup doesn't make the overlay with it. Their inputs (`players.c`) are the Mac's code and the
-  Mac's names, and the jumps for its two new hook points are in `patch-sites.tsv`; an input's name is what this
-  edition's audio layer lists. Their profiles are the Mac's edit group `four_players` and mid point
-  `players_profiles`, in this edition's tables too (the point's jump can be written); not run here. A saved
-  profile read into one (`RS_MODS_PLAYER3_PROFILE`) is the Mac's code calling the Mac game's storage, with nothing
-  of this edition's own; not run here either. The Multiplayer options' page for them, its rows PROFILE and INPUT and the row OVERRIDE TO MAX (`players_menu.c`, the mid
-  points `players_options` and `players_options_row`, whose jumps can be written) needs the overlay's pages, which the setup doesn't make.
-  A song for three or four (`players_song.c` and the files beside it) is the Mac's code, names and edits too, its hook
-  points' jumps in `patch-sites.tsv`; the overlay's copy of the split game's scene, `Update/game_split.psarc`, is another
-  file the setup doesn't make; not run here.
+- **A third and a fourth player** (experimental, not released: [the Mac's plan](../../mac/PLAN.md#next-work) says what there
+  is). All of it is the Mac's: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points, mid
+  points and edits (every jump can be written, `patch-sites.tsv`), and the overlay's pages, sound banks and scene, made from
+  the same files of the Mac game. This edition has the setting (**Players** in Settings and switches, `RS_MODS_PLAYERS`),
+  the AppImage has `bank_players.py`, the setup and a refresh make the overlay for the number of players set, and the first
+  start after a change makes it again. Its edit group `four_players` is the first a built-in fix switches on, before
+  the image is there, so it is written with the hook points (`rsl_install_edits` in `src/patch.c`). Nothing of this has been
+  built or run on Linux: what a run has to show is in [TESTING.md](../TESTING.md#by-hand-and-with-computer-use). Open until
+  then: what three and four highways cost on OpenGL here, a Steam Deck's graphics first; and how the sound systems give
+  several players' channels, with one interface and with a Real Tone Cable each (an input's name is what this edition's
+  audio layer lists).
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
   this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job

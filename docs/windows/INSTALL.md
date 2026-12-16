@@ -308,6 +308,11 @@ named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable. On iPhone an
 As in the Mac edition: [Two players](../mac/INSTALL.md#two-players). SWAP CABLE ASSIGNMENT on interfaces hasn't
 been played in this edition yet.
 
+### Three and four players
+
+Not yet: the [Mac edition's](../mac/INSTALL.md#three-and-four-players) experimental setting Players is for the Mac game.
+The page doesn't offer it here, and `RS_MODS_PLAYERS` does nothing.
+
 ## Settings and switches
 
 Every `RS_*` switch below is set in the installer (**Settings and switches…**), except `RS_MODS_PATH` (only
@@ -502,8 +507,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - Metal only: there is no OpenGL choice or fallback, and none is planned (`RS_GL_BACKEND=gl` draws offscreen,
   for the tests).
 - Mods: mods built without `rc_mod.h` are left out, with a line in the log. While a mod hooks `input_sink` or
-  `set_app_focus`, input reaches the game a frame later. 20 of the 23 hook points, the overlay API and `OV_VCALL` are
-  there. A mod can't yet: use what else the
+  `set_app_focus`, input reaches the game a frame later. All the Mac's hook points but `si_io` and the ones
+  for a third and a fourth player, the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point
   arguments to `rc_call_guest` (`rc_call_name_f` can; `rc_call_name_regs` calls a function that takes its own

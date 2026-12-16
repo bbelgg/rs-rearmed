@@ -27,8 +27,8 @@ or on the game's drive, moving a copy that is in the other place).
 | `launch.sh`, `launch-stub.c` | the launcher in `RS Re-ARMed.app`; the small program runs the script, so macOS's privacy answers go to the app |
 | `learn-play.sh` | Learn & Play, from the game files to the installed app (the steps are `win-x86/install/lp_install.py`'s) |
 | `gamefiles.py` | the install's own copy of the game files, for both editions: `sync`, `refresh`, `check`, `dlc-fetch`, and the Mac game found or downloaded by Steam (`mac-game`, with the download code Learn & Play's installer shares); APFS clones when the game is on the same volume, else a real copy |
-| `bank_players.py` | players 3 and 4 in the game's sound: copies of the user's own `init.bnk` and `core.bnk` and of the tone manager's settings with Player 2's sound twice more (not released: `cache_overlay.py` runs it only when the overlay is made with `RS_MODS_PLAYERS=3` or `4`, and puts the copies under `players/`) |
-| `cache_overlay.py` | the menu overlay (Direct Connect, Enumerate, Exit Game), a patch archive made from the user's own `cache.psarc` |
+| `bank_players.py` | players 3 and 4 in the game's sound: copies of the user's own `init.bnk` and `core.bnk` and of the tone manager's settings with Player 2's sound twice more (experimental, not released: `cache_overlay.py` runs it only when the overlay is made with the setting Players, `RS_MODS_PLAYERS=3` or `4`, and puts the copies under `players/`) |
+| `cache_overlay.py` | the menu overlay (Direct Connect, Enumerate, Exit Game), a patch archive made from the user's own `cache.psarc`; with the setting Players (`RS_MODS_PLAYERS`) also players 3 and 4, made again by `cache_overlay.py players GAME_DIR` at the first start after that changed |
 | `psarc_key.py` | the archives' key, read from the player's own game image; nothing of it is in the repository |
 | `warm-shaders.sh` | runs the installed app with `--warm-shaders`, either edition's |
 

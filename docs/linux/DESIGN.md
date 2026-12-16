@@ -53,7 +53,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 102 hook points,<br>and those in use of<br>181 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>37 overrides, 125 hook points,<br>and those in use of<br>189 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>247 imports"]
@@ -143,10 +143,11 @@ runs:
    beside the program, or Bink's; else an address with no access, which stops the run if called. The image's unwind
    tables are registered with the host's unwinder, so a C++ exception the game throws (through the host's libstdc++)
    can unwind the game's own frames.
-4. **Patch.** The overrides and the 102 hook points are written: 5-byte jumps to stubs just past the image.
+4. **Patch.** The overrides and the 125 hook points are written: 5-byte jumps to stubs just past the image. Then the
+   edit groups the built-in fixes have switched on, if any (`four_players`, with **Players** at 3 or 4).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force. Their
    constructors ask for hooks and switch edit groups on, which are written then.
-6. **Mid points.** Those that now have a hook are written: the built-in fixes' (28 points are theirs, asked for as the
+6. **Mid points.** Those that now have a hook are written: the built-in fixes' (36 points are theirs, asked for as the
    program starts; the frame rate's eight only while its switch is on, as it is by default) and the mods'. At the
    five where a branch of the function lands inside the bytes a jump would cover, a breakpoint takes its place. A mid
    point's hook asked for later is refused (a hook point takes one at any time).
@@ -192,9 +193,9 @@ flowchart TB
 | Kind | How many | What runs |
 |---|---|---|
 | Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 102 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
-| Mid point | 181, written where hooked, 28 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
-| Edit | 153 by a jump; the rest in place | new instructions, when a mod switches the group on, checked against the game's bytes |
+| Hook point | 125 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Mid point | 189, written where hooked, 36 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
+| Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
 **Beside the Mac edition.** The Mac edition starts from the same image and translates it to C for arm64. Linux leaves
 that step out: a loader, a Darwin layer and a patcher of its own take its place, and most of the rest is one source
@@ -282,7 +283,7 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`, and
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
 | `bink-imports.tsv` | the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (284: 102 hook points, 1 moved start, 181 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (315: 125 hook points, 1 moved start, 189 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
@@ -301,7 +302,7 @@ The classes of `darwin-imports.tsv`:
 
 `check_patch_sites.py` reads each site's whole function as the recompiler does (its discovery, which follows a switch's
 table, with the target's edits and mid points in), because whether a branch lands inside the covered bytes can't be told
-from the bytes at the site. Of the 284 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`,
+from the bytes at the site. Of the 315 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`,
 `seven_pubwu`, `seven_pubgb`, `seven_tu_ret`, `seven_al1`), mid points, which get a breakpoint; a hook point or the
 moved start marked so would stop the build (`gen_mids.py`), as the program has no other way to write one; a jump can be
 written at all 153 longer edits. A branch of an edit's new instructions from its range's end on goes to the game's code
@@ -362,7 +363,10 @@ points' and the edits' tables of the program from them and the Mac tables (`gen_
     a stub, corrected for where they are, and the range becomes a jump to them, covering the instructions after it too
     when the range is under five bytes. The game's bytes are checked against the edit's check, and the program's own
     reading of what a jump covers against `patch-edits.tsv`; if one edit of a group can't be written, those written
-    are taken back and the group is refused, as on a game that hasn't got it.
+    are taken back and the group is refused, as on a game that hasn't got it. The built-in fixes are part of the
+    program, and their constructors run before the image is mapped: a group they ask for is taken as on and written
+    with the hook points (`rsl_install_edits`). If that fails the group is off again, with a line, and the fix finds it
+    so (`rc_edit_is_on`).
   - **Moving instructions** is the risk. The mover reads the kinds a function starts with or a point sits at (pushes,
     moves, arithmetic, compares, calls, branches, some SSE), corrects a displacement from the instruction pointer and a
     branch's or call's distance, gives a short branch its long form, and refuses anything else with a line naming the
@@ -456,7 +460,7 @@ The start (`rs_install.py`'s `prepare` and `run`, the Mac launcher's work in Pyt
 `static.psarc` to the title logo or the original, keeps the game's `Rocksmith.ini` offline
 ([Online services](#online-services)), reads `settings.env` and `options.env` (a value in the environment wins), passes
 the copy's `steam.env`, seeds the offline Steam saves once, removes any stored credentials (`crd`) from them, remakes
-the menu overlay when its tool has changed, holds one game at a time (a lock on `logs/running.lock` the game's process
+the menu overlay when its tool or the number of players has changed, holds one game at a time (a lock on `logs/running.lock` the game's process
 keeps), writes the game's output to `logs/last-run.log` (the run before's kept as `previous-run.log`), and then
 replaces itself with `rs-rearmed --image <home>/image/Rocksmith2014_x64_decrypted --run <home>/game`. With
 `RS_METAL_HUD=1` it starts the game under MangoHud (`mangohud --dlsym`) where MangoHud is installed; with NVIDIA's
@@ -835,7 +839,7 @@ The fixes are the Mac app's, one source: every file of `tools/ws7/recomp/overrid
   special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
   through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`, where the Mac calls its native
   verifier).
-- The rest are hooks on the 102 hook points of `tools/targets/names/hooks.list` and on the mid points of the Mac's
+- The rest are hooks on the 125 hook points of `tools/targets/names/hooks.list` and on the mid points of the Mac's
   `mids.map`, written as [Runtime](#runtime) has it.
 
 What differs from the Mac:
@@ -850,9 +854,15 @@ What differs from the Mac:
   here), texture filtering and the performance overlay. The renderer's choice and the Metal renderer's options that
   have no OpenGL form (COLOR) are left out.
 - **The menu overlay and the title logo** are made at setup and refresh, as on the Mac, and the start remakes the
-  overlay when `cache_overlay.py` has changed (`.rearmed/overlay-tool` records the one that made it). The title logo is
+  overlay when `cache_overlay.py` or `bank_players.py` has changed (`.rearmed/overlay-tool` records the ones that made
+  it), or when a third and a fourth player were switched on or off since (`.rearmed/overlay-players`, which the Mac's
+  launcher goes by too). The title logo is
   `tools/loadscreen/logo.py`, with Python's standard library and `openssl` alone, putting the tag
   (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
+
+- **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; experimental, not released): the Mac's code, hook
+  points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this edition's inputs, with the
+  Mac's overlay. Not run on Linux yet.
 
 **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, the Mac app's loader): every `.so` in `<home>/mods/`, in name order, is
 loaded at startup with `dlopen` (`RS_MODS_PATH` names another folder or one library, `RS_LOAD_MODS=0` loads none), each
@@ -930,7 +940,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
 - **The AppImage.** `make -C linux appdir` lays out the program and its libraries in `usr/lib/rs-rearmed` (with the
   build system's SDL 3, the one library a system may lack), the setup in `usr/share/rs-rearmed` (`rs_install.py`,
   `rs_settings.py`, `rs_gui.py`, the version, the commit built, the licences, and the Mac tools it uses:
-  `gamefiles.py`, `cache_overlay.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`, `psarc_pack.py`, `logo.py`
+  `gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`, `psarc_pack.py`, `logo.py`
   with `tag.png`, `targets.py` with `mac-x64/target.toml`), and `usr/bin/rs-rearmed` as the command
   (`install/launch.sh`, which runs the setup with the system's Python 3, and says so in a window when there is none).
   `make -C linux appimage` packs it with appimagetool 1.9.1 and the type 2 runtime of 2025-11-08, each downloaded once

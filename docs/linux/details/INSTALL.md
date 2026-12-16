@@ -268,7 +268,8 @@ isn't installed in Steam (or from the folder given to the setup), with what diff
 Each copy or refresh also makes the **Direct Connect overlay**, `game/Update/patcharchives.psarc`, as in the
 [Mac edition](../../mac/INSTALL.md#game-files), with the Linux list of Adv Display Settings
 ([Settings and switches](#settings-and-switches)). The first start of a version whose overlay tool
-(`cache_overlay.py`) has changed makes it again, where the Mac installer's Build & Install would have.
+(`cache_overlay.py`) has changed makes it again, where the Mac installer's Build & Install would have, and so does the
+first after **Players** was set to another number than the overlay was made for, as on the Mac.
 
 - **Disk use.** Where the file system has clones (btrfs, XFS) and Steam's folder is on the same one, every file is a
   clone, made by the kernel's own call: seconds, and no extra space, though `du` counts the full size. Elsewhere the
@@ -500,6 +501,11 @@ Played with a Real Tone cable and with a 12-channel USB mixer, which the game li
 
 As in the Mac edition ([Two players](../../mac/INSTALL.md#two-players)), from the same code. Not played on Linux yet.
 
+### Three and four players
+
+As in the Mac edition ([Three and four players](../../mac/INSTALL.md#three-and-four-players)), from the same code:
+experimental, set with **Players** under Multiplayer in **Settings and switches**, and not released. Not run on Linux yet.
+
 ### On a Steam Deck
 
 These are the settings of a session played on a Steam Deck (SteamOS 3.9) through a 12-channel USB mixer, which
@@ -612,6 +618,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and no rows of RS Re-ARMed's in Adv Display Settings ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
+| `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental, and not run on Linux yet). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after a change makes the overlay again |
 | `RS_REARMED=0` | on | the game's own title logo ([The title logo](#the-title-logo)); set for a setup or refresh, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |

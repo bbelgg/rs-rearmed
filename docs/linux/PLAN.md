@@ -54,7 +54,8 @@ AppImage on a desktop without FUSE. Every issue in full: [Open issues](details/P
 With no promise of when:
 
 - The first release's AppImage, downloaded from its page, played.
-- A third and a fourth player: started on the Mac, not released, off here.
+- A third and a fourth player (experimental, not released): the Mac's code and setting are here, to be built and run on
+  Linux.
 - Song Stems on Linux: its helper is on branches of rearmed-mods' fork, with work left.
 - Steam as a Flatpak, and Debian's own package.
 - JACK: its delay measured, and its input handled as PipeWire's is.

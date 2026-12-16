@@ -497,6 +497,19 @@ play have not been measured on Linux.
   too small: a 1280x720 window with its title bar fits neither, and KWin keeps it on the first.
 - **Two players**, **the output device changed during a song**, **full screen on a second display** by hand: no run
   is recorded on Linux.
+- **Three and four players** (experimental, not released): never built or run on Linux. Owed, in this order; the steps and
+  the log lines are the Mac's ([Mac testing](../mac/TESTING.md#by-hand-and-with-computer-use)), with `RS_MODS_LOG=1`:
+  1. `make -C linux check` with the new sources, then a start with Players at its default: no line with `players` in
+     `logs/last-run.log`, no `[rs-rearmed] edits four_players`, and a song for two as before.
+  2. Players at 4 in Settings and switches, and a start: `[options] RS_MODS_PLAYERS=4`, `[menus] the menu overlay made
+     again with players 3 and 4`, `[rc] edits four_players: on (N)` and, once the image is there, `[rs-rearmed] edits
+     four_players: N written into the game's code` with the same N, `[rs-mods] players: 4` and `[rs-mods] players: 4
+     profiles`; no `(a name or hook point is missing)` or `no jump` line. The next start has no `[menus]` line. One with the
+     default again has `made again without players 3 and 4`, and `game/Update/game_split.psarc` is gone.
+  3. Unattended with `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`: the Multiplayer options' second page, a
+     profile and an input for each, and a song with four highways and with three, to its end and out of it.
+  4. By hand: two channels or more of an interface, and a Real Tone Cable each; the frame rate and the audio's late buffers
+     with four, on a Steam Deck too.
 - **The Steam Deck's own screen, recorded** (Game Mode, 2026-12-10): gamescope shows only a window Steam has marked as
   a game's, so a start over SSH (`DISPLAY=:0`) draws nothing on the screen until its X window is given Steam's
   property `STEAM_GAME` (a 32-bit cardinal; 769, Steam's own app id, does): `xprop -id WINDOW -f STEAM_GAME 32c -set

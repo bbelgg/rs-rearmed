@@ -1514,6 +1514,9 @@ tuner_stage_leave          unsupported  not looked for: a third and a fourth pla
 tuner_stage_back           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_button         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_switch         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+bass_on_guitar_switch      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_of_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_is_disconnected      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_complete       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuners_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuner_start         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

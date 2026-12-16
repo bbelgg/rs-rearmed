@@ -117,6 +117,9 @@ tuner_stage_leave         # (stage): lets go of its tuners
 tuner_stage_back          # (stage, what, &with) -> bool: a message of the menus, which a tuner may take
 tuner_stage_button        # (stage, ...): a button, of either player
 tuner_stage_switch        # (stage, int player): from a bass to a bass played on a guitar, or back; writes the profile
+bass_on_guitar_switch     # (int player) -> bool: the profile has the player play bass on a guitar, or no longer; the rest of the game is told
+input_of_slot             # (int slot) -> the input bound to it (input_binding); tuner_stage_switch asks with a player's number; players_tuner.c
+input_is_disconnected     # (int player) -> bool: the player's input mode is Disconnected; a song's page asks before tuning_done
 tuner_stage_complete      # (stage): both have tuned or were skipped, and what comes after the stage is asked for (OnComplete)
 tuners_update             # (tuner manager): a frame of each tuner; one that has ended is let go
 player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the detection of its input

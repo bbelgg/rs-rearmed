@@ -13,6 +13,10 @@
 // player 0 and 1 are those of 2 and 3. Outside that work they are whose they always were. With three playing the
 // second neck is let go as soon as it is made.
 //
+// A player who is Disconnected has nothing to tune, and the page doesn't ask about them (a player on a microphone has,
+// and is asked as anyone is). It has ours to ask about then too, and at the stage nobody waits for them: their neck is
+// let go as that of a fourth who isn't there. The game, with two, makes one for them to skip.
+//
 // Who they are is on a panel of its own, with a name, a path and an input for each of the two, which is written again
 // as the stage changes hands.
 //
@@ -25,8 +29,6 @@
 // begins, which waits for them, and emptied as it ends. In a song's pause menu they are the song's: a tuner puts all
 // of its guitar in the half of the picture it is for, and they go back to where the song has them. The picture is the
 // game's for two while the stage is there (players_view.c). Without a guitar of their own a player gets the game's.
-//
-// Not here: a bass on a guitar and back (the stage's button for it) does nothing for ours.
 #include <stdio.h>
 #include <string.h>
 
@@ -65,6 +67,12 @@ static uint64_t tuner_at(uint64_t m, int place) {
   return t;
 }
 
+// Disconnected: with nothing to tune. For ours that is to have no input on their page of the options
+static int silent(int player) {
+  if (player >= RS_PLAYERS_GAME) return !rs_players_input_name(player);
+  return RC_ADDR(input_is_disconnected) && (uint8_t)OV_GUEST(input_is_disconnected, (uint64_t)player);
+}
+
 // How many there are to tune: those of the song that is on (its pause menu has the tuner too), or who would play it
 static int players(void) {
   const int n = rs_players_in_song();
@@ -74,6 +82,7 @@ static int players(void) {
 // What the page asks of each of its own: whether the tuning the session has is tuned to, and is the one they had last
 static int to_tune(int player) {
   const uint64_t p = (uint64_t)player;
+  if (silent(player)) return 0;
   return !(uint8_t)OV_GUEST(tuning_done, p) || (uint8_t)OV_GUEST(tuning_differs, p) ||
          (uint8_t)OV_GUEST(tuning_cents_differ, p) || (uint8_t)OV_GUEST(tuning_capo_differs, p);
 }
@@ -141,14 +150,22 @@ static void after_set(rc_ctx *c, void *user) {
     if (nonstop) OV_GUEST(nonstop_tuning_set, page, (uint64_t)p, id[0], id[1]);
     else OV_GUEST(song_tuning_set, page, (uint64_t)p, id[0], id[1]);
     if (p < n) rs_mods_logf("player %d tuning: of %s, %s", p + 1, theirs ? theirs : "Player 2's arrangement",
-                            to_tune(p) ? "to be tuned to" : "tuned to already");
+                            silent(p) ? "with no input to tune" : to_tune(p) ? "to be tuned to" : "tuned to already");
   }
   g_ask = any_to_tune(n);
   c->r[0] = was;
 }
 
-// (player) -> whether they have tuned to it: no for the second, when one of ours hasn't, and the page has the tuner.
-// (It doesn't ask of a second player on a microphone, who has nothing to tune.)
+// The page's next question, of the same player: whether they are Disconnected, which would be the last
+static int before_silent(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  if (!g_ask || OV_U32(a) != RS_PLAYERS_GAME - 1) return 0;
+  ov_ret_u64(c, 0);
+  return 1;
+}
+
+// (player) -> whether they have tuned to it: no for the second, when one of ours hasn't, and the page has the tuner
 static int before_done(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
@@ -228,7 +245,14 @@ static void ours_end(uint64_t m) {
 }
 
 static uint64_t g_panel;
-static void no_second(uint64_t stage);
+static void no_line(uint64_t stage, int i);
+
+// The tuner the stage has made for its player i goes, as one who has ended, and the line of their tuning
+static void leave_out(uint64_t stage, uint64_t m, int i) {
+  OV_GUEST(tuner_drop, m, PLACE(i));
+  (&AT(uint8_t, stage, RC_OFF(tuner_stage_ended)))[i] = 1;
+  no_line(stage, i);
+}
 
 int rs_players_tuner_neck(int player) {
   const int theirs = player + RS_PLAYERS_GAME;
@@ -241,14 +265,15 @@ static int before_complete(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   const uint64_t stage = OV_U64(a), m = manager();
-  const int n = players();
+  const int n = players(), third = !silent(RS_PLAYERS_GAME), fourth = n == RS_PLAYERS_MAX && !silent(n - 1);
   g_ask = 0;
   if (g_ours && m) {
     ours_end(m);
     rs_mods_logf("players: the tuner for players 3 and 4 has ended");
     return 0;
   }
-  if (g_done || !m || n <= RS_PLAYERS_GAME || (!rs_players_in_song() && !any_to_tune(n))) return 0;
+  if (g_done || !m || n <= RS_PLAYERS_GAME || (!third && !fourth) || (!rs_players_in_song() && !any_to_tune(n)))
+    return 0;
   uint8_t *ended = &AT(uint8_t, stage, RC_OFF(tuner_stage_ended));
   const uint8_t was[] = {ended[0], ended[1]};
   end_both(m);
@@ -269,21 +294,34 @@ static int before_complete(rc_ctx *c, void *user) {
     memcpy(ended, was, sizeof was);
     return 0;
   }
-  if (n < RS_PLAYERS_MAX) {
-    OV_GUEST(tuner_drop, m, PLACE(1));
-    ended[1] = 1;
-    no_second(stage);
-  }
+  if (!third) leave_out(stage, m, 0);
+  if (!fourth) leave_out(stage, m, 1);
   uint32_t *state = &AT(uint32_t, stage, RC_OFF(ui_stage_state));
   if (*state == STAYS) *state = CHANGED;  // its lines have the tunings of ours by now
-  rs_mods_logf("players: the tuner is for player%s", n < RS_PLAYERS_MAX ? " 3" : "s 3 and 4");
+  rs_mods_logf("players: the tuner is for player%s", !fourth ? " 3" : !third ? " 4" : "s 3 and 4");
   ov_ret_void(c);
   return 1;
 }
 
+static _Thread_local uint64_t g_shown;
 static int before_show(rc_ctx *c, void *user) {  // (stage): called until it is up
+  OV_ARGS(a, c);
+  g_shown = OV_U64(a);
   if (rs_players_in_song()) rs_players_view_tuner(1);
   return before_work(c, user);
+}
+
+// Nor does one of the game's two who is Disconnected hold the stage up, when ours are to have it after them
+static void after_show(rc_ctx *c, void *user) {
+  after_work(c, user);
+  const uint64_t stage = g_shown, m = manager(), was = c->r[0];
+  if (g_ours || g_done || !m || players() <= RS_PLAYERS_GAME) return;
+  for (int i = 0; i < RS_PLAYERS_GAME; i++) {
+    if (!tuner_at(m, PLACE(i)) || !silent(i)) continue;
+    leave_out(stage, m, i);
+    rs_mods_logf("player %d: Disconnected, no tuner", i + 1);
+  }
+  c->r[0] = was;
 }
 
 static int before_leave(rc_ctx *c, void *user) {  // cancelled, or on the way to the calibration
@@ -298,14 +336,6 @@ static void after_leave(rc_ctx *c, void *user) {
   rs_players_view_tuner(0);
   c->r[0] = was;
   g_ours = g_done = g_ask = 0;
-}
-
-// (stage, player): from a guitar that plays bass to a bass and back, which writes the profile of the number it has
-static int before_switch(rc_ctx *c, void *user) {
-  (void)user;
-  if (!g_ours) return 0;
-  ov_ret_void(c);
-  return 1;
 }
 
 // --- their names -------------------------------------------------------------------------------------------
@@ -407,10 +437,11 @@ static void after_draw(rc_ctx *c, void *user) {
   c->r[0] = was;
 }
 
-// With three, the stage's line of the second tuning is nobody's
-static void no_second(uint64_t stage) {
+// The stage's line of a tuning that is nobody's
+static void no_line(uint64_t stage, int i) {
   if (!g_mem && !(g_mem = rc_guest_alloc(SIZE))) return;
-  const uint64_t line = child(child(AT(uint64_t, stage, RC_OFF(ui_stage_data)), "TextFields"), "P2Tuning");
+  const uint64_t lines = child(AT(uint64_t, stage, RC_OFF(ui_stage_data)), "TextFields");
+  const uint64_t line = child(lines, i ? "P2Tuning" : "P1Tuning");
   if (line) set_text(line, "Text", "");
 }
 
@@ -455,6 +486,33 @@ static int before_save(rc_ctx *c, void *user) {
   return before_aside(c, user);
 }
 
+// The stage's button for one who plays a bass on a guitar, or a bass again (tuner_stage_switch). What it asks of the
+// session and the profile is ours as all of the stage's work is. What is left: that the profile says the other from
+// now on, and the rest of the game hears of it, (player) -> whether it is a guitar now; and then the input whose
+// detector is tuned again, which the game takes to be in the slot of the player's number.
+static _Thread_local int g_switched;  // the player of ours whose input is asked for next, 0: none
+static int before_bass(rc_ctx *c, void *user) {
+  const int theirs = ours_at_work();
+  whose(&c->r[7]);
+  g_switched = theirs ? (int)(uint32_t)c->r[7] : 0;
+  return before_aside(c, user);
+}
+static void after_bass(rc_ctx *c, void *user) {
+  const uint64_t was = c->r[0];
+  after_aside(c, user);
+  if (g_switched) rs_mods_logf("player %d: plays bass on a %s", g_switched + 1, (uint8_t)was ? "guitar" : "bass");
+  c->r[0] = was;
+}
+static int before_input(rc_ctx *c, void *user) {  // (slot) -> the input it is bound to
+  (void)user;
+  OV_ARGS(a, c);
+  const int player = g_switched;
+  if (!player || !ours_at_work() || (int)OV_U32(a) != player - RS_PLAYERS_GAME) return 0;
+  g_switched = 0;
+  ov_ret_u64(c, (uint32_t)rs_players_input(player));
+  return 1;
+}
+
 void rs_players_tuner_start(void) {
   if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuner_end) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) ||
       !RC_ADDR(tuning_capo_differs) || !RC_ADDR(tuner_manager) || !RC_ADDR(guitar_group_now) ||
@@ -469,11 +527,13 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("event_send", before_aside, after_aside, NULL) ||
       rc_hook_add_name("guitar_describe", before_aside, after_aside, NULL) ||
       rc_hook_add_name("tuners_update", before_work, after_work, NULL) ||
-      rc_hook_add_name("tuner_stage_show", before_show, after_work, NULL) ||
+      rc_hook_add_name("tuner_stage_show", before_show, after_show, NULL) ||
       rc_hook_add_name("tuner_stage_update", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_button", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_back", before_work, after_work, NULL) ||
-      rc_hook_add_name("tuner_stage_switch", before_switch, NULL, NULL) ||
+      rc_hook_add_name("input_of_slot", before_input, NULL, NULL) ||
+      rc_hook_add_name("bass_on_guitar_switch", before_bass, after_bass, NULL) ||
+      rc_hook_add_name("input_is_disconnected", before_silent, NULL, NULL) ||
       rc_hook_add_name("tuner_stage_leave", before_leave, after_leave, NULL) ||
       rc_hook_add_name("tuner_stage_complete", before_complete, NULL, NULL) ||
       rc_hook_add_name("tuning_done", before_done, NULL, NULL) ||

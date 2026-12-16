@@ -1471,6 +1471,9 @@ tuner_stage_leave          0x1008abd20  sysv  int(void *stage)  # slot 8
 tuner_stage_back           0x1008abf00  sysv  int(void *stage, uint32_t what, void **with)  # slot 12
 tuner_stage_button         0x1008ac040  sysv  void(void *stage, uint64_t a, uint32_t key, uint32_t what, ...)  # slot 18
 tuner_stage_switch         0x1008ace10  sysv  void(void *stage, int player)  # 0x1008ac2f1
+bass_on_guitar_switch      0x1001a2ce0  sysv  bool(int player)  # 0x1008aceda
+input_of_slot              0x10044a230  sysv  uint32_t(int slot)  # 0x1008ad438
+input_is_disconnected      0x1001c3bf0  sysv  bool(int player)  # the mode is 2 (or the game's switch for all, 0x1000e0320); 0x100340844
 tuner_stage_complete       0x1008aafd0  sysv  void(void *stage)  # 0x1008aaea8, and the skip's 0x1008ab38e
 tuners_update              0x1005315c0  sysv  int(void *manager)  # calls 0x100524d00 for each of the four
 player_tuner_start         0x100526cf0  sysv  void(void *tuner, int mode, int how)  # 0x100526d9c: 0x1002315d0(input)

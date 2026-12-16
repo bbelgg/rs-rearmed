@@ -116,6 +116,9 @@ tuner_stage_leave	0x1008abd20	6	yes
 tuner_stage_back	0x1008abf00	6	yes	
 tuner_stage_button	0x1008ac040	6	yes	
 tuner_stage_switch	0x1008ace10	6	yes	
+bass_on_guitar_switch	0x1001a2ce0	6	yes	
+input_of_slot	0x10044a230	9	yes	
+input_is_disconnected	0x1001c3bf0	8	yes	
 tuner_stage_complete	0x1008aafd0	6	yes	
 tuners_update	0x1005315c0	5	yes	
 player_tuner_start	0x100526cf0	6	yes	

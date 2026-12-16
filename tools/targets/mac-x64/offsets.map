@@ -55,6 +55,8 @@ ui_slider_changed                 0xe8    # ui_slider_refresh: (*[slider+0xe8])(
 autosave_menu                     0x418   # UI event handler: created-dialog slot
 autosave_timer                    0x428   # UI event handler: state-machine timer double
 autosave_query_slot               0x1f    # sign-in query object vtable: the dialog predicate
+signin_player_slot                0xf     # mp_options_player_rows: [vtable+0x78](object, player), compared with -1 (0x10079ed7b)
+signin_name_slot                  0x33    # the same: [vtable+0x198](&string, object, player) at 0x10079ed9f, the name that goes beside the player's
 frontend_fs_open_slot             unsupported  not located: see frontend_fs in symbols.map
 stream_add_ref_slot               unsupported  not located: see frontend_fs in symbols.map
 menu_refs                         0x8     # the dialog at autosave_menu: int32 reference count (the handler 0x1005e48b0 drops it)

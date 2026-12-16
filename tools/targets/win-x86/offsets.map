@@ -163,6 +163,8 @@ ui_slider_changed                 unsupported  not looked for: a third and a fou
 autosave_menu                     0x14    # 0x120aece: the slot's reference at +4 (0x120aedd), not the Mac's +8
 autosave_timer                    0x20    # 0x120af2f: 4.0 from 0x1d18d48
 autosave_query_slot               0x1e    # 0x120ae5a: [edx + 0x78]
+signin_player_slot                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_name_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 frontend_fs_open_slot             0x4     # 0x101ba80: call [vtable + 0x10], thiscall bool(const char *, DataStream **)
 stream_add_ref_slot               0x1     # 0x101ba80: call [vtable + 4] on the stream it opened
 menu_refs                         0x4     # 0x120aedd: the reference of the dialog stored at autosave_menu; its release is vtable +4

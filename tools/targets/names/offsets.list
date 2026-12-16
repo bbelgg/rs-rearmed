@@ -60,6 +60,8 @@ ui_slider_changed         # RSSlider: the function it calls when its value chang
 autosave_menu             # UI event handler: created-dialog slot
 autosave_timer            # UI event handler: state-machine timer double
 autosave_query_slot       # sign-in query object vtable: the dialog predicate
+signin_player_slot        # the same object's vtable: int(object, int player), -1 when the player has no profile signed in
+signin_name_slot          # its vtable: (string *out, object, int player), the name of the player's profile; the string is the caller's to destroy
 
 # Learn & Play's built-in fixes (win-x86/shims/win32_overrides.c)
 frontend_fs_open_slot     # front-end file system vtable: Open(const char *path, DataStream **) -> bool

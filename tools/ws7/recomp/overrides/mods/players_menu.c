@@ -71,7 +71,7 @@
 // the scratch block, in the game's memory
 enum { OUT = 0, KEY = 8, KEYTEXT = 24, TEXT = 56, PATH = 56 + 256 + 16, STRING = PATH + 32, SIZE = STRING + RS_MODS_TEXT };
 static uint8_t *g_mem;
-static int g_page_value = -1, g_row_page = -1, g_row_slider = -1, g_rows, g_profiles;
+static int g_page_value = -1, g_row_page = -1, g_row_slider = -1, g_rows, g_profiles, g_signed;
 
 static int mem(void) { return g_mem || (g_mem = rc_guest_alloc(SIZE)); }
 
@@ -312,11 +312,63 @@ static void fill_again(const uint8_t *page, int player) {
   fill_max(page, player);
 }
 
+// The name of the profile a player of the game's has signed in with, in `name` (NAME bytes), as the page puts it
+// beside PLAYER 1: 0 with none
+static int game_profile(int player, char *name) {
+  name[0] = 0;
+  uint64_t service = OV_GUESTV(autosave_signin_query, NULL, 0);
+  if (!service || (int32_t)OV_VCALL(service, RC_SLOT(signin_player), (uint64_t)player) == -1) return 0;
+  rs_mods_text_begin(g_mem + STRING);
+  // the method gives its result through a first argument before the service itself, so not OV_VCALL's order
+  const uint64_t args[] = {RC_GUEST(g_mem + STRING), service, (uint64_t)player};
+  ov_vcall_n(service, RC_SLOT(signin_name), args, 3);
+  rs_mods_text_end(g_mem + STRING, name, NAME);
+  return *name != 0;
+}
+
+// The player, counted from 0, other than `player` who has the profile of that name; -1 for none
+static int profile_holder(const char *profile, int player) {
+  static char name[NAME];
+  for (int p = 0; g_signed && p < RS_PLAYERS_GAME; p++)
+    if (p != player && game_profile(p, name) && !strcmp(name, profile)) return p;
+  for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_GAME + rs_players_more(); p++) {
+    const char *has = p != player ? rs_players_profile(p) : NULL;
+    if (has && !strcmp(has, profile)) return p;
+  }
+  return -1;
+}
+
+// A player of ours has no profile any more, nor has the one after them
+static void put_out(const uint8_t *page, int player) {
+  for (int p = player; p < RS_PLAYERS_GAME + rs_players_more(); p++) {
+    if (!rs_players_profile(p)) continue;
+    rs_players_choose(p, NULL);
+    uint64_t s = slider(page, PROFILE_ROW, p);
+    if (s) slide(s, 0.0f);
+  }
+}
+
+// The other way round: players 1 and 2 choose theirs from the game's own list, which knows nothing of the players
+// here, and a switch can name one of theirs. The profile is the game's player's, who saves it, and ours is out.
+static void profiles_apart(const uint8_t *page) {
+  if (!g_profiles || !g_signed) return;
+  for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_GAME + rs_players_more(); p++) {
+    const char *has = rs_players_profile(p);
+    int holder = has ? profile_holder(has, p) : -1;
+    if (holder < 0) continue;
+    const int out = holder > p ? holder : p;  // (of two of ours the later one)
+    rs_mods_logf("player %d is out: the profile is player %d's", out + 1, (holder > p ? p : holder) + 1);
+    put_out(page, out);
+    rs_mods_logf("players: %d playing", rs_players_playing());
+  }
+}
+
 // A player's PROFILE moved to a place: the profile there is read into the player's, whose rows are filled again;
 // a place with no profile to read, the slider is put back from; and the place is worded, by the name of the
 // profile the player now has. The first place is no profile, and that is who plays: a player with a profile is
 // in, one with none is out. They stay in order: Player 4 has a profile only while Player 3 has one, and loses it
-// with Player 3's.
+// with Player 3's. A profile another player has is passed over, on to the next one on that way; with none that way
+// the place stays.
 static void on_profile(const uint8_t *page, uint64_t s, int player) {
   static char names[PROFILES][NAME];
   static int busy;  // (setting a slider comes here again, for this one and for each of the rows filled)
@@ -328,17 +380,14 @@ static void on_profile(const uint8_t *page, uint64_t s, int player) {
     if (want && player > RS_PLAYERS_GAME && !rs_players_profile(player - 1)) want = 0;
     busy = 1;
     if (want != at) {
-      if (!want) {
-        for (int p = player; p < RS_PLAYERS_GAME + rs_players_more(); p++) {
-          if (!rs_players_profile(p)) continue;
-          rs_players_choose(p, NULL);
-          uint64_t next = p > player ? slider(page, PROFILE_ROW, p) : 0;
-          if (next) slide(next, 0.0f);
-        }
-      } else if (rs_players_choose(player, names[want - 1])) {
-        fill_again(page, player);
-      } else {
-        want = at;
+      const int step = want > at ? 1 : -1;
+      while (want >= 1 && want <= n && profile_holder(names[want - 1], player) >= 0) want += step;
+      if (want > n) want = at;
+      if (want && want != at) {
+        if (rs_players_choose(player, names[want - 1])) fill_again(page, player);
+        else want = at;
+      } else if (!want) {
+        put_out(page, player);
       }
       rs_mods_logf("players: %d playing", rs_players_playing());
     }
@@ -427,6 +476,8 @@ static void on_meter(rc_mid_frame *f, void *user) {
   if (find(get_ptr(page + RC_OFF(mp_options_buttons)), "NameP3"))
     rc_mid_set(f, g_meter_input[k], (uint64_t)rs_players_input(RS_PLAYERS_GAME + k));
   OV_GUEST(intensity_meter_on, meter);
+  static unsigned frames;  // twice a second is soon enough for a profile a player of the game's has chosen
+  if (!k && ++frames % 30 == 0) profiles_apart(page);
 }
 
 static int meter_values(int k, int page, int meter, int input) {
@@ -464,6 +515,7 @@ void rs_players_menu_start(void) {
       g_rows = 1;
   }
   g_profiles = g_rows && RC_ADDR(ui_slider_text) && RC_ADDR(mp_options_row_changed) && RC_HAS_OFF(ui_slider_changed);
+  g_signed = g_profiles && RC_ADDR(autosave_signin_query) && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_name_slot);
   g_game_inputs = g_profiles && RC_ADDR(input_mode) && RC_ADDR(input_profile_string) && RC_ADDR(profile_set_u8) &&
                   RC_ADDR(profile_set_string) && RC_ADDR(input_mode_changed) && RC_ADDR(input_apply_holder) &&
                   RC_ADDR(input_mode_apply) && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);

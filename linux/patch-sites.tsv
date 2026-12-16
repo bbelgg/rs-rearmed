@@ -125,6 +125,7 @@ tuning_save	0x10053af30	6	yes
 tuning_done	0x10053c270	6	yes	
 song_tuning_set	0x100341ef0	6	yes	
 nonstop_tuning_set	0x1006b1660	6	yes	
+event_send	0x1002726c0	6	yes	
 sng_verify	0x10137683d	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	

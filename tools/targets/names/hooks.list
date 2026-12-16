@@ -126,4 +126,5 @@ tuning_save               # (int player, &tuning): the profile's current tuning,
 tuning_done               # (int player) -> bool: the player has tuned to the tuning the session has for them
 song_tuning_set           # (song's page, int player, the arrangement's identity in two registers): the session keeps its tuning for the player
 nonstop_tuning_set        # (Nonstop Play's page, ...): the same
+event_send                # (events, event): everyone who listens for it is told, before it returns
 # --- A third and a fourth player in a song: end

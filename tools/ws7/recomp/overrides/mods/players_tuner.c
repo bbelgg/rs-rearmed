@@ -13,6 +13,11 @@
 // profile of player 0 and 1 are those of 2 and 3. Outside that work they are whose they always were. With three
 // playing the second neck is let go as soon as it is made.
 //
+// What else is asked during that work is not the stage's, and gets the game's own answer about player 0 and 1: what
+// is told to the rest of the game (an event is heard by everyone before the stage goes on, the one that the song may
+// begin by the keeper of guitars, which makes a guitar again when it isn't as the player's profile has it), and the
+// guitars' descriptions. And the stage's end is the game's: our two tuners are gone by then.
+//
 // Not here: a bass on a guitar and back (the stage's button for it) does nothing for ours, and the necks are the
 // guitars the game made for its own two, whatever ours play.
 #include <stdio.h>
@@ -28,10 +33,16 @@
 #define PLACE(p) (2 * (p))  // where the stage has the tuner of player 0 and 1
 
 static int g_ours;                  // the stage is at our pair
+static int g_done;                  // it has been, and ends
 static int g_ask;                   // the page is to have the tuner, for ours, as it asks about its second player
 static _Thread_local int g_work;    // how deep in the stage's or a tuner's work this thread is
 
-static int ours_at_work(void) { return g_ours && g_work > 0; }
+// And in what is not its work though done from there, which may lead back to the stage (a button is an event): how
+// deep the work was at each of these, the innermost last
+#define DEEP 32
+static _Thread_local int g_aside[DEEP + 1], g_asides;
+
+static int ours_at_work(void) { return g_ours && g_work > g_aside[g_asides < DEEP ? g_asides : DEEP]; }
 
 static uint64_t manager(void) {
   uint64_t m = 0;
@@ -149,17 +160,40 @@ static void after_work(rc_ctx *c, void *user) {
   g_work--;
 }
 
-// (stage): both have ended, or have been skipped, and the stage goes on. From the first pair to ours.
+static int before_aside(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  if (++g_asides <= DEEP) g_aside[g_asides] = g_work;
+  return 0;
+}
+static void after_aside(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  g_asides--;
+}
+
+// Skipped tuners are there still, fading, at work on necks that the song is about to have
+static void drop_both(uint64_t m) {
+  for (int i = 0; i < RS_PLAYERS_GAME; i++) OV_GUEST(tuner_drop, m, PLACE(i));
+}
+
+// (stage): both have ended, or have been skipped, and the stage goes on. From the first pair to ours, and from ours
+// to what comes after it, which is told at once and is the game's own.
 static int before_complete(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   const uint64_t stage = OV_U64(a), m = manager();
   const int n = players();
   g_ask = 0;
-  if (g_ours || !m || n <= RS_PLAYERS_GAME || (!rs_players_in_song() && !any_to_tune(n))) return 0;
+  if (g_ours && m) {
+    drop_both(m);
+    g_ours = 0;
+    g_done = 1;
+    rs_mods_logf("players: the tuner for players 3 and 4 has ended");
+    return 0;
+  }
+  if (g_done || !m || n <= RS_PLAYERS_GAME || (!rs_players_in_song() && !any_to_tune(n))) return 0;
   uint8_t *ended = &AT(uint8_t, stage, RC_OFF(tuner_stage_ended));
   const uint8_t was[] = {ended[0], ended[1]};
-  for (int i = 0; i < RS_PLAYERS_GAME; i++) OV_GUEST(tuner_drop, m, PLACE(i));  // skipped ones are there still
+  drop_both(m);
   ended[0] = ended[1] = 0;
   g_ours = 1;
   // As the stage is shown it makes the tuners that aren't there. It also has the manager split the screen, which takes
@@ -170,10 +204,10 @@ static int before_complete(rc_ctx *c, void *user) {
   *left = left_was;
   if (!tuner_at(m, PLACE(0))) {  // nothing came of it: on, as without us
     rs_mods_logf("players: no tuner for players 3 and 4 (the stage made none)");
-    for (int i = 0; i < RS_PLAYERS_GAME; i++) {
-      OV_GUEST(tuner_drop, m, PLACE(i));
-      ended[i] = was[i];
-    }
+    drop_both(m);
+    memcpy(ended, was, sizeof was);
+    g_ours = 0;
+    g_done = 1;
     return 0;
   }
   if (n < RS_PLAYERS_MAX) {
@@ -187,7 +221,7 @@ static int before_complete(rc_ctx *c, void *user) {
 
 static void after_leave(rc_ctx *c, void *user) {
   (void)c; (void)user;
-  g_ours = g_ask = 0;
+  g_ours = g_done = g_ask = 0;
 }
 
 // (stage, player): from a guitar that plays bass to a bass and back, which writes the profile of the number it has
@@ -222,19 +256,11 @@ static int before_entry(rc_ctx *c, void *user) {  // (&out, session or database,
 
 // (player): the tuning they have now is the profile's. It tells the rest of the game that the profile has changed,
 // and who hears of it then works for the player it names
-static _Thread_local int g_work_was;
 static int before_save(rc_ctx *c, void *user) {
-  (void)user;
   const int theirs = ours_at_work();
   whose(&c->r[7]);
   if (theirs) rs_mods_logf("player %d: tuned", (int)(uint32_t)c->r[7] + 1);
-  g_work_was = g_work;
-  g_work = 0;
-  return 0;
-}
-static void after_save(rc_ctx *c, void *user) {
-  (void)c; (void)user;
-  g_work = g_work_was;
+  return before_aside(c, user);
 }
 
 void rs_players_tuner_start(void) {
@@ -244,7 +270,9 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("player_tuner_start", before_start, NULL, NULL) ||
       rc_hook_add_name("session_tuning", before_entry, NULL, NULL) ||
       rc_hook_add_name("profile_of_player", before_entry, NULL, NULL) ||
-      rc_hook_add_name("tuning_save", before_save, after_save, NULL) ||
+      rc_hook_add_name("tuning_save", before_save, after_aside, NULL) ||
+      rc_hook_add_name("event_send", before_aside, after_aside, NULL) ||
+      rc_hook_add_name("guitar_describe", before_aside, after_aside, NULL) ||
       rc_hook_add_name("tuners_update", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_show", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_update", before_work, after_work, NULL) ||

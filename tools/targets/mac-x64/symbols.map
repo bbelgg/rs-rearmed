@@ -1484,4 +1484,5 @@ tuner_drop                 0x1005317c0  sysv  void(void *manager, unsigned place
 tuning_differs             0x10053be00  sysv  int(int player)  # 0x100340763
 tuning_capo_differs        0x10053c0c0  sysv  int(int player)  # 0x10034076e; "CapoFret"
 tuning_cents_differ        0x10053c170  sysv  int(int player)  # 0x100340779; "CentOffset"
+event_send                 0x1002726c0  sysv  void(void *events, void *event)  # each listener of its kind, by slot 2 of the event, before it returns
 # --- A third and a fourth player in a song: end

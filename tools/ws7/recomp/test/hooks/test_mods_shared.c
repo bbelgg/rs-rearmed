@@ -37,7 +37,8 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
-       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY };
+       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT };
+enum { SWAP = NPOINTS, SELECT, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -63,7 +64,7 @@ const rc_hook_name rc_target_hooks[] = {
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NPOINTS] = {4, 4, 0, 0};  // (the last three points are the 64-bit game's alone)
+  static const short pops[NALL] = {4, 4, 0, 0};  // (the last five points are the 64-bit game's alone)
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -87,6 +88,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"json_node_object_slot", 24},
                                              {"mp_options_buttons", 0x290}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
     {"input_first", 0x20}, {"input_size", 0x20}, {"input_name_slot", 22},
+                                             {"signin_player_slot", 25}, {"signin_name_slot", 26},
                                              {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
@@ -94,7 +96,9 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"game_frame", ADDR(FRAME), ADDR(FRAME)},
                                         {"detect_for_input", ADDR(DETECT), ADDR(DETECT)},
                                         {"ak_post_event_name", ADDR(POST), ADDR(POST)},
-                                        {"play_detect_input", ADDR(LOOKUP), ADDR(LOOKUP)}, {0, 0, 0}};
+                                        {"play_detect_input", ADDR(LOOKUP), ADDR(LOOKUP)},
+                                        {"cables_can_swap", ADDR(SWAP_AT), ADDR(SWAP_AT)},
+                                        {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {
@@ -132,6 +136,11 @@ const rc_target_value rc_target_symbols[] = {
     {"input_mode_apply", ADDR(G_MAPPLY), RC_CC_SYSV},
     {"input_key_mode", DATA + D_KEY_MODE, -1},
     {"ui_slider_text", ADDR(G_STXT), RC_CC_SYSV},
+    {"autosave_signin_query", ADDR(G_SIGNIN), RC_CC_SYSV},
+    {"intensity_meter_on", ADDR(G_METER), RC_CC_SYSV},
+    {"play_detect_input", ADDR(LOOKUP), RC_CC_SYSV},
+    {"detect_start", ADDR(G_LISTEN), RC_CC_SYSV},
+    {"detect_stop", ADDR(G_DEAF), RC_CC_SYSV},
     {"mp_options_row_changed", ADDR(G_TOLD), RC_CC_SYSV},
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
     {"json_find", ADDR(G_FIND), RC_CC_SYSV},
@@ -143,15 +152,17 @@ const rc_target_value rc_target_symbols[] = {
     {"menu_focus_down", ADDR(G_FDOWN), CC(THISCALL)},    {"arr_record_dtor", ADDR(G_DTOR), CC(THISCALL)},
     {"arr_coop_vtable", DATA + D_COOP_VTABLE, -1},       {"arr_coop_build", ADDR(G_CBUILD), CC(THISCALL)},
     {0, 0, 0}};
-const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP), 0};
-const int rc_hook_npoints = NPOINTS;
+const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
+                                   ADDR(SWAP_AT), ADDR(SELECT_AT), 0};
+const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
 // Learn & Play an argument above the frame pointer too, and at the file question the path and the answer in one
 // register, the game's call not yet made.
 #define SKIP_LOCAL (-0x1d)
 enum { M_SKIP, M_REQUEST, M_RESPONSE, M_MOUNT, M_EXISTS, M_ASKED, M_LOCATE, M_LOCATED, M_INDEXED, M_ALT, M_LABEL, M_ROOT,
-       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES, M_OPTIONS, M_OPTROW };
+       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES, M_OPTIONS, M_OPTROW, M_METER1,
+       M_METER2, M_MAIN, M_MAINUP, M_MAINDOWN };
 #ifdef RC_GUEST32
 const rc_mid_name rc_target_mids[] = {
     {"tuner_skip_offer", ADDR(DESTROY + 1), 0, 1, {{"offer", 'b', RC_MID_MEM | 5, SKIP_LOCAL}}, 0, {0}, 0},
@@ -203,6 +214,13 @@ const rc_mid_name rc_target_mids[] = {
     {"players_profiles", ADDR(MIDS + 16), 0, 1, {{"profiles", 'p', RC_MID_MEM | 5, -0x678}}, 0, {0}, 0},
     {"players_options", ADDR(MIDS + 17), 0, 1, {{"page", 'p', 13, 0}}, 0, {0}, 0},
     {"players_options_row", ADDR(MIDS + 18), 0, 2, {{"page", 'p', 12, 0}, {"slider", 'p', 6, 0}}, 0, {0}, 0},
+    {"mp_options_meter1", ADDR(MIDS + 19), 0, 3, {{"page", 'p', 15, 0}, {"meter", 'p', 3, 0}, {"input", 'i', 7, 0}}, 0, {0}, 0},
+    {"mp_options_meter2", ADDR(MIDS + 20), 0, 3, {{"page", 'p', 15, 0}, {"meter", 'p', 3, 0}, {"input", 'i', 7, 0}}, 0, {0}, 0},
+    {"mp_main_build", ADDR(MIDS + 21), 0, 2, {{"session_locked", 'i', 13, 0}, {"others_open", 'i', 12, 0}}, 0, {0}, 0},
+    {"mp_main_up", ADDR(MIDS + 22), 0, 2,
+     {{"session_locked", 'i', RC_MID_MEM | 5, -0x6c}, {"others_open", 'i', 0, 0}}, 0, {0}, 0},
+    {"mp_main_down", ADDR(MIDS + 23), 0, 2,
+     {{"session_locked", 'i', RC_MID_MEM | 5, -0x6c}, {"others_open", 'i', 0, 0}}, 0, {0}, 0},
     {0}};
 // (the one edit group a built-in fix switches on; the 32-bit game has none of it)
 const rc_edit_name rc_target_edits[] = {{"four_players", 12, 0}, {0, 0, 0}};
@@ -517,15 +535,18 @@ static void prof_next(const void *o, int step) {
   else prof_step[i] = step;
 }
 // The saved profiles players.c reads. The storage gives a document for a file's name: LocalProfiles.json's object
-// has the array "Profiles" of three values, each an object with a name and an id; the file of the first one's id
-// has an object, the second one's does not exist, and the third's id is no file's name. `sv_refs` counts the
+// has the array "Profiles" of four values, each an object with a name and an id; the files of the first two's ids
+// have an object, the third one's does not exist, and the last's id is no file's name. `sv_refs` counts the
 // references the reader holds: each back to 0 when it is done.
-enum { SV_STORAGE, SV_LIST_DOC, SV_LIST_OBJ, SV_ARRAY, SV_VALUE, SV_ENTRY = SV_VALUE + 3, SV_FILE_DOC = SV_ENTRY + 3,
-       SV_FILE_OBJ, SV_N };
+enum { SV_SAVED = 4, SV_FILES = 2 };
+enum { SV_STORAGE, SV_LIST_DOC, SV_LIST_OBJ, SV_ARRAY, SV_VALUE, SV_ENTRY = SV_VALUE + SV_SAVED,
+       SV_FILE_DOC = SV_ENTRY + SV_SAVED, SV_FILE_OBJ = SV_FILE_DOC + SV_FILES, SV_N = SV_FILE_OBJ + SV_FILES };
 static char sv[SV_N][8];
-static const char *const SV_NAME[3] = {"Ann", "Bo", "Cy"}, *const SV_ID[3] = {"AAAA1111", "BBBB2222", "../AAAA1111"};
+static const char *const SV_NAME[SV_SAVED] = {"Ann", "Di", "Bo", "Cy"};
+static const char *const SV_ID[SV_SAVED] = {"AAAA1111", "DDDD4444", "BBBB2222", "../AAAA1111"};
 static int sv_refs[SV_N], sv_reads, sv_there, sv_merges, sv_bad;
 static void *sv_merged[2];
+static int sv_merged_file;  // which file the last one was, of SV_FILES
 static int sv_of(const void *o) {
   for (int i = 0; i < SV_N; i++)
     if (o == sv[i]) return i;
@@ -541,6 +562,7 @@ static uint64_t sv_vcall(int v, int slot, const uint64_t *args, int nargs) {
     sv_reads++;
     if (!strcmp(file, "LocalProfiles.json")) doc = sv_there ? sv[SV_LIST_DOC] : NULL;
     else if (!strcmp(file, "AAAA1111_PRFLDB")) doc = sv[SV_FILE_DOC];
+    else if (!strcmp(file, "DDDD4444_PRFLDB")) doc = sv[SV_FILE_DOC + 1];
     else if (strcmp(file, "BBBB2222_PRFLDB")) sv_bad++;  // nothing else is ever asked for
     if (doc) sv_refs[sv_of(doc)]++;
     put_ptr(as_host(args[0]), doc);
@@ -550,8 +572,8 @@ static uint64_t sv_vcall(int v, int slot, const uint64_t *args, int nargs) {
   if (slot == (int)rc_off("json_node_release_slot")) sv_refs[v]--;
   else if (slot != (int)rc_off("json_node_object_slot")) sv_bad++;
   else if (v == SV_LIST_DOC) return as_game(sv[SV_LIST_OBJ]);
-  else if (v == SV_FILE_DOC) return as_game(sv[SV_FILE_OBJ]);
-  else if (v >= SV_VALUE && v < SV_VALUE + 3) return as_game(sv[v - SV_VALUE + SV_ENTRY]);
+  else if (v >= SV_FILE_DOC && v < SV_FILE_DOC + SV_FILES) return as_game(sv[v - SV_FILE_DOC + SV_FILE_OBJ]);
+  else if (v >= SV_VALUE && v < SV_VALUE + SV_SAVED) return as_game(sv[v - SV_VALUE + SV_ENTRY]);
   else sv_bad++;
   return 0;
 }
@@ -559,7 +581,7 @@ static uint64_t sv_vcall(int v, int slot, const uint64_t *args, int nargs) {
 static uint64_t sv_text(uint8_t *out, const void *object, const char *name) {
   uint8_t *end = out + rc_off("efd_str_size"), *in_place = out + rc_off("efd_str_inline");
   int v = sv_of(object) - SV_ENTRY;
-  const char *t = v < 0 || v >= 3 ? NULL : !strcmp(name, "PlayerName") ? SV_NAME[v] : !strcmp(name, "UniqueID") ? SV_ID[v] : NULL;
+  const char *t = v < 0 || v >= SV_SAVED ? NULL : !strcmp(name, "PlayerName") ? SV_NAME[v] : !strcmp(name, "UniqueID") ? SV_ID[v] : NULL;
   CHECK(get_ptr(end) == out && get_ptr(in_place) == end);
   profile_out = out;  // the string efd_str_destroy is to see next
   if (!t) return sv_bad++, 0;
@@ -605,6 +627,19 @@ static int op_profile_row[8], op_quiet_fills, op_told, op_told_loud;
 static int gi_player, gi_modes, gi_names, gi_changed, gi_applied;
 static char gi_direct[32];
 static uint8_t gi_holder[8];
+// The name of the profile each player of the game's has signed in with (null: none), as the game's service has it;
+// the meters turned on; and the detectors told to listen and to stop, by their inputs
+static const char *signed_in[2];
+static uint8_t signin_service[8], op_meter[8];
+static int op_meters, det_listens, det_deafs;
+static uint32_t det_listened, det_deafened;
+static uint64_t call_lookup(uint32_t input);
+static uint64_t detector_now(uint32_t input) {  // play_detect_input, called by a hook: with what the hooks answer
+  const rc_ctx was = *rc_thread_ctx();
+  uint64_t d = call_lookup(input);
+  *rc_thread_ctx() = was;
+  return d;
+}
 static const char *op_string(const uint8_t *s) {  // the game's string, a long one: the text, its end, and a room
   const char *text = get_ptr(s), *end = get_ptr(s + 16);  // that is not the end's own place
   if (get_ptr(s + 24) == s + 16 || strlen(text) != (size_t)(end - text)) return op_bad++, "";
@@ -743,15 +778,21 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
       return 0;
   }
   switch (fn - rc_slide) {
+    case ADDR(G_SIGNIN): return as_game(signin_service);
+    case ADDR(G_METER): CHECK(as_host(ints[0]) == (void *)op_meter); op_meters++; return 0;
+    case ADDR(LOOKUP): CHECK_EQ(nint, 1); return detector_now((uint32_t)ints[0]);
+    // either one finds the detector by the input, so it has to have its slot still
+    case ADDR(G_LISTEN): CHECK(detector_now((uint32_t)ints[0])); det_listens++; det_listened = (uint32_t)ints[0]; return 0;
+    case ADDR(G_DEAF): CHECK(detector_now((uint32_t)ints[0])); det_deafs++; det_deafened = (uint32_t)ints[0]; return 0;
     case ADDR(G_STORAGE): return as_game(sv[SV_STORAGE]);
     case ADDR(G_FARRAY):
       CHECK_EQ(nint, 2);
       if (as_host(ints[0]) != (void *)sv[SV_LIST_OBJ] || strcmp(as_host(ints[1]), "Profiles")) return sv_bad++, 0;
       return as_game(sv[SV_ARRAY]);
-    case ADDR(G_ACOUNT): return as_host(ints[0]) == (void *)sv[SV_ARRAY] ? 3 : (sv_bad++, 0);
+    case ADDR(G_ACOUNT): return as_host(ints[0]) == (void *)sv[SV_ARRAY] ? SV_SAVED : (sv_bad++, 0);
     case ADDR(G_AAT):
       CHECK_EQ(nint, 3);
-      if (as_host(ints[1]) != (void *)sv[SV_ARRAY] || ints[2] >= 3) return sv_bad++, 0;
+      if (as_host(ints[1]) != (void *)sv[SV_ARRAY] || ints[2] >= SV_SAVED) return sv_bad++, 0;
       sv_refs[SV_VALUE + ints[2]]++;
       put_ptr(as_host(ints[0]), sv[SV_VALUE + ints[2]]);
       return ints[0];
@@ -800,11 +841,12 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     case ADDR(G_FIND): return as_game(g_find(as_host(ints[0]), as_host(ints[1])));
     case ADDR(G_REMOVE): return (uint64_t)g_remove(as_host(ints[0]), as_host(ints[1]));
     case ADDR(G_MERGE):
-      if (as_host(ints[1]) == (void *)sv[SV_FILE_OBJ]) {  // a saved profile into a player's entry, replacing
+      if (sv_of(as_host(ints[1])) >= SV_FILE_OBJ) {  // a saved profile into a player's entry, replacing
         CHECK_EQ(nint, 3);
         CHECK_EQ(ints[2], 1);
         if (sv_merges < 2) sv_merged[sv_merges] = as_host(ints[0]);
         sv_merges++;
+        sv_merged_file = sv_of(as_host(ints[1])) - SV_FILE_OBJ;
         return 0;
       }
       g_merge(as_host(ints[0]), as_host(ints[1]), (uint32_t)ints[2]);
@@ -825,6 +867,21 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
     if (slot == (int)rc_off("json_node_release_slot")) op_keys -= 16;
     else op_bad++;
     return 0;
+  }
+  if (as_host(obj) == (void *)signin_service) {
+    if (slot == (int)rc_off("signin_player_slot")) {
+      CHECK_EQ(nargs, 2);
+      CHECK(args[1] < 2);
+      return signed_in[args[1]] ? args[1] : 0xffffffffu;
+    }
+    CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("signin_name_slot"));  // (string *out, service, player)
+    CHECK_EQ(nargs, 3);
+    CHECK(args[1] == obj && args[2] < 2 && signed_in[args[2]]);
+    uint8_t *out = as_host(args[0]);
+    profile_out = out;
+    memcpy(out, signed_in[args[2]], strlen(signed_in[args[2]]));
+    put_ptr(out + rc_off("efd_str_size"), out + strlen(signed_in[args[2]]));
+    return args[0];
   }
   if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
     CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("input_name_slot"));
@@ -1159,6 +1216,69 @@ static void call_post(const char *name) {
   CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
   CHECK_EQ(orig_ran, 1);
   CHECK_EQ(ctx->r[0], 77);
+}
+static void o_swap(rc_ctx *c) {  // "can the cables be swapped?": the game says yes
+  orig_ran++;
+  c->r[0] = 1;
+  c->r[4] += 8;
+}
+static uint64_t call_swap(void) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  orig_ran = 0;
+  rc_hook_call(SWAP, ctx, o_swap);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0] & 0xff;
+}
+static void o_select(rc_ctx *c) {
+  orig_ran++;
+  c->r[4] += 8;
+}
+static int select_runs(const char *id) {  // the Multiplayer menu's entry of that id chosen: does the game go there?
+  static uint8_t page[0x400];
+  static char focus[64];
+  const rc_ctx was = *ctx;  // (the options' tests go on with theirs)
+  uint8_t *str = page + rc_off("menu_page_focus"), *end = str + rc_off("efd_str_size");
+  snprintf(focus, sizeof focus, "Buttons.%s.States", id);
+  put_ptr(str, focus);
+  put_ptr(end, focus + strlen(focus));
+  put_ptr(str + rc_off("efd_str_inline"), focus + sizeof focus);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)page;
+  orig_ran = 0;
+  rc_hook_call(SELECT, ctx, o_select);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  *ctx = was;
+  return orig_ran;
+}
+// What the Multiplayer menu works with at one of its points, given the game's own "all open": 1 all open, 0 locked
+static int main_open(int point) {
+  static uint8_t frame[0x100];
+  uint32_t fl = 0, locked = 0, open = 1;
+  const int built = point == M_MAIN;
+  const rc_ctx was = *ctx;
+  ctx->r[5] = as_game(frame + 0x80);
+  memcpy(frame + 0x80 - 0x6c, &locked, 4);
+  ctx->r[13] = 0, ctx->r[12] = 1, ctx->r[0] = 1;
+  CHECK_EQ((uint32_t)rc_mid_call(point, ctx, &fl), 0);
+  if (built) locked = (uint32_t)ctx->r[13], open = (uint32_t)ctx->r[12];
+  else memcpy(&locked, frame + 0x80 - 0x6c, 4), open = (uint32_t)ctx->r[0];
+  CHECK(locked == !open);
+  *ctx = was;
+  return (int)open;
+}
+// A frame of the Multiplayer options' page: the inputs whose levels its two meters read
+static uint32_t meters_frame(void) {
+  uint32_t fl = 0, input[2];
+  const rc_ctx was = *ctx;
+  for (int k = 0; k < 2; k++) {
+    ctx->r[15] = as_game(op_page), ctx->r[3] = as_game(op_meter), ctx->r[7] = (uint64_t)(2 * k);
+    CHECK_EQ((uint32_t)rc_mid_call(k ? M_METER2 : M_METER1, ctx, &fl), 0);
+    input[k] = (uint32_t)ctx->r[7];
+  }
+  *ctx = was;
+  return input[0] * 16 + input[1];
 }
 rc_ctx *rc_thread_ctx(void) { return ctx; }  // the runtime's (rc_thread.c): this test's one context
 #define OBJ_AS_GIVEN ((uint32_t)(uintptr_t)obj)
@@ -2107,11 +2227,12 @@ static void player_inputs(void) {
     // our row, OVERRIDE TO MAX, with four players. On the game's page the sliders of players 1 and 2 are set from
     // their profiles; on the next page those of players 3 and 4, where the page has the row
     setenv("RS_MODS_PLAYERS", "4", 1);
+    setenv("RS_MODS_LOG", "1", 1);
     rs_mods_reload_config();
     rs_players_start();
     for (int k = 0; k < 30; k++) call_frame();  // (Player 3's profile read again)
     for (int i = 0; i < 4; i++) put_ptr(op_slider[i] + 0x10, op_def[i]), snprintf(op_id[i], sizeof op_id[i], "MaxP%d", i + 1);
-    const float one = 1.0f, none = 0.0f, unset = 7.0f;
+    const float one = 1.0f, two = 2.0f, none = 0.0f, unset = 7.0f;
     #define SLIDER(i) (*(float *)(void *)(op_slider[i] + 0xb8))
     for (int i = 0; i < 4; i++) SLIDER(i) = unset;
     op_max_row[0] = op_max_row[1] = op_max_row[2] = 1;
@@ -2167,43 +2288,55 @@ static void player_inputs(void) {
     CHECK_EQ(op_fills, fills + 2);
     CHECK_EQ(op_quiet_fills, 0);  // as the page is built, the game's function fills the rows as it is
     CHECK_EQ(sv_merges, merges);
-    // Player 4's moved to the first place: Ann is read into the player's, and the player's rows are filled again
-    // as the build fills them, the game's function with the sliders quiet and the page told of each after
+    // Player 4's moved to the first place: Ann is Player 3's and is passed over, on to Di, who is read into the
+    // player's; and the player's rows are filled again as the build fills them, the game's function with the
+    // sliders quiet and the page told of each after
     ctx->r[6] = as_game(op_pslider[3]);
     PROFILE(3) = one;
     sets = op_slider_sets;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK_EQ(sv_merges, merges + 1);
+    CHECK_EQ(sv_merged_file, 1);
     CHECK_EQ(op_fills, fills + 3);
     CHECK_EQ(op_filled[3], fills4 + 2);
     CHECK_EQ(op_quiet_fills, 1);
     CHECK_EQ(op_told, 4);
     CHECK_EQ(op_told_loud, 0);
     CHECK(!op_quiet(3) && get_ptr(op_gslider[3][2] + 0xe8) == (void *)op_obj[OP_MARK]);  // each handler back
-    CHECK(!strcmp(op_ptext[3], "Ann") && PROFILE(3) == one);
-    CHECK_EQ(op_slider_sets, sets);  // (this page has no OVERRIDE TO MAX of Player 4, and the slider stays)
-    CHECK(!strcmp(rs_players_profile(3), "Ann") && !strcmp(rs_players_profile(2), "Ann"));
+    CHECK(!strcmp(op_ptext[3], "Di") && PROFILE(3) == two);
+    CHECK_EQ(op_slider_sets, sets + 1);  // (its own, one place on; this page has no OVERRIDE TO MAX of Player 4)
+    CHECK(!strcmp(rs_players_profile(3), "Di") && !strcmp(rs_players_profile(2), "Ann"));
     // to a profile whose file can't be read (Bo's), and past the last one (whose can't either): the slider is put
     // back where the player's profile is, and the player keeps it
-    PROFILE(3) = 2.0f;
+    PROFILE(3) = 3.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(PROFILE(3) == one && !strcmp(op_ptext[3], "Ann") && !strcmp(rs_players_profile(3), "Ann"));
-    CHECK_EQ(op_slider_sets, sets + 1);
+    CHECK(PROFILE(3) == two && !strcmp(op_ptext[3], "Di") && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(op_slider_sets, sets + 2);
     PROFILE(3) = 9.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(PROFILE(3) == one && !strcmp(op_ptext[3], "Ann") && !strcmp(rs_players_profile(3), "Ann"));
+    CHECK(PROFILE(3) == two && !strcmp(op_ptext[3], "Di") && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(op_slider_sets, sets + 3);
     CHECK_EQ(rs_players_playing(), 4);
-    // to "-": the player is out, and three play; and in again
+    // to "-": the player is out, and three play; and in again, at Di's own place
     PROFILE(3) = none;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(PROFILE(3) == none && !strcmp(op_ptext[3], "-") && !rs_players_profile(3));
     CHECK_EQ(rs_players_playing(), 3);
-    CHECK_EQ(op_slider_sets, sets + 2);
+    CHECK_EQ(op_slider_sets, sets + 4);
     CHECK_EQ(sv_merges, merges + 1);
     CHECK_EQ(op_told, 4);
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == two && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(rs_players_playing(), 4);
+    CHECK_EQ(sv_merges, merges + 2);
+    // a step down from there: Ann is passed over on that way too, to "-"
     PROFILE(3) = one;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(PROFILE(3) == one && !strcmp(rs_players_profile(3), "Ann"));
+    CHECK(PROFILE(3) == none && !strcmp(op_ptext[3], "-") && !rs_players_profile(3));
+    CHECK_EQ(sv_merges, merges + 2);
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK_EQ(rs_players_playing(), 4);
     // Player 3 out takes Player 4 out, whose slider goes to "-" too; and Player 4 can't come in before Player 3
     ctx->r[6] = as_game(op_pslider[2]);
@@ -2212,25 +2345,90 @@ static void player_inputs(void) {
     CHECK(PROFILE(2) == none && PROFILE(3) == none && !rs_players_profile(2) && !rs_players_profile(3));
     CHECK_EQ(rs_players_playing(), 2);
     ctx->r[6] = as_game(op_pslider[3]);
-    PROFILE(3) = one;
+    PROFILE(3) = two;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(PROFILE(3) == none && !rs_players_profile(3));
     ctx->r[6] = as_game(op_pslider[2]);
     PROFILE(2) = one;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(PROFILE(2) == one && !strcmp(rs_players_profile(2), "Ann"));
+    CHECK_EQ(sv_merged_file, 0);
     CHECK_EQ(rs_players_playing(), 3);
     ctx->r[6] = as_game(op_pslider[3]);
-    PROFILE(3) = one;
+    PROFILE(3) = two;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK_EQ(rs_players_playing(), 4);
-    merges = sv_merges - 1, fills = op_fills - 3;
     // Player 3's on its own place: worded, nothing read
+    merges = sv_merges, fills = op_fills;
     ctx->r[6] = as_game(op_pslider[2]);
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(!strcmp(op_ptext[2], "Ann"));
-    CHECK_EQ(sv_merges, merges + 1);
-    CHECK_EQ(op_fills, fills + 3);
+    // to Di, who is Player 4's, so on to Bo, who can't be read: back to Ann
+    PROFILE(2) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(2) == one && !strcmp(rs_players_profile(2), "Ann") && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(sv_merges, merges);
+    CHECK_EQ(op_fills, fills);
+
+    // a profile players 1 and 2 have signed in with is passed over too
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    signed_in[0] = "Di";
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == none && !rs_players_profile(3));
+    CHECK_EQ(sv_merges, merges);
+    signed_in[0] = "Someone";  // (one the list hasn't: nobody's here)
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == two && !strcmp(rs_players_profile(3), "Di"));
+    // and signed in with after the player here has it, it is the game's player's: within half a second of the page
+    // ours is out, and the one after; one whose profile nobody else has stays
+    #define HALF_A_SECOND() do { log_start(); for (int k = 0; k < 30; k++) meters_frame(); log_stop(); } while (0)
+    HALF_A_SECOND();
+    CHECK_EQ(rs_players_playing(), 4);
+    CHECK(!strstr(logged, " is out: "));
+    signed_in[1] = "Di";
+    HALF_A_SECOND();
+    CHECK_EQ(logged_lines("[rs-mods] player 4 is out: the profile is player 2's"), 1);
+    CHECK_EQ(logged_lines("[rs-mods] players: 3 playing"), 1);
+    CHECK(PROFILE(3) == none && !rs_players_profile(3) && PROFILE(2) == one && !strcmp(rs_players_profile(2), "Ann"));
+    signed_in[1] = NULL;
+    PROFILE(3) = two;
+    ctx->r[6] = as_game(op_pslider[3]);
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(rs_players_playing(), 4);
+    signed_in[0] = "Ann";
+    HALF_A_SECOND();
+    CHECK_EQ(logged_lines("[rs-mods] player 3 is out: the profile is player 1's"), 1);
+    CHECK_EQ(logged_lines("[rs-mods] players: 2 playing"), 1);
+    CHECK(PROFILE(2) == none && PROFILE(3) == none && !rs_players_profile(2) && !rs_players_profile(3));
+    signed_in[0] = NULL;
+    // the switches can name one profile for both: the later of the two is out
+    setenv("RS_MODS_PLAYER4_PROFILE", "Ann", 1);
+    rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(rs_players_playing(), 4);
+    HALF_A_SECOND();
+    CHECK_EQ(logged_lines("[rs-mods] player 4 is out: the profile is player 3's"), 1);
+    CHECK(!strcmp(rs_players_profile(2), "Ann") && !rs_players_profile(3));
+    unsetenv("RS_MODS_PLAYER4_PROFILE");
+    #undef HALF_A_SECOND
+    for (int k = 0; k < 30; k++) call_frame();  // (the page has gone: its meters stop listening)
+
+    // the Multiplayer menu: with three playing its entries for two are locked, at each of the points the game asks,
+    // and one chosen all the same goes nowhere; with two they are the game's
+    CHECK_EQ(rs_players_playing(), 3);
+    CHECK(!main_open(M_MAIN) && !main_open(M_MAINUP) && !main_open(M_MAINDOWN));
+    log_start();
+    CHECK(!select_runs("playSessionModeMP") && !select_runs("playH2H") && !select_runs("playDuet"));
+    log_stop();
+    CHECK_EQ(logged_lines("[rs-mods] players: playDuet is for two, and 3 play"), 1);
+    CHECK(select_runs("playSongMP") && select_runs("nonstopPlayMP"));
+    CHECK(rs_players_choose(2, NULL));
+    CHECK(main_open(M_MAIN) && main_open(M_MAINUP) && main_open(M_MAINDOWN));
+    CHECK(select_runs("playSessionModeMP") && select_runs("playH2H") && select_runs("playDuet"));
     #undef PROFILE
     // the row INPUT of players 3 and 4: "Disconnected" and the game's inputs by name. Three here, A Player 1's
     // and B Player 2's; Player 3 has asked for one that isn't there, Player 4 for none
@@ -2273,12 +2471,61 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(INPUT(2) == 3.0f && !strcmp(op_ptext[4 + 2], "C"));
     CHECK_EQ(binding[2], 6);
-    // down from it: B and A are passed over, to none
+    // the two meters: the levels of players 1 and 2's inputs on the game's page, of ours on theirs, and the meters
+    // are turned on every frame. Player 3's detector is started once, and Player 4, with no input, has none
+    op_has[0] = op_has[1] = 0;
+    op_meters = det_listens = det_deafs = 0;
+    CHECK_EQ(meters_frame(), 0x02);
+    CHECK_EQ(op_meters, 2);
+    CHECK_EQ(det_listens, 0);
+    op_has[0] = op_has[1] = 1;
+    log_start();
+    for (int k = 0; k < 3; k++) CHECK_EQ(meters_frame(), 0x68);
+    log_stop();
+    CHECK_EQ(op_meters, 8);
+    CHECK(det_listens == 1 && det_listened == 6 && !det_deafs);
+    CHECK_EQ(logged_lines("[rs-mods] player 3 meter: listening"), 1);
+    // it stops half a second after the page's last frame, once; and the page, back, starts it again
+    for (int k = 0; k < 29; k++) call_frame();
+    CHECK_EQ(det_deafs, 0);
+    call_frame();
+    CHECK(det_deafs == 1 && det_deafened == 6);
+    for (int k = 0; k < 40; k++) call_frame();
+    CHECK_EQ(det_deafs, 1);
+    for (int k = 0; k < 40; k++) meters_frame(), call_frame();  // (a page that stays is not one that went)
+    CHECK(det_listens == 2 && det_deafs == 1);
+    // the input loses its slot and gets it back: started again, with nothing there to stop in between
+    binding[2] = NONE;
+    meters_frame();
+    CHECK(det_listens == 2 && det_deafs == 1);
+    binding[2] = 6;
+    meters_frame();
+    CHECK(det_listens == 3 && det_deafs == 1);
+    // down from it: B and A are passed over, to none; the detector is stopped while the input still has its slot
     INPUT(2) = 2.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(INPUT(2) == none && !strcmp(op_ptext[4 + 2], "Disconnected"));
     CHECK_EQ(binding[2], NONE);
     CHECK(binding[0] == P1_GUITAR && binding[1] == P2_GUITAR);
+    CHECK(det_deafs == 2 && det_deafened == 6);
+    for (int k = 0; k < 31; k++) meters_frame(), call_frame();
+    CHECK(det_listens == 3 && det_deafs == 2);
+    // a name too long for the place beside the slider loses its middle and keeps its channel; the input keeps its name
+    static const char *const LONG[][2] = {
+        {"Scarlett 18i20 USB channel 2", "Scarlett 1... ch 2"}, {"Focusrite Scarlett channel 12", "Focusrite... ch 12"},
+        {"A very long microphone name", "A very long mic..."}, {"Exactly eighteen c", "Exactly eighteen c"},
+        {"\xc3\x84\xc3\xa4kk\xc3\xb6s\xc3\xa4\xc3\xa4nirasia channel 3", "\xc3\x84\xc3\xa4kk\xc3\xb6s\xc3\xa4\xc3\xa4ni... ch 3"},
+    };
+    for (size_t k = 0; k < sizeof LONG / sizeof *LONG; k++) {
+      in_list("A", "B", LONG[k][0]);
+      INPUT(2) = 3.0f;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(INPUT(2) == 3.0f && !strcmp(op_ptext[4 + 2], LONG[k][1]) && !strcmp(rs_players_input_name(2), LONG[k][0]));
+      INPUT(2) = none;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(!rs_players_input_name(2));
+    }
+    in_list("A", "B", "C");
     // INPUT of players 1 and 2, on the game's page: the profile's. Player 2's has Direct Connect on B, and is
     // shown there (three modes, then the inputs); a profile whose input isn't there, at the modes' end, by its name
     op_has[0] = op_has[1] = 0;
@@ -2323,7 +2570,15 @@ static void player_inputs(void) {
     CHECK(gi_modes == 3 && gi_applied == 3 && !strcmp(op_ptext[4 + 1], "Gone"));
     op_profile_row[4 + 1] = 0;
     profile_text = NULL;
+    // Swap Cable Assignment: the game's to answer with two Real Tone Cables and players 1 and 2 on them; else no
     game_mode_is = 0;
+    in_list("Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter 2", "C");
+    CHECK(call_swap() && orig_ran);
+    game_mode_is = 3;
+    CHECK(!call_swap() && !orig_ran);
+    game_mode_is = 0;
+    in_list("Rocksmith USB Guitar Adapter", "B", "C");
+    CHECK(!call_swap() && !orig_ran);
     in_list(NULL, NULL, NULL);
     CHECK_EQ(rs_players_inputs(listed, 4), 0);
     #undef INPUT
@@ -2339,6 +2594,11 @@ static void player_inputs(void) {
     ctx->r[6] = as_game(op_pslider[3]);
     rc_mid_call(M_OPTROW, ctx, &fl);
     rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(call_swap() && orig_ran);
+    CHECK(main_open(M_MAIN) && select_runs("playDuet"));
+    op_meters = 0;
+    CHECK_EQ(meters_frame(), 0x02);
+    CHECK_EQ(op_meters, 0);
     CHECK_EQ(op_max_sets, max_sets);
     CHECK_EQ(op_slider_sets, sets);
     CHECK_EQ(op_fills, fills);

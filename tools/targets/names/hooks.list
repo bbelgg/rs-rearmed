@@ -148,4 +148,6 @@ review_ranks              # (page): the leaderboard's
 review_image              # (page, u32 movie): its movie is there, and gets its pictures of the levels
 review_leave              # (page) -> 2 when it has gone
 review_continue           # (page): CONTINUE: on to "Controller.NextStage" of its definition, else the song's page
+mission_done              # (missions, int player, int kind, &key, ...): the player has done what a mission may ask for; the one list is Player 1's
+mission_event             # (missions, &event): the same of something with no player in it
 # --- A third and a fourth player in a song: end

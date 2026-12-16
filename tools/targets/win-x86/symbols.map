@@ -1553,4 +1553,6 @@ review_image               unsupported  not looked for: a third and a fourth pla
 review_leave               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 review_continue            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_find              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mission_done               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mission_event              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

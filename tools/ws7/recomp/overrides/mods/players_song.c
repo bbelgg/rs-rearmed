@@ -58,7 +58,11 @@ static int parts(void) { return g_players > RS_PLAYERS_GAME ? g_players - RS_PLA
 
 #define U64(p) ((uint64_t)(uintptr_t)(p))
 
-static void part_on(int id) { OV_GUEST(game_part_set, OV_GUESTV(input_apply_holder, NULL, 0), (uint64_t)id); }
+static _Thread_local int g_at_work;  // the number of the part of ours that is called, 0: none
+static void part_on(int id) {
+  g_at_work = id;
+  OV_GUEST(game_part_set, OV_GUESTV(input_apply_holder, NULL, 0), (uint64_t)id);
+}
 static void mine_on(int i) { part_on(rs_players_game_id(i + RS_PLAYERS_GAME)); }
 
 // --- the definition ----------------------------------------------------------------------------------------
@@ -628,6 +632,22 @@ static int before_last_song_clear(rc_ctx *c, void *user) {
   return 1;  // the game has no check of its own for a player without one
 }
 
+// The missions are Player 1's, one list for whoever plays: what ours do in their games is not told to it
+static int before_mission_done(rc_ctx *c, void *user) {  // (missions, player, ...)
+  (void)user;
+  OV_ARGS(a, c);
+  (void)OV_U64(a);
+  if (OV_U32(a) < RS_PLAYERS_GAME) return 0;
+  ov_ret_void(c);
+  return 1;
+}
+static int before_mission_event(rc_ctx *c, void *user) {  // (missions, &event), which names no player
+  (void)user;
+  if (!g_at_work) return 0;
+  ov_ret_void(c);
+  return 1;
+}
+
 // --- the arrangement ---------------------------------------------------------------------------------------
 // A song's page has a list of the song's arrangements, and asks which of them a player's path means, for the first
 // of its two or both. The same question for ours says which is theirs: until the page has a pick of their own.
@@ -700,6 +720,8 @@ void rs_players_song_start(void) {
       rc_hook_add_name("session_level_up_set", before_up_set, NULL, NULL) ||
       rc_hook_add_name("session_level_down", before_down, NULL, NULL) ||
       rc_hook_add_name("session_level_down_set", before_down_set, NULL, NULL) ||
+      rc_hook_add_name("mission_done", before_mission_done, NULL, NULL) ||
+      rc_hook_add_name("mission_event", before_mission_event, NULL, NULL) ||
       rc_hook_add_name("session_last_song", before_last_song, NULL, NULL) ||
       rc_hook_add_name("session_last_song_clear", before_last_song_clear, NULL, NULL) ||
       rc_hook_add_name("arrangement_for_player", before_arrangement, after_arrangement, NULL)) {

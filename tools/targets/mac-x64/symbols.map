@@ -1510,4 +1510,6 @@ review_image               0x100469fb0  sysv  void(void *page, uint32_t movie)  
 review_leave               0x100469e40  sysv  int(void *page)  # the vtable's 0x101801248
 review_continue            0x100469aa0  sysv  int(void *page)  # the button's 0x100469e70 and the update's 0x100469990
 ui_stage_find              0x100305a70  sysv  void *(void **out, void *context, const char *name)  # a stage's definition; 0x100303994
+mission_done               0x1004eb850  sysv  void(void *missions, int player, int kind, void **key, ...)  # 0x10024c4ae, 0x10024f147, 0x100432a38
+mission_event              0x1004eacc0  sysv  void(void *missions, void *event)  # a song's end, 0x100432726 and 0x10043752a
 # --- A third and a fourth player in a song: end

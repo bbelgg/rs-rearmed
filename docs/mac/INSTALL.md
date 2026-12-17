@@ -493,15 +493,16 @@ guitars. It is off until you choose it:
    is by default. The next start of the game takes some seconds longer, as it makes the menu overlay for that number of
    players.
 2. Save a profile for each player first, as for [two players](#two-players). A saved profile is one player's.
-3. MULTIPLAYER: Player 2's profile, as before. On the options, CONTINUE leads to a second page with Player 3 and, with
-   Players at 4, Player 4. PROFILE says who plays: choose a saved profile, or "-" for no one. INPUT is the player's input,
-   and every player has OVERRIDE TO MAX.
+3. MULTIPLAYER opens the options at once. Player 2's profile is the row PROFILE there, and is signed in a moment after it
+   is chosen. CONTINUE leads to a second page with Player 3 and, with Players at 4, Player 4. PROFILE says who plays:
+   choose a saved profile, or "-" for no one. INPUT is the player's input, and every player has OVERRIDE TO MAX.
 4. Play a Song or Nonstop Play. Session Mode, Head-to-Head and Duet are for two players, and locked while more play. The
-   tuner comes twice: players 1 and 2, then 3 and 4.
+   song's page has OTHER ARRANGEMENTS for each player; without a choice there players 3 and 4 get the arrangement of their
+   PATH. The tuner comes twice: players 1 and 2, then 3 and 4, and so do the results after Play a Song.
 
-For now players 3 and 4 get the arrangement of their profile's PATH, with no choice on the song's page; their input is
-chosen again in each run; their profiles are only read, so nothing they play is saved; and the results at the song's end
-are players 1 and 2's. Three or four highways are more work for the graphics.
+What players 3 and 4 choose on the options (who plays, the input and the rows) is there the next time, in `players.txt` in
+the app's home. Their profiles are only read, so nothing they play is saved, and Nonstop Play's results between songs are
+players 1 and 2's. Three or four highways are more work for the graphics.
 
 Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own
 menus again.

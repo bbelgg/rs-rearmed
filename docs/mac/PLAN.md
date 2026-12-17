@@ -320,16 +320,16 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
-- **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, an environment switch in no settings
-  screen, and with it unset nothing of this is read or run; branch `four-players`). The game is made for two
+- **A third and a fourth player** (experimental, not released; **Players** in Settings and switches,
+  `RS_MODS_PLAYERS=3` or `4`, and with it at its default nothing of this is read or run). The game is made for two
   players. The aim: three or four on one screen, each on an input of their own, in Play a Song and Nonstop Play,
   at 60 frames a second. How each built part works is in [DESIGN.md](DESIGN.md#built-in-fixes-and-mods), how to
   run it in [TESTING.md](TESTING.md). Built, each run on this game:
   - **The sound's data.** What one player has of their own in the sound engine (a chain of seven buses, four
     effects and a dozen parameters in `init.bnk`, the input's sound and its four events in `core.bnk`, an entry
     of the tone manager's settings) is there twice more: `tools/play-native/bank_players.py` copies Player 2's,
-    and the menu overlay made with the switch (`RS_MODS_PLAYERS=4 tools/play-native/install.sh --refresh-game`)
-    holds the banks under `players/`, which a run with the switch opens in place of the game's.
+    and the menu overlay made for them holds the banks under `players/`, which a run with the switch opens in place of
+    the game's. The launcher makes the overlay again at the first start after the setting has changed.
   - **Inputs** (`players.c`). A player's input gets a slot with the player's id (6 and 8), a note detector the
     game's two lookups give out, and its sound started with the player's own events. In a run with the test input
     on four channels both had slots and detectors and the sound engine read their queues.
@@ -339,11 +339,12 @@ Being looked into, with no promise of if or when:
     after the game's. Every player has INPUT and OVERRIDE TO MAX beside the game's rows; players 3 and 4 have
     PROFILE. PROFILE is who plays: a player with a profile is in, one at "-" is out (Player 4 only while Player 3
     is in), so two, three or four play with no count asked (`rs_players_playing`). Players 1 and 2's INPUT is
-    their profile's and the game saves it; a third and a fourth player's is kept for the run. In runs each row
-    was changed for each player, and no saved profile of players 3 and 4 was written.
+    their profile's and the game saves it; a third and a fourth player's choices are kept in a file of ours. In runs each
+    row was changed for each player, and no saved profile of players 3 and 4 was written. Player 2's profile is a row here
+    too (`players_signin.c`), and the screen that asked for it is passed by. A microphone can be any input.
   - **A song for four and for three** (`players_song.c`, `players_scene.c`, `players_view.c`, `players_guitars.c`,
     `players_tones.c`; Play a Song). Four highways, a quarter of the screen each, or with three two above and one
-    below at full width, on black with no room and no headstocks, each with the arrangement of the player's PATH,
+    below at full width, on black with no room and no headstocks, each with the arrangement of the player's PATH or the one chosen on the song's page,
     their own tone and their own note detection. Played to the end with four and with three (two leads, a rhythm and a
     bass on the test input): hits for the players with a guitar in their channel and next to none for the one in
     silence, each one's own note at the output in turn in the pause menu, the tone changes of the third player's
@@ -360,43 +361,38 @@ Being looked into, with no promise of if or when:
     menu locks what is for two (Session Mode, Head-to-Head, Duet). Swap Cable Assignment is for two Real Tone
     Cables. The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
   - **The tuner** (`players_tuner.c`): shown twice before a song, for players 1 and 2 and then for 3 and 4 with their
-    names, inputs and own necks, and in the same pairs from the pause menu. Run with four on Metal.
-  - **The mixer** (`players_mixer.c`): a guitar and a bass volume for each of players 3 and 4 too, kept for the run.
-  - **A closer view where highways are side by side** (`players_camera.c`): built three times. One that moved with
-    every anchor, and one that kept every fret in the middle, were too restless to play by. The third stays in one
-    place on the neck until the hand leaves it. It is being tried: see the first item.
+    names, inputs and own necks, and in the same pairs from the pause menu. The switch for a bass works for each pair.
+  - **The mixer** (`players_mixer.c`): a guitar and a bass volume for each of players 3 and 4 too, muted while they have
+    no input.
+  - **A closer view where highways are side by side** (`players_camera.c`). It stays in one place on the neck until the
+    hand leaves it. A replay of its choices on recorded songs: 1.2 moves a minute in three Nonstop songs and 3.1 in a song
+    that jumps more, with a changed zoom in 2 to 4% of the time and the frets played never outside the picture. Four with it on Metal, on the same
+    M2: 60 frames a second, 6.6 ms of the game's work a frame, the GPU busy 88% of the time, no frame late.
+  - **The song's page** (`players_arrangement.c`): a button for each of players 3 and 4, as Player 2 has.
+  - **The results** (`players_results.c`): the page comes again for players 3 and 4.
+  - **What players 3 and 4 choose** (`players_saved.c`) is there in the next run: `players.txt` in the app's home. The
+    game's saves and their profiles are never written.
+  - **The text and the look** (`players_text.c`, `players_skyline.c`, `players_colours.c`): the title and the lyrics between
+    the rows, a tone's name in its player's part, one skyline along the top, each profile's own string colors.
 
-  Left, in the order to take it: what could still change the design, then what keeps four from playing, then what
-  they miss.
-  1. **The closer view, finished.** In runs it stands still for ten to twenty seconds at a time in one song, and the
-     frets played were outside the picture in 1 to 2% of the samples of three Nonstop songs, nearly all of it where a
-     song starts far from where the view began. To do: be at the first frets before they are played, also after a
-     jump in the song; move less often in a part that goes between two places every few seconds (one of the Nonstop
-     songs, where the view went two frets to and fro); then a look at it by players, and what it costs the GPU.
-  2. **What is built, put to the test.** With three since the tuner, the mixer and the view came. With real guitars:
-     every run so far was on the test input, whose channels are in step and clean, and none with a Real Tone Cable for
-     each or with more than one device. The hooks test (`test_mods_shared.c`) still has players 3 and 4 share a
-     profile and fails there, and the checks of a whole change (`tools/release/check.py`) were not run since.
-  3. **The song's page.** An arrangement for players 3 and 4 (now the one the game picks for their profile's PATH):
-     two more buttons beside the game's two, if the page's movie draws them, which a run has to show.
-  4. **The menus' rest.** Player 2's profile chosen on the options (the game asks on a screen before them, to be
-     skipped). Swap Cable Assignment follows a changed INPUT only at the next visit. Escape on the Multiplayer menu
-     goes to the first page. Microphone takes the profile's microphone with no choice of which, and players 3 and 4
-     have no mode (theirs is used as a Direct Connect input). The two environment names for inputs and profiles then go.
-  5. **The tuner's and the mixer's rest.** The switch for bass emulation does nothing for the second pair, and a
-     microphone as player 2 hides the tuner from players 3 and 4. The game's own fades, and its mute for a missing
-     cable, don't reach the volumes of players 3 and 4.
-  6. **The song's end**: the results are the game's two players', and players 3 and 4 have no page of theirs.
-  7. **Saving for players 3 and 4**: their input, chosen again in each run now, and what they change on the page. The
-     game's save objects are two, and that side writes profiles' files: to be read first, and tried on copies.
-  8. **The screen's text and the look.** The title, the lyrics and the tones' names are where two players have them,
-     the lyrics over the third player's highway; the note being played and the Override to Max boxes are for two.
-     Strings' colors of their own for players 3 and 4. When the rest is done, an idea: one skyline (the bars of the
-     song's phrases) along the top of the screen while three or four play, Player 1's for example, as the pause menu
-     shows two. Then a camera a player can change, composed with the layout.
-  9. **The rest**: the switch and its settings in the settings screens, the README's table and the release
-     notes; Linux (the Mac's code and tables; the setup doesn't make the overlay's pages, and it has not been
-     built or run with any of this) and Learn & Play (every name found again in that game; `unsupported` now).
+  Left:
+  1. **Real guitars.** Every run so far was on the test input, whose channels are in step and clean. To play: a Real Tone
+     Cable each, an interface with four inputs, more than one device, a microphone, a chart with more than six strings,
+     and the view judged by players.
+  2. **Nonstop Play between songs** shows players 1 and 2's numbers alone: that page has no CONTINUE, and adds its totals
+     into fields the two share.
+  3. **What players 3 and 4 play isn't saved**: their mastery counts from their profile's and is gone with the run.
+  4. **Other mods' text for two**: Current Note, the key and the song timer of rearmed-mods are drawn where two players have
+     them, which is that project's work.
+  5. **The tuner of players 3 and 4 from a song's pause menu** is drawn with faults: a part of their headstocks is
+     missing or shows what is behind. Players 1 and 2's, before it, are whole, and so are all four before a song.
+  6. **The pause menu's small tuners** for players 3 and 4 too: the two bars at its bottom left are players 1 and 2's.
+  7. **The arrangements of players 1 and 2 in words on the song's page**, as their buttons have them for players 3 and 4
+     ("OTHER ARRANGEMENTS PLAYER 3: Rhythm").
+  8. **A camera a player can change**, composed with the layout.
+  9. **Linux**: the code, the tables and the setting are there; not built or run
+     ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
+     the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game
   runs on an iPad Air. How it got there, for whoever changes it: the Mac shell on UIKit (`ios/mac/rsp_ios.m`,
   `shims/platform/src/rsp_frame.c`) sharing Learn & Play's UIKit part; the game's GNU C++ runtime, which iOS lacks,

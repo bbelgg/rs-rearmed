@@ -78,6 +78,7 @@ that is), made from the user's own audio.psarc and cache.psarc:
       gfxassets/views/mixermenu.gfx the mixer's movie of static.psarc with room for those rows (edit_mixer); without it
                                     the mixer gets no rows for them
       gfxassets/views/mp_main.gfx   the Multiplayer menu's movie with its locked entries grey (edit_multiplayer)
+      gfxassets/views/pausemenu.gfx a song's pause menu's movie with a small tuner for each of them (edit_pause)
 
 and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 and 4 in the scene of a song for several
 (edit_players_scene), which the game gets in that file's place (players_scene.c).
@@ -1635,6 +1636,71 @@ def edit_notifications(data):
     return _edit_scripts(data, _edit_notice_place, tag=DO_ACTION)
 
 
+# --- the pause menu's small tuners, for players 3 and 4 too ------------------------------------------------
+# A song's pause menu has a small tuner at its bottom left for each of the game's two players. Its movie's InitOthers
+# makes the first, and the second when the game gives data for it (ChromaticTunerP2), a step above which the first
+# then goes:
+#
+#   mChromaticTuner = this.AttachMovie("ChromaticTuner", "chromaticTunerMC", depth, {_x: 72, _y: 665});
+#   mDataObj.ChromaticTuner.ID = "ChromaticTuner";  mChromaticTuner.Init(mDataObj.ChromaticTuner);
+#   if (mDataObj.ChromaticTunerP2 != undefined) { <the same for it>;  mChromaticTuner._y -= 60; }
+#
+# The edit, after that, makes one more for each of PAUSE_TUNERS that has data, which only a song for three or four
+# gives (players_pause.c): where the second was made, of its size, with those before it a step further up.
+PAUSE = "gfxassets/views/pausemenu.gfx"
+PAUSE_TUNERS = ("ChromaticTunerP3", "ChromaticTunerP4")  # the data, and the ID, of a tuner of players 3 and 4
+PAUSE_TUNER_STEP = 60  # the movie's own, from one to the next
+A_INIT_OBJECT = 0x43
+
+
+def _edit_pause_tuners(script):
+    """PauseMenu's script with a small tuner for players 3 and 4 (above); None when it has them already or is not the
+    script this knows."""
+    pool = _as_pool(script)
+    game = ("ChromaticTuner", "ChromaticTunerP2")
+    names = ("PauseMenu", "InitOthers", "mDataObj", "AttachMovie", "getNextHighestDepth", "Init", "ID", "_x", "_y",
+             "_xscale", "_yscale") + game + tuple("m" + t for t in game)
+    if pool is None or any(n not in pool for n in names) or any(_as_text(t) in script for t in PAUSE_TUNERS):
+        return None
+    this, get, put = ("r", 1), A_GET_MEMBER, A_SET_MEMBER
+
+    def up(tuner):  # (as the game's own, whose step is the number here)
+        return [("push", this, "m" + tuner), get, ("push", "_y", this, "m" + tuner), get, ("push", "_y"), get,
+                ("push", PAUSE_TUNER_STEP), A_SUBTRACT, put]
+    last = _as_asm(pool, up(game[0]))
+    at = script.find(last) + len(last)
+    if script.count(last) != 1 or at not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    whole = re.escape(bytes([P_INT])) + b"(.{4})"  # where the second is made: the numbers after "_x" and "_y"
+    place = re.findall(re.escape(bytes([P_REGISTER, 1]) + _as_name(pool, "m" + game[1]) + _as_name(pool, "_x")) + whole
+                       + re.escape(_as_name(pool, "_y")) + whole, script, re.S)
+    if len(place) != 1:
+        return None
+    x, y = (struct.unpack("<i", v)[0] for v in place[0])
+    more, before = [], list(game)
+    for tuner in PAUSE_TUNERS:
+        clip, data = "m" + tuner, [("push", this, "mDataObj"), get, ("push", tuner), get]
+        more += data + [("push", None), A_EQUALS2, ("if", "made"),
+                        ("push", this, clip, "_x", x, "_y", y, 2), A_INIT_OBJECT,
+                        ("push", 0, this, "getNextHighestDepth"), A_CALL_METHOD,
+                        ("push", tuner[0].lower() + tuner[1:] + "MC", game[0], 4, this, "AttachMovie"), A_CALL_METHOD,
+                        put]
+        for scale in ("_xscale", "_yscale"):
+            more += [("push", this, clip), get, ("push", scale, this, "m" + game[1]), get, ("push", scale), get, put]
+        more += data + [("push", "ID", tuner), put] + data + [("push", 1, this, clip), get, ("push", "Init"),
+                                                               A_CALL_METHOD, A_POP]
+        for earlier in before:
+            more += up(earlier)
+        before.append(tuner)
+    return _as_replace(script, at, at, _as_asm(pool, more + [("label", "made")]))
+
+
+def edit_pause(data):
+    """The pause menu's movie with a small tuner for players 3 and 4; None when it has them already or is not the
+    expected file."""
+    return _edit_scripts(data, _edit_pause_tuners)
+
+
 EDITS = {STARTUP: edit_startup, MISSION: edit_mission, MAIN: edit_main, NOTICES: edit_maingame,
          OPTIONS: edit_options}
 BYTE_EDITS = {SONGS_LIST: edit_songs_list}  # (a movie, not text)
@@ -2281,7 +2347,7 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
         try:
             more = plan_players(cache_path, audio_path, changes, edition,
                                 plan_movie(static_path, MIXER, edit_mixer))
-            for name, edit in ((MP_MAIN, edit_multiplayer), (NOTIFICATIONS, edit_notifications)):
+            for name, edit in ((MP_MAIN, edit_multiplayer), (NOTIFICATIONS, edit_notifications), (PAUSE, edit_pause)):
                 movie = plan_movie(static_path, name, edit)
                 more += [(name, movie)] if movie is not None else []
             entries += more

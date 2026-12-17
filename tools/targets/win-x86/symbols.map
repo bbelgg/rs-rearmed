@@ -1544,6 +1544,10 @@ player_path                unsupported  not looked for: a third and a fourth pla
 neck_light_set             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_group_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_end                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+pause_stage_load           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+json_set_object            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_component_make          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+chromatic_tuner_input      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_stat_get              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_stat_set              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 session_performance        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

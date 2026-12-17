@@ -354,6 +354,35 @@ def make_notifications(pool=NT_POOL):
     return b"GFX\x08" + struct.pack("<I", 8 + len(frame) + len(tags)) + frame + tags
 
 
+# A made-up pause menu's movie: InitOthers, with a small tuner for the data it has, the first above a second
+PM_POOL = ["PauseMenu", "InitOthers", "mDataObj", "AttachMovie", "getNextHighestDepth", "Init", "ID", "_x", "_y",
+           "_xscale", "_yscale", "ChromaticTuner", "ChromaticTunerP2", "mChromaticTuner", "mChromaticTunerP2",
+           "chromaticTunerMC", "chromaticTunerP2MC"]
+
+
+def make_pause(pool=PM_POOL):
+    this, get, put = ("r", 1), co.A_GET_MEMBER, co.A_SET_MEMBER
+
+    def tuner(data, clip, name):
+        return [("push", this, clip, "_x", 72, "_y", 665, 2), A_INIT_OBJECT, ("push", 0, this, "getNextHighestDepth"),
+                co.A_CALL_METHOD, ("push", name, "ChromaticTuner", 4, this, "AttachMovie"), co.A_CALL_METHOD, put,
+                ("push", this, clip), get, ("push", "_xscale", 22), put,
+                ("push", this, clip), get, ("push", "_yscale", 22), put,
+                ("push", this, "mDataObj"), get, ("push", data), get, ("push", "ID", data), put,
+                ("push", this, "mDataObj"), get, ("push", data), get, ("push", 1, this, clip), get, ("push", "Init"),
+                co.A_CALL_METHOD, co.A_POP]
+    body = co._as_asm(pool, [("push", ("r", 2), "InitOthers"), ("function", 4, (
+        tuner("ChromaticTuner", "mChromaticTuner", "chromaticTunerMC")
+        + [("push", this, "mDataObj"), get, ("push", "ChromaticTunerP2"), get, ("push", None), co.A_EQUALS2,
+           ("if", "one")]
+        + tuner("ChromaticTunerP2", "mChromaticTunerP2", "chromaticTunerP2MC")
+        + [("push", this, "mChromaticTuner"), get, ("push", "_y", this, "mChromaticTuner"), get, ("push", "_y"), get,
+           ("push", 60), A_SUBTRACT, put, ("label", "one")])), put])
+    names = b"".join(n.encode() + b"\x00" for n in pool)
+    return one_script(bytes([co.A_CONSTANT_POOL]) + struct.pack("<HH", len(names) + 2, len(pool)) + names + body
+                      + b"\x00")
+
+
 class AS2:
     """Enough of ActionScript 2 to run the overlay's own actions: objects are dicts (a missing member undefined, None),
     a native method a Python function of (this, *args), a script's method its body run with this in r1."""
@@ -1510,19 +1539,62 @@ class Players(TmpDir):
                                "mods", "players_text.c")) as f:  # the native half gives them by these names
             self.assertEqual(re.findall(r'set_number\(\*data, "(\w+)"', f.read()), list(place))
 
+    def test_pause_tuners(self):
+        """A song's pause menu has a small tuner for each player the game gives data for: the game's two where they
+        were, and with a third and a fourth each a step above the next, the last where the second was."""
+        movie = make_pause()
+        out = co.edit_pause(movie)
+        self.assertEqual(struct.unpack_from("<I", out, 4)[0], len(out))
+        self.assertIsNone(co.edit_pause(out))  # once
+        self.assertIsNone(co.edit_pause(make_mixer()))
+        self.assertIsNone(co.edit_pause(movie[:-9]))
+        self.assertIsNone(co.edit_pause(make_pause([n for n in PM_POOL if n != "mChromaticTunerP2"] + ["m"])))
+        game = ["ChromaticTuner", "ChromaticTunerP2"]
+
+        def menu(of, players):
+            (_, _, body, end), = [t for t in co._swf_tag_list(of) if t[0] == co.DO_INIT_ACTION]
+            script, made, seen = of[body + 2:end], {}, []
+
+            def attach(this, style, name, depth, at):
+                clip = dict(at, style=style, Init=lambda clip, data: seen.append((name, data["ID"])))
+                made[name] = clip
+                return clip
+            names = (game + list(co.PAUSE_TUNERS))[:players]
+            scene = {"mDataObj": {n: {} for n in names}, "AttachMovie": attach, "getNextHighestDepth": lambda this: 1}
+            proto = {}
+            vm = AS2(PM_POOL, {})
+            vm.run(script, co._as_actions(script)[1][0], [None, None, proto])
+            vm.call(proto["InitOthers"], scene, [])
+            self.assertEqual(seen, [(n[0].lower() + n[1:] + "MC", n) for n in names])
+            self.assertEqual([scene["m" + n] for n in names], list(made.values()))
+            self.assertTrue(all(c["style"] == "ChromaticTuner" and c["_x"] == 72 and c["_xscale"] == c["_yscale"] == 22
+                                for c in made.values()))
+            return [c["_y"] for c in made.values()]
+        for players in (1, 2):
+            self.assertEqual(menu(out, players), menu(movie, players))
+        self.assertEqual(menu(out, 2), [605, 665])
+        self.assertEqual(menu(out, 3), [545, 605, 665])
+        self.assertEqual(menu(out, 4), [485, 545, 605, 665])
+        with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
+                               "mods", "players_pause.c")) as f:  # the native half gives the data by these names
+            found = re.search(r'NAME\[RS_PLAYERS_MORE\] = \{COMPONENT "(\w+)", COMPONENT "(\w+)"\}', f.read())
+        self.assertEqual(tuple("ChromaticTuner" + n for n in found.groups()), co.PAUSE_TUNERS)
+
     def test_made_with_multiplayer(self):
-        """The Multiplayer menu's movie and the notices' are in the overlay with the switch alone, whatever the mixer's
-        does."""
+        """The Multiplayer menu's movie, the notices' and the pause menu's are in the overlay with the switch alone,
+        whatever the mixer's does."""
         game, _ = self.game(mixer=True)
         with open(os.path.join(game, "static.psarc"), "wb") as f:
-            f.write(co.write_psarc([(co.MP_MAIN, make_multiplayer()), (co.NOTIFICATIONS, make_notifications())]))
+            f.write(co.write_psarc([(co.MP_MAIN, make_multiplayer()), (co.NOTIFICATIONS, make_notifications()),
+                                    (co.PAUSE, make_pause())]))
         names, err = self.make(game)
         self.assertEqual(err, "")
         self.assertIn(co.MP_MAIN, names)
         self.assertIn(co.NOTIFICATIONS, names)
+        self.assertIn(co.PAUSE, names)
         self.assertNotIn(co.MIXER, names)
         names = self.make(game, switch="")[0]
-        self.assertFalse({co.MP_MAIN, co.NOTIFICATIONS} & set(names))
+        self.assertFalse({co.MP_MAIN, co.NOTIFICATIONS, co.PAUSE} & set(names))
 
     def test_made_with_mixer(self):
         """The rows are in the players' archive and the movie beside it; neither without the other."""

@@ -683,6 +683,9 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   `players.txt` first starts from the profiles'.
   Learn a Song's pause menu has RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT (its tuner is `LearnASong_PauseTunerMP`;
   with three or four a part of a headstock can be missing there, a known fault, [PLAN.md](PLAN.md#next-work)).
+  At its bottom left is a small tuner for each player, Player 1's at the top, and the log has `[rs-mods] player 3: a
+  small tuner in the pause menu` each time the menu is made (and Player 4's). To see that each listens to its own input,
+  `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`: they read E, A, D and G.
   Nonstop Play is the Multiplayer menu's second entry: START is at the top of `NonStopPlay_Main`, `NonStopPlay_Hub`
   counts 7 seconds down, `NonStopPlay_PreSongTunerMP` takes Skip Tuner and Return on its warning, then
   `NonStopPlay_Game`; Escape there has SKIP, RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT, which returns to `MP_Main`.

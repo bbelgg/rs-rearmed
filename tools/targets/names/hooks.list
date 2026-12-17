@@ -128,6 +128,7 @@ input_is_disconnected     # (int player) -> bool: the player's input mode is Dis
 tuner_stage_complete      # (stage): both have tuned or were skipped, and what comes after the stage is asked for (OnComplete)
 tuners_update             # (tuner manager): a frame of each tuner; one that has ended is let go
 player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the detection of its input
+pause_stage_load          # (stage, &definition) -> bool: the pause menu of a song is made, with its small tuners: one, and in multiplayer a second; players_pause.c
 session_tuning            # (&out, session, int player): what the session keeps of a player's tunings ("Tuning" in tuning.transient.json), counted
 profile_of_player         # (&out, database, int player): a player's entry of Persistent.Profiles, counted, or null
 tuning_save               # (int player, &tuning): the profile's current tuning, for the instrument the player has

@@ -498,6 +498,13 @@ What each does:
   such rows: their values start from the volumes of the player's own profile, which is only read, and what is changed is
   kept with the rest (`players.txt`). The sound is set where the game sets its own (`volumes_apply`), and when a volume, a profile or an
   instrument changes.
+  *The pause menu's small tuners* (`players_pause.c`): as a song's pause menu is made, its stage puts an object in its
+  data for a small tuner, and in multiplayer one for Player 2, makes the component each asks for, and gives the second
+  its input (2; the first has 0). A component has its input's note detector find the pitch while it is there, and tells
+  the bar the movie draws for it. After the game's two the same is made for each of players 3 and 4 who plays
+  (`pause_stage_load`), on their own input, whose detector the game finds as it finds its own. The movie has a bar only
+  for the two names it knows, so the overlay's edit of `pausemenu.gfx` (`edit_pause`) makes one for each of the two more
+  that has data: where Player 2's was made, with those before it a step further up.
   *The meters*: a meter's level is its input's note detector's, which the game starts in the menus for its own two
   inputs. The options page starts those of players 3 and 4 while it is shown and stops them half a second after.
   *The song's page* (`players_arrangement.c`): the overlay gives it a button for each of players 3 and 4, under IDs the

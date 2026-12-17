@@ -2019,6 +2019,13 @@ static void players_results(void) {
     CHECK(!rs_players_results_last(player, &mastery, &accuracy));
 }
 
+// The small tuners of a song's pause menu (players_pause.c): a name each for players 3 and 4, after the game's own
+// for its second, and none for anyone else
+static void players_pause(void) {
+  CHECK(!strcmp(rs_players_pause_tuner(2), "ChromaticTunerP3") && !strcmp(rs_players_pause_tuner(3), "ChromaticTunerP4"));
+  CHECK(!rs_players_pause_tuner(0) && !rs_players_pause_tuner(1) && !rs_players_pause_tuner(4) && !rs_players_pause_tuner(-1));
+}
+
 // Where each highway goes with three or four players (players_view.c), and the numbers of their parts of a song
 static double cell_area(const rs_players_cell *c) { return (double)(c->cut[1] - c->cut[0]) * (c->cut[2] - c->cut[3]); }
 static void players_layout(void) {
@@ -4178,6 +4185,7 @@ int main(void) {
   players();
   players_scene();
   players_results();
+  players_pause();
   players_layout();
   players_arrangement();
   player_inputs();

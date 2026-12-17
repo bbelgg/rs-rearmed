@@ -614,5 +614,8 @@ tuning_cents_differ       # (int player) -> bool: nor the cents
 player_path               # (int player) -> u8: the path their profile has, by which a panel picks its picture
 guitar_group_now          # (guitar): all it is made of goes to the half of the picture of the part that is at work (game_part_set)
 tuner_end                 # (tuner): what it has put on the screen and on its guitar is taken off (the picks, the dial, the camera, the light), and it listens no more; it is to be let go after it
+json_set_object           # (&out, object, &key): a new, empty object as that member of the object, counted in out
+ui_component_make         # (stage, &its data, &name) -> the component its data asks for ("Component"), which the stage keeps by the name; null when it has one of that name
+chromatic_tuner_input     # (small tuner, int input): the input a pause menu's small tuner listens to, whose detector is to find the pitch; 0 as it is made
 ui_stage_find             # (&out, tone_context, name): the definition of a stage of the menus, counted, or null; players_results.c
 # --- A third and a fourth player in a song: end

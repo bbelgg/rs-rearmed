@@ -127,6 +127,7 @@ input_is_disconnected	0x1001c3bf0	8	yes
 tuner_stage_complete	0x1008aafd0	6	yes	
 tuners_update	0x1005315c0	5	yes	
 player_tuner_start	0x100526cf0	6	yes	
+pause_stage_load	0x1007c2d20	6	yes	
 session_tuning	0x10053a290	6	yes	
 profile_of_player	0x10009d390	6	yes	
 tuning_save	0x10053af30	6	yes	

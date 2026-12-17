@@ -424,8 +424,9 @@ class InnerRules(unittest.TestCase):
 
     # A replacement whose branch past its range's end means the game's instruction there, which happens to start
     # where the replacement's own layout has one too: Learn & Play's R1 (released, played) goes on at the game's
-    # 0x11114c6 after its bounds
-    BRANCH_TO_GAME = {("win-x86", 0x11114e0)}
+    # 0x11114c6 after its bounds, and an input that isn't even leaves four_players' DI11 for the end of its function
+    # (0x10699d2), as the game's own branch there does
+    BRANCH_TO_GAME = {("win-x86", 0x11114e0), ("win-x86", 0x10699c1)}
 
     def test_no_branch_into_a_replacement_past_its_range(self):
         # The translator takes a branch target from the range's end on as the game's code (README.md, "Edits and mid

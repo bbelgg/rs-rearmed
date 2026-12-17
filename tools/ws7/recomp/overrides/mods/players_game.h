@@ -16,6 +16,9 @@ static inline uint64_t rs_g_ptr(const void *at) {
   memcpy(&g, at, (size_t)rc_guest_ptr_size);
   return g;
 }
+// A hook's next argument where it is a pointer, as the guest's word: a hook sees a host pointer (rc_hook.h), and what a
+// call gives back or a field holds is the guest's
+#define RS_G_ARG(a) RC_GUEST(OV_PTR(a, const void))
 static inline void rs_g_set_ptr(void *at, uint64_t g) { memcpy(at, &g, (size_t)rc_guest_ptr_size); }
 
 // The game's small string with its text outside, at `s` (RS_G_STRING bytes will do for either game): where the text
@@ -58,6 +61,38 @@ static inline uint64_t rs_g_vcall_out(void *out, uint64_t object, int slot, uint
   const uint64_t o = RC_GUEST(out);
   const uint64_t args[] = {RS_G64() ? o : object, RS_G64() ? object : o, arg};
   return ov_vcall_n(object, slot, args, 3);
+}
+// The same of a method that takes nothing else: a copy of a value, with a reference, at `out`
+static inline void rs_g_copy(void *out, uint64_t value) {
+  const uint64_t o = RC_GUEST(out);
+  const uint64_t args[] = {RS_G64() ? o : value, RS_G64() ? value : o};
+  ov_vcall_n(value, RC_SLOT(json_node_copy), args, 2);
+}
+
+// A number as an object's member; `out` gets the value with a reference. The number is two words of the stack in
+// Learn & Play.
+static inline void rs_g_set_number(void *out, uint64_t object, void *key, double v) {
+  uint64_t d;
+  memcpy(&d, &v, sizeof d);
+  if (RS_G64()) {
+    const uint64_t ints[] = {RC_GUEST(out), object, RC_GUEST(key)};
+    rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
+  } else {
+    const uint64_t args[] = {object, RC_GUEST(key), (uint32_t)d, d >> 32}, regs[8] = {RC_GUEST(out)};
+    rc_call_name_regs("json_set_number", args, 4, regs, 1);
+  }
+}
+
+// The number of the part of a song that is worked on, which the game's spawner keeps
+static inline void rs_g_set_part(int id) {
+  if (RS_G64()) {
+    OV_GUEST(game_part_set, OV_GUESTV(input_apply_holder, NULL, 0), (uint64_t)id);
+    return;
+  }
+  const uint64_t holder = rs_g_ptr((const void *)(uintptr_t)RC_GA(service_holder));
+  const uint64_t spawner = holder ? rs_g_ptr((const uint8_t *)RC_HOST(holder) + RC_OFF(scene_spawner)) : 0;
+  const int32_t part = id;
+  if (spawner) memcpy((uint8_t *)RC_HOST(spawner) + RC_OFF(scene_spawner_part), &part, 4);
 }
 
 #endif

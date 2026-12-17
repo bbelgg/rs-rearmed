@@ -1451,6 +1451,8 @@ song_game_split            0x100440dd0  sysv  void(void *game, void *split)
 song_game_ready            0x10043f8c0  sysv  void(void *game)
 song_game_input            0x10023d6f0  sysv  void(void *game, int input)
 song_game_go               0x100440de0  sysv  void(void *game, uint16_t moment)
+song_game_finish           0x100434b20  sysv  void(void *game, uint16_t moment)  # song_game_go
+song_game_begin            0x100434c70  sysv  void(void *game, uint16_t moment)  # song_game_go
 song_game_idle             0x100436e90  sysv  int(void *game)
 song_game_refresh          0x100433d60  sysv  void(void *game)
 guitar_request             0x1001a5920  sysv  int(void *keeper, int player, void *kind)

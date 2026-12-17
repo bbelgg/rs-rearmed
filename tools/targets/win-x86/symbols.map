@@ -1421,10 +1421,10 @@ split_game_refresh         0x0136fde0  thiscall  int(void *split)  # slot 21
 split_game_idle            0x0136f990  thiscall  int(void *split)  # slot 15
 split_game_ready           0x013604f0  thiscall  int(void *game, uint16_t moment)  # a game's own method, which asks for its split game (+0x39c) and has the Mac's inlined
 split_game_destroy         0x0136e530  thiscall  void(void *split)  # the destructor, from the deleting one 0xfecb30
-player_of_part             unsupported  inlined: the part number is read at 0x10b37c5
-player_of_input            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_of_player            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_level_active       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+player_of_part             unsupported  inlined in seven places: the edit group four_players has them know parts 3 and 4 (PN1 to PN7)
+player_of_input            unsupported  inlined: the edit group four_players has the three places that are asked of any input know 6 and 8 (NI1 to NI3)
+input_of_player            unsupported  inlined: the edit group four_players has each place know players 2 and 3 (IN1 to IN11)
+session_level_active       unsupported  0xf9c2a0 is it for Player 1 alone (DD_ActiveP1 at 0x1e70138): the player it had is folded in
 song_banner_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 string_colour              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 string_colour_at           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1432,7 +1432,7 @@ lyrics_update              unsupported  not looked for: a third and a fourth pla
 notification_show          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 notification_queue         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 arrangement_for_player     0x011a8420  custom  int(int player@ecx, const void *list@eax)  # 10000000 for the path, 100000 for the default one; plain ret
-session_last_song          0x00f9b750  custom  void(void **out@edi, void *session@ecx, int player@eax)  # "LastSong", "LastSong_Player2" (0x1e70184)
+session_last_song          0x00f9b750  custom  void *(void **out@edi, void *session@ecx, int player@eax)  # "LastSong", "LastSong_Player2" (0x1e70184); gives out back
 session_last_song_clear    unsupported  inlined: session_last_song, then json_clear of what it gave (0xfed588, 0xff2822)
 session_level_up           0x00f9c430  stdcall  int(void *session, int player)  # DD_LevelUpEnabledP1 (0x1e7014c)
 session_level_up_set       0x00f9c4b0  custom  void(void *session, int player@ecx, int on)  # ret 8
@@ -1494,6 +1494,8 @@ song_game_split            unsupported  inlined: the field is written in place, 
 song_game_ready            unsupported  inlined: the field is written in place, by split_game_init (0x136f32b: byte 1 of what +0x334 points to)
 song_game_input            unsupported  inlined: the field is written in place, by split_game_init (0x136f378: +0x1c)
 song_game_go               unsupported  inlined twice in split_game_update (0x136f660, 0x136f6c1: the moment +0x390, the one waited for +0x392, with 0x1360400 and 0x1360240)
+song_game_finish           0x01360400  custom  void(void *game@esi, uint16_t moment)  # ret 4; 0x136f677
+song_game_begin            0x01360240  stdcall  void(void *game, uint16_t moment)  # 0x136f685
 song_game_idle             0x013615e0  custom  int(void *game@edi)  # split_game_idle asks it of its second game, and has it inlined for its first
 song_game_refresh          0x0135f0c0  stdcall  void(void *game)  # split_game_refresh calls it for both
 guitar_request             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1580,8 +1582,8 @@ review_leave               unsupported  not looked for: a third and a fourth pla
 review_continue            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_in                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_find              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-mission_done               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-mission_event              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mission_done               0x010465a0  custom  void(void *missions@esi, int player, int kind@eax, void **key)  # ret 8; 0xff31c2
+mission_event              0x010463c0  stdcall  void(void *missions, void *event)  # 0x1361e11, a song's end
 song_page_arrangements     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_page_words            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_page_texts            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

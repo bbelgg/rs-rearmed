@@ -519,6 +519,13 @@ game_by_id_slot                    0xc         # +0x60: 0x100449de9
 song_game_leave_slot               0x21        # +0x108: 0x100449d27
 song_game_restart_slot             0x39        # +0x1c8: 0x100449b07
 song_game_id                       0x488       # 0x100449ddb
+song_game_follows                  0x4b1       # 0x100440db4
+song_game_leader                   0x4b8       # 0x100440dbb
+song_game_split_at                 0x4c0       # 0x100440dd4
+song_game_start                    0x428       # 0x10043f8c4
+song_game_input_at                 0x28        # 0x10023d6f4
+song_game_moment                   0x4ac       # 0x100440de0
+song_game_waits                    0x4ae       # 0x100440de0
 song_game_places                   0x6d4       # 0x100449670 writes +0x6d4 to +0x70c
 song_game_places_size              0x38        # 0x6d4 to 0x70c
 song_game_frames                   0x6d8       # 0x100449894

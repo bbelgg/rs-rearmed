@@ -585,6 +585,8 @@ song_game_split           # (game, its split game)
 song_game_ready           # (game): its last step of being made
 song_game_input           # (game, int input): the input it is played on
 song_game_go              # (game, u16 moment): the others are there too
+song_game_finish          # (game, u16 moment): what the moment it was at leaves behind
+song_game_begin           # (game, u16 moment): what a song starts with at a moment
 song_game_idle            # (game) -> bool
 song_game_refresh         # (game)
 guitar_request            # (keeper, int player, string *kind) -> bool: a guitar for the player as the kind describes it

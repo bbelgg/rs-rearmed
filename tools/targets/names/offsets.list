@@ -536,6 +536,13 @@ game_by_id_slot                     # (what, u16 id)
 song_game_leave_slot                # a Learn a Song game's vtable: the song is left
 song_game_restart_slot              # it starts over
 song_game_id                        # a Learn a Song game: its id, a u16
+song_game_follows                   # 1: the game goes by another's time, the next
+song_game_leader                    # that other game
+song_game_split_at                  # the split game it is one of
+song_game_start                     # an object whose byte 1 lets the song start
+song_game_input_at                  # the id of the input it listens to
+song_game_moment                    # (u16) the moment of the song it is at
+song_game_waits                     # (u16) the moment it waits at for the others
 song_game_places                    # where its highway is in the picture: numbers the split game gives its two
 song_game_places_size               # their size
 song_game_frames                    # frames since it loaded, an int

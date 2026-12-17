@@ -24,6 +24,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define ID RS_PLAYERS_ID
@@ -61,17 +62,11 @@ static int parts(void) { return g_players > RS_PLAYERS_GAME ? g_players - RS_PLA
 static _Thread_local int g_at_work;  // the number of the part of ours that is called, 0: none
 static void part_on(int id) {
   g_at_work = id;
-  OV_GUEST(game_part_set, OV_GUESTV(input_apply_holder, NULL, 0), (uint64_t)id);
+  rs_g_set_part(id);
 }
 static void mine_on(int i) { part_on(rs_players_game_id(i + RS_PLAYERS_GAME)); }
 
 // --- the definition ----------------------------------------------------------------------------------------
-static uint64_t get_ptr(const void *at) {
-  uint64_t g = 0;
-  memcpy(&g, at, (size_t)rc_guest_ptr_size);
-  return g;
-}
-
 enum {
   OUT = 0, KEY = 16, VALUE = 32, NAME = 48, STRING = NAME + ID, LAST = STRING + ID, READ = LAST + 16,
   SIZE = READ + RS_MODS_TEXT
@@ -89,13 +84,13 @@ static uint64_t find(uint64_t object, const char *name) {
 
 static void key_begin(const char *name) {
   memset(g_mem, 0, VALUE);
-  OV_GUEST(json_key_make, U64(g_mem + KEY), U64(text_at(NAME, name)));
+  rs_g_key(g_mem + KEY, text_at(NAME, name));
 }
 
 static void key_end(void) {
-  uint64_t set = get_ptr(g_mem + OUT);
+  uint64_t set = rs_g_ptr(g_mem + OUT);
   if (set) OV_VCALL(set, RC_SLOT(json_node_release));
-  OV_GUEST(json_key_free, U64(g_mem + KEY));
+  rs_g_key_free(g_mem + KEY);
 }
 
 static void set_text(uint64_t object, const char *name, const char *text) {
@@ -105,11 +100,8 @@ static void set_text(uint64_t object, const char *name, const char *text) {
 }
 
 static void set_number(uint64_t object, const char *name, double v) {
-  uint64_t d;
-  memcpy(&d, &v, sizeof d);
   key_begin(name);
-  const uint64_t ints[] = {U64(g_mem + OUT), object, U64(g_mem + KEY)};
-  rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
+  rs_g_set_number(g_mem + OUT, object, g_mem + KEY, v);
   key_end();
 }
 
@@ -166,7 +158,7 @@ static struct {
 static int before_split_def(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_def.out = OV_U64(a);
+  g_def.out = RS_G_ARG(a);
   (void)OV_U64(a);
   const char *name = OV_PTR(a, const char);
   g_def.song = name && !strcmp(name, "GameSplitLAS");
@@ -177,23 +169,22 @@ static void after_split_def(rc_ctx *c, void *user) {
   (void)c; (void)user;
   const int n = rs_players_playing();
   if (!g_def.song || n <= RS_PLAYERS_GAME || !rs_players_scene() || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return;
-  uint64_t def = get_ptr(RC_HOST(g_def.out)), second = find(def, part_name(1));
+  uint64_t def = rs_g_ptr(RC_HOST(g_def.out)), second = find(def, part_name(1));
   if (!second) return;
   for (int i = 0; i < n - RS_PLAYERS_GAME; i++) {
     const int player = i + RS_PLAYERS_GAME;
     // a copy of the second player's, whole: each part is changed on its own
     memset(g_mem, 0, NAME);
-    const uint64_t args[] = {U64(g_mem + VALUE), second};
-    ov_vcall_n(second, RC_SLOT(json_node_copy), args, 2);
-    uint64_t part = get_ptr(g_mem + VALUE);
+    rs_g_copy(g_mem + VALUE, second);
+    uint64_t part = rs_g_ptr(g_mem + VALUE);
     if (!part) return;
     set_number(part, "GameId", rs_players_game_id(player));
     uint64_t song = find(part, "Song");
     if (song && *g_song[i] && on_page(song)) set_text(song, "PersistentID", g_song[i]);
     else *g_song[i] = 0;
-    OV_GUEST(json_key_make, U64(g_mem + KEY), U64(text_at(NAME, part_name(player))));
+    rs_g_key(g_mem + KEY, text_at(NAME, part_name(player)));
     OV_GUEST(json_object_set, def, U64(g_mem + KEY), U64(g_mem + VALUE));
-    OV_GUEST(json_key_free, U64(g_mem + KEY));
+    rs_g_key_free(g_mem + KEY);
     OV_VCALL(part, RC_SLOT(json_node_release));
   }
 }
@@ -222,24 +213,71 @@ static void song_end(void) {
   g_first = g_held = 0;
 }
 
-static uint64_t g_init_self, g_init_def;
+// What the game has one function for each on the Mac and in place in Learn & Play
+static void game_begin(uint64_t game, uint64_t leader) {  // it goes by the leader's time, in the split game
+  if (RS_G64()) {
+    OV_GUEST(song_game_follow, game, leader);
+    OV_GUEST(song_game_split, game, g_split);
+    return;
+  }
+  AT(uint8_t, game, RC_OFF(song_game_follows)) = 1;
+  rs_g_set_ptr(&AT(uint8_t, game, RC_OFF(song_game_leader)), leader);
+  rs_g_set_ptr(&AT(uint8_t, game, RC_OFF(song_game_split_at)), g_split);
+}
+
+static void game_listen(uint64_t game, int input) {  // it can start, and plays on that input
+  if (RS_G64()) {
+    OV_GUEST(song_game_ready, game);
+    OV_GUEST(song_game_input, game, (uint64_t)input);
+    return;
+  }
+  uint64_t start = rs_g_ptr(&AT(uint8_t, game, RC_OFF(song_game_start)));
+  if (start) AT(uint8_t, start, 1) = 1;
+  AT(int32_t, game, RC_OFF(song_game_input_at)) = input;
+}
+
+static void game_go(uint64_t game, uint16_t moment) {  // on from the moment all wait at
+  if (RS_G64()) {
+    OV_GUEST(song_game_go, game, moment);
+    return;
+  }
+  uint16_t *at = &AT(uint16_t, game, RC_OFF(song_game_moment)), *waits = &AT(uint16_t, game, RC_OFF(song_game_waits));
+  if (*at != moment) {
+    if (*at) OV_GUEST(song_game_finish, game, *at);
+    *at = moment;
+    OV_GUEST(song_game_begin, game, moment);
+  }
+  if (*waits == moment) *waits = 0;
+}
+
+// A definition is handed on by its place on the Mac; in Learn & Play itself, with a reference the callee gives back
+static int game_start(uint64_t game, uint64_t part) {
+  OV_VCALL(part, RC_SLOT(json_node_add_ref));
+  if (!RS_G64()) return (uint32_t)OV_VCALL(game, RC_SLOT(game_init), part) != 0;
+  rs_g_set_ptr(g_mem + VALUE, part);
+  const int good = (uint32_t)OV_VCALL(game, RC_SLOT(game_init), U64(g_mem + VALUE)) != 0;
+  OV_VCALL(part, RC_SLOT(json_node_release));
+  return good;
+}
+
+static uint64_t g_init_self, g_init_def;  // the definition itself, with a reference while the split game has it
 static int before_split_init(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_init_self = OV_U64(a);
-  g_init_def = OV_U64(a);
+  g_init_self = RS_G_ARG(a);
+  g_init_def = RS_G_ARG(a);
+  if (RS_G64()) g_init_def = g_init_def ? rs_g_ptr(RC_HOST(g_init_def)) : 0;
+  if (g_init_def) OV_VCALL(g_init_def, RC_SLOT(json_node_add_ref));
   song_end();
   // what the game's two put on the screen as they are made is already for that many
-  const int n = g_mem ? rs_players_of_def(get_ptr(RC_HOST(g_init_def))) : 0;
+  const int n = g_mem ? rs_players_of_def(g_init_def) : 0;
   if (n > RS_PLAYERS_GAME) rs_players_view_song(n);
   return 0;
 }
 
 // The split game has made its two and given each its part: ours, the same way
-static void after_split_init(rc_ctx *c, void *user) {
-  (void)c; (void)user;
-  if (!g_mem) return;
-  uint64_t def = get_ptr(RC_HOST(g_init_def)), leader = AT(uint64_t, g_init_self, RC_OFF(split_game_first));
+static void make_ours(uint64_t def) {
+  const uint64_t leader = rs_g_ptr(&AT(uint8_t, g_init_self, RC_OFF(split_game_first)));
   const int n = rs_players_of_def(def) - RS_PLAYERS_GAME;
   rs_players_results_song(n + RS_PLAYERS_GAME);
   rs_players_nonstop_song(n + RS_PLAYERS_GAME);
@@ -257,8 +295,7 @@ static void after_split_init(rc_ctx *c, void *user) {
     g_part[i].ready = 0;
     if (!game) continue;
     __atomic_add_fetch(&AT(int32_t, game, RC_OFF(game_refs)), 1, __ATOMIC_ACQ_REL);
-    OV_GUEST(song_game_follow, game, leader);
-    OV_GUEST(song_game_split, game, g_split);
+    game_begin(game, leader);
   }
   int made = 0;
   for (int i = 0; i < n; i++) {
@@ -268,17 +305,12 @@ static void after_split_init(rc_ctx *c, void *user) {
       continue;
     }
     mine_on(i);
-    OV_VCALL(part, RC_SLOT(json_node_add_ref));  // the call takes a reference, which is dropped after it
-    memcpy(g_mem + VALUE, &part, 8);
-    const int good = (uint32_t)OV_VCALL(game, RC_SLOT(game_init), U64(g_mem + VALUE)) != 0;
-    OV_VCALL(part, RC_SLOT(json_node_release));
-    if (!good) {  // the others play without
+    if (!game_start(game, part)) {  // the others play without
       part_drop(i);
       continue;
     }
     made++;
-    OV_GUEST(song_game_ready, game);
-    OV_GUEST(song_game_input, game, (uint64_t)rs_players_input(i + RS_PLAYERS_GAME));
+    game_listen(game, rs_players_input(i + RS_PLAYERS_GAME));
   }
   part_on(0);
   rs_mods_logf("players: a song for %d, %d of %d parts made", g_players, made, n);
@@ -286,13 +318,23 @@ static void after_split_init(rc_ctx *c, void *user) {
     rs_mods_logf("player %d arrangement: %s", i + RS_PLAYERS_GAME + 1, *g_song[i] ? g_song[i] : "Player 2's");
 }
 
-#define SELF(c, a) OV_ARGS(a, c); uint64_t self_ = OV_U64(a); if (!g_split || self_ != g_split) return 0
+static void after_split_init(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  if (g_mem) make_ours(g_init_def);
+  if (g_init_def) OV_VCALL(g_init_def, RC_SLOT(json_node_release));
+  g_init_def = 0;
+}
+
+#define SELF(c, a) OV_ARGS(a, c); uint64_t self_ = RS_G_ARG(a); if (!g_split || self_ != g_split) return 0
 #define RESULT(c) ((c)->r[0])
+static uint64_t split_game(int second) {  // the split game's own two
+  return rs_g_ptr(&AT(uint8_t, g_split, second ? RC_OFF(split_game_second) : RC_OFF(split_game_first)));
+}
 
 // Where a highway is in its picture: numbers the split game gives its two each time it loads them, for the upper
 // and the lower half. Ours have the second's.
 static void load_places(int i) {
-  const uint64_t second = AT(uint64_t, g_split, RC_OFF(split_game_second));
+  const uint64_t second = split_game(1);
   const uint8_t *from = (const uint8_t *)RC_HOST(second) + RC_OFF(song_game_places);
   memcpy((uint8_t *)RC_HOST(g_part[i].game) + RC_OFF(song_game_places), from, (size_t)RC_OFF(song_game_places_size));
 }
@@ -360,7 +402,7 @@ static void after_split_update(rc_ctx *c, void *user) {
     if (!g_part[i].game) continue;
     if (all && g_part[i].ready == first) {
       mine_on(i);
-      OV_GUEST(song_game_go, g_part[i].game, first);
+      game_go(g_part[i].game, first);
     }
     AT(int32_t, g_part[i].game, RC_OFF(song_game_frames))++;
   }
@@ -369,10 +411,11 @@ static void after_split_update(rc_ctx *c, void *user) {
   RESULT(c) = result;
 }
 
-static int before_split_ready(rc_ctx *c, void *user) {
+static int before_split_ready(rc_ctx *c, void *user) {  // (split, game, moment); Learn & Play's has no split game
   (void)user;
-  SELF(c, a);
-  uint64_t game = OV_U64(a);
+  OV_ARGS(a, c);
+  if (!g_split || (RS_G64() && RS_G_ARG(a) != g_split)) return 0;
+  uint64_t game = RS_G_ARG(a);
   uint16_t moment = (uint16_t)OV_U32(a);
   for (int i = 0; i < parts(); i++)
     if (game && g_part[i].game == game) g_part[i].ready = moment;
@@ -381,6 +424,7 @@ static int before_split_ready(rc_ctx *c, void *user) {
 
 // What a player's game has counted, for the log
 static void log_notes(int player, uint64_t game) {
+  if (!RC_ADDR(note_stats_type)) return;
   uint64_t all = game ? AT(uint64_t, game, RC_OFF(game_components)) : 0;
   if (!all) return;
   const uint64_t *list = &AT(uint64_t, all, RC_OFF(components_list));
@@ -398,8 +442,8 @@ static int before_split_end(rc_ctx *c, void *user) {
   (void)user;
   SELF(c, a);
   if (!g_counted) {
-    log_notes(0, AT(uint64_t, g_split, RC_OFF(split_game_first)));
-    log_notes(1, AT(uint64_t, g_split, RC_OFF(split_game_second)));
+    log_notes(0, split_game(0));
+    log_notes(1, split_game(1));
     for (int i = 0; i < parts(); i++) log_notes(i + RS_PLAYERS_GAME, g_part[i].game);
   }
   g_counted = 1;
@@ -494,10 +538,10 @@ static void after_split_can(rc_ctx *c, void *user) { (ASKED.any ? after_any : af
 static int before_split_message(rc_ctx *c, void *user) {
   (void)user;
   SELF(c, a);
-  uint64_t at = OV_U64(a), message = at ? get_ptr(RC_HOST(at)) : 0;
+  uint64_t at = RS_G_ARG(a), message = at ? rs_g_ptr(RC_HOST(at)) : 0;
   if (!message) return 0;
   EACH(i) {
-    AT(uint64_t, message, RC_OFF(message_next)) = AT(uint64_t, message, RC_OFF(message_first));
+    rs_g_set_ptr(&AT(uint8_t, message, RC_OFF(message_next)), rs_g_ptr(&AT(uint8_t, message, RC_OFF(message_first))));
     OV_VCALL(g_part[i].game, RC_SLOT(game_message), at);
   }
   return 0;
@@ -607,7 +651,7 @@ static int before_level_active(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   (void)OV_U64(a);
-  if (OV_U32(a) >= RS_PLAYERS_GAME) c->r[6] = 0;
+  if (OV_U32(a) >= RS_PLAYERS_GAME) rc_mod_set_arg(c, 1, 0);
   return 0;
 }
 
@@ -620,29 +664,28 @@ static uint64_t last_song(uint64_t session, uint32_t player) {
   if (!g_last[i]) {
     memset(g_mem + LAST, 0, 16);
     OV_GUEST(session_last_song, U64(g_mem + LAST), session, 1);
-    uint64_t second = get_ptr(g_mem + LAST);
+    uint64_t second = rs_g_ptr(g_mem + LAST);
     if (!second) return 0;
-    const uint64_t args[] = {U64(g_mem + LAST + 8), second};
-    ov_vcall_n(second, RC_SLOT(json_node_copy), args, 2);
+    rs_g_copy(g_mem + LAST + 8, second);
     OV_VCALL(second, RC_SLOT(json_node_release));
-    g_last[i] = get_ptr(g_mem + LAST + 8);
+    g_last[i] = rs_g_ptr(g_mem + LAST + 8);
   }
   return g_last[i];
 }
 static int before_last_song(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t out = OV_U64(a), session = OV_U64(a), last = last_song(session, OV_U32(a));
+  uint64_t out = RS_G_ARG(a), session = RS_G_ARG(a), last = last_song(session, OV_U32(a));
   if (!last) return 0;
   OV_VCALL(last, RC_SLOT(json_node_add_ref));
-  memcpy(RC_HOST(out), &last, 8);
-  ov_ret_u64(c, out);
+  rs_g_set_ptr(RC_HOST(out), last);
+  ov_ret_u64(c, U64(RC_HOST(out)));
   return 1;
 }
 static int before_last_song_clear(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t session = OV_U64(a);
+  uint64_t session = RS_G_ARG(a);
   uint32_t player = OV_U32(a);
   if (player < RS_PLAYERS_GAME) return 0;
   uint64_t last = last_song(session, player);
@@ -672,7 +715,7 @@ static int before_mission_event(rc_ctx *c, void *user) {  // (missions, &event),
 // of its two or both. The same question for ours says which is theirs, where none of the song's was chosen.
 static int entry_id(uint64_t entry, char id[ID]) {
   // a string of the game's: long ones, as these are, have their text's place first
-  uint64_t text = get_ptr((uint8_t *)RC_HOST(entry) + RC_OFF(arrangement_entry_id));
+  uint64_t text = rs_g_ptr((uint8_t *)RC_HOST(entry) + RC_OFF(arrangement_entry_id));
   const char *s = text ? RC_HOST(text) : NULL;
   *id = 0;
   if (!s || strlen(s) >= ID) return 0;
@@ -687,14 +730,14 @@ static int before_arrangement(rc_ctx *c, void *user) {
   if (g_asking) return 0;
   OV_ARGS(a, c);
   (void)OV_U32(a);
-  g_list = OV_U64(a);
+  g_list = RS_G_ARG(a);
   return 0;
 }
 static void after_arrangement(rc_ctx *c, void *user) {
   (void)user;
   if (g_asking || !g_list || rs_players_playing() <= RS_PLAYERS_GAME) return;
   const uint64_t was = RESULT(c);
-  uint64_t first = get_ptr(RC_HOST(g_list)), end = get_ptr((uint8_t *)RC_HOST(g_list) + rc_guest_ptr_size);
+  uint64_t first = rs_g_ptr(RC_HOST(g_list)), end = rs_g_ptr((uint8_t *)RC_HOST(g_list) + rc_guest_ptr_size);
   const int64_t size = RC_OFF(rs_object_size_arrangement_entry);
   const int n = end > first ? (int)((int64_t)(end - first) / size) : 0;
   g_asking = 1;
@@ -710,6 +753,17 @@ static void after_arrangement(rc_ctx *c, void *user) {
   }
   g_asking = 0;
   RESULT(c) = was;
+}
+
+// Learn & Play has the small tables in place wherever they are asked, and the edit group four_players has them know
+// ours; its question whether the song's difficulty follows the player is for Player 1 alone; and it clears a last
+// song by asking for it first
+static int whose_start(void) {
+  if (!RS_G64()) return !rc_edit_is_on("four_players");
+  return rc_hook_add_name("player_of_part", before_player_of_part, NULL, NULL) ||
+         rc_hook_add_name("player_of_input", before_player_of_input, NULL, NULL) ||
+         rc_hook_add_name("input_of_player", before_input_of_player, NULL, NULL) ||
+         rc_hook_add_name("session_level_active", before_level_active, NULL, NULL);
 }
 
 void rs_players_song_start(void) {
@@ -734,10 +788,7 @@ void rs_players_song_start(void) {
       rc_hook_add_name("split_game_leave", before_split_leave, NULL, NULL) ||
       rc_hook_add_name("split_game_refresh", before_split_refresh, NULL, NULL) ||
       rc_hook_add_name("split_game_destroy", before_split_destroy, NULL, NULL) ||
-      rc_hook_add_name("player_of_part", before_player_of_part, NULL, NULL) ||
-      rc_hook_add_name("player_of_input", before_player_of_input, NULL, NULL) ||
-      rc_hook_add_name("input_of_player", before_input_of_player, NULL, NULL) ||
-      rc_hook_add_name("session_level_active", before_level_active, NULL, NULL) ||
+      whose_start() ||
       rc_hook_add_name("session_level_up", before_up, NULL, NULL) ||
       rc_hook_add_name("session_level_up_set", before_up_set, NULL, NULL) ||
       rc_hook_add_name("session_level_down", before_down, NULL, NULL) ||
@@ -745,7 +796,7 @@ void rs_players_song_start(void) {
       rc_hook_add_name("mission_done", before_mission_done, NULL, NULL) ||
       rc_hook_add_name("mission_event", before_mission_event, NULL, NULL) ||
       rc_hook_add_name("session_last_song", before_last_song, NULL, NULL) ||
-      rc_hook_add_name("session_last_song_clear", before_last_song_clear, NULL, NULL) ||
+      (RS_G64() && rc_hook_add_name("session_last_song_clear", before_last_song_clear, NULL, NULL)) ||
       rc_hook_add_name("arrangement_for_player", before_arrangement, after_arrangement, NULL)) {
     rs_mods_logf("players: no song for players 3 and 4 (a hook point is missing)");
     rs_players_arrangement_start(0);

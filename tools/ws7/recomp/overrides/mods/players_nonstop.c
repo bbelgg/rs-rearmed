@@ -224,8 +224,8 @@ static int before_update(rc_ctx *c, void *user) {
   return 0;
 }
 static void after_update(rc_ctx *c, void *user) {
-  (void)c; (void)user;
-  const uint64_t page = g_updating;
+  (void)user;
+  const uint64_t page = g_updating, was = c->r[0];  // what the page answered, which the calls below would leave changed
   g_updating = 0;
   if (!page || g_turn < 0 || AT(uint32_t, page, RC_OFF(ui_stage_state)) != STAYS) return;
   if (!g_seen) g_seen = now_s();
@@ -236,6 +236,7 @@ static void after_update(rc_ctx *c, void *user) {
   const uint32_t count = ++AT(uint32_t, page, RC_OFF(nonstop_hub_shown));
   set_number(AT(uint64_t, page, RC_OFF(ui_stage_data)), "ReloadIdx", count);
   AT(uint8_t, page, RC_OFF(nonstop_hub_changed)) = 1;
+  c->r[0] = was;
 }
 
 void rs_players_nonstop_start(void) {

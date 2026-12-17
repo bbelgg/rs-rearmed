@@ -20,7 +20,8 @@
 // Not done a second time as the page is shown again: the leaderboard isn't asked, and the count of songs played and
 // what hangs on it is left alone. What the page waits for, the save of Player 1's, is not asked of ours.
 //
-// Not here: the page between the songs of Nonstop Play, which is on a clock, has players 1 and 2 alone.
+// Not here: the page between the songs of Nonstop Play, which is on a clock (players_nonstop.c). It shows what is
+// kept here.
 #include <stdio.h>
 #include <string.h>
 
@@ -98,14 +99,15 @@ static double number(uint64_t object, const char *name) {
 }
 
 // --- the statistics ----------------------------------------------------------------------------------------
-// Those of a song that the page and the song's game use, by the game's numbers for them
-enum { PEAK, PEAK_BEFORE, LAST, LAST_BEFORE, LEARNED, COUNT, STATS };
+// Those of a song that the page and the song's game use, by the game's numbers for them; and the accuracy, which
+// Nonstop Play shows between songs
+enum { PEAK, PEAK_BEFORE, LAST, LAST_BEFORE, LEARNED, COUNT, STATS, ACCURACY = 18 };
 _Static_assert(STATS == RS_PLAYERS_STATS, "the statistics kept are these");
 #define SONGS 64  // songs at hand for each, the oldest gone first
 typedef struct {
   uint8_t id[16];  // the arrangement's identity
   int used;
-  double v[STATS];
+  double v[STATS], accuracy;
 } song_stats;
 static song_stats g_stats[RS_PLAYERS_MORE][SONGS];
 static int g_oldest[RS_PLAYERS_MORE];
@@ -145,12 +147,14 @@ static void stats_read(int i, song_stats *s) {
   char text[33];
   double kept[STATS], peak = 0, count = 0;
   id_text(s, text);
+  s->accuracy = 0;
   if (have_mem()) {
     memset(g_mem + VALUE, 0, 8);
     OV_GUEST(profile_of_player, U64(g_mem + VALUE), context(), (uint64_t)player_of(i));
     const uint64_t profile = ptr_at(g_mem + VALUE), song = child(child(child(profile, "Stats"), "Songs"), text);
     peak = number(song, "MasteryPeak");
     count = number(song, "PlayedCount");
+    s->accuracy = number(song, "AccuracyGlobal");
     release(profile);
   }
   const int has = rs_players_saved_song(g_whose[i], text, kept);
@@ -177,7 +181,7 @@ static int before_stat_set(rc_ctx *c, void *user) {
   (void)user;
   const int i = (int)(uint32_t)c->r[2] - RS_PLAYERS_GAME;
   const uint32_t stat = (uint32_t)c->r[6];
-  if (i < 0 || i >= RS_PLAYERS_MORE || stat >= STATS || !c->r[1]) return 0;
+  if (i < 0 || i >= RS_PLAYERS_MORE || (stat >= STATS && stat != ACCURACY) || !c->r[1]) return 0;
   double v;
   memcpy(&v, &c->x[0], sizeof v);
   song_stats *s = stats_of(i, RC_HOST(c->r[1]));
@@ -185,11 +189,21 @@ static int before_stat_set(rc_ctx *c, void *user) {
     g_now[i].song = s;
     g_now[i].before = s->v[PEAK];
   }
-  s->v[stat] = rs_players_stat(s->v[stat], v, (int)(uint32_t)c->r[8]);
+  double *had = stat == ACCURACY ? &s->accuracy : &s->v[stat];
+  *had = rs_players_stat(*had, v, (int)(uint32_t)c->r[8]);
+  if (stat == ACCURACY) return 0;
   char text[33];
   id_text(s, text);
   rs_players_saved_set_song(g_whose[i], text, s->v);
   return 0;
+}
+
+int rs_players_results_last(int player, double *mastery, double *accuracy) {
+  const int i = player - RS_PLAYERS_GAME;
+  if (i < 0 || i >= RS_PLAYERS_MORE || !g_now[i].song) return 0;
+  *mastery = g_now[i].song->v[PEAK];
+  *accuracy = g_now[i].song->accuracy;
+  return 1;
 }
 
 // (statistics, which, player, &identity, double *out, int) -> bool. A song's game asks for the mastery of this time,

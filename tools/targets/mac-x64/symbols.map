@@ -1525,4 +1525,6 @@ mission_event              0x1004eacc0  sysv  void(void *missions, void *event) 
 song_page_arrangements     0x100339240  sysv  int(void *page)
 song_page_words            0x10033aa00  sysv  void(void *page)  # the page's vtable +0x1f0
 song_page_open             0x1003388e0  sysv  void(void *page, const void *id)  # a press at 0x10033fdd5; "songOptions2P" at 0x100339172 sets LAS_PlayerIndex to 1
+nonstop_hub_fill           0x1006ad780  sysv  void(void *page)  # the update's 0x1006af8b2; 0x1006b20bc and 0x1006b21ee as the next song is changed
+nonstop_hub_update         0x1006af780  sysv  int(void *page)  # the vtable's 0x10180bab0; adds up players 0 and 1 (0x1006b04e0) before the first fill
 # --- A third and a fourth player in a song: end

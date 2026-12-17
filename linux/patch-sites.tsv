@@ -160,6 +160,8 @@ mission_event	0x1004eacc0	6	yes
 song_page_arrangements	0x100339240	6	yes	
 song_page_words	0x10033aa00	6	yes	
 song_page_open	0x1003388e0	6	yes	
+nonstop_hub_fill	0x1006ad780	6	yes	
+nonstop_hub_update	0x1006af780	6	yes	
 sng_verify	0x10137683d	6	yes	
 seven_cminit	0x1006e8cec	8	yes	
 seven_cmbuild	0x1006eabbb	5	yes	

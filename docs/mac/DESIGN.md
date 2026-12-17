@@ -511,6 +511,14 @@ What each does:
   rules, from the saved profile's, which is only read, and kept with their choices (below) each time it changes. The second time no leaderboard is asked and no
   song counted. With three playing it is the page for one player, with Player 3's name in the artist's line. The missions
   are Player 1's, and hear nothing from the games of players 3 and 4 (`players_song.c`).
+  *Between the songs of Nonstop Play* (`players_nonstop.c`): the page there (`NonStopPlay_Hub`) has under the played song
+  the best mastery of its arrangement and its accuracy, Player 1's alone, with two playing as well: it asks the statistics
+  about player 0 and has one place for each number. With more than two playing the numbers are each player's in turn,
+  with "P1" to "P4" in front of the words, the page's time shared out between them. The page has a way to show its data
+  again, which it uses when the next song is changed, and a turn is shown that way. Player 2's come from the game's
+  statistics, for the arrangement they were last written for; those of players 3 and 4 are the ones kept for the results.
+  What the page adds up over the whole of Nonstop Play it keeps for players 0 and 1 and shows at the end of a game for one
+  only; nothing of that is changed, and none is kept for players 3 and 4.
   *Player 2's profile* (`players_signin.c`): the overlay made with the switch takes the way by the screen that asks for it
   out of the main menu (`edit_players_main`), and Player 2 has PROFILE on the options. The player is signed out and in by
   the profile service's own calls, with the id from the game's own list, so the game loads and saves the profile.

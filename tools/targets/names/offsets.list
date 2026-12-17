@@ -635,4 +635,6 @@ movie_value_number                  # a value of a movie: the number, a double
 context_session                     # the object tone_context points to: the session
 session_document                    # the session: what it keeps by name, a JSON object
 arrangement_entry_name              # an arrangement in a page's list: its name, a string of the game's
+nonstop_hub_changed                 # Nonstop Play's page between songs: its data has changed and is to be shown again, a byte
+nonstop_hub_shown                   # the same: how many times its data has been written, a u32, which the data has as "ReloadIdx"
 # --- A third and a fourth player in a song: end

@@ -371,6 +371,10 @@ Being looked into, with no promise of if or when:
   - **The song's page** (`players_arrangement.c`): a button for each of players 3 and 4, as Player 2 has, and every
     player's arrangement in words on their button ("OTHER ARRANGEMENTS PLAYER 3: Rhythm").
   - **The results** (`players_results.c`): the page comes again for players 3 and 4.
+  - **Between the songs of Nonstop Play** (`players_nonstop.c`): the played song's mastery and accuracy, which the game
+    shows of Player 1 alone, with two playing as well, are each player's in turn ("P1 MASTERY", "P2 MASTERY" and so on).
+    The game's sums over the whole of Nonstop Play are shown in a game for one only and are left as they are: players 1
+    and 2's have nothing of anybody else's in them, and none are kept for players 3 and 4.
   - **What players 3 and 4 choose** (`players_saved.c`) is there in the next run: `players.txt` in the app's home. The
     game's saves and their profiles are never written.
   - **Their mastery** is there in the next run too, in the same file by profile and arrangement: a song's results start
@@ -382,33 +386,31 @@ Being looked into, with no promise of if or when:
   1. **Real guitars.** Every run so far was on the test input, whose channels are in step and clean. To play: a Real Tone
      Cable each, an interface with four inputs, more than one device, a microphone, a chart with more than six strings,
      and the view judged by players.
-  2. **Nonstop Play between songs** shows players 1 and 2's numbers alone: that page has no CONTINUE, and adds its totals
-     into fields the two share.
-  3. **The difficulty players 3 and 4 have reached in a song isn't kept**: it is gone with the run, and a song starts
+  2. **The difficulty players 3 and 4 have reached in a song isn't kept**: it is gone with the run, and a song starts
      at the level their profile has. The game keeps it in the profile in memory, by the player's number: at a song's end
      0x1004251f0 writes `DynamicDifficulty` of the profile (`SightReadingLevel`, `SightReadingExperience`, and under the
      song's key `LevelUpThreshold`) and of the song's entry in `Songs` (`Phrases`, by a phrase's name its `Diff`, `Inc`
      and `Avg`; `LevelUp`; `Avg`), and 0x100423970 reads them as a song begins. To keep them, those members are read
      after a song and put back when the profile is read into the player's (`players.c`), as the options are. Read in
      the game's code only: no run has looked at whether a second song in one run starts higher for players 3 and 4.
-  4. **Other mods' text for two**: Current Note, the key and the song timer of rearmed-mods are drawn where two players have
+  3. **Other mods' text for two**: Current Note, the key and the song timer of rearmed-mods are drawn where two players have
      them, which is that project's work.
-  5. **The tuner from a song's pause menu** is drawn with faults, in either pair: a part of a headstock is missing or
+  4. **The tuner from a song's pause menu** is drawn with faults, in either pair: a part of a headstock is missing or
      shows what is behind (seen on Player 2's and on Player 3's). All four are whole before a song, and so are the two of
      a game for two. What is known: with the tuner open a third picture is drawn into the headstocks' mask and into the
      strings' glow, beside the two of the tuner. Its cut is the quarter Player 1 has in the song, which is not enforced
      in those steps. Every click in the pipeline's steps had the right cut in those runs: the glow step keeps copies of
      its own, which are the next thing to read. Not fixed.
-  6. **The pause menu's small tuners** for players 3 and 4 too: the two bars at its bottom left are players 1 and 2's.
-  7. **With three players**, the second tuner has an "E STANDARD" for the fourth who isn't there, and the lyrics touch the
+  5. **The pause menu's small tuners** for players 3 and 4 too: the two bars at its bottom left are players 1 and 2's.
+  6. **With three players**, the second tuner has an "E STANDARD" for the fourth who isn't there, and the lyrics touch the
      chords' names over Player 3's highway. The tuning's line: the stage writes both lines into its data as it is shown
      (`tuner_stage_show`), and `players_tuner.c` empties the absent player's after that; writing it again after each
      time the stage is shown, and a space in place of no words, changed nothing in a run each. So the movie may not
      take the lines a second time at all, which a second pair in another tuning than the first would show. The lyrics:
      their height is the one thing set, and with three no height is free of the upper highways' fret numbers and of
      the lower one's far end.
-  8. **A camera a player can change**, composed with the layout.
-  9. **Linux**: the code, the tables and the setting are there; not built or run
+  7. **A camera a player can change**, composed with the layout.
+  8. **Linux**: the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game

@@ -1997,6 +1997,26 @@ static void players_results(void) {
   memcpy(id, ID, sizeof id);
   rs_players_id_text(id, text);
   CHECK(!strcmp(text, "112233445566778899AABBCCDDEEFF00"));
+  // between the songs of Nonstop Play (players_nonstop.c): a statistic as that page writes it, cut off as the game
+  // cuts it, at ten binary digits and then at a tenth; and each player's turn, the page's time shared out
+  static const struct { double v; const char *whole, *rest; } SAID[] = {
+      {0, "0", ".0%"}, {0.5, "50", ".0%"}, {1, "100", ".0%"}, {0.895, "89", ".5%"}, {0.9119, "91", ".1%"},
+      {0.9999, "99", ".9%"}, {0.013, "1", ".2%"}, {0.0131, "1", ".3%"}, {-1, "0", ".0%"}, {7, "100", ".0%"}};
+  for (size_t i = 0; i < sizeof SAID / sizeof *SAID; i++) {
+    char whole[8], rest[8];
+    rs_players_percent(SAID[i].v, whole, rest);
+    CHECK(!strcmp(whole, SAID[i].whole) && !strcmp(rest, SAID[i].rest));
+  }
+  for (int n = 3; n <= RS_PLAYERS_MAX; n++) {
+    CHECK_EQ(rs_players_turn(0, n), 0);
+    CHECK_EQ(rs_players_turn(-1, n), 0);
+    for (int i = 0; i < 2 * n; i++) CHECK_EQ(rs_players_turn((i + .5) * 9 / n, n), i % n);  // and round again
+  }
+  CHECK_EQ(rs_players_turn(2.5, 4), 1);
+  CHECK_EQ(rs_players_turn(8.9, 4), 3);
+  double mastery, accuracy;
+  for (int player = 0; player <= RS_PLAYERS_MAX; player++)  // nothing is kept of a song until one has been played
+    CHECK(!rs_players_results_last(player, &mastery, &accuracy));
 }
 
 // Where each highway goes with three or four players (players_view.c), and the numbers of their parts of a song

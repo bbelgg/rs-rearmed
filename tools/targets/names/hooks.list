@@ -161,4 +161,6 @@ mission_event             # (missions, &event): the same of something with no pl
 song_page_arrangements    # (song's page) -> bool: asks which arrangement is each player's (arrangement_for_player) and has the session keep Player 2's; players_arrangement.c
 song_page_words           # (song's page): the words of the two players' buttons, in multiplayer
 song_page_open            # (song's page, &ID of the pressed button): opens what the button leads to, and says in the session whose list it is
+nonstop_hub_fill          # (page): Nonstop Play's page between songs (NonStopPlay_Hub) writes the played song, the next and the one after it into its data; players_nonstop.c
+nonstop_hub_update        # (page): a frame of it
 # --- A third and a fourth player in a song: end

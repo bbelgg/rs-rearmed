@@ -3,7 +3,8 @@
 // players_camera.c how close it is seen, players_colours.c the colours of its strings,
 // players_skyline.c the bar of the song's phrases, players_text.c the lyrics and the game's notices,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
-// players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it.
+// players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it,
+// players_nonstop.c the page between the songs of Nonstop Play.
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_arrangement.c which
 // arrangement they play.
 #ifndef RS_PLAYERS_SONG_H
@@ -23,6 +24,7 @@ int rs_players_guitars_start(void);
 int rs_players_scene_start(void);
 void rs_players_tuner_start(void);
 void rs_players_results_start(void);
+void rs_players_nonstop_start(void);
 
 // Whether the scene of a song has what players 3 and 4 need (players_scene.c); and the path of the archive that is
 // opened in place of PATH, 0 for any other file
@@ -63,6 +65,16 @@ int rs_players_in_song(void);
 void rs_players_results_song(int players);
 double rs_players_stat(double had, double v, int mode);
 void rs_players_stats_begin(double *v, const double *kept, double peak, double count);
+// What is kept of the song a player of ours has just played: the best mastery of its arrangement and its accuracy,
+// each a part of 1. 0 when the song gave none.
+int rs_players_results_last(int player, double *mastery, double *accuracy);
+
+// The page between the songs of Nonstop Play (players_nonstop.c): a song has begun, with so many, 2 for the game's
+// own. A statistic as that page writes it, in hundredths: the whole ("91") and the rest (".1%"), 8 bytes each. And
+// whose numbers the page has when it has been seen for T seconds, of N who played, each in turn.
+void rs_players_nonstop_song(int players);
+void rs_players_percent(double v, char whole[8], char rest[8]);
+int rs_players_turn(double t, int n);
 
 // An arrangement's identity as text, 32 letters and digits, from its bytes as a GUID's are in memory
 void rs_players_id_text(const uint64_t id[2], char text[33]);

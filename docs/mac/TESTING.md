@@ -686,6 +686,9 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   Nonstop Play is the Multiplayer menu's second entry: START is at the top of `NonStopPlay_Main`, `NonStopPlay_Hub`
   counts 7 seconds down, `NonStopPlay_PreSongTunerMP` takes Skip Tuner and Return on its warning, then
   `NonStopPlay_Game`; Escape there has SKIP, RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT, which returns to `MP_Main`.
+  After a song, also a skipped one, `NonStopPlay_Hub` has the played song at the left with the players' numbers in
+  turn, some two seconds each with four: a picture a second shows them all, and the log has
+  `[rs-mods] player N between songs: mastery …` for each.
 - **Fallback**: two forced kills (`kill -9`) of Metal starts in a row; the next start must use OpenGL and write
   `opengl` into `renderer` and `renderer-fallback.txt`; a clean quit removes `metal-session`. To take a test
   install back, write `metal` into its `renderer` and delete `renderer-fallback.txt`.

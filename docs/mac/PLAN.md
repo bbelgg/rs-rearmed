@@ -367,8 +367,10 @@ Being looked into, with no promise of if or when:
   - **The pause menu's small tuners** (`players_pause.c`, the overlay's edit of the menu's movie): one for each player at
     its bottom left, Player 1's at the top, each on its player's own input.
   - **A closer view where highways are side by side** (`players_camera.c`). It stays in one place on the neck until the
-    hand leaves it. A replay of its choices on recorded songs: 1.2 moves a minute in three Nonstop songs and 3.1 in a song
-    that jumps more, with a changed zoom in 2 to 4% of the time and the frets played never outside the picture. Four with it on Metal, on the same
+    hand leaves it. A part that goes to and fro along the neck is shown whole and smaller, not followed. A replay of its choices: 0.8
+    moves a minute in three recorded Nonstop songs and 3.1 in a song that jumps more; on the chart of a song whose riff
+    jumps nine frets several times a second (Now), 1.2 a minute for the lead and the rhythm, which were 21 and 39 while
+    the larger piece had 11 frets at most, and 3.0 for the bass. Seen so in a run of that song with four. Four with it on Metal, on the same
     M2: 60 frames a second, 6.6 ms of the game's work a frame, the GPU busy 88% of the time, no frame late.
   - **The song's page** (`players_arrangement.c`): a button for each of players 3 and 4, as Player 2 has, and every
     player's arrangement in words on their button ("OTHER ARRANGEMENTS PLAYER 3: Rhythm").

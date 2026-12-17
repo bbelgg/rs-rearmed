@@ -11,8 +11,9 @@
 // size (CLOSER), round a place on the neck. The place is chosen so that the frets of the seconds to come are about its
 // middle, and it stays, with nothing moving, while what is played is near enough to it (NEAR). Then it goes to the
 // next such place in one even move (STIFF), with the frets still played kept in the picture until the next ones are
-// due. The piece is wide enough that this is seldom, and its size hardly ever changes: only a hand that
-// goes far and comes straight back has a piece a little larger, with both in it.
+// due. The piece is wide enough that this is seldom. A hand that goes to and fro between places, or far and straight
+// back, is not followed: it has a larger piece with all of it in, smaller frets and nothing moving, for as long as the
+// part goes on so and a while after (SETTLED_S). A still picture comes before a close one.
 //
 // The game's camera is told to look at that place and not at its range, so it stays too; and the piece is put round
 // it through the camera as it is in that frame, so whatever the camera does on its way, only the place's move is seen.
@@ -34,13 +35,13 @@
 #define TOGETHER 7      // frets from the lowest to the highest that can have one place
 #define LEAD_S 1.2f     // seconds before other frets are played for the move to begin
 #define DUE_S .3f       // and for the ones still played to be let go
-#define BACK_S 1.2f     // a hand that is gone for less than this comes straight back
-#define WIDE_MAX 5.5f   // the most frets to either side that a larger piece has for that: little more than SEEN
-#define AGAIN_S 8.f     // seconds in which a third place, so a second move, means a part that goes to and fro
-#define AGAIN_MAX 5.f   // and the most frets to either side that a larger piece has for that
-#define SETTLED_S 8.f   // how long one place has to do before the larger piece is let go
+#define BACK_S 3.f      // a hand that is gone for less than this comes straight back
+#define WIDE_MAX 9.f    // the most frets to either side that a larger piece has for that
+#define AGAIN_S 12.f    // seconds in which a third place, so a second move, means a part that goes to and fro
+#define AGAIN_MAX 9.f   // and the most frets to either side that a larger piece has for that
+#define SETTLED_S 15.f  // how long one place has to do before the larger piece is let go
 #define HAND 1.5f       // frets to either side that the game's camera is told of, or those of a larger piece
-#define WHOLE_MAX 1.2f  // the most of the picture's width a larger piece has: the camera is slow to go back
+#define WHOLE_MAX 2.f   // the most of the picture's width a larger piece has: the camera is slow to go back
 #define STIFF 4.f       // how fast a move is: most of the way in 3 / STIFF seconds
 #define STEP_MAX_S .05  // a longer frame than this (loading, the pause menu) counts as this
 

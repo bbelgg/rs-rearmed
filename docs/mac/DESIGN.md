@@ -470,7 +470,7 @@ What each does:
   list a place on the neck is chosen that does for as many of the coming anchors as fit together, and the view stays
   there while what is played is near it. Then it goes to the next place in one even move, with the frets still played
   kept in the picture until the next are due (`rs_players_place_for`). What lies a little outside and is soon over needs
-  no move. A hand that goes to and fro, or far and straight back, has a piece a little larger (a sixth at most) with all of it in. A place is chosen
+  no move. A hand that goes to and fro, or far and straight back, is not followed: it has a larger piece with all of it in (up to 18 frets), smaller and still, for as long as the part goes on so and 15 seconds after. A place is chosen
   for a stretch of the song, and not asked about again for that stretch. The game's camera is told of that place in place of its range, and the piece is put
   round it through the camera as it is in that frame, so the camera's own easing isn't seen.
   *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a

@@ -383,6 +383,18 @@ def make_pause(pool=PM_POOL):
                       + b"\x00")
 
 
+# A made-up tuner's movie: TunerScene's script, with the names it has and its lines' IDs, and no UpdateTextFields
+TS_POOL = ["TunerScene", "InitTextFields", "CreateText", "mTextFields", "mDataObj", "TextFields", "CLASS_NAME", "rs",
+           "views", "tuner", "prototype"]
+
+
+def make_tuner(pool=TS_POOL):
+    body = co._as_asm(pool, [("push", "P1Tuning", "P2Tuning"), co.A_POP, co.A_POP])
+    names = b"".join(n.encode() + b"\x00" for n in pool)
+    return one_script(bytes([co.A_CONSTANT_POOL]) + struct.pack("<HH", len(names) + 2, len(pool)) + names + body
+                      + b"\x00")
+
+
 class AS2:
     """Enough of ActionScript 2 to run the overlay's own actions: objects are dicts (a missing member undefined, None),
     a native method a Python function of (this, *args), a script's method its body run with this in r1."""
@@ -1579,6 +1591,36 @@ class Players(TmpDir):
                                "mods", "players_pause.c")) as f:  # the native half gives the data by these names
             found = re.search(r'NAME\[RS_PLAYERS_MORE\] = \{COMPONENT "(\w+)", COMPONENT "(\w+)"\}', f.read())
         self.assertEqual(tuple("ChromaticTuner" + n for n in found.groups()), co.PAUSE_TUNERS)
+
+    def test_tuner_lines(self):
+        """The tuner's lines of a tuning get the data's texts each time it is given, each ending where CreateText
+        ends it; a line that the data or the scene hasn't is left; the class's own UpdateTextFields is kept."""
+        movie = make_tuner()
+        out = co.edit_tuner(movie)
+        self.assertEqual(struct.unpack_from("<I", out, 4)[0], len(out))
+        self.assertIsNone(co.edit_tuner(out))  # once
+        self.assertIsNone(co.edit_tuner(make_pause()))
+        self.assertIsNone(co.edit_tuner(movie[:-9]))
+        self.assertIsNone(co.edit_tuner(make_tuner([n for n in TS_POOL if n != "mTextFields"] + ["m"])))
+        (_, _, body, end), = [t for t in co._swf_tag_list(out) if t[0] == co.DO_INIT_ACTION]
+        script = out[body + 2:end]
+
+        def shown(data, fields, own=None):
+            proto = {} if own is None else {"UpdateTextFields": own}
+            vm = AS2(TS_POOL, {"rs": {"views": {"tuner": {"TunerScene": {"prototype": proto}}}}})
+            vm.run(script, co._as_actions(script)[1][0])
+            scene = {"__proto__": proto, "mDataObj": {"TextFields": data}, "mTextFields": fields}
+            vm.call(proto["UpdateTextFields"], scene, [])
+            return proto
+        p1, p2 = {"text": "E STANDARD", "textWidth": 200}, {"text": "E STANDARD", "textWidth": 0}  # (as after the text)
+        shown({"P1Tuning": {"ID": "P1Tuning", "Text": "DROP D"}, "P2Tuning": {"ID": "P2Tuning", "Text": ""}},
+              {"P1Tuning": p1, "P2Tuning": p2})
+        self.assertEqual((p1["text"], p1["_x"], p2["text"], p2["_x"]), ("DROP D", 1010, "", 1210))
+        p1 = {"text": "E STANDARD", "textWidth": 100}
+        shown({"P2Tuning": {"Text": "x"}}, {"P1Tuning": p1})
+        self.assertEqual(p1, {"text": "E STANDARD", "textWidth": 100})
+        own = lambda this: None  # noqa: E731
+        self.assertIs(shown({}, {}, own)["UpdateTextFields"], own)
 
     def test_made_with_multiplayer(self):
         """The Multiplayer menu's movie, the notices' and the pause menu's are in the overlay with the switch alone,

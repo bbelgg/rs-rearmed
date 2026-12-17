@@ -20,6 +20,10 @@
 // Who they are is on a panel of its own, with a name, a path and an input for each of the two, which is written again
 // as the stage changes hands.
 //
+// At its right is a line with each one's tuning, which the stage writes into its data as it is shown, for the pair it
+// is for; the movie made them once, and the overlay's edit of it (edit_tuner) shows them again. A player who isn't
+// there has no line.
+//
 // What else is asked during that work is not the stage's, and gets the game's own answer about player 0 and 1: what
 // is told to the rest of the game (an event is heard by everyone before the stage goes on, the one that the song may
 // begin by the keeper of guitars, which makes a guitar again when it isn't as the player's profile has it), and the
@@ -246,11 +250,14 @@ static void ours_end(uint64_t m) {
 
 static uint64_t g_panel;
 static void no_line(uint64_t stage, int i);
+static int g_redraw;    // the movie is to be told of the stage's data again
+static int g_lineless;  // the stage's players whose line of a tuning is left empty, a bit each
 
 // The tuner the stage has made for its player i goes, as one who has ended, and the line of their tuning
 static void leave_out(uint64_t stage, uint64_t m, int i) {
   OV_GUEST(tuner_drop, m, PLACE(i));
   (&AT(uint8_t, stage, RC_OFF(tuner_stage_ended)))[i] = 1;
+  g_lineless |= 1 << i;
   no_line(stage, i);
 }
 
@@ -282,6 +289,7 @@ static int before_complete(rc_ctx *c, void *user) {
   g_made = !rs_players_in_song();
   if (g_made) rs_players_guitars_ask(n);  // the tuners wait for them
   g_panel = 0;
+  g_lineless = 0;
   // As the stage is shown it makes the tuners that aren't there. It also has the manager split the screen, which takes
   // a screen that is split by now for someone else's, to be left so at the end
   uint8_t *left = &AT(uint8_t, m, RC_OFF(tuner_manager_split_before));
@@ -296,11 +304,27 @@ static int before_complete(rc_ctx *c, void *user) {
   }
   if (!third) leave_out(stage, m, 0);
   if (!fourth) leave_out(stage, m, 1);
-  uint32_t *state = &AT(uint32_t, stage, RC_OFF(ui_stage_state));
-  if (*state == STAYS) *state = CHANGED;  // its lines have the tunings of ours by now
+  g_redraw = 1;  // its lines have the tunings of ours by now
   rs_mods_logf("players: the tuner is for player%s", !fourth ? " 3" : !third ? " 4" : "s 3 and 4");
   ov_ret_void(c);
   return 1;
+}
+
+// (stage): a frame of it. The stage tells its movie of its data only when that changes, which the lines of ours
+// don't make it do: it is told once it is on the screen with nothing new to show
+static _Thread_local uint64_t g_updated;
+static int before_update(rc_ctx *c, void *user) {
+  OV_ARGS(a, c);
+  g_updated = OV_U64(a);
+  return before_work(c, user);
+}
+static void after_update(rc_ctx *c, void *user) {
+  after_work(c, user);
+  uint32_t *state = &AT(uint32_t, g_updated, RC_OFF(ui_stage_state));
+  if (g_redraw && g_ours && *state == STAYS) {
+    *state = CHANGED;
+    g_redraw = 0;
+  }
 }
 
 static _Thread_local uint64_t g_shown;
@@ -311,10 +335,15 @@ static int before_show(rc_ctx *c, void *user) {  // (stage): called until it is 
   return before_work(c, user);
 }
 
-// Nor does one of the game's two who is Disconnected hold the stage up, when ours are to have it after them
+// Nor does one of the game's two who is Disconnected hold the stage up, when ours are to have it after them. Each time
+// the stage is shown it writes the lines of both tunings again, and the movie shows them again (the overlay's
+// edit_tuner): one who isn't there keeps none.
 static void after_show(rc_ctx *c, void *user) {
   after_work(c, user);
   const uint64_t stage = g_shown, m = manager(), was = c->r[0];
+  for (int i = 0; i < RS_PLAYERS_GAME; i++)
+    if (g_lineless >> i & 1) no_line(stage, i);
+  c->r[0] = was;
   if (g_ours || g_done || !m || players() <= RS_PLAYERS_GAME) return;
   for (int i = 0; i < RS_PLAYERS_GAME; i++) {
     if (!tuner_at(m, PLACE(i)) || !silent(i)) continue;
@@ -335,7 +364,7 @@ static void after_leave(rc_ctx *c, void *user) {
   const uint64_t was = c->r[0];
   rs_players_view_tuner(0);
   c->r[0] = was;
-  g_ours = g_done = g_ask = 0;
+  g_ours = g_done = g_ask = g_lineless = g_redraw = 0;
 }
 
 // --- their names -------------------------------------------------------------------------------------------
@@ -528,7 +557,7 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("guitar_describe", before_aside, after_aside, NULL) ||
       rc_hook_add_name("tuners_update", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_show", before_show, after_show, NULL) ||
-      rc_hook_add_name("tuner_stage_update", before_work, after_work, NULL) ||
+      rc_hook_add_name("tuner_stage_update", before_update, after_update, NULL) ||
       rc_hook_add_name("tuner_stage_button", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_back", before_work, after_work, NULL) ||
       rc_hook_add_name("input_of_slot", before_input, NULL, NULL) ||

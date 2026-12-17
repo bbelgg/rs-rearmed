@@ -79,6 +79,8 @@ that is), made from the user's own audio.psarc and cache.psarc:
                                     the mixer gets no rows for them
       gfxassets/views/mp_main.gfx   the Multiplayer menu's movie with its locked entries grey (edit_multiplayer)
       gfxassets/views/pausemenu.gfx a song's pause menu's movie with a small tuner for each of them (edit_pause)
+      gfxassets/views/tunermenu.gfx the tuner's movie, whose lines of a tuning are written again for players 3 and 4
+                                    (edit_tuner)
 
 and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 and 4 in the scene of a song for several
 (edit_players_scene), which the game gets in that file's place (players_scene.c).
@@ -1701,6 +1703,62 @@ def edit_pause(data):
     return _edit_scripts(data, _edit_pause_tuners)
 
 
+# The tuner's stage: TunerScene makes a text for each of its lines of a tuning (InitTextFields, CreateText) when it is
+# first shown, and has no UpdateTextFields, which the scenes' base calls (if there is one) each time the game gives
+# new data. So with three or four the stage, shown again for players 3 and 4, kept the first pair's lines.
+TUNER = "gfxassets/views/tunermenu.gfx"
+TUNER_LINES = ("P1Tuning", "P2Tuning")  # the IDs of the lines in the data's TextFields, and of their texts
+TUNER_RIGHT = 1280 - 70  # where a line ends, as CreateText puts it: 1280 less its width and 70
+
+
+def _tuner_lines_method():
+    """UpdateTextFields: each line that the data and the scene have gets the data's text, and its place again."""
+    this, data, text, get, put = ("r", 1), ("r", 2), ("r", 3), A_GET_MEMBER, A_SET_MEMBER
+    body = []
+    for line in TUNER_LINES:
+        body += [("push", this, "mDataObj"), get, ("push", "TextFields"), get, ("push", line), get, ("store", 2), A_POP,
+                 ("push", data, None), A_EQUALS2, ("if", line),
+                 ("push", this, "mTextFields"), get, ("push", line), get, ("store", 3), A_POP,
+                 ("push", text, None), A_EQUALS2, ("if", line),
+                 ("push", text, "text", data, "Text"), get, put,
+                 ("push", text, "_x", TUNER_RIGHT, text, "textWidth"), get, A_SUBTRACT, put,
+                 ("label", line)]
+    return body
+
+
+def _tuner_lines_install(pool):
+    """The actions that give TunerScene.prototype its UpdateTextFields, unless it has one (register 2 as the class's
+    script has it)."""
+    path = [x for name in ("views", "tuner", "TunerScene", "prototype") for x in (("push", name), A_GET_MEMBER)]
+    proto = ("r", 2)
+    return _as_asm(pool, [("push", "rs"), A_GET_VARIABLE] + path + [
+        ("store", 2), A_POP,
+        ("push", proto, "UpdateTextFields"), A_GET_MEMBER, ("push", None), A_EQUALS2, A_NOT, ("if", "done"),
+        ("push", proto, "UpdateTextFields"), ("function", 4, _tuner_lines_method()), A_SET_MEMBER,
+        ("label", "done")])
+
+
+def _edit_tuner_lines(script):
+    """TunerScene's script with its lines of a tuning written again with new data (above), added where it ends; None
+    when it has that or is not that script."""
+    pool = _as_pool(script)
+    names = ("TunerScene", "InitTextFields", "CreateText", "mTextFields", "mDataObj", "TextFields", "CLASS_NAME")
+    if pool is None or any(n not in pool for n in names) or any(_as_text(n) not in script for n in TUNER_LINES):
+        return None
+    install = _tuner_lines_install(pool)
+    acts = _as_actions(script)
+    if install in script or not acts or acts[-1][1] != 0:  # (it ends with End)
+        return None
+    at = acts[-1][0]
+    return _as_replace(script, at, at + 1, install + b"\x00")
+
+
+def edit_tuner(data):
+    """The tuner's movie with its lines of a tuning shown again when the game changes them; None when it has that
+    already or is not the expected file."""
+    return _edit_scripts(data, _edit_tuner_lines)
+
+
 EDITS = {STARTUP: edit_startup, MISSION: edit_mission, MAIN: edit_main, NOTICES: edit_maingame,
          OPTIONS: edit_options}
 BYTE_EDITS = {SONGS_LIST: edit_songs_list}  # (a movie, not text)
@@ -2347,7 +2405,8 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
         try:
             more = plan_players(cache_path, audio_path, changes, edition,
                                 plan_movie(static_path, MIXER, edit_mixer))
-            for name, edit in ((MP_MAIN, edit_multiplayer), (NOTIFICATIONS, edit_notifications), (PAUSE, edit_pause)):
+            for name, edit in ((MP_MAIN, edit_multiplayer), (NOTIFICATIONS, edit_notifications), (PAUSE, edit_pause),
+                               (TUNER, edit_tuner)):
                 movie = plan_movie(static_path, name, edit)
                 more += [(name, movie)] if movie is not None else []
             entries += more

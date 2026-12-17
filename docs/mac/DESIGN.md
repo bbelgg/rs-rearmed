@@ -493,6 +493,14 @@ What each does:
   with faults, [PLAN.md](PLAN.md#next-work)).
   The switch for a bass played on a guitar works for the pair that is shown, and a Disconnected player is left out, as the
   song's page of the game does; a microphone is tuned.
+  The lines of each player's tuning at the stage's right ("E STANDARD") are the stage's data, written as it is shown
+  (0x1008aa720, from the tunings it keeps for the pair at +0x274 and +0x28c), but the movie's `TunerScene` made their
+  texts once and had nothing that wrote them again with new data, so the second turn kept the first pair's. The
+  overlay's edit of `tunermenu.gfx` (`edit_tuner`) gives it the `UpdateTextFields` that the scenes' base calls when
+  there is one, which writes each line's text and its place again. The stage tells its movie of its data (OnChange, by
+  `ui_stage_state` 0xf, in the base update 0x1002f1620) only when a part of it changes; for the second pair
+  `players_tuner.c` sets that state once the stage is on the screen with nothing new to show, and empties an absent
+  player's line after each time the stage is shown.
   *The mixer* (`players_mixer.c`): the game keeps every volume, Player 2's too, in Player 1's profile, by a key for each
   row's ID. A row with an ID it doesn't know is shown and moved but written nowhere, so the rows of players 3 and 4 are
   such rows: their values start from the volumes of the player's own profile, which is only read, and what is changed is

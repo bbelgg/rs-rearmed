@@ -362,6 +362,10 @@ Being looked into, with no promise of if or when:
     Cables. The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
   - **The tuner** (`players_tuner.c`): shown twice before a song, for players 1 and 2 and then for 3 and 4 with their
     names, inputs and own necks, and in the same pairs from the pause menu. The switch for a bass works for each pair.
+    Each turn has the lines of its own pair's tunings at its right (the overlay's edit of the tuner's movie,
+    `edit_tuner`): seen with four, the second turn's lines changed to players 3 and 4's. With three the second turn's
+    line of the fourth is emptied; the run of three since the last part of the change (the stage told to show its data
+    again) was not made, so that one is not seen yet.
   - **The mixer** (`players_mixer.c`): a guitar and a bass volume for each of players 3 and 4 too, muted while they have
     no input.
   - **The pause menu's small tuners** (`players_pause.c`, the overlay's edit of the menu's movie): one for each player at
@@ -403,10 +407,11 @@ Being looked into, with no promise of if or when:
      strings' glow, beside the two of the tuner. Its cut is the quarter Player 1 has in the song, which is not enforced
      in those steps. Every click in the pipeline's steps had the right cut in those runs: the glow step keeps copies of
      its own, which are the next thing to read. Not fixed.
-  4. **With three players**, the second tuner has an "E STANDARD" for the fourth who isn't there. The stage writes both lines into its data as it is shown
-     (`tuner_stage_show`), and `players_tuner.c` empties the absent player's after that; writing it again after each
-     time the stage is shown, and a space in place of no words, changed nothing in a run each. So the movie may not
-     take the lines a second time at all, which a second pair in another tuning than the first would show.
+  4. **A bass of player 3 or 4 is tuned to E standard** at the tuner when its arrangement is in another tuning: Now's
+     Bass (D standard) as Player 4's showed a bass neck in E and the line "E STANDARD", where Players 1 to 3 had their
+     Drop D. The stage keeps a pair's tunings at +0x274 and +0x28c from 0x10053b210 (player), which asks
+     0x1001a1e40 (player) for something of the player's before the session (0x10053a530); that call is not made
+     whose, which is the next thing to read. Seen in one run; not fixed.
   5. **Linux** (paused): the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.

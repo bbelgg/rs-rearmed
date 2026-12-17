@@ -393,7 +393,12 @@ Being looked into, with no promise of if or when:
      its own, which are the next thing to read. Not fixed.
   6. **The pause menu's small tuners** for players 3 and 4 too: the two bars at its bottom left are players 1 and 2's.
   7. **With three players**, the second tuner has an "E STANDARD" for the fourth who isn't there, and the lyrics touch the
-     chords' names over Player 3's highway.
+     chords' names over Player 3's highway. The tuning's line: the stage writes both lines into its data as it is shown
+     (`tuner_stage_show`), and `players_tuner.c` empties the absent player's after that; writing it again after each
+     time the stage is shown, and a space in place of no words, changed nothing in a run each. So the movie may not
+     take the lines a second time at all, which a second pair in another tuning than the first would show. The lyrics:
+     their height is the one thing set, and with three no height is free of the upper highways' fret numbers and of
+     the lower one's far end.
   8. **A camera a player can change**, composed with the layout.
   9. **Linux**: the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,

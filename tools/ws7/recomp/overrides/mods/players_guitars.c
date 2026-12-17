@@ -58,15 +58,21 @@ static int before_request(rc_ctx *c, void *user) {
   return 0;
 }
 
+// The game looks up what a player's instrument is in a table first, which says "ask" for its two and has nothing
+// for ours: it says so for them too, from before the first thing asked about them (the tuning a song has for a
+// player is kept by their instrument, and a bass's kept as a guitar's is not found by the tuner)
+void rs_players_instruments(void) {
+  uint32_t *fixed = (uint32_t *)(uintptr_t)RC_GA(player_instrument_fixed);
+  for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) fixed[p] = ANY_KIND;
+}
+
 // Theirs of N who play, as the game asks for its second player's: 1 when there is one to make
 static int request(int n) {
   static uint8_t *mem;
   if (!g_game || n <= RS_PLAYERS_GAME || (!mem && !(mem = rc_guest_alloc(64)))) return 0;
   strcpy((char *)mem + sizeof(rs_game_string), "GameSplitLAS1");
   rs_game_string_over((rs_game_string *)mem, (char *)mem + sizeof(rs_game_string), 64 - sizeof(rs_game_string));
-  // the game looks up what a player's instrument is in a table first, which says "ask" for its two
-  uint32_t *fixed = (uint32_t *)(uintptr_t)RC_GA(player_instrument_fixed);
-  for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) fixed[p] = ANY_KIND;
+  rs_players_instruments();
   int result = 0;
   for (int p = RS_PLAYERS_GAME; p < n; p++) {
     uint64_t k = keeper_of(p);

@@ -153,6 +153,8 @@ void rs_players_colours_start(void);
 // The tuner before a song has their guitars made, of N who play, and with 0 emptied again, before the song asks for
 // them; and a player's guitar (its guest address, borrowed), 0 until it is made
 void rs_players_guitars_ask(int n);
+// Players 3 and 4's instruments are asked of their profiles, as the game's two are
+void rs_players_instruments(void);
 uint64_t rs_players_guitar(int player);
 
 // Whose neck a tuner at work has that asks for that of player 0 or 1: the player of ours it is for, when their

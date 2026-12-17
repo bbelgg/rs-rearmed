@@ -501,6 +501,11 @@ What each does:
   `ui_stage_state` 0xf, in the base update 0x1002f1620) only when a part of it changes; for the second pair
   `players_tuner.c` sets that state once the stage is on the screen with nothing new to show, and empties an absent
   player's line after each time the stage is shown.
+  The session keeps the tuning a song has for a player by their instrument, a guitar's or a bass's
+  (`player_instrument`, by the table `player_instrument_fixed` before the profile), and the table has nothing for
+  players 3 and 4: it is made to say "ask" for them before their tunings are kept (`rs_players_instruments`), not when
+  their guitars are first made, which is later. Before that the first song of a run kept a bass's tuning as a guitar's,
+  and the tuner, which looked for a bass's, had E standard for it.
   *The mixer* (`players_mixer.c`): the game keeps every volume, Player 2's too, in Player 1's profile, by a key for each
   row's ID. A row with an ID it doesn't know is shown and moved but written nowhere, so the rows of players 3 and 4 are
   such rows: their values start from the volumes of the player's own profile, which is only read, and what is changed is

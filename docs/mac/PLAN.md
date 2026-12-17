@@ -407,12 +407,7 @@ Being looked into, with no promise of if or when:
      strings' glow, beside the two of the tuner. Its cut is the quarter Player 1 has in the song, which is not enforced
      in those steps. Every click in the pipeline's steps had the right cut in those runs: the glow step keeps copies of
      its own, which are the next thing to read. Not fixed.
-  4. **A bass of player 3 or 4 is tuned to E standard** at the tuner when its arrangement is in another tuning: Now's
-     Bass (D standard) as Player 4's showed a bass neck in E and the line "E STANDARD", where Players 1 to 3 had their
-     Drop D. The stage keeps a pair's tunings at +0x274 and +0x28c from 0x10053b210 (player), which asks
-     0x1001a1e40 (player) for something of the player's before the session (0x10053a530); that call is not made
-     whose, which is the next thing to read. Seen in one run; not fixed.
-  5. **Linux** (paused): the code, the tables and the setting are there; not built or run
+  4. **Linux** (paused): the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.
 

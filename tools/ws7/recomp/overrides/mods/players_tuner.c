@@ -147,6 +147,7 @@ static void after_set(rc_ctx *c, void *user) {
   const uint64_t was = c->r[0], page = g_set.page, second[] = {g_set.id[0], g_set.id[1]};
   char text[ID];
   rs_players_id_text(second, text);
+  rs_players_instruments();  // a bass's tuning is kept as a bass's
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {  // always both: the second neck looks for one, if briefly
     uint64_t id[] = {second[0], second[1]};
     const char *theirs = rs_players_arrangement(p, text);

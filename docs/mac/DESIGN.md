@@ -465,12 +465,12 @@ What each does:
   Left on, they were for a shader the game doesn't have: gray dots on the fretboard, and gray squares for the arrows
   that say which way a wrong fret was off.
   *The closer view* (`players_camera.c`): a highway beside another would have frets half the size they have with two
-  players, so it shows a piece of its camera's picture, 1.65 times as close. The game works out for each frame which
+  players, so it shows a piece of its camera's picture, 1.2 times as close. The game works out for each frame which
   frets are played now and in the seconds to come, and where they are in the world (`song_camera_range`). From that
   list a place on the neck is chosen that does for as many of the coming anchors as fit together, and the view stays
   there while what is played is near it. Then it goes to the next place in one even move, with the frets still played
   kept in the picture until the next are due (`rs_players_place_for`). What lies a little outside and is soon over needs
-  no move. A hand that goes to and fro, or far and straight back, has a larger piece with all of it in. A place is chosen
+  no move. A hand that goes to and fro, or far and straight back, has a piece a little larger (a sixth at most) with all of it in. A place is chosen
   for a stretch of the song, and not asked about again for that stretch. The game's camera is told of that place in place of its range, and the piece is put
   round it through the camera as it is in that frame, so the camera's own easing isn't seen.
   *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a

@@ -2043,7 +2043,7 @@ static void players_layout(void) {
   CHECK(rs_players_notice(2, 1, RS_PLAYERS_NOTICE_TONE, &notice) == RS_PLAYERS_NOTICE_OWN);
   CHECK(rs_players_notice(0, 0, RS_PLAYERS_NOTICE_DIFFICULTY, &notice) == RS_PLAYERS_NOTICE_OWN);
   // a highway beside another. Its view stays in one place for hands that are near each other
-  static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {5, 8, 6}, {6, 9, 30}};
+  static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {8, 11, 6}, {9, 12, 30}};
   rs_players_place p = {0};
   for (float at = 0; at < 4.7f; at += .1f) {
     rs_players_place_for(NEAR_BY, 5, at, &p);
@@ -2051,11 +2051,11 @@ static void players_layout(void) {
   }
   // others, for long: there, first only as far as keeps the frets still played in the picture
   rs_players_place_for(NEAR_BY, 5, 5, &p);
-  CHECK(p.middle == 7 && p.goal > 4 && p.goal < 5.5f);
+  CHECK(p.middle == 10 && p.goal > 5 && p.goal < 8);
   rs_players_place_for(NEAR_BY, 5, 5.8f, &p);
-  CHECK(p.middle == 7 && p.goal == 7 && p.half == 0);
+  CHECK(p.middle == 10 && p.goal == 10 && p.half == 0);
   // to the side of it but in the picture: no move for what is soon over, one for what stays
-  static const rs_players_span ASIDE[] = {{2, 5, 0}, {4, 6, 10}, {2, 5, 11}, {4, 6, 20}};
+  static const rs_players_span ASIDE[] = {{2, 5, 0}, {5, 8, 10}, {2, 5, 11}, {4, 7, 20}};
   p = (rs_players_place){0};
   rs_players_place_for(ASIDE, 1, 0, &p);
   CHECK(p.middle == 3.5f);
@@ -2064,7 +2064,7 @@ static void players_layout(void) {
     CHECK(p.middle == 3.5f);
   }
   rs_players_place_for(ASIDE, 4, 19.5f, &p);
-  CHECK(p.middle == 3.5f);  // (2.5 to a side is near enough)
+  CHECK(p.middle == 3.5f);  // (3.5 to a side is near enough)
   // far away and straight back: a larger piece with both, until one place does for long
   static const rs_players_span BACK[] = {{2, 5, 0}, {10, 13, 14}, {2, 5, 14.5f}, {2, 5, 60}};
   p = (rs_players_place){0};

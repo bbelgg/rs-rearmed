@@ -11,7 +11,8 @@
 // size (CLOSER), round a place on the neck. The place is chosen so that the frets of the seconds to come are about its
 // middle, and it stays, with nothing moving, while what is played is near enough to it (NEAR). Then it goes to the
 // next such place in one even move (STIFF), with the frets still played kept in the picture until the next ones are
-// due. Only a hand that goes far and comes straight back has a larger piece, with both in it.
+// due. The piece is wide enough that this is seldom, and its size hardly ever changes: only a hand that
+// goes far and comes straight back has a piece a little larger, with both in it.
 //
 // The game's camera is told to look at that place and not at its range, so it stays too; and the piece is put round
 // it through the camera as it is in that frame, so whatever the camera does on its way, only the place's move is seen.
@@ -26,15 +27,15 @@
 #include "players_song.h"
 
 // The view's numbers, all of them. Frets are counted from the middle of one to the middle of another
-#define CLOSER 1.65f    // how many times as large as the whole picture: 2 would have the frets as with two players
-#define NEAR 2.5f       // frets to either side of the place that need no move: a hand is 1.5
-#define SEEN 3.1f       // and that are in the picture, whole, which does for what is soon over
+#define CLOSER 1.2f     // how many times as large as the whole picture: 2 would have the frets as with two players
+#define NEAR 3.9f       // frets to either side of the place that need no move: a hand is 1.5
+#define SEEN 4.6f       // and that are in the picture, whole, which does for what is soon over
 #define SOON_S 3.f      // seconds of the song that are soon over
-#define TOGETHER 5      // frets from the lowest to the highest that can have one place
+#define TOGETHER 7      // frets from the lowest to the highest that can have one place
 #define LEAD_S 1.2f     // seconds before other frets are played for the move to begin
 #define DUE_S .3f       // and for the ones still played to be let go
 #define BACK_S 1.2f     // a hand that is gone for less than this comes straight back
-#define WIDE_MAX 7.f    // the most frets to either side that a larger piece has for that
+#define WIDE_MAX 5.5f   // the most frets to either side that a larger piece has for that: little more than SEEN
 #define AGAIN_S 8.f     // seconds in which a third place, so a second move, means a part that goes to and fro
 #define AGAIN_MAX 5.f   // and the most frets to either side that a larger piece has for that
 #define SETTLED_S 8.f   // how long one place has to do before the larger piece is let go

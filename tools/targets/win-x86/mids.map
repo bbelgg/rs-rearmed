@@ -284,3 +284,5 @@ mp_main_down          0x011ebc92  (uint8_t session_locked@[esp+0x12], uint8_t ot
 mixer_rows            unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mixer_row_value       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mixer_row_moved       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_draw_begin      0x0134c761  ()  # after the loop of the frame's eight clicks (0x134be20 to 0x134c75b)
+scene_draw_end        0x0134c8c4  ()  # after the steps that come after the frame's own; a frame that is left out comes here too

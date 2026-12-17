@@ -12,12 +12,13 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 static int before_banner(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  const uint64_t banner = OV_U64(a), game = banner ? AT(uint64_t, banner, RC_OFF(song_banner_game)) : 0;
+  const uint64_t banner = RS_G_ARG(a), game = banner ? rs_g_at(banner, RC_OFF(song_banner_game)) : 0;
   if (!game) return 0;
   const uint32_t player = AT(uint32_t, game, RC_OFF(song_part_player));
   if (player >= RS_PLAYERS_GAME) {

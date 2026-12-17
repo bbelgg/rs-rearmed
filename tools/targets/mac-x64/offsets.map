@@ -565,6 +565,13 @@ scene_halves_cut                   0x258       # 0x100290b0d, 0x100290b45
 scene_camera_list                  0x200       # 0x100291996
 rs_object_size_scene_view          0x120       # 0x10028cb2a
 scene_view_sorter                  0x48        # 0x10028cbd0
+scene_things                       unsupported  scene_entity knows
+scene_thing_place                  unsupported  scene_entity knows
+scene_place_group                  unsupported  scene_entity_group knows
+scene_place_group_own              unsupported  scene_entity_group knows
+scene_view_list                    unsupported  scene_view_ctor knows
+scene_view_open                    unsupported  scene_view_ctor knows
+scene_list_entry_slot              0x2         # of the vtable 0x101879f90
 scene_view_camera                  0x40        # 0x1002916e0
 scene_view_add_slot                0x7         # +0x38: 0x100292322
 scene_view_remove_slot             0x9         # +0x48: 0x1002923c4

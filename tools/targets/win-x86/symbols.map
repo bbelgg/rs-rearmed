@@ -1425,7 +1425,7 @@ player_of_part             unsupported  inlined in seven places: the edit group 
 player_of_input            unsupported  inlined: the edit group four_players has the three places that are asked of any input know 6 and 8 (NI1 to NI3)
 input_of_player            unsupported  inlined: the edit group four_players has each place know players 2 and 3 (IN1 to IN11)
 session_level_active       unsupported  0xf9c2a0 is it for Player 1 alone (DD_ActiveP1 at 0x1e70138): the player it had is folded in
-song_banner_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_banner_update         0x01374c80  thiscall  int(void *banner)  # slot 5 of the vtable 0x1d52f28
 string_colour              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 string_colour_at           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 lyrics_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1440,19 +1440,19 @@ session_level_down         0x00f9c540  stdcall  int(void *session, int player)  
 session_level_down_set     0x00f9c5c0  custom  void(void *session, int player@ecx, int on)  # ret 8
 scene_add                  0x0134d2d0  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # the id itself, 64 bits, where the Mac has its place; sets scene_changed
 scene_remove               0x0134d370  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # as scene_add
-entity_group_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-part_group                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-entity_spawn               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_camera                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+entity_group_now           unsupported  0x13405f0, and inlined in two places: it asks for no group, the edits GR1 to GR3 have it know parts 3 and 4
+part_group                 unsupported  inlined in four places and a function of its own: the edit group four_players has each give parts 3 and 4 the groups 12 and 13 (GR1 to GR6)
+entity_spawn               unsupported  the maker 0x1019b50 gives a new entity its group, by the edit GR4 that of parts 3 and 4 too
+song_camera                0x0134bbe0  custom  void(uint32_t id, uint32_t id_high, void *pipeline@eax, uint16_t part@ecx)  # ret 8; the id itself, where the Mac has its place
 scene_add_to               0x0134d580  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the groups by the table at 0x134d6c8
 scene_remove_from          0x0134d7a0  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the table at 0x134d8e8
 scene_remove_all           0x0134d530  thiscall  void(void *pipeline, const void *id, void *node)  # out of the views at +0x60, +0x6c and the halves'; the id is not read
 scene_add_halves           0x0134d430  thiscall  void(void *pipeline, const void *id, void *node, int split, int upper, int lower)  # ret 0x14; the id is not read
 scene_cameras              0x0134cfe0  custom  void(void *pipeline@eax)  # services 0x7002001 and 0x7002002, then camera_update for the cameras at +0x1c0 and +0x1c8
 song_camera_range          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_click_draw           unsupported  not located
-scene_clip                 unsupported  not there: the renderer (vtable 0x1d99f10) is Direct3D 9's
-scene_target               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_click_draw           0x01575160  thiscall  void(void *click, uint32_t frame)  # the click's +0x1c
+scene_clip                 0x017515f0  thiscall  void(void *renderer, const float *rect)  # the renderer's +0x1a4: SetScissorRect, with the test switched on, from the upper left corner: nothing to put right here
+scene_target               0x0174d5d0  thiscall  uint8_t(void *renderer, void *target, uint32_t clear)  # the renderer's +0x1b0; SetRenderTarget makes the box the whole target again
 scene_draw                 unsupported  inlined into the pipeline's draw (0x134bc60): its loops are from 0x134c7ec to 0x134c8c4
 game_part_set              unsupported  inlined: [[service_holder] + scene_spawner] + scene_spawner_part, wherever the number is set
 guitar_request_song        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1505,15 +1505,19 @@ guitar_keeper_load         unsupported  not looked for: a third and a fourth pla
 detect_stop                0x01069990  fastcall  void(unsigned input)  # the same two lookups; 0x133c716
 detect_start               0x01069830  fastcall  void(unsigned input)  # only for an input input_binding has a slot for, and then 0 or 2 as the detectors are looked up; 0x12c52c3 starts a player's
 input_levels               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-scene_entity               unsupported  not located
-scene_entity_group         unsupported  not located
-entity_group_set           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_entity               unsupported  inlined: scene_things_find in the holder's scene_things, and scene_thing_place (0x134d2d4)
+scene_entity_group         unsupported  inlined: scene_place_group, else scene_place_group_own (0x134d305)
+entity_group_set           unsupported  0x13406c0 without the holder; nothing needs it here, the edits GR1 to GR6 give the groups
 scene_view_ctor            unsupported  inlined where the pipeline makes its views (0x13482c6 to 0x13482e9)
+scene_things_find          0x014c4420  custom  void *(void *things@esi, const void *id@edx)
+scene_view_base            0x010b12c0  custom  void *(void *view@esi)  # 0x13482c6
+scene_view_table           0x1d29054  data  void *  # 0x13482cb
+scene_view_list_table      0x1d28570  data  void *  # 0x13482e2
 scene_sorter_new           0x0164f2c0  cdecl  void *(void)  # makes one of 0xbc bytes
 scene_click_ctor           0x010971b0  custom  void(void *click@eax)  # vtable 0x1d28550
 scene_processor_ctor       0x01345670  custom  void *(void *self@esi, float e, float f, float g)  # ret 0xc; given 0, 0 and the float at 0x1d0f8bc (0x13485fb), where the Mac has four ints and two floats
 camera_find                0x01539380  custom  void(void **out, uint32_t id, uint32_t id_high, void *service@eax)  # ret 0xc; the id itself, where the Mac has its place
-gl_switch                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+gl_switch                  unsupported  Direct3D 9 has its test on (scene_clip)
 camera_update              0x015393d0  stdcall  void(void *service, void *list, uint32_t id, uint32_t id_high)  # ret 0x10; the id itself and last
 scene_changed              0x01ee0c24  data  uint8_t  # 0x134bc6c reads and clears it, scene_add (0x134d359) sets it
 player_instrument_fixed    unsupported  the table is there (0x1e6e530, two entries of 0xff), and with two pointers of the game's right after it: no room for a third and a fourth

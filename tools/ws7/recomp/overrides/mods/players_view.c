@@ -24,10 +24,12 @@
 // and they know Player 3's from the song: at the tuner the cameras of ours see nothing.
 #include <string.h>
 
+#include "rc_mid.h"
 #include "rc_mod.h"
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define GROUP 12  // Player 3's, and Player 4's the next
@@ -74,7 +76,7 @@ static uint64_t g_pipeline;   // the one the two were made in
 static uint8_t g_room[ROOM_STEPS];  // what they were
 static float g_was[RS_PLAYERS_GAME][4];  // what the game shows of its two
 static uint8_t *g_mem;        // room in the game's memory
-enum { OUT = 0, ID = 16, FRUSTUM = 32, CLIP = 96, SIZE = 128 };
+enum { OUT = 0, ID = 16, FRUSTUM = 32, CLIP = 96, ENTITY = 112, SIZE = 128 };
 
 static uint64_t ref(uint64_t object) {
   if (object) __atomic_add_fetch(&AT(int32_t, object, RC_OFF(scene_object_refs)), 1, __ATOMIC_ACQ_REL);
@@ -82,90 +84,108 @@ static uint64_t ref(uint64_t object) {
 }
 
 static uint64_t pipeline(void) {
-  uint64_t holder = OV_GUESTV(input_apply_holder, NULL, 0);
-  return holder ? AT(uint64_t, holder, RC_OFF(scene_pipeline)) : 0;
+  uint64_t holder = rs_g_holder();
+  return holder ? rs_g_at(holder, RC_OFF(scene_pipeline)) : 0;
 }
 
 static uint64_t holder_part(void) {
-  uint64_t holder = OV_GUESTV(input_apply_holder, NULL, 0);
-  uint64_t spawner = holder ? AT(uint64_t, holder, RC_OFF(scene_spawner)) : 0;
+  uint64_t holder = rs_g_holder();
+  uint64_t spawner = holder ? rs_g_at(holder, RC_OFF(scene_spawner)) : 0;
   return spawner ? (uint64_t)AT(int32_t, spawner, RC_OFF(scene_spawner_part)) : 0;
 }
 
 // --- the views and the clicks ------------------------------------------------------------------------------
-// The lists here are the engine's: next, previous, item in an entry, and first, last, count after the list's own
-// table, whose third method makes an entry
-typedef struct {
-  uint64_t next, prev, item;
-} entry;
-typedef struct {
-  uint64_t table, first, last;
-  uint32_t count;
-} list;
+// The lists here are the engine's, words of the width of the game's pointers: next, previous, item in an entry, and
+// first, last, count after the list's own table, which has a method that makes an entry
+enum { NEXT, PREV, ITEM };
+enum { TABLE, FIRST, LAST, COUNT };
+static uint64_t word(uint64_t object, int i) { return rs_g_at(object, i * rc_guest_ptr_size); }
+static void word_set(uint64_t object, int i, uint64_t v) { rs_g_set_at(object, i * rc_guest_ptr_size, v); }
 
-static entry *entry_new(list *l, uint64_t item) {
-  entry *e = RC_HOST(OV_VCALL(U64(l), 2));
-  if (e) e->item = ref(item);
-  return e;
+// An entry with the item, put before `beside`, 0: at the end
+static int entry_add(uint64_t list, uint64_t item, uint64_t beside) {
+  const uint64_t e = OV_VCALL(list, RC_SLOT(scene_list_entry));
+  if (!e) return 0;
+  const uint64_t prev = word(beside ? beside : list, beside ? PREV : LAST);
+  word_set(e, ITEM, ref(item));
+  word_set(e, NEXT, beside);
+  word_set(e, PREV, prev);
+  word_set(prev ? prev : list, prev ? NEXT : FIRST, e);
+  word_set(beside ? beside : list, beside ? PREV : LAST, e);
+  AT(uint32_t, list, COUNT * rc_guest_ptr_size)++;
+  return 1;
 }
 
-// The step of the frame that the click of the game's second half is in, and its entry there
-static list *step_of(uint64_t pipe, uint64_t click, entry **at) {
+// The list of the step of the frame that the click of the game's second half is in, and its entry there
+static uint64_t step_of(uint64_t pipe, uint64_t click, uint64_t *at) {
   uint64_t steps[16];
   int n = 0;
-  uint64_t *frames = RC_HOST(AT(uint64_t, pipe, RC_OFF(scene_frames)));
-  uint64_t *end = RC_HOST(AT(uint64_t, pipe, RC_OFF(scene_frames_end)));
-  for (; frames && frames < end && n < 8; frames++)
-    if (*frames) steps[n++] = AT(uint64_t, *frames, RC_OFF(scene_frame_step));
+  uint64_t frames = rs_g_at(pipe, RC_OFF(scene_frames));
+  const uint64_t end = rs_g_at(pipe, RC_OFF(scene_frames_end));
+  for (; frames && frames < end && n < 8; frames += (unsigned)rc_guest_ptr_size)
+    if (word(frames, 0)) steps[n++] = rs_g_at(word(frames, 0), RC_OFF(scene_frame_step));
   // the pipeline's own seven, one after another
-  for (int i = 0; i < 7; i++) steps[n++] = *(&AT(uint64_t, pipe, RC_OFF(scene_steps)) + i);
+  for (int i = 0; i < 7; i++) steps[n++] = rs_g_at(pipe, RC_OFF(scene_steps) + i * rc_guest_ptr_size);
   for (int i = 0; i < n; i++) {
     if (!steps[i]) continue;
-    list *l = &AT(list, steps[i], RC_OFF(scene_step_clicks));
-    for (entry *e = RC_HOST(l->first); e; e = RC_HOST(e->next))
-      if (e->item == click) {
+    const uint64_t list = steps[i] + (uint64_t)RC_OFF(scene_step_clicks);
+    for (uint64_t e = word(list, FIRST); e; e = word(e, NEXT))
+      if (word(e, ITEM) == click) {
         *at = e;
-        return l;
+        return list;
       }
   }
-  return NULL;
+  return 0;
 }
 
-static int view_make(int i, list *step, entry *beside) {
-  uint64_t view = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_scene_view), 0);
-  uint64_t click = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_scene_click), 0);
-  uint64_t processor = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_scene_processor), 0);
-  if (!view || !click || !processor) return 0;
-  OV_GUEST(scene_view_ctor, view);
-  AT(uint64_t, view, RC_OFF(scene_view_sorter)) = ref(OV_GUESTV(scene_sorter_new, NULL, 0));
-  OV_GUEST(scene_click_ctor, click);
-  AT(uint16_t, click, RC_OFF(scene_click_flags)) &= (uint16_t)~1;  // off, until a frame has their highway
-  // what the game makes the processor of its own clicks with
-  const uint64_t ints[] = {processor, 0x20, 0x25, 0x200, 0x80};
+// A view's constructor, and that of a click's processor with what the game makes its own clicks' with: Learn & Play
+// has the first in place, on top of what a view is made from
+static void view_construct(uint64_t view) {
+  if (RS_G64()) {
+    OV_GUEST(scene_view_ctor, view);
+    return;
+  }
+  OV_GUEST(scene_view_base, view);
+  word_set(view, 0, RC_GUEST((const void *)(uintptr_t)RC_GA(scene_view_table)));
+  rs_g_set_at(view, RC_OFF(scene_view_camera), 0);
+  rs_g_set_at(view, RC_OFF(scene_view_sorter), 0);
+  const uint64_t list = view + (uint64_t)RC_OFF(scene_view_list);
+  word_set(list, TABLE, RC_GUEST((const void *)(uintptr_t)RC_GA(scene_view_list_table)));
+  word_set(list, FIRST, 0);
+  word_set(list, LAST, 0);
+  word_set(list, COUNT, 0);
+  AT(uint8_t, view, RC_OFF(scene_view_open)) = 1;
+}
+
+static void processor_construct(uint64_t processor) {
   const float floats[] = {0, -1};
+  if (!RS_G64()) {
+    uint32_t last;
+    memcpy(&last, &floats[1], 4);
+    const uint64_t args[] = {0, 0, last}, regs[8] = {[6] = processor};  // itself in esi
+    rc_call_name_regs("scene_processor_ctor", args, 3, regs, 1u << 6);
+    return;
+  }
+  const uint64_t ints[] = {processor, 0x20, 0x25, 0x200, 0x80};
   uint64_t xmm[2] = {0, 0};
   memcpy(&xmm[0], &floats[0], 4);
   memcpy(&xmm[1], &floats[1], 4);
   rc_call_guest(RC_GA(scene_processor_ctor), ints, 5, xmm, 2, NULL);
-  AT(uint64_t, click, RC_OFF(scene_click_processor)) = ref(processor);
+}
+
+static int view_make(int i, uint64_t step, uint64_t beside) {
+  uint64_t view = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_scene_view), 0);
+  uint64_t click = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_scene_click), 0);
+  uint64_t processor = OV_GUEST(efd_alloc, (uint64_t)RC_OFF(rs_object_size_scene_processor), 0);
+  if (!view || !click || !processor) return 0;
+  view_construct(view);
+  rs_g_set_at(view, RC_OFF(scene_view_sorter), ref(OV_GUESTV(scene_sorter_new, NULL, 0)));
+  OV_GUEST(scene_click_ctor, click);
+  AT(uint16_t, click, RC_OFF(scene_click_flags)) &= (uint16_t)~1;  // off, until a frame has their highway
+  processor_construct(processor);
+  rs_g_set_at(click, RC_OFF(scene_click_processor), ref(processor));
   AT(uint32_t, click, RC_OFF(scene_click_clear)) = i ? CLEAR_DEPTH : CLEAR_ALL;
-  list *views = &AT(list, click, RC_OFF(scene_click_views));
-  entry *v = entry_new(views, view);
-  if (!v) return 0;
-  v->next = 0;
-  v->prev = views->last;
-  if (views->last) ((entry *)RC_HOST(views->last))->next = U64(v);
-  else views->first = U64(v);
-  views->last = U64(v);
-  views->count++;
-  entry *c = entry_new(step, click);
-  if (!c) return 0;
-  c->next = U64(beside);
-  c->prev = beside->prev;
-  if (beside->prev) ((entry *)RC_HOST(beside->prev))->next = U64(c);
-  else step->first = U64(c);
-  beside->prev = U64(c);
-  step->count++;
+  if (!entry_add(click + (uint64_t)RC_OFF(scene_click_views), view, 0) || !entry_add(step, click, beside)) return 0;
   g_v[i].view = ref(view);
   g_v[i].click = ref(click);
   return 1;
@@ -176,11 +196,11 @@ static int view_make(int i, list *step, entry *beside) {
 static int before_frame(rc_ctx *c, void *user) {
   (void)c; (void)user;
   if (g_pipeline) return 0;
-  uint64_t pipe = pipeline(), beside = pipe ? AT(uint64_t, pipe, RC_OFF(scene_click_lower)) : 0;
+  uint64_t pipe = pipeline(), beside = pipe ? rs_g_at(pipe, RC_OFF(scene_click_lower)) : 0;
   if (!beside || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return 0;
   g_pipeline = pipe;
-  entry *at = NULL;
-  list *step = step_of(pipe, beside, &at);
+  uint64_t at = 0;
+  const uint64_t step = step_of(pipe, beside, &at);
   int made = 0;
   for (int i = 0; step && i < rs_players_more(); i++) made += view_make(i, step, at);
   if (made != rs_players_more())
@@ -204,7 +224,7 @@ static void hide(uint64_t node, int on) {
 }
 
 static int headstock(uint64_t node) {
-  uint64_t name = node ? AT(uint64_t, node, RC_OFF(ni_name)) : 0;
+  uint64_t name = node ? rs_g_at(node, RC_OFF(ni_name)) : 0;
   return name && (!strncmp(RC_HOST(name), "MeshGuitarFrame", 15) || !strncmp(RC_HOST(name), "MeshGuitarPeg", 13));
 }
 
@@ -240,9 +260,28 @@ static int place(rc_ctx *c, uint64_t pipe, int group, uint64_t node, int64_t slo
   return 1;
 }
 
+// The group of an entity, by the place its id is at
 static int group_of(uint64_t id) {
-  uint64_t entity = OV_GUEST(scene_entity, OV_GUESTV(input_apply_holder, NULL, 0), id);
-  return entity ? (int)OV_GUEST(scene_entity_group, entity) : GROUP_EVERY;
+  if (RS_G64()) {
+    uint64_t entity = OV_GUEST(scene_entity, rs_g_holder(), id);
+    return entity ? (int)OV_GUEST(scene_entity_group, entity) : GROUP_EVERY;
+  }
+  const uint64_t things = rs_g_holder() + (uint64_t)RC_OFF(scene_things);
+  const uint64_t thing = OV_GUEST(scene_things_find, things, id) & 0xffffffff;
+  const uint64_t entity = thing && thing != things ? rs_g_at(thing, RC_OFF(scene_thing_place)) : 0;
+  if (!entity) return GROUP_EVERY;
+  const int group = AT(int32_t, entity, RC_OFF(scene_place_group));
+  return group ? group : AT(int32_t, entity, RC_OFF(scene_place_group_own));
+}
+
+// An entity's id as an argument: its place on the Mac, the id itself in two words in Learn & Play, which is put in
+// `at` for who asks for a place
+static uint64_t id_arg(rc_args *a, uint8_t *at) {
+  if (RS_G64()) return OV_U64(*a);
+  uint32_t id[2];
+  for (int i = 0; i < 2; i++) id[i] = OV_U32(*a);
+  memcpy(at, id, sizeof id);
+  return U64(at);
 }
 
 static int closed(uint64_t pipe) { return !pipe || AT(uint8_t, pipe, RC_OFF(scene_closed)); }
@@ -250,48 +289,52 @@ static int closed(uint64_t pipe) { return !pipe || AT(uint8_t, pipe, RC_OFF(scen
 static int before_add(rc_ctx *c, void *user) {  // an entity's, by the group it is in
   (void)user;
   OV_ARGS(a, c);
-  uint64_t pipe = OV_U64(a), id = OV_U64(a), node = OV_U64(a);
-  return closed(pipe) ? 0 : place(c, pipe, group_of(id), node, RC_SLOT(scene_view_add));
+  uint64_t pipe = RS_G_ARG(a);
+  if (!g_mem || pipe != g_pipeline || closed(pipe)) return 0;
+  uint64_t id = id_arg(&a, g_mem + ENTITY), node = RS_G_ARG(a);
+  return place(c, pipe, group_of(id), node, RC_SLOT(scene_view_add));
 }
 
 static int before_remove(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t pipe = OV_U64(a), id = OV_U64(a), node = OV_U64(a);
+  uint64_t pipe = RS_G_ARG(a);
+  if (!g_mem || pipe != g_pipeline) return 0;
+  uint64_t id = id_arg(&a, g_mem + ENTITY), node = RS_G_ARG(a);
   return place(c, pipe, group_of(id), node, RC_SLOT(scene_view_remove));
 }
 
 static int before_add_to(rc_ctx *c, void *user) {  // no entity's, with the group
   (void)user;
   OV_ARGS(a, c);
-  uint64_t pipe = OV_U64(a);
+  uint64_t pipe = RS_G_ARG(a);
   int group = (int)OV_U32(a);
-  return closed(pipe) ? 0 : place(c, pipe, group, OV_U64(a), RC_SLOT(scene_view_add));
+  return closed(pipe) ? 0 : place(c, pipe, group, RS_G_ARG(a), RC_SLOT(scene_view_add));
 }
 
 static int before_remove_from(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t pipe = OV_U64(a);
+  uint64_t pipe = RS_G_ARG(a);
   int group = (int)OV_U32(a);
-  return place(c, pipe, group, OV_U64(a), RC_SLOT(scene_view_remove));
+  return place(c, pipe, group, RS_G_ARG(a), RC_SLOT(scene_view_remove));
 }
 
 static int before_remove_all(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t pipe = OV_U64(a);
+  uint64_t pipe = RS_G_ARG(a);
   (void)OV_U64(a);
-  return place(c, pipe, GROUP_HALVES, OV_U64(a), RC_SLOT(scene_view_remove));
+  return place(c, pipe, GROUP_HALVES, RS_G_ARG(a), RC_SLOT(scene_view_remove));
 }
 
 // What a part of a song puts in the half of its player, by questions that know the two: for ours neither is asked for
 static int before_add_halves(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t pipe = OV_U64(a);
+  uint64_t pipe = RS_G_ARG(a);
   (void)OV_U64(a);
-  uint64_t node = OV_U64(a);
+  uint64_t node = RS_G_ARG(a);
   const int split = (uint8_t)OV_U32(a), upper = (uint8_t)OV_U32(a), lower = (uint8_t)OV_U32(a), group = mine_now();
   if (closed(pipe) || !split || upper != lower || (!upper && !group)) return 0;
   return place(c, pipe, upper ? GROUP_HALVES : group, node, RC_SLOT(scene_view_add));
@@ -350,11 +393,14 @@ static void after_spawn(rc_ctx *c, void *user) {
 static int before_song_camera(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  (void)OV_U64(a);
-  uint64_t id = OV_U64(a);
+  uint64_t camera = 0;  // the pipeline comes before the id on the Mac and after it in Learn & Play
+  if (RS_G64()) (void)OV_U64(a);
+  const uint64_t id = id_arg(&a, (uint8_t *)&camera);
+  if (!RS_G64()) (void)OV_U64(a);
+  else if (id) camera = *(uint64_t *)RC_HOST(id);
   int player = rs_players_of_game_id((int)(OV_U32(a) & 0xffff));
   if (player < 0) return 0;
-  g_v[player - RS_PLAYERS_GAME].camera = id ? *(uint64_t *)RC_HOST(id) : 0;
+  g_v[player - RS_PLAYERS_GAME].camera = camera;
   ov_ret_void(c);
   return 1;
 }
@@ -365,24 +411,35 @@ static uint64_t camera_service(void) {
   uint64_t at = services ? OV_VCALL(services, RC_SLOT(service_find), id) : 0;
   if (!at) return 0;
   memset(g_mem + OUT, 0, 8);
-  return (uint8_t)OV_VCALL(at, RC_SLOT(object_query), id, U64(g_mem + OUT)) ? *(uint64_t *)(g_mem + OUT) : 0;
+  return (uint8_t)OV_VCALL(at, RC_SLOT(object_query), id, U64(g_mem + OUT)) ? rs_g_ptr(g_mem + OUT) : 0;
 }
 
+// The service's two questions, by the id's place on the Mac and by the id itself in Learn & Play
 static uint64_t camera_id(int i) {
   *(uint64_t *)(g_mem + ID) = g_v[i].camera;
   return U64(g_mem + ID);
+}
+static uint64_t camera_record(int i, uint64_t service) {
+  const uint64_t id = g_v[i].camera;
+  *(uint64_t *)(g_mem + OUT) = 0;
+  if (RS_G64()) OV_GUEST(camera_find, U64(g_mem + OUT), service, camera_id(i));
+  else OV_GUEST(camera_find, U64(g_mem + OUT), (uint32_t)id, id >> 32, service);
+  return rs_g_ptr(g_mem + OUT);
+}
+static void camera_follow(int i, uint64_t service) {
+  const uint64_t id = g_v[i].camera, list = rs_g_at(g_pipeline, RC_OFF(scene_camera_list));
+  if (RS_G64()) OV_GUEST(camera_update, service, camera_id(i), list);
+  else OV_GUEST(camera_update, service, list, (uint32_t)id, id >> 32);
 }
 
 // The camera as the engine draws with it. The game's find gives a counted record that the service keeps too
 static uint64_t camera_of(int i) {
   uint64_t service = g_v[i].camera ? camera_service() : 0;
   if (!service) return 0;
-  *(uint64_t *)(g_mem + OUT) = 0;
-  OV_GUEST(camera_find, U64(g_mem + OUT), service, camera_id(i));
-  uint64_t record = *(uint64_t *)(g_mem + OUT);
+  uint64_t record = camera_record(i, service);
   if (!record) return 0;
   AT(int32_t, record, RC_OFF(camera_record_refs))--;
-  return AT(uint64_t, record, RC_OFF(camera_record_camera));
+  return rs_g_at(record, RC_OFF(camera_record_camera));
 }
 
 // Each frame the cameras of the game's two follow their entities; then ours
@@ -391,7 +448,7 @@ static void after_cameras(rc_ctx *c, void *user) {
   if (!g_players || !g_pipeline) return;
   for (int i = 0; i < g_players - RS_PLAYERS_GAME; i++) {
     uint64_t service = g_v[i].camera ? camera_service() : 0;
-    if (service) OV_GUEST(camera_update, service, camera_id(i), AT(uint64_t, g_pipeline, RC_OFF(scene_camera_list)));
+    if (service) camera_follow(i, service);
   }
 }
 
@@ -413,7 +470,7 @@ static void see(int player, uint64_t camera, uint8_t *frustum, const rs_players_
   rs_players_see(own, cell, f);
   memcpy(g_seen[player].set, f, sizeof f);
   memcpy(frustum, f, sizeof f);
-  AT(float, U64(frustum), RC_OFF(frustum_offset)) = 0;
+  *(float *)(frustum + RC_OFF(frustum_offset)) = 0;
 }
 
 // The game gives the camera of its upper half an offset that moves the highway up into it: here it has none
@@ -421,19 +478,19 @@ static int before_frustum(rc_ctx *c, void *user) {
   (void)user;
   if (!g_players && !g_tuner) return 0;
   OV_ARGS(a, c);
-  uint64_t camera = OV_U64(a);
+  uint64_t camera = RS_G_ARG(a);
   uint8_t *f = OV_PTR(a, uint8_t);
   if (!f) return 0;
   // at the tuner they see what they did before it was made to fit a cell: the game begins with what the camera has
   for (int player = 0; g_tuner && player < RS_PLAYERS_GAME; player++)
-    if (!memcmp(&AT(float, U64(f), RC_OFF(frustum_rect)), g_was[player], sizeof g_was[player]) &&
+    if (!memcmp(f + RC_OFF(frustum_rect), g_was[player], sizeof g_was[player]) &&
         !memcmp(f, g_seen[player].set, sizeof g_seen[player].set))
       memcpy(f, g_seen[player].own, sizeof g_seen[player].own);
   if (g_tuner) return 0;
   for (int player = 0; player < RS_PLAYERS_GAME; player++) {
     rs_players_cell cell;
     rs_players_layout(g_players, player, &cell);
-    if (!memcmp(&AT(float, U64(f), RC_OFF(frustum_rect)), cell.cut, sizeof cell.cut)) see(player, camera, f, &cell);
+    if (!memcmp(f + RC_OFF(frustum_rect), cell.cut, sizeof cell.cut)) see(player, camera, f, &cell);
   }
   return 0;
 }
@@ -445,8 +502,7 @@ static uint64_t g_halves[RS_PLAYERS_GAME];  // the cameras of the game's two hal
 
 // The frame is put together: the game has given every click that is on its camera and its place, and ours, off
 // till now, get theirs
-static int before_draw(rc_ctx *c, void *user) {
-  (void)c; (void)user;
+static void frame_begins(void) {
   if (g_tuner && g_pipeline) blind_again();
   if (g_tuner && g_pipeline) empty_halves(1);
   for (int i = 0; g_players && g_pipeline && i < RS_PLAYERS_GAME; i++) g_halves[i] = half_camera(i);
@@ -456,32 +512,32 @@ static int before_draw(rc_ctx *c, void *user) {
     else if (!g_own[i]) g_own[i] = HIDDEN;
     hide(g_heads[i], 1);
   }
-  if (!g_players || !g_pipeline || !AT(uint32_t, g_pipeline, RC_OFF(scene_split))) return 0;
+  if (!g_players || !g_pipeline || !AT(uint32_t, g_pipeline, RC_OFF(scene_split))) return;
   for (int i = 0; i < g_players - RS_PLAYERS_GAME; i++) {
     uint64_t camera = g_v[i].click ? camera_of(i) : 0;
     rs_players_cell cell;
     if (!camera || !rs_players_layout(g_players, i + RS_PLAYERS_GAME, &cell)) continue;
     uint8_t *f = g_mem + FRUSTUM;
     memcpy(f, &AT(uint8_t, camera, RC_OFF(camera_frustum)), (size_t)RC_OFF(frustum_size));
-    memcpy(&AT(float, U64(f), RC_OFF(frustum_rect)), cell.cut, sizeof cell.cut);
+    memcpy(f + RC_OFF(frustum_rect), cell.cut, sizeof cell.cut);
     see(i + RS_PLAYERS_GAME, camera, f, &cell);
     OV_GUEST(camera_set_frustum, camera, U64(f));
     memcpy(&AT(float, camera, RC_OFF(camera_port)), WHOLE, sizeof WHOLE);
     memcpy(&AT(float, g_v[i].click, RC_OFF(scene_click_port)), WHOLE, sizeof WHOLE);
     memcpy(&AT(float, g_v[i].click, RC_OFF(scene_click_cut)), cell.cut, sizeof cell.cut);
-    uint64_t *has = &AT(uint64_t, g_v[i].view, RC_OFF(scene_view_camera)), had = *has;
+    const uint64_t had = rs_g_at(g_v[i].view, RC_OFF(scene_view_camera));
     if (had != camera) {
-      *has = ref(camera);
+      rs_g_set_at(g_v[i].view, RC_OFF(scene_view_camera), ref(camera));
       if (had && __atomic_sub_fetch(&AT(int32_t, had, RC_OFF(scene_object_refs)), 1, __ATOMIC_ACQ_REL) == 0)
         OV_VCALL(had, RC_SLOT(scene_object_delete));
     }
     AT(uint16_t, g_v[i].click, RC_OFF(scene_click_flags)) |= 1;
   }
-  return 0;
 }
 
-// What is seen of a picture. The game gives OpenGL the part of the screen for it and never turns its test on: two
-// pictures one above the other don't meet. Ours do, so the test is on for the views of a click that has a part.
+// What is seen of a picture. Learn & Play cuts each click's itself, by its box in Direct3D. The Mac game gives OpenGL
+// the part of the screen for it and never turns its test on: two pictures one above the other don't meet. Ours do, so
+// the test is on for the views of a click that has a part.
 #define SCISSOR_TEST 0x0C11
 static int g_clip;
 static void clip_off(void) {
@@ -520,12 +576,30 @@ static int before_target(rc_ctx *c, void *user) {
   return 0;
 }
 
-static void after_draw(rc_ctx *c, void *user) {
-  (void)c; (void)user;
+static void frame_ends(void) {
   clip_off();
   empty_halves(0);
   for (int i = 0; i < RS_PLAYERS_MORE; i++)
     if (g_v[i].click) AT(uint16_t, g_v[i].click, RC_OFF(scene_click_flags)) &= (uint16_t)~1;
+}
+
+// The pipeline's draw of a frame is a function on the Mac, and in place in Learn & Play
+static int before_draw(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  frame_begins();
+  return 0;
+}
+static void after_draw(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  frame_ends();
+}
+static void on_draw_begin(rc_mid_frame *f, void *user) {
+  (void)f; (void)user;
+  frame_begins();
+}
+static void on_draw_end(rc_mid_frame *f, void *user) {
+  (void)f; (void)user;
+  frame_ends();
 }
 
 // The picture is for PLAYERS from now on, 0: as the game has it
@@ -538,7 +612,7 @@ static void picture(uint64_t pipe, int players) {
     memcpy(cuts + 4 * i, ours ? cell.cut : g_was[i], sizeof g_was[i]);
   }
   for (int i = 0; i < ROOM_STEPS; i++) {
-    uint64_t step = *(&AT(uint64_t, pipe, RC_OFF(scene_steps)) + i);
+    uint64_t step = rs_g_at(pipe, RC_OFF(scene_steps) + i * rc_guest_ptr_size);
     if (!step) continue;
     uint8_t *on = &AT(uint8_t, step, RC_OFF(ni_step_active));
     if (!g_players) g_room[i] = *on;
@@ -665,6 +739,21 @@ void rs_players_view_tuner(int on) {
 
 int rs_players_view_at_tuner(void) { return g_tuner != 0; }
 
+// What each game has its own way: the groups of what a part of ours makes, which the edit group four_players gives in
+// Learn & Play; what is seen of a picture; and the draw of a frame
+static int own_way(void) {
+  if (!RS_G64())
+    return !rc_edit_is_on("four_players") || rc_mid_add_name("scene_draw_begin", on_draw_begin, NULL) < 0 ||
+           rc_mid_add_name("scene_draw_end", on_draw_end, NULL) < 0;
+  return rc_hook_add_name("entity_group_now", before_group_set, NULL, NULL) ||
+         rc_hook_add_name("part_group", before_group, NULL, NULL) ||
+         rc_hook_add_name("entity_spawn", before_spawn, after_spawn, NULL) ||
+         rc_hook_add_name("scene_clip", before_clip, NULL, NULL) ||
+         rc_hook_add_name("scene_target", before_target, NULL, NULL) ||
+         rc_hook_add_name("scene_click_draw", NULL, after_click, NULL) ||
+         rc_hook_add_name("scene_draw", before_draw, after_draw, NULL);
+}
+
 int rs_players_view_start(void) {
   if (rc_hook_add_name("game_frame", before_frame, NULL, NULL) ||
       rc_hook_add_name("scene_add", before_add, NULL, NULL) ||
@@ -673,17 +762,11 @@ int rs_players_view_start(void) {
       rc_hook_add_name("scene_remove_from", before_remove_from, NULL, NULL) ||
       rc_hook_add_name("scene_add_halves", before_add_halves, NULL, NULL) ||
       rc_hook_add_name("scene_remove_all", before_remove_all, NULL, NULL) ||
-      rc_hook_add_name("entity_group_now", before_group_set, NULL, NULL) ||
-      rc_hook_add_name("part_group", before_group, NULL, NULL) ||
-      rc_hook_add_name("entity_spawn", before_spawn, after_spawn, NULL) ||
       !rs_players_skyline_start() ||
       rc_hook_add_name("song_camera", before_song_camera, NULL, NULL) ||
       rc_hook_add_name("scene_cameras", NULL, after_cameras, NULL) ||
       rc_hook_add_name("camera_set_frustum", before_frustum, NULL, NULL) ||
-      rc_hook_add_name("scene_clip", before_clip, NULL, NULL) ||
-      rc_hook_add_name("scene_target", before_target, NULL, NULL) ||
-      rc_hook_add_name("scene_click_draw", NULL, after_click, NULL) ||
-      rc_hook_add_name("scene_draw", before_draw, after_draw, NULL)) {
+      own_way()) {
     rs_mods_logf("players: no picture for players 3 and 4 (a hook point is missing)");
     return 0;
   }

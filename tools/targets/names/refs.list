@@ -600,6 +600,10 @@ scene_entity              # (holder, &entity id) -> its place among the drawn, o
 scene_entity_group        # (that) -> its group
 entity_group_set          # (holder, entity, int group)
 scene_view_ctor           # a view's constructor
+scene_things_find         # (holder's scene_things, &entity id) -> the entry of an entity, or the things themselves
+scene_view_base           # the constructor of what a view is made from
+scene_view_table          # a view's vtable
+scene_view_list_table     # that of its list
 scene_sorter_new          # () -> what puts the things of a view in order
 scene_click_ctor          # a render click's constructor
 scene_processor_ctor      # the constructor of a click's processor

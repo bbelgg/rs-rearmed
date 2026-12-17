@@ -582,6 +582,13 @@ scene_halves_cut                    # what is seen of them
 scene_camera_list                   # what camera_update is given
 rs_object_size_scene_view           # a view
 scene_view_sorter                   # a view: its sorter
+scene_things                        # the service holder: the drawn things of the entities
+scene_thing_place                   # an entry of those: the entity's place among the drawn
+scene_place_group                   # that: the group it was given, 0 for none
+scene_place_group_own               # and its own
+scene_view_list                     # a view: its list
+scene_view_open                     # a view: a byte that is 1 from the start
+scene_list_entry_slot               # a list's vtable: () -> a new entry
 scene_view_camera                   # its camera
 scene_view_add_slot                 # a view's vtable: (node) takes a thing in
 scene_view_remove_slot              # lets it go

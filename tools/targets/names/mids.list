@@ -259,4 +259,6 @@ mp_main_down          # the same at a step down
 mixer_rows            # the mixer's load, its rows there and not yet listed: the page, from which players_mixer.c takes the rows of a player who isn't in
 mixer_row_value       # the mixer's build, a row about to be made: its definition and the value read for it from Player 1's profile, 0 for a row it has no key for
 mixer_row_moved       # the mixer's handler of a slider that changed: the slider, for the rows that are players_mixer.c's
+scene_draw_begin      # the pipeline's draw, a frame's clicks with their cameras and places, about to draw its steps: scene_draw where that is a function
+scene_draw_end        # the end of that
 # --- A third and a fourth player: end

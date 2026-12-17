@@ -888,3 +888,10 @@ four_players  0x01353487  3:7f90d314  =90  # IN11 (the mask)
 four_players  0x0105ddb3  6:6c39d28f  =8945d88d48fad1c983f90219d2f7d283c10209d1  # NI1
 four_players  0x01069897  3:2ee98cef  =8d71fad1ce83fe0219d2f7d283c60209d6  # NI2
 four_players  0x0134244c  3:b93dd58d  =8d7efad1cf83ff0219d2f7d283c70209d7  # NI3
+# The group of the picture of what a part of a song makes (GR): the part's number and nine, 10 to 13, for 1 to 4
+four_players  0x01340658  22:9ef601b3  =8d58ff83fb0419db8d500921d3  # GR1
+four_players  0x011106c8  22:9ef601b3  =8d58ff83fb0419db8d500921d3  # GR2
+four_players  0x0111db60  22:9ef601b3  =8d58ff83fb0419db8d500921d3  # GR3
+four_players  0x01019beb  12:ee2ebe53  =4883f804730683c00a894134  # GR4
+four_players  0x01340762  21:9d575ba0  =4883f804730f83c00ac39090909090909090909090  # GR5
+four_players  0x010b37da  20:4fe17c45  =8d58ff83fb04730c83c30aeb0c  # GR6

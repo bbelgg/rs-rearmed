@@ -540,13 +540,13 @@ message_first                      0x8         # 0x136fd40
 message_next                       0x14        # 0x136fd40
 rs_object_size_guitar_keeper       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_keeper_guitars              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_banner_game                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_banner_shown                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_banner_game                   0xc         # 0x1374cc3
+song_banner_shown                  0x25        # 0x1374ca7
 lyrics_y                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_set                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_rgb                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_packed                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_part_player                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_part_player                   0x8         # 0x1374cc6
 song_part_time                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_entry_state                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_state_stage                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -555,7 +555,7 @@ json_node_copy_slot                0x4         # +0x10: 0x136e690, the object an
 json_node_remove_slot              0x1c        # +0x70 of 0x1d5a1c0; the next, +0x74, lists the members (json_clear 0x13fbafd), as +0xf0 on the Mac
 arrangement_entry_id               0x4         # the first of the two strings before the flags at +0x34, as the Mac's +0x8 before +0x48 (the destructor 0x106e51c)
 rs_object_size_arrangement_entry   0xfc        # 0x11a84ff, and the page's arr_record_size
-scene_pipeline                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+scene_pipeline                     0x28        # 0x137120c, 0x1371249
 scene_spawner                      0x138       # 0x136f0c0, 0x1340750
 scene_spawner_part                 0x20        # 0x136f0c0, 0x1340750
 scene_object_refs                  0x4         # 0x1348418 counts it down, 0x1348439 up
@@ -570,8 +570,15 @@ scene_split                        0x58        # 0x134c1f6
 scene_click_lower                  0x98        # 0x134c3d0
 scene_halves_cut                   0x16c       # 0x134c20d, and the lower at 0x134c3e0
 scene_camera_list                  0x118       # 0x134d0b2
-rs_object_size_scene_view          unsupported  not matched: the pipeline's own views are 0x40 bytes here (0x13482b3), where the Mac's are 0x120
+rs_object_size_scene_view          0x40        # 0x13482b3
 scene_view_sorter                  0x28        # 0x13483da, the one scene_sorter_new made
+scene_things                       0x54        # 0x134d2db
+scene_thing_place                  0x18        # 0x134d2ec
+scene_place_group                  0x34        # 0x134d305
+scene_place_group_own              0x30        # 0x134d30c
+scene_view_list                    0x2c        # 0x13482e2
+scene_view_open                    0x3c        # 0x13482e9
+scene_list_entry_slot              0x1         # 0x1477ad5
 scene_view_camera                  0x24        # 0x134c6cb
 scene_view_add_slot                0x6         # +0x18: 0x134d45b
 scene_view_remove_slot             0x8         # +0x20: 0x134d53b

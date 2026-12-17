@@ -20,6 +20,15 @@ static inline uint64_t rs_g_ptr(const void *at) {
 // call gives back or a field holds is the guest's
 #define RS_G_ARG(a) RC_GUEST(OV_PTR(a, const void))
 static inline void rs_g_set_ptr(void *at, uint64_t g) { memcpy(at, &g, (size_t)rc_guest_ptr_size); }
+// The pointer in an object of the game's, that many bytes into it; and one put there
+static inline uint64_t rs_g_at(uint64_t object, int64_t off) { return rs_g_ptr((const uint8_t *)RC_HOST(object) + off); }
+static inline void rs_g_set_at(uint64_t object, int64_t off, uint64_t g) {
+  rs_g_set_ptr((uint8_t *)RC_HOST(object) + off, g);
+}
+// What holds the game's services, 0 before there is one
+static inline uint64_t rs_g_holder(void) {
+  return RS_G64() ? OV_GUESTV(input_apply_holder, NULL, 0) : rs_g_ptr((const void *)(uintptr_t)RC_GA(service_holder));
+}
 
 // The game's small string with its text outside, at `s` (RS_G_STRING bytes will do for either game): where the text
 // is, its end, and the end of its room
@@ -85,12 +94,12 @@ static inline void rs_g_set_number(void *out, uint64_t object, void *key, double
 
 // The number of the part of a song that is worked on, which the game's spawner keeps
 static inline void rs_g_set_part(int id) {
+  const uint64_t holder = rs_g_holder();
   if (RS_G64()) {
-    OV_GUEST(game_part_set, OV_GUESTV(input_apply_holder, NULL, 0), (uint64_t)id);
+    OV_GUEST(game_part_set, holder, (uint64_t)id);
     return;
   }
-  const uint64_t holder = rs_g_ptr((const void *)(uintptr_t)RC_GA(service_holder));
-  const uint64_t spawner = holder ? rs_g_ptr((const uint8_t *)RC_HOST(holder) + RC_OFF(scene_spawner)) : 0;
+  const uint64_t spawner = holder ? rs_g_at(holder, RC_OFF(scene_spawner)) : 0;
   const int32_t part = id;
   if (spawner) memcpy((uint8_t *)RC_HOST(spawner) + RC_OFF(scene_spawner_part), &part, 4);
 }

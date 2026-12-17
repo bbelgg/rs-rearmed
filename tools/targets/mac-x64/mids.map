@@ -282,3 +282,5 @@ mp_main_down          0x1007a6cbe  (int session_locked@[rbp-0x6c], int others_op
 mixer_rows            0x1006dd8aa  (void *page@r15)  # the mixer's load 0x1006dd870, after the menus' own 0x10062b1c0 has answered 1 and before the rows' IDs are listed (+0x320)
 mixer_row_value       0x1006de410  (void *row@[rbp-0xc0], float value@[rbp-0xc4])  # the mixer's build 0x1006de1c0, after its call of profile_get_float: InitialValue and Value are set from it next
 mixer_row_moved       0x1006ddf62  (void *slider@rsi)  # the handler 0x1006ddf40(page, slider), before it reads the slider's value
+scene_draw_begin      unsupported the hook point scene_draw
+scene_draw_end        unsupported the hook point scene_draw

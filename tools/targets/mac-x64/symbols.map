@@ -1466,6 +1466,10 @@ scene_entity               0x1000dcfc0  sysv  void *(void *holder, const void *i
 scene_entity_group         0x10029b810  sysv  int(void *place)
 entity_group_set           0x1000e3c00  sysv  void(void *holder, void *entity, int group)
 scene_view_ctor            0x100889cd0  sysv  void(void *view)
+scene_things_find          unsupported  scene_entity does it
+scene_view_base            unsupported  scene_view_ctor does all of it
+scene_view_table           unsupported  scene_view_ctor sets it
+scene_view_list_table      unsupported  scene_view_ctor sets it
 scene_sorter_new           0x100f242b0  sysv  void *(void)
 scene_click_ctor           0x10088b480  sysv  void(void *click)
 scene_processor_ctor       0x100286cd0  sysv  void(void *self, int a, int b, int c, int d, float e, float f)

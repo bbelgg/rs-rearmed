@@ -1378,6 +1378,34 @@ static uint32_t meters_frame(void) {
   *ctx = was;
   return input[0] * 16 + input[1];
 }
+// The rows Up and Down go through on that page, as the game has sorted them (by their ids, ended by NULL): the ids
+// after a frame, and whether they came in the order of `want`
+static int rows_come(const char *const *ids, const char *const *want) {
+  static char text[24][40];
+  static uint8_t list[24 * 32];
+  const size_t word = (size_t)rc_guest_ptr_size, size = OFF("efd_str_inline") + word;
+  uint8_t *vec = op_page + OFF("menu_page_focus_lists") + 3 * word;
+  int n = 0, same = 1;
+  for (; ids[n]; n++) {
+    uint8_t *str = list + (size_t)n * size;
+    snprintf(text[n], sizeof text[n], "Buttons.%s.States", ids[n]);
+    memset(str, 0, size);
+    put_ptr(str, text[n]);
+    put_ptr(str + OFF("efd_str_size"), text[n] + strlen(text[n]));
+    put_ptr(str + OFF("efd_str_inline"), text[n] + sizeof text[n]);
+  }
+  put_ptr(vec, list), put_ptr(vec + word, list + (size_t)n * size);
+  meters_frame();
+  for (int i = 0; i < n; i++) {
+    uint64_t at = 0;
+    memcpy(&at, list + (size_t)i * size, word);
+    const char *got = as_host(at);
+    const size_t len = strlen(want[i]);
+    if (strncmp(got + 8, want[i], len) || strcmp(got + 8 + len, ".States")) same = 0;
+  }
+  memset(vec, 0, 2 * word);
+  return same;
+}
 rc_ctx *rc_thread_ctx(void) { return ctx; }  // the runtime's (rc_thread.c): this test's one context
 #define OBJ_AS_GIVEN ((uint32_t)(uintptr_t)obj)
 #endif
@@ -2902,6 +2930,17 @@ static void player_inputs(void) {
     PROFILE2 = none;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di"));
+    // Up and Down go over a player's rows as they are drawn, whatever order the game's sorting left the rows of one
+    // place in; once for a page, and a page's other rows stay where they are
+    static const char *const sorted[] = {"InputP1", "HandP1", "InstrumentP1", "MaxP1", "ProfileP2", "InstrumentP2",
+                                         "InputP2", "StringsP2", "HandP2", "HeadStockP2", "MaxP2", "ready", NULL};
+    static const char *const drawn[] = {"InputP1", "InstrumentP1", "HandP1", "MaxP1", "ProfileP2", "InputP2",
+                                        "InstrumentP2", "HandP2", "HeadStockP2", "StringsP2", "MaxP2", "ready", NULL};
+    meters_frame();  // the page has no list yet: the order waits for it
+    CHECK(rows_come(sorted, drawn));
+    CHECK(rows_come(sorted, sorted));
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(rows_come(drawn, drawn));
     op_profile_row[1] = 0;
     signed_in[0] = signed_in[1] = NULL;
     rc_mid_call(M_OPTIONS, ctx, &fl);

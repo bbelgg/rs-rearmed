@@ -596,14 +596,59 @@ static void on_second(uint64_t s) {
   slider_text(s, now ? now : "-");
 }
 
-// The focus of a page of the menus, "Buttons.<id>.States": is it on the button of that id?
-static int focus_on(const uint8_t *page, const char *id) {
-  const uint8_t *s = page + RC_OFF(menu_page_focus), *end = s + RC_OFF(efd_str_size);
+// One of the page's strings as text, in `out` (its room `n`)
+static void page_text(const uint8_t *s, char *out, size_t n) {
+  const uint8_t *end = s + RC_OFF(efd_str_size);
   const char *from = rc_mod_ptr(s + RC_OFF(efd_str_inline)) == (const void *)end ? (const char *)s : rc_mod_ptr(s);
   const char *to = rc_mod_ptr(end);
+  snprintf(out, n, "%.*s", from && to > from ? (int)(to - from) : 0, from ? from : "");
+}
+
+// The focus of a page of the menus, "Buttons.<id>.States": is it on the button of that id?
+static int focus_on(const uint8_t *page, const char *id) {
   char focus[64];
-  snprintf(focus, sizeof focus, "%.*s", from && to > from ? (int)(to - from) : 0, from ? from : "");
+  page_text(page + RC_OFF(menu_page_focus), focus, sizeof focus);
   return strstr(focus, id) != NULL;
+}
+
+// The way of Up and Down over the rows. The page lists the rows by the whole part of their place in the order, and
+// those of a player share the five places the game's five had (the overlay's _players_places), so two that have the
+// same whole part come in any order. Here each player's are put as the movie draws them: in the list of ids the steps
+// go through, the ids of their rows among themselves. 0 while the page has no list yet.
+static int g_order_due;
+
+static int rows_in_order(const uint8_t *page) {
+  static const char *const ROW[] = {PROFILE_ROW, INPUT_ROW, "Instrument", "Hand", "HeadStock", "Strings", MAX_ROW};
+  enum { ROWS = sizeof ROW / sizeof *ROW };
+  if (!RC_HAS_OFF(menu_page_focus_lists)) return 1;
+  const size_t word = (size_t)rc_guest_ptr_size, size = (size_t)RC_OFF(efd_str_inline) + word;
+  const uint8_t *ids = page + RC_OFF(menu_page_focus_lists) + 3 * word;  // after the keys' vector
+  uint8_t *from = rc_mod_ptr(ids), *to = rc_mod_ptr(ids + word);
+  if (!from || to <= from) return 0;
+  for (int p = 1; p <= RS_PLAYERS_GAME + RS_PLAYERS_MORE; p++) {
+    uint8_t *last = NULL;
+    for (int k = 0; k < ROWS; k++) {
+      char id[40], text[64];
+      snprintf(id, sizeof id, "Buttons.%sP%d.States", ROW[k], p);
+      uint8_t *at = from;
+      for (; at < to; at += size) {
+        page_text(at, text, sizeof text);
+        if (!strcmp(text, id)) break;
+      }
+      if (at >= to) continue;
+      // it belongs after the last one: from before it, it goes there, and those between move up (the strings are too
+      // long to be in their own place, so their words can be moved)
+      if (last && at < last) {
+        uint8_t moved[64];
+        memcpy(moved, at, size);
+        memmove(at, at + size, (size_t)(last - at));
+        memcpy(last, moved, size);
+        at = last;
+      }
+      last = at;
+    }
+  }
+  return 1;
 }
 
 // Each frame of the game's page: a choice that has rested is signed in, and what came of it is shown
@@ -696,6 +741,7 @@ static void on_options(rc_mid_frame *f, void *user) {
   const uint8_t *page = (const uint8_t *)(uintptr_t)rc_mid_get(f, g_page_value);
   int more = rs_players_more();
   if (!page || !more || !mem()) return;
+  g_order_due = 1;
   uint64_t rows = rs_g_ptr(page + RC_OFF(mp_options_buttons));
   if (!find(rows, "NameP3")) {  // the game's page: on to the next players' where the overlay has one
     uint64_t action = find(find(rows, "ready"), "OnSelect");
@@ -757,6 +803,7 @@ static void on_meter(rc_mid_frame *f, void *user) {
     second_frame((uint8_t *)(uintptr_t)page);
   }
   meter_on(meter);
+  if (!k && g_order_due && rows_in_order(page)) g_order_due = 0;
   static unsigned frames;  // twice a second is soon enough for a profile a player of the game's has chosen
   if (!k && ++frames % 30 == 0) profiles_apart(page);
 }

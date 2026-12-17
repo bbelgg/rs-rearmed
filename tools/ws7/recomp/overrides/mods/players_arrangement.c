@@ -16,7 +16,8 @@
 // page asks which arrangement is a player's, it is the one chosen, when the song has it, and else the one of the
 // profile's path (players_song.c). Nonstop Play asks on its own page, and goes by the path.
 //
-// The button's words are the game's for Player 2 with the player's number, and the arrangement's name.
+// The button's words are the game's for Player 2 with the player's number, and the arrangement's name, which the
+// buttons of players 1 and 2 get too.
 #include <stdio.h>
 #include <string.h>
 
@@ -27,8 +28,10 @@
 #include "players_song.h"
 
 #define ID RS_PLAYERS_ID
-#define PLACE_P2 "LAS_ArrangementIdxP2"  // the session's: Player 2's place in the song's arrangements
+#define PLACE_P1 "LAS_ArrangementIdx"    // the session's: Player 1's place in the song's arrangements
+#define PLACE_P2 "LAS_ArrangementIdxP2"  // and Player 2's
 #define SONG "LAS_SongKey"               // and the song the page is of
+#define BUTTON_P1 "songOptions1P"
 #define BUTTON_P2 "songOptions2P"
 // the buttons, as cache_overlay.py's PLAYERS_CHOICES
 static const char *const BUTTON[RS_PLAYERS_MORE] = {
@@ -223,8 +226,8 @@ static void after_words(rc_ctx *c, void *user) {
   const uint64_t buttons = get_ptr((const uint8_t *)RC_HOST(g_words_page) + RC_OFF(menu_page_node));
   const uint64_t second = find(buttons, BUTTON_P2);
   char words[TEXT], name[TEXT], label[TEXT];
-  double first_part = 0;
-  if (get_text(second, "Label", words, sizeof words))
+  double first_part = 0, place;
+  if (get_text(second, "Label", words, sizeof words)) {
     for (int i = 0; i < RS_PLAYERS_MORE; i++) {
       const int player = i + RS_PLAYERS_GAME;
       const uint64_t button = find(buttons, BUTTON[i]);
@@ -234,6 +237,15 @@ static void after_words(rc_ctx *c, void *user) {
       set_text(button, "Label", label);
       if (get_number(second, "FirstPartLength", &first_part)) set_number(button, "FirstPartLength", first_part);
     }
+    static const char *const game[RS_PLAYERS_GAME][2] = {{BUTTON_P1, PLACE_P1}, {BUTTON_P2, PLACE_P2}};
+    for (int player = 0; player < RS_PLAYERS_GAME; player++) {
+      const uint64_t button = find(buttons, game[player][0]);
+      if (!get_text(button, "Label", words, sizeof words) || !get_number(session(), game[player][1], &place)) continue;
+      record_name(g_words_page, (int)place, name, sizeof name);
+      rs_players_choice_label(label, sizeof label, words, player, name);
+      set_text(button, "Label", label);
+    }
+  }
   c->r[0] = was;
 }
 

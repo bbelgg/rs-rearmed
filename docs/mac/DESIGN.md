@@ -502,7 +502,7 @@ What each does:
   *The song's page* (`players_arrangement.c`): the overlay gives it a button for each of players 3 and 4, under IDs the
   page's movie has a place for and nothing else uses (`edit_players_arrangements`). A press is handed to the game as
   Player 2's, with Player 2's place in the list of arrangements lent to the player and put back as the page is built
-  again. The choice is the song's, for the run.
+  again. The choice is the song's, for the run. Every player's button has the name of their arrangement after its words.
   *The results* (`players_results.c`): the page after a song is shown twice, for players 1 and 2 and then for 3 and 4. The
   second is a stage of the overlay's (`edit_players_review`), as a page can't lead to itself. While it is made, what it
   asks about players 0 and 1 is answered for 2 and 3: the session's results, the statistics, the levels and the names.

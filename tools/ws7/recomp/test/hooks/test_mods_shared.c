@@ -2142,6 +2142,11 @@ static void players_arrangement(void) {
   CHECK(!strcmp(label, "OTHER ARRANGEMENTS PLAYER 4"));
   rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 3, "A long name that has no room");
   CHECK_EQ(strlen(label), sizeof label - 1);
+  // players 1 and 2's own words get the name alone
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS", 0, "Bass");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS: Bass"));
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 1, "Rhythm");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS PLAYER 2: Rhythm"));
 }
 
 // A third and a fourth player's inputs (players.c), the 64-bit game's: nothing until the switch, then the named

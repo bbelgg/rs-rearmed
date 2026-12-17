@@ -661,7 +661,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   ([PLAN.md](PLAN.md#open-issues)).
 - **Three and four players in a song** (not released): the overlay made with the switch (it writes
   `Update/game_split.psarc` too; without that file the log has `songs are for two`), the Multiplayer options as
-  above with a profile and an input for each, then Play a Song: the song's page has OTHER ARRANGEMENTS for each player, with the one players 3 and 4 will get in its words (its
+  above with a profile and an input for each, then Play a Song: the song's page has OTHER ARRANGEMENTS for each player, with the one each will get in its words (for players 3 and 4 its
   list opens on that one; a choice is in the log as `[rs-mods] player 3 arrangement chosen: N of the song's`), the tuner comes
   twice (Skip Tuner, forward delete, in each), and the song starts with a highway for each. The log has `[rs-mods] players: a song
   for 4, 2 of 2 parts made` (for 3, 1 of 1), `[rs-mods] player 3 tone: on` at the start and at each change of tone

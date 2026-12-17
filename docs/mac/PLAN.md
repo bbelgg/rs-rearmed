@@ -368,7 +368,8 @@ Being looked into, with no promise of if or when:
     hand leaves it. A replay of its choices on recorded songs: 1.2 moves a minute in three Nonstop songs and 3.1 in a song
     that jumps more, with a changed zoom in 2 to 4% of the time and the frets played never outside the picture. Four with it on Metal, on the same
     M2: 60 frames a second, 6.6 ms of the game's work a frame, the GPU busy 88% of the time, no frame late.
-  - **The song's page** (`players_arrangement.c`): a button for each of players 3 and 4, as Player 2 has.
+  - **The song's page** (`players_arrangement.c`): a button for each of players 3 and 4, as Player 2 has, and every
+    player's arrangement in words on their button ("OTHER ARRANGEMENTS PLAYER 3: Rhythm").
   - **The results** (`players_results.c`): the page comes again for players 3 and 4.
   - **What players 3 and 4 choose** (`players_saved.c`) is there in the next run: `players.txt` in the app's home. The
     game's saves and their profiles are never written.
@@ -387,12 +388,10 @@ Being looked into, with no promise of if or when:
   5. **The tuner of players 3 and 4 from a song's pause menu** is drawn with faults: a part of their headstocks is
      missing or shows what is behind. Players 1 and 2's, before it, are whole, and so are all four before a song.
   6. **The pause menu's small tuners** for players 3 and 4 too: the two bars at its bottom left are players 1 and 2's.
-  7. **The arrangements of players 1 and 2 in words on the song's page**, as their buttons have them for players 3 and 4
-     ("OTHER ARRANGEMENTS PLAYER 3: Rhythm").
-  8. **With three players**, the second tuner has an "E STANDARD" for the fourth who isn't there, and the lyrics touch the
+  7. **With three players**, the second tuner has an "E STANDARD" for the fourth who isn't there, and the lyrics touch the
      chords' names over Player 3's highway.
-  9. **A camera a player can change**, composed with the layout.
-  10. **Linux**: the code, the tables and the setting are there; not built or run
+  8. **A camera a player can change**, composed with the layout.
+  9. **Linux**: the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.
 - **iPhone and iPad** (the work is in [ios/README.md](../../ios/README.md), none of it released): the Mac game

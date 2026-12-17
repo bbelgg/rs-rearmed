@@ -1421,6 +1421,7 @@ guitar_describe            0x1001a1be0  sysv  int(int player, void *description)
 guitar_entry               0x1001a4520  sysv  void *(void *keeper, int player)
 guitar_is                  0x1001a82c0  sysv  int(void *keeper, int player)
 guitar_inlays              0x1001b4db0  sysv  int(void *inlays, void *entry)
+guitar_inlays_load         unsupported  guitar_inlays does it
 guitar_has                 0x1001a4580  sysv  int(void *keeper, int player, int what)
 guitar_of_player           0x1001a4540  sysv  void *(void **out, void *keeper, int player)
 guitar_piece_on            0x1001a45c0  sysv  void *(void **out, void *keeper, int player, int what)
@@ -1459,6 +1460,7 @@ guitar_request             0x1001a5920  sysv  int(void *keeper, int player, void
 json_clear                 0x1000f3830  sysv  void(void *object)
 tone_let_go                0x1002c1560  sysv  void(void *manager, unsigned player)
 guitar_keeper_load         0x1001a81b0  sysv  void(void *keeper)
+guitar_entry_load          unsupported  guitar_keeper_load does it for both
 detect_stop                0x100231670  sysv  void(unsigned input)
 detect_start               0x1002315d0  sysv  void(unsigned input)  # detector_tune with the instrument 0x10017a8f0 gives the input's player
 input_levels               0x1001cf5a0  sysv  void(int player, float *floor, float *level)

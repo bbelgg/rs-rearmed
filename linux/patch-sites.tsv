@@ -96,6 +96,8 @@ guitar_of_player	0x1001a4540	5	yes
 guitar_piece_on	0x1001a45c0	6	yes	
 guitar_piece_off	0x1001a4660	6	yes	
 guitar_piece_set	0x1001a4700	6	yes	
+guitar_request	0x1001a5920	6	yes	
+player_instrument	0x1001a2ad0	6	yes	
 tone_update	0x1002be4b0	6	yes	
 tone_store_put	0x1007f6520	5	yes	
 tone_store_add	0x1007f6580	5	yes	

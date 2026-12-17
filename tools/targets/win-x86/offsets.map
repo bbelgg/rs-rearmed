@@ -538,8 +538,8 @@ song_game_places_size              0x38        # 0x548 to 0x580
 song_game_frames                   0x54c       # 0x136f720
 message_first                      0x8         # 0x136fd40
 message_next                       0x14        # 0x136fd40
-rs_object_size_guitar_keeper       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_keeper_guitars              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+rs_object_size_guitar_keeper       0x2c        # with the edit GK2; the game's own is 0x1c
+guitar_keeper_guitars              0x1c        # the edits GK1 to GK16 put four here; the game's own two are at 0x10 (guitar_manager_holders)
 song_banner_game                   0xc         # 0x1374cc3
 song_banner_shown                  0x25        # 0x1374ca7
 lyrics_y                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -548,9 +548,9 @@ colours_rgb                        unsupported  not looked for: a third and a fo
 colours_packed                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_part_player                   0x8         # 0x1374cc6
 song_part_time                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_entry_state                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_state_stage                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_keeper_busy                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+guitar_entry_state                 0x10        # 0x1117281, 0x1118216
+guitar_state_stage                 0x28        # 0x1118219
+guitar_keeper_busy                 0x19        # 0x11173cd
 json_node_copy_slot                0x4         # +0x10: 0x136e690, the object and the place for the copy
 json_node_remove_slot              0x1c        # +0x70 of 0x1d5a1c0; the next, +0x74, lists the members (json_clear 0x13fbafd), as +0xf0 on the Mac
 arrangement_entry_id               0x4         # the first of the two strings before the flags at +0x34, as the Mac's +0x8 before +0x48 (the destructor 0x106e51c)
@@ -635,7 +635,7 @@ calibration_names_size             unsupported  not looked for: a third and a fo
 calibration_two                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_state                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_data                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_entry_guitar                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+guitar_entry_guitar                0x4         # 0x111821f
 player_tuner_ready                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuner_live                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_definition                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

@@ -92,11 +92,14 @@ guitar_describe           # (int player, description) -> bool: what their guitar
 guitar_entry              # (keeper, int player) -> their entry, or null
 guitar_is                 # (keeper, int player) -> bool: the player has an entry
 guitar_inlays             # (inlays, entry) -> bool: the inlays the player has chosen are asked for, once; drops other requests unless the other player's guitar is being made
+guitar_inlays_load        # (name, inlays): the same where the game has it for the inlays of a guitar, which start with the player's number: the other player's entry is looked at in the keeper's guitar_manager_holders
 guitar_has                # (keeper, int player, int what) -> bool
 guitar_of_player          # (&out, keeper, int player): their guitar, counted
 guitar_piece_on           # (&out, keeper, int player, int what): an entity of it, switched on
 guitar_piece_off          # (&out, keeper, int player, int what): the same, switched off
 guitar_piece_set          # (keeper, int player, int what, &entity) -> bool: put in its place
+guitar_request            # (keeper, int player, string *kind) -> bool: a guitar for the player as the kind describes it
+player_instrument         # (int player) -> 1 a guitar, 2 a bass, 0xff neither: by that table, else by the arrangement of the player's profile
 tone_update               # (tone system): its work of a frame; players_tones.c
 tone_store_put            # (store, &definition, int player, int slot): a tone's definition in one of the player's four
 tone_store_add            # (store, &definition, int player, int slot): in one of their five others

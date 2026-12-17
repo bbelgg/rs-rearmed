@@ -1455,20 +1455,21 @@ scene_clip                 0x017515f0  thiscall  void(void *renderer, const floa
 scene_target               0x0174d5d0  thiscall  uint8_t(void *renderer, void *target, uint32_t clear)  # the renderer's +0x1b0; SetRenderTarget makes the box the whole target again
 scene_draw                 unsupported  inlined into the pipeline's draw (0x134bc60): its loops are from 0x134c7ec to 0x134c8c4
 game_part_set              unsupported  inlined: [[service_holder] + scene_spawner] + scene_spawner_part, wherever the number is set
-guitar_request_song        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_keeper_update       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_keeper_empty        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_keeper_is_busy      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_new                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_describe            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_entry               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_is                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_inlays              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_has                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_of_player           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_piece_on            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_piece_off           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_piece_set           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+guitar_request_song        0x011174d0  custom  int(void *keeper@edi, void *def)  # ret 4; the definition itself, let go of when it is done
+guitar_keeper_update       0x01117fe0  stdcall  int(void *keeper)  # the first of a frame's three steps (0x1118fb0)
+guitar_keeper_empty        0x01117200  stdcall  int(void *keeper)
+guitar_keeper_is_busy      unsupported  guitar_keeper_busy is read in place
+guitar_new                 unsupported  0x1032cf0 with the player on the stack; nothing to put right, the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_describe            0x01115050  custom  void(int player@ecx, void *description@edx)
+guitar_entry               unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_is                  unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_inlays              unsupported  0x111c8a0 does more: guitar_inlays_load is its part that counts
+guitar_inlays_load         0x0111cc20  custom  uint8_t(void *name@ecx, void *inlays)  # ret 4; the other's entry at 0x111cd6d
+guitar_has                 unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_of_player           unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_on            unsupported  0x1116f10 with the player in eax; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_off           unsupported  inlined at 0x111b71b; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_set           unsupported  0x1116f80 with the player in eax; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
 tone_update                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tone_store_put             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tone_store_add             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1498,10 +1499,11 @@ song_game_finish           0x01360400  custom  void(void *game@esi, uint16_t mom
 song_game_begin            0x01360240  stdcall  void(void *game, uint16_t moment)  # 0x136f685
 song_game_idle             0x013615e0  custom  int(void *game@edi)  # split_game_idle asks it of its second game, and has it inlined for its first
 song_game_refresh          0x0135f0c0  stdcall  void(void *game)  # split_game_refresh calls it for both
-guitar_request             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+guitar_request             0x01117270  custom  int(void *keeper, int player, void *kind@edx)  # ret 8; the one place an entry is put in
 json_clear                 0x013fbaf0  custom  void(void *object@eax)  # what session_last_song gave at 0xfed593 and 0xff282d
 tone_let_go                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_keeper_load         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+guitar_keeper_load         unsupported  a loop of guitar_entry_load wherever it is needed (0x1119028)
+guitar_entry_load          0x010330d0  custom  void(void *entry@eax)
 detect_stop                0x01069990  fastcall  void(unsigned input)  # the same two lookups; 0x133c716
 detect_start               0x01069830  fastcall  void(unsigned input)  # only for an input input_binding has a slot for, and then 0 or 2 as the detectors are looked up; 0x12c52c3 starts a player's
 input_levels               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1520,7 +1522,7 @@ camera_find                0x01539380  custom  void(void **out, uint32_t id, uin
 gl_switch                  unsupported  Direct3D 9 has its test on (scene_clip)
 camera_update              0x015393d0  stdcall  void(void *service, void *list, uint32_t id, uint32_t id_high)  # ret 0x10; the id itself and last
 scene_changed              0x01ee0c24  data  uint8_t  # 0x134bc6c reads and clears it, scene_add (0x134d359) sets it
-player_instrument_fixed    unsupported  the table is there (0x1e6e530, two entries of 0xff), and with two pointers of the game's right after it: no room for a third and a fourth
+player_instrument_fixed    unsupported  the table is there (0x1e6e530, two entries of 0xff), and with two pointers of the game's right after it: no room for a third and a fourth; players_guitars.c answers player_instrument for them
 player_instrument          0x01115620  custom  uint32_t(int player@ecx)  # the table at 0x1e6e530, else the profile's "GuitarClass"; plain ret
 tuner_stage_show           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_in             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

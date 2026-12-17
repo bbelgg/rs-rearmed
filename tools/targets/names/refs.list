@@ -589,10 +589,10 @@ song_game_finish          # (game, u16 moment): what the moment it was at leaves
 song_game_begin           # (game, u16 moment): what a song starts with at a moment
 song_game_idle            # (game) -> bool
 song_game_refresh         # (game)
-guitar_request            # (keeper, int player, string *kind) -> bool: a guitar for the player as the kind describes it
 json_clear                # (object): takes all its values out
 tone_let_go               # (tone manager, unsigned player): the player's tone goes, and the one asked for next, as a song ends
 guitar_keeper_load        # (keeper): the packages its guitars' parts are in are loaded; called once guitars have been asked for
+guitar_entry_load         # (entry): the same for one of them
 detect_stop               # (input): its detector stops listening, as a song ends
 detect_start              # (input): its detector listens, tuned as its player is; nothing without a slot
 input_levels              # (int player, float *noise floor, float *level): those of the player's profile
@@ -612,7 +612,6 @@ gl_switch                 # (GLenum, bool): glEnable or glDisable
 camera_update             # (camera service, &entity id, list): a camera follows its entity
 scene_changed             # the scene has other things in it since the last frame
 player_instrument_fixed   # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
-player_instrument         # (int player) -> 1 a guitar, 2 a bass, 0xff neither: by that table, else by the arrangement of the player's profile
 tuner_drop                # (tuner manager, unsigned place): the tuner there is let go, if there is one; 0 and 2 the stage's, players_tuner.c
 tuning_differs            # (int player) -> bool: the strings of the tuning the session has for the player are not those of their profile's
 tuning_capo_differs       # (int player) -> bool: nor the capo

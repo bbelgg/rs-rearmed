@@ -385,8 +385,12 @@ Being looked into, with no promise of if or when:
   3. **What players 3 and 4 play isn't saved**: their mastery counts from their profile's and is gone with the run.
   4. **Other mods' text for two**: Current Note, the key and the song timer of rearmed-mods are drawn where two players have
      them, which is that project's work.
-  5. **The tuner of players 3 and 4 from a song's pause menu** is drawn with faults: a part of their headstocks is
-     missing or shows what is behind. Players 1 and 2's, before it, are whole, and so are all four before a song.
+  5. **The tuner from a song's pause menu** is drawn with faults, in either pair: a part of a headstock is missing or
+     shows what is behind (seen on Player 2's and on Player 3's). All four are whole before a song, and so are the two of
+     a game for two. What is known: with the tuner open a third picture is drawn into the headstocks' mask and into the
+     strings' glow, beside the two of the tuner. Its cut is the quarter Player 1 has in the song, which is not enforced
+     in those steps. Every click in the pipeline's steps had the right cut in those runs: the glow step keeps copies of
+     its own, which are the next thing to read. Not fixed.
   6. **The pause menu's small tuners** for players 3 and 4 too: the two bars at its bottom left are players 1 and 2's.
   7. **With three players**, the second tuner has an "E STANDARD" for the fourth who isn't there, and the lyrics touch the
      chords' names over Player 3's highway.

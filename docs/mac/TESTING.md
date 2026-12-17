@@ -677,7 +677,8 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   Played to its end, the song comes to the results of players 1 and 2 (`LearnASong_SongReview`), which go on by
   themselves after some 20 seconds or at Return, then to those of 3 and 4 (`LearnASong_SongReview34`), with
   `[rs-mods] player 3 results: mastery …` in the log.
-  Learn a Song's pause menu has RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT (its tuner is `LearnASong_PauseTunerMP`).
+  Learn a Song's pause menu has RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT (its tuner is `LearnASong_PauseTunerMP`;
+  with three or four a part of a headstock can be missing there, a known fault, [PLAN.md](PLAN.md#next-work)).
   Nonstop Play is the Multiplayer menu's second entry: START is at the top of `NonStopPlay_Main`, `NonStopPlay_Hub`
   counts 7 seconds down, `NonStopPlay_PreSongTunerMP` takes Skip Tuner and Return on its warning, then
   `NonStopPlay_Game`; Escape there has SKIP, RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT, which returns to `MP_Main`.

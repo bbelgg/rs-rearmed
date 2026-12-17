@@ -489,7 +489,8 @@ What each does:
   Players 3 and 4's guitars are made as their turn begins and emptied as it ends, because making a guitar seems to hide
   those already on the screen; the song makes its own. A skipped tuner is ended with the game's own `tuner_end` before
   it is let go, since it has picks in the picture and a light in the guitar's list. The pause menu's tuner has the
-  game's picture for two, pair by pair, and the song's highways come back as it is left.
+  game's picture for two, pair by pair, and the song's highways come back as it is left (its headstocks are drawn
+  with faults, [PLAN.md](PLAN.md#next-work)).
   The switch for a bass played on a guitar works for the pair that is shown, and a Disconnected player is left out, as the
   song's page of the game does; a microphone is tuned.
   *The mixer* (`players_mixer.c`): the game keeps every volume, Player 2's too, in Player 1's profile, by a key for each

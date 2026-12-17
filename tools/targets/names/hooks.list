@@ -108,6 +108,8 @@ tone_store_clear          # (store): of everyone's
 tone_effect_load          # (effect, definition, int player): an effect of a tone, a copy of a stored one
 ak_effect_listen          # (effect, u32 parameter, ...): the engine's effect follows a sound parameter by its number
 tone_knob_slot            # (slot, int, name, int player, float): a knob's value, when the tone is put on
+tone_knobs                # (tone, int player): the knobs of a whole tone, when it is put on, where the game has that in one
+tone_knob_moved           # (effect, int player, int id, out, float, the name as it is): tone_knob where the name has no place to point to
 tone_knob                 # (effect, int player, int id, name, out, float): the same of an effect that plays
 tone_set_parameter        # (string *name, float): sets a sound parameter; the knobs go through it
 tone_apply                # (tone, lists of buses): its effects go on

@@ -611,20 +611,20 @@ camera_span_placed                 unsupported  not looked for: a third and a fo
 camera_span_start                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_span_low                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 camera_span_high                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_players                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_player_size                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_player_events                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_now                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_next                          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_playing                       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_changing                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_drop                          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_reload                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_name                          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_name_size                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_store_record_size             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_player                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tone_volume                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tone_players                       0x30        # 0x1352bc6
+tone_player_size                   0x28        # 0x1352bc9
+tone_player_events                 0x18        # 0x1352caa
+tone_now                           0x1f8       # TS: +0x78 without
+tone_next                          0x208       # TX: +0x88 without
+tone_playing                       0x218       # TP: +0x80 without
+tone_changing                      0x21c       # TC: +0x84 without
+tone_drop                          0x220       # TD: +0x90 without
+tone_reload                        0x224       # TR: +0x92 without
+tone_name                          0x228       # TN: +0x144 without
+tone_name_size                     0xc         # 0x1352d26
+tone_store_record_size             0xc         # 0x1129dbc
+tone_player                        0x8         # 0x1352bba
+tone_volume                        0x10        # 0x13eb870 sets Meter_Tone_Balance_Return by it
 detector_part_fed                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 detector_input                     0x20        # detector_init: the one argument (the Mac's 0x1002348cd)
 tuner_stage_ended                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

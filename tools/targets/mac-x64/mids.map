@@ -284,3 +284,8 @@ mixer_row_value       0x1006de410  (void *row@[rbp-0xc0], float value@[rbp-0xc4]
 mixer_row_moved       0x1006ddf62  (void *slider@rsi)  # the handler 0x1006ddf40(page, slider), before it reads the slider's value
 scene_draw_begin      unsupported the hook point scene_draw
 scene_draw_end        unsupported the hook point scene_draw
+tone_put              unsupported the hook point tone_store_put
+tone_put_other        unsupported the hook point tone_store_add
+tone_rack             unsupported the hook point pedal_add
+part_volume1          unsupported the hook point part_volume_name
+part_volume2          unsupported the hook point part_volume_name

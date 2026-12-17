@@ -261,4 +261,9 @@ mixer_row_value       # the mixer's build, a row about to be made: its definitio
 mixer_row_moved       # the mixer's handler of a slider that changed: the slider, for the rows that are players_mixer.c's
 scene_draw_begin      # the pipeline's draw, a frame's clicks with their cameras and places, about to draw its steps: scene_draw where that is a function
 scene_draw_end        # the end of that
+tone_put              # a tone's definition on its way into the store, in one of the player's four places: the store and the player, which players_tones.c makes its own store and a player that one has
+tone_put_other        # the same in one of their five others
+tone_rack             # a tone is on, and its gear is about to be asked for, for the rack in the room of a player, Player 1's for any other than Player 2
+part_volume1          # the name of the sound parameter of a part's volume, just read: the part and the name
+part_volume2          # the same at the other place
 # --- A third and a fourth player: end

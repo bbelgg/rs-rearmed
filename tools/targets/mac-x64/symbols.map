@@ -1435,6 +1435,8 @@ tone_store_clear           0x1007f65e0  sysv  void(void *store)
 tone_effect_load           0x10017b310  sysv  void(void *effect, void *def, int player)
 ak_effect_listen           0x100acfbc0  sysv  void(void *effect, uint32_t parameter, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
 tone_knob_slot             0x10017e230  sysv  void(void *slot, int a, const char *name, int player, float value)
+tone_knobs                 unsupported  tone_knob_slot does one at a time
+tone_knob_moved            unsupported  tone_knob
 tone_knob                  0x10017e6d0  sysv  void(void *effect, int player, int id, const char *name, void *out, float value)
 tone_set_parameter         0x1002d7f50  sysv  void(void *name, float value)
 tone_apply                 0x10017bfc0  sysv  void(void *tone, void *buses, void *others)

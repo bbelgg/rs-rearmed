@@ -7,7 +7,7 @@
 #                        fixes, overrides/mods/framerate.h); test_fftsetup (the Mac game's FFT setups, kept and
 #                        handed out again, overrides/mods/fftsetup.c); test_quit_tables (the quit's teardown of the
 #                        JSON tables: freed when empty, kept when a load left entries, overrides/mods/quit_tables.c);
-#                        test_players_saved (what players 3 and 4 chose, kept in a file, overrides/mods/players_saved.c); test_players_mixer (their
+#                        test_players_saved (what players 3 and 4 chose and played, kept in a file, overrides/mods/players_saved.c); test_players_mixer (their
 #                        volumes, overrides/mods/players_mixer.c); test_shared64, test_shared32 (the built-in fixes both
 #                        editions share, overrides/mods/mods_shared.c: one object, built as a mod is, on both runtimes)
 OUT      ?= build

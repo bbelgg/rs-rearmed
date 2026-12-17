@@ -1974,11 +1974,23 @@ static void players_scene(void) {
   CHECK(!rs_players_scene_path("/a/game/base/game_split.psarc", copy, sizeof "/a/game/Update/game_split.psarc" - 1));
 }
 
-// A statistic of players 3 and 4, kept beside the game's (players_results.c), and an arrangement's identity as text
+// A statistic of players 3 and 4, kept beside the game's (players_results.c), what a song's begin a run with, and an
+// arrangement's identity as text
 static void players_results(void) {
   static const double WANT[] = {0.5, 0.75, 0.5, 1.25, 0.25};  // 0.75 and 0.5: set, the greater, the less, added, off
   for (int how = 0; how < 5; how++) CHECK(rs_players_stat(0.75, 0.5, how) == WANT[how]);
   CHECK(rs_players_stat(0, 0.5, 1) == 0.5 && rs_players_stat(0.75, 0.9, 2) == 0.75);
+  // what a run begins with: nothing, the saved profile's best and count, or what was kept, and of those the greater
+  static const double KEPT[RS_PLAYERS_STATS] = {0.5, 0.25, 0.5, 0.125, 1, 3};
+  double v[RS_PLAYERS_STATS] = {9, 9, 9, 9, 9, 9};
+  rs_players_stats_begin(v, NULL, 0.75, 2);
+  CHECK(v[0] == 0.75 && v[5] == 2 && !v[1] && !v[2] && !v[3] && !v[4]);
+  rs_players_stats_begin(v, KEPT, 0, 0);
+  CHECK(!memcmp(v, KEPT, sizeof v));
+  rs_players_stats_begin(v, KEPT, 0.75, 7);
+  CHECK(v[0] == 0.75 && v[5] == 7 && v[1] == 0.25 && v[2] == 0.5 && v[3] == 0.125 && v[4] == 1);
+  rs_players_stats_begin(v, KEPT, 0.25, 2);
+  CHECK(!memcmp(v, KEPT, sizeof v));
   static const uint8_t ID[] = {0x44, 0x33, 0x22, 0x11, 0x66, 0x55, 0x88, 0x77, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0};
   uint64_t id[2];
   char text[33];

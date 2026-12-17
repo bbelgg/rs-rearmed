@@ -1,6 +1,7 @@
 // What players 3 and 4 chose, kept from one run to the next (overrides/mods/players_saved.c), without a game: the
 // profiles' options are a table here, and the players what this test says they are. A run writes the file, the next
-// one reads it; and a file that is broken, a later version's or not there.
+// one reads it; and a file that is broken, a later version's or not there. The same for what they played: a song's
+// statistics by the profile and the arrangement.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,7 +107,7 @@ static void file_is(const char *text) {
   fclose(f);
 }
 static char *file(void) {
-  static char text[8192];
+  static char text[1 << 17];
   FILE *f = fopen(g_path, "r");
   size_t n = f ? fread(text, 1, sizeof text - 1, f) : 0;
   text[n] = 0;
@@ -139,7 +140,7 @@ static void test_kept(void) {
   rs_players_saved_moved(1);
   rs_players_saved_frame();
   CHECK(access(g_part, F_OK));
-  CHECK(is(file(), "# What players 3 and 4 chose, written by RS Re-ARMed\nversion=1\n"
+  CHECK(is(file(), "# What players 3 and 4 chose and played, written by RS Re-ARMed\nversion=2\n"
                    "player3.profile=A = [b] \xc3\xa4\nplayer3.input=Box channel 2\nplayer4.profile=Four\n"
                    "\n[A = [b] \xc3\xa4]\nGuitarVolume=35\nGuitarClass=Bass\nRoute=2\nGuitarSimulated=0\n"));
   unlink(g_path);
@@ -215,16 +216,18 @@ static void test_passed_over(void) {
   g_input[3] = "Box";
   rs_players_saved_chose_input(3);
   rs_players_saved_frame();
-  CHECK(strstr(file(), "version=1\nplayer4.input=Box\n") != NULL);
+  CHECK(strstr(file(), "version=2\nplayer4.input=Box\n") != NULL);
 
   // a later version's: not read, and not written over
-  file_is("# later\nversion=2\nplayer3.profile=X\n");
+  file_is("# later\nversion=3\nplayer3.profile=X\n");
   run();
-  CHECK(!rs_players_saved_profile(2) && logged("later version's (2)"));
+  CHECK(!rs_players_saved_profile(2) && logged("later version's (3)"));
   g_input[3] = "Box";
   rs_players_saved_chose_input(3);
   rs_players_saved_frame();
-  CHECK(is(file(), "# later\nversion=2\nplayer3.profile=X\n"));
+  rs_players_saved_set_song("X", "00112233445566778899AABBCCDDEEFF", (double[RS_PLAYERS_STATS]){0.5});
+  rs_players_saved_frame();
+  CHECK(is(file(), "# later\nversion=3\nplayer3.profile=X\n"));
 
   // ours, with values the page can't give: each is passed over
   file_is("version=1\n[X]\nGuitarClass=Flute\nRoute=1\nGuitarSimulated=0\nLeftHandGuitar=7\nBassStyle=4-IN-LINE\n"
@@ -238,6 +241,103 @@ static void test_passed_over(void) {
   CHECK(v == 80);
 }
 
+// What a profile played as player 3 or 4: the statistics of an arrangement
+#define SONG_A "00112233445566778899AABBCCDDEEFF"
+#define SONG_B "FFEEDDCCBBAA99887766554433221100"
+static int song_is(const char *profile, const char *id, const double *want) {
+  double v[RS_PLAYERS_STATS] = {-1, -1, -1, -1, -1, -1};
+  return want ? rs_players_saved_song(profile, id, v) && !memcmp(v, want, sizeof v)
+              : !rs_players_saved_song(profile, id, v) && v[0] == -1;
+}
+
+static void test_songs(void) {
+  static const double A[RS_PLAYERS_STATS] = {0.75, 0.5, 0.75, 0.25, 0, 3}, B[RS_PLAYERS_STATS] = {1.0f / 3, 0, 1.0f / 3, 0, 1, 1},
+                      A2[RS_PLAYERS_STATS] = {0.875, 0.75, 0.875, 0.75, 0, 4};
+  unlink(g_path);
+  run();
+  CHECK(song_is("One", SONG_A, NULL));
+  rs_players_saved_set_song("One", SONG_A, A);
+  rs_players_saved_set_song("One", SONG_B, B);
+  rs_players_saved_set_song("Two [2]", SONG_A, B);
+  CHECK(song_is("One", SONG_A, A) && song_is("Two [2]", SONG_A, B) && song_is("Two [2]", SONG_B, NULL));
+  rs_players_saved_set_volume("One", "GuitarVolume", 35);
+  g_input[2] = "Box";
+  rs_players_saved_chose_input(2);
+  rs_players_saved_frame();
+  CHECK(is(file(), "# What players 3 and 4 chose and played, written by RS Re-ARMed\nversion=2\nplayer3.input=Box\n"
+                   "\n[One]\nGuitarVolume=35\n" SONG_A "=0.75 0.5 0.75 0.25 0 3\n" SONG_B "=0.3333333432674408 0 0.3333333432674408 0 1 1\n"
+                   "\n[Two [2]]\n" SONG_A "=0.3333333432674408 0 0.3333333432674408 0 1 1\n"));
+  unlink(g_path);
+  rs_players_saved_set_song("One", SONG_A, A);  // as it is
+  rs_players_saved_frame();
+  CHECK(access(g_path, F_OK));
+  // what can't be a song's is not kept: no profile, no identity, a number that is none
+  rs_players_saved_set_song("", SONG_A, A);
+  rs_players_saved_set_song("One", "00112233445566778899aabbccddeeff", A);
+  rs_players_saved_set_song("One", SONG_A "0", A);
+  rs_players_saved_set_song("One", SONG_B, (double[RS_PLAYERS_STATS]){0.5, 0.0 / 0.0});
+  rs_players_saved_set_song("One", SONG_B, (double[RS_PLAYERS_STATS]){0.5, -0.25});
+  rs_players_saved_set_song("One", SONG_B, (double[RS_PLAYERS_STATS]){0.5, 1.0 / 0.0});
+  rs_players_saved_frame();
+  CHECK(access(g_path, F_OK) && song_is("One", SONG_B, B));
+  rs_players_saved_set_song("One", SONG_A, A2);
+  rs_players_saved_frame();
+  CHECK(strstr(file(), "\n[One]\nGuitarVolume=35\n" SONG_A "=0.875 0.75 0.875 0.75 0 4\n") != NULL);
+
+  // the next run
+  run();
+  CHECK(song_is("One", SONG_A, A2) && song_is("One", SONG_B, B) && song_is("Two [2]", SONG_A, B) && logged(""));
+  CHECK(is(rs_players_saved_input(2), "Box"));
+  float v = 80;
+  rs_players_saved_volume("One", "GuitarVolume", &v);
+  CHECK(v == 35);
+  rs_players_saved_frame();
+  unlink(g_path);
+  rs_players_saved_frame();
+  CHECK(access(g_path, F_OK));  // read, and nothing new
+
+  // a line of a song with numbers that are none of one is passed over by itself; a version 1 file is read
+  file_is("version=1\nplayer3.profile=One\n[One]\n" SONG_A "=0.5 0.5 0.5 0.5 0 1\n" SONG_B "=0.5 0.5 0.5\n"
+          "0123456789ABCDEF0123456789ABCDEF=0.5 0.5 0.5 0.5 0 1 7\n1123456789ABCDEF0123456789ABCDEF=0.5 -1 0.5 0.5 0 1\n"
+          "2123456789ABCDEF0123456789ABCDEF=0.5 x 0.5 0.5 0 1\n3123456789ABCDEF0123456789ABCDEF=\n"
+          "4123456789ABCDEF0123456789ABCDEF=nan 0 0 0 0 0\n5123456789ABCDEF0123456789ABCDEF=inf 0 0 0 0 0\n"
+          "LeftHandGuitar=1\n[Two]\n" SONG_B "=0 0 0 0 0 2\n");
+  run();
+  CHECK(logged("") && is(rs_players_saved_profile(2), "One"));
+  CHECK(song_is("One", SONG_A, (double[RS_PLAYERS_STATS]){0.5, 0.5, 0.5, 0.5, 0, 1}) && song_is("One", SONG_B, NULL));
+  for (char c = '0'; c <= '5'; c++) {
+    char id[] = "0123456789ABCDEF0123456789ABCDEF";
+    id[0] = c;
+    CHECK(song_is("One", id, NULL));
+  }
+  CHECK(song_is("Two", SONG_B, (double[RS_PLAYERS_STATS]){0, 0, 0, 0, 0, 2}));
+  profile_of(2, "One");
+  CHECK(is(option(2, "LeftHandGuitar"), "1"));
+  *g_log = 0;
+  // a song's line outside a profile's part is none of ours
+  file_is("version=2\n" SONG_A "=0.5 0.5 0.5 0.5 0 1\n");
+  run();
+  CHECK(logged("can't be read as ours"));
+
+  // more than the file holds: the one kept longest goes
+  unlink(g_path);
+  run();
+  char id[33];
+  for (int i = 0; i <= 1024; i++) {
+    snprintf(id, sizeof id, "%032X", i);
+    rs_players_saved_set_song(i & 1 ? "Odd" : "Even", id, A);
+  }
+  snprintf(id, sizeof id, "%032X", 0);
+  CHECK(song_is("Even", id, NULL));
+  snprintf(id, sizeof id, "%032X", 1);
+  CHECK(song_is("Odd", id, A));
+  rs_players_saved_frame();
+  run();
+  CHECK(song_is("Odd", id, A) && logged(""));
+  snprintf(id, sizeof id, "%032X", 1024);
+  CHECK(song_is("Even", id, A));
+}
+
 static void test_nothing(void) {
   // without the switch the file is neither read nor written
   file_is("version=1\nplayer3.profile=X\n");
@@ -245,6 +345,7 @@ static void test_nothing(void) {
   run();
   CHECK(!rs_players_saved_profile(2) && logged(""));
   g_profile[2] = "Y";
+  rs_players_saved_set_song("Y", SONG_A, (double[RS_PLAYERS_STATS]){0.5});
   rs_players_saved_chose_profile(2);
   rs_players_saved_options(2);
   rs_players_saved_moved(2);
@@ -284,6 +385,7 @@ int main(int argc, char **argv) {
   snprintf(g_part, sizeof g_part, "%s/players.txt.part", home);
   test_kept();
   test_passed_over();
+  test_songs();
   test_nothing();
   printf("test_players_saved: %s\n", g_fail ? "FAILED" : "ok");
   return g_fail != 0;

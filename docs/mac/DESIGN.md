@@ -508,7 +508,7 @@ What each does:
   second is a stage of the overlay's (`edit_players_review`), as a page can't lead to itself. While it is made, what it
   asks about players 0 and 1 is answered for 2 and 3: the session's results, the statistics, the levels and the names.
   The game's statistics refuse a player past two, so the mastery of players 3 and 4 is worked out here by the game's own
-  rules and kept for the run, from the saved profile's, which is only read. The second time no leaderboard is asked and no
+  rules, from the saved profile's, which is only read, and kept with their choices (below) each time it changes. The second time no leaderboard is asked and no
   song counted. With three playing it is the page for one player, with Player 3's name in the artist's line. The missions
   are Player 1's, and hear nothing from the games of players 3 and 4 (`players_song.c`).
   *Player 2's profile* (`players_signin.c`): the overlay made with the switch takes the way by the screen that asks for it
@@ -517,8 +517,14 @@ What each does:
   *What is kept* (`players_saved.c`): players 3 and 4 have no place in the game's saves, so what they choose is in a text
   file of ours, `players.txt` in the app's home: each player's last profile and input, and for each profile what was
   changed with it (PATH, the hand, the strings, the headstock, Override to Max, the two volumes). Only changes are there,
-  put over the profile each time it is read. The environment's names win. A file that can't be read is passed over, and
-  a later version's is never written over.
+  put over the profile each time it is read. The environment's names win. Under a profile there is also a line for each
+  arrangement played with it as player 3 or 4: the six statistics of a song the results use (the best mastery and the one
+  before it, the last and the one before it, the game's fifth, the times played), by the arrangement's identity. A song's
+  begin a run with those, and with the profile's own best and count where its owner has got further since. At most 1024
+  arrangements are kept, the one kept longest going first. A file that can't be read is passed over, a song's line with
+  numbers that are none of a song's by itself, and a later version's file is never written over (version 1 had no songs).
+  The difficulty a song has reached for a player is not among these: the game keeps it in the profile in memory by the
+  player's number (`DynamicDifficulty` of the profile and of the song's entry in its `Songs`), where it lasts for the run.
   *A microphone* of player 3 or 4 is the input mode in their profile in memory, which the detector, the song and the gain
   read by the player's number. INPUT lists every input but a Real Tone Cable a second time as "Mic: NAME", and
   `players.txt`, `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` name one as `mic:NAME`.

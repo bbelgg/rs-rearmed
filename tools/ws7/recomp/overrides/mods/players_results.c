@@ -13,8 +13,9 @@
 // pictures' levels and the names. From there the way is the game's. With three playing it is the page as the game has
 // it for one player, with Player 3's name in the artist's line, as that page has no place for a name.
 //
-// The statistics of ours are kept here for as long as the game runs, by the game's own rules, over what the player's
-// saved profile has, which is read and never written.
+// The statistics of ours are worked out here by the game's own rules, over what the player's saved profile has, which
+// is read and never written. They are kept from run to run by the profile and the arrangement in the file of what
+// players 3 and 4 chose (players_saved.c), each time one changes.
 //
 // Not done a second time as the page is shown again: the leaderboard isn't asked, and the count of songs played and
 // what hangs on it is left alone. What the page waits for, the save of Player 1's, is not asked of ours.
@@ -99,7 +100,8 @@ static double number(uint64_t object, const char *name) {
 // --- the statistics ----------------------------------------------------------------------------------------
 // Those of a song that the page and the song's game use, by the game's numbers for them
 enum { PEAK, PEAK_BEFORE, LAST, LAST_BEFORE, LEARNED, COUNT, STATS };
-#define SONGS 64  // songs kept for each, the oldest gone first
+_Static_assert(STATS == RS_PLAYERS_STATS, "the statistics kept are these");
+#define SONGS 64  // songs at hand for each, the oldest gone first
 typedef struct {
   uint8_t id[16];  // the arrangement's identity
   int used;
@@ -125,19 +127,36 @@ double rs_players_stat(double had, double v, int mode) {
 
 static uint64_t context(void) { return ptr_at((const void *)(uintptr_t)RC_GA(tone_context)); }
 
-// What the saved profile has of the arrangement
-static void stats_read(int i, song_stats *s) {
-  if (!have_mem()) return;
+void rs_players_stats_begin(double *v, const double *kept, double peak, double count) {
+  memset(v, 0, STATS * sizeof *v);
+  if (kept) memcpy(v, kept, STATS * sizeof *v);
+  if (peak > v[PEAK]) v[PEAK] = peak;
+  if (count > v[COUNT]) v[COUNT] = count;
+}
+
+static void id_text(const song_stats *s, char text[33]) {
   uint64_t id[2];
-  char text[33];
   memcpy(id, s->id, sizeof id);
   rs_players_id_text(id, text);
-  memset(g_mem + VALUE, 0, 8);
-  OV_GUEST(profile_of_player, U64(g_mem + VALUE), context(), (uint64_t)player_of(i));
-  const uint64_t profile = ptr_at(g_mem + VALUE), song = child(child(child(profile, "Stats"), "Songs"), text);
-  s->v[PEAK] = number(song, "MasteryPeak");
-  s->v[COUNT] = number(song, "PlayedCount");
-  release(profile);
+}
+
+// What was kept of the arrangement for the profile, and what the saved profile has of it
+static void stats_read(int i, song_stats *s) {
+  char text[33];
+  double kept[STATS], peak = 0, count = 0;
+  id_text(s, text);
+  if (have_mem()) {
+    memset(g_mem + VALUE, 0, 8);
+    OV_GUEST(profile_of_player, U64(g_mem + VALUE), context(), (uint64_t)player_of(i));
+    const uint64_t profile = ptr_at(g_mem + VALUE), song = child(child(child(profile, "Stats"), "Songs"), text);
+    peak = number(song, "MasteryPeak");
+    count = number(song, "PlayedCount");
+    release(profile);
+  }
+  const int has = rs_players_saved_song(g_whose[i], text, kept);
+  rs_players_stats_begin(s->v, has ? kept : NULL, peak, count);
+  if (has) rs_mods_logf("player %d mastery, as last time: best %.1f%%, last %.1f%%", player_of(i) + 1,
+                        100 * s->v[PEAK], 100 * s->v[LAST]);
 }
 
 static song_stats *stats_of(int i, const void *id) {
@@ -167,6 +186,9 @@ static int before_stat_set(rc_ctx *c, void *user) {
     g_now[i].before = s->v[PEAK];
   }
   s->v[stat] = rs_players_stat(s->v[stat], v, (int)(uint32_t)c->r[8]);
+  char text[33];
+  id_text(s, text);
+  rs_players_saved_set_song(g_whose[i], text, s->v);
   return 0;
 }
 

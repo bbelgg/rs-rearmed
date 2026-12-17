@@ -5,19 +5,22 @@
 // The game keeps nothing of players 3 and 4, and their profiles are other people's files, which are only read
 // (players.c). So this is a small text file of our own, players.txt in the app's home (RS_NATIVE_HOME):
 //
-//     version=1
+//     version=2
 //     player3.profile=<a profile's name>      the last choice of each on the options page: who plays, and on which
 //     player3.input=<an input's name>         input ("mic:" in front: as a microphone).
 //                                             RS_MODS_PLAYER3_PROFILE, ..3_INPUT and the same of 4 win
 //     [<a profile's name>]
 //     GuitarVolume=80                         and by the profile what was changed with it as player 3 or 4: the two
 //     LeftHandGuitar=1                        volumes of the mixer and the OPTIONS below, by the profile's own names
+//     <an arrangement's identity>=0.6 0.5 0.6 0.4 0 3     and what was played with it as player 3 or 4: the statistics
+//                                             of a song the results use (players_results.c), in the game's order
 //
 // An option is kept when a row of the page moved and it is another one after that, not as the profile has it: what
 // the owner changes as Player 1 counts for the rest. It is put over the profile each time that is read for a player.
 //
 // The file is written twice a second at most, whole, beside the old one and then in its place. One that can't be
 // read as the above is passed over, and written anew with the next change; one of a later version is left alone.
+// Version 1 had no arrangements, and is read as it is.
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -33,9 +36,11 @@
 
 #define NAME RS_PLAYERS_NAME
 #define FILE_NAME "players.txt"
-#define VERSION 1
+#define VERSION 2
 #define KEY 32        // a key's and a value's room
 #define KEPT_MAX 4096  // lines of the file's: more than this is not a file of ours
+#define SONGS_MAX 1024  // arrangements kept, of every profile together: the one kept longest goes for another
+#define ID 32           // an arrangement's identity as text
 #define FULL 100.0f
 
 enum { PROFILE, INPUT, CHOICES };
@@ -44,6 +49,8 @@ static char g_choice[RS_PLAYERS_MORE][CHOICES][NAME];  // empty: none
 
 static struct kept { char profile[NAME], key[KEY], value[KEY]; } *g_kept;
 static int g_n, g_room;
+static struct song { char profile[NAME], id[ID + 1]; double v[RS_PLAYERS_STATS]; } *g_song;
+static int g_songs, g_songs_room;
 static int g_dirty, g_locked;  // to be written; never to be: a later version's
 
 // The options of the page: the profile's key, what it holds, and what it can be (a text), or the most (a number)
@@ -109,6 +116,62 @@ static int put(const char *profile, const char *key, const char *value) {
   return 1;
 }
 
+// --- the songs ---------------------------------------------------------------------------------------------
+static int is_id(const char *s) {
+  return strlen(s) == ID && strspn(s, "0123456789ABCDEF") == ID;
+}
+
+static struct song *song_of(const char *profile, const char *id) {
+  for (int i = 0; i < g_songs; i++)
+    if (!memcmp(g_song[i].id, id, ID) && !strcmp(g_song[i].profile, profile)) return &g_song[i];
+  return NULL;
+}
+
+int rs_players_saved_song(const char *profile, const char *id, double v[RS_PLAYERS_STATS]) {
+  const struct song *s = song_of(profile, id);
+  if (s) memcpy(v, s->v, sizeof s->v);
+  return s != NULL;
+}
+
+static int song_put(const char *profile, const char *id, const double v[RS_PLAYERS_STATS]) {
+  if (!plain(profile) || !is_id(id)) return 0;
+  for (int i = 0; i < RS_PLAYERS_STATS; i++)
+    if (!(v[i] >= 0) || !isfinite(v[i])) return 0;  // none is ever less than nothing
+  struct song *s = song_of(profile, id);
+  if (s && !memcmp(s->v, v, sizeof s->v)) return 1;
+  if (!s) {
+    if (g_songs == SONGS_MAX) memmove(g_song, g_song + 1, (size_t)--g_songs * sizeof *g_song);
+    if (g_songs == g_songs_room) {
+      const int room = g_songs_room ? 2 * g_songs_room : 32;
+      struct song *more = realloc(g_song, (size_t)room * sizeof *more);
+      if (!more) return 0;
+      g_song = more, g_songs_room = room;
+    }
+    s = &g_song[g_songs++];
+    snprintf(s->profile, sizeof s->profile, "%s", profile);
+    snprintf(s->id, sizeof s->id, "%s", id);
+  }
+  memcpy(s->v, v, sizeof s->v);
+  g_dirty = 1;
+  return 1;
+}
+
+void rs_players_saved_set_song(const char *profile, const char *id, const double v[RS_PLAYERS_STATS]) {
+  if (rs_players_more()) song_put(profile, id, v);
+}
+
+// A song's line: one that isn't that many numbers a song can have is passed over by itself
+static void song_read(const char *profile, const char *id, const char *text) {
+  double v[RS_PLAYERS_STATS];
+  for (int i = 0; i < RS_PLAYERS_STATS; i++) {
+    char *end;
+    v[i] = strtod(text, &end);
+    if (end == text || (*end && *end != ' ')) return;
+    text = end;
+  }
+  if (!*text) song_put(profile, id, v);
+}
+
 // One line, its end cut off, into the choices or the section `profile`: 0 when it is none of ours
 static int line_read(char *line, char *profile) {
   size_t n = strlen(line);
@@ -123,6 +186,7 @@ static int line_read(char *line, char *profile) {
   char *value = strchr(line, '=');
   if (!value || value == line || !plain(line)) return 0;
   *value++ = 0;
+  if (*profile && is_id(line)) return song_read(profile, line, value), 1;
   if (*profile) return put(profile, line, value);
   for (int i = 0; i < RS_PLAYERS_MORE; i++)
     for (int c = 0; c < CHOICES; c++) {
@@ -160,14 +224,14 @@ static void file_read(FILE *f) {
   if (good && version && !ferror(f)) return;
   rs_mods_logf("players: " FILE_NAME " can't be read as ours, and is passed over");
   memset(g_choice, 0, sizeof g_choice);
-  g_n = 0;
+  g_n = g_songs = 0;
 }
 
 void rs_players_saved_start(void) {
   char path[1024];
   memset(g_choice, 0, sizeof g_choice);
   memset(g_moved, 0, sizeof g_moved);
-  g_n = g_dirty = g_locked = 0;
+  g_n = g_songs = g_dirty = g_locked = 0;
   if (!rs_players_more() || !path_of(path, sizeof path, "")) return;
   FILE *f = fopen(path, "r");
   if (!f) return;
@@ -176,6 +240,9 @@ void rs_players_saved_start(void) {
   g_dirty = 0;  // (what was just read)
 }
 
+// The profile of a line to be written, the options' first and then the songs'
+static const char *profile_at(int i) { return i < g_n ? g_kept[i].profile : g_song[i - g_n].profile; }
+
 static void file_write(void) {
   static int said;
   char path[1024], part[1024];
@@ -183,17 +250,29 @@ static void file_write(void) {
   if (g_locked || !path_of(path, sizeof path, "") || !path_of(part, sizeof part, ".part")) return;
   FILE *f = fopen(part, "w");
   if (f) {
-    fprintf(f, "# What players 3 and 4 chose, written by RS Re-ARMed\nversion=%d\n", VERSION);
+    fprintf(f, "# What players 3 and 4 chose and played, written by RS Re-ARMed\nversion=%d\n", VERSION);
     for (int i = 0; i < RS_PLAYERS_MORE; i++)
       for (int c = 0; c < CHOICES; c++)
         if (*g_choice[i][c]) fprintf(f, "player%d.%s=%s\n", RS_PLAYERS_GAME + i + 1, CHOICE[c], g_choice[i][c]);
-    for (int i = 0; i < g_n; i++) {
+    for (int i = 0; i < g_n + g_songs; i++) {
+      const char *profile = profile_at(i);
       int first = 1;
-      for (int k = 0; k < i && first; k++) first = strcmp(g_kept[k].profile, g_kept[i].profile) != 0;
+      for (int k = 0; k < i && first; k++) first = strcmp(profile_at(k), profile) != 0;
       if (!first) continue;
-      fprintf(f, "\n[%s]\n", g_kept[i].profile);
+      fprintf(f, "\n[%s]\n", profile);
       for (int k = i; k < g_n; k++)
-        if (!strcmp(g_kept[k].profile, g_kept[i].profile)) fprintf(f, "%s=%s\n", g_kept[k].key, g_kept[k].value);
+        if (!strcmp(g_kept[k].profile, profile)) fprintf(f, "%s=%s\n", g_kept[k].key, g_kept[k].value);
+      for (int k = 0; k < g_songs; k++) {
+        if (strcmp(g_song[k].profile, profile)) continue;
+        fprintf(f, "%s=", g_song[k].id);
+        for (int n = 0; n < RS_PLAYERS_STATS; n++) {  // short when that is the number
+          const double v = g_song[k].v[n];
+          char text[KEY];
+          snprintf(text, sizeof text, "%.9g", v);
+          if (strtod(text, NULL) != v) snprintf(text, sizeof text, "%.17g", v);
+          fprintf(f, "%s%c", text, n + 1 < RS_PLAYERS_STATS ? ' ' : '\n');
+        }
+      }
     }
     const int bad = ferror(f);
     if (!fclose(f) && !bad && !rename(part, path)) return;

@@ -373,6 +373,8 @@ Being looked into, with no promise of if or when:
   - **The results** (`players_results.c`): the page comes again for players 3 and 4.
   - **What players 3 and 4 choose** (`players_saved.c`) is there in the next run: `players.txt` in the app's home. The
     game's saves and their profiles are never written.
+  - **Their mastery** is there in the next run too, in the same file by profile and arrangement: a song's results start
+    from what the profile reached as player 3 or 4, or from the profile's own when that is more.
   - **The text and the look** (`players_text.c`, `players_skyline.c`, `players_colours.c`): the title and the lyrics between
     the rows, a tone's name in its player's part, one skyline along the top, each profile's own string colors.
 
@@ -382,7 +384,13 @@ Being looked into, with no promise of if or when:
      and the view judged by players.
   2. **Nonstop Play between songs** shows players 1 and 2's numbers alone: that page has no CONTINUE, and adds its totals
      into fields the two share.
-  3. **What players 3 and 4 play isn't saved**: their mastery counts from their profile's and is gone with the run.
+  3. **The difficulty players 3 and 4 have reached in a song isn't kept**: it is gone with the run, and a song starts
+     at the level their profile has. The game keeps it in the profile in memory, by the player's number: at a song's end
+     0x1004251f0 writes `DynamicDifficulty` of the profile (`SightReadingLevel`, `SightReadingExperience`, and under the
+     song's key `LevelUpThreshold`) and of the song's entry in `Songs` (`Phrases`, by a phrase's name its `Diff`, `Inc`
+     and `Avg`; `LevelUp`; `Avg`), and 0x100423970 reads them as a song begins. To keep them, those members are read
+     after a song and put back when the profile is read into the player's (`players.c`), as the options are. Read in
+     the game's code only: no run has looked at whether a second song in one run starts higher for players 3 and 4.
   4. **Other mods' text for two**: Current Note, the key and the song timer of rearmed-mods are drawn where two players have
      them, which is that project's work.
   5. **The tuner from a song's pause menu** is drawn with faults, in either pair: a part of a headstock is missing or

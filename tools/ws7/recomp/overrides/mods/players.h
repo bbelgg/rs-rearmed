@@ -79,7 +79,9 @@ void rs_players_mixer_start(void);
 // names (null: none; a microphone's as the switch has it), for where no switch names one. `chose`: the menus gave a player an input or a profile, or none,
 // to be kept; `moved`: a row of the options page is about to change a player's option; `options`: a profile was read
 // into a player's, which gets what was kept over it; `frame`: twice a second, to write what is new. A volume goes by
-// its profile's name and key; with none kept *volume stays.
+// its profile's name and key; with none kept *volume stays. A song's statistics (players_results.c) go by the profile's
+// name and the arrangement's identity as text: `song` is 1 with those kept in v, 0 with none and v as it was.
+#define RS_PLAYERS_STATS 6  // the statistics of a song that are kept, the game's numbers 0 to 5
 void rs_players_saved_start(void);
 const char *rs_players_saved_profile(int player);
 const char *rs_players_saved_input(int player);
@@ -90,5 +92,7 @@ void rs_players_saved_options(int player);
 void rs_players_saved_frame(void);
 void rs_players_saved_volume(const char *profile, const char *key, float *volume);
 void rs_players_saved_set_volume(const char *profile, const char *key, float volume);
+int rs_players_saved_song(const char *profile, const char *id, double v[RS_PLAYERS_STATS]);
+void rs_players_saved_set_song(const char *profile, const char *id, const double v[RS_PLAYERS_STATS]);
 
 #endif

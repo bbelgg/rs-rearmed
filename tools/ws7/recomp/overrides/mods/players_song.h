@@ -57,9 +57,12 @@ int rs_players_in_song(void);
 
 // The results after a song (players_results.c): a song for several has begun, with so many, 2 for the game's own. And
 // what a statistic of theirs becomes: HAD and V put together as the game does it, 0 the new one, 1 the greater,
-// 2 the less, 3 added, 4 taken away
+// 2 the less, 3 added, 4 taken away. And what a song's statistics begin a run with, into v[RS_PLAYERS_STATS]: those kept
+// from an earlier run (null: none), with the best and the count the saved profile has when that is more, as its owner
+// has played since
 void rs_players_results_song(int players);
 double rs_players_stat(double had, double v, int mode);
+void rs_players_stats_begin(double *v, const double *kept, double peak, double count);
 
 // An arrangement's identity as text, 32 letters and digits, from its bytes as a GUID's are in memory
 void rs_players_id_text(const uint64_t id[2], char text[33]);

@@ -16,7 +16,8 @@
 //     epilogue flips y (d3d9_shader.h), so textures, render-to-texture and readbacks need no
 //     flipping; only Present flips, drawing the back buffer onto the window's framebuffer 0.
 //   - The device's GL context is made current on whatever thread calls in, under the device
-//     lock (D3DCREATE_MULTITHREADED behaviour for every device).
+//     lock (D3DCREATE_MULTITHREADED behaviour for every device). On Linux, where EGL has a context
+//     current on one thread at a time, the context passes between the threads (linux/lp/d3d9_ctx_egl.c).
 //   - D3D state is recorded on the host and applied to GL at draw / clear time (dirty bits),
 //     so the layer's own draws (Present, StretchRect) can clobber GL freely.
 #ifndef D3D9_INTERNAL_H
@@ -193,9 +194,6 @@ struct d3d9_device {
     d3d9_obj o;
     pthread_mutex_t mu;
     rs_gfx_context *ctx;
-#ifdef __linux__
-    pthread_t owner;           // the thread that created it: EGL lets the context be current on one thread at a time
-#endif
     uint32_t d3d;              // the IDirect3D9 guest object that made it
     uint32_t adapter, devtype, focus, behavior;
     uint32_t pp[14];           // D3DPRESENT_PARAMETERS as last applied
@@ -237,6 +235,14 @@ int d3d9_format_is_block(uint32_t fmt);
 uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, uint32_t *out);
 void d3d9_dev_lock(d3d9_device *d);    // takes the lock and makes the context current
 void d3d9_dev_unlock(d3d9_device *d);
+#ifdef __linux__
+// The context passed between threads, current on one at a time (linux/lp/d3d9_ctx_egl.c): taken at the outermost
+// lock, let go at the outermost unlock unless this thread presents (the owner) and no other wants it
+void d3d9_ctx_take(d3d9_device *d);
+void d3d9_ctx_leave(d3d9_device *d);
+void d3d9_ctx_owner(d3d9_device *d);  // this thread presents: it keeps the context between its calls
+void d3d9_ctx_hold(void *cgl);        // a device about to be made over context CGL (rs_gfx_cgl) holds it here
+#endif
 void d3d9_set_hidden_period(uint64_t ns);  // the window can't be seen: at most a Present per ns; 0 when it can
 void d3d9_set_fixed_period(uint64_t ns);   // RS_FPS: a Present per ns, shown or hidden; 0 without it
 void d3d9_dev_unbind(d3d9_device *d, d3d9_obj *o);  // drop every binding of a resource

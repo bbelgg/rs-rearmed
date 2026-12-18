@@ -374,10 +374,11 @@ check-gl: gl
 # Learn & Play's D3D9 layer (win-x86/shims/d3d9, with the pieces of its Win32 layer and runtime it is linked with)
 # and its host test, as win-x86/test/d3d9_test.sh runs them on the Mac: no game and no guest code, the layer's draws
 # read back pixel by pixel, here on the renderer's OpenGL backend with every call checked for an OpenGL error. The
-# layer takes Darwin's clock from compat/, as the renderer does.
+# layer takes Darwin's clock from compat/, as the renderer does. With the context's hand-over between threads
+# (lp/d3d9_ctx_egl.c), which the test runs on two.
 LP = ../win-x86
 D3D9_TEST_SRC = $(LP)/test/d3d9_test.c $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/shims/win32_d3d9.c \
-    $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c
+    $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c lp/d3d9_ctx_egl.c
 check-d3d9: gl
 	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
 	    -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OGL)/src \

@@ -228,8 +228,9 @@ class Ninja:
                 return True
         return False
 
-    def run(self, jobs, progress=None, log=None):
-        """Build every edge (the compiles in parallel, then what depends on them). Returns how many ran."""
+    def run(self, jobs, progress=None, log=None, retry=None):
+        """Build every edge (the compiles in parallel, then what depends on them). Returns how many ran. retry: for a
+        command that failed, retry(cmd, output) is another to try once instead, or None (on the Mac, none)."""
         produced = {e["out"] for e in self.edges}
         first = [e for e in self.edges if not any(i in produced for i in e["in"])]
         later = [e for e in self.edges if e not in first]
@@ -255,6 +256,12 @@ class Ninja:
                 os.makedirs(os.path.dirname(e["out"]) or ".", exist_ok=True)
                 r = subprocess.run(["/bin/sh", "-c", cmd], cwd=self.dir, capture_output=True, text=True,
                                    errors="replace")
+                again = retry(cmd, r.stdout + r.stderr) if r.returncode and retry else None
+                if again:
+                    first = r.stdout + r.stderr
+                    r = subprocess.run(["/bin/sh", "-c", again], cwd=self.dir, capture_output=True, text=True,
+                                       errors="replace")
+                    r.stdout = "%s\n(failed; tried again as: %s)\n%s" % (first, again, r.stdout)
                 with lock:
                     done[0] += 1
                     if log:
@@ -388,6 +395,7 @@ class Builder:
     WEIGHTS = {"translate:game": 0.50, "compile:game": 0.36, "modules": 0.08, "app": 0.06}
     DISCOVERY, DISCOVERY_SECS = 0.8, 640.0  # the game's translation: share and time of finding its functions
     ALIVE_SECS = 60.0
+    compile_retry = None  # Ninja.run's retry (Linux's build has one: lp_build_linux.py)
 
     def __init__(self, work, image, dlls, game, py, jobs=None, progress=None, say=None, run=subprocess.run,
                  translator=None):
@@ -512,7 +520,7 @@ class Builder:
         os.makedirs(self.logs, exist_ok=True)
         with open(os.path.join(self.logs, "compile-%s.log" % u.name), "w") as log:
             Ninja(os.path.join(u.gen, "build.ninja")).run(
-                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log)
+                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log, self.compile_retry)
 
     @contextlib.contextmanager
     def alive(self, what):

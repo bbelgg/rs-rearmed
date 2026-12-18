@@ -366,6 +366,17 @@ class Start(Base):
         self.assertIn("Learn & Play: installed", out.getvalue())
 
 
+class AsAProgram(Base):
+    def test_a_failure_of_learn_plays_is_said_not_thrown(self):
+        """rs_install.py run as a program (__main__), as the AppImage runs it: rs_lp's Failure is the one main
+        catches."""
+        r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "rs_install.py"), "--home", self.home, "--steam",
+                            self.steam, "run", "--learn-play"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 3)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("not set up", r.stderr)
+
+
 class PythonEnv(Base):  # (Base stands in for python_env: PYENV is the real one)
     def wheel(self, files):
         p = os.path.join(self.tmp, "w.whl")

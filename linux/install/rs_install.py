@@ -69,6 +69,8 @@ import threading
 import time
 import traceback
 
+if __name__ == "__main__":  # rs_lp and rs_gui import this file by its name: the same module, whose Failure main catches
+    sys.modules.setdefault("rs_install", sys.modules[__name__])
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)  # rs_settings and rs_gui, beside this file (python3 -I leaves a script's folder out)

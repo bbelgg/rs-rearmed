@@ -19,7 +19,9 @@
 // left out, and the guitars' heads: ours never come into a view, the two of the game's are hidden for each frame.
 //
 // The tuner of a song's pause menu is for two, one above the other, and so is the picture while it is on: the game's
-// own, with the room and the heads, and ours off. The song's comes back as the tuner is left.
+// own, with the room and the heads, and ours off. The song's comes back as the tuner is left. The objects' effects
+// (the strings' glow, the mask of the headstocks) are drawn once for each camera they know, over the whole picture,
+// and they know Player 3's from the song: at the tuner the cameras of ours see nothing.
 #include <string.h>
 
 #include "rc_mod.h"
@@ -550,12 +552,42 @@ void rs_players_view_song(int players) {
   picture(pipe, players);
 }
 
+// The step of the frame for the objects' effects keeps a camera for each picture it draws them in: the game's two,
+// and the first of ours, as the song had them. Its pictures are over the whole of the target, so while the tuner has
+// the picture that camera's would be a third, over the tuner's two. It sees nothing then, to the side of where it
+// looks; what it saw is given back after.
+static struct {
+  uint64_t camera;
+  uint8_t frustum[64];
+} g_blind[RS_PLAYERS_MORE];
+
+static void blind(int on) {
+  uint8_t *f = g_mem + FRUSTUM;
+  const size_t size = (size_t)RC_OFF(frustum_size);
+  if (!g_mem || size > sizeof g_blind[0].frustum) return;
+  for (int i = 0; i < RS_PLAYERS_MORE; i++) {
+    uint64_t camera = on ? camera_of(i) : g_blind[i].camera;
+    if (!camera) continue;
+    if (on) {
+      memcpy(g_blind[i].frustum, &AT(uint8_t, camera, RC_OFF(camera_frustum)), size);
+      memcpy(f, g_blind[i].frustum, size);
+      const float aside[4] = {1000, 1001, 1001, 1000};  // left, right, top and bottom: far from the middle
+      memcpy(f, aside, sizeof aside);
+    } else {
+      memcpy(f, g_blind[i].frustum, size);
+    }
+    OV_GUEST(camera_set_frustum, camera, U64(f));
+    g_blind[i].camera = on ? camera : 0;
+  }
+}
+
 // What the song has given stays for after it: the cameras of ours, and what each camera sees
 void rs_players_view_tuner(int on) {
   if (!g_pipeline || !on == !g_tuner || (on && !g_players)) return;
   const int players = on ? g_players : g_tuner;
   g_tuner = on ? players : 0;
   picture(g_pipeline, on ? 0 : players);
+  blind(on);
 }
 
 int rs_players_view_at_tuner(void) { return g_tuner != 0; }

@@ -489,8 +489,11 @@ What each does:
   Players 3 and 4's guitars are made as their turn begins and emptied as it ends, because making a guitar seems to hide
   those already on the screen; the song makes its own. A skipped tuner is ended with the game's own `tuner_end` before
   it is let go, since it has picks in the picture and a light in the guitar's list. The pause menu's tuner has the
-  game's picture for two, pair by pair, and the song's highways come back as it is left (its headstocks are drawn
-  with faults, [PLAN.md](PLAN.md#next-work)).
+  game's picture for two, pair by pair, and the song's highways come back as it is left. The objects' effects (the
+  strings' glow, the headstocks' mask) are drawn once for each camera their step was given, over the whole picture,
+  and it has Player 3's from the song: while the tuner is on, that camera looks far to the side and sees nothing, and
+  is given back what it saw as the tuner is left. The second pair's headstocks are still drawn with faults
+  ([PLAN.md](PLAN.md#next-work)).
   The switch for a bass played on a guitar works for the pair that is shown, and a Disconnected player is left out, as the
   song's page of the game does; a microphone is tuned.
   The lines of each player's tuning at the stage's right ("E STANDARD") are the stage's data, written as it is shown

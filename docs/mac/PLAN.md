@@ -401,12 +401,15 @@ Being looked into, with no promise of if or when:
      and `Avg`; `LevelUp`; `Avg`), and 0x100423970 reads them as a song begins. To keep them, those members are read
      after a song and put back when the profile is read into the player's (`players.c`), as the options are. Read in
      the game's code only: no run has looked at whether a second song in one run starts higher for players 3 and 4.
-  3. **The tuner from a song's pause menu** is drawn with faults, in either pair: a part of a headstock is missing or
-     shows what is behind (seen on Player 2's and on Player 3's). All four are whole before a song, and so are the two of
-     a game for two. What is known: with the tuner open a third picture is drawn into the headstocks' mask and into the
-     strings' glow, beside the two of the tuner. Its cut is the quarter Player 1 has in the song, which is not enforced
-     in those steps. Every click in the pipeline's steps had the right cut in those runs: the glow step keeps copies of
-     its own, which are the next thing to read. Not fixed.
+  3. **The tuner from a song's pause menu, second pair**: players 3 and 4's headstocks are drawn with faults (a part of
+     the guitar's head missing and its strings over it; the bass's cut by an upright edge). Players 1 and 2's pair is
+     whole since the objects' effects no longer draw through Player 3's camera there (`players_view.c`, `blind`; not
+     released). What is known: the step "Objects Special Effect Render" (a click of class 0x1017f6c20, whose manager at
+     +0x88 draws three lists, +0x58, +0x90 and +0xc8, by 0x1008b1670, 0x1008b6580 and 0x1008b51a0) keeps an effect
+     for each camera it was given, each drawn over the whole target through its camera; with four it had Player 3's,
+     Player 1's and Player 2's, and the tuner put its own two in place of the game's. For the second pair the guitars
+     are players 3 and 4's (`players_guitars.c`), whose effects are not among those: the next thing to read is which of
+     their nodes the mask is made from. Not fixed.
   4. **Linux** (paused): the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.

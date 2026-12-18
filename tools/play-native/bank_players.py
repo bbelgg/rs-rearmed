@@ -181,9 +181,11 @@ def renumber(body, mapping):
 def subtree(bank, top):
     """The buses under `top`, itself first, each parent before its children: a bus starts with its parent."""
     buses = [o for o in bank.objects if o[0] in (BUS, AUX_BUS)]
+    if any(len(body) < 4 for _, _, body in buses):
+        raise BankError("a bus without its parent")
     out, at = [top], 0
-    while at < len(out):
-        out += [oid for _, oid, body in buses if struct.unpack_from("<I", body, 0)[0] == out[at]]
+    while at < len(out):  # (one already there: a bus under itself, which no bank of the game has)
+        out += [oid for _, oid, body in buses if struct.unpack_from("<I", body, 0)[0] == out[at] and oid not in out]
         at += 1
     return out
 
@@ -237,7 +239,7 @@ def plan(init, core, source=SOURCE, players=PLAYERS):
     events, actions = [], []
     for name in EVENTS:
         ev = core.find(fnv(name % source))
-        if not ev or ev[0] != EVENT:
+        if not ev or ev[0] != EVENT or len(ev[2]) < 4:
             raise BankError("no event %s" % (name % source))
         (count,) = struct.unpack_from("<I", ev[2], 0)
         if len(ev[2]) != 4 + 4 * count:

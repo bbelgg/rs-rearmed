@@ -2516,7 +2516,8 @@ def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
                 return out + [(PLAYERS_DIR + name, rewrite_7z(data, files))]
         finally:
             ps.close()
-    except (bank_players.BankError, KeyError, ValueError, TypeError) as e:
+    except (bank_players.BankError, KeyError, ValueError, TypeError, AttributeError, IndexError, struct.error) as e:
+        # (banks or settings of another shape than the game's: the overlay is made without the players' files)
         raise Unsupported(str(e) or type(e).__name__)
     raise Unsupported("no %s in cache.psarc" % TONE_MANAGER)
 

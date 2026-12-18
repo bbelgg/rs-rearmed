@@ -150,6 +150,14 @@ class Plan(unittest.TestCase):
         with self.assertRaises(bp.BankError):
             bp.plan(self.init, bp.Bank(no_event))
 
+    def test_buses_of_another_shape(self):
+        """A bus with no parent in it is refused as a bank is, and one under itself does not go on for ever."""
+        with self.assertRaises(bp.BankError):
+            bp.plan(bp.Bank(init_bank(extra=obj(bp.BUS, 0x12121212, b""), count=1)), self.core)
+        top = u32(fnv("Player_2"))
+        own = bp.Bank(init_bank().replace(top + u32(PARENT), top + top))
+        self.assertEqual(bp.subtree(own, fnv("Player_2")), bp.subtree(self.init, fnv("Player_2")))
+
 
 class Make(unittest.TestCase):
     def setUp(self):

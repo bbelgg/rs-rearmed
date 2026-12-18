@@ -500,10 +500,12 @@ guitars. It is off until you choose it:
    song's page has OTHER ARRANGEMENTS for each player; without a choice there players 3 and 4 get the arrangement of their
    PATH. The tuner comes twice: players 1 and 2, then 3 and 4, and so do the results after Play a Song.
 
-What players 3 and 4 choose on the options (who plays, the input and the rows) is there the next time, in `players.txt` in
-the app's home, and so is the mastery of what they play there, by profile and arrangement. Their profiles are only read:
-nothing they play as player 3 or 4 is in the profile when its owner plays alone, the difficulty a song has reached for
-them is gone with the run, and Nonstop Play's results between songs are players 1 and 2's. Three or four highways are more work for the graphics.
+What players 3 and 4 choose on the options (who plays and the input) is there the next time, in `players.txt` in the
+app's home, and so is the mastery of what they play there, by profile and arrangement. What they change in their profile
+(the rows, the volumes, the calibration) is written to that profile, in the app's copy of the saves (never Steam's), when
+the game saves players 1 and 2; before the first write of a run the file as it was is kept beside it, with
+`.before-players` after its name. A profile another player has is not written. Nonstop Play's results between songs are
+players 1 and 2's. Three or four highways are more work for the graphics.
 
 Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own
 menus again.

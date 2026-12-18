@@ -635,7 +635,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's window is at
   layer 25, not 0. With `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rc] edits four_players: on (70)` and
   `[rs-mods] players: 4 profiles` at the start, and with `RS_MODS_PLAYER3_PROFILE=NAME` (a profile's name)
-  `[rs-mods] player 3 profile: "NAME" (read, never written)` half a second into the run. The overlay has to be made for
+  `[rs-mods] player 3 profile: "NAME" (read)` half a second into the run. The overlay has to be made for
   that number: the launcher does it at the first start after the setting changed, and without the launcher
   `RS_MODS_PLAYERS=4 python3 tools/play-native/cache_overlay.py make GAME`. MULTIPLAYER then comes to the options without
   SELECT A PROFILE. From the top, INPUT of Player 1, Down six times is Player 2's PROFILE, seven its INPUT, eight its PATH,
@@ -647,9 +647,13 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   Left and Right change a row, Right on INPUT takes the next input no other player has (a player's seven rows are seven presses apart), with
   `[rs-mods] player 4 on "NAME" (slot N, input 8)` in the log (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`
   gives four channels to choose from), and Right on PROFILE
-  takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read, never written)` and
+  takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read)` and
   `[rs-mods] players: 4 playing` in the log; Left to "-" takes the player out, and Player 4 with Player 3). What is chosen
-  there goes to `players.txt` in the home and is back in the next run; delete the file for a run with nothing chosen, and
+  there is back in the next run: who plays on which input from `players.txt` in the home, the rows from the profile,
+  which is written at CONTINUE (`[rs-mods] player 4 profile: "NAME" written (the game saved its players)`, with
+  `[rs-mods] players: ID_PRFLDB kept as ID_PRFLDB.before-players before it is written` before the first of a run, the
+  saves' copies `ID_PRFLDB` and `ID_PRFLDB.before-players` under the home's `steam/<account>/221680/remote`); a run that
+  changes a test profile's rows has to put the file back from the `.before-players` copy; delete the file for a run with nothing chosen, and
   `RS_MODS_PLAYER3_PROFILE` and the like win over it. Then Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
   two seconds with a capture in between, fall behind by about a second in ten. Keys sent before the title takes them
   run ahead: Return and six Downs meant for the main menu then land on the profile list's New profile, which answers

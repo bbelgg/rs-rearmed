@@ -388,13 +388,25 @@ What each does:
   two entries and calls twelve per-player setups with the count 2. The edit group `four_players` makes those counts
   4, and at the mid point `players_profiles`, before the first of them, `players.c` adds two entries made as the
   game makes its own: both players then have a profile of defaults. A saved profile for one
-  (`RS_MODS_PLAYER3_PROFILE`, `RS_MODS_PLAYER4_PROFILE`: its name) is read and never written. The game's own way
+  (`RS_MODS_PLAYER3_PROFILE`, `RS_MODS_PLAYER4_PROFILE`: its name) is read, and written back. The game's own way
   stops at two players in every layer (the profile list's command and the profile service refuse a third, and the
-  object that loads and saves a player's file exists for two) and writes the file back, so it is not used: the
+  object that loads and saves a player's file exists for two), so it is not used: the
   game's storage reads and parses a file of the save folder (`profile_storage`, as the service has it read
   `LocalProfiles.json`), that list gives the id of the profile of that name, and the members of the profile's own
-  file are merged into the player's entry, over the defaults. Nothing of the game's saves entries 2 and 3: what
-  the player changes is kept in a file of ours (below). In the menus (`players_menu.c`) the Multiplayer options have a page for
+  file are merged into the player's entry, over the defaults. What the player changes is in that entry, and goes back
+  to the same file by the game's own code: the text the game's save makes of a player's entry (`profile_text`, which
+  `GRProfileSave` calls with the player at +4 of its request) and the game's write of a save file (`save_file_write`,
+  SaveSystemIO's: packed, encrypted and handed to the Steam storage's `FileWrite`, the app's copy of the saves). That
+  is done after each save of the game's for players 1 and 2 (`profile_save_now`, which is the moment after a song, at
+  CONTINUE on the options and the autosave), and before another profile is chosen for the player, for a profile whose
+  text is another than at its read or its last write. The write's `done` is the game's own for its saves, given no
+  context, so it frees and counts nothing. Never written: a profile another player has (the other of ours, or Player 1's
+  or 2's, by the names of the save files the profile service gives theirs, `signin_save_name_slot`), one not read whole,
+  any file but the one it was read from, anything while the Steam storage is not the Steam layer's own (it is looked up
+  by `SteamInternal_CreateInterface` and has to be in the layer's image) or the service would write past it
+  (`signin_cloud_slot`). Before the first write of a file in a run, the file as it is is kept beside it, its name and
+  `.before-players`, with a line in the log. The input mode set in memory for the player's input (below) is in what is
+  written. In the menus (`players_menu.c`) the Multiplayer options have a page forIn the menus (`players_menu.c`) the Multiplayer options have a page for
   them. The game's screen is a list of rows from its definition, five a player, which its movie draws a panel a
   player for without scrolling, and its class fills by one function a player (`mp_options_player_rows`, called
   with 0 and 1), which looks for the rows named for the player's number plus one and does nothing when there are
@@ -419,7 +431,8 @@ What each does:
   `main_menu_select`); the Tone Designer, closed by the same rule, is left closed.
   Players 3 and 4 also have PROFILE on their page (`ProfileP<n>`, made from the name's row): a slider with no
   words in its definition, whose places are "-" and the saved profiles in the game's order, worded by the fix
-  where the page would word it (`ui_slider_text`). The one chosen is read into the player's, never written, and
+  where the page would word it (`ui_slider_text`). The one chosen is read into the player's (the one it had is written
+  first, if it changed), and
   the player's rows are filled again as the page's build fills them: the game's function with the four sliders
   telling the page nothing (their `ui_slider_changed` emptied for the call), then the page told of each
   (`mp_options_row_changed`). Told as they are set, the page takes the path's row for the player changing the
@@ -533,8 +546,8 @@ What each does:
   (`tools/play-native/bank_players.py`), as the ones `players_tones.c` sets at a song's start are not.
   *The mixer* (`players_mixer.c`): the game keeps every volume, Player 2's too, in Player 1's profile, by a key for each
   row's ID. A row with an ID it doesn't know is shown and moved but written nowhere, so the rows of players 3 and 4 are
-  such rows: their values start from the volumes of the player's own profile, which is only read, and what is changed is
-  kept with the rest (`players.txt`). The sound is set where the game sets its own (`volumes_apply`), and when a volume, a profile or an
+  such rows: their values start from the volumes of the player's own profile, and what is changed is put into it
+  (`profile_set_float`, its Options, as the game keeps Player 1's), which is written with it (above). The sound is set where the game sets its own (`volumes_apply`), and when a volume, a profile or an
   instrument changes.
   *The pause menu's small tuners* (`players_pause.c`): as a song's pause menu is made, its stage puts an object in its
   data for a small tuner, and in multiplayer one for Player 2, makes the component each asks for, and gives the second
@@ -562,7 +575,8 @@ What each does:
   second is a stage of the overlay's (`edit_players_review`), as a page can't lead to itself. While it is made, what it
   asks about players 0 and 1 is answered for 2 and 3: the session's results, the statistics, the levels and the names.
   The game's statistics refuse a player past two, so the mastery of players 3 and 4 is worked out here by the game's own
-  rules, from the saved profile's, which is only read, and kept with their choices (below) each time it changes. The second time no leaderboard is asked and no
+  rules, from the saved profile's, and kept with their choices (below) each time it changes: the game keeps the
+  statistics of players 1 and 2 alone, so those of players 3 and 4 are not in their profile. The second time no leaderboard is asked and no
   song counted. With three playing it is the page for one player, with Player 3's name in the artist's line. The missions
   are Player 1's, and hear nothing from the games of players 3 and 4 (`players_song.c`).
   *Between the songs of Nonstop Play* (`players_nonstop.c`): the page there (`NonStopPlay_Hub`) has under the played song
@@ -576,17 +590,20 @@ What each does:
   *Player 2's profile* (`players_signin.c`): the overlay made with the switch takes the way by the screen that asks for it
   out of the main menu (`edit_players_main`), and Player 2 has PROFILE on the options. The player is signed out and in by
   the profile service's own calls, with the id from the game's own list, so the game loads and saves the profile.
-  *What is kept* (`players_saved.c`): players 3 and 4 have no place in the game's saves, so what they choose is in a text
-  file of ours, `players.txt` in the app's home: each player's last profile and input, and for each profile what was
-  changed with it (PATH, the hand, the strings, the headstock, Override to Max, the two volumes). Only changes are there,
-  put over the profile each time it is read. The environment's names win. Under a profile there is also a line for each
-  arrangement played with it as player 3 or 4: the six statistics of a song the results use (the best mastery and the one
-  before it, the last and the one before it, the game's fifth, the times played), by the arrangement's identity. A song's
-  begin a run with those, and with the profile's own best and count where its owner has got further since. At most 1024
-  arrangements are kept, the one kept longest going first. A file that can't be read is passed over, a song's line with
-  numbers that are none of a song's by itself, and a later version's file is never written over (version 1 had no songs).
-  The difficulty a song has reached for a player is not among these: the game keeps it in the profile in memory by the
-  player's number (`DynamicDifficulty` of the profile and of the song's entry in its `Songs`), where it lasts for the run.
+  *What is kept* (`players_saved.c`): what isn't in a profile is in a text file of ours, `players.txt` in the app's home:
+  each player's last profile and input, and under a profile a line for each arrangement played with it as player 3 or 4:
+  the six statistics of a song the results use (the best mastery and the one before it, the last and the one before
+  it, the game's fifth, the times played), by the arrangement's identity. A song's begin a run with those, and with the
+  profile's own best and count where its owner has got further since. At most 1024 arrangements are kept, the one kept
+  longest going first. The rows of the options (PATH, the hand, the strings, the headstock, Override to Max) and the two
+  volumes are kept there too by the profile until the profile is written: they are put over it as it is read, which
+  makes it one to write, and once it is written they go from the file. A file of a run before profiles were written
+  (version 2, with them) is read so, once. The environment's names win. A file that can't be read is passed over, a
+  song's line with numbers that are none of a song's by itself, and a later version's file is never written over
+  (version 1 had no songs).
+  The difficulty a song has reached for a player is in the profile in memory by the player's number
+  (`DynamicDifficulty` of the profile and of the song's entry in its `Songs`), so it is in what is written, where the
+  game writes it for a player past two (not run).
   *A microphone* of player 3 or 4 is the input mode in their profile in memory, which the detector, the song and the gain
   read by the player's number. INPUT lists every input but a Real Tone Cable a second time as "Mic: NAME", and
   `players.txt`, `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` name one as `mic:NAME`.

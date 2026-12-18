@@ -334,7 +334,8 @@ Being looked into, with no promise of if or when:
     game's two lookups give out, and its sound started with the player's own events. In a run with the test input
     on four channels both had slots and detectors and the sound engine read their queues.
   - **Profiles.** The game sets four profiles up, not two (the edit group `four_players`), so its lookups answer
-    for players 3 and 4. A saved profile is read into one, never written.
+    for players 3 and 4. A saved profile is read into one, and written back to its file by the game's own save code
+    when the game saves players 1 and 2 (not released).
   - **The Multiplayer options** (`players_menu.c`, with the overlay's pages). A second page for players 3 and 4
     after the game's. Every player has INPUT and OVERRIDE TO MAX beside the game's rows; players 3 and 4 have
     PROFILE. PROFILE is who plays: a player with a profile is in, one at "-" is out (Player 4 only while Player 3
@@ -390,8 +391,9 @@ Being looked into, with no promise of if or when:
     shows of Player 1 alone, with two playing as well, are each player's in turn ("P1 MASTERY", "P2 MASTERY" and so on).
     The game's sums over the whole of Nonstop Play are shown in a game for one only and are left as they are: players 1
     and 2's have nothing of anybody else's in them, and none are kept for players 3 and 4.
-  - **What players 3 and 4 choose** (`players_saved.c`) is there in the next run: `players.txt` in the app's home. The
-    game's saves and their profiles are never written.
+  - **What players 3 and 4 choose** (`players_saved.c`) is there in the next run: who plays on which input in
+    `players.txt` in the app's home, the rest in their profiles, which are written (above; the file of each is kept
+    beside it before its first write of a run, as `.before-players`). The Steam originals are never written.
   - **Their mastery** is there in the next run too, in the same file by profile and arrangement: a song's results start
     from what the profile reached as player 3 or 4, or from the profile's own when that is more.
   - **The text and the look** (`players_text.c`, `players_skyline.c`, `players_colours.c`): the title and the lyrics between
@@ -401,21 +403,19 @@ Being looked into, with no promise of if or when:
   1. **Real guitars.** Every run so far was on the test input, whose channels are in step and clean. To play: a Real Tone
      Cable each, an interface with four inputs, more than one device, a microphone, a chart with more than six strings,
      and the view judged by players.
-  2. **The difficulty players 3 and 4 have reached in a song isn't kept**: it is gone with the run, and a song starts
-     at the level their profile has. The game keeps it in the profile in memory, by the player's number: at a song's end
-     0x1004251f0 writes `DynamicDifficulty` of the profile (`SightReadingLevel`, `SightReadingExperience`, and under the
-     song's key `LevelUpThreshold`) and of the song's entry in `Songs` (`Phrases`, by a phrase's name its `Diff`, `Inc`
-     and `Avg`; `LevelUp`; `Avg`), and 0x100423970 reads them as a song begins. To keep them, those members are read
-     after a song and put back when the profile is read into the player's (`players.c`), as the options are. Read in
-     the game's code only: no run has looked at whether a second song in one run starts higher for players 3 and 4.
-  3. **Their profiles written** (asked for, not begun): what players 3 and 4 change, their calibration among it, is to
-     go into the profile's own file in the app's copy of the saves, as the game saves players 1 and 2's, and
-     `players.txt` is to keep only the last choices of profile and input. Found so far: the game's save of a player's
-     profile (`GRProfileSave`, 0x10023c5a0 with the player at +4 of its request) serializes the player's entry with
-     0x1000a0bb0 (database, player, &text) and writes it through 0x10023b9a0, which asks the profile service (its vtable
-     +0x148, by the player's number) for the file of `PRFLDB` and hands it to SaveSystemIO's write 0x1001689d0, which
-     ends in a callback; the objects behind it are kept for two (0x10023cb70: a table of two by the player). Left: the
-     path the service gives, the write's callback and what it frees, a backup before the first write, and runs.
+  2. **The difficulty players 3 and 4 have reached in a song**: the game keeps it in the profile in memory, by the
+     player's number: at a song's end 0x1004251f0 writes `DynamicDifficulty` of the profile (`SightReadingLevel`,
+     `SightReadingExperience`, and under the song's key `LevelUpThreshold`) and of the song's entry in `Songs`
+     (`Phrases`, by a phrase's name its `Diff`, `Inc` and `Avg`; `LevelUp`; `Avg`), and 0x100423970 reads them as a song
+     begins. Their profiles are written now (3), so whatever the game puts there for players 3 and 4 is kept. Read in
+     the game's code only: no run has looked at whether it writes them for a player past two, or whether a second song
+     starts higher.
+  3. **Their profiles written** (not released): what players 3 and 4 change (the options' rows, the mixer's volumes,
+     their calibration) is in their profile in memory, and goes to the profile's own file in the app's copy of the saves
+     by the game's code, after each save of the game's for players 1 and 2 (`players.c`); `players.txt` keeps the
+     choices of profile and input, and the songs' statistics, which the game keeps in no profile but its two players'.
+     Run with the test input: Player 4's rows changed on the options were written at CONTINUE and there in the next
+     run, read from the file alone. Left: a run that changes a volume, and one with a song's end.
   4. **Linux** (paused): the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.

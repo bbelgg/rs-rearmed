@@ -68,6 +68,7 @@ static void parameter(int player, const char *name, float value) {
 // --- the tone system's four --------------------------------------------------------------------------------
 static uint64_t g_manager;  // the one made ready
 static uint64_t g_update;   // the one updated now
+static int g_four;          // it has room for four: the edit group is on, which made it larger and moved its pairs
 
 // The names of the events that start and stop a player's sound: a list of two in each player's record, where the
 // player's own is looked up by their number
@@ -91,6 +92,12 @@ static void events_for(uint64_t record, int player) {
 
 static void ready(uint64_t manager) {
   g_manager = manager;
+  // without the group (a name it needs is missing; on Linux one that could not be written is off again, patch.c)
+  // the tone system is the game's size, for two: nothing of a third and a fourth is in it to write or read
+  if (!(g_four = rc_edit_is_on("four_players"))) {
+    rs_mods_logf("players: no tones for players 3 and 4 (the edits are off)");
+    return;
+  }
   const uint64_t *records = &AT(uint64_t, manager, RC_OFF(tone_players));
   const int n = (int)((records[1] - records[0]) / (uint64_t)RC_OFF(tone_player_size));
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {
@@ -119,7 +126,7 @@ static int before_update(rc_ctx *c, void *user) {
 static void after_update(rc_ctx *c, void *user) {
   (void)user;
   const uint64_t was = c->r[0];
-  for (int p = RS_PLAYERS_GAME; g_update && p < RS_PLAYERS_MAX; p++) {
+  for (int p = RS_PLAYERS_GAME; g_four && g_update && p < RS_PLAYERS_MAX; p++) {
     int32_t tone = (&AT(int32_t, g_update, RC_OFF(tone_next)))[p];
     if (tone != NO_TONE) OV_GUEST(tone_change, g_update, (uint64_t)p, (uint64_t)(uint32_t)tone);
   }
@@ -258,7 +265,7 @@ static void after_apply(rc_ctx *c, void *user) {
   uint32_t player = g_tone ? AT(uint32_t, g_tone, RC_OFF(tone_player)) : 0;
   if (!is_ours(player)) return;
   // a change of tone is over when the player's rack of gear in the room has it: there are two, and none of theirs
-  if (g_manager) (&AT(uint8_t, g_manager, RC_OFF(tone_change_busy)))[player] = 0;
+  if (g_manager && g_four) (&AT(uint8_t, g_manager, RC_OFF(tone_change_busy)))[player] = 0;
   rs_mods_logf("player %d tone: on", (int)player + 1);
   const uint64_t was = c->r[0];
   float volume = AT(float, g_tone, RC_OFF(tone_volume));

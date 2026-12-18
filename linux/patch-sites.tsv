@@ -131,6 +131,8 @@ calibration_update	0x10065dc30	6	yes
 calibration_leave	0x10065ece0	6	yes	
 calibration_back	0x10065f7f0	6	yes	
 calibration_button	0x10065fcb0	6	yes	
+profile_save	0x10023ccc0	8	yes	
+profile_save_now	0x10023c510	5	yes	
 tuners_update	0x1005315c0	5	yes	
 player_tuner_start	0x100526cf0	6	yes	
 pause_stage_load	0x1007c2d20	6	yes	

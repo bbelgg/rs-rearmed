@@ -132,6 +132,8 @@ calibration_update        # (page): a frame of the calibration page
 calibration_leave         # (page, how): the calibration page goes
 calibration_back          # (page, what, with): the calibration page's back
 calibration_button        # (page, ...): a button on the calibration page
+profile_save              # (saves, player): a player's profile is to be saved: at once while saving is on (profile_save_now), else when it is on again; the saves are a table of two, by the player
+profile_save_now          # (saves, save): a player's profile is saved: its text made (0x1000a0bb0, by the player at +4 of the save) and written
 tuners_update             # (tuner manager): a frame of each tuner; one that has ended is let go
 player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the detection of its input
 pause_stage_load          # (stage, &definition) -> bool: the pause menu of a song is made, with its small tuners: one, and in multiplayer a second; players_pause.c

@@ -1488,6 +1488,8 @@ calibration_update         0x10065dc30  sysv  int(void *page)  # slot 7
 calibration_leave          0x10065ece0  sysv  int(void *page, int how)  # slot 8
 calibration_back           0x10065f7f0  sysv  int(void *page, uint32_t what, void **with)  # slot 12
 calibration_button         0x10065fcb0  sysv  void(void *page, uint64_t a, uint32_t key, uint32_t what, ...)  # slot 18
+profile_save               0x10023ccc0  sysv  void(void *saves, int player)  # the profile saves (0x1000dc450 +0x58): their two GRProfileSave at +0 and +8, saving on at +0x18; the profile manager's vtable 0x10187c6d8 slot 31 (0x100373490) asks it
+profile_save_now           0x10023c510  sysv  void(void *saves, void *save)  # GRProfileSave: 0x10023c5a0 makes the text and writes it (0x10023b9a0)
 tuners_update              0x1005315c0  sysv  int(void *manager)  # calls 0x100524d00 for each of the four
 player_tuner_start         0x100526cf0  sysv  void(void *tuner, int mode, int how)  # 0x100526d9c: 0x1002315d0(input)
 session_tuning             0x10053a290  sysv  void *(void **out, void *session, int player)  # every reader and writer of it: 0x10053a350, 0x10053a530, 0x10053a5f0, 0x10053a6c0

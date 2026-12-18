@@ -632,12 +632,32 @@ static void after_page_leave(rc_ctx *c, void *user) {
   rs_mods_logf("players: the calibration of players 3 and 4 has ended");
 }
 
+// --- the saves of players 1 and 2 --------------------------------------------------------------------------
+// The game saves a player's profile where it is asked to, on the thread that asks: the text is made at once
+// (profile_save_now) if saving is on. Asked from the work of the stage or of the calibration page, its questions
+// about player 0 and 1 would get the profile of 2 and 3, and Player 1's file theirs: the save is aside from that work.
+// And the saves are a table of two: one asked for player 2 or 3 (the number of a player of ours, as the stage's work
+// tells the rest of the game) is let go, for there is nothing of the game's to save it with.
+static int before_save_asked(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  (void)OV_U64(a);
+  const uint32_t player = OV_U32(a);
+  if (player < RS_PLAYERS_GAME) return 0;
+  static int said;
+  if (!said++) rs_mods_logf("players: the game's save of player %u's profile is let go: it saves two", player + 1);
+  ov_ret_void(c);
+  return 1;
+}
+
 void rs_players_tuner_start(void) {
   if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuner_end) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) ||
       !RC_ADDR(tuning_capo_differs) || !RC_ADDR(tuner_manager) || !RC_ADDR(guitar_group_now) ||
       !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(tuner_manager_split_before) || !RC_HAS_OFF(ui_stage_state) ||
       !RC_HAS_OFF(player_tuner_live) || !RC_HAS_OFF(guitar_entry_guitar) ||
-      // whose comes first: the stage is not asked to begin for ours unless they are in
+      // the game's saves first, aside from all of it; then whose: the stage is not asked to begin for ours unless they are in
+      rc_hook_add_name("profile_save_now", before_aside, after_aside, NULL) ||
+      rc_hook_add_name("profile_save", before_save_asked, NULL, NULL) ||
       rc_hook_add_name("neck_light_set", before_light, NULL, NULL) ||
       rc_hook_add_name("player_tuner_start", before_start, NULL, NULL) ||
       rc_hook_add_name("session_tuning", before_entry, NULL, NULL) ||

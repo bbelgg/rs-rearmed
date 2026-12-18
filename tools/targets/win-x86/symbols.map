@@ -1531,6 +1531,8 @@ calibration_update         unsupported  not looked for: a third and a fourth pla
 calibration_leave          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 calibration_back           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 calibration_button         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_save               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_save_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuners_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuner_start         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 session_tuning             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

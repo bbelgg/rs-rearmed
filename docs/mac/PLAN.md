@@ -343,8 +343,8 @@ Being looked into, with no promise of if or when:
     row was changed for each player, and no saved profile of players 3 and 4 was written. Player 2's profile is a row here
     too (`players_signin.c`), and the screen that asked for it is passed by. A microphone can be any input.
   - **A song for four and for three** (`players_song.c`, `players_scene.c`, `players_view.c`, `players_guitars.c`,
-    `players_tones.c`; Play a Song). Four highways, a quarter of the screen each, or with three two above and one
-    below at full width, on black with no room and no headstocks, each with the arrangement of the player's PATH or the one chosen on the song's page,
+    `players_tones.c`; Play a Song). Four highways, a quarter of the screen each, or with three Player 1 below at full width and
+    the other two above, on black with no room and no headstocks, each with the arrangement of the player's PATH or the one chosen on the song's page,
     their own tone and their own note detection. Played to the end with four and with three (two leads, a rhythm and a
     bass on the test input): hits for the players with a guitar in their channel and next to none for the one in
     silence, each one's own note at the output in turn in the pause menu, the tone changes of the third player's

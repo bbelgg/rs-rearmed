@@ -2046,8 +2046,9 @@ static void players_layout(void) {
         rs_players_layout(n, q, &d);
         CHECK(c.cut[0] >= d.cut[1] || d.cut[0] >= c.cut[1] || c.cut[3] >= d.cut[2] || d.cut[3] >= c.cut[2]);
       }
-      // players 1 and 2 side by side above, the others below
-      CHECK(p < 2 ? c.cut[3] == .5f && c.cut[0] == p * .5f : c.cut[2] == .5f);
+      // four: players 1 and 2 side by side above, the others below; three: the first below, the others above
+      if (n == 4) CHECK(p < 2 ? c.cut[3] == .5f && c.cut[0] == p * .5f : c.cut[2] == .5f);
+      else CHECK(p ? c.cut[3] == .5f && c.cut[0] == (p - 1) * .5f : c.cut[2] == .5f);
     }
     CHECK(all == 1);  // and nothing of it left over
   }
@@ -2061,10 +2062,10 @@ static void players_layout(void) {
     CHECK(s[1] - s[0] == 2 && s[2] - s[3] == 1);
     CHECK(-s[0] / 2 == (c.view[0] + c.view[1]) / 2 && -s[3] == (c.view[2] + c.view[3]) / 2);
   }
-  rs_players_layout(3, 2, &c);
+  rs_players_layout(3, 0, &c);
   rs_players_see(OWN, &c, s);
-  CHECK(!memcmp(s, OWN, sizeof s));  // the third of three has a whole screen's, and is seen in half of it
-  CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the third's is the whole width
+  CHECK(!memcmp(s, OWN, sizeof s));  // the first of three has a whole screen's, and is seen in half of it
+  CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the first's is the whole width
   // the colours of a player's strings: the profile's word for the colour-blind ones, and the usual without one
   CHECK(rs_players_colour_set("ColorBlindMild") == 1 && rs_players_colour_set("ColorBlindExtreme") == 1);
   CHECK(rs_players_colour_set("ColorBlindNone") == 0 && rs_players_colour_set("") == 0);

@@ -104,8 +104,8 @@ int rs_players_skyline_start(void);
 typedef struct {
   float view[4], cut[4];
 } rs_players_cell;
-// Four players: a quarter each. Three: the upper quarters, and for the third the lower half, as the game gives it
-// to its second player. 0, with nothing written, for any other number, whose places are the game's own.
+// Four players: a quarter each. Three: the lower half for the first, as the game gives it to its second player,
+// and the upper quarters for the other two. 0, with nothing written, for any other number, whose places are the game's own.
 int rs_players_layout(int players, int player, rs_players_cell *out);
 // What a camera sees (left, right, top, bottom at distance 1) for its picture to be in the cell's view of a screen
 // that is drawn whole, from what it sees for a picture of its own

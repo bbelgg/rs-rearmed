@@ -45,7 +45,8 @@ int rs_players_layout(int players, int player, rs_players_cell *out) {
   };
   static const rs_players_cell LOWER_HALF = {{0, 1, 1, 0}, {0, 1, .5f, 0}};
   if (players <= RS_PLAYERS_GAME || players > RS_PLAYERS_MAX || player < 0 || player >= players) return 0;
-  *out = players == 3 && player == 2 ? LOWER_HALF : QUARTER[player];
+  // three: the first has the lower half, and the other two the upper quarters, side by side
+  *out = players != 3 ? QUARTER[player] : player ? QUARTER[player - 1] : LOWER_HALF;
   return 1;
 }
 

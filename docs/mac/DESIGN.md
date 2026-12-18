@@ -457,7 +457,7 @@ What each does:
   *The picture* (`players_view.c`): everything drawn is in a group, 10 and 11 for the two players', and each of the
   two has a view (a list of what is drawn) and a click (a view drawn through a camera into a part of the screen).
   Players 3 and 4 have groups 12 and 13, a view and a click each, put after the game's in the same step of the frame.
-  Four highways are a quarter of the screen each; with three, the third has the lower half (`rs_players_layout`). A
+  Four highways are a quarter of the screen each; with three, the first has the lower half and the other two the upper quarters (`rs_players_layout`). A
   click has two rectangles, where its picture goes and what is seen of it, and only the second changes: the glow of
   the strings is a step of its own that takes every picture for a whole screen, so each is drawn over the whole of it
   and gets to its place in the camera, whose frustum is made as much wider as the place is smaller (`rs_players_see`).

@@ -148,7 +148,10 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **Device identifiers.** Devices get stable identifiers, so an interface is not dropped from Direct Connect after
   another device fails to open, and input devices are listed first (`RS_AUDIO_STABLE_UIDS`; `RS_AUDIO_INPUTS_FIRST`
   applies with the list of inputs off, as the list has its own order). A device whose identifier can't be read is
-  skipped (`audio_devs.c`).
+  skipped (`audio_devs.c`). Two inputs of one name (two identical interfaces) are told apart, as the game finds an
+  input by its name alone: the first by its UID keeps the name, a later one is "NAME 2", "NAME 3", before a channel
+  is put after it (`rs_audio_dev_number`, shared). A Real Tone Cable is never numbered; the players' code tells
+  two cables apart.
 - **The test input.** With `RS_AUDIO_FAKE_INPUT` a capture device that isn't there, "RS Re-ARMed Test Input", is
   first in the system's list, its channels fed from WAV files, plucked tones or silence, so a game run needs no
   guitar ([TESTING.md](TESTING.md#unattended-runs)). Every HAL call the audio code makes with a device goes through

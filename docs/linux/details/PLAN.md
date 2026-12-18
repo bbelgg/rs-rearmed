@@ -215,6 +215,10 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
+- **Two inputs of one name** (not released on the Mac and Learn & Play): those editions number a later device of
+  the same name ("NAME 2", by its UID; never a cable, `rs_audio_dev_number` in `rs_audio_input.c`), as the game
+  finds an input by its name alone. `dw_audio.c` names its entries from its own list, so it needs the same rule
+  there, by the device's stable id.
 - **A third and a fourth player** (experimental, not released: [the Mac's plan](../../mac/PLAN.md#next-work) says what there
   is). All of it is the Mac's: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points, mid
   points and edits (every jump can be written, `patch-sites.tsv`), and the overlay's pages, sound banks and scene, made from

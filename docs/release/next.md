@@ -5,6 +5,9 @@ change, in the words the release notes will use: the bold lead says what is now 
 like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
 notes and empties this file. -->
 
+- **Two inputs of the same name can both be used** (Mac and Learn & Play editions): with two identical interfaces
+  the later one is listed as "NAME 2" (its channels "NAME 2 channel 1", ...). Before, the game found the first by
+  the name whichever was chosen. A Real Tone Cable keeps its name.
 - **A Real Tone Cable saved as Player 2's Direct Connect or microphone input is no longer taken for it** (Mac and
   Linux editions): the cable is for Real Tone Cable mode, and the log says the profile's input was passed over.
   Before, Player 2 was put on the cable in a mode the game doesn't run a cable in.

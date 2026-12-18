@@ -675,7 +675,8 @@ Mac's alone are compiled as they are:
   device of its card (a laptop's two microphones are two devices), one reader for all the entries of that device, and
   one of a card the game holds never goes through the server, which has none of it. Inputs the server makes of a part
   of one device's channels (some interfaces' default profile splits theirs into one input each) are not told apart
-  yet ([PLAN.md](PLAN.md)). PipeWire's
+  yet ([PLAN.md](PLAN.md)), and neither are two devices of one name, which the Mac and Learn & Play number
+  ("NAME 2"). PipeWire's
   capture streams ask not to be linked to another device when theirs isn't there (`node.dont-fallback`, which
   WirePlumber 0.5 otherwise does).
 - **Not here**: the Mac's test input (`RS_AUDIO_FAKE_INPUT`).

@@ -358,6 +358,7 @@ static void test_device(void) {
   char name[128];
   rs_audio_dev_name(RS_AUDIO_FAKE_DEV, name, sizeof name);
   CHECK(!strcmp(name, RS_AUDIO_FAKE_NAME));
+  CHECK(rs_audio_dev_number(RS_AUDIO_FAKE_DEV) == 0);  // of its own name: as it is
   CHECK(rs_audio_has_input(RS_AUDIO_FAKE_DEV) && !rs_audio_has_output(RS_AUDIO_FAKE_DEV));
   CHECK(rs_audio_channels(RS_AUDIO_FAKE_DEV, kAudioObjectPropertyScopeInput) == 3);
   CHECK(rs_audio_channels(RS_AUDIO_FAKE_DEV, kAudioObjectPropertyScopeOutput) == 0);
@@ -685,6 +686,7 @@ static void test_cables(void) {
     rs_audio_dev_name(d, name, sizeof name);
     // a cable by its name and by its model's vendor and product, as the game and rs_audio_is_cable tell one
     CHECK(!strcmp(name, "Rocksmith USB Guitar Adapter") && rs_audio_is_cable(d));
+    CHECK(rs_audio_dev_number(d) == 0);  // two of one name, but cables: never numbered
     CHECK(rs_audio_has_input(d) && !rs_audio_has_output(d));
     CHECK(rs_audio_channels(d, kAudioObjectPropertyScopeInput) == 1);
     CFStringRef s = NULL;

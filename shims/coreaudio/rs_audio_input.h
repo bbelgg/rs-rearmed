@@ -71,6 +71,15 @@ int rs_audio_input_entries(const AudioObjectID *devs, int n, int budget, rs_audi
 void rs_audio_entry_counts(const int *rank, const int *want, int m, int budget, int *got);
 // 1 for the Real Tone cable.
 int rs_audio_is_cable(AudioObjectID dev);
+// Inputs of one name (two identical interfaces) told apart, as the game finds an input by its name alone: the first
+// keeps the name and a later one gets " 2", " 3", in the order of their UIDs, which a device keeps from run to run.
+// The cables are never numbered (the game takes them by their name; players.c tells them apart).
+// rs_audio_name_number: of n names with their UIDs, the number names[i] gets, 0 when it is the only one of its name
+// or the first. rs_audio_dev_number: that of a device, among the capture devices. rs_audio_number_name: " N" put
+// after a name (`name` holds n bytes; trailing spaces dropped first), nothing for 0.
+int rs_audio_name_number(const char *const *names, const char *const *uids, int n, int i);
+int rs_audio_dev_number(AudioObjectID dev);
+void rs_audio_number_name(char *name, size_t n, int number);
 
 // An entry's id, for the Mac game, which takes each entry as a device of its own (audio_devs.c): the entry bit, the
 // device and the channel. A device's own id can have that bit too (the test harness's virtual cable is 0x7a7a0001),

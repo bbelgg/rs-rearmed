@@ -225,6 +225,7 @@ static int capture_entries(const AudioObjectID *devs, int n, int budget, wa_endp
   int m = rs_audio_input_entries(devs, n, budget, es, MAX_DEVS * 2), k = 0;
   for (int i = 0; i < m && k < max; i++) {
     if (!fill_endpoint(es[i].dev, WA_CAPTURE, &out[k])) continue;
+    rs_audio_number_name(out[k].name, sizeof out[k].name, rs_audio_dev_number(es[i].dev));  // two of one name
     if (es[i].channel >= 0) {
       wa_endpoint *ep = &out[k];
       char name[sizeof ep->name], uid[sizeof ep->uid];

@@ -562,8 +562,22 @@ appdir: all gl lp
 	@# and its build: the driver beside rs_install.py, with the tools it reads as they are in the repository (KIT)
 	install -m 644 install/lp_build_linux.py $(APPSHARE)/
 	$(PYTHON) -I install/lp_build_linux.py kit $(APPSHARE)
+	@# and its setup (install/rs_lp.py): the Mac's steps and their tools, laid out as in the repository, with the
+	@# unpacker's seed when the build is given one (RS_LP_SEED=FILE, as tools/release/package.sh names it: a
+	@# release's, never in git; without it the setup says it can't make the code image)
+	mkdir -p $(APPSHARE)/win-x86/install $(APPSHARE)/win-x86/unpack $(APPSHARE)/win-x86/image $(APPSHARE)/win-x86/imports \
+	    $(APPSHARE)/win-x86/d3dx $(APPSHARE)/tools/targets/win-x86
+	install -m 644 ../win-x86/install/lp_install.py ../win-x86/install/lp_build.py ../win-x86/install/cab.py \
+	    $(APPSHARE)/win-x86/install/
+	install -m 644 ../win-x86/unpack/lp_unpack.py $(APPSHARE)/win-x86/unpack/
+	install -m 644 ../win-x86/image/lp_image.py $(APPSHARE)/win-x86/image/
+	install -m 644 ../win-x86/imports/lp_harvest.py ../win-x86/imports/*.tsv $(APPSHARE)/win-x86/imports/
+	install -m 644 ../win-x86/d3dx/rebase_pe.py $(APPSHARE)/win-x86/d3dx/
+	install -m 644 ../tools/targets/win-x86/* $(APPSHARE)/tools/targets/win-x86/
+	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
-	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
+	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_lp.py install/lp_driver.py \
+	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py ../tools/play-native/psarc_key.py \

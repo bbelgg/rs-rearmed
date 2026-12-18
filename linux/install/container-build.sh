@@ -8,6 +8,10 @@
 # first run: the base image, its packages, SDL 3's source and, by the build itself, appimagetool, each a fixed release
 # checked against its SHA-256. The source tree is the one this script is in, used as it is; the build's files go to
 # build/linux-release beside the others. At the end it says which C library the result asks for.
+#
+# RS_LP_SEED=FILE: the unpacker's seed for Learn & Play's setup (win-x86/unpack), which a release's AppImage carries as
+# the Mac's installer does (tools/release/package.sh); never in git, and given to the container read-only, not copied
+# into the tree. Without it the AppImage has none, and its Learn & Play setup says it can't make the code image.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
@@ -25,8 +29,18 @@ as_caller=
 [ "$owner" = 0 ] || as_caller="--user $(id -u):$(id -g) -e HOME=/tmp"
 # The commit built, for the package's BUILD (the container has no git).
 build=$(git -C "$root" describe --always --dirty 2>/dev/null || true)
-"$engine" run --rm $platform --security-opt label=disable $as_caller -v "$root":/src -w /src/linux "$image" \
-    make OUT=../$out APP_BUILD="$build" all gl check appimage
+set --  # (the seed's mount and its make variable: a path with spaces in it stays one word)
+if [ -n "${RS_LP_SEED:-}" ]; then
+    [ -f "$RS_LP_SEED" ] || { echo "container-build: RS_LP_SEED is not a file: $RS_LP_SEED" >&2; exit 1; }
+    set -- -v "$(cd "$(dirname "$RS_LP_SEED")" && pwd)/$(basename "$RS_LP_SEED"):/lp-seed.bin:ro"
+fi
+"$engine" run --rm $platform --security-opt label=disable $as_caller -v "$root":/src "$@" -w /src/linux "$image" \
+    make OUT=../$out APP_BUILD="$build" ${1:+RS_LP_SEED=/lp-seed.bin} all gl check appimage
+if [ -f "$root/$out/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin" ]; then
+    echo "with the seed: Learn & Play's setup can make its code image"
+else
+    echo "without the seed: Learn & Play's setup can't make its code image (RS_LP_SEED)"
+fi
 "$engine" run --rm $platform --security-opt label=disable -v "$root":/src -w /src "$image" sh -c '
     need=$(for f in '"$out"'/AppDir/usr/lib/rs-rearmed/*; do objdump -T "$f" 2>/dev/null; done | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -1)
     echo "the packaged build asks for $need at most; this system has $(ldd --version | head -1 | grep -o "[0-9.]*$")"'

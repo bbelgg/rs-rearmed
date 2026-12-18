@@ -3192,6 +3192,16 @@ static void player_inputs(void) {
       CHECK(!call_many(ADDR(MANY_DIALOG), screen) && !orig_ran && screen[0x1f3] == 1);
       CHECK(!call_many(ADDR(MANY_NOTICE), screen) && !orig_ran && screen[0x1f3] == 0);
       CHECK(call_many(ADDR(MANY_AT) + 0x40, screen) && orig_ran);
+      // with two playing, the switch still set: the game's answer at both places, and the byte as it was
+      char third[RS_PLAYERS_NAME] = "", fourth[RS_PLAYERS_NAME] = "";
+      if (rs_players_profile(2)) snprintf(third, sizeof third, "%s", rs_players_profile(2));
+      if (rs_players_profile(3)) snprintf(fourth, sizeof fourth, "%s", rs_players_profile(3));
+      CHECK(*third && rs_players_choose(2, NULL));
+      CHECK_EQ(rs_players_playing(), 2);
+      screen[0x1f3] = 1;
+      CHECK(call_many(ADDR(MANY_DIALOG), screen) && orig_ran);
+      CHECK(call_many(ADDR(MANY_NOTICE), screen) && orig_ran && screen[0x1f3] == 1);
+      CHECK(rs_players_choose(2, third) && (!*fourth || rs_players_choose(3, fourth)));
     }
     // the Microphone and Direct Connect device list: no Real Tone Cable, first, between or last; inline and heap
     // names moved down whole, each with its own input index; nothing but cables: nothing

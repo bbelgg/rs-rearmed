@@ -871,10 +871,10 @@ static int before_can_swap(rc_ctx *c, void *user) {
 // players of ours each player has chosen an input, so neither is true. Its screen asks too_many_inputs at two places
 // (0x1000e11a0): before the dialog "TooManyGuitarInputs" of a player on a cable, where no keeps it shut, and before
 // the notice 34872, which it shows when the answer is no and a byte of its own is set, which is cleared here (r13
-// is the screen there). Elsewhere, and with two players, the answer is the game's.
+// is the screen there). Elsewhere, and with two playing (the switch set or not), the answer is the game's.
 static int before_too_many(rc_ctx *c, void *user) {
   (void)user;
-  if (!rs_players_more()) return 0;
+  if (rs_players_playing() <= RS_PLAYERS_GAME) return 0;
   const uint64_t ret = RC_RET_ADDR(c);
   if (ret == RC_GA(two_cables_notice_ret))
     *(uint8_t *)RC_HOST(c->r[13] + (uint64_t)RC_OFF(two_cables_notice_due)) = 0;

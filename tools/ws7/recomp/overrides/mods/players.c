@@ -309,6 +309,13 @@ static int before_detect_for_input(rc_ctx *c, void *user) {
   return 1;
 }
 
+// And the game's own two the same way: a Player 1 who began the run Disconnected, or a Player 2 just signed in, is
+// given an input on the options with a detector no song or tuner has started yet.
+static void after_detect_for_input(rc_ctx *c, void *user) {
+  (void)user;
+  if (c->r[0] && !rs_g_ptr(RC_HOST(c->r[0]))) c->r[0] = 0;
+}
+
 static int before_post_event(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
@@ -579,7 +586,7 @@ static int profiles_start(void) {
 static int detectors_start(void) {
   if (!RS_G64()) return RC_HAS_OFF(detection_service_by_input) && RC_ADDR(detection_service) && rc_edit_is_on("four_players");
   return !rc_hook_add_name("play_detect_input", before_play_detect_input, NULL, NULL) &&
-         !rc_hook_add_name("detect_for_input", before_detect_for_input, NULL, NULL);
+         !rc_hook_add_name("detect_for_input", before_detect_for_input, after_detect_for_input, NULL);
 }
 
 // What reading a saved profile needs of the game

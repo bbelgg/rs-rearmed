@@ -1237,7 +1237,9 @@ static void call_frame(void) {
   CHECK_EQ(orig_ran, 1);
 }
 // (service, input) -> the game's detector; and PostEvent(name, ...) -> a playing id
-#define GAME_DETECTOR 0x7001u
+// (the game's detector is read by the fix: its first word is the part the feed writes through)
+static uint64_t game_detector_[2] = {0x7100, 0};
+#define GAME_DETECTOR ((uint64_t)(uintptr_t)game_detector_)
 static void o_detect(rc_ctx *c) {
   orig_ran++;
   orig_arg = (uint32_t)c->r[6];
@@ -1257,7 +1259,7 @@ static uint64_t call_detect(uint32_t input) {
 static void o_lookup(rc_ctx *c) {  // (input)
   orig_ran++;
   orig_arg = (uint32_t)c->r[7];
-  c->r[0] = GAME_DETECTOR + 1;
+  c->r[0] = 0x7002u;
   c->r[4] += 8;
 }
 static uint64_t call_lookup(uint32_t input) {
@@ -2213,7 +2215,7 @@ static void player_inputs(void) {
   CHECK(slots_as_set());
   CHECK_EQ(manager_calls + by_name_calls + det_inits, 0);
   CHECK_EQ(call_detect(6), GAME_DETECTOR);
-  CHECK_EQ(call_lookup(6), GAME_DETECTOR + 1);
+  CHECK_EQ(call_lookup(6), 0x7002u);
   CHECK_EQ(start_calls, 0);
   CHECK(!rc_edit_is_on("four_players"));
   {  // and the list of profiles stays the game's
@@ -2261,8 +2263,13 @@ static void player_inputs(void) {
   CHECK_EQ(call_detect(0), GAME_DETECTOR);
   CHECK_EQ(call_detect(2), GAME_DETECTOR);
   CHECK_EQ(call_detect(8), GAME_DETECTOR);
-  CHECK_EQ(call_lookup(0), GAME_DETECTOR + 1);
-  CHECK_EQ(call_lookup(8), GAME_DETECTOR + 1);
+  game_detector_[0] = 0;  // not started yet, so without its parts: the feed is given none
+  CHECK_EQ(call_detect(0), 0);
+  CHECK_EQ(call_detect(2), 0);
+  game_detector_[0] = 0x7100;
+  CHECK_EQ(call_detect(0), GAME_DETECTOR);
+  CHECK_EQ(call_lookup(0), 0x7002u);
+  CHECK_EQ(call_lookup(8), 0x7002u);
   CHECK_EQ(call_detect(6), 0);
   CHECK_EQ(orig_ran, 0);
   CHECK_EQ(call_lookup(6), 0);

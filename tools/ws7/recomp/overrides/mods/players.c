@@ -294,26 +294,32 @@ static int before_play_detect_input(rc_ctx *c, void *user) {
   return 1;
 }
 
-// The feed of an input's sound, on the audio thread: it writes through the detector's first part, which is made when
-// the input is first started (detect_start: a song, a tuner, the options' meters) and not with the detector. An input
-// a player has just been given on the options is fed before that, so until the part is there the feed has no
-// detector for it, as for an input with no slot.
+// The feed of an input's sound, on the audio thread. The game gives the feed to a slot as a detector is started
+// (detect_start: a song, a tuner, the options' meters) and takes it away before the detector's parts are made again,
+// waiting for a feed under way; a slot keeps its feed when it goes to another input. The feed finds the detector by
+// the slot's input, so a slot that changed hands on the options, which the game's own menus never do with a feed on,
+// feeds a detector that was never started, or one whose parts are being made: a write through a part that is not
+// there. The feed is given a detector only while its first part says it is fed (detector_part_fed), which is the
+// time the game's own waiting covers; otherwise none, as for an input with no slot.
+static uint64_t fed(uint64_t d) {
+  const uint64_t part = d ? rs_g_ptr(RC_HOST(d)) : 0;
+  return part && RC_LD(uint8_t, (const uint8_t *)RC_HOST(part) + RC_OFF(detector_part_fed)) ? d : 0;
+}
+
 static int before_detect_for_input(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   (void)OV_U64(a);
   uint64_t d;
   if (!detector_of(OV_U32(a), &d)) return 0;
-  if (d && !rs_g_ptr(RC_HOST(d))) d = 0;
-  ov_ret_u64(c, d);
+  ov_ret_u64(c, fed(d));
   return 1;
 }
 
-// And the game's own two the same way: a Player 1 who began the run Disconnected, or a Player 2 just signed in, is
-// given an input on the options with a detector no song or tuner has started yet.
+// (and the game's own two the same way)
 static void after_detect_for_input(rc_ctx *c, void *user) {
   (void)user;
-  if (c->r[0] && !rs_g_ptr(RC_HOST(c->r[0]))) c->r[0] = 0;
+  c->r[0] = fed(c->r[0]);
 }
 
 static int before_post_event(rc_ctx *c, void *user) {
@@ -585,6 +591,7 @@ static int profiles_start(void) {
 // The game finds their detectors: by its two lookups, or in the service, where the edits of profiles_start have it look
 static int detectors_start(void) {
   if (!RS_G64()) return RC_HAS_OFF(detection_service_by_input) && RC_ADDR(detection_service) && rc_edit_is_on("four_players");
+  if (!RC_HAS_OFF(detector_part_fed)) return 0;
   return !rc_hook_add_name("play_detect_input", before_play_detect_input, NULL, NULL) &&
          !rc_hook_add_name("detect_for_input", before_detect_for_input, after_detect_for_input, NULL);
 }

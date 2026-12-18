@@ -618,6 +618,7 @@ tone_name_size                      # the size of one
 tone_store_record_size              # a record of the store (tone_store_records)
 tone_player                         # a tone: its player
 tone_volume                         # how loud, a float
+detector_part_fed                   # a note detector's first part: it is being fed its input's sound, a byte set as the feed is given to the slot and cleared before the parts are made again
 detector_input                      # a note detector: its input
 tuner_stage_ended                   # the tuner's stage for two: which of its players have ended, a byte each
 tuner_manager_split_before          # the tuner manager: the screen was split before the tuner, and stays so after it

@@ -601,6 +601,7 @@ tone_name_size                     0xc         # 0x1002c2c34
 tone_store_record_size             0x18        # 0x1007f6537
 tone_player                        0xc         # 0x1002be66b
 tone_volume                        0x14        # 0x10017c02b
+detector_part_fed                  0x4         # set at 0x100233830 with the feed (0x1002334f0) given to the input's slot, cleared at 0x100233890, which then waits for a feed under way (+5)
 detector_input                     0x3c        # 0x1002348cd
 tuner_stage_ended                  0x2a4       # 0x1008ab1f0
 tuner_manager_split_before         0x39        # 0x1005317f0

@@ -80,7 +80,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"las_page_records2", 0x518}, {"las_page_selected", 0x530},
                                              {"las_page_slot_counter", 0x534}, {"arr_record_size", 0x180},
                                              {"arr_coop_records", 0x4e0}, {"arr_coop_selected", 0x4f8},
-                                             {"detector_size", 0x40}, {"input_start_slot", 20},
+                                             {"detector_size", 0x40}, {"detector_part_fed", 4}, {"input_start_slot", 20},
                                              {"input_stop_slot", 21},
                                              {"rs_object_size_property_object", 0x78},
                                              {"property_object_ref_slot", 22},
@@ -386,6 +386,7 @@ static char start_play[40], start_stop[40];
 static void game_detector_init(uint8_t *det, uint32_t input) {
   CHECK(det && det_inits < 4);
   memset(det, 0xee, (size_t)rc_off("detector_size"));
+  memset(det, 0, 8);  // (no parts yet, as the game's constructor leaves it)
   det_made[det_inits] = det;
   det_input[det_inits++] = input;
 }
@@ -1238,7 +1239,8 @@ static void call_frame(void) {
 }
 // (service, input) -> the game's detector; and PostEvent(name, ...) -> a playing id
 // (the game's detector is read by the fix: its first word is the part the feed writes through)
-static uint64_t game_detector_[2] = {0x7100, 0};
+static uint8_t game_part_[8] = {0, 0, 0, 0, 1};  // (fed: detector_part_fed)
+static uint64_t game_detector_[2] = {(uint64_t)(uintptr_t)game_part_, 0};
 #define GAME_DETECTOR ((uint64_t)(uintptr_t)game_detector_)
 static void o_detect(rc_ctx *c) {
   orig_ran++;
@@ -2266,7 +2268,10 @@ static void player_inputs(void) {
   game_detector_[0] = 0;  // not started yet, so without its parts: the feed is given none
   CHECK_EQ(call_detect(0), 0);
   CHECK_EQ(call_detect(2), 0);
-  game_detector_[0] = 0x7100;
+  game_detector_[0] = (uint64_t)(uintptr_t)game_part_;
+  game_part_[4] = 0;  // its parts are being made again, or its slot's feed is another input's
+  CHECK_EQ(call_detect(0), 0);
+  game_part_[4] = 1;
   CHECK_EQ(call_detect(0), GAME_DETECTOR);
   CHECK_EQ(call_lookup(0), 0x7002u);
   CHECK_EQ(call_lookup(8), 0x7002u);
@@ -2300,6 +2305,8 @@ static void player_inputs(void) {
   CHECK_EQ(binding[4], 6);
   CHECK_EQ(det_inits, 1);
   CHECK_EQ(det_input[0], 6);
+  CHECK_EQ(call_detect(6), 0);  // made, and not started: the feed is given none
+  *(uint64_t *)det_made[0] = (uint64_t)(uintptr_t)game_part_;  // (started: its part, fed)
   CHECK_EQ(call_detect(6), as_game(det_made[0]));
   CHECK_EQ(orig_ran, 0);
   CHECK_EQ(call_lookup(6), as_game(det_made[0]));

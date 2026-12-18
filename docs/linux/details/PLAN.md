@@ -121,6 +121,17 @@ What the edition does today. What has not been tested or done is under [Open iss
   after the filter and before the image, and `lp-check` checks that order and that the program exports what the sound
   servers' modules look up in it. Stage 2 is written; what is left of it needs the game.
 
+  Stage 3's build driver is written (not released): `linux/install/lp_build_linux.py` translates the game and the
+  Microsoft DLLs, compiles them on the player's PC and links them with the AppImage's `lp-host.o` (`lp-link.sh`), with
+  `lp_build.py`'s steps and keys. Its compiler is the player's clang, else gcc (some of msvcr100's parts, which gcc 16
+  stops on with an internal compiler error at -O2, are compiled again at -O1; jobs counted by the free memory), else a
+  pinned clang 23.1.8 downloaded once (1.9 GB, checked by SHA-256) with the sysroot an AppImage carries when built with
+  `LP_SYSROOT=1` (`linux/lp/lp-sysroot.sh`). The program is position-independent whatever the compiler's default, and
+  the runtime's `rc_hook.c` and `rc_mid.c` are built at -O0 in it. After an AppImage of another version its relink is
+  the link alone, from the libraries the build kept; it asks for a build only when the translator, the hook tables,
+  the runtime's headers or the built-in fixes' list changed. Ran on x86-64 Linux with Microsoft's DLLs and a stand-in
+  for the game's image; the game itself waits for its download.
+
   Nobody working on it owns Learn & Play yet, so the game has not been translated or run on Linux. What is left:
   [Next work](#next-work).
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
@@ -366,9 +377,12 @@ To do before a release, and after it, with no promise of when:
     `TestRedist` tests fail on Linux); the translation compiled on the player's PC, by a compiler still to choose (gcc
     and clang both build the generated C; gcc takes about twice clang's memory a job, which `lp_build.py` counts);
     a `learn-play/` folder in the home, as on the Mac; and an entry of its own in the applications menu.
-  - **Left from stage 1**: gcc optimizing takes the runtime's weak one-element tables (`runtime/rc_hook.c`,
-    `runtime/rc_mid.c`) for their one element, so with gcc those two are compiled at `-O0` (as this edition's
-    `Makefile` already did); the release tools name Linux's build as the AppImage's `make check`, which has neither
+  - **The sysroot's notices**: an AppImage carries the pinned clang's sysroot (Ubuntu 22.04's glibc, gcc 12's runtime
+    and libstdc++, alsa-lib) only when built with `LP_SYSROOT=1`, which the release doesn't set: before Learn & Play
+    is released here, `THIRD_PARTY_NOTICES.md` names them with their licences (LGPL-2.1, GPL-3.0 with the runtime
+    exception) and where their source is, and the release sets it. Without it, a PC with no compiler is told to
+    install clang or gcc.
+  - **Left from stage 1**: the release tools name Linux's build as the AppImage's `make check`, which has neither
     `check-gl` nor `check-d3d9`, and have no suite for Learn & Play's tests on Linux; rearmed-mods has no Learn &
     Play build for Linux.
 - **arm64**: [the steps](#arm64-the-steps), from step 0 on the Mac; the Asahi machine is not at hand.

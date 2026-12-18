@@ -182,6 +182,10 @@ the frames, so the wait is at the end of Present. Present also turns an autorele
 frame: the game's thread has no run loop to empty one, and what the Metal backend autoreleases on it during a frame
 (render encoders, a buffer's old storage) would otherwise stay for the whole run.
 
+On x86-64 Linux (not released) the window is SDL 3's, `linux/lp/lp_window.c`, with this one's switches, modes and log
+lines. The game's thread presents there too, through OpenGL rather than a Metal layer, and the one EGL context passes
+between the threads that call the device ([Linux design](../linux/DESIGN.md#screen-and-window)).
+
 ## Renderer
 
 ### Direct3D 9

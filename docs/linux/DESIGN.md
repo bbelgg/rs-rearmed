@@ -507,6 +507,21 @@ once a second.
 - **The screen saver**: the shell sets nothing for it and leaves it to SDL. Whether the screen saver and display
   sleep stay off while the game is open: not checked.
 
+**Learn & Play's window** (not released, [the plan](details/PLAN.md#next-work)) is SDL 3's too, the counterpart of
+the Mac's `lp_window.m` (`linux/lp/lp_window.c`), with its switches, modes and log lines. The game's own thread draws
+and presents, as on the Mac. Its Direct3D 9 layer draws into a framebuffer whose colour is a texture
+(`rs_gfx_create_current`, over the window's own context), and Present fits it to the window, letterboxed
+(`lp_letterbox`). The same passes as this program's do the fit: the render scale's up and down filters, then
+sharpening and a mod's colour grade, before the swap. EGL lets a context be current on one thread at a time, and
+the window has one. So the layer hands it over (`linux/lp/d3d9_ctx_egl.c`): the presenting thread keeps it, another
+thread that calls the device takes it for the call, and a thread lets it go before it waits in a Win32 wait
+(`LP_GL_LOG=1` logs the hand-overs). Alt+Enter is the Mac's Control-Command-F, and F11 is the game's own. A resize
+that holds for 300 ms becomes the game's resolution (any shape). Pictures are `RS_GL_SNAPSHOT_DIR`'s, PPM here. The
+start (`lp_main.c` on Linux, `linux/lp/lp_host.c`) has this program's order: the home (`learn-play/` in this
+edition's), then the network guard and its system-call filter, and mods only with that filter in force.
+`linux/lp/lp.mk` builds all of it but the game into one object, which the AppImage carries for the setup to link with
+the translated game (`lp-link.sh`).
+
 ## Renderer
 
 The game draws OpenGL 2.1 with Cg programs (Gamebryo) and GLSL 1.20 (Scaleform). Everything goes through `libRSOpenGL`

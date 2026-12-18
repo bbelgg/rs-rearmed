@@ -14,7 +14,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver: render scale, sharpening, MSAA, anisotropic filtering, the performance overlay (MangoHud's). |
 | **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but Tone Host and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
-| **Learn & Play** | Not in this edition yet: Steam has no Mac download of it. A Linux build of it, the Windows game translated as on the Mac, is being written (not released): its Win32 layer and its Direct3D 9 layer build on x86-64 Linux, and their tests and the recompiler's pass there. Its sound, window and start come next, then its setup ([Next work](details/PLAN.md#next-work)). |
+| **Learn & Play** | Not in this edition yet: Steam has no Mac download of it. A Linux build of it, the Windows game translated as on the Mac, is being written (not released): its Win32 layer and its Direct3D 9 layer build on x86-64 Linux, and their tests and the recompiler's pass there. Its window and start are written and pass their tests without the game; its sound comes next, then its setup ([Next work](details/PLAN.md#next-work)). |
 | **arm64** | Investigated only ([ARM64.md](ARM64.md)). |
 
 The edition was asked for in the project's issue 18, by a player on Bazzite. It was first played on 2026-11-28.
@@ -61,8 +61,8 @@ With no promise of when:
 - Steady latency for USB audio on by default, once more interfaces have been tried.
 - Buffers of 32 frames, and one PipeWire loop for all the game's inputs.
 - One case-insensitive file lookup shared with the iPhone and iPad app.
-- Learn & Play on x86-64 Linux (not released): its sound, its window and its start, then a setup that translates the
-  game on the player's PC.
+- Learn & Play on x86-64 Linux (not released): its sound, then a setup that translates the game on the player's PC;
+  its window and start are written, and wait for a game run.
 - The review's smaller points: the guard's list of link openers, the program checking the image itself, and
   edge cases in exclusive mode and the real-time limits.
 

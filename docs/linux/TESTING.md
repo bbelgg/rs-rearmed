@@ -11,6 +11,7 @@ The usual commands, from the repository's root:
 | build the program and run its tests | `make -C linux all check` | x86-64 Linux |
 | build and test the renderer and Cg | `make -C linux gl check-gl` | x86-64 Linux |
 | build and test Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | x86-64 Linux |
+| build Learn & Play's program without the game, and test its window and start (not released) | `make -C linux lp-check` | x86-64 Linux, with `xvfb-run` for the pictures |
 | run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
 | build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
@@ -30,6 +31,7 @@ make -C linux check            # the Darwin layer, calls into the game, the patc
                                # and the Python tests of the setup, the import table and the first run
 make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
 make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (not released)
+make -C linux lp-check         # Learn & Play's program with no game: its window, its start, its names (not released)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
 

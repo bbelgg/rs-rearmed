@@ -132,6 +132,11 @@ RULES = {
     # (what builds and packs the AppImage, and its command)
     **{"linux/install/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"])
        for f in ("Containerfile", "container-build.sh", "appimage.sh", "launch.sh")},
+    # (Learn & Play's program on x86-64 Linux, not released (docs/linux/PLAN.md): its window, its start, the D3D9
+    # context's hand-over between threads, and lp.mk, which builds its host part without the game and checks it, make
+    # -C linux lp-check, which the AppImage's make check does not run. It reaches no player yet, and nothing of the
+    # Mac's. What lp.mk takes from win-x86/ keeps that folder's rules, Learn & Play's alone, while no player has it)
+    "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])

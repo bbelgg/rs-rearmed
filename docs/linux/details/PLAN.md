@@ -103,6 +103,12 @@ What the edition does today. What has not been tested or done is under [Open iss
     `LP_THREAD_CPU` reads each thread's time from `/proc`; and the device logs once when a thread other than its own
     calls it, as EGL, unlike the Mac's CGL, lets a context be current on one thread at a time.
 
+  Stage 2's window and start are written (not released). Its window is SDL 3's, presented from the game's thread,
+  with the one EGL context handed between the threads that call the device. Its start puts the home, the network
+  guard and its filter first. `linux/lp/lp.mk` builds the program's host part without the game, and
+  `make -C linux lp-check` checks it: the window under SDL's offscreen driver and under `xvfb-run`, the start with no
+  display and no game, and the names a mod looks up ([TESTING.md](../TESTING.md#tests-in-the-repository)).
+
   Nobody working on it owns Learn & Play yet, so the game has not been translated or run on Linux. What is left:
   [Next work](#next-work).
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
@@ -327,14 +333,19 @@ To do before a release, and after it, with no promise of when:
   library ([X1](../LOG.md#x1-the-games-initializers-run)).
 - **Learn & Play on x86-64 Linux** (not released), after stage 1 ([Status](#status)); on arm64,
   [step 6](#6-learn--play):
-  - **Stage 2, its program**, designed, not written. Its sound: Learn & Play's WASAPI and waveIn faces on this
+  - **Stage 2, its program**: its window and its start written, its sound being written. Its sound: Learn & Play's WASAPI and waveIn faces on this
     edition's Core Audio layer (`darwin/dw_audio.c`), so its sound systems, exclusive mode, the cable and its level and
     the hand-over are this edition's, with the Mac's Core Audio units moved out of `wa_engine.c` into a file of their
     own. Its window: SDL 3's, the counterpart of `lp_window.m`, the frame presented from the game's thread, the one
     EGL context passed to a thread that calls the device and let go of before a Win32 wait. Its start, `lp_main.c` on
     Linux: the home, the network guard and its system-call filter first, and mods only with it in force, as this
     edition's program has them. To settle in a game run: whether the game calls the device from a second thread (the
-    log line of stage 1), and SDL's swap from the game's thread on X11, Xwayland, KWin, Mutter and NVIDIA's driver.
+    log line of stage 1, and `LP_GL_LOG=1`'s hand-overs), and SDL's swap from the game's thread on X11, Xwayland,
+    KWin, Mutter and NVIDIA's driver (if it fails: `eglSwapBuffers` of the program's own). Also to settle there: the
+    three window modes and their Resets, the pacing of a hidden window, MSAA and filtering on the layer's
+    framebuffers, and mods as `.so` files. Left out so far: whether Alt+Enter should be the game's own full screen,
+    as in this edition's program; the app id and applications menu entry (stage 3's); and the setup's linking again
+    after the AppImage changes.
   - **Stage 3, its setup**: the Windows build's depot from the player's Steam, as the Mac installer has Steam download
     it; the game image unpacked with the release's seed, which the AppImage would carry; the redistributables'
     cabinets taken apart, which `lp_install.py` does with `tar`, the Mac's `bsdtar`, and GNU tar can't (its 11

@@ -39,10 +39,16 @@ On x86-64 Linux, for Learn & Play on Linux (not released, [the Linux plan](../li
 kernel32 and input tests, the Steam face's, the online layer's and the hook tests build with the host's compiler, gcc
 or clang (`CC=`, and `CXX=` for the Steam face), and the names of macOS from `linux/compat`, and pass; the hook tests
 leave out `test_fftsetup`, which is the Mac's alone. The D3D9 layer's host test is `make -C linux check-d3d9` there, on
-the OpenGL backend ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The installer's tests fail 11 of
+the OpenGL backend, with two threads handing its context over. `make -C linux lp-check` builds the program without
+the game and checks it. Its window test runs under SDL's offscreen driver, and under `xvfb-run` it also checks the
+pictures: the back buffer letterboxed with black bars, and a Reset. It also hands the window's context between
+threads: another thread presents, a second device is made on a third thread while the game's thread holds the
+context, and that thread ends holding it. The Win32 waits that let the context go are not in this test; `test_ksync`
+checks them on their own. The program then starts with no display and no game: the guard and its filter come
+first, and it stops at the image. The test also checks the names a mod looks up
+([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The installer's tests fail 11 of
 their `TestRedist` cases there: `lp_install.py` takes the cabinets apart with `tar`, which is `bsdtar` on the Mac, and
-GNU tar can't. The audio layer, the window rules, the iOS build and the CRT, D3DX and Bink probes have not been tried
-on Linux.
+GNU tar can't. The audio layer, the iOS build and the CRT, D3DX and Bink probes have not been tried on Linux.
 
 ### The recompiler
 

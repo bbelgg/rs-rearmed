@@ -431,6 +431,15 @@ static int installed_defaults(void) {
       fail_alert("RS Re-ARMed Learn & Play has no copy of the game files. Copy them from a Mac with ios/deploy_lp.sh "
                  "(or into the app's folder in the Finder or the Files app: game/, with game/.rearmed/manifest.json).");
 #endif
+#ifdef __linux__  // (the Linux edition's setup: rs_install.py, linux/install/rs_lp.py)
+    if (access(m, F_OK) != 0)
+      fail_alert(access(meta, F_OK) == 0
+                     ? "The copy of the game files is incomplete (a copy or refresh was stopped). Open the RS "
+                       "Re-ARMed Installer, choose Learn & Play and click Refresh Game Files (or run rs-rearmed "
+                       "refresh --learn-play)."
+                     : "RS Re-ARMed Learn & Play has no copy of the game files. Install it again in the RS Re-ARMed "
+                       "Installer, with Learn & Play chosen (or run rs-rearmed setup --learn-play).");
+#else
     if (access(m, F_OK) != 0)
       fail_alert(access(meta, F_OK) == 0
                      ? "The copy of the game files is incomplete (a copy or refresh was stopped). Open the RS "
@@ -438,6 +447,7 @@ static int installed_defaults(void) {
                        "--refresh)."
                      : "RS Re-ARMed Learn & Play has no copy of the game files. Run the RS Re-ARMed Installer "
                        "(or tools/play-native/learn-play.sh) again.");
+#endif
   }
   dflt_env_in("LP_USER_DIR", home, "userdata");
   dflt_env_in("RS_STEAM_DATA_DIR", home, "steam");

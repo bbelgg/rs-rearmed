@@ -1541,6 +1541,7 @@ mission_done               0x1004eb850  sysv  void(void *missions, int player, i
 mission_event              0x1004eacc0  sysv  void(void *missions, void *event)  # a song's end, 0x100432726 and 0x10043752a
 song_page_arrangements     0x100339240  sysv  int(void *page)
 song_page_words            0x10033aa00  sysv  void(void *page)  # the page's vtable +0x1f0
+song_page_texts            0x10033dfa0  sysv  int(void *page)  # the page's vtable +0x188: its base's 0x10062c840 (which calls +0x1f0), then "DisconnectedModeText" under "TextFields" of the root when 0x1001c3ca0 says Disconnected, and taken out when not
 song_page_open             0x1003388e0  sysv  void(void *page, const void *id)  # a press at 0x10033fdd5; "songOptions2P" at 0x100339172 sets LAS_PlayerIndex to 1
 nonstop_hub_fill           0x1006ad780  sysv  void(void *page)  # the update's 0x1006af8b2; 0x1006b20bc and 0x1006b21ee as the next song is changed
 nonstop_hub_update         0x1006af780  sysv  int(void *page)  # the vtable's 0x10180bab0; adds up players 0 and 1 (0x1006b04e0) before the first fill

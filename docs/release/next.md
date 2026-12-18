@@ -33,5 +33,5 @@ notes and empties this file. -->
 - **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
   `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_main_select` of them),
   and in Learn & Play `rc_call_name` reaches a `custom` function whose prototype names the register of each argument,
-  which needed `rc_call_name_regs` before. The 143 hook points of a third and a fourth player are not released and
+  which needed `rc_call_name_regs` before. The 144 hook points of a third and a fourth player are not released and
   may change.

@@ -541,7 +541,7 @@ What differs, fix by fix:
   directory, before it loads them, so a mod finds its settings there. What a mod has:
   - **Hook points.** `rc_hook_add_name` as on the Mac; the hooks run on a view of the call, the Mac's SysV one, made
     from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 28 hook
-    points there for mods (`tools/targets/names/hooks.list`) 21 work here; of the 143 others in the list, for a third
+    points there for mods (`tools/targets/names/hooks.list`) 21 work here; of the 144 others in the list, for a third
     and a fourth player (not released), 33 have an address here and nothing hooks them yet. Eighteen are functions
     of this game, some of them in this game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
     `input_sink` and `set_app_focus` (the game has window messages and an inlined tick) are `win32_input.c`'s, with the

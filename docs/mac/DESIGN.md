@@ -613,6 +613,12 @@ What each does:
   page's movie has a place for and nothing else uses (`edit_players_arrangements`). A press is handed to the game as
   Player 2's, with Player 2's place in the list of arrangements lent to the player and put back as the page is built
   again. The choice is the song's, for the run. Every player's button has the name of their arrangement after its words.
+  With any of the game's two on Disconnected the page writes what Disconnected Mode means for a song
+  (`DisconnectedModeText` among its `TextFields`, in `song_page_texts`, 0x10033dfa0), where it has room above one
+  player's button: with a button a player the words lay under the first rows. The game's Multiplayer didn't come there
+  (it is closed to a Disconnected Player 1, and Player 2 had a cable). In multiplayer the text is taken out, and
+  the page's `IsInputModeDisconnected`, which draws the text's box, unset, as the game has both for a player with an
+  input.
   *The results* (`players_results.c`): the page after a song is shown twice, for players 1 and 2 and then for 3 and 4. The
   second is a stage of the overlay's (`edit_players_review`), as a page can't lead to itself. While it is made, what it
   asks about players 0 and 1 is answered for 2 and 3: the session's results, the statistics, the levels and the names.
@@ -809,7 +815,7 @@ What each does:
   has:
   - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points
     are listed in `tools/targets/names/hooks.list`: 28 that are there for mods (Learn & Play has 21 of them) and, not
-    released, 143 for three and four players, free to change (33 of them have an address in Learn & Play, where
+    released, 144 for three and four players, free to change (33 of them have an address in Learn & Play, where
     nothing hooks them yet).
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`

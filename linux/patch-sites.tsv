@@ -172,6 +172,7 @@ mission_done	0x1004eb850	6	yes
 mission_event	0x1004eacc0	6	yes	
 song_page_arrangements	0x100339240	6	yes	
 song_page_words	0x10033aa00	6	yes	
+song_page_texts	0x10033dfa0	6	yes	
 song_page_open	0x1003388e0	6	yes	
 nonstop_hub_fill	0x1006ad780	6	yes	
 nonstop_hub_update	0x1006af780	6	yes	

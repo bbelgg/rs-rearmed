@@ -678,7 +678,11 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   list opens on that one; a choice is in the log as `[rs-mods] player 3 arrangement chosen: N of the song's`), the tuner comes
   twice (Skip Tuner, forward delete, in each; at its right each turn has its own pair's tunings, which a song whose
   arrangements differ shows, as Now's Lead and Rhythm in Drop D and Bass in D standard (players 3 and 4 on Rhythm and Bass), and with three the
-  second turn has one), and the song starts with a highway for each. The log has `[rs-mods] players: a song
+  second turn has one), and the song starts with a highway for each. With Player 2's INPUT on Disconnected (Right on
+  the row until the log has `player 2 input: mode 2 (Disconnected)`) and a third player with no input, the song's page
+  has no Disconnected Mode text, the tuner comes once with Player 1's half alone (`[rs-mods] player 2: Disconnected,
+  no tuner`; Skip Tuner and Return as ever), and in the song Esc brings the pause menu (`LearnASong_Pause`): a run
+  for that presses Esc in the song, as no key was taken there before the tuner's stage was let onto the screen. The log has `[rs-mods] players: a song
   for 4, 2 of 2 parts made` (for 3, 1 of 1), `[rs-mods] player 3 tone: on` at the start and at each change of tone
   that is in their arrangement, and when the song is left or over `[rs-mods] player N notes: X hit, Y missed` for
   every player. For the notes, a file an input in `RS_AUDIO_FAKE_INPUT` with a chord the song has all through (an E5 for

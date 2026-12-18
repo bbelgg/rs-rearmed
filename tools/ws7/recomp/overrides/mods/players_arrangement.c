@@ -145,6 +145,12 @@ static void set_text(uint64_t object, const char *name, const char *text) {
   key_end();
 }
 
+static void set_bool(uint64_t object, const char *name, int v) {
+  key_begin(name);
+  OV_GUEST(json_set_bool, U64(t_mem + OUT), object, U64(t_mem + KEY), (uint64_t)v);
+  key_end();
+}
+
 // The session's document, 0 before there is one
 static uint64_t session(void) {
   const uint64_t context = get_ptr((const void *)(uintptr_t)RC_GA(tone_context));
@@ -258,6 +264,33 @@ static void after_words(rc_ctx *c, void *user) {
   c->r[0] = was;
 }
 
+// (page): the page's texts are written. When the game's two are both on no input the page says what Disconnected Mode
+// means for a song ("DisconnectedModeText"), in the room it has above one player's buttons: in multiplayer, with a
+// button for each player, the words lie under the first of them. The game didn't come there, as its Player 2 had a
+// cable in Multiplayer (players_menu.c lets a Disconnected one stay). In multiplayer the text is taken out, and the
+// page's "IsInputModeDisconnected" unset, which draws its box: both as the game has them for a player with an input.
+static uint64_t g_texts_page;
+static int before_texts(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  g_texts_page = OV_U64(a);
+  return 0;
+}
+static void after_texts(rc_ctx *c, void *user) {
+  (void)user;
+  if (!g_texts_page || !g_on || !rs_players_scene() || !mem()) return;
+  const uint64_t was = c->r[0];
+  const uint8_t *page = (const uint8_t *)RC_HOST(g_texts_page);
+  const uint64_t root = get_ptr(page + RC_OFF(menu_page_root)), texts = find(root, "TextFields");
+  const uint64_t text =
+      find(get_ptr(page + RC_OFF(menu_page_node)), BUTTON_P2) ? find(texts, "DisconnectedModeText") : 0;
+  if (text) {
+    OV_VCALL(texts, RC_SLOT(json_node_remove), text);
+    set_bool(root, "IsInputModeDisconnected", 0);
+  }
+  c->r[0] = was;
+}
+
 // (page, the pressed button's ID): what the button leads to is opened
 static int before_open(rc_ctx *c, void *user) {
   (void)user;
@@ -294,12 +327,14 @@ void rs_players_arrangement_start(int song) {
   const int point = rc_mid_add_name("las_alt_root", on_page, NULL);
   if (point >= 0) g_page = rc_mid_value(point, "page");
   if (!song || g_page < 0 || !RC_ADDR(json_get_number) || !RC_ADDR(json_get_text) || !RC_ADDR(json_set_number) ||
-      !RC_ADDR(json_set_text) || !RC_ADDR(json_key_make) || !RC_ADDR(json_key_free) || !RC_ADDR(loc_text) ||
-      !RC_ADDR(tone_context) || !RC_HAS_OFF(context_session) || !RC_HAS_OFF(session_document) ||
-      !RC_HAS_OFF(las_page_records) || !RC_HAS_OFF(arr_record_size) || !RC_HAS_OFF(arrangement_entry_name) ||
-      !RC_HAS_OFF(efd_str_inline) || !RC_HAS_OFF(efd_str_size) ||
+      !RC_ADDR(json_set_text) || !RC_ADDR(json_set_bool) || !RC_ADDR(json_key_make) || !RC_ADDR(json_key_free) ||
+      !RC_ADDR(loc_text) || !RC_ADDR(tone_context) || !RC_HAS_OFF(context_session) ||
+      !RC_HAS_OFF(session_document) || !RC_HAS_OFF(las_page_records) || !RC_HAS_OFF(arr_record_size) ||
+      !RC_HAS_OFF(arrangement_entry_name) || !RC_HAS_OFF(efd_str_inline) || !RC_HAS_OFF(efd_str_size) ||
+      !RC_HAS_OFF(menu_page_root) ||
       rc_hook_add_name("song_page_arrangements", before_ask, after_ask, NULL) ||
       rc_hook_add_name("song_page_words", before_words, after_words, NULL) ||
+      rc_hook_add_name("song_page_texts", before_texts, after_texts, NULL) ||
       rc_hook_add_name("song_page_open", before_open, NULL, NULL)) {
     rs_mods_logf("players: players 3 and 4 can't choose an arrangement (a name or hook point is missing)");
     return;

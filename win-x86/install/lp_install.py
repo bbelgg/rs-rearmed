@@ -4,7 +4,7 @@
     lp_install.py redist OUTDIR [--from DIR]... [--no-download]
         msvcr100.dll, msvcp100.dll, d3dx9_42.dll and D3DCompiler_42.dll (rebased) into OUTDIR, from Steam's
         Common Redistributables on this Mac, else from Microsoft's redistributables (downloaded, SHA-256
-        pinned), extracted with /usr/bin/tar; every DLL's SHA-256 is checked.
+        pinned), extracted with /usr/bin/tar (on Linux, cab.py); every DLL's SHA-256 is checked.
     lp_install.py game-locate [DIR] [--path-only]
         find Rocksmith2014.exe (in DIR, default Steam's depot download folders) and check it is the build the
         win-x86 tables are made for.
@@ -89,10 +89,12 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -102,6 +104,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "play-native"))
 sys.path.insert(0, HERE)  # lp_build (python3 -I leaves the script's folder out of the path)
 from targets import parse_toml  # noqa: E402
 from rebase_pe import rebase  # noqa: E402
+import cab  # noqa: E402
 import gamefiles  # noqa: E402
 import lp_build  # noqa: E402
 
@@ -208,7 +211,14 @@ def find_files(top, names, depth=6):
 
 def untar(archive, dest, names):
     """Extract the members of archive whose base names are names (case-insensitive) with /usr/bin/tar,
-    which reads cabinets and self-extracting cabinet exes. {lower name: extracted path} of those found."""
+    which reads cabinets and self-extracting cabinet exes. {lower name: extracted path} of those found. Off the
+    Mac, with no bsdtar there (GNU tar reads no cabinet), cab.py reads them in Python; an archive it can't read
+    gives nothing, as one tar can't read does."""
+    if sys.platform != "darwin":
+        try:
+            return cab.extract(archive, dest, names)
+        except (cab.CabError, OSError, ValueError, IndexError, struct.error, zlib.error):
+            return {}
     r = subprocess.run([TAR, "-tf", archive], capture_output=True, text=True, errors="replace")
     want = {n.lower() for n in names}
     members = [m for m in r.stdout.splitlines() if os.path.basename(m).lower() in want]

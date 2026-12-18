@@ -73,6 +73,14 @@ void rs_players_choice_label(char *out, size_t room, const char *second, int pla
   snprintf(out + n, room - n, ": %s", name);
 }
 
+// A button's words after its first part are dim, as the game draws "PLAYER 2", which with a name after them reads as
+// a button that can't be pressed: the first part is all of it. In characters, as the movie counts them.
+static double whole(const char *label) {
+  int n = 0;
+  for (const unsigned char *c = (const unsigned char *)label; *c; c++) n += (*c & 0xc0) != 0x80;
+  return n;
+}
+
 // --- the game's --------------------------------------------------------------------------------------------
 #define U64(p) ((uint64_t)(uintptr_t)(p))
 #define TEXT 256
@@ -235,7 +243,7 @@ static void after_words(rc_ctx *c, void *user) {
       record_name(g_words_page, rs_players_on_page(player), name, sizeof name);
       rs_players_choice_label(label, sizeof label, words, player, name);
       set_text(button, "Label", label);
-      if (get_number(second, "FirstPartLength", &first_part)) set_number(button, "FirstPartLength", first_part);
+      if (get_number(second, "FirstPartLength", &first_part)) set_number(button, "FirstPartLength", whole(label));
     }
     static const char *const game[RS_PLAYERS_GAME][2] = {{BUTTON_P1, PLACE_P1}, {BUTTON_P2, PLACE_P2}};
     for (int player = 0; player < RS_PLAYERS_GAME; player++) {
@@ -244,6 +252,7 @@ static void after_words(rc_ctx *c, void *user) {
       record_name(g_words_page, (int)place, name, sizeof name);
       rs_players_choice_label(label, sizeof label, words, player, name);
       set_text(button, "Label", label);
+      if (get_number(button, "FirstPartLength", &first_part)) set_number(button, "FirstPartLength", whole(label));
     }
   }
   c->r[0] = was;

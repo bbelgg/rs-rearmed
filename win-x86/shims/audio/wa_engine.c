@@ -18,6 +18,7 @@
 #define MAX_DEVS 64
 #define MAX_CH 8
 #define MAX_DEV_CH 32  // a device's channels read, of which the game gets at most MAX_CH
+#define UNIT_MAX_FRAMES 8192  // the most frames a HAL unit is given at a time, whatever its device's buffer
 #define WA_RATE 48000u  // the rate the game opens every stream at (sink and guitar input)
 
 // ------------------------------------------------------------------------------------------------
@@ -648,6 +649,12 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   if (!fake && AudioUnitSetProperty(s->unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &dev,
                                     sizeof dev) != noErr)
     goto fail;
+  // The unit takes the most frames it handles at a time from the device's buffer as it has it, which is still the
+  // size from before the change above: after a stream with a smaller buffer (waveIn's 32 frames, then the guitar
+  // input's 128) every buffer was refused (kAudioUnitErr_TooManyFramesToProcess), and the stream ran with no sound.
+  UInt32 most = UNIT_MAX_FRAMES;
+  if (!fake) AudioUnitSetProperty(s->unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most,
+                                  sizeof most);
 #endif
   AudioStreamBasicDescription c = {0};
   c.mFormatID = kAudioFormatLinearPCM;
@@ -671,7 +678,7 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
     if (!fake &&
         AudioUnitSetProperty(s->unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1, &c, sizeof c) != noErr)
       goto fail;
-    s->in_max = 8192;
+    s->in_max = UNIT_MAX_FRAMES;
     s->in_buf = calloc((size_t)s->in_max * s->dev_ch, sizeof(float));
     s->in_game = calloc((size_t)s->in_max * fmt->channels, sizeof(float));
     if (!s->in_buf || !s->in_game) goto fail;

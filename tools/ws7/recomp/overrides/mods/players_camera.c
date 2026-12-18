@@ -182,7 +182,7 @@ static void after_range(rc_ctx *c, void *user) {
     memcpy(g_c[player].origin, a, sizeof a);
     g_c[player].origin[1] -= (float)frets[0] * g_c[player].fret;
   }
-  if (!n || g_c[player].fret == 0) return;
+  if (!n || g_c[player].fret == 0 || !isfinite(g_c[player].fret)) return;
   rs_players_place_for(s, n, AT(float, part, RC_OFF(song_part_time)), &g_c[player].place);
   if (!g_c[player].known) g_c[player].at[0] = g_c[player].place.goal;
   g_c[player].known = 1;
@@ -224,6 +224,7 @@ void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell,
     if (!across(w, (const float[3]){o[0], o[1] + fret * g_c[player].fret, o[2]}, &x[i])) return;
   }
   const float whole = own[1] - own[0], middle = fmaxf(fminf(x[0], own[1]), own[0]);
+  if (!(whole > 0)) return;
   const float width = fminf(fmaxf(whole / CLOSER, 2 * fmaxf(fabsf(x[1] - x[0]), fabsf(x[2] - x[0]))), whole * WHOLE_MAX);
   if (!g_c[player].said) {
     g_c[player].said = 1;

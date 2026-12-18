@@ -320,20 +320,35 @@ def python_id(py):
 JOB_MEMORY = 600 << 20   # a translation worker peaks at 0.37 GB, a compile at 0.8 GB and about 0.35 on average
 
 
+def available_memory(meminfo="/proc/meminfo"):
+    """Linux: the memory free for a new program (the kernel's MemAvailable, the page cache it can give back with it),
+    else all of it."""
+    try:
+        with open(meminfo) as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) << 10
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError):
+        return 8 << 30
+
+
 def default_jobs(cores=None, memory=None, compiler=None):
     """One job per core, as many as fit in half the memory: an 8 GB Mac gets 6, with the system and whatever else
     is open. Measured on the game: docs/windows/PERFORMANCE.md. gcc, the cc of most Linux systems, takes about twice
     clang's memory on the same C (measured on x86-64 Linux, on a 10 MB part of a translated DLL: 1.3 GB against
-    0.65), so with it a job counts double. COMPILER is what the compiler says to --version; on the Mac it is clang."""
+    0.65), so with it a job counts double. COMPILER is what the compiler says to --version; on the Mac it is clang.
+    On Linux the memory counted is what is free (available_memory), not all of it: the build runs from the setup,
+    with the desktop and whatever else is open."""
     if memory is None:
         if sys.platform == "darwin":
             r = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True)
             memory = int(r.stdout) if r.stdout.strip().isdigit() else 8 << 30
         else:
-            try:
-                memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-            except (ValueError, OSError):
-                memory = 8 << 30
+            memory = available_memory()
     if compiler is None and sys.platform != "darwin":
         try:
             compiler = compiler_version()

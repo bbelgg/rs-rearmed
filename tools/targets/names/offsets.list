@@ -643,4 +643,6 @@ arrangement_entry_name              # an arrangement in a page's list: its name,
 nonstop_hub_changed                 # Nonstop Play's page between songs: its data has changed and is to be shown again, a byte
 main_menu_multiplayer_closed         # the main menu: MULTIPLAYER is closed (Player 1 is Disconnected), a byte it keeps of its last answer and asks as the button is pressed
 nonstop_hub_shown                   # the same: how many times its data has been written, a u32, which the data has as "ReloadIdx"
+signin_save_name_slot    # the profile service: (&string out, service, player, "PRFLDB"), the name of a signed-in player's save file of that kind, its id and the kind
+signin_cloud_slot        # the profile service: () -> bool, whether a save file is written to the Steam storage (else by its name, with fopen)
 # --- A third and a fourth player in a song: end

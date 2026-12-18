@@ -626,4 +626,6 @@ arrangement_entry_name             0x28        # 0x10073b130
 nonstop_hub_changed                0x413       # 0x1006af90b: set after the fill, and the update then gives ui_stage_state 0xf (0x1006af93f)
 main_menu_multiplayer_closed       0x4ca       # written at 0x10035778b (main_menu_access), asked at 0x10035d4ee (main_menu_select): set, the press opens "not available in Disconnected Mode"
 nonstop_hub_shown                  0x418       # 0x1006af8b7: counted up after each fill
+signin_save_name_slot              0x29        # +0x148 (0x10023babe): 0x100a02c40 -> 0x100a17160, "%02X"x16 of the id "_" the kind; the kind alone for a player not signed in
+signin_cloud_slot                  0x3d        # +0x1e8 (0x100168a09, save_file_write): 0x100a055b0, the storage wrapper's (+0x190) +0x80
 # --- A third and a fourth player in a song: end

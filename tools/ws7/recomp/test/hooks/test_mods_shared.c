@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifdef RC_GUEST32
@@ -37,12 +38,14 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
-       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT };
+       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
+       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE };  // (PRESS_AT + 1: a mid point's)
 enum { SWAP = NPOINTS, SELECT, BACK, PRESS, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
-       D_LAS_VTABLE = 0xc0, D_OTHER_VTABLE = 0xd0, D_NODE_VTABLE = 0xe0, D_COOP_VTABLE = 0xf0, D_SIZE = 0x100 };
+       D_LAS_VTABLE = 0xc0, D_OTHER_VTABLE = 0xd0, D_NODE_VTABLE = 0xe0, D_COOP_VTABLE = 0xf0, D_TONE = 0x100,
+       D_SIZE = 0x110 };
 #ifdef RC_GUEST32
 const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x10}, {"boot_intro_playing", 0x2d},
                                              {"boot_intro_state", 0x60}, {"boot_phase", 0x48},
@@ -91,6 +94,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"signin_player_slot", 25}, {"signin_name_slot", 26},
                                              {"signin_as_slot", 27}, {"signin_out_slot", 28}, {"signin_start_slot", 29},
                                              {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
+                                             {"signin_save_name_slot", 32}, {"signin_cloud_slot", 33},
                                              {"profiles_entry_size", 0x40}, {"profiles_entry_name", 0x10},
                                              {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
@@ -142,6 +146,10 @@ const rc_target_value rc_target_symbols[] = {
     {"input_key_mode", DATA + D_KEY_MODE, -1},
     {"ui_slider_text", ADDR(G_STXT), RC_CC_SYSV},
     {"autosave_signin_query", ADDR(G_SIGNIN), RC_CC_SYSV},
+    {"profile_text", ADDR(G_PTEXT), RC_CC_SYSV},
+    {"save_file_write", ADDR(G_SAVEW), RC_CC_SYSV},
+    {"profile_save_done", ADDR(G_DONE), RC_CC_SYSV},
+    {"tone_context", DATA + D_TONE, -1},
     {"intensity_meter_on", ADDR(G_METER), RC_CC_SYSV},
     {"play_detect_input", ADDR(LOOKUP), RC_CC_SYSV},
     {"detect_start", ADDR(G_LISTEN), RC_CC_SYSV},
@@ -685,6 +693,79 @@ static void si_fill(void) {
     put_ptr(s + 24, own ? s + 16 : s);
   }
 }
+// The profiles players.c writes: the text the game makes of a player's entry (`pt_text`, by the player, short ones
+// in the string's own place), the game's write of a save file, which puts the header and the text into the Steam
+// layer's storage, and the storage, as the layer's own functions in this image: a few files with their bytes and
+// times. `pt_cloud`: the service writes to the storage; `pt_theirs`: Player 1's save file, by its name.
+static const char *pt_text[4];
+static uint8_t pt_database[8];
+static int pt_cloud = 1, pt_writes, pt_bad;
+static const char *pt_theirs = "PRFLDB";
+#define ST_FILES 6
+static struct { char name[64]; uint8_t bytes[64]; int32_t size; int64_t time; } st_file[ST_FILES];
+static int st_find(const char *name, int make) {
+  for (int k = 0; k < ST_FILES; k++)
+    if (!strcmp(st_file[k].name, name)) return k;
+  for (int k = 0; k < ST_FILES && make; k++)
+    if (!*st_file[k].name) return snprintf(st_file[k].name, 64, "%s", name), k;
+  return -1;
+}
+static _Bool st_write(void *o, const char *name, const void *d, int32_t size) {
+  (void)o;
+  const int k = st_find(name, 1);
+  if (k < 0 || size < 0 || size > 64) return 0;
+  memcpy(st_file[k].bytes, d, (size_t)size);
+  st_file[k].size = size;
+  st_file[k].time = (int64_t)time(NULL);
+  return 1;
+}
+static int32_t st_read(void *o, const char *name, void *d, int32_t size) {
+  (void)o;
+  const int k = st_find(name, 0);
+  if (k < 0) return 0;
+  const int32_t n = size < st_file[k].size ? size : st_file[k].size;
+  memcpy(d, st_file[k].bytes, (size_t)n);
+  return n;
+}
+static _Bool st_exists(void *o, const char *name) { (void)o; return st_find(name, 0) >= 0; }
+static int32_t st_size(void *o, const char *name) { (void)o; const int k = st_find(name, 0); return k < 0 ? 0 : st_file[k].size; }
+static int64_t st_time(void *o, const char *name) { (void)o; const int k = st_find(name, 0); return k < 0 ? 0 : st_file[k].time; }
+static void *st_vtable[17] = {[0] = (void *)st_write, [1] = (void *)st_read, [13] = (void *)st_exists,
+                              [15] = (void *)st_size, [16] = (void *)st_time};
+static struct { void **vt; } st_obj = {st_vtable};
+void *SteamInternal_CreateInterface(const char *version);
+void *SteamInternal_CreateInterface(const char *version) {
+  return strcmp(version, "STEAMREMOTESTORAGE_INTERFACE_VERSION014") ? NULL : &st_obj;
+}
+static const char *st_text(const char *name) {  // a file's bytes as text: the header's four letters and the rest
+  static char s[80];
+  const int k = st_find(name, 0);
+  snprintf(s, sizeof s, "%.*s", k < 0 ? 0 : st_file[k].size, k < 0 ? "" : (const char *)st_file[k].bytes);
+  return s;
+}
+static uint64_t pt_make(uint8_t *out, uint64_t database, uint64_t player) {
+  uint8_t *end = out + rc_off("efd_str_size"), *in_place = out + rc_off("efd_str_inline");
+  CHECK(get_ptr(end) == out && get_ptr(in_place) == end && database == as_game(pt_database) && player < 4);
+  profile_out = out;
+  const char *t = player < 4 ? pt_text[player] : NULL;
+  if (!t) return 0;
+  CHECK(strlen(t) < (size_t)rc_off("efd_str_size"));
+  memset(out, 0, (size_t)rc_off("efd_str_size"));
+  memcpy(out, t, strlen(t));
+  put_ptr(end, out + strlen(t));
+  return 0;
+}
+static uint64_t pt_save(const uint64_t *ints, int nint) {
+  CHECK_EQ(nint, 9);
+  const char *name = as_host(ints[1]), *text = as_host(ints[4]);
+  if (ints[2] || ints[3] || ints[6] != rc_slide + ADDR(G_DONE) || ints[7] || !ints[8] || !ints[5] || text[ints[5] - 1])
+    return pt_bad++, 0;
+  char bytes[64];
+  snprintf(bytes, sizeof bytes, "EVAS%s", text);
+  pt_writes++;
+  st_write(NULL, name, bytes, (int32_t)strlen(bytes));
+  return 0;
+}
 static int op_meters, det_listens, det_deafs;
 static uint32_t det_listened, det_deafened;
 static uint64_t call_lookup(uint32_t input);
@@ -839,6 +920,8 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
   }
   switch (fn - rc_slide) {
     case ADDR(G_SIGNIN): return as_game(signin_service);
+    case ADDR(G_PTEXT): CHECK_EQ(nint, 3); return pt_make(as_host(ints[2]), ints[0], ints[1]);
+    case ADDR(G_SAVEW): return pt_save(ints, nint);
     case ADDR(G_METER): CHECK(as_host(ints[0]) == (void *)op_meter); op_meters++; return 0;
     case ADDR(LOOKUP): CHECK_EQ(nint, 1); return detector_now((uint32_t)ints[0]);
     // either one finds the detector by the input, so it has to have its slot still
@@ -933,6 +1016,20 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
       CHECK_EQ(nargs, 2);
       CHECK(args[1] < 2);
       return signed_in[args[1]] ? args[1] : 0xffffffffu;
+    }
+    if (slot == (int)rc_off("signin_cloud_slot")) {
+      CHECK_EQ(nargs, 1);
+      return 0xffffff00u | (uint64_t)pt_cloud;
+    }
+    if (slot == (int)rc_off("signin_save_name_slot")) {  // (string *out, service, player, kind): theirs, Player 1's
+      CHECK(nargs == 4 && args[1] == obj && args[2] < 2 && !strcmp(as_host(args[3]), "PRFLDB"));
+      uint8_t *out = as_host(args[0]);
+      const char *name = args[2] ? "PRFLDB" : pt_theirs;
+      profile_out = out;
+      memset(out, 0, 16);
+      memcpy(out, name, strlen(name));
+      put_ptr(out + rc_off("efd_str_size"), out + strlen(name));
+      return args[0];
     }
     if (slot != (int)rc_off("signin_name_slot")) return si_vcall(slot, args, nargs);
     CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("signin_name_slot"));  // (string *out, service, player)
@@ -2412,6 +2509,7 @@ static void player_inputs(void) {
   CHECK_EQ(call_detect(8), 0);
   CHECK_EQ(orig_ran, 0);
 
+  pt_text[2] = "{\"A\":1}";  // the text the game makes of Player 3's entry
   // a saved profile for each: looked for twice a second until the list of profiles can be read, then the file of
   // the profile of that name is merged into the player's entry, and every reference taken is given back
   setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
@@ -2427,8 +2525,50 @@ static void player_inputs(void) {
   CHECK_EQ(sv_reads, 4);  // the list, and a file each
   CHECK_EQ(sv_merges, 1);
   CHECK(sv_merged[0] == prof_obj[0]);
-  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" (read, never written)"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" (read)"), 1);
   CHECK_EQ(logged_lines("[rs-mods] player 4 has no profile: the file of \"Bo\" could not be read"), 1);
+#ifndef RC_GUEST32
+  // Player 3's profile written back: not while its text is as at the read; then to the file it was read from, by the
+  // game's write, with the file as it was kept beside it first, once a run; not again while nothing changes
+  st_write(NULL, "AAAA1111_PRFLDB", "EVASold", 7);
+  log_start();
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(pt_writes, 0);
+  pt_text[2] = "{\"A\":2}";
+  log_start();
+  rs_players_profiles_write("a test");
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(pt_writes, 1);
+  CHECK_EQ(logged_lines("[rs-mods] players: AAAA1111_PRFLDB kept as AAAA1111_PRFLDB.before-players before it is written"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" written (a test)"), 1);
+  CHECK(!strcmp(st_text("AAAA1111_PRFLDB"), "EVAS{\"A\":2}") && !strcmp(st_text("AAAA1111_PRFLDB.before-players"), "EVASold"));
+  pt_text[2] = "{\"A\":3}";
+  log_start();
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(pt_writes, 2);
+  CHECK_EQ(logged_lines("[rs-mods] players: AAAA1111_PRFLDB kept as AAAA1111_PRFLDB.before-players before it is written"), 0);
+  CHECK(!strcmp(st_text("AAAA1111_PRFLDB"), "EVAS{\"A\":3}") && !strcmp(st_text("AAAA1111_PRFLDB.before-players"), "EVASold"));
+  // never while Player 1 has the file (said once), nor while the service writes elsewhere than the storage
+  pt_theirs = "aaaa1111_PRFLDB";
+  pt_text[2] = "{\"A\":4}";
+  log_start();
+  rs_players_profiles_write("a test");
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" not written (Player 1 or 2 has it)"), 1);
+  pt_theirs = "PRFLDB";
+  pt_cloud = 0;
+  rs_players_profiles_write("a test");
+  CHECK_EQ(pt_writes, 2);
+  pt_cloud = 1;
+  rs_players_profiles_write("a test");
+  CHECK(pt_writes == 3 && !strcmp(st_text("AAAA1111_PRFLDB"), "EVAS{\"A\":4}"));
+  CHECK_EQ(pt_bad, 0);
+  pt_text[2] = "{\"A\":1}";
+#endif
   // a name no profile has, and one whose id is no file's name: no file is asked for
   setenv("RS_MODS_PLAYER3_PROFILE", "Cy", 1);
   setenv("RS_MODS_PLAYER4_PROFILE", "Dee", 1);
@@ -4175,6 +4315,7 @@ int main(void) {
   obj = calloc(1, 256);
   data = image;
   rc_slide = (uint64_t)(uintptr_t)image - DATA;
+  put_ptr(data + D_TONE, pt_database);
 #endif
   // the image's data: the ten slots, and the two pointers to the profile keys' text
   binding = (int32_t *)(data + D_BINDING);

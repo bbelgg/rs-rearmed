@@ -633,4 +633,6 @@ arrangement_entry_name             unsupported  not looked for: a third and a fo
 nonstop_hub_changed                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 main_menu_multiplayer_closed       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 nonstop_hub_shown                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_save_name_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_cloud_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

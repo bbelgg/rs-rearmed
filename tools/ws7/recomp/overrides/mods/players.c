@@ -28,14 +28,18 @@
 //     frame the manager is asked to start theirs with their own two events. The manager says yes at once for a
 //     slot that plays already.
 //
-// Not here: their sound is not stopped when Player 1's is, and nothing is saved in a profile (one is read: see the
-// profiles); what they choose is kept by players_saved.c. A song for them is players_song.c, players_view.c and
+// Not here: their sound is not stopped when Player 1's is. A profile is read for each, and written back by the game's
+// own code when the game saves its two (see the profiles); who plays on what is kept by players_saved.c. A song for them is players_song.c, players_view.c and
 // players_tones.c.
+#include <dlfcn.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <time.h>
 
 #include "rc_mod.h"
 
@@ -379,12 +383,11 @@ static int before_frame(rc_ctx *c, void *user) {
 //
 // A saved profile for a player (RS_MODS_PLAYER3_PROFILE, RS_MODS_PLAYER4_PROFILE: its name, as the profile list
 // shows it). The game's own way to give a player one stops at two players in every layer (the list's command and
-// the profile service refuse a third, and the object that loads and saves a player's file exists for two), and that
-// way writes the file back. Here the file is only read: the game's storage reads and parses a file of the save
-// folder, as the service has it read LocalProfiles.json, the list of profiles with each one's name and id; the
-// profile's own file is the id and "_PRFLDB", and its members are merged into the player's entry over the defaults
-// the setups left. Nothing of the game's saves entries 2 and 3, so what the player changes is kept
-// beside it (players_saved.c).
+// the profile service refuse a third, and the object that loads and saves a player's file exists for two). Here the
+// game's storage reads and parses a file of the save folder, as the service has it read LocalProfiles.json, the list
+// of profiles with each one's name and id; the profile's own file is the id and "_PRFLDB", and its members are merged
+// into the player's entry over the defaults the setups left. What the player changes in it is written back to that
+// file by the game's own code (see the profiles written, below).
 static int g_profiles_value = -1;
 static uint64_t g_entry[RS_PLAYERS_MORE];    // the two entries made here, as the game holds them; 0 until made
 static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from there too; null: none asked for
@@ -443,6 +446,7 @@ static uint64_t saved_profiles(uint64_t *list, uint32_t *n) {
 }
 
 static int profiles_can_load(void);
+static void read_from(int i, const char *file);
 
 int rs_players_saved(char (*names)[RS_PLAYERS_NAME], int max) {
   if (!profiles_can_load() || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return -1;
@@ -506,9 +510,10 @@ static int profiles_load(void) {
     if (saved) {
       OV_GUEST(json_object_merge, g_entry[i], saved, 1);
       g_profile_read[i] = 1;
-      rs_mods_logf("player %d profile: \"%s\" (read, never written)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
-      rs_players_saved_options(i + RS_PLAYERS_GAME);
+      rs_mods_logf("player %d profile: \"%s\" (read)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
       set_mode(i);
+      read_from(i, file);  // as read, with the mode of the input it is played on: what is put over it after is a change
+      rs_players_saved_options(i + RS_PLAYERS_GAME);
     } else if (named) {
       rs_mods_logf("player %d has no profile: the file of \"%s\" could not be read", i + RS_PLAYERS_GAME + 1, g_profile[i]);
     } else {
@@ -520,6 +525,192 @@ static int profiles_load(void) {
   return 1;
 }
 
+// --- the profiles written ------------------------------------------------------------------------------------
+// The profile read for player 3 or 4 is written back to the file it was read from, by the game's own code: the text
+// the game makes of a player's entry for its save (profile_text), and the game's write of a save file
+// (save_file_write: packed, encrypted and handed to the Steam storage's FileWrite, which is the app's own copy of
+// the saves, never Steam's), as GRProfileSave does for Players 1 and 2. That is done when the game saves one of its
+// two (profile_save_now), and before another profile is chosen for the player; and only when the text is another
+// than at the read or the last write. Never written: a profile that another player has (the other of ours, or
+// Player 1's or 2's, by the names of the files the service gives theirs); one that was not read whole; any file but
+// the one it was read from; anything while the storage is not the app's own (the Steam layer's), or the service
+// would not write through it. Before the first write of a file in a run, the file as it is is kept beside it, its
+// name and ".before-players".
+static char g_file[RS_PLAYERS_MORE][PROFILE_FILE];  // the file the profile was read from: empty, none
+static uint64_t g_sum[RS_PLAYERS_MORE];             // its text, at the read or the last write; 0: not known
+static char g_beside[2 * RS_PLAYERS_MORE][PROFILE_FILE];  // files kept beside themselves in this run
+static pthread_mutex_t g_writing = PTHREAD_MUTEX_INITIALIZER;
+static int g_write_said[RS_PLAYERS_MORE];  // a reason not to write, logged once a player
+
+#define KEPT_BESIDE ".before-players"
+#define SAVE_KIND "PRFLDB"
+
+// The room for what the calls read and write here, a thread's own: the game saves on the thread that asks
+enum { W_TEXT = 0, W_NAME = W_TEXT + RS_MODS_TEXT, W_OTHER = W_NAME + PROFILE_FILE, W_KIND = W_OTHER + RS_MODS_TEXT,
+       W_FUNCTOR = W_KIND + 16, W_SIZE = W_FUNCTOR + 16 };
+static _Thread_local uint8_t *t_wmem;
+
+static int can_write(void) {
+  return RC_ADDR(profile_text) && RC_ADDR(save_file_write) && RC_ADDR(profile_save_done) && RC_ADDR(tone_context) &&
+         RC_ADDR(autosave_signin_query) && RC_HAS_OFF(signin_save_name_slot) && RC_HAS_OFF(signin_cloud_slot) &&
+         RC_ADDR(efd_str_destroy) && RS_G64() && (t_wmem || (t_wmem = rc_guest_alloc(W_SIZE)));
+}
+
+static uint64_t sum_of(const char *text, size_t n) {  // FNV-1a; never 0
+  uint64_t h = 1469598103934665603ull;
+  while (n--) h = (h ^ (uint8_t)*text++) * 1099511628211ull;
+  return h ? h : 1;
+}
+
+// The text the game saves of a player's entry, in the string at `s` (the game's memory, RS_MODS_TEXT bytes): its
+// first byte and length in *text and *n; 0 when it has none, or no end of its own. The caller destroys the string.
+static int text_of(int player, uint8_t *s, const char **text, size_t *n) {
+  rs_mods_text_begin(s);
+  OV_GUEST(profile_text, rs_g_ptr((const void *)(uintptr_t)RC_GA(tone_context)), (uint64_t)player, RC_GUEST(s));
+  uint8_t *end = s + RC_OFF(efd_str_size), *in_place = s + RC_OFF(efd_str_inline);
+  const char *from = rc_mod_ptr(in_place) == (void *)end ? (const char *)s : rc_mod_ptr(s);
+  const char *to = rc_mod_ptr(end);
+  if (!from || !to || to <= from || *to) return 0;
+  *text = from;
+  *n = (size_t)(to - from);
+  return 1;
+}
+
+// The sum of the text the game makes of a player's entry now; 0 when it makes none
+static uint64_t sum_now(int player) {
+  const char *text;
+  size_t n;
+  const uint64_t sum = text_of(player, t_wmem + W_TEXT, &text, &n) ? sum_of(text, n) : 0;
+  OV_GUEST(efd_str_destroy, RC_GUEST(t_wmem + W_TEXT));
+  return sum;
+}
+
+static void read_from(int i, const char *file) {
+  snprintf(g_file[i], sizeof g_file[i], "%s", file);
+  g_sum[i] = 0;
+  g_write_said[i] = 0;
+  if (can_write()) g_sum[i] = sum_now(i + RS_PLAYERS_GAME);
+}
+
+// The Steam layer's remote storage, which the game's saves are written to: null unless it is the layer's own, in the
+// image of the layer (the app's copy of the saves), and not Steam's
+typedef _Bool (*file_write_fn)(void *, const char *, const void *, int32_t);
+typedef int32_t (*file_read_fn)(void *, const char *, void *, int32_t);
+typedef _Bool (*file_exists_fn)(void *, const char *);
+typedef int32_t (*file_size_fn)(void *, const char *);
+typedef int64_t (*file_time_fn)(void *, const char *);
+enum { FILE_WRITE = 0, FILE_READ = 1, FILE_EXISTS = 13, FILE_SIZE = 15, FILE_TIME = 16 };  // ISteamRemoteStorage014
+#define STORAGE_FN(o, slot, type) ((type)((*(void ***)(o))[slot]))
+
+static void *storage(void) {
+  static void *o;
+  static int looked;
+  if (looked) return o;
+  looked = 1;
+  void *(*create)(const char *) = (void *(*)(const char *))dlsym(RTLD_DEFAULT, "SteamInternal_CreateInterface");
+  void *s = create ? create("STEAMREMOTESTORAGE_INTERFACE_VERSION014") : NULL;
+  Dl_info a, b;
+  if (s && dladdr((void *)create, &a) && dladdr(s, &b) && a.dli_fbase == b.dli_fbase) o = s;
+  return o;
+}
+
+// 1 when Player 1 or 2 has the file, or that can't be told: the service's name of their save file of the kind
+static int theirs(const char *file) {
+  const uint64_t service = OV_GUESTV(autosave_signin_query, NULL, 0);
+  if (!service) return 1;
+  snprintf((char *)t_wmem + W_KIND, 16, SAVE_KIND);
+  for (int player = 0; player < RS_PLAYERS_GAME; player++) {
+    char name[PROFILE_FILE];
+    rs_mods_text_begin(t_wmem + W_OTHER);
+    const uint64_t args[] = {RC_GUEST(t_wmem + W_OTHER), service, (uint64_t)player, RC_GUEST(t_wmem + W_KIND)};
+    ov_vcall_n(service, (int)RC_SLOT(signin_save_name), args, 4);
+    rs_mods_text_end(t_wmem + W_OTHER, name, sizeof name);
+    if (!strcasecmp(name, file)) return 1;
+  }
+  return 0;
+}
+
+// The file as it is, kept beside it once a run (1), or there is none to keep; 0 when it could not be kept
+static int keep_beside(void *s, const char *file) {
+  for (int k = 0; k < 2 * RS_PLAYERS_MORE; k++)
+    if (!strcmp(g_beside[k], file)) return 1;
+  int k = 0;
+  while (k < 2 * RS_PLAYERS_MORE && *g_beside[k]) k++;
+  if (k == 2 * RS_PLAYERS_MORE) return 0;
+  char beside[PROFILE_FILE + sizeof KEPT_BESIDE];
+  snprintf(beside, sizeof beside, "%s" KEPT_BESIDE, file);
+  int ok = 1;
+  if (STORAGE_FN(s, FILE_EXISTS, file_exists_fn)(s, file)) {
+    const int32_t size = STORAGE_FN(s, FILE_SIZE, file_size_fn)(s, file);
+    void *bytes = size > 0 ? malloc((size_t)size) : NULL;
+    ok = bytes && STORAGE_FN(s, FILE_READ, file_read_fn)(s, file, bytes, size) == size &&
+         STORAGE_FN(s, FILE_WRITE, file_write_fn)(s, beside, bytes, size);
+    free(bytes);
+    if (ok) rs_mods_logf("players: %s kept as %s before it is written", file, beside);
+  }
+  if (ok) snprintf(g_beside[k], sizeof g_beside[k], "%s", file);
+  return ok;
+}
+
+static void not_written(int i, const char *why) {
+  if (g_write_said[i]++) return;
+  rs_mods_logf("player %d profile: \"%s\" not written (%s)", i + RS_PLAYERS_GAME + 1, g_profile[i], why);
+}
+
+static void write_one(int i, const char *when) {
+  const int player = i + RS_PLAYERS_GAME;
+  if (!g_profile_read[i] || !g_profile[i] || !*g_file[i]) return;  // nothing read whole
+  const uint64_t sum = sum_now(player);
+  if (sum && sum == g_sum[i]) return;  // as it was read or last written
+  const char *no = !sum ? "the game made no text of it"
+                 : !g_sum[i] ? "its text at the read is not known"
+                 : !storage() ? "the saves are not the app's own"
+                 : !(uint8_t)OV_VCALL(OV_GUESTV(autosave_signin_query, NULL, 0), RC_SLOT(signin_cloud)) ? "the service writes no saves to the storage"
+                 : NULL;
+  for (int k = 0; k < RS_PLAYERS_MORE && !no; k++)
+    if (k != i && g_profile_read[k] && g_profile[k] && !strcmp(g_profile[k], g_profile[i])) no = "the other player has it too";
+  if (!no && theirs(g_file[i])) no = "Player 1 or 2 has it";
+  if (!no && !keep_beside(storage(), g_file[i])) no = "the file could not be kept beside it first";
+  const char *text;
+  size_t n;
+  uint8_t *s = t_wmem + W_TEXT;
+  const int made = !no;  // the text made again, to be written: the string is destroyed after
+  if (made && (!text_of(player, s, &text, &n) || sum_of(text, n) != sum)) no = "its text changed while it was written";
+  if (!no) {
+    void *st = storage();
+    snprintf((char *)t_wmem + W_NAME, PROFILE_FILE, "%s", g_file[i]);
+    memset(t_wmem + W_FUNCTOR, 0, 16);
+    const int64_t before = (int64_t)time(NULL);
+    OV_GUEST(save_file_write, (uint64_t)player, RC_GUEST(t_wmem + W_NAME), 0, 0, RC_GUEST(text), (uint64_t)(n + 1),
+             RC_GA(profile_save_done), 0, RC_GUEST(t_wmem + W_FUNCTOR));
+    const char *wrote = (const char *)t_wmem + W_NAME;
+    if (STORAGE_FN(st, FILE_TIME, file_time_fn)(st, wrote) >= before && STORAGE_FN(st, FILE_SIZE, file_size_fn)(st, wrote) > 0) {
+      g_sum[i] = sum;
+      g_write_said[i] = 0;
+      rs_mods_logf("player %d profile: \"%s\" written (%s)", player + 1, g_profile[i], when);
+      rs_players_saved_written(g_profile[i]);
+    } else {
+      no = "the write failed";
+    }
+  }
+  if (made) OV_GUEST(efd_str_destroy, RC_GUEST(s));
+  if (no) not_written(i, no);
+}
+
+void rs_players_profiles_write(const char *when) {
+  if (!more() || !can_write()) return;
+  pthread_mutex_lock(&g_writing);
+  for (int i = 0; i < more(); i++) write_one(i, when);
+  pthread_mutex_unlock(&g_writing);
+}
+
+static void after_profile_save(rc_ctx *c, void *user) {
+  (void)user;
+  const uint64_t was = c->r[0];
+  rs_players_profiles_write("the game saved its players");
+  c->r[0] = was;
+}
+
 int rs_players_playing(void) {
   int n = RS_PLAYERS_GAME;
   while (n < RS_PLAYERS_GAME + more() && g_profile_read[n - RS_PLAYERS_GAME]) n++;
@@ -528,6 +719,7 @@ int rs_players_playing(void) {
 
 int rs_players_choose(int player, const char *name) {
   int i = player - RS_PLAYERS_GAME;
+  if (i >= 0 && i < more()) rs_players_profiles_write("another profile is chosen");  // what it has, before it goes
   if (!name && i >= 0 && i < more()) {  // out: what was read stays in the player's entry, with no one to play it
     g_profile[i] = NULL;
     g_profile_read[i] = 0;
@@ -652,6 +844,9 @@ void rs_players_start(void) {
     return;
   }
   g_inputs = 1;
+  static int writes;  // once, as the hooks above
+  if (!writes++ && (!can_write() || rc_hook_add_name("profile_save_now", NULL, after_profile_save, NULL)))
+    rs_mods_logf("players: the profiles of players 3 and 4 are not written (a name or hook point is missing)");
   static int song;  // once, as the hooks
   if (!song++) rs_players_song_start();
   g_profile_tries = saved ? PROFILE_TRIES : 0;

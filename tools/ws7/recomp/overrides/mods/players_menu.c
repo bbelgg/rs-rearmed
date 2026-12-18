@@ -27,7 +27,7 @@
 //
 // And one for players 3 and 4 on their page: PROFILE, ProfileP<n>, a slider whose places are "-" and the saved
 // profiles in the game's order, worded here as the page words a row's value. One chosen is read into the player's
-// as RS_MODS_PLAYER3_PROFILE's is (players.c: read, never written), and the player's rows are filled again from
+// as RS_MODS_PLAYER3_PROFILE's is (players.c: read, and written back when it has changed), and the player's rows are filled again from
 // it, as the page's build fills them. The movie keeps the reach a slider was made with, so the row has places for
 // PROFILES of them, and a move past the last profile is put back. The row is also who plays: "-" is a player that
 // is out, so two, three or four play by the profiles chosen (rs_players_playing), up to the switch's count.

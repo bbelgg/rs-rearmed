@@ -30,8 +30,13 @@ const char *rs_players_profile(int player);
 int rs_players_saved(char (*names)[RS_PLAYERS_NAME], int max);
 
 // A saved profile chosen for a player of ours, counted from 0: read into the player's as the one of the switch
-// is, over what the player had, and never written. 1 when it was read. A null name: the player has none again.
+// is, over what the player had (the one it had is written first, if it changed). 1 when it was read. A null name:
+// the player has none again.
 int rs_players_choose(int player, const char *name);
+// The profiles of players 3 and 4 that changed since they were read or last written, written back to their files by
+// the game's code (players.c); `when` is for the log. The game's saves of its two call it, and a choice of another
+// profile.
+void rs_players_profiles_write(const char *when);
 
 // How many play: the game's two, and each player of ours that has a profile, as far as they follow one another
 // (a fourth with a profile and a third with none are two players). The switch is the most there can be.
@@ -94,5 +99,7 @@ void rs_players_saved_volume(const char *profile, const char *key, float *volume
 void rs_players_saved_set_volume(const char *profile, const char *key, float volume);
 int rs_players_saved_song(const char *profile, const char *id, double v[RS_PLAYERS_STATS]);
 void rs_players_saved_set_song(const char *profile, const char *id, const double v[RS_PLAYERS_STATS]);
+// The profile was written (players.c): what is kept here by it of the options and volumes is in it now, and goes
+void rs_players_saved_written(const char *profile);
 
 #endif

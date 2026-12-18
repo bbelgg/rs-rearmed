@@ -618,4 +618,8 @@ json_set_object           # (&out, object, &key): a new, empty object as that me
 ui_component_make         # (stage, &its data, &name) -> the component its data asks for ("Component"), which the stage keeps by the name; null when it has one of that name
 chromatic_tuner_input     # (small tuner, int input): the input a pause menu's small tuner listens to, whose detector is to find the pitch; 0 as it is made
 ui_stage_find             # (&out, tone_context, name): the definition of a stage of the menus, counted, or null; players_results.c
+profile_text              # (database, int player, &string): a player's profile as the text its save writes, from the player's entry (profile_of_player)
+save_file_write           # (player, name, unused, context, data, size, done, 0, &functor): SaveSystemIO::WriteFile, the data packed, encrypted and written to the save file of that name; done(failed, code, errno, context) before it returns
+profile_save_done         # GRProfileSave's done for save_file_write: with a null context it does nothing
+profile_set_float         # (int player, const char *key, float value): sets a number of the player's profile's Options, as the calibration page does
 # --- A third and a fourth player in a song: end

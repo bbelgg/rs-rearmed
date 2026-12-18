@@ -133,7 +133,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 **Mods**
 
-- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 21). A mod
+- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28; the 142 more for three and four players are not
+  released). A mod
   built with `rc_mod.h` is one dylib for this app and Learn & Play, as `rearmed-mods.dylib` is.
 - **Files a mod serves**: a mod's file provider answers for the files the game opens, their sizes and folder listings
   (`rc_file.h`, [DESIGN.md](DESIGN.md#built-in-fixes-and-mods)), the same interface in both editions.
@@ -415,10 +416,25 @@ Being looked into, with no promise of if or when:
      by the game's code, after each save of the game's for players 1 and 2 (`players.c`); `players.txt` keeps the
      choices of profile and input, and the songs' statistics, which the game keeps in no profile but its two players'.
      Run with the test input: Player 4's rows changed on the options were written at CONTINUE and there in the next
-     run, read from the file alone. Left: a run that changes a volume, and one with a song's end.
-  4. **Linux** (paused): the code, the tables and the setting are there; not built or run
-     ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
-     the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.
+     run, read from the file alone. Left: a run that changes a volume, and one with a song's end. A profile chosen
+     for a player who had another in the same run is read over that one's entry, and what the first has and the
+     second lacks stays in it; so such a profile is not written in that run (the log says so), and what the player
+     changes after the switch is lost. Left: the entry made empty with the game's own defaults before each read, as
+     the game does at a sign-in, which wants a game run to check.
+  4. **The other editions**, both paused on 2026-12-17 for the Mac's to be finished first. **Linux**: the code, the
+     tables, the setting and the overlay's making are there; never built or run
+     ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: the setting is refused; the names of the
+     inputs, the profiles, the menus and the song's games are found in its game, and nothing of it has run
+     ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
+  5. **From the review of the code** (2026-12-18), known and left:
+     - The notice on the Multiplayer screen says to choose an input with INPUT also when the players' files could not
+       be made and the options have no such row (`cache_overlay.py`'s `_notice_more`).
+     - Read in the code, with no fault seen in a run: `g_at_work` of `players_guitars.c` is one flag for every
+       thread; `players.txt` is passed over whole, and written anew at the next change, when a line in it is longer
+       than the reader's buffer (a file changed by hand); the copy `players_song.c` keeps of the session's last song
+       for players 3 and 4 is made once a run and lives to its end.
+     - Tests: `test_players_tuner.c` has four playing alone, and no test switches a profile mid-run with a write of
+       the first between.
 
   Not to be done: a camera a player can change. Left as they are: the lyrics with three players, which touch the chords'
   names over Player 3's highway, and the text other mods draw where two players have it (rearmed-mods' Current Note,
@@ -446,8 +462,9 @@ Being looked into, with no promise of if or when:
   its releases is the maintainer's call.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
-- **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. The game's
-  input list is hard-wired to Player 1, and SWAP CABLE ASSIGNMENT could open it for Player 2.
+- **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. With
+  **Players** at 3 or 4 (above, not released) every player has an INPUT row on the Multiplayer options; whether the
+  row is there for the game's two with the setting off is open.
 - **Performance**: what the profile found to work on, `dsp_fft` and the two Vorbis functions still fenced first
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)).
 - **AES on the processor's instructions**: the `crypto` module's AES (`shims/game/src/crypto_aes.c`) is the reference

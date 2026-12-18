@@ -300,7 +300,8 @@ has inputs). The delay has not been measured against the Mac edition.
 The same as in the Mac edition, from the same code and the same `guitar-input.ini`:
 [Guitar input](../mac/INSTALL.md#guitar-input). The list with each channel of an interface, the calibration that
 can boost, the per-device `Channel` and `GainDb` and the `RS_AUDIO_INPUT…` switches all hold here. Only a device
-named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable. On iPhone and iPad (experimental) the file is
+named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable. Not released yet: two devices of the same name are
+told apart as on the Mac ("NAME 2"); the list of Microphone and Direct Connect still has the Real Tone cable here. On iPhone and iPad (experimental) the file is
 `guitar-input.ini` in the app's folder, the one the Files app shows ([ios/README.md](../../ios/README.md#playing)).
 
 ### Two players
@@ -311,7 +312,8 @@ been played in this edition yet.
 ### Three and four players
 
 Not yet: the [Mac edition's](../mac/INSTALL.md#three-and-four-players) experimental setting Players is for the Mac game.
-The page doesn't offer it here, and `RS_MODS_PLAYERS` does nothing.
+The page doesn't offer it here, and `RS_MODS_PLAYERS` is refused, with a line in the log saying so. The work on it for
+this edition is paused ([PLAN.md](PLAN.md#next-work)).
 
 ## Settings and switches
 
@@ -508,8 +510,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - Metal only: there is no OpenGL choice or fallback, and none is planned (`RS_GL_BACKEND=gl` draws offscreen,
   for the tests).
 - Mods: mods built without `rc_mod.h` are left out, with a line in the log. While a mod hooks `input_sink` or
-  `set_app_focus`, input reaches the game a frame later. All the Mac's hook points but `si_io` and the ones
-  for a third and a fourth player, the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
+  `set_app_focus`, input reaches the game a frame later. 21 of the Mac's 28 hook points for mods (not
+  `input_mode_is_cable`, nor six that are new and not released), the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point
   arguments to `rc_call_guest` (`rc_call_name_f` can; `rc_call_name_regs` calls a function that takes its own

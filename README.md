@@ -84,9 +84,9 @@ The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been trie
 | Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ | ✅ songs, Session Mode, lessons with video, Guitarcade; ⚠️ Score Attack, Nonstop Play |
 | Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
 | Multiplayer (local), each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT | ⚠️ the Mac's code; not played on Linux yet |
-| Three or four players on one screen (experimental: **Players** in Settings and switches, off by default) | ⚠️ Play a Song and Nonstop Play, run on test signals; not played with guitars | ❌ not yet | ⚠️ the Mac's code; not run on Linux yet |
+| Three or four players on one screen (experimental, not released: **Players** in Settings and switches, off by default) | ⚠️ Play a Song and Nonstop Play, run on test signals; not played with guitars | ❌ not yet: the setting is refused, the port is begun and paused | ⚠️ the Mac's code; never built or run on Linux, paused |
 | DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |
-| Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; all the Mac's hook points but `si_io` and the ones for players 3 and 4 | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
+| Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 21 of the Mac's 28 hook points for mods | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
 | [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ its Linux build (`rearmed-mods.so`, from 0.22.0): all its mods but ToneHost and Song Stems, the Mac's for now |
 | Edits and mid points: a mod changes a function from the inside | ✅ | ✅ | ✅ |

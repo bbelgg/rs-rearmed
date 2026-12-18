@@ -446,7 +446,10 @@ The game's list of inputs under Direct Connect (Path/Input, DIRECT CONNECT, then
 channel of an audio interface: `HX Stomp channel 1` to `channel 8`, say. The bar beside each moves with its
 signal, so play and pick the one that moves. The game stops at 10 inputs and the list doesn't scroll, so they go
 in order: the Real Tone cable, interfaces, the built-in microphone, others such as a webcam, then virtual devices.
-Every interface keeps at least one entry, and with too many channels they share the room.
+Every interface keeps at least one entry, and with too many channels they share the room. Not released yet: the
+list of Microphone and Direct Connect leaves the Real Tone cable out, as REAL TONE CABLE is the mode that runs it,
+and with two devices of the same name (two identical interfaces) the later one is listed as "NAME 2", so each
+can be chosen; unplug the first and the other has the plain name at the next start. Neither has a switch.
 
 The game's calibration sets the input's level, and can boost it by up to 24 dB, so a quiet interface reaches the
 top of its meter. It doesn't change the volume of your interface in the system. Run calibration once: until then
@@ -481,7 +484,7 @@ interface, go the same way but haven't been played yet. A profile on REAL TONE C
 original. With both players in the same mode, SWAP CABLE ASSIGNMENT swaps their inputs and saves them.
 
 For two channels of one interface, leave `Channel` out of `guitar-input.ini` for it, so its channels are listed.
-`RS_MODS_MULTIPLAYER=0` is the original rule: Player 2 takes a Real Tone cable only.
+`RS_MODS_MULTIPLAYER=0` is the original rule for Player 2's input: Player 2 takes a Real Tone cable only.
 
 ### Three and four players
 
@@ -490,8 +493,8 @@ and a note detection of their own, in Multiplayer's Play a Song and Nonstop Play
 guitars. It is off until you choose it:
 
 1. In the installer's **Settings and switches…**, set **Players** to 3 or 4 and Save. **Menu additions** has to be on, as it
-   is by default. The next start of the game takes some seconds longer, as it makes the menu overlay for that number of
-   players.
+   is by default. The next start of the game takes some seconds longer, as it makes the menu overlay with the files of
+   players 3 and 4 (the same for 3 and for 4, so a change between those two makes nothing again).
 2. Save a profile for each player first, as for [two players](#two-players). A saved profile is one player's.
 3. MULTIPLAYER opens the options at once. Player 2's profile is the row PROFILE there, and is signed in a moment after it
    is chosen. CONTINUE leads to a second page with Player 3 and, with Players at 4, Player 4. PROFILE says who plays:
@@ -504,7 +507,11 @@ What players 3 and 4 choose on the options (who plays and the input) is there th
 app's home, and so is the mastery of what they play there, by profile and arrangement. What they change in their profile
 (the rows, the volumes, the calibration) is written to that profile, in the app's copy of the saves (never Steam's), when
 the game saves players 1 and 2; before the first write of a run the file as it was is kept beside it, with
-`.before-players` after its name. A profile another player has is not written. Nonstop Play's results between songs are
+`.before-players` after its name. A profile another player has is not written, and neither is one chosen for a player
+who had another profile earlier in the same run: what is changed in it then is there until the game is closed, so
+choose the profiles first and change them after a new start. With two Real Tone cables and more than two playing,
+the game's warning that it doesn't know which cable is whose doesn't come, as each player has chosen an input; with
+two playing it comes as ever. Nonstop Play's results between songs are
 players 1 and 2's. Three or four highways are more work for the graphics.
 
 Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own
@@ -578,7 +585,8 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and the lists' scroll bars as the game has them ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
-| `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after a change makes the overlay again |
+| `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental, not released). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after it is switched on or off makes the overlay again |
+| `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with `RS_MODS_PLAYERS` (not released): the saved profile and the input, as the game lists it, a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)) |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)); set for the install, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
@@ -611,7 +619,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_AUDIO_STABLE_UIDS=0`, `RS_AUDIO_INPUTS_FIRST=0` | on | the game's own device scan, which loses an interface when another device, such as a webcam, fails to open |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
 | `RS_AUDIO_FAKE_INPUT=…`, `RS_AUDIO_FAKE_GAIN_DB=N` | none | for tests: an input device that isn't there, "RS Re-ARMed Test Input", whose channels play WAV files, tones or silence ([TESTING.md](TESTING.md#unattended-runs)) |
-| `RS_AUDIO_FAKE_CABLES=…` | none | for tests: Real Tone Cables that aren't there, one a WAV file, tone or silence each ([TESTING.md](TESTING.md#unattended-runs)) |
+| `RS_AUDIO_FAKE_CABLES=…` | none | for tests: Real Tone Cables that aren't there, four at most, one a WAV file, tone or silence each ([TESTING.md](TESTING.md#unattended-runs)) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.dylib` in `mods/` | no mods; another folder of mods, or one library (`launchctl setenv` only) |

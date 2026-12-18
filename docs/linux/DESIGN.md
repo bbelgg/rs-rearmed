@@ -148,7 +148,8 @@ runs:
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force. Their
    constructors ask for hooks and switch edit groups on, which are written then.
 6. **Mid points.** Those that now have a hook are written: the built-in fixes' (37 points are theirs, asked for as the
-   program starts; the frame rate's eight only while its switch is on, as it is by default) and the mods'. At the
+   program starts; the frame rate's eight only while its switch is on, as it is by default, and the twelve of a
+   third and a fourth player only with **Players** at 3 or 4) and the mods'. At the
    five where a branch of the function lands inside the bytes a jump would cover, a breakpoint takes its place. A mid
    point's hook asked for later is refused (a hook point takes one at any time).
 7. **Lock.** The game's code and the stubs become read-execute, and the rest of its executable segments (constants,
@@ -680,7 +681,7 @@ Mac's alone are compiled as they are:
   ("NAME 2"). PipeWire's
   capture streams ask not to be linked to another device when theirs isn't there (`node.dont-fallback`, which
   WirePlumber 0.5 otherwise does).
-- **Not here**: the Mac's test input (`RS_AUDIO_FAKE_INPUT`).
+- **Not here**: the Mac's test input (`RS_AUDIO_FAKE_INPUT`) and its test cables (`RS_AUDIO_FAKE_CABLES`).
 
 `RS_AUDIO_LOG=1` logs the setup and every question the game asks once. Measured on the Bazzite PC at audio engine
 setting 1 with PipeWire at 128 frames: 15.6 ms from the game's input to its output between made-up devices, and 22.7 ms
@@ -864,7 +865,9 @@ What differs from the Mac:
 
 - **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; experimental, not released): the Mac's code, hook
   points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this edition's inputs, with the
-  Mac's overlay. Not run on Linux yet.
+  Mac's overlay. Never built or run on Linux, and paused ([PLAN.md](details/PLAN.md#next-work)). Where an edit of
+  the group `four_players` can't be written the group is off again, the game sets two profiles up, and the players'
+  code leaves the tone system alone (`rc_edit_is_on`).
 
 **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, the Mac app's loader): every `.so` in `<home>/mods/`, in name order, is
 loaded at startup with `dlopen` (`RS_MODS_PATH` names another folder or one library, `RS_LOAD_MODS=0` loads none), each

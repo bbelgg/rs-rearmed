@@ -43,7 +43,7 @@ Win32 seam by name (`shims/win32_dispatch.c`).
   setupapi, rpcrt4, dinput8, xinput1_3, gdi32, bink2w32), `win32_d3d9.c` and `d3d9/` (Direct3D 9 on
   libRSOpenGL), `win32_overrides.c` (native replacements of game functions: the built-in fixes this edition
   has of its own; the ones both editions share are `tools/ws7/recomp/overrides/mods/mods_shared.c`,
-  `framerate.c` and `players.c`), `win32_crtmath.c` (msvcr100's math, native), `win32_frame.c` (the frame log), `steam/`
+  `framerate.c` and the `players*.c` files, idle here), `win32_crtmath.c` (msvcr100's math, native), `win32_frame.c` (the frame log), `steam/`
   (offline steam_api), `audio/` (WASAPI and winmm on CoreAudio)
 - `shaders/` — the Metal shader corpus's sources: the list of programs the game links (`programs.tsv`, hashes
   only), `lp_shaders.c`, which makes their GLSL from the user's game files, and `record_programs.py`, which adds a

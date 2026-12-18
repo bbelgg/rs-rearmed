@@ -153,8 +153,12 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
   applies with the list of inputs off, as the list has its own order). A device whose identifier can't be read is
   skipped (`audio_devs.c`). Two inputs of one name (two identical interfaces) are told apart, as the game finds an
   input by its name alone: the first by its UID keeps the name, a later one is "NAME 2", "NAME 3", before a channel
-  is put after it (`rs_audio_dev_number`, shared). A Real Tone Cable is never numbered; the players' code tells
-  two cables apart.
+  is put after it (`rs_audio_dev_number` in `rs_audio_host.c`, Learn & Play's too; the rule, `rs_audio_name_number`,
+  is in `rs_audio_input.c`). The number is a device's place among the connected ones of its name, so with the first
+  unplugged the second has the plain name at the next start. The game asks for a name many times a second, so the
+  numbers are worked out when the system's list of devices changes and kept until then. A Real Tone Cable is never
+  numbered; the players' code tells two cables apart. There is no switch for it, nor for the list without cables
+  above: both hold with every setting.
 - **The test input.** With `RS_AUDIO_FAKE_INPUT` a capture device that isn't there, "RS Re-ARMed Test Input", is
   first in the system's list, its channels fed from WAV files, plucked tones or silence, so a game run needs no
   guitar ([TESTING.md](TESTING.md#unattended-runs)). Every HAL call the audio code makes with a device goes through
@@ -376,7 +380,8 @@ What each does:
   was made with the same switch (`cache_overlay.py`'s `plan_players`, with `bank_players.py`): the banks with
   Player 2's buses, effects, parameters, input sound and events twice more, and `ToneManager.audio_nodes` with four
   entries. A bank the overlay doesn't have is the game's own, with a line in the log. Not with `RS_MODS_OVERLAY=0`.
-  Refused, with a log line, on Learn & Play and Linux, where it has not been run.
+  Refused, with a log line, on Learn & Play and on iPhone and iPad (`players_here` in `mods_shared.c`); Linux takes it,
+  and has not been built or run with it.
   Their inputs (`players.c`, the same switch; `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input
   as the game lists it, `<device> channel <n>` for a device with several). The game gives each input an id (0 and 2
   the two guitars, 1 and 3 the microphones, 5 none), each of its ten slots of open devices serves one id, and its
@@ -412,9 +417,11 @@ What each does:
   or 2's, by the names of the save files the profile service gives theirs, `signin_save_name_slot`), one not read whole,
   any file but the one it was read from, anything while the Steam storage is not the Steam layer's own (it is looked up
   by `SteamInternal_CreateInterface` and has to be in the layer's image) or the service would write past it
-  (`signin_cloud_slot`). Before the first write of a file in a run, the file as it is is kept beside it, its name and
+  (`signin_cloud_slot`), and a profile read into an entry that has had another's in this run: the merge leaves in the
+  entry what the other profile has and this one lacks, so the next run, which reads it into a fresh entry, writes it
+  (the log says so once). Before the first write of a file in a run, the file as it is is kept beside it, its name and
   `.before-players`, with a line in the log. The input mode set in memory for the player's input (below) is in what is
-  written. In the menus (`players_menu.c`) the Multiplayer options have a page forIn the menus (`players_menu.c`) the Multiplayer options have a page for
+  written. In the menus (`players_menu.c`) the Multiplayer options have a page for
   them. The game's screen is a list of rows from its definition, five a player, which its movie draws a panel a
   player for without scrolling, and its class fills by one function a player (`mp_options_player_rows`, called
   with 0 and 1), which looks for the rows named for the player's number plus one and does nothing when there are
@@ -466,7 +473,8 @@ What each does:
   using"), the dialog `TooManyGuitarInputs` at the tuner and the notice 34872, are not shown, as each player has
   chosen an input: their screen (0x1000e11a0) asks `too_many_inputs` before each, and from there (its return
   addresses `two_cables_dialog_ret`, `two_cables_notice_ret`) the answer is no and the notice's byte
-  (`two_cables_notice_due`) is cleared. Elsewhere, and with two players, the answer is the game's.
+  (`two_cables_notice_due`) is cleared. Elsewhere, and with two playing (`rs_players_playing`, whatever the switch
+  says), the answer is the game's.
   A song for them (Play a Song; `players_song.h` says which file has what). *The games* (`players_song.c`): a song of
   the Multiplayer menu is a split game, a small object that makes two Learn a Song games, gives each its player's part
   of the song's definition (`Player1`, `Player2`) and passes every call on to both; a number (`game_part_set`: 1, 2, 0
@@ -514,7 +522,9 @@ What each does:
   own, their effects are made from Player 1's stored ones, listening to `<knob>_02` and `<knob>_03`, and the detector
   is tuned from their own profile and arrangement. A change of tone ends when the player's rack of gear in the room
   has it; players 3 and 4 have no rack, so theirs ends when the tone is on. With the song their tones go and their
-  detectors stop, as the game has it for its two.
+  detectors stop, as the game has it for its two. Where the edit group is off (Linux, when one of its edits could not
+  be written), the tone system is the game's size and nothing of players 3 and 4 is read or written in it: they have
+  no tones, with a line in the log.
   *The tuner* (`players_tuner.c`): the game's stage for two is shown twice, for players 1 and 2 and then for 3 and 4,
   with their profiles, inputs, names and own necks; inside an event sent from there the answers are the game's own.
   Players 3 and 4's guitars are made as their turn begins and emptied as it ends, because making a guitar seems to hide
@@ -780,8 +790,9 @@ What each does:
   this edition and Learn & Play ([recompiler](../recompiler/README.md#overrides-and-hook-points)). What a mod
   has:
   - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points
-    are listed in `tools/targets/names/hooks.list`: 23 that are there for mods (Learn & Play has 20 of them) and, not
-    released, 133 for three and four players, this game's alone and free to change.
+    are listed in `tools/targets/names/hooks.list`: 28 that are there for mods (Learn & Play has 21 of them) and, not
+    released, 142 for three and four players, free to change (33 of them have an address in Learn & Play, where
+    nothing hooks them yet).
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`
     and `mids.map`) are for rearmed-mods: its Seven-String Guitar has the group `seven_string` (620 edits: the game's

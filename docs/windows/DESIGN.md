@@ -278,7 +278,10 @@ input stream per device (48 kHz mono float, always exclusive), or waveIn on the 
 `wa_com.c`, winmm's waveIn and mixer in `wa_winmm.c`, and one CoreAudio HAL unit per stream with a ring
 between it and the guest in `wa_engine.c`. Every CoreAudio device is a render and/or capture endpoint,
 inputs first, with stable ids. In exclusive event mode the ring holds two periods and the device's I/O
-thread signals the guest's event; it takes any format the HAL unit can convert.
+thread signals the guest's event; it takes any format the HAL unit can convert. A unit is told the most frames it is
+given at a time (8192): left alone it takes that from its device's buffer as it was before the stream set its own, so
+a stream after one with a smaller buffer on the same device (waveIn's 32 frames, then the guitar input's 128) was
+refused every buffer and ran with no sound.
 
 The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c`; the
 [Mac design](../mac/DESIGN.md#audio) says why):
@@ -300,7 +303,8 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
   and tones get what a hook wrote. With no mod the hooks cost one test.
 - **The list of inputs.** `wa_engine.c` lists an interface's channels as mono endpoints, in the priority order
   the game's limit of 10 needs. Two inputs of one name are told apart as on the Mac ("NAME 2" for the later one by
-  its UID, never a cable; `rs_audio_dev_number`). The device list of Microphone and Direct Connect still offers a
+  its UID, never a cable; `rs_audio_dev_number`, asked where an endpoint is filled in, so the default endpoint and
+  the list without channels have the number too). The device list of Microphone and Direct Connect still offers a
   Real Tone Cable here, as the game does: the Mac's fix (the hook point `input_list`) has no address in this game yet
   ([PLAN.md](PLAN.md)).
 - **The test input** (`RS_AUDIO_FAKE_INPUT`): the Mac edition's device, from the same code
@@ -420,8 +424,9 @@ editions; this section says what differs here, and why.
 
 How a fix gets into this app:
 
-- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, `players.c`) are built into it as a mod is
-  built. `lp_mods_init()` starts them from `lp_main.c`, once `settings.env` and `options.env` are in the environment, where the Mac edition
+- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, and the `players*.c` files of
+  a third and a fourth player, which are idle here: `RS_MODS_PLAYERS` is refused, [PLAN.md](PLAN.md#next-work)) are
+  built into it as a mod is built. `lp_mods_init()` starts them from `lp_main.c`, once `settings.env` and `options.env` are in the environment, where the Mac edition
   starts them from a constructor.
 - **This edition's own** are in `win-x86/shims/win32_overrides.c`, written against the 32-bit runtime. A function named
   in `tools/targets/names/overrides/win32.list` is left out of the translation and defined there; one marked `wrap`
@@ -535,15 +540,17 @@ What differs, fix by fix:
   ([Online services](#online-services)). With mods the installed app goes to `LP_GAME_DIR`, the Mac edition's working
   directory, before it loads them, so a mod finds its settings there. What a mod has:
   - **Hook points.** `rc_hook_add_name` as on the Mac; the hooks run on a view of the call, the Mac's SysV one, made
-    from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 23 hook
-    points there for mods (`tools/targets/names/hooks.list`) 20 work here; the others in the list, for a third and a
-    fourth player, are the Mac game's alone. Seventeen are functions of this game, nine of them in this
-    game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
+    from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 28 hook
+    points there for mods (`tools/targets/names/hooks.list`) 21 work here; of the 142 others in the list, for a third
+    and a fourth player (not released), 33 have an address here and nothing hooks them yet. Eighteen are functions
+    of this game, some of them in this game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
     `input_sink` and `set_app_focus` (the game has window messages and an inlined tick) are `win32_input.c`'s, with the
     Mac's values: macOS key codes, the character, the pointer from the bottom left. `si_io` (the game reads its input
     through PortAudio) is the capture stream's ([Audio](#audio); new in 1.18.0): the Mac's arguments, a buffer a hook
-    may change in place, on the device's I/O thread. One is `unsupported`, and a hook on it gives -1 and a log line:
-    `input_mode_is_cable` is inlined into its caller, which the built-in fix replaces.
+    may change in place, on the device's I/O thread. Seven are `unsupported`, and a hook on one gives -1 and a log
+    line: `input_mode_is_cable` is inlined into its caller, which the built-in fix replaces, and six that came with
+    the Mac's work on inputs and players are in place in this game or not found (`cables_can_swap`,
+    `mp_options_select`, `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`).
 
     What differs with the call the same:
     - `game_frame` is the ServiceManager tick of the Run loop, so it runs more often than frames are presented.

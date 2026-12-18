@@ -7,17 +7,31 @@ notes and empties this file. -->
 
 - **Two inputs of the same name can both be used** (Mac and Learn & Play editions): with two identical interfaces
   the later one is listed as "NAME 2" (its channels "NAME 2 channel 1", ...). Before, the game found the first by
-  the name whichever was chosen. A Real Tone Cable keeps its name.
+  the name whichever was chosen. A Real Tone Cable keeps its name. Not on Linux yet, where two such devices are
+  still one to the game.
 - **A Real Tone Cable is offered as Real Tone Cable alone** (Mac and Linux editions): the device list of Microphone
   and Direct Connect (Path/Input's AVAILABLE INPUTS, and the players' INPUT in Multiplayer) no longer lists a cable,
   and a cable saved as Player 2's Direct Connect or microphone input is no longer taken for it (the log says the
   profile's input was passed over). Before, a cable there was a choice the game then asked to change to Real Tone
   Cable mode, or ran in a mode that doesn't run one.
-- **Three and four players on one screen, an experiment** (Mac and Linux editions; off by default). **Players** in Settings
+- **Learn & Play: an input or output has its sound after a stream with a smaller buffer on the same device.** The
+  audio layer's unit took the most frames it handles from the device's buffer as it was before the stream set its
+  own, so the guitar input opened after the game's other way of reading an input (waveIn) had used the device was
+  refused every buffer and stayed silent. Found by the edition's audio tests on a Mac with an interface.
+- **Three and four players on one screen, an experiment** (Mac edition; off by default). **Players** in Settings
   and switches, 2, 3 or 4, adds a third and a fourth player to Multiplayer's Play a Song and Nonstop Play, each with a
   highway, an input, a tone and a note detection of their own. MULTIPLAYER opens the options, where Player 2's
-  profile is a row, and a second page has Player 3 and 4's profiles and inputs, which are kept for the next time. The song's
-  page has a choice of arrangement for each, the tuner and the results come twice, and the mixer has their volumes. What they
-  change in their profiles (the rows, the volumes, the calibration) is written to them, in the app's copy of the saves,
-  when the game saves its two players. With two Real Tone Cables, the game's warning that it doesn't know which cable is used doesn't come. Players 1 and 2's INPUT there offers a Real Tone Cable as Real Tone Cable alone, not again as Direct Connect. Not yet played with guitars, and not yet run on
-  Linux; Learn & Play doesn't have it. With Players at its default nothing of it runs. Before, the game was for two.
+  profile is a row, and a second page has Player 3 and 4's profiles and inputs, which are kept for the next time. The
+  song's page has a choice of arrangement for each, the tuner and the results come twice, and the mixer has their
+  volumes. What they change in their profiles (the rows, the volumes, the calibration) is written to them, in the
+  app's copy of the saves, when the game saves its two players; a profile chosen for a player who had another one
+  earlier in the same run is written from the next start on. With two Real Tone Cables and more than two playing, the
+  game's warning that it doesn't know which cable is used doesn't come. Players 1 and 2's INPUT there offers a Real
+  Tone Cable as Real Tone Cable alone, not again as Direct Connect. Not yet played with guitars. The Linux edition
+  has the setting and the Mac's code, never built or run there; Learn & Play refuses the setting. With Players at its
+  default nothing of it runs. Before, the game was for two.
+- **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
+  `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_main_select` of them),
+  and in Learn & Play `rc_call_name` reaches a `custom` function whose prototype names the register of each argument,
+  which needed `rc_call_name_regs` before. The 142 hook points of a third and a fourth player are not released and
+  may change.

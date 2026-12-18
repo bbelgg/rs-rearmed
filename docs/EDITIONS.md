@@ -26,7 +26,7 @@ then keeps its own progress, so progress in one doesn't reach the other.
 | Low guitar latency: a small output buffer, stale input dropped | ✅ tested | ⚠️ present, not tested |
 | Lower guitar latency, the switch: no spare buffer of guitar input | ✅ | ❌ |
 | Renderer | Metal, with OpenGL as a choice and fallback | Metal only |
-| Mod hook points | 21 of 21 | 20 of 21; the same mods library works |
+| Mod hook points | 28 of 28 | 21 of 28; the same mods library works |
 | CPU in a song at 60 fps | 42-43% of a core | 52-54% of a core ([details](windows/PERFORMANCE.md#toward-the-mac-edition)) |
 | Memory | about 1.2 GB | about 1.5 GB |
 | First build on an M2 | about 15 minutes | about 25 minutes |

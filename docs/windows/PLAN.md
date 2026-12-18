@@ -115,10 +115,12 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 **Mods**
 
-- **Loading and hook points**: all the Mac's hook points but `si_io` and the ones for a third and a fourth player. `si_io`, a guitar input's buffers before the game has them,
-  is the latest (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the capture stream
-  runs the hooks; `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces; the ones for a
-  third and a fourth player (not released) have not been looked for here. The overlay API,
+- **Loading and hook points**: 21 of the Mac's 28 hook points for mods. `si_io`, a guitar input's buffers before the
+  game has them, is the latest (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the
+  capture stream runs the hooks. Not here: `input_mode_is_cable`, inlined into a function `win32_overrides.c`
+  replaces, and six of the seven new with the Mac's work on inputs and players (not released; `mp_main_select` is
+  here), which this game has in place or which are not found yet. The 142 for a third and a fourth player are not
+  released, and 33 of them have an address here ([Next work](#next-work)). The overlay API,
   the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
   `rearmed-mods.dylib` runs as the same file. No mod code runs without the network guard.
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
@@ -284,23 +286,33 @@ Being looked into, with no promise of if or when:
   cable flag, read by the list dialog alone). This game's function is not found yet (likely near `input_bind`,
   0x1344640); with its address and its entry's layout (`input_list_entry`, `_index`, `_cable`, and the 32-bit
   string's) the same fix takes the cables out here too.
-- **A third and a fourth player** (not released, and not in this edition yet: [the Mac's plan](../mac/PLAN.md#next-work)
-  says what there is). `RS_MODS_PLAYERS` is refused here with a line in the log, and the installer's page for this
-  edition doesn't offer the setting (Players). This game's banks
-  (`audio/windows/init.bnk`, `core.bnk`) have not been read with `bank_players.py`, the overlay leaves the players'
-  files out for this edition, and this edition's hook on FrontEnd_OpenFile (`win32_overrides.c`) doesn't ask
-  `rs_mods_players_name`. Each needs a run on this game. Their inputs (`players.c`, compiled into this edition
-  and idle in it) need this game's note detectors found: the two lookups the Mac's hooks answer, the detector's
-  constructor and the input manager's start and stop of a slot's sound are `unsupported` in this target's maps,
-  not looked for yet.
-  Their profiles (the edit group `four_players`, the mid point `players_profiles`) are `unsupported` in this
-  game's maps: its database service's setup has not been looked for. A saved profile read into one (the Mac's
-  `RS_MODS_PLAYER3_PROFILE`) needs this game's storage and four of its JSON functions too, `unsupported` here. The Multiplayer options'
-  page for them, its rows PROFILE and INPUT and the row OVERRIDE TO MAX (`players_menu.c`) need this game's function that fills a player's
-  rows and the one that hears of a row's change, where its input manager keeps its inputs and their names, its calls for a slider and a profile's switch, and two mid points in the screen's class, `unsupported` here, and the overlay's pages, made for the Mac game's manifest alone so far.
-  A song for them (`players_song.c` and the files beside it, compiled in and idle) needs this game's split game, its
-  views and clicks, its keeper of guitars and its tone system found, about a hundred names, all `unsupported` here, and
-  the changes of the edit group made for its layout of the tone system.
+- **A third and a fourth player** (not released, not in this edition, and **paused on 2026-12-17** until the Mac
+  edition's is finished: [the Mac's plan](../mac/PLAN.md#next-work) says what there is). `RS_MODS_PLAYERS` is refused
+  here with a line in the log (`players_here` in `mods_shared.c`), and the installer's page for this edition doesn't
+  offer the setting (Players). Nothing of it has run in this game. How far it got:
+  - **In the tables** (`tools/targets/win-x86`), found by matching this game's functions with the Mac's, the evidence
+    with each name: the edit group `four_players` (81 edits: the loops over two players, the detection service made
+    larger and every place that looks a player's detector up, which this game has in place, taking any input's from
+    it, the options page's two meters); the mid point `players_profiles` and seven more of the twelve
+    (`mp_options_signed` and the mixer's three are not looked for); the detector's constructor, start and stop, the
+    input's sound, the profile storage and the JSON functions, the options' rows and sliders; and 33 of the 142 hook
+    points of a song: the split game and its methods, the session's switches and last song, the pipeline's views,
+    clicks and cameras. The other 109 are `unsupported`, each saying whether it was looked for.
+  - **In the code**: every `players*.c` file is compiled into this edition and idle. `players.c` and `players_menu.c`
+    are written for both games (what differs, a pointer's width, the order of a result's place, a key's maker, a
+    string by value, is in `players_game.h`); `players_song.c`, `players_view.c`, `players_guitars.c` and
+    `players_tones.c` are the Mac's alone here. `rc_call_name` reaches a `custom` function whose prototype names its
+    registers, which those calls need ([recompiler](../recompiler/README.md#overrides-and-hook-points)).
+  - **On a branch of its own** (`players-lp2`, local, four commits past this one; not merged, not reviewed, built but
+    never run): the song's games, the highways' places, the guitars (this game's keeper given four places by edits,
+    where the Mac has a keeper a player) and the tones, each made for both games, with the mode still closed. Work on
+    it stopped mid-change: functions that take an entity's id where the Mac passes its address were being given names
+    of their own.
+  - **Left**, beyond that branch: the tuner, the mixer, the results, the sign-in on the options, the pause menu and
+    the rest of the Mac's files; this game's banks (`audio/windows/init.bnk`, `core.bnk`), not yet read with
+    `bank_players.py`; the overlay's players' files and pages, made for the Mac game's manifest alone; this edition's
+    hook on FrontEnd_OpenFile (`win32_overrides.c`) asking `rs_mods_players_name`; the installer's setting; and every
+    run.
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
   reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a

@@ -429,7 +429,12 @@ $(LPOUT)/test_audio: $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o $(
     $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o
 	$(CC) $(LP_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o \
 	    $(LPOUT)/win32_ksync.o $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o $(LP_SOUND_LIBS)
-check-lp-audio: $(LPOUT)/test_audio $(AUDIO_MODULES)
+# (the sound servers' modules beside it, as the program's are: --system finds them there)
+LP_TEST_MODULES = $(AUDIO_MODULES:$(OUT)/%=$(LPOUT)/%)
+$(LP_TEST_MODULES): $(LPOUT)/%: $(OUT)/%
+	@mkdir -p $(LPOUT)
+	ln -sf ../$* $@
+check-lp-audio: $(LPOUT)/test_audio $(LP_TEST_MODULES)
 	RS_AUDIO_LOG=1 $(LPOUT)/test_audio
 	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up
 	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up hand

@@ -144,7 +144,7 @@ RULES = {
     # has them, docs/linux/PLAN.md)
     "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])
-       for f in ("latency_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
+       for f in ("latency_test.py", "lp_audio_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)

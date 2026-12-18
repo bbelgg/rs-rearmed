@@ -869,7 +869,7 @@ int main(int argc, char **argv) {
 
   test_game_names();
   list_endpoints(en);
-  if (argc > 1 && !strcmp(argv[1], "--list")) return 0;  // the device list only, nothing opened
+  if (argc > 1 && !strcmp(argv[argc - 1], "--list")) return 0;  // the device list only, nothing opened (also last)
 #ifdef __APPLE__
   if (argc > 1 && !strcmp(argv[1], "--fake")) {  // the test input only
     test_fake();

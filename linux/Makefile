@@ -388,6 +388,12 @@ $(OUT)/test/netguard_test.so: $(NETGUARD)/netguard_test.c
 $(OUT)/netguard_test: test/netguard_host.c $(OUT)/native/netguard.o
 	$(CC) -std=gnu11 -Wall -Wextra -O2 -g -rdynamic -o $@ $^ -ldl -pthread
 
+# The real-time threads' run-time limit (src/audio_common.c): a real-time thread that runs past it goes on. Skipped
+# where no thread can be made real-time (a container, a program started over SSH).
+$(OUT)/rt_test: test/rt_test.c src/audio_common.c src/rsl_audio.h src/rsl.h darwin/dw.h
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -fno-strict-aliasing -O2 -g -pthread -Isrc -Idarwin \
+	    -o $@ test/rt_test.c src/audio_common.c -ldl
+
 # What the program writes into the game's code (src/patch.c: edits, mid points), on code of the test's own.
 $(OUT)/patch_test: test/patch_test.c src/patch.c src/rsl.h
 	$(CC) $(NATIVE_CFLAGS) -o $@ $<
@@ -410,11 +416,12 @@ $(OUT)/%.o: %.c
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
-    $(OUT)/test/netguard_test.so $(OUT)/crypto_test check-steam
+    $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
 	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+	$(OUT)/rt_test
 	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
 	 for n in $$(grep -v '^#' test/mod_names.list); do \
@@ -481,7 +488,7 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
+	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR)
 
 .PHONY: all gl check check-steam check-gl appdir appimage clean

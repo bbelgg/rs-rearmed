@@ -604,7 +604,12 @@ Mac's alone are compiled as they are:
 - **Real-time threads** (`linux/src/audio_common.c`, `audio_glue.c`). The Wwise engine's thread (`ak_lengine_thread`,
   as it starts; `RS_AUDIO_RT=0` leaves it ordinary), the ALSA backend's threads and PulseAudio's stream thread ask for
   round-robin scheduling: from the scheduler where the user may ask it, else from the desktop's portal, else from
-  RTKit, as PipeWire does.
+  RTKit, as PipeWire does. RTKit asks for a limit on how long a real-time thread runs without a pause, 200 ms
+  (`RLIMIT_RTTIME`), past which the kernel ends the whole program with SIGKILL and nothing in the log. So its soft half,
+  150 ms, is a warning (SIGXCPU): on it each thread made real-time, and the one that ran on, is an ordinary thread at
+  once, the log names that thread (`rs-wwise`, `rs-alsa-output`, `rs-alsa-input`), and five seconds later they are
+  real-time again; after five warnings in a run they stay ordinary. A new profile's first sign-in keeps the Wwise thread
+  busy that long on a slower PC.
 - **Input buffers.** The Mac's `audio_in.c` and `audio_ring.c`, compiled as they are: stale guitar audio dropped
   (`RS_AUDIO_INPUT_TRIM`), with a fade after a trim; the lean queue (`RS_AUDIO_INPUT_LEAN=1`, off by default), which
   keeps no spare slot, takes it back after eight reads that wait for nothing, and gives it up again once half a minute

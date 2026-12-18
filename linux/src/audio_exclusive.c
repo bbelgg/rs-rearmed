@@ -524,6 +524,9 @@ static struct {
 
 // The calling thread real-time, as a sound server's are (the scheduler, the portal or RTKit: audio_common.c)
 static void make_realtime(const char *what, int card) {
+  char name[16];
+  snprintf(name, sizeof name, "rs-alsa-%s", what);  // its name in the log's lines of real-time threads (audio_common.c)
+  pthread_setname_np(pthread_self(), name);
   int ok = !rsl_audio_realtime();
   if (getenv("RS_AUDIO_LOG") || !ok)
     fprintf(stderr, "[audio] %s: card %d's %s thread %s\n", g_what, card, what, ok ? "real-time" : "not made real-time");

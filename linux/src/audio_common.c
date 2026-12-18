@@ -4,7 +4,11 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <pthread.h>
 #include <sched.h>
+#include <semaphore.h>
+#include <signal.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +16,7 @@
 #include <strings.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "dw.h"
@@ -77,28 +82,159 @@ static int rtkit_realtime(int system_bus, const char *service, const char *path,
   return r;
 }
 
-int rsl_audio_realtime(void) {
-  struct sched_param none = {0}, rr = {.sched_priority = 20};
+// The run-time limit, and what comes before it. A real-time thread may run 200 ms without a pause (RLIMIT_RTTIME,
+// which RTKit asks for, PipeWire's own figure), and one that runs longer ends the whole program with SIGKILL, nothing
+// said: a new profile's first sign-in has the Wwise thread busy that long on a slower PC (a Steam Deck's, 2026-12-18).
+// So the limit's soft half, three quarters of it, is a warning (SIGXCPU, from the kernel): on it every thread made
+// real-time here, and the one warned, are ordinary again at once, and after RT_REST_S they are real-time again. The
+// log says which thread ran on. After RT_WARNINGS warnings in a run they stay ordinary, as RS_AUDIO_RT=0 has them.
+#define RT_HARD_US 200000
+#define RT_REST_S 5
+#define RT_WARNINGS 5
+#define RT_THREADS 32
+static _Atomic pid_t g_rt_threads[RT_THREADS];  // the threads made real-time here (0: a free place)
+static _Atomic pid_t g_rt_warned;               // the thread the warning came to
+static atomic_uint g_rt_warnings;
+static atomic_int g_rt_off;  // RT_WARNINGS were had: no thread is made real-time again
+static sem_t g_rt_rest;
+
+static int rt_ours(pid_t tid) { return tid > 0 && !syscall(SYS_tgkill, getpid(), tid, 0); }
+
+// The limit: 200 ms where there is none or a longer one (NEED_HARD: RTKit's condition), and the warning before it
+static void rt_limit(int need_hard) {
   struct rlimit limit;
-  if (!sched_setscheduler(0, SCHED_RR | SCHED_RESET_ON_FORK, &rr)) return 0;  // the user may ask the scheduler itself
-  // RTKit's conditions: the policy given up on a fork, and a limit on the process's real-time run time (200 ms,
-  // PipeWire's own figure, where there is none or a longer one).
+  if (getrlimit(RLIMIT_RTTIME, &limit)) return;
+  if (need_hard && (limit.rlim_max == RLIM_INFINITY || limit.rlim_max > RT_HARD_US)) limit.rlim_max = RT_HARD_US;
+  if (limit.rlim_max == RLIM_INFINITY) return;  // no limit, nothing to warn of
+  limit.rlim_cur = limit.rlim_max / 4 * 3;  // (the kernel moves it a second on after each warning: put back here)
+  setrlimit(RLIMIT_RTTIME, &limit);
+}
+
+// The warning, on the thread that ran on (the kernel's choice where it doesn't block it): what a signal handler may do
+static void rt_warned(int sig) {
+  (void)sig;
+  int e = errno;
+  struct sched_param none = {0};
+  g_rt_warned = (pid_t)syscall(SYS_gettid);
   sched_setscheduler(0, SCHED_OTHER | SCHED_RESET_ON_FORK, &none);
-  if (!getrlimit(RLIMIT_RTTIME, &limit) && (limit.rlim_max == RLIM_INFINITY || limit.rlim_max > 200000)) {
-    limit.rlim_cur = limit.rlim_max = 200000;  // (both: RTKit looks at the hard one; PipeWire sets the same two)
-    setrlimit(RLIMIT_RTTIME, &limit);
+  for (int i = 0; i < RT_THREADS; i++) {
+    pid_t t = g_rt_threads[i];
+    if (rt_ours(t)) sched_setscheduler(t, SCHED_OTHER | SCHED_RESET_ON_FORK, &none);
   }
-  pid_t tid = (pid_t)syscall(SYS_gettid);
+  atomic_fetch_add(&g_rt_warnings, 1);
+  sem_post(&g_rt_rest);
+  errno = e;
+}
+
+static void rt_name(pid_t tid, char *name, size_t n) {
+  char path[64];
+  snprintf(path, sizeof path, "/proc/self/task/%d/comm", (int)tid);
+  FILE *f = fopen(path, "r");
+  if (!f || !fgets(name, (int)n, f)) snprintf(name, n, "?");
+  if (f) fclose(f);
+  name[strcspn(name, "\n")] = 0;
+}
+
+static int rt_make(pid_t tid);
+
+// After a warning: the log, the rest, and the threads real-time again
+static void *rt_rest(void *arg) {
+  (void)arg;
+  for (;;) {
+    // Between warnings the warning is kept before the limit, every two seconds: a library that makes threads of its
+    // own real-time (PipeWire's) may set its limit, the two halves the same, after this program did
+    struct timespec until;
+    clock_gettime(CLOCK_REALTIME, &until);
+    until.tv_sec += 2;
+    if (sem_timedwait(&g_rt_rest, &until)) {
+      struct rlimit limit;
+      if (errno == ETIMEDOUT && !atomic_load(&g_rt_off) && !getrlimit(RLIMIT_RTTIME, &limit) &&
+          limit.rlim_max != RLIM_INFINITY && limit.rlim_cur > limit.rlim_max / 4 * 3)
+        rt_limit(0);
+      continue;
+    }
+    char name[32];
+    pid_t warned = g_rt_warned;
+    rt_name(warned, name, sizeof name);
+    unsigned n = atomic_load(&g_rt_warnings);
+    int last = n >= RT_WARNINGS;
+    if (last) atomic_store(&g_rt_off, 1);
+    fprintf(stderr, "[audio] the real-time thread \"%s\" (%d) ran %d ms without a pause: the audio's threads are ordinary %s\n",
+            name, (int)warned, RT_HARD_US / 4 * 3 / 1000, last ? "from now on (the fifth time in this run)" : "for 5 s");
+    if (last) continue;
+    struct timespec rest = {RT_REST_S, 0};
+    while (nanosleep(&rest, &rest)) {
+    }
+    while (!sem_trywait(&g_rt_rest)) {  // warnings in the rest: the same rest
+    }
+    if (atomic_load(&g_rt_off)) continue;
+    rt_limit(0);
+    int back = 0, of = 0;
+    for (int i = 0; i < RT_THREADS; i++) {
+      pid_t t = g_rt_threads[i];
+      if (!rt_ours(t)) continue;
+      of++;
+      back += !rt_make(t);
+    }
+    fprintf(stderr, "[audio] %d of the audio's %d real-time threads real-time again\n", back, of);
+  }
+  return NULL;
+}
+
+static void rt_watch(void) {
+  sem_init(&g_rt_rest, 0, 0);
+  struct sigaction sa = {.sa_handler = rt_warned, .sa_flags = SA_RESTART};
+  sigemptyset(&sa.sa_mask);
+  sigaction(SIGXCPU, &sa, NULL);
+  pthread_t thread;
+  pthread_attr_t attr;
+  pthread_attr_init(&attr);
+  pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+  if (!pthread_create(&thread, &attr, rt_rest, NULL)) pthread_setname_np(thread, "rs-audio-rt");
+  pthread_attr_destroy(&attr);
+}
+
+static void rt_keep(pid_t tid) {
+  int free = -1;
+  for (int i = 0; i < RT_THREADS; i++) {
+    pid_t t = g_rt_threads[i];
+    if (t == tid) return;
+    if (free < 0 && !rt_ours(t)) free = i;
+  }
+  if (free >= 0) g_rt_threads[free] = tid;
+}
+
+// Thread TID real-time: 0 when it is
+static int rt_make(pid_t tid) {
+  struct sched_param none = {0}, rr = {.sched_priority = 20};
+  if (!sched_setscheduler(tid, SCHED_RR | SCHED_RESET_ON_FORK, &rr)) {  // the user may ask the scheduler itself
+    rt_limit(0);
+    return 0;
+  }
+  // RTKit's conditions: the policy given up on a fork, and a limit on the process's real-time run time
+  sched_setscheduler(tid, SCHED_OTHER | SCHED_RESET_ON_FORK, &none);
+  rt_limit(1);
   if (getenv("RS_AUDIO_LOG")) {
+    struct rlimit limit;
     getrlimit(RLIMIT_RTTIME, &limit);
     fprintf(stderr, "[audio] asking for a real-time thread %d: run-time limit %lld/%lld us, policy 0x%x\n", (int)tid,
-            (long long)limit.rlim_cur, (long long)limit.rlim_max, sched_getscheduler(0));
+            (long long)limit.rlim_cur, (long long)limit.rlim_max, sched_getscheduler(tid));
   }
   int r = -1;
   for (unsigned priority = 20; priority >= 5 && r; priority /= 2) {
     r = rtkit_realtime(0, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Realtime", tid, priority);
     if (r) r = rtkit_realtime(1, "org.freedesktop.RealtimeKit1", "/org/freedesktop/RealtimeKit1", "org.freedesktop.RealtimeKit1", tid, priority);
   }
+  return r;
+}
+
+int rsl_audio_realtime(void) {
+  static pthread_once_t watch = PTHREAD_ONCE_INIT;
+  if (atomic_load(&g_rt_off)) return -1;
+  pthread_once(&watch, rt_watch);
+  pid_t tid = (pid_t)syscall(SYS_gettid);
+  int r = rt_make(tid);
+  if (!r) rt_keep(tid);
   return r;
 }
 

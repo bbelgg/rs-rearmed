@@ -4,3 +4,9 @@
 change, in the words the release notes will use: the bold lead says what is now true, the rest says what it was
 like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
 notes and empties this file. -->
+
+**Signing in to a new profile no longer ends the game on a slower PC** (Linux). The first sign-in of a profile just
+made keeps the game's audio engine busy for a moment, and on a Steam Deck or an older PC that was long enough for Linux
+to end the game, as it ends a real-time thread that runs too long without a pause: the window closed after a short
+freeze, with nothing in the log. Now the audio's threads step down from real-time for a few seconds instead, and the log
+says so.

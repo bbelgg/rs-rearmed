@@ -361,7 +361,8 @@ Being looked into, with no promise of if or when:
     menu locks what is for two (Session Mode, Head-to-Head, Duet). Swap Cable Assignment is for two Real Tone
     Cables. The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
   - **The tuner** (`players_tuner.c`): shown twice before a song, for players 1 and 2 and then for 3 and 4 with their
-    names, inputs and own necks, and in the same pairs from the pause menu. The switch for a bass works for each pair.
+    names, inputs and own necks, and in the same pairs from the pause menu, both pairs' headstocks whole there (not
+    released). The switch for a bass works for each pair.
     Each turn has the lines of its own pair's tunings at its right (the overlay's edit of the tuner's movie,
     `edit_tuner`): seen with four, the second turn's lines changed to players 3 and 4's. With three the second turn's
     line of the fourth is emptied; the run of three since the last part of the change (the stage told to show its data
@@ -401,16 +402,7 @@ Being looked into, with no promise of if or when:
      and `Avg`; `LevelUp`; `Avg`), and 0x100423970 reads them as a song begins. To keep them, those members are read
      after a song and put back when the profile is read into the player's (`players.c`), as the options are. Read in
      the game's code only: no run has looked at whether a second song in one run starts higher for players 3 and 4.
-  3. **The tuner from a song's pause menu, second pair**: players 3 and 4's headstocks are drawn with faults (a part of
-     the guitar's head missing and its strings over it; the bass's cut by an upright edge). Players 1 and 2's pair is
-     whole since the objects' effects no longer draw through Player 3's camera there (`players_view.c`, `blind`; not
-     released). What is known: the step "Objects Special Effect Render" (a click of class 0x1017f6c20, whose manager at
-     +0x88 draws three lists, +0x58, +0x90 and +0xc8, by 0x1008b1670, 0x1008b6580 and 0x1008b51a0) keeps an effect
-     for each camera it was given, each drawn over the whole target through its camera; with four it had Player 3's,
-     Player 1's and Player 2's, and the tuner put its own two in place of the game's. For the second pair the guitars
-     are players 3 and 4's (`players_guitars.c`), whose effects are not among those: the next thing to read is which of
-     their nodes the mask is made from. Not fixed.
-  4. **Linux** (paused): the code, the tables and the setting are there; not built or run
+  3. **Linux** (paused): the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.
 

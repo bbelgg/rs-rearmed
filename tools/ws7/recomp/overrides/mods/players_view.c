@@ -437,10 +437,16 @@ static int before_frustum(rc_ctx *c, void *user) {
   return 0;
 }
 
+static void blind_again(void);
+static uint64_t half_camera(int i);
+static uint64_t g_halves[RS_PLAYERS_GAME];  // the cameras of the game's two halves in the song
+
 // The frame is put together: the game has given every click that is on its camera and its place, and ours, off
 // till now, get theirs
 static int before_draw(rc_ctx *c, void *user) {
   (void)c; (void)user;
+  if (g_tuner && g_pipeline) blind_again();
+  for (int i = 0; g_players && g_pipeline && i < RS_PLAYERS_GAME; i++) g_halves[i] = half_camera(i);
   for (int i = 0; g_players && i < HEADS; i++) {
     if (!g_heads[i]) continue;
     if (!(AT(uint16_t, g_heads[i], RC_OFF(ni_flags)) & 1)) g_own[i] = SHOWN;
@@ -552,32 +558,54 @@ void rs_players_view_song(int players) {
   picture(pipe, players);
 }
 
-// The step of the frame for the objects' effects keeps a camera for each picture it draws them in: the game's two,
-// and the first of ours, as the song had them. Its pictures are over the whole of the target, so while the tuner has
-// the picture that camera's would be a third, over the tuner's two. It sees nothing then, to the side of where it
-// looks; what it saw is given back after.
+// The step of the frame for the objects' effects keeps a camera for each guitar it draws them for, as the song had
+// them: the game's two halves', and Player 3's. Its pictures are over the whole of the target, so while the tuner has
+// the picture another camera's would be a third or a fourth over the tuner's two: the first of ours at the game's
+// pair, and the halves' of the song at the pair of ours, whose guitars the step takes back to them. Those cameras see
+// nothing then, to the side of where they look, for as long as the tuner is on; what they saw is given back after.
 static struct {
   uint64_t camera;
   uint8_t frustum[64];
-} g_blind[RS_PLAYERS_MORE];
+} g_blind[RS_PLAYERS_MAX];
+
+static uint64_t half_camera(int i) {
+  uint64_t click = *(&AT(uint64_t, g_pipeline, RC_OFF(scene_click_lower)) + i - 1);  // the upper half's is before it
+  entry *v = click ? RC_HOST(AT(list, click, RC_OFF(scene_click_views)).first) : NULL;
+  return v && v->item ? AT(uint64_t, v->item, RC_OFF(scene_view_camera)) : 0;
+}
+
+static const float ASIDE[4] = {1000, 1001, 1001, 1000};  // left, right, top and bottom: far from the middle
+
+static void aside(uint64_t camera, const uint8_t *was) {
+  uint8_t *f = g_mem + FRUSTUM;
+  memcpy(f, was, (size_t)RC_OFF(frustum_size));
+  memcpy(f, ASIDE, sizeof ASIDE);
+  OV_GUEST(camera_set_frustum, camera, U64(f));
+}
 
 static void blind(int on) {
-  uint8_t *f = g_mem + FRUSTUM;
   const size_t size = (size_t)RC_OFF(frustum_size);
   if (!g_mem || size > sizeof g_blind[0].frustum) return;
-  for (int i = 0; i < RS_PLAYERS_MORE; i++) {
-    uint64_t camera = on ? camera_of(i) : g_blind[i].camera;
+  for (int i = 0; i < RS_PLAYERS_MAX; i++) {
+    uint64_t camera = !on ? g_blind[i].camera : i < RS_PLAYERS_GAME ? g_halves[i] : camera_of(i - RS_PLAYERS_GAME);
     if (!camera) continue;
     if (on) {
       memcpy(g_blind[i].frustum, &AT(uint8_t, camera, RC_OFF(camera_frustum)), size);
-      memcpy(f, g_blind[i].frustum, size);
-      const float aside[4] = {1000, 1001, 1001, 1000};  // left, right, top and bottom: far from the middle
-      memcpy(f, aside, sizeof aside);
     } else {
-      memcpy(f, g_blind[i].frustum, size);
+      memcpy(g_mem + FRUSTUM, g_blind[i].frustum, size);
+      OV_GUEST(camera_set_frustum, camera, U64(g_mem + FRUSTUM));
     }
-    OV_GUEST(camera_set_frustum, camera, U64(f));
     g_blind[i].camera = on ? camera : 0;
+  }
+}
+
+// Each frame of the tuner: the game sets its cameras again, and one that a half draws with is left as it is
+static void blind_again(void) {
+  const uint64_t upper = half_camera(0), lower = half_camera(1);
+  for (int i = 0; i < RS_PLAYERS_MAX; i++) {
+    const uint64_t camera = g_blind[i].camera;
+    if (!camera || camera == upper || camera == lower) continue;
+    if (memcmp(&AT(uint8_t, camera, RC_OFF(camera_frustum)), ASIDE, sizeof ASIDE)) aside(camera, g_blind[i].frustum);
   }
 }
 

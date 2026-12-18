@@ -78,7 +78,11 @@ $(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o)
 $(LPDIR)/lp-link.sh: lp/lp-link.sh
 	@mkdir -p $(LPDIR)
 	cp $< $@
-lp: $(LPDIR)/lp-host.o $(LPDIR)/lp-link.sh
+# what the setup compiles and links with when it brings its own compiler (lp-sysroot.sh)
+$(LPDIR)/sysroot/.made: lp/lp-sysroot.sh
+	CC="$(CC)" sh lp/lp-sysroot.sh $(LPDIR)/sysroot
+	touch $@
+lp: $(LPDIR)/lp-host.o $(LPDIR)/lp-link.sh $(LPDIR)/sysroot/.made
 
 # --- lp-check -----------------------------------------------------------------------------------------------------
 # The program linked as lp-link.sh links it, with no game: lp_nogame.c's empty modules in the game's place, a stand-in

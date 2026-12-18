@@ -553,6 +553,11 @@ appdir: all gl lp
 	mkdir -p $(APPLIB)/learn-play
 	strip --strip-debug -o $(APPLIB)/learn-play/lp-host.o $(LPDIR)/lp-host.o
 	install -m 755 lp/lp-link.sh $(APPLIB)/learn-play/
+	@# with the sysroot for the compiler the setup downloads where the PC has none, only when asked (LP_SYSROOT=1): it
+	@# is Ubuntu's C library, gcc's runtime and ALSA's library, which THIRD_PARTY_NOTICES.md doesn't list yet, so a
+	@# release leaves it out until Learn & Play is released here (docs/linux/details/PLAN.md)
+	if [ "$(LP_SYSROOT)" = 1 ]; then cp -a $(LPDIR)/sysroot $(APPLIB)/learn-play/ && \
+	    rm $(APPLIB)/learn-play/sysroot/.made; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/

@@ -16,6 +16,10 @@
 // any scaling and before the overlay, with the Mac's filter (rsm_sharpen_fs): each pixel moved away from its four
 // neighbours' mean by N/200, kept within their range, so an edge gets steeper and never rings.
 //
+// rsl_fit_run draws a texture into a rectangle of the window with the same filters (Learn & Play's back buffer,
+// letterboxed in its window): Catmull-Rom up (bilinear with RS_METAL_UPSCALE=0), down in linear light, and pixel for
+// pixel at its own size.
+//
 // RS_METAL_DRAWABLES=2, with vertical sync: after each swap the shell waits for the GPU to finish that frame before it
 // starts the next, so no frame is queued behind the one on its way to the screen and the next one is made from
 // input that much newer (the Mac: two drawables in place of three). Without it, or 3, the driver's own queue.
@@ -68,9 +72,10 @@ static const char *k_bicubic =
 static const char *k_downscale =
     "#version 120\n"
     "uniform sampler2D u_frame;\n"
-    "uniform vec2 u_px;\n"  // one pixel of the window, in the texture's coordinates
+    "uniform vec2 u_px;\n"      // one pixel of the window, in the texture's coordinates
+    "uniform vec2 u_origin;\n"  // the corner of the window's rectangle it fills (0: the whole window)
     "void main() {\n"
-    "  vec2 uv = gl_FragCoord.xy * u_px, q = u_px * 0.25;\n"
+    "  vec2 uv = (gl_FragCoord.xy - u_origin) * u_px, q = u_px * 0.25;\n"
     "  vec3 c = pow(texture2D(u_frame, uv - q).rgb, vec3(2.2)) + pow(texture2D(u_frame, uv + q).rgb, vec3(2.2))\n"
     "         + pow(texture2D(u_frame, uv + vec2(q.x, -q.y)).rgb, vec3(2.2))\n"
     "         + pow(texture2D(u_frame, uv + vec2(-q.x, q.y)).rgb, vec3(2.2));\n"
@@ -229,6 +234,48 @@ void rsl_supersample_end(int width, int height) {
   rsl_gl_restore(&s);
 }
 
+// --- a texture fitted to a rectangle of the window ---
+void rsl_fit_run(unsigned tex, int bw, int bh, const int r[4], int ww, int wh) {
+  enum { UP, DOWN, SAME };
+  static GLuint program[3];
+  static GLint u_size, u_px, u_origin;
+  static int made;
+  if (!tex || bw <= 0 || bh <= 0 || r[2] <= 0 || r[3] <= 0 || ww <= 0 || wh <= 0 || !rsl_gl_calls("picture")) return;
+  rsl_gl_saved s;
+  rsl_gl_save(&s);
+  if (!made++) {
+    program[UP] = rsl_gl_program("picture", upscale_bilinear() ? k_bilinear : k_bicubic);
+    program[DOWN] = rsl_gl_program("picture", k_downscale);
+    program[SAME] = rsl_gl_program("picture", k_bilinear);
+    for (int k = 0; k < 3; k++)
+      if (program[k]) {
+        p_glUseProgram(program[k]);
+        p_glUniform1i(p_glGetUniformLocation(program[k], "u_frame"), RSL_UNIT_FRAME);
+      }
+    u_size = program[UP] ? p_glGetUniformLocation(program[UP], "u_size") : -1;
+    u_px = program[DOWN] ? p_glGetUniformLocation(program[DOWN], "u_px") : -1;
+    u_origin = program[DOWN] ? p_glGetUniformLocation(program[DOWN], "u_origin") : -1;
+  }
+  int kind = r[2] == bw && r[3] == bh ? SAME : r[2] < bw || r[3] < bh ? DOWN : UP;
+  if (program[kind]) {
+    p_glActiveTexture(GL_TEXTURE0 + RSL_UNIT_FRAME);
+    p_glBindTexture(GL_TEXTURE_2D, tex);
+    GLint filter = kind == SAME ? GL_NEAREST : GL_LINEAR;  // (the nine taps up and the four down are bilinear ones)
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    p_glUseProgram(program[kind]);
+    if (kind == UP && u_size >= 0) p_glUniform2f(u_size, (float)bw, (float)bh);
+    if (kind == DOWN) {
+      p_glUniform2f(u_px, 1.0f / (float)r[2], 1.0f / (float)r[3]);
+      p_glUniform2f(u_origin, (float)r[0], (float)r[1]);
+    }
+    rsl_gl_draw_into(r[0], r[1], r[2], r[3]);
+  }
+  rsl_gl_restore(&s);
+}
+
 // --- sharpening ---
 static int g_sharpen = -1;  // percent: as the process started (RS_METAL_SHARPEN); Adv Display Settings sets it
 
@@ -284,4 +331,23 @@ void rsl_after_swap(int vsync) {
   if (!fence) return;
   p_glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 100000000ull);  // at most 100 ms: a stall never blocks for long
   p_glDeleteSync(fence);
+}
+
+// A switch of Adv Display Settings changed as the game runs (rsp_live_switch, direct.c; Learn & Play's options menu):
+// 1 when it takes effect at once. Low-latency presentation and sharpening are here, and the anti-aliasing and texture
+// filtering are libRSSystemGL's (linux/gl/picture_gl.c: rs_system_gl_set_switch); the rest are read as the process
+// starts, as their rows say.
+int rsl_live_switch(const char *name, const char *value) {
+  const char *v = value ? value : "";
+  if (!name) return 0;
+  if (!strcmp(name, "RS_METAL_DRAWABLES")) {
+    rsl_set_low_latency(atoi(v) == 2);
+    return 1;
+  }
+  if (!strcmp(name, "RS_METAL_SHARPEN")) {
+    rsl_set_sharpen(v);
+    return 1;
+  }
+  if (!strcmp(name, "RS_METAL_MSAA") || !strcmp(name, "RS_METAL_ANISO")) return rsl_gl_set_switch(name, v);
+  return 0;
 }

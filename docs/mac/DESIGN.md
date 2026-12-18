@@ -469,6 +469,12 @@ What each does:
   `input_mode_apply`: the player's sound stopped and started). The game keeps the slot a guitar once has
   whatever the profile then says (it binds an input that has none), so the fix moves the guitar's slot to the
   input chosen, or gives it up for a mode without one. The game saves the profile.
+  The Multiplayer screens ask whether Player 2 is on a Real Tone Cable as they are built (`input_mode_is_cable`), and
+  of one who is not they keep the mode (`CachedInputMode_<user id>`, given back and forgotten as Multiplayer is left
+  or the profile signs in) and write Real Tone Cable. Two players on any input answers for a microphone and Direct
+  Connect; with the row there, the players' hook on the same point answers for Disconnected too, or that choice
+  would last until the page is next built. Nothing of the game's writes Player 1's mode but the player's own choice
+  and that giving back, and players 3 and 4's input is not the game's to write.
   With more than two players the game's two warnings of two Real Tone Cables ("We don't know which cable you are
   using"), the dialog `TooManyGuitarInputs` at the tuner and the notice 34872, are not shown, as each player has
   chosen an input: their screen (0x1000e11a0) asks `too_many_inputs` before each, and from there (its return

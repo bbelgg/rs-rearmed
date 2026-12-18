@@ -39,8 +39,8 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
        G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
-       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT };  // (PRESS_AT + 1: a mid point's)
-enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, NALL };  // (the hook points of the menus, after the others)
+       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT, CABLE_AT };  // (PRESS_AT + 1: a mid point's)
+enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -110,7 +110,8 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"mp_main_back", ADDR(BACK_AT), ADDR(BACK_AT)},
                                         {"mp_options_select", ADDR(PRESS_AT), ADDR(PRESS_AT)},
                                         {"too_many_inputs", ADDR(MANY_AT), ADDR(MANY_AT)},
-                                        {"input_list", ADDR(LIST_AT), ADDR(LIST_AT)}, {0, 0, 0}};
+                                        {"input_list", ADDR(LIST_AT), ADDR(LIST_AT)},
+                                        {"input_mode_is_cable", ADDR(CABLE_AT), ADDR(CABLE_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {
@@ -171,7 +172,7 @@ const rc_target_value rc_target_symbols[] = {
     {0, 0, 0}};
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
                                    ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT),
-                                   ADDR(LIST_AT), 0};
+                                   ADDR(LIST_AT), ADDR(CABLE_AT), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -1490,6 +1491,20 @@ static int list_run(const char *const *names, int n, const char *const *want, in
   return left;
 }
 
+static void o_cable(rc_ctx *c) {  // "is the player on a Real Tone Cable?": the game says no
+  orig_ran++;
+  c->r[0] = 0;
+  c->r[4] += 8;
+}
+static uint64_t call_cable(uint32_t player) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = player;
+  orig_ran = 0;
+  rc_hook_call(CABLE, ctx, o_cable);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0] & 0xff;
+}
 static uint64_t call_swap(void) {
   ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
   stack_[8] = RET;
@@ -3202,6 +3217,18 @@ static void player_inputs(void) {
     game_mode_is = 0;
     in_list("Rocksmith USB Guitar Adapter", "B", "C");
     CHECK(!call_swap() && !orig_ran);
+    // "is Player 2 on a cable?", which the Multiplayer screens ask before they write Real Tone Cable: yes for
+    // whatever the INPUT row says, Disconnected too; the game's answer on a cable, with no mode yet, and of Player 1
+    for (int mode = 1; mode <= 3; mode++) {
+      game_mode_is = mode;
+      CHECK(call_cable(1) && !orig_ran);
+    }
+    game_mode_is = 2;
+    CHECK(!call_cable(0) && orig_ran);
+    game_mode_is = 4;
+    CHECK(!call_cable(1) && orig_ran);
+    game_mode_is = 0;
+    CHECK(!call_cable(1) && orig_ran);
     // the two cables' warnings: no dialog, and the notice's byte cleared; asked from elsewhere, the game's answer
     {
       static uint8_t screen[0x200];
@@ -3388,6 +3415,9 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTROW, ctx, &fl);
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK(call_swap() && orig_ran);
+    game_mode_is = 2;  // and Player 2's Disconnected is the game's to put on a cable
+    CHECK(!call_cable(1) && orig_ran);
+    game_mode_is = 0;
     CHECK(main_open(M_MAIN) && select_runs("playDuet"));
     op_meters = 0;
     CHECK_EQ(meters_frame(), 0x02);

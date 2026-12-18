@@ -28,7 +28,11 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
   (void)fn; (void)ints; (void)nint; (void)xmm; (void)nxmm; (void)xmm0;
   return 0;
 }
-uint64_t rc_call_name(const char *name, const uint64_t *a, int n) { (void)name; (void)a; (void)n; return 0; }
+static uint64_t g_stages_in;  // what the stages' own "has it come" answers
+uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
+  (void)a; (void)n;
+  return strcmp(name, "ui_stage_in") ? 0 : g_stages_in;
+}
 
 // the game's objects: the tuner manager (with a tuner in its first place), the stage, the calibration page
 static uint8_t g_manager[0x100], g_tuner[0x100], g_stage[0x400], g_page[0x1000];
@@ -38,6 +42,7 @@ int64_t rc_off(const char *name) {
   static const struct { const char *name; int64_t off; } OFF[] = {
       {"tuner_manager_tuners", 0x10}, {"tuner_stage_ended", 0x100}, {"tuner_manager_split_before", 0x40},
       {"ui_stage_state", 0x110}, {"ui_stage_data", 0x118}, {"player_tuner_live", 0x8}, {"player_tuner_guitar", 0x10},
+      {"player_tuner_ready", 0x9},
       {"calibration_inputs", 0x440}, {"calibration_names", 0x280}, {"calibration_names_size", 0xe0},
       {"calibration_two", 0x4b4}};
   for (size_t i = 0; i < sizeof OFF / sizeof *OFF; i++)
@@ -103,9 +108,43 @@ int main(void) {
   memcpy(g_manager + 0x10, &(uint64_t){(uint64_t)(uintptr_t)g_tuner}, 8);
   CHECK(asked(0) == 0);  // nothing of ours at work
 
-  // the stage's first pair has ended: ours begin
+  // "has it come" with both tuners there, or one gone that hasn't ended: the game's own answer
+  c.r[7] = (uint64_t)(uintptr_t)g_stage;
+  CHECK(pre("tuner_stage_in", &c) == 0);
+  // Player 2 was left out: the stages' answer, and a wait for Player 1's tuner alone
+  g_stage[0x101] = 1, g_stages_in = 2;
+  c.r[7] = (uint64_t)(uintptr_t)g_stage;
+  CHECK(pre("tuner_stage_in", &c) == 1 && c.r[0] == 1);
+  g_tuner[0x9] = 1;
+  c.r[7] = (uint64_t)(uintptr_t)g_stage;
+  CHECK(pre("tuner_stage_in", &c) == 1 && c.r[0] == 2);
+  g_stages_in = 1;
+  c.r[7] = (uint64_t)(uintptr_t)g_stage;
+  CHECK(pre("tuner_stage_in", &c) == 1 && c.r[0] == 1);
+  g_stage[0x101] = 0, g_tuner[0x9] = 0, g_stages_in = 0;
+  memset(&c, 0, sizeof c);
+
+  // a frame of the stage before it is on the screen (made, and waiting to come): its end waits, and ours don't begin
+  c.r[7] = (uint64_t)(uintptr_t)g_stage;
+  memcpy(g_stage + 0x110, &(uint32_t){0x11}, 4);
+  pre("tuner_stage_update", &c);
+  CHECK(pre("tuner_stage_complete", &c) == 1 && asked(0) == 0);
+  post("tuner_stage_update", &c);
+  // it has come; then, as it comes back from under Skip Tuner's question (popped), its end is not put off: the
+  // stage's first pair has ended, and ours begin
+  memcpy(g_stage + 0x110, &(uint32_t){0x12}, 4);
+  c.r[7] = (uint64_t)(uintptr_t)g_stage;
+  pre("tuner_stage_update", &c);
+  post("tuner_stage_update", &c);
+  memcpy(g_stage + 0x110, &(uint32_t){0x9}, 4);
+  c.r[7] = (uint64_t)(uintptr_t)g_stage;
+  pre("tuner_stage_update", &c);
+  CHECK(asked(0) == 0);
   c.r[7] = (uint64_t)(uintptr_t)g_stage;
   CHECK(pre("tuner_stage_complete", &c) == 1);
+  CHECK(asked(0) == 2 && asked(1) == 3);
+  post("tuner_stage_update", &c);
+  memset(g_stage + 0x110, 0, 4);
   c.r[7] = (uint64_t)(uintptr_t)g_stage;
   pre("tuner_stage_update", &c);
   CHECK(asked(0) == 2 && asked(1) == 3);

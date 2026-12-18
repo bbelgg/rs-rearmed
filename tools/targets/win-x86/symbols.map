@@ -1517,6 +1517,7 @@ scene_changed              0x01ee0c24  data  uint8_t  # 0x134bc6c reads and clea
 player_instrument_fixed    unsupported  the table is there (0x1e6e530, two entries of 0xff), and with two pointers of the game's right after it: no room for a third and a fourth
 player_instrument          0x01115620  custom  uint32_t(int player@ecx)  # the table at 0x1e6e530, else the profile's "GuitarClass"; plain ret
 tuner_stage_show           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_in             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_leave          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_stage_back           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1577,6 +1578,7 @@ review_ranks               unsupported  not looked for: a third and a fourth pla
 review_image               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 review_leave               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 review_continue            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_stage_in                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_find              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mission_done               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 mission_event              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

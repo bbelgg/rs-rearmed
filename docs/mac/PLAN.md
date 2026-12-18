@@ -133,7 +133,7 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 **Mods**
 
-- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28; the 142 more for three and four players are not
+- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28; the 143 more for three and four players are not
   released). A mod
   built with `rc_mod.h` is one dylib for this app and Learn & Play, as `rearmed-mods.dylib` is.
 - **Files a mod serves**: a mod's file provider answers for the files the game opens, their sizes and folder listings

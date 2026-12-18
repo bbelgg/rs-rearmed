@@ -118,6 +118,7 @@ volumes_apply             # (int player): every volume of the mixer set from the
 detector_tune             # (detector, int): a detector starts to listen: its slot and its player's tuning
 player_tuning             # (int player): the tuning a detector is to listen for; asked for Player 1 or, for any other input, 2
 tuner_stage_show          # (stage) -> 2 when the tuner for two is on the screen: called until then; makes the tuners that aren't there; players_tuner.c
+tuner_stage_in            # (stage, int how, &with) -> 1 while it has not come onto the screen, which the menus ask as its page comes: the game's waits for both tuners
 tuner_stage_update        # (stage): a frame; when both tuners have ended it calls tuner_stage_complete
 tuner_stage_leave         # (stage): lets go of its tuners
 tuner_stage_back          # (stage, what, &with) -> bool: a message of the menus, which a tuner may take

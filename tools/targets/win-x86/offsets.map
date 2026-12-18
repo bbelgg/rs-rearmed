@@ -622,6 +622,7 @@ calibration_two                    unsupported  not looked for: a third and a fo
 ui_stage_state                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_data                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_entry_guitar                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+player_tuner_ready                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuner_live                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_definition                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 review_song_info                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

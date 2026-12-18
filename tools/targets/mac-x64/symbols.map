@@ -1474,6 +1474,7 @@ scene_changed              0x1018eb008  data  uint8_t  # the scene has other thi
 player_instrument_fixed    0x101877cc4  data  uint32_t []  # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
 player_instrument          0x1001a2ad0  sysv  uint32_t(int player)  # the table at 0x1001a2af8, the profile's string at 0x1001a2b28
 tuner_stage_show           0x1008aa220  sysv  int(void *stage)  # vtable 0x101817360, slot 6; its two tuners' places are the inputs 0 and 2 at 0x2b0
+tuner_stage_in             0x1008abda0  sysv  int(void *stage, int how, void **with)  # slot 11: the stages' 0x1002f19d0, and 1 while either of its two has no tuner or one that isn't ready (0x100529060)
 tuner_stage_update         0x1008aae20  sysv  int(void *stage)  # slot 7
 tuner_stage_leave          0x1008abd20  sysv  int(void *stage)  # slot 8
 tuner_stage_back           0x1008abf00  sysv  int(void *stage, uint32_t what, void **with)  # slot 12
@@ -1534,6 +1535,7 @@ review_ranks               0x1004698a0  sysv  void(void *page)  # 0x100467fae
 review_image               0x100469fb0  sysv  void(void *page, uint32_t movie)  # the vtable's 0x1018012e0
 review_leave               0x100469e40  sysv  int(void *page)  # the vtable's 0x101801248
 review_continue            0x100469aa0  sysv  int(void *page)  # the button's 0x100469e70 and the update's 0x100469990
+ui_stage_in                0x1002f19d0  sysv  int(void *stage, int how, void **with)  # slot 11 of the stages' own; the menus' 0x10036a170 asks with how 1, then 0
 ui_stage_find              0x100305a70  sysv  void *(void **out, void *context, const char *name)  # a stage's definition; 0x100303994
 mission_done               0x1004eb850  sysv  void(void *missions, int player, int kind, void **key, ...)  # 0x10024c4ae, 0x10024f147, 0x100432a38
 mission_event              0x1004eacc0  sysv  void(void *missions, void *event)  # a song's end, 0x100432726 and 0x10043752a

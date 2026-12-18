@@ -117,6 +117,7 @@ volumes_apply	0x1002d8260	6	yes
 detector_tune	0x1002348c0	6	yes	
 player_tuning	0x10053b2a0	6	yes	
 tuner_stage_show	0x1008aa220	6	yes	
+tuner_stage_in	0x1008abda0	6	yes	
 tuner_stage_update	0x1008aae20	6	yes	
 tuner_stage_leave	0x1008abd20	6	yes	
 tuner_stage_back	0x1008abf00	6	yes	

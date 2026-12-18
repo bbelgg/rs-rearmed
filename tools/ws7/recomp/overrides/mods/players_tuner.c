@@ -52,6 +52,7 @@
 
 #define ID 33         // an arrangement's identity as text: 32 letters and digits
 #define STAYS 0x12    // ui_stage_state: on the screen, with nothing new to show
+#define LOADED 2      // made, and not yet asked to come
 #define CHANGED 0xf
 #define PLACE(p) (2 * (p))  // where the stage has the tuner of player 0 and 1
 
@@ -287,9 +288,23 @@ int rs_players_tuner_neck(int player) {
 
 // (stage): both have ended, or have been skipped, and the stage goes on. From the first pair to ours, and from ours
 // to what comes after it, which is told at once and is the game's own.
+//
+// Not before it is on the screen. Its frames begin as it is made, while the page before it is still leaving, and a
+// stage that goes on from there the game keeps for good among the pages that are coming: whatever leaves the screen
+// after that waits for them all to have come, and no page has the buttons from then on (a song can't be paused, its
+// page afterwards takes no key). The game's two can't be that fast; with a player left out the other one alone ends
+// it, or nobody has to, so the frame asks again until the stage has come (before_in sees to it that it does). Only
+// until then: Skip Tuner's answer ends the stage in the one frame that has it, as the stage comes back from under
+// the question.
+static _Thread_local int g_early;  // in a frame of a stage that has not been on the screen yet
+static int g_came;                 // the stage has been there since it was made
 static int before_complete(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
+  if (g_early) {
+    ov_ret_void(c);
+    return 1;
+  }
   const uint64_t stage = OV_U64(a), m = manager();
   const int n = players(), third = !silent(RS_PLAYERS_GAME), fourth = n == RS_PLAYERS_MAX && !silent(n - 1);
   g_ask = 0;
@@ -338,10 +353,15 @@ static _Thread_local uint64_t g_updated;
 static int before_update(rc_ctx *c, void *user) {
   OV_ARGS(a, c);
   g_updated = OV_U64(a);
+  const uint32_t state = AT(uint32_t, g_updated, RC_OFF(ui_stage_state));
+  if (state == LOADED) g_came = 0;
+  if (state == STAYS || state == CHANGED) g_came = 1;  // the two in which a page is taken to have come (0x1002f19d0)
+  g_early = !g_came;
   return before_work(c, user);
 }
 static void after_update(rc_ctx *c, void *user) {
   after_work(c, user);
+  g_early = 0;
   uint32_t *state = &AT(uint32_t, g_updated, RC_OFF(ui_stage_state));
   if (g_calib == BACK && !g_ours && !g_done && *state == STAYS) {  // back from the calibration: ours again at once
     const uint64_t was = c->r[0];
@@ -362,6 +382,29 @@ static int before_show(rc_ctx *c, void *user) {  // (stage): called until it is 
   g_shown = OV_U64(a);
   if (rs_players_in_song()) rs_players_view_tuner(1);
   return before_work(c, user);
+}
+
+// (stage, how, &with) -> 1 while the stage has not come onto the screen, which the menus ask each frame as its page
+// comes. The game's waits for both of its tuners to be there and ready (0x1008abda0), so a stage with one who was
+// left out, or whose tuner has ended, never came: it stayed behind the page before it, and when the other had tuned
+// it went on to the song from there (before_complete). With such a one the answer is the stages' own, and the wait
+// is for the tuners that are there.
+static int before_in(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  const uint64_t stage = OV_U64(a), how = OV_U32(a), with = OV_U64(a), m = manager();
+  if (!m) return 0;
+  const uint8_t *ended = &AT(uint8_t, stage, RC_OFF(tuner_stage_ended));
+  int gone = 0;
+  for (int i = 0; i < RS_PLAYERS_GAME; i++) gone |= ended[i] && !tuner_at(m, PLACE(i));
+  if (!gone) return 0;
+  uint32_t coming = (uint32_t)OV_GUEST(ui_stage_in, stage, how, with);
+  for (int i = 0; i < RS_PLAYERS_GAME; i++) {
+    const uint64_t t = tuner_at(m, PLACE(i));
+    if (t && !AT(uint8_t, t, RC_OFF(player_tuner_ready))) coming = 1;
+  }
+  ov_ret_u32(c, coming);
+  return 1;
 }
 
 // Nor does one of the game's two who is Disconnected hold the stage up, when ours are to have it after them. Each time
@@ -393,7 +436,7 @@ static void after_leave(rc_ctx *c, void *user) {
   const uint64_t was = c->r[0];
   rs_players_view_tuner(0);
   c->r[0] = was;
-  g_ours = g_done = g_ask = g_lineless = g_redraw = 0;
+  g_ours = g_done = g_ask = g_lineless = g_redraw = g_came = 0;
 }
 
 // --- their names -------------------------------------------------------------------------------------------
@@ -654,7 +697,8 @@ void rs_players_tuner_start(void) {
   if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuner_end) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) ||
       !RC_ADDR(tuning_capo_differs) || !RC_ADDR(tuner_manager) || !RC_ADDR(guitar_group_now) ||
       !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(tuner_manager_split_before) || !RC_HAS_OFF(ui_stage_state) ||
-      !RC_HAS_OFF(player_tuner_live) || !RC_HAS_OFF(guitar_entry_guitar) ||
+      !RC_HAS_OFF(player_tuner_live) || !RC_HAS_OFF(player_tuner_ready) || !RC_ADDR(ui_stage_in) ||
+      !RC_HAS_OFF(guitar_entry_guitar) ||
       // the game's saves first, aside from all of it; then whose: the stage is not asked to begin for ours unless they are in
       rc_hook_add_name("profile_save_now", before_aside, after_aside, NULL) ||
       rc_hook_add_name("profile_save", before_save_asked, NULL, NULL) ||
@@ -667,6 +711,7 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("guitar_describe", before_aside, after_aside, NULL) ||
       rc_hook_add_name("tuners_update", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_show", before_show, after_show, NULL) ||
+      rc_hook_add_name("tuner_stage_in", before_in, NULL, NULL) ||
       rc_hook_add_name("tuner_stage_update", before_update, after_update, NULL) ||
       rc_hook_add_name("tuner_stage_button", before_button, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_back", before_work, after_work, NULL) ||

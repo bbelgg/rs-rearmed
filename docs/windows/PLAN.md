@@ -119,7 +119,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
   game has them, is the latest (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the
   capture stream runs the hooks. Not here: `input_mode_is_cable`, inlined into a function `win32_overrides.c`
   replaces, and six of the seven new with the Mac's work on inputs and players (not released; `mp_main_select` is
-  here), which this game has in place or which are not found yet. The 142 for a third and a fourth player are not
+  here), which this game has in place or which are not found yet. The 143 for a third and a fourth player are not
   released, and 33 of them have an address here ([Next work](#next-work)). The overlay API,
   the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
   `rearmed-mods.dylib` runs as the same file. No mod code runs without the network guard.
@@ -295,7 +295,7 @@ Being looked into, with no promise of if or when:
     larger and every place that looks a player's detector up, which this game has in place, taking any input's from
     it, the options page's two meters); the mid point `players_profiles` and seven more of the twelve
     (`mp_options_signed` and the mixer's three are not looked for); the detector's constructor, start and stop, the
-    input's sound, the profile storage and the JSON functions, the options' rows and sliders; and 33 of the 142 hook
+    input's sound, the profile storage and the JSON functions, the options' rows and sliders; and 33 of the 143 hook
     points of a song: the split game and its methods, the session's switches and last song, the pipeline's views,
     clicks and cameras. The other 109 are `unsupported`, each saying whether it was looked for.
   - **In the code**: every `players*.c` file is compiled into this edition and idle. `players.c` and `players_menu.c`

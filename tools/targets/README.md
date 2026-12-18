@@ -85,7 +85,7 @@ Play's `input_sink` and `set_app_focus`, `win-x86/shims/win32_input.c`, and `si_
 `win-x86/shims/audio/wa_engine.c`). So Learn & Play has 21 of the 28 hook points for mods, 18 in its table and these three;
 it lacks `input_mode_is_cable` and `cables_can_swap`, inlined into their callers, `mp_options_select`, `mp_main_back`
 and `input_list`, not found in it yet, and the two lookups of a note detector, `play_detect_input` and
-`detect_for_input`, which it has in place wherever one is asked for. Of the 142 for a third and a fourth player (not
+`detect_for_input`, which it has in place wherever one is asked for. Of the 143 for a third and a fourth player (not
 released) 33 have an address in it.
 
 A call by name (`rc_call_name`, a mod's `OV_GUEST`) to a `custom` function passes the prototype's arguments, which

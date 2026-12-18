@@ -545,6 +545,18 @@ What each does:
   song's of Player 2, sees nothing, or that half would show Player 2's neck with the song's highway.
   The switch for a bass played on a guitar works for the pair that is shown, and a Disconnected player is left out, as the
   song's page of the game does; a microphone is tuned.
+  A stage with one of the game's two left out has to be let onto the screen, and kept from going on before it is there.
+  The menus ask a stage each frame whether it has come (its vtable's slot 11), and the tuner's (0x1008abda0) says no
+  while either of its two has no tuner or one that isn't ready (+0x11): with a tuner let go as the stage is made, it
+  stayed behind the song's page for good, its other tuner at work unseen. When that one had ended, the stage went on
+  to the song from there, and the game's menu (its update 0x10036be00) kept the stage's view among those coming in: a
+  view that leaves waits for those to have come, and the top view has the buttons only when none comes or leaves, so
+  from the song on nothing took a key (no pause, no Riff Repeater; the results went on by their 20 seconds, and the
+  song's page after them was dead). Player 2 on Disconnected with a third player playing did it. `tuner_stage_in`
+  now answers for a stage with a player who has ended and has no tuner: the stages' own answer (`ui_stage_in`), and
+  the wait for the tuners that are there. And `tuner_stage_complete` is put off, to be asked again the next frame,
+  until the stage has been on the screen (its state 0x12, or 0xf) since it was made. Not after that: the answer to
+  Skip Tuner's question ends the stage in one frame, in which the stage is coming back from under the question (9).
   The lines of each player's tuning at the stage's right ("E STANDARD") are the stage's data, written as it is shown
   (0x1008aa720, from the tunings it keeps for the pair at +0x274 and +0x28c), but the movie's `TunerScene` made their
   texts once and had nothing that wrote them again with new data, so the second turn kept the first pair's. The
@@ -797,7 +809,7 @@ What each does:
   has:
   - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points
     are listed in `tools/targets/names/hooks.list`: 28 that are there for mods (Learn & Play has 21 of them) and, not
-    released, 142 for three and four players, free to change (33 of them have an address in Learn & Play, where
+    released, 143 for three and four players, free to change (33 of them have an address in Learn & Play, where
     nothing hooks them yet).
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`

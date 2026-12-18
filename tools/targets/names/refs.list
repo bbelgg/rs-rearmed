@@ -617,6 +617,7 @@ tuner_end                 # (tuner): what it has put on the screen and on its gu
 json_set_object           # (&out, object, &key): a new, empty object as that member of the object, counted in out
 ui_component_make         # (stage, &its data, &name) -> the component its data asks for ("Component"), which the stage keeps by the name; null when it has one of that name
 chromatic_tuner_input     # (small tuner, int input): the input a pause menu's small tuner listens to, whose detector is to find the pitch; 0 as it is made
+ui_stage_in               # (stage, int how, &with) -> 1 while the stage has not come onto the screen: the stages' own answer, which begins its coming; players_tuner.c
 ui_stage_find             # (&out, tone_context, name): the definition of a stage of the menus, counted, or null; players_results.c
 profile_text              # (database, int player, &string): a player's profile as the text its save writes, from the player's entry (profile_of_player)
 save_file_write           # (player, name, unused, context, data, size, done, 0, &functor): SaveSystemIO::WriteFile, the data packed, encrypted and written to the save file of that name; done(failed, code, errno, context) before it returns

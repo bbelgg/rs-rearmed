@@ -53,7 +53,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 21 hook points,<br>and those in use of<br>178 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>38 overrides, 21 hook points,<br>and those in use of<br>178 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>247 imports"]
@@ -191,7 +191,7 @@ flowchart TB
 
 | Kind | How many | What runs |
 |---|---|---|
-| Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Override | online 9, audio 3, zlib 8, AES 4, efd_fs 1, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
 | Hook point | 21 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
 | Mid point | 178, written where hooked, 25 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod switches the group on, checked against the game's bytes |

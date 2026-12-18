@@ -918,6 +918,7 @@ int rsl_load_mods(const char *home, const char *game, int guarded) {
 #include "overrides_audio.inc"  // the audio module's three (src/audio_glue.c)
 #include "overrides_zlib.inc"
 #include "overrides_crypto.inc"  // the AES ones (Makefile)
+#include "overrides_efd_fs.inc"  // the FixedString c_str null-guard (src/efd_fixedstring_guard.c)
 #undef OV
 // The fixes module's own table of the functions it replaces (overrides/mods/mods.c).
 extern const ov_entry ov_mods_entries[];
@@ -950,6 +951,7 @@ int rsl_install_overrides(void) {
 #include "overrides_audio.inc"
 #include "overrides_zlib.inc"
 #include "overrides_crypto.inc"
+#include "overrides_efd_fs.inc"
 #undef OV
   };
   int n = 0;

@@ -56,6 +56,7 @@ int rs_players_set_input(int player, const char *name, int mic);
 // them counted from 0, plays on a microphone: one of the game's by the profile's mode, one of ours by their input's
 #define RS_PLAYERS_MIC "mic:"  // in front of an input's name, in the switch and in what is kept: as a microphone
 int rs_players_can_mic(const char *name);
+int rs_players_is_cable(const char *name);
 int rs_players_is_mic(int player);
 // A player of the game's (0 or 1) given the slot of the input of that name in place of the one their guitar had,
 // or with a null none, for the game to find one by the profile's mode: 1 when done, 0 with nothing changed when

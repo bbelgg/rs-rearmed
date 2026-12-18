@@ -351,6 +351,15 @@ static int g_game_inputs, g_game_busy, g_game_shown[RS_PLAYERS_GAME] = {-1, -1};
 
 static const void *key(uint64_t word) { return rc_mod_ptr((const void *)(uintptr_t)word); }
 
+// The inputs a player of the game's can have as Direct Connect: all but the Real Tone Cables, whose mode is their
+// own (the first place). -1 when they can't be listed
+static int direct_inputs(char (*names)[NAME]) {
+  int n = rs_players_inputs(names, INPUTS), m = 0;
+  for (int k = 0; k < n; k++)
+    if (!rs_players_is_cable(names[k])) memcpy(names[m++], names[k], NAME);
+  return n < 0 ? n : m;
+}
+
 static int game_place(int player, char (*names)[NAME], int n, char *direct) {
   uint8_t mode = (uint8_t)OV_GUEST(input_mode, (uint64_t)player);
   const void *k = key(RC_GA(input_key_direct));
@@ -378,7 +387,7 @@ static void fill_game_input(const uint8_t *page, int player) {
   uint64_t s = g_game_inputs ? slider(page, INPUT_ROW, player) : 0;
   if (!s) return;
   static char names[INPUTS][NAME], direct[NAME];
-  int n = rs_players_inputs(names, INPUTS);
+  int n = direct_inputs(names);
   int place = game_place(player, names, n < 0 ? 0 : n, direct);
   g_game_shown[player] = place < 0 ? RS_MODS_MODE_DIRECT - 1 : place;  // (an input that isn't there: the slider at the modes' end)
   g_game_busy = 1;
@@ -413,7 +422,7 @@ static void mode_changed(int player) {
 static void on_game_input(const uint8_t *page, uint64_t s, int player) {
   static char names[INPUTS][NAME], direct[NAME];
   if (g_game_busy) return;
-  int n = rs_players_inputs(names, INPUTS);
+  int n = direct_inputs(names);
   if (n < 0) n = 0;
   int to = (int)lrintf(RC_LD(float, (const uint8_t *)RC_HOST(s) + RC_OFF(ui_slider_value)));
   int want = to < 0 ? 0 : to > GAME_MODES - 1 + n ? GAME_MODES - 1 + n : to;

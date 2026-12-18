@@ -358,7 +358,8 @@ What each does:
   profile on Direct Connect or the microphone counts as in the right mode (a pre hook on `input_mode_is_cable`, this
   edition's own). And a saved input is restored for Player 1 alone, while Player 2 takes the first free slot; a shared
   pre hook on `input_bind` finds Player 2's saved input first. It has to be that early: moving the input of a running
-  stream crashes the I/O thread. The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player 2 must
+  stream crashes the I/O thread. A Real Tone Cable saved as Player 2's Direct Connect or microphone input is not
+  taken (the game's own binding gives a cable to the cable mode alone, `input_cable_slot`), and the log says so. The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player 2 must
   use the cable.
 - **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, off by default and then nothing of it
   is read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left). So far the sound's data. The
@@ -449,8 +450,8 @@ What each does:
   the player's id, detector and sound as at the start. An input another player has is passed over, on to the
   next free one, and with none that way the slider goes back. It is kept for the next run. Players 1 and
   2 have INPUT on the game's page, and theirs is their profile's, as the game's own Options writes it: Real
-  Tone Cable, Microphone (the one the profile has), Disconnected, then each input as the profile's Direct
-  Connect input. A choice is written to the profile (`profile_set_u8` with the mode's key, `profile_set_string`
+  Tone Cable, Microphone (the one the profile has), Disconnected, then each input but a Real Tone Cable (its place is
+  the first) as the profile's Direct Connect input. A choice is written to the profile (`profile_set_u8` with the mode's key, `profile_set_string`
   with the input's name) and put to work as the game does after it has written a mode (`input_mode_changed`,
   `input_mode_apply`: the player's sound stopped and started). The game keeps the slot a guitar once has
   whatever the profile then says (it binds an input that has none), so the fix moves the guitar's slot to the

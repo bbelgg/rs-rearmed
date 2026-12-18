@@ -312,6 +312,7 @@ static char by_name_seen[600];
 #define TEXT_HEAP 512
 static const char *input_name;    // the one input the manager has, and the object it is
 static uint8_t *input_obj, *manager_obj, *text_heap;
+static int input_obj_cable;  // input_obj is a Real Tone Cable
 static uint8_t *profile_out;      // the string the profile's text was last written into
 static int text_live, text_frees, destroy_calls;  // text_heap holds a text the game has not freed; frees of it
 
@@ -1043,7 +1044,7 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
     put_ptr(out + rc_off("efd_str_size"), out + strlen(signed_in[args[2]]));
     return args[0];
   }
-  if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_cable_slot")) return 0xffffff00u;
+  if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_cable_slot")) return 0xffffff00u | input_obj_cable;
   if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
     const int k = (int)(((uint8_t *)as_host(obj) - in_dev[0]) / sizeof in_dev[0]);
     CHECK(as_host(obj) == (void *)in_dev[k] && nargs == 1);
@@ -1742,6 +1743,20 @@ static void saved_input(void) {
     CHECK_EQ(text_frees, 1);
     CHECK_EQ(binding[9], P2_GUITAR);
   }
+#ifndef RC_GUEST32
+  // a Real Tone Cable named for Direct Connect: not taken, and said once
+  bind_at(3, SHORT, SHORT, 4);
+  input_obj_cable = 1;
+  log_start();
+  bind(P2_GUITAR);
+  CHECK(slots_as_set());
+  bind_at(3, SHORT, SHORT, 4);
+  bind(P2_GUITAR);
+  log_stop();
+  input_obj_cable = 0;
+  CHECK(slots_as_set());
+  CHECK_EQ(logged_lines("[rs-mods] player 2: the profile's input \"USB Codec\" is a Real Tone Cable, not one for mode 3: none taken"), 1);
+#endif
   // a slot a guitar holds stays that guitar's, and nothing is said
   bind_at(3, SHORT, SHORT, 0);
   log_start();
@@ -3101,6 +3116,7 @@ static void player_inputs(void) {
     char dev[RS_PLAYERS_NAME];
     CHECK(!strcmp(rs_players_input_device("Cable 2", dev), "Cable") && !strcmp(rs_players_input_device("C", dev), "C"));
     CHECK(!rs_players_can_mic("Cable 2") && !rs_players_can_mic("Cable") && rs_players_can_mic("C"));
+    CHECK(rs_players_is_cable("Cable 1") && rs_players_is_cable("Cable") && !rs_players_is_cable("C") && !rs_players_is_cable("D"));
     for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P2_GUITAR : k == 2 ? P1_GUITAR : NONE;
     put_ptr(op_pslider[4 + 3] + 0x10, op_pdef[4 + 3]);
     ctx->r[6] = as_game(op_pslider[4 + 3]);
@@ -3114,6 +3130,26 @@ static void player_inputs(void) {
     CHECK(rs_players_set_input(3, "Cable 1", 0) && binding[0] == 8 && binding[1] == NONE);
     CHECK(rs_players_game_input(1, "Cable 2") && binding[1] == P2_GUITAR && binding[0] == 8);
     CHECK(!rs_players_game_input(1, "Cable 1"));
+    // Player 2's Direct Connect inputs: the cables are not among them (theirs is the first place)
+    {
+      const uint64_t r6 = ctx->r[6];
+      const int was_mode = game_mode_is;
+      int32_t was[SLOTS];
+      memcpy(was, binding, sizeof was);
+      for (int k = 0; k < SLOTS; k++) binding[k] = NONE;
+      put_ptr(op_pslider[4 + 1] + 0x10, op_pdef[4 + 1]);
+      ctx->r[6] = as_game(op_pslider[4 + 1]);
+      game_mode_is = 2;
+      INPUT(1) = 2.0f;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      INPUT(1) = 4.0f;  // past the last: C, the first and only one
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(INPUT(1) == 3.0f && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C") && game_mode_is == 3);
+      CHECK(rs_players_game_input(1, NULL));
+      memcpy(binding, was, sizeof was);
+      game_mode_is = was_mode;
+      ctx->r[6] = r6;
+    }
     // a bare name, as an earlier run kept it: the first of the name
     CHECK(rs_players_set_input(3, NULL, 0) && rs_players_set_input(3, "Cable", 0) && binding[0] == 8);
     CHECK(rs_players_set_input(3, NULL, 0));

@@ -5,11 +5,14 @@ change, in the words the release notes will use: the bold lead says what is now 
 like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
 notes and empties this file. -->
 
+- **A Real Tone Cable saved as Player 2's Direct Connect or microphone input is no longer taken for it** (Mac and
+  Linux editions): the cable is for Real Tone Cable mode, and the log says the profile's input was passed over.
+  Before, Player 2 was put on the cable in a mode the game doesn't run a cable in.
 - **Three and four players on one screen, an experiment** (Mac and Linux editions; off by default). **Players** in Settings
   and switches, 2, 3 or 4, adds a third and a fourth player to Multiplayer's Play a Song and Nonstop Play, each with a
   highway, an input, a tone and a note detection of their own. MULTIPLAYER opens the options, where Player 2's
   profile is a row, and a second page has Player 3 and 4's profiles and inputs, which are kept for the next time. The song's
   page has a choice of arrangement for each, the tuner and the results come twice, and the mixer has their volumes. What they
   change in their profiles (the rows, the volumes, the calibration) is written to them, in the app's copy of the saves,
-  when the game saves its two players. With two Real Tone Cables, the game's warning that it doesn't know which cable is used doesn't come. Not yet played with guitars, and not yet run on
+  when the game saves its two players. With two Real Tone Cables, the game's warning that it doesn't know which cable is used doesn't come. Players 1 and 2's INPUT there offers a Real Tone Cable as Real Tone Cable alone, not again as Direct Connect. Not yet played with guitars, and not yet run on
   Linux; Learn & Play doesn't have it. With Players at its default nothing of it runs. Before, the game was for two.

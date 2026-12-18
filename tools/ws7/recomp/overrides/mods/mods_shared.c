@@ -675,6 +675,13 @@ static int before_input_bind(rc_ctx *c, void *user) {
   uint64_t manager = OV_GUESTV(input_manager, NULL, 0);
   const uint8_t *in = RC_HOST(OV_GUEST(input_by_name, manager, (uint64_t)(uintptr_t)name));
   if (!in) return 0;
+  // a Real Tone Cable is the cable mode's alone (the game's own binding takes it for no other): one a profile
+  // names for Direct Connect or the microphone is left, and the player has no input until another is chosen
+  if (RC_HAS_OFF(input_cable_slot) && (uint8_t)OV_VCALL((uint64_t)(uintptr_t)RC_GUEST(in), RC_SLOT(input_cable))) {
+    static int said;
+    if (!said++) rs_mods_logf("player 2: the profile's input \"%s\" is a Real Tone Cable, not one for mode %d: none taken", name, mode);
+    return 0;
+  }
   uint32_t slot = RC_LD(uint32_t, in + RC_OFF(input_slot));
   if (slot >= INPUT_SLOTS) return 0;
   int32_t held = binding[slot];  // a microphone input takes any slot, and finds another

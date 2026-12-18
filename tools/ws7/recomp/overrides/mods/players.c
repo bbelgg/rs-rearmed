@@ -112,6 +112,14 @@ int rs_players_can_mic(const char *name) {
   return device && !(uint8_t)OV_VCALL(device, RC_SLOT(input_cable));
 }
 
+// Whether an input of that name is a Real Tone Cable: one the game takes in that mode alone, not as Direct Connect
+// or a microphone. 0 when there is none of the name, or it can't be asked.
+int rs_players_is_cable(const char *name) {
+  if (!name || strlen(name) >= NAME || !RC_HAS_OFF(input_cable_slot)) return 0;
+  uint64_t device = input_of(name);
+  return device && (uint8_t)OV_VCALL(device, RC_SLOT(input_cable));
+}
+
 int rs_players_is_mic(int player) {
   int i = player - RS_PLAYERS_GAME;
   if (player >= 0 && player < RS_PLAYERS_GAME)

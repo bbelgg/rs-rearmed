@@ -469,7 +469,9 @@ What differs, fix by fix:
   original, and the native function around the handler (`autosave_warning`) clears the timer once it has returned.
 - **Two players on any input**: the check of Player 2's input mode is inlined here into one function,
   `input_p2_force_cable`, which sets Player 2 to Real Tone; a native function in front of it leaves a profile on Direct
-  Connect or the microphone as it is. Player 2's saved input is the shared hook.
+  Connect or the microphone as it is. Player 2's saved input is the shared hook; its refusal of a
+  Real Tone Cable saved for Direct Connect or the microphone needs `input_cable_slot`, unsupported here, so a cable
+  is still taken.
 - **The same at any frame rate**: the shared source, with this game's eight mid points in
   `tools/targets/win-x86/mids.map`. The Windows code has the same counts and the same buffers, and its frame time is
   whole milliseconds too, from `QueryPerformanceCounter`. It keeps the tuner's count of misses in memory, which is why

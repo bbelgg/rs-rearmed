@@ -10,11 +10,13 @@
 //
 // The shared test runs on it first (its endpoints, render, capture, waveIn, si_io). lp_audio_test_more then checks
 // what is the Linux host's own: the list's order and names, the tone through each input, the settings' gain once,
-// the levels, large pieces of input, the output's buffer, the hand-over, real time, starts and stops, and an input
-// pulled out and put back while it runs. With "hand" after --made-up, the backend hands its inputs over on the
+// the levels, large pieces of input, the output's buffer, starts and stops, the output's waits for the game's sound
+// when it asks for more than the ring holds, the hand-over, real time, and an input pulled out and put back while it
+// runs. With "hand" after --made-up, the backend hands its inputs over on the
 // output's thread (hand_input), as PulseAudio's, ALSA's and exclusive mode's do.
 #include <math.h>
 #include <pthread.h>
+#include <semaphore.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -165,19 +167,28 @@ static _Atomic uint32_t g_out_frames;  // what the last start asked for each cal
 static _Atomic float g_out_peak;
 static _Atomic(pthread_t) g_out_self;
 
+// How the output asks: BURST calls of its frames back to back, each BURST times its frames apart (PulseAudio asks for
+// three game buffers at once, audio_pulse.c); or FORCE frames a call whatever it was started with (a quantum PipeWire
+// or JACK forces)
+static _Atomic int g_burst = 1;
+static _Atomic uint32_t g_force;
+
 static void *out_thread(void *arg) {
   (void)arg;
   static float left[4096], right[4096];
   atomic_store(&g_out_self, pthread_self());
-  uint32_t frames = atomic_load(&g_out_frames);
+  uint32_t frames = atomic_load(&g_force) ? atomic_load(&g_force) : atomic_load(&g_out_frames);
+  int burst = atomic_load(&g_burst);
   int64_t next = ns_now();
   while (atomic_load(&g_out_running)) {
-    g_render(g_render_ctx, left, right, frames);
-    float peak = atomic_load(&g_out_peak);
-    for (uint32_t i = 0; i < frames; i++) peak = fmaxf(peak, fmaxf(fabsf(left[i]), fabsf(right[i])));
-    atomic_store(&g_out_peak, peak);
-    atomic_fetch_add(&g_out_calls, 1);
-    next += (int64_t)frames * 1000000000 / 48000;
+    for (int k = 0; k < burst; k++) {
+      g_render(g_render_ctx, left, right, frames);
+      float peak = atomic_load(&g_out_peak);
+      for (uint32_t i = 0; i < frames; i++) peak = fmaxf(peak, fmaxf(fabsf(left[i]), fabsf(right[i])));
+      atomic_store(&g_out_peak, peak);
+      atomic_fetch_add(&g_out_calls, 1);
+    }
+    next += (int64_t)frames * burst * 1000000000 / 48000;
     sleep_until(next);
   }
   atomic_store(&g_out_self, (pthread_t)0);  // (a thread made next may have its id)
@@ -262,6 +273,55 @@ static wa_stream *open_output(void) {
   wa_stream *st = wa_stream_open(&out, &f, 256, 256, 1);  // the game's sink: exclusive, event mode, 256 frames
   CHECK(st);
   return st;
+}
+
+// The game's sink as it writes: a period whenever the ring has room for one, woken by the stream's signal
+static _Atomic int g_writing;
+static sem_t g_room;
+static void room(void *arg) { (void)arg, sem_post(&g_room); }
+static void *writer(void *arg) {
+  wa_stream *st = arg;
+  wa_stream_info inf;
+  wa_stream_info_get(st, &inf);
+  static float buf[256 * 2];
+  for (int i = 0; i < 256; i++) buf[2 * i] = buf[2 * i + 1] = 0.125f;
+  while (atomic_load(&g_writing)) {
+    while (inf.buffer_frames - wa_render_padding(st) >= 256) wa_render_write(st, buf, 256);  // (as WASAPI's writer)
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_nsec += 20000000;
+    if (t.tv_nsec >= 1000000000) t.tv_sec++, t.tv_nsec -= 1000000000;
+    sem_timedwait(&g_room, &t);
+  }
+  return NULL;
+}
+
+// The output asked as BURST and FORCE say, for 1.5 s, with the waits for the game's sound or without: the underruns
+// after the first 0.5 s, and the loudest the output played
+static uint32_t paced(int waits, int burst, uint32_t force, float *peak) {
+  setenv("RS_AUDIO_ONE_CALLBACK", waits ? "1" : "0", 1);
+  atomic_store(&g_burst, burst), atomic_store(&g_force, force), atomic_store(&g_out_peak, 0);
+  sem_init(&g_room, 0, 0);
+  wa_stream *out = open_output();
+  wa_stream_set_notify(out, room, NULL);
+  pthread_t t;
+  atomic_store(&g_writing, 1);
+  pthread_create(&t, NULL, writer, out);
+  nap(0.02);
+  CHECK(!wa_stream_start(out));
+  nap(0.5);
+  uint32_t before = wa_render_underruns(out);
+  nap(1.0);
+  uint32_t underruns = wa_render_underruns(out) - before;
+  atomic_store(&g_writing, 0);
+  sem_post(&g_room);
+  pthread_join(t, NULL);
+  wa_stream_close(out);
+  sem_destroy(&g_room);
+  unsetenv("RS_AUDIO_ONE_CALLBACK");
+  atomic_store(&g_burst, 1), atomic_store(&g_force, 0);
+  *peak = atomic_load(&g_out_peak);
+  return underruns;
 }
 
 static _Atomic int g_hook_calls, g_hook_on_output;
@@ -378,6 +438,15 @@ void lp_audio_test_more(void) {
   wa_stream_close(out);
   CHECK(atomic_load(&g_out_starts) == starts + 5 && atomic_load(&g_out_stops) == stops + 5);
   printf("made-up: the output started and stopped 5 times\n");
+
+  // the output asking for more than the game's buffer holds (256 frames): three of its periods at once, as PulseAudio
+  // does, and 1024 frames a call; served in pieces of a period, each waited for, and without the waits short (that
+  // count printed, not held to: on a busy machine the writer catches up between the pieces, so how many it is varies)
+  float peak3, peak1024, peak_short;
+  uint32_t u3 = paced(1, 3, 0, &peak3), u1024 = paced(1, 1, 1024, &peak1024), u_short = paced(0, 3, 0, &peak_short);
+  printf("made-up: 3 x 256 frames at once: %u underruns in 1 s (peak %.3f); 1024 frames a call: %u (peak %.3f); "
+         "RS_AUDIO_ONE_CALLBACK=0, 3 x 256: %u\n", u3, peak3, u1024, peak1024, u_short);
+  CHECK(!u3 && !u1024 && peak3 == 0.125f && peak1024 == 0.125f);
 
   // the hand-over: an input with no output running (the graph runs for it), and with one; the hooks on the
   // output's thread then, else on the input's own

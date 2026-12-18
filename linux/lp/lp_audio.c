@@ -12,15 +12,23 @@
 //            streams on it (four). The entry's channel, its settings' gain and its level are in what the layer hands
 //            over, so the core applies none of them again.
 //
+// When the output asks for more than a render stream's ring holds (PulseAudio's three game buffers at once, a quantum
+// PipeWire or JACK forces), a piece the ring has not got yet is waited for: the game is told there is room and its
+// write is waited for, for three quarters of the request's time at most (RS_AUDIO_ONE_CALLBACK, on where the Linux
+// edition has it on: dw_audio_render_when_asked; =0 off). A wait that runs out is not tried again until the game
+// writes, so a game that has stopped writing costs one wait.
+//
 // The graph runs while a render stream runs, and while a capture runs on a backend that hands its inputs over on the
 // output's thread (PulseAudio, ALSA, exclusive mode), so that the guitar is heard before the game's sound starts.
 #include <CoreAudio/AudioHardware.h>
+#include <linux/futex.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -64,6 +72,51 @@ static _Atomic uint32_t g_bus_ring[BUSES];  // an open stream's ring, for the ou
 static graph *g_graph;
 static int g_graph_on, g_renders, g_captures;  // (g_mu)
 
+// The waits for the game's sound (RS_AUDIO_ONE_CALLBACK): each bus's stream's writes counted, a waiter woken by one
+static struct {
+  _Atomic uint32_t writes;
+  _Atomic int waiting;
+  uint32_t gave_up;   // the writes when a wait last ran out (the output's thread's)
+  int given_up;
+  _Atomic uint32_t missed;  // waits that ran out, since the stream started
+} g_pace[BUSES];
+static int g_waits;  // set as the graph starts (g_mu)
+
+static int64_t now_ns(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+
+// wa_render_write's call, on the game's thread: a waiting output woken
+static void written(wa_stream *s) {
+  int b = s->host_slot - 1;
+  if (b < 0 || b >= BUSES) return;
+  atomic_fetch_add(&g_pace[b].writes, 1);
+  if (atomic_load(&g_pace[b].waiting)) syscall(SYS_futex, &g_pace[b].writes, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0);
+}
+
+// Until the ring has FRAMES, or DEADLINE: the game told there is room, and its write waited for
+static void wait_for(int b, wa_stream *s, uint32_t frames, int64_t deadline) {
+  while (wa_render_queued(s) < frames) {
+    uint32_t w = atomic_load(&g_pace[b].writes);
+    if (g_pace[b].given_up && w == g_pace[b].gave_up) return;  // (no write since the last wait ran out)
+    int64_t left = deadline - now_ns();
+    if (left <= 0) {
+      g_pace[b].gave_up = w, g_pace[b].given_up = 1;
+      atomic_fetch_add_explicit(&g_pace[b].missed, 1, memory_order_relaxed);
+      return;
+    }
+    wa_stream_signal(s);
+    atomic_store(&g_pace[b].waiting, 1);
+    if (wa_render_queued(s) < frames && atomic_load(&g_pace[b].writes) == w) {
+      struct timespec t = {(time_t)(left / 1000000000), (long)(left % 1000000000)};
+      syscall(SYS_futex, &g_pace[b].writes, FUTEX_WAIT_PRIVATE, w, &t, NULL, 0);
+    }
+    atomic_store(&g_pace[b].waiting, 0);
+  }
+}
+
 // The output's thread: bus B's stream's next FRAMES frames, as two channels
 static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32_t bus, uint32_t frames, buffer_list *data) {
   (void)flags, (void)when, (void)bus;
@@ -76,11 +129,14 @@ static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32
     atomic_store(&p->busy, 0);
     return 0;
   }
-  uint32_t ch = s->fmt.channels, most = s->period_frames < PIECE ? s->period_frames : PIECE;
+  uint32_t ch = s->fmt.channels, most = s->period_frames && s->period_frames < PIECE ? s->period_frames : PIECE;
+  int b = (int)(p - g_bus);
+  int64_t deadline = g_waits ? now_ns() + (int64_t)frames * 1000000000 / 48000 * 3 / 4 : 0;
   for (uint32_t done = 0; done < frames;) {
     uint32_t n = frames - done < most ? frames - done : most;
     const float *x = s->host_buf;
     float *o = out + (size_t)done * 2;
+    if (g_waits && atomic_load_explicit(&s->fed, memory_order_relaxed)) wait_for(b, s, n, deadline);
     wa_stream_render_io(s, s->host_buf, n);
     if (ch == 2) memcpy(o, x, (size_t)n * 2 * sizeof(float));
     else
@@ -113,6 +169,7 @@ static int graph_make(void) {
 static int graph_update(void) {
   int want = g_renders > 0 || (g_captures > 0 && dw_audio_hands_input());
   if (want && !g_graph_on) {
+    g_waits = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked());
     int r = graph_make() ? -1 : dw_AUGraphStart(g_graph);
     if (r) return r;
     g_graph_on = 1;
@@ -211,6 +268,7 @@ int wa_host_attach(wa_stream *s) {
       g_bus[b].used = 1;
       atomic_store(&g_bus_ring[b], s->ring_frames);
       s->host_slot = b + 1;
+      s->written = written;
       r = 0;
       if (s->fmt.channels > 2)
         rs_audio_log("WASAPI render: \"%s\": %u channels, of which the output plays the first two", s->ep.name,
@@ -237,6 +295,8 @@ int wa_host_start(wa_stream *s) {
       graph_update();  // (for the hand-over: a failed start of the output leaves the input to its own thread)
     }
   } else if (s->host_slot) {
+    g_pace[s->host_slot - 1].given_up = 0;
+    atomic_store(&g_pace[s->host_slot - 1].missed, 0);
     atomic_store(&g_bus[s->host_slot - 1].s, s);
     g_renders++;
     if ((r = graph_update()) != 0) {
@@ -265,6 +325,9 @@ void wa_host_stop(wa_stream *s) {
     place *p = &g_bus[s->host_slot - 1];
     if (atomic_exchange(&p->s, NULL)) {
       leave_wait(p);
+      uint32_t missed = atomic_load(&g_pace[s->host_slot - 1].missed);
+      if (missed)
+        rs_audio_log("WASAPI render: \"%s\": the output went on without the game's sound %u times", s->ep.name, missed);
       g_renders--;
       graph_update();
     }

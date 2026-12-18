@@ -294,12 +294,17 @@ static int before_play_detect_input(rc_ctx *c, void *user) {
   return 1;
 }
 
+// The feed of an input's sound, on the audio thread: it writes through the detector's first part, which is made when
+// the input is first started (detect_start: a song, a tuner, the options' meters) and not with the detector. An input
+// a player has just been given on the options is fed before that, so until the part is there the feed has no
+// detector for it, as for an input with no slot.
 static int before_detect_for_input(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   (void)OV_U64(a);
   uint64_t d;
   if (!detector_of(OV_U32(a), &d)) return 0;
+  if (d && !rs_g_ptr(RC_HOST(d))) d = 0;
   ov_ret_u64(c, d);
   return 1;
 }

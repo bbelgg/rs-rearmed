@@ -38,7 +38,7 @@ NATIVE_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-funct
 NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_glue.o $(OUT)/native/online.o \
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
-    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(ZLIB_OBJ) $(CRYPTO_OBJ) \
+    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/efd_fixedstring_guard.o $(ZLIB_OBJ) $(CRYPTO_OBJ) \
     $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
@@ -103,6 +103,11 @@ $(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list
 $(OUT)/target/overrides_crypto.inc: $(TARGET)/names/overrides/crypto.list Makefile
 	@mkdir -p $(OUT)/target
 	sed -n 's/^\(rsg_rijndael_encrypt\|rsg_rijndael_decrypt\|rsg_cryptopp_aes_ctr_decrypt\|rsg_cryptopp_aes_cfb_decrypt\)[ \t]*$$/OV(\1)/p' $< > $@
+# The `efd_fs` override module: one call, Linux's own (src/efd_fixedstring_guard.c: a null-guard around
+# efd::FixedString::c_str, whose caller on the Mac and Learn & Play is the shims/game rewrite).
+$(OUT)/target/overrides_efd_fs.inc: $(TARGET)/names/overrides/efd_fs.list Makefile
+	@mkdir -p $(OUT)/target
+	sed -n 's/^\([a-z][a-z0-9_]*\).*/OV(\1)/p' $< > $@
 $(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLIBNG)/lib/libz.a $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
@@ -124,6 +129,11 @@ $(OUT)/native/audio_%.o: $(OVERRIDES)/src/audio_%.c $(OVERRIDES)/src/audio.h $(O
 $(OUT)/native/audio_glue.o: src/audio_glue.c $(OVERRIDES)/src/audio.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -I../shims/coreaudio -c -o $@ $<
+# The efd FixedString guard: one override, Linux's own (no shared Mac source; the Mac and Learn & Play editions use
+# shims/game/src/efd_fixedstring.cpp instead).
+$(OUT)/native/efd_fixedstring_guard.o: src/efd_fixedstring_guard.c $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
 # The network guard (tools/ws8/netguard): the Mac's rules, in its Linux form, linked into the program, whose exported
 # names the libraries loaded into it (a mod) find before the C library's. On every start, as the Mac's is.
 NETGUARD = ../tools/ws8/netguard
@@ -135,7 +145,7 @@ $(OUT)/native/direct.o: src/direct.c $(OUT)/target/rc_target_names.h
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
     $(OUT)/target/overrides_audio.inc $(OUT)/target/overrides_zlib.inc $(OUT)/target/overrides_crypto.inc \
-    $(OUT)/target/mids.inc $(OUT)/target/edits.inc
+    $(OUT)/target/overrides_efd_fs.inc $(OUT)/target/mids.inc $(OUT)/target/edits.inc
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/online_glue.o: $(OVERRIDES)/src/online_glue.c $(OUT)/target/rc_target_names.h

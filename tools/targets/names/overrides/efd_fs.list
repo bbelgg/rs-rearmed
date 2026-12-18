@@ -1,0 +1,4 @@
+# Override module `efd_fs`: efd::FixedString functions the Linux edition replaces.
+# tools/targets/targets.py makes gen_image.py's skip file of it for the target being built; the target's
+# drops.map adds the dead code of a library the module replaces wholesale.
+rsg_efd_fixedstring_c_str  # Linux: null-guard for FixedString handle reads (Guitarcade Gone Wailin' crash)

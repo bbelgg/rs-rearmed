@@ -46,6 +46,15 @@ void wa_watch_default_output(void (*fn)(void)) {
 // Streams
 // ------------------------------------------------------------------------------------------------
 int wa_host_applies_input(void) { return 0; }  // (the core applies the input's settings)
+uint32_t wa_host_capture_room(void) { return 0; }  // (a unit's pieces are its I/O buffer, within a period)
+
+// An input's level is wa_com.c's own software gain here (wa_engine.h): the other two are never called.
+int wa_host_input_levels(void) { return 0; }
+float wa_host_level_get(const wa_endpoint *ep) {
+  (void)ep;
+  return 1.f;
+}
+void wa_host_level_set(const wa_endpoint *ep, float level) { (void)ep, (void)level; }
 
 static OSStatus render_cb(void *ref, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus,
                           UInt32 frames, AudioBufferList *io) {

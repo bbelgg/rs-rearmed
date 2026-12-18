@@ -522,6 +522,9 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   s->period_frames = period_frames ? period_frames : s->buffer_frames;
   // event mode double-buffers (the guest fills one period while the device plays the other)
   s->ring_frames = s->buffer_frames + (event_mode ? s->period_frames : 0);
+  // a capture: room for the host's largest pieces too, beyond a period
+  uint32_t room = ep->flow == WA_CAPTURE ? wa_host_capture_room() : 0;
+  if (room && s->ring_frames < room + s->period_frames) s->ring_frames = room + s->period_frames;
   atomic_store(&s->gain, 1.f);
   int capture = ep->flow == WA_CAPTURE;
   const char *who = capture ? "WASAPI capture" : "WASAPI render";
@@ -662,6 +665,7 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
   }
   atomic_store_explicit(&s->w, w + frames, memory_order_release);
   atomic_store_explicit(&s->fed, 1, memory_order_relaxed);
+  if (s->written) s->written(s);
 }
 
 uint64_t wa_render_played(wa_stream *s) { return atomic_load(&s->r); }
@@ -670,13 +674,16 @@ uint32_t wa_render_underruns(wa_stream *s) { return atomic_load(&s->underruns); 
 // The stale-input trim, as the Mac build's RS_AUDIO_INPUT_TRIM (audio_in.c): the guest reads a
 // period per wake-up; when more than two periods wait (start-up phase, clock drift between the
 // cable and the output device), the oldest are dropped down to one so the guitar is never heard
-// late for the rest of the session.
+// late for the rest of the session. A host whose pieces are larger than two periods keeps a floor of its own
+// (trim_floor: a piece and a period), so that what one piece brought is not taken for stale input.
 uint32_t wa_capture_available(wa_stream *s, int trim) {
   rs_audio_input_report(&s->in_stats, 5 * s->fmt.rate, s->in_name);
   uint64_t r = atomic_load_explicit(&s->r, memory_order_relaxed);
   uint64_t w = atomic_load_explicit(&s->w, memory_order_acquire);
-  uint32_t avail = (uint32_t)(w - r);
-  if (trim && avail > 2 * s->period_frames) {
+  uint32_t avail = (uint32_t)(w - r), most = 2 * s->period_frames;
+  uint32_t floor = atomic_load_explicit(&s->trim_floor, memory_order_relaxed);
+  if (most < floor) most = floor;
+  if (trim && avail > most) {
     uint32_t drop = avail - s->period_frames;
     atomic_store_explicit(&s->r, r + drop, memory_order_release);
     unsigned long t = atomic_fetch_add_explicit(&s->overruns, drop, memory_order_relaxed);

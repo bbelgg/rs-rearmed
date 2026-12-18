@@ -56,6 +56,9 @@ struct wa_stream {
   rs_audio_input_stats in_stats;
   char in_name[128];
   float *conv;  // guest-format conversions on the guest side (ring_frames x channels)
+  // a capture's frames waiting that the stale-input trim leaves (the host's largest pieces); 0: two periods
+  _Atomic uint32_t trim_floor;
+  void (*written)(wa_stream *s);  // the host told of each of the guest's writes to a render stream (NULL: not)
   // the host's own
 #ifdef __APPLE__
   AudioUnit unit;
@@ -81,6 +84,9 @@ void wa_host_close(wa_stream *s);  // what open and attach made, as far as they 
 int wa_host_entries_budget(void);
 // 1 when what the host hands a capture has the input's settings (its channel, its gain) in it already
 int wa_host_applies_input(void);
+// The frames a capture's ring holds at least beyond a period: room for the host's largest pieces (0: none beyond
+// the stream's own buffer)
+uint32_t wa_host_capture_room(void);
 
 // --- the core's, for the host's I/O thread (wa_engine.c) ---
 // A render stream's next FRAMES frames into OUT (interleaved, fmt.channels wide), silence past what the ring has:

@@ -54,6 +54,9 @@ input_first               # the input manager: its first SoundInput (it holds it
 input_size                # a SoundInput's size there
 input_name_slot           # the vtable of a SoundInput's device (the object its first word points to): const char *(device), its name
 input_cable_slot          # the same vtable: bool(device), it is a Real Tone Cable
+input_list_entry          # input_list's entry: its size; an efd string (the name) at its start
+input_list_index          # the entry's input index (int)
+input_list_cable          # the entry's cable flag (byte, the device's input_cable_slot)
 profile_storage_json_slot # the storage's vtable: (&out, storage, const char *file), the file read and parsed, with a reference of its own; null when it can't
 mp_options_buttons        # the Multiplayer options' page: its rows' definitions, an object with one member a row
 menu_page_definition      # a page of the menus: its stage's definition, an object (Controller.BackStage is the stage Escape goes to)

@@ -39,8 +39,8 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
        G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
-       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE };  // (PRESS_AT + 1: a mid point's)
-enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, NALL };  // (the hook points of the menus, after the others)
+       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT };  // (PRESS_AT + 1: a mid point's)
+enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -96,7 +96,8 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
                                              {"signin_save_name_slot", 32}, {"signin_cloud_slot", 33},
                                              {"profiles_entry_size", 0x40}, {"profiles_entry_name", 0x10},
-                                             {"ui_slider_value", 0xb8}, {"two_cables_notice_due", 0x1f3}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
+                                             {"ui_slider_value", 0xb8}, {"two_cables_notice_due", 0x1f3},
+                                             {"input_list_entry", 0x28}, {"input_list_index", 0x20}, {"input_list_cable", 0x24}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
                                         {"input_bind", ADDR(BIND), ADDR(BIND)},
@@ -108,7 +109,8 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)},
                                         {"mp_main_back", ADDR(BACK_AT), ADDR(BACK_AT)},
                                         {"mp_options_select", ADDR(PRESS_AT), ADDR(PRESS_AT)},
-                                        {"too_many_inputs", ADDR(MANY_AT), ADDR(MANY_AT)}, {0, 0, 0}};
+                                        {"too_many_inputs", ADDR(MANY_AT), ADDR(MANY_AT)},
+                                        {"input_list", ADDR(LIST_AT), ADDR(LIST_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {
@@ -168,7 +170,8 @@ const rc_target_value rc_target_symbols[] = {
     {"arr_coop_vtable", DATA + D_COOP_VTABLE, -1},       {"arr_coop_build", ADDR(G_CBUILD), CC(THISCALL)},
     {0, 0, 0}};
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
-                                   ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT), 0};
+                                   ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT),
+                                   ADDR(LIST_AT), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -354,8 +357,20 @@ static void game_profile_string(uint32_t player, const char *key, uint8_t *out) 
 }
 // efd_str_destroy(string *): frees the text unless it is in place, as the game's own callers do once they have
 // read the string; what was there is gone
+static uint8_t *list_heap[8];  // the input list's test: texts it allocated, each freed once (null then)
+static int list_destroys;
 static void game_str_destroy(uint8_t *s) {
   uint8_t *end = s + rc_off("efd_str_size"), *in_place = s + rc_off("efd_str_inline");
+  if (list_heap[7] == (uint8_t *)1) {  // (the list's test is on)
+    list_destroys++;
+    if (get_ptr(in_place) == end) return;
+    int k = 0;
+    while (k < 7 && list_heap[k] != get_ptr(s)) k++;
+    CHECK(k < 7);
+    free(list_heap[k]);
+    list_heap[k] = 0;
+    return;
+  }
   destroy_calls++;
   CHECK(s && s == profile_out);
   if (get_ptr(in_place) == end || !get_ptr(s)) return;
@@ -1405,6 +1420,76 @@ static uint64_t call_many(uint64_t from, uint8_t *screen) {
   ctx->r[13] = r13;
   return ctx->r[0] & 0xff;
 }
+// The input list: the game fills the vector at `vec` and returns it (o_list); the fix takes the cables out
+static uint8_t *list_vec;
+static void o_list(rc_ctx *c) {
+  orig_ran++;
+  c->r[0] = (uint64_t)(uintptr_t)list_vec;
+  c->r[4] += 8;
+}
+// entries: a name each ('*' first: a cable), inline up to 15 bytes, else on the heap
+static uint8_t *list_fill(uint8_t *vec, uint8_t *entries, const char *const *names, int n) {
+  for (int k = 0; k < n; k++) {
+    uint8_t *e = entries + 0x28 * k;
+    const char *name = names[k] + (names[k][0] == '*');
+    size_t len = strlen(name);
+    memset(e, 0x55, 0x28);
+    if (len < 16) {
+      memcpy(e, name, len + 1);
+      put_ptr(e + 0x10, e + len);
+      put_ptr(e + 0x18, e + 0x10);
+    } else {
+      uint8_t *t = malloc(len + 1);
+      memcpy(t, name, len + 1);
+      int h = 0;
+      while (list_heap[h]) h++;
+      list_heap[h] = t;
+      put_ptr(e, t);
+      put_ptr(e + 0x10, t + len);
+      put_ptr(e + 0x18, t + len + 1);
+    }
+    *(int32_t *)(e + 0x20) = 10 + k;
+    e[0x24] = names[k][0] == '*';
+    e[0x25] = 0;
+  }
+  put_ptr(vec, entries);
+  put_ptr(vec + 8, entries + 0x28 * n);
+  put_ptr(vec + 16, entries + 0x28 * 8);
+  return vec;
+}
+// -> how many entries are left; each one's name and index checked against `want` ("name:index")
+static int list_run(const char *const *names, int n, const char *const *want, int nwant) {
+  static uint8_t vec[24], entries[0x28 * 8];
+  list_heap[7] = (uint8_t *)1;
+  list_destroys = 0;
+  list_vec = list_fill(vec, entries, names, n);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  orig_ran = 0;
+  rc_hook_call(LIST, ctx, o_list);
+  CHECK(orig_ran && ctx->r[0] == (uint64_t)(uintptr_t)vec && get_ptr(vec) == entries);
+  int left = (int)(((uint8_t *)get_ptr(vec + 8) - entries) / 0x28);
+  CHECK_EQ((uint64_t)left, (uint64_t)nwant);
+  for (int k = 0; k < left; k++) {
+    uint8_t *e = entries + 0x28 * k;
+    uint8_t *text = get_ptr(e + 0x18) == e + 0x10 ? e : get_ptr(e);  // inline: the size word's address at +0x18
+    char line[64];
+    const long len = (long)((uint8_t *)get_ptr(e + 0x10) - text);  // the end word: in the text, at its zero
+    CHECK(len >= 0 && len < 48 && text[len] == 0 && strlen((const char *)text) == (size_t)len);
+    snprintf(line, sizeof line, "%.*s:%d", (int)len, (const char *)text, *(int32_t *)(e + 0x20));
+    if (strcmp(line, want[k])) { fprintf(stderr, "entry %d: %s, not %s\n", k, line, want[k]); exit(1); }
+    CHECK(!e[0x24]);
+  }
+  CHECK_EQ((uint64_t)list_destroys, (uint64_t)(n - nwant));
+  for (int k = 0; k < left; k++) {  // what is left is the caller's to destroy: its heap texts are still there
+    uint8_t *e = entries + 0x28 * k;
+    if (get_ptr(e + 0x18) != e + 0x10) game_str_destroy(e);
+  }
+  for (int h = 0; h < 7; h++) CHECK(!list_heap[h]);  // every heap text freed once, the cables' by the fix
+  list_heap[7] = 0;
+  return left;
+}
+
 static uint64_t call_swap(void) {
   ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
   stack_[8] = RET;
@@ -3107,6 +3192,20 @@ static void player_inputs(void) {
       CHECK(!call_many(ADDR(MANY_DIALOG), screen) && !orig_ran && screen[0x1f3] == 1);
       CHECK(!call_many(ADDR(MANY_NOTICE), screen) && !orig_ran && screen[0x1f3] == 0);
       CHECK(call_many(ADDR(MANY_AT) + 0x40, screen) && orig_ran);
+    }
+    // the Microphone and Direct Connect device list: no Real Tone Cable, first, between or last; inline and heap
+    // names moved down whole, each with its own input index; nothing but cables: nothing
+    {
+      const char *a[] = {"*Rocksmith USB Guitar Adapter", "Mic", "*Rocksmith USB Guitar Adapter", "A long interface name 1",
+                         "B", "*C"};
+      const char *a_left[] = {"Mic:11", "A long interface name 1:13", "B:14"};
+      CHECK(list_run(a, 6, a_left, 3) == 3);
+      const char *b[] = {"Mic", "A long interface name 1"};
+      const char *b_left[] = {"Mic:10", "A long interface name 1:11"};
+      CHECK(list_run(b, 2, b_left, 2) == 2);
+      const char *c[] = {"*Rocksmith USB Guitar Adapter", "*C"};
+      CHECK(list_run(c, 2, c, 0) == 0);
+      CHECK(list_run(c, 0, c, 0) == 0);
     }
     // two inputs of one name (two Real Tone Cables): each by its number among them, as the game's lookup by the name
     // finds the first alone. Player 2 has the first; Player 4 takes the second, and keeps it by its name

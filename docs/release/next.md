@@ -8,9 +8,11 @@ notes and empties this file. -->
 - **Two inputs of the same name can both be used** (Mac and Learn & Play editions): with two identical interfaces
   the later one is listed as "NAME 2" (its channels "NAME 2 channel 1", ...). Before, the game found the first by
   the name whichever was chosen. A Real Tone Cable keeps its name.
-- **A Real Tone Cable saved as Player 2's Direct Connect or microphone input is no longer taken for it** (Mac and
-  Linux editions): the cable is for Real Tone Cable mode, and the log says the profile's input was passed over.
-  Before, Player 2 was put on the cable in a mode the game doesn't run a cable in.
+- **A Real Tone Cable is offered as Real Tone Cable alone** (Mac and Linux editions): the device list of Microphone
+  and Direct Connect (Path/Input's AVAILABLE INPUTS, and the players' INPUT in Multiplayer) no longer lists a cable,
+  and a cable saved as Player 2's Direct Connect or microphone input is no longer taken for it (the log says the
+  profile's input was passed over). Before, a cable there was a choice the game then asked to change to Real Tone
+  Cable mode, or ran in a mode that doesn't run one.
 - **Three and four players on one screen, an experiment** (Mac and Linux editions; off by default). **Players** in Settings
   and switches, 2, 3 or 4, adds a third and a fourth player to Multiplayer's Play a Song and Nonstop Play, each with a
   highway, an input, a tone and a note detection of their own. MULTIPLAYER opens the options, where Player 2's

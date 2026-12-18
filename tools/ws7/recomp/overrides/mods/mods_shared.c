@@ -693,6 +693,49 @@ static int before_input_bind(rc_ctx *c, void *user) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// No Real Tone Cable in the device list of Microphone and Direct Connect (Path/Input's AVAILABLE INPUTS). Not in
+// the original: the list is every open input, a cable too, and a cable picked there gets the game's question to go
+// to Real Tone Cable mode, as no other mode runs one. The list (input_list) is a vector of entries, each the input's
+// name (an efd string), its index and its cable flag; its one caller, the list's dialog, keeps each row's index, so
+// the inputs left keep theirs. A cable's entry is taken out: its string destroyed the game's way, the entries after
+// it moved down, an inline string's two pointers (its end and the address of its size word) moved with it. The 64-bit
+// game's alone so far (Learn & Play's list is not looked for).
+static void drop_cables(uint8_t *vec) {
+  const size_t size = (size_t)RC_OFF(input_list_entry), cable = (size_t)RC_OFF(input_list_cable);
+  const size_t end_at = (size_t)RC_OFF(efd_str_size), cap_at = (size_t)RC_OFF(efd_str_inline);
+  uint8_t *begin = RC_HOST(RC_LD(uint64_t, vec)), *end = RC_HOST(RC_LD(uint64_t, vec + 8)), *to = begin;
+  if (!begin || end < begin || (size_t)(end - begin) % size) return;
+  int dropped = 0;
+  for (uint8_t *e = begin; e < end; e += size) {
+    if (e[cable]) {
+      OV_GUEST(efd_str_destroy, (uint64_t)(uintptr_t)RC_GUEST(e));
+      dropped++;
+      continue;
+    }
+    if (to != e) {
+      const int inline_text = RC_LD(uint64_t, e + cap_at) == (uint64_t)(uintptr_t)RC_GUEST(e + end_at);
+      const uint64_t len = RC_LD(uint64_t, e + end_at) - (uint64_t)(uintptr_t)RC_GUEST(e);
+      memmove(to, e, size);
+      if (inline_text) {
+        RC_ST(uint64_t, to + end_at, (uint64_t)(uintptr_t)RC_GUEST(to) + len);
+        RC_ST(uint64_t, to + cap_at, (uint64_t)(uintptr_t)RC_GUEST(to + end_at));
+      }
+    }
+    to += size;
+  }
+  if (!dropped) return;
+  RC_ST(uint64_t, vec + 8, (uint64_t)(uintptr_t)RC_GUEST(to));
+  static int said;
+  if (!said++) rs_mods_logf("input list: %d Real Tone Cable%s left out (not for Microphone or Direct Connect)", dropped,
+                            dropped == 1 ? "" : "s");
+}
+
+static void after_input_list(rc_ctx *c, void *user) {
+  (void)user;
+  if (RC_HAS_OFF(input_list_cable) && rc_guest_ptr_size == 8 && c->r[0]) drop_cables(RC_HOST(c->r[0]));
+}
+
+// ------------------------------------------------------------------------------------------------
 // Skip Tuner in a Guitarcade game's tuner. Where the tuner menu sets its buttons up, it offers Skip Tuner (button
 // 0xac) unless it is the Tuner of the tools or a lesson's, a first encounter, or a tuner that goes on to a
 // Guitarcade game: it reads the stage its OnComplete names and leaves the button out for "Guitarcade_Game". That
@@ -1551,6 +1594,8 @@ void rs_mods_start(void) {
   mount_points();
   if (rc_hook_add_name("input_bind", before_input_bind, NULL, NULL))
     rs_mods_logf("no hook point for Player 2's saved input");
+  if (RC_HAS_OFF(input_list_cable) && rc_hook_add_name("input_list", NULL, after_input_list, NULL))
+    rs_mods_logf("no hook point for the input list");
   if (rs_mods_cfg.fixes) rs_mods_raise_nofile();
   rs_mods_logf("fixes %s, bypass %s, overlay %s, intro skip %s, autosave %s, budget %.0f ms",
                rs_mods_cfg.fixes ? "on" : "off", rs_mods_cfg.bypass ? "on" : "off", rs_mods_cfg.overlay ? "on" : "off",

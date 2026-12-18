@@ -138,7 +138,10 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **The list of inputs.** Each channel of an interface is an input of its own (`shims/coreaudio/rs_audio_input.c`,
   `audio_devs.c`). The game opens a device per slot, 10 at most, so a channel is a device to it: the list it reads has
   ids that hold the real device and the channel, in priority order, and the import thunks of the calls that take a
-  device reach the real one.
+  device reach the real one. The device list of Microphone and Direct Connect (Path/Input's AVAILABLE INPUTS) has no
+  Real Tone Cable: the game lists every open input there and, for a cable, asks to go to Real Tone Cable mode, the one
+  mode that runs it. A built-in fix (`mods_shared.c`, a hook after the hook point `input_list`) takes the cables'
+  entries out; the rows left keep their inputs' numbers. Not in Learn & Play yet (its list is not found).
 - **An input's level.** Calibration raises the level in small steps until its meter reaches the top. It reaches
   a device through `volm`, which most interfaces lack (so it never finished) and which on the others is the
   player's own setting. So every input but the cable reports a volume of ours (`audio_devs.c`), and the level is

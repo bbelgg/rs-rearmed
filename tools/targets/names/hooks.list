@@ -24,6 +24,7 @@ mp_options_select   # (page): the Multiplayer options' button with the focus is 
 mp_main_select      # (page): the Multiplayer menu's entry with the focus is chosen; players_menu.c passes the ones for two players by when more play
 mp_main_back        # (page): Escape on the Multiplayer menu; players_menu.c has it go back to the last page of the options
 input_bind          # (int input, int force): finds a slot for an input (0 Player 1's guitar, 2 Player 2's); force is 0 in every call of the game's; mods_shared.c finds Player 2's saved input first, in both editions
+input_list          # (vector *out) -> out: the inputs the device list of Microphone and Direct Connect offers (Path/Input's AVAILABLE INPUTS), one 0x28-byte entry each: the name, the input's index, its cable flag; mods_shared.c leaves the Real Tone Cables out
 play_detect_input   # (int input) -> the input's note detector, or null when the input has no slot: the detection service has one for input 0 and one for input 2; the game's lookup, by 91 calls (and Seven-String Guitar's, rearmed-mods); players.c answers for a third and a fourth player's inputs
 detect_for_input    # (detection service, int input) -> the same, as the service's method: its one caller is the feed of an input's sound, on the I/O thread; players.c
 autosave_warning    # UI event handler (menu, category, event): shows the Auto Save warning dialog; mods.c skips it

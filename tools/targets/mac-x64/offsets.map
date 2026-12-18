@@ -49,6 +49,9 @@ input_first                       0x220   # input_by_name (0x10131b9c0) compares
 input_size                        0x220
 input_name_slot                   0x6     # the same: (*(*device + 0x30))(device), device = [input]
 input_cable_slot                  0xc     # the same: +0x60, asked at 0x10044b0f9, where a yes fits the mode Real Tone Cable (0x1013ebfb4) alone, and anything else Microphone as well as Direct Connect
+input_list_entry                  0x28    # 0x10044a65a: the end moves by 0x28; 0x1001e4b33 divides by it
+input_list_index                  0x20    # 0x10044a656: the loop's counter
+input_list_cable                  0x24    # 0x10044a64f: slot 0xc's answer (with slot 0xf's at +0x25)
 profile_storage_json_slot         0x2c    # +0x160: (&out, storage, "LocalProfiles.json") at 0x100a1621d; the document, its object by json_node_object_slot
 mp_options_buttons                0x290   # mp_options_player_rows: json_find([page+0x290], "NameP1") at 0x10079ed07
 menu_page_definition              0x140   # the way back 0x1002ef3f0: "Controller.BackStage" read from [page+0x140] (0x1002ef578)

@@ -300,7 +300,9 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
   and tones get what a hook wrote. With no mod the hooks cost one test.
 - **The list of inputs.** `wa_engine.c` lists an interface's channels as mono endpoints, in the priority order
   the game's limit of 10 needs. Two inputs of one name are told apart as on the Mac ("NAME 2" for the later one by
-  its UID, never a cable; `rs_audio_dev_number`).
+  its UID, never a cable; `rs_audio_dev_number`). The device list of Microphone and Direct Connect still offers a
+  Real Tone Cable here, as the game does: the Mac's fix (the hook point `input_list`) has no address in this game yet
+  ([PLAN.md](PLAN.md)).
 - **The test input** (`RS_AUDIO_FAKE_INPUT`): the Mac edition's device, from the same code
   (`shims/coreaudio/rs_audio_fake.c`), which the endpoints, rates and buffer sizes here reach through the same
   `rs_audio_hal_*` calls. A capture stream on it has no HAL unit: the device calls the stream's I/O function, which

@@ -279,6 +279,11 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
+- **No Real Tone Cable in the device list of Microphone and Direct Connect** (the Mac's is not released): the Mac
+  edition's built-in fix hooks `input_list` (the Mac's 0x10044a480: the ten inputs into a vector of name, index and
+  cable flag, read by the list dialog alone). This game's function is not found yet (likely near `input_bind`,
+  0x1344640); with its address and its entry's layout (`input_list_entry`, `_index`, `_cable`, and the 32-bit
+  string's) the same fix takes the cables out here too.
 - **A third and a fourth player** (not released, and not in this edition yet: [the Mac's plan](../mac/PLAN.md#next-work)
   says what there is). `RS_MODS_PLAYERS` is refused here with a line in the log, and the installer's page for this
   edition doesn't offer the setting (Players). This game's banks

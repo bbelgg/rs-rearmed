@@ -1,0 +1,595 @@
+"""Learn & Play on Linux (not released): the Windows game, from the player's own Steam account, translated and built on
+their PC, as tools/play-native/learn-play.sh does it on the Mac, step for step and with its tools:
+
+    rs_install.py setup --learn-play     1. the game: Steam's download of the Windows depot (download_depot, the
+                                            Mac's lp_install.py and gamefiles.py, with the Linux places), checked
+                                            against tools/targets/win-x86/target.toml; 1a. the account's DLC
+                                         1b. learn-play/game, the copy (clones on btrfs and XFS)
+                                         2. Microsoft's DLLs (Steam's Common Redistributables, else Microsoft's, read
+                                            by cab.py)
+                                         3. the code image: the exe unpacked with the seed the AppImage carries
+                                         4. the build (lp_driver.py: translated, compiled and linked on this PC)
+                                         5. the install: learn-play/image, the home as the Mac's, the menu entry
+    rs_install.py run --learn-play       the game (linked again first when the AppImage is another version)
+
+What it makes in learn-play/ of the home, as the Mac's ~/Library/Application Support/RS Re-ARMed/learn-play:
+
+    game/        the copy of the game files (game-dir names it), custom songs in game/dlc
+    image/       rs2014_lp, the program, with what it runs beside it: lp_game.exe (the code image), dlls/, and the
+                 AppImage's libraries (libRSOpenGL.so, SDL 3, the sound servers' modules)
+    userdata/    Rocksmith.ini and the game's other writes; steam/ the saves, started from Steam's; logs/
+    build/       the build's files (win-x86/: lp/, dlls/, image/, venv/), the translation kept for a relink and a rerun
+    tools/       a compiler the build downloaded, when the PC has none
+    settings.env, options.env   read by the program itself (win-x86/app/lp_main.c)
+"""
+import hashlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+import zipfile
+
+import lp_driver
+
+NAME = "RS Re-ARMed Learn & Play"
+FOLDER = "learn-play"
+PROGRAM = lp_driver.PROGRAM
+APP_ID = "rs-rearmed-learn-play"  # the window's (SDL_APP_ID), the menu entry's file and StartupWMClass
+LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
+LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libSDL3.so.0")  # and libRSAudio*.so
+
+# The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, each checked by its
+# SHA-256 and unpacked into a Python environment of the build's own: no pip, which a system's Python may lack. Each
+# wheel is for any Python 3 (abi3 or none) on glibc 2.17 and newer.
+WHEELS = [
+    ("capstone", "https://files.pythonhosted.org/packages/d1/39/17747862222bb062e86b501f1f148d5ff589b77908b080d30f7f085c"
+     "bfb7/capstone-5.0.9-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "273fd8d747d2e35c88f91450be51a603ecfaafb00d96d9f315dcb8689c86193e"),
+    ("unicorn", "https://files.pythonhosted.org/packages/e7/df/ded5e3684c2d7600b30cc8a7530277b8cb36644a1a9d34cade7ebb45"
+     "604c/unicorn-2.1.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "9d6e6dea140560de4ebd8446661f7ef84a357d428c14a3ef09dacd306ec8c239"),
+    ("pefile", "https://files.pythonhosted.org/packages/54/16/12b82f791c7f50ddec566873d5bdd245baa1491bac11d15ffb98aecc8f"
+     "8b/pefile-2024.8.26-py3-none-any.whl",
+     "76f8b485dcd3b1bb8166f1128d395fa3d87af26360c2358fb75b80019b957c6f"),
+]
+
+
+def rsi():
+    import rs_install
+    return rs_install
+
+
+def Failure(msg, code=1):
+    return rsi().Failure(msg, code)
+
+
+NO_SEED = ("This copy of RS Re-ARMed has no seed.bin (a release's AppImage has one), so it can't make Learn & Play's "
+           "code image from your game. Use a release's AppImage, or a build made with RS_LP_SEED "
+           "(linux/install/container-build.sh).")
+
+
+# --- folders -------------------------------------------------------------------------------------------------
+
+def home_of(home):
+    return os.path.join(home, FOLDER)
+
+
+def build_dir(lp):
+    """The build's folder: $RS_BUILD_DIR/win-x86, as on the Mac, else build/ in learn-play/."""
+    return os.path.join(os.environ["RS_BUILD_DIR"], "win-x86") if os.environ.get("RS_BUILD_DIR") else \
+        os.path.join(lp, "build")
+
+
+def win_dir():
+    """win-x86 beside tools/: the AppImage's usr/share/rs-rearmed/win-x86, else the repository's."""
+    tools = rsi().TOOLS
+    return os.path.join(os.path.dirname(tools), "win-x86") if tools else None
+
+
+def host_dir():
+    """lp-host.o and lp-link.sh: $LP_HOST_DIR, else a packaged build's usr/lib/rs-rearmed/learn-play, else the
+    repository's build/linux/learn-play. The libraries the program runs with are in its parent folder."""
+    here = os.path.dirname(os.path.abspath(rsi().__file__))
+    for p in (os.environ.get("LP_HOST_DIR"), os.path.join(here, "..", "..", "lib", "rs-rearmed", FOLDER),
+              os.path.join(here, "..", "..", "build", "linux", FOLDER)):
+        if p and os.path.isfile(os.path.join(p, "lp-host.o")):
+            return os.path.abspath(p)
+    raise Failure("Learn & Play's program is not in this build (make -C linux lp), and LP_HOST_DIR does not name it", 2)
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def installed(lp):
+    return (os.path.isfile(os.path.join(lp, "image", PROGRAM)) and
+            os.path.isfile(os.path.join(lp, "game", ".rearmed", "manifest.json")))
+
+
+def offered(home):
+    """Learn & Play is a choice of the installer's window: it is set up in HOME, or this build can set it up (it has
+    the program's part, and the unpacker's seed or a code image an earlier setup made). An AppImage built without
+    them has the Mac game alone."""
+    lp = home_of(home)
+    if installed(lp):
+        return True
+    try:
+        host_dir()
+        _, lpi = tools()
+        return bool(lpi.seed_file()) or os.path.isfile(os.path.join(build_dir(lp), "image", "Rocksmith2014.exe"))
+    except Exception:  # noqa: BLE001  (no Learn & Play in this build)
+        return False
+
+
+# --- the tools: the Mac's, with Linux's places -----------------------------------------------------------------
+
+def tools():
+    """(gamefiles, lp_install), gamefiles set for Linux first (rs_install.the_tools), as lp_install binds some of its
+    names when it is imported. Learn & Play's figures are win-x86's target.toml."""
+    gamefiles, _ = rsi().the_tools()
+    win = win_dir()
+    if not win or not os.path.isfile(os.path.join(win, "install", "lp_install.py")):
+        raise Failure("Learn & Play's setup (win-x86/install) is not beside this program", 2)
+    path = os.path.join(win, "install")
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    import lp_install
+    return gamefiles, lp_install
+
+
+def lp_game(gamefiles, lpi, cfg, steam, folder, progress, guide, download=True, **kw):
+    """The Windows game's folder: FOLDER (checked), else Steam's download of its depot, started here when it is not
+    there (the Mac's game-locate and game-download, gamefiles' Steam steps). kw: for the tests (gate, clock, sleep,
+    send, paste, running)."""
+    if folder:
+        loc = lpi.locate(cfg, folder)
+        if loc.status != "ok":
+            raise Failure(lpi.describe(cfg, loc), 2 if loc.status == "different" else 1)
+        return loc.folder
+    depot = lpi.depot_of(cfg)
+    lpi.restore_redirect(steam)
+    loc = depot.locate_default(steam)
+    if loc.status == "ok":
+        return loc.folder
+    if loc.status == "different" or not download:
+        hint = "" if loc.status == "different" else (
+            "\nSteam downloads it for an account that owns Learn & Play: run the setup without --no-download, or "
+            "enter this in Steam's console (steam://open/console):\n\n    %s\n" % depot.command())
+        raise Failure(depot.describe(loc) + hint, 2 if loc.status == "different" else 1)
+    driver = gamefiles.DepotDownload(depot, steam, guide, **{k: kw[k] for k in ("gate", "clock", "send", "paste",
+                                                                                 "running") if k in kw})
+    try:
+        signal.signal(signal.SIGUSR1, driver.try_again)  # the window's Try Again
+    except ValueError:
+        pass  # not the main thread (a test)
+    loc = gamefiles.depot_wait(depot, None, steam, progress, 0, kw.get("interval", 2.0), driver=driver,
+                               **{k: kw[k] for k in ("clock", "sleep") if k in kw})
+    guide.clear()
+    progress.say(depot.describe(loc))
+    return loc.folder
+
+
+# --- the build's Python ----------------------------------------------------------------------------------------
+
+def python_env(build, progress, fetch=None, wheels=None):
+    """A Python with the build's packages: build/venv, a virtual environment of the system's Python without pip, the
+    wheels unpacked into it (each downloaded once, checked by its SHA-256). Its python, which -I keeps."""
+    wheels = WHEELS if wheels is None else wheels
+    venv = os.path.join(build, "venv")
+    py = os.path.join(venv, "bin", "python")
+    names = [w[0] for w in wheels]
+    if os.path.isfile(py) and subprocess.run([py, "-I", "-c", "import " + ", ".join(names)],
+                                             capture_output=True).returncode == 0:
+        return py
+    progress.say("The translator's Python packages (%s), into %s" % (", ".join(names), venv))
+    if not os.path.isfile(py):
+        r = subprocess.run([sys.executable, "-m", "venv", "--without-pip", venv], capture_output=True, text=True)
+        if r.returncode:
+            raise Failure("Python's venv module is missing (Debian and Ubuntu: the package python3-venv): %s"
+                          % (r.stderr.strip()[-300:]))
+    site = subprocess.run([py, "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
+                          capture_output=True, text=True).stdout.strip()
+    if not site:
+        raise Failure("the build's Python in %s does not start" % venv)
+    cache = os.path.join(build, "wheels")
+    os.makedirs(cache, exist_ok=True)
+    for name, url, want in wheels:
+        whl = os.path.join(cache, url.rsplit("/", 1)[1])
+        if not (os.path.isfile(whl) and sha256(whl) == want):
+            (fetch or download)(url, whl + ".part")
+            got = sha256(whl + ".part")
+            if got != want:
+                os.unlink(whl + ".part")
+                raise Failure("%s is not the file expected (SHA-256 %s); run the setup again" % (url, got))
+            os.replace(whl + ".part", whl)
+        with zipfile.ZipFile(whl) as z:
+            for m in z.infolist():
+                target = os.path.realpath(os.path.join(site, m.filename))
+                if not target.startswith(os.path.realpath(site) + os.sep):
+                    raise Failure("%s has a file outside its folder: %s" % (whl, m.filename))
+                z.extract(m, site)
+                mode = m.external_attr >> 16
+                if mode & 0o111:
+                    os.chmod(target, 0o755)
+    if subprocess.run([py, "-I", "-c", "import " + ", ".join(names)], capture_output=True).returncode:
+        raise Failure("the build's Python packages do not load in %s" % venv)
+    return py
+
+
+def download(url, dest, timeout=60):
+    with urllib.request.urlopen(url, timeout=timeout) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+
+
+# --- the install -------------------------------------------------------------------------------------------------
+
+class Stopped(Exception):
+    pass
+
+
+def lines_through(argv, progress):
+    """A child's output, lines as they come, to PROGRESS (its own progress lines passed on as they are). The child
+    (the build driver) is in a process group of its own, which is stopped with this setup (the window's Stop, a
+    hang-up, Ctrl-C, a failure): it would go on translating on every core otherwise, and keep its lock on the build."""
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                         bufsize=1, start_new_session=True)
+
+    def stop(signum, frame):
+        raise Stopped()
+    handlers = {}
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        try:
+            handlers[sig] = signal.signal(sig, stop)
+        except ValueError:  # (not the main thread: no handlers there)
+            pass
+    done = False
+    try:
+        for line in p.stdout:
+            line = line.rstrip("\n")
+            if line.startswith("progress ") and progress.lines:
+                progress.stream.write(line + "\n")
+                progress.stream.flush()
+            elif line.startswith("progress "):
+                parts = line.split(" ", 2)
+                try:
+                    progress(float(parts[1]), parts[2] if len(parts) > 2 else "")
+                except ValueError:
+                    progress.say(line)
+            else:
+                progress.say(line)
+        code = p.wait()
+        done = True
+        return code
+    except Stopped:
+        raise KeyboardInterrupt  # (rs_install.main: "stopped: what is done is kept", 130)
+    finally:
+        if not done:
+            stop_group(p)
+        p.stdout.close()
+        for sig, handler in handlers.items():
+            signal.signal(sig, handler)
+
+
+def stop_group(p, wait=10):
+    """The child P and what it started (its process group): SIGTERM, then SIGKILL after WAIT seconds."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(p.pid, sig)
+        except OSError:
+            return
+        try:
+            p.wait(wait)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def install(lp, work, host, game, version):
+    """What the build made in WORK into LP's image/, with the libraries the program runs with beside it (its rpath is
+    its own folder; the sound servers' modules are found there), and the home's folders as the Mac's (userdata/,
+    steam/, logs/, game-dir): what the player has in them is kept."""
+    program, image, dlls = lp_driver.out_files(work)
+    for f in (program, image):
+        if not os.path.isfile(f):
+            raise Failure("no %s: the build did not finish (setup --learn-play again)" % f)
+    dest = os.path.join(lp, "image")
+    new = dest + ".new"
+    shutil.rmtree(new, ignore_errors=True)
+    os.makedirs(os.path.join(new, "dlls"))
+    shutil.copy2(program, new)
+    shutil.copy2(image, new)
+    for f in sorted(os.listdir(dlls)) if os.path.isdir(dlls) else []:
+        if f.lower().endswith(".dll"):
+            shutil.copy2(os.path.join(dlls, f), os.path.join(new, "dlls", f))
+    libraries(host, new)
+    with open(os.path.join(new, LINKED), "w") as f:
+        json.dump({"host": sha256(os.path.join(host, "lp-host.o")), "version": version}, f)
+    old = dest + ".old"
+    shutil.rmtree(old, ignore_errors=True)
+    if os.path.exists(dest):
+        os.rename(dest, old)
+    os.rename(new, dest)
+    shutil.rmtree(old, ignore_errors=True)
+    for sub in ("userdata", "steam", "logs"):
+        os.makedirs(os.path.join(lp, sub), exist_ok=True)
+    with open(os.path.join(lp, "game-dir"), "w") as f:
+        f.write(os.path.abspath(game) + "\n")
+    return dest
+
+
+def libraries(host, dest):
+    """The AppImage's libraries the program runs with, beside it in DEST: an AppImage's own folder is another at each
+    start, and is gone when it ends."""
+    libs = os.path.dirname(host)
+    names = list(LIBRARIES) + sorted(n for n in os.listdir(libs) if n.startswith("libRSAudio") and n.endswith(".so"))
+    for n in names:
+        if os.path.isfile(os.path.join(libs, n)):
+            shutil.copy2(os.path.join(libs, n), os.path.join(dest, n + ".part"))
+            os.replace(os.path.join(dest, n + ".part"), os.path.join(dest, n))
+
+
+def relink_needed(lp, host):
+    """The program was linked with another lp-host.o than this build's (an AppImage of another version)."""
+    try:
+        with open(os.path.join(lp, "image", LINKED)) as f:
+            stamp = json.load(f)
+    except (OSError, ValueError):
+        return True
+    return stamp.get("host") != sha256(os.path.join(host, "lp-host.o"))
+
+
+def relink(lp, host, progress, version, run=None):
+    """The program linked again with this build's lp-host.o, and this build's libraries put beside it."""
+    work = os.path.join(build_dir(lp), "lp")
+    tools_dir = os.path.join(lp, "tools")
+    progress.say("Learn & Play's program is linked again for this version of RS Re-ARMed (%s)" % version)
+    code = (run or lines_through)(lp_driver.relink_argv(work, host, tools_dir, progress.lines), progress)
+    if code == lp_driver.EXIT_NO_LINK:
+        raise Failure("Learn & Play is to be built again for this version of RS Re-ARMed: install it again (Install "
+                      "Learn & Play in the installer's window, or setup --learn-play)", 3)
+    if code:
+        raise Failure("Learn & Play's program could not be linked again (see above)", code)
+    program, _, _ = lp_driver.out_files(work)
+    dest = os.path.join(lp, "image")
+    shutil.copy2(program, os.path.join(dest, PROGRAM + ".part"))
+    os.replace(os.path.join(dest, PROGRAM + ".part"), os.path.join(dest, PROGRAM))
+    libraries(host, dest)
+    with open(os.path.join(dest, LINKED), "w") as f:
+        json.dump({"host": sha256(os.path.join(host, "lp-host.o")), "version": version}, f)
+
+
+def free_bytes(path):
+    while not os.path.exists(path):
+        path = os.path.dirname(path)
+    st = os.statvfs(path)
+    return st.f_bavail * st.f_frsize
+
+
+def build_room(lpi, cfg, work):
+    """The room the build wants where WORK is; a Failure saying so when it isn't there."""
+    have = lpi.lp_build.du(work) if os.path.isdir(work) else 0
+    need = max(cfg["build_disk_bytes"] - have, 0)
+    free = free_bytes(work)
+    if free < need:
+        raise Failure("not enough free space for the build in %s: %s free, about %s needed. Free some space, or set "
+                      "RS_BUILD_DIR to a folder on another disk, and run the setup again."
+                      % (work, lpi.human(free), lpi.human(need)), 4)
+
+
+def setup(args, run_child=None):
+    """setup --learn-play: learn-play.sh's steps, on Linux."""
+    r = rsi()
+    r.processor_check()
+    home = r.home_folder(args.home)
+    lp = home_of(home)
+    given_home = os.environ.get("RS_NATIVE_HOME")
+    os.environ["LP_HOME"] = lp  # (lp_build.default_home: the copy, the download's note)
+    os.environ["RS_NATIVE_HOME"] = home
+    gamefiles, lpi = tools()
+    cfg = lpi.load_config()
+    lines = args.progress_lines
+    progress = gamefiles.Progress(lines)
+    say = progress.say
+    if r.game_running("learn-play"):
+        raise Failure("RS Re-ARMed Learn & Play is running: quit the game first.")
+    host = host_dir()
+    build = build_dir(lp)
+    work = os.path.join(build, "lp")
+    img = os.path.join(build, "image", "Rocksmith2014.exe")
+    made = os.path.isfile(img) and not lpi.image_problem(cfg, img)
+    if not made and not lpi.seed_file():  # (said before Steam is asked for the game, not after its download)
+        raise Failure(NO_SEED, 2)
+    say("RS Re-ARMed for the Windows game (Learn & Play).")
+    say("Building the game translates its code and compiles it on this PC: the first time takes the most (about %d "
+        "minutes on a Mac with 8 cores; a PC's time depends on its cores and its compiler), and needs about %s free for "
+        "its files (about %s is kept: the program and a cache that makes a rerun and a relink quick)."
+        % (cfg["build_minutes"], lpi.human(cfg["build_disk_bytes"]),
+           lpi.human(cfg["app_disk_bytes"] + cfg["cache_disk_bytes"])))
+    given = getattr(args, "steam", None)
+    steam, why = r.steam_choice(given, r.recorded_steam(lp))
+    for line in r.describe_steams(steam, why):
+        say(line)
+    # 1. the game, 1a. the DLC, 1b. the copy
+    say("== The Windows game (Learn & Play)")
+    guide = gamefiles.Guide(lines)
+    game = lp_game(gamefiles, lpi, cfg, steam, args.game, progress, guide, download=not args.no_download)
+    say("game: %s" % game)
+    if not args.game and not args.no_dlc and not args.no_download and os.environ.get("RS_DLC_FETCH", "1") != "0":
+        say("== Your DLC")
+        try:
+            gamefiles.DlcFetch(steam, os.path.join(lp, "dlc-fetched.json"), gamefiles.Progress(lines),
+                               gamefiles.Guide(lines), 120.0, game=gamefiles.GAME_LP).run()
+        except (gamefiles.Failure, OSError) as e:
+            say("note: the DLC was not downloaded (%s). A refresh gets it later." % e)
+    say("== The app's own copy of the game files")
+    try:
+        game = lpi.game_copy(cfg, steam, game, os.path.join(lp, "game"), progress=gamefiles.Progress(lines))
+    except lpi.Failure as e:
+        raise Failure(str(e), e.code or 1)
+    # 2. Microsoft's DLLs
+    say("== Microsoft libraries")
+    dlls = os.path.join(build, "dlls")
+    try:
+        lpi.Redist(cfg, dlls, steam, progress=lpi.Progress(lines)).run()
+    except lpi.Failure as e:
+        raise Failure(str(e), e.code or 1)
+    # 3. the code image
+    py = python_env(build, progress)
+    say("== Code image")
+    if made:
+        say("(made by an earlier run; delete it to make it again)")
+    else:
+        try:
+            lpi.game_image(cfg, game, img, py, report=os.path.join(build, "image", "report.txt"),
+                           progress=lpi.Progress(lines))
+        except lpi.Failure as e:
+            raise Failure(str(e), e.code or 1)
+        problem = lpi.image_problem(cfg, img)
+        if problem:
+            raise Failure(problem)
+    say("code image: %s" % img)
+    try:  # the copy reads its archives with what the image holds (gamefiles.py)
+        gamefiles.key_from_image(game, img, gamefiles.Progress(lines))
+    except gamefiles.Failure as e:
+        raise Failure(str(e))
+    # 4. the build
+    say("== Building the game (translating it the first time takes most of the time; a stopped run continues)")
+    build_room(lpi, cfg, work)
+    os.makedirs(work, exist_ok=True)
+    argv = lp_driver.build_argv(work, img, dlls, game, py, host, os.path.join(lp, "tools"),
+                                getattr(args, "jobs", None), lines)
+    code = (run_child or lines_through)(argv, progress)
+    if code:
+        raise Failure("the build did not finish (see above); run the setup again to go on from where it stopped",
+                      code)
+    r.make_title_logo(lp, say)
+    # 5. the install
+    say("== Installing")
+    version = r.version()
+    install(lp, work, host, game, version)
+    if given_home is None:  # (the menu's entry names a home other than the usual one: not the one set above)
+        os.environ.pop("RS_NATIVE_HOME", None)
+    else:
+        os.environ["RS_NATIVE_HOME"] = given_home
+    try:
+        say(menu_entry(home))
+    except OSError as e:
+        say("note: the applications menu entry could not be written: %s" % e)
+    say("Learn & Play is set up in %s. Custom songs go in %s, as PC archives (*_p.psarc)."
+        % (lp, os.path.join(game, "dlc")))
+    return 0
+
+
+def refresh(args):
+    """refresh --learn-play: the account's new DLC, and the copy synced with the folders it was made from, as the Mac's
+    learn-play.sh --refresh; the title logo made again when a new static.psarc took it."""
+    r = rsi()
+    home = r.home_folder(args.home)
+    lp = home_of(home)
+    os.environ["LP_HOME"] = lp
+    gamefiles, lpi = tools()
+    lines = args.progress_lines
+    progress = gamefiles.Progress(lines)
+    dest = os.path.join(lp, "game")
+    if not os.path.isdir(os.path.join(dest, gamefiles.META)):
+        raise Failure("There is no copy of Learn & Play's files in %s yet: install it first (setup --learn-play)."
+                      % lp, 3)
+    info = gamefiles.read_json(os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)) or {}
+    steam = info.get("steam")
+    if steam and not args.no_dlc and os.environ.get("RS_DLC_FETCH", "1") != "0":
+        try:  # never fails the refresh: what is missing comes with a later one
+            gamefiles.DlcFetch(steam, os.path.join(lp, "dlc-fetched.json"), gamefiles.Progress(lines),
+                               gamefiles.Guide(lines), 30.0, game=gamefiles.GAME_LP).run()
+        except (gamefiles.Failure, OSError) as e:
+            progress.say("note: the DLC was not downloaded (%s)." % e)
+    try:
+        gamefiles.refresh(dest, progress)
+    except gamefiles.Failure as e:
+        raise Failure(str(e), e.code or 1)
+    r.make_title_logo(lp, progress.say)
+    return 0
+
+
+# --- the start ---------------------------------------------------------------------------------------------------
+
+def run(args, execve=os.execve, run_child=None):
+    r = rsi()
+    r.processor_check()
+    home = r.home_folder(args.home)
+    lp = home_of(home)
+    if not installed(lp):
+        raise Failure("RS Re-ARMed Learn & Play is not set up in %s yet: install it first (Install Learn & Play in "
+                      "the installer's window, or setup --learn-play)." % lp, 3)
+    if r.game_running("learn-play"):
+        raise Failure("RS Re-ARMed Learn & Play is already running.")
+    steam, why = r.steam_choice(getattr(args, "steam", None), r.recorded_steam(lp))
+    host = None
+    try:
+        host = host_dir()
+    except Exception:  # noqa: BLE001  (no program of this build's: the one linked before runs)
+        pass
+    version = r.version()
+    notes = ["[steam] Steam's folder: %s (%s; %s)" % (r.tilde(steam), r.STEAM_NAMES[r.steam_kind(steam)], why)]
+    if host and relink_needed(lp, host):
+        gamefiles, _ = r.the_tools()
+        try:
+            relink(lp, host, gamefiles.Progress(False), version, run_child)
+        except r.Failure as e:  # (the program linked before is there, with its own libraries: it starts as it was)
+            notes.append("[lp] not linked again for %s: %s. The program linked before starts instead." % (version, e))
+    env = dict(os.environ)
+    env["RS_NATIVE_HOME"] = home
+    env["LP_HOME"] = lp
+    env["RS_STEAM_DIR"] = steam
+    env.setdefault("SDL_APP_ID", APP_ID)
+    os.makedirs(os.path.join(lp, "logs"), exist_ok=True)
+
+    def seed_log(line):
+        with open(os.path.join(lp, "logs", "seed.log"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    if env.get("RS_NATIVE_SEED", "1") != "0":
+        try:
+            r.seed_saves(lp, steam, seed_log)
+        except OSError as e:
+            notes.append("[saves] Steam's saves were not copied: %s" % e)
+    r.no_credentials(lp)
+    for line in notes:
+        os.write(2, (line + "\n").encode())
+    program = os.path.join(lp, "image", PROGRAM)
+    execve(program, [program] + list(args.rest), env)
+
+
+def status(home, out):
+    lp = home_of(home)
+    out.write("Learn & Play: %s (%s)\n" % ("installed" if installed(lp) else "not installed", lp))
+    try:
+        with open(os.path.join(lp, "image", LINKED)) as f:
+            out.write("Learn & Play's program: linked for %s\n" % json.load(f).get("version"))
+    except (OSError, ValueError):
+        pass
+
+
+def menu_entry(home):
+    """Learn & Play's entry in the applications menu, as RS Re-ARMed's (rs_install.menu_entry) and on its own: the
+    same program, run --learn-play; the window is Learn & Play's own (APP_ID). The Mac game's entry is the Mac game's
+    setup's, as on the Mac, where Learn & Play's install adds its own app alone."""
+    r = rsi()
+    command, data = r.menu_command(home)  # (the AppImage kept in app/ and the icon, as for the Mac game)
+    entry = os.path.join(data, "applications", APP_ID + ".desktop")
+    discrete = "PrefersNonDefaultGPU=true\nX-KDE-RunOnDiscreteGpu=true\n" if r.hybrid_laptop() else ""
+    with open(entry + ".new", "w", encoding="utf-8") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=%s\nGenericName=Rocksmith 2014 Learn & Play\n"
+                "Comment=Rocksmith 2014 Learn & Play, from your own Steam copy of the game\nExec=%s run --learn-play\n"
+                "Icon=rs-rearmed\nTerminal=false\nCategories=Game;Music;\nKeywords=rocksmith;guitar;bass;\n"
+                "StartupWMClass=%s\n%sActions=installer;\n\n[Desktop Action installer]\nName=Installer and Settings\n"
+                "Exec=%s installer\n" % (NAME, command, APP_ID, discrete, command))
+    os.replace(entry + ".new", entry)
+    r.menu_updated(os.path.dirname(entry))
+    return "%s is in the applications menu (%s)." % (NAME, entry)

@@ -12,12 +12,17 @@
         --no-download                only look for the game: Steam is asked for nothing
         --no-dlc                     leave the account's DLC
         --progress-lines             progress and steps as lines (a window that shows them reads these)
+        --learn-play                 Learn & Play instead, the Windows game, built on this PC (rs_lp.py; not
+                                     released): its depot from Steam, the copy, Microsoft's DLLs, the code image,
+                                     the build (--jobs N), the install in learn-play/ and its own menu entry
     rs_install.py refresh            new DLC from Steam, and the copy checked against the game's files
+        --learn-play                 Learn & Play's copy
         --steam DIR                  Steam's folder (setup, refresh, run and status take it alike)
     rs_install.py installer          the installer's window: Install, Refresh Game Files, Settings and switches
                                      (rs_gui.py; GTK 3 through PyGObject)
     rs_install.py menu               RS Re-ARMed in the desktop's applications menu
     rs_install.py run [-- ARGS]      start the game (ARGS go to rs-rearmed)
+        --learn-play                 Learn & Play's (rs2014_lp), linked again first after the AppImage changed
     rs_install.py status             what is set up
 
 The game is the Mac game, from your own Steam account: Steam for Linux installs the Windows one, and downloads the
@@ -79,6 +84,7 @@ GAME_BINARY = os.path.join("Rocksmith2014.app", "Contents", "MacOS", "Rocksmith2
 IMAGE_NAME = "Rocksmith2014_x64_decrypted"
 BINK_LIBRARY = "libBink2Macx64.dylib"  # beside the game's program in its folder, and beside the image in image/
 PROGRAM = "rs-rearmed"
+LP_PROCESS = "rs2014_lp"  # Learn & Play's program (rs_lp.py), its name as on the Mac
 GAME_NAME = "Rocksmith 2014 Edition - Remastered"
 FICLONE = 0x40049409
 # Steam for Linux comes three ways, each with its own folder, pipe and program (steams): the system's (Valve's own
@@ -310,7 +316,9 @@ def steam_running():
 
 
 def game_running(edition=None):
-    return process_running(os.environ.get("RS_GAME_PROCESS") or PROGRAM)
+    """The game of EDITION runs: the Mac game's rs-rearmed, or Learn & Play's rs2014_lp (gamefiles.PROCESS's names,
+    as on the Mac)."""
+    return process_running(os.environ.get("RS_GAME_PROCESS") or (LP_PROCESS if edition == "learn-play" else PROGRAM))
 
 
 def spawn(argv):
@@ -595,9 +603,9 @@ GUIDE = {
                           "Steam is signed in as %(name)s, and Steam says that account can't download %(game)s for "
                           "Mac, the edition RS Re-ARMed runs. If another account owns the game, open the Steam menu "
                           "in Steam, choose Change Account…, and sign in with it: Steam restarts, and the setup goes "
-                          "on by itself. Learn & Play, the edition Steam sells for Windows only, has no Mac download, "
-                          "and RS Re-ARMed can't use it on Linux yet: if that is what this account has, stop the "
-                          "setup."),
+                          "on by itself. Learn & Play, the edition Steam sells for Windows only, has no Mac download: "
+                          "if that is what this account has, stop the setup, and set Learn & Play up instead (setup "
+                          "--learn-play)."),
     "wrong-account": ("This Steam account doesn't have the game",
                       "Steam is signed in as %(name)s, and Steam says that account doesn't own %(game)s. In Steam, "
                       "open the Steam menu, choose Change Account…, and sign in with the account that owns it. Steam "
@@ -1650,6 +1658,8 @@ def status(args, out=sys.stdout):
     found = [d for d in (os.path.join(c, "app_%d" % APP, "depot_221682") for c in content_folders(steam))
              if os.path.isfile(os.path.join(d, GAME_BINARY))]
     out.write("Steam's download of the Mac game: %s\n" % (found[0] if found else "not there"))
+    import rs_lp
+    rs_lp.status(home, out)
     return 0
 
 
@@ -1729,11 +1739,10 @@ def hybrid_laptop(sysfs="/sys"):
     return battery and len(gpus) > 1
 
 
-def menu_entry(home):
-    """RS Re-ARMed in the desktop's applications menu, as the Mac install puts the game in ~/Applications: a
-    desktop entry and the icon in XDG's data folder. Started from an AppImage, a copy of it is kept in the home
-    folder (app/) and the entry starts that, so the download can be moved or deleted. The entry's own action opens
-    the installer's window. Returns what was done, in a sentence."""
+def menu_command(home):
+    """What an entry in the desktop's applications menu runs, with the icon put in XDG's data folder: started from an
+    AppImage, a copy of it is kept in the home folder (app/) and the entry starts that, so the download can be moved or
+    deleted. Returns (the command, XDG's data folder); each game's entry is its own (menu_entry, rs_lp.menu_entry)."""
     data = os.environ.get("XDG_DATA_HOME")
     data = data if data and data.startswith("/") else os.path.expanduser("~/.local/share")
     appimage = os.environ.get("APPIMAGE")
@@ -1756,8 +1765,26 @@ def menu_entry(home):
         icons = os.path.join(data, "icons", "hicolor", "scalable", "apps")
         os.makedirs(icons, exist_ok=True)
         shutil.copyfile(icon, os.path.join(icons, "rs-rearmed.svg"))
+    os.makedirs(os.path.join(data, "applications"), exist_ok=True)
+    return command, data
+
+
+def menu_updated(apps):
+    """The desktop told of an entry written in APPS, where it keeps a cache of them."""
+    for tool in ("update-desktop-database",):
+        if shutil.which(tool):
+            try:
+                subprocess.run([tool, apps], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+            except (OSError, subprocess.SubprocessError):
+                pass
+
+
+def menu_entry(home):
+    """RS Re-ARMed in the desktop's applications menu, as the Mac install puts the game in ~/Applications: a
+    desktop entry and the icon in XDG's data folder, the entry starting the AppImage's copy in app/ (menu_command).
+    The entry's own action opens the installer's window. Returns what was done, in a sentence."""
+    command, data = menu_command(home)
     apps = os.path.join(data, "applications")
-    os.makedirs(apps, exist_ok=True)
     entry = os.path.join(apps, "rs-rearmed.desktop")
     discrete = "PrefersNonDefaultGPU=true\nX-KDE-RunOnDiscreteGpu=true\n" if hybrid_laptop() else ""
     with open(entry + ".new", "w", encoding="utf-8") as f:
@@ -1767,12 +1794,7 @@ def menu_entry(home):
                 "%sActions=installer;\n\n[Desktop Action installer]\nName=Installer and Settings\nExec=%s installer\n"
                 % (command, discrete, command))
     os.replace(entry + ".new", entry)
-    for tool in ("update-desktop-database",):
-        if shutil.which(tool):
-            try:
-                subprocess.run([tool, apps], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
-            except (OSError, subprocess.SubprocessError):
-                pass
+    menu_updated(apps)
     return "RS Re-ARMed is in the applications menu (%s)." % entry
 
 
@@ -1984,14 +2006,18 @@ def main(argv=None):
     p.add_argument("--no-download", action="store_true")
     p.add_argument("--no-dlc", action="store_true")
     p.add_argument("--progress-lines", action="store_true")
+    p.add_argument("--learn-play", action="store_true")
+    p.add_argument("--jobs", type=int, default=None)
     p = sub.add_parser("refresh")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)
     p.add_argument("--no-dlc", action="store_true")
     p.add_argument("--progress-lines", action="store_true")
+    p.add_argument("--learn-play", action="store_true")
     p = sub.add_parser("run")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)
+    p.add_argument("--learn-play", action="store_true")
     p.add_argument("rest", nargs=argparse.REMAINDER)
     p = sub.add_parser("status")
     p.add_argument("--home", default=argparse.SUPPRESS)
@@ -2008,6 +2034,13 @@ def main(argv=None):
         if as_root() and a.cmd not in ("status", "machine"):
             raise Failure("RS Re-ARMed doesn't run as root or with sudo: it sets up the game in your own home folder, "
                           "with your own Steam. Start it again as yourself.")
+        if a.cmd in ("setup", "refresh") and a.learn_play:
+            import rs_lp
+            step = rs_lp.setup if a.cmd == "setup" else rs_lp.refresh
+            if a.progress_lines:
+                return step(a)
+            with Logged(rs_lp.home_of(home_folder(a.home)), a.cmd):
+                return step(a)
         if a.cmd in ("setup", "refresh"):
             if a.progress_lines:  # a window's run: the window keeps the log
                 return (setup if a.cmd == "setup" else refresh)(a)
@@ -2020,10 +2053,16 @@ def main(argv=None):
         if a.cmd == "installer":
             return installer(a)
         if a.cmd == "menu":
+            import rs_lp
             print(menu_entry(home_folder(a.home)))
+            if rs_lp.installed(rs_lp.home_of(home_folder(a.home))):
+                print(rs_lp.menu_entry(home_folder(a.home)))
             return 0
         a.rest = getattr(a, "rest", [])
         a.rest = a.rest[1:] if a.rest[:1] == ["--"] else a.rest
+        if a.cmd == "run" and a.learn_play:
+            import rs_lp
+            return rs_lp.run(a)
         return run(a) if a.cmd == "run" else start(a)
     except Failure as e:
         tell(str(e))

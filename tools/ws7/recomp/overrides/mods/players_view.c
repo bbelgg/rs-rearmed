@@ -438,6 +438,7 @@ static int before_frustum(rc_ctx *c, void *user) {
 }
 
 static void blind_again(void);
+static void empty_halves(int on);
 static uint64_t half_camera(int i);
 static uint64_t g_halves[RS_PLAYERS_GAME];  // the cameras of the game's two halves in the song
 
@@ -446,6 +447,7 @@ static uint64_t g_halves[RS_PLAYERS_GAME];  // the cameras of the game's two hal
 static int before_draw(rc_ctx *c, void *user) {
   (void)c; (void)user;
   if (g_tuner && g_pipeline) blind_again();
+  if (g_tuner && g_pipeline) empty_halves(1);
   for (int i = 0; g_players && g_pipeline && i < RS_PLAYERS_GAME; i++) g_halves[i] = half_camera(i);
   for (int i = 0; g_players && i < HEADS; i++) {
     if (!g_heads[i]) continue;
@@ -520,6 +522,7 @@ static int before_target(rc_ctx *c, void *user) {
 static void after_draw(rc_ctx *c, void *user) {
   (void)c; (void)user;
   clip_off();
+  empty_halves(0);
   for (int i = 0; i < RS_PLAYERS_MORE; i++)
     if (g_v[i].click) AT(uint16_t, g_v[i].click, RC_OFF(scene_click_flags)) &= (uint16_t)~1;
 }
@@ -609,11 +612,52 @@ static void blind_again(void) {
   }
 }
 
+// A half of the tuner with nobody in it, the fourth's with three playing, is empty, as it is before a song: its click
+// is off for the frame, and its camera sees nothing for the objects' effects, which would draw the song's guitar of
+// that half in it otherwise
+static int g_empty;  // the halves to be empty, a bit each
+static struct {
+  uint64_t click, camera;
+  uint8_t frustum[64];
+} g_off[RS_PLAYERS_GAME];
+
+void rs_players_view_empty(int half) { g_empty = half < 0 ? 0 : g_empty | 1 << half; }
+
+static void empty_halves(int on) {
+  const size_t size = (size_t)RC_OFF(frustum_size);
+  for (int i = 0; i < RS_PLAYERS_GAME; i++) {
+    if (on) {
+      g_off[i].click = g_off[i].camera = 0;
+      uint64_t click = *(&AT(uint64_t, g_pipeline, RC_OFF(scene_click_lower)) + i - 1);
+      uint64_t camera = half_camera(i);
+      if (!(g_empty >> i & 1) || !click || !g_mem || size > sizeof g_off[i].frustum) continue;
+      uint16_t *flags = &AT(uint16_t, click, RC_OFF(scene_click_flags));
+      if (*flags & 1) {
+        *flags &= (uint16_t)~1;
+        g_off[i].click = click;
+      }
+      if (camera) {
+        memcpy(g_off[i].frustum, &AT(uint8_t, camera, RC_OFF(camera_frustum)), size);
+        aside(camera, g_off[i].frustum);
+        g_off[i].camera = camera;
+      }
+    } else {
+      if (g_off[i].click) AT(uint16_t, g_off[i].click, RC_OFF(scene_click_flags)) |= 1;
+      if (g_off[i].camera) {
+        memcpy(g_mem + FRUSTUM, g_off[i].frustum, size);
+        OV_GUEST(camera_set_frustum, g_off[i].camera, U64(g_mem + FRUSTUM));
+      }
+      g_off[i].click = g_off[i].camera = 0;
+    }
+  }
+}
+
 // What the song has given stays for after it: the cameras of ours, and what each camera sees
 void rs_players_view_tuner(int on) {
   if (!g_pipeline || !on == !g_tuner || (on && !g_players)) return;
   const int players = on ? g_players : g_tuner;
   g_tuner = on ? players : 0;
+  g_empty = 0;
   picture(g_pipeline, on ? 0 : players);
   blind(on);
 }

@@ -684,7 +684,8 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   time: best …` as the song begins and that best as `before` in the results' line. A scripted run that deletes
   `players.txt` first starts from the profiles'.
   Learn a Song's pause menu has RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT (its tuner is `LearnASong_PauseTunerMP`;
-  with three or four both pairs' headstocks are whole there; the case `ptune` of the rig shows both pairs).
+  with three or four both pairs' headstocks are whole there, and with three the second turn's lower half is empty; the
+  case `ptune` of the rig shows both pairs, `all3` the three).
   At its bottom left is a small tuner for each player, Player 1's at the top, and the log has `[rs-mods] player 3: a
   small tuner in the pause menu` each time the menu is made (and Player 4's). To see that each listens to its own input,
   `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`: they read E, A, D and G.

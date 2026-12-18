@@ -494,6 +494,8 @@ What each does:
   and it has Player 3's from the song; for the second pair the game's two guitars go back to the song's cameras of the
   two halves. While the tuner is on, those cameras that no half draws with look far to the side and see nothing, set
   so again each frame, and are given back what they saw as the tuner is left.
+  With three playing the second turn's lower half is nobody's: for each frame its click is off and its camera, the
+  song's of Player 2, sees nothing, or that half would show Player 2's neck with the song's highway.
   The switch for a bass played on a guitar works for the pair that is shown, and a Disconnected player is left out, as the
   song's page of the game does; a microphone is tuned.
   The lines of each player's tuning at the stage's right ("E STANDARD") are the stage's data, written as it is shown

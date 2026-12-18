@@ -247,6 +247,7 @@ static void ours_end(uint64_t m) {
   else necks_back();
   g_made = g_ours = 0;
   g_done = 1;
+  rs_players_view_empty(-1);
 }
 
 static uint64_t g_panel;
@@ -258,6 +259,7 @@ static int g_lineless;  // the stage's players whose line of a tuning is left em
 static void leave_out(uint64_t stage, uint64_t m, int i) {
   OV_GUEST(tuner_drop, m, PLACE(i));
   (&AT(uint8_t, stage, RC_OFF(tuner_stage_ended)))[i] = 1;
+  if (g_ours) rs_players_view_empty(i);  // its half of the picture is empty, as before a song
   g_lineless |= 1 << i;
   no_line(stage, i);
 }

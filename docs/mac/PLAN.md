@@ -361,8 +361,8 @@ Being looked into, with no promise of if or when:
     menu locks what is for two (Session Mode, Head-to-Head, Duet). Swap Cable Assignment is for two Real Tone
     Cables. The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
   - **The tuner** (`players_tuner.c`): shown twice before a song, for players 1 and 2 and then for 3 and 4 with their
-    names, inputs and own necks, and in the same pairs from the pause menu, both pairs' headstocks whole there (not
-    released). The switch for a bass works for each pair.
+    names, inputs and own necks, and in the same pairs from the pause menu, both pairs' headstocks whole there and, with three,
+    the fourth's half empty (not released). The switch for a bass works for each pair.
     Each turn has the lines of its own pair's tunings at its right (the overlay's edit of the tuner's movie,
     `edit_tuner`): seen with four, the second turn's lines changed to players 3 and 4's. With three the second turn's
     line of the fourth is emptied; the run of three since the last part of the change (the stage told to show its data

@@ -451,6 +451,7 @@ static int before_split_pause(rc_ctx *c, void *user) {
     mine_on(i);
     answered((uint32_t)OV_VCALL(g_part[i].game, RC_SLOT(game_pause), on, how) != 0);
   }
+  part_on(0);
   return 0;
 }
 
@@ -515,7 +516,9 @@ static int before_split_by_id(rc_ctx *c, void *user) {
   return 0;
 }
 
-// The split game sets its own number before each of its two in these, and none after
+// The split game sets its own number before each of its two in these, and none after. Ours is taken off again all
+// the same: while one of ours is at work, what the missions are told is nobody's (before_mission_event), and the
+// game's two come next.
 static int before_split_restart(rc_ctx *c, void *user) {
   (void)user;
   SELF(c, a);
@@ -524,6 +527,7 @@ static int before_split_restart(rc_ctx *c, void *user) {
     g_part[i].ready = 0;
     OV_VCALL(g_part[i].game, RC_SLOT(song_game_restart));
   }
+  part_on(0);
   return 0;
 }
 
@@ -534,6 +538,7 @@ static int before_split_leave(rc_ctx *c, void *user) {
     mine_on(i);
     OV_VCALL(g_part[i].game, RC_SLOT(song_game_leave));
   }
+  part_on(0);
   return 0;
 }
 

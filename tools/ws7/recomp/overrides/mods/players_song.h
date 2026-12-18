@@ -4,10 +4,8 @@
 // players_skyline.c the bar of the song's phrases, players_text.c the lyrics and the game's notices,
 // players_tones.c each one's tone and detection, players_guitars.c the guitar each highway is drawn on,
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it,
-// players_nonstop.c the page between the songs of Nonstop Play.
-// players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_arrangement.c which
-// arrangement they play, players_pause.c the small tuners of its pause menu, players_names.c who plays which
-// highway, named in it.
+// players_nonstop.c the page between the songs of Nonstop Play, players_arrangement.c which arrangement they play,
+// players_pause.c the small tuners of its pause menu, players_names.c who plays which highway, named in it.
 #ifndef RS_PLAYERS_SONG_H
 #define RS_PLAYERS_SONG_H
 

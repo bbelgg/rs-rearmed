@@ -5,7 +5,9 @@
 // guard is linked into the program (tools/ws8/netguard/netguard_linux.c), as in the Mac game's Linux program, and starts
 // first, with its system-call filter: no socket but a local one in the process or anything it starts. Mods load only
 // with the filter in force (lp_main.c's mods_guard), as there.
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include "lp_host.h"
 
 #include <SDL3/SDL.h>

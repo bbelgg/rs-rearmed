@@ -1,0 +1,23 @@
+#!/bin/sh
+# Learn & Play's program on Linux, linked: lp-host.o (everything but the game: linux/lp/lp.mk) with the translated
+# game and its DLLs (their libgame_rc.a archives), as the setup does it (stage 3) and `make -C linux lp-check` does it
+# with no game (lp/test/lp_nogame.c).
+#
+#   lp-link.sh OUTPUT lp-host.o GAME-OBJECTS-OR-ARCHIVES...
+#
+# env: LP_LIBS  the folder with libRSOpenGL.so (and libRSSystemGL.so, and SDL 3 where the system has none), the
+#               program's folder when it runs ($ORIGIN); default: this script's
+#      CC       the C compiler (cc)
+#
+# Every library is named by the file a player's system or the AppImage has, not a development link. There is no
+# -lGL: every gl* name of the program is libRSOpenGL's, the game's OpenGL, and the window's passes reach the driver
+# through SDL_GL_GetProcAddress. -rdynamic: mods find the runtime's names, the overlay and render APIs,
+# rs_window_screen and rs_picture_grade in the program, and the network guard's names come before the C library's.
+set -eu
+[ $# -ge 2 ] || { echo "usage: lp-link.sh OUTPUT lp-host.o GAME-OBJECTS-OR-ARCHIVES..." >&2; exit 2; }
+out=$1
+host=$2
+shift 2
+libs=${LP_LIBS:-$(cd "$(dirname "$0")" && pwd)}
+${CC:-cc} -rdynamic -o "$out" "$host" -Wl,--start-group "$@" -Wl,--end-group -L"$libs" -lRSOpenGL \
+  -l:libSDL3.so.0 -l:libstdc++.so.6 -ldl -lm -pthread -Wl,-rpath,'$ORIGIN'

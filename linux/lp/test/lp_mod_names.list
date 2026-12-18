@@ -1,0 +1,32 @@
+# The names a mod finds in Learn & Play's program on Linux by name at run time (dlsym with RTLD_DEFAULT), which
+# `make -C linux lp-check` holds the program to, as linux/test/mod_names.list holds the Mac game's: each among its
+# dynamic symbols (it links with -rdynamic, lp-link.sh), and SDL 3 one of its own libraries. The mods of the Mac
+# and Learn & Play editions look these up (AGENTS.md, "Projects that build on this one"). One name a line.
+#
+# The runtime's (tools/ws7/recomp/runtime: rc_hook.h, rc_file.h, rc_mid.h, rc_call.h, the edits, rc_rt.h)
+rc_call_name_regs
+rc_edit_enable
+rc_edit_is_on
+rc_file_close
+rc_file_closedir
+rc_file_open
+rc_file_opendir
+rc_file_pread
+rc_file_readdir
+rc_file_stat
+rc_hook_add_name
+rc_mid_add_name
+rc_mid_is_none
+rc_slide
+rc_target
+# The overlay API (shims/include/rs_overlay.h)
+rs_overlay_api_version
+rs_overlay_draw_image
+rs_overlay_image_create
+rs_overlay_image_destroy
+rs_overlay_image_update
+rs_overlay_read_pixels
+rs_overlay_register
+# The Linux programs' own (linux/src/rsl.h)
+rs_picture_grade
+rs_window_screen

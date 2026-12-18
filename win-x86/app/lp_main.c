@@ -670,6 +670,9 @@ int main(int argc, char **argv) {
   const char *qos = getenv("LP_QOS");
   if (!qos || *qos != '0') pthread_attr_set_qos_class_np(&at, QOS_CLASS_USER_INTERACTIVE, 0);
 #endif
+#ifdef __linux__
+  lp_window_init();  // SDL's start, on the main thread before the game's (linux/lp/lp_window.c)
+#endif
   pthread_t t;
   if (pthread_create(&t, &at, run_game, &r)) {
     fprintf(stderr, "lp: cannot start the game thread\n");

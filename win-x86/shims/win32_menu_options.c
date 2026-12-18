@@ -30,6 +30,11 @@
 #include "menu_options.h"
 #include "mods_shared.h"
 #include "rs_gfx.h"
+#ifdef __linux__
+// On Linux the window's passes take Sharpening and Low Latency, and libRSSystemGL Anti-Aliasing and Texture Filtering
+// (linux/src/upscale.c, in Learn & Play's program); libRSOpenGL's otherwise
+__attribute__((weak)) int rsl_live_switch(const char *name, const char *value);
+#endif
 
 enum { EAX = 0, ECX = 1, EDX = 2, EBX = 3, ESP = 4, EBP = 5, ESI = 6, EDI = 7 };
 
@@ -226,7 +231,11 @@ static int ready(rc_ctx *c) {
   // A change taking effect at once where it can, as on the Mac: Sharpening, Anti-Aliasing, Texture Filtering and
   // Color are libRSOpenGL's (from the next frame); it takes no other. Low Latency and the Performance Overlay are the
   // window's layer's, set once as the game starts (lp_window.m): those at the next start.
+#ifdef __linux__
+  rs_menu_live_switch = rsl_live_switch ? rsl_live_switch : rs_gfx_set_switch;
+#else
   rs_menu_live_switch = rs_gfx_set_switch;
+#endif
   frame f;
   frame_open(&f, c);
   for (size_t i = 0; i < rs_menu_nopts; i++) {

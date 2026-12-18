@@ -1,7 +1,7 @@
 // Host test of the game window's rules (win-x86/app/lp_screen.c): the mode a style or a back
 // buffer means, the RS_FULLSCREEN override, the window size on a small screen, the pointer
 // mapping into a letterboxed back buffer, RS_WINDOW_ANY_SHAPE and the resolution a resized window
-// asks for. Prints "N passed, 0 failed".
+// asks for, and the rectangle a back buffer fills in a window (Linux's letterbox). Prints "N passed, 0 failed".
 //
 //   cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test
 #include <stdio.h>
@@ -121,6 +121,26 @@ int main(void) {
         "1.5 at 2x: still fewer than the screen's, up: %dx%d", rw, rh);
   CHECK(lp_output_size(1920, 1080, 1, 1, 1280, 720, &rw, &rh) && rw == 1280 && rh == 720,
         "a back buffer larger than a 1x screen: down to it, %dx%d", rw, rh);
+
+  // the rectangle a back buffer fills in a window, letterboxed (Linux draws it so): x, y from the bottom left
+  int r[4];
+  lp_letterbox(1280, 720, 1920, 1080, r);
+  CHECK(r[0] == 0 && r[1] == 0 && r[2] == 1920 && r[3] == 1080, "the same shape fills it: %d,%d %dx%d", r[0], r[1], r[2],
+        r[3]);
+  lp_letterbox(1280, 720, 1000, 1000, r);
+  CHECK(r[0] == 0 && r[1] == 218 && r[2] == 1000 && r[3] == 563, "a taller window: bars above and below: %d,%d %dx%d",
+        r[0], r[1], r[2], r[3]);
+  lp_letterbox(800, 600, 1920, 1080, r);
+  CHECK(r[0] == 240 && r[1] == 0 && r[2] == 1440 && r[3] == 1080, "a wider window: bars left and right: %d,%d %dx%d",
+        r[0], r[1], r[2], r[3]);
+  lp_letterbox(1280, 720, 801, 601, r);
+  CHECK(r[0] == 0 && r[1] == 75 && r[2] == 801 && r[3] == 451, "odd sizes, whole pixels, centred: %d,%d %dx%d", r[0],
+        r[1], r[2], r[3]);
+  lp_letterbox(1920, 1080, 1280, 720, r);
+  CHECK(r[0] == 0 && r[1] == 0 && r[2] == 1280 && r[3] == 720, "a larger back buffer, the same shape: %d,%d %dx%d", r[0],
+        r[1], r[2], r[3]);
+  lp_letterbox(0, 0, 640, 480, r);
+  CHECK(r[0] == 0 && r[1] == 0 && r[2] == 640 && r[3] == 480, "nothing to show: the whole window");
 
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;

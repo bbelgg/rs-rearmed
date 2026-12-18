@@ -1,0 +1,683 @@
+// Learn & Play's window on Linux: an SDL 3 window drawn with OpenGL through EGL, the counterpart of the Mac's
+// win-x86/app/lp_window.m, with the same modes, switches and log lines.
+//
+// The main thread has SDL's events, every change to the window, and the input. The game's thread keeps the window's
+// EGL context and shows each frame from inside Present (rs_gfx_present calls lp_show), as the Mac's game thread
+// presents its layer: the D3D9 layer's framebuffer 0 is a framebuffer object whose colour is a texture
+// (rs_gfx_create_current), which lp_show fits to the window (letterboxed) with the Linux shell's passes, sharpens,
+// grades and swaps. The context goes between threads as d3d9_ctx_egl.c has it.
+//
+// Its strong definitions replace the D3D9 layer's and win32_user32.c's weak ones: d3d9_platform_context, _resize and
+// _windowed, lp_screen_size and lp_window_style.
+//
+// env, as on the Mac: RS_FULLSCREEN, RS_WINDOW_ANY_SHAPE, RS_METAL_RETINA, RS_METAL_SCALE, RS_FPS, RS_REARMED=0,
+// LP_OFFSCREEN=1 (no window; also the way on without a display), LP_WINDOW_SCRIPT, RS_GL_SNAPSHOT_DIR and
+// RS_GL_SNAPSHOT_SECS (PPM pictures here, PNG on the Mac); RS_GL_MTENGINE=1 (Mesa's own thread, as the Linux shell).
+#include <SDL3/SDL.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "gl_pass.h"
+#include "lp_host.h"
+#include "lp_screen.h"
+#include "rs_gfx.h"
+#include "rsl.h"
+#include "rsl_sdl.h"
+#include "rsp_fps.h"
+#include "rsp_scale.h"
+#include "win32_shims.h"
+
+#ifndef LP_VERSION
+#define LP_VERSION "dev"
+#endif
+
+void lp_game_shape(int w, int h);                         // win32_overrides.c
+void lp_request_resolution(uint32_t hwnd, int w, int h);  // win32_overrides.c: at the next PeekMessage
+void d3d9_set_hidden_period(uint64_t ns);                 // d3d9_device.c
+void d3d9_set_fixed_period(uint64_t ns);                  // d3d9_device.c
+void d3d9_ctx_hold(void *cgl);                            // d3d9_ctx_egl.c
+void w32_input_key(int mac_keycode, int down, uint32_t ch);
+void w32_input_mouse_move(int32_t x, int32_t y, int32_t dx, int32_t dy);
+void w32_input_mouse_wheel(int32_t delta);
+void w32_input_mouse_button(int button, int down);
+void w32_input_view_height(int32_t h);
+void w32_input_script(void);
+void w32_input_release_all(void);
+void w32_input_focus(int active);
+void w32_post_input(uint32_t msg, uint32_t wp, uint32_t lp);
+int rsp_scroll_event(double delta_y, int *a);         // rsp_logic.c: a wheel notch, up or down
+__attribute__((weak)) void wa_default_changed(void);  // the sound layer's: the system's default output changed
+
+static double now_s(void) { return (double)SDL_GetTicksNS() / 1e9; }
+
+static int retina(void) { return rsl_full_resolution(); }
+
+// The game's pixels per point at a pixel density: 1, or the density with RS_METAL_RETINA=1, at RS_METAL_SCALE.
+static double game_scale(double density) { return (retina() && density > 0 ? density : 1) * rsp_metal_scale(); }
+
+static int offscreen_asked(void) {
+  const char *e = getenv("LP_OFFSCREEN");
+  return e && *e && *e != '0';
+}
+
+// --- the desktop the game is told ------------------------------------------------------------------------------
+static int g_headless;  // no display (LP_OFFSCREEN=1 went on without one)
+
+// The display a mod asked for (rs_window_screen), else the primary one: its desktop size, in the game's pixels.
+static void screen_size_main(void *p) {
+  int *wh = p;
+  SDL_DisplayID d = 0;
+  int x, y;
+  SDL_Rect r;
+  if (rsl_screen_asked(&x, &y)) d = rsl_screen_at(x, y, &r, &x, &y);
+  if (!d) d = SDL_GetPrimaryDisplay();
+  const SDL_DisplayMode *m = d ? SDL_GetDesktopDisplayMode(d) : NULL;
+  if (!m || m->w <= 0 || m->h <= 0) return;
+  // On Wayland the mode is in the desktop's logical units with its scale as the density; on X11 in pixels, 1.
+  double s = game_scale(m->pixel_density);
+  wh[0] = (int)(m->w * s);
+  wh[1] = (int)(m->h * s);
+}
+
+void lp_screen_size(int *w, int *h) {
+  static int cw, ch;
+  if (!cw) {
+    int wh[2] = {1920, 1080};
+    if (!g_headless) SDL_RunOnMainThread(screen_size_main, wh, true);
+    cw = wh[0];
+    ch = wh[1];
+  }
+  *w = cw;
+  *h = ch;
+}
+
+// --- the window and its modes (main thread) --------------------------------------------------------------------
+static SDL_Window *g_win;
+static SDL_GLContext g_glctx;
+static uint32_t g_hwnd;           // the game's window the device is on
+static int g_bw, g_bh;            // the back buffer, aspect-fit in the window
+static int g_full;                // full screen of our asking (the borderless full screen of the Mac)
+static int g_native;              // the desktop's own full screen (its shortcut, a window rule): macOS full screen's
+static int g_force = -1;          // RS_FULLSCREEN
+static int g_windowed = 1;        // the device being made is windowed (d3d9_platform_windowed)
+static int g_asked_w, g_asked_h;  // the size the window asked for, until the game's Reset to it
+static double g_ignore_until;     // a size of our own making until then: not the user's resize
+static double g_settle_at;        // a resize that holds until then has ended (SDL has no live-resize end)
+static const char *g_settle_why;
+static _Atomic int g_pw, g_ph;    // the window's size in pixels, which lp_show draws to
+static _Atomic int g_hidden;      // hidden, minimised or covered
+static _Atomic int g_fast;        // its swaps don't wait for the display
+static _Atomic uint64_t g_period; // ns a refresh
+
+// Any shape (RS_WINDOW_ANY_SHAPE, on unless 0), as lp_window.m: the game draws at its back buffer's shape, and a
+// window the user resizes becomes the game's resolution.
+static int any_shape(void) {
+  static int on = -1;
+  if (on < 0) on = lp_any_shape(getenv("RS_WINDOW_ANY_SHAPE"));
+  return on;
+}
+
+// The pacing Present keeps after the unlock (d3d9_present_wait): a refresh's when the window can't be seen or its
+// swaps don't wait for the display, else none.
+static void pace(void) {
+  d3d9_set_hidden_period(atomic_load(&g_hidden) || atomic_load(&g_fast) ? atomic_load(&g_period) : 0);
+}
+
+static void set_hidden(int hidden) {
+  if (atomic_exchange(&g_hidden, hidden) == hidden) return;
+  if (!hidden) atomic_store(&g_fast, 0);  // measured again
+  pace();
+  fprintf(stderr, "lp: the window is %s\n", hidden ? "hidden" : "visible");
+}
+
+static void set_refresh(void) {
+  atomic_store(&g_period, (uint64_t)(1e9 / rsl_display_refresh(g_win)));
+  pace();
+}
+
+static void log_mode(const char *why) {
+  int w = 0, h = 0;
+  SDL_GetWindowSize(g_win, &w, &h);
+  fprintf(stderr, "lp: window %s: %s %dx%d points, back buffer %dx%d\n", why,
+          g_native ? "desktop full screen" : g_full ? "full screen" : "windowed", w, h, g_bw, g_bh);
+}
+
+// A window the user resized (once the size held), or took in or out of the desktop's full screen: its content area
+// in the game's pixels becomes the game's resolution (any shape). Not our full screen: that is the desktop's size
+// already, or the game's own choice.
+static void follow_size(int cw, int ch, const char *why) {
+  if (!any_shape() || !g_win || g_full) return;
+  int w, h;
+  if (!lp_follow_size(cw, ch, game_scale(SDL_GetWindowPixelDensity(g_win)), g_bw, g_bh, &w, &h)) return;
+  g_asked_w = w;
+  g_asked_h = h;
+  lp_request_resolution(g_hwnd, w, h);
+  fprintf(stderr, "lp: window %s: %dx%d asked for as the game's resolution\n", why, w, h);
+}
+
+static void follow_window(const char *why) {
+  int w = 0, h = 0;
+  if (g_win && SDL_GetWindowSize(g_win, &w, &h)) follow_size(w, h, why);
+}
+
+static void go_full(void) {
+  if (g_full || g_native) return;  // the desktop's full screen is full screen already
+  g_full = 1;
+  rsl_place_full(g_win);  // (on Wayland, the first time: on the screen a mod asked for)
+  SDL_SetWindowFullscreen(g_win, true);  // the desktop's size, no mode change
+}
+
+// a window; resize: (again) the back buffer's size, within the usable part of its display, centred
+static void go_window(int resize) {
+  if (g_native) {
+    SDL_SetWindowFullscreen(g_win, false);  // back to the window it was
+    return;
+  }
+  if (g_full) {
+    g_full = 0;
+    SDL_SetWindowFullscreen(g_win, false);
+    resize = 1;
+  }
+  if (!resize) return;
+  SDL_DisplayID d = SDL_GetDisplayForWindow(g_win);
+  SDL_Rect u;
+  if (!d || !SDL_GetDisplayUsableBounds(d, &u)) u = (SDL_Rect){0, 0, 1920, 1080};
+  int top = 0, left = 0, bottom = 0, right = 0;
+  if (!SDL_GetWindowBordersSize(g_win, &top, &left, &bottom, &right)) top = left = bottom = right = 0;
+  double w, h;
+  lp_fit_window(g_bw, g_bh, game_scale(SDL_GetWindowPixelDensity(g_win)), u.w - left - right, u.h - top - bottom, &w,
+                &h);
+  g_ignore_until = now_s() + 0.5;
+  SDL_SetWindowSize(g_win, (int)w, (int)h);
+  SDL_SetWindowPosition(g_win, SDL_WINDOWPOS_CENTERED_DISPLAY(d), SDL_WINDOWPOS_CENTERED_DISPLAY(d));
+}
+
+static void bring_front(void) {
+  SDL_ShowWindow(g_win);
+  SDL_RaiseWindow(g_win);
+}
+
+// Alt+Enter, the Mac's Control-Command-F: our full screen goes to a window, a window into and out of the desktop's.
+static void toggle(void) {
+  if (g_full) {
+    go_window(1);
+    bring_front();
+  } else if (g_native) {
+    SDL_SetWindowFullscreen(g_win, false);
+  } else {
+    rsl_place_full(g_win);
+    SDL_SetWindowFullscreen(g_win, true);  // (g_native from its event: ours set g_full first)
+  }
+}
+
+// The close button: the game is asked to quit, as on the Mac (WM_CLOSE, which its window procedure takes like the
+// close button on Windows); the process ends by itself when it has. One that does not answer goes after LP_QUIT_WAIT
+// seconds.
+#define LP_QUIT_WAIT 8
+static double g_quit_at;
+static void quit(void) {
+  fprintf(stderr, "lp: quit from the window\n");
+  w32_post_input(0x10, 0, 0);  // WM_CLOSE
+  if (!g_quit_at) g_quit_at = now_s() + LP_QUIT_WAIT;
+}
+
+// Losing the keyboard, as the Mac's windowDidResignKey: every key goes up, and the game is told.
+static void unfocus(void) {
+  w32_input_release_all();
+  w32_input_focus(0);
+}
+
+typedef struct {
+  uint32_t hwnd, style;
+} style_ask;
+
+static void style_main(void *p) {
+  style_ask a = *(style_ask *)p;
+  free(p);
+  int full = lp_style_full(a.style);
+  if (!g_win || a.hwnd != g_hwnd || g_force >= 0) return;
+  if (full == (g_full || g_native)) return;
+  if (full) go_full();
+  else go_window(1);
+  bring_front();
+  log_mode("style");
+}
+
+// The game set its window's style (win32_user32.c's SetWindowLong): popup is its full screen.
+void lp_window_style(uint32_t hwnd, uint32_t style) {
+  style_ask *a = malloc(sizeof *a);
+  if (!a || g_headless) {
+    free(a);
+    return;
+  }
+  *a = (style_ask){hwnd, style};
+  if (!SDL_RunOnMainThread(style_main, a, false)) free(a);
+}
+
+void d3d9_platform_windowed(int windowed) { g_windowed = windowed; }
+
+typedef struct {
+  uint32_t hwnd;
+  int w, h;
+} resize_ask;
+
+static void resize_main(void *p) {
+  resize_ask a = *(resize_ask *)p;
+  free(p);
+  if (!g_win || (a.w == g_bw && a.h == g_bh)) return;
+  // the size the window asked for: it has that shape already, so it stays where the user put it
+  int asked = a.w == g_asked_w && a.h == g_asked_h;
+  g_asked_w = g_asked_h = 0;
+  g_bw = a.w;
+  g_bh = a.h;
+  if (!g_full && !g_native && !asked) go_window(1);
+  log_mode("reset");
+}
+
+// The game reset its device (d3d9_device.c's Reset) to a w x h back buffer. Scaling it to the window is lp_show's.
+void d3d9_platform_resize(uint32_t hwnd, int w, int h) {
+  if (any_shape()) lp_game_shape(w, h);  // the game's thread, before its next frame
+  resize_ask *a = malloc(sizeof *a);
+  if (!a || g_headless) {
+    free(a);
+    return;
+  }
+  *a = (resize_ask){hwnd, w, h};
+  if (!SDL_RunOnMainThread(resize_main, a, false)) free(a);
+}
+
+// --- LP_WINDOW_SCRIPT: comma-separated "seconds:action" steps, the seconds after the window appeared, for
+// unattended checks, as on the Mac: WxH sets the window's content size in points (and is followed as a user's
+// resize), "toggle" is Alt+Enter, "quit" the close button, "unfocus" and "focus" the keyboard going and coming back,
+// "audio" the system's default output changing.
+#define LP_STEPS 32
+static struct {
+  double at, due;
+  char act[64];
+} g_step[LP_STEPS];
+static int g_nsteps;
+
+static void window_script(void) {
+  const char *e = getenv("LP_WINDOW_SCRIPT");
+  if (!e || !*e) return;
+  char *s = strdup(e);
+  double t0 = now_s();
+  for (char *save = NULL, *t = strtok_r(s, ",", &save); t && g_nsteps < LP_STEPS; t = strtok_r(NULL, ",", &save)) {
+    double at = 0;
+    char act[64] = "";
+    if (sscanf(t, "%lf:%63s", &at, act) != 2) continue;
+    g_step[g_nsteps].at = at;
+    g_step[g_nsteps].due = t0 + at;
+    memcpy(g_step[g_nsteps++].act, act, sizeof act);
+  }
+  free(s);
+}
+
+static void run_step(int i) {
+  const char *a = g_step[i].act;
+  int w, h;
+  if (!strcmp(a, "log")) {
+    log_mode("script");
+    return;
+  }
+  if (!strcmp(a, "toggle")) toggle();
+  else if (!strcmp(a, "quit")) quit();
+  else if (!strcmp(a, "audio")) {
+    if (wa_default_changed) wa_default_changed();
+    else fprintf(stderr, "lp: window script: no sound layer to tell\n");
+  } else if (!strcmp(a, "unfocus")) unfocus();
+  else if (!strcmp(a, "focus")) w32_input_focus(1);
+  else if (sscanf(a, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) {
+    g_ignore_until = now_s() + 0.5;
+    SDL_SetWindowSize(g_win, w, h);
+    follow_size(w, h, "script");  // as the end of a user's resize
+  }
+  fprintf(stderr, "lp: window script [%.0f] %s\n", g_step[i].at, a);
+  // the mode a second later, as the Mac logs it
+  if (g_nsteps < LP_STEPS) {
+    g_step[g_nsteps].at = g_step[i].at;
+    g_step[g_nsteps].due = now_s() + 1;
+    strcpy(g_step[g_nsteps++].act, "log");
+  }
+}
+
+// --- the window, made on the main thread for the game's thread ---------------------------------------------------
+static int branded(void) {
+  const char *rearmed = getenv("RS_REARMED");
+  return !(rearmed && !strcmp(rearmed, "0"));
+}
+
+typedef struct {
+  uint32_t hwnd;
+  int w, h, full;
+  int cw, ch;  // the content size it has, in points
+} make_ask;
+
+static void make_main(void *p) {
+  make_ask *a = p;
+  if (!g_win) {
+    const char *title = branded() ? "Rocksmith 2014 Learn & Play Re-ARMed " LP_VERSION : "Rocksmith 2014 Learn & Play";
+    rsl_gl_attributes();
+    SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
+    if (retina()) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    g_win = SDL_CreateWindow(title, 640, 360, flags);
+    if (!g_win) {
+      fprintf(stderr, "lp: no window: %s\n", SDL_GetError());
+      return;
+    }
+    SDL_SetWindowMinimumSize(g_win, 320, 180);
+    g_glctx = SDL_GL_CreateContext(g_win);
+    if (!g_glctx) {
+      fprintf(stderr, "lp: no OpenGL context: %s\n", SDL_GetError());
+      SDL_DestroyWindow(g_win);
+      g_win = NULL;
+      return;
+    }
+    rsl_log_graphics();
+    SDL_GL_MakeCurrent(g_win, NULL);  // the game's thread takes it
+    rsl_place_window(g_win);
+    set_refresh();
+    // (the screen saver stays off while the window is open: SDL's default, as the Mac's NoDisplaySleep assertion)
+    window_script();
+  }
+  g_hwnd = a->hwnd;
+  g_bw = a->w;
+  g_bh = a->h;
+  if (a->full) go_full();
+  else go_window(1);
+  bring_front();
+  int pw = 0, ph = 0;
+  SDL_GetWindowSizeInPixels(g_win, &pw, &ph);
+  atomic_store(&g_pw, pw);
+  atomic_store(&g_ph, ph);
+  SDL_GetWindowSize(g_win, &a->cw, &a->ch);
+}
+
+// RS_FPS: Present keeps the rate (with no window too), and the swap doesn't wait for the display.
+static void fixed_rate(void) {
+  static int said;
+  int fps = rsp_fps();
+  d3d9_set_fixed_period(fps ? 1000000000ull / (uint64_t)fps : 0);
+  if (fps && !said) fprintf(stderr, "lp: RS_FPS=%d: a frame every %.2f ms, vsync off\n", fps, 1000.0 / fps);
+  said = 1;
+}
+
+// The window's context, current on this thread through SDL, so that SDL's record of this thread names the window
+// (SDL_GL_SwapWindow asks for that). For the first device nothing holds it: the main thread let it go. A later device
+// may be made on a thread while another holds it (the presenting thread keeps it between its calls), so it is taken
+// through the hand-over first (d3d9_ctx_hold, d3d9_ctx_egl.c). SDL's record may say it is current here still after
+// it has been to another thread and back (CGL over EGL, which SDL doesn't see), and SDL_GL_MakeCurrent would then
+// return at once: the record is cleared first.
+static void *g_wcgl;  // the window's context as the devices have it (rs_gfx_cgl), once one has
+static int take_context(void) {
+  if (g_wcgl) d3d9_ctx_hold(g_wcgl);
+  if (SDL_GL_GetCurrentContext() == g_glctx && SDL_GL_GetCurrentWindow() == g_win) SDL_GL_MakeCurrent(g_win, NULL);
+  return SDL_GL_MakeCurrent(g_win, g_glctx);
+}
+
+static void lp_show(void *user, unsigned tex, int w, int h);
+
+rs_gfx_context *d3d9_platform_context(uint32_t hwnd, int w, int h) {
+  if (any_shape()) lp_game_shape(w, h);  // the game's thread, before its first frame
+  fixed_rate();
+  if (offscreen_asked() || g_headless) return rs_gfx_create_offscreen(w, h);
+  int dw, dh;
+  lp_screen_size(&dw, &dh);
+  g_force = lp_force_mode(getenv("RS_FULLSCREEN"));
+  make_ask a = {hwnd, w, h, lp_initial_full(g_force, g_windowed, w, h, dw, dh), 0, 0};
+  SDL_RunOnMainThread(make_main, &a, true);
+  rs_gfx_context *ctx = NULL;
+  if (g_win && take_context()) {
+    w32_input_script();
+    ctx = rs_gfx_create_current(w, h, lp_show, NULL);
+    if (ctx && !g_wcgl) g_wcgl = rs_gfx_cgl(ctx);
+  } else if (g_win) {
+    fprintf(stderr, "lp: the window's OpenGL context can't be made current here: %s\n", SDL_GetError());
+  }
+  if (g_win && !ctx) w32_ctx_park(W32_PARK_BLOCK);  // (the hand-over's, held for it: the offscreen one has its own)
+  fprintf(stderr, "lp: window for HWND 0x%x: %s %dx%d points, back buffer %dx%d (desktop %dx%d at %d%%%s): %s\n", hwnd,
+          a.full ? "full screen" : "windowed", a.cw, a.ch, w, h, dw, dh, (int)lround(rsp_metal_scale() * 100),
+          g_force < 0 ? "" : g_force ? ", RS_FULLSCREEN=1" : ", RS_FULLSCREEN=0",
+          ctx ? "OpenGL window" : "no window context, offscreen");
+  return ctx ? ctx : rs_gfx_create_offscreen(w, h);
+}
+
+// --- Present: the back buffer to the window (the presenting thread, the device locked, its context current) ---
+// RS_GL_SNAPSHOT_DIR: the window as shown, every RS_GL_SNAPSHOT_SECS seconds (5), until <dir>/stop exists
+static void snapshot(void) {
+  static const char *dir;
+  static double every = -1, next;
+  static unsigned long n;
+  if (every < 0) {
+    dir = getenv("RS_GL_SNAPSHOT_DIR");
+    const char *s = getenv("RS_GL_SNAPSHOT_SECS");
+    every = s && atof(s) > 0 ? atof(s) : 5;
+    next = now_s() + every;
+  }
+  n++;
+  if (!dir || !*dir || now_s() < next) return;
+  next = now_s() + every;
+  char path[1024];
+  struct stat st;
+  snprintf(path, sizeof path, "%s/stop", dir);
+  if (!stat(path, &st)) {
+    dir = NULL;
+    fprintf(stderr, "lp: snapshots stopped (%s exists)\n", path);
+    return;
+  }
+  snprintf(path, sizeof path, "%s/frame_%06lu.ppm", dir, n);
+  rsl_save_picture(g_win, path);
+}
+
+static void lp_show(void *user, unsigned tex, int w, int h) {
+  (void)user;
+  // SDL_GL_SwapWindow swaps only for a thread whose SDL record names the window. A thread that presents for the first
+  // time has the context through the hand-over already (CGL over EGL), which SDL doesn't see: SDL's call makes it so.
+  if (SDL_GL_GetCurrentWindow() != g_win && !SDL_GL_MakeCurrent(g_win, g_glctx)) {
+    static int said;
+    if (!said++) fprintf(stderr, "lp: a Present from another thread can't be shown: %s\n", SDL_GetError());
+    return;
+  }
+  if (!rsl_gl_calls("lp")) return;
+  int ww = atomic_load(&g_pw), wh = atomic_load(&g_ph), r[4];
+  if (ww <= 0 || wh <= 0) ww = w, wh = h;
+  lp_letterbox(w, h, ww, wh, r);
+  rsl_gl_saved s;
+  rsl_gl_save(&s);  // (framebuffer 0 is the window's here: the driver's own call, not libRSOpenGL's)
+  p_glDisable(GL_SCISSOR_TEST);
+  p_glDisable(GL_FRAMEBUFFER_SRGB);
+  p_glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  p_glClearColor(0, 0, 0, 1);
+  p_glClear(GL_COLOR_BUFFER_BIT);  // the bars
+  rsl_fit_run(tex, w, h, r, ww, wh);
+  rsl_sharpen_run(ww, wh);
+  rsl_picture_grade_run(ww, wh);  // a mod's colour grade (rs_picture_grade), last
+  snapshot();
+  rsl_gl_restore(&s);
+  static int interval = -1;
+  int want = rsp_fps() ? 0 : 1;
+  if (want != interval) SDL_GL_SetSwapInterval(interval = want);
+  SDL_GL_SwapWindow(g_win);
+  rsl_after_swap(interval == 1);
+  // Pacing is Present's, after the unlock (d3d9_present_wait); here it is only measured: swaps that come faster than
+  // the display (a compositor that does not hold them, a hidden Wayland window) for 30 frames in a row get its rate.
+  static double last;
+  static int quick;
+  double t = now_s(), period = (double)atomic_load(&g_period) / 1e9;
+  if (interval == 1 && !atomic_load(&g_fast) && !atomic_load(&g_hidden) && last > 0 && period > 0) {
+    quick = t - last < 0.8 * period ? quick + 1 : 0;
+    if (quick >= 30) {
+      quick = 0;
+      atomic_store(&g_fast, 1);
+      pace();
+      fprintf(stderr, "lp: the window's swaps don't wait for the display: Present keeps to %.0f Hz\n", 1 / period);
+    }
+  }
+  last = t;
+}
+
+// --- input (main thread) -----------------------------------------------------------------------------------------
+static void key_event(const SDL_KeyboardEvent *k) {
+  int down = k->type == SDL_EVENT_KEY_DOWN;
+  // Alt+Enter is the window's (the Mac's Control-Command-F), not the game's; F11 is the game's own toggle
+  if ((k->scancode == SDL_SCANCODE_RETURN || k->scancode == SDL_SCANCODE_KP_ENTER) && (k->mod & SDL_KMOD_ALT)) {
+    if (down && !k->repeat) toggle();
+    return;
+  }
+  int modifier = rsl_mac_modifier_keycode(k->scancode);
+  if (modifier >= 0) {  // a flagsChanged on the Mac: each edge with the key's own code, no repeats
+    if (k->repeat) return;
+    if (k->scancode == SDL_SCANCODE_CAPSLOCK) {  // the lock's state, as the Mac's flags have it
+      if (down) w32_input_key(modifier, (k->mod & SDL_KMOD_CAPS) != 0, 0);
+      return;
+    }
+    w32_input_key(modifier, down, 0);
+    return;
+  }
+  int code = rsl_mac_keycode(k->scancode);
+  if (code < 0) return;
+  if (k->mod & SDL_KMOD_GUI) {  // Super, the Mac's Command: the desktop's shortcuts
+    if (!down) w32_input_key(code, 0, 0);  // pressed before Super went down
+    return;
+  }
+  uint32_t ch = (uint32_t)rsl_cocoa_character(k->scancode, k->mod);
+  if (ch == '\n' || ch == 3) ch = '\r';  // Return / Enter type CR on Windows
+  if (ch == 0x7f) ch = 8;                // Delete is Backspace
+  w32_input_key(code, down, ch);
+}
+
+static void mouse_to_pixels(float x, float y, int32_t *px, int32_t *py, double *k) {
+  int vw = 0, vh = 0;
+  SDL_GetWindowSize(g_win, &vw, &vh);
+  lp_view_to_pixels(x, y, vw, vh, g_bw, g_bh, px, py, k);
+  if (*k <= 0) *k = 1;
+}
+
+static void event(const SDL_Event *e) {
+  if (!g_win) {
+    if (e->type == SDL_EVENT_QUIT) quit();
+    return;
+  }
+  switch (e->type) {
+    case SDL_EVENT_QUIT:
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: quit(); break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST: unfocus(); break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED: w32_input_focus(1); break;
+    case SDL_EVENT_WINDOW_HIDDEN:
+    case SDL_EVENT_WINDOW_MINIMIZED:
+    case SDL_EVENT_WINDOW_OCCLUDED: set_hidden(1); break;
+    case SDL_EVENT_WINDOW_SHOWN:
+    case SDL_EVENT_WINDOW_RESTORED:
+    case SDL_EVENT_WINDOW_EXPOSED: set_hidden(0); break;
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED: set_refresh(); break;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+      atomic_store(&g_pw, e->window.data1);
+      atomic_store(&g_ph, e->window.data2);
+      break;
+    case SDL_EVENT_WINDOW_RESIZED:
+      if (!g_full && !g_native && now_s() >= g_ignore_until) {
+        g_settle_at = now_s() + 0.3;
+        g_settle_why = "resized";
+      }
+      break;
+    case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+      if (g_full) {
+        rsl_screen_placed();
+        break;  // ours
+      }
+      g_native = 1;
+      rsl_screen_placed();
+      g_settle_at = now_s() + 0.3;
+      g_settle_why = "desktop full screen";
+      break;
+    case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+      if (g_native) {
+        g_native = 0;
+        g_settle_at = now_s() + 0.3;
+        g_settle_why = "desktop full screen";
+      } else if (g_full) {  // the desktop took ours away
+        g_full = 0;
+        log_mode("desktop");
+      }
+      break;
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP: key_event(&e->key); break;
+    case SDL_EVENT_MOUSE_MOTION: {
+      int32_t x, y;
+      double k;
+      mouse_to_pixels(e->motion.x, e->motion.y, &x, &y, &k);
+      w32_input_view_height(g_bh);
+      w32_input_mouse_move(x, y, (int32_t)lround(e->motion.xrel / k), (int32_t)lround(e->motion.yrel / k));
+      break;
+    }
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP: {
+      int b = e->button.button == SDL_BUTTON_LEFT ? 0 : e->button.button == SDL_BUTTON_RIGHT ? 1
+            : e->button.button == SDL_BUTTON_MIDDLE ? 2 : -1;
+      if (b >= 0) w32_input_mouse_button(b, e->type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+      break;
+    }
+    case SDL_EVENT_MOUSE_WHEEL: {
+      int up;
+      if (rsp_scroll_event(e->wheel.y, &up)) w32_input_mouse_wheel(up ? 120 : -120);
+      break;
+    }
+    default: break;
+  }
+}
+
+// --- the main thread ----------------------------------------------------------------------------------------------
+void lp_window_init(void) {
+  // RS_GL_MTENGINE=1 (Adv Display Settings' Multithreaded GL Engine): Mesa's own thread, read as the context is made
+  const char *mt = getenv("RS_GL_MTENGINE");
+  if (mt && !strcmp(mt, "1")) setenv("mesa_glthread", "true", 0);
+  rsl_sdl_tag = "lp:";
+  // EGL on X11 and Wayland alike, which libRSSystemGL asks for the current context (linux/gl/system_gl.c)
+  SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
+  SDL_SetHint(SDL_HINT_APP_ID, "rs-rearmed");  // (stage 3's launcher names Learn & Play's own)
+  if (SDL_Init(SDL_INIT_VIDEO)) return;
+  if (offscreen_asked()) {
+    fprintf(stderr, "lp: no display (%s): LP_OFFSCREEN=1, so on without a window\n", SDL_GetError());
+    g_headless = 1;
+    return;
+  }
+  char msg[512];
+  snprintf(msg, sizeof msg, "Rocksmith 2014 Learn & Play found no display to open its window on: %s", SDL_GetError());
+  fprintf(stderr, "lp: no display: %s\n", SDL_GetError());
+  lp_host_fail(msg);
+}
+
+void lp_window_loop(void) {
+  if (g_headless)
+    for (;;) pause();
+  for (;;) {
+    SDL_Event e;
+    if (SDL_WaitEventTimeout(&e, 10)) {
+      event(&e);
+      while (SDL_PollEvent(&e)) event(&e);
+    }
+    double t = now_s();
+    for (int i = 0; i < g_nsteps; i++)
+      if (g_step[i].due && t >= g_step[i].due) {
+        g_step[i].due = 0;
+        run_step(i);
+      }
+    if (g_settle_at && t >= g_settle_at) {
+      g_settle_at = 0;
+      log_mode(g_settle_why);
+      follow_window(g_settle_why);
+    }
+    if (g_quit_at && t >= g_quit_at) {
+      fprintf(stderr, "lp: the game did not quit in %d s\n", LP_QUIT_WAIT);
+      rs_gfx_flush_cache(2.0);
+      fflush(0);
+      _exit(0);
+    }
+  }
+}

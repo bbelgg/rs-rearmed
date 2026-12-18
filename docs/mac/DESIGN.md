@@ -543,6 +543,15 @@ What each does:
   (`pause_stage_load`), on their own input, whose detector the game finds as it finds its own. The movie has a bar only
   for the two names it knows, so the overlay's edit of `pausemenu.gfx` (`edit_pause`) makes one for each of the two more
   that has data: where Player 2's was made, with those before it a step further up.
+  *The names over the highways in the pause menu* (`players_names.c`): over a song's pause menu (and its Riff
+  Repeater's) is the game's panel of names, which the game fills with a name, a path and an input for its two
+  (`input_names_fill`) and says the screen is split; its movie puts each one's icon and name at the top right of their
+  half. On that panel, and not the tuner's (`IsTuner`), the same is written for each of players 3 and 4, and for every
+  player how far their icon and name go from the game's place of the first or second player to the top right of their
+  own part of the screen (`rs_players_layout`). The overlay's edit of `dialog.gfx` (`edit_names`) has the movie make,
+  place and hide theirs with the game's own code, run again with players 3 and 4 given as 1 and 2 and the panel's
+  lists of icons and texts swapped for theirs (so that the game's other texts, a title's, never meet them), then moves
+  each; a panel without them has theirs taken away.
   *The meters*: a meter's level is its input's note detector's, which the game starts in the menus for its own two
   inputs. The options page starts those of players 3 and 4 while it is shown and stops them half a second after.
   *The song's page* (`players_arrangement.c`): the overlay gives it a button for each of players 3 and 4, under IDs the

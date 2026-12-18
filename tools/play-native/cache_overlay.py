@@ -81,6 +81,8 @@ that is), made from the user's own audio.psarc and cache.psarc:
       gfxassets/views/pausemenu.gfx a song's pause menu's movie with a small tuner for each of them (edit_pause)
       gfxassets/views/tunermenu.gfx the tuner's movie, whose lines of a tuning are written again for players 3 and 4
                                     (edit_tuner)
+      gfxassets/views/dialog.gfx    the panel of the players' names, with theirs too and each where the pause menu
+                                    of a song for them has it (edit_names)
 
 and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 and 4 in the scene of a song for several
 (edit_players_scene), which the game gets in that file's place (players_scene.c).
@@ -1109,8 +1111,9 @@ def _as_branch(op, offset):
 
 # A few actions put together (_as_asm): ("label", name) marks a place, ("if" | "jump", name) branches to it,
 # ("push", value, ...) pushes strings (the pool's, else their own), whole numbers, booleans, None (undefined) and
-# ("r", n) registers, ("store", n) stores the top in register n, ("function", registers, items) is a method (this in
-# r1, as the game's: no arguments or super), and an int is an action without data.
+# ("r", n) registers, ("store", n) stores the top in register n, ("function", registers, items[, parameters]) is a
+# method (this in r1, its parameters from r2, as the game's: no arguments or super), and an int is an action without
+# data.
 A_ADD2, A_SUBTRACT, A_MULTIPLY, A_DIVIDE, A_LESS2, A_OR, A_NOT, A_STORE_REGISTER = (
     0x47, 0x0B, 0x0C, 0x0D, 0x48, 0x11, 0x12, 0x87)
 A_GET_VARIABLE = 0x1C
@@ -1150,8 +1153,10 @@ def _as_asm(pool, items):
         if kind == "push":
             return _as_push(*(_as_value(pool, v) for v in item[1:]))
         if kind == "function":
-            body = _as_asm(pool, item[2])
-            head = b"\x00" + struct.pack("<HBH", 0, item[1], AS_METHOD_FLAGS) + struct.pack("<H", len(body))
+            body, params = _as_asm(pool, item[2]), item[3] if len(item) > 3 else ()
+            head = (b"\x00" + struct.pack("<HBH", len(params), item[1], AS_METHOD_FLAGS)
+                    + b"".join(bytes([2 + i]) + p.encode("latin-1") + b"\x00" for i, p in enumerate(params))
+                    + struct.pack("<H", len(body)))
             return bytes([A_DEFINE_FUNCTION2]) + struct.pack("<H", len(head)) + head + body
         raise ValueError(kind)
     labels, at = {}, 0
@@ -1761,6 +1766,146 @@ def edit_tuner(data):
     """The tuner's movie with its lines of a tuning shown again when the game changes them; None when it has that
     already or is not the expected file."""
     return _edit_scripts(data, _edit_tuner_lines)
+
+
+# --- the names over the highways in a song's pause menu, for players 3 and 4 too ----------------------------------
+# Over a song's pause menu is the game's panel of its players' names (BibDialog). Its UpdatePathIndicators makes, from
+# the data's Player1Path, Player1InputMode and Player1Name and Player2's, an icon of a path and an input
+# (mImages[BibDialog.PLAYER_1_PATH_ID], ...) and a name (mTextFields[BibDialog.PLAYER_1_NAME_ID], ...), each time
+# they change (it keeps what it made them of in mPlayer1Path, ...); its AdjustPathIndicatorLayouts then puts them in
+# their places, and OnUpdate_TransitionOut hides the names as the panel goes. The panel's other texts are in
+# mTextFields too, which its other methods place as a title's and fade in.
+#
+# The edit, at the end of the class's script, has each of the three do what it did, and then the same again for a
+# third and a fourth player when the data has Player3Path (which only a song for three or four gives,
+# players_names.c): with Player3... and Player4... given as Player1... and Player2..., and the panel's members of
+# NAMES_SWAPPED swapped for those of players 3 and 4, so that what it makes, places and hides for them is theirs, kept
+# apart from the game's own, of the same look and at the same places as the game's two. A panel without that data
+# has theirs taken away. After the places, each player's icon and name goes as far as the data's Player<n>MoveX and
+# Player<n>MoveY say, for each player who has them.
+DIALOG = "gfxassets/views/dialog.gfx"
+NAMES_MORE = ("Player3", "Player4")  # the data of players 3 and 4, as the game's of Player1 and Player2
+NAMES_MOVE = ("MoveX", "MoveY")  # Player<n>MoveX, ...: how far the n-th player's icon and name go, in _x and _y
+NAMES_SWAPPED = (("mImages", "mMoreImages"), ("mTextFields", "mMoreTextFields"),  # (the game's, players 3 and 4's)
+                 ("mPlayer1Path", "mPlayer3Path"), ("mPlayer2Path", "mPlayer4Path"),
+                 ("mPlayer1InputMode", "mPlayer3InputMode"), ("mPlayer2InputMode", "mPlayer4InputMode"))
+NAMES_KEPT = "mMorePlayers"  # the panel's data, while it has players 3 and 4
+NAMES_METHODS = ("UpdatePathIndicators", "AdjustPathIndicatorLayouts", "OnUpdate_TransitionOut")
+
+
+def _names_class():
+    return [("push", "rs"), A_GET_VARIABLE, ("push", "controls"), A_GET_MEMBER, ("push", "BibDialog"), A_GET_MEMBER]
+
+
+def _names_swap(this, temp):
+    """Each of NAMES_SWAPPED's pairs of the panel swapped (TEMP free)."""
+    out = []
+    for game, ours in NAMES_SWAPPED:
+        out += [("push", this, game), A_GET_MEMBER, ("store", temp[1]), A_POP,
+                ("push", this, game, this, ours), A_GET_MEMBER, A_SET_MEMBER, ("push", this, ours, temp), A_SET_MEMBER]
+    return out
+
+
+def _names_ours(this, cls, kind, n):
+    """Players 3 and 4's of KIND (mImages, mTextFields): the n-th's, of the game's name for the first or second."""
+    return [("push", this, "mMore" + kind[1:]), A_GET_MEMBER, ("push", cls, "PLAYER_%d_%s_ID" % (
+        n, "PATH" if kind == "mImages" else "NAME")), A_GET_MEMBER, A_GET_MEMBER]
+
+
+def _names_update():
+    """UpdatePathIndicators(data): the game's, and the same for players 3 and 4 (above)."""
+    this, data, more, cls, temp, get, put = ("r", 1), ("r", 2), ("r", 3), ("r", 4), ("r", 5), A_GET_MEMBER, A_SET_MEMBER
+    body = [("push", data, 1, this, "UpdatePathIndicatorsGame"), A_CALL_METHOD, A_POP] + _names_class() + [
+        ("store", 4), A_POP,
+        ("push", data, NAMES_MORE[0] + "Path"), get, ("push", None), A_EQUALS2, A_NOT, ("if", "more"),
+        ("push", this, NAMES_KEPT, None), put]
+    for kind in ("mImages", "mTextFields"):  # (a method of nothing does nothing)
+        for n in (1, 2):
+            body += [("push", 0)] + _names_ours(this, cls, kind, n) + [
+                ("push", "removeMovieClip" if kind == "mImages" else "removeTextField"), A_CALL_METHOD, A_POP]
+    body += [x for game, ours in NAMES_SWAPPED for x in (("push", this, ours, None), put)]
+    body += [("jump", "done"), ("label", "more"), ("push", this, NAMES_KEPT, data), put]
+    for kind in ("mImages", "mTextFields"):
+        body += [("push", this, "mMore" + kind[1:]), get, ("push", None), A_EQUALS2, A_NOT, ("if", kind),
+                 ("push", this, "mMore" + kind[1:], 0), A_INIT_OBJECT, put, ("label", kind)]
+    body += [("push", 0), A_INIT_OBJECT, ("store", 3), A_POP]
+    for i, player in enumerate(NAMES_MORE):
+        for what in ("Name", "Path", "InputMode"):
+            body += [("push", more, "Player%d%s" % (i + 1, what), data, player + what), get, put]
+    body += _names_swap(this, temp) + [("push", more, 1, this, "UpdatePathIndicatorsGame"), A_CALL_METHOD,
+                                       A_POP] + _names_swap(this, temp) + [("label", "done")]
+    return body
+
+
+def _names_layout():
+    """AdjustPathIndicatorLayouts(): the game's, the same for players 3 and 4, and each player's moved (above)."""
+    this, data, dx, cls, temp, dy, it, get, put = (("r", 1), ("r", 2), ("r", 3), ("r", 4), ("r", 5), ("r", 6),
+                                                   ("r", 7), A_GET_MEMBER, A_SET_MEMBER)
+    body = [("push", 0, this, "AdjustPathIndicatorLayoutsGame"), A_CALL_METHOD, A_POP,
+            ("push", this, NAMES_KEPT), get, ("store", 2), A_POP, ("push", data, None), A_EQUALS2, ("if", "done")]
+    body += _names_class() + [("store", 4), A_POP] + _names_swap(this, temp) + [
+        ("push", 0, this, "AdjustPathIndicatorLayoutsGame"), A_CALL_METHOD, A_POP] + _names_swap(this, temp)
+    for n in range(1, 5):
+        last = "player%d" % n
+        body += [("push", data, "Player%d%s" % (n, NAMES_MOVE[0])), get, ("store", 3), A_POP,
+                 ("push", data, "Player%d%s" % (n, NAMES_MOVE[1])), get, ("store", 6), A_POP,
+                 ("push", dx, None), A_EQUALS2, ("push", dy, None), A_EQUALS2, A_OR, ("if", last)]
+        for kind in ("mImages", "mTextFields"):
+            game = "PLAYER_%d_%s_ID" % (n, "PATH" if kind == "mImages" else "NAME")
+            body += (_names_ours(this, cls, kind, n - 2) if n > 2 else [("push", this, kind), get, ("push", cls, game),
+                                                                        get, get])
+            body += [("store", 7), A_POP, ("push", it, None), A_EQUALS2, ("if", last + kind)]
+            for member, by in (("_x", dx), ("_y", dy)):
+                body += [("push", it, member, it, member), get, ("push", by), A_ADD2, put]
+            body += [("label", last + kind)]
+        body += [("label", last)]
+    return body + [("label", "done")]
+
+
+def _names_out():
+    """OnUpdate_TransitionOut(): the game's, and the same for players 3 and 4's (above)."""
+    this, temp = ("r", 1), ("r", 5)
+    return [("push", 0, this, "OnUpdate_TransitionOutGame"), A_CALL_METHOD, A_POP,
+            ("push", this, NAMES_KEPT), A_GET_MEMBER, ("push", None), A_EQUALS2, ("if", "done")] + _names_swap(
+        this, temp) + [("push", 0, this, "OnUpdate_TransitionOutGame"), A_CALL_METHOD, A_POP] + _names_swap(
+        this, temp) + [("label", "done")]
+
+
+def _names_install(pool):
+    """The actions that give BibDialog.prototype the methods of NAMES_METHODS for players 3 and 4 too (above), the
+    game's kept as ...Game, unless it has them (register 2 as the class's script has it)."""
+    proto = ("r", 2)
+    out = _names_class() + [("push", "prototype"), A_GET_MEMBER, ("store", 2), A_POP,
+                            ("push", proto, NAMES_METHODS[0] + "Game"), A_GET_MEMBER, ("push", None), A_EQUALS2, A_NOT,
+                            ("if", "done")]
+    for method, body, params in zip(NAMES_METHODS, (_names_update(), _names_layout(), _names_out()),
+                                    (("data",), (), ())):
+        out += [("push", proto, method + "Game", proto, method), A_GET_MEMBER, A_SET_MEMBER,
+                ("push", proto, method), ("function", 8, body, params), A_SET_MEMBER]
+    return _as_asm(pool, out + [("label", "done")])
+
+
+def _edit_names(script):
+    """BibDialog's script with a name, an icon and a place for players 3 and 4 and each player moved (above), added
+    where it ends; None when it has that or is not that script."""
+    pool = _as_pool(script)
+    names = (("BibDialog", "mImages", "mTextFields", "_x", "_y") + NAMES_METHODS
+             + tuple(game for game, _ in NAMES_SWAPPED)
+             + tuple("PLAYER_%d_%s_ID" % (n, what) for n in (1, 2) for what in ("PATH", "NAME"))
+             + tuple("Player%d%s" % (n, what) for n in (1, 2) for what in ("Name", "Path", "InputMode")))
+    if pool is None or any(n not in pool for n in names) or _as_text(NAMES_KEPT) in script:
+        return None
+    acts = _as_actions(script)
+    if not acts or acts[-1][1] != 0:  # (it ends with End)
+        return None
+    at = acts[-1][0]
+    return _as_replace(script, at, at + 1, _names_install(pool) + b"\x00")
+
+
+def edit_names(data):
+    """The panel's movie with the names of players 3 and 4 too, and each player's where the data says; None when it
+    has that already or is not the expected file."""
+    return _edit_scripts(data, _edit_names)
 
 
 EDITS = {STARTUP: edit_startup, MISSION: edit_mission, MAIN: edit_main, NOTICES: edit_maingame,
@@ -2415,7 +2560,7 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
             more = plan_players(cache_path, audio_path, changes, edition,
                                 plan_movie(static_path, MIXER, edit_mixer))
             for name, edit in ((MP_MAIN, edit_multiplayer), (NOTIFICATIONS, edit_notifications), (PAUSE, edit_pause),
-                               (TUNER, edit_tuner)):
+                               (TUNER, edit_tuner), (DIALOG, edit_names)):
                 movie = plan_movie(static_path, name, edit)
                 more += [(name, movie)] if movie is not None else []
             entries += more

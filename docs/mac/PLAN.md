@@ -375,6 +375,8 @@ Being looked into, with no promise of if or when:
     no input.
   - **The pause menu's small tuners** (`players_pause.c`, the overlay's edit of the menu's movie): one for each player at
     its bottom left, Player 1's at the top, each on its player's own input.
+  - **The names in the pause menu** (`players_names.c`, the overlay's edit of the panel's movie): each player's name and
+    icon of a path and an input at the top right of their own highway; the pause menu's tuner keeps the pairs' names.
   - **A closer view where highways are side by side** (`players_camera.c`). It stays in one place on the neck until the
     hand leaves it. A part that goes to and fro along the neck is shown whole and smaller, not followed. A replay of its choices: 0.8
     moves a minute in three recorded Nonstop songs and 3.1 in a song that jumps more; on the chart of a song whose riff

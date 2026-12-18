@@ -6,7 +6,8 @@
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_results.c the results after it,
 // players_nonstop.c the page between the songs of Nonstop Play.
 // players_scene.c the scene it is all in, players_tuner.c the tuner before it, players_arrangement.c which
-// arrangement they play, players_pause.c the small tuners of its pause menu.
+// arrangement they play, players_pause.c the small tuners of its pause menu, players_names.c who plays which
+// highway, named in it.
 #ifndef RS_PLAYERS_SONG_H
 #define RS_PLAYERS_SONG_H
 
@@ -26,6 +27,7 @@ void rs_players_tuner_start(void);
 void rs_players_results_start(void);
 void rs_players_nonstop_start(void);
 void rs_players_pause_start(void);
+void rs_players_names_start(void);
 
 // Whether the scene of a song has what players 3 and 4 need (players_scene.c); and the path of the archive that is
 // opened in place of PATH, 0 for any other file
@@ -83,6 +85,11 @@ void rs_players_id_text(const uint64_t id[2], char text[33]);
 // The small tuners of a song's pause menu (players_pause.c): the name of the data and of the component of a player of
 // ours, counted from 0, which the overlay's movie has a bar for; null for anyone else
 const char *rs_players_pause_tuner(int player);
+
+// Their names in it (players_names.c): how far, in the movie's 1280 by 720 down from the top, `player`'s icon and name
+// go from where the game has the first or second player's, to the top right of their own part of the screen; 0 for
+// anyone who doesn't play
+int rs_players_name_move(int players, int player, float out[2]);
 
 // How many players a split game's definition has parts for (its guest address)
 int rs_players_of_def(uint64_t def);

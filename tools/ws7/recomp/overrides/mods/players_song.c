@@ -751,4 +751,5 @@ void rs_players_song_start(void) {
   rs_players_results_start();
   rs_players_nonstop_start();
   rs_players_pause_start();
+  rs_players_names_start();
 }

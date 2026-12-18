@@ -395,6 +395,20 @@ def make_tuner(pool=TS_POOL):
                       + b"\x00")
 
 
+# A made-up panel of names' movie: BibDialog's script, with the names it has; its methods are the test's
+BD_POOL = ["BibDialog", "UpdatePathIndicators", "AdjustPathIndicatorLayouts", "OnUpdate_TransitionOut", "mImages",
+           "mTextFields", "_x", "_y", "PLAYER_1_PATH_ID", "PLAYER_2_PATH_ID", "PLAYER_1_NAME_ID", "PLAYER_2_NAME_ID",
+           "mPlayer1Path", "mPlayer2Path", "mPlayer1InputMode", "mPlayer2InputMode", "Player1Name", "Player1Path",
+           "Player1InputMode", "Player2Name", "Player2Path", "Player2InputMode", "rs", "controls", "prototype"]
+
+
+def make_names(pool=BD_POOL):
+    body = co._as_asm(pool, [("push", "PATH_INDICATORS_X"), co.A_POP])
+    names = b"".join(n.encode() + b"\x00" for n in pool)
+    return one_script(bytes([co.A_CONSTANT_POOL]) + struct.pack("<HH", len(names) + 2, len(pool)) + names + body
+                      + b"\x00")
+
+
 class AS2:
     """Enough of ActionScript 2 to run the overlay's own actions: objects are dicts (a missing member undefined, None),
     a native method a Python function of (this, *args), a script's method its body run with this in r1."""
@@ -403,10 +417,15 @@ class AS2:
         self.pool, self.variables = pool, variables
 
     def call(self, fn, this, args):
+        if fn is None:  # (a method of nothing: undefined)
+            return None
         if callable(fn):
             return fn(this, *args)
-        code, start, end, registers = fn
-        return self.run(code, start, [None, this] + [None] * (registers - 2), end)
+        code, start, end, registers, *params = fn
+        regs = [None, this] + [None] * (registers - 2)
+        for reg, value in zip(params[0] if params else (), args):
+            regs[reg] = value
+        return self.run(code, start, regs, end)
 
     def member(self, obj, name):
         if isinstance(obj, list):
@@ -439,9 +458,14 @@ class AS2:
                     stack.append(value)
                     i += 1 + co.P_SIZES[kind]
             elif op == co.A_DEFINE_FUNCTION2:
-                registers = code[code.index(b"\x00", body) + 3]  # (after the name and the parameters' count)
+                i = code.index(b"\x00", body) + 1  # (after the name: the parameters' count, the registers, flags)
+                count, registers = struct.unpack_from("<HB", code, i)
+                params, i = [], i + 5
+                for _ in range(count):
+                    params.append(code[i])
+                    i = code.index(b"\x00", i + 1) + 1
                 length = struct.unpack_from("<H", code, at - 2)[0]
-                stack.append((code, at, at + length, registers))
+                stack.append((code, at, at + length, registers, params))
                 at += length
             elif op in (co.A_IF, co.A_JUMP):
                 if op == co.A_JUMP or stack.pop():
@@ -456,8 +480,9 @@ class AS2:
                 name = stack.pop()
                 stack.append(self.member(stack.pop(), name))
             elif op == co.A_SET_MEMBER:
-                value, name = stack.pop(), stack.pop()
-                stack.pop()[name] = value
+                value, name, obj = stack.pop(), stack.pop(), stack.pop()
+                if obj is not None:  # (a member of nothing is set nowhere)
+                    obj[name] = value
             elif op == co.A_CALL_METHOD:
                 name, obj, n = stack.pop(), stack.pop(), stack.pop()
                 args = [stack.pop() for _ in range(n)]
@@ -1629,6 +1654,96 @@ class Players(TmpDir):
         self.assertEqual(p1, {"text": "E STANDARD", "textWidth": 100})
         own = lambda this: None  # noqa: E731
         self.assertIs(shown({}, {}, own)["UpdateTextFields"], own)
+
+    def test_names(self):
+        """The panel of names draws the game's two as the game does, and with Player3... in the data a third and
+        a fourth as the game would its own two, kept apart from the game's, each player then moved as far as the data
+        says, and hidden as the game hides its own; data without them takes theirs away; the class's own methods are
+        kept and called."""
+        movie = make_names()
+        out = co.edit_names(movie)
+        self.assertEqual(struct.unpack_from("<I", out, 4)[0], len(out))
+        self.assertIsNone(co.edit_names(out))  # once
+        self.assertIsNone(co.edit_names(make_tuner()))
+        self.assertIsNone(co.edit_names(movie[:-9]))
+        self.assertIsNone(co.edit_names(make_names([n for n in BD_POOL if n != "mPlayer2Path"] + ["m"])))
+        (_, _, body, end), = [t for t in co._swf_tag_list(out) if t[0] == co.DO_INIT_ACTION]
+        script = out[body + 2:end]
+        removed = []
+
+        def clip(kind, n):
+            return {"kind": kind, "n": n, "remove" + ("MovieClip" if kind == "icon" else "TextField"):
+                    lambda this: removed.append((this["kind"], this["n"]))}
+
+        def update(this, data):  # the game's: what it makes of its two
+            for k in (1, 2):
+                path = data.get("Player%dPath" % k)
+                if path is not None and path != this.get("mPlayer%dPath" % k):
+                    this["mImages"][cls["PLAYER_%d_PATH_ID" % k]] = clip("icon", path)
+                this["mPlayer%dPath" % k] = path
+                if data.get("Player%dName" % k) is not None:
+                    this["mTextFields"][cls["PLAYER_%d_NAME_ID" % k]] = clip("name", data["Player%dName" % k])
+
+        def layout(this):  # and where it puts them, the second in the lower half
+            for k in (1, 2):
+                for kind, at in (("mImages", 1184), ("mTextFields", 1000)):
+                    it = this[kind].get(cls["PLAYER_%d_%s_ID" % (k, "PATH" if kind == "mImages" else "NAME")])
+                    if it is not None:
+                        it.update(_x=at, _y=109 + 360 * (k - 1))
+
+        def out(this):  # and how it hides its texts
+            for it in this["mTextFields"].values():
+                it["_alpha"] = 0
+        proto = {"UpdatePathIndicators": update, "AdjustPathIndicatorLayouts": layout, "OnUpdate_TransitionOut": out}
+        cls = {"prototype": proto, "PLAYER_1_PATH_ID": "player1Path", "PLAYER_2_PATH_ID": "player2Path",
+               "PLAYER_1_NAME_ID": "player1Name", "PLAYER_2_NAME_ID": "player2Name"}
+        vm = AS2(BD_POOL, {"rs": {"controls": {"BibDialog": cls}}})
+        vm.run(script, co._as_actions(script)[1][0])
+        self.assertIs(proto["UpdatePathIndicatorsGame"], update)
+        title = clip("name", "title")
+        panel = {"__proto__": proto, "mImages": {}, "mTextFields": {"title": title}}
+        game = (panel["mImages"], panel["mTextFields"])
+
+        def kinds(*maps):
+            return {(it["kind"], it["n"]) for m in maps for it in m.values()} - set(removed)
+
+        def shown(data):
+            vm.call(proto["UpdatePathIndicators"], panel, [data])
+            vm.call(proto["AdjustPathIndicatorLayouts"], panel, [])
+            self.assertEqual((panel["mImages"], panel["mTextFields"]), game)  # (the game's own, as they were)
+            self.assertTrue(game[0] is panel["mImages"] and game[1] is panel["mTextFields"])
+            self.assertEqual(kinds(*game), {("icon", 1), ("icon", 2), ("name", "a"), ("name", "b"), ("name", "title")})
+            maps = [panel[k] for k in ("mImages", "mTextFields", "mMoreImages", "mMoreTextFields") if panel.get(k)]
+            return {(it["kind"], it["n"]): (it["_x"], it["_y"]) for m in maps for it in m.values()
+                    if (it["kind"], it["n"]) not in removed and "_x" in it}
+        two = {"Player1Name": "a", "Player1Path": 1, "Player1InputMode": 0, "Player2Name": "b", "Player2Path": 2,
+               "Player2InputMode": 0}
+        self.assertEqual(shown(two), {("icon", 1): (1184, 109), ("name", "a"): (1000, 109), ("icon", 2): (1184, 469),
+                                      ("name", "b"): (1000, 469)})
+        four = dict(two, Player3Name="c", Player3Path=3, Player3InputMode=1, Player4Name="d", Player4Path=4,
+                    Player4InputMode=2)
+        for n, (x, y) in enumerate(((-640, 0), (0, -360), (-640, 360), (0, 0))):
+            four.update({"Player%dMoveX" % (n + 1): x, "Player%dMoveY" % (n + 1): y})
+        self.assertEqual(shown(four), {
+            ("icon", 1): (544, 109), ("name", "a"): (360, 109), ("icon", 2): (1184, 109), ("name", "b"): (1000, 109),
+            ("icon", 3): (544, 469), ("name", "c"): (360, 469), ("icon", 4): (1184, 469), ("name", "d"): (1000, 469)})
+        self.assertEqual(kinds(panel["mMoreImages"], panel["mMoreTextFields"]),
+                         {("icon", 3), ("icon", 4), ("name", "c"), ("name", "d")})
+        self.assertEqual((panel["mPlayer3Path"], panel["mPlayer4Path"]), (3, 4))
+        vm.call(proto["OnUpdate_TransitionOut"], panel, [])
+        self.assertEqual([it.get("_alpha") for m in (game[1], panel["mMoreTextFields"]) for it in m.values()], [0] * 5)
+        self.assertEqual(removed, [])
+        self.assertEqual(shown(two), {("icon", 1): (1184, 109), ("name", "a"): (1000, 109), ("icon", 2): (1184, 469),
+                                      ("name", "b"): (1000, 469)})
+        self.assertEqual(removed, [("icon", 3), ("icon", 4), ("name", "c"), ("name", "d")])
+        self.assertIsNone(panel["mPlayer3Path"])
+        with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
+                               "mods", "players_names.c")) as f:  # the native half gives the data by these names
+            native = f.read()
+        self.assertEqual(re.search(r'FIELD\[\] = \{"(\w+)", "(\w+)", "(\w+)"\}', native).groups(),
+                         ("Name", "Path", "InputMode"))
+        self.assertEqual(re.search(r'MOVE\[\] = \{"(\w+)", "(\w+)"\}', native).groups(), co.NAMES_MOVE)
+        self.assertIn('"Player%d%s"', native)
 
     def test_made_with_multiplayer(self):
         """The Multiplayer menu's movie, the notices' and the pause menu's are in the overlay with the switch alone,

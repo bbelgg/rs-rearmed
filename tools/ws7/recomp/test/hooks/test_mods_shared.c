@@ -2030,6 +2030,20 @@ static void players_pause(void) {
   CHECK(!rs_players_pause_tuner(0) && !rs_players_pause_tuner(1) && !rs_players_pause_tuner(4) && !rs_players_pause_tuner(-1));
 }
 
+// Their names in it (players_names.c): each moved from the game's place of the first or second player to the top right
+// of their own part of the screen: the game's own for the fourth of four and the third of three
+static void players_names(void) {
+  static const float FOUR[RS_PLAYERS_MAX][2] = {{-640, 0}, {0, -360}, {-640, 360}, {0, 0}};
+  static const float THREE[3][2] = {{0, 360}, {-640, -360}, {0, 0}};
+  float m[2];
+  for (int p = 0; p < RS_PLAYERS_MAX; p++) {
+    CHECK(rs_players_name_move(4, p, m) && m[0] == FOUR[p][0] && m[1] == FOUR[p][1]);
+    CHECK(p < 3 ? rs_players_name_move(3, p, m) && m[0] == THREE[p][0] && m[1] == THREE[p][1]
+                : !rs_players_name_move(3, p, m));
+  }
+  CHECK(!rs_players_name_move(2, 0, m) && !rs_players_name_move(4, 4, m) && !rs_players_name_move(4, -1, m));
+}
+
 // Where each highway goes with three or four players (players_view.c), and the numbers of their parts of a song
 static double cell_area(const rs_players_cell *c) { return (double)(c->cut[1] - c->cut[0]) * (c->cut[2] - c->cut[3]); }
 static void players_layout(void) {
@@ -4201,6 +4215,7 @@ int main(void) {
   players_scene();
   players_results();
   players_pause();
+  players_names();
   players_layout();
   players_arrangement();
   player_inputs();

@@ -695,6 +695,11 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   At its bottom left is a small tuner for each player, Player 1's at the top, and the log has `[rs-mods] player 3: a
   small tuner in the pause menu` each time the menu is made (and Player 4's). To see that each listens to its own input,
   `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`: they read E, A, D and G.
+  Over the highways the pause menu names each player at the top right of their own part of the screen, with the icon of
+  their path and input, and the log has `[rs-mods] players: the pause menu names the 4 players by their highways` (or
+  3); its TUNER (Up eight times, Down twice, Return) has the pair's two names where the game puts them, and Esc back
+  to the menu names all of them again (the case `pnames4`, with `PL=3` `pnames3`, snapshots `pmenu`, `ptuner` and
+  `pmenu2`).
   Nonstop Play is the Multiplayer menu's second entry: START is at the top of `NonStopPlay_Main`, `NonStopPlay_Hub`
   counts 7 seconds down, `NonStopPlay_PreSongTunerMP` takes Skip Tuner and Return on its warning, then
   `NonStopPlay_Game`; Escape there has SKIP, RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT, which returns to `MP_Main`.

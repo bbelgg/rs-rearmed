@@ -361,9 +361,13 @@ GL_TEST_FLAGS = -std=gnu11 -O1 -g -Wno-deprecated-declarations -Icompat -include
 check-gl: gl
 	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_offscreen_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_offscreen_test \
 	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	@# (the context over a window's own, rs_gfx_create_current, on SDL's window without a display: Learn & Play's)
+	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_current_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_current_test \
+	    $(shell pkg-config --cflags --libs sdl3) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	$(CC) $(GL_TEST_FLAGS) -I$(CGS) ../shims/cg/tests/render_test.c $(OUT)/shims/compat.o -o $(GLDIR)/cg_render_test \
 	    -L$(OUT) -lCg -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/gfx_offscreen_test
+	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(GLDIR)/gfx_current_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=arb $(GLDIR)/cg_render_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
 

@@ -12,7 +12,7 @@ extern "C" {
 
 typedef enum { RS_GFX_GL = 0, RS_GFX_METAL = 1 } rs_gfx_backend_t;
 
-// RS_GL_BACKEND=gl|metal, read once when libRSOpenGL loads (default metal).
+// RS_GL_BACKEND=gl|metal, read once when libRSOpenGL loads (default metal; on Linux, which has no Metal, gl).
 rs_gfx_backend_t rs_gfx_backend(void);
 
 typedef struct rs_gfx_context rs_gfx_context;
@@ -22,6 +22,14 @@ typedef struct rs_gfx_context rs_gfx_context;
 rs_gfx_context *rs_gfx_create_offscreen(int w, int h);
 // Metal: a context presenting into `layer` (a CAMetalLayer *). GL: NULL.
 rs_gfx_context *rs_gfx_create_layer(void *layer, int w, int h);
+#ifdef __linux__
+// Linux: a context over the one current on the calling thread (a window's, made by the caller: its EGL context, which
+// libRSSystemGL answers as a foreign one). Its default framebuffer is w x h RGBA8 with depth 24 / stencil 8, its
+// colour a texture, and present calls `show` with the context current, the texture and its size, in place of a flush,
+// for the caller to draw it into the window and swap. Current on return. Destroying it leaves the caller's context as
+// it is, current. NULL on Metal, or with no context current.
+rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void *user, unsigned tex, int w, int h), void *user);
+#endif
 void rs_gfx_destroy(rs_gfx_context *ctx);
 
 void rs_gfx_make_current(rs_gfx_context *ctx);  // NULL: none

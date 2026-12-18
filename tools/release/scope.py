@@ -221,6 +221,8 @@ RULES = {
        for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h",
                  "src/rs_hash.h", "src/rsmtl_gfx.h", "tools/gen-gl-api.py", "tools/gen-gl-enums.py",
                  "game-gl-imports.txt", "extra-gl-imports.txt", "test/gfx_offscreen_test.c")},
+    # (the context over a window's own, which Learn & Play's window on Linux makes: make -C linux check-gl's alone)
+    "shims/opengl/test/gfx_current_test.c": rule(build=[LINUX], suites=["linux"]),
     "shims/coreaudio/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.audio", "lp.audio"]),
     # (the guitar input's policy, which Linux's audio layer compiles)
     **{"shims/coreaudio/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.audio", "lp.audio"])

@@ -676,7 +676,11 @@ static rs_gfx_backend_t rs_backend_get(void) {
         b = RS_GFX_GL;
 #else
         const char *e = getenv("RS_GL_BACKEND");
+#ifdef __linux__
+        b = RS_GFX_GL;  // Linux has no Metal: there libRSOpenGL is its OpenGL backend alone (linux/Makefile)
+#else
         b = RS_GFX_METAL;
+#endif
         // As the shell's rsp_renderer_parse reads it: any case, white space around it.
         char v[16] = "";
         if (e) {
@@ -692,7 +696,11 @@ static rs_gfx_backend_t rs_backend_get(void) {
         if (!strcmp(v, "gl") || !strcmp(v, "opengl"))
             b = RS_GFX_GL;
         else if (*v && strcmp(v, "metal"))
+#ifdef __linux__
+            fprintf(stderr, "[rs-gl] unknown RS_GL_BACKEND=%s, using gl\n", e);
+#else
             fprintf(stderr, "[rs-gl] unknown RS_GL_BACKEND=%s, using metal\n", e);
+#endif
 #endif
         rs_backend = b;
     }

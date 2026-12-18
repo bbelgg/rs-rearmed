@@ -119,6 +119,12 @@ struct rs_gfx_context {
     int w, h;
     GLuint fbo, color, depth_stencil;
     int viewport_set;
+#ifdef __linux__
+    // rs_gfx_create_current's: the caller's context (not ours to destroy), its colour the texture `color`, shown by
+    // the caller at present
+    void (*show)(void *user, unsigned tex, int w, int h);
+    void *user;
+#endif
 };
 
 static __thread rs_gfx_context *rs_gfx_cur;
@@ -144,6 +150,15 @@ static struct {
     void (*GetIntegerv)(GLenum, GLint *);
     void (*Viewport)(GLint, GLint, GLsizei, GLsizei);
     void (*Flush)(void);
+#ifdef __linux__
+    void (*GenTextures)(GLsizei, GLuint *);
+    void (*DeleteTextures)(GLsizei, const GLuint *);
+    void (*BindTexture)(GLenum, GLuint);
+    void (*TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
+    void (*TexParameteri)(GLenum, GLenum, GLint);
+    void (*FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
+    void (*ActiveTexture)(GLenum);
+#endif
 } sys;
 static int sys_ok;
 
@@ -173,6 +188,15 @@ static void sys_load(void) {
     S(GetIntegerv, "glGetIntegerv");
     S(Viewport, "glViewport");
     S(Flush, "glFlush");
+#ifdef __linux__
+    S(GenTextures, "glGenTextures");
+    S(DeleteTextures, "glDeleteTextures");
+    S(BindTexture, "glBindTexture");
+    S(TexImage2D, "glTexImage2D");
+    S(TexParameteri, "glTexParameteri");
+    S(FramebufferTexture2D, "glFramebufferTexture2D");
+    S(ActiveTexture, "glActiveTexture");
+#endif
 #undef S
     sys_ok = ok;
 }
@@ -191,8 +215,51 @@ GLuint rs_gfx_gl_fbo(void) {
     return c && c->fbo && sys.GetCurrentContext() == c->cgl ? c->fbo : 0;
 }
 
+#ifdef __linux__
+// rs_gfx_create_current's storage: the colour a texture the caller can draw from (the unit it is bound on is put
+// back as it was), the depth and stencil a renderbuffer.
+static int gl_storage_tex(rs_gfx_context *c) {
+    GLint fb = 0, rb = 0, unit = 0, tex = 0;
+    sys.GetIntegerv(GL_FRAMEBUFFER_BINDING, &fb);
+    sys.GetIntegerv(GL_RENDERBUFFER_BINDING, &rb);
+    sys.GetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    sys.GetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
+    if (!c->fbo) {
+        sys.GenFramebuffers(1, &c->fbo);
+        sys.GenTextures(1, &c->color);
+        sys.GenRenderbuffers(1, &c->depth_stencil);
+    }
+    sys.BindTexture(GL_TEXTURE_2D, c->color);
+    sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    sys.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    sys.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, c->w, c->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    sys.BindTexture(GL_TEXTURE_2D, (GLuint)tex);
+    sys.ActiveTexture((GLenum)unit);
+    sys.BindRenderbuffer(GL_RENDERBUFFER, c->depth_stencil);
+    sys.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, c->w, c->h);
+    sys.BindFramebuffer(GL_FRAMEBUFFER, c->fbo);
+    sys.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->color, 0);
+    sys.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, c->depth_stencil);
+    sys.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, c->depth_stencil);
+    GLenum st = sys.CheckFramebufferStatus(GL_FRAMEBUFFER);
+    sys.BindRenderbuffer(GL_RENDERBUFFER, (GLuint)rb);
+    sys.BindFramebuffer(GL_FRAMEBUFFER, fb ? (GLuint)fb : c->fbo);
+    if (st != GL_FRAMEBUFFER_COMPLETE) {
+        fprintf(stderr, "[rs-gl] rs_gfx: default framebuffer %dx%d incomplete (0x%04x)\n", c->w, c->h, st);
+        return 0;
+    }
+    return 1;
+}
+#endif
+
 // (Re)allocate the default framebuffer's storage. ctx must be current.
 static int gl_storage(rs_gfx_context *c) {
+#ifdef __linux__
+    if (c->show)
+        return gl_storage_tex(c);
+#endif
     GLint fb = 0, rb = 0;
     sys.GetIntegerv(GL_FRAMEBUFFER_BINDING, &fb);
     sys.GetIntegerv(GL_RENDERBUFFER_BINDING, &rb);
@@ -238,6 +305,14 @@ static int gl_flush(rs_gfx_context *c) {
 }
 
 static int gl_delete(rs_gfx_context *c) {
+#ifdef __linux__
+    if (c->show) {
+        sys.DeleteFramebuffers(1, &c->fbo);
+        sys.DeleteTextures(1, &c->color);
+        sys.DeleteRenderbuffers(1, &c->depth_stencil);
+        return 1;
+    }
+#endif
     sys.DeleteFramebuffers(1, &c->fbo);
     GLuint rbs[2] = {c->color, c->depth_stencil};
     sys.DeleteRenderbuffers(2, rbs);
@@ -306,6 +381,15 @@ RS_EXPORT void rs_gfx_destroy(rs_gfx_context *c) {
     }
     if (!c)
         return;
+#ifdef __linux__
+    if (c->show) {  // the caller's context: its storage goes, the context stays as it is
+        if (rs_gfx_cur == c)
+            rs_gfx_cur = NULL;
+        with_current(c, gl_delete);
+        free(c);
+        return;
+    }
+#endif
     if (rs_gfx_cur == c)
         rs_gfx_make_current(NULL);
     with_current(c, gl_delete);
@@ -356,11 +440,47 @@ RS_EXPORT int rs_gfx_set_switch(const char *name, const char *value) {
     return METAL && name ? rsmtl_gfx_set_switch(name, value ? value : "") : 0;
 }
 
+#ifdef __linux__
+static int gl_show(rs_gfx_context *c) {
+    c->show(c->user, c->color, c->w, c->h);
+    return 1;
+}
+
+RS_EXPORT rs_gfx_context *rs_gfx_create_current(int w, int h, void (*show)(void *, unsigned, int, int), void *user) {
+    if (METAL || !show || w <= 0 || h <= 0 || !sys_get())
+        return NULL;
+    CGLContextObj cur = sys.GetCurrentContext();
+    if (!cur)
+        return NULL;
+    rs_gfx_context *c = calloc(1, sizeof *c);
+    if (!c)
+        return NULL;
+    c->cgl = cur;
+    c->w = w;
+    c->h = h;
+    c->show = show;
+    c->user = user;
+    if (!gl_storage(c)) {
+        gl_delete(c);
+        free(c);
+        return NULL;
+    }
+    rs_gfx_make_current(c);
+    return created(c);
+}
+#endif
+
 RS_EXPORT void rs_gfx_present(rs_gfx_context *c) {
     if (METAL) {
         rsmtl_gfx_present(c);
         return;
     }
+#ifdef __linux__
+    if (c && c->show) {
+        with_current(c, gl_show);
+        return;
+    }
+#endif
     if (c)
         with_current(c, gl_flush);
 }

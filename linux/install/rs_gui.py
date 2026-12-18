@@ -27,9 +27,13 @@ gi.require_version("Gdk", "3.0")  # (asked for itself: a newer PyGObject loads G
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import rs_install  # noqa: E402
+import rs_lp  # noqa: E402
 import rs_settings  # noqa: E402
 
 TITLE = "RS Re-ARMed Installer"
+# The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py;
+# not released), each in its own folder of the home and with its own entry in the applications menu.
+GAMES = [("mac", "Rocksmith 2014 for Mac"), ("learnplay", "Learn & Play (the Windows game)")]
 STEAM_PAGE = "https://store.steampowered.com/about/"
 
 
@@ -407,8 +411,21 @@ class Installer(Gtk.Window):
         box.pack_start(styled(label("Sets up Rocksmith 2014 on Linux from your Steam copy of the game.", dim=True), "rs-hint"),
                        False, False, 0)
 
-        folder = styled(label("Mac game folder (leave empty to download it with Steam):"), "rs-row-label")
-        folder.set_margin_top(12)
+        line = Gtk.Box(spacing=10)
+        line.set_margin_top(12)
+        line.pack_start(styled(label("Game:"), "rs-row-label"), False, False, 0)
+        self.game = Gtk.ComboBoxText()
+        games = GAMES if rs_lp.offered(self.home) else GAMES[:1]  # (Learn & Play where this build can set it up)
+        for value, title in games:
+            self.game.append(value, title)
+        lp_only = rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.set_up(self.home)
+        self.game.set_active_id("learnplay" if lp_only else "mac")
+        self.game.connect("changed", lambda w: self.game_changed())
+        line.pack_start(self.game, False, False, 0)
+        box.pack_start(line, False, False, 0)
+        line.set_no_show_all(len(games) == 1)  # (the Mac game alone: no choice to show)
+        self.folder = folder = styled(label(self.folder_text()), "rs-row-label")
+        folder.set_margin_top(8)
         box.pack_start(folder, False, False, 0)
         line = Gtk.Box(spacing=8)
         self.game_dir = Gtk.Entry()
@@ -540,10 +557,37 @@ class Installer(Gtk.Window):
 
     # --- what is there, and the buttons that follow from it
 
+    def learn_play(self):
+        return self.game.get_active_id() == "learnplay"
+
+    def edition_home(self):
+        """The chosen game's folder: the home, or its learn-play/."""
+        return rs_lp.home_of(self.home) if self.learn_play() else self.home
+
+    def folder_text(self):
+        return "%s game folder (leave empty to download it with Steam):" % ("Windows" if self.learn_play() else "Mac")
+
+    def game_changed(self):
+        self.folder.set_text(self.folder_text())
+        if self.child is None:
+            self.set_log(self.what_happens())
+        self.update_buttons()
+
     def is_set_up(self):
-        return rs_install.set_up(self.home)
+        return rs_lp.installed(self.edition_home()) if self.learn_play() else rs_install.set_up(self.home)
 
     def what_happens(self):
+        if self.learn_play():
+            if self.is_set_up():
+                return ("Learn & Play is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought "
+                        "since, and checks the copy of the game's files. Custom songs go in %s, as PC archives "
+                        "(*_p.psarc).\n" % (self.edition_home(), os.path.join(self.edition_home(), "game", "dlc")))
+            return ("Click Install. The installer has Steam download the Windows game (about 6 GB), takes Microsoft's "
+                    "libraries it needs, and builds the game for this PC: translating and compiling its code, which "
+                    "takes a while the first time and needs about 2 GB free for its files. It tells you, in a box above this text, "
+                    "whenever it needs you.\n\nWhat you need: Steam on this computer, signed in with the account "
+                    "that owns Rocksmith 2014 Learn & Play, and an internet connection. Learn & Play is not released "
+                    "on Linux yet: this is a test of it.\n")
         if self.is_set_up():
             return ("RS Re-ARMed is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought since, "
                     "and checks the copy of the game's files. Settings and switches change at the next start of the "
@@ -559,8 +603,10 @@ class Installer(Gtk.Window):
     def update_buttons(self):
         running = self.child is not None
         there = self.is_set_up()
-        for w in (self.game_dir, self.browse, self.settings, self.dlc, self.menu):
+        for w in (self.game, self.game_dir, self.browse, self.dlc, self.menu):
             w.set_sensitive(not running)
+        # (Learn & Play's settings and switches are not on this page yet: its program reads its own two files)
+        self.settings.set_sensitive(not running and not self.learn_play())
         self.install.set_sensitive(not running)
         self.install.set_label("Install Again" if there else "Install")
         self.refresh.set_visible(there)
@@ -572,7 +618,7 @@ class Installer(Gtk.Window):
     # --- the log
 
     def log_path(self):
-        return os.path.join(self.home, "logs", "installer.log")
+        return os.path.join(self.edition_home(), "logs", "installer.log")
 
     def set_log(self, text):
         self.log.get_buffer().set_text(text)
@@ -673,6 +719,8 @@ class Installer(Gtk.Window):
         if self.steam:
             argv += ["--steam", self.steam]
         argv += ["setup" if what == "install" else "refresh", "--progress-lines"]
+        if self.learn_play():
+            argv += ["--learn-play"]
         if what == "install" and self.game_dir.get_text().strip():
             argv += ["--game", os.path.expanduser(self.game_dir.get_text().strip())]
         if not self.dlc.get_active():
@@ -684,7 +732,7 @@ class Installer(Gtk.Window):
             return
         self.what, self.stopped = what, False
         self.hide_guide()
-        self.log_file = rs_install.installer_log(self.home, what)  # (the one before kept as previous-installer.log)
+        self.log_file = rs_install.installer_log(self.edition_home(), what)  # (the one before: previous-installer.log)
         self.set_log("")
         self.bar.set_fraction(0.0)
         self.step.set_text("Starting…")
@@ -770,15 +818,17 @@ class Installer(Gtk.Window):
             note = ""
             if self.what == "install" and self.menu.get_active():
                 try:
-                    note = "\n" + rs_install.menu_entry(self.home)
+                    note = "\n" + (rs_lp.menu_entry if self.learn_play() else rs_install.menu_entry)(self.home)
                     self.add_log(note.strip() + "\n")
                 except OSError as e:
                     note = "\nThe applications menu entry could not be written: %s" % e
             self.step.set_text("Done")
 
             def done():
-                self.show_guide("The game files are up to date" if self.what == "refresh" else "RS Re-ARMed is installed",
-                                ("Custom songs go in %s." % os.path.join(self.home, "game", "dlc")) + note, "Play",
+                self.show_guide("The game files are up to date" if self.what == "refresh" else
+                                "%s is installed" % (rs_lp.NAME if self.learn_play() else "RS Re-ARMed"),
+                                ("Custom songs go in %s." % os.path.join(self.edition_home(), "game", "dlc")) + note,
+                                "Play",
                                 "Show Log File")
                 self.result_action = self.start_game
             if self.what != "install" or not self.suggest_usb_steady(then=done):
@@ -788,10 +838,12 @@ class Installer(Gtk.Window):
     # --- the rest
 
     def start_game(self):
-        if rs_install.game_running():
-            alert(self, "RS Re-ARMed is already running", "Quit the game first.", Gtk.MessageType.INFO)
+        lp = self.learn_play()
+        if rs_install.game_running("learn-play" if lp else None):
+            alert(self, "%s is already running" % (rs_lp.NAME if lp else "RS Re-ARMed"), "Quit the game first.",
+                  Gtk.MessageType.INFO)
             return
-        rs_install.spawn(rs_install.play_argv(self.home, self.steam))
+        rs_install.spawn(rs_install.play_argv(self.home, self.steam) + (["--learn-play"] if lp else []))
 
     def show_settings(self, _):
         page = SettingsPage(self, self.home)

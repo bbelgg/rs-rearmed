@@ -558,6 +558,9 @@ appdir: all gl lp
 	@# release leaves it out until Learn & Play is released here (docs/linux/details/PLAN.md)
 	if [ "$(LP_SYSROOT)" = 1 ]; then cp -a $(LPDIR)/sysroot $(APPLIB)/learn-play/ && \
 	    rm $(APPLIB)/learn-play/sysroot/.made; fi
+	@# and its build: the driver beside rs_install.py, with the tools it reads as they are in the repository (KIT)
+	install -m 644 install/lp_build_linux.py $(APPSHARE)/
+	$(PYTHON) -I install/lp_build_linux.py kit $(APPSHARE)
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/

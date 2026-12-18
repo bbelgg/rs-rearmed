@@ -121,4 +121,8 @@ if(Python3_FOUND)
   # The Linux installer's Settings and switches (linux/install/rs_settings.py): its lists against the Mac
   # installer's own, and the two files it reads and writes.
   add_test(NAME linux.settings COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_settings.py)
+  # Learn & Play's build driver on Linux (linux/install/lp_build_linux.py, over win-x86/install/lp_build.py; not
+  # released): the copy of its tools, the compiler's choice and download, the link's command, the cleaning and the
+  # relink, with no game and no compile; the probe of a real compiler only on x86-64 Linux.
+  add_test(NAME linux.lp_build COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_lp_build_linux.py)
 endif()

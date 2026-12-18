@@ -66,6 +66,7 @@ tables hold addresses and counts, none of the game's bytes.
 | Loader | `python3 linux/test_loader.py` (ctest `linux.loader`) | on any machine: the C table made from the import table, the mid points' and the edits' tables as the build takes them, `latency_test.py`'s reading of a recording, and that the layer answers only what the table gives it. On x86-64 Linux with `make` and a C compiler: the build into a folder of its own with no warning, `check`'s layer, call and patch tests and the Steam library's, a made-up image (an initializer's import counted, `--bind-only`, an unanswered import named, a file that is no image refused), with the image its initializers and their counts, and with `RS_GAME_DIR` the game's start (`--boot`). Where `pkg-config` finds SDL 3, EGL and OpenGL: `check-gl`, and with `RS_GAME_DIR` the game run with no display: its first screens, a fixed frame rate with the window's switches, a mod from the mods folder (its hook, its edit group, its drawing read back through the overlay API, a mid point's hook asked for after its constructor refused, the game's code read and run only and a constant among it written as the game runs), every edit and mid point of the tables put in, and Enter on the title screen leading to the profiles past the sign-in, with the intro skip |
 | Setup | `python3 linux/install/test_rs_install.py` (ctest `linux.install`) | [Installer tests](#installer-tests) |
 | Installer's settings | `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`) | [Installer tests](#installer-tests) |
+| Learn & Play's build driver (not released) | `python3 linux/install/test_lp_build_linux.py` (ctest `linux.lp_build`) | [Installer tests](#installer-tests) |
 | Title logo | `python3 tools/loadscreen/test_logo.py` (ctest `loadscreen.logo`) | the tag put on a made-up texture with the standard library alone, as the Linux setup does it, and `tag.png` against what `rearmed.py` draws where Pillow, numpy and the Mac's font are |
 | The cable's delay measure | `python3 tools/latency/test_loop_test.py` | `tools/latency/loop_test.py`'s reading of made-up recordings ([Measured runs](#measured-runs)) |
 
@@ -185,7 +186,7 @@ The setup and the start (`linux/install/rs_install.py`) and the settings page's 
 real Steam for anything, and they run on any machine. From `linux/install`:
 
 ```sh
-cd linux/install && python3 -m unittest test_rs_install test_rs_settings
+cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux
 ```
 
 - **`test_rs_install.py`** (ctest `linux.install`): where Steam's downloads are, the Mac's install tools with Linux's
@@ -200,6 +201,16 @@ cd linux/install && python3 -m unittest test_rs_install test_rs_settings
   lists in `tools/installer/RSReARMedInstaller.swift` (keys, titles, order, defaults; skipped where that source is not
   there, as in a packaged build), the values an option takes, and `settings.env` and `options.env` read and written as
   the launchers have them.
+- **`test_lp_build_linux.py`** (ctest `linux.lp_build`; Learn & Play's build on Linux, not released): the copy of the
+  build's tools (the AppImage's and the build's own), the compiler's choice (the system's clang first, then gcc, then
+  `$LP_CC` alone, the recorded one while it works, the pinned clang downloaded once with the sysroot, and no download
+  for an AppImage without one), the pinned clang's download from a small archive made by the test (the files the build
+  runs and no more, a partial download finished, another file refused and deleted), the link's command (the game, then
+  the DLLs, D3DCompiler_42 and Bink 2 named), a part gcc fails on by itself compiled again at -O1, the jobs by the free
+  memory, the cleaning that keeps what a relink takes, the relink as the link alone (no download, whatever the
+  compiler and the Python), its exit 4 when the translator or the runtime changed and 3 when there is nothing to link
+  from, and a stopped build stopping what it started. No game and no compile; on x86-64 Linux the system's compiler is
+  tried on the probe too.
 
 By hand, the commands a player's setup runs, with a test home and stand-ins that keep the real Steam and the player's
 folder out of it:

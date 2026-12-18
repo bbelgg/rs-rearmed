@@ -80,9 +80,11 @@ SUITES = {
     "ct.bink":       ("Bink", "ctest", r"^bink\."),
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
-    "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup", "cmd",
+    "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup, "
+                      "Learn & Play's build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
-                      " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"),
+                      " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
+                      " && {py} linux/install/test_lp_build_linux.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 

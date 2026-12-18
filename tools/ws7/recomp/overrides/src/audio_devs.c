@@ -229,10 +229,15 @@ int32_t rs_audio_get_property_data(uint32_t obj, const void *addr, uint32_t qsiz
       *(CFStringRef *)data && rs_audio_has_input(rs_audio_real_dev(obj)) &&
       (number = rs_audio_dev_number(rs_audio_real_dev(obj)))) {
     char text[256] = "";
-    CFStringGetCString(*(CFStringRef *)data, text, sizeof text, kCFStringEncodingUTF8);
-    rs_audio_number_name(text, sizeof text, number);
-    CFRelease(*(CFStringRef *)data);
-    *(CFStringRef *)data = CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
+    CFStringRef numbered = NULL;  // (a name that can't be read as text, or is longer, stays as it is)
+    if (CFStringGetCString(*(CFStringRef *)data, text, sizeof text - 12, kCFStringEncodingUTF8)) {
+      rs_audio_number_name(text, sizeof text, number);
+      numbered = CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
+    }
+    if (numbered) {
+      CFRelease(*(CFStringRef *)data);
+      *(CFStringRef *)data = numbered;
+    }
   }
   if (st == noErr && a && is_entry(obj) && size && data) {
     if (a->mSelector == kAudioObjectPropertyName && *size == sizeof(CFStringRef) && *(CFStringRef *)data)

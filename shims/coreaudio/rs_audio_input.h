@@ -72,11 +72,14 @@ void rs_audio_entry_counts(const int *rank, const int *want, int m, int budget, 
 // 1 for the Real Tone cable.
 int rs_audio_is_cable(AudioObjectID dev);
 // Inputs of one name (two identical interfaces) told apart, as the game finds an input by its name alone: the first
-// keeps the name and a later one gets " 2", " 3", in the order of their UIDs, which a device keeps from run to run.
+// keeps the name and a later one gets " 2", " 3", in the order of their UIDs, which a device keeps from run to run:
+// the same devices connected have the same numbers in every run. The number is a device's place among those of its
+// name that are connected, so with one of them unplugged the ones after it move up, the next one to the plain name.
 // The cables are never numbered (the game takes them by their name; players.c tells them apart).
 // rs_audio_name_number: of n names with their UIDs, the number names[i] gets, 0 when it is the only one of its name
-// or the first. rs_audio_dev_number: that of a device, among the capture devices. rs_audio_number_name: " N" put
-// after a name (`name` holds n bytes; trailing spaces dropped first), nothing for 0.
+// or the first. rs_audio_dev_number: that of a device, among the capture devices (kept for a list of devices, as
+// asking each for its name is slow; in rs_audio_host.c, for the Mac and Learn & Play: Linux numbers from its own
+// list). rs_audio_number_name: " N" put after a name (`name` holds n bytes; trailing spaces dropped first), nothing for 0.
 int rs_audio_name_number(const char *const *names, const char *const *uids, int n, int i);
 int rs_audio_dev_number(AudioObjectID dev);
 void rs_audio_number_name(char *name, size_t n, int number);

@@ -219,39 +219,6 @@ int rs_audio_name_number(const char *const *names, const char *const *uids, int 
   return same && before ? before + 1 : 0;
 }
 
-#define NUMBERED_MAX 64
-int rs_audio_dev_number(AudioObjectID dev) {
-  char name[128];
-  rs_audio_dev_name(dev, name, sizeof name);
-  if (!*name || rs_audio_is_cable(dev)) return 0;
-  AudioObjectPropertyAddress a = {kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
-                                  kAudioObjectPropertyElementMain};
-  AudioObjectID devs[NUMBERED_MAX];
-  UInt32 size = sizeof devs;
-  if (rs_audio_hal_get(kAudioObjectSystemObject, &a, 0, NULL, &size, devs) != noErr) return 0;
-  static char names[NUMBERED_MAX][128], uids[NUMBERED_MAX][256];
-  static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
-  const char *np[NUMBERED_MAX], *up[NUMBERED_MAX];
-  int m = 0, me = -1;
-  os_unfair_lock_lock(&lock);
-  for (int k = 0; k < (int)(size / sizeof *devs); k++) {
-    if (!rs_audio_has_input(devs[k]) || rs_audio_is_cable(devs[k])) continue;
-    rs_audio_dev_name(devs[k], names[m], sizeof names[m]);
-    if (strcmp(names[m], name)) continue;
-    uids[m][0] = 0;
-    CFStringRef s = NULL;
-    if (rs_audio_dev_get(devs[k], kAudioDevicePropertyDeviceUID, &s, sizeof s) && s) {
-      CFStringGetCString(s, uids[m], sizeof uids[m], kCFStringEncodingUTF8);
-      CFRelease(s);
-    }
-    if (devs[k] == dev) me = m;
-    np[m] = names[m], up[m] = uids[m], m++;
-  }
-  int number = me < 0 ? 0 : rs_audio_name_number(np, up, m, me);
-  os_unfair_lock_unlock(&lock);
-  return number;
-}
-
 void rs_audio_number_name(char *name, size_t n, int number) {
   if (!number) return;
   size_t len = strlen(name);

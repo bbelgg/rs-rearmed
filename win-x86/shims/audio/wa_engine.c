@@ -208,6 +208,8 @@ static int fill_endpoint(AudioObjectID dev, int flow, wa_endpoint *ep) {
   rs_audio_dev_get(dev, kAudioDevicePropertyNominalSampleRate, &ep->rate, sizeof ep->rate);
   usb_ids(dev, ep->name, &ep->vid, &ep->pid);
   wa_game_name(ep->name, sizeof ep->name, ep->vid, ep->pid);
+  // two inputs of one name: the later ones numbered, in the list, as the default one and with the channels unlisted
+  if (flow == WA_CAPTURE) rs_audio_number_name(ep->name, sizeof ep->name, rs_audio_dev_number(dev));
   return 1;
 }
 
@@ -225,7 +227,6 @@ static int capture_entries(const AudioObjectID *devs, int n, int budget, wa_endp
   int m = rs_audio_input_entries(devs, n, budget, es, MAX_DEVS * 2), k = 0;
   for (int i = 0; i < m && k < max; i++) {
     if (!fill_endpoint(es[i].dev, WA_CAPTURE, &out[k])) continue;
-    rs_audio_number_name(out[k].name, sizeof out[k].name, rs_audio_dev_number(es[i].dev));  // two of one name
     if (es[i].channel >= 0) {
       wa_endpoint *ep = &out[k];
       char name[sizeof ep->name], uid[sizeof ep->uid];

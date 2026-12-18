@@ -42,7 +42,10 @@ int rc_hook_add_name(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post,
 }
 
 static int32_t g_binding[10];
-uint64_t rc_addr(const char *name) { return strcmp(name, "input_binding") ? 0x1000 : (uint64_t)(uintptr_t)g_binding; }
+uint64_t rc_addr(const char *name) {
+  if (!strcmp(name, "profile_set_float")) return 0x2000;
+  return strcmp(name, "input_binding") ? 0x1000 : (uint64_t)(uintptr_t)g_binding;
+}
 
 static int g_plays[4] = {1, 1, 1, 1};
 uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
@@ -55,8 +58,16 @@ uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
 
 static float g_set[5];
 static int g_sets;
+static float g_put[5];  // a volume put into the player's profile: Player 4's guitar, the one kept in players.txt
+static int g_puts;
 uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *xmm, int nxmm, uint64_t *xmm0) {
-  (void)fn; (void)nint; (void)nxmm; (void)xmm0;
+  (void)nint; (void)nxmm; (void)xmm0;
+  if (fn == 0x2000) {
+    CHECK(ints[0] == 3 && !strcmp(RC_HOST(ints[1]), "GuitarVolume"));
+    memcpy(&g_put[ints[0] + 1], xmm, sizeof(float));
+    g_puts++;
+    return 0;
+  }
   int player = 0;
   CHECK(sscanf(RC_HOST(((const rs_game_string *)RC_HOST(ints[0]))->text), "Mixer_Player%d", &player) == 1);
   CHECK(player == 3 || player == 4);
@@ -96,6 +107,7 @@ int main(void) {
   g_binding[7] = 8;
   half_a_second();
   CHECK(g_set[4] == 25 && g_sets == 4);  // the kept one, over the profile's
+  CHECK(g_put[4] == 25 && g_puts == 1);   // and put into the profile, to be written with it
   half_a_second();
   CHECK(g_sets == 4);
 
@@ -108,7 +120,7 @@ int main(void) {
 
   g_playing = 3;  // Player 4 is out: not theirs any more
   g_applied(&c, NULL);
-  CHECK(g_sets == 8);
+  CHECK(g_sets == 8 && g_puts == 1);
   printf("test_players_mixer: %s\n", g_fail ? "FAILED" : "ok");
   return g_fail != 0;
 }

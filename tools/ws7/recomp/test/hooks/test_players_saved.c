@@ -376,6 +376,41 @@ static void test_nothing(void) {
   CHECK(logged(""));
 }
 
+// A profile written (players.c) takes what was kept by it of the options and volumes; its songs, which no profile
+// of the game's keeps for players 3 and 4, and the choices stay. A version 2 file of an earlier run, with them all,
+// is read as before, and they go once it is written.
+static void test_written(void) {
+  static const double A[RS_PLAYERS_STATS] = {0.75, 0.5, 0.75, 0.25, 0, 3};
+  file_is("version=2\nplayer3.profile=One\nplayer4.profile=Two\n"
+          "[One]\nGuitarVolume=35\nLeftHandGuitar=1\n" SONG_A "=0.75 0.5 0.75 0.25 0 3\n[Two]\nBassVolume=20\n");
+  run();
+  CHECK(is(rs_players_saved_profile(2), "One") && song_is("One", SONG_A, A) && logged(""));
+  profile_of(2, "One");
+  CHECK(is(option(2, "LeftHandGuitar"), "1") && logged("player 3 options, as last time: LeftHandGuitar 1"));
+  float v = 80;
+  rs_players_saved_volume("One", "GuitarVolume", &v);
+  CHECK(v == 35);
+  rs_players_saved_frame();
+  unlink(g_path);
+  rs_players_saved_written("One");  // (from the thread the game saved on: it goes at the next frame)
+  CHECK(access(g_path, F_OK));
+  rs_players_saved_frame();
+  CHECK(is(file(), "# What players 3 and 4 chose and played, written by RS Re-ARMed\nversion=2\n"
+                   "player3.profile=One\nplayer4.profile=Two\n"
+                   "\n[Two]\nBassVolume=20\n\n[One]\n" SONG_A "=0.75 0.5 0.75 0.25 0 3\n"));
+  v = 80;
+  rs_players_saved_volume("One", "GuitarVolume", &v);
+  CHECK(v == 80 && song_is("One", SONG_A, A));
+  rs_players_saved_written("Nobody");  // nothing of it: nothing changes
+  rs_players_saved_frame();
+  CHECK(strstr(file(), "\n[Two]\nBassVolume=20\n") != NULL);
+  run();  // the next run reads what is left
+  CHECK(is(rs_players_saved_profile(3), "Two") && song_is("One", SONG_A, A) && logged(""));
+  v = 80;
+  rs_players_saved_volume("Two", "BassVolume", &v);
+  CHECK(v == 20);
+}
+
 int main(int argc, char **argv) {
   char home[900];
   snprintf(home, sizeof home, "%s/players_saved", argc > 1 ? argv[1] : ".");
@@ -386,6 +421,7 @@ int main(int argc, char **argv) {
   test_kept();
   test_passed_over();
   test_songs();
+  test_written();
   test_nothing();
   printf("test_players_saved: %s\n", g_fail ? "FAILED" : "ok");
   return g_fail != 0;

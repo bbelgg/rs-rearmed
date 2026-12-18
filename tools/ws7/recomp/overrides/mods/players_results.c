@@ -13,9 +13,9 @@
 // pictures' levels and the names. From there the way is the game's. With three playing it is the page as the game has
 // it for one player, with Player 3's name in the artist's line, as that page has no place for a name.
 //
-// The statistics of ours are worked out here by the game's own rules, over what the player's saved profile has, which
-// is read and never written. They are kept from run to run by the profile and the arrangement in the file of what
-// players 3 and 4 chose (players_saved.c), each time one changes.
+// The statistics of ours are worked out here by the game's own rules, over what the player's saved profile has. The
+// game keeps statistics for players 1 and 2 alone, so these are in no profile: they are kept from run to run by the
+// profile and the arrangement in the file of what players 3 and 4 chose (players_saved.c), each time one changes.
 //
 // Not done a second time as the page is shown again: the leaderboard isn't asked, and the count of songs played and
 // what hangs on it is left alone. What the page waits for, the save of Player 1's, is not asked of ours.

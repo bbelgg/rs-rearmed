@@ -24,7 +24,8 @@
 // nothing to follow for players 3 and 4 that Player 2 has.
 //
 // A volume starts as the player's own profile has it ("GuitarVolume", "BassVolume": what the player set for
-// themselves as Player 1), or as it was last set here (players_saved.c): the profile is never written.
+// themselves as Player 1). A volume moved here is put into the player's profile in memory (profile_set_float), which
+// is written back to its file with the rest of it (players.c).
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -66,7 +67,17 @@ static uint64_t text(const char *s) {
 }
 
 // --- the volumes -------------------------------------------------------------------------------------------
-// A player's volumes, read from their profile when it is another one than before
+// A volume into the player's profile (its Options, as the game keeps Player 1's), which is then written with it
+static void put_volume(int player, int kind, float v) {
+  if (!RC_ADDR(profile_set_float)) return;
+  const uint64_t ints[] = {(uint64_t)player, text(KEY[kind])};
+  uint64_t xmm = 0;
+  memcpy(&xmm, &v, sizeof v);
+  rc_call_guest(RC_GA(profile_set_float), ints, 2, &xmm, 1, NULL);
+}
+
+// A player's volumes, read from their profile when it is another one than before; one kept by the profile in
+// players.txt (from before profiles were written) is put into it
 static float *volumes(int player) {
   const int i = player - RS_PLAYERS_GAME;
   const char *now = rs_players_profile(player);
@@ -78,8 +89,10 @@ static float *volumes(int player) {
       float *out = (float *)(void *)(t_mem + STRING);
       *out = FULL;
       if ((uint8_t)OV_GUEST(profile_get_float, (uint64_t)player, text(KEY[kind]), RC_GUEST(out))) v = *out;
+      const float had = v;
+      rs_players_saved_volume(now, KEY[kind], &v);
+      if (v != had && v >= 0 && v <= FULL) put_volume(player, kind, v);
     }
-    if (*now) rs_players_saved_volume(now, KEY[kind], &v);
     g_p[i].volume[kind] = v >= 0 && v <= FULL ? v : FULL;
   }
   snprintf(g_p[i].profile, sizeof g_p[i].profile, "%s", now);
@@ -185,8 +198,10 @@ static void on_moved(rc_mid_frame *f, void *user) {
   float *volume = &volumes(player)[kind];
   if (fminf(fmaxf(v, 0), FULL) == *volume) return;
   *volume = fminf(fmaxf(v, 0), FULL);
-  if (*g_p[player - RS_PLAYERS_GAME].profile)
+  if (*g_p[player - RS_PLAYERS_GAME].profile) {
     rs_players_saved_set_volume(g_p[player - RS_PLAYERS_GAME].profile, KEY[kind], *volume);
+    put_volume(player, kind, *volume);
+  }
   apply(0);
 }
 

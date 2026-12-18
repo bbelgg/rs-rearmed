@@ -2,26 +2,30 @@
 // Written as a mod is (rc_mod.h), one source for every edition; it does something only where the switch is taken,
 // which is the Mac game so far. With the switch unset no file is read or written and nothing here runs.
 //
-// The game keeps nothing of players 3 and 4, and their profiles are other people's files, which are only read
-// (players.c). So this is a small text file of our own, players.txt in the app's home (RS_NATIVE_HOME):
+// The profiles of players 3 and 4 are read for them and written back by the game's code (players.c). What is not in
+// a profile is kept here, in a small text file of our own, players.txt in the app's home (RS_NATIVE_HOME):
 //
 //     version=2
 //     player3.profile=<a profile's name>      the last choice of each on the options page: who plays, and on which
 //     player3.input=<an input's name>         input ("mic:" in front: as a microphone).
 //                                             RS_MODS_PLAYER3_PROFILE, ..3_INPUT and the same of 4 win
 //     [<a profile's name>]
-//     GuitarVolume=80                         and by the profile what was changed with it as player 3 or 4: the two
-//     LeftHandGuitar=1                        volumes of the mixer and the OPTIONS below, by the profile's own names
+//     GuitarVolume=80                         and by the profile, until the profile is written: the two volumes of
+//     LeftHandGuitar=1                        the mixer and the OPTIONS below, by the profile's own names
 //     <an arrangement's identity>=0.6 0.5 0.6 0.4 0 3     and what was played with it as player 3 or 4: the statistics
-//                                             of a song the results use (players_results.c), in the game's order
+//                                             of a song the results use (players_results.c), in the game's order,
+//                                             which the game keeps in no profile but its two players'
 //
 // An option is kept when a row of the page moved and it is another one after that, not as the profile has it: what
-// the owner changes as Player 1 counts for the rest. It is put over the profile each time that is read for a player.
+// the owner changes as Player 1 counts for the rest. It is put over the profile each time that is read for a player,
+// and so is a volume (players_mixer.c), which makes the profile one to write; once it is written, the options and
+// volumes kept here by it go (rs_players_saved_written). A file of an earlier run, with them, is read as before.
 //
 // The file is written twice a second at most, whole, beside the old one and then in its place. One that can't be
 // read as the above is passed over, and written anew with the next change; one of a later version is left alone.
 // Version 1 had no arrangements, and is read as it is.
 #include <ctype.h>
+#include <pthread.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -443,7 +447,39 @@ static void keep_options(int player, const char *profile) {
     if (*g_seen[i][n]) put(profile, OPTIONS[n].key, g_seen[i][n]);
 }
 
+// --- the profiles written ----------------------------------------------------------------------------------
+// A profile written (players.c, on the thread the game saved on) has what was kept here by it of the options and the
+// volumes: they go at the next frame, which is where the rest of the file is changed
+static char g_written[2][NAME];
+static pthread_mutex_t g_written_lock = PTHREAD_MUTEX_INITIALIZER;
+
+void rs_players_saved_written(const char *profile) {
+  pthread_mutex_lock(&g_written_lock);
+  for (int k = 0; k < 2; k++)
+    if (!*g_written[k] || !strcmp(g_written[k], profile)) {
+      snprintf(g_written[k], NAME, "%s", profile);
+      break;
+    }
+  pthread_mutex_unlock(&g_written_lock);
+}
+
+static void drop_written(void) {
+  char gone[2][NAME];
+  pthread_mutex_lock(&g_written_lock);
+  memcpy(gone, g_written, sizeof gone);
+  memset(g_written, 0, sizeof g_written);
+  pthread_mutex_unlock(&g_written_lock);
+  for (int k = 0; k < 2 && *gone[k]; k++) {
+    int n = 0;
+    for (int i = 0; i < g_n; i++)
+      if (strcmp(g_kept[i].profile, gone[k])) g_kept[n++] = g_kept[i];
+    if (n != g_n) g_dirty = 1;
+    g_n = n;
+  }
+}
+
 void rs_players_saved_frame(void) {
+  drop_written();
   for (int player = RS_PLAYERS_GAME; player < RS_PLAYERS_GAME + rs_players_more(); player++) {
     const char *profile = rs_players_profile(player);
     int *moved = &g_moved[player - RS_PLAYERS_GAME];

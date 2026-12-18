@@ -386,6 +386,8 @@ check-d3d9: gl
 	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/d3d9_test
 
+# (the shared audio policy's header, with compat's Core Audio names: the layer answers its calls)
+$(OUT)/test/layer_test.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 

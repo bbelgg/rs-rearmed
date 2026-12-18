@@ -16,6 +16,8 @@
 #include <xmmintrin.h>
 
 #include "dw.h"
+#include "rs_audio_host.h"   // the shared audio policy's calls, which the layer answers
+#include "rs_audio_input.h"
 
 static int g_failed;
 
@@ -714,6 +716,39 @@ static void test_audio_input(void) {
   CHECK(get(cable, &level, 0, NULL, &size, &read_back) == 0 && read_back == 1.0f);
   CHECK(set(cable, &level, 0, NULL, 4, &volume) == 0 && g_hardware_level == 0.375f);
   CHECK(get(cable, &level, 0, NULL, &size, &read_back) == 0 && read_back == 0.375f);
+
+  // the shared audio policy's calls (rs_audio_host.h), as the Learn & Play edition's audio layer makes them: the same
+  // devices, answered by the layer
+  char dev_name[128];
+  rs_audio_dev_name(cable, dev_name, sizeof dev_name);
+  CHECK(strstr(dev_name, "Rocksmith USB Guitar Adapter") != NULL);
+  rs_audio_dev_name(0x999, dev_name, sizeof dev_name);
+  CHECK(!strcmp(dev_name, "?"));
+  CHECK(rs_audio_is_cable(cable) && !rs_audio_is_cable(list[9]) && !rs_audio_is_cable(list[10]));
+  CHECK(rs_audio_has_input(cable) && !rs_audio_has_output(cable) && !rs_audio_has_input(list[10]) && rs_audio_has_output(list[10]));
+  CHECK(rs_audio_channels(cable, kAudioObjectPropertyScopeInput) == 1 && rs_audio_channels(cable, CC('o', 'u', 't', 'p')) == 0);
+  CHECK(rs_audio_channels(list[1], kAudioObjectPropertyScopeInput) == 1);  // a channel of the interface: one
+  CHECK(rs_audio_channels(list[10], CC('o', 'u', 't', 'p')) == 2 && rs_audio_channels(list[10], kAudioObjectPropertyScopeInput) == 0);
+  double nominal = 0;
+  CHECK(rs_audio_dev_get(cable, CC('n', 's', 'r', 't'), &nominal, sizeof nominal) && nominal == 48000.0);
+  CHECK(!rs_audio_dev_get(cable, CC('n', 's', 'r', 't'), &nominal, 4));  // not of that size
+  // a device's buffer as the Mac's policy sets it: an input's at most 128 frames, the output's at most the cap
+  CHECK(rs_audio_set_device_buffer(cable, 256, "test") == 128);
+  CHECK(rs_audio_set_device_buffer(cable, 64, "test") == 64);  // (the 64 frames the capture below is to start with)
+  CHECK(rs_audio_set_device_buffer(list[10], 512, "test") == 256);
+  CHECK(rs_audio_set_device_buffer(list[10], 64, "test") == 64);
+  setenv("RS_AUDIO_FRAMES", "8", 1);
+  CHECK(rs_audio_set_device_buffer(list[10], 512, "test") == 32);  // 32 frames at least
+  setenv("RS_AUDIO_FRAMES", "1024", 1);
+  CHECK(rs_audio_set_device_buffer(list[10], 256, "test") == 256);  // (the output keeps to its cap)
+  unsetenv("RS_AUDIO_FRAMES");
+  CHECK(rs_audio_frames_wanted(77) == 77);
+  CHECK(rs_audio_set_device_buffer(list[10], 4096, "test") == 256);  // (the layer's own again)
+  rs_audio_make_realtime(128, 48000, "test");  // (no way, with this backend: said in the log)
+  rs_audio_workgroup wg = {.joined = 1};
+  rs_audio_wg_join(&wg, cable, "test");
+  CHECK(!wg.joined);
+  rs_audio_wg_leave(&wg);
 
   // the guitar's input: a procedure made on the device, started, and called with what the backend captures
   void *proc_id = NULL;

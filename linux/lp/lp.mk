@@ -57,9 +57,13 @@ $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 -O2 -g -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
 	    -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -c -o $@ $<
+# (rc_hook.c and rc_mid.c at -O0, as linux/Makefile builds them: each has weak, constant defaults for the tables the
+# translated game gives it, the hook points' among them; optimizing, gcc reads a default's value where it is used, and
+# the game's hook points would number none)
+$(LPO)/rt_rc_hook.o $(LPO)/rt_rc_mid.o: LP_RT_OPT = -O0
 $(LPO)/rt_%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/*.h) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
-	$(CC) -std=gnu11 -O2 -g -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
+	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
 	    -include compat/rs_linux.h -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 $(LPO)/rt_rc_target.o: $(LP_TGT)/rc_target.c
 	$(CC) -std=gnu11 -O2 -g -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<

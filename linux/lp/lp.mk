@@ -20,7 +20,7 @@ LP_TGT = $(LPO)/target
 LP_SDL_CFLAGS := $(shell pkg-config --cflags sdl3)
 # (as the seam's tests build it on Linux: the Darwin names it uses from compat/; -fno-omit-frame-pointer for the crash
 # report's frame chain, lp_host_fault)
-LP_CFLAGS = -std=gnu11 -O2 -g -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-comment -Wno-format-truncation \
+LP_CFLAGS = -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-comment -Wno-format-truncation \
     -Wno-missing-field-initializers -Wno-unused-result -fno-strict-aliasing -pthread -D_GNU_SOURCE -DRC_GUEST32 \
     -DLP_VERSION='"$(APP_VERSION)"' $(LP_SDL_CFLAGS) -Icompat -include compat/rs_linux.h -I$(LP_TGT) -I$(RUNTIME) \
     -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OVERRIDES)/mods -I$(LP)/app -I$(OGL)/src -I$(PLATFORM)/include -I../shims/include -Ilp -Isrc
@@ -55,7 +55,7 @@ $(LPO)/%.o: %.c $(LP_H) $(LP_TGT)/rc_target_names.h
 # the built-in fixes the games share, built as a mod is, by the game's names at run time (as build_shims.sh)
 $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 	@mkdir -p $(LPO)
-	$(CC) -std=gnu11 -O2 -g -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
+	$(CC) -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-parameter -Wno-format-truncation -pthread \
 	    -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(OVERRIDES) -I$(PLATFORM)/include -c -o $@ $<
 # (rc_hook.c and rc_mid.c at -O0, as linux/Makefile builds them: each has weak, constant defaults for the tables the
 # translated game gives it, the hook points' among them; optimizing, gcc reads a default's value where it is used, and
@@ -63,14 +63,14 @@ $(LPO)/fix_%.o: $(OVERRIDES)/mods/%.c $(wildcard $(OVERRIDES)/mods/*.h)
 $(LPO)/rt_rc_hook.o $(LPO)/rt_rc_mid.o: LP_RT_OPT = -O0
 $(LPO)/rt_%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/*.h) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
-	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
+	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g -fPIE -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
 	    -include compat/rs_linux.h -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 $(LPO)/rt_rc_target.o: $(LP_TGT)/rc_target.c
-	$(CC) -std=gnu11 -O2 -g -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
+	$(CC) -std=gnu11 -O2 -g -fPIE -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 # the 32-bit Steam face (win-x86/shims/steam: its own Makefile, with the host's compilers)
 $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o: \
     $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h)
-	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC)" CXX="$(CXX)" $(abspath $(LPO))/steam/libsteam32.a
+	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC) -fPIE" CXX="$(CXX) -fPIE" $(abspath $(LPO))/steam/libsteam32.a
 
 $(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o)
 	@mkdir -p $(LPDIR)
@@ -95,7 +95,7 @@ LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o
 $(LPO)/test_%.o: lp/test/%.c $(LP_H)
 	$(CC) $(LP_CFLAGS) -c -o $@ $<
 $(LPO)/nogame_calls.o: $(LPO)/nogame_calls.c
-	$(CC) -c -o $@ $<
+	$(CC) -fPIE -c -o $@ $<
 $(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) lp/lp-link.sh $(LP_TEST_MODULES) | gl
 	CC="$(CC)" LP_LIBS=$(abspath $(OUT)) LP_SOUND_LIBS="$(if $(LP_SOUND_OBJ),-l:libasound.so.2)" \
 	    sh lp/lp-link.sh $@ $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ)

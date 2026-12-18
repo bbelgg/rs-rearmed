@@ -11,6 +11,9 @@
 #      LP_SOUND_LIBS  what its sound links with: ALSA's library (-l:libasound.so.2), which every system the AppImage
 #               runs on has; empty for an lp-host.o built without sound (lp.mk, where there was no ALSA to build with)
 #
+# A position-independent program (-pie), whatever the compiler's default: the 32-bit runtime takes a value below 4 GB
+# for a guest's word, not a pointer of the program's (rc32_hook.c: guest_word), and the translated code is built
+# position-independent for it (gen_image.py: host_tools).
 # Every library is named by the file a player's system or the AppImage has, not a development link. There is no
 # -lGL: every gl* name of the program is libRSOpenGL's, the game's OpenGL, and the window's passes reach the driver
 # through SDL_GL_GetProcAddress. -rdynamic: mods find the runtime's names, the overlay and render APIs,
@@ -22,5 +25,5 @@ out=$1
 host=$2
 shift 2
 libs=${LP_LIBS:-$(cd "$(dirname "$0")" && pwd)}
-${CC:-cc} -rdynamic -o "$out" "$host" -Wl,--start-group "$@" -Wl,--end-group -L"$libs" -lRSOpenGL \
+${CC:-cc} -pie -rdynamic -o "$out" "$host" -Wl,--start-group "$@" -Wl,--end-group -L"$libs" -lRSOpenGL \
   -l:libSDL3.so.0 ${LP_SOUND_LIBS--l:libasound.so.2} -l:libstdc++.so.6 -ldl -lm -pthread -Wl,-rpath,'$ORIGIN'

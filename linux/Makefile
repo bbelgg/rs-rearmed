@@ -7,7 +7,8 @@
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
 OUT ?= ../build/linux
 PYTHON ?= python3
-CFLAGS ?= -O2 -g
+# (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default)
+CFLAGS ?= -O2 -g -fPIE
 IMAGE ?= $(or $(RC_IMAGE),../build/steamless/Rocksmith2014_x64_decrypted)
 
 ifneq ($(shell uname -sm),Linux x86_64)

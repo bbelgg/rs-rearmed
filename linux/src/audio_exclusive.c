@@ -55,11 +55,17 @@ static const dw_audio_backend *g_pw;  // the sound server's backend in exclusive
 static const char *g_what = "ALSA";   // the log's word for this backend: "exclusive mode" or "ALSA"
 
 // --- when it is on ---
+// The game's settings file: the one a program names (rsl_audio_exclusive_ini: Learn & Play's, whose program's
+// RS_NATIVE_HOME is the home both editions share), else the Mac game's, in the home's game folder.
+static char g_ini[1024];
+void rsl_audio_exclusive_ini(const char *path) { snprintf(g_ini, sizeof g_ini, "%s", path ? path : ""); }
+
 static int ini_says_exclusive(void) {
   const char *home = getenv("RS_NATIVE_HOME");
   char path[1024];
-  if (!home || !*home) return 0;
-  snprintf(path, sizeof path, "%s/game/Rocksmith.ini", home);
+  if (g_ini[0]) snprintf(path, sizeof path, "%s", g_ini);
+  else if (!home || !*home) return 0;
+  else snprintf(path, sizeof path, "%s/game/Rocksmith.ini", home);
   FILE *f = fopen(path, "r");
   if (!f) return 0;
   char line[256];

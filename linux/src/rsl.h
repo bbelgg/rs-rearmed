@@ -98,6 +98,9 @@ void rsl_after_swap(int vsync);
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
 // Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)
 int rsl_audio_exclusive_wanted(void);
+// The Rocksmith.ini it reads ExclusiveMode from, from now on: PATH (NULL or empty: the home's game/Rocksmith.ini, the
+// Mac game's). Learn & Play's program names its own, as its settings are its own.
+void rsl_audio_exclusive_ini(const char *path);
 int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);

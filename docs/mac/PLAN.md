@@ -406,7 +406,15 @@ Being looked into, with no promise of if or when:
      and `Avg`; `LevelUp`; `Avg`), and 0x100423970 reads them as a song begins. To keep them, those members are read
      after a song and put back when the profile is read into the player's (`players.c`), as the options are. Read in
      the game's code only: no run has looked at whether a second song in one run starts higher for players 3 and 4.
-  3. **Linux** (paused): the code, the tables and the setting are there; not built or run
+  3. **Their profiles written** (asked for, not begun): what players 3 and 4 change, their calibration among it, is to
+     go into the profile's own file in the app's copy of the saves, as the game saves players 1 and 2's, and
+     `players.txt` is to keep only the last choices of profile and input. Found so far: the game's save of a player's
+     profile (`GRProfileSave`, 0x10023c5a0 with the player at +4 of its request) serializes the player's entry with
+     0x1000a0bb0 (database, player, &text) and writes it through 0x10023b9a0, which asks the profile service (its vtable
+     +0x148, by the player's number) for the file of `PRFLDB` and hands it to SaveSystemIO's write 0x1001689d0, which
+     ends in a callback; the objects behind it are kept for two (0x10023cb70: a table of two by the player). Left: the
+     path the service gives, the write's callback and what it frees, a backup before the first write, and runs.
+  4. **Linux** (paused): the code, the tables and the setting are there; not built or run
      ([Linux plan](../linux/details/PLAN.md)). **Learn & Play**: the inputs, the profiles and the menus are ported and off,
      the song is not ([Windows plan](../windows/PLAN.md)). iPhone and iPad refuse the setting.
 

@@ -643,6 +643,14 @@ class Edits(unittest.TestCase):
         self.assertEqual(rows[-2].split(","), ["37359", co.MULTIPLAYER, co.MULTIPLAYER, "", co.MULTIPLAYER, "", "", "", ""])
         self.assertNotIn(",", co.MULTIPLAYER)
         self.assertIsNone(co.edit_notice(co.edit_notice(table)))
+        co._notice_more = True  # an overlay for players 3 and 4: Player 1 may be Disconnected, and INPUT is on the options
+        try:
+            rows = co.edit_notice(table).split("\r\n")
+        finally:
+            co._notice_more = False
+        self.assertEqual(rows[-2].split(",")[1], co.MULTIPLAYER_MORE)
+        self.assertNotIn(",", co.MULTIPLAYER_MORE)
+        self.assertNotIn("Disconnected", co.MULTIPLAYER_MORE)
 
     def test_options(self):
         out = co.edit_options(OPTIONS)

@@ -576,6 +576,10 @@ NOTICE = "Looking for new songs. They will be in the song list in a moment."
 MULTIPLAYER_ID = "37359"
 MULTIPLAYER = ("Each player can use any valid input device. To choose one load that profile on its own. "
                "Multiplayer is not available in Disconnected Mode.")
+# With players 3 and 4 the options that follow have an INPUT row for each player, and Player 1 gets there in
+# Disconnected Mode too (players_menu.c)
+MULTIPLAYER_MORE = "Each player can use any valid input device. Choose it with INPUT on the options that follow."
+_notice_more = False  # the overlay being made is for players 3 and 4 (build)
 
 
 def _close(text, i):
@@ -888,7 +892,7 @@ def edit_notice(text):
     """The notices of the Shop's overlay check and of Multiplayer's inputs, in every language; None when they say
     that already or the table has no such rows. A row is `id,text,text,...`, a comma in a text written {C}."""
     out = text
-    for row, notice in ((NOTICE_ID, NOTICE), (MULTIPLAYER_ID, MULTIPLAYER)):
+    for row, notice in ((NOTICE_ID, NOTICE), (MULTIPLAYER_ID, MULTIPLAYER_MORE if _notice_more else MULTIPLAYER)):
         m = re.search(r'^%s,([^\r\n]*)' % row, out, re.M)
         if m and not m.group(1).startswith(notice + ","):
             fields = [notice if f else f for f in m.group(1).split(",")]
@@ -2383,7 +2387,12 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
     the changed menu movies under theirs. An archive with a menu file that can't be rewritten (Unsupported: a solid
     one) costs the whole overlay, one with only BYTE_EDITS files only those."""
     edits = edits_of(edition)[0]
-    changes = plan(cache_path, edition)
+    global _notice_more
+    _notice_more = bool(players) and edition in PLAYERS_AUDIO
+    try:
+        changes = plan(cache_path, edition)
+    finally:
+        _notice_more = False
     movies = plan_movies(static_path, edition)
     entries, names = [], []
     if changes:

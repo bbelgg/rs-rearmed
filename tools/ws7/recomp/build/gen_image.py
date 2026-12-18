@@ -170,12 +170,13 @@ class Chunker:
 def host_tools():
     """The compiler, its target flags and the archiver build.ninja uses: on the Mac clang for arm64 and Apple's
     libtool; on Linux (Learn & Play on x86-64) $CC, default cc, gcc or clang alike, for the host's own architecture,
-    and ar. On Linux the code is position-independent, as the program it goes into is: there the 32-bit runtime takes
-    a value below 4 GB for a guest's word, not a pointer (rc32_hook.c: guest_word), and some compilers make
-    fixed-address code, which a position-independent program can't link, unless asked."""
+    and $AR, default ar (a system with no compiler may have no ar either: the compiler Learn & Play's setup brings
+    then has llvm-ar). On Linux the code is position-independent, as the program it goes into is: there the 32-bit
+    runtime takes a value below 4 GB for a guest's word, not a pointer (rc32_hook.c: guest_word), and some compilers
+    make fixed-address code, which a position-independent program can't link, unless asked."""
     if sys.platform == "darwin":
         return "clang", "-arch arm64 ", "libtool -static -o"
-    return os.environ.get("CC") or "cc", "-fPIE ", "ar crs"
+    return os.environ.get("CC") or "cc", "-fPIE ", (os.environ.get("AR") or "ar") + " crs"
 
 
 def write_ninja(args, outdir, chunks):

@@ -280,9 +280,12 @@ input stream per device (48 kHz mono float, always exclusive), or waveIn on the 
 `win-x86/shims/audio` gives it CoreAudio underneath: the COM objects PortAudio calls (`IMMDeviceEnumerator`,
 `IMMDevice`, `IPropertyStore`, `IAudioClient`, the render and capture clients, `IAudioEndpointVolume`) in
 `wa_com.c`, winmm's waveIn and mixer in `wa_winmm.c`, and one CoreAudio HAL unit per stream with a ring
-between it and the guest in `wa_engine.c`. Every CoreAudio device is a render and/or capture endpoint,
-inputs first, with stable ids. In exclusive event mode the ring holds two periods and the device's I/O
-thread signals the guest's event; it takes any format the HAL unit can convert.
+between it and the guest: the ring and the endpoints in `wa_engine.c`, the unit in `wa_coreaudio.c`, behind the
+seam `wa_host.h` (open, attach, start, stop, close, and what the host does itself). Every CoreAudio device is a
+render and/or capture endpoint, inputs first, with stable ids. In exclusive event mode the ring holds two periods
+and the device's I/O thread signals the guest's event; it takes any format the HAL unit can convert. On Linux (not
+released) the same core has a host of its own on that edition's sound (`linux/lp/lp_audio.c`,
+[Linux design](../linux/DESIGN.md#audio)).
 
 The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c`; the
 [Mac design](../mac/DESIGN.md#audio) says why):

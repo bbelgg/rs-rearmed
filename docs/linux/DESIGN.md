@@ -225,7 +225,8 @@ own.
 
 Learn & Play is not part of this edition yet: when Steam says the signed-in account can't download the Mac game, the
 setup says that Learn & Play can't be used on Linux yet. A Linux build of it, the Windows game translated as on the
-Mac, is being written (not released): where it stands and what it still needs, [the plan](details/PLAN.md#next-work);
+Mac, is being written (not released): its sound is this edition's ([Audio](#audio)); where it stands and what it
+still needs, [the plan](details/PLAN.md#next-work);
 on arm64, [ARM64.md](ARM64.md#learn--play).
 
 ## Getting the game image
@@ -702,6 +703,26 @@ Mac's alone are compiled as they are:
 setting 1 with PipeWire at 128 frames: 15.6 ms from the game's input to its output between made-up devices, and 22.7 ms
 from an interface's input to its output through the game on the interface's Pro Audio profile with the lean queue
 ([LOG.md](LOG.md), 2026-11-28). The rest: [PERFORMANCE.md](PERFORMANCE.md).
+
+**Learn & Play's sound** (not released). Its audio layer (`win-x86/shims/audio`: WASAPI's and winmm's faces on a
+shared core) is the Mac's, as it is, with its host on this edition's sound in place of the Mac's Core Audio units
+(`linux/lp/lp_audio.c`, behind the seam `wa_host.h`). The Darwin layer's Core Audio is the hardware: its entries are
+the game's inputs, its output the one render endpoint, with whichever backend the edition chose behind them, so the
+backends, switches, levels, the hand-over and the watch of devices are the Mac game's on Linux.
+
+- **Output**: one graph for the process; each render stream is a bus of it, rendered on the output's thread at 48 kHz
+  (another rate is refused, as nothing converts it), at most half the stream's ring a call. When the output asks for
+  more than the ring has (PulseAudio's three buffers at once, a forced quantum), each piece is waited for, three
+  quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`, on where the edition has it on).
+- **Inputs**: each capture stream hangs off its entry's I/O procedure; the entry's channel, settings' gain and level
+  are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
+  backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs over, the
+  graph runs while a capture does, with no render stream.
+- **Levels**: an input's level is the Darwin layer's (`volm`): the cable's own control, or the shared level rule as
+  its gain; the mute stays the layer's.
+- **Not here**: the Mac's test input, WASAPI's notice of a new default output (the backends follow the desktop's
+  default themselves), and Lower guitar latency (the guitar's queue is the Mac game's; Learn & Play's input is its
+  own stream's ring).
 
 ### Your own plug-in
 

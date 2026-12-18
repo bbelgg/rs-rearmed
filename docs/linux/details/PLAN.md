@@ -109,6 +109,14 @@ What the edition does today. What has not been tested or done is under [Open iss
   `make -C linux lp-check` checks it: the window under SDL's offscreen driver and under `xvfb-run`, the start with no
   display and no game, and the names a mod looks up ([TESTING.md](../TESTING.md#tests-in-the-repository)).
 
+  Its sound is written too (not released): Learn & Play's audio layer (`win-x86/shims/audio`) builds on x86-64 Linux
+  with a host of its own on this edition's sound (`linux/lp/lp_audio.c`, behind the seam `wa_host.h`; the Mac's AUHAL
+  units moved as they were into `wa_coreaudio.c`), so its backends, switches, levels and hand-over are the Mac game's on
+  Linux ([DESIGN.md](../DESIGN.md#audio)). Its test passes with no sound system and on a made-up one (`make -C linux
+  check-lp-audio`, in `check`), and `lp_audio_test.py` measures the layer's delay between made-up PipeWire devices
+  ([TESTING.md](../TESTING.md#tests-in-the-repository)). Lower guitar latency is not applicable: its queue is the Mac
+  game's, and Learn & Play's input is its own stream's ring.
+
   Nobody working on it owns Learn & Play yet, so the game has not been translated or run on Linux. What is left:
   [Next work](#next-work).
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
@@ -333,10 +341,11 @@ To do before a release, and after it, with no promise of when:
   library ([X1](../LOG.md#x1-the-games-initializers-run)).
 - **Learn & Play on x86-64 Linux** (not released), after stage 1 ([Status](#status)); on arm64,
   [step 6](#6-learn--play):
-  - **Stage 2, its program**: its window and its start written, its sound being written. Its sound: Learn & Play's WASAPI and waveIn faces on this
-    edition's Core Audio layer (`darwin/dw_audio.c`), so its sound systems, exclusive mode, the cable and its level and
-    the hand-over are this edition's, with the Mac's Core Audio units moved out of `wa_engine.c` into a file of their
-    own. Its window: SDL 3's, the counterpart of `lp_window.m`, the frame presented from the game's thread, the one
+  - **Stage 2, its program**: its window, its start and its sound written ([Status](#status)). Its sound, to
+    settle in a game run: the game's sink and guitar streams through each backend, Wwise's new sink on a change of the
+    default output (no WASAPI notice of it here), calibration with the cable's control, and whether a request larger
+    than the ring (a forced quantum, JACK at 1024) should be waited for with `RS_AUDIO_ONE_CALLBACK=0` too. Its
+    window: SDL 3's, the counterpart of `lp_window.m`, the frame presented from the game's thread, the one
     EGL context passed to a thread that calls the device and let go of before a Win32 wait. Its start, `lp_main.c` on
     Linux: the home, the network guard and its system-call filter first, and mods only with it in force, as this
     edition's program has them. To settle in a game run: whether the game calls the device from a second thread (the

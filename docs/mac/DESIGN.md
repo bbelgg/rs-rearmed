@@ -443,7 +443,8 @@ What each does:
   (Player 4 has a profile only while Player 3 has one, and loses it with Player 3's), so two, three or four
   play by the profiles chosen (`rs_players_playing`), up to the switch's count, with no count asked. INPUT (`InputP<n>`) is made the same way: "Disconnected" and the game's inputs
   by their names (the manager holds its ten one after another, `input_first`, `input_size`, each with its
-  device's name, `input_name_slot`). The one chosen is the player's from then on, in place of
+  device's name, `input_name_slot`; inputs of the same name, as two Real Tone Cables are, are numbered in that order,
+  "Rocksmith USB Guitar Adapter 1" and "… 2", where the game's own lookup by name finds the first alone). The one chosen is the player's from then on, in place of
   `RS_MODS_PLAYER3_INPUT`'s: the slot the player had is given up and its sound stopped, and the new one gets
   the player's id, detector and sound as at the start. An input another player has is passed over, on to the
   next free one, and with none that way the slider goes back. It is kept for the next run. Players 1 and

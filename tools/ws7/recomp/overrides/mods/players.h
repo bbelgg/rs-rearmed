@@ -47,6 +47,9 @@ int rs_players_playing(void);
 // in place of theirs, as a microphone with `mic`, or none for a null: 1 when they then have it, 0 when it is another player's or not there,
 // which leaves the player with none.
 int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max);
+// The name of the device of an input named as those are (into `out`, of RS_PLAYERS_NAME): itself, unless two have
+// the device's name and it has its number after it ("<name> 2"). The name, for one that isn't there.
+const char *rs_players_input_device(const char *name, char *out);
 const char *rs_players_input_name(int player);
 int rs_players_set_input(int player, const char *name, int mic);
 // Whether the input of a name can be a microphone (it is there, and no Real Tone Cable). And whether a player, any of

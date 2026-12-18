@@ -15,7 +15,9 @@
 //     and its tables from an input to a player stop at 3, and say "not a guitar" for these or are never asked;
 //   - the input each plays on, by the name the game lists it under (RS_MODS_PLAYER3_INPUT, RS_MODS_PLAYER4_INPUT):
 //     after each bind of the game's, and twice a second while a player has none, the slot of that name gets the
-//     player's id if no guitar has it, as Player 2's saved input gets its slot (mods_shared.c);
+//     player's id if no guitar has it, as Player 2's saved input gets its slot (mods_shared.c). Where two inputs
+//     have one name (two Real Tone Cables) each is named with its number among them, "<name> 1", "<name> 2"
+//     (list_inputs): the game's own lookup by name finds the first alone;
 //   - a detector each, made by the game's constructor before the id is in a slot, and given out by the two lookups
 //     while it is in one: so the game's code, and the feed on the I/O thread, find it as they find the game's. Learn &
 //     Play has the two lookups in place wherever one is asked, each of which looks for the input's slot first: the edit
@@ -98,6 +100,7 @@ static void stop_sound(uint64_t manager, int i) {
 }
 
 static int g_profile_read[RS_PLAYERS_MORE];  // a saved profile is in the player's entry (see the profiles)
+static uint64_t input_of(const char *name);
 
 // Whether an input can be one's microphone: any that isn't a Real Tone Cable, which has a mode of its own. 0 when
 // there is none of the name, or the modes can't be set.
@@ -105,10 +108,7 @@ int rs_players_can_mic(const char *name) {
   if (!name || strlen(name) >= NAME || !RC_HAS_OFF(input_cable_slot) || !RC_ADDR(profile_set_u8) || !RC_ADDR(input_mode) ||
       !rc_mod_ptr((const void *)(uintptr_t)RC_GA(input_key_mode)))
     return 0;
-  static _Thread_local char *mem;  // what the game is handed has to be memory it can reach
-  if (!mem && !(mem = rc_guest_alloc(NAME))) return 0;
-  snprintf(mem, NAME, "%s", name);
-  uint64_t device = OV_GUEST(input_by_name, OV_GUESTV(input_manager, NULL, 0), (uint64_t)(uintptr_t)mem);
+  uint64_t device = input_of(name);
   return device && !(uint8_t)OV_VCALL(device, RC_SLOT(input_cable));
 }
 
@@ -146,6 +146,62 @@ static void put_detector(int i) {
           (uint32_t)atomic_load(&g_p[i].detector));
 }
 
+// The game's inputs in its order: each one's device (what input_by_name gives: a SoundInput's first word), its name,
+// and the name a player knows it by. That
+// is the device's, but where two or more have the same one (two Real Tone Cables) each gets its number among them
+// after it, "<name> 1", "<name> 2": input_by_name gives the first of a name, so by the name alone a player could
+// never have the second. -1 when they can't be listed.
+typedef struct {
+  uint64_t dev;
+  char name[NAME], device[NAME];
+} listed_input;
+
+static int list_inputs(listed_input *out, int max) {
+  if (!RC_HAS_OFF(input_first) || !RC_HAS_OFF(input_size) || !RC_HAS_OFF(input_name_slot)) return -1;
+  uint64_t manager = OV_GUESTV(input_manager, NULL, 0);
+  int n = 0;
+  for (int k = 0; manager && k < SLOTS && n < max; k++) {
+    // a SoundInput's first word is its device's object, which has the name (input_by_name looks at these)
+    uint64_t device = rs_g_ptr(RC_HOST(manager + (uint64_t)(RC_OFF(input_first) + k * RC_OFF(input_size))));
+    const char *name = device ? RC_HOST(OV_VCALL(device, RC_SLOT(input_name))) : NULL;
+    if (!name || !*name || strlen(name) >= NAME - 4) continue;
+    out[n].dev = device;
+    snprintf(out[n].device, NAME, "%s", name);
+    snprintf(out[n].name, NAME, "%s", name);
+    n++;
+  }
+  for (int k = 0; k < n; k++) {
+    int same = 0, place = 0;
+    for (int j = 0; j < n; j++)
+      if (!strcmp(out[j].device, out[k].device)) same++, place += j <= k;
+    if (same > 1) snprintf(out[k].name, NAME, "%s %d", out[k].device, place);
+  }
+  return n;
+}
+
+// The input a player's name stands for (list_inputs), as input_by_name gives one. Any other name is the
+// game's to look up: a device's own name is the first of that name (an input chosen before a second one of the name
+// came). 0: none.
+static uint64_t input_of(const char *name) {
+  listed_input l[SLOTS];
+  int n = list_inputs(l, SLOTS);
+  for (int k = 0; k < n; k++)
+    if (!strcmp(l[k].name, name)) return l[k].dev;
+  if (strlen(name) >= NAME) return 0;
+  static _Thread_local char *mem;  // what the game is handed has to be memory it can reach
+  if (!mem && !(mem = rc_guest_alloc(NAME))) return 0;
+  snprintf(mem, NAME, "%s", name);
+  return OV_GUEST(input_by_name, OV_GUESTV(input_manager, NULL, 0), (uint64_t)(uintptr_t)mem);
+}
+
+const char *rs_players_input_device(const char *name, char *out) {
+  listed_input l[SLOTS];
+  int n = list_inputs(l, SLOTS);
+  for (int k = 0; name && k < n; k++)
+    if (!strcmp(l[k].name, name)) return strcpy(out, l[k].device);
+  return name;
+}
+
 // The players' ids into their slots: after each bind of the game's, and harmless when nothing changed
 static void bind(void) {
   int32_t *binding = (int32_t *)(uintptr_t)RC_GA(input_binding);
@@ -168,7 +224,7 @@ static void bind(void) {
       snprintf(mem + NAME + EVENT, EVENT, "Stop_Player%d_Input", i + RS_PLAYERS_GAME + 1);
       g_p[i].name = mem, g_p[i].play = mem + NAME, g_p[i].stop = mem + NAME + EVENT;
     }
-    const uint8_t *in = RC_HOST(OV_GUEST(input_by_name, manager, (uint64_t)(uintptr_t)g_p[i].name));
+    const uint8_t *in = RC_HOST(input_of(g_p[i].name));
     if (!in) {
       say(i, 1, "has no input: none is named \"%s\"", g_p[i].name);
       continue;
@@ -177,7 +233,7 @@ static void bind(void) {
     if (slot >= SLOTS) continue;
     int32_t held = binding[slot];  // a microphone input takes any slot, and finds another
     if (held != INPUT_NONE && held != INPUT_P1_MIC && held != INPUT_P2_MIC && held != id) {
-      say(i, 2, "has no input: \"%s\" is another player's", g_p[i].name);
+      say(i, 2, "has no input: \"%s\" is another player's (input %d)", g_p[i].name, held);
       continue;
     }
     if (!atomic_load(&g_p[i].detector)) {
@@ -203,15 +259,10 @@ static void after_input_bind(rc_ctx *c, void *user) {
 // The inputs the game has, by their names and in its order: what a player chooses from in the menus
 // (players_menu.c). -1 when they can't be listed
 int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max) {
-  if (!g_inputs || !RC_HAS_OFF(input_first) || !RC_HAS_OFF(input_size) || !RC_HAS_OFF(input_name_slot)) return -1;
-  uint64_t manager = OV_GUESTV(input_manager, NULL, 0);
-  int n = 0;
-  for (int k = 0; manager && k < SLOTS && n < max; k++) {
-    // a SoundInput's first word is its device's object, which has the name
-    uint64_t device = rs_g_ptr(RC_HOST(manager + (uint64_t)(RC_OFF(input_first) + k * RC_OFF(input_size))));
-    const char *name = device ? RC_HOST(OV_VCALL(device, RC_SLOT(input_name))) : NULL;
-    if (name && *name && strlen(name) < NAME) snprintf(names[n++], RS_PLAYERS_NAME, "%s", name);
-  }
+  listed_input l[SLOTS];
+  int n = g_inputs ? list_inputs(l, SLOTS) : -1;
+  if (n > max) n = max;
+  for (int k = 0; k < n; k++) snprintf(names[k], RS_PLAYERS_NAME, "%s", l[k].name);
   return n;
 }
 
@@ -225,10 +276,7 @@ int rs_players_game_input(int player, const char *name) {
   const int id = 2 * player;
   int slot = -1;
   if (name) {
-    static _Thread_local char *mem;  // what the game is handed has to be memory it can reach
-    if (!mem && !(mem = rc_guest_alloc(NAME))) return 0;
-    snprintf(mem, NAME, "%s", name);
-    const uint8_t *in = RC_HOST(OV_GUEST(input_by_name, OV_GUESTV(input_manager, NULL, 0), (uint64_t)(uintptr_t)mem));
+    const uint8_t *in = RC_HOST(input_of(name));
     if (!in) return 0;
     slot = (int)RC_LD(uint32_t, in + RC_OFF(input_slot));
     if (slot < 0 || slot >= SLOTS) return 0;

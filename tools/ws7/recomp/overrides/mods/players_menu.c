@@ -161,7 +161,10 @@ static const char *shown(const char *name, int wide, char *out) {
   int chars = 0;
   for (const char *c = name; *c; c++) chars += (*c & 0xc0) != 0x80;  // (UTF-8: not the bytes that go on with one)
   if (chars <= wide) return name;
+  const char *number = strrchr(name, ' ');  // the number of one of two inputs of a name (players.c), "<name> 2"
   if (channel && strlen(channel) < sizeof tail) snprintf(tail, sizeof tail, "... ch %.4s", channel + strlen(" channel "));
+  else if (number && number[1] && strspn(number + 1, "0123456789") == strlen(number + 1) && strlen(number) <= 3)
+    snprintf(tail, sizeof tail, "...%s", number);
   int left = wide - (int)strlen(tail), n = 0;
   for (; name[n]; n++)
     if ((name[n] & 0xc0) != 0x80 && left-- == 0) break;
@@ -359,6 +362,9 @@ static int game_place(int player, char (*names)[NAME], int n, char *direct) {
   rs_mods_text_end(g_mem + STRING, direct, NAME);
   for (int i = 0; i < n; i++)
     if (!strcmp(names[i], direct)) return GAME_MODES + i;
+  char device[NAME];
+  for (int i = 0; i < n; i++)  // the first of two of a name, as the game finds it
+    if (!strcmp(rs_players_input_device(names[i], device), direct)) return GAME_MODES + i;
   return -1;
 }
 
@@ -422,8 +428,10 @@ static void on_game_input(const uint8_t *page, uint64_t s, int player) {
     else if (want < GAME_MODES) rs_players_game_input(player, NULL);
   }
   if (want != g_game_shown[player] && mode && name) {
+    char device[NAME];  // the profile has the device's name, by which the game finds it
     if (want >= GAME_MODES)
-      OV_GUEST(profile_set_string, (uint64_t)player, (uint64_t)(uintptr_t)name, string(names[want - GAME_MODES]));
+      OV_GUEST(profile_set_string, (uint64_t)player, (uint64_t)(uintptr_t)name,
+               string(rs_players_input_device(names[want - GAME_MODES], device)));
     OV_GUEST(profile_set_u8, (uint64_t)player, (uint64_t)(uintptr_t)mode,
              (uint64_t)(want < GAME_MODES ? want : RS_MODS_MODE_DIRECT));
     mode_changed(player);

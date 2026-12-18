@@ -364,7 +364,7 @@ static void game_str_destroy(uint8_t *s) {
 // The manager's ten inputs where `in_names` has any (a third and a fourth player's choice of input): each one's
 // first word its device's object, whose name the device's vtable gives, and its slot its place
 static const char *in_names[10];
-static uint8_t in_dev[10][8];
+static uint8_t in_dev[10][0x20];  // each input's device, which input_by_name gives (its slot at input_slot)
 static void in_list(const char *a, const char *b, const char *c) {
   const char *const names[3] = {a, b, c};
   for (int k = 0; k < 10; k++) {
@@ -372,7 +372,7 @@ static void in_list(const char *a, const char *b, const char *c) {
     uint32_t slot = (uint32_t)k;
     in_names[k] = k < 3 ? names[k] : NULL;
     put_ptr(in, a ? in_dev[k] : NULL);
-    memcpy(in + rc_off("input_slot"), &slot, 4);
+    memcpy(in_dev[k] + rc_off("input_slot"), &slot, 4);
   }
 }
 // input_by_name(manager, name) -> the input, or null
@@ -381,7 +381,7 @@ static void *game_by_name(void *manager, const char *name) {
   CHECK(manager == manager_obj && name);
   snprintf(by_name_seen, sizeof by_name_seen, "%s", name);
   for (int k = 0; k < 10; k++)
-    if (in_names[k] && !strcmp(name, in_names[k])) return manager_obj + 0x20 + k * 0x20;
+    if (in_names[k] && !strcmp(name, in_names[k])) return in_dev[k];
   return input_name && !strcmp(name, input_name) ? input_obj : 0;
 }
 
@@ -1042,15 +1042,15 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
     return args[0];
   }
   if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_cable_slot")) return 0xffffff00u;
-  for (int k = 0; k < 10; k++)
-    if (in_names[k] && as_host(obj) == (void *)(manager_obj + 0x20 + k * 0x20)) {  // (as input_by_name gives one)
-      CHECK(slot == (int)rc_off("input_cable_slot") && nargs == 1);
+  if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
+    const int k = (int)(((uint8_t *)as_host(obj) - in_dev[0]) / sizeof in_dev[0]);
+    CHECK(as_host(obj) == (void *)in_dev[k] && nargs == 1);
+    if (slot == (int)rc_off("input_cable_slot")) {
+      CHECK(in_names[k]);
       return 0xffffff00u | !strncmp(in_names[k], "Cable", 5);
     }
-  if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
     CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("input_name_slot"));
-    CHECK_EQ(nargs, 1);
-    return as_game(in_names[((uint8_t *)as_host(obj) - in_dev[0]) / sizeof in_dev[0]]);
+    return as_game(in_names[k]);
   }
   if (sv_of(as_host(obj)) >= 0) return sv_vcall(sv_of(as_host(obj)), slot, args, nargs);
   if (prof_of(as_host(obj)) >= 0) {
@@ -2408,7 +2408,7 @@ static void player_inputs(void) {
   bind(P1_GUITAR);
   log_stop();
   CHECK(slots_as_set());
-  CHECK_EQ(logged_lines("[rs-mods] player 3 has no input: \"Box channel 3\" is another player's"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 has no input: \"Box channel 3\" is another player's (input 0)"), 1);
   CHECK_EQ(det_inits, 0);
   // a free slot: the detector is made first, then the id is in the slot; a second bind changes nothing
   bind_at(0, 0, BOX, 4);
@@ -3071,6 +3071,39 @@ static void player_inputs(void) {
     game_mode_is = 0;
     in_list("Rocksmith USB Guitar Adapter", "B", "C");
     CHECK(!call_swap() && !orig_ran);
+    // two inputs of one name (two Real Tone Cables): each by its number among them, as the game's lookup by the name
+    // finds the first alone. Player 2 has the first; Player 4 takes the second, and keeps it by its name
+    in_list("Cable", "Cable", "C");
+    CHECK_EQ(rs_players_inputs(listed, 4), 3);
+    CHECK(!strcmp(listed[0], "Cable 1") && !strcmp(listed[1], "Cable 2") && !strcmp(listed[2], "C"));
+    char dev[RS_PLAYERS_NAME];
+    CHECK(!strcmp(rs_players_input_device("Cable 2", dev), "Cable") && !strcmp(rs_players_input_device("C", dev), "C"));
+    CHECK(!rs_players_can_mic("Cable 2") && !rs_players_can_mic("Cable") && rs_players_can_mic("C"));
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P2_GUITAR : k == 2 ? P1_GUITAR : NONE;
+    put_ptr(op_pslider[4 + 3] + 0x10, op_pdef[4 + 3]);
+    ctx->r[6] = as_game(op_pslider[4 + 3]);
+    INPUT(3) = one;  // Cable 1: Player 2's, on to Cable 2
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == two && !strcmp(op_ptext[4 + 3], "Cable 2") && !strcmp(rs_players_input_name(3), "Cable 2"));
+    CHECK(binding[1] == 8 && binding[0] == P2_GUITAR);
+    CHECK(!rs_players_set_input(2, "Cable 2", 0) && rs_players_set_input(2, NULL, 0));  // Player 4's now
+    // exchanged: Player 2 to Disconnected, Player 4 to Cable 1, Player 2 to Cable 2 (the profile gets its device's name)
+    CHECK(rs_players_game_input(1, NULL) && binding[0] == NONE);
+    CHECK(rs_players_set_input(3, "Cable 1", 0) && binding[0] == 8 && binding[1] == NONE);
+    CHECK(rs_players_game_input(1, "Cable 2") && binding[1] == P2_GUITAR && binding[0] == 8);
+    CHECK(!rs_players_game_input(1, "Cable 1"));
+    // a bare name, as an earlier run kept it: the first of the name
+    CHECK(rs_players_set_input(3, NULL, 0) && rs_players_set_input(3, "Cable", 0) && binding[0] == 8);
+    CHECK(rs_players_set_input(3, NULL, 0));
+    // a long name keeps its number in sight
+    in_list("Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter", "C");
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P2_GUITAR : NONE;
+    INPUT(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == two && !strcmp(op_ptext[4 + 3], "Rocksmith USB... 2"));
+    INPUT(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
     in_list(NULL, NULL, NULL);
     CHECK_EQ(rs_players_inputs(listed, 4), 0);
     #undef INPUT

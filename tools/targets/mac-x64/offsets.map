@@ -619,5 +619,6 @@ context_session                    0x28        # 0x1003392c8
 session_document                   0x40        # 0x1002b4900
 arrangement_entry_name             0x28        # 0x10073b130
 nonstop_hub_changed                0x413       # 0x1006af90b: set after the fill, and the update then gives ui_stage_state 0xf (0x1006af93f)
+main_menu_multiplayer_closed       0x4ca       # written at 0x10035778b (main_menu_access), asked at 0x10035d4ee (main_menu_select): set, the press opens "not available in Disconnected Mode"
 nonstop_hub_shown                  0x418       # 0x1006af8b7: counted up after each fill
 # --- A third and a fourth player in a song: end

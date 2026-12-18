@@ -116,6 +116,17 @@ static void set_text(uint64_t object, const char *name, const char *text) {
   rs_g_key_free(key);
 }
 
+static void set_bool(uint64_t object, const char *name, int on) {
+  uint8_t *out = g_mem + OUT, *key = g_mem + KEY;
+  memset(g_mem, 0, KEYTEXT);
+  snprintf((char *)g_mem + KEYTEXT, TEXT - KEYTEXT, "%s", name);
+  rs_g_key(key, (const char *)g_mem + KEYTEXT);
+  OV_GUEST(json_set_bool, (uint64_t)(uintptr_t)out, object, (uint64_t)(uintptr_t)key, (uint64_t)on);
+  uint64_t set = rs_g_ptr(out);
+  if (set) OV_VCALL(set, RC_SLOT(json_node_release));
+  rs_g_key_free(key);
+}
+
 // One of the game's strings for a call to read, in the scratch block, with the text (cut to its room) outside it
 static uint64_t string(const char *text) {
   char *copy = (char *)g_mem + TEXT;
@@ -895,6 +906,51 @@ static int main_start(void) {
   return 1;
 }
 
+// --- the main menu's MULTIPLAYER ------------------------------------------------------------------------------
+// (main menu) -> whether a button's access changed: each frame the game sees what Player 1 may open, and with their
+// input Disconnected it closes MULTIPLAYER (and the Tone Designer), as its Multiplayer has an input for nobody but by
+// the profile. Ours has an INPUT row for each player on its options, the first's too, so MULTIPLAYER stays open: what
+// the game wrote for that button is written over whenever it wrote. What it keeps of its own answer is left alone,
+// so it writes again only when something changes; it asks that answer again as a button is pressed, and for the
+// time of a press it says open.
+static _Thread_local uint64_t g_main_menu;
+static int before_access(rc_ctx *c, void *user) {
+  (void)user;
+  g_main_menu = c->r[7];
+  return 0;
+}
+static void after_access(rc_ctx *c, void *user) {
+  (void)user;
+  const uint64_t was = c->r[0], menu = g_main_menu;
+  g_main_menu = 0;
+  if (!(uint8_t)was || !menu || !mem()) return;
+  const uint64_t data = rs_g_ptr((const uint8_t *)RC_HOST(menu) + RC_OFF(ui_stage_data));
+  const uint64_t button = data ? find(find(data, "Buttons"), "multiplayer") : 0;
+  if (button) {
+    set_bool(button, "Disabled", 0);
+    set_bool(button, "DisableAccess", 0);
+  }
+  c->r[0] = was;
+}
+
+// (main menu, ...): a button is pressed
+static _Thread_local uint8_t *g_closed;
+static int before_select(rc_ctx *c, void *user) {
+  (void)user;
+  g_closed = NULL;
+  if (!c->r[7]) return 0;
+  uint8_t *closed = (uint8_t *)RC_HOST(c->r[7]) + RC_OFF(main_menu_multiplayer_closed);
+  if (!*closed) return 0;
+  *closed = 0;
+  g_closed = closed;
+  return 0;
+}
+static void after_select(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  if (g_closed) *g_closed = 1;
+  g_closed = NULL;
+}
+
 void rs_players_menu_start(void) {
   static int started;  // once: the hook stays, and does nothing without players
   if (started || !rs_players_more()) return;
@@ -919,6 +975,11 @@ void rs_players_menu_start(void) {
   g_second_able = g_signed && g_game_inputs && RC_HAS_OFF(menu_page_focus) && RC_HAS_OFF(efd_str_size) &&
                   RC_HAS_OFF(efd_str_inline) && rs_players_sign_in_start() &&
                   !rc_hook_add_name("mp_options_select", before_options_select, NULL, NULL);
+  if (started > 0 && g_game_inputs && (!RC_ADDR(json_set_bool) || !RC_HAS_OFF(ui_stage_data) ||
+                                       !RC_HAS_OFF(main_menu_multiplayer_closed) ||
+                                       rc_hook_add_name("main_menu_access", before_access, after_access, NULL) ||
+                                       rc_hook_add_name("main_menu_select", before_select, after_select, NULL)))
+    rs_mods_logf("players: MULTIPLAYER stays closed while Player 1's input is Disconnected (a name is missing)");
   if (started > 0 && !g_second_able)
     rs_mods_logf("players: Player 2's profile can't be chosen on the options (a name or a hook point is missing)");
   if (started > 0 && !meters_start()) rs_mods_logf("players: no meters of players 3 and 4 (a name or a mid point is missing)");

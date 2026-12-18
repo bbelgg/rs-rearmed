@@ -1502,6 +1502,8 @@ neck_light_set             0x1008b8610  sysv  void(void *lights, int player, flo
 guitar_group_now           0x10019f4b0  sysv  void(void *guitar)  # each entity of it to 0x1000e3ad0 (entity_group_now); the song's at 0x10042ef8f, a tuner's at 0x100527d3b
 tuner_end                  0x100526c00  sysv  void(void *tuner)  # a tuner's own, in its last state (0x100524e9f), with its part at work (game_part_set)
 pause_stage_load           0x1007c2d20  sysv  int(void *stage, void **def)  # makes "ChromaticTuner" and, when 0x1002f2200 says multiplayer (0x1007c2ecd), "ChromaticTunerP2"; kept at stage +0x3f0 and +0x3f8; called by the loads 0x1007ab070 and 0x1007e9dc0
+main_menu_access           0x100357380  sysv  int(void *menu)  # input_is_disconnected of the first player, then 0x1003579b0; "Disabled" and "DisableAccess" of Buttons' ge, sessionmode, guitarcadepre, multiplayer, tonedesigner; its own answers at +0x4c7 to +0x4cb
+main_menu_select           0x10035d340  sysv  void(void *menu)  # more arguments not read here; asks +0x4ca for multiplayer (0x10035d4ee) and +0x4cb for the Tone Designer (0x10035ebb9)
 json_set_object            0x1000fbf90  sysv  void *(void **out, void *object, void **key)  # 0x1007c2da5; json_object_set at 0x1000fc0d3
 ui_component_make          0x1002e4210  sysv  void *(void *stage, void **data, void *name)  # 0x1007c2e97; a "ChromaticTuner" is 0xb8 bytes, made by 0x100718bc0 (0x1002e470d); the stage's map of them at +0x88
 chromatic_tuner_input      0x100718c90  sysv  void(void *tuner, int input)  # 0x1007c308e, with 2; the input at tuner +0xb4, read each frame by 0x100718cb0 (the pitch: 0x100231aa0)

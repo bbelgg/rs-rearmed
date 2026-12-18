@@ -413,6 +413,10 @@ What each does:
   `profile_get_bool`, `ui_slider_set`, `ui_slider_refresh`), and at the mid point `players_options_row`, where
   the page hears of a slider that changed, one named `MaxP<n>` is written to that player's profile
   (`profile_set_bool`). CONTINUE then saves it with the profile for players 1 and 2, as the rest of the page.
+  The main menu closes MULTIPLAYER while Player 1's input is Disconnected (0x100357380 each frame, and again as the
+  button is pressed, 0x10035d340, by the byte it keeps at +0x4ca), as the game's Multiplayer has no input to give. With
+  the switch each player has an INPUT row on the options, so it stays open (`players_menu.c`: `main_menu_access`,
+  `main_menu_select`); the Tone Designer, closed by the same rule, is left closed.
   Players 3 and 4 also have PROFILE on their page (`ProfileP<n>`, made from the name's row): a slider with no
   words in its definition, whose places are "-" and the saved profiles in the game's order, worded by the fix
   where the page would word it (`ui_slider_text`). The one chosen is read into the player's, never written, and

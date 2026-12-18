@@ -449,6 +449,12 @@ static uint64_t g_entry[RS_PLAYERS_MORE];    // the two entries made here, as th
 static const char *g_profile[RS_PLAYERS_MORE];  // the profile's name, from there too; null: none asked for
 static int g_profile_tries;                  // looks left for the list of profiles; 0: done, or given up
 static char g_chosen[RS_PLAYERS_MORE][NAME]; // a name chosen in the menus (players_menu.c), which g_profile then is
+// A profile is merged into the entry over what is there, and nothing takes a member out again: the entry a second
+// profile is read into in a run keeps what the first had and the second lacks (a song's statistics, say). It is
+// played so, and written to no file from then on in the run (see the profiles written): the next run reads the one
+// chosen into a fresh entry.
+static char g_first[RS_PLAYERS_MORE][NAME];  // the first profile read into the player's entry in this run
+static int g_mixed[RS_PLAYERS_MORE];         // another has been read into it since
 
 #define PROFILE_TRIES 20  // ten seconds from the first frame: the storage and the list are there well before
 #define PROFILE_ID 40
@@ -565,6 +571,8 @@ static int profiles_load(void) {
     }
     if (saved) {
       OV_GUEST(json_object_merge, g_entry[i], saved, 1);
+      if (!*g_first[i]) snprintf(g_first[i], sizeof g_first[i], "%s", g_profile[i]);
+      else if (strcmp(g_first[i], g_profile[i])) g_mixed[i] = 1;
       g_profile_read[i] = 1;
       rs_mods_logf("player %d profile: \"%s\" (read)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
       set_mode(i);
@@ -588,9 +596,9 @@ static int profiles_load(void) {
 // the saves, never Steam's), as GRProfileSave does for Players 1 and 2. That is done when the game saves one of its
 // two (profile_save_now), and before another profile is chosen for the player; and only when the text is another
 // than at the read or the last write. Never written: a profile that another player has (the other of ours, or
-// Player 1's or 2's, by the names of the files the service gives theirs); one that was not read whole; any file but
-// the one it was read from; anything while the storage is not the app's own (the Steam layer's), or the service
-// would not write through it. Before the first write of a file in a run, the file as it is is kept beside it, its
+// Player 1's or 2's, by the names of the files the service gives theirs); one that was not read whole; one read into
+// an entry that had another profile's in this run (g_mixed); any file but the one it was read from; anything while
+// the storage is not the app's own (the Steam layer's), or the service would not write through it. Before the first write of a file in a run, the file as it is is kept beside it, its
 // name and ".before-players".
 static char g_file[RS_PLAYERS_MORE][PROFILE_FILE];  // the file the profile was read from: empty, none
 static uint64_t g_sum[RS_PLAYERS_MORE];             // its text, at the read or the last write; 0: not known
@@ -718,10 +726,13 @@ static void write_one(int i, const char *when) {
   if (!g_profile_read[i] || !g_profile[i] || !*g_file[i]) return;  // nothing read whole
   const uint64_t sum = sum_now(player);
   if (sum && sum == g_sum[i]) return;  // as it was read or last written
+  const uint64_t service = OV_GUESTV(autosave_signin_query, NULL, 0);
   const char *no = !sum ? "the game made no text of it"
                  : !g_sum[i] ? "its text at the read is not known"
+                 : g_mixed[i] ? "another profile was read into this player's before it in this run: the next run writes it"
                  : !storage() ? "the saves are not the app's own"
-                 : !(uint8_t)OV_VCALL(OV_GUESTV(autosave_signin_query, NULL, 0), RC_SLOT(signin_cloud)) ? "the service writes no saves to the storage"
+                 : !service ? "the game has no service for its saves yet"
+                 : !(uint8_t)OV_VCALL(service, RC_SLOT(signin_cloud)) ? "the service writes no saves to the storage"
                  : NULL;
   for (int k = 0; k < RS_PLAYERS_MORE && !no; k++)
     if (k != i && g_profile_read[k] && g_profile[k] && !strcmp(g_profile[k], g_profile[i])) no = "the other player has it too";
@@ -786,9 +797,9 @@ int rs_players_choose(int player, const char *name) {
   char was[NAME];
   const int had = g_profile_read[i];
   snprintf(was, sizeof was, "%s", had ? g_profile[i] : "");
+  g_profile_read[i] = 0;  // first: a save asked for meanwhile finds no profile here, not half of two
   snprintf(g_chosen[i], sizeof g_chosen[i], "%s", name);
   g_profile[i] = g_chosen[i];
-  g_profile_read[i] = 0;
   profiles_load();
   if (g_profile_read[i]) return 1;
   if (had) {  // the one the player has stays

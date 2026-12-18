@@ -520,6 +520,7 @@ static void profiles_apart(const uint8_t *page) {
     const int out = holder > p ? holder : p;  // (of two of ours the later one)
     rs_mods_logf("player %d is out: the profile is player %d's", out + 1, (holder > p ? p : holder) + 1);
     put_out(page, out);
+    rs_players_saved_chose_profile(out);  // nor in the next run
     rs_mods_logf("players: %d playing", rs_players_playing());
   }
 }

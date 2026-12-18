@@ -38,10 +38,12 @@
 //                      ("<device> channel <n>" for a device with several), which gets a slot, a note detector
 //                      and the player's sound; and their profiles (four entries in the game's list), where
 //                      RS_MODS_PLAYER3_PROFILE and RS_MODS_PLAYER4_PROFILE each name a saved profile, which is
-//                      read into the player's and never written; and in the menus the Multiplayer options
-//                      have a page for them after the game's, where each chooses a saved profile (PROFILE, which is also whether they play) and an input (INPUT; players 1 and 2 theirs too, into their profile), and
-//                      every player the row OVERRIDE TO MAX (players_menu.c, with the overlay's pages). Any other value, or unset: the game as it is, with nothing of
-//                      this read or run (default)
+//                      read into the player's, and written back to its file in the app's copy of the saves when
+//                      the game saves its two (players.c); and in the menus the Multiplayer options have a page for
+//                      them after the game's, where each chooses a saved profile (PROFILE, which is also whether
+//                      they play) and an input (INPUT; players 1 and 2 theirs too, into their profile), and every
+//                      player the row OVERRIDE TO MAX (players_menu.c, with the overlay's pages). Any other value,
+//                      or unset: the game as it is, with nothing of this read or run (default)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
 // The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
 // mounting holds the start's room to 15 frames a second, one of 16 ms to 33, for a second more in all (1,987

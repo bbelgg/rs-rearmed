@@ -3123,6 +3123,23 @@ static void player_inputs(void) {
     for (int k = 0; k < 30; k++) call_frame();
     CHECK(!strcmp(rs_players_input_name(2), "C") && rs_players_is_mic(2) && binding[2] == 6);
     CHECK(rs_players_choose(2, "Ann") && more_mode[0] == 1);
+#ifndef RC_GUEST32
+    // a profile read into an entry that has had another's in this run (Di's, above) is written to no file, as what
+    // the other left in the entry would go with it; said once
+    {
+      const int writes = pt_writes;
+      const char *text = pt_text[2];
+      pt_text[2] = "{\"A\":9}";
+      log_start();
+      rs_players_profiles_write("a test");
+      rs_players_profiles_write("a test");
+      log_stop();
+      pt_text[2] = text;
+      CHECK_EQ(pt_writes, writes);
+      CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" not written (another profile was read into this "
+                            "player's before it in this run: the next run writes it)"), 1);
+    }
+#endif
     CHECK(rs_players_set_input(2, NULL, 0));
     unsetenv("RS_MODS_PLAYER3_INPUT");
     for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;

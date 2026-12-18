@@ -11,7 +11,7 @@ The usual commands, from the repository's root:
 | build the program and run its tests | `make -C linux all check` | x86-64 Linux |
 | build and test the renderer and Cg | `make -C linux gl check-gl` | x86-64 Linux |
 | build and test Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | x86-64 Linux |
-| build Learn & Play's program without the game, and test its window and start (not released) | `make -C linux lp-check` | x86-64 Linux, with `xvfb-run` for the pictures |
+| build Learn & Play's program without the game, and test its window and its start, with its sound (not released) | `make -C linux lp-check` | x86-64 Linux, with `xvfb-run` for the pictures |
 | measure Learn & Play's audio layer's delay (not released) | `python3 linux/lp_audio_test.py` | x86-64 Linux with PipeWire |
 | run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
@@ -32,7 +32,8 @@ make -C linux check            # the Darwin layer, calls into the game, the patc
                                # and the Python tests of the setup, the import table and the first run
 make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
 make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (not released)
-make -C linux lp-check         # Learn & Play's program with no game: its window, its start, its names (not released)
+make -C linux lp-check         # Learn & Play's program with no game: its window, its start with its sound, its names
+                               # (not released)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (not released; also in check)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```

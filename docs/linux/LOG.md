@@ -1657,3 +1657,13 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   `tar` is GNU tar, as they did before. The Mac's objects were compared byte for byte; what changed there is meant ([For
   the maintainer](details/PLAN.md#for-the-maintainer)). Designs for stage 2, the sound and the window with the program's
   start, were written and judged; nothing of them is built. Next: stage 2 ([Next work](details/PLAN.md#next-work)).
+- **2026-12-18, Learn & Play on Linux: stage 2** (not released). Its window and start, and its sound, were written on
+  branches of their own from the two designs, each reviewed and fixed, then joined. The window is SDL 3's, presented
+  from whichever thread presents, with the one EGL context handed between threads and let go of when a thread ends;
+  the start puts the home, the network guard and its filter first, then the sound. The sound is Learn & Play's audio
+  layer with a host of its own on this edition's (`linux/lp/lp_audio.c`), the Mac's Core Audio units moved as they were
+  to `wa_coreaudio.c`. `lp-host.o`, everything but the game, links both, and the AppImage carries it. On the Bazzite
+  PC `make check` (with `check-lp-audio`), `check-gl`, `check-d3d9` and `lp-check` pass, and the AppImage builds in
+  its Ubuntu 22.04 container with them; on the Mac, the seam's, the audio layer's, the Steam face's, the online
+  layer's and the D3D9 layer's tests pass as before. Nothing of it has run with the game, which nobody working on it
+  owns. Next: what needs the game, and stage 3 ([Next work](details/PLAN.md#next-work)).

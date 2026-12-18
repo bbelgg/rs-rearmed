@@ -117,6 +117,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   ([TESTING.md](../TESTING.md#tests-in-the-repository)). Lower guitar latency is not applicable: its queue is the Mac
   game's, and Learn & Play's input is its own stream's ring.
 
+  The window, the start and the sound are one program (2026-12-18): `lp-host.o` links the sound, `lp_main.c` starts it
+  after the filter and before the image, and `lp-check` checks that order and that the program exports what the sound
+  servers' modules look up in it. Stage 2 is written; what is left of it needs the game.
+
   Nobody working on it owns Learn & Play yet, so the game has not been translated or run on Linux. What is left:
   [Next work](#next-work).
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
@@ -341,20 +345,21 @@ To do before a release, and after it, with no promise of when:
   library ([X1](../LOG.md#x1-the-games-initializers-run)).
 - **Learn & Play on x86-64 Linux** (not released), after stage 1 ([Status](#status)); on arm64,
   [step 6](#6-learn--play):
-  - **Stage 2, its program**: its window, its start and its sound written ([Status](#status)). Its sound, to
-    settle in a game run: the game's sink and guitar streams through each backend, Wwise's new sink on a change of the
-    default output (no WASAPI notice of it here), calibration with the cable's control, and whether a request larger
-    than the ring (a forced quantum, JACK at 1024) should be waited for with `RS_AUDIO_ONE_CALLBACK=0` too. Its
-    window: SDL 3's, the counterpart of `lp_window.m`, the frame presented from the game's thread, the one
-    EGL context passed to a thread that calls the device and let go of before a Win32 wait. Its start, `lp_main.c` on
-    Linux: the home, the network guard and its system-call filter first, and mods only with it in force, as this
-    edition's program has them. To settle in a game run: whether the game calls the device from a second thread (the
-    log line of stage 1, and `LP_GL_LOG=1`'s hand-overs), and SDL's swap from the game's thread on X11, Xwayland,
-    KWin, Mutter and NVIDIA's driver (if it fails: `eglSwapBuffers` of the program's own). Also to settle there: the
-    three window modes and their Resets, the pacing of a hidden window, MSAA and filtering on the layer's
-    framebuffers, and mods as `.so` files. Left out so far: whether Alt+Enter should be the game's own full screen,
-    as in this edition's program; the app id and applications menu entry (stage 3's); and the setup's linking again
-    after the AppImage changes.
+  - **Stage 2, its program**: its window, its start and its sound written, in one program ([Status](#status)). Its
+    sound, to settle in a game run: the game's sink and guitar streams through each backend, Wwise's new sink on a
+    change of the default output (no WASAPI notice of it here), calibration with the cable's control, and whether a
+    request larger than the ring (a forced quantum, JACK at 1024) should be waited for with `RS_AUDIO_ONE_CALLBACK=0`
+    too. Its window: SDL 3's, the counterpart of `lp_window.m`, the frame presented from the game's thread, the one EGL
+    context passed to a thread that calls the device and let go of before a Win32 wait. Its start, `lp_main.c` on Linux:
+    the home, the network guard and its system-call filter first, and mods only with it in force, as this edition's
+    program has them. To settle in a game run: whether the game calls the device from a second thread (the log line of
+    stage 1, and `LP_GL_LOG=1`'s hand-overs), and SDL's swap from the game's thread on X11, Xwayland, KWin, Mutter and
+    NVIDIA's driver (if it fails: `eglSwapBuffers` of the program's own). Also to settle there: the three window modes
+    and their Resets, the pacing of a hidden window, MSAA and filtering on the layer's framebuffers, and mods as `.so`
+    files. Left out so far: whether Alt+Enter should be the game's own full screen, as in this edition's program; the
+    app id and applications menu entry (stage 3's); the setup's linking again after the AppImage changes; and the sound
+    servers' modules beside the linked program (`audio_select.c` loads them from the program's own folder, and the
+    AppImage has them in `usr/lib/rs-rearmed`, not in its `learn-play/`; without them the sound is ALSA's).
   - **Stage 3, its setup**: the Windows build's depot from the player's Steam, as the Mac installer has Steam download
     it; the game image unpacked with the release's seed, which the AppImage would carry; the redistributables'
     cabinets taken apart, which `lp_install.py` does with `tar`, the Mac's `bsdtar`, and GNU tar can't (its 11

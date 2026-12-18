@@ -225,7 +225,8 @@ own.
 
 Learn & Play is not part of this edition yet: when Steam says the signed-in account can't download the Mac game, the
 setup says that Learn & Play can't be used on Linux yet. A Linux build of it, the Windows game translated as on the
-Mac, is being written (not released): its sound is this edition's ([Audio](#audio)); where it stands and what it
+Mac, is being written (not released): its window is SDL 3's, its start this program's order and its sound this
+edition's ([Audio](#audio)); where it stands and what it
 still needs, [the plan](details/PLAN.md#next-work);
 on arm64, [ARM64.md](ARM64.md#learn--play).
 
@@ -519,9 +520,10 @@ thread that calls the device takes it for the call, and a thread lets it go befo
 (`LP_GL_LOG=1` logs the hand-overs). Alt+Enter is the Mac's Control-Command-F, and F11 is the game's own. A resize
 that holds for 300 ms becomes the game's resolution (any shape). Pictures are `RS_GL_SNAPSHOT_DIR`'s, PPM here. The
 start (`lp_main.c` on Linux, `linux/lp/lp_host.c`) has this program's order: the home (`learn-play/` in this
-edition's), then the network guard and its system-call filter, and mods only with that filter in force.
-`linux/lp/lp.mk` builds all of it but the game into one object, which the AppImage carries for the setup to link with
-the translated game (`lp-link.sh`).
+edition's), then the network guard and its system-call filter, then the sound ([Learn & Play's
+sound](#audio)), and mods only with that filter in force. `linux/lp/lp.mk` builds all of it but the game, its sound
+included, into one object, which the AppImage carries for the setup to link with the translated game (`lp-link.sh`,
+with ALSA's library; each sound server's module is found beside the program, as this program's are).
 
 ## Renderer
 

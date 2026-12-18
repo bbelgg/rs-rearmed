@@ -84,6 +84,8 @@ if(Python3_FOUND)
   set_tests_properties(recomp.inner64 PROPERTIES SKIP_RETURN_CODE 77)
   # The Learn & Play install steps (win-x86/install): fixture cabinets, no Steam, no network.
   add_test(NAME win-x86.install COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/win-x86/install/test_lp_install.py)
+  # Its cabinets read in Python where there is no bsdtar (win-x86/install/cab.py): LZX streams written by the test.
+  add_test(NAME win-x86.cab COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/win-x86/install/test_cab.py)
   # Learn & Play's shader corpus sources (win-x86/shaders): hand-assembled shaders, nothing of the game.
   add_test(NAME win-x86.shaders COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/win-x86/shaders/test_shaders.py)
   # The installs' own copy of the game files (tools/play-native/gamefiles.py): made-up game folders.
@@ -125,4 +127,7 @@ if(Python3_FOUND)
   # released): the copy of its tools, the compiler's choice and download, the link's command, the cleaning and the
   # relink, with no game and no compile; the probe of a real compiler only on x86-64 Linux.
   add_test(NAME linux.lp_build COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_lp_build_linux.py)
+  # Learn & Play's setup and start on Linux (linux/install/rs_lp.py, over win-x86/install): a made-up Windows game and
+  # Microsoft's packages, stand-ins for the seed's unpacking and the build driver.
+  add_test(NAME linux.lp-setup COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_lp.py)
 endif()

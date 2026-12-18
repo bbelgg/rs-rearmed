@@ -81,10 +81,10 @@ SUITES = {
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
     "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup, "
-                      "Learn & Play's build driver", "cmd",
+                      "Learn & Play's setup and build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
                       " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
-                      " && {py} linux/install/test_lp_build_linux.py"),
+                      " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
@@ -145,7 +145,7 @@ RULES = {
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
-                 "install/test_rs_install.py", "install/test_rs_settings.py")},
+                 "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
@@ -213,14 +213,16 @@ RULES = {
     "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks", "linux"]),
     "tools/targets/mac-x64/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
                                    suites=["targets", "hooks", "inner64", "linux"]),
-    "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32"]),
+    # (Learn & Play's tables and figures, which the AppImage carries for its Linux setup: linux/Makefile)
+    "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32", "linux"]),
     # (each game's figures are also its installer's: the depot Steam is asked for and the build that is accepted;
     # another build of the Mac game has other imports: linux/darwin-imports.tsv)
     "tools/targets/mac-x64/target.toml": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
                                               suites=["targets", "hooks", "inner64", "gamefiles", "linux"],
                                               installer=True),
     "tools/targets/win-x86/target.toml": rule([LP], build=[LP], run=[LP],
-                                              suites=["targets", "hooks", "inner32", "lp.install"], installer=True),
+                                              suites=["targets", "hooks", "inner32", "lp.install", "linux"],
+                                              installer=True),
     # (what Learn & Play's built-in fixes replace: its translation's skip file is made of it)
     "tools/targets/names/overrides/win32.list": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.install"]),
     "tools/metal/": rule(BOTH, run=BOTH, suites=["ct.msl", "lp.shaders"]),
@@ -283,8 +285,13 @@ RULES = {
 
     # Learn & Play alone.
     "win-x86/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
-    "win-x86/install/": rule([LP], suites=["lp.install"], installer=True),
-    "win-x86/unpack/": rule([LP], suites=["lp.install", "lp.unpack"], installer=True),
+    # (and the Linux edition's Learn & Play setup, which runs them from its AppImage: linux/install/rs_lp.py)
+    "win-x86/install/": rule([LP], suites=["lp.install", "linux"], installer=True),
+    "win-x86/unpack/": rule([LP], suites=["lp.install", "lp.unpack", "linux"], installer=True),
+    # (the code image's tools and the DLL rebaser, which the AppImage carries for its Learn & Play setup:
+    # linux/Makefile)
+    **{"win-x86/" + d: rule([LP], build=[LP], run=[LP], suites=["lp.shims", "lp.install", "linux"], installer=True)
+       for d in ("image/", "imports/", "d3dx/")},
     "win-x86/harvest/": NOTHING,
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
     "win-x86/shims/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),

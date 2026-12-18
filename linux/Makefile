@@ -386,6 +386,53 @@ check-d3d9: gl
 	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/d3d9_test
 
+# Learn & Play's audio layer (win-x86/shims/audio: its shared core and its WASAPI and winmm faces, as they are, with
+# linux/compat's Darwin names) on the Linux edition's sound: its host (lp/lp_audio.c) on the Darwin layer's Core Audio
+# and the backends, as the Mac game's program has them. Where the program has its sound (SDL 3 and ALSA to build with).
+# `make -C linux check-lp-audio` (run by check): the layer's test, test_audio, with no sound system.
+ifneq ($(AUDIO_CFLAGS),)
+LPA = $(LP)/shims/audio
+LPOUT = $(OUT)/lp
+LP_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
+    -fno-strict-aliasing -pthread $(CFLAGS) -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims \
+    -I$(LPA) -I$(POLICY) -Isrc -Idarwin -Ilp
+LP_AUDIO_OBJ = $(LPOUT)/wa_engine.o $(LPOUT)/wa_com.o $(LPOUT)/wa_winmm.o
+$(LP_AUDIO_OBJ): $(LPOUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(COMPAT_H)
+	@mkdir -p $(LPOUT)
+	$(CC) $(LP_CFLAGS) -c -o $@ $<
+$(LPOUT)/libwinaudio.a: $(LP_AUDIO_OBJ)
+	rm -f $@ && ar rcs $@ $^
+$(LPOUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
+	@mkdir -p $(LPOUT)
+	$(CC) $(LP_CFLAGS) -c -o $@ $<
+# What Learn & Play's program links for its sound: the layer, its host, the backends' common code, ALSA's and the
+# choice, and of the Darwin layer what they use (its Core Audio, and what that needs: an archive of the layer, of
+# which the linker takes those). Each sound server's backend is a module beside the program, which finds the
+# program's functions in it (-rdynamic).
+$(LPOUT)/libdarwin.a: $(LAYER_OBJ)
+	@mkdir -p $(LPOUT)
+	rm -f $@ && ar rcs $@ $^
+LP_SOUND_OBJ = $(LPOUT)/lp_audio.o $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o \
+    $(OUT)/shell/audio_select.o $(LPOUT)/libwinaudio.a $(LPOUT)/libdarwin.a
+LP_SOUND_LIBS = $(AUDIO_LIBS) -lm -pthread
+# The test: the layer through its guest objects, as on the Mac (with the Win32 layer's events and the 32-bit runtime)
+LP_RT = rc32_mem rc32_teb rc32_image rc32_seh rc_file
+$(LPOUT)/rt_%.o: $(RUNTIME)/%.c
+	@mkdir -p $(LPOUT)
+	$(CC) $(LP_CFLAGS) -w -c -o $@ $<
+$(LPOUT)/win32_guestobj.o $(LPOUT)/win32_ksync.o: $(LPOUT)/%.o: $(LP)/shims/%.c
+	@mkdir -p $(LPOUT)
+	$(CC) $(LP_CFLAGS) -w -c -o $@ $<
+LP_TEST_SRC = $(LPA)/tests/test_audio.c lp/test/audio_setup.c
+$(LPOUT)/test_audio: $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o $(LPOUT)/win32_ksync.o \
+    $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o
+	$(CC) $(LP_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o \
+	    $(LPOUT)/win32_ksync.o $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o $(LP_SOUND_LIBS)
+check-lp-audio: $(LPOUT)/test_audio $(AUDIO_MODULES)
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio
+LP_AUDIO_CHECK = check-lp-audio
+endif
+
 # (the shared audio policy's header, with compat's Core Audio names: the layer answers its calls)
 $(OUT)/test/layer_test.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
@@ -441,7 +488,7 @@ $(OUT)/%.o: %.c
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
-    $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam
+    $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
@@ -519,9 +566,9 @@ appimage: appdir
 	sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-x86_64.AppImage $(OUT)/appimagetool
 
 clean:
-	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
+	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
 	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play
 
-.PHONY: all gl check check-steam check-gl check-d3d9 appdir appimage clean
+.PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d

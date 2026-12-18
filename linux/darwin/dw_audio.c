@@ -93,6 +93,7 @@ static uint32_t out_frames(void) {
 #define MAX_INPUTS 32  // the entries there have been in a run (the game opens ten at most)
 #define DEVICE_IN(i) (0x110 + (uint32_t)(i))
 #define STREAM_IN(i) (0x210 + (uint32_t)(i))
+_Static_assert(DW_AUDIO_OUTPUT == DEVICE_OUT && DW_AUDIO_INPUT_FIRST == DEVICE_IN(0) && DW_AUDIO_INPUTS == MAX_INPUTS, "dw_audio.h's numbers");
 typedef int (*io_proc)(uint32_t device, const void *now, const void *input, const void *input_time, void *output,
                        const void *output_time, void *client);
 typedef struct pace pace;  // what an input has captured, kept for the hand-over (below)
@@ -1540,6 +1541,7 @@ static void *graph_thread(void *arg) {
 void dw_audio_set_backend(const dw_audio_backend *backend) { g_backend = backend; }
 int dw_audio_thread_realtime(void) { return g_backend && g_backend->realtime ? g_backend->realtime() : -1; }
 int dw_audio_render_when_asked(void) { return g_backend && g_backend->render_when_asked; }
+int dw_audio_hands_input(void) { return g_backend && g_backend->hand_input && rs_audio_env_on("RS_AUDIO_INPUT_HAND_OVER", 1); }
 
 int dw_NewAUGraph(graph **out) {
   *out = calloc(1, sizeof(graph));

@@ -48,6 +48,12 @@ typedef struct {
   void *ref;
 } render_callback;
 
+// The layer's devices: the one output, and the inputs' entries, each a device of its own from DW_AUDIO_INPUT_FIRST on,
+// DW_AUDIO_INPUTS of them at most in a run (the system object is 1)
+#define DW_AUDIO_OUTPUT 0x101u
+#define DW_AUDIO_INPUT_FIRST 0x110u
+#define DW_AUDIO_INPUTS 32
+
 typedef struct graph graph;  // an AUGraph
 typedef struct unit unit;    // a unit of one (AudioUnit)
 

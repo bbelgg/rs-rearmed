@@ -64,8 +64,9 @@ struct wa_stream {
   AudioUnit unit;
   AudioDeviceIOProcID fake_io;  // the test input's I/O function (rs_audio_fake.h), in place of the unit
 #else
-  int host_slot;    // a render stream's bus of the output, or a capture's place among its entry's streams; -1: none
-  int host_entry;   // a capture's entry (its place in the host's list of them); -1: none
+  int host_slot;    // a render stream's bus of the output, or a capture's place among its entry's streams, from 1;
+                    // 0: none (a stream is made zeroed)
+  int host_entry;   // a capture's entry (its place in the host's list of them), from 1; 0: none
   float *host_buf;  // a render stream's frames before they are made the output's two channels
 #endif
 };

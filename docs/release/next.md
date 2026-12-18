@@ -11,5 +11,5 @@ notes and empties this file. -->
   profile is a row, and a second page has Player 3 and 4's profiles and inputs, which are kept for the next time. The song's
   page has a choice of arrangement for each, the tuner and the results come twice, and the mixer has their volumes. What they
   change in their profiles (the rows, the volumes, the calibration) is written to them, in the app's copy of the saves,
-  when the game saves its two players. Not yet played with guitars, and not yet run on
+  when the game saves its two players. With two Real Tone Cables, the game's warning that it doesn't know which cable is used doesn't come. Not yet played with guitars, and not yet run on
   Linux; Learn & Play doesn't have it. With Players at its default nothing of it runs. Before, the game was for two.

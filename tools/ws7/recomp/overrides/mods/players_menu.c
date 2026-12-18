@@ -858,6 +858,23 @@ static int before_can_swap(rc_ctx *c, void *user) {
   return 1;
 }
 
+// The game's warnings of two Real Tone Cables ("We don't know which cable you are using. Disconnect one"): with
+// players of ours each player has chosen an input, so neither is true. Its screen asks too_many_inputs at two places
+// (0x1000e11a0): before the dialog "TooManyGuitarInputs" of a player on a cable, where no keeps it shut, and before
+// the notice 34872, which it shows when the answer is no and a byte of its own is set, which is cleared here (r13
+// is the screen there). Elsewhere, and with two players, the answer is the game's.
+static int before_too_many(rc_ctx *c, void *user) {
+  (void)user;
+  if (!rs_players_more()) return 0;
+  const uint64_t ret = RC_RET_ADDR(c);
+  if (ret == RC_GA(two_cables_notice_ret))
+    *(uint8_t *)RC_HOST(c->r[13] + (uint64_t)RC_OFF(two_cables_notice_due)) = 0;
+  else if (ret != RC_GA(two_cables_dialog_ret))
+    return 0;
+  ov_ret_u32(c, 0);
+  return 1;
+}
+
 // The Multiplayer menu has asked the game which of its entries are open
 typedef struct { int session, others; } main_values;
 
@@ -995,6 +1012,9 @@ void rs_players_menu_start(void) {
     rs_mods_logf("players: the Multiplayer menu has every entry with more than two (a name or a mid point is missing)");
   if (g_game_inputs && rc_hook_add_name("cables_can_swap", before_can_swap, NULL, NULL))
     rs_mods_logf("players: Swap Cable Assignment is the game's (a hook point is missing)");
+  if (started > 0 && (!RC_ADDR(two_cables_dialog_ret) || !RC_ADDR(two_cables_notice_ret) ||
+                      !RC_HAS_OFF(two_cables_notice_due) || rc_hook_add_name("too_many_inputs", before_too_many, NULL, NULL)))
+    rs_mods_logf("players: the game's warnings of two Real Tone Cables stay (a name or a hook point is missing)");
   if (started > 0 && (!RC_HAS_OFF(menu_page_definition) || rc_hook_add_name("mp_main_back", before_main_back, NULL, NULL)))
     rs_mods_logf("players: back from the Multiplayer menu is the first page of the options (a name or a hook point is missing)");
   if (started > 0 && !g_rows) rs_mods_logf("players: no Override to Max on the options (a name or the mid point is missing)");

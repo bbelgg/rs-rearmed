@@ -455,6 +455,11 @@ What each does:
   `input_mode_apply`: the player's sound stopped and started). The game keeps the slot a guitar once has
   whatever the profile then says (it binds an input that has none), so the fix moves the guitar's slot to the
   input chosen, or gives it up for a mode without one. The game saves the profile.
+  With more than two players the game's two warnings of two Real Tone Cables ("We don't know which cable you are
+  using"), the dialog `TooManyGuitarInputs` at the tuner and the notice 34872, are not shown, as each player has
+  chosen an input: their screen (0x1000e11a0) asks `too_many_inputs` before each, and from there (its return
+  addresses `two_cables_dialog_ret`, `two_cables_notice_ret`) the answer is no and the notice's byte
+  (`two_cables_notice_due`) is cleared. Elsewhere, and with two players, the answer is the game's.
   A song for them (Play a Song; `players_song.h` says which file has what). *The games* (`players_song.c`): a song of
   the Multiplayer menu is a split game, a small object that makes two Learn a Song games, gives each its player's part
   of the song's definition (`Player1`, `Player2`) and passes every call on to both; a number (`game_part_set`: 1, 2, 0

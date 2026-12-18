@@ -645,4 +645,5 @@ main_menu_multiplayer_closed         # the main menu: MULTIPLAYER is closed (Pla
 nonstop_hub_shown                   # the same: how many times its data has been written, a u32, which the data has as "ReloadIdx"
 signin_save_name_slot    # the profile service: (&string out, service, player, "PRFLDB"), the name of a signed-in player's save file of that kind, its id and the kind
 signin_cloud_slot        # the profile service: () -> bool, whether a save file is written to the Steam storage (else by its name, with fopen)
+two_cables_notice_due    # the two cables' screen: a byte, set when the notice 34872 is due, cleared once it is shown
 # --- A third and a fourth player in a song: end

@@ -1588,4 +1588,6 @@ profile_text               unsupported  not looked for: a third and a fourth pla
 save_file_write            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_save_done          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_set_float          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+two_cables_dialog_ret      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+two_cables_notice_ret      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 # --- A third and a fourth player in a song: end

@@ -628,4 +628,5 @@ main_menu_multiplayer_closed       0x4ca       # written at 0x10035778b (main_me
 nonstop_hub_shown                  0x418       # 0x1006af8b7: counted up after each fill
 signin_save_name_slot              0x29        # +0x148 (0x10023babe): 0x100a02c40 -> 0x100a17160, "%02X"x16 of the id "_" the kind; the kind alone for a player not signed in
 signin_cloud_slot                  0x3d        # +0x1e8 (0x100168a09, save_file_write): 0x100a055b0, the storage wrapper's (+0x190) +0x80
+two_cables_notice_due              0x1f3       # read and cleared at 0x1000e11a0 (two_cables_notice_ret), the screen in r13
 # --- A third and a fourth player in a song: end

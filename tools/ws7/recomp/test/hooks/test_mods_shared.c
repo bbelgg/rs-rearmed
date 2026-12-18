@@ -39,8 +39,8 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
        G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
-       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE };  // (PRESS_AT + 1: a mid point's)
-enum { SWAP = NPOINTS, SELECT, BACK, PRESS, NALL };  // (the hook points of the menus, after the others)
+       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE };  // (PRESS_AT + 1: a mid point's)
+enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
@@ -96,7 +96,7 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
                                              {"signin_save_name_slot", 32}, {"signin_cloud_slot", 33},
                                              {"profiles_entry_size", 0x40}, {"profiles_entry_name", 0x10},
-                                             {"ui_slider_value", 0xb8}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
+                                             {"ui_slider_value", 0xb8}, {"two_cables_notice_due", 0x1f3}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
                                         {"input_bind", ADDR(BIND), ADDR(BIND)},
@@ -107,7 +107,8 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"cables_can_swap", ADDR(SWAP_AT), ADDR(SWAP_AT)},
                                         {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)},
                                         {"mp_main_back", ADDR(BACK_AT), ADDR(BACK_AT)},
-                                        {"mp_options_select", ADDR(PRESS_AT), ADDR(PRESS_AT)}, {0, 0, 0}};
+                                        {"mp_options_select", ADDR(PRESS_AT), ADDR(PRESS_AT)},
+                                        {"too_many_inputs", ADDR(MANY_AT), ADDR(MANY_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {
@@ -149,6 +150,7 @@ const rc_target_value rc_target_symbols[] = {
     {"profile_text", ADDR(G_PTEXT), RC_CC_SYSV},
     {"save_file_write", ADDR(G_SAVEW), RC_CC_SYSV},
     {"profile_save_done", ADDR(G_DONE), RC_CC_SYSV},
+    {"two_cables_dialog_ret", ADDR(MANY_DIALOG), -1},  {"two_cables_notice_ret", ADDR(MANY_NOTICE), -1},
     {"tone_context", DATA + D_TONE, -1},
     {"intensity_meter_on", ADDR(G_METER), RC_CC_SYSV},
     {"play_detect_input", ADDR(LOOKUP), RC_CC_SYSV},
@@ -166,7 +168,7 @@ const rc_target_value rc_target_symbols[] = {
     {"arr_coop_vtable", DATA + D_COOP_VTABLE, -1},       {"arr_coop_build", ADDR(G_CBUILD), CC(THISCALL)},
     {0, 0, 0}};
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
-                                   ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), 0};
+                                   ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -1389,6 +1391,18 @@ static void o_swap(rc_ctx *c) {  // "can the cables be swapped?": the game says 
   orig_ran++;
   c->r[0] = 1;
   c->r[4] += 8;
+}
+// "is a second guitar input active?" asked from where: the game says yes
+static uint64_t call_many(uint64_t from, uint8_t *screen) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = rc_slide + from;
+  const uint64_t r13 = ctx->r[13];
+  ctx->r[13] = (uint64_t)(uintptr_t)screen;
+  orig_ran = 0;
+  rc_hook_call(MANY, ctx, o_swap);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  ctx->r[13] = r13;
+  return ctx->r[0] & 0xff;
 }
 static uint64_t call_swap(void) {
   ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
@@ -3071,6 +3085,14 @@ static void player_inputs(void) {
     game_mode_is = 0;
     in_list("Rocksmith USB Guitar Adapter", "B", "C");
     CHECK(!call_swap() && !orig_ran);
+    // the two cables' warnings: no dialog, and the notice's byte cleared; asked from elsewhere, the game's answer
+    {
+      static uint8_t screen[0x200];
+      screen[0x1f3] = 1;
+      CHECK(!call_many(ADDR(MANY_DIALOG), screen) && !orig_ran && screen[0x1f3] == 1);
+      CHECK(!call_many(ADDR(MANY_NOTICE), screen) && !orig_ran && screen[0x1f3] == 0);
+      CHECK(call_many(ADDR(MANY_AT) + 0x40, screen) && orig_ran);
+    }
     // two inputs of one name (two Real Tone Cables): each by its number among them, as the game's lookup by the name
     // finds the first alone. Player 2 has the first; Player 4 takes the second, and keeps it by its name
     in_list("Cable", "Cable", "C");

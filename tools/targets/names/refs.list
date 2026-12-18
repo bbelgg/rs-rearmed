@@ -622,4 +622,6 @@ profile_text              # (database, int player, &string): a player's profile 
 save_file_write           # (player, name, unused, context, data, size, done, 0, &functor): SaveSystemIO::WriteFile, the data packed, encrypted and written to the save file of that name; done(failed, code, errno, context) before it returns
 profile_save_done         # GRProfileSave's done for save_file_write: with a null context it does nothing
 profile_set_float         # (int player, const char *key, float value): sets a number of the player's profile's Options, as the calibration page does
+two_cables_dialog_ret    # return address of too_many_inputs's call before the dialog "TooManyGuitarInputs" of the two cables' screen
+two_cables_notice_ret    # return address of too_many_inputs's call before that screen's notice 34872 ("Two Rocksmith Real Tone Cables have been detected")
 # --- A third and a fourth player in a song: end

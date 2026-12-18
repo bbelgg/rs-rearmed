@@ -515,6 +515,22 @@ What each does:
   players 3 and 4: it is made to say "ask" for them before their tunings are kept (`rs_players_instruments`), not when
   their guitars are first made, which is later. Before that the first song of a run kept a bass's tuning as a guitar's,
   and the tuner, which looked for a bass's, had E standard for it.
+  Calibrate in the second turn opens the game's calibration page for two (`UIMenu_CalibrationMeter`, vtable 0x101809798,
+  the stage `CalibrationMeter_MP`) for players 3 and 4. The page keeps everything by the player's number (0 and 1): the
+  input of each at +0x440 (0 and 2, from its maker 0x100658b50), and from +0x280, 0xe0 a player, the names of the sound
+  parameters it sets (`P%d_InputVol_CalibrationSwell`, `..._Calibration`, `..._Calibration_Return`, `P%d_NoiseFloor`) and
+  the events it posts (`InputCalibrate_Start_P%d`, `_Stop_`, `_Full_`). It writes the result into the player's profile
+  with `profile_set_float` (0x1001c1bd0) under `NoiseFloor` and `InputVolumeCalibration`, each with `Bass` after it for a
+  bass, as `input_levels` reads them, and reads its meters from the input's detector (0x100232250, by
+  `play_detect_input`). So as it takes its data (`calibration_load`, slot 5) the inputs become players 3 and 4's and the
+  names say P3 and P4 (the same length, changed in the page's own text), and while its methods run (slots 6, 7, 8, 12,
+  18) the profile of player 0 and 1 is that of 2 and 3, as for the stage. It is theirs only when it is made within three
+  seconds of a button pressed in their turn; else it is the game's. With three, the page's own byte for two players
+  (+0x4b4, the movie's `IsMultiplayer`) is cleared once its two meters are made, so it waits for Player 3 alone and the
+  second meter, its name empty, is nobody's. As it goes, the stage is shown again for players 1 and 2; at its first
+  frame with nothing new to show the stage is completed, which begins the turn of players 3 and 4 again whether or not
+  they have tuned. The parameters `P3_`/`P4_InputVol_Calibration...` are not among the overlay's copies of the banks'
+  (`tools/play-native/bank_players.py`), as the ones `players_tones.c` sets at a song's start are not.
   *The mixer* (`players_mixer.c`): the game keeps every volume, Player 2's too, in Player 1's profile, by a key for each
   row's ID. A row with an ID it doesn't know is shown and moved but written nowhere, so the rows of players 3 and 4 are
   such rows: their values start from the volumes of the player's own profile, which is only read, and what is changed is

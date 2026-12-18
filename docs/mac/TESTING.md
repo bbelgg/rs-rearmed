@@ -686,6 +686,12 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   Learn a Song's pause menu has RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT (its tuner is `LearnASong_PauseTunerMP`;
   with three or four both pairs' headstocks are whole there, and with three the second turn's lower half is empty; the
   case `ptune` of the rig shows both pairs, `all3` the three).
+  Calibrate for players 3 and 4: in the tuner's second turn (before a song, or the pause menu's: TUNER, Return), Return
+  is Calibrate and opens `CalibrationMeter_MP` with their names; the log has `[rs-mods] players: the calibration is for
+  players 3 and 4` (with three, `player 3`, and the lower meter has no name). Esc leaves it, at times only after a few
+  seconds; the tuner comes back for players 1 and 2 and goes on at once to players 3 and 4 (`players: back from the
+  calibration of players 3 and 4, to their turn`), where Skip Tuner and Return go on as before. On the test input the
+  meters move with its tones; the calibration itself waits for strings that are muted and then played.
   At its bottom left is a small tuner for each player, Player 1's at the top, and the log has `[rs-mods] player 3: a
   small tuner in the pause menu` each time the menu is made (and Player 4's). To see that each listens to its own input,
   `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`: they read E, A, D and G.

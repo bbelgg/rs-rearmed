@@ -605,6 +605,10 @@ detector_part_fed                  0x4         # set at 0x100233830 with the fee
 detector_input                     0x3c        # 0x1002348cd
 tuner_stage_ended                  0x2a4       # 0x1008ab1f0
 tuner_manager_split_before         0x39        # 0x1005317f0
+calibration_inputs                 0x440       # 0x100658b50
+calibration_names                  0x280       # 0x100658b50
+calibration_names_size             0xe0        # 0x100658b50
+calibration_two                    0x4b4       # 0x100659a80
 ui_stage_state                     0x18c       # 0x1002f1620, by its slot 7: 0xf is told to the movie as OnChange
 ui_stage_data                      0x250       # 0x1002f18fd
 guitar_entry_guitar                0x8         # 0x1001a9cc9

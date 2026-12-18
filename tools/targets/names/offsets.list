@@ -622,6 +622,10 @@ detector_part_fed                   # a note detector's first part: it is being 
 detector_input                      # a note detector: its input
 tuner_stage_ended                   # the tuner's stage for two: which of its players have ended, a byte each
 tuner_manager_split_before          # the tuner manager: the screen was split before the tuner, and stays so after it
+calibration_inputs                  # the calibration page: the input of each of its two players, by the player's number, 4 bytes each
+calibration_names                   # the calibration page: the names of each player's sound parameters and events, seven strings of 0x20 from here
+calibration_names_size              # the calibration page: one player's names, from one to the next
+calibration_two                     # the calibration page: a byte, it has two players (its movie's IsMultiplayer)
 ui_stage_state                      # a stage or a panel of the menus: how far it is, 0x12 as it stays on the screen, 0xf for its data to be shown again
 ui_stage_data                       # the data its movie shows, a JSON object
 guitar_entry_guitar                 # a guitar's entry: the guitar

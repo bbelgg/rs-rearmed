@@ -125,6 +125,12 @@ bass_on_guitar_switch	0x1001a2ce0	6	yes
 input_of_slot	0x10044a230	9	yes	
 input_is_disconnected	0x1001c3bf0	8	yes	
 tuner_stage_complete	0x1008aafd0	6	yes	
+calibration_load	0x100659a80	6	yes	
+calibration_show	0x10065ce30	6	yes	
+calibration_update	0x10065dc30	6	yes	
+calibration_leave	0x10065ece0	6	yes	
+calibration_back	0x10065f7f0	6	yes	
+calibration_button	0x10065fcb0	6	yes	
 tuners_update	0x1005315c0	5	yes	
 player_tuner_start	0x100526cf0	6	yes	
 pause_stage_load	0x1007c2d20	6	yes	

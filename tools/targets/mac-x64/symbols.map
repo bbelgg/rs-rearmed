@@ -1482,6 +1482,12 @@ bass_on_guitar_switch      0x1001a2ce0  sysv  bool(int player)  # 0x1008aceda
 input_of_slot              0x10044a230  sysv  uint32_t(int slot)  # 0x1008ad438
 input_is_disconnected      0x1001c3bf0  sysv  bool(int player)  # the mode is 2 (or the game's switch for all, 0x1000e0320); 0x100340844
 tuner_stage_complete       0x1008aafd0  sysv  void(void *stage)  # 0x1008aaea8, and the skip's 0x1008ab38e
+calibration_load           0x100659a80  sysv  int(void *page, void *data)  # vtable 0x101809798 (UIMenu_CalibrationMeter), slot 5
+calibration_show           0x10065ce30  sysv  int(void *page)  # slot 6
+calibration_update         0x10065dc30  sysv  int(void *page)  # slot 7
+calibration_leave          0x10065ece0  sysv  int(void *page, int how)  # slot 8
+calibration_back           0x10065f7f0  sysv  int(void *page, uint32_t what, void **with)  # slot 12
+calibration_button         0x10065fcb0  sysv  void(void *page, uint64_t a, uint32_t key, uint32_t what, ...)  # slot 18
 tuners_update              0x1005315c0  sysv  int(void *manager)  # calls 0x100524d00 for each of the four
 player_tuner_start         0x100526cf0  sysv  void(void *tuner, int mode, int how)  # 0x100526d9c: 0x1002315d0(input)
 session_tuning             0x10053a290  sysv  void *(void **out, void *session, int player)  # every reader and writer of it: 0x10053a350, 0x10053a530, 0x10053a5f0, 0x10053a6c0

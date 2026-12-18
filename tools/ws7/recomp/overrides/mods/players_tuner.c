@@ -33,8 +33,16 @@
 // begins, which waits for them, and emptied as it ends. In a song's pause menu they are the song's: a tuner puts all
 // of its guitar in the half of the picture it is for, and they go back to where the song has them. The picture is the
 // game's for two while the stage is there (players_view.c). Without a guitar of their own a player gets the game's.
+//
+// Calibrate, pressed in our turn, opens the game's calibration page for two (CalibrationMeter_MP), which serves ours
+// the way the stage does: as it takes its data its inputs are those of players 3 and 4 and the names of its sound
+// parameters and events say P3 and P4, and while it is at work the profile of player 0 and 1 is that of 2 and 3, so
+// what it measures is written into theirs, under the game's own keys. With three playing it is the page for one, and
+// the second meter is nobody's. Back at the stage our turn begins again at once. Pressed in the game's turn, or from
+// anywhere else, the page is the game's own.
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "rc_mod.h"
 
@@ -57,7 +65,14 @@ static _Thread_local int g_work;    // how deep in the stage's or a tuner's work
 #define DEEP 32
 static _Thread_local int g_aside[DEEP + 1], g_asides;
 
-static int ours_at_work(void) { return g_ours && g_work > g_aside[g_asides < DEEP ? g_asides : DEEP]; }
+// The calibration page: NONE, ASKED for by a button of our turn (at g_asked), OPEN for ours, BACK to our turn
+enum { NONE, ASKED, OPEN, BACK };
+static int g_calib;
+static double g_asked;
+
+static int deep_at_work(void) { return g_work > g_aside[g_asides < DEEP ? g_asides : DEEP]; }
+static int ours_at_work(void) { return g_ours && deep_at_work(); }
+static int page_at_work(void) { return g_calib == OPEN && deep_at_work(); }
 
 static uint64_t manager(void) {
   uint64_t m = 0;
@@ -136,6 +151,7 @@ static int before_set(rc_ctx *c, void *user) {
   g_set.id[0] = OV_U64(a);
   g_set.id[1] = OV_U64(a);
   if (g_set.player < RS_PLAYERS_GAME) g_ask = 0;
+  g_calib = NONE;
   return 0;
 }
 
@@ -282,7 +298,10 @@ static int before_complete(rc_ctx *c, void *user) {
     rs_mods_logf("players: the tuner for players 3 and 4 has ended");
     return 0;
   }
-  if (g_done || !m || n <= RS_PLAYERS_GAME || (!third && !fourth) || (!rs_players_in_song() && !any_to_tune(n)))
+  const int again = g_calib == BACK;
+  g_calib = NONE;
+  if (g_done || !m || n <= RS_PLAYERS_GAME || (!third && !fourth) ||
+      (!again && !rs_players_in_song() && !any_to_tune(n)))
     return 0;
   uint8_t *ended = &AT(uint8_t, stage, RC_OFF(tuner_stage_ended));
   const uint8_t was[] = {ended[0], ended[1]};
@@ -324,6 +343,13 @@ static int before_update(rc_ctx *c, void *user) {
 static void after_update(rc_ctx *c, void *user) {
   after_work(c, user);
   uint32_t *state = &AT(uint32_t, g_updated, RC_OFF(ui_stage_state));
+  if (g_calib == BACK && !g_ours && !g_done && *state == STAYS) {  // back from the calibration: ours again at once
+    const uint64_t was = c->r[0];
+    rs_mods_logf("players: back from the calibration of players 3 and 4, to their turn");
+    OV_GUEST(tuner_stage_complete, g_updated);
+    c->r[0] = was;
+    return;
+  }
   if (g_redraw && g_ours && *state == STAYS) {
     *state = CHANGED;
     g_redraw = 0;
@@ -414,7 +440,7 @@ static uint64_t child(uint64_t object, const char *name) {
 static uint64_t g_panel;      // the one that has ours, for as long as the stage is there
 static uint64_t g_filled;     // the one being written
 
-static int named(void) { return g_ours || (g_done && g_panel); }
+static int named(void) { return g_ours || g_calib == OPEN || (g_done && g_panel); }
 
 static int before_fill(rc_ctx *c, void *user) {
   (void)user;
@@ -501,7 +527,7 @@ static int before_light(rc_ctx *c, void *user) {
 }
 
 static void whose(uint64_t *player) {
-  if (ours_at_work() && (uint32_t)*player < RS_PLAYERS_GAME) *player = (uint32_t)*player + RS_PLAYERS_GAME;
+  if ((ours_at_work() || page_at_work()) && (uint32_t)*player < RS_PLAYERS_GAME) *player = (uint32_t)*player + RS_PLAYERS_GAME;
 }
 static int before_entry(rc_ctx *c, void *user) {  // (&out, session or database, player)
   (void)user;
@@ -545,6 +571,67 @@ static int before_input(rc_ctx *c, void *user) {  // (slot) -> the input it is b
   return 1;
 }
 
+// --- the calibration ---------------------------------------------------------------------------------------
+static double now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec + t.tv_nsec / 1e9;
+}
+
+// (stage, ...): a button of the stage. One pressed in our turn may be Calibrate, whose page comes next
+static int before_button(rc_ctx *c, void *user) {
+  if (g_ours) {
+    g_calib = ASKED;
+    g_asked = now();
+  }
+  return before_work(c, user);
+}
+
+// A name of the page's that ends in the player's number, or has it after a P at the start: the number of ours, which
+// is as long. In the text where the game has it, so the page lets it go as its own
+static void name_ours(uint64_t at) {
+  const rs_game_string *s = RC_HOST(at);
+  char *text = s->room == at + 16 ? (char *)(void *)s : RC_HOST(s->text);
+  const size_t n = strlen(text);
+  char *digit = n > 1 && text[0] == 'P' && (text[1] == '1' || text[1] == '2') ? &text[1]
+                : n && (text[n - 1] == '1' || text[n - 1] == '2') ? &text[n - 1] : NULL;
+  if (digit) *digit = (char)(*digit + RS_PLAYERS_GAME);
+}
+
+#define NAMES 7  // a player's: the swell, the level, its return, the noise floor; the events to start, stop, fill
+static _Thread_local uint64_t g_page;
+static int before_load(rc_ctx *c, void *user) {  // (page, data)
+  OV_ARGS(a, c);
+  g_page = OV_U64(a);
+  const int asked = g_calib == ASKED && now() - g_asked < 3;
+  g_calib = NONE;
+  const int n = players();
+  if (asked && n > RS_PLAYERS_GAME && g_page) {
+    for (int i = 0; i < RS_PLAYERS_GAME; i++) {
+      const int input = RS_PLAYERS_GAME + i < n ? rs_players_input(RS_PLAYERS_GAME + i) : -1;
+      (&AT(uint32_t, g_page, RC_OFF(calibration_inputs)))[i] = input >= 0 ? (uint32_t)input : 5;  // 5: none
+      for (int k = 0; k < NAMES; k++)
+        name_ours(g_page + (uint64_t)(RC_OFF(calibration_names) + i * RC_OFF(calibration_names_size) + k * 0x20));
+    }
+    g_calib = OPEN;
+    g_panel = 0;
+    rs_mods_logf("players: the calibration is for player%s", n < RS_PLAYERS_MAX ? " 3" : "s 3 and 4");
+  }
+  return before_work(c, user);
+}
+static void after_load(rc_ctx *c, void *user) {
+  after_work(c, user);
+  if (g_calib == OPEN && players() < RS_PLAYERS_MAX) AT(uint8_t, g_page, RC_OFF(calibration_two)) = 0;
+}
+
+static void after_page_leave(rc_ctx *c, void *user) {
+  after_work(c, user);
+  if (g_calib != OPEN) return;
+  g_calib = BACK;  // the stage, shown again, goes on to our turn
+  g_panel = 0;
+  rs_mods_logf("players: the calibration of players 3 and 4 has ended");
+}
+
 void rs_players_tuner_start(void) {
   if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuner_end) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) ||
       !RC_ADDR(tuning_capo_differs) || !RC_ADDR(tuner_manager) || !RC_ADDR(guitar_group_now) ||
@@ -561,7 +648,7 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("tuners_update", before_work, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_show", before_show, after_show, NULL) ||
       rc_hook_add_name("tuner_stage_update", before_update, after_update, NULL) ||
-      rc_hook_add_name("tuner_stage_button", before_work, after_work, NULL) ||
+      rc_hook_add_name("tuner_stage_button", before_button, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_back", before_work, after_work, NULL) ||
       rc_hook_add_name("input_of_slot", before_input, NULL, NULL) ||
       rc_hook_add_name("bass_on_guitar_switch", before_bass, after_bass, NULL) ||
@@ -570,9 +657,22 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("tuner_stage_complete", before_complete, NULL, NULL) ||
       rc_hook_add_name("tuning_done", before_done, NULL, NULL) ||
       rc_hook_add_name("song_tuning_set", before_set, after_set, NULL) ||
-      rc_hook_add_name("nonstop_tuning_set", before_set, after_set, (void *)1))
+      rc_hook_add_name("nonstop_tuning_set", before_set, after_set, (void *)1)) {
     rs_mods_logf("players: no tuner for players 3 and 4 (a hook point is missing)");
-  else if (rc_hook_add_name("input_names_fill", before_fill, after_fill, NULL) ||
-           rc_hook_add_name("input_names_update", before_draw, after_draw, NULL))
+    return;
+  }
+  if (rc_hook_add_name("input_names_fill", before_fill, after_fill, NULL) ||
+      rc_hook_add_name("input_names_update", before_draw, after_draw, NULL))
     rs_mods_logf("players: the tuner has the names of players 1 and 2 for 3 and 4 too (a hook point is missing)");
+  // the page is ours only once all of these are in: the last of them makes it so
+  if (!RC_HAS_OFF(calibration_inputs) || !RC_HAS_OFF(calibration_names) || !RC_HAS_OFF(calibration_names_size) ||
+      !RC_HAS_OFF(calibration_two) || !RC_ADDR(calibration_show) || !RC_ADDR(calibration_update) ||
+      !RC_ADDR(calibration_back) || !RC_ADDR(calibration_button) ||
+      rc_hook_add_name("calibration_show", before_work, after_work, NULL) ||
+      rc_hook_add_name("calibration_update", before_work, after_work, NULL) ||
+      rc_hook_add_name("calibration_back", before_work, after_work, NULL) ||
+      rc_hook_add_name("calibration_button", before_work, after_work, NULL) ||
+      rc_hook_add_name("calibration_leave", before_work, after_page_leave, NULL) ||
+      rc_hook_add_name("calibration_load", before_load, after_load, NULL))
+    rs_mods_logf("players: Calibrate in the tuner of players 3 and 4 is the game's for players 1 and 2 (a hook point is missing)");
 }

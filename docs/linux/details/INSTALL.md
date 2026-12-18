@@ -664,7 +664,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 
 Not in the Linux build: `RS_METAL_COLORS` (the Metal renderer's colour choice), `RS_GL_BACKEND` (OpenGL is the only
 renderer), `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's device scan),
-`RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input), and `RS_D3D9_DISPLAY` (Learn & Play's).
+`RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input and cables), and `RS_D3D9_DISPLAY` (Learn & Play's).
 
 Without a switch: the offline Steam layer (`libsteam_api` with no client, saves in `steam/`), the game's own network
 calls refused, the network guard in the program, the Uplay sign-in prompt skipped, and the offline keys in

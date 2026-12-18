@@ -156,7 +156,8 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
   functions on a real-time thread of its own at the device's rate; the import thunks send the game's start, stop and
   listener calls there too (`rs_audio_io_run`, `rs_audio_listen`). To the game it is an interface: an entry a
   channel, its own level, the game's I/O function called with a buffer of its channels as the HAL calls it. Without
-  the switch the calls go straight to the system's.
+  the switch the calls go straight to the system's. `RS_AUDIO_FAKE_CABLES` adds Real Tone Cables answered the same
+  way, a device each after it, for runs with more than one cable.
 
 The game-independent parts (buffer sizes, real-time threads, workgroups, stable UIDs, input-first order, the input's
 settings and gain, the test input) are in `shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c` and

@@ -15,6 +15,7 @@
 //   RS_AUDIO_INPUTS_FIRST  input devices first in the device list (default on)
 //   RS_AUDIO_LOG           log to stderr with the "[rs-audio]" prefix (default off)
 //   RS_AUDIO_FAKE_INPUT    the test input (rs_audio_fake.h, default none)
+//   RS_AUDIO_FAKE_CABLES   Real Tone Cables that aren't there, for tests (rs_audio_fake.h, default none)
 #ifndef RS_AUDIO_HOST_H
 #define RS_AUDIO_HOST_H
 
@@ -33,7 +34,7 @@ int rs_audio_log_on(void);
 void rs_audio_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 // The HAL as the game sees it: the system's calls, and with RS_AUDIO_FAKE_INPUT the test input (rs_audio_fake.h),
-// first in the system's device list and answered here. Every call this code and the editions' audio code make with
+// first in the system's device list and answered here, and with RS_AUDIO_FAKE_CABLES its cables after it. Every call this code and the editions' audio code make with
 // a device the game has goes through these (rs_audio_fake.c).
 OSStatus rs_audio_hal_get(AudioObjectID obj, const AudioObjectPropertyAddress *a, UInt32 qsize, const void *qdata,
                           UInt32 *size, void *data);

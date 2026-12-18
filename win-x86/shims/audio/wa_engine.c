@@ -616,8 +616,9 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   s->dev_rate = use_rate(ep->dev, fmt->rate);
   if (s->dev_rate <= 0) s->dev_rate = fmt->rate;
 
-  // The test input has no unit: its I/O function, as the HAL would call one, does the input callback's work.
-  int fake = rs_audio_fake_is(ep->dev);
+  // The test input and its cables have no unit: an I/O function, as the HAL would call one, does the input callback's
+  // work.
+  int fake = rs_audio_fake_ours(ep->dev);
   if (fake && !capture) goto fail;
 #if TARGET_OS_IPHONE
   // iOS: the session's route is the device (ios/compat/rs_hal_ios.m), which RemoteIO plays and records

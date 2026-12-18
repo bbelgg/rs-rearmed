@@ -32,6 +32,17 @@
 //
 // The log says "[audio] fake input: N channels: ..." when it is on; RS_AUDIO_LOG=1 says what each channel holds
 // and what the game does with the device.
+//
+// RS_AUDIO_FAKE_CABLES: Real Tone Cables that aren't there, comma-separated, a cable an entry of the same kinds as
+// above but live (a cable has no capture: silence), e.g. RS_AUDIO_FAKE_CABLES=tone:40,tone:52 for two cables, the
+// first playing an E2 and the second an E3. Each is a device of its own, as two cables plugged in are: named
+// "Rocksmith USB Guitar Adapter", with the cable's vendor and product in its model UID (rs_audio_is_cable and the
+// game's own test of the name both take it for a cable), one input channel at 48 kHz alone, no outputs, USB, its own
+// id (RS_AUDIO_FAKE_CABLE_DEV) and UID ("rs-rearmed-test-cable-N"). They are listed after the test input and before the
+// system's devices, and can be used with it or without. A cable's clock is a real-time thread of its own on the
+// host's clock (not the output's, as the test input's: a short run doesn't drift far). RS_AUDIO_FAKE_GAIN_DB applies
+// to them too; the input level is the game's, as a cable's. Unset, empty or 0: no cable, and nothing of them runs. The
+// log says "[audio] fake input: N cables, ..." when they are on; RS_AUDIO_LOG=1 names each one's "test cable N" lines.
 #ifndef RS_AUDIO_FAKE_H
 #define RS_AUDIO_FAKE_H
 
@@ -52,6 +63,12 @@
 #define RS_AUDIO_FAKE_CALIBRATE_PLAY 12.0f   // calibrate: seconds of plucks, one every half second
 #define RS_AUDIO_FAKE_CALIBRATE_QUIET 15.0f  // then seconds of silence
 #define RS_AUDIO_FAKE_CALIBRATE_PEAK 0.9f    // its plucks' peak, about -1 dBFS
+// The cables (RS_AUDIO_FAKE_CABLES): cable k (from 0) is the device RS_AUDIO_FAKE_CABLE_DEV(k), its stream the id after
+#define RS_AUDIO_FAKE_MAX_CABLES 4
+#define RS_AUDIO_FAKE_CABLE_DEV(k) (0x3fff10u + 2u * (unsigned)(k))
+#define RS_AUDIO_FAKE_CABLE_NAME "Rocksmith USB Guitar Adapter"
+#define RS_AUDIO_FAKE_CABLE_MODEL "Rocksmith USB Guitar Adapter:12BA:00FF"  // "<product>:<VID>:<PID>", as the real one's
+#define RS_AUDIO_FAKE_CABLE_UID "rs-rearmed-test-cable"
 
 enum { RS_AUDIO_FAKE_SILENCE, RS_AUDIO_FAKE_TONE, RS_AUDIO_FAKE_WAV, RS_AUDIO_FAKE_CALIBRATE, RS_AUDIO_FAKE_LIVE };
 
@@ -102,9 +119,16 @@ int rs_audio_fake_in_use(void);
 
 // The test input's channels, 0 when it is off. The switch is read once.
 int rs_audio_fake_channels(void);
+// The cables RS_AUDIO_FAKE_CABLES names, 0 when it is off. The switch is read once.
+int rs_audio_fake_cables(void);
 // 1 for the test input's device and stream.
 static inline int rs_audio_fake_is(AudioObjectID obj) {
   return obj == RS_AUDIO_FAKE_DEV || obj == RS_AUDIO_FAKE_STREAM;
+}
+// 1 for a device or stream answered here, the test input's or a cable's: one with no HAL unit.
+static inline int rs_audio_fake_ours(AudioObjectID obj) {
+  return rs_audio_fake_is(obj) ||
+         (obj >= RS_AUDIO_FAKE_CABLE_DEV(0) && obj < RS_AUDIO_FAKE_CABLE_DEV(RS_AUDIO_FAKE_MAX_CABLES));
 }
 
 #endif

@@ -121,6 +121,16 @@ What the edition does today. What has not been tested or done is under [Open iss
   after the filter and before the image, and `lp-check` checks that order and that the program exports what the sound
   servers' modules look up in it. Stage 2 is written; what is left of it needs the game.
 
+  Stage 3's setup is written (not released): `rs_install.py setup --learn-play`, or Learn & Play chosen in the
+  installer's window, does what `learn-play.sh` does on the Mac, with its tools (`linux/install/rs_lp.py`): the
+  Windows depot from Steam's console, the account's DLC, the copy in `learn-play/game`, Microsoft's DLLs (their
+  cabinets read in Python, `win-x86/install/cab.py`, where the Mac uses `bsdtar`), a Python of the build's own (PyPI's
+  wheels, pinned), the code image unpacked with the seed the AppImage carries when built with `RS_LP_SEED`, the build
+  driver (`linux/install/lp_driver.py` is the interface), and the install in `learn-play/image` with an applications
+  menu entry of its own; `run --learn-play` links the program again when the AppImage changed. Its tests pass on any
+  machine (`test_rs_lp.py`, `test_cab.py`), and on x86-64 Linux it ran with a made-up game and a stand-in for the driver, up to
+  the program's start, and from an AppImage built with the seed, up to the unpacker.
+
   Stage 3's build driver is written (not released): `linux/install/lp_build_linux.py` translates the game and the
   Microsoft DLLs, compiles them on the player's PC and links them with the AppImage's `lp-host.o` (`lp-link.sh`), with
   `lp_build.py`'s steps and keys. Its compiler is the player's clang, else gcc (some of msvcr100's parts, which gcc 16
@@ -132,8 +142,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   the runtime's headers or the built-in fixes' list changed. Ran on x86-64 Linux with Microsoft's DLLs and a stand-in
   for the game's image; the game itself waits for its download.
 
-  Nobody working on it owns Learn & Play yet, so the game has not been translated or run on Linux. What is left:
-  [Next work](#next-work).
+  Nobody working on it had Learn & Play until 2026-12-18, so the game has not been translated or run on Linux, and
+  the setup and the driver have not yet run together. What is left: [Next work](#next-work).
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
   builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
   [the Mac's plan](../../mac/PLAN.md#status), [Learn & Play's](../../windows/PLAN.md#status).
@@ -200,8 +210,9 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Not tested or not done yet**
 
-- **Learn & Play**: not on Linux. Its Steam license has no Mac download; where Steam won't give an account the Mac
-  depot, the setup says that Learn & Play can't be used on Linux yet ([open question 14](#open-questions)).
+- **Learn & Play**: not on Linux in a release. Its Steam license has no Mac download; where Steam won't give an
+  account the Mac depot, the setup points at Learn & Play's own setup, written and not released
+  ([open question 14](#open-questions)).
 - **arm64**: investigated only ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.
@@ -367,16 +378,19 @@ To do before a release, and after it, with no promise of when:
     stage 1, and `LP_GL_LOG=1`'s hand-overs), and SDL's swap from the game's thread on X11, Xwayland, KWin, Mutter and
     NVIDIA's driver (if it fails: `eglSwapBuffers` of the program's own). Also to settle there: the three window modes
     and their Resets, the pacing of a hidden window, MSAA and filtering on the layer's framebuffers, and mods as `.so`
-    files. Left out so far: whether Alt+Enter should be the game's own full screen, as in this edition's program; the
-    app id and applications menu entry (stage 3's); the setup's linking again after the AppImage changes; and the sound
-    servers' modules beside the linked program (`audio_select.c` loads them from the program's own folder, and the
-    AppImage has them in `usr/lib/rs-rearmed`, not in its `learn-play/`; without them the sound is ALSA's).
-  - **Stage 3, its setup**: the Windows build's depot from the player's Steam, as the Mac installer has Steam download
-    it; the game image unpacked with the release's seed, which the AppImage would carry; the redistributables'
-    cabinets taken apart, which `lp_install.py` does with `tar`, the Mac's `bsdtar`, and GNU tar can't (its 11
-    `TestRedist` tests fail on Linux); the translation compiled on the player's PC, by a compiler still to choose (gcc
-    and clang both build the generated C; gcc takes about twice clang's memory a job, which `lp_build.py` counts);
-    a `learn-play/` folder in the home, as on the Mac; and an entry of its own in the applications menu.
+    files. Left out so far: whether Alt+Enter should be the game's own full screen, as in this edition's program. The
+    app id, the applications menu entry, the linking again after the AppImage changes and the sound servers' modules
+    beside the linked program (`audio_select.c` loads them from the program's own folder) are the setup's: stage 3.
+  - **Stage 3, its setup** (written, [Status](#status)): to run with the game, the depot's download through Steam
+    for Linux, the seed's unpacking of the real exe, the build driver and the program it links, a relink after an
+    AppImage of another version (a relink that fails starts the program linked before, with its own libraries), the
+    window's Stop during the build (it stops the driver's process group too), and the installer's window with Learn &
+    Play chosen, looked at (the choice is there only when the AppImage has the program's part and a seed, or Learn &
+    Play is set up). Not done: Learn &
+    Play's Settings and switches in the Linux window (its program reads `learn-play/settings.env` and `options.env`,
+    which the page does not write yet), and a release's `RS_LP_SEED` for the AppImage (optional in
+    `tools/release/linux.sh` until Learn & Play is released here). The redistributables' cabinets, which GNU tar can't
+    read, are read by `cab.py` (`lp_install.py`'s `TestRedist` passes on Linux).
   - **The sysroot's notices**: an AppImage carries the pinned clang's sysroot (Ubuntu 22.04's glibc, gcc 12's runtime
     and libstdc++, alsa-lib) only when built with `LP_SYSROOT=1`, which the release doesn't set: before Learn & Play
     is released here, `THIRD_PARTY_NOTICES.md` names them with their licences (LGPL-2.1, GPL-3.0 with the runtime

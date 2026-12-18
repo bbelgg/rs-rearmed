@@ -186,7 +186,7 @@ The setup and the start (`linux/install/rs_install.py`) and the settings page's 
 real Steam for anything, and they run on any machine. From `linux/install`:
 
 ```sh
-cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux
+cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux test_rs_lp
 ```
 
 - **`test_rs_install.py`** (ctest `linux.install`): where Steam's downloads are, the Mac's install tools with Linux's
@@ -197,6 +197,14 @@ cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp
   not 200, versions compared number by number). It takes `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_`
   and `LP_` variable out of its environment, so started without a terminal (by `systemd-run`, from an editor) it opens
   no zenity dialog and no installer window; the tests that want a window have a stand-in for zenity.
+- **`test_rs_lp.py`** (ctest `linux.lp-setup`): Learn & Play's setup and start (not released), on a made-up Windows
+  game in Steam's download folder or a folder given, with Microsoft's packages made up as `test_lp_install.py` makes
+  them: the install in `learn-play/` (the program, the image, the DLLs, the AppImage's libraries and sound modules
+  beside it), the menu entry, the console command when nothing may be downloaded, another build of the game, no seed,
+  no room, a failed build, a refresh, the start's environment and saves, a relink after the AppImage changed, and the
+  build's Python from pinned wheels. The seed's unpacking and the build driver are stood in for (`lp_driver.py` is
+  their interface). `win-x86/install/test_cab.py` (ctest `win-x86.cab`) holds the cabinet reader the setup uses to LZX
+  streams of its own making.
 - **`test_rs_settings.py`** (ctest `linux.settings`): the page's built-in mods and options against the Mac installer's
   lists in `tools/installer/RSReARMedInstaller.swift` (keys, titles, order, defaults; skipped where that source is not
   there, as in a packaged build), the values an option takes, and `settings.env` and `options.env` read and written as

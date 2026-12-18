@@ -133,16 +133,14 @@ RULES = {
     **{"linux/install/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"])
        for f in ("Containerfile", "container-build.sh", "appimage.sh", "launch.sh")},
     # (Learn & Play's program on x86-64 Linux, not released (docs/linux/PLAN.md): its window, its start, the D3D9
-    # context's hand-over between threads, and lp.mk, which builds its host part without the game and checks it, make
-    # -C linux lp-check, which the AppImage's make check does not run. It reaches no player yet, and nothing of the
-    # Mac's. What lp.mk takes from win-x86/ keeps that folder's rules, Learn & Play's alone, while no player has it)
+    # context's hand-over between threads, its sound's host on this edition's sound with its made-up backend, and
+    # lp.mk, which builds its host part without the game and checks it, make -C linux lp-check, which the AppImage's
+    # make check does not run; make check runs the sound's, check-lp-audio. It reaches no player yet, and nothing of
+    # the Mac's: a build, no run. What lp.mk takes from win-x86/ keeps that folder's rules, Learn & Play's alone,
+    # while no player has it)
     "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
-    # (Learn & Play's host on the Linux edition's sound and its made-up backend: make check builds and runs them with
-    # the audio layer's test, make -C linux check-lp-audio. A build, no run: no program links them yet, and no player
-    # has them, docs/linux/PLAN.md)
-    "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py")},

@@ -394,41 +394,43 @@ check-d3d9: gl
 ifneq ($(AUDIO_CFLAGS),)
 LPA = $(LP)/shims/audio
 LPOUT = $(OUT)/lp
-LP_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
+# (its objects in a folder of their own, with flags of their own: lp/lp.mk builds the program's beside it)
+LPA_OUT = $(LPOUT)/audio
+LPA_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
     -fno-strict-aliasing -pthread $(CFLAGS) -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims \
     -I$(LPA) -I$(POLICY) -Isrc -Idarwin -Ilp
-LP_AUDIO_OBJ = $(LPOUT)/wa_engine.o $(LPOUT)/wa_com.o $(LPOUT)/wa_winmm.o
-$(LP_AUDIO_OBJ): $(LPOUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(COMPAT_H)
-	@mkdir -p $(LPOUT)
-	$(CC) $(LP_CFLAGS) -c -o $@ $<
-$(LPOUT)/libwinaudio.a: $(LP_AUDIO_OBJ)
+LP_AUDIO_OBJ = $(LPA_OUT)/wa_engine.o $(LPA_OUT)/wa_com.o $(LPA_OUT)/wa_winmm.o
+$(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(COMPAT_H)
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -c -o $@ $<
+$(LPA_OUT)/libwinaudio.a: $(LP_AUDIO_OBJ)
 	rm -f $@ && ar rcs $@ $^
-$(LPOUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
-	@mkdir -p $(LPOUT)
-	$(CC) $(LP_CFLAGS) -c -o $@ $<
-# What Learn & Play's program links for its sound: the layer, its host, the backends' common code, ALSA's and the
-# choice, and of the Darwin layer what they use (its Core Audio, and what that needs: an archive of the layer, of
-# which the linker takes those). Each sound server's backend is a module beside the program, which finds the
-# program's functions in it (-rdynamic).
-$(LPOUT)/libdarwin.a: $(LAYER_OBJ)
-	@mkdir -p $(LPOUT)
+$(LPA_OUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -c -o $@ $<
+# What Learn & Play's program links for its sound (in lp/lp.mk's lp-host.o): the layer, its host, the backends'
+# common code, ALSA's and the choice, and of the Darwin layer what they use (its Core Audio, and what that needs: an
+# archive of the layer, of which the linker takes those). Each sound server's backend is a module beside the program,
+# which finds the program's functions in it (-rdynamic).
+$(LPA_OUT)/libdarwin.a: $(LAYER_OBJ)
+	@mkdir -p $(LPA_OUT)
 	rm -f $@ && ar rcs $@ $^
-LP_SOUND_OBJ = $(LPOUT)/lp_audio.o $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o \
-    $(OUT)/shell/audio_select.o $(LPOUT)/libwinaudio.a $(LPOUT)/libdarwin.a
+LP_SOUND_OBJ = $(LPA_OUT)/lp_audio.o $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o \
+    $(OUT)/shell/audio_select.o $(LPA_OUT)/libwinaudio.a $(LPA_OUT)/libdarwin.a
 LP_SOUND_LIBS = $(AUDIO_LIBS) -lm -pthread
 # The test: the layer through its guest objects, as on the Mac (with the Win32 layer's events and the 32-bit runtime)
-LP_RT = rc32_mem rc32_teb rc32_image rc32_seh rc_file
-$(LPOUT)/rt_%.o: $(RUNTIME)/%.c
-	@mkdir -p $(LPOUT)
-	$(CC) $(LP_CFLAGS) -w -c -o $@ $<
-$(LPOUT)/win32_guestobj.o $(LPOUT)/win32_ksync.o: $(LPOUT)/%.o: $(LP)/shims/%.c
-	@mkdir -p $(LPOUT)
-	$(CC) $(LP_CFLAGS) -w -c -o $@ $<
+LPA_RT = rc32_mem rc32_teb rc32_image rc32_seh rc_file
+$(LPA_OUT)/rt_%.o: $(RUNTIME)/%.c
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -w -c -o $@ $<
+$(LPA_OUT)/win32_guestobj.o $(LPA_OUT)/win32_ksync.o: $(LPA_OUT)/%.o: $(LP)/shims/%.c
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -w -c -o $@ $<
 LP_TEST_SRC = $(LPA)/tests/test_audio.c lp/test/audio_setup.c lp/test/made_up_backend.c
-$(LPOUT)/test_audio: $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o $(LPOUT)/win32_ksync.o \
-    $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o
-	$(CC) $(LP_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o \
-	    $(LPOUT)/win32_ksync.o $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o $(LP_SOUND_LIBS)
+$(LPOUT)/test_audio: $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPA_OUT)/win32_guestobj.o $(LPA_OUT)/win32_ksync.o \
+    $(LPA_RT:%=$(LPA_OUT)/rt_%.o) $(OUT)/shims/compat.o
+	$(CC) $(LPA_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPA_OUT)/win32_guestobj.o \
+	    $(LPA_OUT)/win32_ksync.o $(LPA_RT:%=$(LPA_OUT)/rt_%.o) $(OUT)/shims/compat.o $(LP_SOUND_LIBS)
 # (the sound servers' modules beside it, as the program's are: --system finds them there)
 LP_TEST_MODULES = $(AUDIO_MODULES:$(OUT)/%=$(LPOUT)/%)
 $(LP_TEST_MODULES): $(LPOUT)/%: $(OUT)/%

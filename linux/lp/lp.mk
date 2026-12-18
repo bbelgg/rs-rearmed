@@ -11,7 +11,8 @@
 # scroll steps), the Win32 seam and the D3D9 layer, the online layer, the built-in fixes the games share, the 32-bit
 # runtime with Learn & Play's names (tools/targets win-x86), the 32-bit Steam face and the network guard. Not an
 # archive: a member only mods call by name (the overlay API, rs_window_screen, rs_picture_grade, the runtime's rc_*)
-# would never be pulled in from one. Its sound is LP_SOUND_OBJ, the Linux sound layer's objects.
+# would never be pulled in from one. Its sound is LP_SOUND_OBJ (linux/Makefile): the audio layer, its host on this
+# edition's sound and what that takes of the Darwin layer; where there is no ALSA to build with, lp_nosound.c.
 ifneq ($(SDL_LIBS),)
 LPO = $(OUT)/lp
 LPDIR = $(OUT)/learn-play
@@ -67,7 +68,7 @@ $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o: 
     $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h)
 	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC)" CXX="$(CXX)" $(abspath $(LPO))/steam/libsteam32.a
 
-$(LPDIR)/lp-host.o: $(LP_OBJ) $(LP_SOUND_OBJ)
+$(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o)
 	@mkdir -p $(LPDIR)
 	$(LD) -r -o $@ $^
 $(LPDIR)/lp-link.sh: lp/lp-link.sh
@@ -77,18 +78,19 @@ lp: $(LPDIR)/lp-host.o $(LPDIR)/lp-link.sh
 
 # --- lp-check -----------------------------------------------------------------------------------------------------
 # The program linked as lp-link.sh links it, with no game: lp_nogame.c's empty modules in the game's place, a stand-in
-# for each of the game's functions lp-host.o calls by name (its W_ names, which abort), and while the sound layer is
-# not in LP_SOUND_OBJ, lp_nosound.c's stand-ins for its names.
+# for each of the game's functions lp-host.o calls by name (its W_ names, which abort). Beside the sound servers'
+# modules, as the program is in the AppImage's folder.
 $(LPO)/nogame_calls.c: $(LPDIR)/lp-host.o
 	nm -u $< | awk 'BEGIN {print "void lp_nogame_call(const char *name);"} \
 	  $$2 ~ /^W_[0-9a-f]+$$/ {print "void " $$2 "(void *c) { (void)c; lp_nogame_call(\"" $$2 "\"); }"}' > $@
-LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o $(if $(LP_SOUND_OBJ),,$(LPO)/test_lp_nosound.o)
+LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o
 $(LPO)/test_%.o: lp/test/%.c $(LP_H)
 	$(CC) $(LP_CFLAGS) -c -o $@ $<
 $(LPO)/nogame_calls.o: $(LPO)/nogame_calls.c
 	$(CC) -c -o $@ $<
-$(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) lp/lp-link.sh | gl
-	CC="$(CC)" LP_LIBS=$(abspath $(OUT)) sh lp/lp-link.sh $@ $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ)
+$(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) lp/lp-link.sh $(LP_TEST_MODULES) | gl
+	CC="$(CC)" LP_LIBS=$(abspath $(OUT)) LP_SOUND_LIBS="$(if $(LP_SOUND_OBJ),-l:libasound.so.2)" \
+	    sh lp/lp-link.sh $@ $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ)
 	cp $(OUT)/libRSOpenGL.so $(OUT)/libRSSystemGL.so $(LPO)/
 
 # The window's test: lp_window.c on the main thread, the game's thread making the device's context over it and
@@ -114,15 +116,18 @@ lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test lp/test/lp_mod_names.list
 	     xvfb-run -a -s '-screen 0 1920x1080x24' sh -c '"$$0" pictures 2>"$$1"' $(LPO)/lp_window_test $(LPO)/lp_window_test.log \
 	     || { cat $(LPO)/lp_window_test.log; exit 1; }; \
 	 else echo "no xvfb-run: the window's pictures not checked"; fi
-	@# The start, with no display and no game: the guard and its filter first, its log, then no image to map
+	@# The start, with no display and no game: the guard and its filter first, its log, the sound after them (a sound
+	@# server, else ALSA; else none), then no image to map
 	@rm -rf $(LP_CHECK_HOME) && mkdir -p $(LP_CHECK_HOME)
 	@out=$$(env -u DISPLAY -u WAYLAND_DISPLAY -u LP_HOME -u LP_IMAGE -u LP_GAME_DIR -u LP_DLL_DIR -u LP_LOG_TO \
 	   RS_NATIVE_HOME=$(LP_CHECK_HOME) LP_OFFSCREEN=1 $(LPO)/rs2014_lp 2>&1); rc=$$?; echo "$$out" | sed 's/^/  | /'; \
 	 [ $$rc = 1 ] || { echo "the start without a game: exit $$rc, not 1"; exit 1; }; \
 	 echo "$$out" | grep -q 'network guard' || { echo "no line of the network guard's"; exit 1; }; \
+	 g=$$(echo "$$out" | grep -n -m1 'network guard' | cut -d: -f1); a=$$(echo "$$out" | grep -n -m1 '^\[audio\]' | cut -d: -f1); \
+	 [ -n "$$a" ] && [ "$$a" -gt "$$g" ] || { echo "no line of the sound's after the network guard's"; exit 1; }; \
 	 echo "$$out" | grep -q 'cannot map' || { echo "no 'cannot map'"; exit 1; }; \
 	 [ -f $(LP_CHECK_HOME)/learn-play/logs/netguard.log ] || { echo "no logs/netguard.log in the home"; exit 1; }; \
-	 echo "the start without a game: the guard first, its log in the home, exit 1 at the image"
+	 echo "the start without a game: the guard first, its log in the home, the sound after it, exit 1 at the image"
 	@# Installed (the program in <home>/image), with no game copy: the copy's message, exit 1
 	@rm -rf $(LP_CHECK_HOME) && mkdir -p $(LP_CHECK_HOME)/learn-play/image && \
 	 cp $(LPO)/rs2014_lp $(LPO)/libRSOpenGL.so $(LPO)/libRSSystemGL.so $(LP_CHECK_HOME)/learn-play/image/ && \
@@ -133,13 +138,19 @@ lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test lp/test/lp_mod_names.list
 	 echo "$$out" | grep -q 'no copy of the game files' || { echo "no message about the game's copy"; exit 1; }; \
 	 echo "installed without the game's copy: its message, exit 1"
 	@rm -rf $(LP_CHECK_HOME)
-	@# the names a mod looks up in the program (lp/test/lp_mod_names.list), and SDL 3 its library
+	@# the names a mod looks up in the program (lp/test/lp_mod_names.list), the program's names each sound server's
+	@# module finds in it, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(LPO)/rs2014_lp | awk '{print $$NF}'); bad=0; \
 	 for n in $$(grep -v '^#' lp/test/lp_mod_names.list); do \
 	   echo "$$names" | grep -qx "$$n" || { echo "rs2014_lp does not export $$n, which a mod looks up by name"; bad=1; }; \
 	 done; \
+	 for m in $(AUDIO_MODULES); do \
+	   for n in $$(nm -D --undefined-only $$m | awk '{print $$NF}' | grep -E '^(rs_|rsl_|dw_)'); do \
+	     echo "$$names" | grep -qx "$$n" || { echo "rs2014_lp does not export $$n, which $$(basename $$m) needs"; bad=1; }; \
+	   done; \
+	 done; \
 	 readelf -d $(LPO)/rs2014_lp | grep -q 'NEEDED.*libSDL3\.so' || { echo "rs2014_lp does not load SDL 3"; bad=1; }; \
-	 [ $$bad = 0 ] && echo "the names a mod looks up in Learn & Play's: $$(grep -vc '^#' lp/test/lp_mod_names.list) exported, SDL 3 among its libraries"
+	 [ $$bad = 0 ] && echo "the names a mod looks up in Learn & Play's: $$(grep -vc '^#' lp/test/lp_mod_names.list) exported, and what the sound modules ($(words $(AUDIO_MODULES))) need; SDL 3 among its libraries"
 
 .PHONY: lp lp-check
 endif

@@ -91,6 +91,7 @@
 #include "rsp_layer.h"
 #include "win32_shims.h"
 #ifdef __linux__
+#include "lp_audio.h"
 #include "lp_host.h"
 #define TARGET_OS_IPHONE 0
 #endif
@@ -595,6 +596,11 @@ int main(int argc, char **argv) {
   if (installed) lp_steam_env_log(stderr);
   title_logo(getenv("LP_GAME_DIR"));
   lp_mods_init();
+#ifdef __linux__
+  // the sound (linux/lp/lp_audio.c): its system chosen with the guard's filter in force and before the image, as
+  // the Mac game's program on Linux does it
+  lp_audio_init(getenv("LP_USER_DIR"), getenv("LP_GAME_DIR"));
+#endif
 
   struct sigaction sa;
   memset(&sa, 0, sizeof sa);

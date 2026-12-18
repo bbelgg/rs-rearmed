@@ -1,9 +1,18 @@
-// Stand-ins for the names of Learn & Play's sound layer (win-x86/shims/audio, with its Linux backends), for
-// `make -C linux lp-check` while lp.mk's LP_SOUND_OBJ does not have it: no import of winmm.dll or the MMDevice
-// enumerator is the sound layer's, so the game would get no sound. Nothing of the check reaches them.
+// Learn & Play's program without sound, where it is built with no ALSA to build with (lp.mk takes this in place of
+// LP_SOUND_OBJ, as the Mac game's program leaves its sound out there): stand-ins for the names of its sound layer
+// (win-x86/shims/audio and its host, lp_audio.c). No import of winmm.dll or the MMDevice enumerator is the sound
+// layer's, so the game gets no sound.
+#include <stdio.h>
+
 #include "audio/audio.h"
+#include "lp_audio.h"
 #include "rc_hook.h"
 
+void lp_audio_init(const char *user_dir, const char *game_dir) {
+  (void)user_dir, (void)game_dir;
+  fprintf(stderr, "[audio] built without ALSA: no sound\n");
+}
+void lp_audio_use(void) {}
 uint32_t audio_import(const char *name) { (void)name; return 0; }
 int audio_dispatch(rc_ctx *c, const char *name) { (void)c, (void)name; return 0; }
 int wasapi_has_class(uint32_t clsid) { (void)clsid; return 0; }

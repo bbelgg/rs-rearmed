@@ -389,7 +389,8 @@ check-d3d9: gl
 # Learn & Play's audio layer (win-x86/shims/audio: its shared core and its WASAPI and winmm faces, as they are, with
 # linux/compat's Darwin names) on the Linux edition's sound: its host (lp/lp_audio.c) on the Darwin layer's Core Audio
 # and the backends, as the Mac game's program has them. Where the program has its sound (SDL 3 and ALSA to build with).
-# `make -C linux check-lp-audio` (run by check): the layer's test, test_audio, with no sound system.
+# `make -C linux check-lp-audio` (run by check): the layer's test, test_audio, with no sound system, and on a made-up
+# one (lp/test/made_up_backend.c) with its inputs as they come and handed over.
 ifneq ($(AUDIO_CFLAGS),)
 LPA = $(LP)/shims/audio
 LPOUT = $(OUT)/lp
@@ -423,13 +424,15 @@ $(LPOUT)/rt_%.o: $(RUNTIME)/%.c
 $(LPOUT)/win32_guestobj.o $(LPOUT)/win32_ksync.o: $(LPOUT)/%.o: $(LP)/shims/%.c
 	@mkdir -p $(LPOUT)
 	$(CC) $(LP_CFLAGS) -w -c -o $@ $<
-LP_TEST_SRC = $(LPA)/tests/test_audio.c lp/test/audio_setup.c
+LP_TEST_SRC = $(LPA)/tests/test_audio.c lp/test/audio_setup.c lp/test/made_up_backend.c
 $(LPOUT)/test_audio: $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o $(LPOUT)/win32_ksync.o \
     $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o
 	$(CC) $(LP_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPOUT)/win32_guestobj.o \
 	    $(LPOUT)/win32_ksync.o $(LP_RT:%=$(LPOUT)/rt_%.o) $(OUT)/shims/compat.o $(LP_SOUND_LIBS)
 check-lp-audio: $(LPOUT)/test_audio $(AUDIO_MODULES)
 	RS_AUDIO_LOG=1 $(LPOUT)/test_audio
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up hand
 LP_AUDIO_CHECK = check-lp-audio
 endif
 

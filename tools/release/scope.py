@@ -139,6 +139,10 @@ RULES = {
     "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
+    # (Learn & Play's host on the Linux edition's sound and its made-up backend: make check builds and runs them with
+    # the audio layer's test, make -C linux check-lp-audio. A build, no run: no program links them yet, and no player
+    # has them, docs/linux/PLAN.md)
+    "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py")},
@@ -284,7 +288,10 @@ RULES = {
     "win-x86/harvest/": NOTHING,
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
     "win-x86/shims/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
-    "win-x86/shims/audio/": rule([LP], build=[LP], run=[LP], suites=["lp.audio"]),
+    # (the audio layer: on x86-64 Linux make -C linux check-lp-audio builds it, on the Linux edition's sound
+    # (linux/lp/lp_audio.c), and runs its test, win-x86/shims/audio/tests/test_audio.c, with no sound system and on a
+    # made-up one. A Linux build, though no Linux player has the layer yet, docs/linux/PLAN.md)
+    "win-x86/shims/audio/": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.audio", "linux"]),
     "win-x86/shims/steam/": rule([LP], build=[LP], run=[LP], suites=["lp.steam"]),
     # (the D3D9 layer: on x86-64 Linux make -C linux check-d3d9 builds it and its host test, win-x86/test/d3d9_test.c,
     # with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend. That is a Linux
@@ -295,9 +302,10 @@ RULES = {
     "win-x86/shims/win32_overrides.c": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.shims"]),
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
-    # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9)
-    **{"win-x86/shims/" + f: rule([LP], build=[LP] if f == "win32_ksync.c" else [LP, LINUX], run=[LP],
-                                  suites=["lp.shims", "lp.audio", "lp.steam", "lp.online", "lp.d3d9"])
+    # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and
+    # win32_ksync.c into the audio layer's, make -C linux check-lp-audio)
+    **{"win-x86/shims/" + f: rule([LP], build=[LP, LINUX], run=[LP],
+                                  suites=["lp.shims", "lp.audio", "lp.steam", "lp.online", "lp.d3d9", "linux"])
        for f in ("win32_ksync.c", "win32_guestobj.c", "win32_guestobj.h", "win32_frame.c", "win32_handles.h",
                  "win32_shims.h")},
     "win-x86/online/": rule([LP], build=[LP], run=[LP], suites=["lp.online"]),

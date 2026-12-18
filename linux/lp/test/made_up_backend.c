@@ -1,0 +1,430 @@
+// test_audio --made-up (win-x86/shims/audio/tests, on Linux): Learn & Play's audio layer on a made-up sound system,
+// a backend of the Darwin layer's (dw_audio_backend) as test/layer_test.c makes them, with no sound server and no
+// hardware. It plays on a steady clock of 256 frames, and has four inputs, each with a tone on its first channel (and
+// silence on the others):
+//
+//   the Real Tone Cable   USB, model "<name>:12BA:00FF", one channel, with a level control of its own
+//   an audio interface    USB, four channels, and it plays as well
+//   a built-in microphone
+//   a virtual input       "Rocksmith Game (OBS)", as Loopback's is on a Mac
+//
+// The shared test runs on it first (its endpoints, render, capture, waveIn, si_io). lp_audio_test_more then checks
+// what is the Linux host's own: the list's order and names, the tone through each input, the settings' gain once,
+// the levels, large pieces of input, the output's buffer, the hand-over, real time, starts and stops, and an input
+// pulled out and put back while it runs. With "hand" after --made-up, the backend hands its inputs over on the
+// output's thread (hand_input), as PulseAudio's, ALSA's and exclusive mode's do.
+#include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "dw.h"
+#include "lp_audio.h"
+#include "rs_audio_input.h"
+#include "wa_engine.h"
+
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
+
+static int64_t ns_now(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+static void sleep_until(int64_t at) {
+  struct timespec t = {(time_t)(at / 1000000000), (long)(at % 1000000000)};
+  clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, NULL);
+}
+static void nap(double secs) { sleep_until(ns_now() + (int64_t)(secs * 1e9)); }
+
+// --- the inputs ---
+enum { CABLE, INTERFACE, MIC, OBS, NDEV };
+static _Atomic int g_pulled;              // the cable pulled out
+static _Atomic unsigned g_changes;        // what the backend says of that
+static _Atomic float g_cable_level = 1.0f;  // the cable's control, at its top as Linux leaves it
+static _Atomic uint32_t g_piece = 256;    // the frames a capture's buffer holds
+
+static void describe(int i, dw_audio_input *in) {
+  static const char *const names[NDEV] = {"Rocksmith USB Guitar Adapter", "Made-Up Interface", "Built-in Microphone",
+                                          "Rocksmith Game (OBS)"};
+  static const char *const models[NDEV] = {"Rocksmith USB Guitar Adapter:12BA:00FF", "Made-Up Interface:1234:5678", "", ""};
+  static const int channels[NDEV] = {1, 4, 1, 2}, usb[NDEV] = {1, 1, 0, 0}, card[NDEV] = {2, 3, 0, -1};
+  memset(in, 0, sizeof *in);
+  snprintf(in->name, sizeof in->name, "%s", names[i]);
+  snprintf(in->maker, sizeof in->maker, "%s", i == CABLE ? "Hercules" : "Made-Up");
+  snprintf(in->uid, sizeof in->uid, "made-up.input.%d", i);
+  snprintf(in->model, sizeof in->model, "%s", models[i]);
+  in->channels = channels[i], in->usb = usb[i], in->card = card[i], in->outputs = i == INTERFACE;
+}
+
+static int mu_inputs(dw_audio_input *list, int max) {
+  int n = 0;
+  for (int i = 0; i < NDEV && n < max; i++)
+    if (i != CABLE || !atomic_load(&g_pulled)) describe(i, &list[n++]);
+  return n;
+}
+static unsigned mu_changes(void) { return atomic_load(&g_changes); }
+
+// The captures: one thread feeds them all, a piece at a time on the clock
+#define CAPS 16
+static struct {
+  int used, dev, channels;
+  dw_audio_capture fn;
+  void *ctx;
+  double phase;
+  _Atomic int ended;
+} g_caps[CAPS];
+static pthread_mutex_t g_caps_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t g_caps_thread;
+static int g_caps_running;
+static _Atomic int g_caps_started, g_caps_stopped;
+
+static void *caps_thread(void *arg) {
+  (void)arg;
+  static float buf[8192 * 4];
+  int64_t next = ns_now();
+  for (;;) {
+    uint32_t piece = atomic_load(&g_piece);
+    next += (int64_t)piece * 1000000000 / 48000;
+    sleep_until(next);
+    pthread_mutex_lock(&g_caps_mu);
+    if (!g_caps_running) {
+      pthread_mutex_unlock(&g_caps_mu);
+      return NULL;
+    }
+    for (int k = 0; k < CAPS; k++) {
+      if (!g_caps[k].used || atomic_load(&g_caps[k].ended)) continue;
+      int ch = g_caps[k].channels;
+      for (uint32_t i = 0; i < piece; i++) {
+        for (int c = 0; c < ch; c++) buf[i * ch + c] = c ? 0.0f : 0.25f * (float)sin(g_caps[k].phase);
+        g_caps[k].phase += 2 * M_PI * 440.0 / 48000.0;
+      }
+      g_caps[k].fn(g_caps[k].ctx, buf, piece);
+    }
+    pthread_mutex_unlock(&g_caps_mu);
+  }
+}
+
+static void *mu_capture_start(const dw_audio_input *input, double rate, uint32_t frames, dw_audio_capture fn, void *ctx) {
+  (void)frames;
+  int dev = atoi(input->uid + strlen("made-up.input."));
+  if (rate != 48000.0 || (dev == CABLE && atomic_load(&g_pulled))) return NULL;
+  pthread_mutex_lock(&g_caps_mu);
+  int k = 0;
+  while (k < CAPS && g_caps[k].used) k++;
+  if (k < CAPS) {
+    g_caps[k].used = 1, g_caps[k].dev = dev, g_caps[k].channels = input->channels, g_caps[k].fn = fn, g_caps[k].ctx = ctx;
+    g_caps[k].phase = 0, atomic_store(&g_caps[k].ended, 0);
+    if (!g_caps_running++) pthread_create(&g_caps_thread, NULL, caps_thread, NULL);
+  }
+  pthread_mutex_unlock(&g_caps_mu);
+  if (k < CAPS) atomic_fetch_add(&g_caps_started, 1);
+  return k < CAPS ? &g_caps[k] : NULL;
+}
+
+static void mu_capture_stop(void *handle) {
+  pthread_t join = 0;
+  pthread_mutex_lock(&g_caps_mu);
+  for (int k = 0; k < CAPS; k++)
+    if (handle == &g_caps[k] && g_caps[k].used) {
+      g_caps[k].used = 0;
+      if (!--g_caps_running) join = g_caps_thread;
+    }
+  pthread_mutex_unlock(&g_caps_mu);
+  if (join) pthread_join(join, NULL);
+  atomic_fetch_add(&g_caps_stopped, 1);
+}
+
+static int mu_capture_ended(void *handle) {
+  for (int k = 0; k < CAPS; k++)
+    if (handle == &g_caps[k]) return atomic_load(&g_caps[k].ended);
+  return 0;
+}
+
+static int mu_level_get(const dw_audio_input *input, float *level) {
+  if (strncmp(input->name, "Rocksmith USB", 13)) return 0;
+  *level = atomic_load(&g_cable_level);
+  return 1;
+}
+static int mu_level_set(const dw_audio_input *input, float level) {
+  if (strncmp(input->name, "Rocksmith USB", 13)) return 0;
+  atomic_store(&g_cable_level, level);
+  return 1;
+}
+
+// --- the output: a steady clock of FRAMES ---
+static dw_audio_render g_render;
+static void *g_render_ctx;
+static pthread_t g_out_thread;
+static _Atomic int g_out_running, g_out_starts, g_out_stops, g_out_calls;
+static _Atomic uint32_t g_out_frames;  // what the last start asked for each call
+static _Atomic float g_out_peak;
+static _Atomic(pthread_t) g_out_self;
+
+static void *out_thread(void *arg) {
+  (void)arg;
+  static float left[4096], right[4096];
+  atomic_store(&g_out_self, pthread_self());
+  uint32_t frames = atomic_load(&g_out_frames);
+  int64_t next = ns_now();
+  while (atomic_load(&g_out_running)) {
+    g_render(g_render_ctx, left, right, frames);
+    float peak = atomic_load(&g_out_peak);
+    for (uint32_t i = 0; i < frames; i++) peak = fmaxf(peak, fmaxf(fabsf(left[i]), fabsf(right[i])));
+    atomic_store(&g_out_peak, peak);
+    atomic_fetch_add(&g_out_calls, 1);
+    next += (int64_t)frames * 1000000000 / 48000;
+    sleep_until(next);
+  }
+  atomic_store(&g_out_self, (pthread_t)0);  // (a thread made next may have its id)
+  return NULL;
+}
+static int mu_start(double rate, uint32_t frames, dw_audio_render render, void *ctx) {
+  if (rate != 48000.0 || !frames || frames > 4096) return -1;
+  g_render = render, g_render_ctx = ctx;
+  atomic_store(&g_out_frames, frames);
+  atomic_store(&g_out_running, 1);
+  atomic_fetch_add(&g_out_starts, 1);
+  return pthread_create(&g_out_thread, NULL, out_thread, NULL);
+}
+static void mu_stop(void) {
+  atomic_store(&g_out_running, 0);
+  pthread_join(g_out_thread, NULL);
+  atomic_fetch_add(&g_out_stops, 1);
+}
+
+static _Atomic int g_realtime;
+static int mu_realtime(void) {
+  atomic_fetch_add(&g_realtime, 1);
+  return 0;
+}
+
+static dw_audio_backend g_made_up = {
+    .name = "made-up", .start = mu_start, .stop = mu_stop, .inputs = mu_inputs, .capture_start = mu_capture_start,
+    .capture_stop = mu_capture_stop, .level_get = mu_level_get, .level_set = mu_level_set, .changes = mu_changes,
+    .realtime = mu_realtime, .capture_ended = mu_capture_ended};
+
+// Before the layer starts (lp_audio_test_setup): the made-up backend, handing its inputs over or not
+void lp_audio_made_up(int hand) {
+  g_made_up.hand_input = hand;
+  dw_audio_set_backend(&g_made_up);
+}
+
+// --- the checks ---
+// The stream's frames read for SECS as the guest reads them (with the stale-input trim when TRIM): their loudest, how
+// many, and the rising zero crossings
+static void read_stream(wa_stream *st, double secs, int trim, float *peak, uint32_t *frames, uint32_t *crossings) {
+  static float buf[8192];
+  float prev = 0;
+  *peak = 0, *frames = 0, *crossings = 0;
+  for (int64_t until = ns_now() + (int64_t)(secs * 1e9); ns_now() < until; nap(0.002)) {
+    uint32_t n = wa_capture_available(st, trim);
+    n = wa_capture_peek(st, buf, n > 8192 ? 8192 : n);
+    for (uint32_t i = 0; i < n; i++) {
+      *peak = fmaxf(*peak, fabsf(buf[i]));
+      *crossings += prev < 0 && buf[i] >= 0;
+      prev = buf[i];
+    }
+    wa_capture_consume(st, n);
+    *frames += n;
+  }
+}
+
+static wa_stream *open_input(const wa_endpoint *ep) {
+  wa_fmt f;
+  wa_fmt_mix(1, &f);  // as the game opens the guitar's: 48 kHz mono float, 256 frames, event mode
+  wa_stream *st = wa_stream_open(ep, &f, 256, 256, 1);
+  CHECK(st && !wa_stream_start(st));
+  return st;
+}
+
+// The loudest of what the input gives for 0.3 s, after 0.1 s
+static float input_peak(const wa_endpoint *ep, uint32_t *crossings) {
+  float peak;
+  uint32_t frames, c;
+  wa_stream *st = open_input(ep);
+  read_stream(st, 0.1, 0, &peak, &frames, &c);
+  read_stream(st, 0.3, 0, &peak, &frames, crossings ? crossings : &c);
+  CHECK(frames > 0.8 * 0.3 * 48000);
+  wa_stream_close(st);
+  return peak;
+}
+
+static wa_stream *open_output(void) {
+  wa_endpoint out;
+  wa_fmt f;
+  CHECK(wa_default_endpoint(WA_RENDER, &out));
+  wa_fmt_mix(2, &f);
+  wa_stream *st = wa_stream_open(&out, &f, 256, 256, 1);  // the game's sink: exclusive, event mode, 256 frames
+  CHECK(st);
+  return st;
+}
+
+static _Atomic int g_hook_calls, g_hook_on_output;
+static int on_input(rc_ctx *c, void *user) {
+  (void)c, (void)user;
+  atomic_fetch_add(&g_hook_calls, 1);
+  if (pthread_equal(pthread_self(), atomic_load(&g_out_self))) atomic_fetch_add(&g_hook_on_output, 1);
+  return 0;
+}
+
+void lp_audio_test_more(void) {
+  int hand = g_made_up.hand_input;
+  wa_endpoint eps[64];
+  int n = wa_endpoints(WA_CAPTURE, eps, 64);
+  // the list: the cable, the interface's channels, the microphone, the virtual input; the cable known by its USB ids,
+  // the virtual one's "Rocksmith" spelled "RS", and each found again by its id
+  static const char *const want[] = {"Rocksmith USB Guitar Adapter", "Made-Up Interface channel 1",
+                                     "Made-Up Interface channel 2", "Made-Up Interface channel 3",
+                                     "Made-Up Interface channel 4", "Built-in Microphone", "RS Game (OBS)"};
+  CHECK(n == 7);
+  for (int i = 0; i < n; i++) {
+    char id[256];
+    wa_endpoint again;
+    CHECK(!strcmp(eps[i].name, want[i]) && eps[i].channels == 1 + (i == 6) && eps[i].in_ch == -1 && eps[i].rate == 48000);
+    wa_endpoint_id(&eps[i], id, sizeof id);
+    CHECK(wa_endpoint_by_id(id, &again) && again.dev == eps[i].dev && !strcmp(again.name, eps[i].name));
+  }
+  CHECK(eps[0].vid == 0x12ba && eps[0].pid == 0x00ff && eps[1].vid == 0x1234 && eps[5].vid == 0 && eps[6].vid == 0);
+  printf("made-up: the list in order, the cable as VID_12BA&PID_00FF, ids found again\n");
+
+  // the tone through each input, on its first channel alone
+  for (int i = 0; i < n; i++) {
+    uint32_t crossings;
+    float peak = input_peak(&eps[i], &crossings);
+    int tone = i != 2 && i != 3 && i != 4;  // (the interface's channels 2 to 4 are silence)
+    printf("made-up: \"%s\": peak %.3f, %u rising zero crossings\n", eps[i].name, peak, crossings);
+    CHECK(tone ? fabsf(peak - 0.25f) < 0.01f && crossings > 0.9 * 440 * 0.3 : peak == 0);
+  }
+  CHECK(atomic_load(&g_realtime) > 0);  // the guest's threads asked for real time (the render test's, and waveIn's)
+
+  // the settings' gain on an input, once: GainDb=6 doubles it
+  FILE *f = fopen(getenv("RS_AUDIO_INPUT_FILE"), "w");
+  CHECK(f);
+  fputs("[Built-in Microphone]\nGainDb=6.0206\n", f);
+  fclose(f);
+  n = wa_endpoints(WA_CAPTURE, eps, 64);  // (the list read again: the layer reads the settings with it)
+  float peak = input_peak(&eps[5], NULL);
+  printf("made-up: the microphone with GainDb=6: peak %.3f\n", peak);
+  CHECK(fabsf(peak - 0.5f) < 0.01f);
+  f = fopen(getenv("RS_AUDIO_INPUT_FILE"), "w");
+  CHECK(f);
+  fclose(f);
+  n = wa_endpoints(WA_CAPTURE, eps, 64);
+
+  // the levels: the cable's own control; another input's a gain of the layer's, unity at 0.375, once calibration has
+  // run with it (the mark in Learn & Play's folder)
+  CHECK(wa_endpoint_volume(&eps[0]) == 1.0f && wa_endpoint_volume(&eps[5]) == RS_AUDIO_LEVEL_UNITY);
+  wa_endpoint_set_volume(&eps[0], 0.5f);
+  CHECK(atomic_load(&g_cable_level) == 0.5f && wa_endpoint_gain(&eps[0]) == 1.0f);
+  CHECK(fabsf(input_peak(&eps[0], NULL) - 0.25f) < 0.01f);  // (the control's, not a gain on the samples)
+  for (int step = 0; step < 6; step++) wa_endpoint_set_volume(&eps[5], 0.4f + 0.1f * (float)step);
+  char mark[1200];
+  struct stat st;
+  snprintf(mark, sizeof mark, "%s/input-level-calibrated", getenv("LP_HOME"));
+  CHECK(stat(mark, &st) == 0);
+  wa_endpoint_set_volume(&eps[5], 0.6875f);  // +12 dB
+  peak = input_peak(&eps[5], NULL);
+  printf("made-up: the microphone at level 0.6875: peak %.3f\n", peak);
+  CHECK(fabsf(peak - 0.25f * 3.98f) < 0.02f && atomic_load(&g_cable_level) == 0.5f);
+  wa_endpoint_set_volume(&eps[5], RS_AUDIO_LEVEL_UNITY);
+  CHECK(fabsf(input_peak(&eps[5], NULL) - 0.25f) < 0.01f);
+  wa_endpoint_set_mute(&eps[5], 1);
+  CHECK(wa_endpoint_gain(&eps[5]) == 0.0f);
+  wa_endpoint_set_mute(&eps[5], 0);
+  printf("made-up: levels: the cable's control, the microphone's gain, the mark in LP_HOME\n");
+
+  // large pieces of input (PipeWire's or JACK's quantum): taken whole, none trimmed as stale, none dropped
+  atomic_store(&g_piece, 1024);
+  nap(0.05);
+  wa_stream *in = open_input(&eps[0]);
+  uint32_t frames, crossings;
+  read_stream(in, 0.1, 1, &peak, &frames, &crossings);
+  uint32_t before = wa_capture_overruns(in);
+  read_stream(in, 0.5, 1, &peak, &frames, &crossings);
+  printf("made-up: 1024-frame pieces: %u frames in 0.5 s read with the trim, %u dropped\n", frames,
+         wa_capture_overruns(in) - before);
+  CHECK(wa_capture_overruns(in) == before && frames > 0.85 * 0.5 * 48000 && frames < 1.1 * 0.5 * 48000 + 1024);
+  wa_stream_close(in);
+  atomic_store(&g_piece, 256);
+  nap(0.05);
+
+  // the output's buffer: RS_AUDIO_FRAMES, at most half the ring (512 frames for the game's sink)
+  static const struct { const char *frames; uint32_t want; } sizes[] = {{"1024", 256}, {"128", 128}, {NULL, 256}};
+  for (size_t k = 0; k < 3; k++) {
+    if (sizes[k].frames) setenv("RS_AUDIO_FRAMES", sizes[k].frames, 1);
+    else unsetenv("RS_AUDIO_FRAMES");
+    wa_stream *out = open_output();
+    CHECK(!wa_stream_start(out));
+    printf("made-up: RS_AUDIO_FRAMES=%s: %u frames a call\n", sizes[k].frames ? sizes[k].frames : "(unset)",
+           atomic_load(&g_out_frames));
+    CHECK(atomic_load(&g_out_frames) == sizes[k].want);
+    wa_stream_close(out);
+  }
+
+  // starts and stops of the output, as Wwise's sink is made again on a change of the default, or paused
+  int starts = atomic_load(&g_out_starts), stops = atomic_load(&g_out_stops);
+  wa_stream *out = open_output();
+  for (int k = 0; k < 5; k++) {
+    CHECK(!wa_stream_start(out));
+    wa_render_write(out, NULL, 256);
+    nap(0.02);
+    CHECK(!wa_stream_stop(out));
+  }
+  wa_stream_close(out);
+  CHECK(atomic_load(&g_out_starts) == starts + 5 && atomic_load(&g_out_stops) == stops + 5);
+  printf("made-up: the output started and stopped 5 times\n");
+
+  // the hand-over: an input with no output running (the graph runs for it), and with one; the hooks on the
+  // output's thread then, else on the input's own
+  CHECK(!wa_si_io_hook(on_input, NULL, NULL));
+  in = open_input(&eps[0]);
+  read_stream(in, 0.1, 0, &peak, &frames, &crossings);
+  atomic_store(&g_hook_calls, 0), atomic_store(&g_hook_on_output, 0);
+  read_stream(in, 0.3, 0, &peak, &frames, &crossings);
+  int calls = atomic_load(&g_hook_calls), on_output = atomic_load(&g_hook_on_output);
+  printf("made-up: the cable alone: %u frames, %d buffers, %d of them on the output's thread\n", frames, calls, on_output);
+  CHECK(frames > 0.8 * 0.3 * 48000 && calls > 0 && on_output == (hand ? calls : 0));
+  CHECK(atomic_load(&g_out_running) == hand);  // (the graph runs for the hand-over alone)
+  out = open_output();
+  CHECK(!wa_stream_start(out));
+  atomic_store(&g_hook_calls, 0), atomic_store(&g_hook_on_output, 0);
+  read_stream(in, 0.3, 0, &peak, &frames, &crossings);
+  calls = atomic_load(&g_hook_calls), on_output = atomic_load(&g_hook_on_output);
+  printf("made-up: the cable with the output: %u frames, %d buffers, %d of them on the output's thread\n", frames, calls,
+         on_output);
+  CHECK(frames > 0.8 * 0.3 * 48000 && calls > 0 && on_output == (hand ? calls : 0));
+  wa_stream_close(out);
+  CHECK(atomic_load(&g_out_running) == hand);
+
+  // pulled out and put back while its stream runs: its frames come again with no new open (the layer's watch starts
+  // its capture again), and its control has the level the game set
+  int caps = atomic_load(&g_caps_started);
+  atomic_store(&g_pulled, 1);
+  pthread_mutex_lock(&g_caps_mu);
+  for (int k = 0; k < CAPS; k++)
+    if (g_caps[k].used && g_caps[k].dev == CABLE) atomic_store(&g_caps[k].ended, 1);
+  pthread_mutex_unlock(&g_caps_mu);
+  atomic_fetch_add(&g_changes, 1);
+  nap(1.5);
+  read_stream(in, 0.3, 0, &peak, &frames, &crossings);
+  printf("made-up: the cable pulled out: %u frames\n", frames);
+  CHECK(frames < 0.1 * 0.3 * 48000);
+  atomic_store(&g_cable_level, 1.0f);  // (where the sound server leaves a card put back)
+  atomic_store(&g_pulled, 0);
+  atomic_fetch_add(&g_changes, 1);
+  nap(1.5);
+  read_stream(in, 0.3, 0, &peak, &frames, &crossings);
+  printf("made-up: the cable put back: %u frames, peak %.3f, its control at %.3f\n", frames, peak,
+         atomic_load(&g_cable_level));
+  CHECK(frames > 0.8 * 0.3 * 48000 && fabsf(peak - 0.25f) < 0.01f && atomic_load(&g_caps_started) > caps);
+  CHECK(atomic_load(&g_cable_level) == 0.5f);
+  wa_stream_close(in);
+  wa_endpoint_set_volume(&eps[0], 1.0f);
+  CHECK(!atomic_load(&g_out_running));
+  printf("made-up: ok (inputs %s)\n", hand ? "handed over on the output's thread" : "as they come");
+}

@@ -55,6 +55,8 @@ class Scope(unittest.TestCase):
         self.assertEqual(scope.scope(["linux/install/container-build.sh"])["build"], ["linux"])
         s = scope.scope(["linux/test/layer_test.c"])
         self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux"], []))
+        s = scope.scope(["linux/lp/lp_audio.c"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux"], []))
         self.assertEqual(scope.scope(["linux/test_loader.py"])["build"], [])
         s = scope.scope(["linux/first_run.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))

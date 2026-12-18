@@ -33,6 +33,7 @@
 void shim_CreateEventW(rc_ctx *c);
 #ifdef __linux__
 void lp_audio_test_setup(int argc, char **argv);
+void lp_audio_test_more(void);  // --made-up: the Linux host's own (linux/lp/test/made_up_backend.c)
 #endif
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
@@ -556,6 +557,7 @@ static void test_si_io(void) {
   CHECK(frames > 0 && (!odd || wa_capture_overruns(st)));
   wa_stream_close(st);
   CHECK(!si_bad);
+  atomic_store(&si_mode, SI_PASS);  // (its hooks stay, and leave the buffers as they are)
   printf("si_io: ok\n");
 }
 
@@ -880,6 +882,9 @@ int main(int argc, char **argv) {
   test_capture(en);
   test_wavein();
   test_si_io();  // last: its hooks stay
+#ifdef __linux__
+  if (argc > 1 && !strcmp(argv[1], "--made-up")) lp_audio_test_more();
+#endif
   CHECK(vcall(en, RELEASE, 0, 0) == 0);
   printf("ok\n");
   return 0;

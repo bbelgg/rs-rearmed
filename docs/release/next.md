@@ -15,6 +15,11 @@ says so.
 in the settings) set to the number of `Steam/userdata/<number>` now plays as that account, as the guides say it does;
 before, only the long SteamID64 did, and with the short number the game showed no profile.
 
+**The installer's window has RS Re-ARMed's icon on KDE Plasma** (Linux). Before the Mac game was set up, or with
+Learn & Play's alone, its title bar showed the Wayland logo: Plasma takes that icon only from an applications entry of
+the window's name. The window now writes a hidden one, in no menu, when there is none. The entries name the icon by its
+file, so Plasma's taskbar shows it also when an earlier AppImage was opened in the same login.
+
 **Learn & Play runs on Linux** (Linux). The Linux installer now sets up Rocksmith 2014 Learn & Play, the Windows-only
 edition: Steam downloads it, and the installer builds it on your PC. Before, the Linux edition played the Mac game
 alone.

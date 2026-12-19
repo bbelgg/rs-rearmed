@@ -605,9 +605,9 @@ def menu_entry(home):
     with open(entry + ".new", "w", encoding="utf-8") as f:
         f.write("[Desktop Entry]\nType=Application\nName=%s\nGenericName=Rocksmith 2014 Learn & Play\n"
                 "Comment=Rocksmith 2014 Learn & Play, from your own Steam copy of the game\nExec=%s run --learn-play\n"
-                "Icon=rs-rearmed\nTerminal=false\nCategories=Game;Music;\nKeywords=rocksmith;guitar;bass;\n"
+                "Icon=%s\nTerminal=false\nCategories=Game;Music;\nKeywords=rocksmith;guitar;bass;\n"
                 "StartupWMClass=%s\n%sActions=installer;\n\n[Desktop Action installer]\nName=Installer and Settings\n"
-                "Exec=%s installer\n" % (NAME, command, APP_ID, discrete, command))
+                "Exec=%s installer\n" % (NAME, command, r.entry_icon(data), APP_ID, discrete, command))
     os.replace(entry + ".new", entry)
     r.menu_updated(os.path.dirname(entry))
     return "%s is in the applications menu (%s)." % (NAME, entry)

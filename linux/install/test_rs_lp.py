@@ -158,8 +158,9 @@ class Setup(Base):
         self.assertIn("Name=RS Re-ARMed Learn & Play\n", entry)
         self.assertIn(" --home \"%s\" run --learn-play\n" % self.home, entry)  # (not the usual home: named)
         self.assertIn("StartupWMClass=rs-rearmed-learn-play\n", entry)
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "data", "icons", "hicolor", "scalable", "apps",
-                                                    "rs-rearmed.svg")))
+        icon = os.path.join(self.tmp, "data", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+        self.assertTrue(os.path.isfile(icon))
+        self.assertIn("\nIcon=%s\n" % icon, entry)  # (by its path, as RS Re-ARMed's entry: rs_install.entry_icon)
         # and not the Mac game's, which its own setup adds
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "data", "applications", "rs-rearmed.desktop")))
 

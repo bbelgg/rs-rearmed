@@ -54,6 +54,7 @@ program, and the game's Steam layer is given its folder (RS_STEAM_DIR).
 import argparse
 import errno
 import fcntl
+import filecmp
 import glob
 import json
 import os
@@ -1751,8 +1752,7 @@ def menu_command(home):
     """What an entry in the desktop's applications menu runs, with the icon put in XDG's data folder: started from an
     AppImage, a copy of it is kept in the home folder (app/) and the entry starts that, so the download can be moved or
     deleted. Returns (the command, XDG's data folder); each game's entry is its own (menu_entry, rs_lp.menu_entry)."""
-    data = os.environ.get("XDG_DATA_HOME")
-    data = data if data and data.startswith("/") else os.path.expanduser("~/.local/share")
+    data = data_folder()
     appimage = os.environ.get("APPIMAGE")
     if appimage and os.path.isfile(appimage):
         keep = os.path.join(home, "app", "RS_Re-ARMed.AppImage")
@@ -1766,15 +1766,45 @@ def menu_command(home):
         command = "%s %s" % (desktop_quote(sys.executable or "python3"), desktop_quote(os.path.abspath(__file__)))
     if home != home_folder(None):
         command += " --home %s" % desktop_quote(home)
+    menu_icon(data)
+    os.makedirs(os.path.join(data, "applications"), exist_ok=True)
+    return command, data
+
+
+def data_folder():
+    """XDG's data folder, where the desktop looks for entries (applications/) and icons (icons/)."""
+    data = os.environ.get("XDG_DATA_HOME")
+    return data if data and data.startswith("/") else os.path.expanduser("~/.local/share")
+
+
+def menu_icon(data):
+    """The icon (rs-rearmed.svg, beside this file or the AppImage's own) in DATA's icons/, when it isn't there as it
+    is."""
     icon = next((p for p in (os.path.join(HERE, "rs-rearmed.svg"),
                              os.path.join(HERE, "..", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg"))
                  if os.path.isfile(p)), None)
     if icon:
-        icons = os.path.join(data, "icons", "hicolor", "scalable", "apps")
-        os.makedirs(icons, exist_ok=True)
-        shutil.copyfile(icon, os.path.join(icons, "rs-rearmed.svg"))
-    os.makedirs(os.path.join(data, "applications"), exist_ok=True)
-    return command, data
+        there = icon_path(data)
+        if not (os.path.isfile(there) and filecmp.cmp(icon, there, shallow=False)):
+            os.makedirs(os.path.dirname(there), exist_ok=True)
+            shutil.copyfile(icon, there + ".new")
+            os.replace(there + ".new", there)
+
+
+def icon_path(data):
+    """Where menu_icon puts the icon in DATA."""
+    return os.path.join(data, "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+
+
+def entry_icon(data):
+    """The Icon= of an entry this writes: the icon's own file in DATA (menu_icon), by its path, as a desktop entry's
+    string (a backslash doubled), else the icon theme's name. By its path, as KDE Plasma's taskbar remembers, for the
+    rest of the login, a theme name it looked up and didn't find: a window of an earlier AppImage, shown before the
+    icon was in DATA, would leave the taskbar's icon of every later window blank. A path is not looked up."""
+    path = icon_path(data)
+    if not os.path.isfile(path):
+        return "rs-rearmed"
+    return "".join({"\\": "\\\\", "\n": "\\n", "\t": "\\t", "\r": "\\r"}.get(c, c) for c in path)
 
 
 def menu_updated(apps):
@@ -1797,13 +1827,63 @@ def menu_entry(home):
     discrete = "PrefersNonDefaultGPU=true\nX-KDE-RunOnDiscreteGpu=true\n" if hybrid_laptop() else ""
     with open(entry + ".new", "w", encoding="utf-8") as f:
         f.write("[Desktop Entry]\nType=Application\nName=RS Re-ARMed\nGenericName=Rocksmith 2014\n"
-                "Comment=Rocksmith 2014, from your own Steam copy of the game\nExec=%s\nIcon=rs-rearmed\n"
+                "Comment=Rocksmith 2014, from your own Steam copy of the game\nExec=%s\nIcon=%s\n"
                 "Terminal=false\nCategories=Game;Music;\nKeywords=rocksmith;guitar;bass;\nStartupWMClass=rs-rearmed\n"
                 "%sActions=installer;\n\n[Desktop Action installer]\nName=Installer and Settings\nExec=%s installer\n"
-                % (command, discrete, command))
+                % (command, entry_icon(data), discrete, command))
     os.replace(entry + ".new", entry)
     menu_updated(apps)
     return "RS Re-ARMed is in the applications menu (%s)." % entry
+
+
+def window_entry(home):
+    """A hidden entry for the installer's window (NoDisplay: in no menu), written as the window opens when there is no
+    rs-rearmed.desktop: KDE Plasma takes a Wayland window's title-bar icon from the entry named after its app id
+    (rs-rearmed, rs_gui.main) and from nothing else, and GTK 3 can't hand it one, so without it the window has
+    Wayland's logo (before the Mac game's setup, or with Learn & Play's alone, whose entry is its own). An entry that
+    is there is left as it is, unless it is this one (WINDOW_ENTRY_MARK) written otherwise, by an earlier version or
+    for another program or icon; the Mac game's setup writes its own over this one (menu_entry), and with the menu's
+    box off this one stays, showing nowhere. Nothing is copied into app/: the entry starts the copy kept there if
+    there is one, else the AppImage opened, else this file. Quiet: the window opens whatever happens here. Returns the
+    entry written, or None."""
+    try:
+        data = data_folder()
+        apps = os.path.join(data, "applications")
+        entry = os.path.join(apps, "rs-rearmed.desktop")
+        there = None
+        if os.path.lexists(entry):
+            if os.path.islink(entry):
+                return None
+            with open(entry, encoding="utf-8", errors="replace") as f:
+                there = f.read()
+            if "\n%s\n" % WINDOW_ENTRY_MARK not in there:
+                return None
+        menu_icon(data)
+        keep = os.path.join(home, "app", "RS_Re-ARMed.AppImage")
+        appimage = os.environ.get("APPIMAGE")
+        if os.path.isfile(keep):
+            command = desktop_quote(keep)
+        elif appimage and os.path.isfile(appimage):
+            command = desktop_quote(appimage)
+        else:
+            command = "%s %s" % (desktop_quote(sys.executable or "python3"), desktop_quote(os.path.abspath(__file__)))
+        if home != home_folder(None):
+            command += " --home %s" % desktop_quote(home)
+        text = ("[Desktop Entry]\nType=Application\nName=RS Re-ARMed\nExec=%s installer\nIcon=%s\nTerminal=false\n"
+                "NoDisplay=true\nStartupWMClass=rs-rearmed\n%s\n" % (command, entry_icon(data), WINDOW_ENTRY_MARK))
+        if text == there:
+            return None
+        os.makedirs(apps, exist_ok=True)
+        with open(entry + ".new", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(entry + ".new", entry)
+        menu_updated(apps)
+        return entry
+    except OSError:
+        return None
+
+
+WINDOW_ENTRY_MARK = "X-RS-Rearmed-Window-Icon=true"  # (window_entry's own entry: the one it may write over)
 
 
 def have_window():

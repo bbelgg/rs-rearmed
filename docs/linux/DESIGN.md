@@ -1066,7 +1066,14 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   folder, with an action that opens the installer's window, and on a laptop with two GPUs the dedicated one asked for
   (`PrefersNonDefaultGPU`). Started from an AppImage it keeps a copy at `<home>/app/RS_Re-ARMed.AppImage`, which the
   entry starts; an AppImage opened as downloaded, with the game set up, opens the installer's window and becomes that
-  copy.
+  copy. With no `rs-rearmed.desktop` yet (before the Mac game's setup, or with Learn & Play's alone), the installer's
+  window writes a hidden one (`NoDisplay`) and the icon as it opens (`window_entry`): KDE Plasma takes a Wayland
+  window's title-bar icon from the entry named after its app id and from nothing else. An entry that is there is left
+  as it is unless it is the window's own (marked `X-RS-Rearmed-Window-Icon`), rewritten when it differs, and the
+  setup's own replaces the hidden one. Each entry
+  names the icon by its file's path (`entry_icon`), not by its name in the icon theme: Plasma's taskbar remembers a
+  name it looked up and didn't find for the rest of the login, as it does for a window of an AppImage opened before
+  the icon was installed, and then shows no icon for the entry's windows.
 - A release builds the AppImage on x86-64 Linux (`tools/release/linux.sh`, the Release workflow's Linux job) and
   publishes it beside the Mac installer, from 1.23.0.
 - **A newer release, told** (`latest_release`, as the Mac installer's `latestRelease`): the installer's window asks

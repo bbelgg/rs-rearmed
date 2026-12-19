@@ -382,7 +382,8 @@ class AsAProgram(Base):
         """rs_install.py run as a program (__main__), as the AppImage runs it: rs_lp's Failure is the one main
         catches."""
         r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "rs_install.py"), "--home", self.home, "--steam",
-                            self.steam, "run", "--learn-play"], capture_output=True, text=True)
+                            self.steam, "run", "--learn-play"], capture_output=True, text=True,
+                           env=dict(os.environ, RS_ALLOW_ROOT="1"))  # (the AppImage's build container runs as root)
         self.assertEqual(r.returncode, 3)
         self.assertNotIn("Traceback", r.stderr)
         self.assertIn("not set up", r.stderr)

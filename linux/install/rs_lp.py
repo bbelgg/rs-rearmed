@@ -358,7 +358,7 @@ def relink(lp, host, progress, version, run=None):
     code = (run or lines_through)(lp_driver.relink_argv(work, host, tools_dir, progress.lines), progress)
     if code in (lp_driver.EXIT_NO_LINK, lp_driver.EXIT_REBUILD):
         raise Failure("Learn & Play is to be built again for this version of RS Re-ARMed: install it again (Install "
-                      "Learn & Play in the installer's window, or setup --learn-play)", 3)
+                      "Again with Game: Learn & Play in the installer's window, or setup --learn-play)", 3)
     if code:
         raise Failure("Learn & Play's program could not be linked again (see above)", code)
     program, _, _ = lp_driver.out_files(work)
@@ -532,8 +532,8 @@ def run(args, execve=os.execve, run_child=None):
     home = r.home_folder(args.home)
     lp = home_of(home)
     if not installed(lp):
-        raise Failure("RS Re-ARMed Learn & Play is not set up in %s yet: install it first (Install Learn & Play in "
-                      "the installer's window, or setup --learn-play)." % lp, 3)
+        raise Failure("RS Re-ARMed Learn & Play is not set up in %s yet: install it first (Install "
+                      "with Game: Learn & Play in the installer's window, or setup --learn-play)." % lp, 3)
     if r.game_running("learn-play"):
         raise Failure("RS Re-ARMed Learn & Play is already running.")
     steam, why = r.steam_choice(getattr(args, "steam", None), r.recorded_steam(lp))

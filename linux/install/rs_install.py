@@ -606,8 +606,8 @@ GUIDE = {
                           "Mac, the edition RS Re-ARMed runs. If another account owns the game, open the Steam menu "
                           "in Steam, choose Change Account…, and sign in with it: Steam restarts, and the setup goes "
                           "on by itself. Learn & Play, the edition Steam sells for Windows only, has no Mac download: "
-                          "if that is what this account has, stop the setup, and set Learn & Play up instead (setup "
-                          "--learn-play)."),
+                          "if that is what this account has, stop the setup, choose Game: Learn & Play and click "
+                          "Install (setup --learn-play from a terminal)."),
     "wrong-account": ("This Steam account doesn't have the game",
                       "Steam is signed in as %(name)s, and Steam says that account doesn't own %(game)s. In Steam, "
                       "open the Steam menu, choose Change Account…, and sign in with the account that owns it. Steam "

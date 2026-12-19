@@ -8,12 +8,15 @@
 // options.env beside it holds every other switch the installer's sheet offers (lp_options_keys): toggles as
 // KEY=0 or KEY=1, every other key as KEY=value with the ends' whitespace ignored. Same first-counts and
 // environment-wins rules, "[options] ..." log lines, and the same three-way agreement with the Mac launcher
-// and the installer.
+// and the installer. On Linux it also holds the Linux edition's own sound switches its installer's page offers
+// for Learn & Play (lp_linux_options_keys: the sound system, exclusive mode and its output, the render when asked),
+// read the same way; elsewhere that list is empty.
 #pragma once
 #include <stdio.h>
 
-extern const char *const lp_settings_keys[];  // NULL-terminated
-extern const char *const lp_options_keys[];   // NULL-terminated
+extern const char *const lp_settings_keys[];        // NULL-terminated
+extern const char *const lp_options_keys[];         // NULL-terminated
+extern const char *const lp_linux_options_keys[];   // NULL-terminated; empty but on Linux
 
 // Sets the file's switches in the environment, those the environment doesn't have (a missing file: none).
 void lp_settings_apply(const char *path);

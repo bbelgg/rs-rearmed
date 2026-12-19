@@ -104,4 +104,24 @@ static inline void rs_g_set_part(int id) {
   if (spawner) memcpy((uint8_t *)RC_HOST(spawner) + RC_OFF(scene_spawner_part), &part, 4);
 }
 
+// A hook's argument that is a pointer, as the guest's word: a hook sees a host pointer (rc_hook.h), in register i of
+// the view (7 the first, 6 the second, 2 the third, 1 the fourth, 8 the fifth)
+#define RS_G_REG(c, i) RC_GUEST((const void *)(uintptr_t)(c)->r[i])
+
+// A member of an object as a number, the double into `out` (8 bytes of the game's memory): 0 when it has none. Learn &
+// Play has the Mac's json_get_number in place wherever it is asked: the member, its number object, the double in it.
+static inline int rs_g_has_number(void) {
+  return RS_G64() ? RC_ADDR(json_get_number) != 0
+                  : RC_HAS_OFF(json_value_find_slot) && RC_HAS_OFF(json_value_number_slot) &&
+                        RC_HAS_OFF(json_number_value);
+}
+static inline int rs_g_number(void *out, uint64_t object, const char *name) {
+  if (RS_G64()) return (uint8_t)OV_GUEST(json_get_number, (uint64_t)(uintptr_t)out, object, (uint64_t)(uintptr_t)name);
+  const uint64_t member = object ? OV_VCALL(object, RC_SLOT(json_value_find), (uint64_t)(uintptr_t)name) : 0;
+  const uint64_t number = member ? OV_VCALL(member, RC_SLOT(json_value_number)) : 0;
+  if (!number) return 0;
+  memcpy(out, (const uint8_t *)RC_HOST(number) + RC_OFF(json_number_value), 8);
+  return 1;
+}
+
 #endif

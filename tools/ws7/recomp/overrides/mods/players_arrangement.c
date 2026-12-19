@@ -25,6 +25,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define ID RS_PLAYERS_ID
@@ -88,11 +89,7 @@ enum { OUT = 0, KEY = 16, NUMBER = 32, NAME = 48, WORDS = 80, STRING = WORDS + T
 static uint8_t *t_mem;  // room in the game's memory for what its calls read and write here
 static int mem(void) { return t_mem || (t_mem = rc_guest_alloc(SIZE)); }
 
-static uint64_t get_ptr(const void *at) {
-  uint64_t g = 0;
-  memcpy(&g, at, (size_t)rc_guest_ptr_size);
-  return g;
-}
+static uint64_t get_ptr(const void *at) { return rs_g_ptr(at); }
 
 static uint64_t name_of(const char *name) {
   snprintf((char *)t_mem + NAME, WORDS - NAME, "%s", name);
@@ -104,7 +101,7 @@ static uint64_t find(uint64_t object, const char *name) {
 }
 
 static int get_number(uint64_t object, const char *name, double *v) {
-  if (!object || !(uint8_t)OV_GUEST(json_get_number, U64(t_mem + NUMBER), object, name_of(name))) return 0;
+  if (!object || !rs_g_number(t_mem + NUMBER, object, (const char *)(uintptr_t)name_of(name))) return 0;
   memcpy(v, t_mem + NUMBER, sizeof *v);
   return 1;
 }
@@ -120,21 +117,18 @@ static int get_text(uint64_t object, const char *name, char *text, size_t room) 
 
 static void key_begin(const char *name) {
   memset(t_mem, 0, NUMBER);
-  OV_GUEST(json_key_make, U64(t_mem + KEY), name_of(name));
+  rs_g_key(t_mem + KEY, (const char *)(uintptr_t)name_of(name));
 }
 
 static void key_end(void) {
   const uint64_t set = get_ptr(t_mem + OUT);
   if (set) OV_VCALL(set, RC_SLOT(json_node_release));
-  OV_GUEST(json_key_free, U64(t_mem + KEY));
+  rs_g_key_free(t_mem + KEY);
 }
 
 static void set_number(uint64_t object, const char *name, double v) {
-  uint64_t d;
-  memcpy(&d, &v, sizeof d);
   key_begin(name);
-  const uint64_t ints[] = {U64(t_mem + OUT), object, U64(t_mem + KEY)};
-  rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
+  rs_g_set_number(t_mem + OUT, object, t_mem + KEY, v);
   key_end();
 }
 
@@ -154,8 +148,8 @@ static void set_bool(uint64_t object, const char *name, int v) {
 // The session's document, 0 before there is one
 static uint64_t session(void) {
   const uint64_t context = get_ptr((const void *)(uintptr_t)RC_GA(tone_context));
-  const uint64_t s = context ? AT(uint64_t, context, RC_OFF(context_session)) : 0;
-  return s ? AT(uint64_t, s, RC_OFF(session_document)) : 0;
+  const uint64_t s = context ? rs_g_at(context, RC_OFF(context_session)) : 0;
+  return s ? rs_g_at(s, RC_OFF(session_document)) : 0;
 }
 
 // --- the page ----------------------------------------------------------------------------------------------
@@ -230,7 +224,7 @@ static uint64_t g_words_page;
 static int before_words(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_words_page = OV_U64(a);
+  g_words_page = RS_G_ARG(a);
   return 0;
 }
 static void after_words(rc_ctx *c, void *user) {
@@ -273,7 +267,7 @@ static uint64_t g_texts_page;
 static int before_texts(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_texts_page = OV_U64(a);
+  g_texts_page = RS_G_ARG(a);
   return 0;
 }
 static void after_texts(rc_ctx *c, void *user) {
@@ -296,7 +290,7 @@ static int before_open(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   (void)OV_U64(a);
-  const uint64_t id = OV_U64(a);
+  const uint64_t id = RS_G_ARG(a);
   if (!id || !mem()) return 0;
   const uint8_t *string = (const uint8_t *)RC_HOST(id);
   // a short text is in the string itself, whose room then ends at its end's place
@@ -317,8 +311,8 @@ static int before_open(rc_ctx *c, void *user) {
   set_number(s, PLACE_P2, g_open.was);
   g_open.player = player;
   snprintf((char *)t_mem + WORDS, TEXT, "%s", BUTTON_P2);
-  rs_game_string_over((rs_game_string *)(void *)(t_mem + STRING), (char *)t_mem + WORDS, TEXT);
-  c->r[6] = RC_GUEST(t_mem + STRING);
+  rs_g_string_over(t_mem + STRING, (char *)t_mem + WORDS, TEXT);
+  c->r[6] = U64(t_mem + STRING);  // a hook gives a pointer as the host's
   return 0;
 }
 
@@ -326,8 +320,8 @@ void rs_players_arrangement_start(int song) {
   if (!RC_ADDR(json_find) || !RC_HAS_OFF(menu_page_node) || !RC_HAS_OFF(json_node_remove_slot)) return;
   const int point = rc_mid_add_name("las_alt_root", on_page, NULL);
   if (point >= 0) g_page = rc_mid_value(point, "page");
-  if (!song || g_page < 0 || !RC_ADDR(json_get_number) || !RC_ADDR(json_get_text) || !RC_ADDR(json_set_number) ||
-      !RC_ADDR(json_set_text) || !RC_ADDR(json_set_bool) || !RC_ADDR(json_key_make) || !RC_ADDR(json_key_free) ||
+  if (!song || g_page < 0 || !rs_g_has_number() || !RC_ADDR(json_get_text) || !RC_ADDR(json_set_number) ||
+      !RC_ADDR(json_set_text) || !RC_ADDR(json_set_bool) || !rs_g_has_keys() ||
       !RC_ADDR(loc_text) || !RC_ADDR(tone_context) || !RC_HAS_OFF(context_session) ||
       !RC_HAS_OFF(session_document) || !RC_HAS_OFF(las_page_records) || !RC_HAS_OFF(arr_record_size) ||
       !RC_HAS_OFF(arrangement_entry_name) || !RC_HAS_OFF(efd_str_inline) || !RC_HAS_OFF(efd_str_size) ||

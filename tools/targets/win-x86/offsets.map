@@ -645,9 +645,9 @@ session_holder_session             unsupported  not looked for: a third and a fo
 session_holder_data                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 movie_call_args                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 movie_value_number                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-context_session                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_document                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-arrangement_entry_name             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+context_session                    0x14        # 0x11c3dd4; the Mac's 0x28
+session_document                   0x20        # 0x11c3dd7, read in place; the Mac's 0x40
+arrangement_entry_name             0x1c        # 0x11a9c17, the Mac's 0x10073b130 (0x11a9bf0) and 0x28
 nonstop_hub_changed                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 main_menu_multiplayer_closed       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 nonstop_hub_shown                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

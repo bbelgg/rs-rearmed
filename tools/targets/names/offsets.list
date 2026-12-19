@@ -650,6 +650,7 @@ ui_stage_data                       # the data its movie shows, a JSON object
 guitar_entry_guitar                 # a guitar's entry: the guitar
 player_tuner_ready                  # a tuner: it is ready to be shown, a byte, which its stage waits for before it comes onto the screen
 player_tuner_live                   # a tuner: it has begun and not ended, a byte
+player_tuner_delete_slot            # a tuner: the vtable slot that destroys and frees it (MSVC's takes 1); tuner_drop where that is in place
 ui_stage_definition                 # its definition, a JSON object
 review_song_info                    # the results page: what the song's page knew ("PreSongInfo"), a JSON object
 context_session_holder              # the tone context: what holds the session

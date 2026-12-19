@@ -629,17 +629,17 @@ tone_player                        0x8         # 0x1352bba
 tone_volume                        0x10        # 0x13eb870 sets Meter_Tone_Balance_Return by it
 detector_part_fed                  0x4         # set at 0x106b3a5 with the feed (0x106b160) given to the input's slot, cleared at 0x106b42b, which then waits for a feed under way (+5); the feed asks it (the edit FD1)
 detector_input                     0x20        # detector_init: the one argument (the Mac's 0x1002348cd)
-tuner_stage_ended                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_manager_split_before         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_inputs                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_names                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_names_size             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_two                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ui_stage_state                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ui_stage_data                      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_ended                  0x1e8       # two bytes: tuner_stage_update 0x12c3c50 asks both before tuner_stage_complete; its maker 0x12c330e clears them
+tuner_manager_split_before         0x21        # tuner_stage_show sets it when the screen is split already; complete, leave and back unsplit only when it is 0 (the Mac's +0x39 next to tuners_update's +0x38, here +0x20)
+calibration_inputs                 0x30c       # two u32: the maker 0x11694f0 puts 0 and 2 (0x11696d6, 0x11696e0); 0x116ae30 reads them by player (0x116b240)
+calibration_names                  0x1bc       # player 0's seven strings from "P%d_InputVol_CalibrationSwell", made by 0x11694f0; calibration_leave 0x116baca
+calibration_names_size             0xa8        # seven strings of 0x18 (efd_str_inline and a pointer)
+calibration_two                    0x370       # "IsMultiplayer", by calibration_load (0x1169cc4 to 0x1169d00); calibration_leave asks it at 0x116baae
+ui_stage_state                     0x10c       # 0x114cf70 (the Mac's 0x1002f1620, the same states: 0xf told as OnChange, 3 OnTransitionIn); input_names_update 0x12e5856
+ui_stage_data                      0x1a0       # 0x114cf70 hands it on; calibration_load reads "IsMultiplayer" from it, input_names_fill 0x12e71fd
 guitar_entry_guitar                0x4         # 0x111821f
-player_tuner_ready                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-player_tuner_live                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+player_tuner_ready                 0x11        # tuner_stage_in 0x12c3e80 reads it as the Mac's 0x100529060; tuners_update sets it (0x1136ef5)
+player_tuner_live                  0x10        # player_tuner_start sets it (0x112fc44), tuner_end asks and clears it (0x112feca, 0x112ff30), tuners_update asks it (0x1136dba)
 ui_stage_definition                0xdc        # 0x11cf79d: "Controller.NextStage" of it in review_continue; the Mac's 0x140
 review_song_info                   0x310       # 0x11ce31e, kept by review_init (0x11cd920); the Mac's 0x448
 context_session_holder             0x14        # 0x11cd931, 0x11cf98d; the Mac's 0x28
@@ -656,4 +656,5 @@ nonstop_hub_shown                  0x2dc       # 0x11f3783: counted up after eac
 signin_save_name_slot              0x28        # +0xa0 (0x134516f, with "PRFLDB"): 0x143b220 -> 0x1442010 (the Mac's 0x100a17160), ret 0xc; the place of the name after the object, as a method that gives a string does here
 signin_cloud_slot                  0x3c        # +0xf0 (0x134ec42, save_file_write_short): 0x1447300, the storage wrapper's (+0x108) +0x3c
 two_cables_notice_due              0x14a       # read at 0x1341aa3 and cleared at 0x1341b1a once shown (0x1341670, two_cables_notice_ret), the screen in ebx
+player_tuner_delete_slot           0x0         # the tuner's scalar deleting destructor, with 1: tuner_stage_leave, 0x1137020 (0x1137037), tuners_update (0x1136f90)
 # --- A third and a fourth player in a song: end

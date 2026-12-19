@@ -40,14 +40,23 @@
 // what it measures is written into theirs, under the game's own keys. With three playing it is the page for one, and
 // the second meter is nobody's. Back at the stage our turn begins again at once. Pressed in the game's turn, or from
 // anywhere else, the page is the game's own.
+//
+// Learn & Play has some of the game's functions in place, where the Mac has a call: the song's pages share one that
+// keeps a tuning, with no page (manifest_tuning_set), and one that asks whether a player has tuned to it
+// (tuning_needed); the tuner's switch of a bass asks for its input in place (the mid point tuner_switch_input), as the
+// saves do whether saving is on (profile_save_asked); the stage and the events it sends let a tuner go and tell their
+// listeners in place (drop below; tuner_stage_send_shown, tuner_stage_send_done, profile_changed_send, and the mid
+// points tuner_show_send_begin and _end).
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
+#include "rc_mid.h"
 #include "rc_mod.h"
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define ID 33         // an arrangement's identity as text: 32 letters and digits
@@ -85,6 +94,18 @@ static uint64_t tuner_at(uint64_t m, int place) {
   uint64_t t = 0;
   memcpy(&t, (uint8_t *)RC_HOST(m) + RC_OFF(tuner_manager_tuners) + place * rc_guest_ptr_size, (size_t)rc_guest_ptr_size);
   return t;
+}
+
+// The tuner at a place goes, if there is one: tuner_drop, which Learn & Play has in place
+static void drop(uint64_t m, int place) {
+  if (RS_G64()) {
+    OV_GUEST(tuner_drop, m, (uint64_t)place);
+    return;
+  }
+  const uint64_t t = tuner_at(m, place);
+  if (!t) return;
+  OV_VCALL(t, RC_SLOT(player_tuner_delete), 1);
+  rs_g_set_at(m, RC_OFF(tuner_manager_tuners) + place * rc_guest_ptr_size, 0);
 }
 
 // Disconnected: with nothing to tune. For ours that is to have no input on their page of the options
@@ -138,16 +159,17 @@ static int id_read(const char *text, uint64_t id[2]) {
 }
 
 // (page, player, identity): the page has the session keep the tuning of a player's arrangement. After its second
-// player's, the same for ours. (The page's own method, which makes no use of the page.)
+// player's, the same for ours. (The page's own method, which makes no use of the page; Learn & Play's pages share one
+// without it, MANIFEST.)
+enum { SONG, NONSTOP, MANIFEST };
 static _Thread_local struct {
   uint64_t page, id[2];
   uint32_t player;
 } g_set;
 
 static int before_set(rc_ctx *c, void *user) {
-  (void)user;
   OV_ARGS(a, c);
-  g_set.page = OV_U64(a);
+  g_set.page = (uintptr_t)user == MANIFEST ? 0 : OV_U64(a);
   g_set.player = OV_U32(a);
   g_set.id[0] = OV_U64(a);
   g_set.id[1] = OV_U64(a);
@@ -157,7 +179,7 @@ static int before_set(rc_ctx *c, void *user) {
 }
 
 static void after_set(rc_ctx *c, void *user) {
-  const int nonstop = user != NULL;
+  const uintptr_t how = (uintptr_t)user;
   if (g_set.player != RS_PLAYERS_GAME - 1 || !rs_players_scene()) return;
   const int n = rs_players_playing();
   if (n <= RS_PLAYERS_GAME) return;
@@ -169,7 +191,9 @@ static void after_set(rc_ctx *c, void *user) {
     uint64_t id[] = {second[0], second[1]};
     const char *theirs = rs_players_arrangement(p, text);
     if (theirs && !id_read(theirs, id)) theirs = NULL;
-    if (nonstop) OV_GUEST(nonstop_tuning_set, page, (uint64_t)p, id[0], id[1]);
+    if (how == MANIFEST)  // the identity in four words of the stack
+      OV_GUEST(manifest_tuning_set, (uint64_t)p, (uint32_t)id[0], id[0] >> 32, (uint32_t)id[1], id[1] >> 32);
+    else if (how == NONSTOP) OV_GUEST(nonstop_tuning_set, page, (uint64_t)p, id[0], id[1]);
     else OV_GUEST(song_tuning_set, page, (uint64_t)p, id[0], id[1]);
     if (p < n) rs_mods_logf("player %d tuning: of %s, %s", p + 1, theirs ? theirs : "Player 2's arrangement",
                             silent(p) ? "with no input to tune" : to_tune(p) ? "to be tuned to" : "tuned to already");
@@ -197,6 +221,16 @@ static int before_done(rc_ctx *c, void *user) {
   return 1;
 }
 
+// (player) -> whether the page is to have the tuner for them: Learn & Play's question with both of those in it
+static int before_needed(rc_ctx *c, void *user) {
+  (void)user;
+  OV_ARGS(a, c);
+  if (!g_ask || OV_U32(a) != RS_PLAYERS_GAME - 1) return 0;
+  g_ask = 0;
+  ov_ret_u64(c, 1);
+  return 1;
+}
+
 // --- the stage ---------------------------------------------------------------------------------------------
 static int before_work(rc_ctx *c, void *user) {
   (void)c; (void)user;
@@ -217,10 +251,19 @@ static void after_aside(rc_ctx *c, void *user) {
   (void)c; (void)user;
   g_asides--;
 }
+// An event the stage sends in place as it is shown (Learn & Play)
+static void on_send_begin(rc_mid_frame *f, void *user) {
+  (void)f;
+  before_aside(NULL, user);
+}
+static void on_send_end(rc_mid_frame *f, void *user) {
+  (void)f;
+  after_aside(NULL, user);
+}
 
-static uint64_t part_now(uint64_t *holder) {
-  *holder = OV_GUESTV(input_apply_holder, NULL, 0);
-  const uint64_t spawner = *holder ? AT(uint64_t, *holder, RC_OFF(scene_spawner)) : 0;
+static uint64_t part_now(void) {
+  const uint64_t holder = rs_g_holder();
+  const uint64_t spawner = holder ? rs_g_at(holder, RC_OFF(scene_spawner)) : 0;
   return spawner ? AT(uint32_t, spawner, RC_OFF(scene_spawner_part)) : 0;
 }
 
@@ -229,31 +272,29 @@ static uint64_t part_now(uint64_t *holder) {
 // guitar's list of them, which stops the game when the guitar's next light goes. It has none of them until its neck
 // is there.
 static void end_both(uint64_t m) {
-  uint64_t holder;
-  const uint64_t was = part_now(&holder);
+  const uint64_t was = part_now();
   for (int i = 0; i < RS_PLAYERS_GAME; i++) {
     const uint64_t tuner = tuner_at(m, PLACE(i));
-    if (tuner && AT(uint8_t, tuner, RC_OFF(player_tuner_live)) && AT(uint64_t, tuner, RC_OFF(player_tuner_guitar))) {
-      OV_GUEST(game_part_set, holder, (uint64_t)(i + 1));
+    if (tuner && AT(uint8_t, tuner, RC_OFF(player_tuner_live)) && rs_g_at(tuner, RC_OFF(player_tuner_guitar))) {
+      rs_g_set_part(i + 1);
       OV_GUEST(tuner_end, tuner);
-      OV_GUEST(game_part_set, holder, was);
+      rs_g_set_part((int)was);
     }
-    OV_GUEST(tuner_drop, m, PLACE(i));
+    drop(m, PLACE(i));
   }
 }
 
 // A tuner has put their guitars in the game's halves of the picture
 static void necks_back(void) {
-  uint64_t holder;
-  const uint64_t was = part_now(&holder);
-  if (!holder) return;
+  if (!rs_g_holder()) return;
+  const uint64_t was = part_now();
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) {
     const uint64_t guitar = rs_players_guitar(p);
     if (!guitar) continue;
-    OV_GUEST(game_part_set, holder, (uint64_t)rs_players_game_id(p));
+    rs_g_set_part(rs_players_game_id(p));
     OV_GUEST(guitar_group_now, guitar);
   }
-  OV_GUEST(game_part_set, holder, was);
+  rs_g_set_part((int)was);
 }
 
 // Ours have had their turn: their tuners end, and the guitars made for it go, or are the song's again
@@ -274,7 +315,7 @@ static int g_lineless;  // the stage's players whose line of a tuning is left em
 
 // The tuner the stage has made for its player i goes, as one who has ended, and the line of their tuning
 static void leave_out(uint64_t stage, uint64_t m, int i) {
-  OV_GUEST(tuner_drop, m, PLACE(i));
+  drop(m, PLACE(i));
   (&AT(uint8_t, stage, RC_OFF(tuner_stage_ended)))[i] = 1;
   if (g_ours) rs_players_view_empty(i);  // its half of the picture is empty, as before a song
   g_lineless |= 1 << i;
@@ -305,7 +346,7 @@ static int before_complete(rc_ctx *c, void *user) {
     ov_ret_void(c);
     return 1;
   }
-  const uint64_t stage = OV_U64(a), m = manager();
+  const uint64_t stage = RS_G_ARG(a), m = manager();
   const int n = players(), third = !silent(RS_PLAYERS_GAME), fourth = n == RS_PLAYERS_MAX && !silent(n - 1);
   g_ask = 0;
   if (g_ours && m) {
@@ -352,7 +393,7 @@ static int before_complete(rc_ctx *c, void *user) {
 static _Thread_local uint64_t g_updated;
 static int before_update(rc_ctx *c, void *user) {
   OV_ARGS(a, c);
-  g_updated = OV_U64(a);
+  g_updated = RS_G_ARG(a);
   const uint32_t state = AT(uint32_t, g_updated, RC_OFF(ui_stage_state));
   if (state == LOADED) g_came = 0;
   if (state == STAYS || state == CHANGED) g_came = 1;  // the two in which a page is taken to have come (0x1002f19d0)
@@ -379,7 +420,7 @@ static void after_update(rc_ctx *c, void *user) {
 static _Thread_local uint64_t g_shown;
 static int before_show(rc_ctx *c, void *user) {  // (stage): called until it is up
   OV_ARGS(a, c);
-  g_shown = OV_U64(a);
+  g_shown = RS_G_ARG(a);
   if (rs_players_in_song()) rs_players_view_tuner(1);
   return before_work(c, user);
 }
@@ -388,11 +429,12 @@ static int before_show(rc_ctx *c, void *user) {  // (stage): called until it is 
 // comes. The game's waits for both of its tuners to be there and ready (0x1008abda0), so a stage with one who was
 // left out, or whose tuner has ended, never came: it stayed behind the page before it, and when the other had tuned
 // it went on to the song from there (before_complete). With such a one the answer is the stages' own, and the wait
-// is for the tuners that are there.
+// is for the tuners that are there. (`with` goes on as it came: in Learn & Play it is the pointer itself, by value,
+// which the stages' own lets go as the stage's would have.)
 static int before_in(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  const uint64_t stage = OV_U64(a), how = OV_U32(a), with = OV_U64(a), m = manager();
+  const uint64_t stage = RS_G_ARG(a), how = OV_U32(a), with = OV_U64(a), m = manager();
   if (!m) return 0;
   const uint8_t *ended = &AT(uint8_t, stage, RC_OFF(tuner_stage_ended));
   int gone = 0;
@@ -448,14 +490,13 @@ static uint8_t *g_mem;
 static uint64_t key_begin(const char *name) {
   memset(g_mem, 0, NAME);
   snprintf((char *)g_mem + NAME, TEXT, "%s", name);
-  OV_GUEST(json_key_make, RC_GUEST(g_mem + KEY), RC_GUEST(g_mem + NAME));
+  rs_g_key(g_mem + KEY, (const char *)g_mem + NAME);
   return RC_GUEST(g_mem + KEY);
 }
 static void key_end(void) {
-  uint64_t set = 0;
-  memcpy(&set, g_mem + OUT, (size_t)rc_guest_ptr_size);
+  const uint64_t set = rs_g_ptr(g_mem + OUT);
   if (set) OV_VCALL(set, RC_SLOT(json_node_release));
-  OV_GUEST(json_key_free, RC_GUEST(g_mem + KEY));
+  rs_g_key_free(g_mem + KEY);
 }
 static void set_text(uint64_t object, const char *name, const char *text) {
   const uint64_t key = key_begin(name);
@@ -464,10 +505,8 @@ static void set_text(uint64_t object, const char *name, const char *text) {
   key_end();
 }
 static void set_number(uint64_t object, const char *name, double v) {
-  const uint64_t ints[] = {RC_GUEST(g_mem + OUT), object, key_begin(name)};
-  uint64_t d;
-  memcpy(&d, &v, sizeof d);
-  rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
+  key_begin(name);
+  rs_g_set_number(g_mem + OUT, object, g_mem + KEY, v);
   key_end();
 }
 static void take_out(uint64_t object, const char *name) {
@@ -483,35 +522,40 @@ static uint64_t child(uint64_t object, const char *name) {
 static uint64_t g_panel;      // the one that has ours, for as long as the stage is there
 static uint64_t g_filled;     // the one being written
 
+// The panel's member of the game's player i: Player1Name, Player2Path, ...
+static const char *field(int i, const char *what) {
+  static char name[32];
+  snprintf(name, sizeof name, "Player%d%s", i + 1, what);
+  return name;
+}
+
 static int named(void) { return g_ours || g_calib == OPEN || (g_done && g_panel); }
 
 static int before_fill(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_filled = OV_U64(a);
+  g_filled = RS_G_ARG(a);
   return 0;
 }
 static void after_fill(rc_ctx *c, void *user) {
   (void)user;
-  const uint64_t was = c->r[0], panel = g_filled, data = AT(uint64_t, panel, RC_OFF(ui_stage_data));
+  const uint64_t was = c->r[0], panel = g_filled, data = rs_g_at(panel, RC_OFF(ui_stage_data));
   if (!named()) {
     if (g_panel == panel) g_panel = 0;
     return;
   }
   if (!data || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return;
-  static const char *const field[RS_PLAYERS_GAME][3] = {{"Player1Name", "Player1Path", "Player1InputMode"},
-                                                        {"Player2Name", "Player2Path", "Player2InputMode"}};
   const int n = players();
   for (int i = 0; i < RS_PLAYERS_GAME; i++) {
     const uint64_t player = (uint64_t)(i + RS_PLAYERS_GAME);
     const char *name = (int)player < n ? rs_players_profile((int)player) : NULL;
-    set_text(data, field[i][0], name ? name : "");
+    set_text(data, field(i, "Name"), name ? name : "");
     if (name) {
-      set_number(data, field[i][1], (uint8_t)OV_GUEST(player_path, player));
-      set_number(data, field[i][2], (uint8_t)OV_GUEST(input_mode, player));
+      set_number(data, field(i, "Path"), (uint8_t)OV_GUEST(player_path, player));
+      set_number(data, field(i, "InputMode"), (uint8_t)OV_GUEST(input_mode, player));
     } else {  // as the game has it for one player
-      take_out(data, field[i][1]);
-      take_out(data, field[i][2]);
+      take_out(data, field(i, "Path"));
+      take_out(data, field(i, "InputMode"));
     }
   }
   if (g_panel != panel) rs_mods_logf("players: the tuner's names are those of players 3 and 4");
@@ -523,7 +567,7 @@ static _Thread_local uint64_t g_drawn;
 static int before_draw(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_drawn = OV_U64(a);
+  g_drawn = RS_G_ARG(a);
   return 0;
 }
 static void after_draw(rc_ctx *c, void *user) {
@@ -541,7 +585,7 @@ static void after_draw(rc_ctx *c, void *user) {
 // The stage's line of a tuning that is nobody's
 static void no_line(uint64_t stage, int i) {
   if (!g_mem && !(g_mem = rc_guest_alloc(SIZE))) return;
-  const uint64_t lines = child(AT(uint64_t, stage, RC_OFF(ui_stage_data)), "TextFields");
+  const uint64_t lines = child(rs_g_at(stage, RC_OFF(ui_stage_data)), "TextFields");
   const uint64_t line = child(lines, i ? "P2Tuning" : "P1Tuning");
   if (line) set_text(line, "Text", "");
 }
@@ -552,7 +596,7 @@ static int before_start(rc_ctx *c, void *user) {
   (void)user;
   if (!ours_at_work()) return 0;
   OV_ARGS(a, c);
-  const uint64_t tuner = OV_U64(a);
+  const uint64_t tuner = RS_G_ARG(a);
   const uint32_t player = AT(uint32_t, tuner, RC_OFF(player_tuner_player));
   const int input = player < RS_PLAYERS_GAME ? rs_players_input((int)player + RS_PLAYERS_GAME) : -1;
   if (input >= 0) AT(uint32_t, tuner, RC_OFF(player_tuner_input)) = (uint32_t)input;
@@ -562,40 +606,51 @@ static int before_start(rc_ctx *c, void *user) {
 // (lights, player, ...): where the neck's light is. The guitar has its player's number there, the tuner its own
 static int before_light(rc_ctx *c, void *user) {
   (void)user;
-  const int player = (int)(uint32_t)c->r[6], neck = rs_players_tuner_neck(player);
+  OV_ARGS(a, c);
+  (void)OV_U64(a);
+  const int player = (int)OV_U32(a), neck = rs_players_tuner_neck(player);
   if (neck == player) return 0;
   const uint64_t m = manager(), tuner = m ? tuner_at(m, PLACE(player)) : 0;
-  if (tuner && AT(uint64_t, tuner, RC_OFF(player_tuner_guitar)) == rs_players_guitar(neck)) c->r[6] = (uint64_t)neck;
+  if (tuner && rs_g_at(tuner, RC_OFF(player_tuner_guitar)) == rs_players_guitar(neck))
+    rc_mod_set_arg(c, 1, (uint64_t)neck);
   return 0;
 }
 
-static void whose(uint64_t *player) {
-  if ((ours_at_work() || page_at_work()) && (uint32_t)*player < RS_PLAYERS_GAME) *player = (uint32_t)*player + RS_PLAYERS_GAME;
+// A call's player, its argument k: while ours are at work one of the game's is theirs
+static uint32_t whose(rc_ctx *c, int k, uint32_t player) {
+  if ((ours_at_work() || page_at_work()) && player < RS_PLAYERS_GAME) rc_mod_set_arg(c, k, player += RS_PLAYERS_GAME);
+  return player;
 }
 static int before_entry(rc_ctx *c, void *user) {  // (&out, session or database, player)
   (void)user;
-  whose(&c->r[2]);
+  OV_ARGS(a, c);
+  (void)OV_U64(a);
+  (void)OV_U64(a);
+  whose(c, 2, OV_U32(a));
   return 0;
 }
 
 // (player): the tuning they have now is the profile's. It tells the rest of the game that the profile has changed,
 // and who hears of it then works for the player it names
 static int before_save(rc_ctx *c, void *user) {
+  OV_ARGS(a, c);
   const int theirs = ours_at_work();
-  whose(&c->r[7]);
-  if (theirs) rs_mods_logf("player %d: tuned", (int)(uint32_t)c->r[7] + 1);
+  const uint32_t player = whose(c, 0, OV_U32(a));
+  if (theirs) rs_mods_logf("player %d: tuned", (int)player + 1);
   return before_aside(c, user);
 }
 
 // The stage's button for one who plays a bass on a guitar, or a bass again (tuner_stage_switch). What it asks of the
 // session and the profile is ours as all of the stage's work is. What is left: that the profile says the other from
 // now on, and the rest of the game hears of it, (player) -> whether it is a guitar now; and then the input whose
-// detector is tuned again, which the game takes to be in the slot of the player's number.
+// detector is tuned again, which the game takes to be in the slot of the player's number (in Learn & Play the mid
+// point tuner_switch_input, where it has that in place).
 static _Thread_local int g_switched;  // the player of ours whose input is asked for next, 0: none
 static int before_bass(rc_ctx *c, void *user) {
+  OV_ARGS(a, c);
   const int theirs = ours_at_work();
-  whose(&c->r[7]);
-  g_switched = theirs ? (int)(uint32_t)c->r[7] : 0;
+  const uint32_t player = whose(c, 0, OV_U32(a));
+  g_switched = theirs ? (int)player : 0;
   return before_aside(c, user);
 }
 static void after_bass(rc_ctx *c, void *user) {
@@ -612,6 +667,14 @@ static int before_input(rc_ctx *c, void *user) {  // (slot) -> the input it is b
   g_switched = 0;
   ov_ret_u64(c, (uint32_t)rs_players_input(player));
   return 1;
+}
+static int g_switch_slot, g_switch_input;  // the values of tuner_switch_input
+static void on_switch_input(rc_mid_frame *f, void *user) {
+  (void)user;
+  const int player = g_switched;
+  if (!player || !ours_at_work() || (int)rc_mid_get(f, g_switch_slot) != player - RS_PLAYERS_GAME) return;
+  g_switched = 0;
+  rc_mid_set(f, g_switch_input, (uint32_t)rs_players_input(player));
 }
 
 // --- the calibration ---------------------------------------------------------------------------------------
@@ -632,9 +695,11 @@ static int before_button(rc_ctx *c, void *user) {
 
 // A name of the page's that ends in the player's number, or has it after a P at the start: the number of ours, which
 // is as long. In the text where the game has it, so the page lets it go as its own
+static size_t string_size(void) { return (size_t)RC_OFF(efd_str_inline) + (size_t)rc_guest_ptr_size; }
 static void name_ours(uint64_t at) {
-  const rs_game_string *s = RC_HOST(at);
-  char *text = s->room == at + 16 ? (char *)(void *)s : RC_HOST(s->text);
+  uint8_t *s = RC_HOST(at);
+  const int inside = rs_g_ptr(s + RC_OFF(efd_str_inline)) == at + (uint64_t)RC_OFF(efd_str_size);
+  char *text = inside ? (char *)s : RC_HOST(rs_g_ptr(s));
   const size_t n = strlen(text);
   char *digit = n > 1 && text[0] == 'P' && (text[1] == '1' || text[1] == '2') ? &text[1]
                 : n && (text[n - 1] == '1' || text[n - 1] == '2') ? &text[n - 1] : NULL;
@@ -645,7 +710,7 @@ static void name_ours(uint64_t at) {
 static _Thread_local uint64_t g_page;
 static int before_load(rc_ctx *c, void *user) {  // (page, data)
   OV_ARGS(a, c);
-  g_page = OV_U64(a);
+  g_page = RS_G_ARG(a);
   const int asked = g_calib == ASKED && now() - g_asked < 3;
   g_calib = NONE;
   const int n = players();
@@ -654,7 +719,8 @@ static int before_load(rc_ctx *c, void *user) {  // (page, data)
       const int input = RS_PLAYERS_GAME + i < n ? rs_players_input(RS_PLAYERS_GAME + i) : -1;
       (&AT(uint32_t, g_page, RC_OFF(calibration_inputs)))[i] = input >= 0 ? (uint32_t)input : 5;  // 5: none
       for (int k = 0; k < NAMES; k++)
-        name_ours(g_page + (uint64_t)(RC_OFF(calibration_names) + i * RC_OFF(calibration_names_size) + k * 0x20));
+        name_ours(g_page + (uint64_t)(RC_OFF(calibration_names) + i * RC_OFF(calibration_names_size)) +
+                  k * string_size());
     }
     g_calib = OPEN;
     g_panel = 0;
@@ -680,28 +746,62 @@ static void after_page_leave(rc_ctx *c, void *user) {
 // (profile_save_now) if saving is on. Asked from the work of the stage or of the calibration page, its questions
 // about player 0 and 1 would get the profile of 2 and 3, and Player 1's file theirs: the save is aside from that work.
 // And the saves are a table of two: one asked for player 2 or 3 (the number of a player of ours, as the stage's work
-// tells the rest of the game) is let go, for there is nothing of the game's to save it with.
+// tells the rest of the game) is let go, for there is nothing of the game's to save it with. (Learn & Play has the
+// asking in place: profile_save_asked, and the save itself is profile_save_now_one there.)
+static int let_go(uint32_t player) {
+  if (player < RS_PLAYERS_GAME) return 0;
+  static int said;
+  if (!said++) rs_mods_logf("players: the game's save of player %u's profile is let go: it saves two", player + 1);
+  return 1;
+}
 static int before_save_asked(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   (void)OV_U64(a);
-  const uint32_t player = OV_U32(a);
-  if (player < RS_PLAYERS_GAME) return 0;
-  static int said;
-  if (!said++) rs_mods_logf("players: the game's save of player %u's profile is let go: it saves two", player + 1);
+  if (!let_go(OV_U32(a))) return 0;
   ov_ret_void(c);
   return 1;
 }
+static int g_saved_player, g_saved_skip;  // the value and the continuation of profile_save_asked
+static void on_save_asked(rc_mid_frame *f, void *user) {
+  (void)user;
+  if (let_go((uint32_t)rc_mid_get(f, g_saved_player))) f->go = g_saved_skip;
+}
+
+// What Learn & Play has in place where the Mac has a function: its mid points, and the hook points it has instead.
+// 0, or 1 when one is missing
+static int own_way(void) {
+  if (RS_G64())
+    return rc_hook_add_name("profile_save", before_save_asked, NULL, NULL) ||
+           rc_hook_add_name("input_of_slot", before_input, NULL, NULL) ||
+           rc_hook_add_name("song_tuning_set", before_set, after_set, (void *)SONG) ||
+           rc_hook_add_name("nonstop_tuning_set", before_set, after_set, (void *)NONSTOP);
+  const int save = rc_mid_add_name("profile_save_asked", on_save_asked, NULL);
+  const int input = rc_mid_add_name("tuner_switch_input", on_switch_input, NULL);
+  if (save < 0 || input < 0 || (g_saved_player = rc_mid_value(save, "player")) < 0 ||
+      (g_saved_skip = rc_mid_cont(save, "skip")) < 0 || (g_switch_slot = rc_mid_value(input, "slot")) < 0 ||
+      (g_switch_input = rc_mid_value(input, "input")) < 0)
+    return 1;
+  // the sends in place; on the Mac event_send has them all
+  return rc_hook_add_name("tuner_stage_send_shown", before_aside, after_aside, NULL) ||
+         rc_hook_add_name("tuner_stage_send_done", before_aside, after_aside, NULL) ||
+         rc_hook_add_name("profile_changed_send", before_aside, after_aside, NULL) ||
+         rc_mid_add_name("tuner_show_send_begin", on_send_begin, NULL) < 0 ||
+         rc_mid_add_name("tuner_show_send_end", on_send_end, NULL) < 0 ||
+         rc_hook_add_name("tuning_needed", before_needed, NULL, NULL) ||
+         rc_hook_add_name("manifest_tuning_set", before_set, after_set, (void *)MANIFEST);
+}
 
 void rs_players_tuner_start(void) {
-  if (!RC_ADDR(tuner_drop) || !RC_ADDR(tuner_end) || !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) ||
-      !RC_ADDR(tuning_capo_differs) || !RC_ADDR(tuner_manager) || !RC_ADDR(guitar_group_now) ||
+  if ((RS_G64() ? !RC_ADDR(tuner_drop) : !RC_HAS_OFF(player_tuner_delete_slot)) || !RC_ADDR(tuner_end) ||
+      !RC_ADDR(tuning_differs) || !RC_ADDR(tuning_cents_differ) || !RC_ADDR(tuning_capo_differs) ||
+      !RC_ADDR(tuner_manager) || !RC_ADDR(guitar_group_now) ||
       !RC_HAS_OFF(tuner_stage_ended) || !RC_HAS_OFF(tuner_manager_split_before) || !RC_HAS_OFF(ui_stage_state) ||
       !RC_HAS_OFF(player_tuner_live) || !RC_HAS_OFF(player_tuner_ready) || !RC_ADDR(ui_stage_in) ||
       !RC_HAS_OFF(guitar_entry_guitar) ||
       // the game's saves first, aside from all of it; then whose: the stage is not asked to begin for ours unless they are in
-      rc_hook_add_name("profile_save_now", before_aside, after_aside, NULL) ||
-      rc_hook_add_name("profile_save", before_save_asked, NULL, NULL) ||
+      rc_hook_add_name(RS_G64() ? "profile_save_now" : "profile_save_now_one", before_aside, after_aside, NULL) ||
+      own_way() ||
       rc_hook_add_name("neck_light_set", before_light, NULL, NULL) ||
       rc_hook_add_name("player_tuner_start", before_start, NULL, NULL) ||
       rc_hook_add_name("session_tuning", before_entry, NULL, NULL) ||
@@ -715,18 +815,15 @@ void rs_players_tuner_start(void) {
       rc_hook_add_name("tuner_stage_update", before_update, after_update, NULL) ||
       rc_hook_add_name("tuner_stage_button", before_button, after_work, NULL) ||
       rc_hook_add_name("tuner_stage_back", before_work, after_work, NULL) ||
-      rc_hook_add_name("input_of_slot", before_input, NULL, NULL) ||
       rc_hook_add_name("bass_on_guitar_switch", before_bass, after_bass, NULL) ||
       rc_hook_add_name("input_is_disconnected", before_silent, NULL, NULL) ||
       rc_hook_add_name("tuner_stage_leave", before_leave, after_leave, NULL) ||
       rc_hook_add_name("tuner_stage_complete", before_complete, NULL, NULL) ||
-      rc_hook_add_name("tuning_done", before_done, NULL, NULL) ||
-      rc_hook_add_name("song_tuning_set", before_set, after_set, NULL) ||
-      rc_hook_add_name("nonstop_tuning_set", before_set, after_set, (void *)1)) {
+      rc_hook_add_name("tuning_done", before_done, NULL, NULL)) {
     rs_mods_logf("players: no tuner for players 3 and 4 (a hook point is missing)");
     return;
   }
-  if (rc_hook_add_name("input_names_fill", before_fill, after_fill, NULL) ||
+  if (!rs_g_has_keys() || rc_hook_add_name("input_names_fill", before_fill, after_fill, NULL) ||
       rc_hook_add_name("input_names_update", before_draw, after_draw, NULL))
     rs_mods_logf("players: the tuner has the names of players 1 and 2 for 3 and 4 too (a hook point is missing)");
   // the page is ours only once all of these are in: the last of them makes it so

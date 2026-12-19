@@ -289,3 +289,7 @@ tone_put_other        unsupported the hook point tone_store_add
 tone_rack             unsupported the hook point pedal_add
 part_volume1          unsupported the hook point part_volume_name
 part_volume2          unsupported the hook point part_volume_name
+tuner_show_send_begin  unsupported the hook point event_send
+tuner_show_send_end    unsupported the hook point event_send
+tuner_switch_input     unsupported the hook point input_of_slot
+profile_save_asked     unsupported the hook point profile_save

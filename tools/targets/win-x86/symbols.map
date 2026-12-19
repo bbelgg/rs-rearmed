@@ -1532,45 +1532,45 @@ camera_update              0x015393d0  stdcall  void(void *service, void *list, 
 scene_changed              0x01ee0c24  data  uint8_t  # 0x134bc6c reads and clears it, scene_add (0x134d359) sets it
 player_instrument_fixed    unsupported  the table is there (0x1e6e530, two entries of 0xff), and with two pointers of the game's right after it: no room for a third and a fourth; players_guitars.c answers player_instrument for them
 player_instrument          0x01115620  custom  uint32_t(int player@ecx)  # the table at 0x1e6e530, else the profile's "GuitarClass"; plain ret
-tuner_stage_show           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_stage_in             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_stage_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_stage_leave          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_stage_back           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_stage_button         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_stage_switch         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-bass_on_guitar_switch      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_of_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_is_disconnected      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_stage_complete       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_load           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_show           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_leave          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_back           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-calibration_button         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuner_stage_show           0x012c37b0  thiscall  int(void *stage)  # vtable 0x1d43bd0, slot 5 (the Mac's 6), "ForcePrecisionTuner"; its two tuners' places are 0 and 2 at 0x1f8 (made by 0x12c3270); sets the manager's tuner_manager_split_before as the Mac's does
+tuner_stage_in             0x012c3e80  thiscall  int(void *stage, int how, void **with)  # ret 8; slot 10 (the Mac's 11): ui_stage_in (0x12c3ec4), and 1 while either tuner is missing or not ready (player_tuner_ready). `with` is MSVC's smart pointer by value, the pointer itself and the callee's to release, where the Mac passes its place: what the hook gets it hands on to ui_stage_in as it came
+tuner_stage_update         0x012c3c50  thiscall  int(void *stage)  # slot 6; calls tuner_stage_complete (0x12c3cab) when both places are empty and both of tuner_stage_ended are set
+tuner_stage_leave          0x012c3df0  thiscall  int(void *stage)  # slot 7; lets both tuners go in place (tuner_drop's work)
+tuner_stage_back           0x012c3f70  thiscall  int(void *stage, uint32_t what, void **with)  # ret 8; slot 11 (the Mac's 12); `with` by value as tuner_stage_in's
+tuner_stage_button         0x012c4050  thiscall  void(void *stage, uint32_t a, uint32_t key, uint32_t what, ...)  # ret 0x1c; slot 17 (the Mac's 18); key at [ebp+0xc] picks 0xb, 0xc, 0x5b, 0xaa-0xac ("DontShowSkipTunerWarning"), 0xf9 (tuner_stage_switch)
+tuner_stage_switch         0x012c50b0  thiscall  void(void *stage, int player)  # ret 4; "$[34688]Switching to Emulated Bass Guitar"; asks player_instrument, then bass_on_guitar_switch (0x12c5165), then input_of_slot's work in place (tuner_switch_input)
+bass_on_guitar_switch      0x011156c0  custom  bool(int player@esi)  # plain ret; profile_get_bool and profile_set_bool of "GuitarSimulated", as the Mac's; tuner_stage_switch 0x12c5165
+input_of_slot              unsupported  in place where tuner_stage_switch asks it (0x12c52b2: 5 past slot 9, else input_binding of the slot): the mid point tuner_switch_input
+input_is_disconnected      0x013e4020  custom  bool(int player@eax)  # plain ret; input_mode is 2, or the byte 0x1ee0c22 (the Mac's 0x1018e3540, which its 0x1000e0320 reads); 0xfdd8a4 and others. The song pages have it in place (tuning_needed)
+tuner_stage_complete       0x012c5490  thiscall  void(void *stage)  # "ExecutePlaynext", "OnComplete"; tuner_stage_update 0x12c3cab and the skip's 0x12c5c35, 0x12c5c47; sends its event by event_send (0x12c55d2)
+calibration_load           0x01169b10  thiscall  int(void *page, void *data)  # ret 4; vtable 0x1d317f8 slot 4 (the Mac's 5), "RequireComplete", "IsMultiplayer" (into calibration_two)
+calibration_show           0x0116a9d0  thiscall  int(void *page)  # slot 5; "DoingFirstEncounter" as the Mac's
+calibration_update         0x0116b580  thiscall  int(void *page)  # slot 6; "CalibrationText"
+calibration_leave          0x0116ba90  thiscall  int(void *page, int how=0)  # slot 7, plain ret: it takes no second argument, which the Mac's doesn't read either; asks calibration_two (0x116baae) and the names (0x116baca) as the Mac's
+calibration_back           0x0116be30  thiscall  int(void *page, uint32_t what, void **with)  # ret 8; slot 11 (also of vtable 0x1d3bb18); `with` by value as tuner_stage_in's
+calibration_button         0x0116c690  thiscall  void(void *page, uint32_t a, uint32_t key, uint32_t what, ...)  # ret 0x1c; slot 17
 profile_save               unsupported  inlined in 0x11249e0 (the Mac's 0x100373490, its one caller): the saves at [service_holder+0x30], saving on at +0xc (0x11249fc), then profile_save_now_one of saves[player] (0x1124a05)
 profile_save_now           unsupported  profile_save_now_one: it takes the save alone
 profile_save_now_one       0x0134e310  custom  void(void *save@esi)  # plain ret; 0x134e3d0 makes the text and writes it (as the Mac's 0x10023c5a0), then LocalProfiles.json (0x134e3a8); called by profile_save's place (0x1124a05) and the saves put off (0x102f1ec, 0x11e0184, 0x12bcf94, 0x134e778)
-tuners_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-player_tuner_start         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_tuning             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profile_of_player          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuners_update              0x01136d90  thiscall  int(void *manager)  # the tuner manager's frame: its four places from +0x10, each tuner's own update in place (the Mac's 0x100524d00, with tuner_end at 0x1136f30), and a tuner that is no longer live let go; sets +0x20 as the Mac's +0x38
+player_tuner_start         0x0112fc40  custom  void(void *tuner@esi, int mode@eax, int how=0)  # plain ret; sets player_tuner_live (a word of 1 over +0x10 to +0x13), the mode at +0x14, 5 at +0x18, 6 at +0x28 as the Mac's, and 0 at +0x1c where the Mac puts `how`: its one caller 0x1137020 (the Mac's 0x100531720) takes none; then 0x112fdf0 sets the strings and starts the detector of player_tuner_input
+session_tuning             0x00fa9e30  custom  void *(void **out, void *session@eax, int player)  # ret 8; "Tuning", json_array_at; 0xfa9ef0, 0xfaa0c0, 0xfaa1d0, 0xfaa2c0 as the Mac's four
+profile_of_player          0x01416650  custom  void *(void **out, void *database@eax, int player)  # ret 8; "Persistent" (0x14165e0), "Profiles", json_array_at; by 0x13e1580, which profile_get_bool, input_mode and player_path go through
 tuning_save                0x011375f0  cdecl  void(int player, void *tuning)  # takes the tuning itself and its reference, not its place as on the Mac; null at 0x117af0f
-tuning_done                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_tuning_set            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-nonstop_tuning_set         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_drop                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuning_differs             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuning_cents_differ        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuning_capo_differs        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-event_send                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_names_fill           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-input_names_update         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-player_path                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-neck_light_set             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-guitar_group_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-tuner_end                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+tuning_done                0x01138840  custom  int(int player@esi)  # plain ret, al; "Completed" by 0xfaa1d0 as the Mac's by 0x10053a5f0; tuning_needed 0x11c64cd
+song_tuning_set            unsupported  the pages share one, with no page: manifest_tuning_set
+nonstop_tuning_set         unsupported  the pages share one, with no page: manifest_tuning_set
+tuner_drop                 unsupported  in place in tuner_stage_leave (0x12c3df0) and 0x1137020: slot 0 of the tuner (player_tuner_delete_slot) with 1, and the place emptied; players_tuner.c does that
+tuning_differs             0x011382e0  custom  int(int player@ecx)  # plain ret; tuning_needed 0x11c64d8
+tuning_cents_differ        0x011386a0  custom  int(int player@eax)  # plain ret; "CentOffset"; tuning_needed 0x11c64ee
+tuning_capo_differs        0x011385e0  custom  int(int player@eax)  # plain ret; "CapoFret"; tuning_needed 0x11c64e3
+event_send                 0x00ff0fc0  custom  void(void *events@eax, void *event@edi)  # plain ret; the listeners of the event's kind at +0x18 (0xff19f0, the Mac's 0x100273120 at +0x28), each told by slot 1 of the event (the Mac's 2); eax is [0x1ee054c] at every call (0x12c55d2). Some sends are in place, the same lookup and loop: tuner_stage_send_shown, tuner_stage_send_done, profile_changed_send, and the one in tuner_stage_show (tuner_show_send_begin)
+input_names_fill           0x012e7120  stdcall  void(void *panel, int redraw)  # ret 8; "Player1Name", the panel's ui_stage_data (0x12e71fd); 0x12e5885, 0x12e5f77, 0x12e7f3f
+input_names_update         0x012e5840  thiscall  int(void *panel)  # vtable 0x1d45e10, slot 6; as the Mac's: state 0x12 turned to 0xf (0x12e588a), the byte of input_is_disconnected at 0x12e587a
+player_path                0x013e3b00  cdecl  uint32_t(int player)  # "Route", 5 when there is none
+neck_light_set             0x010c8590  custom  void(void *lights, int player, float *a@eax, float *b, int, int, float *c)  # ret 0x18; a's three floats at +8, b's at +0x14, the two bytes at +0x45, +0x46 (the Mac's +0x59, +0x5a); the tuner's 0x1131c7a (the Mac's 0x10052505f) and three others as the Mac's
+guitar_group_now           0x01114460  custom  void(void *guitar@eax)  # plain ret; its four parts at +0xc, +0x10, +0x18, +0x14 (the Mac's +0x10, +0x18, +0x28, +0x20); the song's 0x135ce85 (the Mac's 0x10042ef8f)
+tuner_end                  0x0112fec0  custom  void(void *tuner@eax)  # plain ret; while player_tuner_live: 0x11305a0 (the Mac's 0x100526eb0), live cleared (0x112ff30), then the detector of its input (0x112ff39); tuners_update 0x1136f30, as the Mac's one caller
 pause_stage_load           0x012034f0  thiscall  int(void *stage, void *def)  # ret 4; the definition by value (an owner pointer, released at the end) where the Mac has its place; "ChromaticTuner" kept at stage +0x2c0 and, when the service 0x1ef5e90 says multiplayer (+0x78), "ChromaticTunerP2" at +0x2c4
 main_menu_access           0x011dddb0  stdcall  int(void *menu)  # the answer in al; Player 1's input_mode 2 or the byte 0x1ee0c22, then 0x11ddd20; "Disabled" and "DisableAccess" of Buttons' sessionmode, guitarcadepre, multiplayer, tonedesigner; its own answers at +0x34f to +0x353
 main_menu_select           0x011e12c0  thiscall  void(void *menu)  # plain ret; asks +0x352 for multiplayer (0x11e1476, 0x11e1b1d) and +0x353 for the Tone Designer (0x11e1b3b)
@@ -1596,8 +1596,13 @@ review_ranks               0x011cfa30  custom  void(void *page@esi)  # plain ret
 review_image               0x011cf950  thiscall  void(void *page, uint32_t movie)  # ret 4; the vtable's 0x1d384e0
 review_leave               0x0121bf10  thiscall  int(void *page)  # the vtable's 0x1d38494: "Stop_Crowd" and the stages' 0x114d560, one function with another stage's (0x1d3d564)
 review_continue            0x011cf670  stdcall  int(void *page)  # ret 4; nobody looks at the answer; "Controller.NextStage" at 0x11cf7a8; the update's 0x11ce27b and the button's 0x11ce2f0
-ui_stage_in                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_stage_in                0x0114d230  thiscall  int(void *stage, int how, void **with)  # ret 8; `with` by value as tuner_stage_in's; tuner_stage_in 0x12c3ec4
 ui_stage_find              0x0115c550  custom  void *(void **out, void *context, const char *name@eax)  # plain ret; "UI.Menus.Entries" (0x115c572); 0x1153090
+manifest_tuning_set        0x011c6350  stdcall  void(int player, uint64_t id0, uint64_t id1)  # ret 0x14; the work of the Mac's song_tuning_set and nonstop_tuning_set ("Tuning", "CapoFret", "CentOffset" into the session), one for the song page (0x11c4a5a, 0x11c4b13), Nonstop Play (0x11f3c06, 0x11f3d0f) and Score Attack (0x1218369, 0x1218421)
+tuning_needed              0x011c64b0  custom  bool(int player@eax)  # plain ret; input_is_disconnected in place, then tuning_done, tuning_differs, tuning_capo_differs, tuning_cents_differ: the Mac's 0x100340743 to 0x10034077e; after each manifest_tuning_set (0x11c4a61, 0x11c4b1d, 0x11f3c0d, 0x11f3d19)
+tuner_stage_send_shown     0x012c5940  cdecl  void(void)  # plain ret; events of kind 0xc, 0 then 1 (0xfbfe00), each sent in place; tuner_stage_show 0x12c3c2c
+tuner_stage_send_done      0x012c5880  cdecl  void(void)  # plain ret; events of kind 0xd, 0 then 1, each sent in place; tuner_stage_complete 0x12c55f6, 0x12c506c
+profile_changed_send       0x013e1e00  custom  void(int player, const char *key@ecx)  # plain ret, the caller takes the player off; the event of a profile's value, sent in place; profile_set_bool 0x13e2237
 mission_done               0x010465a0  custom  void(void *missions@esi, int player, int kind@eax, void **key, ...)  # ret 8; 0xff31c2
 mission_event              0x010463c0  stdcall  void(void *missions, void *event)  # 0x1361e11, a song's end
 song_page_arrangements     0x011c3d80  stdcall  int(void *page)  # ret 4; arrangement_for_player for players 0 and 1 (0x11c3da1), the first's to page +0x3a0, the second's to LAS_ArrangementIdxP2 (0x11c3dbe)

@@ -633,6 +633,7 @@ ui_stage_data                      0x250       # 0x1002f18fd
 guitar_entry_guitar                0x8         # 0x1001a9cc9
 player_tuner_ready                 0x11        # 0x100529060 reads it for the stage's 0x1008abda0
 player_tuner_live                  0x10        # 0x100526c0a
+player_tuner_delete_slot           0x1         # its deleting destructor: tuner_drop 0x1005317d9
 ui_stage_definition                0x140       # 0x1002f093d
 review_song_info                   0x448       # 0x100467464
 context_session_holder             0x28        # 0x1002baea6, 0x100469fda

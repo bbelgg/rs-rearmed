@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rc_mid.h"
 #include "rc_mod.h"
 
 #include "mods/mods_shared.h"
@@ -28,6 +29,16 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
   (void)fn; (void)ints; (void)nint; (void)xmm; (void)nxmm; (void)xmm0;
   return 0;
 }
+uint64_t rc_call_name_regs(const char *name, const uint64_t *args, int nargs, const uint64_t regs[8], uint32_t mask) {
+  (void)name; (void)args; (void)nargs; (void)regs; (void)mask;
+  return 0;
+}
+// Learn & Play's mid points: none on the Mac
+int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) { (void)name; (void)fn; (void)user; return -1; }
+int rc_mid_value(int point, const char *value) { (void)point; (void)value; return -1; }
+int rc_mid_cont(int point, const char *cont) { (void)point; (void)cont; return -1; }
+uint64_t rc_mid_get(const rc_mid_frame *f, int value) { (void)f; (void)value; return 0; }
+void rc_mid_set(rc_mid_frame *f, int value, uint64_t v) { (void)f; (void)value; (void)v; }
 static uint64_t g_stages_in;  // what the stages' own "has it come" answers
 uint64_t rc_call_name(const char *name, const uint64_t *a, int n) {
   (void)a; (void)n;
@@ -44,7 +55,7 @@ int64_t rc_off(const char *name) {
       {"ui_stage_state", 0x110}, {"ui_stage_data", 0x118}, {"player_tuner_live", 0x8}, {"player_tuner_guitar", 0x10},
       {"player_tuner_ready", 0x9},
       {"calibration_inputs", 0x440}, {"calibration_names", 0x280}, {"calibration_names_size", 0xe0},
-      {"calibration_two", 0x4b4}};
+      {"calibration_two", 0x4b4}, {"efd_str_size", 0x10}, {"efd_str_inline", 0x18}};
   for (size_t i = 0; i < sizeof OFF / sizeof *OFF; i++)
     if (!strcmp(name, OFF[i].name)) return OFF[i].off;
   return 0x20;

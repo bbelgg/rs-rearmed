@@ -1554,6 +1554,11 @@ review_image               0x100469fb0  sysv  void(void *page, uint32_t movie)  
 review_leave               0x100469e40  sysv  int(void *page)  # the vtable's 0x101801248
 review_continue            0x100469aa0  sysv  int(void *page)  # the button's 0x100469e70 and the update's 0x100469990
 ui_stage_in                0x1002f19d0  sysv  int(void *stage, int how, void **with)  # slot 11 of the stages' own; the menus' 0x10036a170 asks with how 1, then 0
+manifest_tuning_set        unsupported  a copy in each page: song_tuning_set, nonstop_tuning_set (and Score Attack's), each with its page
+tuning_needed              unsupported  in place in each page, after song_tuning_set (0x100340743 to 0x10034077e): input_is_disconnected, then tuning_done and the three that differ
+tuner_stage_send_shown     0x1008aad30  sysv  void(void)  # events of kind 0xc, 0 then 1, by event_send (0x1008aad74, 0x1008aadd6); tuner_stage_show 0x1008aa6f5
+tuner_stage_send_done      0x1008addb0  sysv  void(void)  # events of kind 0xd, 0 then 1, by event_send (0x1008addf4, 0x1008ade56); tuner_stage_complete 0x1008ab1c4, 0x1008ac956
+profile_changed_send       0x1001c1000  sysv  void(int player, const char *key)  # the event of a profile's value, by event_send (0x1001c1104); profile_set_bool and the other setters (0x1001c1bd0)
 ui_stage_find              0x100305a70  sysv  void *(void **out, void *context, const char *name)  # a stage's definition; 0x100303994
 mission_done               0x1004eb850  sysv  void(void *missions, int player, int kind, void **key, ...)  # 0x10024c4ae, 0x10024f147, 0x100432a38
 mission_event              0x1004eacc0  sysv  void(void *missions, void *event)  # a song's end, 0x100432726 and 0x10043752a

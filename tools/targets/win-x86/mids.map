@@ -291,3 +291,7 @@ tone_put_other        0x01357786  (void *store@edx, uint32_t player@edi)  # in t
 tone_rack             0x013ec8ff  (uint32_t player@ebx) -> done=0x013ec935
 part_volume1          0x01368889  (uint32_t part@eax, void *name@ecx)
 part_volume2          0x013688f4  (uint32_t part@edx, void *name@ecx)
+tuner_show_send_begin  0x012c3bf0  ()  # tuner_stage_show sends an event in place (the Mac's event_send 0x1008aa6b8): its lookup of the listeners
+tuner_show_send_end    0x012c3c18  ()  # the event's end, after each listener has been told (0x12c3bfc jumps here when there is none)
+tuner_switch_input     0x012c52c3  (int slot@ebx, uint32_t input@ecx)  # tuner_stage_switch: input_of_slot of the player's number in place (0x12c52b2), about to start the detector of the input (0x1069830)
+profile_save_asked     0x011249fc  (void *saves@eax, int player@esi) -> skip=0x01124a14  # profile_save in place in 0x11249e0 (the Mac's 0x100373490): about to ask whether saving is on; skip returns with nothing saved or kept for later

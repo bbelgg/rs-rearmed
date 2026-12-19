@@ -266,4 +266,8 @@ tone_put_other        # the same in one of their five others
 tone_rack             # a tone is on, and its gear is about to be asked for, for the rack in the room of a player, Player 1's for any other than Player 2
 part_volume1          # the name of the sound parameter of a part's volume, just read: the part and the name
 part_volume2          # the same at the other place
+tuner_show_send_begin  # the tuner's stage, as it is shown, sends an event where that isn't event_send: about to tell its listeners
+tuner_show_send_end    # the end of that
+tuner_switch_input     # the tuner's switch of a bass asks for the input of the slot of its player where that isn't input_of_slot: the slot and the input
+profile_save_asked     # a player's profile is to be saved where that isn't profile_save: the saves and the player; skip: not saved, nor kept for later
 # --- A third and a fourth player: end

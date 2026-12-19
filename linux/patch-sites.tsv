@@ -149,6 +149,9 @@ tuning_done	0x10053c270	6	yes
 song_tuning_set	0x100341ef0	6	yes	
 nonstop_tuning_set	0x1006b1660	6	yes	
 event_send	0x1002726c0	6	yes	
+tuner_stage_send_shown	0x1008aad30	6	yes	
+tuner_stage_send_done	0x1008addb0	6	yes	
+profile_changed_send	0x1001c1000	6	yes	
 input_names_fill	0x100362b40	6	yes	
 input_names_update	0x1003622a0	6	yes	
 neck_light_set	0x1008b8610	6	yes	

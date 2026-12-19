@@ -160,6 +160,11 @@ tuning_done               # (int player) -> bool: the player has tuned to the tu
 song_tuning_set           # (song's page, int player, the arrangement's identity in two registers): the session keeps its tuning for the player
 nonstop_tuning_set        # (Nonstop Play's page, ...): the same
 event_send                # (events, event): everyone who listens for it is told, before it returns
+manifest_tuning_set       # (int player, the identity in two words): song_tuning_set and nonstop_tuning_set where the pages share one, with no page
+tuning_needed             # (int player) -> bool: a page's question after it: not Disconnected, and not tuned to it (tuning_done and the three that differ), where that is a function
+tuner_stage_send_shown    # (): the tuner's stage, shown, tells the game (two events of one kind, by event_send or in place)
+tuner_stage_send_done     # (): the same as the stage is done
+profile_changed_send      # (int player, const char *key): who listens is told that a value of the player's profile has changed
 input_names_fill          # (panel, bool redraw): the panel with the players' names, paths and inputs has them written in its data
 input_names_update        # (panel): a frame of it
 neck_light_set            # (lights, int player, ...): the light on a player's neck, kept by the number in the guitar, put where the neck is

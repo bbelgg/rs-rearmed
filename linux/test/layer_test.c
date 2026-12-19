@@ -197,9 +197,21 @@ static void test_threads(void) {
   pthread_attr_setstacksize(&attr.host, 32768);  // and with a stack too small for this host: it gets a larger one
   // a thread asked for with a real-time policy starts all the same
   CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
-  CHECK(pthread_join(t, &result) == 0 && result == &id && id != 0);
-  CHECK(FN(int (*)(pthread_t, void **), "_pthread_join")((pthread_t)0, NULL) == 3);  // no such thread: ESRCH, not a fault
-  CHECK(FN(int (*)(pthread_t), "_pthread_detach")((pthread_t)0) == 3);
+  int (*join)(pthread_t, void **) = FN(int (*)(pthread_t, void **), "_pthread_join");
+  int (*detach)(pthread_t) = FN(int (*)(pthread_t), "_pthread_detach");
+  CHECK(join(t, &result) == 0 && result == &id && id != 0);
+  CHECK(join((pthread_t)0, NULL) == 3);  // no such thread: ESRCH, not a fault
+  CHECK(detach((pthread_t)0) == 3);
+  // A thread joined, then joined again and detached, as the game's thread objects do: no such thread, as macOS
+  // answers, not a read of the handle. With a stack beyond glibc's cache of stacks (40 MB; the translated build's are
+  // 64 MB) it is unmapped by the first join, and the second would fault.
+  pthread_attr_setstacksize(&attr.host, 64u << 20);
+  CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
+  CHECK(join(t, NULL) == 0);
+  CHECK(join(t, NULL) == 3 && detach(t) == 3);
+  // and one detached while it runs can't be joined after
+  CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
+  CHECK(detach(t) == 0 && join(t, NULL) == 3 && detach(t) == 3);
   CHECK(id != FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")(pthread_self()));
   CHECK(FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")((pthread_t)0) == 0);  // no thread, no port
   CHECK(FN(int (*)(pthread_attr_t *, int), "_pthread_attr_setdetachstate")(&attr.host, 7) == 22);

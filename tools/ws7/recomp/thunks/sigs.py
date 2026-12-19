@@ -4,9 +4,16 @@
 and reads the top-level FunctionDecl / TypedefDecl nodes: parameter types come
 canonical from the ParmVarDecls, return types are resolved through the typedefs.
 `classify` turns a canonical type string into an ABI description.
+
+The compiler is `clang`, for the host, unless the Protos are given another (`clang=`, `flags=`) or the environment
+names one: RC_SIGS_CLANG the command (words split as a shell would), RC_SIGS_FLAGS flags put before each source's
+own, such as `--target=aarch64-linux-gnu --sysroot=DIR` for arm64 Linux. Apple's clang and a newer one print some
+things differently, and both are read: `__size_t` for an implicit builtin's size_t, `definition external-linkage`
+for a record, and arm64 Linux's va_list, `struct __va_list`.
 """
 import os
 import re
+import shlex
 import subprocess
 
 
@@ -20,10 +27,20 @@ INTS = {
     "long long": (64, True), "unsigned long long": (64, False),
     "__int128": (128, True), "unsigned __int128": (128, False),
 }
+# What a newer clang prints for the types of the builtin functions it declares itself (strlen '__size_t (const
+# char *)'), with no typedef of them in the AST; both LP64, as every target here is
+BUILTIN_TYPEDEFS = {"__size_t": "unsigned long", "__ptrdiff_t": "long"}
+# A va_list, canonical: Darwin's (a char *, a pointer anyway), and arm64 Linux's 32-byte struct, which AAPCS64 passes
+# by reference: a pointer too
+VA_LISTS = ("__builtin_va_list", "struct __va_list")
 
 
 class Protos:
-    def __init__(self):
+    def __init__(self, clang=None, flags=None):
+        """CLANG: the command for the AST runs (a list of words), FLAGS what each run is given first; else
+        RC_SIGS_CLANG and RC_SIGS_FLAGS, else plain `clang` with no more."""
+        self.clang = list(clang) if clang else shlex.split(os.environ.get("RC_SIGS_CLANG") or "clang")
+        self.flags = list(flags) if flags is not None else shlex.split(os.environ.get("RC_SIGS_FLAGS", ""))
         self.funcs = {}     # name -> dict(ret=str, params=[(sugar, canon)], variadic=bool, src=str)
         self.typedefs = {}  # name -> canonical string
         self.enums = set()  # typedef names of enums
@@ -64,7 +81,8 @@ class Protos:
             elif l.startswith(("|-RecordDecl", "`-RecordDecl")):
                 cur = None
                 self._anon = None
-                m = re.search(r" (struct|union)(?: (\S+))? definition$", l.rstrip())
+                # (a newer clang adds the linkage: "struct dw_float2 definition external-linkage")
+                m = re.search(r" (struct|union)(?: (\S+))? definition(?: [a-z-]+)*$", l.rstrip())
                 if m:
                     rec = dict(kind=m.group(1), fields=[])
                     if m.group(2):
@@ -100,8 +118,8 @@ class Protos:
                     self._rec = None
 
     def add_source(self, path, flags, src, lang="objective-c"):
-        out = subprocess.run(["clang", "-fsyntax-only", "-x", lang, "-Xclang", "-ast-dump"] + flags + [path],
-                             capture_output=True, text=True)
+        out = subprocess.run(self.clang + ["-fsyntax-only", "-x", lang, "-Xclang", "-ast-dump"] + self.flags + flags
+                             + [path], capture_output=True, text=True)
         self.add_ast(out.stdout.splitlines(), src)
         return out.stderr
 
@@ -121,7 +139,7 @@ class Protos:
             return t
         if t in self.typedefs and self.typedefs[t] != t:
             return self.resolve(self.typedefs[t], depth + 1)
-        return t
+        return BUILTIN_TYPEDEFS.get(t, t)
 
     def proto(self, name):
         """dict(ret, params, variadic) with every type canonical, or None."""
@@ -252,8 +270,8 @@ class Protos:
             return dict(kind="vec128")
         if "(*)" in t or "(^)" in t:
             return dict(kind="fnptr")
-        if "*" in t or t == "__builtin_va_list" or t.endswith("[]"):
-            return dict(kind="ptr", va=t == "__builtin_va_list")
+        if "*" in t or t in VA_LISTS or t.endswith("[]"):
+            return dict(kind="ptr", va=t in VA_LISTS)
         if t in ("_Bool", "bool"):
             return dict(kind="bool")
         if t in INTS:

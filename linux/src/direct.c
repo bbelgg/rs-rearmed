@@ -137,3 +137,5 @@ void ov_native_vtable(void *obj) { (void)obj; }
 void *ov_fn(uint64_t p) { return (void *)(uintptr_t)p; }
 void ov_alias_add(uint64_t vmaddr, void *native) { (void)vmaddr, (void)native; }
 void rc_native_register_sret(const void *fn) { (void)fn; }
+// A native function the game is handed is the function: no trampoline stands in front of it (rc_rt.h)
+uint64_t rc_tramp_unwrap(uint64_t h) { return h; }

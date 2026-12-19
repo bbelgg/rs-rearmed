@@ -53,7 +53,7 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>37 overrides, 172 hook points,<br>and those in use of<br>190 mid points and<br>153 longer edits"]
+      stubs["Patch stubs, past the image<br>37 overrides, 177 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
     same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>247 imports"]
@@ -143,11 +143,11 @@ runs:
    beside the program, or Bink's; else an address with no access, which stops the run if called. The image's unwind
    tables are registered with the host's unwinder, so a C++ exception the game throws (through the host's libstdc++)
    can unwind the game's own frames.
-4. **Patch.** The overrides and the 172 hook points are written: 5-byte jumps to stubs just past the image. Then the
+4. **Patch.** The overrides and the 177 hook points are written: 5-byte jumps to stubs just past the image. Then the
    edit groups the built-in fixes have switched on, if any (`four_players`, with **Players** at 3 or 4).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force. Their
    constructors ask for hooks and switch edit groups on, which are written then.
-6. **Mid points.** Those that now have a hook are written: the built-in fixes' (37 points are theirs, asked for as the
+6. **Mid points.** Those that now have a hook are written: the built-in fixes' (38 points are theirs, asked for as the
    program starts; the frame rate's eight only while its switch is on, as it is by default, and the twelve of a
    third and a fourth player only with **Players** at 3 or 4) and the mods'. At the
    five where a branch of the function lands inside the bytes a jump would cover, a breakpoint takes its place. A mid
@@ -194,8 +194,8 @@ flowchart TB
 | Kind | How many | What runs |
 |---|---|---|
 | Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
-| Hook point | 172 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
-| Mid point | 190, written where hooked, 37 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
+| Hook point | 177 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Mid point | 191, written where hooked, 38 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
 | Edit | 153 by a jump; the rest in place | new instructions, when a mod or a built-in fix switches the group on, checked against the game's bytes |
 
 **Beside the Mac edition.** The Mac edition starts from the same image and translates it to C for arm64. Linux leaves
@@ -284,7 +284,7 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`, and
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
 | `bink-imports.tsv` | the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (363: 172 hook points, 1 moved start, 190 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (369: 177 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
@@ -303,7 +303,7 @@ The classes of `darwin-imports.tsv`:
 
 `check_patch_sites.py` reads each site's whole function as the recompiler does (its discovery, which follows a switch's
 table, with the target's edits and mid points in), because whether a branch lands inside the covered bytes can't be told
-from the bytes at the site. Of the 363 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`,
+from the bytes at the site. Of the 369 sites a jump can't be written at five, all of the Seven-String mod's (`seven_s3`,
 `seven_pubwu`, `seven_pubgb`, `seven_tu_ret`, `seven_al1`), mid points, which get a breakpoint; a hook point or the
 moved start marked so would stop the build (`gen_mids.py`), as the program has no other way to write one; a jump can be
 written at all 153 longer edits. A branch of an edit's new instructions from its range's end on goes to the game's code
@@ -842,7 +842,7 @@ The fixes are the Mac app's, one source: every file of `tools/ws7/recomp/overrid
   special: the `.sng` signature check's replacement runs the game's own check for every caller but the song loader,
   through the function's moved first instructions (`rs_crypto_dsa_verify` in `direct.c`, where the Mac calls its native
   verifier).
-- The rest are hooks on the 172 hook points of `tools/targets/names/hooks.list` and on the mid points of the Mac's
+- The rest are hooks on the 177 hook points of `tools/targets/names/hooks.list` and on the mid points of the Mac's
   `mids.map`, written as [Runtime](#runtime) has it.
 
 What differs from the Mac:

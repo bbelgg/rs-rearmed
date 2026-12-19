@@ -112,16 +112,36 @@ static void put_d(xargs *a, uint64_t v) {
 }
 
 // The `...` of a printf-style callee called by arm64 native code: one 8-byte stack slot per argument
-// (long double is a double there), types given by the conversion specifiers.
-static void put_varargs(xargs *a, const char *fmt, const uint64_t *slot) {
+// (long double is a double there), types given by the conversion specifiers. On arm64 Linux (AAPCS64) they go on
+// in the registers after the named arguments first, x<named>..x7 and d0..d7 (the named ones are integers), each
+// kind until its registers run out, and then in the stack slots, in their order.
+#if defined(__linux__) && defined(__aarch64__)
+typedef struct {
+  const uint64_t *frame, *slot;
+  int gi, di;
+} va_in;
+static uint64_t va_i(va_in *v) { return v->gi < 8 ? v->frame[v->gi++] : *v->slot++; }
+static uint64_t va_d(va_in *v) { return v->di < 8 ? v->frame[8 + v->di++] : *v->slot++; }
+#define NEXT_I() va_i(&vin)
+#define NEXT_D() va_d(&vin)
+#else
+#define NEXT_I() (*slot++)
+#define NEXT_D() (*slot++)
+#endif
+static void put_varargs(xargs *a, const char *fmt, const uint64_t *slot, const uint64_t *frame, int named) {
+#if defined(__linux__) && defined(__aarch64__)
+  va_in vin = {frame, slot, named, 0};
+#else
+  (void)frame, (void)named;
+#endif
   for (const char *p = fmt; *p;) {
     if (*p++ != '%') continue;
     if (*p == '%') { p++; continue; }
     while (*p == '-' || *p == '+' || *p == ' ' || *p == '#' || *p == '0' || *p == '\'') p++;
-    if (*p == '*') { put_i(a, *slot++); p++; } else while (*p >= '0' && *p <= '9') p++;
+    if (*p == '*') { put_i(a, NEXT_I()); p++; } else while (*p >= '0' && *p <= '9') p++;
     if (*p == '.') {
       p++;
-      if (*p == '*') { put_i(a, *slot++); p++; } else while (*p >= '0' && *p <= '9') p++;
+      if (*p == '*') { put_i(a, NEXT_I()); p++; } else while (*p >= '0' && *p <= '9') p++;
     }
     int ldbl = 0;
     for (;; p++) {
@@ -131,10 +151,10 @@ static void put_varargs(xargs *a, const char *fmt, const uint64_t *slot) {
     switch (*p) {
       case 'e': case 'E': case 'f': case 'F': case 'g': case 'G': case 'a': case 'A':
         if (ldbl) rc_fail("native->guest variadic call with a long double", 0);
-        put_d(a, *slot++);
+        put_d(a, NEXT_D());
         break;
       case 0: continue;
-      default: put_i(a, *slot++);
+      default: put_i(a, NEXT_I());
     }
     p++;
   }
@@ -157,7 +177,7 @@ void rc_tramp_dispatch(uint64_t idx, uint64_t *frame) {
     for (int i = 0; i < named && i < 8; i++) put_i(&a, frame[i]);
     if (fl & RC_TR_VA) {
       const char *fmt = (const char *)(uintptr_t)frame[named - 1];
-      put_varargs(&a, fmt, (const uint64_t *)(uintptr_t)frame[19]);
+      put_varargs(&a, fmt, (const uint64_t *)(uintptr_t)frame[19], frame, named);
     } else {
       for (int i = 0; i < 8; i++) put_d(&a, frame[8 + i]);
     }

@@ -517,6 +517,20 @@ $(OUT)/rt_test: test/rt_test.c src/audio_common.c src/rsl_audio.h src/rsl.h darw
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -fno-strict-aliasing -O2 -g -pthread -Isrc -Idarwin \
 	    -o $@ test/rt_test.c src/audio_common.c -ldl
 
+ifeq ($(ARCH),aarch64)
+# The 64-bit runtime (RT64 above) with no game: calls each way between native code and functions of the test's own
+# in translated code's place, setjmp and longjmp, threads, the big native stack of the app's seam, variadic calls by
+# AAPCS64. Given the image (rt64_test IMAGE), the image bound as rc_image.c binds it here, held to x86-64's report.
+# (the seam's calls into the shell are the test's own stand-ins: its big stack makes none)
+RT64_APP = ../tools/ws7/recomp/app
+$(OUT)/rt64/seam_platform.o: $(RT64_APP)/seam_platform.c $(RT64_APP)/seam.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/rt64
+	$(CC) $(NATIVE_CFLAGS) -fno-omit-frame-pointer -I../shims/platform/include -I$(RT64_APP) -c -o $@ $<
+$(OUT)/rt64_test: test/rt64_test.c $(RT64_OBJ) $(OUT)/rt64/seam_platform.o $(OUT)/native/compat.o
+	$(CC) $(NATIVE_CFLAGS) -fno-omit-frame-pointer $(LDFLAGS) -rdynamic -o $@ test/rt64_test.c $(RT64_OBJ) \
+	    $(OUT)/rt64/seam_platform.o $(OUT)/native/compat.o -ldl -lm -pthread
+endif
+
 # What the program writes into the game's code (src/patch.c: edits, mid points), on code of the test's own.
 $(OUT)/patch_test: test/patch_test.c src/patch.c src/rsl.h
 	$(CC) $(NATIVE_CFLAGS) -o $@ $<
@@ -570,12 +584,15 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
 else
 # arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
-# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the Darwin layer's vector maths (the Mac
-# game's, for its arm64 build), and the setup's Python tests
-check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/vector_test check-steam $(LP_AUDIO_CHECK)
+# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the Darwin layer's vector maths and the
+# recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's Python tests
+check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/vector_test $(OUT)/rt64_test check-steam \
+    $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
 	$(OUT)/vector_test
 	$(OUT)/rt_test
+	@if [ -f "$(IMAGE)" ]; then echo $(OUT)/rt64_test "$(IMAGE)"; $(OUT)/rt64_test "$(IMAGE)"; \
+	 else echo $(OUT)/rt64_test; $(OUT)/rt64_test && echo "no image at $(IMAGE): not bound"; fi
 	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 endif
 
@@ -657,7 +674,7 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play
 
 .PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean

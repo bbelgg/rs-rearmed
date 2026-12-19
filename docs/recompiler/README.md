@@ -129,8 +129,10 @@ what a mod asks for by name, and for its built-in fixes.
     it was become one edit per changed instruction, so a jump into the range stays a jump to an
     instruction. When both forms are one instruction that translates to the same C but for its numbers (a
     stride, a displacement, a count: most edits), it is one statement with each such number chosen by the
-    switch; else the two are branches that both go on at the end of the range. In replacing instructions a
-    branch may not land inside the range, and a call pushes an address of the new code. A mod switches a
+    switch; else the two are branches that both go on at the end of the range. Nothing outside the range may
+    jump into it; a jump of the range's own instructions to another of them (an if and its else, all of it
+    replaced) stays inside the game's form. In replacing instructions a branch may not land inside the range,
+    and a call pushes an address of the new code. A mod switches a
     group on with `rc_edit_enable` in its constructor. The switches are fixed when the mods folder has
     loaded (`rc_mods.c`), before the game runs, so no object the game makes is seen by both. Off, an edited
     number costs a load and a select, a branch form a load and a branch. There is room for 64 groups and

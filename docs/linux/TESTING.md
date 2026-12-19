@@ -17,16 +17,19 @@ The usual commands, from the repository's root:
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
 | build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
 | build an AppImage that sets Learn & Play up (not released; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
+| build an arm64 AppImage of Learn & Play, for a test (not released) | `linux/install/container-build.sh aarch64` | x86-64 Linux with qemu-user in binfmt_misc ([ARM64.md](ARM64.md#learn--play)) |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
 ## Tests in the repository
 
-The x86-64 build is `linux/Makefile`, not the root CMake build, and it builds on x86-64 Linux alone: anywhere else
-`make -C linux` stops with a line that says so. Its own tests are targets of that `Makefile`. The Python tests run
-with `python3` on any machine, and the root CMake build on a Mac registers them as CTest tests
-(`ctest --test-dir build -R '^linux\.'`), where what needs x86-64 Linux skips. Build output goes to `build/linux`
-(`OUT=DIR` for another folder).
+The x86-64 build is `linux/Makefile`, not the root CMake build, and it builds on x86-64 Linux alone (on arm64 Linux,
+Learn & Play's part alone): anywhere else `make -C linux` stops with a line that says so. `EMULATED=1` (set by
+`container-build.sh` for another machine's architecture, an x86-64 build on an Apple silicon Mac too) tells the
+tests they run under qemu-user, and they leave out what it can't do, the system-call filter's test among them,
+saying so. Its own tests are targets of that `Makefile`. The Python tests run with `python3` on any machine, and
+the root CMake build on a Mac registers them as CTest tests (`ctest --test-dir build -R '^linux\.'`), where what
+needs x86-64 Linux skips. Build output goes to `build/linux` (`OUT=DIR` for another folder).
 
 ```sh
 make -C linux check            # the Darwin layer, calls into the game, the patches, the network guard, Steam, the initializers,

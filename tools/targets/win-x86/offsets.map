@@ -555,6 +555,7 @@ json_node_copy_slot                0x4         # +0x10: 0x136e690, the object an
 json_node_remove_slot              0x1c        # +0x70 of 0x1d5a1c0; the next, +0x74, lists the members (json_clear 0x13fbafd), as +0xf0 on the Mac
 arrangement_entry_id               0x4         # the first of the two strings before the flags at +0x34, as the Mac's +0x8 before +0x48 (the destructor 0x106e51c)
 rs_object_size_arrangement_entry   0xfc        # 0x11a84ff, and the page's arr_record_size
+arrangement_entry_path_name        0xcc        # 0x106ee54: the entry at ebp-0x108, its name at ebp-0x3c
 scene_pipeline                     0x28        # 0x137120c, 0x1371249
 scene_spawner                      0x138       # 0x136f0c0, 0x1340750
 scene_spawner_part                 0x20        # 0x136f0c0, 0x1340750

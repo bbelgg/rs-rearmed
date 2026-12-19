@@ -16,7 +16,8 @@
 // With three playing there is no fourth game.
 //
 // The arrangement is the one chosen for them on the song's page (players_arrangement.c), and until one is, the one the
-// game itself would pick for the player's path (their profile's PATH), among those of the song on that page.
+// game itself would pick for the player's path (their profile's PATH), among those of the song on that page. Nonstop
+// Play has no page: there it is the first of the song's arrangements of the player's path.
 #include <stdio.h>
 #include <string.h>
 
@@ -118,15 +119,18 @@ int rs_players_of_def(uint64_t def) {
   return n;
 }
 
-// Ours were picked for a song when the second player's arrangement is one of the page they were picked on
+// Ours were picked for a song when the second player's arrangement is one of the page they were picked on, or of a
+// song of Nonstop Play's (nonstop_take), whose arrangements become the page
 static int page_has(const char *id) {
   for (int i = 0; *id && i < g_page_n; i++)
     if (!strcmp(g_page[i], id)) return 1;
   return 0;
 }
+static int nonstop_take(const char *second);
+static int on_page_id(const char *id) { return page_has(id) || nonstop_take(id); }
 const char *rs_players_arrangement(int player, const char *second) {
   const int i = player - RS_PLAYERS_GAME;
-  return i >= 0 && i < RS_PLAYERS_MORE && *g_song[i] && page_has(second) ? g_song[i] : NULL;
+  return i >= 0 && i < RS_PLAYERS_MORE && on_page_id(second) && *g_song[i] ? g_song[i] : NULL;
 }
 int rs_players_on_page(int player) {
   const int i = player - RS_PLAYERS_GAME;
@@ -146,7 +150,7 @@ static int on_page(uint64_t song) {
   rs_mods_text_begin(g_mem + READ);
   OV_GUEST(json_get_text, U64(g_mem + READ), song, U64(text_at(NAME, "PersistentID")));
   rs_mods_text_end(g_mem + READ, id, sizeof id);
-  return page_has(id);
+  return on_page_id(id);
 }
 
 // The split game's definition has been made: ours get their parts of it, "Player3" and "Player4"
@@ -171,6 +175,8 @@ static void after_split_def(rc_ctx *c, void *user) {
   if (!g_def.song || n <= RS_PLAYERS_GAME || !rs_players_scene() || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return;
   uint64_t def = rs_g_ptr(RC_HOST(g_def.out)), second = find(def, part_name(1));
   if (!second) return;
+  const uint64_t second_song = find(second, "Song");
+  const int picked = second_song && on_page(second_song);  // before any of theirs is looked at
   for (int i = 0; i < n - RS_PLAYERS_GAME; i++) {
     const int player = i + RS_PLAYERS_GAME;
     // a copy of the second player's, whole: each part is changed on its own
@@ -180,7 +186,7 @@ static void after_split_def(rc_ctx *c, void *user) {
     if (!part) return;
     set_number(part, "GameId", rs_players_game_id(player));
     uint64_t song = find(part, "Song");
-    if (song && *g_song[i] && on_page(song)) set_text(song, "PersistentID", g_song[i]);
+    if (song && *g_song[i] && picked) set_text(song, "PersistentID", g_song[i]);
     else *g_song[i] = 0;
     rs_g_key(g_mem + KEY, text_at(NAME, part_name(player)));
     OV_GUEST(json_object_set, def, U64(g_mem + KEY), U64(g_mem + VALUE));
@@ -755,6 +761,91 @@ static void after_arrangement(rc_ctx *c, void *user) {
   RESULT(c) = was;
 }
 
+// --- Nonstop Play's arrangements -----------------------------------------------------------------------------
+// Nonstop Play has no song's page. For each song it makes a list of its arrangements for each of its two, of that
+// player's path alone (nonstop_song_arrangements), asking arrangement_on_path of every one of the song's, by the
+// name of its kind; that is kept with the arrangement. When their song comes the same question is asked for ours
+// (their paths are known by then, which they may not be as the lists are made, at the start), and each gets the
+// first of the song's on their path, which is what the game gives its own two when none of theirs is a favourite; a
+// song with none of a player's path leaves them on Player 2's. Without this they would play Player 2's arrangement
+// on a neck of their own path: a bass's four strings with a guitar's notes, those of the other two drawn off the
+// neck as long lines. (The game's own records here have no route or default of an arrangement, which
+// arrangement_for_player goes by on a page.)
+#define NONSTOP 32  // songs kept, the latest first
+#define KIND 24
+static struct {
+  int n;
+  char id[PAGE][ID], kind[PAGE][KIND];
+} g_nonstop[NONSTOP];
+static int g_nonstop_next, g_nonstop_song = -1;
+static _Thread_local int g_making;  // while the game makes a song's lists
+
+// A string of the game's: its text in place when its room's end is its own (efd_str_inline), else where it points
+static int game_text(uint64_t s, char *out, size_t room) {
+  const uint8_t *h = RC_HOST(s);
+  const uint64_t text = rs_g_ptr(h + RC_OFF(efd_str_inline)) == s + (uint64_t)RC_OFF(efd_str_size) ? s : rs_g_ptr(h);
+  const uint64_t end = rs_g_ptr(h + RC_OFF(efd_str_size));
+  if (!text || end < text || end - text >= room) return 0;
+  memcpy(out, RC_HOST(text), (size_t)(end - text));
+  out[end - text] = 0;
+  return 1;
+}
+
+static int before_nonstop_song(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  g_nonstop[g_nonstop_next].n = 0;
+  g_making = 1;
+  return 0;
+}
+static void after_nonstop_song(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  if (g_making && g_nonstop[g_nonstop_next].n) g_nonstop_next = (g_nonstop_next + 1) % NONSTOP;
+  g_making = 0;
+}
+static int before_on_path(rc_ctx *c, void *user) {  // (player, &name): the name is that of an arrangement's kind
+  (void)user;
+  const int at = g_nonstop[g_nonstop_next].n;
+  if (!g_making || at >= PAGE) return 0;
+  OV_ARGS(a, c);
+  (void)OV_U32(a);
+  const uint64_t name = RS_G_ARG(a);
+  char id[ID], kind[KIND];
+  if (!name || !entry_id(name - (uint64_t)RC_OFF(arrangement_entry_path_name), id) || !*id ||
+      !game_text(name, kind, sizeof kind))
+    return 0;
+  for (int i = 0; i < at; i++)  // each is asked of for each of the two, and twice
+    if (!strcmp(g_nonstop[g_nonstop_next].id[i], id)) return 0;
+  memcpy(g_nonstop[g_nonstop_next].id[at], id, ID);
+  memcpy(g_nonstop[g_nonstop_next].kind[at], kind, KIND);
+  g_nonstop[g_nonstop_next].n = at + 1;
+  return 0;
+}
+
+static int nonstop_take(const char *second) {
+  int song = -1;
+  for (int k = 1; *second && song < 0 && k <= NONSTOP; k++) {
+    const int t = (g_nonstop_next + NONSTOP - k) % NONSTOP;
+    for (int i = 0; i < g_nonstop[t].n && song < 0; i++)
+      if (!strcmp(g_nonstop[t].id[i], second)) song = t;
+  }
+  if (song < 0 || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return 0;
+  memcpy(g_page, g_nonstop[song].id, sizeof g_page);
+  g_page_n = g_nonstop[song].n;
+  for (int i = 0; i < RS_PLAYERS_MORE; i++) *g_song[i] = 0;
+  for (int at = 0; at < g_page_n; at++) {
+    rs_g_string_over(g_mem + STRING, text_at(NAME, g_nonstop[song].kind[at]), ID);
+    for (int i = 0; i < RS_PLAYERS_MORE; i++)
+      if (!*g_song[i] && i + RS_PLAYERS_GAME < rs_players_playing() &&
+          (OV_GUEST(arrangement_on_path, (uint64_t)(i + RS_PLAYERS_GAME), U64(g_mem + STRING)) & 0xff))
+        memcpy(g_song[i], g_page[at], ID);
+  }
+  if (song != g_nonstop_song)
+    rs_mods_logf("players: Nonstop Play's song, %d arrangements; player 3's %s, player 4's %s", g_page_n,
+                 *g_song[0] ? g_song[0] : "none of the path", *g_song[1] ? g_song[1] : "none of the path");
+  g_nonstop_song = song;
+  return 1;
+}
+
 // Learn & Play has the small tables in place wherever they are asked, and the edit group four_players has them know
 // ours; its question whether the song's difficulty follows the player is for Player 1 alone; and it clears a last
 // song by asking for it first
@@ -797,7 +888,9 @@ void rs_players_song_start(void) {
       rc_hook_add_name("mission_event", before_mission_event, NULL, NULL) ||
       rc_hook_add_name("session_last_song", before_last_song, NULL, NULL) ||
       (RS_G64() && rc_hook_add_name("session_last_song_clear", before_last_song_clear, NULL, NULL)) ||
-      rc_hook_add_name("arrangement_for_player", before_arrangement, after_arrangement, NULL)) {
+      rc_hook_add_name("arrangement_for_player", before_arrangement, after_arrangement, NULL) ||
+      rc_hook_add_name("nonstop_song_arrangements", before_nonstop_song, after_nonstop_song, NULL) ||
+      rc_hook_add_name("arrangement_on_path", before_on_path, NULL, NULL)) {
     rs_mods_logf("players: no song for players 3 and 4 (a hook point is missing)");
     rs_players_arrangement_start(0);
     return;

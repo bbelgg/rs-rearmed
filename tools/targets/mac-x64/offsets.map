@@ -548,6 +548,7 @@ json_node_copy_slot                0x4         # +0x20: 0x1004488e0
 json_node_remove_slot              0x1d        # +0xe8: 0x1000fcd80, by the member's pointer; a menu's load 0x10062b1c0 takes out its rows marked NotInSP with it (0x10062b421)
 arrangement_entry_id               0x8         # 0x1000390f0
 rs_object_size_arrangement_entry   0x180       # (the page's destructor 0x100342490)
+arrangement_entry_path_name        0x140       # 0x10003857b: the entry at rbp-0x1b0, its name at rbp-0x70
 scene_pipeline                     0x48        # 0x10044968e
 scene_spawner                      0x1e8       # 0x1000e4c74
 scene_spawner_part                 0x3c        # 0x1000e4c80

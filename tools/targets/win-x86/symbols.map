@@ -1435,6 +1435,8 @@ notification_queue         unsupported  another shape: its data and its strings 
 notification_show_by_value 0x012d30e0  custom  void *(void *id, int player, const void *title, const void *body@ecx, int x@edx, void *data, int kind, float seconds)  # plain ret; then a byte, an int and a string by value (0x18 bytes), which it destroys (0x12d3274) as it releases the data (0x12d3266); the kind 7 at 0x12d31c5 as the Mac's 0x1005b7400 has its own
 notification_queue_by_value 0x012d4c70  custom  void *(void *id@ecx, void *queues, void *data, int x, float seconds, int y, int queue)  # ret 0x4c: then an int and two strings by value, the style and another; the queue checked against 17 (0x12d4d23) and its table at queues +0x7c8, the Mac's +0xac0
 arrangement_for_player     0x011a8420  custom  int(int player@ecx, const void *list@eax)  # 10000000 for the path, 100000 for the default one; plain ret
+arrangement_on_path        0x010ec9f0  custom  bool(int player@esi, const void *name)  # plain ret, the caller drops name; player_instrument against "Bass", "ArticulationBass", and not "Vocals"
+nonstop_song_arrangements  0x0106e5e0  thiscall  void(void *list, uint32_t song)  # ret 4; each record of the song filled in (0x11a9530) and asked by 0x106ee20 and 0x106df40, which call arrangement_on_path, for player 0 (0x106e925) and 1, to +0x80 and +0x8c
 session_last_song          0x00f9b750  custom  void *(void **out@edi, void *session@ecx, int player@eax)  # "LastSong", "LastSong_Player2" (0x1e70184); gives out back
 session_last_song_clear    unsupported  inlined: session_last_song, then json_clear of what it gave (0xfed588, 0xff2822)
 session_level_up           0x00f9c430  stdcall  int(void *session, int player)  # DD_LevelUpEnabledP1 (0x1e7014c)

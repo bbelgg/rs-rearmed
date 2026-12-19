@@ -565,6 +565,7 @@ json_node_copy_slot                 # JSON value vtable: (&out, value): a copy
 json_node_remove_slot               # an object's vtable: (object, member): takes the member out
 arrangement_entry_id                # an arrangement in such a list: its identity, a game string
 rs_object_size_arrangement_entry    # its size
+arrangement_entry_path_name         # the name of its kind (ArrangementName: Lead, Bass, ...), a game string: what arrangement_on_path is asked of
 scene_pipeline                      # the service holder: the render pipeline
 scene_spawner                       # what makes entities from stored ones
 scene_spawner_part                  # that: the number game_part_set has set

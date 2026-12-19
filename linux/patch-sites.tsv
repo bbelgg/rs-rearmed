@@ -59,6 +59,8 @@ lyrics_update	0x10013cf30	6	yes
 notification_show	0x1005b7400	6	yes	
 notification_queue	0x1005c3f80	6	yes	
 arrangement_for_player	0x100738bd0	6	yes	
+arrangement_on_path	0x10020bbf0	6	yes	
+nonstop_song_arrangements	0x1000380f0	6	yes	
 session_last_song	0x1002b4ab0	5	yes	
 session_last_song_clear	0x1002b4b00	5	yes	
 session_level_up	0x1002b5cb0	6	yes	

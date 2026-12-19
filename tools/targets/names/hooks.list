@@ -63,6 +63,8 @@ notification_queue        # (std::string *id, queues, style, JSON **data, int, i
 notification_show_by_value  # (std::string *id, int player, title, body, int, JSON *data, int kind, float seconds, ...): notification_show where that takes its data and its last string by value, which it lets go of itself
 notification_queue_by_value # (std::string *id, queues, JSON *data, int, float seconds, int, int queue, ...): notification_queue where that takes its data and its strings by value
 arrangement_for_player    # (int player, list of a song's arrangements) -> the index of the one for the player's path, -1
+arrangement_on_path       # (int player, the arrangement's name) -> whether it is of the player's path, and not the vocals
+nonstop_song_arrangements # (Nonstop Play's list of songs, uint32_t song): the lists of a song's arrangements for its two, each of their path, when they have none yet
 session_last_song         # (&out, session, int player): what is kept of the song a player played last (LastSong, LastSong_Player2), counted
 session_last_song_clear   # (session, int player): empties it, with no check that there is one
 session_level_up          # (session, int player) -> bool: DD_LevelUpEnabledP<n>

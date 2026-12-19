@@ -1392,6 +1392,8 @@ notification_queue         0x1005c3f80  sysv  void *(void *id, void *queues, con
 notification_show_by_value unsupported  notification_show takes its data by its place
 notification_queue_by_value unsupported  notification_queue takes its data by its place
 arrangement_for_player     0x100738bd0  sysv  int(int player, const void *list)
+arrangement_on_path        0x10020bbf0  sysv  bool(int player, const void *name)  # the player's path (0x1001a1e40) against the name's (0x1001a2850), and not "Vocals"
+nonstop_song_arrangements  0x1000380f0  sysv  void(void *list, uint32_t song)  # "Attributes", "SongKey"; each record of the song filled in (0x10073a5f0) and asked arrangement_on_path for player 0 (0x10003857f) and 1, to +0xd8 and +0xf0; the pick of each 0x10003be10
 session_last_song          0x1002b4ab0  sysv  void *(void **out, void *session, int player)
 session_last_song_clear    0x1002b4b00  sysv  void(void *session, int player)
 session_level_up           0x1002b5cb0  sysv  int(void *session, int player)

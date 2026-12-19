@@ -22,8 +22,21 @@ rel_version() { head -1 "$rel_root/VERSION"; }
 rel_update_public() {
     sed -n 's/^let updatePublicKey = "\(.*\)"$/\1/p' "$rel_root/tools/installer/RSReARMedInstaller.swift"
 }
-# rel_signed ZIP SIG: is SIG that key's signature of ZIP?
-rel_signed() { swift "$rel_here/sign.swift" verify "$(rel_update_public)" "$1" "$2" 2> /dev/null; }
+# rel_signed ZIP SIG: is SIG that key's signature of ZIP? (Ed25519: sign.swift on a Mac; elsewhere OpenSSL 3, with
+# the raw key in the DER of an Ed25519 public key, whose 12 bytes of prefix are MCowBQYDK2VwAyEA in base64)
+rel_signed() {
+    if [[ $(uname -s) == Darwin ]]; then
+        swift "$rel_here/sign.swift" verify "$(rel_update_public)" "$1" "$2" 2> /dev/null
+        return
+    fi
+    local d rc=0
+    d=$(mktemp -d)
+    printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' "$(rel_update_public)" > "$d/key.pem"
+    tr -d ' \n\r' < "$2" | base64 -d > "$d/sig" 2> /dev/null || rc=1
+    [[ $rc == 0 ]] && openssl pkeyutl -verify -pubin -inkey "$d/key.pem" -rawin -in "$1" -sigfile "$d/sig" > /dev/null 2>&1 || rc=1
+    rm -rf "$d"
+    return $rc
+}
 
 # rel_linux_files VERSION COMMIT: the Linux edition's files in OUT, as tools/release/linux.sh listed them in
 # linux.txt. Sets rel_linux to those that are the files listed (by SHA-256), and rel_linux_wrong to a line for each

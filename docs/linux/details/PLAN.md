@@ -340,8 +340,7 @@ To do before a release, and after it, with no promise of when:
   - **Anti-aliasing**: `picture_gl.c`'s MSAA for a target whose depth is a renderbuffer, then ANTI-ALIASING in its
     list.
   - **`learn-play/game-dir`** relative to the home.
-  - **The release**: `RS_LP_SEED` for the release's AppImage (optional in `tools/release/linux.sh` so far), and the
-    release tools naming `check-gl`, `check-d3d9` and `lp-check` for Linux's build: they name the AppImage's
+  - **The release**: the release tools naming `check-gl`, `check-d3d9` and `lp-check` for Linux's build: they name the AppImage's
     `make check`, which has none of them (Learn & Play's setup and driver tests are in the `linux` suite).
   - **The sysroot's notices**, if a release ever sets `LP_SYSROOT=1` (it doesn't, so a PC with no compiler is told to
     install clang or gcc): `THIRD_PARTY_NOTICES.md` naming Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and

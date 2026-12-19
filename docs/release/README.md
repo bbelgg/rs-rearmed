@@ -29,7 +29,7 @@ In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), 
 | 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the plans' marks, `next.md` emptied; the notes and a commit message draft |
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
-| 6, Linux | `tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, and its SHA-256 |
+| 6, Linux | `RS_LP_SEED=… tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, and its SHA-256 |
 | 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip, the Linux files and the account it would act as; sends nothing |
 | 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature and the Linux files, the upload compared by download, then published |
 
@@ -149,8 +149,8 @@ reviewers, deployment branches limited to `main`, and the secret, which is the o
 (`gh secret set RS_UPDATE_KEY --env release < "$RS_UPDATE_KEY"` prints nothing of it). Whoever can change the
 workflow on `main` and approve the job can use the key, so that is the same people as the ones who may hold it.
 
-The seed is too large for a secret. The workflow takes it out of the newest published release's installer, after
-checking that zip's signature with `updatePublicKey`; so a release with a new seed or a new update key is made by
+The seed is too large for a secret. The workflow's Mac and Linux jobs take it out of the newest published release's
+installer, after checking that zip's signature with `updatePublicKey` (on Linux with OpenSSL); so a release with a new seed or a new update key is made by
 hand. The zip is built on GitHub's Mac, with the SDK of the macOS the workflow names, which decides the installer's
 look ([Mac testing](../mac/TESTING.md#installer-tests)), so its SHA-256 is that run's (the run's summary shows
 `package.txt`), and no check or game run is made there: what the release was checked with is still the release
@@ -164,8 +164,9 @@ step 3 is still the release's.
 
 - Ask the maintainer before step 8 ([AGENTS.md](../../AGENTS.md)): it is the only step that changes anything remote.
   Starting the Release workflow with Publish on is step 8 too.
-- The seed is never in git; `package.sh` takes it from `RS_LP_SEED` and refuses to build a release's installer
-  without it ([Shipping the seed](../../win-x86/unpack/README.md#shipping-the-seed)).
+- The seed is never in git; `package.sh` and `linux.sh` take it from `RS_LP_SEED` and refuse to build a release's
+  installer or AppImage without it ([Shipping the seed](../../win-x86/unpack/README.md#shipping-the-seed)). The
+  Release workflow's two jobs take it from the newest release's installer, its signature checked.
 - The update key is never in git either, nor in a log or a message: `package.sh` takes its path from
   `RS_UPDATE_KEY` and refuses to go on without it, or with a key other than the one the installer trusts
   ([The update signature](#the-update-signature)). Only a release's zip is signed with it. Its one copy outside

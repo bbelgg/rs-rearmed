@@ -18,8 +18,27 @@
 #define NREC 256
 #define MAGIC 0x524a4d5000000000ull  // "RJMP" in the high word
 
+// The generated code passes the record's first word to _setjmp and reads the value from word RC_JMP_VAL
+// (32). Darwin's jmp_buf (192 bytes on arm64, 148 on x86-64) fits below that word. glibc's aarch64 one is
+// 312 bytes (39 words): its registers and __mask_was_saved end at byte 184, and the rest is __saved_mask,
+// which only a setjmp that saves the mask fills (_setjmp doesn't) and only a longjmp to such a buffer
+// reads. A newer glibc also keeps the Guarded Control Stack pointer there, at word 26, when that stack is
+// on. So on aarch64 Linux the record holds glibc's whole jmp_buf with the value inside it, at a word glibc
+// leaves alone, and the generated code (with Learn & Play's translation key) stays as it is; jmp_check
+// confirms it once in the running process.
+#if defined(__linux__) && defined(__aarch64__)
+#include <pthread.h>
+#include <stddef.h>
+#define HOST_WORDS ((sizeof(jmp_buf) + 7) / 8)
+_Static_assert(offsetof(struct __jmp_buf_tag, __saved_mask) <= RC_JMP_VAL * 8, "longjmp value inside the registers");
+_Static_assert(RC_JMP_VAL < HOST_WORDS, "longjmp value outside the host jmp_buf");
+#else
+#define HOST_WORDS RC_JMP_HOST_WORDS
+_Static_assert(sizeof(jmp_buf) <= RC_JMP_HOST_WORDS * 8, "host jmp_buf too large");
+#endif
+
 typedef struct {
-  uint64_t w[RC_JMP_HOST_WORDS + 2];  // host jmp_buf (256 bytes) ; val ; spare
+  uint64_t w[HOST_WORDS + 2];  // host jmp_buf (256 bytes; glibc aarch64: 312, val inside) ; val ; spare
   uint64_t addr;                       // guest jmp_buf it belongs to
   uint64_t gen;                        // generation (0 = free)
   uint64_t rsp;                        // guest rsp at the setjmp call
@@ -30,7 +49,19 @@ struct rc_jmp_table {
   uint64_t next, gen;
 };
 
-_Static_assert(sizeof(jmp_buf) <= RC_JMP_HOST_WORDS * 8, "host jmp_buf too large");
+#if defined(__linux__) && defined(__aarch64__)
+// glibc's _setjmp and _longjmp in this process leave word RC_JMP_VAL as it was.
+static uint64_t jmp_probe[HOST_WORDS + 2];
+static void jmp_check(void) {
+  const uint64_t mark = 0x5c5c5c5ca3a3a3a3ull;
+  jmp_probe[RC_JMP_VAL] = mark;
+  if (!_setjmp(*(jmp_buf *)jmp_probe)) {
+    if (jmp_probe[RC_JMP_VAL] != mark) rc_fail("setjmp: the C library's _setjmp writes the value's word", 0);
+    _longjmp(*(jmp_buf *)jmp_probe, 1);
+  }
+  if (jmp_probe[RC_JMP_VAL] != mark) rc_fail("setjmp: the C library's _longjmp writes the value's word", 0);
+}
+#endif
 
 void rc_jmp_table_free(rc_jmp_table *t) { free(t); }
 
@@ -38,6 +69,10 @@ void rc_jmp_table_free(rc_jmp_table *t) { free(t); }
 // 4 r12, 5 r13, 6 r14, 7 r15, 8 rsp. 148 bytes (int[37]) hold 18 words; this uses 9.
 uint64_t *rc_jmp_enter(rc_ctx *c, uint64_t gb) {
   rc_thread *t = rc_thread_self();
+#if defined(__linux__) && defined(__aarch64__)
+  static pthread_once_t once = PTHREAD_ONCE_INIT;
+  pthread_once(&once, jmp_check);
+#endif
   if (!t->jmps) t->jmps = calloc(1, sizeof *t->jmps);
   rc_jmp_table *tb = t->jmps;
   int k = -1;

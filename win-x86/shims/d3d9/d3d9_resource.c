@@ -688,18 +688,34 @@ static int lazy_on(void) {
 // uploaded: glBufferSubData is ordered after the earlier draws but needn't wait for them (a driver may write a copy),
 // and a NOOVERWRITE lock after the plain one may write what they read.
 //
+// That promise rests on the game knowing which draws the GPU is done with, and D3D9's way of telling it is an event
+// query: a ring buffer may wait for an event and then write over its start with NOOVERWRITE, not DISCARD. So with
+// these uploads an event is answered only once the GPU has reached it, a GLsync made at its Issue (q_issue); with
+// glBufferSubData GL's order keeps such a write after the draws before it, and events are answered at once, as before.
+//
 // Where Mesa runs its own thread for the context (glthread: by default with AMD's radeonsi and with zink, and with
 // RS_GL_MTENGINE=1 where the driver can), a map waits for that thread to catch up, where glBufferSubData is handed to
 // it, and those drivers copy a glBufferSubData into a busy buffer rather than wait: on an AMD Renoir, 300 uploads a
 // frame, each after 300 other calls, took 3.2 ms a frame mapped and 0.4 ms with glBufferSubData. So there the uploads
 // stay glBufferSubData. LP_D3D9_UNSYNC=0: glBufferSubData always, as before; =1: unsynchronized, glthread or not. The
-// device's release logs how many uploads went each way (d3d9_buffer_uploads).
+// device's release logs how many uploads went each way (d3d9_buffer_uploads) and how many events waited for the GPU.
 #define GL_MAP_WRITE_BIT 0x0002
 #define GL_MAP_INVALIDATE_RANGE_BIT 0x0004
 #define GL_MAP_UNSYNCHRONIZED_BIT 0x0020
+#define GL_SYNC_FLUSH_COMMANDS_BIT 0x0001
+#define GL_SYNC_GPU_COMMANDS_COMPLETE 0x9117
+#define GL_TIMEOUT_EXPIRED 0x911B
+#define GL_WAIT_FAILED 0x911D
 typedef void *(*map_range_fn)(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access);
 
-uint64_t d3d9_buffer_uploads[2][2];
+uint64_t d3d9_buffer_uploads[2][2], d3d9_events[2];
+
+// glFenceSync, glClientWaitSync and glDeleteSync (core since OpenGL 3.2), for event queries
+static struct {
+    void *(*fence)(GLenum condition, GLbitfield flags);
+    GLenum (*wait)(void *sync, GLbitfield flags, uint64_t timeout);
+    void (*del)(void *sync);
+} sync_gl;
 
 // Whether Mesa runs its own thread for this process's OpenGL: its glthread is named gl0, after the process's name and
 // a colon where there is room ("rs2014_lp:gl0"), and is made with the context.
@@ -722,9 +738,10 @@ static int mesa_glthread(void) {
     return found;
 }
 
-// glMapBufferRange, which libRSOpenGL's table (the game's OpenGL, which the layer's other calls go through) hasn't:
-// Mesa's, found where libRSSystemGL finds the table's (linux/gl/system_gl.c: libglvnd's libOpenGL, else libGL). NULL
-// when the uploads are glBufferSubData. Decided at the first, with the context made.
+// glMapBufferRange and the sync calls, which libRSOpenGL's table (the game's OpenGL, which the layer's other calls go
+// through) hasn't: Mesa's, found where libRSSystemGL finds the table's (linux/gl/system_gl.c: libglvnd's libOpenGL,
+// else libGL). NULL when the uploads are glBufferSubData, so also without the sync calls. Decided at the first upload
+// or event, with the context made.
 static map_range_fn map_range(void) {
     static map_range_fn fn;
     static int looked;  // (under the device lock)
@@ -737,7 +754,13 @@ static map_range_fn map_range(void) {
         void *lib = dlopen("libOpenGL.so.0", RTLD_NOW | RTLD_LOCAL);
         if (!lib) lib = dlopen("libGL.so.1", RTLD_NOW | RTLD_LOCAL);
         fn = lib ? (map_range_fn)dlsym(lib, "glMapBufferRange") : 0;
-        why = fn ? 0 : "no glMapBufferRange";
+        if (fn) {
+            sync_gl.fence = (void *(*)(GLenum, GLbitfield))dlsym(lib, "glFenceSync");
+            sync_gl.wait = (GLenum(*)(void *, GLbitfield, uint64_t))dlsym(lib, "glClientWaitSync");
+            sync_gl.del = (void (*)(void *))dlsym(lib, "glDeleteSync");
+            if (!sync_gl.fence || !sync_gl.wait || !sync_gl.del) fn = 0;
+        }
+        why = fn ? 0 : "no glMapBufferRange or glFenceSync";
     }
     if (why) fprintf(stderr, "d3d9: dynamic buffers upload at the draw with glBufferSubData (%s)\n", why);
     else fputs("d3d9: dynamic buffers upload at the draw unsynchronized (LP_D3D9_UNSYNC=0: with glBufferSubData)\n",
@@ -746,6 +769,9 @@ static map_range_fn map_range(void) {
 }
 
 int d3d9_buffer_unsync(void) { return map_range() != 0; }
+
+// Whether an event query waits for the GPU: where dynamic buffers upload at the draw unsynchronized.
+static int events_fenced(void) { return lazy_on() && map_range(); }
 
 // n bytes from src into the buffer bound to tg at lo, unsynchronized; 0 when not (then glBufferSubData)
 static int write_unsync(GLenum tg, uint32_t lo, uint32_t n, const void *src) {
@@ -768,6 +794,9 @@ void d3d9_buffer_log_uploads(void) {
                         "glBufferSubData (%.1f MB)\n",
                 (unsigned long long)u[0][0], (double)u[0][1] / 1048576, (unsigned long long)u[1][0],
                 (double)u[1][1] / 1048576);
+    if (d3d9_events[0])
+        fprintf(stderr, "d3d9: event queries: %llu waited for the GPU, %llu answers of not yet\n",
+                (unsigned long long)d3d9_events[0], (unsigned long long)d3d9_events[1]);
 }
 #endif
 
@@ -1091,14 +1120,44 @@ static uint64_t q_issue(rc_ctx *c, uint32_t self, const uint32_t *a) {
     d3d9_query *q = query_of(a[0]);
     if (!q) return D3DERR_INVALIDCALL;
     q->issued = 1;
+#ifdef __linux__
+    // an event where dynamic buffers upload unsynchronized: reached when the GPU has done the commands before it
+    if (q->type == QT_EVENT && (a[1] & ISSUE_END)) {
+        d3d9_dev_lock(q->dev);
+        if (q->fence) sync_gl.del(q->fence);
+        q->fence = events_fenced() ? sync_gl.fence(GL_SYNC_GPU_COMMANDS_COMPLETE, 0) : 0;
+        if (q->fence) d3d9_events[0]++;
+        d3d9_dev_unlock(q->dev);
+    }
+#endif
     return D3D_OK;
 }
 static uint64_t q_get_data(rc_ctx *c, uint32_t self, const uint32_t *a) {
     (void)c;
-    // pData, dwSize, dwGetDataFlags. GL keeps the order of commands and buffer updates, so an
-    // event is always reached; the counters are plausible constants.
+    // pData, dwSize, dwGetDataFlags. An event is reached at once where GL keeps the order of commands and buffer
+    // updates, which the dynamic buffers' unsynchronized uploads don't: there it is reached when its GLsync is (and
+    // S_FALSE till then, for a NULL pData too). The counters are plausible constants.
     d3d9_query *q = query_of(a[0]);
     if (!q) return D3DERR_INVALIDCALL;
+#ifdef __linux__
+    if (q->fence) {  // (read again under the lock; without a fence the context isn't taken)
+        d3d9_dev_lock(q->dev);
+        int pending = 0;
+        if (q->fence) {
+            // flushed whatever dwGetDataFlags says, so a loop polling without D3DGETDATA_FLUSH still gets there
+            GLenum r = sync_gl.wait(q->fence, GL_SYNC_FLUSH_COMMANDS_BIT, 0);
+            if (r == GL_WAIT_FAILED) d3d9_log_once("d3d9: glClientWaitSync failed (0x%x): an event reached\n", glGetError());
+            pending = r == GL_TIMEOUT_EXPIRED;
+            if (pending) d3d9_events[1]++;
+            else {
+                sync_gl.del(q->fence);
+                q->fence = 0;
+            }
+        }
+        d3d9_dev_unlock(q->dev);
+        if (pending) return S_FALSE_;
+    }
+#endif
     uint32_t n = query_size(q->type);
     if (!a[1] || !a[2]) return D3D_OK;
     if (a[2] < n) return D3DERR_INVALIDCALL;
@@ -1130,6 +1189,14 @@ static const d3d9_slot query_slots[] = {
     {"IDirect3DQuery9::GetData", 4, 0, q_get_data},
 };
 
+static void query_destroy(d3d9_obj *o) {
+#ifdef __linux__
+    d3d9_query *q = (d3d9_query *)o;
+    if (q->fence) sync_gl.del(q->fence);  // (under the device lock: r_release)
+#endif
+    free(o);
+}
+
 uint32_t d3d9_create_query(d3d9_device *d, uint32_t type, uint32_t *out) {
     if (!query_size(type)) {
         d3d9_log_once("d3d9: query type %u not supported\n", type);
@@ -1139,7 +1206,7 @@ uint32_t d3d9_create_query(d3d9_device *d, uint32_t type, uint32_t *out) {
     *out = 0;
     d3d9_query *q = calloc(1, sizeof *q);
     q->o.kind = D3D9K_QUERY;
-    q->o.destroy = (void (*)(d3d9_obj *))free;
+    q->o.destroy = query_destroy;
     q->dev = d;
     q->type = type;
     if (!d3d9_obj_publish(&q->o, d3d9_vtable(query_slots, 8))) {

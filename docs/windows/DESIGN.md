@@ -214,7 +214,9 @@ are shared with the Mac edition ([Mac renderer](../mac/METAL.md)). Only Metal pr
   Mesa's `glBufferSubData` into a buffer the frame draws from waited for the GPU, 6-9 ms a draw. Where Mesa runs
   its own thread for OpenGL (glthread: AMD's driver and zink do by default), a map waits for that thread and the
   driver copies a `glBufferSubData` rather than wait, so the uploads stay `glBufferSubData` there.
-  `LP_D3D9_UNSYNC=0` keeps them `glBufferSubData` everywhere, `=1` maps with glthread too.
+  `LP_D3D9_UNSYNC=0` keeps them `glBufferSubData` everywhere, `=1` maps with glthread too. With those maps an event
+  query is answered once the GPU has reached it (a GL fence), as a game may wait for one before it writes over what
+  earlier draws read; elsewhere it is answered at once, as GL keeps a `glBufferSubData` after those draws.
 - **Shaders**: SM2/SM3 bytecode is translated to GLSL 1.20 (`d3d9_shader.c`), the dialect the GLSL to MSL
   path takes; all 1,226 shaders in the game's files translate. The corpus and the warm-up compile the programs
   ahead ([Shader corpus](#shader-corpus)).

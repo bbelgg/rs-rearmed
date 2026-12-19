@@ -102,8 +102,10 @@ static inline int d3d9_buffer_pending(const d3d9_buffer *b) { return b && b->pen
 #ifdef __linux__
 // Those uploads so far, by kind: [0] written without waiting for the GPU, [1] with glBufferSubData; count and bytes.
 // The tests read them; the device's release logs them. d3d9_buffer_unsync (the tests'): whether they may be [0],
-// decided at the first with the context made.
+// decided at the first with the context made. d3d9_events: event queries that waited for the GPU, [0] issued, [1]
+// GetData's answers of not yet.
 extern uint64_t d3d9_buffer_uploads[2][2];
+extern uint64_t d3d9_events[2];
 void d3d9_buffer_log_uploads(void);
 int d3d9_buffer_unsync(void);
 #endif
@@ -139,6 +141,9 @@ typedef struct {
     d3d9_device *dev;
     uint32_t type;
     int issued;
+#ifdef __linux__
+    void *fence;  // an event's GLsync while the GPU may not have reached it (d3d9_resource.c, q_issue)
+#endif
 } d3d9_query;
 
 // Everything a state block can capture.

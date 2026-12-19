@@ -452,8 +452,26 @@ int main(int argc, char **argv) {
     com(dev, DEV_SetRenderState, 2, RS_ALPHABLENDENABLE, 0);
     check(com(dev, DEV_CreateQuery, 2, QT_EVENT, out) == D3D_OK, "CreateQuery event");
     uint32_t q = gptr(out);
-    com(q, Q_Issue, 1, ISSUE_END);
-    check(com(q, Q_GetData, 3, out, 4, 1) == D3D_OK && gptr(out) == 1, "event query signalled");
+    // an event is reached at once, or (on Linux, where dynamic buffers upload unsynchronized) once the GPU has done
+    // the commands before it: S_FALSE till then, for a NULL pData too
+#ifdef __linux__
+    uint64_t events_was = d3d9_events[0];
+    int fenced = d3d9_buffer_unsync() && !(getenv("LP_D3D9_EAGER") && *getenv("LP_D3D9_EAGER") == '1');
+#endif
+    for (int pass = 0; pass < 2; pass++) {
+        com(q, Q_Issue, 1, ISSUE_END);
+        uint32_t hr;
+        int polls = 0;
+        while ((hr = pass ? com(q, Q_GetData, 3, 0, 0, 1) : com(q, Q_GetData, 3, out, 4, 1)) == S_FALSE_ &&
+               polls++ < 50000)
+            nanosleep(&(struct timespec){0, 100000}, 0);
+        check(hr == D3D_OK, "event query %d reached (%d polls)", pass, polls);
+        check(com(q, Q_GetData, 3, out, 4, 1) == D3D_OK && gptr(out) == 1, "event query %d signalled", pass);
+    }
+#ifdef __linux__
+    check(d3d9_events[0] - events_was == (uint64_t)(fenced ? 2 : 0), "event queries %s the GPU",
+          fenced ? "wait for" : "don't wait for");
+#endif
     check(com(dev, DEV_DrawPrimitiveUP, 4, PT_TRIANGLESTRIP, 2, gcopy(quad, sizeof quad), 24) == D3D_OK, "DrawPrimitiveUP");
     read_target(dev, bb, W, H, px);
     bad = 0;

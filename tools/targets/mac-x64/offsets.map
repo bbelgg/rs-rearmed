@@ -604,6 +604,8 @@ camera_span_placed                 0x2         # 0x10041d73f
 camera_span_start                  0x4         # 0x10041d7d3
 camera_span_low                    0x14        # 0x10041d806
 camera_span_high                   0x20        # 0x10041d81a
+chromatic_tuner_in                 0xb4        # 0x100718c96, read each frame by 0x100718cb0
+detection_pitch_on                 0x14e0      # 0x1002317cb, which chromatic_tuner_input calls; 0x10021b2b0 sets it to 0 (0x10021bd37)
 tone_players                       0x58        # 0x1002c0f70
 tone_player_size                   0x50        # 0x1002c0f75
 tone_player_events                 0x30        # 0x1002c0f7d

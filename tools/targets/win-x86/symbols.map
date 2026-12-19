@@ -1569,12 +1569,12 @@ player_path                unsupported  not looked for: a third and a fourth pla
 neck_light_set             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 guitar_group_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_end                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-pause_stage_load           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+pause_stage_load           0x012034f0  thiscall  int(void *stage, void *def)  # ret 4; the definition by value (an owner pointer, released at the end) where the Mac has its place; "ChromaticTuner" kept at stage +0x2c0 and, when the service 0x1ef5e90 says multiplayer (+0x78), "ChromaticTunerP2" at +0x2c4
 main_menu_access           0x011dddb0  stdcall  int(void *menu)  # the answer in al; Player 1's input_mode 2 or the byte 0x1ee0c22, then 0x11ddd20; "Disabled" and "DisableAccess" of Buttons' sessionmode, guitarcadepre, multiplayer, tonedesigner; its own answers at +0x34f to +0x353
 main_menu_select           0x011e12c0  thiscall  void(void *menu)  # plain ret; asks +0x352 for multiplayer (0x11e1476, 0x11e1b1d) and +0x353 for the Tone Designer (0x11e1b3b)
-json_set_object            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ui_component_make          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-chromatic_tuner_input      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+json_set_object            0x01402df0  custom  void *(void **out@edi, void *object, void **key)  # ret 8; a property object of 0x2c bytes (0x1400a50) set by json_object_set (0x1402e3c); 0x1203570
+ui_component_make          0x01156a30  custom  void *(void *stage, void **data@ecx, void *name)  # ret 8; 0x120363d, 0x120376e; "ChromaticTuner" at 0x1156cd8
+chromatic_tuner_input      unsupported  inlined in pause_stage_load (0x1203788..0x12037a3): chromatic_tuner_in, then detection_pitch_on of play_get_detection(input)
 song_stat_get              0x01100b20  custom  int(void *stats, int which@eax, int player@ecx, const void *id, double *out, int how=0)  # ret 0xc; a bool in al; it takes no how: where the Mac's passes it on (0x100577630) this one's 0x10ff820 has no place for it; 0 for a player past the game's two (0x1100b44)
 song_stat_set              unsupported  song_stat_store: its value comes last on the stack
 song_stat_store            0x010ffde0  custom  void(void *stats, int which@eax, int player@edi, const void *id, int how, double v)  # ret 0x14; nothing for a player past the game's two (0x10ffded); its value at [ebp+0x14]

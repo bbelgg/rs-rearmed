@@ -611,6 +611,8 @@ camera_span_placed                 0x2         # 0x1371541
 camera_span_start                  0x4         # 0x13715da
 camera_span_low                    0x14        # 0x1371619
 camera_span_high                   0x20        # 0x1371628
+chromatic_tuner_in                 0x84        # 0x120378d; read each frame by 0x113bdd0 (0x113be2c), 0 from the constructor 0x113bc20
+detection_pitch_on                 0x1360      # 0x120379c; 0x105c300 sets it as the Mac's 0x10021b2b0 does (0x105c956)
 tone_players                       0x30        # 0x1352bc6
 tone_player_size                   0x28        # 0x1352bc9
 tone_player_events                 0x18        # 0x1352caa

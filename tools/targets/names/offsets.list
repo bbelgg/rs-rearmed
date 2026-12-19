@@ -621,6 +621,8 @@ camera_span_placed                  # whether it is an anchor's, whose places ar
 camera_span_start                   # when it begins in the song, a float
 camera_span_low                     # the lowest fret's place in the world, three floats
 camera_span_high                    # the highest's
+chromatic_tuner_in                  # a pause menu's small tuner: the input it listens to, an int (chromatic_tuner_input sets it)
+detection_pitch_on                  # a note detector's detection (detector_detection): a byte, 1 for a small tuner that wants its pitch
 tone_players                        # the tone system: a record for each player, a list
 tone_player_size                    # such a record
 tone_player_events                  # in it: the names of the events that start and stop the sound, a list

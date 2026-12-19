@@ -2,6 +2,7 @@
 // 48, attributes 56 in 64), so the image's own storage holds them and most calls are the host's (`same`). Here
 // are the ones where a number, a size or a first use differs. Every returned error number is Darwin's.
 #define _GNU_SOURCE
+#include <stdint.h>
 #include <stdlib.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -17,6 +18,11 @@
 // PTHREAD_MUTEX_INITIALIZER on Darwin is a signature in the first 8 bytes, which glibc would read as a mutex held
 // by someone. glibc's own objects never begin with these values, so the signature tells an object that was never
 // initialized by a call, and it is made then, once, under one lock of ours.
+//
+// The check outside that lock reads the first 8 bytes with acquire, and the object is made beside it and put in place
+// with those 8 bytes last, with release: a thread that sees the signature gone sees the whole object. On x86-64 both
+// are plain moves; on arm64 another thread could otherwise see the first word cleared before the mutex's kind (the
+// recursive one locked as a normal one).
 #define SIG_MUTEX 0x32AAABA7ull
 #define SIG_MUTEX_ERRORCHECK 0x32AAABA1ull
 #define SIG_MUTEX_RECURSIVE 0x32AAABA2ull
@@ -24,26 +30,45 @@
 
 static pthread_mutex_t g_first_use = PTHREAD_MUTEX_INITIALIZER;
 
+static uint64_t first_word(const void *o) { return __atomic_load_n((const uint64_t *)o, __ATOMIC_ACQUIRE); }
+
+// the object made in made (n bytes) to o, its first 8 bytes last
+static void put_made(void *o, const void *made, size_t n) {
+  memcpy((char *)o + 8, (const char *)made + 8, n - 8);
+  uint64_t w;
+  memcpy(&w, made, 8);
+  __atomic_store_n((uint64_t *)o, w, __ATOMIC_RELEASE);
+}
+
+static int mutex_sig(uint64_t sig) {
+  return sig == SIG_MUTEX || sig == SIG_MUTEX_ERRORCHECK || sig == SIG_MUTEX_RECURSIVE;
+}
+
 static void make_mutex(pthread_mutex_t *m) {
-  uint64_t sig = *(const uint64_t *)m;
-  if (sig != SIG_MUTEX && sig != SIG_MUTEX_ERRORCHECK && sig != SIG_MUTEX_RECURSIVE) return;
+  if (!mutex_sig(first_word(m))) return;
   pthread_mutex_lock(&g_first_use);
-  sig = *(const uint64_t *)m;
-  if (sig == SIG_MUTEX || sig == SIG_MUTEX_ERRORCHECK || sig == SIG_MUTEX_RECURSIVE) {
+  uint64_t sig = first_word(m);
+  if (mutex_sig(sig)) {
     pthread_mutexattr_t attr;
     pthread_mutexattr_init(&attr);
     pthread_mutexattr_settype(&attr, sig == SIG_MUTEX_RECURSIVE ? PTHREAD_MUTEX_RECURSIVE
                                      : sig == SIG_MUTEX_ERRORCHECK ? PTHREAD_MUTEX_ERRORCHECK : PTHREAD_MUTEX_NORMAL);
-    pthread_mutex_init(m, &attr);
+    pthread_mutex_t made;
+    pthread_mutex_init(&made, &attr);
     pthread_mutexattr_destroy(&attr);
+    put_made(m, &made, sizeof made);
   }
   pthread_mutex_unlock(&g_first_use);
 }
 
 static void make_cond(pthread_cond_t *c) {
-  if (*(const uint64_t *)c != SIG_COND) return;
+  if (first_word(c) != SIG_COND) return;
   pthread_mutex_lock(&g_first_use);
-  if (*(const uint64_t *)c == SIG_COND) pthread_cond_init(c, NULL);
+  if (first_word(c) == SIG_COND) {
+    pthread_cond_t made;
+    pthread_cond_init(&made, NULL);
+    put_made(c, &made, sizeof made);
+  }
   pthread_mutex_unlock(&g_first_use);
 }
 

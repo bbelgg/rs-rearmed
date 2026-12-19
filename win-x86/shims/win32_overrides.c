@@ -47,7 +47,9 @@ static inline void ov_ret32(rc_ctx *c, uint32_t eax) {
 // (tools/play-native/cache_overlay.py) is <game>/Update/patcharchives.psarc, which the engine mounts at
 // PatchUpdate/ (0x101b297, "%spatcharchives.psarc"). For a cacheN.7z or a menu movie this opens its name in
 // PatchUpdate/ first (rs_mods_overlay_name, one rule with the Mac) and the path itself when the overlay has
-// none; RS_MODS_OVERLAY=0 turns that off. The rest is the original: the path in lower case (the original's own
+// none; RS_MODS_OVERLAY=0 turns that off. With a third and a fourth player (RS_MODS_PLAYERS) the overlay's players/
+// folder comes before both for the files it has (rs_mods_players_name, as on the Mac): the sound banks and the tone
+// manager's settings with those players in them. The rest is the original: the path in lower case (the original's own
 // lower-casing is behind a packer stub), the front-end file system (the singleton at 0x1ee67c4) Open, slot +0x10,
 // thiscall bool(const char *, DataStream **), and the stream's AddRef (slot +0x4) for *out.
 static uint32_t rd32(uint32_t g) {
@@ -74,7 +76,7 @@ void RC_NFN(frontend_open_file)(rc_ctx *c) {
   uint32_t out = rd32(esp + 4);
   const char *path = RC32_H((uint32_t)c->r[1]);
   // scratch on the guest stack below the caller's frame: the stream slot, the lower-case path and its name in the
-  // overlay (patchupdate/ and at most the path)
+  // overlay (patchupdate/players/ and at most the path)
   size_t n = strnlen(path, 4096);
   uint32_t scratch = (esp - 64 - 2 * (uint32_t)n - 64) & ~15u;
   uint32_t slot = scratch, low = scratch + 16, alt = low + (uint32_t)n + 1;
@@ -83,7 +85,15 @@ void RC_NFN(frontend_open_file)(rc_ctx *c) {
   l[n] = 0;
   c->r[4] = scratch - 16;
   uint32_t s = 0;
-  if (rs_mods_cfg.overlay && rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/")) s = fe_open(c, alt, slot);
+  const size_t room = n + sizeof "patchupdate/players/";
+  if (rs_mods_cfg.overlay && rs_mods_cfg.players && rs_mods_players_name(l, RC32_H(alt), room)) {
+    s = fe_open(c, alt, slot);
+    if (s) rs_mods_logf("players: %s from Update/patcharchives.psarc", path);
+    else if (!rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/"))  // a bank: the game's own, for two
+      rs_mods_logf("players: no %s in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)", l);
+  }
+  if (!s && rs_mods_cfg.overlay && rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/"))
+    s = fe_open(c, alt, slot);
   if (!s) s = fe_open(c, low, slot);
   c->r[4] = esp;
   wr32(out, s);

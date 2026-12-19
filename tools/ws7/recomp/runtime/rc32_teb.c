@@ -70,12 +70,15 @@ rc_ctx *rc32_thread_ctx(void) {
     // an ended thread's: its stack is fresh pages already, the TEB and the TLS blocks are cleared here
     memset(rc_mem + teb, 0, RC32_TEB_SIZE);
   } else {
-    uint32_t page = (uint32_t)getpagesize(), blk = rc32_alloc(size + STACK_GUARD + page);
+    // (the guard a page at least: with pages larger than it, 64 KB on some arm64 systems, mprotect would take the
+    // stack's first page with it)
+    uint32_t page = (uint32_t)getpagesize(), gsize = page > STACK_GUARD ? page : STACK_GUARD;
+    uint32_t blk = rc32_alloc(size + gsize + page);
     teb = rc32_alloc(RC32_TEB_SIZE);
     if (!blk || !teb) rc_fail("rc32: no room for a thread in the guest window", 0);
     uint32_t guard = (blk + page - 1) & ~(page - 1);
-    stk = guard + STACK_GUARD;
-    rc32_mem_guard(guard, STACK_GUARD);
+    stk = guard + gsize;
+    rc32_mem_guard(guard, gsize);
     m = (thread_mem){stk, size, teb, 0, 0};
   }
   if (!peb) peb = rc32_alloc(0x1000);

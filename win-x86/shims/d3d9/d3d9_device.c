@@ -36,6 +36,9 @@ __attribute__((weak)) void d3d9_platform_resize(uint32_t hwnd, int w, int h) {
 }
 // Whether the next d3d9_platform_context is for a windowed device (else full screen).
 __attribute__((weak)) void d3d9_platform_windowed(int windowed) { (void)windowed; }
+// The game's thread has made or reset its device with a w x h back buffer, windowed or full screen: the game's
+// display settings follow a full-screen one (win32_overrides.c).
+__attribute__((weak)) void d3d9_game_device(int w, int h, int windowed) { (void)w, (void)h, (void)windowed; }
 
 static d3d9_device *dev_of(uint32_t g) { return (d3d9_device *)d3d9_obj_get(g, D3D9K_DEVICE); }
 
@@ -910,6 +913,7 @@ static uint64_t m_reset(rc_ctx *c, uint32_t self, const uint32_t *a) {
     rs_gfx_resize(d->ctx, (int)d->pp[PP_WIDTH], (int)d->pp[PP_HEIGHT]);
     d3d9_platform_resize(d->pp[PP_HWND] ? d->pp[PP_HWND] : d->focus, (int)d->pp[PP_WIDTH], (int)d->pp[PP_HEIGHT]);
     create_backbuffer(d);
+    d3d9_game_device((int)d->pp[PP_WIDTH], (int)d->pp[PP_HEIGHT], d->pp[PP_WINDOWED] != 0);
     // Reset puts every state back to its default and unbinds everything
     d3d9_state *s = &d->st;
     for (int k = 0; k < D3D9_MAX_SAMPLERS; k++) SETREF(s->tex[k], 0);
@@ -1982,6 +1986,7 @@ uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, 
     d3d9_dev_unlock(d);
     fprintf(stderr, "d3d9: device %ux%u format %u%s, window 0x%x, %s\n", d->pp[PP_WIDTH], d->pp[PP_HEIGHT], d->pp[PP_FORMAT],
             d->pp[PP_AUTODS] ? " + depth stencil" : "", hwnd, d->pp[PP_WINDOWED] ? "windowed" : "fullscreen");
+    d3d9_game_device((int)d->pp[PP_WIDTH], (int)d->pp[PP_HEIGHT], d->pp[PP_WINDOWED] != 0);
     *out = d->o.guest;
     return D3D_OK;
 }

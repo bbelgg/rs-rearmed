@@ -24,6 +24,7 @@
 #include <unistd.h>
 
 #include "rc_abi.h"
+#include "rc_hook.h"
 #include "mods_shared.h"
 
 // `ret` (ret 0): the return address into c->ret_to, esp past it. For a function with no stack
@@ -653,6 +654,68 @@ void w32_pump(rc_ctx *c) {
   rc32_call(c, RC_ADDR(settings_apply), 0, 0, 0, 0, 0);
   memcpy(c->r, saved, sizeof saved);
   fprintf(stderr, "lp: the game's resolution %ux%u -> %dx%d, the window's\n", ow, oh, w, h);
+}
+
+// Exclusive Fullscreen at a resolution that isn't a display mode here. The desktop the game sees, and so the modes
+// the D3D9 layer lists (d3d9_main.c's mode_list: the standard ones that fit, and the desktop's own), follow the
+// screen, RS_METAL_SCALE, RS_METAL_RETINA and RS_D3D9_DISPLAY, so a resolution chosen in Visual Settings can stop
+// being listed between runs: at RS_METAL_SCALE=50 on a 1920x1080 screen the desktop is 960x540, and 1920x1080 isn't
+// listed. The game then makes its full-screen device at the desktop's size but keeps the saved one in its display
+// settings (renderer +0x908: settings_read's record), and the post-effect targets it makes a few frames later from
+// the settings fail on a device of the other size (0x13997b0 leaves their manager, 0x1ee147c, null and 0x134aec0
+// goes on), so a frame after reads through null (0x1396f50, guest address 0x14). The original presumably does the
+// same on Windows with a saved mode the adapter doesn't list (after a move to a smaller monitor): not run on Windows,
+// but its own code crashes the same way here with no scaling (2560x1440 saved on a 1920x1080 screen at 100%). Its pick
+// of a mode in Visual Settings (0x130c3a9) makes the two agree, with the same settings calls lp_request_resolution's:
+// so after each CreateDevice and Reset of a full-screen device at the desktop's size (d3d9_game_device, from
+// d3d9_device.c), the size the game falls back to in every case seen, the next frame, on the game's thread before it
+// runs, reads the settings and, Exclusive at another size, applies the device's. A full-screen device at another size
+// is a listed mode the game chose, and the game isn't called. The renderer the read goes through exists by then (it
+// made the device in the frame before), and the post-effect targets are not made yet. The apply's Reset asks again,
+// and finds them the same. Non-Exclusive and Windowed devices (Fullscreen=1, 0) aren't concerned: they keep to the
+// desktop or to the window. The game saves the size as ScreenWidth and ScreenHeight when it next saves its settings,
+// as a pick in the menu does; a scale that lists the old size again lists it as before.
+void w32_display_size(int32_t *w, int32_t *h);  // win32_user32.c
+static _Atomic uint32_t full_device;  // a full-screen device made or reset since the last frame: width << 16 | height
+
+void d3d9_game_device(int w, int h, int windowed) {
+  int32_t dw = 0, dh = 0;
+  if (!windowed) w32_display_size(&dw, &dh);
+  int ok = !windowed && w == dw && h == dh && w > 0 && h > 0 && w <= 0xffff && h <= 0xffff;
+  atomic_store(&full_device, ok ? (uint32_t)w << 16 | (uint32_t)h : 0);
+}
+
+static int before_frame_mode(rc_ctx *view, void *user) {
+  (void)view, (void)user;
+  if (!atomic_load_explicit(&full_device, memory_order_relaxed)) return 0;
+  uint32_t q = atomic_exchange(&full_device, 0);
+  if (!q) return 0;
+  uint32_t w = q >> 16, h = q & 0xffff;
+  rc_ctx *c = rc32_thread_ctx();  // the game's registers (the hook has them kept)
+  uint64_t saved[8];
+  memcpy(saved, c->r, sizeof saved);
+  uint32_t esp = (uint32_t)c->r[4], rec = (esp - 0x100) & ~0xfu;  // below the frame's return address
+  c->r[4] = rec;
+  c->r[6] = rec;
+  rc32_call(c, RC_ADDR(settings_read), 0, 0, 0, 0, 0);
+  uint32_t rw = ld32(rec + RC_OFF(settings_width)), rh = ld32(rec + RC_OFF(settings_height));
+  if ((*g8(rec + RC_OFF(settings_mode)) & MODE_EXCLUSIVE) && (rw != w || rh != h)) {
+    int32_t dw = 0, dh = 0;
+    w32_display_size(&dw, &dh);
+    fprintf(stderr, "lp: Exclusive Fullscreen at %ux%u is not a display mode here (the desktop is %dx%d): the game "
+            "takes its device's %ux%u\n", rw, rh, dw, dh, w, h);
+    st32(rec + RC_OFF(settings_width), w);
+    st32(rec + RC_OFF(settings_height), h);
+    c->r[0] = rec;
+    rc32_call(c, RC_ADDR(settings_apply), 0, 0, 0, 0, 0);
+  }
+  memcpy(c->r, saved, sizeof saved);
+  return 0;
+}
+
+void lp_display_init(void) {
+  if (rc_hook_add_name("game_frame", before_frame_mode, NULL, NULL))
+    fprintf(stderr, "lp: no frame hook: an Exclusive Fullscreen resolution that isn't a display mode stays\n");
 }
 
 // The current menu's name ("LearnASong_Game", "MainMenu", ...) into out, "" with none; the game thread's, once a

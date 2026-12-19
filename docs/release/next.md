@@ -5,6 +5,12 @@ change, in the words the release notes will use: the bold lead says what is now 
 like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
 notes and empties this file. -->
 
+**Learn & Play starts with Exclusive Fullscreen at a lower render scale** (Learn & Play). With Windowed Mode set to
+Exclusive Fullscreen and a resolution the game no longer offers (one chosen before the render scale, `RS_METAL_SCALE`,
+was turned down, or on a larger screen), the game on the Mac ended a moment after its window opened. Now it takes the
+screen's size at the render scale, as if chosen in Visual Settings. Learn & Play on Linux, new in this release, does
+the same from the start.
+
 **Signing in to a new profile no longer ends the game on a slower PC** (Linux). The first sign-in of a profile just
 made keeps the game's audio engine busy for a moment, and on a Steam Deck or an older PC that was long enough for Linux
 to end the game, as it ends a real-time thread that runs too long without a pause: the window closed after a short

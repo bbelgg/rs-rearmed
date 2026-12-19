@@ -121,7 +121,7 @@ enum {
     D3D_GetDeviceCaps = 14, D3D_CreateDevice = 16,
 };
 enum {
-    DEV_Release = 2, DEV_Present = 17, DEV_GetBackBuffer = 18, DEV_CreateTexture = 23, DEV_CreateVertexBuffer = 26,
+    DEV_Release = 2, DEV_Reset = 16, DEV_Present = 17, DEV_GetBackBuffer = 18, DEV_CreateTexture = 23, DEV_CreateVertexBuffer = 26,
     DEV_CreateIndexBuffer = 27, DEV_GetRenderTargetData = 32, DEV_CreateOffscreenPlainSurface = 36,
     DEV_SetRenderTarget = 37, DEV_BeginScene = 41, DEV_EndScene = 42, DEV_Clear = 43, DEV_SetTransform = 44,
     DEV_GetTransform = 45, DEV_MultiplyTransform = 46, DEV_SetViewport = 47, DEV_SetMaterial = 49, DEV_SetLight = 51,
@@ -225,6 +225,13 @@ void w32_display_size(int32_t *w, int32_t *h) {
     *h = 1080;
 }
 
+// what the layer tells the game's display settings of each device made or reset (win32_overrides.c in the game)
+static int game_devices, game_w, game_h, game_windowed;
+void d3d9_game_device(int w, int h, int windowed) {
+    game_devices++;
+    game_w = w, game_h = h, game_windowed = windowed;
+}
+
 int main(int argc, char **argv) {
     const char *corpus_dir = 0;
     for (int k = 1; k < argc; k++)
@@ -258,6 +265,9 @@ int main(int argc, char **argv) {
     uint32_t dev = gptr(ppdev);
     check(dev != 0, "device");
     if (!dev) goto done;
+    check(game_devices == 1 && game_w == W && game_h == H && game_windowed,
+          "the game's settings told of a windowed %dx%d device (%d told, %dx%d, windowed %d)", W, H, game_devices, game_w,
+          game_h, game_windowed);
 
     // 1. a textured quad covering the target, texels 1:1 with D3D's half-pixel convention
     uint32_t out = galloc(4);
@@ -562,6 +572,15 @@ int main(int argc, char **argv) {
     // nothing above left an OpenGL error (with RS_GL_CHECK=1: no call made one)
     GLenum gl_error = glGetError();
     check(gl_error == 0, "no OpenGL error left (0x%04x)", gl_error);
+
+    // a Reset to a full-screen back buffer of another size: the game's settings are told of it (a full-screen device
+    // they follow, win32_overrides.c)
+    ppv[0] = 2 * W, ppv[1] = 2 * H, ppv[8] = 0;
+    memcpy(RC32_H(pp), ppv, sizeof ppv);
+    check(com(dev, DEV_Reset, 1, pp) == D3D_OK, "Reset to a full-screen %dx%d", 2 * W, 2 * H);
+    check(game_devices == 2 && game_w == 2 * W && game_h == 2 * H && !game_windowed,
+          "the game's settings told of the Reset's full-screen %dx%d (%d told, %dx%d, windowed %d)", 2 * W, 2 * H,
+          game_devices, game_w, game_h, game_windowed);
 
     // release everything; the device goes last
     uint32_t objs[] = {sb, q, ib, vb2, decl2, vs3, ps3, rtt, vb, decl, vs, ps, tex, bb};

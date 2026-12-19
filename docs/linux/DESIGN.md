@@ -519,7 +519,9 @@ A dynamic buffer's upload at a draw is written without waiting for the GPU where
 runs no thread of its own for OpenGL ([Learn & Play's design](../windows/DESIGN.md#direct3d-9); `LP_D3D9_UNSYNC=0` and
 `=1` decide it).
 Alt+Enter is the Mac's Control-Command-F; F11 is the game's own. A resize that holds for 300 ms becomes the game's
-resolution, any shape. `RS_GL_SNAPSHOT_DIR`'s pictures are PPM.
+resolution, any shape. An Exclusive Fullscreen resolution that isn't a display mode at the render scale becomes the
+desktop's, as on the Mac ([Learn & Play design](../windows/DESIGN.md#screen-and-window)). `RS_GL_SNAPSHOT_DIR`'s
+pictures are PPM.
 
 Its start (`lp_main.c`, with `linux/lp/lp_host.c`) has this program's order: the home (`learn-play/`), the network
 guard and its system-call filter, the sound ([Audio](#audio)), and mods only with the filter in force.

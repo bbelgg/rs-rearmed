@@ -499,12 +499,16 @@ static void lp_show(void *user, unsigned tex, int w, int h) {
   rsl_sharpen_run(ww, wh);
   rsl_picture_grade_run(ww, wh);  // a mod's colour grade (rs_picture_grade), last
   snapshot();
-  rsl_gl_restore(&s);
+  // The swap with the window's framebuffer bound and its whole viewport, the game's state given back after it: an
+  // overlay that draws in the swap (MangoHud) may draw into whatever is bound, and with the game's back buffer bound
+  // it drew off the window (Raspberry Pi OS's MangoHud)
+  p_glViewport(0, 0, ww, wh);
   static int interval = -1;
   int want = rsp_fps() ? 0 : 1;
   if (want != interval) SDL_GL_SetSwapInterval(interval = want);
   SDL_GL_SwapWindow(g_win);
   rsl_after_swap(interval == 1);
+  rsl_gl_restore(&s);
   // Pacing is Present's, after the unlock (d3d9_present_wait); here it is only measured: swaps that come faster than
   // the display (a compositor that does not hold them, a hidden Wayland window) for 30 frames in a row get its rate.
   static double last;

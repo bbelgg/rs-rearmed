@@ -343,7 +343,9 @@ The program plays its own script: no keyfifo and no input device. What a run has
   its window. For pictures to look at, a window: `RS_FULLSCREEN=0`.
 - **`--frames N`**: the run ends after N frames, with `[rs-rearmed] N frames` on stderr and exit status 0. A scripted
   run (`--frames` or `--size`) is a window of `--size WxH` (1280x720 without it), unless `RS_FULLSCREEN` forces a mode;
-  through `rs_install.py run` the home's `options.env` can set that.
+  through `rs_install.py run` the home's `options.env` can set that. A size below the window's least, 800x600, is
+  made that, with a line in the log: offscreen, a smaller window would be enlarged with its surface left as it was,
+  and the game drawn into the pictures' bottom left corner.
 - **`--keys FRAME:KEY,...`**: each key goes down at its frame and up four frames later. The names: `return` (or
   `enter`), `escape`, `up`, `down`, `left`, `right`, `space`, `tab`, `backspace`, `delete`, `ctrl` (Control, held
   while it is down: Path/Input at the main menu), a letter `a` to `z`, a digit `1` to `9`. `delete` is the Mac's

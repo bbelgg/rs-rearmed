@@ -476,9 +476,9 @@ once a second.
 - **The window and context.** SDL is made to use EGL on X11 and Wayland alike (`SDL_HINT_VIDEO_FORCE_EGL`), with the
   application id `rs-rearmed`. The context is a compatibility one (the game's stream has the alpha test and fixed
   function calls), RGBA 8 bits, depth 24, stencil 8. The window is "Rocksmith 2014 (RS Re-ARMed)", 1280 x 720 unless
-  `--size` says otherwise, resizable, at least 800 x 600. A line in the log names the graphics card, the driver,
-  its OpenGL version and the window system. The display's modes (each size once, from 800 x 600) are the
-  renderer's list of resolutions (`dw_display_set_modes`).
+  `--size` says otherwise, resizable, and at least 800 x 600, a smaller size asked for made that one. A line in the log
+  names the graphics card, the driver, its OpenGL version and the window system. The display's modes (each size once,
+  from 800 x 600) are the renderer's list of resolutions (`dw_display_set_modes`).
 - **One thread** makes the context, starts the game and runs its frames; the Mac has a render thread of its own.
 - **Full screen.** The window follows the engine's own setting, which it reads from `Rocksmith.ini`; F11 and
   Alt+Enter turn it over and are not passed to the game; the desktop's own way into and out of full screen is told to

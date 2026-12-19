@@ -7,7 +7,7 @@
 //   rs-rearmed [--image FILE] --boot DIR     and call the game's GameBootstrap, with DIR as the game's folder
 //   --frames N                               with --boot: then N calls of the game's GameFrame
 //   rs-rearmed [--image FILE] --run DIR      the game in a window, DIR being the game's folder (needs SDL 3)
-//       --frames N    stop after N frames         --size WxH        the window's size (1280x720)
+//       --frames N    stop after N frames         --size WxH        the window's size (1280x720; 800x600 at least)
 //       --picture FILE --picture-frame N          save frame N as a PPM file
 //       --picture FILE --picture-every N          or every Nth frame, as FILE.<frame>.ppm
 //       --keys 600:return,900:down                keys typed by a script, each at its frame

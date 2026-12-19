@@ -1634,6 +1634,28 @@ class Arm64(Base):
                 mock.patch.object(rs_install, "have_window", lambda: True):
             self.assertEqual(rs_install.main(["--home", self.home]), 8)  # not set up: the window, to install it
 
+    def test_a_download_opened_makes_the_menus_copy_this_version(self):
+        """As start() does for the Mac game: else the menu would go on starting the old copy, which relinks the game
+        with its own lp-host.o, and the two would take turns."""
+        import rs_lp
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        args = argparse.Namespace(home=self.home, steam=None)
+        for written in (None, PermissionError(13, "Permission denied")):
+            with mock.patch.object(rs_lp, "installed", return_value=True), \
+                    mock.patch.object(rs_install, "have_window", return_value=True), \
+                    mock.patch.object(rs_lp, "menu_entry", side_effect=written) as entry, \
+                    mock.patch.object(rs_install, "installer", return_value=0) as window, \
+                    mock.patch("sys.stderr", io.StringIO()) as err:
+                self.assertEqual(rs_install.start_learn_play(args), 0)
+            self.assertEqual((entry.call_count, window.call_count), (1, 1))
+            self.assertEqual("menu entry could not be written" in err.getvalue(), written is not None)
+        with mock.patch.object(rs_lp, "installed", return_value=False), \
+                mock.patch.object(rs_install, "have_window", return_value=True), \
+                mock.patch.object(rs_lp, "menu_entry") as entry, \
+                mock.patch.object(rs_install, "installer", return_value=0):
+            rs_install.start_learn_play(args)  # not set up: the window's Install writes it
+        self.assertEqual(entry.call_count, 0)
+
     def test_the_menu_has_no_mac_game(self):
         out = io.StringIO()
         with mock.patch.object(rs_install, "menu_entry", lambda home: self.fail("the Mac game's entry")), \

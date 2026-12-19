@@ -2000,10 +2000,17 @@ def start(args):
 def start_learn_play(args):
     """start() where the Mac game can't be played (mac_game_here): the installer's window while Learn & Play is not
     set up or the AppImage was opened as downloaded, else Learn & Play (rs_lp.run, which says how to set it up when it
-    isn't and there is no window to do it in)."""
+    isn't and there is no window to do it in). A download opened with Learn & Play set up makes the applications
+    menu's copy this version, as start() does."""
     import rs_lp
     home = home_folder(args.home)
-    if have_window() and (not rs_lp.installed(rs_lp.home_of(home)) or opened_download(home)):
+    installed = rs_lp.installed(rs_lp.home_of(home))
+    if have_window() and (not installed or opened_download(home)):
+        if installed:
+            try:
+                rs_lp.menu_entry(home)
+            except OSError as e:  # (the window opens all the same: its Play starts the download)
+                sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
         return installer(args)
     return rs_lp.run(args)
 

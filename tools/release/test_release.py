@@ -60,6 +60,11 @@ class Scope(unittest.TestCase):
         # (the 64-bit runtime's test: arm64's make check alone builds it)
         s = scope.scope(["linux/test/rt64_test.c"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], ["linux-arm64"], [], []))
+        # (the Mac game's program on arm64, not released: arm64's build; mac.mk, which x86-64's Makefile reads, both)
+        for path in ("linux/mac/test/nogame.py", "linux/src/translated.c"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux-arm64"], []), path)
+        self.assertEqual(scope.scope(["linux/mac/mac.mk"])["build"], ["linux", "linux-arm64"])
         self.assertEqual(scope.scope(["linux/test_loader.py"])["build"], [])
         s = scope.scope(["linux/first_run.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
@@ -93,7 +98,8 @@ class Scope(unittest.TestCase):
         # (the 64-bit runtime the Mac game's arm64 build links: built by Linux's Makefile there, on arm64 alone, so
         # arm64's build, not the AppImage's; run by the Mac app)
         for path in ("tools/ws7/recomp/runtime/rc_tramp.c", "tools/ws7/recomp/runtime/rc_image.c",
-                     "tools/ws7/recomp/runtime/rc_native_arm64.S", "tools/ws7/recomp/runtime/rc_int.h"):
+                     "tools/ws7/recomp/runtime/rc_native_arm64.S", "tools/ws7/recomp/runtime/rc_int.h",
+                     "tools/ws7/recomp/overrides/src/rc_ov.c"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp"], ["mac", "lp", "linux-arm64"],
                                                                      ["mac", "lp"]), path)
@@ -108,9 +114,9 @@ class Scope(unittest.TestCase):
     def test_what_linux_makefile_takes_from_the_others_calls_for_a_linux_build(self):
         """Every file of the other editions that linux/Makefile names (a source, a header, a list or a generator it
         reads, a wildcard's files) calls for Linux's build; named only where the Makefile builds for arm64
-        (`ifeq ($(ARCH),aarch64)`), for arm64's, or Linux's where the AppImage's build compiles it all the same (a
-        header another of its sources includes); what its AppImage carries (appdir) reaches Linux. So a file the
-        Makefile takes on gets a rule here in the same change."""
+        (`ifeq ($(ARCH),aarch64)`, and mac/mac.mk), for arm64's, or Linux's where the AppImage's build compiles it all
+        the same (a header another of its sources includes); what its AppImage carries (appdir) reaches Linux. So a
+        file the Makefile takes on gets a rule here in the same change."""
         try:
             files = set(p for p in scope.git("ls-files").split("\n") if p)
         except Exception:
@@ -143,6 +149,11 @@ class Scope(unittest.TestCase):
                 (arm64 if any(open_) else common).append(line)
             return "\n".join(common), "\n".join(arm64)
         common, arm64 = by_arch(build)
+        # (and what the Makefile includes for arm64 alone: the Mac game's program, mac.mk)
+        with open(os.path.join(scope.ROOT, "linux", "mac", "mac.mk")) as f:
+            mac_common, mac_arm64 = by_arch(f.read())
+        self.assertEqual(named(mac_common), set())
+        arm64 += "\n" + mac_arm64
         took = named(common)
         self.assertGreater(len(took), 40)
         for p in sorted(took):

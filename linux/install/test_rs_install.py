@@ -238,6 +238,21 @@ class Processes(Base):
         if os.path.exists("/proc/self/comm"):
             self.assertTrue(rs_install.process_running(read("/proc/self/comm").strip()))
 
+    def test_a_process_under_an_emulator_by_its_program(self):
+        # (FEX, as the Steam snap runs it on arm64: every process's comm is "exe", its first argument the program)
+        proc = os.path.join(self.tmp, "proc")
+        for pid, comm, argv in (("7", "exe", [b"/bin/bash", b"/snap/steam/290/bin/desktop-launch"]),
+                                ("8", "exe", [b"///home/u/snap/steam/common/.local/share/Steam/steamrt64/steam",
+                                              b"-steam-lifetime-fd=3"]),
+                                ("9", "steamwebhelper", [b"./steamwebhelper", b"-steampid=8"])):
+            write(os.path.join(proc, pid, "comm"), comm.encode() + b"\n")
+            write(os.path.join(proc, pid, "cmdline"), b"\0".join(argv) + b"\0")
+        write(os.path.join(proc, "self", "comm"), b"python3\n")  # (not a number: not a process of its own)
+        self.assertTrue(rs_install.process_running("steam", proc))
+        self.assertTrue(rs_install.process_running("steamwebhelper", proc))
+        self.assertFalse(rs_install.process_running("desktop-launch", proc))  # (a script's: its interpreter is first)
+        self.assertFalse(rs_install.process_running("rs2014_lp", proc))
+
     def setUp(self):
         super().setUp()
         out = mock.patch("sys.stdout", io.StringIO())  # (which way a command went: the setup's log)

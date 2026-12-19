@@ -1377,6 +1377,7 @@ split_game_leave           0x100449d00  sysv  void(void *split)
 split_game_refresh         0x100449e20  sysv  int(void *split)
 split_game_idle            0x100449b50  sysv  int(void *split)
 split_game_ready           0x100449ce0  sysv  void(void *split, void *game, uint16_t moment)
+split_game_ready_one       unsupported  split_game_ready
 split_game_destroy         0x100448780  sysv  void(void *split)
 player_of_part             0x1000eb6f0  sysv  int(int part)
 player_of_input            0x1000eb710  sysv  int(int input)
@@ -1396,11 +1397,14 @@ session_level_up_set       0x1002b5d50  sysv  void(void *session, int player, in
 session_level_down         0x1002b5e00  sysv  int(void *session, int player)
 session_level_down_set     0x1002b5ea0  sysv  void(void *session, int player, int on)
 scene_add                  0x1002922c0  sysv  void(void *pipeline, const void *id, void *node)  # (listener vtable 0x1017fa290)
+scene_add_id               unsupported  scene_add
 scene_remove               0x100292370  sysv  void(void *pipeline, const void *id, void *node)  # (listener vtable 0x1017fa298)
+scene_remove_id            unsupported  scene_remove
 entity_group_now           0x1000e3ad0  sysv  void(void *holder, void *entity)
 part_group                 0x1000e3d10  sysv  int(void *holder)
 entity_spawn               0x1007d83e0  sysv  void(void **out, void *spawner, uint32_t name, int pooled, int how)
 song_camera                0x100290840  sysv  void(void *pipeline, const void *id, uint16_t part)
+song_camera_id             unsupported  song_camera
 scene_add_to               0x1002925c0  sysv  void(void *pipeline, int group, void *node)
 scene_remove_from          0x100292770  sysv  void(void *pipeline, int group, void *node)
 scene_remove_all           0x100292520  sysv  void(void *pipeline, const void *id, void *node)

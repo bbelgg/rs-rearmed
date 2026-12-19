@@ -1419,7 +1419,8 @@ split_game_restart         0x0136f920  thiscall  void(void *split)  # slot 14
 split_game_leave           0x0136fcd0  thiscall  void(void *split)  # slot 19
 split_game_refresh         0x0136fde0  thiscall  int(void *split)  # slot 21
 split_game_idle            0x0136f990  thiscall  int(void *split)  # slot 15
-split_game_ready           0x013604f0  thiscall  int(void *game, uint16_t moment)  # a game's own method, which asks for its split game (+0x39c) and has the Mac's inlined
+split_game_ready           unsupported  inlined in split_game_ready_one
+split_game_ready_one       0x013604f0  thiscall  int(void *game, uint16_t moment)  # its split game is at +0x39c, and the Mac's inlined
 split_game_destroy         0x0136e530  thiscall  void(void *split)  # the destructor, from the deleting one 0xfecb30
 player_of_part             unsupported  inlined in seven places: the edit group four_players has them know parts 3 and 4 (PN1 to PN7)
 player_of_input            unsupported  inlined: the edit group four_players has the three places that are asked of any input know 6 and 8 (NI1 to NI3)
@@ -1438,12 +1439,15 @@ session_level_up           0x00f9c430  stdcall  int(void *session, int player)  
 session_level_up_set       0x00f9c4b0  custom  void(void *session, int player@ecx, int on)  # ret 8
 session_level_down         0x00f9c540  stdcall  int(void *session, int player)  # DD_LevelDownEnabledP1 (0x1e70154)
 session_level_down_set     0x00f9c5c0  custom  void(void *session, int player@ecx, int on)  # ret 8
-scene_add                  0x0134d2d0  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # the id itself, 64 bits, where the Mac has its place; sets scene_changed
-scene_remove               0x0134d370  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # as scene_add
+scene_add                  unsupported  scene_add_id: it takes the id itself
+scene_add_id               0x0134d2d0  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # sets scene_changed
+scene_remove               unsupported  scene_remove_id: it takes the id itself
+scene_remove_id            0x0134d370  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)
 entity_group_now           unsupported  0x13405f0, and inlined in two places: it asks for no group, the edits GR1 to GR3 have it know parts 3 and 4
 part_group                 unsupported  inlined in four places and a function of its own: the edit group four_players has each give parts 3 and 4 the groups 12 and 13 (GR1 to GR6)
 entity_spawn               unsupported  the maker 0x1019b50 gives a new entity its group, by the edit GR4 that of parts 3 and 4 too
-song_camera                0x0134bbe0  custom  void(uint32_t id, uint32_t id_high, void *pipeline@eax, uint16_t part@ecx)  # ret 8; the id itself, where the Mac has its place
+song_camera                unsupported  song_camera_id: it takes the id itself
+song_camera_id             0x0134bbe0  custom  void(void *pipeline@eax, uint32_t id, uint32_t id_high, uint16_t part@ecx)  # ret 8
 scene_add_to               0x0134d580  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the groups by the table at 0x134d6c8
 scene_remove_from          0x0134d7a0  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the table at 0x134d8e8
 scene_remove_all           0x0134d530  thiscall  void(void *pipeline, const void *id, void *node)  # out of the views at +0x60, +0x6c and the halves'; the id is not read
@@ -1452,7 +1456,7 @@ scene_cameras              0x0134cfe0  custom  void(void *pipeline@eax)  # servi
 song_camera_range          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 scene_click_draw           0x01575160  thiscall  void(void *click, uint32_t frame)  # the click's +0x1c
 scene_clip                 0x017515f0  thiscall  void(void *renderer, const float *rect)  # the renderer's +0x1a4: SetScissorRect, with the test switched on, from the upper left corner: nothing to put right here
-scene_target               0x0174d5d0  thiscall  uint8_t(void *renderer, void *target, uint32_t clear)  # the renderer's +0x1b0; SetRenderTarget makes the box the whole target again
+scene_target               0x0174d5d0  thiscall  uint32_t(void *renderer, void *target, uint32_t clear)  # a bool; the renderer's +0x1b0; SetRenderTarget makes the box the whole target again
 scene_draw                 unsupported  inlined into the pipeline's draw (0x134bc60): its loops are from 0x134c7ec to 0x134c8c4
 game_part_set              unsupported  inlined: [[service_holder] + scene_spawner] + scene_spawner_part, wherever the number is set
 guitar_request_song        0x011174d0  custom  int(void *keeper@edi, void *def)  # ret 4; the definition itself, let go of when it is done
@@ -1460,7 +1464,7 @@ guitar_keeper_update       0x01117fe0  stdcall  int(void *keeper)  # the first o
 guitar_keeper_empty        0x01117200  stdcall  int(void *keeper)
 guitar_keeper_is_busy      unsupported  guitar_keeper_busy is read in place
 guitar_new                 unsupported  0x1032cf0 with the player on the stack; nothing to put right, the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
-guitar_describe            0x01115050  custom  void(int player@ecx, void *description@edx)
+guitar_describe            0x01115050  custom  int(int player@ecx, void *description@edx)  # nobody looks at the answer
 guitar_entry               unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
 guitar_is                  unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
 guitar_inlays              unsupported  0x111c8a0 does more: guitar_inlays_load is its part that counts
@@ -1590,7 +1594,7 @@ review_leave               unsupported  not looked for: a third and a fourth pla
 review_continue            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_in                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_stage_find              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-mission_done               0x010465a0  custom  void(void *missions@esi, int player, int kind@eax, void **key)  # ret 8; 0xff31c2
+mission_done               0x010465a0  custom  void(void *missions@esi, int player, int kind@eax, void **key, ...)  # ret 8; 0xff31c2
 mission_event              0x010463c0  stdcall  void(void *missions, void *event)  # 0x1361e11, a song's end
 song_page_arrangements     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_page_words            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

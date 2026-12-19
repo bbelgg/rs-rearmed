@@ -411,7 +411,7 @@ static void after_split_update(rc_ctx *c, void *user) {
   RESULT(c) = result;
 }
 
-static int before_split_ready(rc_ctx *c, void *user) {  // (split, game, moment); Learn & Play's has no split game
+static int before_split_ready(rc_ctx *c, void *user) {  // (split, game, moment); of one game alone in Learn & Play
   (void)user;
   OV_ARGS(a, c);
   if (!g_split || (RS_G64() && RS_G_ARG(a) != g_split)) return 0;
@@ -776,7 +776,7 @@ void rs_players_song_start(void) {
       rc_hook_add_name("split_game_init", before_split_init, after_split_init, NULL) ||
       rc_hook_add_name("split_game_load", before_split_load, after_split_load, NULL) ||
       rc_hook_add_name("split_game_update", before_split_update, after_split_update, NULL) ||
-      rc_hook_add_name("split_game_ready", before_split_ready, NULL, NULL) ||
+      rc_hook_add_name(RS_G64() ? "split_game_ready" : "split_game_ready_one", before_split_ready, NULL, NULL) ||
       rc_hook_add_name("split_game_end", before_split_end, NULL, NULL) ||
       rc_hook_add_name("split_game_input", before_split_input, after_any, NULL) ||
       rc_hook_add_name("split_game_pause", before_split_pause, after_all, NULL) ||

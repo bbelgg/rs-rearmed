@@ -48,6 +48,7 @@ split_game_leave          # (split game): both are told the song is left
 split_game_refresh        # (split game): song_game_refresh on both
 split_game_idle           # (split game) -> bool: song_game_idle of both
 split_game_ready          # (split game, game, u16 moment): one of its two waits for the other at a moment of the song
+split_game_ready_one      # (game, u16 moment) -> int: the same, asked of a player's game, which knows its split game
 split_game_destroy        # (split game): its base destructor, which lets go of the two
 player_of_part            # (int part) -> the player whose part of a song has that number: 1 and 2; -1 for others
 player_of_input           # (int input) -> the player of an input's id, -1 for none
@@ -67,11 +68,14 @@ session_level_up_set      # (session, int player, bool): sets it
 session_level_down        # (session, int player) -> bool: DD_LevelDownEnabledP<n>
 session_level_down_set    # (session, int player, bool): sets it
 scene_add                 # (pipeline, &entity id, node): a drawn thing appears; players_view.c
+scene_add_id              # (pipeline, the entity's id in two words, node): scene_add where that takes the id itself
 scene_remove              # (pipeline, &entity id, node): it goes
+scene_remove_id           # (pipeline, the id in two words, node): scene_remove the same way
 entity_group_now          # (holder, entity): puts an entity in the group of the part being worked on (game_part_set)
 part_group                # (holder) -> that group: 0, 10 or 11
 entity_spawn              # (&out, spawner, name, bool, int): an entity is made from a stored one
 song_camera               # (pipeline, &entity id, u16 part): the camera of a part of the song
+song_camera_id            # (pipeline, the id in two words, u16 part): song_camera the same way
 scene_add_to              # (pipeline, int group, node): put in the view of a group: what is drawn many at once, and is no entity's
 scene_remove_from         # (pipeline, int group, node): out of it again
 scene_remove_all          # (pipeline, &entity id, node): out of the single picture's view and both halves'

@@ -393,11 +393,10 @@ static void after_spawn(rc_ctx *c, void *user) {
 static int before_song_camera(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t camera = 0;  // the pipeline comes before the id on the Mac and after it in Learn & Play
-  if (RS_G64()) (void)OV_U64(a);
+  (void)OV_U64(a);
+  uint64_t camera = 0;
   const uint64_t id = id_arg(&a, (uint8_t *)&camera);
-  if (!RS_G64()) (void)OV_U64(a);
-  else if (id) camera = *(uint64_t *)RC_HOST(id);
+  if (RS_G64() && id) camera = *(uint64_t *)RC_HOST(id);
   int player = rs_players_of_game_id((int)(OV_U32(a) & 0xffff));
   if (player < 0) return 0;
   g_v[player - RS_PLAYERS_GAME].camera = camera;
@@ -646,10 +645,16 @@ static struct {
   uint8_t frustum[64];
 } g_blind[RS_PLAYERS_MAX];
 
+// The click of the game's half I: the upper half's is just before the lower's
+static uint64_t half_click(int i) {
+  return rs_g_at(g_pipeline, RC_OFF(scene_click_lower) + (i - 1) * rc_guest_ptr_size);
+}
+
 static uint64_t half_camera(int i) {
-  uint64_t click = *(&AT(uint64_t, g_pipeline, RC_OFF(scene_click_lower)) + i - 1);  // the upper half's is before it
-  entry *v = click ? RC_HOST(AT(list, click, RC_OFF(scene_click_views)).first) : NULL;
-  return v && v->item ? AT(uint64_t, v->item, RC_OFF(scene_view_camera)) : 0;
+  const uint64_t click = half_click(i);
+  const uint64_t e = click ? word(click + (uint64_t)RC_OFF(scene_click_views), FIRST) : 0;
+  const uint64_t view = e ? word(e, ITEM) : 0;
+  return view ? rs_g_at(view, RC_OFF(scene_view_camera)) : 0;
 }
 
 static const float ASIDE[4] = {1000, 1001, 1001, 1000};  // left, right, top and bottom: far from the middle
@@ -703,7 +708,7 @@ static void empty_halves(int on) {
   for (int i = 0; i < RS_PLAYERS_GAME; i++) {
     if (on) {
       g_off[i].click = g_off[i].camera = 0;
-      uint64_t click = *(&AT(uint64_t, g_pipeline, RC_OFF(scene_click_lower)) + i - 1);
+      uint64_t click = half_click(i);
       uint64_t camera = half_camera(i);
       if (!(g_empty >> i & 1) || !click || !g_mem || size > sizeof g_off[i].frustum) continue;
       uint16_t *flags = &AT(uint16_t, click, RC_OFF(scene_click_flags));
@@ -756,14 +761,14 @@ static int own_way(void) {
 
 int rs_players_view_start(void) {
   if (rc_hook_add_name("game_frame", before_frame, NULL, NULL) ||
-      rc_hook_add_name("scene_add", before_add, NULL, NULL) ||
-      rc_hook_add_name("scene_remove", before_remove, NULL, NULL) ||
+      rc_hook_add_name(RS_G64() ? "scene_add" : "scene_add_id", before_add, NULL, NULL) ||
+      rc_hook_add_name(RS_G64() ? "scene_remove" : "scene_remove_id", before_remove, NULL, NULL) ||
       rc_hook_add_name("scene_add_to", before_add_to, NULL, NULL) ||
       rc_hook_add_name("scene_remove_from", before_remove_from, NULL, NULL) ||
       rc_hook_add_name("scene_add_halves", before_add_halves, NULL, NULL) ||
       rc_hook_add_name("scene_remove_all", before_remove_all, NULL, NULL) ||
       !rs_players_skyline_start() ||
-      rc_hook_add_name("song_camera", before_song_camera, NULL, NULL) ||
+      rc_hook_add_name(RS_G64() ? "song_camera" : "song_camera_id", before_song_camera, NULL, NULL) ||
       rc_hook_add_name("scene_cameras", NULL, after_cameras, NULL) ||
       rc_hook_add_name("camera_set_frustum", before_frustum, NULL, NULL) ||
       own_way()) {

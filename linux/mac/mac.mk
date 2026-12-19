@@ -83,8 +83,9 @@ $(MACO)/check/rs-rearmed: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/l
 
 MAC_CHECK_HOME = $(abspath $(MACO))/check-home
 mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o mac/test/imports.expected test/mod_names.list
-	@# What mac-host.o asks of the link: of the translation, its table and the game's functions alone (the stand-in
-	@# defines nothing else); every other name the libraries answer (the link above), none of them the program's own.
+	@# What mac-host.o asks of the link: of the translation, its table and the game's functions (the stand-in is held to
+	@# defining no more, in case its generator changes); every other name it needs (its weak ones aside) the libraries
+	@# answer (the link above), none of them the program's own.
 	@# And what it gives the translation: one function for each the modules stand in for (RSL_MAC_OVERRIDES)
 	@n=$$(sed -n 's/^#define RSL_MAC_OVERRIDES \([0-9]*\).*/\1/p' $(MACO)/mac_overrides.h); \
 	 f=$$(nm -g --defined-only $(MACDIR)/mac-host.o | awk '$$2 == "T" && $$3 ~ /^F_[0-9a-f]+$$/' | wc -l); \

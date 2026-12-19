@@ -6,10 +6,9 @@
 #
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
 #
-# On arm64 Linux (aarch64) it builds Learn & Play's part alone (lp/lp.mk), whose game is translated C: the Mac game's
-# x86-64 code can't run there (docs/linux/ARM64.md). Its translation can: `make -C linux mac` builds the program's part
-# for it, without the game (mac/mac.mk; not released), and install/mac_build_linux.py the rest, from the game's
-# decrypted image. The architecture is the compiler's, so a cross compiler (CC='clang --target=aarch64-linux-gnu
+# On arm64 Linux (aarch64) the Mac game's x86-64 code can't run (docs/linux/ARM64.md), so it builds the parts of the
+# games that are translated C: Learn & Play's (lp/lp.mk), and the Mac game's translated program's (`make -C linux
+# mac`, mac/mac.mk; not released), whose translation install/mac_build_linux.py makes from the game's decrypted image. The architecture is the compiler's, so a cross compiler (CC='clang --target=aarch64-linux-gnu
 # --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
@@ -18,7 +17,7 @@ CFLAGS ?= -O2 -g -fPIE
 IMAGE ?= $(or $(RC_IMAGE),../build/steamless/Rocksmith2014_x64_decrypted)
 
 ifneq ($(shell uname -s),Linux)
-$(error This builds on Linux, for x86-64 (where the game's code runs as it is) or arm64 (Learn & Play): see linux/README.md)
+$(error This builds on Linux, for x86-64 (where the game's code runs as it is) or arm64 (the games translated): see linux/README.md)
 endif
 ARCH := $(shell $(CC) -dumpmachine 2>/dev/null | cut -d- -f1)
 ifeq ($(ARCH),aarch64)

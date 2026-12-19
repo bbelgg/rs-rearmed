@@ -547,7 +547,7 @@ colours_set                        unsupported  not looked for: a third and a fo
 colours_rgb                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_packed                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 song_part_player                   0x8         # 0x1374cc6
-song_part_time                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
 guitar_entry_state                 0x10        # 0x1117281, 0x1118216
 guitar_state_stage                 0x28        # 0x1118219
 guitar_keeper_busy                 0x19        # 0x11173cd
@@ -600,17 +600,17 @@ camera_port                        0x150       # 0x134c628
 frustum_size                       0x34        # 0x134c355, 13 words
 frustum_offset                     0x20        # 0x134c367
 frustum_rect                       0x24        # 0x134c37a
-camera_range_part                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_range_spans                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_range_spans_end             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_range_low                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_range_high                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_span_size                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_span_frets                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_span_placed                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_span_start                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_span_low                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-camera_span_high                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+camera_range_part                  0x4         # 0x13714da, the range on the updater's stack (0x1371b40)
+camera_range_spans                 0x28        # 0x13714e8
+camera_range_spans_end             0x2c        # 0x13714fd, 0x1371638
+camera_range_low                   0x8         # 0x137166c: the least of each
+camera_range_high                  0x18        # 0x13716e1: and the most
+camera_span_size                   0x2c        # 0x1371635
+camera_span_frets                  0x0         # 0x1371512, 0x137154d
+camera_span_placed                 0x2         # 0x1371541
+camera_span_start                  0x4         # 0x13715da
+camera_span_low                    0x14        # 0x1371619
+camera_span_high                   0x20        # 0x1371628
 tone_players                       0x30        # 0x1352bc6
 tone_player_size                   0x28        # 0x1352bc9
 tone_player_events                 0x18        # 0x1352caa

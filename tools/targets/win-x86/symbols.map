@@ -1453,7 +1453,7 @@ scene_remove_from          0x0134d7a0  custom  void(void *pipeline@edi, int grou
 scene_remove_all           0x0134d530  thiscall  void(void *pipeline, const void *id, void *node)  # out of the views at +0x60, +0x6c and the halves'; the id is not read
 scene_add_halves           0x0134d430  thiscall  void(void *pipeline, const void *id, void *node, int split, int upper, int lower)  # ret 0x14; the id is not read
 scene_cameras              0x0134cfe0  custom  void(void *pipeline@eax)  # services 0x7002001 and 0x7002002, then camera_update for the cameras at +0x1c0 and +0x1c8
-song_camera_range          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_camera_range          0x013714d0  stdcall  void(void *range)  # ret 4; its one caller is the updater 0x1371b40 (0x13728be), as the Mac's 0x10041df80
 scene_click_draw           0x01575160  thiscall  void(void *click, uint32_t frame)  # the click's +0x1c
 scene_clip                 0x017515f0  thiscall  void(void *renderer, const float *rect)  # the renderer's +0x1a4: SetScissorRect, with the test switched on, from the upper left corner: nothing to put right here
 scene_target               0x0174d5d0  thiscall  uint32_t(void *renderer, void *target, uint32_t clear)  # a bool; the renderer's +0x1b0; SetRenderTarget makes the box the whole target again

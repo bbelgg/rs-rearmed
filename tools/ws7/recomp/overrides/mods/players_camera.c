@@ -25,6 +25,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 // The view's numbers, all of them. Frets are counted from the middle of one to the middle of another
@@ -150,13 +151,13 @@ static _Thread_local uint64_t g_range;
 static int before_range(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_range = OV_U64(a);
+  g_range = RS_G_ARG(a);
   return 0;
 }
 
 static void after_range(rc_ctx *c, void *user) {
   (void)c; (void)user;
-  const uint64_t range = g_range, part = range ? AT(uint64_t, range, RC_OFF(camera_range_part)) : 0;
+  const uint64_t range = g_range, part = range ? rs_g_at(range, RC_OFF(camera_range_part)) : 0;
   g_range = 0;
   if (!part || !rs_players_in_song()) return;
   const uint32_t player = AT(uint32_t, part, RC_OFF(song_part_player));
@@ -164,10 +165,10 @@ static void after_range(rc_ctx *c, void *user) {
   if (player >= RS_PLAYERS_MAX || !rs_players_layout(rs_players_in_song(), (int)player, &cell)) return;
   if (cell.view[1] - cell.view[0] == 1) return;
 
-  const uint64_t end = AT(uint64_t, range, RC_OFF(camera_range_spans_end)), size = (uint64_t)RC_OFF(camera_span_size);
+  const uint64_t end = rs_g_at(range, RC_OFF(camera_range_spans_end)), size = (uint64_t)RC_OFF(camera_span_size);
   rs_players_span s[SPANS];
   int n = 0;
-  for (uint64_t at = AT(uint64_t, range, RC_OFF(camera_range_spans)); at < end && n < SPANS; at += size, n++) {
+  for (uint64_t at = rs_g_at(range, RC_OFF(camera_range_spans)); at < end && n < SPANS; at += size, n++) {
     const uint8_t *frets = &AT(uint8_t, at, RC_OFF(camera_span_frets));
     s[n].start = AT(float, at, RC_OFF(camera_span_start));
     s[n].low = s[n].high = frets[0];

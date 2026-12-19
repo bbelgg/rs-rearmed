@@ -145,6 +145,22 @@ NETGUARD = ../tools/ws8/netguard
 $(OUT)/native/netguard.o: $(NETGUARD)/netguard_linux.c $(NETGUARD)/netguard_rules.h
 	@mkdir -p $(OUT)/native
 	$(CC) -std=gnu11 -Wall -Wextra -pthread $(CFLAGS) -c -o $@ $<
+ifeq ($(ARCH),aarch64)
+# The recompiler's 64-bit runtime (tools/ws7/recomp/runtime), for the Mac game translated on arm64 Linux, where its
+# code can't run as it is: the image mapped and bound, the threads' guest contexts, the calls each way between
+# native and translated code, setjmp, and variadic calls. On x86-64 src/direct.c stands in for it. `make -C linux
+# rt64`. (-fno-omit-frame-pointer: rc_thread.c follows the frame chain; the assembly without rs_linux.h, C's.)
+RT64 = rc_image rc_thread rc_tramp rc_native rc_setjmp rc_va
+RT64_OBJ = $(RT64:%=$(OUT)/rt64/%.o) $(OUT)/rt64/rc_tramp_arm64.o $(OUT)/rt64/rc_native_arm64.o
+RT64_H = $(RUNTIME)/rc.h $(RUNTIME)/rc_rt.h $(RUNTIME)/rc_call.h $(RUNTIME)/rc_cc.h $(RUNTIME)/rc_int.h compat/mach-o/loader.h
+$(RT64:%=$(OUT)/rt64/%.o): $(OUT)/rt64/%.o: $(RUNTIME)/%.c $(RT64_H) $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/rt64
+	$(CC) $(NATIVE_CFLAGS) -fno-omit-frame-pointer -c -o $@ $<
+$(OUT)/rt64/%_arm64.o: $(RUNTIME)/%_arm64.S
+	@mkdir -p $(OUT)/rt64
+	$(CC) $(CFLAGS) -c -o $@ $<
+rt64: $(RT64_OBJ)
+endif
 $(OUT)/native/direct.o: src/direct.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -640,9 +656,9 @@ appimage: appdir
 	$(EMULATED_ENV)sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-$(ARCH).AppImage $(OUT)/appimagetool $(ARCH)
 
 clean:
-	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
+	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
 	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play
 
-.PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio appdir appimage clean
+.PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

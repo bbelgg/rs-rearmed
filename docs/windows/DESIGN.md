@@ -630,3 +630,10 @@ editions and the parts both share). Neither touches the Mac game install or its 
 The installer's Refresh Game Files button runs the installed `gamefiles.py refresh`, and its Settings and switches…
 sheet, with Learn & Play chosen, writes `learn-play/settings.env` and `learn-play/options.env`, as it writes the Mac
 edition's ([Mac design](../mac/DESIGN.md#installer-and-build)).
+
+On x86-64 Linux (not released) the Linux edition's setup takes the same steps with the same tools
+([Linux design](../linux/DESIGN.md#installer-and-build)): the depot from Steam's console, the copy in
+`learn-play/game`, the DLLs (the cabinets read by `cab.py`, as GNU tar can't), the image unpacked with the seed the
+AppImage carries, then `linux/install/lp_build_linux.py` in the place of step 6: `lp_build.py`'s units and keys,
+compiled by the player's clang or gcc, else a pinned clang downloaded once, and linked with the AppImage's
+`lp-host.o`. The install is `learn-play/image` with a menu entry of its own; no Settings and switches page for it yet.

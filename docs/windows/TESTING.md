@@ -48,9 +48,11 @@ checks them on their own. The program then starts with no display and no game: t
 first, then the sound (a sound server, else ALSA), and it stops at the image. The test also checks the names a mod
 looks up, and those the sound servers' modules find in the program. The audio layer's test runs there on the Linux
 edition's sound, `make -C linux check-lp-audio` (in `make -C linux check`): with no sound system, and on a made-up one
-([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The installer's tests fail 11 of
-their `TestRedist` cases there: `lp_install.py` takes the cabinets apart with `tar`, which is `bsdtar` on the Mac, and
-GNU tar can't. The audio layer, the iOS build and the CRT, D3DX and Bink probes have not been tried on Linux.
+([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The installer's tests pass there too: off the Mac
+`lp_install.py` reads the cabinets with `cab.py` (`test_cab.py`), where the Mac's `tar` is `bsdtar`. The Linux setup
+and its build driver have tests of their own (`linux/install/test_rs_lp.py`, `test_lp_build_linux.py`: [Linux
+testing](../linux/TESTING.md#installer-tests)). The iOS build and the CRT, D3DX and Bink probes have not been tried on
+Linux.
 
 ### The recompiler
 

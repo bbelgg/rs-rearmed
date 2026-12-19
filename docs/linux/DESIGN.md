@@ -223,8 +223,9 @@ network guard's rules; the setup's game-file copy, decryption and menu overlay; 
 (`tools/loadscreen/tag.png`), which the Mac's install and the Linux setup each put on the logo with a tool of their
 own.
 
-Learn & Play is not part of this edition yet: when Steam says the signed-in account can't download the Mac game, the
-setup says that Learn & Play can't be used on Linux yet. A Linux build of it, the Windows game translated as on the
+Learn & Play is not part of a released AppImage yet: there, when Steam says the signed-in account can't download the
+Mac game, the setup says that Learn & Play can't be used on Linux yet (in this tree it names `setup --learn-play`). A
+Linux build of it, the Windows game translated as on the
 Mac, is being written (not released): its window is SDL 3's, its start this program's order and its sound this
 edition's ([Audio](#audio)); where it stands and what it
 still needs, [the plan](details/PLAN.md#next-work);
@@ -1062,3 +1063,16 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   row, a link to the release's page (the project's own, else its list of releases). Nothing is downloaded or
   replaced: the Mac installer's self-update replaces a signed app, which has no Linux form. The game asks nothing,
   and its network guard is not involved. `RS_UPDATE_URL` names a test's answer, a `file:` address too.
+- **Learn & Play** (not released; [the plan](details/PLAN.md#status)): `setup --learn-play`, or Learn & Play chosen
+  in the installer's window (offered when the AppImage has its program's part and the seed, or it is set up), takes the
+  Mac's steps with its tools (`linux/install/rs_lp.py` over `win-x86/install/lp_install.py`, [Windows
+  design](../windows/DESIGN.md#installer-and-build)): the seed checked first, Steam's console download of depot
+  221683, the DLC, the copy in `learn-play/game`, Microsoft's DLLs (their cabinets read in Python by `cab.py`), a venv
+  of the system's Python with pinned wheels, the code image unpacked with the seed (`RS_LP_SEED` at the AppImage's
+  build, never in git), then the build driver (`linux/install/lp_build_linux.py`; `lp_driver.py` is the interface).
+  The driver translates and compiles with the player's clang, else gcc (jobs by the free memory), else clang 23.1.8
+  downloaded once into `learn-play/tools` with the sysroot an AppImage built with `LP_SYSROOT=1` carries, and links
+  with the AppImage's `lp-host.o`. The setup installs `learn-play/image` (`rs2014_lp`, `lp_game.exe`, the DLLs, the
+  AppImage's libraries and sound modules beside it) and a menu entry of its own, `RS Re-ARMed Learn & Play`.
+  `run --learn-play` links the program again, the link alone, when the AppImage's `lp-host.o` changed; if it can't,
+  the program linked before starts.

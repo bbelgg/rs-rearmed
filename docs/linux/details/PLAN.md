@@ -128,8 +128,12 @@ What the edition does today. What has not been tested or done is under [Open iss
   wheels, pinned), the code image unpacked with the seed the AppImage carries when built with `RS_LP_SEED`, the build
   driver (`linux/install/lp_driver.py` is the interface), and the install in `learn-play/image` with an applications
   menu entry of its own; `run --learn-play` links the program again when the AppImage changed. Its tests pass on any
-  machine (`test_rs_lp.py`, `test_cab.py`), and on x86-64 Linux it ran with a made-up game and a stand-in for the driver, up to
-  the program's start, and from an AppImage built with the seed, up to the unpacker.
+  machine (`test_rs_lp.py`, `test_cab.py`), and on x86-64 Linux it ran with a made-up game and a stand-in for the
+  driver, up to the program's start, and from an AppImage built with the seed, up to the unpacker. The two together
+  (2026-12-19): an AppImage built with the seed and `LP_SYSROOT=1` carries both; in a test home with no game and
+  `--no-download`, its setup stops at the game with the Steam console command that downloads the Windows depot, and
+  with a folder given that has no game, it says so. Nothing has run past the game's step with the setup and the
+  driver together.
 
   Stage 3's build driver is written (not released): `linux/install/lp_build_linux.py` translates the game and the
   Microsoft DLLs, compiles them on the player's PC and links them with the AppImage's `lp-host.o` (`lp-link.sh`), with
@@ -397,8 +401,8 @@ To do before a release, and after it, with no promise of when:
     exception) and where their source is, and the release sets it. Without it, a PC with no compiler is told to
     install clang or gcc.
   - **Left from stage 1**: the release tools name Linux's build as the AppImage's `make check`, which has neither
-    `check-gl` nor `check-d3d9`, and have no suite for Learn & Play's tests on Linux; rearmed-mods has no Learn &
-    Play build for Linux.
+    `check-gl`, `check-d3d9` nor `lp-check` (Learn & Play's setup and driver tests are in their `linux` suite);
+    rearmed-mods has no Learn & Play build for Linux.
 - **arm64**: [the steps](#arm64-the-steps), from step 0 on the Mac; the Asahi machine is not at hand.
 
 ## Risks

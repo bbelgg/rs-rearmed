@@ -6,6 +6,9 @@ native arm64 Mac app, on your Mac, from your own copy. Nothing it produces may b
 Guitarcade, Session Mode, Nonstop Play, lessons and the window modes work; what hasn't been tested is under
 [Known issues](#known-issues).
 
+On x86-64 Linux the Linux edition will set it up the same way, from the Windows download (not released:
+[the Linux plan](../linux/details/PLAN.md#status)).
+
 ## Requirements
 
 - A Mac with Apple Silicon (M1 or later), macOS 12 Monterey or later.

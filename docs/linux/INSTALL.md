@@ -18,7 +18,8 @@ building it yourself, the machines it has been played on) is in [the install gui
 - Room for Steam's download (6.4 GB and your DLC) and for RS Re-ARMed's copy of the game (about as much again;
   none extra on btrfs or XFS when Steam's folder is on the same file system as your home folder).
 
-Rocksmith 2014 **Learn & Play** has no Mac version, so the Linux edition can't play it yet. More on each requirement:
+Rocksmith 2014 **Learn & Play** has no Mac version, so the Linux edition can't play it yet (a build of the Windows
+game is being written, not released: [the plan](details/PLAN.md#status)). More on each requirement:
 [Requirements](details/INSTALL.md#requirements).
 
 ## Install with the installer

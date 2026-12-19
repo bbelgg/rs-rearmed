@@ -16,6 +16,7 @@ The usual commands, from the repository's root:
 | run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
 | build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
+| build an AppImage that sets Learn & Play up, for a test (not released; never shared: it carries the seed) | `RS_LP_SEED=FILE LP_SYSROOT=1 linux/install/container-build.sh` | x86-64 Linux, podman or docker |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
@@ -91,9 +92,9 @@ make -C win-x86/shims/steam test OUT=DIR CC=gcc CXX=g++
 make -C win-x86/online test OUT=DIR CC=gcc
 ```
 
-Learn & Play's installer tests (`python3 -m unittest discover -s win-x86/install -p 'test_*.py'`) fail 11 of their
-`TestRedist` cases on Linux: `lp_install.py` takes the redistributables' cabinets apart with `tar`, which on the Mac is
-`bsdtar` and on Linux GNU tar, which can't. Learn & Play's window rules have not been tried on Linux; its audio layer's
+Learn & Play's installer tests (`python3 -m unittest discover -s win-x86/install -p 'test_*.py'`) pass on Linux too:
+off the Mac `lp_install.py` reads the redistributables' cabinets with `win-x86/install/cab.py`, as GNU tar can't (on the
+Mac it is `bsdtar`, as before). Learn & Play's window rules have not been tried on Linux; its audio layer's
 test is `check-lp-audio`'s, above. `python3 linux/lp_audio_test.py` (`--backend`, `--cable`, `--keep`) measures the
 layer's own delay, as `latency_test.py` does the game's: between two made-up PipeWire devices, `test_audio --system
 loop` plays the input straight to the output, as the game opens its guitar's stream and its sink; nothing is played

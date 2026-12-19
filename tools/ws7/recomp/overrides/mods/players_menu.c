@@ -885,14 +885,17 @@ static int before_is_cable(rc_ctx *c, void *user) {
 // The game's warnings of two Real Tone Cables ("We don't know which cable you are using. Disconnect one"): with
 // players of ours each player has chosen an input, so neither is true. Its screen asks too_many_inputs at two places
 // (0x1000e11a0): before the dialog "TooManyGuitarInputs" of a player on a cable, where no keeps it shut, and before
-// the notice 34872, which it shows when the answer is no and a byte of its own is set, which is cleared here (r13
-// is the screen there). Elsewhere, and with two playing (the switch set or not), the answer is the game's.
+// the notice 34872, which it shows when the answer is no and a byte of its own is set, which is cleared here (the
+// screen is in r13 there, in ebx in Learn & Play, a register a hook sees as the game has it). Elsewhere, and with
+// two playing (the switch set or not), the answer is the game's. (The return address is the image's in Learn & Play,
+// and where the image is mapped on the Mac: RC_HOST makes both the mapped one.)
 static int before_too_many(rc_ctx *c, void *user) {
   (void)user;
   if (rs_players_playing() <= RS_PLAYERS_GAME) return 0;
-  const uint64_t ret = RC_RET_ADDR(c);
-  if (ret == RC_GA(two_cables_notice_ret))
-    *(uint8_t *)RC_HOST(c->r[13] + (uint64_t)RC_OFF(two_cables_notice_due)) = 0;
+  const uint64_t ret = (uint64_t)(uintptr_t)RC_HOST(RC_RET_ADDR(c));
+  const uint64_t screen = RS_G64() ? c->r[13] : (uint32_t)c->r[3];
+  if (ret == RC_GA(two_cables_notice_ret) && screen)
+    *(uint8_t *)RC_HOST(screen + (uint64_t)RC_OFF(two_cables_notice_due)) = 0;
   else if (ret != RC_GA(two_cables_dialog_ret))
     return 0;
   ov_ret_u32(c, 0);
@@ -965,7 +968,8 @@ static int main_start(void) {
 static _Thread_local uint64_t g_main_menu;
 static int before_access(rc_ctx *c, void *user) {
   (void)user;
-  g_main_menu = c->r[7];
+  OV_ARGS(a, c);
+  g_main_menu = RS_G_ARG(a);
   return 0;
 }
 static void after_access(rc_ctx *c, void *user) {
@@ -987,8 +991,10 @@ static _Thread_local uint8_t *g_closed;
 static int before_select(rc_ctx *c, void *user) {
   (void)user;
   g_closed = NULL;
-  if (!c->r[7]) return 0;
-  uint8_t *closed = (uint8_t *)RC_HOST(c->r[7]) + RC_OFF(main_menu_multiplayer_closed);
+  OV_ARGS(a, c);
+  uint8_t *menu = OV_PTR(a, uint8_t);
+  if (!menu) return 0;
+  uint8_t *closed = menu + RC_OFF(main_menu_multiplayer_closed);
   if (!*closed) return 0;
   *closed = 0;
   g_closed = closed;

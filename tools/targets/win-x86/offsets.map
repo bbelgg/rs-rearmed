@@ -163,7 +163,7 @@ input_list_index                  unsupported  input_list is not looked for
 input_list_cable                  unsupported  input_list is not looked for
 profile_storage_json_slot         0x2b    # 0x1440eff: [vtable+0xac], thiscall (storage, &out, "LocalProfiles.json"), one slot before the Mac's as after every destructor
 mp_options_buttons                0x1c4   # mp_options_player_rows: [page+0x1c4] asked for "NameP1" at 0x11ec906; menu_definition
-menu_page_definition              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+menu_page_definition              0xdc    # the way back 0x115bb60: "Controller.BackStage" read from [page+0xdc] (0x115bbe2)
 ui_control_definition             0x8     # the Multiplayer options' slider handler: [slider+8] at 0x11efd49
 ui_slider_changed                 0xb8    # ui_slider_refresh: (*[slider+0xb8])(slider, [slider+0xbc]) at 0x114551a; set at 0x11ec7ca
 autosave_menu                     0x14    # 0x120aece: the slot's reference at +4 (0x120aedd), not the Mac's +8
@@ -649,9 +649,9 @@ context_session                    0x14        # 0x11c3dd4; the Mac's 0x28
 session_document                   0x20        # 0x11c3dd7, read in place; the Mac's 0x40
 arrangement_entry_name             0x1c        # 0x11a9c17, the Mac's 0x10073b130 (0x11a9bf0) and 0x28
 nonstop_hub_changed                0x2d7       # 0x11f3811: set after the fill, and the update then gives ui_stage_state 0xf (0x11f3840); the Mac's 0x413
-main_menu_multiplayer_closed       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+main_menu_multiplayer_closed       0x352       # written at 0x11de2f3 (main_menu_access), asked at 0x11e1476 and 0x11e1b1d (main_menu_select): set, the press opens "not available in Disconnected Mode"
 nonstop_hub_shown                  0x2dc       # 0x11f3783: counted up after each fill; the Mac's 0x418
 signin_save_name_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 signin_cloud_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-two_cables_notice_due              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+two_cables_notice_due              0x14a       # read at 0x1341aa3 and cleared at 0x1341b1a once shown (0x1341670, two_cables_notice_ret), the screen in ebx
 # --- A third and a fourth player in a song: end

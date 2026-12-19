@@ -162,6 +162,7 @@ input_names_update        # (panel): a frame of it
 neck_light_set            # (lights, int player, ...): the light on a player's neck, kept by the number in the guitar, put where the neck is
 song_stat_get             # (statistics, int which, int player, &identity of an arrangement, double *out, int) -> bool; players_results.c
 song_stat_set             # (double, statistics, int which, int player, &identity, int how): one statistic of a song, in the player's profile
+song_stat_store           # (statistics, int which, int player, &identity, int how, double): song_stat_set where the value comes last
 session_performance       # (&out, session, int player): what the player did in the song, a JSON object, counted
 session_song_id           # (session, int player, &identity out) -> bool: the arrangement the player plays
 song_level_now            # (int player, &identity, out): the levels of a song's parts as the player has them, for the results' picture

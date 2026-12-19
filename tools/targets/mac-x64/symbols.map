@@ -1533,6 +1533,7 @@ ui_component_make          0x1002e4210  sysv  void *(void *stage, void **data, v
 chromatic_tuner_input      0x100718c90  sysv  void(void *tuner, int input)  # 0x1007c308e, with 2; the input at tuner +0xb4, read each frame by 0x100718cb0 (the pitch: 0x100231aa0)
 song_stat_get              0x100579460  sysv  int(void *stats, int which, int player, const void *id, double *out, int how)  # 0 for a player past the game's two
 song_stat_set              0x100577d20  sysv  void(double v, void *stats, int which, int player, const void *id, int how)  # nothing for a player past the game's two; how: 0 set, 1 the greater, 2 the less, 3 added, 4 taken away
+song_stat_store            unsupported  song_stat_set
 session_performance        0x1002bae90  sysv  void *(void **out, void *session, int player)  # "Performance" of "GamePlayers"
 session_song_id            0x1002ba330  sysv  int(void *session, int player, void *id)  # "SongId" of "Song"
 song_level_now             0x100210840  sysv  uint64_t(int player, const void *id, void *out)  # 0x1007fec20

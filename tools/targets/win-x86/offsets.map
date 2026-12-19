@@ -638,13 +638,13 @@ ui_stage_data                      unsupported  not looked for: a third and a fo
 guitar_entry_guitar                0x4         # 0x111821f
 player_tuner_ready                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuner_live                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ui_stage_definition                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_song_info                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-context_session_holder             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_holder_session             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_holder_data                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-movie_call_args                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-movie_value_number                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_stage_definition                0xdc        # 0x11cf79d: "Controller.NextStage" of it in review_continue; the Mac's 0x140
+review_song_info                   0x310       # 0x11ce31e, kept by review_init (0x11cd920); the Mac's 0x448
+context_session_holder             0x14        # 0x11cd931, 0x11cf98d; the Mac's 0x28
+session_holder_session             0x10        # 0x11cd936, 0x11cf990; the Mac's 0x20
+session_holder_data                0x20        # 0x11cd940, 0xfa0c4a: the Mac's 0x1002b4900 inlined; the Mac's 0x40
+movie_call_args                    0x10        # 0x140d301; the Mac's 0x20
+movie_value_number                 0x8         # 0x140d316, the type at +4 (0x140d304); the Mac's 0x10
 context_session                    0x14        # 0x11c3dd4; the Mac's 0x28
 session_document                   0x20        # 0x11c3dd7, read in place; the Mac's 0x40
 arrangement_entry_name             0x1c        # 0x11a9c17, the Mac's 0x10073b130 (0x11a9bf0) and 0x28

@@ -29,6 +29,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define STAGE "LearnASong_SongReview34"
@@ -48,11 +49,7 @@ enum { OUT = 0, KEY = 16, VALUE = 32, READ = 48, NAME = READ + RS_MODS_TEXT, TEX
 static uint8_t *g_mem;  // room in the game's memory for what its calls read and write here
 static int have_mem(void) { return g_mem || (g_mem = rc_guest_alloc(SIZE)); }
 
-static uint64_t ptr_at(const void *at) {
-  uint64_t g = 0;
-  memcpy(&g, at, (size_t)rc_guest_ptr_size);
-  return g;
-}
+static uint64_t ptr_at(const void *at) { return rs_g_ptr(at); }
 static uint64_t name_at(const char *name) {
   snprintf((char *)g_mem + NAME, TEXT - NAME, "%s", name);
   return U64(g_mem + NAME);
@@ -65,12 +62,12 @@ static void release(uint64_t node) {
 }
 static uint64_t key_begin(const char *name) {
   memset(g_mem, 0, VALUE);
-  OV_GUEST(json_key_make, U64(g_mem + KEY), name_at(name));
+  rs_g_key(g_mem + KEY, (const char *)(uintptr_t)name_at(name));
   return U64(g_mem + KEY);
 }
 static void key_end(void) {
   release(ptr_at(g_mem + OUT));
-  OV_GUEST(json_key_free, U64(g_mem + KEY));
+  rs_g_key_free(g_mem + KEY);
 }
 static void set_text(uint64_t object, const char *name, const char *text) {
   const uint64_t key = key_begin(name);
@@ -79,10 +76,8 @@ static void set_text(uint64_t object, const char *name, const char *text) {
   key_end();
 }
 static void set_number(uint64_t object, const char *name, double v) {
-  const uint64_t ints[] = {U64(g_mem + OUT), object, key_begin(name)};
-  uint64_t d;
-  memcpy(&d, &v, sizeof d);
-  rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
+  key_begin(name);
+  rs_g_set_number(g_mem + OUT, object, g_mem + KEY, v);
   key_end();
 }
 static void take_out(uint64_t object, const char *name) {
@@ -93,7 +88,7 @@ static void take_out(uint64_t object, const char *name) {
 static double number(uint64_t object, const char *name) {
   double v = 0;
   memset(g_mem + VALUE, 0, 8);
-  if (object && (uint8_t)OV_GUEST(json_get_number, U64(g_mem + VALUE), object, name_at(name)))
+  if (object && rs_g_number(g_mem + VALUE, object, (const char *)(uintptr_t)name_at(name)))
     memcpy(&v, g_mem + VALUE, 8);
   return v;
 }
@@ -184,7 +179,7 @@ static int before_stat_set(rc_ctx *c, void *user) {
   if (i < 0 || i >= RS_PLAYERS_MORE || (stat >= STATS && stat != ACCURACY) || !c->r[1]) return 0;
   double v;
   memcpy(&v, &c->x[0], sizeof v);
-  song_stats *s = stats_of(i, RC_HOST(c->r[1]));
+  song_stats *s = stats_of(i, (const void *)(uintptr_t)c->r[1]);  // a hook's pointer is the host's
   if (g_now[i].song != s) {
     g_now[i].song = s;
     g_now[i].before = s->v[PEAK];
@@ -214,9 +209,9 @@ static int before_stat_get(rc_ctx *c, void *user) {
   const int page = g_work != 0, i = (int)player - (page && player < RS_PLAYERS_GAME ? 0 : RS_PLAYERS_GAME);
   if (i < 0 || i >= RS_PLAYERS_MORE || stat >= STATS || (!page && stat != LAST) || !c->r[8]) return 0;
   const song_stats *s = g_now[i].song;
-  if (!page && c->r[1]) s = stats_of(i, RC_HOST(c->r[1]));
+  if (!page && c->r[1]) s = stats_of(i, (const void *)(uintptr_t)c->r[1]);
   const double v = s ? s->v[stat] : 0;
-  memcpy(RC_HOST(c->r[8]), &v, sizeof v);
+  memcpy((void *)(uintptr_t)c->r[8], &v, sizeof v);
   ov_ret_u64(c, s != NULL);
   return 1;
 }
@@ -266,7 +261,7 @@ static int have_stage(void) {
 }
 
 static uint64_t controller(uint64_t page) {
-  return child(AT(uint64_t, page, RC_OFF(ui_stage_definition)), "Controller");
+  return child(rs_g_at(page, RC_OFF(ui_stage_definition)), "Controller");
 }
 static void lead_to(uint64_t from, const char *stage) {
   if (*stage) set_text(from, "NextStage", stage);
@@ -278,7 +273,7 @@ static void lead_to(uint64_t from, const char *stage) {
 static uint64_t g_led;
 static int before_continue(rc_ctx *c, void *user) {
   (void)user;
-  const uint64_t page = c->r[7];
+  const uint64_t page = RS_G_REG(c, 7);
   g_led = 0;
   if (page == g_page || g_played <= RS_PLAYERS_GAME || !have_mem()) return 0;
   if (g_page) {  // it has led to ours already
@@ -286,7 +281,7 @@ static int before_continue(rc_ctx *c, void *user) {
     return 1;
   }
   // (a page for one player: the song for more was left without its results)
-  const uint64_t data = AT(uint64_t, page, RC_OFF(ui_stage_data)), info = AT(uint64_t, page, RC_OFF(review_song_info));
+  const uint64_t data = rs_g_at(page, RC_OFF(ui_stage_data)), info = rs_g_at(page, RC_OFF(review_song_info));
   if (!number(child(data, "SongInfo"), "P2_Mastery") && !child(data, "P2_Results")) return 0;
   const uint64_t from = controller(page);
   const char *no = !from || !info    ? "the game's page isn't as expected"
@@ -300,8 +295,7 @@ static int before_continue(rc_ctx *c, void *user) {
   }
   release(g_info);
   memset(g_mem + VALUE, 0, 8);
-  const uint64_t copy[] = {U64(g_mem + VALUE), info};
-  ov_vcall_n(info, RC_SLOT(json_node_copy), copy, 2);
+  rs_g_copy(g_mem + VALUE, info);
   g_info = ptr_at(g_mem + VALUE);
   if (!g_info) return 0;
   rs_mods_text_begin(g_mem + READ);
@@ -330,7 +324,7 @@ static void work_end(void) {
 }
 static int before_work(rc_ctx *c, void *user) {  // (page, ...)
   (void)user;
-  return work_begin(g_page && c->r[7] == g_page);
+  return work_begin(g_page && RS_G_REG(c, 7) == g_page);
 }
 static void after_work(rc_ctx *c, void *user) {
   (void)c; (void)user;
@@ -343,12 +337,12 @@ static int before_init(rc_ctx *c, void *user) {
   (void)user;
   if (g_next) {
     g_next = 0;
-    g_page = c->r[7];
+    g_page = RS_G_REG(c, 7);
     const uint64_t holder = session_holder();
     const uint64_t doc = holder ? ptr_at((uint8_t *)RC_HOST(holder) + RC_OFF(session_holder_data)) : 0;
     if (doc && g_info) {
       const uint64_t key = key_begin("PreSongInfo");
-      memcpy(g_mem + VALUE, &g_info, 8);
+      rs_g_set_ptr(g_mem + VALUE, g_info);
       OV_GUEST(json_object_set, doc, key, U64(g_mem + VALUE));
       key_end();
     }
@@ -363,7 +357,7 @@ static void after_init(rc_ctx *c, void *user) {
   const uint64_t page = g_page;
   work_end();
   if (!ours || !(uint8_t)c->r[0]) return;
-  const uint64_t info = AT(uint64_t, page, RC_OFF(review_song_info)), from = controller(page);
+  const uint64_t info = rs_g_at(page, RC_OFF(review_song_info)), from = controller(page);
   if (info) {
     set_number(info, "Mastery", 100 * g_now[0].before);
     set_number(info, "P2_Mastery", 100 * g_now[1].before);
@@ -377,7 +371,7 @@ static void after_fill(rc_ctx *c, void *user) {
   const int ours = g_work == g_depth;
   work_end();
   if (!ours) return;
-  const uint64_t data = AT(uint64_t, g_page, RC_OFF(ui_stage_data)), info = child(data, "PreSongInfo");
+  const uint64_t data = rs_g_at(g_page, RC_OFF(ui_stage_data)), info = child(data, "PreSongInfo");
   take_out(data, "playnexts");  // Player 1's, who has seen them
   if (g_played < RS_PLAYERS_MAX) {
     static const char *const second[] = {"P2_Results", "P2_Performance", "P2_PerformanceAudio"};
@@ -401,7 +395,7 @@ static void after_fill(rc_ctx *c, void *user) {
 
 static int before_leave(rc_ctx *c, void *user) {
   (void)user;
-  if (c->r[7] != g_page) return 0;
+  if (RS_G_REG(c, 7) != g_page) return 0;
   g_page = 0;
   g_played = 0;
   return 0;
@@ -433,7 +427,7 @@ static int before_song_id(rc_ctx *c, void *user) {
     return 1;
   }
   if (!g_now[i].song || !c->r[2]) return 0;  // the game's own player's: the same song
-  memcpy(RC_HOST(c->r[2]), g_now[i].song->id, 16);
+  memcpy((void *)(uintptr_t)c->r[2], g_now[i].song->id, 16);
   ov_ret_u64(c, 1);
   return 1;
 }
@@ -451,7 +445,7 @@ static int before_name(rc_ctx *c, void *user) {
   (void)user;
   g_say = NULL;
   if (!g_page || !g_mem || !c->r[6]) return 0;
-  const uint64_t args = ptr_at((uint8_t *)RC_HOST(c->r[6]) + RC_OFF(movie_call_args));
+  const uint64_t args = ptr_at((uint8_t *)(uintptr_t)c->r[6] + RC_OFF(movie_call_args));
   const double player = args ? AT(double, args, RC_OFF(movie_value_number)) : -1;
   if (player != 0 && player != 1) return 0;
   const int i = (int)player;
@@ -473,12 +467,12 @@ static int before_text(rc_ctx *c, void *user) {  // (movie, &value, text)
 }
 
 void rs_players_results_start(void) {
-  if (!RC_ADDR(ui_stage_find) || !RC_ADDR(tone_context) || !RC_ADDR(profile_of_player) ||
-      !RC_HAS_OFF(ui_stage_definition) || !RC_HAS_OFF(review_song_info) || !RC_HAS_OFF(context_session_holder) ||
-      !RC_HAS_OFF(session_holder_session) || !RC_HAS_OFF(session_holder_data) || !RC_HAS_OFF(movie_call_args) ||
-      !RC_HAS_OFF(movie_value_number) ||
+  if (!RC_ADDR(ui_stage_find) || !RC_ADDR(tone_context) || !RC_ADDR(profile_of_player) || !rs_g_has_keys() ||
+      !rs_g_has_number() || !RC_HAS_OFF(ui_stage_definition) || !RC_HAS_OFF(ui_stage_data) ||
+      !RC_HAS_OFF(review_song_info) || !RC_HAS_OFF(context_session_holder) || !RC_HAS_OFF(session_holder_session) ||
+      !RC_HAS_OFF(session_holder_data) || !RC_HAS_OFF(movie_call_args) || !RC_HAS_OFF(movie_value_number) ||
       // the way to our page comes last: it isn't taken unless the rest is in
-      rc_hook_add_name("song_stat_set", before_stat_set, NULL, NULL) ||
+      rc_hook_add_name(RS_G64() ? "song_stat_set" : "song_stat_store", before_stat_set, NULL, NULL) ||
       rc_hook_add_name("song_stat_get", before_stat_get, NULL, NULL) ||
       rc_hook_add_name("session_performance", before_performance, NULL, NULL) ||
       rc_hook_add_name("session_song_id", before_song_id, NULL, NULL) ||

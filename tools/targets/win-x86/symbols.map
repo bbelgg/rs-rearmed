@@ -1574,26 +1574,27 @@ main_menu_select           unsupported  not looked for: a third and a fourth pla
 json_set_object            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 ui_component_make          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 chromatic_tuner_input      unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_stat_get              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_stat_set              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_performance        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-session_song_id            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_level_now             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-song_level_ahead           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ranks_ask                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-songs_played_count         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-songs_played_count_second  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-movie_profile_name         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-movie_text_make            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_init                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_gather              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_fill                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_ranks               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_image               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_leave               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-review_continue            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+song_stat_get              0x01100b20  custom  int(void *stats, int which@eax, int player@ecx, const void *id, double *out, int how=0)  # ret 0xc; a bool in al; it takes no how: where the Mac's passes it on (0x100577630) this one's 0x10ff820 has no place for it; 0 for a player past the game's two (0x1100b44)
+song_stat_set              unsupported  song_stat_store: its value comes last on the stack
+song_stat_store            0x010ffde0  custom  void(void *stats, int which@eax, int player@edi, const void *id, int how, double v)  # ret 0x14; nothing for a player past the game's two (0x10ffded); its value at [ebp+0x14]
+session_performance        0x00fa0c40  custom  void *(void **out, void *session@eax, int player)  # ret 8; "GamePlayers" of the session's data, [[session]+0x14]+0x20 (0xfa0c43)
+session_song_id            0x00fa0430  custom  int(void *session, int player, void *id@ecx)  # ret 8; "SongId" (0xfa046c); review_image's 0x11cf99e
+song_level_now             0x010ef8f0  custom  uint32_t(int player, const void *id@edx, void *out@ecx)  # plain ret, the caller takes player off (0x113b28e); nobody looks at the answer; 0x113b289, the Mac's 0x1007fec20
+song_level_ahead           0x010efd90  custom  uint32_t(int player, const void *id@edx, void *in, void *out@ecx)  # plain ret, the caller takes both off (0x113b2a1); 0x113b29c
+ranks_ask                  0x01142070  custom  int(void *panel, int player, const void *id@eax)  # ret 8; review_ranks' 0x11cfa44 asks with player 0 and the identity at page +0x284; the panel's +0x78 gets them
+songs_played_count         0x010cb800  custom  void(void *awards@edi, int player@ecx)  # review_gather's 0x11cf60e and 0x11cf64c, with [[0x1ee0510]+0x10]; 99 at 0x10cb817, as the Mac's
+songs_played_count_second  0x010cba70  stdcall  void(void *awards, int player)  # review_gather's 0x11cf5d9 and 0x11cf5ff; awards +0xac checked first (0x10cba8e), as the Mac's +0xf8
+movie_profile_name         0x0140d2c0  thiscall  void(void *unused, void *call)  # ret 4; GetPlayerProfileName of the movies' db (the table's 0x1e68f04); the profile's name at [service_holder]+0x30, by the player
+movie_text_make            0x017fba60  thiscall  void(void *movie, void *value, const char *text)  # jumps to [movie+0xc]'s slot 0x24 (the Mac's [+0x18] slot 0x25); 0x140d364 and the movies' db's others, where the Mac calls 0x100c68160
+review_init                0x011cd920  thiscall  int(void *page, void *def)  # ret 4; the definition itself, which it lets go of (0x11cdd61); LAS_SongReview's vtable 0x1d38488
+review_gather              0x011cf310  custom  void(void *page@esi)  # plain ret; 0x11cdf3d, the Mac's 0x100467f9e
+review_fill                0x011ce300  stdcall  void(void *page)  # ret 4; 0x11cdf43
+review_ranks               0x011cfa30  custom  void(void *page@esi)  # plain ret; 0x11cdf48
+review_image               0x011cf950  thiscall  void(void *page, uint32_t movie)  # ret 4; the vtable's 0x1d384e0
+review_leave               0x0121bf10  thiscall  int(void *page)  # the vtable's 0x1d38494: "Stop_Crowd" and the stages' 0x114d560, one function with another stage's (0x1d3d564)
+review_continue            0x011cf670  stdcall  int(void *page)  # ret 4; nobody looks at the answer; "Controller.NextStage" at 0x11cf7a8; the update's 0x11ce27b and the button's 0x11ce2f0
 ui_stage_in                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-ui_stage_find              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+ui_stage_find              0x0115c550  custom  void *(void **out, void *context, const char *name@eax)  # plain ret; "UI.Menus.Entries" (0x115c572); 0x1153090
 mission_done               0x010465a0  custom  void(void *missions@esi, int player, int kind@eax, void **key, ...)  # ret 8; 0xff31c2
 mission_event              0x010463c0  stdcall  void(void *missions, void *event)  # 0x1361e11, a song's end
 song_page_arrangements     0x011c3d80  stdcall  int(void *page)  # ret 4; arrangement_for_player for players 0 and 1 (0x11c3da1), the first's to page +0x3a0, the second's to LAS_ArrangementIdxP2 (0x11c3dbe)

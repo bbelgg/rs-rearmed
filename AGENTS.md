@@ -23,7 +23,9 @@ SDL 3 window drawn with OpenGL through EGL, packaged as an AppImage built on Ubu
 recompiler's runtime but not the recompiler: the hook points, mid points, the files a mod serves and the mod loader
 are the Mac edition's. It runs the Mac game, so it keeps to the Mac edition's names, switches, folders and messages,
 as the Mac and Learn & Play editions keep to each other's. Its program builds, and its C tests run, on x86-64 Linux
-alone; its Python tests run anywhere.
+alone; its Python tests run anywhere. Learn & Play on Linux (not released) is the exception: the setup translates the
+Windows game with the recompiler and builds it on the player's PC (`linux/lp`, `linux/install/rs_lp.py`,
+`lp_build_linux.py`).
 
 iPhone and iPad have no edition of their own: `ios/` builds the Mac and Learn & Play editions for them, each
 edition's translation and runtime and the shared renderer compiled for iOS, in one app shell (experimental, not

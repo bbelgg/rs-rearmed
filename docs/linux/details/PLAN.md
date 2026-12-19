@@ -176,9 +176,10 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Not tested or not done yet**
 
-- **Learn & Play** (not released): played, but not yet checked item by item: the three window modes and their
-  Resets, a change of the default output while it plays, calibration with the cable's control, JACK, exclusive mode,
-  Texture filtering, MangoHud, and the swap on each desktop (X11, Xwayland, KWin, Mutter).
+- **Learn & Play** (not released): played with ALSA's exclusive mode and a USB interface, and with MangoHud; not yet
+  checked one by one: the three window modes and their Resets, a change of the default output while it plays,
+  calibration with the cable's control, JACK, Texture filtering, and the swap on each desktop (X11, Xwayland, KWin,
+  Mutter).
 - **arm64**: investigated only ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.

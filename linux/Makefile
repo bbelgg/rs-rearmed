@@ -124,10 +124,12 @@ $(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLI
 	@mkdir -p $(OUT)/native
 	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
 # (The DSA check's adapter under another name, as the Mac's fixes build has it: its address is the fixes' sng_verify,
-# which here runs the game's own check, src/direct.c. Nothing calls this one.)
+# which on x86-64 runs the game's own check, src/direct.c, and nothing calls this one; on arm64, as on the Mac, the
+# fixes' sng_verify calls it by that name, rs_crypto_dsa_verify: mac/mac.mk.)
 $(OUT)/native/crypto.o: $(OVERRIDES)/gen/crypto.c $(GAME)/include/rs_crypto.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CC) $(NATIVE_CFLAGS) -DRC_FN_rsg_cryptopp_dsa_sha1_verify=rsl_crypto_dsa_rewrite -c -o $@ $<
+	$(CC) $(NATIVE_CFLAGS) -DRC_FN_rsg_cryptopp_dsa_sha1_verify=$(if $(filter x86_64,$(ARCH)),rsl_crypto_dsa_rewrite,rs_crypto_dsa_verify) \
+	    -c -o $@ $<
 $(OUT)/native/crypto_glue.o: $(OVERRIDES)/src/crypto_glue.c $(GAME)/include/rs_crypto.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -182,9 +184,11 @@ $(OUT)/native/online_glue.o: $(OVERRIDES)/src/online_glue.c $(OUT)/target/rc_tar
 $(OUT)/native/online.o: $(OVERRIDES)/gen/online.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
+# (-fPIE on arm64, where the Mac game's program is position independent, mac/mac-link.sh, and a cross compiler's
+# default may not be: its vtables are then no such program's)
 $(OUT)/native/online_stub.o: $(GAME)/src/online_stub.cpp $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CXX) -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
+	$(CXX) -std=c++17 -O2 -g $(if $(filter x86_64,$(ARCH)),,-fPIE) -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
 	    -I$(OUT)/target -I$(RUNTIME) -I$(GAME)/include -I../shims/include -c -o $@ $<
 LAYER_OBJ = $(LAYER:%.c=$(OUT)/%.o)
 

@@ -19,12 +19,21 @@ ifeq ($(ARCH),aarch64)
 ifneq ($(SDL_LIBS),)
 MACO = $(OUT)/mac
 MACDIR = $(OUT)/mac-game
-# `hooks`: the hook points, which the translation wraps (gen_image.py: rc_hook_points), with the runtime's rc_hook.c
-MAC_MODULES = hooks
+# The override modules, as the x86-64 program has them (linux/Makefile), each from its own sources: `zlib` over
+# zlib-ng; `crypto` whole, in the form the Mac's fixes build has (crypto_mods: the DSA check's adapter under the name
+# the fixes' sng_verify calls, rs_crypto_dsa_verify, with shims/game's crypto); `online`, the game never calls home;
+# `audio`, the queue's reader and the sink's ring, the Mac's own, and the sound engine's thread, Linux's
+# (src/audio_glue.c); `mods`, the built-in fixes; and `hooks`, the hook points, which the translation wraps
+# (gen_image.py: rc_hook_points) for the runtime's rc_hook.c. The Mac's others (lua, png, jpeg, efd, efd_qi, dsp)
+# are left to the translation for now: they are for speed, not needed.
+MAC_MODULES = zlib crypto online audio mods hooks
+MAC_OV_OBJ = $(ZLIB_OBJ) $(CRYPTO_OBJ) $(OUT)/native/online.o $(OUT)/native/online_glue.o $(OUT)/native/online_stub.o \
+    $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o \
+    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/native/mods.o \
     $(OUT)/native/native_common.o $(LAYER_OBJ) $(SHELL_OBJ) $(OUT)/native/netguard.o $(OUT)/native/compat.o $(RT64_OBJ) \
     $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_mods.o $(OUT)/native/rc_file.o \
-    $(OUT)/native/rc_target.o $(OUT)/native/rc_ov.o
+    $(OUT)/native/rc_target.o $(OUT)/native/rc_ov.o $(MAC_OV_OBJ)
 
 # How many game functions the modules stand in for: their skip lists' plain addresses (a `drop` is left out of the
 # translation as no one's, a `wrap` is a hook point), each once
@@ -46,28 +55,37 @@ $(MACDIR)/mac-host.o: $(MAC_OBJ)
 $(MACDIR)/mac-link.sh: mac/mac-link.sh
 	@mkdir -p $(MACDIR)
 	cp $< $@
+# (zlib-ng, which the `zlib` module is over: linked as the x86-64 program links it, its names the program's own)
+$(MACDIR)/libz.a: $(ZLIBNG)/lib/libz.a
+	@mkdir -p $(MACDIR)
+	cp $< $@
 $(MACDIR)/modules.txt: mac/mac.mk
 	@mkdir -p $(MACDIR)
 	echo $(MAC_MODULES) > $@
-mac: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/modules.txt
+mac: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(MACDIR)/modules.txt
 
 # --- mac-check ----------------------------------------------------------------------------------------------------
-# The program linked as mac-link.sh links it, with no game: nogame.py's stand-ins for the game's functions mac-host.o
-# calls by name (its F_ and I_ names, which stop) and an empty table of translated functions. Beside it the project's
-# libraries, as the program is in the AppImage's folder.
+# The program linked by mac-link.sh as it is beside mac-host.o, with no game: nogame.py's stand-ins for the game's
+# functions mac-host.o calls by name (its F_ and I_ names, which stop) and an empty table of translated functions.
+# Beside it the project's libraries, as the program is in the AppImage's folder.
 $(MACO)/nogame.c: $(MACDIR)/mac-host.o mac/test/nogame.py
 	nm -u $< | $(PYTHON) -I mac/test/nogame.py > $@
 $(MACO)/nogame.o: $(MACO)/nogame.c
 	$(CC) -fPIE -c -o $@ $<
-$(MACO)/check/rs-rearmed: $(MACDIR)/mac-host.o $(MACO)/nogame.o mac/mac-link.sh $(OUT)/libsteam_api.so | gl
+$(MACO)/check/rs-rearmed: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(MACO)/nogame.o $(OUT)/libsteam_api.so | gl
 	@mkdir -p $(MACO)/check
-	CC="$(CC)" MAC_LIBS=$(abspath $(OUT)) sh mac/mac-link.sh $@ $(MACDIR)/mac-host.o $(MACO)/nogame.o
+	CC="$(CC)" MAC_LIBS=$(abspath $(OUT)) sh $(MACDIR)/mac-link.sh $@ $(MACDIR)/mac-host.o $(MACO)/nogame.o
 	cp $(OUT)/libsteam_api.so $(OUT)/libRSOpenGL.so $(OUT)/libRSSystemGL.so $(OUT)/libCg.so $(MACO)/check/
 
 MAC_CHECK_HOME = $(abspath $(MACO))/check-home
 mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o mac/test/imports.expected test/mod_names.list
 	@# What mac-host.o asks of the link: of the translation, its table and the game's functions alone (the stand-in
-	@# defines nothing else); every other name the libraries answer (the link above), none of them the program's own
+	@# defines nothing else); every other name the libraries answer (the link above), none of them the program's own.
+	@# And what it gives the translation: one function for each the modules stand in for (RSL_MAC_OVERRIDES)
+	@n=$$(sed -n 's/^#define RSL_MAC_OVERRIDES \([0-9]*\).*/\1/p' $(MACO)/mac_overrides.h); \
+	 f=$$(nm -g --defined-only $(MACDIR)/mac-host.o | awk '$$2 == "T" && $$3 ~ /^F_[0-9a-f]+$$/' | wc -l); \
+	 [ "$$n" = "$$f" ] || { echo "mac-host.o defines $$f of the game's functions, and its modules ($(MAC_MODULES)) stand in for $$n"; exit 1; }; \
+	 echo "mac-host.o: $$f of the game's functions, the modules' ($(MAC_MODULES))"
 	@game=$$(nm -g --defined-only $(MACO)/nogame.o | awk '{print $$NF}' | sort); \
 	 asked=$$(nm -u $(MACDIR)/mac-host.o | awk '$$1 == "U" {print $$2}' | sort); \
 	 other=$$(echo "$$game" | grep -vE '^(F|I)_[0-9a-f]+$$' | grep -vx 'rc_table\|rc_table_len'); \

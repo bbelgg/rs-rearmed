@@ -39,13 +39,14 @@ int rs_mods_players_asked(void) {
   return v && (v[0] == '3' || v[0] == '4') && !v[1] ? v[0] - '0' : 0;
 }
 
-// The editions a third and a fourth player are in: the Mac game's on a Mac and on Linux. Not the iPhone and iPad app's,
-// which takes the Mac's options.env but has one guitar input and a copy whose overlay may not have them.
+// The editions a third and a fourth player are in: the Mac game's on a Mac and on Linux, and Learn & Play's. Not the
+// iPhone and iPad app's, which takes the Mac's options.env but has one guitar input and a copy whose overlay may not
+// have them.
 static int players_here(void) {
 #if defined(__APPLE__) && TARGET_OS_IPHONE
   return 0;
 #else
-  return rc_guest_ptr_size == 8;
+  return 1;
 #endif
 }
 
@@ -1601,7 +1602,7 @@ void rs_mods_start(void) {
                rs_mods_cfg.fixes ? "on" : "off", rs_mods_cfg.bypass ? "on" : "off", rs_mods_cfg.overlay ? "on" : "off",
                rs_mods_cfg.intro ? "on" : "off", rs_mods_cfg.autosave ? "on" : "off", rs_mods_cfg.budget_s * 1000);
   if (rs_mods_cfg.players) rs_mods_logf("players: %d", rs_mods_cfg.players);
-  else if (rs_mods_players_asked()) rs_mods_logf("players: RS_MODS_PLAYERS is not for this edition yet");
+  else if (rs_mods_players_asked()) rs_mods_logf("players: RS_MODS_PLAYERS is not for this edition");
   rs_players_start();  // players.c: the inputs of a third and a fourth player
   rs_players_mixer_start();  // players_mixer.c: their volumes
   int fr = rs_framerate_init();  // framerate.c: its own switch, RS_MODS_FRAME_RATE

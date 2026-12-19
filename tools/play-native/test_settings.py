@@ -236,9 +236,9 @@ class Used(unittest.TestCase):
         self.assertEqual([start("3"), start("4")], [[], []])
         self.assertEqual(start(None), ["[menus] 2 players GAME", "[menus] a reason"])
 
-    def test_learn_and_play_is_not_offered_the_players(self):
+    def test_both_editions_are_offered_the_players(self):
         spec = re.search(r'OptionSpec\(key: "RS_MODS_PLAYERS".*?editions: "(\w+)"', read(INSTALLER), re.S)
-        self.assertEqual(spec.group(1), "mac")
+        self.assertEqual(spec.group(1), "both")
 
 
 class Readers(unittest.TestCase):

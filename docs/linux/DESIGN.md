@@ -1086,6 +1086,9 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   (`lp_settings.c`). Of Linux's own options it has the four the program's sound reads, which its reader takes from
   `options.env` on Linux alone (`lp_linux_options_keys`), exclusive mode among them as a choice of default, on and
   off (`LP_CHOICES`), as its default is `ExclusiveMode` in Learn & Play's `Rocksmith.ini` (`lp_audio.c`), on as the
-  Windows game comes; not what the Mac game's start does around its program, as
-  Learn & Play's start is the program alone, nor Steady latency for USB audio, whose WirePlumber rule is every
-  program's and stays the Mac game's page's to write or remove.
+  Windows game comes; not what only the Mac game's start does around its program (the latency buffer, PipeWire's
+  minimum buffer, Wi-Fi's power saving), nor yet the Performance overlay, though Learn & Play's start puts its program
+  in MangoHud for it as the Mac game's does (`rs_install.with_hud`), nor Steady latency for USB audio, whose
+  WirePlumber rule is every program's and stays the Mac game's page's to write or remove. Anti-aliasing is on the
+  page, but its Direct3D 9 layer's targets don't take the MSAA of `picture_gl.c`, so the game's own Adv Display
+  Settings leaves it out.

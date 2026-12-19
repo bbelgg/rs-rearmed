@@ -699,18 +699,20 @@ keyboard keys of the Mac game's), and of the switches those its program reads on
 
 **Exclusive mode** is a choice there, not a check box: by default it follows `ExclusiveMode` in Learn & Play's own
 `Rocksmith.ini` (the one the game writes, else its folder's), which is on as the Windows game comes, so Learn & Play
-takes its sound cards through ALSA unless **Off** (`RS_AUDIO_EXCLUSIVE=0`) is chosen. **Anti-aliasing** and **Texture
-filtering** are read by its drawing as by the Mac game's, but are not yet seen working in a game run of Learn & Play
-([the plan](PLAN.md#next-work)).
+takes its sound cards through ALSA unless **Off** (`RS_AUDIO_EXCLUSIVE=0`) is chosen. **Texture filtering** is read
+by its drawing as by the Mac game's, but is not yet seen working in a game run of Learn & Play. **Anti-aliasing** is on
+the page but does nothing there yet: libRSSystemGL's MSAA takes a target whose depth is a texture, and the Direct3D 9
+layer's targets have a renderbuffer's, so the game's Adv Display Settings leaves it out ([the plan](PLAN.md#next-work)).
 
-Not on it, as Learn & Play's start is its program alone: **Latency buffer** (the Mac game's start writes it into the
-Mac game's `Rocksmith.ini`), **Performance overlay** (the Mac game's start runs the game under MangoHud), **Lower
-PipeWire's minimum buffer while playing** and **Wi-Fi power saving off while playing**. Nor what is the Mac game's
-sound's: **Lower guitar latency** (the Mac game's input queue), **Stable device identities** (what it fixes is the Mac
-game's, which keeps the identity it was given, where Learn & Play copies it) and **Set devices to 48 kHz** (the sound is
-always 48 kHz here). **Steady latency for USB audio** is a WirePlumber rule for every program, the Mac
-game's page's switch: where that page has written it, Learn & Play has it too, and Learn & Play's page leaves it as it
-is.
+Not on it, as they are the Mac game's start's: **Latency buffer** (written into the Mac game's `Rocksmith.ini`),
+**Lower PipeWire's minimum buffer while playing** and **Wi-Fi power saving off while playing**. Nor yet **Performance
+overlay**, though Learn & Play's start runs its program under MangoHud with it, as the Mac game's does: the game's own
+PERFORMANCE OVERLAY in Adv Display Settings sets it, as does `RS_METAL_HUD=1` in Learn & Play's `options.env`. Nor what
+is the Mac game's sound's: **Lower guitar latency** (the Mac game's input queue), **Stable device identities** (what it
+fixes is the Mac game's, which keeps the identity it was given, where Learn & Play copies it) and **Set devices to 48
+kHz** (the sound is always 48 kHz here). **Steady latency for USB audio** is a WirePlumber rule for every program, the
+Mac game's page's switch: where that page has written it, Learn & Play has it too, and Learn & Play's page leaves it as
+it is.
 
 ## iPhone and iPad
 

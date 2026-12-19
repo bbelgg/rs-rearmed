@@ -156,7 +156,7 @@ up), **Install** takes the steps of the Mac installer's Learn & Play build
 2. **Microsoft's libraries**: from Steam's Common Redistributables, else from Microsoft.
 3. **The game's code**: your exe, unpacked with the seed the AppImage carries.
 4. **The build**: the code translated to C, compiled with the PC's clang, else its gcc, and linked with the
-   AppImage's part of the program. The first build takes the longest (about 40 minutes with gcc on the Bazzite PC)
+   AppImage's part of the program. The first build takes the longest (about 40 minutes with gcc on a 6-core PC)
    and needs about 2 GB, of which about 300 MB is kept for later builds and relinks. **Stop** ends it; the next
    Install goes on from there.
 5. **The install**: the program in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu.
@@ -168,7 +168,7 @@ From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`
   clang 23 once instead (1.9 GB, 0.6 GB of it kept in `learn-play/tools`).
 - **The profile**: the copy records the account whose license has Learn & Play, and every account's saves are copied
   at the first start. To play another account's profile, set **Steam account** (`RS_STEAM_ID`: a SteamID64 or the
-  number in `Steam/userdata/<number>`) on its settings page.
+  number in `Steam/userdata/<number>`) under **Advanced** on its settings page.
 - **Custom songs** go in `learn-play/game/dlc`, as PC archives (`*_p.psarc`); **mods** are `.so` files in
   `learn-play/mods/`, loaded behind the network guard as for the Mac game.
 - **Its logs** are in `learn-play/logs/`.

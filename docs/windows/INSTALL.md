@@ -320,8 +320,8 @@ home (`~/Library/Application Support/RS Re-ARMed/learn-play/`), and what they ch
 them in the app's copy of the saves, as on the Mac.
 
 Run here on test signals, Play a Song with four and with three to the pause menu, and not yet played with guitars,
-nor to a song's end ([PLAN.md](PLAN.md#next-work)). Players 3 and 4's strings have no colours of their own in Learn & Play: the game
-works the strings' colours out in place for two players, where the Mac game asks a function the setting hooks.
+nor to a song's end ([PLAN.md](PLAN.md#next-work)). A player whose colour-blind setting differs from both Player 1's
+and Player 2's has the strings in Player 1's colours here.
 
 Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own
 menus again.
@@ -512,8 +512,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - It uses more memory than the Mac edition (1.4 GB against 1.3 GB) and more CPU (about 7-8 points of a core in a song).
 - The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so
   far.
-- With [three or four players](#three-and-four-players) (experimental, not released),
-  players 3 and 4's strings have no colours of their own.
+- With [three or four players](#three-and-four-players) (experimental, not released), a third or fourth player
+  whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours.
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs
   need the `_p.psarc` (PC) version; a Mac-only collection does not load. Official DLC has both in each DLC's
   Steam depot, and only the `_p` one goes into the copy.

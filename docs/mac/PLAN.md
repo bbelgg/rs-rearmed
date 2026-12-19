@@ -424,8 +424,8 @@ Being looked into, with no promise of if or when:
   4. **The other editions.** **Linux**, paused on 2026-12-17 for the Mac's to be finished first: the code, the
      tables, the setting and the overlay's making are there; never built or run
      ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
-     tables, run on test signals to a song's pause menu with four and with three; players 3 and 4's strings have no colours of their own there, as that
-     game asks for them in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
+     tables, run on test signals to a song's pause menu with four and with three; their strings' colours by mid points where that game works them
+     out in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
   5. **From the review of the code** (2026-12-18), known and left:
      - The notice on the Multiplayer screen says to choose an input with INPUT also when the players' files could not
        be made and the options have no such row (`cache_overlay.py`'s `_notice_more`).

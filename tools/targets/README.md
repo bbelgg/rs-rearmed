@@ -89,7 +89,7 @@ is asked for. Of the 162 for a third and a fourth player (not released) the Mac 
 are Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value,
 `scene_add_id`, `notification_show_by_value` and the like), `unsupported` in the Mac's table, and Learn & Play's other
 39 are the Mac's functions it has inlined or in another shape, each saying which name, edit or mid point does its work
-there (all but `string_colour_at`, which has none).
+there (`string_colour_at`'s by the mid points `colours_player1` to `19`).
 
 A call by name (`rc_call_name`, a mod's `OV_GUEST`) to a `custom` function passes the prototype's arguments, which
 are the Mac's in the Mac's order, where the prototype says: so a prototype with every register named is all it takes,

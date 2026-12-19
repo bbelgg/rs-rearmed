@@ -516,8 +516,7 @@ runtime library next to it).
   `[rc] edits four_players: on (N)` (N the group's edits, 228 now) and `[rs-mods] players: 4 profiles`. As the game
   opens its banks and the tone manager's settings, `[rs-mods] players: PATH from Update/patcharchives.psarc` for each
   (`no PATH in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)` when the overlay was made without the
-  setting). Expected, and not a fault: `[rs-mods] players: no colours for the strings of players 3 and 4 (a name is
-  missing)`. Any other line with `(a name is missing)`, `(a hook point is missing)` or `(a name or hook point is
+  setting). Any line with `(a name is missing)`, `(a hook point is missing)` or `(a name or hook point is
   missing)` is a part that didn't start. Then the Mac's steps: the second page of the options, a profile and an input
   for each (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`, or an interface's channels), Play a Song with four
   and with three, the tuner twice and Calibrate for players 3 and 4, the song to its end and the results twice,
@@ -532,7 +531,7 @@ runtime library next to it).
   and 4 and `players: the pause menu names the 4 players by their highways`; and as the game saved, `player 3 profile:
   "NAME" written (the game saved its players)` and the same for Player 4, each profile kept first as
   `NAME_PRFLDB.before-players`. Four highways in quarters, with three Player 3's across the bottom. Player 4's strings
-  were white, players 1 to 3's coloured. The three mods loaded (`[rc] mod loaded:` for each). Not reached: the
+  were white before the mid points `colours_player1` to `19` and coloured after, as players 1 to 3's. The three mods loaded (`[rc] mod loaded:` for each). Not reached: the
   song's end and the results, Calibrate, Nonstop Play, a second run from `players.txt`.
 
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round

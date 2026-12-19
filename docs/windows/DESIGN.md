@@ -505,11 +505,13 @@ What differs, fix by fix:
     out the mark for a player past two; their profiles are written by the players' code, not by the marks.
   - *The edits.* The group `four_players` has 228 edits here, where the Mac's has 73: what the Mac asks of a function
     (a part's player and group, an input's player, the guitar keeper's places) this game has inlined at each place.
-  - *The strings' colours.* Not here: this game works a string's colour out in place almost everywhere (51 places in
-    26 functions read or set the colour manager's sets, each for a player under 2), where the Mac game asks
-    `string_colour` and `string_colour_at`, so `string_colour_at` has no function here, and `players_colours.c`, which
-    checks for both names before it hooks either, leaves players 3 and 4's strings without colours of their own, with a
-    line in the log.
+  - *The strings' colours.* Where the Mac game asks `string_colour_at`, this game works a string's colour out in place,
+    in 16 functions, each checking the player against its two before it reads that player's set (a player past them
+    keeps the caller's default, white). `players_colours.c` hooks `string_colour` as on the Mac and, for the rest, the
+    mid points `colours_player1` to `19`, one where each function has the player before its first check (four in
+    0xfe1540, which loads it again before each read): a player of ours is given the game's player with the same set.
+    With neither of the two on it there is no table to read at those places, as the Mac's hook does, and that player is
+    given Player 1, with a line in the log.
   - *The sound's data and the overlay.* The players' banks are made from this game's own, `audio/windows/init.bnk` and
     `core.bnk` (the Mac's are in `audio/mac`), which `bank_players.py` reads unchanged; `lp_build.py` copies it into
     Learn & Play's home with `cache_overlay.py`. The Mac's launcher makes the overlay again when the setting changes;

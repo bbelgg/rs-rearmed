@@ -122,7 +122,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
   `mp_main_select` and `mp_main_back` are here), which this game has in place or which are not found yet. The 162 for a
   third and a fourth player are not released, and 123 of them have an address here; the other 39 are functions of the Mac's
   that this game has inlined or in another shape, and their work is done here by names of that shape, edits or mid
-  points, all but `string_colour_at`'s ([Next work](#next-work)). The overlay API,
+  points (`string_colour_at`'s by the mid points `colours_player1` to `19`). The overlay API,
   the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
   `rearmed-mods.dylib` runs as the same file. No mod code runs without the network guard.
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
@@ -310,7 +310,7 @@ Being looked into, with no promise of if or when:
     Mac function (an entity's id where the Mac passes its address, a string by value, a value last on the stack:
     `scene_add_id`, `song_camera_id`, `notification_show_by_value`, `tone_knob_moved` and the like), which the Mac's
     table has `unsupported`. The other 39 are `unsupported` here, inlined or in another shape, and their work is done
-    by those names, the edits or mid points, each saying how, all but `string_colour_at`'s (Left, 1). The edit group `four_players` has 228 edits here (73 in
+    by those names, the edits or mid points, each saying how. The edit group `four_players` has 228 edits here (73 in
     the Mac's): the loops over two players, the detection service made larger and every place that looks a player's
     detector up, the parts' groups, the guitar keeper's four places, the places that know a player's input.
   - **The overlay** (`tools/play-native/cache_overlay.py players GAME_DIR learn-play`): its players' files are made from
@@ -320,13 +320,15 @@ Being looked into, with no promise of if or when:
     `rs_mods_players_name` first, as the Mac's hook does. The installer offers the setting for both editions;
     iPhone and iPad refuse it (`players_here` in `mods_shared.c`).
 
+  - **The strings' colours**: the Mac game asks `string_colour_at` for a string's colour; this game works it out in
+    place, in 16 functions, each checking the player against its two first, so a third or a fourth player's strings
+    were white. Nineteen mid points (`colours_player1` to `19`), where each function has the player before its check,
+    give players 3 and 4 the game's player with the same set (seen in a run with four: every highway coloured).
+
   Left:
-  1. **The strings' colours.** Players 3 and 4's strings have no colours of their own here, and the log says so
-     (`players: no colours for the strings of players 3 and 4 (a name is missing)`). The Mac game asks two functions
-     for a string's colour, `string_colour` and `string_colour_at`, which `players_colours.c` hooks; this game asks in
-     place almost everywhere: 51 places in 26 functions read or set the colour manager's sets, each for a player under
-     2, so `string_colour_at` has no function here. A table of four sets, with an edit at each of those places, needs
-     room at the colour manager's end, whose size the edits `seven_string` already change.
+  1. **A colour set none of the game's two has.** With players 1 and 2 on the usual colours and Player 3 or 4 on the
+     colour-blind ones (or the other way round), the Mac answers from the colour manager's table; here that player gets
+     Player 1's colours, with a line in the log (`player N: the strings in Player 1's colours …`). Not run.
   2. **The rest of a game run.** Run so far: the overlay, the options' two pages, the tuner twice and a song for four
      and for three to its pause menu, with players 3 and 4's profiles written. Not yet: a song to its end and the
      results, Calibrate, Nonstop Play, and a second run with what was chosen

@@ -141,8 +141,12 @@ int rsl_protect_code(void);
 void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for where the image is (direct.c)
 
 // --- the imports (imports.c) ---
+// With COUNT_CALLS a counting stub in front of each called import's answer: on x86-64 alone (elsewhere a line says so)
 void rsl_imports_begin(int count_calls);
 rsl_import *rsl_answer(int who, const char *library, const char *symbol, int lazy);  // who: RSL_BY_GAME or _BINK
+// The table's name of a library the image links (a dylib's path): `OpenGL` of .../OpenGL.framework/Versions/A/OpenGL,
+// `libSystem` of /usr/lib/libSystem.B.dylib. Allocated, kept for the run.
+const char *rsl_library_name(const char *path);
 void *rsl_bink_symbol(const char *name);         // a function RAD's library exports (loader.c), or NULL
 void rsl_imports_end(void);                      // the counting stubs become executable
 const rsl_import *rsl_import_at(uint64_t addr);  // the unanswered import whose no-access address this is, or NULL

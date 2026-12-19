@@ -28,24 +28,24 @@ switches… needs the game installed by this version: a game installed by 1.11.0
 mods it knew from it, and none of the other switches. If you patched the game for another tool (for example RS Companion), install that again
 afterwards. An earlier version may have left `static.psarc.rearmed` in your Steam game folder; you can delete it.
 
-### Linux: the Mac game
+### Linux
 
-You need an x86-64 PC with Linux and a desktop, with glibc 2.35 or newer (Ubuntu 22.04 or any newer system), Python 3
-and `openssl`, OpenGL through EGL (Mesa's, or NVIDIA's own driver), and Steam for Linux signed in with an account that
-owns Rocksmith 2014 Edition - Remastered. The game doesn't have to be installed in Steam. Learn & Play can't be used
-on Linux.
+You need an x86-64 PC with a Linux desktop and glibc 2.35 or newer (Ubuntu 22.04 or newer), Python 3, `openssl`,
+OpenGL (Mesa's, or NVIDIA's driver), and Steam for Linux signed in with an account that owns Rocksmith 2014 Edition -
+Remastered. The game doesn't have to be installed in Steam.
 
 1. Download `RS_Re-ARMed-{version}-x86_64.AppImage` below.
 2. Make it executable: in the file manager, open its Properties and allow it to run as a program, or run
-   `chmod +x RS_Re-ARMed-{version}-x86_64.AppImage` in a terminal.
-3. Open it from the file manager. The first time, it opens **RS Re-ARMed Installer**: leave **Mac game folder** empty
-   and click **Install**. Steam downloads the Mac edition of the game (6.4 GB) and your DLC; whenever the setup needs
-   you, a box above the log says what to do.
+   `chmod +x RS_Re-ARMed-{version}-x86_64.AppImage`.
+3. Open it. In **RS Re-ARMed Installer**, leave **Mac game folder** empty and click **Install**. Steam downloads the
+   Mac game (6.4 GB) and your DLC. Whenever the setup needs you, a box above the log says what to do.
 4. When it's done, click **Play**. Later, start **RS Re-ARMed** from the applications menu.
 
-Updating: the installer's window says when a newer release is out, with a link to its page. Download the new
-AppImage, make it executable and open it once: it opens the installer's window, and from then the applications menu
-starts the new version. Your saves and game files are kept.
+To set up Learn & Play instead, choose **Game: Learn & Play** in step 3:
+[Learn & Play on Linux](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/linux/INSTALL.md#learn--play).
+
+Updating: download the new AppImage, make it executable and open it once. That is the whole update; your saves and
+game files are kept. Learn & Play relinks itself at its next start.
 
 See the install guides for [the Mac game](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/mac/INSTALL.md),
 [Learn & Play](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/windows/INSTALL.md) and

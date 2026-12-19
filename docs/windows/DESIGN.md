@@ -636,4 +636,7 @@ On x86-64 Linux (not released) the Linux edition's setup takes the same steps wi
 `learn-play/game`, the DLLs (the cabinets read by `cab.py`, as GNU tar can't), the image unpacked with the seed the
 AppImage carries, then `linux/install/lp_build_linux.py` in the place of step 6: `lp_build.py`'s units and keys,
 compiled by the player's clang or gcc, else a pinned clang downloaded once, and linked with the AppImage's
-`lp-host.o`. The install is `learn-play/image` with a menu entry of its own; no Settings and switches page for it yet.
+`lp-host.o`. The install is `learn-play/image` with a menu entry of its own. The window's Settings and switches…,
+with Learn & Play chosen, writes `learn-play/settings.env` and `options.env` as the Mac sheet does, with the switches
+its program reads there; on Linux that program's reader also takes four of the Linux edition's own sound switches
+(`lp_linux_options_keys` in `lp_settings.c`: the sound system, exclusive mode, its output and the render when asked).

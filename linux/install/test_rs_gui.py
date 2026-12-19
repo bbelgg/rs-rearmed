@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""linux/install/rs_gui.py: the installer's window and its Settings and switches page, built for real with GTK 3 in a
+made-up home: the page of each game, what it writes and where, and the button with Learn & Play chosen. Needs
+PyGObject and a display (xvfb-run on a machine with none); skips without them.
+
+    xvfb-run -a python3 linux/install/test_rs_gui.py
+"""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import GLib, Gtk
+    GTK = Gtk.init_check(sys.argv[:1])[0]
+except (ImportError, ValueError):
+    GTK = False
+
+if GTK:
+    import rs_gui
+import rs_lp  # noqa: E402
+import rs_settings  # noqa: E402
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Window(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="rs-gui-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.lp = rs_lp.home_of(self.home)
+        # (Learn & Play offered, as by an AppImage with its part; no WirePlumber rule asked about)
+        for patch in (mock.patch.object(rs_lp, "offered", return_value=True),
+                      mock.patch.object(rs_settings, "usb_rule_suggested", return_value=[])):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.win = rs_gui.Installer(self.home)
+        self.addCleanup(self.win.destroy)
+
+    def choose(self, game):
+        self.win.game.set_active_id(game)
+        self.assertEqual(self.win.learn_play(), game == "learnplay")
+
+    def save(self, page, before=None):
+        """PAGE run as a person would, BEFORE(page) done to it, then Save; whether it saved."""
+        def press():
+            if before:
+                before(page)
+            page.response(Gtk.ResponseType.OK)
+            return False
+        GLib.idle_add(press)
+        try:
+            return page.run_page()
+        finally:
+            page.destroy()
+
+    def test_the_button_is_there_for_either_game(self):
+        for game in ("mac", "learnplay", "mac"):
+            self.choose(game)
+            self.assertTrue(self.win.settings.get_sensitive(), game)
+        self.choose("learnplay")
+        self.win.child = object()  # (a run: nothing to change while it goes)
+        self.win.update_buttons()
+        self.assertFalse(self.win.settings.get_sensitive())
+        self.win.child = None
+        self.win.update_buttons()
+        self.assertTrue(self.win.settings.get_sensitive())
+
+    def test_learn_and_plays_page_has_what_its_program_reads(self):
+        self.choose("learnplay")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertTrue(page.lp)
+        self.assertEqual(page.home, self.lp)
+        self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED))
+        self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
+        self.assertTrue(all(c.is_sensitive() for c in page.controls.values()))  # (none greyed: all work there)
+        for key in ("RS_LATENCY_BUFFER", "RS_METAL_HUD", "RS_AUDIO_USB_STEADY", "RS_AUDIO_INPUT_LEAN"):
+            self.assertNotIn(key, page.controls)
+        self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
+
+    def test_the_mac_games_page_is_as_it_was(self):
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.lp)
+        self.assertEqual(page.home, self.home)
+        self.assertEqual(set(page.controls), {o.key for o in rs_settings.shown()})
+
+    def test_learn_and_plays_page_writes_its_own_files_and_leaves_the_usb_rule(self):
+        os.makedirs(self.lp)
+        with open(os.path.join(self.lp, "options.env"), "w") as f:
+            f.write("RS_METAL_HUD=1\nRS_FPS=30\n")  # (the game's own menu writes the overlay's line: it is kept)
+
+        def change(page):
+            page.mods["RS_MODS_INTRO"].set_active(False)
+            page.controls["RS_AUDIO_BACKEND"].set_active_id("pulse")
+            page.controls["RS_D3D9_DISPLAY"].set_text("1280x720")
+            page.controls["RS_FPS"].set_text("")
+        self.choose("learnplay")
+        with mock.patch.object(rs_settings, "apply_usb_rule") as rule:
+            self.assertTrue(self.save(self.win.settings_page(), change))
+        rule.assert_not_called()
+        self.assertEqual(rs_settings.read_mods_off(self.lp), {"RS_MODS_INTRO"})
+        self.assertEqual(rs_settings.read_options(self.lp), {"RS_METAL_HUD": "1", "RS_D3D9_DISPLAY": "1280x720",
+                                                             "RS_AUDIO_BACKEND": "pulse"})
+        self.assertFalse(os.path.exists(rs_settings.settings_file(self.home)))
+        self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
+        page = self.win.settings_page()  # (opened again: where it was left)
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.mods["RS_MODS_INTRO"].get_active())
+        self.assertEqual(page.controls["RS_AUDIO_BACKEND"].get_active_id(), "pulse")
+        self.assertEqual(page.controls["RS_D3D9_DISPLAY"].get_text(), "1280x720")
+
+    def test_learn_and_plays_exclusive_mode_is_written_off(self):
+        """Its default is the game's Rocksmith.ini's ExclusiveMode, on as the game comes: Off is a line of its own."""
+        self.choose("learnplay")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        control = page.controls["RS_AUDIO_EXCLUSIVE"]
+        self.assertIsInstance(control, Gtk.ComboBoxText)
+        self.assertEqual(control.get_active_id(), "default")
+        self.assertTrue(self.save(self.win.settings_page(),
+                                  lambda page: page.controls["RS_AUDIO_EXCLUSIVE"].set_active_id("0")))
+        self.assertEqual(rs_settings.read_options(self.lp), {"RS_AUDIO_EXCLUSIVE": "0"})
+        again = self.win.settings_page()
+        self.addCleanup(again.destroy)
+        self.assertEqual(again.controls["RS_AUDIO_EXCLUSIVE"].get_active_id(), "0")
+        again.reset()
+        self.assertEqual(again.controls["RS_AUDIO_EXCLUSIVE"].get_active_id(), "default")
+        # the Mac game's page: the check box it was
+        self.choose("mac")
+        mac = self.win.settings_page()
+        self.addCleanup(mac.destroy)
+        self.assertIsInstance(mac.controls["RS_AUDIO_EXCLUSIVE"], Gtk.CheckButton)
+
+    def test_the_usb_suggestion_names_the_page_with_the_switch(self):
+        with mock.patch.object(rs_settings, "usb_rule_suggested", return_value=["An Interface"]), \
+                mock.patch.object(self.win, "is_set_up", return_value=True), \
+                mock.patch.object(self.win, "show_guide") as guide:
+            for game in ("mac", "learnplay"):
+                self.choose(game)
+                self.assertTrue(self.win.suggest_usb_steady())
+                words = guide.call_args[0][1]
+                self.assertIn("Settings and switches can change it later", words, game)
+                self.assertEqual("The Mac game's Settings and switches" in words, game == "learnplay", game)
+
+    def test_the_mac_games_page_still_writes_the_usb_rule(self):
+        with mock.patch.object(rs_settings, "apply_usb_rule", return_value=(False, None)) as rule:
+            self.assertTrue(self.save(self.win.settings_page(),
+                                      lambda page: page.controls["RS_AUDIO_FRAMES"].set_text("128")))
+        rule.assert_called_once_with(False)
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_FRAMES": "128"})
+        self.assertFalse(os.path.exists(self.lp))
+
+
+if __name__ == "__main__":
+    unittest.main()

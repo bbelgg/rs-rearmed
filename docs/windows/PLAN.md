@@ -161,7 +161,8 @@ edition" is described there. What has not been tested is under [Open issues](#op
   without the game, and pass their tests there. Stage 3 is written: the Linux setup (`setup --learn-play`) takes this
   installer's steps with its tools (`lp_install.py`, the cabinets read by `cab.py` off the Mac), and a build driver
   (`linux/install/lp_build_linux.py`, over `lp_build.py`) translates, compiles and links the game on the player's PC.
-  The game has not been translated or run there. Where it stands:
+  The Linux window's Settings and switches, with this game chosen, has a page of its own, with the switches its
+  program reads there. The game has not been translated or run there. Where it stands:
   [the Linux plan](../linux/details/PLAN.md#status).
 
 ## Open issues

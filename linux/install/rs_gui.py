@@ -3,7 +3,7 @@
 the game folder, Settings and switches, Install with its progress, what the user has to do in Steam in a box of
 its own, the log, and Refresh Game Files; the settings page with the built-in mods and the options in their
 groups, the rest under Advanced, each with a short line under it and its whole description behind an information
-button.
+button: the chosen game's, the Mac game's or Learn & Play's (in its own folder, with what its program reads).
 
     rs_install.py installer        opens it (and a start with no setup yet, from the desktop)
 
@@ -115,19 +115,23 @@ def alert(parent, title, text, kind=Gtk.MessageType.ERROR):
 
 class SettingsPage(Gtk.Dialog):
     """Every control starts at what the installed game has (settings.env and options.env, or the defaults when
-    there is neither); Save writes both files whole."""
+    there is neither); Save writes both files whole. HOME is the game's folder: with LP, Learn & Play's (learn-play/),
+    whose program reads the two files there itself, and the page has what that program reads (rs_settings.lp_options),
+    as the Mac installer's sheet has for Learn & Play."""
 
-    def __init__(self, parent, home):
+    def __init__(self, parent, home, lp=False):
         super().__init__(title="Settings and switches", transient_for=parent, modal=True)
         apply_style(self)
-        self.home = home
+        self.home, self.lp = home, lp
         self.set_default_size(640, 620)
         self.mods, self.controls = {}, {}
         self.names = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)  # the options' names one width: fields in a column
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, "set_margin_" + side)(20)
-        box.pack_start(styled(label("Settings and switches: Rocksmith 2014 for Linux"), "rs-sheet-title"), False, False, 0)
+        box.pack_start(styled(label("Settings and switches: %s" % ("Rocksmith 2014 Learn & Play" if lp else
+                                                                   "Rocksmith 2014 for Linux")), "rs-sheet-title"),
+                       False, False, 0)
         box.pack_start(label("Set what you want. A change takes effect the next time the game starts, with nothing to "
                              "reinstall. Empty fields and Default choices are the game's own settings.", wrap=True),
                        False, False, 0)
@@ -142,12 +146,12 @@ class SettingsPage(Gtk.Dialog):
             check.set_active(mod.key not in off)
             check.set_tooltip_text("%s in %s" % (mod.key, rs_settings.settings_file(home)))
             self.mods[mod.key] = check
-            box.pack_start(self.row(check, rs_settings.detail(mod)), False, False, 0)
+            box.pack_start(self.row(check, rs_settings.detail(mod, lp)), False, False, 0)
 
         values = rs_settings.read_options(home)
         self.infos = []
         for group in rs_settings.GROUPS:
-            rows = rs_settings.in_group(group)
+            rows = rs_settings.in_group(group, lp=lp)
             if rows:
                 box.pack_start(self.heading(group), False, False, 0)
                 for o in rows:
@@ -165,7 +169,7 @@ class SettingsPage(Gtk.Dialog):
             "These turn off fixes or change how the game is run. Leave them alone unless you are tracking down a "
             "problem. The defaults are what RS Re-ARMed is tested with: Reset to Defaults before reporting one.",
             dim=True, small=True, wrap=True), False, False, 0)
-        under = [o for group in rs_settings.GROUPS for o in rs_settings.in_group(group, True)]
+        under = [o for group in rs_settings.GROUPS for o in rs_settings.in_group(group, True, lp)]
         for o in under:
             self.advanced.pack_start(self.option_row(o, values), False, False, 0)
         box.pack_start(self.advanced, False, False, 0)
@@ -258,12 +262,12 @@ class SettingsPage(Gtk.Dialog):
 
     def option_row(self, o, values):
         value = values.get(o.key, "")
-        there = o.linux == "yes"
-        text = rs_settings.brief(o) + ("" if there else " " + rs_settings.SOON)
+        there = rs_settings.available(o, self.lp)
+        text = rs_settings.brief(o, self.lp) + ("" if there else " " + rs_settings.SOON)
         tip = "%s in %s" % (o.key, rs_settings.options_file(self.home))
-        more = rs_settings.detail(o)
-        info = self.info(more, tip) if more != rs_settings.brief(o) else None
-        kind = o.kind
+        more = rs_settings.detail(o, self.lp)
+        info = self.info(more, tip) if more != rs_settings.brief(o, self.lp) else None
+        kind = rs_settings.kind(o, self.lp)
         if kind[0] == "toggle":
             control = Gtk.CheckButton(label=rs_settings.title(o))
             control.set_active(value == "1" if value else kind[1])
@@ -277,7 +281,7 @@ class SettingsPage(Gtk.Dialog):
         line.pack_start(name, False, False, 0)
         if kind[0] in ("choice", "outputs"):  # (the outputs: what this computer has, and the one set)
             control = Gtk.ComboBoxText()
-            for title, v in rs_settings.choices(o, value):
+            for title, v in rs_settings.choices(o, value, self.lp):
                 control.append(v or "default", title)
             control.set_active_id(value or "default")
             if control.get_active() < 0:
@@ -298,7 +302,7 @@ class SettingsPage(Gtk.Dialog):
         for check in self.mods.values():
             check.set_active(True)
         for key, control in self.controls.items():
-            kind = rs_settings.OPTION[key].kind
+            kind = rs_settings.kind(rs_settings.OPTION[key], self.lp)
             if kind[0] == "toggle":
                 control.set_active(kind[1])
             elif kind[0] in ("choice", "outputs"):
@@ -314,7 +318,7 @@ class SettingsPage(Gtk.Dialog):
         values = {k: v for k, v in before.items() if k not in self.controls}
         for key, control in self.controls.items():
             o = rs_settings.OPTION[key]
-            kind = o.kind
+            kind = rs_settings.kind(o, self.lp)
             if kind[0] == "toggle":
                 if control.get_active() != kind[1]:
                     values[key] = "1" if control.get_active() else "0"
@@ -326,7 +330,7 @@ class SettingsPage(Gtk.Dialog):
                     values[key] = v
             else:
                 v = control.get_text().strip()
-                if v and not rs_settings.valid(o, v):
+                if v and not rs_settings.valid(o, v, self.lp):
                     return off, values, o
                 if v:
                     values[key] = v
@@ -343,7 +347,7 @@ class SettingsPage(Gtk.Dialog):
                 return False
             off, values, bad = self.read()
             if bad:
-                alert(self, "That %s isn't valid" % rs_settings.title(bad).lower(), rs_settings.detail(bad))
+                alert(self, "That %s isn't valid" % rs_settings.title(bad).lower(), rs_settings.detail(bad, self.lp))
                 continue
             try:
                 rs_settings.save_mods_off(self.home, off)
@@ -352,7 +356,10 @@ class SettingsPage(Gtk.Dialog):
                 alert(self, "The settings could not be saved", str(e))
                 continue
             # Steady latency for USB audio: WirePlumber's rule written or removed as the switch is saved (nothing
-            # when it is already so)
+            # when it is already so). The Mac game's page alone: Learn & Play's has not the switch, and leaves the rule
+            # as it is.
+            if self.lp:
+                return True
             on = values.get(rs_settings.USB_RULE_KEY) == "1"
             try:
                 _, note = rs_settings.apply_usb_rule(on)
@@ -605,8 +612,7 @@ class Installer(Gtk.Window):
         there = self.is_set_up()
         for w in (self.game, self.game_dir, self.browse, self.dlc, self.menu):
             w.set_sensitive(not running)
-        # (Learn & Play's settings and switches are not on this page yet: its program reads its own two files)
-        self.settings.set_sensitive(not running and not self.learn_play())
+        self.settings.set_sensitive(not running)
         self.install.set_sensitive(not running)
         self.install.set_label("Install Again" if there else "Install")
         self.refresh.set_visible(there)
@@ -692,7 +698,9 @@ class Installer(Gtk.Window):
             "%s %s plugged in. With %s, PipeWire gives USB audio devices a lower delay from the guitar to the sound, "
             "often by several milliseconds, and the same at every start. It is a WirePlumber setting, so it applies to "
             "every program using USB audio, and turning it on restarts WirePlumber, which stops other sound for a "
-            "moment. Settings and switches can change it later." % (" and ".join(names), "is" if len(names) == 1 else "are", title),
+            "moment. %s can change it later." % (" and ".join(names), "is" if len(names) == 1 else "are", title,
+                                                 "The Mac game's Settings and switches" if self.learn_play() else
+                                                 "Settings and switches"),
             "Turn On", "No Thanks")
         self.result_action = lambda: self.choose_usb_steady(True, then)
         self.result_second = lambda: self.choose_usb_steady(False, then)
@@ -845,8 +853,12 @@ class Installer(Gtk.Window):
             return
         rs_install.spawn(rs_install.play_argv(self.home, self.steam) + (["--learn-play"] if lp else []))
 
+    def settings_page(self):
+        """The chosen game's Settings and switches: the Mac game's, or Learn & Play's, in its own folder."""
+        return SettingsPage(self, self.edition_home(), self.learn_play())
+
     def show_settings(self, _):
-        page = SettingsPage(self, self.home)
+        page = self.settings_page()
         page.run_page()
         page.destroy()
 
@@ -914,7 +926,7 @@ def main(argv=None):
     if not a.screenshot or os.environ.get("RS_UPDATE_URL"):  # (a test's picture: only a test's answer)
         win.ask_release()
     if a.page in ("settings", "advanced", "info"):
-        page = SettingsPage(win, win.home)
+        page = win.settings_page()
         if a.page in ("advanced", "info"):
             page.advanced_check.set_expanded(a.page == "advanced")
             page.set_default_size(680, 1500)

@@ -1076,3 +1076,12 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   AppImage's libraries and sound modules beside it) and a menu entry of its own, `RS Re-ARMed Learn & Play`.
   `run --learn-play` links the program again, the link alone, when the AppImage's `lp-host.o` changed; if it can't,
   the program linked before starts.
+  Settings and switches, with Learn & Play chosen, is a page of its own (`SettingsPage` with `lp`), over the same
+  lists: the built-in mods, and the options its program reads on Linux (`rs_settings.LP_OFFERED`, each with the source
+  that reads it, which a test checks), in `learn-play/settings.env` and `options.env`, which the program reads itself
+  (`lp_settings.c`). Of Linux's own options it has the four the program's sound reads, which its reader takes from
+  `options.env` on Linux alone (`lp_linux_options_keys`), exclusive mode among them as a choice of default, on and
+  off (`LP_CHOICES`), as its default is `ExclusiveMode` in Learn & Play's `Rocksmith.ini` (`lp_audio.c`), on as the
+  Windows game comes; not what the Mac game's start does around its program, as
+  Learn & Play's start is the program alone, nor Steady latency for USB audio, whose WirePlumber rule is every
+  program's and stays the Mac game's page's to write or remove.

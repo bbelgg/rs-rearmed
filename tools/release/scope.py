@@ -84,7 +84,8 @@ SUITES = {
                       "Learn & Play's setup and build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
                       " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
-                      " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"),
+                      " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
+                      " && {py} linux/install/test_rs_gui.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
@@ -145,7 +146,8 @@ RULES = {
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
-                 "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py")},
+                 "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
+                 "install/test_rs_gui.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
@@ -318,6 +320,10 @@ RULES = {
     "win-x86/online/": rule([LP], build=[LP], run=[LP], suites=["lp.online"]),
     # (settings: the test compiles lp_settings.c beside the Mac launcher's reader)
     "win-x86/app/": rule([LP], build=[LP], run=[LP], suites=["lp.screen", "settings"]),
+    # (its options reader, which on Linux takes the Linux edition's own sound switches too, and which the Linux
+    # installer's Learn & Play page is held to: linux/install/rs_settings.py; Linux builds it into lp-host.o)
+    "win-x86/app/lp_settings.c": rule([LP], build=[LP, LINUX], run=[LP],
+                                      suites=["lp.screen", "settings", "linux"]),
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/README.md": NOTHING,

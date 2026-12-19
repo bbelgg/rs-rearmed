@@ -144,7 +144,9 @@ class Scope(unittest.TestCase):
             self.assertEqual(s["editions"], ["mac", "lp"], path)
             self.assertTrue(s["installer"], path)
         self.assertEqual(scope.scope(["tools/play-native/warm-shaders.sh"])["run"], ["mac", "lp"])
-        self.assertEqual(scope.scope(["win-x86/app/lp_settings.c"])["suites"], ["settings", "lp.screen", "ios.compile"])
+        # (and the Linux installer's Learn & Play page, held to its keys, which Linux's build of it takes more of)
+        self.assertEqual(scope.scope(["win-x86/app/lp_settings.c"])["suites"],
+                         ["settings", "lp.screen", "linux", "ios.compile"])
 
     def test_what_the_ios_build_compiles_calls_for_its_check(self):
         s = scope.scope(["ios/compat/rs_hal_ios.m"])

@@ -135,6 +135,13 @@ What the edition does today. What has not been tested or done is under [Open iss
   with a folder given that has no game, it says so. Nothing has run past the game's step with the setup and the
   driver together.
 
+  Learn & Play's Settings and switches page is written (not released): with Learn & Play chosen, the installer's
+  window opens a page of its own that writes `learn-play/settings.env` and `options.env`, which its program reads, with
+  the built-in mods and the switches that program reads on Linux, the sound system, exclusive mode, its output and the
+  render when asked among them, which its reader takes there (`lp_linux_options_keys` in `win-x86/app/lp_settings.c`;
+  [INSTALL](INSTALL.md#learn--plays-settings-and-switches)). Its tests build the page with GTK on x86-64 Linux and
+  check what it writes and where; no game has started from it yet.
+
   Stage 3's build driver is written (not released): `linux/install/lp_build_linux.py` translates the game and the
   Microsoft DLLs, compiles them on the player's PC and links them with the AppImage's `lp-host.o` (`lp-link.sh`), with
   `lp_build.py`'s steps and keys. Its compiler is the player's clang, else gcc (some of msvcr100's parts, which gcc 16
@@ -390,11 +397,14 @@ To do before a release, and after it, with no promise of when:
     AppImage of another version (a relink that fails starts the program linked before, with its own libraries), the
     window's Stop during the build (it stops the driver's process group too), and the installer's window with Learn &
     Play chosen, looked at (the choice is there only when the AppImage has the program's part and a seed, or Learn &
-    Play is set up). Not done: Learn &
-    Play's Settings and switches in the Linux window (its program reads `learn-play/settings.env` and `options.env`,
-    which the page does not write yet), and a release's `RS_LP_SEED` for the AppImage (optional in
-    `tools/release/linux.sh` until Learn & Play is released here). The redistributables' cabinets, which GNU tar can't
-    read, are read by `cab.py` (`lp_install.py`'s `TestRedist` passes on Linux).
+    Play is set up), and its Settings and switches with the game: a page's switch at the next start, the sound system
+    and exclusive mode among them. Not done: a release's `RS_LP_SEED` for the AppImage (optional in
+    `tools/release/linux.sh` until Learn & Play is released here). Its start (`rs_lp.run`) is the program alone, so
+    none of what the Mac game's start does around its program is there: the Performance overlay (MangoHud), which the
+    game's own ADV DISPLAY SETTINGS still lists for Learn & Play here and which does nothing there, PipeWire's minimum
+    buffer and Wi-Fi's power saving for the run; its settings page leaves them out until it has them. The
+    redistributables' cabinets, which GNU tar can't read, are read by `cab.py` (`lp_install.py`'s `TestRedist` passes
+    on Linux).
   - **The sysroot's notices**: an AppImage carries the pinned clang's sysroot (Ubuntu 22.04's glibc, gcc 12's runtime
     and libstdc++, alsa-lib) only when built with `LP_SYSROOT=1`, which the release doesn't set: before Learn & Play
     is released here, `THIRD_PARTY_NOTICES.md` names them with their licences (LGPL-2.1, GPL-3.0 with the runtime

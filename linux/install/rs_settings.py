@@ -18,6 +18,9 @@ rather than under Advanced.
 The files are the Mac's, line for line: settings.env holds the built-in mods switched off (KEY=0), options.env the
 options set to something other than their default (KEY=value). No file is every default. The first line of a key
 counts, a toggle is 0 or 1, and the environment wins over both.
+
+Learn & Play's page (LP_OFFERED, below) writes the same two files in its own folder, learn-play/, which its program
+reads itself: the same mods, and the options that program reads on Linux.
 """
 import collections
 import os
@@ -340,15 +343,115 @@ MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
 SOON = "Not in the Linux build yet."
 
+# --- Learn & Play's page ------------------------------------------------------------------------------------------
+# Learn & Play (the Windows game, rs_lp.py; not released on Linux) has the same two files in its own folder,
+# learn-play/, and its program reads them itself at every start (win-x86/app/lp_main.c, lp_settings.c), as the Mac's
+# Learn & Play app does: the same built-in mods, and of the options those the Mac installer's Learn & Play sheet has
+# that its program on Linux reads, with the Linux edition's own sound switches its reader takes there
+# (lp_linux_options_keys). Each with the source that reads it (test_rs_settings.py looks for its name there), in the
+# Mac list's order, then Linux's. Its start (rs_lp.run) is the program alone, with nothing of the Mac game's start
+# around it, so what that start does is not here: the latency buffer it writes into the Mac game's Rocksmith.ini,
+# MangoHud for the performance overlay, PipeWire's minimum buffer and Wi-Fi's power saving for the run. Nor what
+# what is the Mac game's audio's: the lean guitar input (the Mac game's input queue), stable device identities (what
+# they fix is the Mac game's, which keeps the string it was given, where Learn & Play copies a device's identity) and
+# the rate set to 48 kHz (always so here: nothing to set). Steady latency for USB audio is a rule of WirePlumber's for
+# every program, written from the Mac game's page: Learn & Play has it too where it is written, and its page leaves it
+# to that one, so that one rule has one switch.
+LP_OFFERED = {
+    "RS_AUDIO_FRAMES": "linux/darwin/dw_audio.c",
+    "RS_AUDIO_RT": "win-x86/shims/audio/wa_com.c",
+    "RS_AUDIO_INPUT_TRIM": "win-x86/shims/audio/wa_com.c",
+    "RS_AUDIO_INPUT": "shims/coreaudio/rs_audio_input.c",
+    "RS_AUDIO_INPUT_CHANNEL": "shims/coreaudio/rs_audio_input.c",
+    "RS_AUDIO_INPUT_GAIN_DB": "shims/coreaudio/rs_audio_input.c",
+    "RS_AUDIO_INPUT_FILE": "shims/coreaudio/rs_audio_input.c",
+    "RS_AUDIO_INPUT_LEVEL": "shims/coreaudio/rs_audio_input.c",
+    "RS_AUDIO_CHANNEL_ENTRIES": "shims/coreaudio/rs_audio_input.c",
+    "RS_AUDIO_RS_NAMES": "win-x86/shims/audio/wa_engine.c",
+    "RS_FPS": "shims/platform/include/rsp_fps.h",
+    "RS_WINDOW_ANY_SHAPE": "linux/lp/lp_window.c",
+    "RS_GL_MTENGINE": "linux/lp/lp_window.c",
+    "RS_METAL_RETINA": "linux/src/sdl_screen.c",
+    "RS_METAL_SCALE": "shims/platform/include/rsp_scale.h",
+    "RS_METAL_UPSCALE": "linux/src/upscale.c",
+    "RS_METAL_ANISO": "linux/gl/picture_gl.c",
+    "RS_METAL_MSAA": "linux/gl/picture_gl.c",
+    "RS_METAL_SHARPEN": "linux/src/upscale.c",
+    "RS_METAL_DRAWABLES": "linux/src/upscale.c",
+    "RS_FULLSCREEN": "linux/lp/lp_window.c",
+    "RS_D3D9_DISPLAY": "win-x86/shims/win32_user32.c",
+    "RS_STEAM_DLC": "shims/steam/src/shim.cpp",
+    "RS_STEAM_OWNED": "shims/steam/src/shim.cpp",
+    "RS_STEAM_LANGUAGE": "shims/steam/src/shim.cpp",
+    "RS_STEAM_ID": "shims/steam/src/shim.cpp",
+    "RS_STEAM_PERSONA": "shims/steam/src/shim.cpp",
+    "RS_MODS_BUDGET_MS": "tools/ws7/recomp/overrides/mods/mods_shared.c",
+    "RS_MODS_LOG": "tools/ws7/recomp/overrides/mods/mods_shared.c",
+    "RS_LOAD_MODS": "tools/ws7/recomp/runtime/rc_mods.c",
+    "RS_AUDIO_LOG": "linux/src/audio_common.c",
+    "RS_STEAM_LOG": "shims/steam/src/shim.cpp",
+    "RS_FILE_LOG": "tools/ws7/recomp/runtime/rc_file.c",
+    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys)
+    "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
+    "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
+    "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
+    "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",
+}
+# The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and
+# Linux's for what Learn & Play's program does otherwise here; a line under the option where its words are long.
+LP_DETAIL = {
+    "RS_MODS_FIXES": "Large song libraries load faster; more open files.",
+    "RS_REARMED": "Off: the game's original title logo and window title.",
+    "RS_AUDIO_FRAMES": "The size of each block of sound the game sends to the sound system, in frames (48,000 per "
+                       "second), from 32 to 4096. Smaller means less delay, with more risk of crackles. Default: 256, "
+                       "or half the game's own buffer where that is less. The sound system may use larger blocks than "
+                       "asked for.",
+    "RS_AUDIO_RS_NAMES": "Only the cable is called Rocksmith. Off: the sound system's names.",
+    "RS_AUDIO_EXCLUSIVE": "The game opens its sound cards directly through ALSA, bypassing the sound system, like "
+                          "the Windows game's exclusive mode. This can lower the delay. Other programs can't play on "
+                          "those cards while the game runs. Default: as ExclusiveMode in the game's Rocksmith.ini "
+                          "says, which is on as the game comes. Off: through the sound system.",
+    "RS_AUDIO_ONE_CALLBACK": "When the sound system asks for more sound than the game has ready, the game is asked for "
+                             "the rest and waited for, for up to three quarters of the time asked for, instead of the "
+                             "gap playing as silence. Automatic: on with PulseAudio, which can ask for several blocks "
+                             "at once; otherwise off. A trial: if the guitar ticks or drops out, choose Off.",
+}
+LP_BRIEF = {
+    "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
+    "RS_AUDIO_ONE_CALLBACK": "Trial: waits for the game's sound when the sound system asks for more. Off if it ticks.",
+    "RS_AUDIO_EXCLUSIVE": "Lower delay; other programs can't use the game's sound cards. Default: the game's own, on.",
+}
+# Where Learn & Play's choices are others than this page's: exclusive mode, which without the switch follows
+# ExclusiveMode in its own Rocksmith.ini (linux/lp/lp_audio.c, audio_exclusive.c), on as the Windows game comes, so
+# that Off has to be written to be off.
+LP_CHOICES = {
+    "RS_AUDIO_EXCLUSIVE": (("Default (the game's setting)", ""), ("On", "1"), ("Off", "0")),
+}
+
+
+def lp_options():
+    """The options Learn & Play's page offers, in the list's order."""
+    return [o for o in ALL_OPTIONS if o.key in LP_OFFERED]
+
+
+def kind(option, lp=False):
+    """An option's kind on this page (LP: on Learn & Play's, where a toggle can be a choice, LP_CHOICES)."""
+    if lp and option.key in LP_CHOICES:
+        return ("choice", LP_CHOICES[option.key])
+    return option.kind
+
 
 def title(option):
-    """An option's or a mod's name on this page."""
+    """An option's or a mod's name on this page, and on Learn & Play's."""
     return LINUX_TITLE.get(option.key, option.title)
 
 
-def choices(option, value=""):
-    """A choice option's (title, value) pairs on this page; for the outputs, those this computer has, and VALUE, the
-    one set, where it is none of them (a card that isn't connected now, or a value written by hand)."""
+def choices(option, value="", lp=False):
+    """A choice option's (title, value) pairs on this page (LP: on Learn & Play's); for the outputs, those this
+    computer has, and VALUE, the one set, where it is none of them (a card that isn't connected now, or a value written
+    by hand)."""
+    if lp and option.key in LP_CHOICES:
+        return LP_CHOICES[option.key]
     if option.kind[0] == "outputs":
         pairs = [("Automatic", "")] + alsa_outputs()
         if value and value not in [v for _, v in pairs]:
@@ -478,14 +581,18 @@ def alsa_display(card, device):
     return connected, monitor
 
 
-def detail(option):
-    """An option's or a mod's words on this page."""
+def detail(option, lp=False):
+    """An option's or a mod's words on this page (LP: on Learn & Play's)."""
+    if lp and option.key in LP_DETAIL:
+        return LP_DETAIL[option.key]
     return LINUX_DETAIL.get(option.key, option.detail)
 
 
-def brief(option):
-    """An option's or a mod's line on this page. Its detail, where that is another, is behind the row's information
-    button."""
+def brief(option, lp=False):
+    """An option's or a mod's line on this page (LP: on Learn & Play's). Its detail, where that is another, is behind
+    the row's information button."""
+    if lp and option.key in LP_DETAIL:
+        return LP_BRIEF.get(option.key, LP_DETAIL[option.key])
     return LINUX_BRIEF.get(option.key, detail(option))
 
 
@@ -494,30 +601,36 @@ def advanced(option):
     return option.advanced and option.key not in LINUX_NOT_ADVANCED
 
 
-def shown():
-    """The options the page shows: all but those about what Linux has not got."""
-    return [o for o in ALL_OPTIONS if o.linux != "no"]
+def shown(lp=False):
+    """The options the page shows: all but those about what Linux has not got (LP: Learn & Play's, lp_options)."""
+    return lp_options() if lp else [o for o in ALL_OPTIONS if o.linux != "no"]
 
 
-def in_group(group, under_advanced=False):
-    """The options the page shows in GROUP, or with UNDER_ADVANCED those of it under Advanced, in the page's order."""
+def available(option, lp=False):
+    """The option works in this build (not greyed: SOON)."""
+    return lp or option.linux == "yes"
+
+
+def in_group(group, under_advanced=False, lp=False):
+    """The options the page shows in GROUP, or with UNDER_ADVANCED those of it under Advanced, in the page's order
+    (LP: Learn & Play's page, in the same order)."""
     place = {k: i for i, k in enumerate(LINUX_ORDER)}
-    rows = [o for o in shown() if o.group == group and advanced(o) == under_advanced]
+    rows = [o for o in shown(lp) if o.group == group and advanced(o) == under_advanced]
     return sorted(rows, key=lambda o: place.get(o.key, len(place)))  # (sorted keeps the rest in the list's order)
 
 
-def valid(option, value):
-    """VALUE is one the option takes ("" is always: the default)."""
+def valid(option, value, lp=False):
+    """VALUE is one the option takes ("" is always: the default; LP: on Learn & Play's page)."""
     if value == "":
         return True
-    kind = option.kind
-    if kind[0] == "toggle":
+    k = kind(option, lp)
+    if k[0] == "toggle":
         return value in ("0", "1")
-    if kind[0] == "choice":
-        return value in [v for _, v in kind[1]]
-    if kind[0] == "outputs":  # (any card's name or number, and an output's; the game says when there is none)
+    if k[0] == "choice":
+        return value in [v for _, v in k[1]]
+    if k[0] == "outputs":  # (any card's name or number, and an output's; the game says when there is none)
         return "\n" not in value and "=" not in value
-    return kind[1] is None or bool(kind[1](value))
+    return k[1] is None or bool(k[1](value))
 
 
 def settings_file(home):

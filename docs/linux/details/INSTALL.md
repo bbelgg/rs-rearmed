@@ -658,6 +658,7 @@ Each row is a switch set away from its default, and what that does on Linux.
 Not in the Linux build: `RS_METAL_COLORS` (the Metal renderer's colour choice), `RS_GL_BACKEND` (OpenGL is the only
 renderer), `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's device scan),
 `RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input), and `RS_D3D9_DISPLAY` (Learn & Play's).
+Learn & Play's page has two of them, `RS_AUDIO_RS_NAMES` and `RS_D3D9_DISPLAY` ([below](#learn--plays-settings-and-switches)).
 
 Without a switch: the offline Steam layer (`libsteam_api` with no client, saves in `steam/`), the game's own network
 calls refused, the network guard in the program, the Uplay sign-in prompt skipped, and the offline keys in
@@ -673,6 +674,42 @@ sandbox, though: a service outside it, asked over a local socket, can still go o
 the game runs without mods and says so (`[rc] mods not loaded`, as Learn & Play without its guard). How mods hook the
 game: [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods); which mods have a Linux build: [Known
 issues](../INSTALL.md#known-issues).
+
+### Learn & Play's settings and switches
+
+Not released, as Learn & Play isn't on Linux yet ([the plan](PLAN.md#next-work)). With Learn & Play chosen as the
+Game, **Settings and switches…** opens its own page, *Settings and switches: Rocksmith 2014 Learn & Play*, with the
+same layout. It writes the same two files in Learn & Play's folder, `~/.local/share/rs-rearmed/learn-play/`
+(`settings.env` and `options.env`), which its program reads itself at every start, as the Mac's Learn & Play app does;
+the top of `learn-play/logs/last-run.log` has the same `[settings]` and `[options]` lines. The Mac game's files are
+not touched.
+
+The page has the same built-in mods (**Faster loading and other fixes** with Learn & Play's words, as on the Mac: no
+keyboard keys of the Mac game's), and of the switches those its program reads on Linux:
+
+- the Mac installer's Learn & Play sheet's, with **Rocksmith device names** (`RS_AUDIO_RS_NAMES`: only the Real Tone
+  Cable is called Rocksmith, so that the game doesn't warn that the cable is badly set up when another device has
+  Rocksmith in its name) and **Desktop size** (`RS_D3D9_DISPLAY`, under Advanced);
+- **Multithreaded GL engine** (`RS_GL_MTENGINE`), Mesa's, as on the Mac game's page;
+- four of Linux's own, which its program takes from `options.env` there: **Sound system**, **Exclusive mode**, **ALSA
+  output**, and **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`), which for Learn & Play waits
+  for the game's sound when the sound system asks for more than it has ready, instead of playing silence for it
+  (Automatic: on with PulseAudio).
+
+**Exclusive mode** is a choice there, not a check box: by default it follows `ExclusiveMode` in Learn & Play's own
+`Rocksmith.ini` (the one the game writes, else its folder's), which is on as the Windows game comes, so Learn & Play
+takes its sound cards through ALSA unless **Off** (`RS_AUDIO_EXCLUSIVE=0`) is chosen. **Anti-aliasing** and **Texture
+filtering** are read by its drawing as by the Mac game's, but are not yet seen working in a game run of Learn & Play
+([the plan](PLAN.md#next-work)).
+
+Not on it, as Learn & Play's start is its program alone: **Latency buffer** (the Mac game's start writes it into the
+Mac game's `Rocksmith.ini`), **Performance overlay** (the Mac game's start runs the game under MangoHud), **Lower
+PipeWire's minimum buffer while playing** and **Wi-Fi power saving off while playing**. Nor what is the Mac game's
+sound's: **Lower guitar latency** (the Mac game's input queue), **Stable device identities** (what it fixes is the Mac
+game's, which keeps the identity it was given, where Learn & Play copies it) and **Set devices to 48 kHz** (the sound is
+always 48 kHz here). **Steady latency for USB audio** is a WirePlumber rule for every program, the Mac
+game's page's switch: where that page has written it, Learn & Play has it too, and Learn & Play's page leaves it as it
+is.
 
 ## iPhone and iPad
 

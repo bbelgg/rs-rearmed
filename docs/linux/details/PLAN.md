@@ -78,7 +78,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
   Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix. One, an Apple M1 with Asahi Linux, is at hand
-  since 2026-12-19: its page size and its Mesa have been read there, and nothing of the project has run on it yet.
+  since 2026-12-19: its page size and its Mesa have been read there, and the Mac game's step 1 runs there.
 - **In the tree** (new in 1.23.0): in `docs/linux`, the edition's pages, the arm64 findings ([ARM64.md](../ARM64.md)),
   this plan and its log ([LOG.md](../LOG.md)); in `linux/`, the table of the Mac game's 681 imports with what the Linux
   build does about each (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run
@@ -352,8 +352,8 @@ To do before a release, and after it, with no promise of when:
     install clang or gcc): `THIRD_PARTY_NOTICES.md` naming Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
-- **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done under emulation, and wants its run on
-  the Asahi machine; step 2 is next.
+- **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done, under emulation and on the Asahi
+  machine; step 2 is next.
 
 ## Risks
 
@@ -537,7 +537,7 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
 Done when: `--bind-only` binds all 681 imports with none unresolved, and `--init-only` runs the game's 3,487
 initializers.
 
-**Where it stands** (not released, 2026-12-19): done under emulation; not yet on an arm64 PC.
+**Where it stands** (not released, 2026-12-19): done, under emulation and on the Asahi machine.
 
 - **What was built**: on the x86-64 PC, with clang 23 for arm64 Linux and an Ubuntu 22.04 arm64 sysroot. The program
   is the x86-64 edition's, with the translation in its loader's place (`src/translated.c`). `make -C linux mac` builds
@@ -549,12 +549,17 @@ initializers.
 - **Run under qemu-user**: `--bind-only` gives the x86-64 program's report on the same image, `imports: 681 (597
   called)`, with 98 stubs and none unresolved; `--init-only` runs 3,487 of 3,487 initializers in 2.2 s. `make -C linux
   check` on arm64 holds both to that ([TESTING.md](../TESTING.md#the-recompiler)).
+- **Run on the Asahi machine** (an Apple M1 with Fedora Asahi Remix: 16 KB pages, glibc 2.44), the program and its
+  libraries copied there with the image: the same report, with the code read only in 1,272 pages of 16 KB; the 3,487
+  initializers in 2-5 ms; the system-call filter set, so a test mod loads with its hook
+  points; arm64's `make check` tests and `check-gl`'s pass. Nothing had to change for the pages or the C library;
+  `layer_test`, which held the Darwin layer to x86-64's sysctl answers, is now arm64's too
+  ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 - **Not done of the list above**: the three native overrides for the engine's Objective-C (no build has them; x86-64
   stubs those imports too), and `shims/libstdcxx`'s ABI test on Linux.
-- **Left**: the same run on the Asahi machine (16 KB pages, the system-call filter and so the mods); the initializers'
-  results held to x86-64's, not only run; the setup to run the build (it needs an `nm`, which Learn & Play's pinned
-  clang has not got, and clang for the thunks' prototypes where the PC's compiler is gcc); one skip-list fixpoint for
-  this driver and the Mac's `build-m4.sh`.
+- **Left**: the initializers' results held to x86-64's, not only run; the setup to run the build (it needs an `nm`,
+  which Learn & Play's pinned clang has not got, and clang for the thunks' prototypes where the PC's compiler is gcc);
+  one skip-list fixpoint for this driver and the Mac's `build-m4.sh`.
 
 ### 2. A picture
 

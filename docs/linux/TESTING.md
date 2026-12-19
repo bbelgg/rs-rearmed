@@ -125,7 +125,16 @@ IMG and WORK are absolute paths: `make -C linux` reads a relative one from `linu
 capstone; the thunks' prototypes need a clang. WORK holds the generated C and all made from it, the player's own game:
 keep it out of the tree. The build took 636 s at `-j8` on the x86-64 PC
 ([ARM64.md](ARM64.md#where-the-mac-game-stands)); `--from thunks` and `--from link` redo only the end. Under qemu-user
-the system-call filter can't be set, so no mod is loaded.
+the system-call filter can't be set, so no mod is loaded. A sysroot unpacked from a container image may have an empty
+`/etc/hosts`, which qemu-user reads in the system's place: give it `127.0.0.1 localhost`, or the network guard's test
+fails its two lookups of loopback.
+
+Built on an x86-64 PC, the checks run on an arm64 one when copied there: `WORK/out` (the program with its libraries
+beside it, SDL 3's too) and the image; the test programs `make check` built in `OUT` (`layer_test`, `vector_test`,
+`rt64_test`, `netguard_test` with `test/netguard_test.so`) and mac-check's program (`OUT/mac/check`, with SDL 3's
+library from `WORK/out`). Each runs as the Makefile runs it, the programs in a home of their own
+(`RS_NATIVE_HOME=DIR RS_LOAD_MODS=0`), and the report's lines are compared with `linux/mac/test/imports.expected`. So
+they ran on an Apple M1 with Fedora Asahi Remix, with the filter set ([ARM64.md](ARM64.md#where-the-mac-game-stands)).
 
 Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game pass on x86-64 Linux
 with gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac

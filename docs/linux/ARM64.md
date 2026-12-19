@@ -7,11 +7,11 @@ proposes for the ring around the game (the Darwin layer, the shell, the renderer
 install) has been built there since. The headings follow [how the Mac port works](../mac/DESIGN.md), so the two can be
 read side by side; the steps that come out of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
-The Mac game has been translated and linked for arm64 Linux, and its initializers run, under emulation on an x86-64 PC
-(not released, [where it stands](#where-the-mac-game-stands)); Learn & Play's program has been built for it and started
-under emulation ([Learn & Play](#learn--play)). Neither has run on an arm64 PC yet. What was measured, and how, is [at
-the end](#how-this-was-found); a statement that rests on general knowledge of Linux and not on this tree says "to
-check".
+The Mac game has been translated and linked for arm64 Linux on an x86-64 PC, and its initializers run, under emulation
+there and on an Apple M1 with Fedora Asahi Remix (not released, [where it stands](#where-the-mac-game-stands)); Learn &
+Play's program has been built for it and started under emulation ([Learn & Play](#learn--play)). Neither has drawn a
+picture on an arm64 PC yet. What was measured, and how, is [at the end](#how-this-was-found); a statement that rests
+on general knowledge of Linux and not on this tree says "to check".
 
 ## Overview
 
@@ -49,9 +49,9 @@ macOS that ring is mostly macOS itself.
 
 ## Where the Mac game stands
 
-[Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done under emulation (not
-released, 2026-12-19): the game translated, compiled and linked for arm64 Linux on an x86-64 PC, and run there under
-qemu-user. Nothing of it has run on an arm64 PC.
+[Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done (not released,
+2026-12-19): the game translated, compiled and linked for arm64 Linux on an x86-64 PC, and run there under qemu-user and
+on an Apple M1 with Fedora Asahi Remix ([The machine](#the-machine)). It has not drawn a picture yet.
 
 - **One program for both CPUs.** It is the x86-64 edition's `rs-rearmed` with one piece swapped: where x86-64 runs the
   image's own code (`linux/src/loader.c`, `patch.c`, `direct.c`), arm64 runs its translation on the Mac edition's
@@ -68,33 +68,48 @@ qemu-user. Nothing of it has run on an arm64 PC.
   translation. The Mac's other modules (lua, png, jpeg, efd, efd_qi, dsp) are for speed and stay translated for now.
   RAD's Bink library is x86-64 code, so the videos get the no-video answer.
 
-Measured on the x86-64 PC (12 cores), cross-compiled with clang 23 at `-j8`, run under qemu-user:
+Measured: the build on the x86-64 PC (12 cores), cross-compiled with clang 23 at `-j8`; the runs under qemu-user there
+and on the M1:
 
 | | |
 |---|---|
 | Translation | 142 s (91 s of it the no-return analysis, which runs on one core): 63,110 functions in 248 parts |
 | Compile | 491 s, 249 objects; `libgame_rc.a` 138 MB |
 | Thunks and link | 2.5 s and 0.2 s: 1,383 slots, 445 typed, 57 untyped (each a `stub` row) |
-| The program | 108 MB, with its host part's debug information |
-| `--bind-only` | `imports: 681 (597 called)`: 247 the host's own, 190 the Darwin layer's (Bink's 16 as no video), 146 the project's libraries', 98 stubs. The same lines as x86-64's on the same image. 40 functions replaced, 21 hook points, 25 mid points with a hook |
-| `--init-only` | 3,487 of 3,487 initializers ran, translated, in 2.2 s |
+| The program | 108 MB, with its host part's debug information; 145 MB on the M1 with its libraries and the image |
+| `--bind-only` | `imports: 681 (597 called)`: 247 the host's own, 190 the Darwin layer's (Bink's 16 as no video), 146 the project's libraries', 98 stubs. The same lines as x86-64's on the same image, under qemu-user and on the M1. 40 functions replaced, 21 hook points, 25 mid points with a hook |
+| `--init-only` | 3,487 of 3,487 initializers ran, translated: in 2.2 s under qemu-user (the whole run 2.4 s), in 2-5 ms on the M1 (110 MB resident). x86-64's own code takes 2 ms on the PC |
 
-Not yet known: anything on arm64 hardware (16 KB pages; the system-call filter, which qemu-user can't set, and so the
-mods); whether the initializers leave the same data as on x86-64 (only that none faulted); a picture; sound. How the
-checks run: [TESTING.md](TESTING.md#the-recompiler).
+On the M1 (16 KB pages, Fedora's glibc 2.44), with the program's libraries beside it as the AppImage has them (the
+build's SDL 3, the renderer, Cg, Steam, the sound modules) and in a home of its own, nothing of the program had to
+change:
+
+- **The image** is at its own address, and the game's code is made read only in whole 16 KB pages: 1,272 of them,
+  where qemu-user's 4 KB pages make 5,093.
+- **The system-call filter** is set ("no socket but a local one"), which qemu-user can't do, and so mods load: a test
+  mod (the hook tests' `probe_mod`) loaded in `--init-only`, with every hook point it asked for.
+- **The checks** of arm64's `make -C linux check`, built on the PC: the network guard's with its filter, the Darwin
+  layer's own (`layer_test`, which held the layer to x86-64's sysctl answers until then, and is now in arm64's check),
+  its vector maths, `rt64_test` with and without the image, and mac-check's program on the image. `rt_test` skips over
+  SSH, as wherever no thread can be made real-time. The renderer's offscreen tests (`check-gl`'s: 82 and 14 checks,
+  and Cg's programs on both its backends) pass on the machine's Mesa.
+
+Not yet known: whether the initializers leave the same data as on x86-64 (only that none faulted); a picture; sound;
+the game's speed. How the checks run: [TESTING.md](TESTING.md#the-recompiler).
 
 ## The machine
 
-Fedora Asahi Remix on an Apple silicon Mac is the first target. The first two points were read on an Apple M1 with
-Asahi Linux (2026-12-19); the rest are to check there:
+Fedora Asahi Remix on an Apple silicon Mac is the first target. The first three points were read on an Apple M1 with
+Fedora Asahi Remix 45 (8 cores, 8 GB, 2026-12-19); the last two are from Fedora's and Asahi's pages:
 
-- **arm64, 16 KB pages**, as on macOS. Other arm64 Linux has 4 KB pages, and so has qemu-user on an x86-64 PC. Little
-  here should depend on the size: the runtime maps the game image as one writable piece (`rc_image.c`) and rounds what
-  it makes read only to the page (`translated.c`).
+- **arm64, 16 KB pages**, as on macOS. Other arm64 Linux has 4 KB pages, and so has qemu-user on an x86-64 PC. Nothing
+  here depended on the size: the runtime maps the game image as one writable piece (`rc_image.c`) and rounds what it
+  makes read only to the page (`translated.c`), and step 1's checks pass there ([Where the Mac game
+  stands](#where-the-mac-game-stands)). Its glibc is 2.44; the program, built against Ubuntu 22.04's, runs on it.
 - **Mesa** 26.3.2 gives OpenGL 4.6 in both the core and the compatibility profile, OpenGL ES 3.2, the ARB assembly
   programs (`ARB_vertex_program`, `ARB_fragment_program`) and S3TC (`EXT_texture_compression_s3tc`): what the
   renderer's OpenGL path takes on x86-64 ([Renderer](#renderer)). Asahi's pages list Vulkan 1.4 too.
-- **PipeWire** for sound, with its JACK and ALSA faces; **Wayland**.
+- **PipeWire** (1.6) for sound, with its JACK and ALSA faces; **Wayland** (KDE Plasma).
 - **Steam** only as an x86 program: Fedora's package runs it with FEX inside a small virtual machine (muvm), because
   x86 programs expect 4 KB pages. That route also plays the Windows game through Proton, and is why a native port is
   worth having here: it takes memory an 8 GB machine does not have, and puts a virtual machine between the guitar
@@ -653,7 +668,7 @@ FUSE runtime there.
 | After the renderer's EGL path | `opengl.gfx.offscreen.gl`, the 44 `metal_core_test` sequences, the Cg render tests, `lp.d3d9` on OpenGL |
 | The Mac's alone | everything Metal, `opengl.system.*`, `shim.*.macho`, `libstdcxx.*`, `installer.update`, the measured runs |
 | Need Rosetta | `game.difftest.x86_64`, `platform.difftest.x86_64`, every `*.x86_64` variant |
-| On arm64 Linux now, the Mac game's (not released; by hand, under qemu-user so far) | `make -C linux check`'s `rt64_test` (the 64-bit runtime with no game, and with the image its binds), `vector_test`, `mac-check` (the program with no game) and `mac-init-check` (the game's program, given a build); `linux.mac_build` anywhere ([TESTING.md](TESTING.md#the-recompiler)) |
+| On arm64 Linux now, the Mac game's (not released; by hand, under qemu-user and on the Asahi machine) | `make -C linux check`'s `rt64_test` (the 64-bit runtime with no game, and with the image its binds), `layer_test`, `vector_test`, `mac-check` (the program with no game) and `mac-init-check` (the game's program, given a build); `linux.mac_build` anywhere ([TESTING.md](TESTING.md#the-recompiler)) |
 
 The differential harness (`shims/game/harness`) starts an x86-64 program that maps the game image and runs original
 functions against the rewrites; macOS runs it under Rosetta. Linux has no such thing for a Mach-O. The rewrites do
@@ -687,5 +702,6 @@ the game's libraries (`shims/game/test/no_network.cmake`) and the build's count 
 - **Since** (to 2026-12-19): the x86-64 edition built and played ([DESIGN.md](DESIGN.md)); Learn & Play and the Mac
   game built for arm64 on the x86-64 PC with clang 23 (`--target=aarch64-linux-gnu`, an Ubuntu 22.04 arm64 sysroot)
   and run under qemu-user ([Where the Mac game stands](#where-the-mac-game-stands), [Learn & Play](#learn--play));
-  `macho.py`'s reader compared line for line with LLVM 23's `llvm-objdump --macho` and `llvm-nm` on the image. The page
-  size and Mesa's answer were read on the Asahi machine, where nothing of the project has run yet.
+  `macho.py`'s reader compared line for line with LLVM 23's `llvm-objdump --macho` and `llvm-nm` on the image. On the
+  Asahi machine the page size and Mesa's answer were read, and the Mac game's program and step 1's checks, built on
+  the PC, were run there (no window, no sound, no game files).

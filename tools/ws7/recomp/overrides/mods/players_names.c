@@ -19,6 +19,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define WIDTH 1280.f  // the movie's own screen, its y down from the top
@@ -47,14 +48,13 @@ static uint8_t *g_mem;
 static uint64_t key_begin(const char *name) {
   memset(g_mem, 0, NAME);
   snprintf((char *)g_mem + NAME, TEXT, "%s", name);
-  OV_GUEST(json_key_make, RC_GUEST(g_mem + KEY), RC_GUEST(g_mem + NAME));
+  rs_g_key(g_mem + KEY, (const char *)g_mem + NAME);
   return RC_GUEST(g_mem + KEY);
 }
 static void key_end(void) {
-  uint64_t set = 0;
-  memcpy(&set, g_mem + OUT, (size_t)rc_guest_ptr_size);
+  const uint64_t set = rs_g_ptr(g_mem + OUT);
   if (set) OV_VCALL(set, RC_SLOT(json_node_release));
-  OV_GUEST(json_key_free, RC_GUEST(g_mem + KEY));
+  rs_g_key_free(g_mem + KEY);
 }
 static void set_text(uint64_t object, const char *name, const char *text) {
   const uint64_t key = key_begin(name);
@@ -63,10 +63,8 @@ static void set_text(uint64_t object, const char *name, const char *text) {
   key_end();
 }
 static void set_number(uint64_t object, const char *name, double v) {
-  const uint64_t ints[] = {RC_GUEST(g_mem + OUT), object, key_begin(name)};
-  uint64_t d;
-  memcpy(&d, &v, sizeof d);
-  rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
+  key_begin(name);
+  rs_g_set_number(g_mem + OUT, object, g_mem + KEY, v);
   key_end();
 }
 static void take_out(uint64_t object, const char *name) {
@@ -87,12 +85,12 @@ static _Thread_local uint64_t g_filled;
 static int before_fill(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  g_filled = OV_U64(a);
+  g_filled = RS_G_ARG(a);
   return 0;
 }
 static void after_fill(rc_ctx *c, void *user) {
   (void)user;
-  const uint64_t was = c->r[0], data = AT(uint64_t, g_filled, RC_OFF(ui_stage_data));
+  const uint64_t was = c->r[0], data = g_filled ? rs_g_at(g_filled, RC_OFF(ui_stage_data)) : 0;
   const int n = rs_players_in_song();
   if (!data || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return;
   char name[32];
@@ -136,7 +134,8 @@ static void after_fill(rc_ctx *c, void *user) {
 }
 
 void rs_players_names_start(void) {
-  if (!RC_ADDR(json_get_bool) || !RC_ADDR(json_object_remove) || !RC_ADDR(player_path) || !RC_ADDR(input_mode) ||
-      !RC_HAS_OFF(ui_stage_data) || rc_hook_add_name("input_names_fill", before_fill, after_fill, NULL))
+  if (!rs_g_has_keys() || !RC_ADDR(json_set_number) || !RC_ADDR(json_get_bool) || !RC_ADDR(json_object_remove) ||
+      !RC_ADDR(player_path) || !RC_ADDR(input_mode) || !RC_HAS_OFF(ui_stage_data) ||
+      rc_hook_add_name("input_names_fill", before_fill, after_fill, NULL))
     rs_mods_logf("players: the pause menu names players 1 and 2 alone (a name is missing)");
 }

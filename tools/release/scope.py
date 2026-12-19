@@ -89,11 +89,11 @@ SUITES = {
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
     "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup, "
-                      "Learn & Play's setup and build driver", "cmd",
+                      "Learn & Play's setup and build driver, the Mac game's arm64 build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
                       " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
                       " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
-                      " && {py} linux/install/test_rs_gui.py"),
+                      " && {py} linux/install/test_rs_gui.py && {py} linux/install/test_mac_build_linux.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
@@ -161,6 +161,10 @@ RULES = {
     "linux/mac/": rule(build=[LINUX_ARM64], suites=["linux"]),
     "linux/mac/mac.mk": rule(build=[LINUX, LINUX_ARM64], suites=["linux"]),
     "linux/src/translated.c": rule(build=[LINUX_ARM64]),
+    # (and the build that translates the game and links it with that host part, by hand for now: the AppImage doesn't
+    # carry it, so no player runs it: arm64's build; and its test)
+    "linux/install/mac_build_linux.py": rule(build=[LINUX_ARM64], suites=["linux"]),
+    "linux/install/test_mac_build_linux.py": rule(suites=["linux"]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
     # (and the 64-bit runtime's, which arm64's make check alone builds)

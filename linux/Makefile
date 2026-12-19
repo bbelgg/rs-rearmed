@@ -8,8 +8,9 @@
 #
 # On arm64 Linux (aarch64) it builds Learn & Play's part alone (lp/lp.mk), whose game is translated C: the Mac game's
 # x86-64 code can't run there (docs/linux/ARM64.md). Its translation can: `make -C linux mac` builds the program's part
-# for it, without the game (mac/mac.mk; not released). The architecture is the compiler's, so a cross compiler
-# (CC='clang --target=aarch64-linux-gnu --sysroot=...', with LD=ld.lld) builds for arm64 too.
+# for it, without the game (mac/mac.mk; not released), and install/mac_build_linux.py the rest, from the game's
+# decrypted image. The architecture is the compiler's, so a cross compiler (CC='clang --target=aarch64-linux-gnu
+# --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
 # (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default)

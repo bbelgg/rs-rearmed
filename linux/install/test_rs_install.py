@@ -6,6 +6,7 @@ runs on any machine: what only Linux has (clones by FICLONE, /proc) is checked f
     python3 linux/install/test_rs_install.py
 """
 import argparse
+import contextlib
 import io
 import json
 import os
@@ -108,6 +109,10 @@ class Base(unittest.TestCase):
         root = mock.patch.object(rs_install, "as_root", lambda: False)  # (a container's tests run as its root)
         root.start()
         self.addCleanup(root.stop)
+        # an x86-64 PC's, where the Mac game is played (the tests of arm64 Linux's Learn & Play alone say otherwise)
+        machine = mock.patch.object(rs_install, "MACHINE", "x86_64")
+        machine.start()
+        self.addCleanup(machine.stop)
 
     def game(self, top):
         """A made-up Mac game in TOP."""
@@ -1478,6 +1483,8 @@ class Start(Base):
         os.chmod(exe, 0o755)
         return exe, said
 
+    @unittest.skipIf(rs_install.MACHINE == "aarch64", "the Mac game's start: its own program's, as on x86-64 (the "
+                     "program the test starts is the setup, on arm64 Learn & Play's)")
     def test_the_start_runs_the_program_with_the_image_and_the_copy(self):
         game = self.made()
         exe, said = self.program()
@@ -1590,6 +1597,48 @@ class Processor(Base):
     def test_a_processor_with_it_and_a_system_without_the_file_go_on(self):
         rs_install.processor_check(self.cpuinfo("fpu sse sse2 pni ssse3 sse4_1"))
         rs_install.processor_check(os.path.join(self.tmp, "no-cpuinfo"))
+
+    def test_an_arm64_processor_is_not_checked(self):
+        """arm64 Linux: Learn & Play's code is built for the PC; x86's flags are no question there."""
+        path = write(os.path.join(self.tmp, "cpuinfo"), "processor\t: 0\nFeatures\t: fp asimd flags\n")
+        with mock.patch.object(rs_install, "MACHINE", "aarch64"):
+            rs_install.processor_check(path)
+            rs_install.processor_check(self.cpuinfo("fpu sse sse2 pni"))
+
+
+class Arm64(Base):
+    """arm64 Linux: the Mac game can't run there, and the setup's commands are Learn & Play's."""
+
+    def setUp(self):
+        super().setUp()
+        machine = mock.patch.object(rs_install, "MACHINE", "aarch64")
+        machine.start()
+        self.addCleanup(machine.stop)
+
+    def test_setup_refresh_and_run_are_learn_plays(self):
+        import rs_lp
+        seen = []
+        with mock.patch.object(rs_lp, "setup", lambda a: seen.append(("setup", a.learn_play)) or 0), \
+                mock.patch.object(rs_lp, "refresh", lambda a: seen.append(("refresh", a.learn_play)) or 0), \
+                mock.patch.object(rs_lp, "run", lambda a: seen.append(("run", a.learn_play)) or 0):
+            for cmd in ("setup", "refresh", "run"):
+                self.assertEqual(rs_install.main(["--home", self.home, cmd, "--progress-lines"]
+                                                 if cmd != "run" else ["--home", self.home, cmd]), 0)
+        self.assertEqual(seen, [("setup", True), ("refresh", True), ("run", True)])
+
+    def test_the_start_is_learn_plays(self):
+        import rs_lp
+        with mock.patch.object(rs_lp, "run", lambda a: 7), mock.patch.object(rs_install, "have_window", lambda: False):
+            self.assertEqual(rs_install.main(["--home", self.home]), 7)
+        with mock.patch.object(rs_install, "installer", lambda a: 8), \
+                mock.patch.object(rs_install, "have_window", lambda: True):
+            self.assertEqual(rs_install.main(["--home", self.home]), 8)  # not set up: the window, to install it
+
+    def test_the_menu_has_no_mac_game(self):
+        out = io.StringIO()
+        with mock.patch.object(rs_install, "menu_entry", lambda home: self.fail("the Mac game's entry")), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(rs_install.main(["--home", self.home, "menu"]), 0)
 
 
 class Openssl(Base):

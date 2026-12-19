@@ -309,6 +309,27 @@ class Start(Base):
         self.assertFalse(os.path.exists(os.path.join(saves, "crd")))
         self.assertFalse(self.built)  # linked with this host already
 
+    def test_a_newer_program_makes_the_menu_overlay_again(self):
+        """Learn & Play's copy, as the Mac game's (rs_install.menu_overlay): its overlay made again, for Learn & Play,
+        at the first start of a program whose cache_overlay.py is another."""
+        self.installed()
+        game = os.path.join(self.lp, "game")
+        stamp = os.path.join(game, ".rearmed", "overlay-tool")
+        self.assertEqual(read(stamp).strip(), rs_install.overlay_stamp())  # the setup's
+        made = []
+        with mock.patch.object(gamefiles.cache_overlay, "make", lambda g, e: made.append((g, e)) or ["a"]), \
+                self.stderr() as err:
+            self.run_()
+            self.assertEqual(made, [])  # the same program: nothing
+            write(stamp, "an older program's\n")
+            self.run_()
+            self.run_()
+        self.assertEqual(made, [(game, "learn-play")])  # once
+        self.assertIn("[menus] the menu overlay made again by this version (1 files)", err.read())
+        write(stamp, "an older program's\n")
+        self.assertEqual(rs_lp.refresh(self.args()), 0)
+        self.assertEqual(read(stamp).strip(), rs_install.overlay_stamp())  # (a refresh makes it)
+
     def test_the_performance_overlay_is_mangohud(self):
         """RS_METAL_HUD=1 from Learn & Play's options.env, or the environment's, which wins: the program in MangoHud,
         as the Mac game's start has it."""

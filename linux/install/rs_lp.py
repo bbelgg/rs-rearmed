@@ -475,6 +475,7 @@ def setup(args, run_child=None):
         raise Failure("the build did not finish (see above); run the setup again to go on from where it stopped",
                       code)
     r.make_title_logo(lp, say)
+    r.menu_overlay(lp, made=True, edition="learn-play")
     # 5. the install
     say("== Installing")
     version = r.version()
@@ -519,6 +520,7 @@ def refresh(args):
     except gamefiles.Failure as e:
         raise Failure(str(e), e.code or 1)
     r.make_title_logo(lp, progress.say)
+    r.menu_overlay(lp, made=True, edition="learn-play")
     return 0
 
 
@@ -564,6 +566,9 @@ def run(args, execve=os.execve, run_child=None):
         except OSError as e:
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     r.no_credentials(lp)
+    note = r.menu_overlay(lp, edition="learn-play")  # (made again by a newer AppImage's cache_overlay.py)
+    if note:
+        notes.append(note)
     program = os.path.join(lp, "image", PROGRAM)
     # The Performance overlay (RS_METAL_HUD=1, the environment's or else options.env's, as the program reads them:
     # lp_settings.c) is MangoHud around the program, as for the Mac game

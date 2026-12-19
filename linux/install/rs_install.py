@@ -765,10 +765,11 @@ def overlay_stamp():
         return ""
 
 
-def menu_overlay(home, made=False):
+def menu_overlay(home, made=False, edition="mac"):
     """The copy's menu overlay (Update/patcharchives.psarc: the menus' added rows) is the work of this program's
     cache_overlay.py: a newer program, as a new AppImage is, makes it again at the first start, where the Mac
-    installer's Build & Install would have. MADE: a setup or refresh has just made it. Returns a note or None."""
+    installer's Build & Install would have. MADE: a setup or refresh has just made it. EDITION: the game's, whose
+    copy is in HOME/game (Learn & Play's: its own home, learn-play/). Returns a note or None."""
     game = os.path.join(home, "game")
     path, stamp = os.path.join(game, ".rearmed", "overlay-tool"), overlay_stamp()
     if not stamp:
@@ -785,7 +786,7 @@ def menu_overlay(home, made=False):
             gamefiles, _ = the_tools()
             if gamefiles.cache_overlay is None:
                 return None
-            names = gamefiles.cache_overlay.make(game, "mac")
+            names = gamefiles.cache_overlay.make(game, edition)
             note = "[menus] the menu overlay made again by this version (%d files)" % len(names)
         except Exception as e:  # noqa: BLE001  (a cache it cannot read: the game runs without the overlay)
             return "[menus] the menu overlay was not made again: %s" % e

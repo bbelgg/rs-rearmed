@@ -10,3 +10,7 @@ made keeps the game's audio engine busy for a moment, and on a Steam Deck or an 
 to end the game, as it ends a real-time thread that runs too long without a pause: the window closed after a short
 freeze, with nothing in the log. Now the audio's threads step down from real-time for a few seconds instead, and the log
 says so.
+
+**The Steam account chosen by hand takes its number from Steam's userdata folder too.** `RS_STEAM_ID` (Steam account
+in the settings) set to the number of `Steam/userdata/<number>` now plays as that account, as the guides say it does;
+before, only the long SteamID64 did, and with the short number the game showed no profile.

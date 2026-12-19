@@ -228,6 +228,9 @@ static void load_config() {
 
     load_login_user(c.steam_root, &c.steam_id, &c.persona);
     if (!(v = opt("RS_STEAM_ID", "steam_id")).empty()) c.steam_id = strtoull(v.c_str(), nullptr, 10);
+    // An account id (the number in Steam/userdata/<number>) as a SteamID64: the game takes the account's saves for
+    // its own only by the whole ID, and a bare number would be an ID of no universe or account type
+    if (c.steam_id && c.steam_id <= 0xffffffffULL) c.steam_id += 76561197960265728ULL;
     if (!c.steam_id) c.steam_id = 76561197960265729ULL;  // account 1, public individual
     if (!(v = opt("RS_STEAM_PERSONA", "persona")).empty()) c.persona = v;
     if (c.persona.empty()) c.persona = "Player";

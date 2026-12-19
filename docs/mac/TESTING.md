@@ -62,6 +62,10 @@ differential test is in [Windows testing](../windows/TESTING.md#the-recompiler).
   the 64-bit front end's edits and mid points (`xlat/inner.py`, `rc_mid.h`) on a made-up x86-64 Mach-O: edited
   code against Unicorn with the switches off and on, mid point hooks against answers, bad tables refused. It
   skips without Capstone and Unicorn. Learn & Play's counterpart is `test/x86/innercases.py`.
+- **The Mach-O's tables** (`python3 tools/ws7/vtables/test_macho.py`, with `RC_IMAGE` set to the decrypted image
+  for its part on the game): the reader the translator uses off the Mac, held line for line to Xcode's `objdump
+  --macho` and `nm -U` ([the recompiler's tests](../recompiler/README.md#tests)). Until it has passed here with the
+  image, the Mac's build keeps asking Xcode's tools.
 - **App build**: `tools/ws7/recomp/app/build-m4.sh` starts the new app once with `--init-only` (maps the image,
   binds the shims, then exits) and fails if that does not print its `init-only:` line.
   `tools/ws7/recomp/build/build.sh` links a smoke test of the translated image and checks zlib's

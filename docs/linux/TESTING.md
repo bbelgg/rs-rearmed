@@ -108,9 +108,11 @@ Not applicable on x86-64 to the Mac game: nothing of it is translated, its own c
 
 Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game pass on x86-64 Linux
 with gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac
-([Windows testing](../windows/TESTING.md#the-recompiler)):
+([Windows testing](../windows/TESTING.md#the-recompiler)). The Mac game's tables, which the recompiler reads with no
+`objdump` off the Mac, have their own test, with any Python (`RC_IMAGE` for its part on the image):
 
 ```sh
+python3 tools/ws7/vtables/test_macho.py
 make -C tools/ws7/recomp/test/hooks test OUT=DIR CC=gcc   # hook points and mods, both runtimes; the mods are .so files
 cd tools/ws7/recomp
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR
@@ -132,7 +134,7 @@ function of each hook point, mid point and longer edit with the recompiler's dis
 edits and mid points in, so that an edit's branches and a mid point's continuations count), and checks
 `linux/patch-sites.tsv` and `linux/patch-edits.tsv`, from which the build makes its tables (`linux/gen_mids.py`,
 `linux/gen_edits.py`): where a 5-byte jump can be written, and where a breakpoint has to be. It needs the decrypted
-image, `objdump`, and a Python with capstone (`$PY` below): the build's venv (`build/venv/bin/python`, made as in
+image and a Python with capstone (`$PY` below): the build's venv (`build/venv/bin/python`, made as in
 [step 2 of the Mac's manual build](../mac/INSTALL.md#2-python-environment)), or any with `capstone>=5,<6`.
 
 ```sh

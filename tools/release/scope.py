@@ -54,6 +54,7 @@ SUITES = {
                       "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.innercases --out {out}"),
     "hand32":        ("the 32-bit front end's hand cases", "cmd",
                       "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.handcases --out {out}"),
+    "macho":         ("the Mach-O reader, with no objdump or nm", "cmd", "{py} tools/ws7/vtables/test_macho.py"),
     "netguard":      ("the network guard", "cmd", "tools/ws8/netguard/build.sh --test"),
     "steam":         ("the Mac Steam layer", "cmd", "make -C shims/steam check && make -C shims/steam test"),
     "lp.install":    ("Learn & Play's installer", "cmd",
@@ -187,6 +188,11 @@ RULES = {
     # (Linux's program compiles some of the Mac's sources as they are, and the headers they include: linux/Makefile.
     # Those reach all three editions, or the Mac game's two; the rest of their folders reaches the Mac's apps alone.)
     "tools/ws7/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
+    # (the Mac game's Mach-O read for the translator and the thunks: Xcode's objdump and nm on the Mac, macho.py's own
+    # reader elsewhere, which its test holds to LLVM's)
+    **{"tools/ws7/" + f: rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets", "macho"))
+       for f in ("vtables/macho.py", "recomp/thunks/imports.py")},
+    "tools/ws7/vtables/test_macho.py": rule(suites=["macho"]),
     **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
        for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
                  "runtime/rc_file.h", "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",

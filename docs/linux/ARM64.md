@@ -33,7 +33,7 @@ macOS that ring is mostly macOS itself.
 | Piece | Today | On Linux | Size of the new work |
 |---|---|---|---|
 | Translated game | C from `gen_image.py` | the same C | none |
-| Recompiler, tables, image decryption | Python | the same | none; `xcrun objdump` has a stand-in in `import_census.py` |
+| Recompiler, tables, image decryption | Python | the same | none; off the Mac `macho.py` reads the image's tables itself, with no `objdump` or `nm` |
 | Runtime (`rc_*`, 6,200 lines) | C, a little Darwin | small changes | tens of lines in 8 files |
 | The game's imports | macOS's own arm64 libraries | the Darwin layer | 259 free, 162 shims, about 160 to write, 98 stubs |
 | Shell | `rsp_shell.m`, `rsp_present_metal.m` (AppKit, 1,400 lines) | a new shell | about 1,500 lines |
@@ -119,8 +119,9 @@ and calls the native function by its C prototype. Two things tie it to a Mac:
   prototypes come from the Darwin layer's own header: each function declared once with the guest's types
   (fixed-width integers, Darwin's struct layouts), and `sigs.py` reads that header on any host. No SDK is needed and
   nothing of Apple's headers is copied.
-- `imports.py` asks `xcrun objdump --macho` for the bind tables. `linux/import_census.py` reads them from the file
-  itself and gives the same 597 called imports as a build's thunk report.
+- `imports.py` asked `xcrun objdump --macho` for the bind tables. Off the Mac it now has them from
+  `tools/ws7/vtables/macho.py`'s own reader, which prints them as LLVM's `objdump` does, line for line on the game's
+  image (`test_macho.py`), as the translator has its rebases, binds, function starts and symbols.
 
 The thunks themselves carry over: the universal bridge (`rc_native_call`) passes only registers; a thunk for
 `open` or `fcntl` calls through a variadic prototype, which the compiler handles on either system; the generator's

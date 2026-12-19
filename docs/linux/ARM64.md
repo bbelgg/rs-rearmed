@@ -546,9 +546,9 @@ build. Its 4 GB guest window needs no particular place: the runtime reserves it 
 Mac. What has to stay out of the low 4 GB is the program's own memory: a mod's call into the game takes a value there
 for a guest's word, not a pointer (`rc32_hook.c`, `guest_word`), so the program and its translated code have to be
 position-independent (on x86-64 Linux `build.ninja` and the tests build them so: [the plan](details/PLAN.md#status)). It
-needs its game image too, which comes from a release's seed as on the Mac. On x86-64 Linux all of this now exists and
-plays (not released): its window (`linux/lp/lp_window.c`), its sound (`linux/lp/lp_audio.c`, with the Core Audio units
-in `wa_coreaudio.c`) and its setup, where an arm64 build would start from ([the plan](details/PLAN.md#status)).
+needs its game image too, which comes from a release's seed as on the Mac. On x86-64 Linux, Learn & Play's window
+(`linux/lp/lp_window.c`), sound (`linux/lp/lp_audio.c`) and setup exist and play (not released); an arm64 build would
+start from them ([the plan](details/PLAN.md#status)).
 
 ## Tests
 

@@ -419,7 +419,7 @@ not with another ([LOG.md](LOG.md), 2026-12-08).
 
 **Learn & Play's (not released).** Its program plays `LP_INPUT_SCRIPT` and takes pictures with `RS_GL_SNAPSHOT_DIR`
 (PPM here, every `RS_GL_SNAPSHOT_SECS`), as on the Mac ([Windows testing](../windows/TESTING.md#unattended-runs)).
-Run in the rs-dev container under `xvfb-run` (Mesa's llvmpipe: about seven frames a second), with
+Run in a container of Ubuntu 22.04 (`linux/install/Containerfile`) under `xvfb-run` (Mesa's llvmpipe: about seven frames a second), with
 `SDL_VIDEODRIVER=x11`, `RS_AUDIO=silent` and `LP_WINDOW_SCRIPT=20:1280x720` for pictures of 1280x720, as
 `rs_install.py --home COPY run --learn-play`, which links the program again from this tree's `lp-host.o`. On a copy of
 a home, first point the copy's `learn-play/game-dir` at its own `learn-play/game`: it names the game folder by its

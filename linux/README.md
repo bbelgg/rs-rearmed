@@ -68,6 +68,13 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   switches, held to the Mac installer's lists by `test_rs_settings.py`), `launch.sh`, `rs-rearmed.desktop`,
   `rs-rearmed.svg`, `appimage.sh`, `container-build.sh` and `Containerfile` (the AppImage built on Ubuntu 22.04),
   `build-from-git.sh`; `test_rs_install.py`
+- `lp/` — Learn & Play's program (not released), built without the game as one object (`lp-host.o`) that the
+  setup links with the translated game (`lp-link.sh`): `lp.mk` (`make lp`, `lp-check`), `lp_host.c` (its home and
+  start), `lp_window.c` (its SDL 3 window), `lp_audio.c` (the audio layer on this edition's sound; `lp_nosound.c`
+  without ALSA), `d3d9_ctx_egl.c` (the D3D9 layer's OpenGL context between threads), `lp-sysroot.sh` (the sysroot of
+  an `LP_SYSROOT=1` build); its tests in `lp/test/`. The setup is `install/rs_lp.py`, with `install/lp_build_linux.py`
+  (the build driver: the translation, compile and link) and `install/lp_driver.py` (what
+  the two agree on)
 - `test/` — `layer_test.c` (the Darwin layer), `call_test.c` (calls into the game), `patch_test.c` (edits and mid
   points), `netguard_host.c` (the network guard, with the Mac's self-test loaded as a mod is), `crypto_test.c` (the
   zlib and AES put in the game's place, against the game's own), `mods/test_mod.c` (a small mod, with its build line)

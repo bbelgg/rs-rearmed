@@ -108,7 +108,7 @@ $(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list Makefile
 # check and the key unpacker are the game's own here: native already, with nothing faster to put in their place.
 ZLIBNG = $(OUT)/zlib-ng
 $(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
-	CC=$(CC) zlib/build-zlib-ng.sh $(ZLIBNG)
+	CC="$(CC)" zlib/build-zlib-ng.sh $(ZLIBNG)
 ZLIB_OBJ = $(OUT)/native/zlib.o
 CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/crypto_aes.o $(OUT)/native/crypto_bn.o \
     $(OUT)/native/crypto_dsa.o $(OUT)/native/crypto_game.o

@@ -138,6 +138,10 @@ RULES = {
     # The Linux edition (linux/): the table of what the Mac game imports from macOS, the loader, the Darwin layer and
     # the shell of x86-64 Linux's program, and what packs it as an AppImage. None of it reaches the other two.
     "linux/": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
+    # (the Darwin layer, the import table and the program's shell, which the Mac game's arm64 program compiles as well
+    # (mac.mk), and whose functions the arm64 thunks take their prototypes from (gen_thunks.py --host linux))
+    **{"linux/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX], suites=["linux", "thunks"])
+       for f in ("darwin/", "src/", "darwin-imports.tsv")},
     # (words, but with figures test_import_census.py holds to the tables: the import table's, the patch sites', the
     # overrides')
     "linux/README.md": rule(suites=["linux"]),
@@ -249,7 +253,8 @@ RULES = {
                                                   suites=RECOMP + ("targets",)),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     # (the Mac game's import thunks: the Mac's build and iOS's, ios/build_mac.sh; their prototypes from clang's AST)
-    "tools/ws7/recomp/thunks/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets", "thunks")),
+    # (and arm64 Linux's, gen_thunks.py --host linux)
+    "tools/ws7/recomp/thunks/": rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH, suites=RECOMP + ("targets", "thunks")),
     "tools/ws7/recomp/thunks/test_sigs.py": rule(suites=["thunks"]),
     "tools/ws7/recomp/thunks/test_gen_thunks.py": rule(suites=["thunks"]),
     "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT

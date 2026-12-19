@@ -105,7 +105,8 @@ LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.
 LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattended runs)"
 # And the arm64 build's, by hand: no workflow makes it
 LINUX_ARM64_BUILD = ("make -C linux check on arm64 Linux, or on x86-64 Linux with a cross compiler and qemu-user "
-                     "(docs/linux/TESTING.md, The recompiler)")
+                     "(docs/linux/TESTING.md, The recompiler): rt64_test, mac-check, and mac-init-check on a build of "
+                     "the game (linux/install/mac_build_linux.py)")
 
 
 def rule(editions=(), build=(), run=(), suites=(), installer=False):
@@ -155,9 +156,9 @@ RULES = {
     # while no player has it)
     "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     # (the Mac game's program on arm64 Linux, not released (docs/linux/ARM64.md): mac.mk, which builds its host part
-    # without the game, and its check with no game, make -C linux mac-check, which arm64's make check runs: arm64's
-    # build, by hand on arm64 or under qemu-user, not the AppImage's. The x86-64 Makefile includes mac.mk, and builds
-    # none of it; and its loader, src/translated.c, the program's on arm64 alone)
+    # without the game, and its checks, make -C linux mac-check with no game and mac-init-check on a build of the game,
+    # which arm64's make check runs: arm64's build, by hand on arm64 or under qemu-user, not the AppImage's. The x86-64
+    # Makefile includes mac.mk, and builds none of it; and its loader, src/translated.c, the program's on arm64 alone)
     "linux/mac/": rule(build=[LINUX_ARM64], suites=["linux"]),
     "linux/mac/mac.mk": rule(build=[LINUX, LINUX_ARM64], suites=["linux"]),
     "linux/src/translated.c": rule(build=[LINUX_ARM64]),

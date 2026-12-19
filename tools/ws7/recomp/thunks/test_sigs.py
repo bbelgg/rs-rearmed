@@ -38,10 +38,16 @@ APPLE = """\
 | `-VectorType 0x11 '__attribute__((__vector_size__(4 * sizeof(float)))) float' 4
 |-FunctionDecl 0x12 <line:6:1, col:19> col:8 vcos4 'dw_v4f (dw_v4f)'
 | `-ParmVarDecl 0x13 <col:11, col:18> col:18 a 'dw_v4f':'__attribute__((__vector_size__(4 * sizeof(float)))) float'
-`-FunctionDecl 0x14 <line:7:1, col:51> col:5 listen 'int (unsigned int, int (*)(unsigned int, void *), void *)'
-  |-ParmVarDecl 0x15 <col:11> col:23 'unsigned int'
-  |-ParmVarDecl 0x16 <col:25> col:30 'int (*)(unsigned int, void *)'
-  `-ParmVarDecl 0x17 <col:45> col:51 'void *'
+|-FunctionDecl 0x14 <line:7:1, col:51> col:5 listen 'int (unsigned int, int (*)(unsigned int, void *), void *)'
+| |-ParmVarDecl 0x15 <col:11> col:23 'unsigned int'
+| |-ParmVarDecl 0x16 <col:25> col:30 'int (*)(unsigned int, void *)'
+| `-ParmVarDecl 0x17 <col:45> col:51 'void *'
+|-RecordDecl 0x18 <line:8:9, col:29> col:9 struct definition
+| |-FieldDecl 0x19 <col:18, col:23> col:23 location 'long'
+| `-FieldDecl 0x1a <col:18, col:26> col:26 length 'long'
+|-TypedefDecl 0x1b <col:1, col:31> col:31 referenced range 'struct range':'range'
+`-FunctionDecl 0x1c <line:9:1, col:20> col:6 take 'void (range)'
+  `-ParmVarDecl 0x1d <col:11> col:17 r 'range':'range'
 """
 
 # clang 23 for aarch64-linux-gnu: the implicit builtins' __size_t, records with their linkage, va_list a struct
@@ -68,10 +74,18 @@ NEWER = """\
 | `-VectorType 0x14 '__attribute__((__vector_size__(4 * sizeof(float)))) float' 4
 |-FunctionDecl 0x15 <line:8:1, col:19> col:8 vcos4 'dw_v4f (dw_v4f)' external-linkage
 | `-ParmVarDecl 0x16 <col:11, col:18> col:18 a 'dw_v4f':'__attribute__((__vector_size__(4 * sizeof(float)))) float'
-`-FunctionDecl 0x17 <line:11:1, col:51> col:5 listen 'int (unsigned int, listener_proc, void *)' external-linkage
-  |-ParmVarDecl 0x18 <col:11> col:23 'unsigned int'
-  |-ParmVarDecl 0x19 <col:25> col:30 'listener_proc':'int (*)(unsigned int, void *)'
-  `-ParmVarDecl 0x1a <col:45> col:51 'void *'
+|-FunctionDecl 0x17 <line:11:1, col:51> col:5 listen 'int (unsigned int, listener_proc, void *)' external-linkage
+| |-ParmVarDecl 0x18 <col:11> col:23 'unsigned int'
+| |-ParmVarDecl 0x19 <col:25> col:30 'listener_proc':'int (*)(unsigned int, void *)'
+| `-ParmVarDecl 0x1a <col:45> col:51 'void *'
+|-RecordDecl 0x1b <line:12:9, col:29> col:9 struct definition external-linkage
+| |-FieldDecl 0x1c <col:18, col:23> col:23 location 'long'
+| `-FieldDecl 0x1d <col:18, col:26> col:26 length 'long'
+|-TypedefDecl 0x1e <col:1, col:31> col:31 referenced range 'struct range' external-linkage
+| `-RecordType 0x1f 'struct range' owns_tag struct
+|   `-Record 0x1b <col:9, col:29>
+`-FunctionDecl 0x20 <line:13:1, col:20> col:6 take 'void (range)' external-linkage
+  `-ParmVarDecl 0x21 <col:11> col:17 r 'range':'struct range'
 """
 
 # The same declarations as C, for the runs of clang: no header, so no sysroot or SDK is needed
@@ -85,6 +99,8 @@ typedef float dw_v4f __attribute__((vector_size(16)));
 dw_v4f vcos4(dw_v4f);
 typedef int (*listener_proc)(unsigned, void *);
 int listen(unsigned, listener_proc, void *);
+typedef struct { long location, length; } range;
+void take(range r);
 """
 
 U64 = dict(kind="int", bits=64, signed=False)
@@ -127,6 +143,13 @@ class Common:
     def test_callback(self):
         ret, params = kinds(self.P, "listen")
         self.assertEqual([k["kind"] for k in params], ["int", "fnptr", "ptr"])
+
+    def test_unnamed_record(self):
+        # typedef struct {...} Name (the Darwin layer's cf_range, CFStringGetBytes's): passed by value, a layout
+        ret, params = kinds(self.P, "take")
+        self.assertEqual(ret, dict(kind="void"))
+        self.assertEqual(params[0]["kind"], "agg")
+        self.assertEqual((params[0]["size"], params[0]["align"], params[0]["cls"]), (16, 8, (2, 0, 0)))
 
 
 class AppleAST(Common, unittest.TestCase):

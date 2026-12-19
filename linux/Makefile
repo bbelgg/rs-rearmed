@@ -577,13 +577,16 @@ APP_VERSION := $(shell cat ../VERSION)
 # passes it, as the build container has no git; a build from a checkout finds it itself.
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
 APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
+ifeq ($(ARCH),aarch64)
+APP_PROGRAMS := $(filter-out rs-rearmed libsteam_api.so,$(APP_PROGRAMS))  # (Learn & Play's alone)
+endif
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
 appdir: all gl lp
 	rm -rf $(APPDIR)
 	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/linux $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
 	for f in $(APP_PROGRAMS); do strip --strip-debug -o $(APPLIB)/$$f $(OUT)/$$f || exit 1; done
-	chmod 755 $(APPLIB)/rs-rearmed
+	if [ -f $(APPLIB)/rs-rearmed ]; then chmod 755 $(APPLIB)/rs-rearmed; fi
 	cp -L $(SDL_SO) $(APPLIB)/
 	@# Learn & Play's program but the game, which its setup links with the translated game (lp/lp.mk; not released)
 	mkdir -p $(APPLIB)/learn-play
@@ -628,7 +631,7 @@ appdir: all gl lp
 	ln -s usr/bin/rs-rearmed $(APPDIR)/AppRun
 
 appimage: appdir
-	sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-x86_64.AppImage $(OUT)/appimagetool
+	$(EMULATED_ENV)sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-$(ARCH).AppImage $(OUT)/appimagetool $(ARCH)
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \

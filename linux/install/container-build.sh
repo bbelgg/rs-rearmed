@@ -3,11 +3,17 @@
 # AppImage runs on that system and on everything newer:
 #
 #   linux/install/container-build.sh            ->  build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage
+#   linux/install/container-build.sh aarch64    ->  build/linux-release-aarch64/RS_Re-ARMed-<version>-aarch64.AppImage
+#                                                   (arm64: Learn & Play alone; not released)
 #
 # It needs podman 3.2 or newer or Docker 20.10 or newer (CONTAINER_ENGINE names another), and the network for the
 # first run: the base image, its packages, SDL 3's source and, by the build itself, appimagetool, each a fixed release
 # checked against its SHA-256. The source tree is the one this script is in, used as it is; the build's files go to
 # build/linux-release beside the others. At the end it says which C library the result asks for.
+#
+# For another machine's architecture (arm64 on an x86-64 PC, or the other way round) the engine runs the container
+# emulated (qemu-user, registered with binfmt_misc: on Fedora the package qemu-user-static), which takes some hours
+# for the first build: the checks are then told so (EMULATED=1: qemu-user has no system-call filter to check).
 #
 # RS_LP_SEED=FILE: the unpacker's seed for Learn & Play's setup (win-x86/unpack), which a release's AppImage carries as
 # the Mac's installer does (tools/release/package.sh); never in git, and given to the container read-only, not copied
@@ -17,10 +23,17 @@
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
-image=rs-rearmed-linux-build
-out=build/linux-release
+arch=${1:-x86_64}
+case $arch in
 # An x86-64 container on any machine, as the edition is x86-64's (on another machine the engine emulates it)
-platform="--platform linux/amd64"
+x86_64) image=rs-rearmed-linux-build out=build/linux-release platform="--platform linux/amd64" ;;
+aarch64) image=rs-rearmed-linux-build-arm64 out=build/linux-release-aarch64 platform="--platform linux/arm64" ;;
+*) echo "container-build: x86_64 or aarch64, not $arch" >&2; exit 2 ;;
+esac
+host=$(uname -m)
+[ "$host" != arm64 ] || host=aarch64  # (a Mac's name for it, whose engine's Linux is arm64)
+emulated=
+[ "$host" = "$arch" ] || emulated=1
 "$engine" build $platform -t "$image" -f "$root/linux/install/Containerfile" "$root/linux/install"
 # The files the build makes are the caller's. Where the container's root is the caller already (podman, rootless
 # Docker), the tree is root's in the container and the build runs as root; where it is the real root (Docker), the
@@ -37,7 +50,8 @@ if [ -n "${RS_LP_SEED:-}" ]; then
     set -- -v "$(cd "$(dirname "$RS_LP_SEED")" && pwd)/$(basename "$RS_LP_SEED"):/lp-seed.bin:ro"
 fi
 "$engine" run --rm $platform --security-opt label=disable $as_caller -v "$root":/src "$@" -w /src/linux "$image" \
-    make OUT=../$out APP_BUILD="$build" LP_SYSROOT="${LP_SYSROOT:-}" ${1:+RS_LP_SEED=/lp-seed.bin} all gl check appimage
+    make OUT=../$out APP_BUILD="$build" LP_SYSROOT="${LP_SYSROOT:-}" ${1:+RS_LP_SEED=/lp-seed.bin} ${emulated:+EMULATED=1} \
+    all gl check appimage
 if [ -f "$root/$out/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin" ]; then
     echo "with the seed: Learn & Play's setup can make its code image"
 else

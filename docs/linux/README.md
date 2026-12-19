@@ -93,7 +93,7 @@ Where the two differ for a player:
 | [DESIGN.md](DESIGN.md) | how the port works: the game image, the loader and the patches, the Darwin layer, the window, the renderer, audio, Steam, mods and the network guard, the installer |
 | [TESTING.md](TESTING.md) | the tests, game runs, diagnostics, offline checks and release checks |
 | [LOG.md](LOG.md) | what was done and when: the steps that brought the game up (X0 to X5), then a dated log |
-| [ARM64.md](ARM64.md) | what an arm64 Linux port would need, the game translated as on the Mac |
+| [ARM64.md](ARM64.md) | what the arm64 Linux port needs and where it stands, the game translated as on the Mac |
 | [CAPTURE.md](CAPTURE.md) | why the Linux edition needs no capture |
 
 The code: [linux/README.md](../../linux/README.md). The renderer is the Mac port's ([METAL.md](../mac/METAL.md) has

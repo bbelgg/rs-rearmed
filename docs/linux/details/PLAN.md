@@ -411,9 +411,8 @@ To do before a release, and after it, with no promise of when:
     `tools/release/linux.sh` until Learn & Play is released here). Its start (`rs_lp.run`) puts the program in
     MangoHud for the Performance overlay, as the Mac game's does, but has none of the rest the Mac game's start does
     around its program: PipeWire's minimum buffer and Wi-Fi's power saving for the run. Its settings page leaves those
-    out until it has them; to do on that page (`rs_settings.LP_OFFERED`): offer the Performance overlay, which the
-    game's own ADV DISPLAY SETTINGS has, and drop Anti-aliasing, which does nothing on the Direct3D 9 layer's
-    targets and which that menu leaves out. The
+    out until it has them; it offers the Performance overlay, and not Anti-aliasing, which does nothing on the
+    Direct3D 9 layer's targets, as the game's own ADV DISPLAY SETTINGS does. The
     redistributables' cabinets, which GNU tar can't read, are read by `cab.py` (`lp_install.py`'s `TestRedist` passes
     on Linux).
   - **The sysroot's notices**: an AppImage carries the pinned clang's sysroot (Ubuntu 22.04's glibc, gcc 12's runtime

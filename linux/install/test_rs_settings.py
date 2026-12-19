@@ -217,8 +217,9 @@ class LearnAndPlay(unittest.TestCase):
     own, in the same files of its own folder."""
     ROOT = os.path.join(HERE, "..", "..")
     # Left out, each for a reason rs_settings.py's LP_OFFERED says: the Mac game's start's work, the Mac game's audio,
-    # Apple's, and the one rule of WirePlumber's, which the Mac game's page has
-    LEFT_OUT = ("RS_LATENCY_BUFFER", "RS_METAL_HUD", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
+    # anti-aliasing (not taken by the Direct3D 9 layer's drawing), Apple's, and the one rule of WirePlumber's, which the
+    # Mac game's page has
+    LEFT_OUT = ("RS_LATENCY_BUFFER", "RS_METAL_MSAA", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
                 "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE", "RS_AUDIO_INPUTS_FIRST",
                 "RS_METAL_COLORS", "RS_AUDIO_USB_STEADY")
 

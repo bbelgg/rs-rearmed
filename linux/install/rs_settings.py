@@ -349,9 +349,11 @@ SOON = "Not in the Linux build yet."
 # Learn & Play app does: the same built-in mods, and of the options those the Mac installer's Learn & Play sheet has
 # that its program on Linux reads, with the Linux edition's own sound switches its reader takes there
 # (lp_linux_options_keys). Each with the source that reads it (test_rs_settings.py looks for its name there), in the
-# Mac list's order, then Linux's. Its start (rs_lp.run) is the program alone, with nothing of the Mac game's start
-# around it, so what that start does is not here: the latency buffer it writes into the Mac game's Rocksmith.ini,
-# MangoHud for the performance overlay, PipeWire's minimum buffer and Wi-Fi's power saving for the run. Nor what
+# Mac list's order, then Linux's. Its start (rs_lp.run) wraps the program in MangoHud for the performance overlay, as
+# the Mac game's does (rs_install.with_hud), but does nothing else of that start's, so the rest of what that start
+# does is not here: the latency buffer it writes into the Mac game's Rocksmith.ini, PipeWire's minimum buffer and
+# Wi-Fi's power saving for the run. Nor anti-aliasing, which the Direct3D 9 layer's drawing doesn't take (its targets'
+# depth is a renderbuffer, and picture_gl.c multisamples only a target whose depth is a texture). Nor what
 # what is the Mac game's audio's: the lean guitar input (the Mac game's input queue), stable device identities (what
 # they fix is the Mac game's, which keeps the string it was given, where Learn & Play copies a device's identity) and
 # the rate set to 48 kHz (always so here: nothing to set). Steady latency for USB audio is a rule of WirePlumber's for
@@ -375,9 +377,9 @@ LP_OFFERED = {
     "RS_METAL_SCALE": "shims/platform/include/rsp_scale.h",
     "RS_METAL_UPSCALE": "linux/src/upscale.c",
     "RS_METAL_ANISO": "linux/gl/picture_gl.c",
-    "RS_METAL_MSAA": "linux/gl/picture_gl.c",
     "RS_METAL_SHARPEN": "linux/src/upscale.c",
     "RS_METAL_DRAWABLES": "linux/src/upscale.c",
+    "RS_METAL_HUD": "linux/install/rs_lp.py",
     "RS_FULLSCREEN": "linux/lp/lp_window.c",
     "RS_D3D9_DISPLAY": "win-x86/shims/win32_user32.c",
     "RS_STEAM_DLC": "shims/steam/src/shim.cpp",

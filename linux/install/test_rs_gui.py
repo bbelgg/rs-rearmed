@@ -88,7 +88,7 @@ class Window(unittest.TestCase):
         self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED))
         self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
         self.assertTrue(all(c.is_sensitive() for c in page.controls.values()))  # (none greyed: all work there)
-        for key in ("RS_LATENCY_BUFFER", "RS_METAL_HUD", "RS_AUDIO_USB_STEADY", "RS_AUDIO_INPUT_LEAN"):
+        for key in ("RS_LATENCY_BUFFER", "RS_METAL_MSAA", "RS_AUDIO_USB_STEADY", "RS_AUDIO_INPUT_LEAN"):
             self.assertNotIn(key, page.controls)
         self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
 

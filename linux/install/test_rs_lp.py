@@ -322,6 +322,17 @@ class Start(Base):
         self.assertIn("install it again", err.read())
         self.assertTrue(rs_lp.relink_needed(self.lp, self.host))  # (tried again at the next start)
 
+    def test_a_relink_that_calls_for_a_build_says_to_install_again(self):
+        """(the driver's exit 4: the kept archives were translated another way)"""
+        self.installed()
+        write(os.path.join(self.host, "lp-host.o"), b"host 2")
+        calls = []
+        with self.stderr() as err:
+            rs_lp.run(self.args(), execve=lambda path, argv, env: calls.append(path),
+                      run_child=lambda argv, p: lp_driver.EXIT_REBUILD)
+        self.assertEqual(read(calls[0]), "program linked with host 1")
+        self.assertIn("install it again", err.read())
+
     def test_a_failed_relink_starts_the_program_linked_before(self):
         self.installed()
         write(os.path.join(self.host, "lp-host.o"), b"host 2")
@@ -446,6 +457,11 @@ class Driver(unittest.TestCase):
                                     "--progress-lines"])
         self.assertEqual(lp_driver.relink_argv("W", "H", "T")[3:], ["relink", "W", "--host", "H", "--tools", "T"])
         self.assertEqual(os.path.basename(lp_driver.script()), "lp_build_linux.py")
+
+    def test_the_driver_keeps_to_the_exit_codes(self):
+        src = read(lp_driver.script())
+        self.assertIn("EXIT_NO_LINK = %d\n" % lp_driver.EXIT_NO_LINK, src)
+        self.assertIn("EXIT_REBUILD = %d\n" % lp_driver.EXIT_REBUILD, src)
 
 
 if __name__ == "__main__":

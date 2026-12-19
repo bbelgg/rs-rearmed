@@ -16,9 +16,9 @@ is all they share.
         WORK/out/rs2014_lp linked again from what the build kept, with --host's lp-host.o: an AppImage of another
         version has another one. It runs as the game starts, so it links and does nothing else: it translates and
         compiles nothing, whatever compiler or Python is there now, and downloads nothing. Exit 3 when what a relink
-        needs is not there (cleaned, or never built) or what the kept archives were compiled against has changed (the
-        translator, the hook tables, the runtime's headers): then a build. On a failure the setup starts the program
-        linked before, which has its own libraries.
+        needs is not there (cleaned, or never built); exit 4 when what the kept archives were compiled against has
+        changed (the translator, the hook tables, the runtime's headers, the built-in fixes' list): either way, a
+        build. On a failure the setup starts the program linked before, which has its own libraries.
     Both: exit 0 done, 1 failed (said on stdout), 130 stopped; with --progress-lines, "progress F LABEL" lines and
     the rest as lines to show (gamefiles.Progress's format), as the setup's own steps write them.
 
@@ -31,6 +31,7 @@ import sys
 
 SCRIPT = "lp_build_linux.py"
 EXIT_NO_LINK = 3  # relink: nothing to link from, build instead
+EXIT_REBUILD = 4  # relink: the kept archives were translated another way, build instead
 PROGRAM = "rs2014_lp"
 IMAGE = "lp_game.exe"
 

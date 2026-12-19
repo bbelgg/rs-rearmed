@@ -352,7 +352,7 @@ def relink(lp, host, progress, version, run=None):
     tools_dir = os.path.join(lp, "tools")
     progress.say("Learn & Play's program is linked again for this version of RS Re-ARMed (%s)" % version)
     code = (run or lines_through)(lp_driver.relink_argv(work, host, tools_dir, progress.lines), progress)
-    if code == lp_driver.EXIT_NO_LINK:
+    if code in (lp_driver.EXIT_NO_LINK, lp_driver.EXIT_REBUILD):
         raise Failure("Learn & Play is to be built again for this version of RS Re-ARMed: install it again (Install "
                       "Learn & Play in the installer's window, or setup --learn-play)", 3)
     if code:

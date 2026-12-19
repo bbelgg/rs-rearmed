@@ -208,7 +208,13 @@ are shared with the Mac edition ([Mac renderer](../mac/METAL.md)). Only Metal pr
   back buffer of 1102x717 or 1104x718 the tuner turned purple from its right edge.
 - **Dynamic buffers**: an `Unlock` of a dynamic buffer only marks the range; a draw uploads the part it
   reads (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about
-  2,900 times a second.
+  2,900 times a second. On Linux (not released) that upload is written without waiting for the GPU (a map
+  unsynchronized) while every lock since the buffer's last `DISCARD` had `NOOVERWRITE`, the game's promise that it
+  writes nothing a draw already made reads; after any other lock it is `glBufferSubData`. On a Raspberry Pi 5,
+  Mesa's `glBufferSubData` into a buffer the frame draws from waited for the GPU, 6-9 ms a draw. Where Mesa runs
+  its own thread for OpenGL (glthread: AMD's driver and zink do by default), a map waits for that thread and the
+  driver copies a `glBufferSubData` rather than wait, so the uploads stay `glBufferSubData` there.
+  `LP_D3D9_UNSYNC=0` keeps them `glBufferSubData` everywhere, `=1` maps with glthread too.
 - **Shaders**: SM2/SM3 bytecode is translated to GLSL 1.20 (`d3d9_shader.c`), the dialect the GLSL to MSL
   path takes; all 1,226 shaders in the game's files translate. The corpus and the warm-up compile the programs
   ahead ([Shader corpus](#shader-corpus)).

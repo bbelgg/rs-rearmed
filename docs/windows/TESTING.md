@@ -614,6 +614,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_QOS=0` | the default QoS for the game's threads |
 | `LP_WAKE_ALL=1` | every wait woken on every change |
 | `LP_D3D9_EAGER=1` | dynamic buffers uploaded at `Unlock` instead of at the draw |
+| `LP_D3D9_UNSYNC=0\|1` | on Linux (not released), those uploads at the draw: always with `glBufferSubData`, which can wait for the GPU / written without waiting where Mesa runs its own thread too ([DESIGN.md](DESIGN.md#direct3d-9)); the device's release logs how many went each way |
 | `LP_INPUT_SCRIPT`, `LP_INPUT_WAIT`, `LP_WINDOW_SCRIPT`, `LP_OFFSCREEN=1` | [Unattended runs](#unattended-runs) |
 | `LP_GAME_DIR`, `LP_USER_DIR`, `LP_HOME`, `LP_IMAGE`, `LP_DLL_DIR`, `LP_ARGS`, `RS_STEAM_DATA_DIR` | folders, images and the command line (`win-x86/app/lp_main.c`) |
 

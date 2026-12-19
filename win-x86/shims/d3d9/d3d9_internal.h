@@ -88,12 +88,25 @@ typedef struct {
     uint32_t pend_lo, pend_hi;
     uint32_t clean_lo[8], clean_hi[8];
     int nclean;
+#ifdef __linux__
+    // that upload is written without waiting for the GPU (d3d9_resource.c, LP_D3D9_UNSYNC) unless waits: set at the
+    // Unlock of a lock that wrote with neither NOOVERWRITE nor DISCARD (plain), cleared by a DISCARD's new storage
+    int plain, waits;
+#endif
 } d3d9_buffer;
 
 // A draw is about to read bytes [lo, hi) of b: upload what of them the guest wrote since (under
 // the device lock; dynamic buffers only, a no-op for the others and with LP_D3D9_EAGER=1).
 void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi);
 static inline int d3d9_buffer_pending(const d3d9_buffer *b) { return b && b->pend_hi > b->pend_lo; }
+#ifdef __linux__
+// Those uploads so far, by kind: [0] written without waiting for the GPU, [1] with glBufferSubData; count and bytes.
+// The tests read them; the device's release logs them. d3d9_buffer_unsync (the tests'): whether they may be [0],
+// decided at the first with the context made.
+extern uint64_t d3d9_buffer_uploads[2][2];
+void d3d9_buffer_log_uploads(void);
+int d3d9_buffer_unsync(void);
+#endif
 
 // Fixed-function state indices: D3DTS_VIEW, _PROJECTION, _TEXTURE0..7, _WORLD.._WORLD3.
 enum { D3D9_XF_VIEW, D3D9_XF_PROJ, D3D9_XF_TEX0, D3D9_XF_WORLD = D3D9_XF_TEX0 + 8, D3D9_XF_COUNT = D3D9_XF_WORLD + 4 };

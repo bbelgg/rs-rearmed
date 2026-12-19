@@ -1928,6 +1928,9 @@ static void dev_destroy(d3d9_obj *o) {
     // and objects created on it may still be released later)
     d3d9_obj *d3d = d3d9_obj_get(d->d3d, D3D9K_D3D);
     if (d3d) d3d9_obj_release(d3d);
+#ifdef __linux__
+    d3d9_buffer_log_uploads();
+#endif
     fprintf(stderr, "d3d9: device released\n");
 }
 

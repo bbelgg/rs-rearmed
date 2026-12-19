@@ -515,6 +515,9 @@ fits it to the window, letterboxed (`lp_letterbox`), through this program's pass
 sharpening and a mod's colour grade. EGL lets a context be current on one thread at a time, so the layer hands the
 window's one context over (`linux/lp/d3d9_ctx_egl.c`): the presenting thread keeps it, another thread that calls the
 device takes it for the call, and a thread lets it go before a Win32 wait (`LP_GL_LOG=1` logs the hand-overs).
+A dynamic buffer's upload at a draw is written without waiting for the GPU where the game's locks allow it and Mesa
+runs no thread of its own for OpenGL ([Learn & Play's design](../windows/DESIGN.md#direct3d-9); `LP_D3D9_UNSYNC=0` and
+`=1` decide it).
 Alt+Enter is the Mac's Control-Command-F; F11 is the game's own. A resize that holds for 300 ms becomes the game's
 resolution, any shape. `RS_GL_SNAPSHOT_DIR`'s pictures are PPM.
 

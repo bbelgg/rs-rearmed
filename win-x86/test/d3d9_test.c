@@ -11,7 +11,8 @@
 //                             fixed-function draws (pre-transformed, transformed and textured, lit,
 //                             fogged, and mixed with shaders), no OpenGL error left; on Linux a
 //                             second thread's textures and draws while the first presents and waits
-//                             (the context passed between them); prints "N passed, 0 failed"
+//                             (the context passed between them), and which way each upload of a
+//                             dynamic buffer at a draw goes; prints "N passed, 0 failed"
 //   d3d9_test --corpus DIR    also create every shader blob in DIR (vs_*.bin / ps_*.bin, e.g. the
 //                             ones embedded in the game image) and link each in a draw
 #include <dirent.h>
@@ -462,8 +463,20 @@ int main(int argc, char **argv) {
     // 6. a dynamic vertex buffer as the game streams into it: every lock of the whole buffer
     // (offset 0, size 0), DISCARD then NOOVERWRITE appends, each drawn before the next lock (indexed
     // with a base vertex, and not indexed), then a plain lock overwriting the first quad. Uploads
-    // happen at the draws (d3d9_buffer_sync): each quarter of the target must show its quad.
+    // happen at the draws (d3d9_buffer_sync): each quarter of the target must show its quad. On
+    // Linux, then the last quad again: a NOOVERWRITE lock over the second quad's vertices (which D3D9
+    // allows after the plain lock), a DISCARD, a NOOVERWRITE; and each draw's upload goes the way its
+    // locks allow (unsynchronized, or glBufferSubData from a plain lock until a DISCARD), with
+    // glBufferSubData always where the layer says so (LP_D3D9_UNSYNC=0, Mesa's own thread), and none
+    // at the draws with LP_D3D9_EAGER=1 (d3d9_resource.c).
     {
+#ifdef __linux__
+        const char *unsync_env = getenv("LP_D3D9_UNSYNC"), *eager_env = getenv("LP_D3D9_EAGER");
+        int unsync = d3d9_buffer_unsync(), lazy = !(eager_env && *eager_env == '1');
+        if (unsync_env && *unsync_env == '0') check(!unsync, "LP_D3D9_UNSYNC=0: uploads with glBufferSubData");
+        if (unsync_env && *unsync_env == '1') check(unsync, "LP_D3D9_UNSYNC=1: uploads unsynchronized");
+        printf("dynamic buffers' uploads at draws: %s\n", unsync ? "unsynchronized" : "with glBufferSubData");
+#endif
         check(com(dev, DEV_SetRenderTarget, 2, 0, rts) == D3D_OK, "SetRenderTarget (streaming)");
         uint32_t vpf[6] = {0, 0, W, H, fbits(0.0f), fbits(1.0f)};
         memcpy(RC32_H(vp), vpf, 24);
@@ -479,9 +492,19 @@ int main(int argc, char **argv) {
         com(dev, DEV_SetPixelShader, 1, ps3);
         com(dev, DEV_BeginScene, 0);
         // quarter q of the target, as vertices first..first+3 (a strip and the {0,1,2,2,1,3} list)
-        for (int step = 0; step < 4; step++) {
-            static const uint32_t flags[4] = {LOCK_DISCARD, LOCK_NOOVERWRITE, LOCK_NOOVERWRITE, 0};
-            static const int first[4] = {0, 4, 8, 0}, quarter[4] = {0, 1, 2, 3};
+#ifdef __linux__
+        const int steps = 7;
+#else
+        const int steps = 4;
+#endif
+        for (int step = 0; step < steps; step++) {
+            static const uint32_t flags[7] = {LOCK_DISCARD, LOCK_NOOVERWRITE, LOCK_NOOVERWRITE, 0,
+                                              LOCK_NOOVERWRITE, LOCK_DISCARD, LOCK_NOOVERWRITE};
+            static const int first[7] = {0, 4, 8, 0, 4, 0, 4}, quarter[7] = {0, 1, 2, 3, 3, 3, 3};
+#ifdef __linux__
+            static const int waits[7] = {0, 0, 0, 1, 1, 0, 0};  // its upload with glBufferSubData
+            uint64_t was[2] = {d3d9_buffer_uploads[0][0], d3d9_buffer_uploads[1][0]};
+#endif
             check(com(vb3, BUF_Lock, 4, 0, 0, out, flags[step]) == D3D_OK, "VB 3 lock %d", step);
             float *v = (float *)RC32_H(gptr(out)) + first[step] * 4;
             float x0 = -1 + 0.5f * (float)quarter[step], x1 = x0 + 0.5f;
@@ -490,6 +513,14 @@ int main(int argc, char **argv) {
             com(vb3, BUF_Unlock, 0);
             if (step == 2) check(com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, first[step], 2) == D3D_OK, "VB 3 draw %d", step);
             else check(com(dev, DEV_DrawIndexedPrimitive, 6, PT_TRIANGLELIST, first[step], 0, 4, 0, 2) == D3D_OK, "VB 3 draw %d", step);
+#ifdef __linux__
+            int k = unsync ? waits[step] : 1;
+            uint64_t got[2] = {d3d9_buffer_uploads[0][0] - was[0], d3d9_buffer_uploads[1][0] - was[1]};
+            check(got[k] == (uint64_t)lazy && got[!k] == 0,
+                  "VB 3 draw %d: %d upload %s (%llu unsynchronized, %llu with glBufferSubData)", step, lazy,
+                  k ? "with glBufferSubData" : "unsynchronized", (unsigned long long)got[0],
+                  (unsigned long long)got[1]);
+#endif
         }
         com(dev, DEV_EndScene, 0);
         read_target(dev, rts, W, H, px);

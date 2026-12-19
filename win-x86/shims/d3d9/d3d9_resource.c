@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __linux__
+#include <dirent.h>
+#include <dlfcn.h>
+#endif
 
 #include "d3d9_internal.h"
 
@@ -640,6 +644,9 @@ static uint64_t b_lock(rc_ctx *c, uint32_t self, const uint32_t *a) {
         if (!b->locks) b->dirty_lo = b->dirty_hi = 0;
     }
     if ((a[4] & LOCK_DISCARD) && (b->usage & USAGE_DYNAMIC)) b->discard = 1;
+#ifdef __linux__
+    if (!(a[4] & (LOCK_READONLY | LOCK_NOOVERWRITE | LOCK_DISCARD))) b->plain = 1;
+#endif
     b->locks++;
     d3d9_dev_unlock(b->dev);
     d3d9_wr32(a[3], b->mem + off);
@@ -662,6 +669,108 @@ static int lazy_on(void) {
     return on;
 }
 
+#ifdef __linux__
+// On Linux that upload maps the buffer unsynchronized: its bytes are written without waiting for the GPU. What a draw
+// issued before a glBufferSubData reads must not change, and Mesa's driver for the Raspberry Pi 5's GPU (v3d, which
+// renders a frame in tiles once it has all its draws) keeps to that by sending the frame's draws so far to the GPU and
+// waiting for them. In a song on a Pi 5 the slowest calls of a frame were DrawIndexedPrimitive, 6-9 ms each: about
+// 16 ms of a 43 ms frame at 640x360, and 46 ms of a 105 ms frame at 1920x1080.
+//
+// Why no draw sees a byte change under it: NOOVERWRITE is the game's promise that the lock writes no byte that a draw
+// since the last lock without NOOVERWRITE reads. A draw is given the guest copy's values of the bytes it reads
+// (uploaded at it, or earlier and not written since). So while every lock that wrote since the buffer's storage was
+// made had NOOVERWRITE, each byte that a draw still on the GPU reads holds the same value in the guest copy, and an
+// upload, a copy of the guest copy, writes that value again: any range may go unsynchronized, the pending range's hull
+// with bytes not written since, a range uploaded again after the next lock (the clean ranges are forgotten at each
+// Unlock), the bytes past a draw's last vertex. A DISCARD gives new storage (b_unlock's glBufferData), which no draw
+// has read. A lock with neither flag (plain) may rewrite bytes that earlier draws read, as D3D9 has them run first,
+// so from its Unlock the buffer's uploads are glBufferSubData (waits) until a DISCARD, not only until its bytes are
+// uploaded: glBufferSubData is ordered after the earlier draws but needn't wait for them (a driver may write a copy),
+// and a NOOVERWRITE lock after the plain one may write what they read.
+//
+// Where Mesa runs its own thread for the context (glthread: by default with AMD's radeonsi and with zink, and with
+// RS_GL_MTENGINE=1 where the driver can), a map waits for that thread to catch up, where glBufferSubData is handed to
+// it, and those drivers copy a glBufferSubData into a busy buffer rather than wait: on an AMD Renoir, 300 uploads a
+// frame, each after 300 other calls, took 3.2 ms a frame mapped and 0.4 ms with glBufferSubData. So there the uploads
+// stay glBufferSubData. LP_D3D9_UNSYNC=0: glBufferSubData always, as before; =1: unsynchronized, glthread or not. The
+// device's release logs how many uploads went each way (d3d9_buffer_uploads).
+#define GL_MAP_WRITE_BIT 0x0002
+#define GL_MAP_INVALIDATE_RANGE_BIT 0x0004
+#define GL_MAP_UNSYNCHRONIZED_BIT 0x0020
+typedef void *(*map_range_fn)(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access);
+
+uint64_t d3d9_buffer_uploads[2][2];
+
+// Whether Mesa runs its own thread for this process's OpenGL: its glthread is named gl0, after the process's name and
+// a colon where there is room ("rs2014_lp:gl0"), and is made with the context.
+static int mesa_glthread(void) {
+    DIR *d = opendir("/proc/self/task");
+    struct dirent *e;
+    int found = 0;
+    while (d && !found && (e = readdir(d))) {
+        char path[64], name[32];
+        snprintf(path, sizeof path, "/proc/self/task/%s/comm", e->d_name);
+        FILE *f = e->d_name[0] != '.' ? fopen(path, "r") : 0;
+        if (!f) continue;
+        if (fgets(name, sizeof name, f)) {
+            size_t n = strcspn(name, "\n");
+            found = (n == 3 || (n > 3 && name[n - 4] == ':')) && !strncmp(name + n - 3, "gl0", 3);
+        }
+        fclose(f);
+    }
+    if (d) closedir(d);
+    return found;
+}
+
+// glMapBufferRange, which libRSOpenGL's table (the game's OpenGL, which the layer's other calls go through) hasn't:
+// Mesa's, found where libRSSystemGL finds the table's (linux/gl/system_gl.c: libglvnd's libOpenGL, else libGL). NULL
+// when the uploads are glBufferSubData. Decided at the first, with the context made.
+static map_range_fn map_range(void) {
+    static map_range_fn fn;
+    static int looked;  // (under the device lock)
+    if (looked) return fn;
+    looked = 1;
+    const char *e = getenv("LP_D3D9_UNSYNC"), *why = 0;
+    if (e && *e == '0') why = "LP_D3D9_UNSYNC=0";
+    else if (!(e && *e == '1') && mesa_glthread()) why = "Mesa runs its own thread; LP_D3D9_UNSYNC=1: unsynchronized";
+    if (!why) {
+        void *lib = dlopen("libOpenGL.so.0", RTLD_NOW | RTLD_LOCAL);
+        if (!lib) lib = dlopen("libGL.so.1", RTLD_NOW | RTLD_LOCAL);
+        fn = lib ? (map_range_fn)dlsym(lib, "glMapBufferRange") : 0;
+        why = fn ? 0 : "no glMapBufferRange";
+    }
+    if (why) fprintf(stderr, "d3d9: dynamic buffers upload at the draw with glBufferSubData (%s)\n", why);
+    else fputs("d3d9: dynamic buffers upload at the draw unsynchronized (LP_D3D9_UNSYNC=0: with glBufferSubData)\n",
+               stderr);
+    return fn;
+}
+
+int d3d9_buffer_unsync(void) { return map_range() != 0; }
+
+// n bytes from src into the buffer bound to tg at lo, unsynchronized; 0 when not (then glBufferSubData)
+static int write_unsync(GLenum tg, uint32_t lo, uint32_t n, const void *src) {
+    map_range_fn map = map_range();
+    void *p = map ? map(tg, (GLintptr)lo, (GLsizeiptr)n, GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT |
+                                                         GL_MAP_UNSYNCHRONIZED_BIT)
+                  : 0;
+    if (!p) {
+        if (map) d3d9_log_once("d3d9: glMapBufferRange failed (0x%x): an upload with glBufferSubData\n", glGetError());
+        return 0;
+    }
+    memcpy(p, src, n);
+    return glUnmapBuffer(tg);  // GL_FALSE: the store was lost while mapped (which Mesa never says)
+}
+
+void d3d9_buffer_log_uploads(void) {
+    uint64_t(*u)[2] = d3d9_buffer_uploads;
+    if (u[0][0] || u[1][0])
+        fprintf(stderr, "d3d9: dynamic buffers' uploads at draws: %llu unsynchronized (%.1f MB), %llu with "
+                        "glBufferSubData (%.1f MB)\n",
+                (unsigned long long)u[0][0], (double)u[0][1] / 1048576, (unsigned long long)u[1][0],
+                (double)u[1][1] / 1048576);
+}
+#endif
+
 void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi) {
     if (hi > b->pend_hi) hi = b->pend_hi;
     if (lo < b->pend_lo) lo = b->pend_lo;
@@ -670,7 +779,15 @@ void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi) {
         if (lo >= b->clean_lo[k] && hi <= b->clean_hi[k]) return;
     GLenum tg = b->is_index ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
     glBindBuffer(tg, b->buf);
+#ifdef __linux__
+    const void *src = RC32_H(b->mem + (uint32_t)lo);
+    int sub = b->waits || !write_unsync(tg, (uint32_t)lo, (uint32_t)(hi - lo), src);
+    if (sub) glBufferSubData(tg, (GLintptr)lo, (GLsizeiptr)(hi - lo), src);
+    d3d9_buffer_uploads[sub][0]++;
+    d3d9_buffer_uploads[sub][1] += hi - lo;
+#else
     glBufferSubData(tg, (GLintptr)lo, (GLsizeiptr)(hi - lo), RC32_H(b->mem + (uint32_t)lo));
+#endif
     if (lo == b->pend_lo && hi == b->pend_hi) b->pend_lo = b->pend_hi = 0;
     else if (lo == b->pend_lo) b->pend_lo = (uint32_t)hi;
     else if (hi == b->pend_hi) b->pend_hi = (uint32_t)lo;
@@ -700,6 +817,9 @@ static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
             b->pend_lo = b->dirty_lo;
             b->pend_hi = b->dirty_hi;
         }
+#ifdef __linux__
+        b->waits = !b->discard && (b->waits || b->plain);
+#endif
         b->nclean = 0;
         b->dirty_lo = b->dirty_hi = 0;
         b->discard = 0;
@@ -714,6 +834,9 @@ static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
         b->dirty_lo = b->dirty_hi = 0;
         b->discard = 0;
     }
+#ifdef __linux__
+    if (!b->locks) b->plain = 0;
+#endif
     d3d9_dev_unlock(b->dev);
     return D3D_OK;
 }

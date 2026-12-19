@@ -1,9 +1,9 @@
 // A third and a fourth player (RS_MODS_PLAYERS, mods_shared.h): what they chose is there again in the next run.
-// Written as a mod is (rc_mod.h), one source for every edition; it does something only where the switch is taken,
-// which is the Mac game so far. With the switch unset no file is read or written and nothing here runs.
+// Written as a mod is (rc_mod.h), one source for every edition; it does something only where the switch is taken. With the switch unset no file is read or written and nothing here runs.
 //
 // The profiles of players 3 and 4 are read for them and written back by the game's code (players.c). What is not in
-// a profile is kept here, in a small text file of our own, players.txt in the app's home (RS_NATIVE_HOME):
+// a profile is kept here, in a small text file of our own, players.txt in the app's home (RS_NATIVE_HOME; Learn &
+// Play's LP_HOME):
 //
 //     version=2
 //     player3.profile=<a profile's name>      the last choice of each on the options page: who plays, and on which
@@ -36,6 +36,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define NAME RS_PLAYERS_NAME
@@ -76,7 +77,7 @@ static int g_moved[RS_PLAYERS_MORE];          // a row of the player's has moved
 
 // --- the file ----------------------------------------------------------------------------------------------
 static int path_of(char *path, size_t n, const char *end) {
-  const char *home = getenv("RS_NATIVE_HOME");
+  const char *home = getenv(RS_G64() ? "RS_NATIVE_HOME" : "LP_HOME");
   return home && *home && (size_t)snprintf(path, n, "%s/%s%s", home, FILE_NAME, end) < n;
 }
 

@@ -147,6 +147,36 @@ static void test_static_initializers(void) {
   CHECK(FN(int (*)(pthread_cond_t *), "_pthread_cond_broadcast")(&c2.host) == 0 && c2.darwin[0] != 0x3CB0B1BB);
 }
 
+// Darwin's recursive initializer, made on first use by several threads at once: each locks it twice, which a mutex
+// seen before its kind (a normal one) would never return from. (x86-64 and qemu-user order memory strongly, so this
+// runs the path concurrently rather than proving arm64's ordering.)
+typedef union { pthread_mutex_t host; uint64_t darwin[8]; } darwin_mutex;
+static darwin_mutex g_race;
+static pthread_barrier_t g_race_start;
+static void *race_body(void *arg) {
+  int (*lock)(pthread_mutex_t *) = FN(int (*)(pthread_mutex_t *), "_pthread_mutex_lock");
+  int (*unlock)(pthread_mutex_t *) = FN(int (*)(pthread_mutex_t *), "_pthread_mutex_unlock");
+  pthread_barrier_wait(&g_race_start);
+  int ok = lock(&g_race.host) == 0 && lock(&g_race.host) == 0 && unlock(&g_race.host) == 0 && unlock(&g_race.host) == 0;
+  *(int *)arg = ok;
+  return NULL;
+}
+
+static void test_static_initializer_race(void) {
+  enum { THREADS = 6, ROUNDS = 100 };
+  int all = 1;
+  for (int round = 0; round < ROUNDS && all; round++) {
+    g_race = (darwin_mutex){.darwin = {0x32AAABA2}};
+    pthread_barrier_init(&g_race_start, NULL, THREADS);
+    pthread_t t[THREADS];
+    int ok[THREADS];
+    for (int k = 0; k < THREADS; k++) pthread_create(&t[k], NULL, race_body, &ok[k]);
+    for (int k = 0; k < THREADS; k++) pthread_join(t[k], NULL), all &= ok[k];
+    pthread_barrier_destroy(&g_race_start);
+  }
+  CHECK(all);
+}
+
 static void *thread_body(void *arg) {
   *(unsigned *)arg = FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")(pthread_self());
   FN(int (*)(const char *), "_pthread_setname_np")("a name longer than fifteen characters");
@@ -1384,6 +1414,7 @@ int main(void) {
   setenv("RS_DARWIN_LOG", "0", 1);  // what the layer refuses below is refused on purpose
   dw_init();
   test_static_initializers();
+  test_static_initializer_race();
   test_threads();
   test_mach();
   test_sysctl();

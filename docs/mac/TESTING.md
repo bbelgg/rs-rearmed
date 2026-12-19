@@ -70,6 +70,10 @@ differential test is in [Windows testing](../windows/TESTING.md#the-recompiler).
   binds the shims, then exits) and fails if that does not print its `init-only:` line.
   `tools/ws7/recomp/build/build.sh` links a smoke test of the translated image and checks zlib's
   `adler32`/`crc32` against the system's (`RC_SMOKE=0` skips it; the default with `RC_LTO`).
+- **Thunk prototypes** (`python3 -I tools/ws7/recomp/thunks/test_sigs.py`): what `sigs.py` reads of clang's AST
+  for the import thunks, as Apple's clang prints it and as a newer clang does for arm64 Linux (`__size_t`, a
+  record's linkage, the `struct __va_list`), and the Darwin layer's 4-float vector as a vector in and out. Its
+  cases that run clang skip without one.
 - **Seam unit test**: `tools/ws7/recomp/app/test/build.sh OUTDIR` (or `RC_UNIT_TEST=1` for `app/build.sh`): the
   engine seam without the game.
 - **Translation**: the generated C of the whole image is the same across runs and scheduling (`--jobs`,

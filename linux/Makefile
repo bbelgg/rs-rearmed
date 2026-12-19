@@ -597,7 +597,8 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_tes
 else
 # arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
 # library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the Darwin layer's vector maths and the
-# recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's Python tests
+# recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's Python tests; and the Mac game's
+# translated program, with no game and as its build made it (mac/mac.mk: mac-check, mac-init-check)
 check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/vector_test $(OUT)/rt64_test check-steam \
     $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)

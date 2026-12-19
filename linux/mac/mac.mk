@@ -7,6 +7,10 @@
 #   make -C linux mac-check  the program linked with no game (mac/test/nogame.py): what mac-host.o asks of the
 #                            translation and of the libraries, and the names a mod looks up in the program; and given
 #                            the image (IMAGE), its imports bound and held to the x86-64 program's report
+#   make -C linux mac-init-check MAC_BUILD=WORK
+#                            the program the game's build made (install/mac_build_linux.py, in WORK) on the image: its
+#                            names, its imports' report held as mac-check's, and the game's initializers run
+# arm64's make check runs both; each says what it could not run (no image, no build of the game).
 #
 # mac-host.o is one `ld -r` of x86-64's program with its loader swapped (src/main.c, src/imports.c, the Darwin layer,
 # the shell and its seam, the sound, the network guard, compat; src/translated.c in the place of loader.c, patch.c and
@@ -94,13 +98,7 @@ mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o mac/test/imports.expected t
 	 [ -z "$$own" ] || { echo "mac-host.o lacks the program's own" $$own; exit 1; }; \
 	 echo "mac-host.o: $$(echo "$$game" | grep -cE '^(F|I)_') of the game's functions and its table asked of the translation; \
 	the other $$(echo "$$asked" | grep -cvE '^(F|I)_[0-9a-f]+$$|^rc_table') names it asks for, of the libraries"
-	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
-	@names=$$(nm -D --defined-only $(MACO)/check/rs-rearmed | awk '{print $$NF}'); bad=0; \
-	 for n in $$(grep -v '^#' test/mod_names.list); do \
-	   echo "$$names" | grep -qx "$$n" || { echo "rs-rearmed (arm64) does not export $$n, which a mod looks up by name"; bad=1; }; \
-	 done; \
-	 readelf -d $(MACO)/check/rs-rearmed | grep -q 'NEEDED.*libSDL3\.so' || { echo "rs-rearmed (arm64) does not load SDL 3 as its own library"; bad=1; }; \
-	 [ $$bad = 0 ] && echo "the names a mod looks up: $$(grep -vc '^#' test/mod_names.list) exported, SDL 3 among the program's libraries"
+	@$(call mac_mod_names,$(MACO)/check/rs-rearmed)
 	@# Given the image: mapped and bound as the translated program binds it (--bind-only), and the report's lines on
 	@# who answers the imports exactly the x86-64 program's on the same image (mac/test/imports.expected). The filter's
 	@# line may say it could not be set (qemu-user has no seccomp): nothing here needs it, and no mod is loaded.
@@ -113,6 +111,44 @@ mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o mac/test/imports.expected t
 	   echo "the image's imports: answered as on x86-64 ($$(head -c 40 mac/test/imports.expected)...)"; \
 	 else echo "no image at $(IMAGE): the imports not bound"; fi
 
-.PHONY: mac mac-check
+# --- mac-init-check -----------------------------------------------------------------------------------------------
+# The program as the build on the PC with the game made it (install/mac_build_linux.py: its work folder, MAC_BUILD),
+# on the image (IMAGE): the names a mod looks up exported, as mac-check holds the stand-in to them; and run as
+# x86-64's check runs its program (--init-only): the image mapped and bound, the report's lines on who answers the
+# imports exactly mac-check's (mac/test/imports.expected), and every one of the game's initializers run, translated,
+# on the runtime's big native stack. In a home of its own, with no mod. (Under qemu-user the filter's line says it
+# could not be set, as in mac-check.)
+MAC_EXE = $(MAC_BUILD)/out/rs-rearmed
+MAC_INIT_HOME = $(abspath $(MACO))/init-home
+mac-init-check: mac/test/imports.expected test/mod_names.list
+	@if [ -z "$(MAC_BUILD)" ] || [ ! -f "$(MAC_EXE)" ]; then \
+	   echo "no build of the game at MAC_BUILD=$(MAC_BUILD) (install/mac_build_linux.py build --work DIR): its program not run"; \
+	 elif [ ! -f "$(IMAGE)" ]; then echo "no image at $(IMAGE): the game's program ($(MAC_EXE)) not run"; \
+	 else $(MAKE) --no-print-directory mac-init-run; fi
+mac-init-run:
+	@$(call mac_mod_names,$(MAC_EXE))
+	@rm -rf $(MAC_INIT_HOME) && mkdir -p $(MAC_INIT_HOME) && \
+	 out=$$(RS_NATIVE_HOME=$(MAC_INIT_HOME) RS_LOAD_MODS=0 $(MAC_EXE) --image "$(IMAGE)" --init-only 2>&1); \
+	 rc=$$?; echo "$$out" | sed 's/^/  | /'; rm -rf $(MAC_INIT_HOME); \
+	 echo "$$out" | grep -E '^(imports:|  no answer yet|the Bink library)' > $(MACO)/imports.init.got; \
+	 diff -u mac/test/imports.expected $(MACO)/imports.init.got || { echo "the imports are not answered as on x86-64"; exit 1; }; \
+	 [ $$rc = 0 ] || { echo "--init-only: exit $$rc, not 0"; exit 1; }; \
+	 echo "$$out" | grep -qE '^([0-9]+) of \1 initializers ran' || { echo "not every one of the initializers ran"; exit 1; }; \
+	 echo "the game's program: its imports answered as on x86-64; $$(echo "$$out" | grep -oE '^[0-9]+ of [0-9]+ initializers ran')"
+
+# The names a mod looks up in the program $(1) (test/mod_names.list): among its dynamic symbols, and SDL 3 one of its
+# libraries, as x86-64's check holds its program to them
+define mac_mod_names
+names=$$(nm -D --defined-only $(1) | awk '{print $$NF}'); bad=0; \
+for n in $$(grep -v '^#' test/mod_names.list); do \
+  echo "$$names" | grep -qx "$$n" || { echo "$(1) (arm64) does not export $$n, which a mod looks up by name"; bad=1; }; \
+done; \
+readelf -d $(1) | grep -q 'NEEDED.*libSDL3\.so' || { echo "$(1) (arm64) does not load SDL 3 as its own library"; bad=1; }; \
+[ $$bad = 0 ] && echo "the names a mod looks up: $$(grep -vc '^#' test/mod_names.list) exported, SDL 3 among the program's libraries"
+endef
+
+check: mac-check mac-init-check
+
+.PHONY: mac mac-check mac-init-check mac-init-run
 endif
 endif

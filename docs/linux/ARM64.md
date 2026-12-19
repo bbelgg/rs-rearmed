@@ -1,15 +1,17 @@
 # arm64 Linux: what a port there needs
 
-What each part of RS Re-ARMed takes from macOS, and what arm64 Linux has in its place, where the game's code would be
-translated as the Mac edition translates it. Read from the tree at 1.20.0 on 2026-11-26, before the x86-64 edition
+What each part of RS Re-ARMed takes from macOS, and what arm64 Linux has in its place, where the game's code is
+translated as the Mac edition translates it. First read from the tree at 1.20.0 on 2026-11-26, before the x86-64 edition
 ran: the x86-64 edition, which runs the game's code as it is, is in [DESIGN.md](DESIGN.md), and much of what this page
 proposes for the ring around the game (the Darwin layer, the shell, the renderer on EGL, the sound on PipeWire, the
 install) has been built there since. The headings follow [how the Mac port works](../mac/DESIGN.md), so the two can be
 read side by side; the steps that come out of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
-Of the Mac game nothing in this file has run on arm64 Linux; Learn & Play's program has been built for it and started
-under emulation ([Learn & Play](#learn--play)). What was measured, and how, is [at the end](#how-this-was-found); a
-statement that rests on general knowledge of Linux and not on this tree says "to check".
+The Mac game has been translated and linked for arm64 Linux, and its initializers run, under emulation on an x86-64 PC
+(not released, [where it stands](#where-the-mac-game-stands)); Learn & Play's program has been built for it and started
+under emulation ([Learn & Play](#learn--play)). Neither has run on an arm64 PC yet. What was measured, and how, is [at
+the end](#how-this-was-found); a statement that rests on general knowledge of Linux and not on this tree says "to
+check".
 
 ## Overview
 
@@ -18,13 +20,13 @@ game image (the same file)                tools/targets/mac-x64 (the same tables
    |  gen_image.py: the same C
    v
 libgame_rc.a + overrides + runtime (rc_*)    a dozen Darwin calls, the va_list, two assembly files
-   + import thunks                           prototypes from a header of ours, not from the macOS SDK
+   + import thunks                           prototypes from the Darwin layer's code, not from the macOS SDK
    + the Darwin layer            NEW         the game's 681 imports answered (darwin-imports.tsv)
    + platform shell              NEW         a Linux twin of shims/platform's Objective-C half
    + libRSOpenGL                             its OpenGL path, on EGL and Mesa; Cg, Bink and Steam shims as .so
    + audio devices               NEW         CoreAudio's device calls on PipeWire
    v  link (clang, lld)
-Rocksmith2014 (ELF)  +  game files  +  a launcher script and a .desktop file, under ~/.local/share
+rs-rearmed (ELF)  +  game files  +  a launcher script and a .desktop file, under ~/.local/share
 ```
 
 The game, the recompiler and its tables stay as they are. The work is in the ring around the translated game: on
@@ -35,7 +37,7 @@ macOS that ring is mostly macOS itself.
 | Translated game | C from `gen_image.py` | the same C | none |
 | Recompiler, tables, image decryption | Python | the same | none; off the Mac `macho.py` reads the image's tables itself, with no `objdump` or `nm` |
 | Runtime (`rc_*`, 6,200 lines) | C, a little Darwin | small changes | tens of lines in 8 files |
-| The game's imports | macOS's own arm64 libraries | the Darwin layer | 259 free, 162 shims, about 160 to write, 98 stubs |
+| The game's imports | macOS's own arm64 libraries | the Darwin layer | none: x86-64's answers all 681 ([below](#the-mac-games-imports)) |
 | Shell | `rsp_shell.m`, `rsp_present_metal.m` (AppKit, 1,400 lines) | a new shell | about 1,500 lines |
 | Renderer | `libRSOpenGL`: Metal (8,900 lines), or Apple's OpenGL | its OpenGL path on EGL | 500-800 lines for a picture |
 | Audio | the game's own CoreAudio calls, steered by 1,800 lines of overrides and policy | the same calls on PipeWire | about 1,500 lines |
@@ -45,14 +47,53 @@ macOS that ring is mostly macOS itself.
 | Install | `gamefiles.py`, `install.sh`, `launch.sh`, a Swift app | the same Python, new paths, a command line | moderate |
 | Mods | `.dylib` from `mods/` | `.so` | the loader: small; each mod: its own project's build |
 
+## Where the Mac game stands
+
+[Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done under emulation (not
+released, 2026-12-19): the game translated, compiled and linked for arm64 Linux on an x86-64 PC, and run there under
+qemu-user. Nothing of it has run on an arm64 PC.
+
+- **One program for both CPUs.** It is the x86-64 edition's `rs-rearmed` with one piece swapped: where x86-64 runs the
+  image's own code (`linux/src/loader.c`, `patch.c`, `direct.c`), arm64 runs its translation on the Mac edition's
+  64-bit runtime (`linux/src/translated.c`). `main.c`, the import table, the Darwin layer, the shell, the sound and the
+  network guard are the same sources.
+- **Built in two halves**, as Learn & Play's program is: `make -C linux mac` builds all but the game into one object
+  (`mac-game/mac-host.o`, with `mac-link.sh` and `modules.txt` beside it), and `linux/install/mac_build_linux.py`
+  translates the player's decrypted image with the Mac's choices, compiles it, makes the imports' thunks and links the
+  program. The setup does not run it yet.
+- **The imports** are bound from x86-64's table (`darwin-imports.tsv`), in its order, through `rc_image_bind`. The
+  image sits at its own address, so `rc_slide` is 0, as on x86-64.
+- **The built-in fixes** come as in the Mac's translated build: x86-64's override modules (zlib, crypto, online, audio,
+  mods, hooks) linked natively and left out of the translation, and the edits and mid points written into the
+  translation. The Mac's other modules (lua, png, jpeg, efd, efd_qi, dsp) are for speed and stay translated for now.
+  RAD's Bink library is x86-64 code, so the videos get the no-video answer.
+
+Measured on the x86-64 PC (12 cores), cross-compiled with clang 23 at `-j8`, run under qemu-user:
+
+| | |
+|---|---|
+| Translation | 142 s (91 s of it the no-return analysis, which runs on one core): 63,110 functions in 248 parts |
+| Compile | 491 s, 249 objects; `libgame_rc.a` 138 MB |
+| Thunks and link | 2.5 s and 0.2 s: 1,383 slots, 445 typed, 57 untyped (each a `stub` row) |
+| The program | 108 MB, with its host part's debug information |
+| `--bind-only` | `imports: 681 (597 called)`: 247 the host's own, 190 the Darwin layer's (Bink's 16 as no video), 146 the project's libraries', 98 stubs. The same lines as x86-64's on the same image. 40 functions replaced, 21 hook points, 25 mid points with a hook |
+| `--init-only` | 3,487 of 3,487 initializers ran, translated, in 2.2 s |
+
+Not yet known: anything on arm64 hardware (16 KB pages; the system-call filter, which qemu-user can't set, and so the
+mods); whether the initializers leave the same data as on x86-64 (only that none faulted); a picture; sound. How the
+checks run: [TESTING.md](TESTING.md#the-recompiler).
+
 ## The machine
 
-Fedora Asahi Remix on an Apple silicon Mac is the first target (to check on the machine, each of these):
+Fedora Asahi Remix on an Apple silicon Mac is the first target. The first two points were read on an Apple M1 with
+Asahi Linux (2026-12-19); the rest are to check there:
 
-- **arm64, 16 KB pages**, as on macOS. Other arm64 Linux has 4 KB pages; nothing here depends on the size, since the
-  runtime maps the game image as one writable piece (`rc_image.c`).
-- **Mesa** with OpenGL 4.6, OpenGL ES 3.2 and Vulkan 1.4 drivers for the Apple GPU. Whether the OpenGL driver gives a
-  compatibility context with the ARB assembly programs is the first thing to look at ([Renderer](#renderer)).
+- **arm64, 16 KB pages**, as on macOS. Other arm64 Linux has 4 KB pages, and so has qemu-user on an x86-64 PC. Little
+  here should depend on the size: the runtime maps the game image as one writable piece (`rc_image.c`) and rounds what
+  it makes read only to the page (`translated.c`).
+- **Mesa** 26.3.2 gives OpenGL 4.6 in both the core and the compatibility profile, OpenGL ES 3.2, the ARB assembly
+  programs (`ARB_vertex_program`, `ARB_fragment_program`) and S3TC (`EXT_texture_compression_s3tc`): what the
+  renderer's OpenGL path takes on x86-64 ([Renderer](#renderer)). Asahi's pages list Vulkan 1.4 too.
 - **PipeWire** for sound, with its JACK and ALSA faces; **Wayland**.
 - **Steam** only as an x86 program: Fedora's package runs it with FEX inside a small virtual machine (muvm), because
   x86 programs expect 4 KB pages. That route also plays the Windows game through Proton, and is why a native port is
@@ -69,19 +110,22 @@ files come from on Linux is under [Installer and build](#installer-and-build).
 ## Translation
 
 - **The generated C is host-neutral.** Every one of the 243 parts of a 1.20.0 build passes
-  `clang --target=aarch64-unknown-linux-gnu -fsyntax-only` with the build's own switches, and one was compiled to an
-  ELF object. The parts include `rc_gen.h` alone, which takes `stdint.h`, `stddef.h`, `string.h` and `arm_neon.h`
-  from the system.
+  `clang --target=aarch64-unknown-linux-gnu -fsyntax-only` with the build's own switches, and in step 1 the whole of
+  it was compiled and linked for arm64 Linux ([Where the Mac game stands](#where-the-mac-game-stands)). The parts
+  include `rc_gen.h` alone, which takes `stdint.h`, `stddef.h`, `string.h` and `arm_neon.h` from the system.
 - **The fences** (`dmb ishld`, `dmb ishst`), the NEON helpers, `__int128` and the vector types are the same on
   Linux. clang stays the compiler: the optimised build is ThinLTO and instrumented PGO.
 - **`char`.** Plain `char` is signed on macOS and unsigned on arm64 Linux. The generated C has none (fixed-width
   types throughout), but the runtime, the overrides and the shims were written and tested with a signed one, and
-  `thunks/sigs.py` reads a prototype's `char` as signed. Everything is to be compiled with `-fsigned-char`.
+  `thunks/sigs.py` reads a prototype's `char` as signed. Everything is compiled with `-fsigned-char` (the Makefile's
+  compilers, and `$CC` in `mac_build_linux.py`).
 - **Flags.** `-arch arm64` goes; `libtool -static` becomes `llvm-ar`; `sysctl -n hw.ncpu` becomes `nproc`
   ([Installer and build](#installer-and-build)).
-- **Memory order, later.** Asahi's kernel can switch a process to the CPU's own x86 memory order (what FEX uses; to
-  check). With it the fences could go on Apple silicon, which macOS does not allow an ordinary process. Not needed
-  for a port; a possible gain once it runs ([PERFORMANCE.md](../mac/PERFORMANCE.md#where-the-cpu-goes)).
+- **Memory order, later.** Step 1's build fences the whole image, as the Mac's does (`--tso-ranges`). Asahi's kernel
+  can switch a process to the CPU's own x86 memory order (`PR_SET_MEM_MODEL`, which FEX uses; to check). With it the
+  fences could go on Apple silicon, which macOS does not allow an ordinary process. Not needed for a port; a possible
+  gain once it runs ([the plan](details/PLAN.md#5-parity-and-performance),
+  [PERFORMANCE.md](../mac/PERFORMANCE.md#where-the-cpu-goes)).
 
 ## Per-game tables
 
@@ -91,41 +135,49 @@ third column.
 
 ## Runtime
 
-`tools/ws7/recomp/runtime` is plain C but for these:
+`tools/ws7/recomp/runtime` is plain C but for these. The last column is what the Linux builds do; step 1's part of it
+(not released) is under `__linux__` or off `__APPLE__`, so the Mac and iOS builds do as before:
 
 | Where | What is Darwin's | On Linux |
 |---|---|---|
-| `rc_image.c` | `<mach-o/loader.h>` for the game image's own format | the same constants from a header of ours (the format is the game's, on any host) |
-| `rc_image.c` `handle_for`, `resolve` | binds an import with `dlopen("/System/…")` and `dlsym` | a lookup in the Darwin layer's table ([below](#the-mac-games-imports)) |
+| `rc_image.c` | `<mach-o/loader.h>` for the game image's own format | the same names from a header of ours (`linux/compat/mach-o/loader.h`): the format is the game's, on any host |
+| `rc_image.c` `handle_for`, `resolve` | binds an import with `dlopen("/System/…")` and `dlsym` | `rc_image_bind`, the program's (`translated.c`): x86-64's answer from the Darwin layer's table ([below](#the-mac-games-imports)). No `dlsym` and no `$` stripping, as plain `dlsym` bound 71 imports to glibc's functions with glibc's layouts. A weak bind takes the image's own definition or keeps the slot, as x86-64's loader does |
 | `rc_image.c` `fixup_section` | registers the image's selectors with `sel_registerName`, and fails without the runtime | not done: nothing left sends a message ([Objective-C](#objective-c-libobjc-foundation-appkit-62)) |
-| `rc_va.c`, the `printf` thunks | a `va_list` is a pointer to 8-byte slots | AAPCS64's `va_list` is a struct: built to read every argument from such slots (`__gr_offs` and `__vr_offs` 0). A `long double` there is 16 bytes, 16-aligned and IEEE quad, where the x87 value is made a `double` today |
-| `rc_tramp_arm64.S`, `rc_native_arm64.S` | `_name` symbols, `@PAGE`/`@PAGEOFF` | no underscore, `:lo12:` (95 lines in all) |
-| `rc_thread.c` | `pthread_threadid_np`, `pthread_get_stackaddr_np`, `pthread_get_stacksize_np` | `gettid`, `pthread_getattr_np` |
+| `rc_va.c`, the `printf` thunks | a `va_list` is a pointer to 8-byte slots | AAPCS64's `va_list` struct, made to read every argument from such slots (`__gr_offs` and `__vr_offs` 0). An x87 `long double` goes as glibc's 16-byte one, of the `double` the Mac prints. A trampoline for a variadic callback (`RC_TR_VA`, `rc_tramp.c`) reads x0-x7 and d0-d7, then the stack |
+| `rc_tramp_arm64.S`, `rc_native_arm64.S` | `_name` symbols, `@PAGE`/`@PAGEOFF` | a `SYM()` macro: no underscore, `.type` and `.size`, `:lo12:` |
+| `rc_thread.c` | `pthread_threadid_np`, `pthread_get_stackaddr_np`, `pthread_get_stacksize_np` | `gettid`, `pthread_getattr_np`; and a new thread's FPCR set to the default, as a Linux thread starts with its maker's |
 | `rc_thread.c` `live_records` | walks the frame-pointer chain, "mandatory on Darwin" | our code built with `-fno-omit-frame-pointer`; a chain it cannot follow is already handled (records kept) |
-| `rc_setjmp.c` | a host `jmp_buf` of at most 256 bytes (Darwin's is 192) | glibc's is 312 on arm64 (to check): `RC_JMP_HOST_WORDS` grows, or the build stops at the file's own assert |
-| `rc_file.c` | `funopen`; `st_mtimespec` | `fopencookie`; `st_mtim`; and Darwin's layouts where it meets the game ([below](#the-mac-games-imports)) |
-| `rc_objc.c` | the Objective-C runtime, for struct-returning sends | left out of the build |
-| `rc_mods.c` | `*.dylib` | `*.so` |
-| `rc_nofile.h` | `sysctl` for the open-file limit | `/proc/sys/fs/nr_open`, or the hard limit |
+| `rc_setjmp.c` | a host `jmp_buf` of at most 256 bytes (Darwin's is 192) | glibc's is 312 bytes on arm64: the record holds it whole, and the longjmp value stays in word 32, in the signal mask `_setjmp` doesn't save, so the generated code is unchanged (checked once at run time) |
+| `rc_file.c` | `funopen`; `st_mtimespec` | `fopencookie`; `st_mtim`. The game's file imports go to the Darwin layer, which converts Darwin's flags and layouts and calls `rc_file_*` |
+| `rc_native.c` `__invert_f4`, `rc_va.c`'s CFString text | Apple's functions, by `dlsym` | the Darwin layer's `dw_invert_f4` and `dw_CFStringGetCString`, which the program exports |
+| `rc_objc.c` | the Objective-C runtime, for struct-returning sends | left out of the build; those two imports' thunks go to stubs |
+| `rc_mods.c` | `*.dylib` | `*.so` (as on x86-64) |
+| `rc_nofile.h` | `sysctl` for the open-file limit | `linux/compat`'s `sysctlbyname`: the hard limit (as on x86-64) |
 | `rc32_image.c`, `rc32_teb.c` (Learn & Play) | `mach_absolute_time`, `pthread_mach_thread_np` | `clock_gettime`, `gettid` |
-| `app/rc_main.c` | the bundle's path (CoreFoundation), `_NSGetExecutablePath`, the crash handler's `__ss.__pc`, `DYLD_INSERT_LIBRARIES`, `fix_objc` | `/proc/self/exe`, `uc_mcontext.pc`, [the guard](#online-services), nothing |
-| `app/build.sh` | a 256 MB main stack from the linker (`-stack_size`): the initializers and the bootstrap run on the main thread | no such switch for ELF: `main` starts the rest on a thread with that stack, or raises the limit and starts itself again |
+| `app/rc_main.c` | the bundle's path (CoreFoundation), `_NSGetExecutablePath`, the crash handler's `__ss.__pc`, `DYLD_INSERT_LIBRARIES`, `fix_objc` | not built: x86-64's `linux/src/main.c` (`/proc/self/exe`, [the guard](#online-services) linked in), and `translated.c`'s crash report with arm64's registers and frame chain |
+| `app/build.sh` | a 256 MB main stack from the linker (`-stack_size`): the initializers and the bootstrap run on the main thread | no such switch for ELF: `app/seam_platform.c` runs them on a 256 MB stack of its own, as it does other threads' calls into the game |
+| `app/seam_platform.c` `call_on_stack` | x18 is the platform's, so the inline call onto that stack does not list it | x18 is an ordinary temporary that the code called may change: listed as clobbered off Apple |
 
 **The thunks.** `thunks/gen_thunks.py` makes one function per import that reads the x86-64 arguments from the guest
 and calls the native function by its C prototype. Two things tie it to a Mac:
 
 - The prototypes come from the macOS SDK: `sigs.py` has clang dump the AST of `hdr_system.m`, which includes
-  libc, Mach, the Objective-C runtime and eleven frameworks. On Linux the functions called are ours, so the
-  prototypes come from the Darwin layer's own header: each function declared once with the guest's types
-  (fixed-width integers, Darwin's struct layouts), and `sigs.py` reads that header on any host. No SDK is needed and
-  nothing of Apple's headers is copied.
+  libc, Mach, the Objective-C runtime and eleven frameworks. On Linux (`gen_thunks.py --host linux`) the functions
+  called are mostly ours, so the prototypes come from the Darwin layer's own code: the function of each
+  `DW_FUNCTION("_sym", fn)` pair, read from clang's AST for arm64 Linux, then `thunks/hdr_linux.c` (the C library,
+  pthreads, libm, GL) and `protos_extra.c` (Cg, Steam, the C++ runtime). So each cast matches the function the slot
+  holds, Darwin's widths and arm64's narrow arguments included. No SDK is needed and nothing of Apple's headers is
+  copied. The layer types the callbacks it calls itself (Core Audio's listeners and I/O procedure) as function
+  pointers, so the thunk hands it a trampoline.
 - `imports.py` asked `xcrun objdump --macho` for the bind tables. Off the Mac it now has them from
   `tools/ws7/vtables/macho.py`'s own reader, which prints them as LLVM's `objdump` does, line for line on the game's
   image (`test_macho.py`), as the translator has its rebases, binds, function starts and symbols.
 
 The thunks themselves carry over: the universal bridge (`rc_native_call`) passes only registers; a thunk for
 `open` or `fcntl` calls through a variadic prototype, which the compiler handles on either system; the generator's
-`__attribute__((weak_import))` becomes `weak`.
+`__attribute__((weak_import))` becomes `weak`. What differs: the file functions and the `$` names (`stat$INODE64`) go
+through the slot to the Darwin layer, which converts Darwin's flags and layouts, where the Mac's thunks call
+`rc_file_*` themselves.
 
 **Darwin's arm64 ABI against Linux's**, where native code meets the guest:
 
@@ -146,32 +198,36 @@ libraries** through the thunks ([Mac design](../mac/DESIGN.md#overview)). The im
 [darwin-imports.tsv](../../linux/darwin-imports.tsv) has a row for each with what a Linux build does about it;
 `import_census.py` counts it:
 
-| Library | Call | Data | same | adapt | emulate | runtime | shim | layer | refuse | stub |
-|---|---|---|---|---|---|---|---|---|---|---|
-| libSystem | 254 | 9 | 166 | 30 | 36 | 11 | | | 15 | 5 |
-| OpenGL | 107 | | | | | | 105 | | | 2 |
-| libstdc++ | 64 | 29 | 93 | | | | | | | |
-| libobjc | 31 | 11 | | | | | | | | 42 |
-| CoreFoundation | 21 | 16 | | | 29 | | | | | 8 |
-| Cg | 29 | | | | | | 29 | | | |
-| Bink | 16 | | | | | | 16 | | | |
-| AppKit, Foundation | 2 | 18 | | | | | | | | 20 |
-| ApplicationServices | 13 | | | | | | | 6 | | 7 |
-| Steam | 12 | | | | | | 12 | | | |
-| AudioToolbox, CoreAudio, AudioUnit | 25 | | | | | | | 25 | | |
-| IOKit | 8 | 1 | | | 5 | | | | | 4 |
-| CoreVideo | 7 | | | | | | | | | 7 |
-| Accelerate | 5 | | | | 5 | | | | | |
-| Carbon, CoreServices | 3 | | | | | | | | | 3 |
-| **Total** | **597** | **84** | **259** | **30** | **75** | **11** | **162** | **31** | **15** | **98** |
+| Library | Call | Data | same | adapt | emulate | runtime | shim | game | layer | refuse | stub |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| libSystem | 254 | 9 | 157 | 39 | 36 | 11 | | | | 15 | 5 |
+| OpenGL | 107 | | | | | | 105 | | | | 2 |
+| libstdc++ | 64 | 29 | 90 | 3 | | | | | | | |
+| libobjc | 31 | 11 | | | | | | | | | 42 |
+| CoreFoundation | 21 | 16 | | | 29 | | | | | | 8 |
+| Cg | 29 | | | | | | 29 | | | | |
+| Bink | 16 | | | | | | | 16 | | | |
+| AppKit, Foundation | 2 | 18 | | | | | | | | | 20 |
+| ApplicationServices | 13 | | | | | | | | 6 | | 7 |
+| Steam | 12 | | | | | | 12 | | | | |
+| AudioToolbox, CoreAudio, AudioUnit | 25 | | | | | | | | 25 | | |
+| IOKit | 8 | 1 | | | 5 | | | | | | 4 |
+| CoreVideo | 7 | | | | | | | | | | 7 |
+| Accelerate | 5 | | | | 5 | | | | | | |
+| Carbon, CoreServices | 3 | | | | | | | | | | 3 |
+| **Total** | **597** | **84** | **247** | **42** | **75** | **11** | **146** | **16** | **31** | **15** | **98** |
 
 The classes: **same**, the host's own function of that name; **adapt**, a function of ours with Darwin's prototype
 over the host's; **emulate**, a Darwin-only facility written anew; **runtime**, the recompiler runtime's own;
-**shim**, one of the project's replacement libraries; **layer**, part of a stand-in for a macOS service; **refuse**,
-the network; **stub**, nothing the app runs calls it.
+**shim**, one of the project's replacement libraries; **game**, the game's own library beside the image (RAD's Bink);
+**layer**, part of a stand-in for a macOS service; **refuse**, the network; **stub**, nothing the app runs calls it.
+The counts are the table's today, as running the game on x86-64 Linux settled them; the first reading had 259
+`same`, 30 `adapt` and Bink's 16 among the shims.
 
-So 421 of the 681 need no new code (a build of the shims aside), 98 need a stub that says its name, and 162 need
-writing, most of them a few lines.
+The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 247 the
+host's own, 190 the Darwin layer's, 146 the project's libraries', 98 stubs that stop the run and name themselves. On
+arm64 Bink's library is x86-64 code, so its 16 are among the layer's, answered as no video
+([Where the Mac game stands](#where-the-mac-game-stands)).
 
 **What a stub rests on.** The Mac app replaces the game's own `main` and its Cocoa shell classes, and never starts
 the ARC support code linked into the game. The call sites in a build's generated C show which imports only those
@@ -192,11 +248,11 @@ libc's.
 
 ### libSystem (263)
 
-- **Same, 166.** The string, memory, math, time and stdio functions with one meaning on both systems, called as
+- **Same, 157.** The string, memory, math, time and stdio functions with one meaning on both systems, called as
   they are. A `FILE *` is opaque to the game (it imports `fputc`, `feof` and `fileno` as functions and none of the
   inline `getc` internals), `struct tm` has the same layout, `CLOCKS_PER_SEC` is the same. `rand` is another
   generator with the same range.
-- **Adapt, 30.** Where a number or a layout differs:
+- **Adapt, 39.** Where a number or a layout differs:
   - `open`, `fcntl`, `sem_open`: the `O_` flags (`O_CREAT` is 0x200 on Darwin, 0x40 here).
   - `stat`, `fstat`, `readdir`: Darwin's `struct stat` (144 bytes) and `struct dirent` (a 1,024-byte name, `d_namlen`).
     The game's file imports already go through the runtime's `rc_file_*`, so the conversion has one place.
@@ -208,6 +264,9 @@ libc's.
     first use; the constants (`PTHREAD_MUTEX_RECURSIVE` is 2 on Darwin, 1 here; the detach state, scheduling
     policies and scope); `pthread_key_t` is 8 bytes on Darwin and 4 here; `pthread_setname_np` takes one argument;
     `pthread_cond_timedwait` returns `ETIMEDOUT`, 60 there and 110 here.
+  - Found by running the game on x86-64: `malloc` and `realloc` (a block of up to 32 KiB zeroed, as macOS's allocator
+    gives one), the paths of `chdir`, `mkdir`, `rename`, `remove` and `unlink` (found whatever their letter case),
+    `strerror` (Darwin's numbers) and `system` (never runs a command).
 - **`errno`.** The game reads it through `__error()`, with Darwin's numbers (`EAGAIN` is 35, 11 here; the first 34
   agree but for `EDEADLK`). One per-thread value of ours: at each look, a host `errno` that is set is translated
   into it and cleared.
@@ -231,7 +290,8 @@ The game links GNU libstdc++ 4.2.1, which macOS still carries, and the Mac app b
 (`shims/libstdcxx`). Linux's `libstdc++.so.6` is the same library a few versions on and keeps that ABI
 (`GLIBCXX_3.4`): the copy-on-write `std::string` members, the stream classes' vtables and VTTs, the tree and list
 helpers, `operator new`, the `__cxxabiv1` type_info vtables that the game's 361 type_info objects point at, and
-`__cxa_pure_virtual` in 1,834 vtable slots. All 93 are `same`.
+`__cxa_pure_virtual` in 1,834 vtable slots. 90 are `same`; the three `operator new` are `adapt`, the host's with the
+block zeroed up to 32 KiB, as `malloc`.
 
 - **The empty string.** Apple built its libstdc++ with fully dynamic strings; upstream does not, and hands out one
   shared empty representation that must never be freed. The game's inlined code is the upstream kind: of its 283
@@ -375,9 +435,10 @@ an anisotropy override, MSAA twins); `MANGOHUD` or `GALLIUM_HUD` can stand in fo
 the translator, and its tests would want the OpenGL backend as their reference anyway. The Metal backend exists
 because Apple deprecated OpenGL; Mesa has not.
 
-**Risks**: no compatibility profile or ARB programs on the Apple GPU's driver; a tile-based GPU and draws that
-sample their own target (the tuner's glow); Mesa's stricter GLSL compiler; an EGL context current on one thread at
-a time, where the Mac shell shares one under the CGL lock; `libRSOpenGL.so` exporting `glClear` beside Mesa's.
+**Risks**: a tile-based GPU and draws that sample their own target (the tuner's glow); Mesa's stricter GLSL compiler;
+an EGL context current on one thread at a time, where the Mac shell shares one under the CGL lock; `libRSOpenGL.so`
+exporting `glClear` beside Mesa's. The first risk read here, no compatibility profile or ARB programs on the Apple
+GPU's driver, is gone: Mesa there has both ([The machine](#the-machine)).
 
 ## Libraries
 
@@ -438,7 +499,7 @@ assembly, no hardware decoding). The build script names `--target-os=darwin`, `-
 the export list has underscore names; the code's one Mac call is `mach_absolute_time`. (The x86-64 build has none of
 this: it loads the game's own x86-64 Bink library beside the image, [DESIGN.md](DESIGN.md#video-bink). On arm64 that
 library is x86-64 code, so it would be `shims/bink`, or RAD's library translated, as Learn & Play translates
-`bink2w32.dll`.)
+`bink2w32.dll`.) After step 1 neither is there: the arm64 program answers Bink's 16 imports as no video.
 
 ## Steam
 
@@ -577,8 +638,9 @@ emulation), and the setup's test of a stopped build, whose signal qemu-user lose
 an arm64 AppImage of it (6 MB, glibc 2.34 at most), Learn & Play alone, whose setup offers Learn & Play alone, takes
 PyPI's arm64 wheels for the translator, and builds with the system's compiler or the pinned clang.
 
-Not yet known, as it needs the machine: 16 KB pages (qemu-user has the host's 4 KB), the filter and mods, Mesa on the
-Apple GPU and the window on Wayland, sound and the guitar, the game's speed, Steam under FEX and muvm (whether the
+Not yet known, as it needs a run on the machine: 16 KB pages (qemu-user has the host's 4 KB), the filter and mods, the
+picture on the Apple GPU (whose Mesa has what the OpenGL path takes: [The machine](#the-machine)) and the window on
+Wayland, sound and the guitar, the game's speed, Steam under FEX and muvm (whether the
 setup's depot download reaches it; a game folder copied from elsewhere, `--game`, needs no Steam), and the AppImage's
 FUSE runtime there.
 
@@ -591,6 +653,7 @@ FUSE runtime there.
 | After the renderer's EGL path | `opengl.gfx.offscreen.gl`, the 44 `metal_core_test` sequences, the Cg render tests, `lp.d3d9` on OpenGL |
 | The Mac's alone | everything Metal, `opengl.system.*`, `shim.*.macho`, `libstdcxx.*`, `installer.update`, the measured runs |
 | Need Rosetta | `game.difftest.x86_64`, `platform.difftest.x86_64`, every `*.x86_64` variant |
+| On arm64 Linux now, the Mac game's (not released; by hand, under qemu-user so far) | `make -C linux check`'s `rt64_test` (the 64-bit runtime with no game, and with the image its binds), `vector_test`, `mac-check` (the program with no game) and `mac-init-check` (the game's program, given a build); `linux.mac_build` anywhere ([TESTING.md](TESTING.md#the-recompiler)) |
 
 The differential harness (`shims/game/harness`) starts an x86-64 program that maps the game image and runs original
 functions against the rewrites; macOS runs it under Rosetta. Linux has no such thing for a Mach-O. The rewrites do
@@ -599,7 +662,7 @@ made (which are the game's output and cannot be in the repository), or leaves it
 
 Two checks would pass without checking on ELF, where symbols have no leading underscore: the no-network test of
 the game's libraries (`shims/game/test/no_network.cmake`) and the build's count of translated functions
-(`app/build-m4.sh`).
+(`app/build-m4.sh`). `mac_build_linux.py` does build-m4.sh's count of dropped functions by the ELF names.
 
 ## How this was found
 
@@ -617,7 +680,12 @@ the game's libraries (`shims/game/test/no_network.cmake`) and the build's count 
   `clang --target=aarch64-unknown-linux-gnu -fsyntax-only` with the build's defines and a five-line `string.h`
   (no Linux headers were at hand); no diagnostics. One part compiled to an ELF object at `-O1`.
 - **The empty string**: counted in a disassembly of the image.
-- **Not done**: nothing was built for Linux beyond that check, nothing ran on Linux, the game was not run for
-  this, and no Linux machine was at hand. The Mesa, PipeWire, Steam and kernel statements are from those projects'
-  pages and general knowledge, not from the machine. The sizes of new code are estimates from the Mac's
+- **Not done then** (2026-11-26): nothing was built for Linux beyond that check, nothing ran on Linux, the game was
+  not run for this, and no Linux machine was at hand. The Mesa, PipeWire, Steam and kernel statements are from those
+  projects' pages and general knowledge, not from the machine. The sizes of new code are estimates from the Mac's
   counterparts.
+- **Since** (to 2026-12-19): the x86-64 edition built and played ([DESIGN.md](DESIGN.md)); Learn & Play and the Mac
+  game built for arm64 on the x86-64 PC with clang 23 (`--target=aarch64-linux-gnu`, an Ubuntu 22.04 arm64 sysroot)
+  and run under qemu-user ([Where the Mac game stands](#where-the-mac-game-stands), [Learn & Play](#learn--play));
+  `macho.py`'s reader compared line for line with LLVM 23's `llvm-objdump --macho` and `llvm-nm` on the image. The page
+  size and Mesa's answer were read on the Asahi machine, where nothing of the project has run yet.

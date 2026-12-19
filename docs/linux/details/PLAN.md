@@ -77,7 +77,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
-  Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix, not yet at hand.
+  Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix. One, an Apple M1 with Asahi Linux, is at hand
+  since 2026-12-19: its page size and its Mesa have been read there, and nothing of the project has run on it yet.
 - **In the tree** (new in 1.23.0): in `docs/linux`, the edition's pages, the arm64 findings ([ARM64.md](../ARM64.md)),
   this plan and its log ([LOG.md](../LOG.md)); in `linux/`, the table of the Mac game's 681 imports with what the Linux
   build does about each (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run
@@ -101,6 +102,10 @@ What the edition does today. What has not been tested or done is under [Open iss
     program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
   - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows but
     ANTI-ALIASING ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
+- **arm64, the Mac game** (not released): translated, compiled and linked for arm64 Linux on the x86-64 PC, and run
+  there under qemu-user: its imports bound as on x86-64, and its 3,487 initializers run, translated
+  ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run),
+  [ARM64.md](../ARM64.md#where-the-mac-game-stands)). Not yet run on an arm64 PC.
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
   builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
   [the Mac's plan](../../mac/PLAN.md#status), [Learn & Play's](../../windows/PLAN.md#status).
@@ -347,12 +352,14 @@ To do before a release, and after it, with no promise of when:
     install clang or gcc): `THIRD_PARTY_NOTICES.md` naming Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
-- **arm64**: [the steps](#arm64-the-steps), from step 0 on the Mac; the Asahi machine is not at hand.
+- **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done under emulation, and wants its run on
+  the Asahi machine; step 2 is next.
 
 ## Risks
 
-1. **The OpenGL driver** on arm64 (question 1). The Cg shim's `glsl` mode already covers a driver without ARB
-   programs; a driver without a compatibility profile is the expensive case. Not a question on a desktop GPU.
+1. **The OpenGL driver** on arm64 (question 1). Answered for the Apple GPU: Mesa there has the compatibility profile
+   and the ARB programs. What is left is the run itself (a tile-based GPU, Mesa's GLSL compiler: [the
+   renderer](../ARM64.md#renderer)).
 2. **Audio latency**: a desktop sound server where the Mac app talks to the device. Measured in step 3; ALSA is the
    way out.
 3. **A stub that is reached** through a pointer the call graph did not show. It names itself in the log and stops,
@@ -511,7 +518,7 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
   pointers. The shared sources have no platform conditional today; the port adds them in as few files as it can.
 - **The runtime**: its dozen Darwin calls, the two assembly files, the `va_list`, the `jmp_buf` size, the main
   thread's stack, `.so` mods ([the table](../ARM64.md#runtime)). About 150 lines in 10 files.
-- **Thunks without the macOS SDK**: the Darwin layer's own header as `sigs.py`'s source of prototypes, and
+- **Thunks without the macOS SDK**: the Darwin layer's own code as `sigs.py`'s source of prototypes, and
   the recompiler's own reader of the Mach-O (`macho.py`, not released) in the place of `xcrun objdump` and `nm`.
 - **The Darwin layer, first cut**: the table from `darwin-imports.tsv`; the `same` rows; the `adapt` and `emulate`
   rows the initializers and the boot reach (memory, threads and their static initializers, `errno`, the rune table,
@@ -530,13 +537,33 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
 Done when: `--bind-only` binds all 681 imports with none unresolved, and `--init-only` runs the game's 3,487
 initializers.
 
+**Where it stands** (not released, 2026-12-19): done under emulation; not yet on an arm64 PC.
+
+- **What was built**: on the x86-64 PC, with clang 23 for arm64 Linux and an Ubuntu 22.04 arm64 sysroot. The program
+  is the x86-64 edition's, with the translation in its loader's place (`src/translated.c`). `make -C linux mac` builds
+  all but the game (`mac-game/mac-host.o`), and `install/mac_build_linux.py` translates the image, compiles it, makes
+  the thunks and links `rs-rearmed`. Off the Mac the image's tables are read in Python (`macho.py`), and the thunks'
+  prototypes come from the Darwin layer's code (`gen_thunks.py --host linux`).
+- **Measured** (12 cores, `-j8`): 636 s in all. Translation 142 s, compile 491 s (249 objects), thunks 2.5 s, link
+  0.2 s. `libgame_rc.a` is 138 MB, the program 108 MB.
+- **Run under qemu-user**: `--bind-only` gives the x86-64 program's report on the same image, `imports: 681 (597
+  called)`, with 98 stubs and none unresolved; `--init-only` runs 3,487 of 3,487 initializers in 2.2 s. `make -C linux
+  check` on arm64 holds both to that ([TESTING.md](../TESTING.md#the-recompiler)).
+- **Not done of the list above**: the three native overrides for the engine's Objective-C (no build has them; x86-64
+  stubs those imports too), and `shims/libstdcxx`'s ABI test on Linux.
+- **Left**: the same run on the Asahi machine (16 KB pages, the system-call filter and so the mods); the initializers'
+  results held to x86-64's, not only run; the setup to run the build (it needs an `nm`, which Learn & Play's pinned
+  clang has not got, and clang for the thunks' prototypes where the PC's compiler is gcc); one skip-list fixpoint for
+  this driver and the Mac's `build-m4.sh`.
+
 ### 2. A picture
 
 Needs a GPU with an OpenGL compatibility context: the Asahi machine (Mesa's software renderer in a virtual machine
 would do for correctness).
 
-- **First, an hour on the machine**: what Mesa offers there (`eglinfo`, `glxinfo`): a compatibility profile, the ARB
-  programs, S3TC. The renderer's route depends on it.
+- **First, an hour on the machine**: what Mesa offers there: a compatibility profile, the ARB programs, S3TC. Done
+  (2026-12-19): Mesa 26.3.2 on an Apple M1 has all three ([question 1](#open-questions)), so the renderer's route is
+  the OpenGL path x86-64 has.
 - **libRSOpenGL's OpenGL path on EGL**: the context (a window's and a surfaceless one), the loader, the CGL names,
   Apple's legacy identity reported, OpenGL as the default ([Renderer](../ARM64.md#renderer)). 500-800 lines. Its
   offscreen test and the 44 GL sequences then run on Mesa.
@@ -582,8 +609,13 @@ Done when: the documented commands take a fresh Fedora Asahi Remix from a clone 
 
 Each on its own, as wanted: the picture's extras on OpenGL (render scale, MSAA, anisotropic filtering, the overlay
 through MangoHud; done on x86-64); measured runs (`tools/perf` reads macOS's process tables today); the optimised
-build (ThinLTO and PGO with lld); the fences against the kernel's x86 memory order on Apple silicon; the tests'
-rules in `tools/release/scope.py` and both `TESTING.md` pages; the editions' comparison table.
+build (ThinLTO and PGO with lld); the tests' rules in `tools/release/scope.py` and both `TESTING.md` pages; the
+editions' comparison table.
+
+- **Asahi's per-process hardware memory order** (not released): Apple silicon can run in x86's memory order, and
+  Asahi's kernel offers it to a process (`PR_SET_MEM_MODEL`, which FEX uses; to check). Step 1's build fences the
+  whole image, as the Mac's must. A probe for that mode at the start, and a build of the game without the fences
+  where it is on, would drop them ([ARM64.md](../ARM64.md#translation)).
 
 ### 6. Learn & Play
 
@@ -603,7 +635,9 @@ To find out:
 
 - **1.** **Mesa on the Apple GPU**: is there a compatibility profile, and with the ARB programs? Without a compatibility
   profile the stream would need its alpha test and legacy calls rewritten for a core context, a much larger step 2
-  (or Zink under it).
+  (or Zink under it). (Answered on an Apple M1, 2026-12-19: Mesa 26.3.2 gives OpenGL 4.6 in both the core and the
+  compatibility profile, OpenGL ES 3.2, `ARB_vertex_program`, `ARB_fragment_program` and
+  `EXT_texture_compression_s3tc`; the page size is 16 KB.)
 - **2.** **The Mac game's files on Asahi**: does `download_depot` work in the Steam that runs there, and where do its
   files land on the host? Else which other route.
 - **3.** **128 frames through PipeWire** with a USB interface: clean, or is a direct ALSA device needed? (On x86-64:

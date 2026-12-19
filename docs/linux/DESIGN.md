@@ -4,9 +4,10 @@ The Linux port runs the x86-64 Steam build of Rocksmith 2014 for macOS on an x86
 translates that code to C for arm64; here the CPU is the one the code was built for, so it runs as it is, untranslated,
 under a loader and a Darwin layer of the project's (`linux/`). The parts of the game that tie it to macOS, Steam,
 Ubisoft's services and the Mac's system libraries are answered as the Mac app answers them, mostly from the Mac app's
-own sources. On an arm64 Linux machine the game would be translated as the Mac edition does it; [ARM64.md](ARM64.md)
-has that analysis. User side: [INSTALL.md](INSTALL.md).
-Status: [PLAN.md](PLAN.md). Builder's notes: [linux/README.md](../../linux/README.md).
+own sources. On an arm64 Linux machine the game is translated as the Mac edition does it, in the same program with
+`src/translated.c` in the loader's place (not released); [ARM64.md](ARM64.md) has that analysis and where it stands.
+User side: [INSTALL.md](INSTALL.md). Status: [PLAN.md](PLAN.md). Builder's notes:
+[linux/README.md](../../linux/README.md).
 
 ## Overview
 
@@ -272,8 +273,8 @@ What the recompiler gives besides translation does not come with it, so this edi
 The game could be translated on x86-64 too: the generated C of a 1.20.0 build passed a compile check for x86-64 Linux
 with no diagnostic (243 parts, [LOG.md](LOG.md), 2026-11-26). The original's code was chosen instead, behind the same
 `rc_*` interface, so the overrides, the fixes and the mods stay one source, and a fault can only be the layer's or the
-shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game would be translated as on the Mac:
-[ARM64.md](ARM64.md#translation).
+shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game is translated as on the Mac (not
+released): [ARM64.md](ARM64.md#translation).
 
 ## Per-game tables
 

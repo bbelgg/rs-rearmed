@@ -6,7 +6,7 @@
 
 #include "rc32.h"
 #include "rc32_x87.h"
-#ifdef __x86_64__
+#if defined(__x86_64__) || (defined(__aarch64__) && defined(__linux__))
 #include "rc_int.h"  // rc_ldmxcsr
 #endif
 
@@ -83,8 +83,9 @@ rc_ctx *rc32_thread_ctx(void) {
   c->r[4] = stk + size - 64;
   c->fs = teb;
   // A Windows thread starts with MXCSR 0x1f80, as a new thread on the Mac starts with the default FPCR. A new Linux
-  // thread has the MXCSR of the thread that made it, a guest's ldmxcsr included, so on x86-64 the host's is set too.
-#ifdef __x86_64__
+  // thread has the MXCSR (on arm64 the FPCR) of the thread that made it, a guest's ldmxcsr included, so on Linux the
+  // host's is set too.
+#if defined(__x86_64__) || (defined(__aarch64__) && defined(__linux__))
   rc_ldmxcsr(c, 0x1f80);
 #else
   c->mxcsr = 0x1f80;

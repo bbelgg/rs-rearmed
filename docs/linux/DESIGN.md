@@ -429,7 +429,8 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   note detection and the tuner run, done by PFFFT (`linux/third_party/pffft`, unchanged: SSE, one setup a size for
   the run, the split-complex data copied in and out through a buffer of the thread's; a radix-2 transform of the
   layer's own below PFFFT's 16 points); `vcosf` and `vpowf`, by glibc's vector functions (libmvec); and simd's 4 x 4
-  identity and inverse (`__invert_f4`).
+  identity and inverse (`__invert_f4`). The same files build for arm64 (not released): PFFFT's NEON form, and
+  `vcosf` and `vpowf` four calls of `cosf` and `powf`, as arm64's glibc has libmvec's from 2.38 alone.
 - **The network** (`dw_net.c`): the game's fifteen socket and name imports, refused as on a machine with no network,
   without calling the host's ([Online services](#online-services)).
 - **The audio devices and graph** (`dw_audio.c`): [Audio](#audio).

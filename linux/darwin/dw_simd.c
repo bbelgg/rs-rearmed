@@ -1,14 +1,15 @@
 // Apple's simd library, as much of it as the game uses: the 4x4 float identity and inverse.
 //
-// A simd_float4x4 is four columns of four floats, each column a 16-byte vector. It is 64 bytes, so the calling
-// convention passes it in memory and returns it through a hidden pointer, as it does a C struct of that shape.
+// A simd_float4x4 is four columns of four floats, each column a 16-byte vector. On x86-64 it is 64 bytes, so the
+// calling convention passes it in memory and returns it through a hidden pointer, as it does a C struct of that
+// shape; on arm64 it is four vectors of one type, which go in four vector registers each way (v0 to v3), as Apple's
+// arm64 passes it. The C below is the same on both.
 #include <string.h>
-#include <xmmintrin.h>
 
 #include "dw.h"
 
 typedef struct {
-  __m128 columns[4];
+  dw_v4f columns[4];
 } dw_float4x4;
 
 // matrix_identity_float4x4

@@ -13,7 +13,6 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#include <xmmintrin.h>
 
 #include "dw.h"
 #include "rs_audio_host.h"   // the shared audio policy's calls, which the layer answers
@@ -521,18 +520,6 @@ static void test_display(void) {
   void *matching = FN(void *(*)(const char *), "_IOServiceMatching")("IOEthernetInterface");
   CHECK(matching && FN(int (*)(unsigned, void *, unsigned *), "_IOServiceGetMatchingServices")(0, matching, &iterator) == 0);
   CHECK(iterator == 0 && FN(unsigned (*)(unsigned), "_IOIteratorNext")(iterator) == 0);
-}
-
-// The 4x4 inverse, called as the game calls it: the matrix by value in memory, the result through a pointer.
-static void test_simd(void) {
-  typedef struct { float m[16]; } __attribute__((aligned(16))) mat4;
-  const mat4 *identity = dw_data("_matrix_identity_float4x4");
-  CHECK(identity->m[0] == 1 && identity->m[5] == 1 && identity->m[10] == 1 && identity->m[15] == 1 && identity->m[1] == 0);
-  mat4 a = {{2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 8, 0, 1, 2, 3, 1}};  // a scale with a translation in the last column
-  mat4 r = FN(mat4 (*)(mat4), "___invert_f4")(a);
-  CHECK(r.m[0] == 0.5f && r.m[5] == 0.25f && r.m[10] == 0.125f && r.m[12] == -0.5f && r.m[13] == -0.5f && r.m[14] == -0.375f && r.m[15] == 1);
-  mat4 back = FN(mat4 (*)(mat4), "___invert_f4")(r);
-  CHECK(!memcmp(&back, &a, sizeof a));
 }
 
 // The audio devices and the graph, silent: the game's callback is called on the clock with buffers in its format.
@@ -1393,94 +1380,6 @@ static void test_audio(void) {
 #undef CC
 }
 
-// vDSP's FFT as the game calls it: split-complex arrays, no scaling either way.
-static void test_accelerate(void) {
-  struct split { float *real, *imag; };
-  void *(*create)(unsigned long, int) = FN(void *(*)(unsigned long, int), "_vDSP_create_fftsetup");
-  void (*fft)(const void *, const struct split *, long, const struct split *, long, unsigned long, int) =
-      FN(void (*)(const void *, const struct split *, long, const struct split *, long, unsigned long, int), "_vDSP_fft_zop");
-  void *setup = create(10, 0);  // up to 1,024 points
-  CHECK(setup != NULL && create(10, 1) == NULL);
-  enum { N = 256 };
-  static float xr[N], xi[N], yr[N], yi[N], zr[N], zi[N];
-  for (int i = 0; i < N; i++) xr[i] = cosf(2.0f * 3.14159265f * 5.0f * (float)i / N), xi[i] = 0;  // five cycles
-  struct split x = {xr, xi}, y = {yr, yi}, z = {zr, zi};
-  fft(setup, &x, 1, &y, 1, 8, 1);  // forward, on a setup made for a larger size
-  int peaks = 0;
-  for (int k = 0; k < N; k++) {
-    float mag = sqrtf(yr[k] * yr[k] + yi[k] * yi[k]);
-    if (k == 5 || k == N - 5) peaks += fabsf(mag - N / 2.0f) < 0.05f;  // half the points in each of the two bins
-    else CHECK(mag < 0.05f);
-  }
-  CHECK(peaks == 2);
-  fft(setup, &y, 1, &z, 1, 8, -1);  // and back: the input times the number of points
-  float worst = 0;
-  for (int i = 0; i < N; i++) {
-    float d = fabsf(zr[i] / N - xr[i]);
-    if (d > worst) worst = d;
-    if (fabsf(zi[i] / N) > worst) worst = fabsf(zi[i] / N);
-  }
-  CHECK(worst < 1e-4f);
-  // an impulse at point one: a turning phase, e^(-2 pi i k / N) forward
-  for (int i = 0; i < N; i++) xr[i] = i == 1, xi[i] = 0;
-  fft(setup, &x, 1, &y, 1, 8, 1);
-  CHECK(fabsf(yr[0] - 1) < 1e-5f && fabsf(yi[N / 4] + 1) < 1e-4f && fabsf(yr[N / 2] + 1) < 1e-4f);
-  FN(void (*)(void *), "_vDSP_destroy_fftsetup")(setup);
-
-  // Against a plain DFT in doubles: the game's size (8,192, PFFFT's path), forward and inverse, with a stride of 2
-  // and the output over the input; and 8 points (below PFFFT's 16: the radix-2 path).
-  setup = create(13, 0);
-  CHECK(setup != NULL);
-  static const unsigned sizes[] = {13, 3};
-  for (unsigned t = 0; t < 2; t++)
-    for (int dir = 1; dir >= -1; dir -= 2) {
-      unsigned log2n = sizes[t];
-      long n = 1L << log2n;
-      float *re = malloc(2 * n * sizeof(float)), *im = malloc(2 * n * sizeof(float));
-      double *wr = malloc(n * sizeof(double)), *wi = malloc(n * sizeof(double));
-      for (long i = 0; i < n; i++) {
-        wr[i] = sin(0.37 * (double)i) + 0.25 * cos(1.9 * (double)i), wi[i] = 0.5 * sin(0.011 * (double)(i * i));
-        re[2 * i] = (float)wr[i], im[2 * i] = (float)wi[i];
-      }
-      struct split io = {re, im};
-      fft(setup, &io, 2, &io, 2, log2n, dir);
-      double worst = 0, big = 0;
-      for (long k = 0; k < n; k += (n > 64 ? 97 : 1)) {  // every point of the small one, a spread of the large
-        double sr = 0, si = 0;
-        for (long i = 0; i < n; i++) {
-          double a = -dir * 2.0 * M_PI * (double)((i * k) % n) / (double)n;
-          sr += wr[i] * cos(a) - wi[i] * sin(a), si += wr[i] * sin(a) + wi[i] * cos(a);
-        }
-        worst = fmax(worst, fmax(fabs(re[2 * k] - sr), fabs(im[2 * k] - si)));
-        big = fmax(big, fmax(fabs(sr), fabs(si)));
-      }
-      CHECK(worst < 1e-5 * (big + 1) * log2n);
-      free(re), free(im), free(wr), free(wi);
-    }
-  FN(void (*)(void *), "_vDSP_destroy_fftsetup")(setup);
-
-  float four[4] = {0.0f, 1.0f, 2.0f, 3.0f}, two[4] = {2.0f, 2.0f, 2.0f, 2.0f}, out[4];
-  _mm_storeu_ps(out, FN(__m128 (*)(__m128, __m128), "_vpowf")(_mm_loadu_ps(four), _mm_loadu_ps(two)));
-  CHECK(out[0] == 0.0f && out[1] == 1.0f && out[2] == 4.0f && out[3] == 9.0f);
-  _mm_storeu_ps(out, FN(__m128 (*)(__m128), "_vcosf")(_mm_loadu_ps(four)));
-  CHECK(out[0] == 1.0f && fabsf(out[1] - cosf(1.0f)) < 1e-6f);
-  // libmvec's, against double precision: within 4 units in the last place (vForce's bound), over a wide range
-  double worst_cos = 0, worst_pow = 0;
-  for (int i = 0; i < 4000; i += 4) {
-    float x[4], y[4], c[4], p[4];
-    for (int k = 0; k < 4; k++) x[k] = (float)(i + k - 2000) * 0.37f, y[k] = (float)((i + k) % 97) / 24.0f - 1.0f;
-    _mm_storeu_ps(c, FN(__m128 (*)(__m128), "_vcosf")(_mm_loadu_ps(x)));
-    for (int k = 0; k < 4; k++) x[k] = fabsf(x[k]) + 0.01f;
-    _mm_storeu_ps(p, FN(__m128 (*)(__m128, __m128), "_vpowf")(_mm_loadu_ps(x), _mm_loadu_ps(y)));
-    for (int k = 0; k < 4; k++) {
-      double rc = cos((double)((float)(i + k - 2000) * 0.37f)), rp = pow((double)x[k], (double)y[k]);
-      worst_cos = fmax(worst_cos, fabs(c[k] - rc) / fabs((double)nextafterf((float)rc, INFINITY) - (float)rc));
-      worst_pow = fmax(worst_pow, fabs(p[k] - rp) / fabs((double)nextafterf((float)rp, INFINITY) - (float)rp));
-    }
-  }
-  CHECK(worst_cos <= 4 && worst_pow <= 4);
-}
-
 int main(void) {
   setenv("RS_DARWIN_LOG", "0", 1);  // what the layer refuses below is refused on purpose
   dw_init();
@@ -1494,13 +1393,11 @@ int main(void) {
   test_files();
   test_cf();
   test_display();
-  test_simd();
   test_audio();
   test_audio_input();
   test_audio_handed();
   test_audio_replug(0);
   test_audio_replug(1);
-  test_accelerate();
   test_tables();
   test_errno();
   test_pthread();

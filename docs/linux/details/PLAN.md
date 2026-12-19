@@ -522,9 +522,10 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
   to run; `recomp.hooks` in both runtimes; a test of each adapter against Darwin's layout and numbers.
 - **From Learn & Play's arm64 build** (step 6): the Makefile's architecture switch, `-fsigned-char` and the cross
   build (clang `--target=aarch64-linux-gnu` with an Ubuntu 22.04 arm64 sysroot, run under qemu-user) carry over;
-  the Darwin layer builds for arm64 but `dw_simd.c` and `dw_accelerate.c` (SSE: NEON or plain C to write; PFFFT has
-  NEON); a new thread inherits its maker's FPCR on Linux, so the 64-bit runtime's threads (`rc_thread.c`) need the
-  default set as `rc32_teb.c` now does.
+  the Darwin layer builds for arm64, `dw_simd.c` and `dw_accelerate.c` too (not released: PFFFT's NEON form, and
+  `vcosf` and `vpowf` four calls of `cosf` and `powf`; `linux/test/vector_test.c` holds both architectures to the
+  same references); a new thread inherits its maker's FPCR on Linux, so the 64-bit runtime's threads (`rc_thread.c`)
+  need the default set as `rc32_teb.c` now does.
 
 Done when: `--bind-only` binds all 681 imports with none unresolved, and `--init-only` runs the game's 3,487
 initializers.

@@ -18,8 +18,7 @@ building it yourself, the machines it has been played on) is in [the install gui
 - Room for Steam's download (6.4 GB and your DLC) and for RS Re-ARMed's copy of the game (about as much again;
   none extra on btrfs or XFS when Steam's folder is on the same file system as your home folder).
 
-Rocksmith 2014 **Learn & Play** has no Mac version, so the Linux edition can't play it yet (a build of the Windows
-game is being written, not released: [the plan](details/PLAN.md#status)). More on each requirement:
+For **Learn & Play**, see [Learn & Play](#learn--play). More on each requirement:
 [Requirements](details/INSTALL.md#requirements).
 
 ## Install with the installer
@@ -68,7 +67,7 @@ says and the installer carries on by itself.
 |---|---|
 | **Install Steam** | Click **Get Steam**, install Steam, open it and sign in. |
 | **Sign in to Steam** | Sign in with the account that owns the game. If Steam is in Offline Mode, open the Steam menu and choose **Go Online…**. |
-| **This Steam account doesn't have the game** (or **the Mac game**) | Open the Steam menu, choose **Change Account…**, and sign in with the account that owns it. |
+| **This Steam account doesn't have the game** (or **the Mac game**) | Open the Steam menu, choose **Change Account…**, and sign in with the account that owns it. If the account has Learn & Play, see [Learn & Play](#learn--play). |
 | **Steam is downloading the game**, **…your DLC** | Nothing: leave Steam open. |
 | **The download has stopped moving**, **Steam couldn't download the game** | Check your internet connection and that Steam is signed in, then click **Try Again**. |
 | **One step in Steam, please** | Rare: Steam didn't start the download by itself. In Steam's console, which the installer opens, click in the box at the bottom, paste or type the command the installer's box shows, and press Enter. |
@@ -117,16 +116,48 @@ The game runs offline: no Steam, no Ubisoft login, no network.
 - **On a Steam Deck**: its settings are under [On a Steam Deck](details/INSTALL.md#on-a-steam-deck). To play from
   Game Mode, add RS Re-ARMed to Steam as a non-Steam game.
 
+## Learn & Play
+
+*Not released yet.*
+
+The installer can also set up **Rocksmith 2014 Learn & Play**, the edition Steam sells for Windows only. It builds the
+Windows game for your PC, as the Mac's Learn & Play edition does.
+
+You need, besides the [requirements](#requirements) above:
+
+- Steam signed in with an account that owns **Learn & Play**.
+- **clang** or **gcc**, from your distribution's packages. clang is preferred: it needs less memory.
+- About 6 GB for Steam's download, as much again for RS Re-ARMed's copy (none extra on btrfs or XFS), and 2 GB for
+  the build.
+- Time for the first build: about 40 minutes with gcc on the Bazzite PC.
+
+To install, choose **Game: Learn & Play** in the installer and click **Install**. The installer has Steam download
+the game and your DLC, gets the Microsoft libraries the game needs, builds the game, and adds **RS Re-ARMed Learn &
+Play** to the applications menu. When it needs you, it asks as for the Mac game ([step 4](#4-when-it-needs-you)).
+
+- **Settings**: choose **Game: Learn & Play**, then **Settings and switches…**. It has a page of its own.
+- **Custom songs**: the PC versions (`*_p.psarc`), in `~/.local/share/rs-rearmed/learn-play/game/dlc`.
+- **Your profile**: Learn & Play plays as the Steam account that owns it. If your profile is on another account, set
+  **Steam account** on its settings page to that account's number (its folder name in `Steam/userdata/`).
+
+Every detail: [Learn & Play](details/INSTALL.md#learn--play).
+
 ## Update and uninstall
 
 - **Update**: when a newer version is out, the installer shows **Version … is available**. Download the new AppImage
-  and open it once: the applications menu then starts that version. Your saves and the game files are kept.
+  and open it once: the applications menu then starts that version. Nothing else is downloaded or rebuilt, and your
+  saves, settings and game files are kept.
+- **Learn & Play** (not released): after an update, its first start links it for the new version, in a few seconds.
+  A release that changes how the game is translated needs a new build: until you make it, Learn & Play starts as the
+  version before. To build it, choose **Game: Learn & Play** in the installer and click **Install Again**. The game
+  files are kept, so only the build runs.
 - **Uninstall**:
   1. If **Steady latency for USB audio** is on, turn it off in Settings and switches: its rule applies to every USB
      audio device, even with the game gone.
   2. To keep your progress, back up `~/.local/share/rs-rearmed/steam/`.
   3. Delete `~/.local/share/rs-rearmed`, `~/.local/share/applications/rs-rearmed.desktop` and
-     `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`.
+     `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`, and for Learn & Play
+     `~/.local/share/applications/rs-rearmed-learn-play.desktop`.
 
   Steam's download of the Mac game stays in Steam's own folder: [where it is](details/INSTALL.md#update-and-uninstall).
 
@@ -166,6 +197,12 @@ The game runs offline: no Steam, no Ubisoft login, no network.
 - The game, and any program it or a mod starts, can open no network connection, even to this PC: only local
   sockets. A sound server or display reached over the network (`PULSE_SERVER=tcp:…`, or `DISPLAY=localhost:10.0`
   from `ssh -X`) doesn't work with the game; the usual local ones do.
+- Learn & Play (not released):
+  - it crashes as you quit it; not looked into yet;
+  - while it is set up, Steam's window comes to the front for each DLC it downloads;
+  - it has no anti-aliasing, and not yet the Mac game's switches for PipeWire's minimum buffer, Wi-Fi power saving
+    and the latency buffer;
+  - it plays as the Steam account that owns it ([your profile](#learn--play)).
 - Mods need a Linux build (`.so`); a Mac `.dylib` doesn't load. rearmed-mods has one from its 0.22.0, with
   every mod but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature for now.
   RS Companion has no Linux build.

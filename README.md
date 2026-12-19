@@ -186,8 +186,9 @@ installer.
 **How do I update or uninstall?**
 To update, open the installer: it offers a newer release and replaces itself with it, and Build & Install then updates the game; your saves are kept. To uninstall, delete the app and the folder above, after
 backing up `steam/` if you want your progress: [Mac](docs/mac/INSTALL.md#update-and-uninstall),
-[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall). The Linux installer tells of a newer release, with a link
-to its page, and the new AppImage, opened once, updates it ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
+[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall). On Linux, the installer tells of a newer release: open
+the new AppImage once, and that is the update, with nothing to rebuild for the Mac game
+([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
 
 **How do I get the lowest guitar delay?**
 Set the game's audio engine setting to 1 and restart it (2 if the sound crackles), and listen through headphones or

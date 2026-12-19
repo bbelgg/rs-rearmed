@@ -14,10 +14,12 @@ on a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics 4600, on Ub
 Steam package and a PulseAudio daemon. What hasn't been tested is under [Known issues](../INSTALL.md#known-issues).
 arm64 Linux is investigated only ([ARM64.md](../ARM64.md)).
 
-Rocksmith 2014 **Learn & Play**, which Steam sells for Windows only, has no Mac download, so it can't be used on
-Linux yet. Rocksmith 2014 Edition - Remastered is one app on Steam with a Windows and a Mac edition, and the setup
-has Steam download the Mac one. Whether every account that bought the game for Windows can download the Mac edition
-is for Steam to say; the setup tells you when Steam refuses it ([The steps](#the-steps)).
+Rocksmith 2014 Edition - Remastered is one app on Steam with a Windows and a Mac edition, and the setup has Steam
+download the Mac one. Whether every account that bought the game for Windows can download the Mac edition is for
+Steam to say; the setup tells you when Steam refuses it ([The steps](#the-steps)). Rocksmith 2014 **Learn & Play**,
+which Steam sells for Windows only, has no Mac download: the setup builds the Windows game instead (not released,
+[Learn & Play](#learn--play)).
+
 ## Requirements
 
 - An x86-64 PC with Linux and a desktop (Wayland or X11), with a C library as new as glibc 2.35, Ubuntu 22.04's,
@@ -100,7 +102,7 @@ is set up in your own home folder, with your own Steam, and it says so and stops
    | **Install Steam** | Click Get Steam (Steam's website opens), install Steam (your distribution has it too), open it and sign in. |
    | **Steam is starting** | Wait: Steam may update itself first. If it asks you to sign in, use the account that owns the game. |
    | **Sign in to Steam** | Sign in, in Steam's window, with the account that owns the game. In Offline Mode, open the Steam menu and choose Go Online…. |
-   | **This Steam account doesn't have the Mac game** | Steam says the signed-in account can't download the Mac edition. If another account owns the game, open the Steam menu, choose Change Account…, and sign in with it: Steam restarts, and the setup goes on by itself. If what the account has is Learn & Play, click Stop: it can't be used on Linux yet. |
+   | **This Steam account doesn't have the Mac game** | Steam says the signed-in account can't download the Mac edition. If another account owns the game, open the Steam menu, choose Change Account…, and sign in with it: Steam restarts, and the setup goes on by itself. If what the account has is Learn & Play, click Stop and set that up instead ([Learn & Play](#learn--play), not released). |
    | **This Steam account doesn't have the game** | Open the Steam menu, choose Change Account…, and sign in with the account that owns it. |
    | **Steam is downloading the game**, **Steam is downloading your DLC** | Nothing: leave Steam open. If the setup is stopped, the next one continues from where it was. |
    | **Steam lost its connection**, **The download has stopped moving**, **Steam couldn't download the game** | Check the PC's internet connection, and that Steam is open and signed in. It goes on by itself; for the last two, Try Again starts the download again at once. |
@@ -141,6 +143,37 @@ menu's entry, a copy of the AppImage is kept in the home folder's `app/`, and th
 opened can be moved or deleted. An AppImage manager (Gear Lever, AppImageLauncher) isn't needed, and an entry one
 makes starts the file it keeps, which opens the installer's window each time, as a newly downloaded AppImage does:
 use RS Re-ARMed's own entry to play.
+
+### Learn & Play
+
+Not released. With **Game: Learn & Play** chosen (offered when the AppImage carries the seed, or Learn & Play is set
+up), **Install** takes the steps of the Mac installer's Learn & Play build
+([Windows install](../../windows/INSTALL.md#the-steps)) with Linux's tools, into
+`~/.local/share/rs-rearmed/learn-play/`:
+
+1. **The Windows game**: Steam downloads it (depot 221683) and your DLC, as for the Mac game, unless **Windows game
+   folder** names a copy. RS Re-ARMed's copy goes in `learn-play/game`.
+2. **Microsoft's libraries**: from Steam's Common Redistributables, else from Microsoft.
+3. **The game's code**: your exe, unpacked with the seed the AppImage carries.
+4. **The build**: the code translated to C, compiled with the PC's clang, else its gcc, and linked with the
+   AppImage's part of the program. The first build takes the longest (about 40 minutes with gcc on the Bazzite PC)
+   and needs about 2 GB, of which about 300 MB is kept for later builds and relinks. **Stop** ends it; the next
+   Install goes on from there.
+5. **The install**: the program in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu.
+
+From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`--game DIR` for a folder), then
+`run --learn-play`.
+
+- **No compiler**: the setup says to install clang or gcc. An AppImage built with `LP_SYSROOT=1` downloads a pinned
+  clang 23 once instead (1.9 GB, 0.6 GB of it kept in `learn-play/tools`).
+- **The profile**: the copy records the account whose license has Learn & Play, and every account's saves are copied
+  at the first start. To play another account's profile, set **Steam account** (`RS_STEAM_ID`: a SteamID64 or the
+  number in `Steam/userdata/<number>`) on its settings page.
+- **Custom songs** go in `learn-play/game/dlc`, as PC archives (`*_p.psarc`); **mods** are `.so` files in
+  `learn-play/mods/`, loaded behind the network guard as for the Mac game.
+- **Its logs** are in `learn-play/logs/`.
+- **Settings and switches**: [its page](#learn--plays-settings-and-switches).
+- **After an update**: [Update and uninstall](#update-and-uninstall).
 
 ## Build by hand
 
@@ -599,8 +632,8 @@ them under Linux's names). A change is written to `options.env`, as the installe
 ANTI-ALIASING and TEXTURE FILTERING take effect at once, the others the next time the game starts. A switch the
 environment sets to another value than `options.env` shows that value, greyed, with SET FOR THIS SESSION; LOW LATENCY
 is greyed at a fixed FRAME RATE, and SHARPER UPSCALING with the render scale at 100% or more. They come with the menu
-overlay, so not with `RS_MODS_OVERLAY=0`. Learn & Play (not released) lists the same rows but ANTI-ALIASING, which its
-Direct3D 9 drawing doesn't take on Linux: ten, in the same words, and its PERFORMANCE OVERLAY is MangoHud too.
+overlay, so not with `RS_MODS_OVERLAY=0`. Learn & Play (not released) lists the same rows in the same words but
+ANTI-ALIASING, ten, and its PERFORMANCE OVERLAY is MangoHud too.
 
 Each row is a switch set away from its default, and what that does on Linux.
 
@@ -659,7 +692,8 @@ Each row is a switch set away from its default, and what that does on Linux.
 Not in the Linux build: `RS_METAL_COLORS` (the Metal renderer's colour choice), `RS_GL_BACKEND` (OpenGL is the only
 renderer), `RS_AUDIO_SET_RATE`, `RS_AUDIO_RS_NAMES` and `RS_AUDIO_INPUTS_FIRST` (CoreAudio's device scan),
 `RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_GAIN_DB` (the Mac's test input), and `RS_D3D9_DISPLAY` (Learn & Play's).
-Learn & Play's page has two of them, `RS_AUDIO_RS_NAMES` and `RS_D3D9_DISPLAY` ([below](#learn--plays-settings-and-switches)).
+Learn & Play's page has two of them, `RS_AUDIO_RS_NAMES` and `RS_D3D9_DISPLAY`
+([below](#learn--plays-settings-and-switches)).
 
 Without a switch: the offline Steam layer (`libsteam_api` with no client, saves in `steam/`), the game's own network
 calls refused, the network guard in the program, the Uplay sign-in prompt skipped, and the offline keys in
@@ -678,41 +712,34 @@ issues](../INSTALL.md#known-issues).
 
 ### Learn & Play's settings and switches
 
-Not released, as Learn & Play isn't on Linux yet ([the plan](PLAN.md#next-work)). With Learn & Play chosen as the
-Game, **Settings and switches…** opens its own page, *Settings and switches: Rocksmith 2014 Learn & Play*, with the
-same layout. It writes the same two files in Learn & Play's folder, `~/.local/share/rs-rearmed/learn-play/`
-(`settings.env` and `options.env`), which its program reads itself at every start, as the Mac's Learn & Play app does;
-the top of `learn-play/logs/last-run.log` has the same `[settings]` and `[options]` lines. The Mac game's files are
-not touched.
+Not released. With **Game: Learn & Play** chosen, **Settings and switches…** opens Learn & Play's own page, laid out
+as this one. It writes `settings.env` and `options.env` in `learn-play/`, which its program reads at every start, as
+the Mac's Learn & Play app does (the `[settings]` and `[options]` lines of `learn-play/logs/last-run.log`). The Mac
+game's files are not touched.
 
-The page has the same built-in mods (**Faster loading and other fixes** with Learn & Play's words, as on the Mac: no
-keyboard keys of the Mac game's), and of the switches those its program reads on Linux:
+It has the same built-in mods (**Faster loading and other fixes** in Learn & Play's words, with no keyboard keys of
+the Mac game's), and the switches its program reads on Linux:
 
-- the Mac installer's Learn & Play sheet's, with **Rocksmith device names** (`RS_AUDIO_RS_NAMES`: only the Real Tone
-  Cable is called Rocksmith, so that the game doesn't warn that the cable is badly set up when another device has
-  Rocksmith in its name) and **Desktop size** (`RS_D3D9_DISPLAY`, under Advanced);
-- **Multithreaded GL engine** (`RS_GL_MTENGINE`), Mesa's, as on the Mac game's page;
-- four of Linux's own, which its program takes from `options.env` there: **Sound system**, **Exclusive mode**, **ALSA
-  output**, and **Render sound when it is needed (trial)** (`RS_AUDIO_ONE_CALLBACK`), which for Learn & Play waits
-  for the game's sound when the sound system asks for more than it has ready, instead of playing silence for it
-  (Automatic: on with PulseAudio).
+- the Mac installer's Learn & Play switches, with **Rocksmith device names** (`RS_AUDIO_RS_NAMES`: only the Real Tone
+  Cable is called Rocksmith) and **Desktop size** (`RS_D3D9_DISPLAY`, under Advanced);
+- **Multithreaded GL engine** (`RS_GL_MTENGINE`) and **Performance overlay** (MangoHud), as on the Mac game's page;
+- four of Linux's own: **Sound system**, **Exclusive mode**, **ALSA output**, and **Render sound when it is needed
+  (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio).
 
-**Exclusive mode** is a choice there, not a check box: by default it follows `ExclusiveMode` in Learn & Play's own
-`Rocksmith.ini` (the one the game writes, else its folder's), which is on as the Windows game comes, so Learn & Play
-takes its sound cards through ALSA unless **Off** (`RS_AUDIO_EXCLUSIVE=0`) is chosen. **Texture filtering** is read
-by its drawing as by the Mac game's, but is not yet seen working in a game run of Learn & Play. **Performance overlay**
-runs the program under MangoHud, as the Mac game's start does; the game's own PERFORMANCE OVERLAY in Adv Display
-Settings sets it too.
+**Exclusive mode** is a choice of three: by default it follows `ExclusiveMode` in Learn & Play's `Rocksmith.ini`,
+which is on as the Windows game comes, so the game takes its sound cards through ALSA unless **Off**
+(`RS_AUDIO_EXCLUSIVE=0`) is chosen. **Texture filtering** is read but not yet seen working in a game.
 
-Not on it, as they are the Mac game's start's: **Latency buffer** (written into the Mac game's `Rocksmith.ini`),
-**Lower PipeWire's minimum buffer while playing** and **Wi-Fi power saving off while playing**. Nor **Anti-aliasing**,
-which does nothing there yet: libRSSystemGL's MSAA takes a target whose depth is a texture, and the Direct3D 9 layer's
-targets have a renderbuffer's, so the game's Adv Display Settings leaves it out ([the plan](PLAN.md#next-work)). Nor what
-is the Mac game's sound's: **Lower guitar latency** (the Mac game's input queue), **Stable device identities** (what it
-fixes is the Mac game's, which keeps the identity it was given, where Learn & Play copies it) and **Set devices to 48
-kHz** (the sound is always 48 kHz here). **Steady latency for USB audio** is a WirePlumber rule for every program, the
-Mac game's page's switch: where that page has written it, Learn & Play has it too, and Learn & Play's page leaves it as
-it is.
+Not on the page:
+
+- **Latency buffer**, **Lower PipeWire's minimum buffer while playing** and **Wi-Fi power saving off while playing**:
+  the Mac game's start does them, and Learn & Play's doesn't yet.
+- **Anti-aliasing**: it does nothing on the Direct3D 9 layer's targets yet, so Adv Display Settings leaves it out too
+  ([the plan](PLAN.md#next-work)).
+- **Lower guitar latency**, **Stable device identities** and **Set devices to 48 kHz**: they belong to the Mac game's
+  sound. Learn & Play's input is its own stream's ring, it copies a device's identity, and its sound is always 48 kHz.
+- **Steady latency for USB audio**: a WirePlumber rule for every program, which the Mac game's page writes or removes.
+  Where it is on, Learn & Play has it too.
 
 ## iPhone and iPad
 
@@ -728,13 +755,20 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../../mac/IN
   set up it opens the installer's window, and the applications menu's copy in `app/` becomes that version (from a
   terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage menu`). Its first start makes the copy's menu overlay again where
   the tool for it changed ([Game files](#game-files)). Your saves and the game files are kept. A build from git has
-  the version of the last release, and the window names a newer one when there is one.
+  the version of the last release, and the window names a newer one when there is one. Nothing is downloaded or built
+  again for the Mac game: its code runs as it is.
+- **Learn & Play** (not released): the first start after an update links its program again with the new AppImage's
+  part, in seconds, from what the last build kept. When the new version changed the translator, the hook tables, the
+  runtime's headers or the list of built-in fixes, the link is refused: the program linked before starts instead
+  (started from a terminal, it says so), and **Install Again** with **Game: Learn & Play** builds it anew, with the game
+  files kept.
 - **New DLC or custom songs**: a [refresh](#game-files).
 - **Uninstall**: where **Steady latency for USB audio** is on, switch it off first in Settings and switches, which
   takes away its rule for WirePlumber (or delete `~/.config/wireplumber/wireplumber.conf.d/51-rs-rearmed-usb-audio.conf`
   and run `systemctl --user restart wireplumber`): it applies to every USB audio device, not only while the game runs.
   Then delete `~/.local/share/rs-rearmed` (back up `steam/` first to keep your progress),
-  `~/.local/share/applications/rs-rearmed.desktop` and `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`.
+  `~/.local/share/applications/rs-rearmed.desktop` and `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`
+  (with Learn & Play, `rs-rearmed-learn-play.desktop` too, not released).
   Steam's download of the Mac game stays in Steam's download folder (`steamapps/content/app_221680`, under the folder
   Steam's client runs in), with the DLC downloads beside it (a `depot_<number>` folder each, in `app_221680` or in
   an `app_<number>` folder of its own); delete them there if you want the space back. Where the copy is clones of

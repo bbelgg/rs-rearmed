@@ -134,6 +134,11 @@ int main(int argc, char **argv) {
   if (!started) printf("FAIL: the log does not say the guard started in block mode\n"), failed = 1;
   if (blocked != 16) printf("FAIL: %d refusals in the log, not 16\n", blocked), failed = 1;
   printf("%s: the network guard refuses and logs what a mod tries (%d refusals)\n", failed ? "FAIL" : "PASS", blocked);
+  if (getenv("RS_EMULATED")) {  // (make check EMULATED=1: qemu-user has no seccomp to test)
+    printf("SKIP: the system-call filter, as this system is emulated (qemu-user): its check is the real machine's\n");
+    unlink(log);
+    return failed != 0;
+  }
 
   fflush(stdout);
   pid_t pid = fork();

@@ -481,6 +481,8 @@ class TheStop(Tmp):
         self.assertEqual(sent, [(50002, lbl.signal.SIGTERM), (50001, lbl.signal.SIGTERM)] * 2)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux's /proc and PR_SET_PDEATHSIG")
+    @unittest.skipIf(os.environ.get("RS_EMULATED"), "an emulated system (make check EMULATED=1): under qemu-user the "
+                     "driver's child never ends on its SIGTERM in a test run, alone it does; the real machine's check")
     def test_a_stopped_build_stops_its_compiles(self):
         # the driver's handler, in a child of its own, with a long "compile" of its own
         code = ("import sys, subprocess, time; sys.path.insert(0, %r); import lp_build_linux as l, signal; "

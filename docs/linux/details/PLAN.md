@@ -93,8 +93,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   or a pinned clang 23 it downloads where the AppImage has a sysroot (`LP_SYSROOT=1`). It installs into `learn-play/`
   with a menu entry of its own, and a newer AppImage relinks it at its first start
   ([INSTALL](INSTALL.md#learn--play)).
-  - **Played** on 2026-12-19: built on the Arch desktop with clang and on the Bazzite PC with gcc (about 40
-    minutes), with the player's own profile (`RS_STEAM_ID`) and rearmed-mods loaded ([the Log](../LOG.md#log)).
+  - **Played** on 2026-12-19 on the Arch desktop, built there with clang, with the player's own profile
+    (`RS_STEAM_ID`) and rearmed-mods loaded; also built with gcc on the Bazzite PC (about 40 minutes)
+    ([the Log](../LOG.md#log)).
   - **Without the game**, on x86-64 Linux with gcc and clang: the Win32 layer, the Steam face, the online layer, the
     32-bit runtime, the recompiler's tests and the D3D9 layer pass their tests, and `make -C linux lp-check` checks the
     program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
@@ -170,8 +171,6 @@ What the edition does today. What has not been tested or done is under [Open iss
     doesn't stop it). Steam's own behaviour.
   - No anti-aliasing: `picture_gl.c`'s MSAA takes a target whose depth is a texture, and the Direct3D 9 layer's
     targets have a renderbuffer's. Its settings page and Adv Display Settings leave it out.
-  - It plays as the Steam account whose license has it (depot 221683). A profile of another account needs
-    `RS_STEAM_ID` (**Steam account** on its settings page).
   - `learn-play/game-dir` names the game folder by its whole path, so a copy of the home reads the first home's game
     until that file is changed ([TESTING.md](../TESTING.md#unattended-runs)).
 

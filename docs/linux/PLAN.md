@@ -14,7 +14,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver: render scale, sharpening, MSAA, anisotropic filtering, the performance overlay (MangoHud's). |
 | **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but Tone Host and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
-| **Learn & Play** | Plays, not released yet: the Windows game, built on your PC by the installer, as on the Mac. Built with clang and with gcc, and played with rearmed-mods ([INSTALL.md](INSTALL.md#learn--play)). |
+| **Learn & Play** | Plays, not released yet: the Windows game, built on your PC by the installer, as on the Mac ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
 | **arm64** | Investigated only ([ARM64.md](ARM64.md)). |
 
 The edition was asked for in the project's issue 18, by a player on Bazzite. It was first played on 2026-11-28.
@@ -63,7 +63,8 @@ With no promise of when:
 - Steady latency for USB audio on by default, once more interfaces have been tried.
 - Buffers of 32 frames, and one PipeWire loop for all the game's inputs.
 - One case-insensitive file lookup shared with the iPhone and iPad app.
-- Learn & Play in a release: the crash at quit fixed, and the Mac game's start's sound and Wi-Fi switches for it.
+- Learn & Play in a release: the crash at quit fixed, and the Mac game's Latency buffer, PipeWire minimum buffer and
+  Wi-Fi switches added.
 - The review's smaller points: the guard's list of link openers, the program checking the image itself, and
   edge cases in exclusive mode and the real-time limits.
 
@@ -92,8 +93,9 @@ Why each was decided: [Decisions](details/PLAN.md#decisions).
   that keeps the game, and any program a mod starts, from opening a network socket, loopback included.
 - **Shared code**: the edition's changes that reach the Mac and Learn & Play came first, in commits of their own,
   each checked on the Mac; its changes outside `linux/` that only Linux uses came with the edition's own commit.
-- **Learn & Play on Linux** (not released): its changes to shared code leave the Mac's builds as they were, but for
-  two that are meant. Its mods are `.so` files, in `learn-play/mods/`.
+- **Learn & Play on Linux** (not released): its changes to shared code leave the Mac's builds as they were, except
+  two that are meant (`LP_THREAD_CPU`'s thread reading, and the 32-bit differential test setting rounding). Its mods
+  are `.so` files in `learn-play/mods/`.
 
 Each in full: [For the maintainer](details/PLAN.md#for-the-maintainer). The risks, the arm64 steps and the open
 questions: [Risks](details/PLAN.md#risks), [arm64: the steps](details/PLAN.md#arm64-the-steps),

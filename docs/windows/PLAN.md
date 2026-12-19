@@ -152,14 +152,15 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 - **x86-64 Linux** (not released): plays. The Linux edition's installer sets this game up and builds it on the
   player's PC, with this installer's steps and tools: the same Win32 layer, the D3D9 layer drawing through the
-  renderer's OpenGL path, and this audio layer on the Linux edition's sound. Built with clang on the Arch desktop and
-  with gcc on the Bazzite PC, and played with rearmed-mods. Where it stands:
+  renderer's OpenGL path, and this audio layer on the Linux edition's sound. Where it stands:
   [the Linux plan](../linux/details/PLAN.md#status).
 
 ## Open issues
 
 **Faults and limits**
 
+- **On Linux** (not released): every run crashes as the game quits, and there is no anti-aliasing
+  ([the Linux plan](../linux/details/PLAN.md#open-issues)).
 - winmm's device names stop at 31 characters, so on that fallback path a long interface name can lose its channel.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each, where the Mac edition
   takes 2.3 to 3.3 ms an archive. Three things differ, none of them measured apart: 2,100 of these archives are the

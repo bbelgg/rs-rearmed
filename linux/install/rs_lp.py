@@ -25,6 +25,7 @@ What it makes in learn-play/ of the home, as the Mac's ~/Library/Application Sup
 import hashlib
 import json
 import os
+import platform
 import shutil
 import signal
 import subprocess
@@ -42,20 +43,33 @@ APP_ID = "rs-rearmed-learn-play"  # the window's (SDL_APP_ID), the menu entry's 
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libSDL3.so.0")  # and libRSAudio*.so
 
-# The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, each checked by its
-# SHA-256 and unpacked into a Python environment of the build's own: no pip, which a system's Python may lack. Each
-# wheel is for any Python 3 (abi3 or none) on glibc 2.17 and newer.
-WHEELS = [
-    ("capstone", "https://files.pythonhosted.org/packages/d1/39/17747862222bb062e86b501f1f148d5ff589b77908b080d30f7f085c"
-     "bfb7/capstone-5.0.9-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
-     "273fd8d747d2e35c88f91450be51a603ecfaafb00d96d9f315dcb8689c86193e"),
-    ("unicorn", "https://files.pythonhosted.org/packages/e7/df/ded5e3684c2d7600b30cc8a7530277b8cb36644a1a9d34cade7ebb45"
-     "604c/unicorn-2.1.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
-     "9d6e6dea140560de4ebd8446661f7ef84a357d428c14a3ef09dacd306ec8c239"),
-    ("pefile", "https://files.pythonhosted.org/packages/54/16/12b82f791c7f50ddec566873d5bdd245baa1491bac11d15ffb98aecc8f"
-     "8b/pefile-2024.8.26-py3-none-any.whl",
-     "76f8b485dcd3b1bb8166f1128d395fa3d87af26360c2358fb75b80019b957c6f"),
-]
+# The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, or arm64 Linux on
+# an arm64 PC, each checked by its SHA-256 and unpacked into a Python environment of the build's own: no pip, which a
+# system's Python may lack. Each wheel is for any Python 3 (abi3 or none) on glibc 2.17 and newer.
+PEFILE = ("pefile", "https://files.pythonhosted.org/packages/54/16/12b82f791c7f50ddec566873d5bdd245baa1491bac11d15ffb9"
+          "8aecc8f8b/pefile-2024.8.26-py3-none-any.whl",
+          "76f8b485dcd3b1bb8166f1128d395fa3d87af26360c2358fb75b80019b957c6f")
+WHEELS_FOR = {
+    "x86_64": [
+        ("capstone", "https://files.pythonhosted.org/packages/d1/39/17747862222bb062e86b501f1f148d5ff589b77908b080d30f7"
+         "f085cbfb7/capstone-5.0.9-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+         "273fd8d747d2e35c88f91450be51a603ecfaafb00d96d9f315dcb8689c86193e"),
+        ("unicorn", "https://files.pythonhosted.org/packages/e7/df/ded5e3684c2d7600b30cc8a7530277b8cb36644a1a9d34cade7e"
+         "bb45604c/unicorn-2.1.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+         "9d6e6dea140560de4ebd8446661f7ef84a357d428c14a3ef09dacd306ec8c239"),
+        PEFILE,
+    ],
+    "aarch64": [
+        ("capstone", "https://files.pythonhosted.org/packages/45/d9/dbeadb9fcd461e608ce79b1cb647fed6baa812fa6e1c68b0ba5"
+         "ef81291af/capstone-5.0.9-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+         "41772ad0c71aa5d3e97d541e802593c2e71fb94ac7e20d4202f97ce2a3eb8ed5"),
+        ("unicorn", "https://files.pythonhosted.org/packages/33/9f/32d41eb942221bcf4417cdc65537fc8b3bbbd6079d6c161e621f"
+         "1dd4e94a/unicorn-2.1.4-cp37-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+         "bd1fb0c9af5f57e356d8a96928b4fe045b2e18f308ef23b481d5f970008aa722"),
+        PEFILE,
+    ],
+}
+WHEELS = WHEELS_FOR.get(platform.machine(), WHEELS_FOR["x86_64"])
 
 
 def rsi():

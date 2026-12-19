@@ -346,7 +346,10 @@ Being looked into, with no promise of if or when:
     too (`players_signin.c`), and the screen that asked for it is passed by. A microphone can be any input.
   - **A song for four and for three** (`players_song.c`, `players_scene.c`, `players_view.c`, `players_guitars.c`,
     `players_tones.c`; Play a Song). Four highways, a quarter of the screen each, or with three Player 1 below at full width and
-    the other two above, on black with no room and no headstocks, each with the arrangement of the player's PATH or the one chosen on the song's page,
+    the other two above, on black with no room and no headstocks, each with the arrangement of the player's PATH or the
+    one chosen on the song's page (in Nonstop Play, which has no page, the first of the song's of their PATH: the game's own question of each arrangement's kind,
+    `arrangement_on_path`, kept as it makes its two's lists, `nonstop_song_arrangements`, and asked for ours when the song
+    comes),
     their own tone and their own note detection. Played to the end with four and with three (two leads, a rhythm and a
     bass on the test input): hits for the players with a guitar in their channel and next to none for the one in
     silence, each one's own note at the output in turn in the pause menu, the tone changes of the third player's
@@ -424,17 +427,15 @@ Being looked into, with no promise of if or when:
   4. **The other editions.** **Linux**, paused on 2026-12-17 for the Mac's to be finished first: the code, the
      tables, the setting and the overlay's making are there; never built or run
      ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
-     tables, run on test signals in Play a Song with four (to the song's end and its results) and with three; their strings' colours by mid points where that game works them
+     tables, run on test signals in Play a Song with four (to the song's end and its results) and with three, Calibrate
+     and Nonstop Play with four; their strings' colours by mid points where that game works them
      out in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
-  5. **Nonstop Play's arrangement for players 3 and 4.** Nonstop Play has no song's page: players 3 and 4 play Player
-     2's arrangement (`players_song.c`), while their neck is their own path's. With player 4 on Bass and Player 2 on a
-     guitar's path, player 4's highway has four strings and the notes of six, those on the fifth and sixth drawn off
-     the neck as long green and purple lines (seen in Learn & Play, 2026-12-19; the Mac has the same code, not run so).
-     The game's list of Nonstop songs keeps, for each of its two and each song, only the arrangements of that player's
-     path (0x100036100 builds it, a record's fit for a player asked of 0x100039580; read at 0x1000390f0, the list at
-     +0x3f0 of Nonstop Play's page), so it has nothing for a path neither of the two has. Left: their arrangement by
-     their path, from the song's arrangements as that builder gathers them; until then, at least the neck of the
-     arrangement they play.
+  5. **Nonstop Play's arrangement for players 3 and 4** (not released): until 2026-12-19 Player 2's, on a neck of
+     their own path, so a bass player's highway had a guitar's notes, those of the fifth and sixth strings drawn off its
+     four as long lines. Now the first of the song's arrangements of their path; run with four, a bass among them, three
+     songs in each edition. Left: the game's own two get a favourite of theirs before the first (0x100039580), and keep
+     to Nonstop Play's tuning filter (0x100039710); ours get neither, and a song with no arrangement of a player's path
+     leaves them on Player 2's.
   6. **From the review of the code** (2026-12-18), known and left:
      - The notice on the Multiplayer screen says to choose an input with INPUT also when the players' files could not
        be made and the options have no such row (`cache_overlay.py`'s `_notice_more`).

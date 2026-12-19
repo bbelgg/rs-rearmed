@@ -320,8 +320,7 @@ home (`~/Library/Application Support/RS Re-ARMed/learn-play/`), and what they ch
 them in the app's copy of the saves, as on the Mac.
 
 Run here on test signals, Play a Song with four to the song's end and its results and with three to the pause menu,
-and not yet played with guitars ([PLAN.md](PLAN.md#next-work)). In Nonstop Play players 3 and 4 play Player 2's arrangement, so one on another path (Bass with Player 2 on a guitar)
-has notes off the neck. A player whose colour-blind setting differs from both Player 1's
+Calibrate and Nonstop Play with four, and not yet played with guitars ([PLAN.md](PLAN.md#next-work)). A player whose colour-blind setting differs from both Player 1's
 and Player 2's has the strings in Player 1's colours here.
 
 Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own

@@ -490,8 +490,7 @@ For two channels of one interface, leave `Channel` out of `guitar-input.ini` for
 
 Experimental, and not released yet: a third and a fourth player on the same screen, each with a highway, an input, a tone
 and a note detection of their own, in Multiplayer's Play a Song and Nonstop Play. Played on test signals so far, not with
-guitars. In Nonstop Play players 3 and 4 play Player 2's arrangement, so one on another path (Bass with Player 2 on a
-guitar) has notes off the neck. It is off until you choose it:
+guitars. It is off until you choose it:
 
 1. In the installer's **Settings and switches…**, set **Players** to 3 or 4 and Save. **Menu additions** has to be on, as it
    is by default. The next start of the game takes some seconds longer, as it makes the menu overlay with the files of
@@ -502,7 +501,8 @@ guitar) has notes off the neck. It is off until you choose it:
    choose a saved profile, or "-" for no one. INPUT is the player's input, and every player has OVERRIDE TO MAX.
 4. Play a Song or Nonstop Play. Session Mode, Head-to-Head and Duet are for two players, and locked while more play. The
    song's page has OTHER ARRANGEMENTS for each player; without a choice there players 3 and 4 get the arrangement of their
-   PATH. The tuner comes twice: players 1 and 2, then 3 and 4, and so do the results after Play a Song.
+   PATH, as they do in Nonstop Play. The tuner comes twice: players 1 and 2, then 3 and 4, and so do the results after
+   Play a Song.
 
 What players 3 and 4 choose on the options (who plays and the input) is there the next time, in `players.txt` in the
 app's home, and so is the mastery of what they play there, by profile and arrangement. What they change in their profile

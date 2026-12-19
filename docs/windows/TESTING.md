@@ -549,8 +549,9 @@ runtime library next to it).
 
   Nonstop Play with four: MULTIPLAYER's main page, Nonstop Play, its tuner in two turns (Skip Tuner, Return), three
   songs, each left by the pause menu's SKIP, the last by EXIT, back on `MP_Main`; players 3 and 4's profiles written
-  after each. Player 4 on Bass had Player 2's guitar arrangement on a bass's neck, its fifth and sixth strings' notes
-  long green and purple lines above it ([PLAN.md](PLAN.md#next-work)).
+  after each. Player 4 on Bass first had Player 2's guitar arrangement on a bass's neck, its fifth and sixth strings'
+  notes long green and purple lines above it; since, each song logs `players: Nonstop Play's song, N arrangements;
+  player 3's …, player 4's …` with an arrangement of each one's path, and player 4 plays a bass's (the Mac the same).
 
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
   from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG

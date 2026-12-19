@@ -6,7 +6,14 @@
 //   * arm64 pages are 16 KB and the image's __DATA (0x1017e7000) is only
 //     4 KB aligned, so the whole image is one RW allocation at any address;
 //   * the slide is whatever the kernel gives us; translated code adds rc_slide.
+// On arm64 Linux (the Mac game's translation there) the image goes at its own address when that is free, so the
+// slide is 0, as the x86-64 Linux build has it (mods read the game's memory by it), and the program answers every
+// import (rc_image_bind below). <mach-o/loader.h> is then linux/compat's.
+#ifdef __APPLE__
 #include <TargetConditionals.h>
+#else
+#define TARGET_OS_IPHONE 0
+#endif
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -168,7 +175,9 @@ static const uint8_t *exp_trie;
 static size_t exp_size;
 static uint64_t text_vmaddr;
 static const char *dylibs[64];  // dylibs[ordinal - 1]: load command path
+#ifndef __linux__
 static void *dl_handle[64];
+#endif
 static int ndylibs;
 
 // Export trie lookup; returns the offset from the mach header, or -1.
@@ -218,6 +227,7 @@ static void note_unresolved(const char *name, int64_t ord, int mode) {
             name, (long long)ord, ord > 0 && ord <= ndylibs ? dylibs[ord - 1] : ord == 0 ? "self" : ord == -1 ? "main executable" : "flat lookup");
 }
 
+#ifndef __linux__
 static void *handle_for(int64_t ord) {
   if (ord < 1 || ord > ndylibs) return RTLD_DEFAULT;
   if (!dl_handle[ord - 1]) {
@@ -241,10 +251,32 @@ static void *handle_for(int64_t ord) {
   }
   return dl_handle[ord - 1];
 }
+#endif
 
 #if TARGET_OS_IPHONE
 // The Mac edition on iOS: what the image imports from libraries iOS lacks and reaches (ios/mac/rc_ios_bind.c)
 void *rc_ios_bind(const char *name);
+#endif
+
+#ifdef __linux__
+// The Mac game on arm64 Linux: the program answers each import (linux/src/translated.c), by the library's load
+// command path (NULL: the bind names none) and the symbol's Mach-O name as the image spells it ("_stat$INODE64"), from
+// the import table the x86-64 build binds the same image with (linux/darwin-imports.tsv: the Darwin layer, the host's
+// own, the project's libraries, a trap for the rest). Never the host's libraries by name, as the Mac's dlsym below:
+// a Darwin name found in glibc is glibc's function with glibc's layouts. `lazy`: the slot is a lazy pointer, a call's
+// (in an S_LAZY_SYMBOL_POINTERS section, as the x86-64 loader decides it, whichever table binds it). NULL: no answer.
+void *rc_image_bind(const char *dylib, const char *name, int lazy);
+static uint64_t lazy_lo[4], lazy_hi[4];  // host ranges of the lazy pointer sections
+static int nlazy;
+static uint64_t bind_at;  // the slot being bound
+static int lazy_slot(uint64_t a) {
+  for (int i = 0; i < nlazy; i++)
+    if (a >= lazy_lo[i] && a < lazy_hi[i]) return 1;
+  return 0;
+}
+#define BIND_AT(a) (bind_at = (a))
+#else
+#define BIND_AT(a)
 #endif
 
 // mode: 0 regular, 1 lazy, 2 weak. Returns 1 and sets *v if resolved.
@@ -257,6 +289,12 @@ static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
       return 1;
     }
   }
+#ifdef __linux__
+  // A weak bind takes the image's own definition or keeps the slot: what the regular bind put there (the operators
+  // new and delete), as on x86-64 Linux, where nothing but the image's own answers a weak bind.
+  if (mode == 2) return 0;
+  void *p = rc_image_bind(ord > 0 && ord <= ndylibs ? dylibs[ord - 1] : NULL, name, lazy_slot(bind_at));
+#else
   const char *sym = name[0] == '_' ? name + 1 : name;
   void *p = 0;
 #if TARGET_OS_IPHONE
@@ -273,6 +311,7 @@ static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
     *strchr(plain, '$') = 0;
     p = dlsym(RTLD_DEFAULT, plain);
   }
+#endif
   if (p) {
     *v = (uint64_t)p;
     rc_stats.bound_dl++;
@@ -289,8 +328,9 @@ static void binds(const uint8_t *p, const uint8_t *end, const uint64_t *segs, in
   int64_t addend = 0, ord = 0;
   uint64_t *cnt = mode == 2 ? &rc_stats.weak_binds : mode == 1 ? &rc_stats.lazy_binds : &rc_stats.binds;
   // weak binds that find nothing keep the (rebased) address already in the slot
-#define DOBIND(a) do { uint64_t v_; if (resolve(name, ord, mode, &v_)) *(uint64_t *)(a) = v_ + addend; \
-    else if (mode != 2) *(uint64_t *)(a) = 0; (*cnt)++; } while (0)
+#define DOBIND(a) do { uint64_t v_; BIND_AT(a); if (resolve(name, ord, mode, &v_)) *(uint64_t *)(a) = v_ + addend; \
+    else if (mode != 2) *(uint64_t *)(a) = 0; \
+    (*cnt)++; } while (0)
   while (p < end) {
     uint8_t op = *p & BIND_OPCODE_MASK, imm = *p & BIND_IMMEDIATE_MASK;
     p++;
@@ -367,6 +407,9 @@ static void fixup_section(const struct section_64 *sc) {
     // each entry points at the selector's C string (SEL is a pointer to a uniqued string)
     typedef const void *(*regfn)(const char *);
     regfn reg = (regfn)dlsym(RTLD_DEFAULT, "sel_registerName");
+#ifdef __linux__
+    if (!reg) return;  // no Objective-C runtime: a selector stays its C string (the Darwin layer's objc_msgSend is a trap)
+#endif
     if (!reg) rc_fail("sel_registerName not found (libobjc not loaded)", 0);
     for (size_t i = 0; i < n; i++, rc_stats.selrefs++) e[i] = (uint64_t)reg((const char *)e[i]);
   } else if (SECT_IS(sc, "__objc_classrefs") || SECT_IS(sc, "__objc_superrefs")) {
@@ -416,7 +459,19 @@ int rc_image_load(const char *path) {
     if (sg->vmaddr + sg->vmsize > hi) hi = sg->vmaddr + sg->vmsize;
   }
   if (!dyld) return -1;
+#ifdef __linux__
+  // at its own address, so that rc_slide is 0; anywhere else if something is there already
+  uint8_t *base = mmap((void *)(uintptr_t)lo, hi - lo, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE | MAP_FIXED_NOREPLACE, -1, 0);
+  if (base != MAP_FAILED && base != (uint8_t *)(uintptr_t)lo) munmap(base, hi - lo), base = MAP_FAILED;  // a kernel before 4.17
+  if (base == MAP_FAILED) {
+    base = mmap(0, hi - lo, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+    if (base != MAP_FAILED)
+      fprintf(stderr, "[rc] the image's own address, 0x%llx, is taken: it is at 0x%llx\n", (unsigned long long)lo,
+              (unsigned long long)(uintptr_t)base);
+  }
+#else
   uint8_t *base = mmap(0, hi - lo, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+#endif
   if (base == MAP_FAILED) return -1;
   rc_slide = (uint64_t)base - lo;
   rc_img_lo = (uint64_t)base;
@@ -432,6 +487,12 @@ int rc_image_load(const char *path) {
     if (!sg->vmsize || !strcmp(sg->segname, SEG_PAGEZERO)) continue;
     if (sg->fileoff == 0 && sg->filesize) text_vmaddr = sg->vmaddr;
     memcpy((void *)(sg->vmaddr + rc_slide), file + sg->fileoff, sg->filesize);
+#ifdef __linux__
+    const struct section_64 *sc = (const void *)(sg + 1);
+    for (uint32_t k = 0; k < sg->nsects; k++)
+      if ((sc[k].flags & SECTION_TYPE) == S_LAZY_SYMBOL_POINTERS && nlazy < 4)
+        lazy_lo[nlazy] = sc[k].addr + rc_slide, lazy_hi[nlazy++] = sc[k].addr + rc_slide + sc[k].size;
+#endif
   }
   // keep the export trie (needed for self/weak binds) beyond the unmap
   if (dyld->export_size) {

@@ -139,7 +139,11 @@ void *rc_va_from_x86(const void *va, const char *fmt, int kind, uint64_t *slots)
 const char *rc_va_nsfmt(uint64_t cfstring, char *buf, size_t cap) {
   typedef unsigned char (*get_cstring)(const void *, char *, long, unsigned);
   static get_cstring fn;
+#ifdef __linux__
+  if (!fn) fn = (get_cstring)dlsym(RTLD_DEFAULT, "dw_CFStringGetCString");  // the Darwin layer's, which the program exports
+#else
   if (!fn) fn = (get_cstring)dlsym(RTLD_DEFAULT, "CFStringGetCString");
+#endif
   buf[0] = 0;
   if (cfstring && fn) fn((const void *)(uintptr_t)cfstring, buf, (long)cap, 0x08000100 /* kCFStringEncodingUTF8 */);
   return buf;

@@ -54,7 +54,7 @@
 #if defined(__ELF__)
         .size   \name, . - \name
 #endif
-        .endmacro
+        .endm
 
         RC_NATIVE_CALL SYM(rc_native_call), 0, 0
         RC_NATIVE_CALL SYM(rc_native_call_x8), 1, 0

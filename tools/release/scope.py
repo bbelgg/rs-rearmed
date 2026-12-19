@@ -14,8 +14,8 @@ no rule matches counts as everything, and is listed, so a new directory is never
 give it a rule in the same change.
 
 The suites are the ones of docs/mac/TESTING.md, docs/windows/TESTING.md and docs/linux/TESTING.md ("Tests in the
-repository"). Keep the four in step. The Linux edition's build and run are made on x86-64 Linux: no suite here is
-them, and check.py says they are owed.
+repository"). Keep the four in step. The Linux edition's build and run are made on x86-64 Linux, and the arm64 build
+of the Mac game's program on arm64 Linux or under qemu-user: no suite here is them, and check.py says they are owed.
 """
 import argparse
 import json
@@ -29,6 +29,10 @@ MAC, LP, LINUX = "mac", "lp", "linux"
 BOTH = (MAC, LP)          # the two apps a Mac runs
 MAC_GAME = (MAC, LINUX)   # the Mac game's code: in the Mac app, and run as it is on x86-64 Linux
 ALL = (MAC, LP, LINUX)
+# A build alone, of no edition yet: the Mac game's program on arm64 Linux (docs/linux/ARM64.md, not released), which
+# the AppImage's x86-64 build compiles none of
+LINUX_ARM64 = "linux-arm64"
+BUILDS = ALL + (LINUX_ARM64,)
 
 # Suite: (what it checks, kind, command or CTest pattern). Kinds:
 #   cmd    a shell command run from the repository's root. {py} is the Python to use, {out} a scratch folder of
@@ -98,6 +102,9 @@ RECOMP = ("hooks", "inner64", "inner32", "hand32")
 LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.sh, the Release workflow's "
                "Linux job, or the Tests workflow's for a push's last commit)")
 LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattended runs)"
+# And the arm64 build's, by hand: no workflow makes it
+LINUX_ARM64_BUILD = ("make -C linux rt64 on arm64 Linux, or on x86-64 Linux with a cross compiler "
+                     "(docs/linux/TESTING.md, The recompiler)")
 
 
 def rule(editions=(), build=(), run=(), suites=(), installer=False):
@@ -216,6 +223,11 @@ RULES = {
     # (the 32-bit guest window, which Learn & Play's D3D9 test links too: lp.d3d9 on the Mac, and make -C linux
     # check-d3d9 on x86-64 Linux, below)
     "tools/ws7/recomp/runtime/rc32_mem.c": rule(BOTH, build=ALL, run=BOTH, suites=RECOMP + ("targets", "lp.d3d9")),
+    # (the 64-bit runtime that the Mac game's arm64 Linux build links, make -C linux rt64, and the header of it that
+    # only it includes: arm64's build, not the AppImage's, which compiles none of it)
+    **{"tools/ws7/recomp/runtime/" + f: rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH, suites=RECOMP + ("targets",))
+       for f in ("rc_image.c", "rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
+                 "rc_tramp_arm64.S", "rc_native_arm64.S", "rc_int.h")},
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     # (the Mac game's import thunks: the Mac's build and iOS's, ios/build_mac.sh; their prototypes from clang's AST)
     "tools/ws7/recomp/thunks/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets", "thunks")),
@@ -363,7 +375,7 @@ for _prefix, _rule in RULES.items():
     if _prefix.startswith(IOS_BUILT) and set(_rule["build"]) & set(BOTH):
         _rule["suites"] += ("ios.compile",)
 
-EVERYTHING = rule(ALL, build=ALL, run=ALL, suites=tuple(SUITES), installer=True)
+EVERYTHING = rule(ALL, build=BUILDS, run=ALL, suites=tuple(SUITES), installer=True)
 
 
 def rule_for(path):
@@ -393,7 +405,7 @@ def scope(paths):
     order = list(ALL)
     return {
         "editions": [e for e in order if e in got["editions"]],
-        "build": [e for e in order if e in got["build"]],
+        "build": [e for e in BUILDS if e in got["build"]],
         "run": [e for e in order if e in got["run"]],
         "suites": [s for s in SUITES if s in got["suites"]],
         "installer": installer,
@@ -418,7 +430,7 @@ def changed(since):
     return sorted(p for p in paths if p)
 
 
-NAMES = {MAC: "Mac", LP: "Learn & Play", LINUX: "Linux"}
+NAMES = {MAC: "Mac", LP: "Learn & Play", LINUX: "Linux", LINUX_ARM64: "Linux (arm64)"}
 
 
 def words(editions, none="none"):
@@ -428,12 +440,14 @@ def words(editions, none="none"):
 
 def owed(s):
     """What scope S calls for that is made on x86-64 Linux, and so by neither scope.py nor check.py: Linux's build
-    and its game run, each {"what", "how"}."""
+    and its game run, and the arm64 build of the Mac game's program, each {"what", "how"}."""
     out = []
     if LINUX in s["build"]:
         out.append({"what": "the Linux build", "how": LINUX_BUILD})
     if LINUX in s["run"]:
         out.append({"what": "a Linux game run", "how": LINUX_RUN})
+    if LINUX_ARM64 in s["build"]:
+        out.append({"what": "the arm64 Linux build", "how": LINUX_ARM64_BUILD})
     return out
 
 
@@ -449,6 +463,8 @@ def report(s, since):
         out.append("Linux's build:     " + LINUX_BUILD)
     if LINUX in s["run"]:
         out.append("Linux's run:       " + LINUX_RUN)
+    if LINUX_ARM64 in s["build"]:
+        out.append("arm64 Linux build: " + LINUX_ARM64_BUILD)
     out.append("Installer:         " + ("build it and look at it" if s["installer"] else "build for the package only"))
     if s["suites"]:
         out.append("Suites (tools/release/check.py runs them):")
@@ -470,7 +486,7 @@ def main():
     paths = changed(since)
     s = scope(paths)
     if a.all:
-        s = dict(EVERYTHING, editions=list(ALL), build=list(ALL), run=list(ALL), suites=list(SUITES),
+        s = dict(EVERYTHING, editions=list(ALL), build=list(BUILDS), run=list(ALL), suites=list(SUITES),
                  unknown=[], files=len(paths))
     s["since"] = since
     print(json.dumps(s, indent=2) if a.json else report(s, since))

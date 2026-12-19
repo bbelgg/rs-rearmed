@@ -87,8 +87,15 @@ class Scope(unittest.TestCase):
                      "tools/ws7/recomp/app/seam_platform.c", "tools/targets/mac-x64/mids.map"):
             s = scope.scope([path])
             self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "linux"],) * 3, path)
+        # (the 64-bit runtime the Mac game's arm64 build links: built by Linux's Makefile there, on arm64 alone, so
+        # arm64's build, not the AppImage's; run by the Mac app)
+        for path in ("tools/ws7/recomp/runtime/rc_tramp.c", "tools/ws7/recomp/runtime/rc_image.c",
+                     "tools/ws7/recomp/runtime/rc_native_arm64.S", "tools/ws7/recomp/runtime/rc_int.h"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp"], ["mac", "lp", "linux-arm64"],
+                                                                     ["mac", "lp"]), path)
         # (and what it doesn't: Metal, the recompiler, the Mac app's own)
-        for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc_tramp.c",
+        for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc_objc.c",
                      "tools/ws7/recomp/app/rc_main.c", "shims/game/src/efd_util.c", "tools/ws8/netguard/netguard.c",
                      "shims/bink/bink_shim.c", "shims/bink/test/bink_play.c", "tools/targets/win-x86/edits.map"):
             self.assertNotIn("linux", scope.scope([path])["build"], path)
@@ -97,8 +104,10 @@ class Scope(unittest.TestCase):
 
     def test_what_linux_makefile_takes_from_the_others_calls_for_a_linux_build(self):
         """Every file of the other editions that linux/Makefile names (a source, a header, a list or a generator it
-        reads, a wildcard's files) calls for Linux's build; what its AppImage carries (appdir) reaches Linux. So a
-        file the Makefile takes on gets a rule here in the same change."""
+        reads, a wildcard's files) calls for Linux's build; named only where the Makefile builds for arm64
+        (`ifeq ($(ARCH),aarch64)`), for arm64's, or Linux's where the AppImage's build compiles it all the same (a
+        header another of its sources includes); what its AppImage carries (appdir) reaches Linux. So a file the
+        Makefile takes on gets a rule here in the same change."""
         try:
             files = set(p for p in scope.git("ls-files").split("\n") if p)
         except Exception:
@@ -117,12 +126,30 @@ class Scope(unittest.TestCase):
                 path = os.path.relpath(os.path.normpath(os.path.join(scope.ROOT, "linux", word)), scope.ROOT)
                 out.update(p for p in files if p.count("/") == path.count("/") and fnmatch.fnmatchcase(p, path))
             return out
-        took = named(build)
+
+        def by_arch(part):
+            """PART's lines in two: those of every architecture, and those inside an arm64 conditional (not its else)"""
+            common, arm64, open_ = [], [], []
+            for line in part.split("\n"):
+                if line.startswith(("ifeq", "ifneq", "ifdef", "ifndef")):
+                    open_.append(line.split() == ["ifeq", "($(ARCH),aarch64)"])
+                elif line.startswith("else") and open_:
+                    open_[-1] = False
+                elif line.startswith("endif") and open_:
+                    open_.pop()
+                (arm64 if any(open_) else common).append(line)
+            return "\n".join(common), "\n".join(arm64)
+        common, arm64 = by_arch(build)
+        took = named(common)
         self.assertGreater(len(took), 40)
         for p in sorted(took):
             r = scope.rule_for(p)
             if r is not scope.NOTHING:
                 self.assertIn("linux", r["build"], p)
+        for p in sorted(named(arm64) - took):
+            r = scope.rule_for(p)
+            if r is not scope.NOTHING:
+                self.assertTrue(set(r["build"]) & {"linux", scope.LINUX_ARM64}, p)
         for p in sorted(named(packed)):
             r = scope.rule_for(p)
             if r is not scope.NOTHING:
@@ -132,7 +159,10 @@ class Scope(unittest.TestCase):
         self.assertEqual([o["what"] for o in scope.owed(scope.scope(["linux/darwin/dw_file.c"]))],
                          ["the Linux build", "a Linux game run"])
         self.assertEqual(scope.owed(scope.scope(["win-x86/shims/win32_net.c"])), [])
-        self.assertEqual(len(scope.owed(scope.EVERYTHING)), 2)
+        # (the arm64 build alone, for what the AppImage's build doesn't compile)
+        self.assertEqual([o["what"] for o in scope.owed(scope.scope(["tools/ws7/recomp/runtime/rc_tramp.c"]))],
+                         ["the arm64 Linux build"])
+        self.assertEqual(len(scope.owed(scope.EVERYTHING)), 3)
 
     def test_what_one_edition_borrows_from_the_other_reaches_both(self):
         s = scope.scope(["shims/steam/src/interfaces.cpp"])
@@ -205,7 +235,8 @@ class Scope(unittest.TestCase):
         for prefix, r in scope.RULES.items():
             for s in r["suites"]:
                 self.assertIn(s, scope.SUITES, prefix)
-            self.assertLessEqual(set(r["build"]) | set(r["run"]), set(r["editions"]) | set(scope.ALL), prefix)
+            self.assertLessEqual(set(r["build"]), set(r["editions"]) | set(scope.BUILDS), prefix)
+            self.assertLessEqual(set(r["run"]), set(r["editions"]) | set(scope.ALL), prefix)
 
     def test_every_file_of_the_repository_has_a_rule(self):
         try:

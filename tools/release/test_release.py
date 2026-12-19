@@ -48,7 +48,11 @@ class Scope(unittest.TestCase):
 
     def test_linux_alone(self):
         s = scope.scope(["linux/darwin/dw_file.c"])
-        self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), (["linux"], ["linux"], ["linux"], ["linux"]))
+        # (the Darwin layer: the Mac game's arm64 program compiles it too, and its thunks read it)
+        self.assertEqual((s["editions"], s["build"], s["run"], sorted(s["suites"])),
+                         (["linux"], ["linux", "linux-arm64"], ["linux"], ["linux", "thunks"]))
+        s = scope.scope(["linux/first_run.py"])
+        self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), (["linux"], [], ["linux"], ["linux"]))
         # (the setup is Python the AppImage carries: a run, no build; the tests are make check's: a build, no run)
         s = scope.scope(["linux/install/rs_install.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
@@ -176,7 +180,8 @@ class Scope(unittest.TestCase):
 
     def test_linux_builds_and_runs_are_owed_by_name(self):
         self.assertEqual([o["what"] for o in scope.owed(scope.scope(["linux/darwin/dw_file.c"]))],
-                         ["the Linux build", "a Linux game run"])
+                         ["the Linux build", "a Linux game run", "the arm64 Linux build"])
+        self.assertEqual([o["what"] for o in scope.owed(scope.scope(["linux/first_run.py"]))], ["a Linux game run"])
         self.assertEqual(scope.owed(scope.scope(["win-x86/shims/win32_net.c"])), [])
         # (the arm64 build alone, for what the AppImage's build doesn't compile)
         self.assertEqual([o["what"] for o in scope.owed(scope.scope(["tools/ws7/recomp/runtime/rc_tramp.c"]))],

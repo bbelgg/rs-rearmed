@@ -349,7 +349,7 @@ static int mine_now(void) {  // the group of what is made now, 0 when it isn't o
 static int before_group_set(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t holder = OV_U64(a), entity = OV_U64(a);
+  uint64_t holder = RS_G_ARG(a), entity = RS_G_ARG(a);
   int group = mine_now();
   if (!group) return 0;
   OV_GUEST(entity_group_set, holder, entity, (uint64_t)group);
@@ -372,7 +372,7 @@ static _Thread_local int g_deep;
 static int before_spawn(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  if (g_deep < DEEP) g_spawned[g_deep] = OV_U64(a);
+  if (g_deep < DEEP) g_spawned[g_deep] = RS_G_ARG(a);
   g_deep++;
   return 0;
 }
@@ -382,10 +382,10 @@ static void after_spawn(rc_ctx *c, void *user) {
   if (--g_deep >= DEEP) return;
   int group = mine_now();
   if (!group) return;
-  uint64_t out = g_spawned[g_deep], entity = out ? *(uint64_t *)RC_HOST(out) : 0;
+  uint64_t out = g_spawned[g_deep], entity = out ? rs_g_ptr(RC_HOST(out)) : 0;
   if (!entity) return;
   const uint64_t was = c->r[0];
-  OV_GUEST(entity_group_set, OV_GUESTV(input_apply_holder, NULL, 0), entity, (uint64_t)group);
+  OV_GUEST(entity_group_set, rs_g_holder(), entity, (uint64_t)group);
   c->r[0] = was;
 }
 

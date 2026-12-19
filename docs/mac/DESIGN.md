@@ -380,8 +380,9 @@ What each does:
   was made with the same switch (`cache_overlay.py`'s `plan_players`, with `bank_players.py`): the banks with
   Player 2's buses, effects, parameters, input sound and events twice more, and `ToneManager.audio_nodes` with four
   entries. A bank the overlay doesn't have is the game's own, with a line in the log. Not with `RS_MODS_OVERLAY=0`.
-  Refused, with a log line, on Learn & Play and on iPhone and iPad (`players_here` in `mods_shared.c`); Linux takes it,
-  and has not been built or run with it.
+  Refused, with a log line, on iPhone and iPad (`players_here` in `mods_shared.c`). Learn & Play takes it, with the
+  same code and its own banks (`audio/windows`), names, edits and mid points
+  ([Windows design](../windows/DESIGN.md#built-in-fixes-and-mods)); Linux takes it, and has not been built or run with it.
   Their inputs (`players.c`, the same switch; `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input
   as the game lists it, `<device> channel <n>` for a device with several). The game gives each input an id (0 and 2
   the two guitars, 1 and 3 the microphones, 5 none), each of its ten slots of open devices serves one id, and its
@@ -440,6 +441,9 @@ What each does:
   `profile_get_bool`, `ui_slider_set`, `ui_slider_refresh`), and at the mid point `players_options_row`, where
   the page hears of a slider that changed, one named `MaxP<n>` is written to that player's profile
   (`profile_set_bool`). CONTINUE then saves it with the profile for players 1 and 2, as the rest of the page.
+  The handler marks the player of a row that changed in a byte for each of the game's two (page+0x402); for players 3
+  and 4's rows that is past them, into padding here and onto the first meter in Learn & Play, so the mid point
+  `players_row_marked` leaves their marks out.
   The main menu closes MULTIPLAYER while Player 1's input is Disconnected (0x100357380 each frame, and again as the
   button is pressed, 0x10035d340, by the byte it keeps at +0x4ca), as the game's Multiplayer has no input to give. With
   the switch each player has an INPUT row on the options, so it stays open (`players_menu.c`: `main_menu_access`,
@@ -814,9 +818,10 @@ What each does:
   this edition and Learn & Play ([recompiler](../recompiler/README.md#overrides-and-hook-points)). What a mod
   has:
   - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points
-    are listed in `tools/targets/names/hooks.list`: 28 that are there for mods (Learn & Play has 21 of them) and, not
-    released, 144 for three and four players, free to change (33 of them have an address in Learn & Play, where
-    nothing hooks them yet).
+    are listed in `tools/targets/names/hooks.list`: 28 that are there for mods (Learn & Play has 23 of them) and, not
+    released, 162 for three and four players, free to change: this game has 149 of them, and the other 13 are Learn &
+    Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value), which
+    the same `players*.c` hook there; Learn & Play has 123 of the 162.
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`
     and `mids.map`) are for rearmed-mods: its Seven-String Guitar has the group `seven_string` (620 edits: the game's

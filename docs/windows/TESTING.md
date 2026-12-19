@@ -16,7 +16,7 @@ ctest names are tests of the root CMake build ([Mac testing](../mac/TESTING.md#t
 | Shader corpus sources | `python3 -m unittest discover -s win-x86/shaders -p 'test_*.py'` (also ctest `win-x86.shaders`) | `lp_shaders` on hand-assembled bytecode at odd offsets: a pair is made for its pixel shader, a shader that isn't there is only counted; `record_programs.py` drops the run's shader numbers and merges. The warm-up itself is `platform.warm.metal` of the [Mac tests](../mac/TESTING.md#tests-in-the-repository) |
 | Game files | `python3 tools/play-native/test_gamefiles.py` (also ctest `play-native.gamefiles`) | shared with the Mac edition: the app's own copy of the game files, for both editions, on made-up game folders; the first Rocksmith's DLC found as owned |
 | Menu overlay | `python3 tools/play-native/test_cache_overlay.py` (also ctest `play-native.cache_overlay`) | shared with the Mac edition: the menu edits, the psarc and 7z readers and writers, the overlay made from a cache and left out when the cache has the entries; with a real `cache.psarc` (`RS_TEST_CACHE=<depot folder>/cache.psarc`, or the installs' copies) also the real files |
-| Players 3 and 4 in the sound banks | `python3 tools/play-native/test_bank_players.py` (also ctest `play-native.bank_players`) | shared with the Mac edition (not released, and not yet run on this game's banks, `audio/windows`): what is one player's own in made-up banks, and the copies made of it |
+| Players 3 and 4 in the sound banks | `python3 tools/play-native/test_bank_players.py` (also ctest `play-native.bank_players`) | shared with the Mac edition (not released): what is one player's own in made-up banks, and the copies made of it; `bank_players.py` reads this game's banks (`audio/windows` of its `audio.psarc`) unchanged, and `RS_TEST_BANKS` takes a folder of them as it takes the Mac's. `play-native.cache_overlay` has this edition's overlay made with the players' banks from `audio/windows` |
 | Built-in mod settings | `python3 tools/play-native/test_settings.py` (also ctest `play-native.settings`) | shared with the Mac edition: `settings.env`, `options.env` and the copy's `steam.env`. This app's reader (`win-x86/app/lp_settings.c`, compiled by the test) and the Mac launchers' readers read the same made-up files and must set and log the same; the same keys in both and in the installer |
 | Measuring tools | `python3 tools/perf/test_perf.py` (also ctest `perf.tools`) | shared with the Mac edition: frame-time statistics, the settings file's pins, the report ([Measured runs](#measured-runs)) |
 | Installer update | `tools/installer/test_update.sh` (also ctest `installer.update`) | shared with the Mac edition: the installer app replacing itself with a signed newer release, and what it refuses ([Mac testing](../mac/TESTING.md#tests-in-the-repository)) |
@@ -508,11 +508,37 @@ runtime library next to it).
   trace doesn't print; `esi` points at it in the caller's list of four). A single player's way to the note
   highway makes no such call, so only two players check that fix in the game. Not played since that fix became
   one source with the Mac edition ([PLAN.md](PLAN.md#open-issues)).
-- **Three and four players in a song** (not released): not in this edition, so there is no run to make. With
-  `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rs-mods] players: RS_MODS_PLAYERS is not for this edition
-  yet`, and the game is the one for two. `test_shared32` of the hooks suite holds that the switch is asked for and
-  refused ([PLAN.md](PLAN.md#next-work) has how far the port is; the Mac's
-  steps are in [its page](../mac/TESTING.md#by-hand-and-with-computer-use)).
+- **Three and four players in a song** (not released): the Mac's run ([its page](../mac/TESTING.md#by-hand-and-with-computer-use),
+  the Multiplayer options' keys, the song, the tuner and Calibrate, the results, a second run) with this game's app,
+  `rs2014_lp`. The overlay is made at the first start after Players changed: with `RS_MODS_PLAYERS=4` and
+  `RS_MODS_LOG=1` the log has `[menus] menu overlay: made again with players 3 and 4` (and after it is set back,
+  `made again without players 3 and 4`; the next start has no `[menus]` line), then `[rs-mods] players: 4`,
+  `[rc] edits four_players: on (N)` (N the group's edits, 228 now) and `[rs-mods] players: 4 profiles`. As the game
+  opens its banks and the tone manager's settings, `[rs-mods] players: PATH from Update/patcharchives.psarc` for each
+  (`no PATH in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)` when the overlay was made without the
+  setting). Expected, and not a fault: `[rs-mods] players: no colours for the strings of players 3 and 4 (a name is
+  missing)`. Any other line with `(a name is missing)`, `(a hook point is missing)` or `(a name or hook point is
+  missing)` is a part that didn't start. Then the Mac's steps: the second page of the options, a profile and an input
+  for each (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`, or an interface's channels), Play a Song with four
+  and with three, the tuner twice and Calibrate for players 3 and 4, the song to its end and the results twice,
+  Nonstop Play, and a second run with what was chosen, from `players.txt` in Learn & Play's home.
+  `test_shared32` of the hooks suite holds that the switch is taken here.
+
+  Run on 2026-12-19 with four and with three on the test input (two more saved profiles for players 3 and 4, on
+  channels 3 and 4), Play a Song to its pause menu: the log lines above; the second page of the options
+  (`MP_Options34`) with `player 3 meter: listening` and `player 4 meter: listening`; the tuner twice (`players: the
+  tuner is for players 3 and 4`, with three `for player 3`); `players: a song for 4, 2 of 2 parts made` (with three
+  `a song for 3, 1 of 1 parts made`), each one's arrangement, view and tone; the pause menu's small tuners for players 3
+  and 4 and `players: the pause menu names the 4 players by their highways`; and as the game saved, `player 3 profile:
+  "NAME" written (the game saved its players)` and the same for Player 4, each profile kept first as
+  `NAME_PRFLDB.before-players`. Four highways in quarters, with three Player 3's across the bottom. Player 4's strings
+  were white, players 1 to 3's coloured. The three mods loaded (`[rc] mod loaded:` for each). Not reached: the
+  song's end and the results, Calibrate, Nonstop Play, a second run from `players.txt`.
+
+  The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
+  from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG
+  and the Mac's six Downs then end on EXIT GAME (whose question a Return answers Yes). Wait two seconds on the
+  main menu and leave a third of a second between the Ups.
 - **Full screen on a second display**: not run on Learn & Play. The Mac edition's way of moving the window,
   sending the keys and reading the frame applies; here the game's own full screen comes from its Windowed Mode
   setting.

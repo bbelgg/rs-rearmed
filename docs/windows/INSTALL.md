@@ -311,9 +311,20 @@ been played in this edition yet.
 
 ### Three and four players
 
-Not yet: the [Mac edition's](../mac/INSTALL.md#three-and-four-players) experimental setting Players is for the Mac game.
-The page doesn't offer it here, and `RS_MODS_PLAYERS` is refused, with a line in the log saying so. The work on it for
-this edition is paused ([PLAN.md](PLAN.md#next-work)).
+As in the Mac edition ([Three and four players](../mac/INSTALL.md#three-and-four-players)), from the same code:
+experimental, not released, and off until you set **Players** to 3 or 4 in **Settings and switches…** for Learn & Play
+(**Menu additions** on, as it is by default). The next start takes some seconds longer, as it makes the menu overlay
+with the files of players 3 and 4 from this game's own files. The options, the song's page, the tuner, the results and
+the rest are the Mac edition's. What players 3 and 4 choose on the options is kept in `players.txt` in Learn & Play's
+home (`~/Library/Application Support/RS Re-ARMed/learn-play/`), and what they change in their profiles is written to
+them in the app's copy of the saves, as on the Mac.
+
+Run here on test signals, Play a Song with four and with three to the pause menu, and not yet played with guitars,
+nor to a song's end ([PLAN.md](PLAN.md#next-work)). Players 3 and 4's strings have no colours of their own in Learn & Play: the game
+works the strings' colours out in place for two players, where the Mac game asks a function the setting hooks.
+
+Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own
+menus again.
 
 ## Settings and switches
 
@@ -369,6 +380,8 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and the lists' scroll bars as the game has them ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
+| `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental, not released, and in this game run only to a song's pause menu). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after it is switched on or off makes the overlay again |
+| `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with `RS_MODS_PLAYERS` (not released): the saved profile and the input, as the game lists it, a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)) |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)); set for the build, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
@@ -499,6 +512,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - It uses more memory than the Mac edition (1.4 GB against 1.3 GB) and more CPU (about 7-8 points of a core in a song).
 - The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so
   far.
+- With [three or four players](#three-and-four-players) (experimental, not released),
+  players 3 and 4's strings have no colours of their own.
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs
   need the `_p.psarc` (PC) version; a Mac-only collection does not load. Official DLC has both in each DLC's
   Steam depot, and only the `_p` one goes into the copy.
@@ -510,8 +525,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - Metal only: there is no OpenGL choice or fallback, and none is planned (`RS_GL_BACKEND=gl` draws offscreen,
   for the tests).
 - Mods: mods built without `rc_mod.h` are left out, with a line in the log. While a mod hooks `input_sink` or
-  `set_app_focus`, input reaches the game a frame later. 21 of the Mac's 28 hook points for mods (not
-  `input_mode_is_cable`, nor six that are new and not released), the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
+  `set_app_focus`, input reaches the game a frame later. 23 of the Mac's 28 hook points for mods (not
+  `input_mode_is_cable`, nor four that are new and not released), the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point
   arguments to `rc_call_guest` (`rc_call_name_f` can; `rc_call_name_regs` calls a function that takes its own

@@ -425,8 +425,7 @@ editions; this section says what differs here, and why.
 How a fix gets into this app:
 
 - **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`, and the `players*.c` files of
-  a third and a fourth player, which are idle here: `RS_MODS_PLAYERS` is refused, [PLAN.md](PLAN.md#next-work)) are
-  built into it as a mod is built. `lp_mods_init()` starts them from `lp_main.c`, once `settings.env` and `options.env` are in the environment, where the Mac edition
+  a third and a fourth player, below) are built into it as a mod is built. `lp_mods_init()` starts them from `lp_main.c`, once `settings.env` and `options.env` are in the environment, where the Mac edition
   starts them from a constructor.
 - **This edition's own** are in `win-x86/shims/win32_overrides.c`, written against the 32-bit runtime. A function named
   in `tools/targets/names/overrides/win32.list` is left out of the translation and defined there; one marked `wrap`
@@ -480,6 +479,49 @@ What differs, fix by fix:
   Connect or the microphone as it is. Player 2's saved input is the shared hook; its refusal of a
   Real Tone Cable saved for Direct Connect or the microphone needs `input_cable_slot`, unsupported here, so a cable
   is still taken.
+- **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, off by default and then nothing of it is
+  read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left): the Mac's code
+  ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) says how each part works), every `players*.c` file written
+  for both games. What differs between them is in `players_game.h`: a pointer's width, the order of a result's place, a
+  string passed by value, a call that takes its arguments in registers (`rc_call_name` with a `custom` prototype).
+  What differs here, part by part:
+  - *Names of this game's own shape.* Where this game's function takes an entity's 64-bit id by value where the Mac's
+    takes its address (`scene_add_id`, `scene_remove_id`, `song_camera_id`), has the Mac's inlined into a method of a
+    player's game (`split_game_ready_one`), takes strings by value (`notification_show_by_value`,
+    `notification_queue_by_value`), a value last on the stack (`tone_knob_moved`, `song_stat_store`), or divides the work
+    otherwise than the Mac's functions (`guitar_inlays_load`, `tone_knobs`, `profile_save_now_one`,
+    `manifest_tuning_set`, `tuning_needed`), it is a hook point of its own, so a name keeps one meaning and one prototype in both games; the
+    Mac's table has those 13 `unsupported`, and this one has the Mac's 39 that are inlined or in another shape here, each
+    saying which name, edit or mid point does its work. The players' code hooks the one its game has.
+  - *The guitars.* The Mac game has a function for each thing its keeper of guitars is asked, so players 3 and 4 get a
+    keeper each behind those. This game has most of them in place, all over its code, so the keeper itself has four
+    places (the edits `GK1` to `GK16` of `four_players`), and a player's own number goes through all of it; players 1
+    and 2's guitars are kept at the game's old place as well, for what asks for those alone and for a mod that reads
+    them. What a player's instrument is comes from a table of two with other data right after it, so the answer for the
+    others is given at the function.
+  - *The options' rows.* The game's handler of a row that changed marks the row's player in a byte for each of its two
+    (page+0x2ce), and on the next page the rows are players 3 and 4's, so it marked past them, where this game keeps
+    the first meter (+0x2d0; the Mac game has padding there). The mid point `players_row_marked`, in both games, leaves
+    out the mark for a player past two; their profiles are written by the players' code, not by the marks.
+  - *The edits.* The group `four_players` has 228 edits here, where the Mac's has 73: what the Mac asks of a function
+    (a part's player and group, an input's player, the guitar keeper's places) this game has inlined at each place.
+  - *The strings' colours.* Not here: this game works a string's colour out in place almost everywhere (51 places in
+    26 functions read or set the colour manager's sets, each for a player under 2), where the Mac game asks
+    `string_colour` and `string_colour_at`, so `string_colour_at` has no function here, and `players_colours.c`, which
+    checks for both names before it hooks either, leaves players 3 and 4's strings without colours of their own, with a
+    line in the log.
+  - *The sound's data and the overlay.* The players' banks are made from this game's own, `audio/windows/init.bnk` and
+    `core.bnk` (the Mac's are in `audio/mac`), which `bank_players.py` reads unchanged; `lp_build.py` copies it into
+    Learn & Play's home with `cache_overlay.py`. The Mac's launcher makes the overlay again when the setting changes;
+    here the start does (`players_overlay` in `lp_main.c`, not on iPhone and iPad): it compares the setting with
+    `game/.rearmed/overlay-players` and, when they differ, runs `/usr/bin/python3 -I cache_overlay.py players GAME
+    learn-play` from the home and logs its lines as `[menus] …`, as the Mac's launcher does. This edition's
+    FrontEnd_OpenFile (`frontend_open_file` in `win32_overrides.c`) asks `rs_mods_players_name` first, as the Mac's
+    hook does, so the overlay's `patchupdate/players/` files come before the game's.
+  - *What players 3 and 4 choose* is kept in `players.txt` in this edition's home (`LP_HOME`; the Mac's is
+    `RS_NATIVE_HOME`), and their profiles are written back by the game's save code as on the Mac; the files kept
+    beside themselves before a run's first write (`.before-players`) are read and written through this edition's Steam
+    layer's own file functions, always in the app's copy of the saves.
 - **The same at any frame rate**: the shared source, with this game's eight mid points in
   `tools/targets/win-x86/mids.map`. The Windows code has the same counts and the same buffers, and its frame time is
   whole milliseconds too, from `QueryPerformanceCounter`. It keeps the tuner's count of misses in memory, which is why
@@ -541,16 +583,16 @@ What differs, fix by fix:
   directory, before it loads them, so a mod finds its settings there. What a mod has:
   - **Hook points.** `rc_hook_add_name` as on the Mac; the hooks run on a view of the call, the Mac's SysV one, made
     from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 28 hook
-    points there for mods (`tools/targets/names/hooks.list`) 21 work here; of the 144 others in the list, for a third
-    and a fourth player (not released), 33 have an address here and nothing hooks them yet. Eighteen are functions
-    of this game, some of them in this game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
+    points there for mods (`tools/targets/names/hooks.list`) 23 work here; of the 162 others in the list, for a third
+    and a fourth player (not released), 123 have an address here (what the others are is under A third and a fourth player, above). Twenty of the 28
+    are functions of this game, some of them in this game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
     `input_sink` and `set_app_focus` (the game has window messages and an inlined tick) are `win32_input.c`'s, with the
     Mac's values: macOS key codes, the character, the pointer from the bottom left. `si_io` (the game reads its input
     through PortAudio) is the capture stream's ([Audio](#audio); new in 1.18.0): the Mac's arguments, a buffer a hook
-    may change in place, on the device's I/O thread. Seven are `unsupported`, and a hook on one gives -1 and a log
-    line: `input_mode_is_cable` is inlined into its caller, which the built-in fix replaces, and six that came with
-    the Mac's work on inputs and players are in place in this game or not found (`cables_can_swap`,
-    `mp_options_select`, `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`).
+    may change in place, on the device's I/O thread. Five are `unsupported`, and a hook on one gives -1 and a log
+    line: `input_mode_is_cable` is inlined into its caller, which the built-in fix replaces, and four that came with
+    the Mac's work on inputs and players are in place in this game or not found (`cables_can_swap`, `input_list`,
+    `play_detect_input`, `detect_for_input`).
 
     What differs with the call the same:
     - `game_frame` is the ServiceManager tick of the Run loop, so it runs more often than frames are presented.

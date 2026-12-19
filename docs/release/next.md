@@ -18,7 +18,7 @@ notes and empties this file. -->
   audio layer's unit took the most frames it handles from the device's buffer as it was before the stream set its
   own, so the guitar input opened after the game's other way of reading an input (waveIn) had used the device was
   refused every buffer and stayed silent. Found by the edition's audio tests on a Mac with an interface.
-- **Three and four players on one screen, an experiment** (Mac edition; off by default). **Players** in Settings
+- **Three and four players on one screen, an experiment** (Mac and Learn & Play editions; off by default). **Players** in Settings
   and switches, 2, 3 or 4, adds a third and a fourth player to Multiplayer's Play a Song and Nonstop Play, each with a
   highway, an input, a tone and a note detection of their own. MULTIPLAYER opens the options, where Player 2's
   profile is a row, and a second page has Player 3 and 4's profiles and inputs, which are kept for the next time. The
@@ -27,11 +27,12 @@ notes and empties this file. -->
   app's copy of the saves, when the game saves its two players; a profile chosen for a player who had another one
   earlier in the same run is written from the next start on. With two Real Tone Cables and more than two playing, the
   game's warning that it doesn't know which cable is used doesn't come. Players 1 and 2's INPUT there offers a Real
-  Tone Cable as Real Tone Cable alone, not again as Direct Connect. Not yet played with guitars. The Linux edition
-  has the setting and the Mac's code, never built or run there; Learn & Play refuses the setting. With Players at its
-  default nothing of it runs. Before, the game was for two.
+  Tone Cable as Real Tone Cable alone, not again as Direct Connect (in the Mac edition). Not yet played with guitars. In Learn & Play
+  players 3 and 4's strings have no colours of their own. The Linux edition has the setting and the Mac's code, never
+  built or run there. With Players at its default nothing of it runs. Before, the game was for two.
 - **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
-  `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_main_select` of them),
+  `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_options_select`,
+  `mp_main_select` and `mp_main_back` of them),
   and in Learn & Play `rc_call_name` reaches a `custom` function whose prototype names the register of each argument,
-  which needed `rc_call_name_regs` before. The 144 hook points of a third and a fourth player are not released and
+  which needed `rc_call_name_regs` before. The 162 hook points of a third and a fourth player are not released and
   may change.

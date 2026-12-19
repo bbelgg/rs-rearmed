@@ -133,8 +133,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 **Mods**
 
-- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28; the 144 more for three and four players are not
-  released). A mod
+- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28; of the 162 more for three and four players, not
+  released, 149 have an address in this game, and the other 13 are Learn & Play's own shapes of a Mac function). A mod
   built with `rc_mod.h` is one dylib for this app and Learn & Play, as `rearmed-mods.dylib` is.
 - **Files a mod serves**: a mod's file provider answers for the files the game opens, their sizes and folder listings
   (`rc_file.h`, [DESIGN.md](DESIGN.md#built-in-fixes-and-mods)), the same interface in both editions.
@@ -421,11 +421,11 @@ Being looked into, with no promise of if or when:
      second lacks stays in it; so such a profile is not written in that run (the log says so), and what the player
      changes after the switch is lost. Left: the entry made empty with the game's own defaults before each read, as
      the game does at a sign-in, which wants a game run to check.
-  4. **The other editions**, both paused on 2026-12-17 for the Mac's to be finished first. **Linux**: the code, the
+  4. **The other editions.** **Linux**, paused on 2026-12-17 for the Mac's to be finished first: the code, the
      tables, the setting and the overlay's making are there; never built or run
-     ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: the setting is refused; the names of the
-     inputs, the profiles, the menus and the song's games are found in its game, and nothing of it has run
-     ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
+     ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
+     tables, run on test signals to a song's pause menu with four and with three; players 3 and 4's strings have no colours of their own there, as that
+     game asks for them in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
   5. **From the review of the code** (2026-12-18), known and left:
      - The notice on the Multiplayer screen says to choose an input with INPUT also when the players' files could not
        be made and the options have no such row (`cache_overlay.py`'s `_notice_more`).

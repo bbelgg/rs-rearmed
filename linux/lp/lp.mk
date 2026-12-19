@@ -3,7 +3,8 @@
 #
 #   make -C linux lp        build/linux/learn-play/lp-host.o and lp-link.sh beside it
 #   make -C linux lp-check  its window test, and the program linked with no game (lp/test/lp_nogame.c): its start, the
-#                           network guard and its filter first; and the names a mod looks up in it
+#                           network guard and its filter first; the names a mod looks up in it; and Adv Display
+#                           Settings' rows, the native half's against the overlay's
 #
 # lp-host.o is one `ld -r` of the app (win-x86/app: lp_main.c, lp_screen.c, lp_settings.c; lp/: its window, its start
 # and the D3D9 context's hand-over), the SDL and OpenGL code it shares with the Mac game's shell (src/: the keys, the
@@ -112,9 +113,22 @@ $(LPO)/lp_window_test: $(LP_WT_SRC) $(LP_H) $(LP_TGT)/rc_target_names.h | gl
 	$(CC) $(LP_CFLAGS) -w -I$(GLDIR) $(LP_WT_SRC) $(OUT)/shims/compat.o -o $@ $(SDL_LIBS:-lGL=) -L$(OUT) -lRSOpenGL \
 	    -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 
+# Adv Display Settings' rows: the native half's list (the built-in fix as lp-host.o has it), Learn & Play's and the Mac
+# game's, against the overlay's for each (cache_overlay.py on Linux: LP_LINUX_MENU_OPTIONS, LINUX_MENU_OPTIONS)
+$(LPO)/lp_menu_list: lp/test/lp_menu_list.c $(LPO)/fix_menu_options_common.o
+	$(CC) -std=gnu11 -Wall -I$(OVERRIDES)/mods -o $@ $^ -lm
+LP_MENU_ROWS = $(PYTHON) -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import cache_overlay as co; \
+    print("\n".join(o[0] for o in getattr(co, sys.argv[2])))' ../tools/play-native
+
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
-lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test lp/test/lp_mod_names.list
+lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test $(LPO)/lp_menu_list lp/test/lp_mod_names.list
 	cc -Wall -I$(LP)/app $(LP)/test/lp_screen_test.c $(LP)/app/lp_screen.c -o $(LPO)/lp_screen_test -lm && $(LPO)/lp_screen_test
+	@for g in "lp LP_LINUX_MENU_OPTIONS" "mac LINUX_MENU_OPTIONS"; do set -- $$g; \
+	   native=$$($(LPO)/lp_menu_list $$1) && overlay=$$($(LP_MENU_ROWS) $$2) || exit 1; \
+	   [ "$$native" = "$$overlay" ] || { echo "Adv Display Settings ($$1): the native rows"; echo "$$native"; \
+	     echo "and the overlay's ($$2)"; echo "$$overlay"; exit 1; }; \
+	   echo "Adv Display Settings ($$1): the native half and the overlay have the same $$(echo "$$native" | wc -l) rows"; \
+	 done
 	@# (its log, a line a frame, in lp_window_test.log, shown when it fails)
 	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(LPO)/lp_window_test 2>$(LPO)/lp_window_test.log \
 	  || { cat $(LPO)/lp_window_test.log; exit 1; }

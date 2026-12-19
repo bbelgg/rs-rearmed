@@ -935,6 +935,47 @@ class Overlay(TmpDir):
         has = re.search(r"static int linux_has\(.*?\{(.*?)\};", src, re.S).group(1)
         self.assertEqual(tuple(re.findall(r'"(rs\w+)"', has)), co.LINUX_PICTURE)
 
+    def test_learn_play_linux_options(self):
+        """Learn & Play on Linux: the Mac game's Linux list, in its words, without ANTI-ALIASING; on the Mac its own."""
+        game = os.path.join(self.tmp, "game")
+        os.makedirs(game)
+        make_cache(os.path.join(game, "cache.psarc"))
+        with open(os.path.join(game, "static.psarc"), "wb") as f:
+            f.write(co.write_psarc([(co.DISPLAY_SETTINGS, make_display_settings())]))
+        with mock.patch.object(co, "HOST", "linux"):
+            self.assertIn(co.OPTIONS, co.make(game, "learn-play"))
+        ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+        inner = {x.lower(): co.SevenZip(ps.read(n)).read(x) for n in ps.names if n.endswith(".7z")
+                 for x in co.SevenZip(ps.read(n)).names()}
+        ps.close()
+        self.assertEqual([o[0] for o in co.LP_LINUX_MENU_OPTIONS],
+                         ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
+                          "rsFullRetina", "rsRenderScale", "rsSharpening", "rsTextureFiltering",
+                          "rsPerformanceOverlay"])
+        self.assertEqual([o for o in co.LINUX_MENU_OPTIONS if o[0] not in co.LP_LINUX_LACKS], co.LP_LINUX_MENU_OPTIONS)
+        options = inner[co.OPTIONS].decode()
+        for o in co.MENU_OPTIONS:
+            self.assertEqual('"%s":' % o[0] in options, o[0] in [x[0] for x in co.LP_LINUX_MENU_OPTIONS], o[0])
+        text = inner[co.NOTICES].decode()
+        self.assertEqual(inner[co.NOTICES], co.edit_maingame(NOTICES, co.LP_LINUX_MENU_OPTIONS).encode())
+        self.assertIn("38924,Shows MangoHud", text)
+        self.assertIn("38918,Mesa's multithreaded OpenGL", text)
+        for word in ("Metal", "METAL", "MetalFX", "Apple", "Retina"):
+            self.assertNotIn(word, text[text.index("38911,"):], word)  # in the rows it adds
+        # (the Mac's Learn & Play keeps its own list, and the Mac game on Linux its own)
+        self.assertIs(co.edits_of("learn-play")[0], co.LP_EDITS)
+        with mock.patch.object(co, "HOST", "linux"):
+            self.assertIs(co.edits_of("learn-play")[0], co.LP_LINUX_EDITS)
+            self.assertIs(co.edits_of("mac")[0], co.LINUX_EDITS)
+
+    def test_the_learn_play_linux_list_is_the_native_tables(self):
+        """menu_options_common.c's rs_menu_opt_here on Linux with Learn & Play's list: the overlay's rows."""
+        with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
+                               "mods", "menu_options_common.c")) as f:
+            src = f.read()
+        self.assertIn('if (LINUX_LIST) return !(g_lp && !strcmp(o->id, "rsAntiAliasing"));', src)
+        self.assertEqual(co.LP_LINUX_LACKS, ("rsAntiAliasing",))
+
     def test_learn_play_options(self):
         """Learn & Play's overlay: the same edits, with its own list of RS Re-ARMed's options in Adv Display Settings
         (no renderer or OpenGL engine: it has Metal only)."""

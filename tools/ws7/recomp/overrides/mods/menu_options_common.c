@@ -6,7 +6,8 @@
 // switches... writes, so the two never differ; the default takes its line out. It takes effect when the game next
 // starts. A switch set for the session (launchctl setenv; for the renderer RS_GL_BACKEND) wins over the file at
 // every start, as it does over the installer's page, so its row shows the session's value, locked ("SET FOR THIS
-// SESSION": session_set). Learn & Play has Metal only: its list leaves out the renderer and the OpenGL engine.
+// SESSION": session_set). Learn & Play has Metal only: its list leaves out the renderer and the OpenGL engine. On
+// Linux each game's list is that system's (LINUX_LIST).
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,8 +62,12 @@ static int linux_has(const option *o) {
   return 0;
 }
 
+// Learn & Play on Linux has the same list, Mesa's OpenGL engine included, but for Anti-Aliasing: libRSSystemGL's MSAA
+// twins a target whose depth is a texture, and its Direct3D 9 layer's targets have a renderbuffer's (cache_overlay.py
+// LP_LINUX_LACKS)
 int rs_menu_opt_here(const option *o) {
   if (LINUX_LIST && ((o->only == METAL && !linux_has(o)) || !o->env)) return 0;
+  if (LINUX_LIST) return !(g_lp && !strcmp(o->id, "rsAntiAliasing"));
   return !(g_lp && o->mac_only);
 }
 

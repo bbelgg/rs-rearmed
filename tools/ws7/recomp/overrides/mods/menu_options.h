@@ -17,7 +17,7 @@ typedef struct {
   int only;         // the renderer it's for: RS_MENU_METAL, RS_MENU_OPENGL, or 0 both
   int n, dflt;      // the choices, and which one is the default (without the switch)
   const char *value[RS_MENU_CHOICES], *text[RS_MENU_CHOICES];
-  int mac_only;      // not in Learn & Play, which has Metal only (cache_overlay.py MAC_ONLY_OPTIONS)
+  int mac_only;      // not in Learn & Play but on Linux: elsewhere it is Metal only (cache_overlay.py MAC_ONLY_OPTIONS)
   const char *path;  // "buttons.<id>.states"
   const char *name;  // its fixed string, what the edited setting's global holds while Edit Setting edits it (the
                      // edition's glue makes it)

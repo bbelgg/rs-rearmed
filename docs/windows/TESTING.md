@@ -531,13 +531,22 @@ runtime library next to it).
   and 4 and `players: the pause menu names the 4 players by their highways`; and as the game saved, `player 3 profile:
   "NAME" written (the game saved its players)` and the same for Player 4, each profile kept first as
   `NAME_PRFLDB.before-players`. Four highways in quarters, with three Player 3's across the bottom. Player 4's strings
-  were white before the mid points `colours_player1` to `19` and coloured after, as players 1 to 3's. The three mods loaded (`[rc] mod loaded:` for each). Not reached: the
-  song's end and the results, Calibrate, Nonstop Play, a second run from `players.txt`.
+  were white before the mid points `colours_player1` to `19` and coloured after, as players 1 to 3's. The three mods loaded (`[rc] mod loaded:` for each).
+
+  Run again with four to the song's end: the results twice (`LearnASong_SongReview`, then
+  `LearnASong_SongReview34`), with `player 3 results: mastery …` and `player 4 results: …` in the log, and the two
+  profiles written. With players 1 to 3 on Lead and the same test note, Player 2 had 55% accuracy and player 3 52%, so
+  player 3's notes are scored as Player 2's are (in a run where player 3 was left on Rhythm, all chords, it had 0%). Player
+  1 had 0% in each: its INPUT was the audio interface, silent, not the test input. Not reached: Calibrate, Nonstop
+  Play, a second run from `players.txt`.
 
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
   from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG
   and the Mac's six Downs then end on EXIT GAME (whose question a Return answers Yes). Wait two seconds on the
-  main menu and leave a third of a second between the Ups.
+  main menu and leave a third of a second between the Ups. The song's page goes round as well (Play, players 1 to 4, Play), its keys
+  land unevenly and Play takes the focus again after each choice, so a scripted run sets a player's arrangement on
+  the options' second page instead: from CONTINUE, Up to the top (player 3's PROFILE), two Downs to its PATH, and
+  Lefts to Lead, the first.
 - **Full screen on a second display**: not run on Learn & Play. The Mac edition's way of moving the window,
   sending the keys and reading the frame applies; here the game's own full screen comes from its Windowed Mode
   setting.

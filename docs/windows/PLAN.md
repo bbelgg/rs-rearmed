@@ -292,8 +292,8 @@ Being looked into, with no promise of if or when:
   `RS_MODS_PLAYERS=3` or `4`, and with it at its default nothing of this is read or run). The Mac edition's, from the
   same code: [the Mac's plan](../mac/PLAN.md#next-work) says what each part does and how far it has been run there,
   [DESIGN.md](DESIGN.md#built-in-fixes-and-mods) what differs here, and [TESTING.md](TESTING.md#by-hand-and-with-computer-use)
-  how to run it. Run on 2026-12-19 on test signals, Play a Song with four and with three to the pause menu, and not
-  yet played with guitars ([TESTING.md](TESTING.md#by-hand-and-with-computer-use) has what the run showed):
+  how to run it. Run on 2026-12-19 on test signals, Play a Song with four to the song's end and its results and with three to the
+  pause menu, and not yet played with guitars ([TESTING.md](TESTING.md#by-hand-and-with-computer-use) has what the run showed):
   - **The code.** Every `players*.c` file is written for both games; what differs (a pointer's width, the order of a
     result's place, a string by value, a call that takes its arguments in registers) is in `players_game.h`, and
     `rc_call_name` reaches a `custom` function whose prototype names its registers
@@ -330,8 +330,8 @@ Being looked into, with no promise of if or when:
      colour-blind ones (or the other way round), the Mac answers from the colour manager's table; here that player gets
      Player 1's colours, with a line in the log (`player N: the strings in Player 1's colours …`). Not run.
   2. **The rest of a game run.** Run so far: the overlay, the options' two pages, the tuner twice and a song for four
-     and for three to its pause menu, with players 3 and 4's profiles written. Not yet: a song to its end and the
-     results, Calibrate, Nonstop Play, and a second run with what was chosen
+     to its end and the results, each player's notes scored, and for three to its pause menu, with players 3 and 4's
+     profiles written. Not yet: Calibrate, Nonstop Play, and a second run with what was chosen
      ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)).
   3. **Real guitars**, as on the Mac, and what three and four highways cost here
      ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).

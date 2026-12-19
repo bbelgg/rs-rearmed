@@ -857,6 +857,11 @@ four_players  0x01137a7b  13:c4a150c4  =f7c3010000000f85160000008b057c05ee018b44
 four_players  0x01137ad5  14:545e5351  =f7c3010000000f85150000008b157c05ee018b445a10  # DI63 in 0x1137920: the detector of an even input
 four_players  0x01137b24  14:48bc89cf  =f7c3010000000f85160000008b0d7c05ee018b445910  # DI64 in 0x1137920: the detector of an even input
 four_players  0x0135fa55  14:5919bfbe  =f7c1010000000f850b0000008b157c05ee018b4c4a10  # DI65 in 0x135f980: the detector of an even input
+# The feed of an input's sound finds the detector by the slot's input; one whose first part isn't fed (detector_part_fed:
+# set as the feed is given to the slot, 0x106b3a5, and cleared before the parts are made again, 0x106b42b) is left
+# alone, as the Mac's detect_for_input is answered (players.c): a slot that changed hands on the options can find a
+# player's detector that was never started.
+four_players  0x0106b1fd  9:956b99d5  =568b3385f60f848c010000807e04000f8482010000894508db4508  # FD1 in 0x106b160: no part, or not fed: out (0x106b394)
 # The Multiplayer options' two meters read the level of input 0 and of input 2 in place: the level's function
 # 0x106a590 (the input in ecx, the level in st0) called in its place, of the input in edx, which the mid points
 # mp_options_meter1 and 2 can change.

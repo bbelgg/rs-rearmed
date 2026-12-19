@@ -360,7 +360,8 @@ static int before_play_detect_input(rc_ctx *c, void *user) {
 // the slot's input, so a slot that changed hands on the options, which the game's own menus never do with a feed on,
 // feeds a detector that was never started, or one whose parts are being made: a write through a part that is not
 // there. The feed is given a detector only while its first part says it is fed (detector_part_fed), which is the
-// time the game's own waiting covers; otherwise none, as for an input with no slot.
+// time the game's own waiting covers; otherwise none, as for an input with no slot. (Learn & Play has the lookup in
+// the feed itself, where the edit FD1 of the group four_players does the same.)
 static uint64_t fed(uint64_t d) {
   const uint64_t part = d ? rs_g_ptr(RC_HOST(d)) : 0;
   return part && RC_LD(uint8_t, (const uint8_t *)RC_HOST(part) + RC_OFF(detector_part_fed)) ? d : 0;
@@ -849,8 +850,8 @@ static int profiles_start(void) {
 
 // The game finds their detectors: by its two lookups, or in the service, where the edits of profiles_start have it look
 static int detectors_start(void) {
-  if (!RS_G64()) return RC_HAS_OFF(detection_service_by_input) && RC_ADDR(detection_service) && rc_edit_is_on("four_players");
   if (!RC_HAS_OFF(detector_part_fed)) return 0;
+  if (!RS_G64()) return RC_HAS_OFF(detection_service_by_input) && RC_ADDR(detection_service) && rc_edit_is_on("four_players");
   return !rc_hook_add_name("play_detect_input", before_play_detect_input, NULL, NULL) &&
          !rc_hook_add_name("detect_for_input", before_detect_for_input, after_detect_for_input, NULL);
 }

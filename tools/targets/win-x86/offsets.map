@@ -625,7 +625,7 @@ tone_name_size                     0xc         # 0x1352d26
 tone_store_record_size             0xc         # 0x1129dbc
 tone_player                        0x8         # 0x1352bba
 tone_volume                        0x10        # 0x13eb870 sets Meter_Tone_Balance_Return by it
-detector_part_fed                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+detector_part_fed                  0x4         # set at 0x106b3a5 with the feed (0x106b160) given to the input's slot, cleared at 0x106b42b, which then waits for a feed under way (+5); the feed asks it (the edit FD1)
 detector_input                     0x20        # detector_init: the one argument (the Mac's 0x1002348cd)
 tuner_stage_ended                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 tuner_manager_split_before         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

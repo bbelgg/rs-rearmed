@@ -144,9 +144,10 @@ lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test check-lp-menu lp/test/lp_mod_na
 	     || { cat $(LPO)/lp_window_test.log; exit 1; }; \
 	 else echo "no xvfb-run: the window's pictures not checked"; fi
 	@# The start, with no display and no game: the guard and its filter first, its log, the sound after them (a sound
-	@# server, else ALSA; else none), then no image to map
+	@# server, else ALSA; else none), then no image to map. Without RS_AUDIO, as RS_AUDIO=silent chooses no sound and
+	@# says nothing of it; choosing plays nothing, and there is no game to play anything
 	@rm -rf $(LP_CHECK_HOME) && mkdir -p $(LP_CHECK_HOME)
-	@out=$$(env -u DISPLAY -u WAYLAND_DISPLAY -u LP_HOME -u LP_IMAGE -u LP_GAME_DIR -u LP_DLL_DIR -u LP_LOG_TO \
+	@out=$$(env -u DISPLAY -u WAYLAND_DISPLAY -u LP_HOME -u LP_IMAGE -u LP_GAME_DIR -u LP_DLL_DIR -u LP_LOG_TO -u RS_AUDIO \
 	   RS_NATIVE_HOME=$(LP_CHECK_HOME) LP_OFFSCREEN=1 $(LPO)/rs2014_lp 2>&1); rc=$$?; echo "$$out" | sed 's/^/  | /'; \
 	 [ $$rc = 1 ] || { echo "the start without a game: exit $$rc, not 1"; exit 1; }; \
 	 echo "$$out" | grep -q 'network guard' || { echo "no line of the network guard's"; exit 1; }; \

@@ -75,7 +75,7 @@ step](docs/linux/details/INSTALL.md#from-git-in-one-step)).
 
 The Mac and Learn & Play editions are released and play. Learn & Play has had far less testing than the Mac edition.
 The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been tried on
-([status](docs/linux/PLAN.md#status)). It also plays Learn & Play, built on your PC (not released).
+([status](docs/linux/PLAN.md#status)). It can also set up Learn & Play, built on your PC (not released).
 
 ✅ works (tested) · ⚠️ present, not tested · ❌ not implemented
 
@@ -119,7 +119,7 @@ The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been trie
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; a newer release is told, not installed by it |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the app was shared; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
-| On an x86-64 Linux PC | the Linux edition (last column) | ✅ played, built on the PC by the Linux installer (not released): [how](docs/linux/INSTALL.md#learn--play) | ✅ the Mac game's own code, run as it is |
+| Learn & Play on x86-64 Linux | not applicable | ✅ built on your PC by the Linux installer (not released): [how](docs/linux/INSTALL.md#learn--play) | ✅ the Linux installer sets it up (not released) |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
 | Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every PC it's been tested on, from a gaming PC to an Intel desktop of 2014 on its integrated graphics, and on a Steam Deck; frame times, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 
@@ -183,12 +183,16 @@ Put custom songs in the app's own `dlc` folder, `~/Library/Application Support/R
 once with **ENUMERATE** in the main menu. For DLC bought since the install, click **Refresh Game Files** in the
 installer.
 
-**How do I update or uninstall?**
-To update, open the installer: it offers a newer release and replaces itself with it, and Build & Install then updates the game; your saves are kept. To uninstall, delete the app and the folder above, after
-backing up `steam/` if you want your progress: [Mac](docs/mac/INSTALL.md#update-and-uninstall),
-[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall). On Linux, the installer tells of a newer release: open
-the new AppImage once, and that is the update, with nothing to rebuild for the Mac game
-([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
+**How do I update?**
+- Mac and Learn & Play: open the installer. It offers the new release and replaces itself; then click
+  **Build & Install**. Your saves are kept.
+- Linux: download the new AppImage, make it executable and open it once. Nothing is rebuilt; your saves are kept
+  ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
+
+**How do I uninstall?**
+Delete the app and the folder above, after backing up `steam/` if you want your progress:
+[Mac](docs/mac/INSTALL.md#update-and-uninstall), [Learn & Play](docs/windows/INSTALL.md#update-and-uninstall),
+[Linux](docs/linux/INSTALL.md#update-and-uninstall).
 
 **How do I get the lowest guitar delay?**
 Set the game's audio engine setting to 1 and restart it (2 if the sound crackles), and listen through headphones or

@@ -14,6 +14,11 @@ notes and empties this file. -->
   and a cable saved as Player 2's Direct Connect or microphone input is no longer taken for it (the log says the
   profile's input was passed over). Before, a cable there was a choice the game then asked to change to Real Tone
   Cable mode, or ran in a mode that doesn't run one.
+- **The first calibration of two players at once sets their levels.** Until the game's calibration has run once, the
+  inputs stay at their own level, and a calibration is known by a run of level changes on one input. Two players
+  calibrated together have their inputs stepped in turn, which broke every run, so their levels stayed as they were,
+  the calibration kept asking for more and never finished. Each input now has its own run. Found with players 3 and 4
+  on Learn & Play's test input; the same in every edition.
 - **Learn & Play: an input or output has its sound after a stream with a smaller buffer on the same device.** The
   audio layer's unit took the most frames it handles from the device's buffer as it was before the stream set its
   own, so the guitar input opened after the game's other way of reading an input (waveIn) had used the device was

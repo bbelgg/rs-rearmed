@@ -107,12 +107,18 @@ float rs_audio_level_gain(float level);
 
 // Levels saved before this meant nothing, and the game sets them at every start. So an input stays at unity until
 // calibration has run once: a run of level changes on one input, which a start doesn't make, as it sets them all.
+// Each input has its run, as a calibration of two players (or of players 3 and 4) steps their inputs in turn.
 // Then the file input-level-calibrated in the edition's folder keeps that.
 #define RS_AUDIO_LEVEL_RUN 4
+#define RS_AUDIO_LEVEL_WATCHED 8  // inputs with a run at once; another takes the place of the one set longest ago
 typedef struct {
-  uintptr_t who;
-  float level;
-  int run;
+  struct {
+    uintptr_t who;
+    float level;
+    int run;
+    unsigned at;
+  } in[RS_AUDIO_LEVEL_WATCHED];
+  unsigned n;
 } rs_audio_level_watch;
 
 // 1 when this write, of input `who`, shows calibration.

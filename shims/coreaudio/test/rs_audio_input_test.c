@@ -310,6 +310,16 @@ static void test_level(void) {
   int seen = 0;
   for (int i = 0; i < 8; i++) seen |= rs_audio_level_watch_note(&w, 5, 0.4f + 0.01f * (float)i);
   CHECK(seen);
+  // two inputs calibrated at once, set in turn (players 1 and 2, or 3 and 4): calibration as well
+  rs_audio_level_watch two = {0};
+  seen = 0;
+  for (int i = 0; i < 8; i++)
+    for (uintptr_t who = 3; who <= 4; who++) seen |= rs_audio_level_watch_note(&two, who, 0.4f + 0.01f * (float)i);
+  CHECK(seen);
+  // ten inputs set twice in turn, more than are watched: still a start
+  rs_audio_level_watch many = {0};
+  for (int k = 0; k < 3; k++)
+    for (uintptr_t i = 1; i <= 10; i++) CHECK(!rs_audio_level_watch_note(&many, i, 0.3f + 0.1f * (float)k));
 
   // an old saved level is unity until calibration has run, and stays counted after a start
   char dir[] = "/tmp/rs-audio-level-XXXXXX";

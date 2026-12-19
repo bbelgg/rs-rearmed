@@ -349,10 +349,17 @@ static int calibrated(void) {
 }
 
 int rs_audio_level_watch_note(rs_audio_level_watch *w, uintptr_t who, float level) {
-  w->run = who == w->who && level != w->level ? w->run + 1 : 0;
-  w->who = who;
-  w->level = level;
-  return w->run >= RS_AUDIO_LEVEL_RUN;
+  int k = 0;
+  for (int i = 0; i < RS_AUDIO_LEVEL_WATCHED; i++) {
+    if (w->in[i].at && w->in[i].who == who) { k = i; break; }
+    if (w->in[i].at < w->in[k].at) k = i;  // a free place, or the one set longest ago
+  }
+  const int same = w->in[k].at && w->in[k].who == who;
+  w->in[k].run = same && level != w->in[k].level ? w->in[k].run + 1 : 0;
+  w->in[k].who = who;
+  w->in[k].level = level;
+  w->in[k].at = ++w->n;
+  return w->in[k].run >= RS_AUDIO_LEVEL_RUN;
 }
 
 void rs_audio_level_set(uintptr_t who, float level) {

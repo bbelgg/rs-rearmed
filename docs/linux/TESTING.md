@@ -127,7 +127,8 @@ keep it out of the tree. The build took 636 s at `-j8` on the x86-64 PC
 ([ARM64.md](ARM64.md#where-the-mac-game-stands)); `--from thunks` and `--from link` redo only the end. Under qemu-user
 the system-call filter can't be set, so no mod is loaded. A sysroot unpacked from a container image may have an empty
 `/etc/hosts`, which qemu-user reads in the system's place: give it `127.0.0.1 localhost`, or the network guard's test
-fails its two lookups of loopback.
+fails its two lookups of loopback. Its links may be absolute (`libm.so` to `/lib/...`), which the linker can't follow
+from outside it: it then takes the static `libm.a`, and a library linked with `-lm` carries its own copy.
 
 Built on an x86-64 PC, the checks run on an arm64 one when copied there: `WORK/out` (the program with its libraries
 beside it, SDL 3's too) and the image; the test programs `make check` built in `OUT` (`layer_test`, `vector_test`,

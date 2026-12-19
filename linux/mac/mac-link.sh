@@ -7,7 +7,7 @@
 #
 # env: MAC_LIBS  the folder with libSDL3.so.0 where the system has none (the program's folder when it runs: $ORIGIN);
 #                default: this script's
-#      CC        the C compiler (cc)
+#      CC        the C compiler (cc): words, quoted as the shell quotes them
 #
 # The libraries are x86-64's program's (linux/Makefile, rs-rearmed), each named by the file a player's system or the
 # AppImage has, not a development link, as Learn & Play's lp-link.sh names them; and zlib-ng, libz.a beside this
@@ -24,5 +24,7 @@ host=$2
 shift 2
 here=$(cd "$(dirname "$0")" && pwd)
 libs=${MAC_LIBS:-$here}
-${CC:-cc} -pie -rdynamic -o "$out" "$host" -Wl,--start-group "$@" -Wl,--end-group -Wl,--exclude-libs,libz.a "$here/libz.a" \
+# (CC as a shell reads it: words, with the quoting install/mac_build_linux.py gives a word with a space in it)
+set -- -pie -rdynamic -o "$out" "$host" -Wl,--start-group "$@" -Wl,--end-group -Wl,--exclude-libs,libz.a "$here/libz.a" \
   -L"$libs" -l:libSDL3.so.0 -l:libGL.so.1 -l:libasound.so.2 -l:libstdc++.so.6 -ldl -lm -pthread -Wl,-rpath,'$ORIGIN'
+eval "${CC:-cc} \"\$@\""

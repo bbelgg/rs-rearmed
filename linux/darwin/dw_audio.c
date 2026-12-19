@@ -94,8 +94,6 @@ static uint32_t out_frames(void) {
 #define DEVICE_IN(i) (0x110 + (uint32_t)(i))
 #define STREAM_IN(i) (0x210 + (uint32_t)(i))
 _Static_assert(DW_AUDIO_OUTPUT == DEVICE_OUT && DW_AUDIO_INPUT_FIRST == DEVICE_IN(0) && DW_AUDIO_INPUTS == MAX_INPUTS, "dw_audio.h's numbers");
-typedef int (*io_proc)(uint32_t device, const void *now, const void *input, const void *input_time, void *output,
-                       const void *output_time, void *client);
 typedef struct pace pace;  // what an input has captured, kept for the hand-over (below)
 typedef struct {
   dw_audio_input info;  // the device it is of
@@ -168,18 +166,18 @@ Boolean rs_audio_hal_has(AudioObjectID obj, const AudioObjectPropertyAddress *a)
 }
 OSStatus rs_audio_hal_listen(AudioObjectID obj, const AudioObjectPropertyAddress *a,
                              AudioObjectPropertyListenerProc fn, void *client, int add) {
-  return add ? dw_AudioObjectAddPropertyListener(obj, (const prop_address *)a, (void *)fn, client)
-             : dw_AudioObjectRemovePropertyListener(obj, (const prop_address *)a, (void *)fn, client);
+  return add ? dw_AudioObjectAddPropertyListener(obj, (const prop_address *)a, (listener_proc)fn, client)
+             : dw_AudioObjectRemovePropertyListener(obj, (const prop_address *)a, (listener_proc)fn, client);
 }
 OSStatus rs_audio_hal_io_create(AudioObjectID dev, AudioDeviceIOProc proc, void *client, AudioDeviceIOProcID *out) {
-  void *id = NULL;
-  OSStatus r = dw_AudioDeviceCreateIOProcID(dev, (void *)proc, client, &id);
+  io_proc id = NULL;
+  OSStatus r = dw_AudioDeviceCreateIOProcID(dev, (io_proc)proc, client, &id);
   if (out) *out = (AudioDeviceIOProcID)id;
   return r;
 }
-OSStatus rs_audio_hal_io_destroy(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceDestroyIOProcID(dev, (void *)id); }
-OSStatus rs_audio_hal_start(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceStart(dev, (void *)id); }
-OSStatus rs_audio_hal_stop(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceStop(dev, (void *)id); }
+OSStatus rs_audio_hal_io_destroy(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceDestroyIOProcID(dev, (io_proc)id); }
+OSStatus rs_audio_hal_start(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceStart(dev, (io_proc)id); }
+OSStatus rs_audio_hal_stop(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceStop(dev, (io_proc)id); }
 
 int rs_audio_dev_get(AudioObjectID dev, AudioObjectPropertySelector sel, void *out, UInt32 size) {
   prop_address a = {sel, SCOPE_GLOBAL, 0};
@@ -748,7 +746,6 @@ DW_FUNCTION("_AudioObjectSetPropertyData", dw_AudioObjectSetPropertyData);
 // such a listener on a thread of its own; so does this, from a watcher that asks the backend a few times a second
 // whether an input may have come or gone, counts the entries again when it says so, and calls the listeners when
 // the list is another. Other listeners are taken and kept: nothing else changes here that they would hear of.
-typedef int (*listener_proc)(uint32_t object, uint32_t count, const prop_address *addresses, void *client);
 #define MAX_LISTENERS 8
 static struct {
   listener_proc proc;
@@ -812,13 +809,13 @@ static void *watch_devices(void *arg) {
   return NULL;
 }
 
-int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, void *proc, void *client) {
+int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, listener_proc proc, void *client) {
   note("listen for", obj, a, 1);
   if (obj != SYSTEM || a->selector != FOURCC('d', 'e', 'v', '#') || !proc) return noErr;
   pthread_mutex_lock(&g_listeners_lock);
   for (int i = 0; i < MAX_LISTENERS; i++)
     if (!g_listeners[i].proc) {
-      g_listeners[i].proc = (listener_proc)proc, g_listeners[i].client = client;
+      g_listeners[i].proc = proc, g_listeners[i].client = client;
       break;
     }
   pthread_mutex_unlock(&g_listeners_lock);
@@ -839,11 +836,11 @@ int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, void 
 }
 DW_FUNCTION("_AudioObjectAddPropertyListener", dw_AudioObjectAddPropertyListener);
 
-int dw_AudioObjectRemovePropertyListener(uint32_t obj, const prop_address *a, void *proc, void *client) {
+int dw_AudioObjectRemovePropertyListener(uint32_t obj, const prop_address *a, listener_proc proc, void *client) {
   if (obj == SYSTEM && a->selector == FOURCC('d', 'e', 'v', '#')) {
     pthread_mutex_lock(&g_listeners_lock);
     for (int i = 0; i < MAX_LISTENERS; i++)
-      if (g_listeners[i].proc == (listener_proc)proc && g_listeners[i].client == client) g_listeners[i].proc = NULL;
+      if (g_listeners[i].proc == proc && g_listeners[i].client == client) g_listeners[i].proc = NULL;
     pthread_mutex_unlock(&g_listeners_lock);
   }
   return noErr;
@@ -1335,12 +1332,12 @@ static void keep_started(void) {
   }
 }
 
-int dw_AudioDeviceCreateIOProcID(uint32_t device, void *proc, void *client, void **id) {
+int dw_AudioDeviceCreateIOProcID(uint32_t device, io_proc proc, void *client, io_proc *id) {
   input_device *d = input_of(device);
   if (!d && device != DEVICE_OUT) return not_there("AudioDeviceCreateIOProcID", device, 0);
   if (d) {
     pthread_mutex_lock(&g_inputs_lock);
-    d->proc = (io_proc)proc, d->client = client;
+    d->proc = proc, d->client = client;
     pthread_mutex_unlock(&g_inputs_lock);
   }
   if (audio_log()) fprintf(stderr, "[audio] an I/O procedure on device 0x%x%s\n", device, d ? "" : ": taken, never called");
@@ -1349,7 +1346,7 @@ int dw_AudioDeviceCreateIOProcID(uint32_t device, void *proc, void *client, void
 }
 DW_FUNCTION("_AudioDeviceCreateIOProcID", dw_AudioDeviceCreateIOProcID);
 
-int dw_AudioDeviceDestroyIOProcID(uint32_t device, void *id) {
+int dw_AudioDeviceDestroyIOProcID(uint32_t device, io_proc id) {
   input_device *d = input_of(device);
   if (!d && device != DEVICE_OUT) {
     // (its procedure forgotten once its capture has stopped; its client, the game's SoundInput, made once, is left)
@@ -1374,7 +1371,7 @@ DW_FUNCTION("_AudioDeviceDestroyIOProcID", dw_AudioDeviceDestroyIOProcID);
 // A failed start would leave the game's SoundInput half open in a free slot of its list (InputOn, 0x10133b610, closes
 // nothing on a failed start), where no device opens again. Nor one on an input gone since the game opened it: it is
 // started once it is back, or the game, told it has gone, stops it.
-int dw_AudioDeviceStart(uint32_t device, void *id) {
+int dw_AudioDeviceStart(uint32_t device, io_proc id) {
   (void)id;
   uint32_t i = device - DEVICE_IN(0);
   if (device == DEVICE_OUT) return noErr;
@@ -1397,7 +1394,7 @@ int dw_AudioDeviceStart(uint32_t device, void *id) {
 }
 DW_FUNCTION("_AudioDeviceStart", dw_AudioDeviceStart);
 
-int dw_AudioDeviceStop(uint32_t device, void *id) {
+int dw_AudioDeviceStop(uint32_t device, io_proc id) {
   (void)id;
   input_device *d = input_of(device);
   if (!d) return device == DEVICE_OUT ? noErr : not_there("AudioDeviceStop", device, 1);

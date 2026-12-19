@@ -181,6 +181,18 @@ class Setup(Base):
         self.assertEqual(e.exception.code, 1)
         self.assertIn("download_depot 221680 221683 %s" % self.cfg["depot_manifest"], str(e.exception))
 
+    def test_steam_download_fails(self):
+        """Steam's failures past its retries end the setup with words, not a traceback."""
+        with mock.patch.object(gamefiles, "DepotDownload", lambda *a, **k: mock.Mock()), \
+                mock.patch.object(gamefiles, "depot_wait", side_effect=gamefiles.Failure(
+                    "Steam says the download failed: No connection to content servers")):
+            with self.assertRaises(rs_install.Failure) as e:
+                self.setup()
+        self.assertEqual(e.exception.code, 1)
+        self.assertIn("No connection to content servers", str(e.exception))
+        self.assertIn("Run the setup again", str(e.exception))
+        self.assertFalse(self.built)
+
     def test_another_build_of_the_game(self):
         self.windows_game(self.depot, exe=b"MZ another build " * 120)
         with self.assertRaises(rs_install.Failure) as e:

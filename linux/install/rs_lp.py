@@ -170,8 +170,12 @@ def lp_game(gamefiles, lpi, cfg, steam, folder, progress, guide, download=True, 
         signal.signal(signal.SIGUSR1, driver.try_again)  # the window's Try Again
     except ValueError:
         pass  # not the main thread (a test)
-    loc = gamefiles.depot_wait(depot, None, steam, progress, 0, kw.get("interval", 2.0), driver=driver,
-                               **{k: kw[k] for k in ("clock", "sleep") if k in kw})
+    try:
+        loc = gamefiles.depot_wait(depot, None, steam, progress, 0, kw.get("interval", 2.0), driver=driver,
+                                   **{k: kw[k] for k in ("clock", "sleep") if k in kw})
+    except gamefiles.Failure as e:  # (Steam failed more than its retries, out of room, ...: said, as the Mac game's)
+        raise Failure("%s\nRun the setup again when Steam can download: it goes on from what Steam has already "
+                      "downloaded." % e, e.code or 1)
     guide.clear()
     progress.say(depot.describe(loc))
     return loc.folder

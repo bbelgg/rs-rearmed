@@ -363,6 +363,7 @@ coop_select	0x10074080b	7	yes
 players_profiles	0x10009ad6f	8	yes	
 players_options	0x10079eb25	5	yes	
 players_options_row	0x10079d93c	7	yes	
+players_row_marked	0x10079e97a	8	yes	
 mp_options_signed	0x1007a0569	8	yes	
 mp_options_meter1	0x1007a0968	5	yes	
 mp_options_meter2	0x1007a09d8	5	yes	

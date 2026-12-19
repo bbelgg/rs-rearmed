@@ -275,6 +275,7 @@ coop_select           0x011c82cf  (uint32_t record@ecx, void *page@ebx)  # the c
 players_profiles      0x01412719  (void *profiles@[esp+0x54])  # the database service's setup 0x14122b0 (the Mac's 0x10009a330), after its loop of two json_array_add to [esp+0x54] (0x1412701), before the first per-player setup
 players_options       0x011ec727  (void *page@esi)  # the Multiplayer options' build 0x11ec630, before its two calls of mp_options_player_rows
 players_options_row   0x011efd5c  (void *page@[esp+0x34], void *slider@esi)  # the handler 0x11efd10, the slider known to have a definition
+players_row_marked    0x011f03c6  (int player@ebx) -> skip=0x011f03ce  # the handler 0x11efd10: page+0x2ce+player set to 1, two bytes, with the first meter's pointer right after them (+0x2d0)
 mp_options_signed     0x011edd53  ()  # the page's frame 0x11edd00, before it clears the mark (page+0x2cc) that its sign-in listener 0x11efab0 (OnSignInFlowComplete, in its vtable at page+0x2c0) has just set; its state (+0x10c) is 0xf then
 mp_options_meter1     0x011edffe  (void *page@ebx, void *meter@ecx, int input@edx)  # the page's frame 0x11edd00: the level of input 0 read in place for the meter at +0x2d0; the edits put a call of the level's function (0x106a590) here that takes the input in edx
 mp_options_meter2     0x011ee0d0  (void *page@ebx, void *meter@ecx, int input@edx)  # the same for input 2 and the meter at +0x2d4

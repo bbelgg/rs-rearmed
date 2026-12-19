@@ -39,7 +39,7 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
        G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
-       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT, CABLE_AT };  // (PRESS_AT + 1: a mid point's)
+       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT, CABLE_AT };  // (PRESS_AT + 1, + 2: mid points')
 enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
@@ -181,7 +181,7 @@ const int rc_hook_npoints = NALL;
 #define SKIP_LOCAL (-0x1d)
 enum { M_SKIP, M_REQUEST, M_RESPONSE, M_MOUNT, M_EXISTS, M_ASKED, M_LOCATE, M_LOCATED, M_INDEXED, M_ALT, M_LABEL, M_ROOT,
        M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES, M_OPTIONS, M_OPTROW, M_METER1,
-       M_METER2, M_MAIN, M_MAINUP, M_MAINDOWN, M_SIGNED };
+       M_METER2, M_MAIN, M_MAINUP, M_MAINDOWN, M_SIGNED, M_MARKED };
 #ifdef RC_GUEST32
 const rc_mid_name rc_target_mids[] = {
     {"tuner_skip_offer", ADDR(DESTROY + 1), 0, 1, {{"offer", 'b', RC_MID_MEM | 5, SKIP_LOCAL}}, 0, {0}, 0},
@@ -241,6 +241,7 @@ const rc_mid_name rc_target_mids[] = {
     {"mp_main_down", ADDR(MIDS + 23), 0, 2,
      {{"session_locked", 'i', RC_MID_MEM | 5, -0x6c}, {"others_open", 'i', 0, 0}}, 0, {0}, 0},
     {"mp_options_signed", ADDR(PRESS_AT + 1), 0, 0, {{0}}, 0, {0}, 0},
+    {"players_row_marked", ADDR(PRESS_AT + 2), 0, 1, {{"player", 'i', 0, 0}}, 1, {"skip"}, 0},
     {0}};
 // (the one edit group a built-in fix switches on; the 32-bit game has none of it)
 const rc_edit_name rc_target_edits[] = {{"four_players", 12, 0}, {0, 0, 0}};
@@ -3043,6 +3044,13 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(INPUT(2) == 6.0f && !strcmp(op_ptext[4 + 2], "Mic: C"));  // (each input is there again, as a microphone)
     CHECK_EQ(binding[2], 6);
+    // the handler marks the player of a row that changed, a byte each for the game's two: ours are not marked
+    for (int p = 0; p < 4; p++) {
+      const rc_ctx was = *ctx;
+      ctx->r[0] = (uint64_t)p;
+      CHECK_EQ((uint32_t)rc_mid_call(M_MARKED, ctx, &fl), p < 2 ? 0u : 1u);
+      *ctx = was;
+    }
     // the two meters: the levels of players 1 and 2's inputs on the game's page, of ours on theirs, and the meters
     // are turned on every frame. Player 3's detector is started once, and Player 4, with no input, has none
     op_has[0] = op_has[1] = 0;

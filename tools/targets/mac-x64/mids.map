@@ -273,6 +273,7 @@ coop_select           0x10074080b  (uint32_t record@rax, void *page@r14)  # the 
 players_profiles      0x10009ad6f  (void *profiles@[rbp-0x678])  # the database service's setup 0x10009a330, between the first per-player setup's `mov esi, 2` and its call (both branches of the second entry's append join at 0x10009ad6a): the list the two entries were added to (json_array_add's array)
 players_options       0x10079eb25  (void *page@r13)  # the Multiplayer options' build 0x10079ea00, before its two calls of mp_options_player_rows (0x10079eb2a, 0x10079eb3f)
 players_options_row   0x10079d93c  (void *page@r12, void *slider@rsi)  # the handler 0x10079d900(page, slider), the slider known to have a definition, before the game looks at it
+players_row_marked    0x10079e97a  (int player@rax) -> skip=0x10079e982  # the handler 0x10079d900: page+0x402+player set to 1, two bytes; the meter at +0x408 is past +0x404 and +0x405
 mp_options_signed     0x1007a0569  ()  # the page's frame 0x1007a0500, before it clears the mark of 0x1007a2890 (page+0x400) that it has just seen set; its state (+0x18c) is 0xf then
 mp_options_meter1     0x1007a0968  (void *page@r15, void *meter@rbx, int input@rdi)  # the page's frame 0x1007a0500 (vtable slot 7), at the call of the input's level 0x100232220 with 0, for the meter at +0x408
 mp_options_meter2     0x1007a09d8  (void *page@r15, void *meter@rbx, int input@rdi)  # the same with 2, for the meter at +0x410

@@ -754,6 +754,21 @@ static void on_row(rc_mid_frame *f, void *user) {
   OV_GUEST(profile_set_bool, (uint64_t)(id[n] - '1'), RC_GUEST(g_mem + KEYTEXT), (uint64_t)on);
 }
 
+// The handler marks the player of a row that changed, a byte for each of the game's two, and the next players' rows have
+// theirs: past the two, Learn & Play keeps the first meter (the Mac game has room there). Theirs is not marked: their
+// profiles are written by players.c, not by the marks
+static int g_marked_player = -1, g_marked_skip = -1;
+static void on_marked(rc_mid_frame *f, void *user) {
+  (void)user;
+  if ((uint32_t)rc_mid_get(f, g_marked_player) >= RS_PLAYERS_GAME) f->go = g_marked_skip;
+}
+
+static int marks_start(void) {
+  int marked = rc_mid_add_name("players_row_marked", on_marked, NULL);
+  return marked >= 0 && !rc_mid_is_none(marked) && (g_marked_player = rc_mid_value(marked, "player")) >= 0 &&
+         (g_marked_skip = rc_mid_cont(marked, "skip")) >= 0;
+}
+
 static const char *g_last_options = "MP_Options";  // the last of the options' pages that was shown
 
 static const char *next_page(void) { return rs_players_more() > 1 ? "MP_Options34" : "MP_Options3"; }
@@ -1004,7 +1019,8 @@ void rs_players_menu_start(void) {
   if (started || !rs_players_more()) return;
   started = -1;
   if (RC_ADDR(mp_options_player_rows) && RC_ADDR(json_find) && rs_g_has_keys() && RC_ADDR(json_set_text) &&
-      RC_HAS_OFF(mp_options_buttons) && RC_HAS_OFF(json_node_release_slot)) {
+      RC_HAS_OFF(mp_options_buttons) && RC_HAS_OFF(json_node_release_slot) && marks_start()) {
+    // (the next players' page gives the game's handler their rows: it is shown only with their marks kept out)
     int point = rc_mid_add_name("players_options", on_options, NULL);
     if (point >= 0 && !rc_mid_is_none(point) && (g_page_value = rc_mid_value(point, "page")) >= 0) started = 1;
   }

@@ -133,7 +133,7 @@ check: check-lp-menu
 
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
 lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test check-lp-menu lp/test/lp_mod_names.list
-	cc -Wall -I$(LP)/app $(LP)/test/lp_screen_test.c $(LP)/app/lp_screen.c -o $(LPO)/lp_screen_test -lm && $(LPO)/lp_screen_test
+	$(CC) -Wall -I$(LP)/app $(LP)/test/lp_screen_test.c $(LP)/app/lp_screen.c -o $(LPO)/lp_screen_test -lm && $(LPO)/lp_screen_test
 	@# (its log, a line a frame, in lp_window_test.log, shown when it fails)
 	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(LPO)/lp_window_test 2>$(LPO)/lp_window_test.log \
 	  || { cat $(LPO)/lp_window_test.log; exit 1; }

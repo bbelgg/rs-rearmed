@@ -900,6 +900,8 @@ four_players  0x0111db60  22:9ef601b3  =8d58ff83fb0419db8d500921d3  # GR3
 four_players  0x01019beb  12:ee2ebe53  =4883f804730683c00a894134  # GR4
 four_players  0x01340762  21:9d575ba0  =4883f804730f83c00ac39090909090909090909090  # GR5
 four_players  0x010b37da  20:4fe17c45  =8d58ff83fb04730c83c30aeb0c  # GR6
+# A light of the scene is for what is in a player's group (0x1108dd0, the Mac's 0x1000ce160): 10 and 11, and ours, 12 and 13
+four_players  0x01108f7a  19:fd451835  =8d4ef683f904720b85f6740783fe647525  # SL0
 # The keeper of guitars has four places, at the end of it, where it had two in its middle (GK); players_guitars.c keeps
 # the two first in their old places too, for what asks for Player 1's and 2's alone
 four_players  0x01116df0  20:86f56c62  =c706a0ced2010f57c00f1146100f11461c536a1c  # GK1: made with none

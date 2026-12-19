@@ -51,7 +51,9 @@ macOS that ring is mostly macOS itself.
 
 [Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done (not released,
 2026-12-19): the game translated, compiled and linked for arm64 Linux on an x86-64 PC, and run there under qemu-user and
-on an Apple M1 with Fedora Asahi Remix ([The machine](#the-machine)). It has not drawn a picture yet.
+on an Apple M1 with Fedora Asahi Remix ([The machine](#the-machine)). Under qemu-user, offscreen and silent, it reaches
+the title screen, and with Enter twice the profiles and the main menu, at its window's size, and ends cleanly
+([step 2](details/PLAN.md#2-a-picture)); it has not drawn on an arm64 PC yet.
 
 - **One program for both CPUs.** It is the x86-64 edition's `rs-rearmed` with one piece swapped: where x86-64 runs the
   image's own code (`linux/src/loader.c`, `patch.c`, `direct.c`), arm64 runs its translation on the Mac edition's
@@ -82,7 +84,9 @@ and on the M1:
 
 On the M1 (16 KB pages, Fedora's glibc 2.44), with the program's libraries beside it as the AppImage has them (the
 build's SDL 3, the renderer, Cg, Steam, the sound modules) and in a home of its own, nothing of the program had to
-change:
+change for the machine. (That program had its own copy of the cross build's maths library, which an absolute link in
+the sysroot made the linker take from `libm.a`, in the system's place for every library in the process. Since fixed,
+and `mac-check` holds the program to the system's: [TESTING.md](TESTING.md#the-recompiler).)
 
 - **The image** is at its own address, and the game's code is made read only in whole 16 KB pages: 1,272 of them,
   where qemu-user's 4 KB pages make 5,093.
@@ -94,8 +98,8 @@ change:
   SSH, as wherever no thread can be made real-time. The renderer's offscreen tests (`check-gl`'s: 82 and 14 checks,
   and Cg's programs on both its backends) pass on the machine's Mesa.
 
-Not yet known: whether the initializers leave the same data as on x86-64 (only that none faulted); a picture; sound;
-the game's speed. How the checks run: [TESTING.md](TESTING.md#the-recompiler).
+Not yet known: whether the initializers leave the same data as on x86-64 (only that none faulted); a picture on the
+M1's GPU, and past the main menu; sound; the game's speed. How the checks run: [TESTING.md](TESTING.md#the-recompiler).
 
 ## The machine
 

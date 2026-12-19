@@ -581,6 +581,14 @@ would do for correctness).
 
 Done when: the title screen, the menus by keyboard and mouse, and a song's note highway, without sound.
 
+**Where it stands** (not released, 2026-12-19): the pieces above are x86-64's, in the program step 1 builds. That
+program, with nothing added for the picture, runs under qemu-user on the x86-64 PC (offscreen, no sound, Mesa's
+llvmpipe, at 1280x720): the title screen by frame 100, about 3 minutes in, then with Enter at frames 200 and 400 the
+profiles and the main menu by frame 500; the 600 frames end cleanly. Two things stopped it first: the game joins and
+detaches its threads again after joining them, which the Darwin layer now answers as macOS does, and a scripted run's
+window asked for below 800x600, now made that size. Not yet run on the Asahi machine's GPU, nor taken past the main
+menu.
+
 ### 3. Sound and the guitar
 
 Needs the machine, and an interface or the cable.

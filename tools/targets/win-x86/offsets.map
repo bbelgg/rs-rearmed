@@ -157,7 +157,7 @@ input_stop_slot                   0x7     # +0x1c, thiscall (slot, 0): 0x110b6b6
 input_first                       0x214   # input_by_name (0x17c3890) compares the name with that of manager+0x214, +0x428 .. in turn, ten of them
 input_size                        0x214
 input_name_slot                   0x6     # the same: [vtable+0x18] of the device, the first word of an input
-input_cable_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+input_cable_slot                  0xc     # the same: [vtable+0x30], asked at 0x1344883 (0x13447d0, the Mac's 0x10044b040), where a yes fits the mode Real Tone Cable (0) alone; [vtable+0x3c] next, as the Mac's +0x60 and +0x78
 input_list_entry                  unsupported  input_list is not looked for
 input_list_index                  unsupported  input_list is not looked for
 input_list_cable                  unsupported  input_list is not looked for

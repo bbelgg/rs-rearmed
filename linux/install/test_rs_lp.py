@@ -309,6 +309,27 @@ class Start(Base):
         self.assertFalse(os.path.exists(os.path.join(saves, "crd")))
         self.assertFalse(self.built)  # linked with this host already
 
+    def test_the_performance_overlay_is_mangohud(self):
+        """RS_METAL_HUD=1 from Learn & Play's options.env, or the environment's, which wins: the program in MangoHud,
+        as the Mac game's start has it."""
+        self.installed()
+        bin_ = os.path.join(self.tmp, "hud-bin")
+        hud = os.path.join(bin_, "mangohud")
+        write(hud, "#!/bin/sh\n")
+        os.chmod(hud, 0o755)
+        program = os.path.join(self.lp, "image", "rs2014_lp")
+        with mock.patch.dict(os.environ, {"PATH": bin_}), self.stderr():
+            os.environ.pop("RS_METAL_HUD", None)
+            self.assertEqual(self.run_(rest=["-x"])[1], [program, "-x"])  # (off)
+            write(os.path.join(self.lp, "options.env"), "RS_METAL_HUD=1\n")
+            path, argv, _ = self.run_(rest=["-x"])
+            self.assertEqual((path, argv), (hud, [hud, "--dlsym", program, "-x"]))
+            os.environ["RS_METAL_HUD"] = "0"
+            self.assertEqual(self.run_()[1], [program])
+            write(os.path.join(self.lp, "options.env"), "RS_METAL_HUD=0\n")
+            os.environ["RS_METAL_HUD"] = "1"
+            self.assertEqual(self.run_()[1], [hud, "--dlsym", program])
+
     def test_linked_again_after_the_appimage_changed(self):
         self.installed()
         write(os.path.join(self.host, "lp-host.o"), b"host 2")

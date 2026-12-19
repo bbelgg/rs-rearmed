@@ -1228,6 +1228,24 @@ class Overlay(unittest.TestCase):
         self.assertIn("without the GPU's readings", self.settings(env)[0])
         self.assertEqual(env, {"MANGOHUD_CONFIG": "read_cfg,gpu_stats=0"})
 
+    def test_the_game_in_mangohud_when_it_is_on(self):
+        bin_ = os.path.join(os.path.dirname(self.nvidia), "bin")
+        hud = os.path.join(bin_, "mangohud")
+        write(hud, "#!/bin/sh\n")
+        os.chmod(hud, 0o755)
+        notes = []
+        self.assertEqual(rs_install.with_hud(["game", "-x"], {"PATH": bin_}, notes), ["game", "-x"])  # (off)
+        self.assertEqual(notes, [])
+        self.assertEqual(rs_install.with_hud(["game"], {"PATH": bin_, "RS_METAL_HUD": "1"}, notes),
+                         [hud, "--dlsym", "game"])
+        self.assertIn("the performance overlay: MangoHud (RS_METAL_HUD=1)", notes)
+        self.assertEqual(rs_install.with_hud(["game"], {"PATH": bin_}, [], on=True), [hud, "--dlsym", "game"])
+        notes = []
+        self.assertEqual(rs_install.with_hud(["game"], {"PATH": os.path.dirname(self.nvidia)}, notes, on=True),
+                         ["game"])
+        self.assertEqual(notes, ["the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed "
+                                 "here"])
+
 
 class Start(Base):
     def made(self):

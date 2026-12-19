@@ -1405,6 +1405,21 @@ def hud_settings(env, notes, nvidia=NVIDIA_DRIVER):
                  "NVIDIA's driver (MANGOHUD_CONFIG=read_cfg,gpu_stats=0)")
 
 
+def with_hud(argv, env, notes, on=None):
+    """ARGV, the game's program, in MangoHud when the Performance overlay is on (ON; by default RS_METAL_HUD=1 in ENV):
+    on Linux MangoHud's, the desktops' usual one (frame rate, frame times, the processor's and the GPU's load), around
+    the game. Its --dlsym: SDL opens EGL as the game runs. Both games' starts (Learn & Play's: rs_lp.run)."""
+    if not (env.get("RS_METAL_HUD") == "1" if on is None else on):
+        return argv
+    hud = shutil.which("mangohud", path=env.get("PATH"))
+    if not hud:
+        notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
+        return argv
+    notes.append("the performance overlay: MangoHud (RS_METAL_HUD=1)")
+    hud_settings(env, notes)
+    return [hud, "--dlsym"] + argv
+
+
 # The mark a run leaves in the home's logs folder while Wi-Fi power saving is off for it, which its helper takes away
 # when it has switched power saving on again. steamos-manager keeps the state in NetworkManager's settings, so a run
 # whose helper never ran (the machine lost power, the session was killed) leaves power saving off for good: the mark
@@ -1623,17 +1638,7 @@ def run(args):
         shown = [fd for fd in (1, 2) if not os.path.samestat(os.fstat(fd), os.fstat(log.fileno()))]
         if shown:
             keep_output(last, shown)
-    argv = [exe, "--image", image, "--run", game] + list(args.rest)
-    # RS_METAL_HUD=1 (the Performance overlay): on Linux MangoHud's, the desktops' usual one (frame rate, frame times,
-    # the processor's and the GPU's load), around the game. Its --dlsym: SDL opens EGL as the game runs.
-    if env.get("RS_METAL_HUD") == "1":
-        hud = shutil.which("mangohud", path=env.get("PATH"))
-        if hud:
-            argv = [hud, "--dlsym"] + argv
-            notes.append("the performance overlay: MangoHud (RS_METAL_HUD=1)")
-            hud_settings(env, notes)
-        else:
-            notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
+    argv = with_hud([exe, "--image", image, "--run", game] + list(args.rest), env, notes)
     lower_quantum(game, env, notes)
     wifi_awake(env, notes, mark=wifi_mark(home))
     for line in notes:

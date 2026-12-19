@@ -564,10 +564,15 @@ def run(args, execve=os.execve, run_child=None):
         except OSError as e:
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     r.no_credentials(lp)
+    program = os.path.join(lp, "image", PROGRAM)
+    # The Performance overlay (RS_METAL_HUD=1, the environment's or else options.env's, as the program reads them:
+    # lp_settings.c) is MangoHud around the program, as for the Mac game
+    import rs_settings
+    argv = r.with_hud([program] + list(args.rest), env, notes,
+                      on=(env.get("RS_METAL_HUD") or rs_settings.read_options(lp).get("RS_METAL_HUD")) == "1")
     for line in notes:
         os.write(2, (line + "\n").encode())
-    program = os.path.join(lp, "image", PROGRAM)
-    execve(program, [program] + list(args.rest), env)
+    execve(argv[0], argv, env)
 
 
 def status(home, out):

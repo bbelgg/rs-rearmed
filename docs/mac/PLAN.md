@@ -426,7 +426,16 @@ Being looked into, with no promise of if or when:
      ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
      tables, run on test signals in Play a Song with four (to the song's end and its results) and with three; their strings' colours by mid points where that game works them
      out in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
-  5. **From the review of the code** (2026-12-18), known and left:
+  5. **Nonstop Play's arrangement for players 3 and 4.** Nonstop Play has no song's page: players 3 and 4 play Player
+     2's arrangement (`players_song.c`), while their neck is their own path's. With player 4 on Bass and Player 2 on a
+     guitar's path, player 4's highway has four strings and the notes of six, those on the fifth and sixth drawn off
+     the neck as long green and purple lines (seen in Learn & Play, 2026-12-19; the Mac has the same code, not run so).
+     The game's list of Nonstop songs keeps, for each of its two and each song, only the arrangements of that player's
+     path (0x100036100 builds it, a record's fit for a player asked of 0x100039580; read at 0x1000390f0, the list at
+     +0x3f0 of Nonstop Play's page), so it has nothing for a path neither of the two has. Left: their arrangement by
+     their path, from the song's arrangements as that builder gathers them; until then, at least the neck of the
+     arrangement they play.
+  6. **From the review of the code** (2026-12-18), known and left:
      - The notice on the Multiplayer screen says to choose an input with INPUT also when the players' files could not
        be made and the options have no such row (`cache_overlay.py`'s `_notice_more`).
      - Read in the code, with no fault seen in a run: `g_at_work` of `players_guitars.c` is one flag for every

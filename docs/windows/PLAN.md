@@ -331,11 +331,14 @@ Being looked into, with no promise of if or when:
      Player 1's colours, with a line in the log (`player N: the strings in Player 1's colours …`). Not run.
   2. **The rest of a game run.** Run so far: the overlay, the options' two pages, the tuner twice and a song for four
      to its end and the results, each player's notes scored, and for three to its pause menu, with players 3 and 4's
-     profiles written. Not yet: Calibrate, Nonstop Play, and a second run with what was chosen
-     ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)).
-  3. **Real guitars**, as on the Mac, and what three and four highways cost here
+     profiles written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out. Not
+     yet: a second run with what was chosen ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)).
+  3. **Nonstop Play's arrangement for players 3 and 4**: Player 2's, on a neck of their own path, so a bass player's
+     highway has a guitar's notes drawn off its four strings as long lines; the Mac's (its plan's item 5), from the same
+     code.
+  4. **Real guitars**, as on the Mac, and what three and four highways cost here
      ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
-  4. What the Mac's plan has left (the difficulty players 3 and 4 reach, what the review of the code found) holds here
+  5. What the Mac's plan has left (the difficulty players 3 and 4 reach, what the review of the code found) holds here
      too.
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and

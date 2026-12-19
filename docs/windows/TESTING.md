@@ -537,8 +537,20 @@ runtime library next to it).
   `LearnASong_SongReview34`), with `player 3 results: mastery …` and `player 4 results: …` in the log, and the two
   profiles written. With players 1 to 3 on Lead and the same test note, Player 2 had 55% accuracy and player 3 52%, so
   player 3's notes are scored as Player 2's are (in a run where player 3 was left on Rhythm, all chords, it had 0%). Player
-  1 had 0% in each: its INPUT was the audio interface, silent, not the test input. Not reached: Calibrate, Nonstop
-  Play, a second run from `players.txt`.
+  1 had 0% in each: its INPUT was the audio interface, silent, not the test input. Not reached: a second run from
+  `players.txt`.
+
+  Calibrate, with players 3 and 4 on `RS_AUDIO_FAKE_INPUT`'s `calibrate`: in the tuner's second turn Return opened
+  `CalibrationMeter_MP` with their names (`players: the calibration is for players 3 and 4`), the levels of channels 3
+  and 4 were set, "KEEP GOING!" then "MUTE THE STRINGS", and the page closed by itself in under 30 s (`the calibration
+  of players 3 and 4 has ended`, `back from the calibration …, to their turn`), their profiles written. In a home with
+  no `input-level-calibrated` it first never ended, the two inputs' steps in turn never making a run of one input's,
+  until the audio layer watched each input on its own. Then Skip Tuner and Return in their turn, and the song.
+
+  Nonstop Play with four: MULTIPLAYER's main page, Nonstop Play, its tuner in two turns (Skip Tuner, Return), three
+  songs, each left by the pause menu's SKIP, the last by EXIT, back on `MP_Main`; players 3 and 4's profiles written
+  after each. Player 4 on Bass had Player 2's guitar arrangement on a bass's neck, its fifth and sixth strings' notes
+  long green and purple lines above it ([PLAN.md](PLAN.md#next-work)).
 
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
   from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG

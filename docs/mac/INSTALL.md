@@ -490,7 +490,8 @@ For two channels of one interface, leave `Channel` out of `guitar-input.ini` for
 
 Experimental, and not released yet: a third and a fourth player on the same screen, each with a highway, an input, a tone
 and a note detection of their own, in Multiplayer's Play a Song and Nonstop Play. Played on test signals so far, not with
-guitars. It is off until you choose it:
+guitars. In Nonstop Play players 3 and 4 play Player 2's arrangement, so one on another path (Bass with Player 2 on a
+guitar) has notes off the neck. It is off until you choose it:
 
 1. In the installer's **Settings and switches…**, set **Players** to 3 or 4 and Save. **Menu additions** has to be on, as it
    is by default. The next start of the game takes some seconds longer, as it makes the menu overlay with the files of

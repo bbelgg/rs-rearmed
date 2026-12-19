@@ -1267,7 +1267,7 @@ class Players(TmpDir):
                         GuitarRefPoint="00000003-0011-2233-4455-6677889900aa") + '  </entitySet>\n</game>\n')
 
     def game(self, tone=True, audio=True, modded=False, menus=False, session=None, scene=True, mixer=False,
-             main=MAIN):
+             main=MAIN, banks="audio/mac"):
         import test_bank_players as tb
         game = os.path.join(self.tmp, "game")
         os.makedirs(game)
@@ -1283,8 +1283,8 @@ class Players(TmpDir):
                        options=MIXER_MENUS if mixer else OPTIONS, more=more)
         if audio:
             with open(os.path.join(game, "audio.psarc"), "wb") as f:
-                f.write(co.write_psarc([("audio/mac/core.bnk", tb.core_bank()), ("audio/mac/init.bnk", tb.init_bank()),
-                                        ("audio/mac/other.bnk", b"BKHD")]))
+                f.write(co.write_psarc([(banks + "/core.bnk", tb.core_bank()), (banks + "/init.bnk", tb.init_bank()),
+                                        (banks + "/other.bnk", b"BKHD")]))
         if scene:
             os.makedirs(os.path.join(game, "base"))
             with open(os.path.join(game, *co.SPLIT_ARCHIVE.split("/")), "wb") as f:
@@ -1360,11 +1360,31 @@ class Players(TmpDir):
             self.assertIn("no audio.psarc", err.getvalue())
             self.assertIsNone(co.follow_players(game))
 
-    def test_learn_and_play_has_no_such_setting(self):
-        game, _ = self.game()
+    def test_learn_and_play_follows_the_setting_too(self):
+        """Learn & Play's overlay has its banks from audio/windows, and a start makes it again (lp_main.c) as the
+        Mac's does."""
+        game, _ = self.game(banks="audio/windows")
+        os.makedirs(os.path.join(game, ".rearmed"))
         with open(os.path.join(self.tmp, "options.env"), "w") as f:
             f.write("RS_MODS_PLAYERS=4\n")
-        self.assertEqual(self.make(game, "learn-play", switch="")[1], "")
+        names, err = self.make(game, "learn-play", switch="")
+        self.assertEqual(err, "")
+        self.assertIn("players/audio/windows/init.bnk", names)
+        self.assertIn("players/audio/windows/core.bnk", names)
+        self.assertTrue(co.players_marked(game))
+        with open(os.path.join(self.tmp, "options.env"), "w") as f:
+            f.write("RS_MODS_PLAYERS=2\n")
+        with mock.patch.dict(os.environ, {co.PLAYERS_ENV: ""}):
+            names = co.follow_players(game, "learn-play")
+        self.assertFalse([n for n in names if n.startswith("players/")])
+        self.assertFalse(co.players_marked(game))
+
+    def test_a_game_without_its_editions_banks(self):
+        # the Mac's banks in a Learn & Play copy: not the game's, so not in its overlay
+        game, _ = self.game()
+        names, err = self.make(game, "learn-play")
+        self.assertIn("players 3 and 4: not in the overlay (", err)
+        self.assertFalse([n for n in names if n.startswith("players/")])
 
     def test_options_pages(self):
         """The Multiplayer options get a page for Player 3 and one for players 3 and 4, CONTINUE its mark, every
@@ -1911,8 +1931,7 @@ class Players(TmpDir):
     def test_left_out(self):
         # what can't be made costs the players' files alone, with a line saying why
         for kwargs, edition, why in (({"audio": False}, "mac", "no audio.psarc"),
-                                     ({"tone": False}, "mac", "no manifests/tonemanager.database.json"),
-                                     ({}, "learn-play", "not for the learn-play game yet")):
+                                     ({"tone": False}, "mac", "no manifests/tonemanager.database.json")):
             game, _ = self.game(**kwargs)
             names, err = self.make(game, edition)
             self.assertIn("players 3 and 4: not in the overlay (%s" % why, err)

@@ -164,8 +164,9 @@ RULES = {
     "tools/play-native/learn-play.sh": rule([LP], run=[LP], installer=True),
     # (launch.sh runs it too, and the Linux setup's tests hold its start to it)
     "tools/play-native/cache_overlay.py": rule(ALL, run=ALL, suites=["cache_overlay", "settings", "linux"]),
-    # (the overlay runs it when asked, the setting Players, for the Mac game alone; the AppImage carries it)
-    "tools/play-native/bank_players.py": rule(MAC_GAME, run=MAC_GAME, suites=["bank_players", "cache_overlay", "linux"]),
+    # (the overlay runs it when asked, the setting Players; the AppImage and Learn & Play's install carry it)
+    "tools/play-native/bank_players.py": rule(ALL, run=ALL,
+                                              suites=["bank_players", "cache_overlay", "linux", "lp.install"]),
     "tools/play-native/test_bank_players.py": rule(suites=["bank_players"]),
     "tools/psarc_extract.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
     "tools/psarc_pack.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),

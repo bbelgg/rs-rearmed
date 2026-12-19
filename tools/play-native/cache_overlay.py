@@ -5,7 +5,7 @@ static.psarc.
 
     cache_overlay.py make GAME_DIR [EDITION]     write GAME_DIR/Update/patcharchives.psarc (or remove it: nothing
                                                  to change)
-    cache_overlay.py players GAME_DIR            make it again when players 3 and 4 were switched on or off since
+    cache_overlay.py players GAME_DIR [EDITION]  make it again when players 3 and 4 were switched on or off since
     cache_overlay.py show CACHE.psarc [EDITION]  print what the overlay would change, write nothing (with the
                                                  static.psarc beside it: static_of)
     EDITION                                      the game's: mac (when not given) or learn-play
@@ -59,11 +59,12 @@ first and the game's own when the overlay has none (rs_mods_overlay_name in
 tools/ws7/recomp/overrides/mods/mods_shared.c, both editions). Without the hook the overlay does nothing.
 
 Players 3 and 4 (the setting Players, RS_MODS_PLAYERS: the environment's, else the one in the options.env beside
-GAME_DIR, where Settings and switches writes it). With 3 or 4 when the overlay is made, it also holds the Mac game's sound for a third and a fourth player (bank_players.py, next to this file, which says what
-that is), made from the user's own audio.psarc and cache.psarc:
+GAME_DIR, where Settings and switches writes it). With 3 or 4 when the overlay is made, it also holds the game's sound
+for a third and a fourth player (bank_players.py, next to this file, which says what that is), made from the user's own
+audio.psarc and cache.psarc:
 
-      players/audio/mac/init.bnk    the two sound banks with Player 2's sound twice more
-      players/audio/mac/core.bnk
+      players/audio/mac/init.bnk    the two sound banks with Player 2's sound twice more (Learn & Play's in
+      players/audio/mac/core.bnk    players/audio/windows/)
       players/cacheN.7z             the overlay's archive (or the game's) that has
                                     manifests/tonemanager.database.json, with the two players in ToneManager.audio_nodes
                                     and, where the same archive has the Multiplayer menus (the game's does), the
@@ -91,8 +92,8 @@ The game opens these in place of its own only when it runs with the same switch 
 rs_mods_overlay_name); without it they are never read. When they can't be made (no audio.psarc, banks that aren't
 the game's) the overlay is made without them, with a line saying why. An overlay made again without the switch has
 none. GAME_DIR/.rearmed/overlay-players is there when the overlay was made with the switch, so that a start can tell
-whether it has to be made again: the Mac launcher runs `players` then (launch.sh), and Linux's start does the same
-(linux/install/rs_install.py). Learn & Play's banks have not been read yet: its overlay has none either.
+whether it has to be made again: the Mac launcher runs `players` then (launch.sh), Linux's start does the same
+(linux/install/rs_install.py), and so does Learn & Play's (`players GAME_DIR learn-play`, win-x86/app/lp_main.c).
 
 cache.psarc itself is never written, so a modded cache works too: files that already have the entries are left
 as they are, and with nothing to change there is no overlay. Both editions use it (gamefiles.py runs it after a copy
@@ -2035,7 +2036,7 @@ def plan(cache_path, edition="mac"):
 
 PLAYERS_ENV = "RS_MODS_PLAYERS"  # the game's switch (mods_shared.h): 3 or 4
 PLAYERS_DIR = "players/"
-PLAYERS_AUDIO = {"mac": "audio/mac"}  # where an edition's audio.psarc has the two banks
+PLAYERS_AUDIO = {"mac": "audio/mac", "learn-play": "audio/windows"}  # where an edition's audio.psarc has the banks
 PLAYERS_BANKS = ("init.bnk", "core.bnk")
 TONE_MANAGER = "manifests/tonemanager.database.json"
 # what a song keeps for each player while it is on, a list entry a player: the song's place, the Riff Repeater's
@@ -2575,8 +2576,7 @@ def build(cache_path, static_path=None, edition="mac", players=False, audio_path
 
 def make(game_dir, edition="mac", players=None):
     """Write (or remove) GAME_DIR/Update/patcharchives.psarc for GAME_DIR/cache.psarc and its static.psarc, for
-    EDITION's game (gamefiles.py's), with players 3 and 4 if PLAYERS (None: as the settings say, players_wanted; Learn &
-    Play's have no such setting, so there only the environment asks).
+    EDITION's game (gamefiles.py's), with players 3 and 4 if PLAYERS (None: as the settings say, players_wanted).
     Returns the names of the files the overlay changes ([] when there is none). Raises Unsupported when the cache
     cannot be read (the overlay is then removed)."""
     dst = os.path.join(game_dir, PATCH_DIR, PATCH_NAME)
@@ -2615,11 +2615,11 @@ def make(game_dir, edition="mac", players=None):
     return names
 
 
-def follow_players(game_dir):
-    """Make the Mac game's overlay again when players 3 and 4 were switched on or off since it was made. Returns make's
+def follow_players(game_dir, edition="mac"):
+    """Make EDITION's overlay again when players 3 and 4 were switched on or off since it was made. Returns make's
     names, or None when it is as the settings ask."""
     players = players_wanted(options=options_of(game_dir))
-    return None if players == players_marked(game_dir) else make(game_dir, "mac", players)
+    return None if players == players_marked(game_dir) else make(game_dir, edition, players)
 
 
 def remove(game_dir):
@@ -2637,7 +2637,7 @@ def remove(game_dir):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not 2 <= len(argv) <= 3 or argv[0] not in ("make", "players", "show") or \
-            argv[2:] and (argv[0] == "players" or argv[2] not in EDITIONS):
+            argv[2:] and argv[2] not in EDITIONS:
         sys.stderr.write(__doc__.split("\n\n")[1] + "\n")
         return 64
     try:
@@ -2648,7 +2648,7 @@ def main(argv=None):
             for f in sorted(plan_movies(static_of(os.path.dirname(os.path.abspath(argv[1]))), *argv[2:])):
                 print("%s: %s" % (STATIC, f))
         elif argv[0] == "players":
-            names = follow_players(argv[1])
+            names = follow_players(*argv[1:])
             if names is not None:
                 print("menu overlay: made again %s players 3 and 4" % (
                     "with" if any(n.startswith(PLAYERS_DIR) for n in names) else "without"))

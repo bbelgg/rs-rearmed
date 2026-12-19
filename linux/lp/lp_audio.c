@@ -192,7 +192,7 @@ static uint32_t output_cap(void) {
 
 // --- capture: the entries' I/O procedures ---
 typedef struct {
-  void *proc_id;  // its procedure, while a stream has the entry attached
+  io_proc proc_id;  // its procedure, while a stream has the entry attached
   int attached, started;
   place fan[FANOUT];
 } entry;
@@ -252,7 +252,7 @@ int wa_host_attach(wa_stream *s) {
     entry *e = &g_entries[i];
     int k = 0;
     while (k < FANOUT && e->fan[k].used) k++;
-    if (k < FANOUT && (e->attached || dw_AudioDeviceCreateIOProcID(s->ep.dev, (void *)entry_io, e, &e->proc_id) == 0)) {
+    if (k < FANOUT && (e->attached || dw_AudioDeviceCreateIOProcID(s->ep.dev, entry_io, e, &e->proc_id) == 0)) {
       e->fan[k].used = 1;
       e->attached++;
       s->host_entry = (int)i + 1, s->host_slot = k + 1;

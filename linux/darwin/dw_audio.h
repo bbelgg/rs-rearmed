@@ -62,14 +62,21 @@ int dw_AudioObjectGetPropertyData(uint32_t obj, const prop_address *a, uint32_t 
 int dw_AudioObjectGetPropertyDataSize(uint32_t obj, const prop_address *a, uint32_t qsize, const void *q, uint32_t *size);
 unsigned char dw_AudioObjectHasProperty(uint32_t obj, const prop_address *a);
 int dw_AudioObjectSetPropertyData(uint32_t obj, const prop_address *a, uint32_t qsize, const void *q, uint32_t size, const void *in);
-int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, void *proc, void *client);
-int dw_AudioObjectRemovePropertyListener(uint32_t obj, const prop_address *a, void *proc, void *client);
+// A listener (AudioObjectPropertyListenerProc). The game's callbacks have their own types, as Core Audio's
+// prototypes have them, not void *: where the game is translated (arm64), its thunks take the types from these
+// declarations, and hand a function pointer over as a trampoline the native code can call.
+typedef int (*listener_proc)(uint32_t object, uint32_t count, const prop_address *addresses, void *client);
+int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, listener_proc proc, void *client);
+int dw_AudioObjectRemovePropertyListener(uint32_t obj, const prop_address *a, listener_proc proc, void *client);
 
-// An input device's I/O procedure (AudioDeviceIOProc), one on each device
-int dw_AudioDeviceCreateIOProcID(uint32_t device, void *proc, void *client, void **id);
-int dw_AudioDeviceDestroyIOProcID(uint32_t device, void *id);
-int dw_AudioDeviceStart(uint32_t device, void *id);
-int dw_AudioDeviceStop(uint32_t device, void *id);
+// An input device's I/O procedure (AudioDeviceIOProc), one on each device; its id (AudioDeviceIOProcID) is the
+// procedure
+typedef int (*io_proc)(uint32_t device, const void *now, const void *input, const void *input_time, void *output,
+                       const void *output_time, void *client);
+int dw_AudioDeviceCreateIOProcID(uint32_t device, io_proc proc, void *client, io_proc *id);
+int dw_AudioDeviceDestroyIOProcID(uint32_t device, io_proc id);
+int dw_AudioDeviceStart(uint32_t device, io_proc id);
+int dw_AudioDeviceStop(uint32_t device, io_proc id);
 
 // The graph, into the one output device
 int dw_NewAUGraph(graph **out);

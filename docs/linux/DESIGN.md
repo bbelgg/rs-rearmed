@@ -508,21 +508,21 @@ once a second.
 - **The screen saver**: the shell sets nothing for it and leaves it to SDL. Whether the screen saver and display
   sleep stay off while the game is open: not checked.
 
-**Learn & Play's window** (not released, [the plan](details/PLAN.md#next-work)) is SDL 3's too, the counterpart of
-the Mac's `lp_window.m` (`linux/lp/lp_window.c`), with its switches, modes and log lines. The game's own thread draws
-and presents, as on the Mac. Its Direct3D 9 layer draws into a framebuffer whose colour is a texture
-(`rs_gfx_create_current`, over the window's own context), and Present fits it to the window, letterboxed
-(`lp_letterbox`). The same passes as this program's do the fit: the render scale's up and down filters, then
-sharpening and a mod's colour grade, before the swap. EGL lets a context be current on one thread at a time, and
-the window has one. So the layer hands it over (`linux/lp/d3d9_ctx_egl.c`): the presenting thread keeps it, another
-thread that calls the device takes it for the call, and a thread lets it go before it waits in a Win32 wait
-(`LP_GL_LOG=1` logs the hand-overs). Alt+Enter is the Mac's Control-Command-F, and F11 is the game's own. A resize
-that holds for 300 ms becomes the game's resolution (any shape). Pictures are `RS_GL_SNAPSHOT_DIR`'s, PPM here. The
-start (`lp_main.c` on Linux, `linux/lp/lp_host.c`) has this program's order: the home (`learn-play/` in this
-edition's), then the network guard and its system-call filter, then the sound ([Learn & Play's
-sound](#audio)), and mods only with that filter in force. `linux/lp/lp.mk` builds all of it but the game, its sound
-included, into one object, which the AppImage carries for the setup to link with the translated game (`lp-link.sh`,
-with ALSA's library; each sound server's module is found beside the program, as this program's are).
+**Learn & Play's window** (not released) is SDL 3's too (`linux/lp/lp_window.c`), the counterpart of the Mac's
+`lp_window.m`, with its switches, modes and log lines. The game's own thread draws and presents. The Direct3D 9 layer
+draws into a framebuffer whose colour is a texture (`rs_gfx_create_current`, over the window's context), and Present
+fits it to the window, letterboxed (`lp_letterbox`), through this program's passes: the render scale's filters,
+sharpening and a mod's colour grade. EGL lets a context be current on one thread at a time, so the layer hands the
+window's one context over (`linux/lp/d3d9_ctx_egl.c`): the presenting thread keeps it, another thread that calls the
+device takes it for the call, and a thread lets it go before a Win32 wait (`LP_GL_LOG=1` logs the hand-overs).
+Alt+Enter is the Mac's Control-Command-F; F11 is the game's own. A resize that holds for 300 ms becomes the game's
+resolution, any shape. `RS_GL_SNAPSHOT_DIR`'s pictures are PPM.
+
+Its start (`lp_main.c`, with `linux/lp/lp_host.c`) has this program's order: the home (`learn-play/`), the network
+guard and its system-call filter, the sound ([Audio](#audio)), and mods only with the filter in force.
+`linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`, which the AppImage carries for the setup
+to link with the translated game (`lp-link.sh`, with ALSA's library; the sound servers' modules are found beside the
+program, as this program's are).
 
 ## Renderer
 
@@ -714,11 +714,11 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
 - **Output**: one graph for the process; each render stream is a bus of it, rendered on the output's thread at 48 kHz
   (another rate is refused, as nothing converts it), at most half the stream's ring a call. When the output asks for
   more than the ring has (PulseAudio's three buffers at once, a forced quantum), each piece is waited for, three
-  quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`, on where the edition has it on).
+  quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio).
 - **Inputs**: each capture stream hangs off its entry's I/O procedure; the entry's channel, settings' gain and level
   are already in what the layer hands over, so the core applies none of them again. Capture keeps room for a
-  backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands inputs over, the
-  graph runs while a capture does, with no render stream.
+  backend's large pieces, and its trim of stale input leaves a whole piece and a period. On a backend that hands
+  inputs over, the graph runs while a capture does, with no render stream.
 - **Levels**: an input's level is the Darwin layer's (`volm`): the cable's own control, or the shared level rule as
   its gain; the mute stays the layer's.
 - **Not here**: the Mac's test input, WASAPI's notice of a new default output (the backends follow the desktop's
@@ -892,15 +892,14 @@ What differs from the Mac:
   `#ifdef __linux__`, `cache_overlay.py`'s `LINUX_MENU_OPTIONS`): frame rate, any window shape, the multithreaded GL
   engine, low latency, sharper upscaling, full resolution, render scale, sharpening, anti-aliasing (off by default
   here), texture filtering and the performance overlay. The renderer's choice and the Metal renderer's options that
-  have no OpenGL form (COLOR) are left out. Learn & Play's (not released) is the same list in the same words, without
-  anti-aliasing (`LP_LINUX_MENU_OPTIONS`; `rs_menu_opt_here` with Learn & Play's list): `picture_gl.c`'s MSAA twins a
-  target whose depth is a texture, and its Direct3D 9 layer gives every target a renderbuffer's, so `RS_METAL_MSAA`
-  does nothing there. `make -C linux lp-check` holds the native half's rows, both games', against the overlay's.
+  have no OpenGL form (COLOR) are left out. Learn & Play's (not released) is the same list in the same words without
+  anti-aliasing (`LP_LINUX_MENU_OPTIONS`; `rs_menu_opt_here` with its list): `picture_gl.c`'s MSAA takes a target whose
+  depth is a texture, and the Direct3D 9 layer's targets have a renderbuffer's. `make -C linux check-lp-menu` (in
+  `check` and `lp-check`) holds both games' native rows to the overlay's.
 - **The menu overlay and the title logo** are made at setup and refresh, as on the Mac, and the start remakes the
-  overlay when `cache_overlay.py` has changed (`.rearmed/overlay-tool` records the one that made it); Learn & Play's
-  start does the same for its copy (not released). The title logo is
-  `tools/loadscreen/logo.py`, with Python's standard library and `openssl` alone, putting the tag
-  (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
+  overlay when `cache_overlay.py` has changed (`.rearmed/overlay-tool` records the one that made it), Learn & Play's
+  start too (not released). The title logo is `tools/loadscreen/logo.py`, with Python's standard library and
+  `openssl` alone, putting the tag (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
 
 **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, the Mac app's loader): every `.so` in `<home>/mods/`, in name order, is
 loaded at startup with `dlopen` (`RS_MODS_PATH` names another folder or one library, `RS_LOAD_MODS=0` loads none), each
@@ -952,18 +951,16 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
 | The modifier keys | AppKit's | SDL 3's `SDL_GetModState`, in the process (rearmed-mods' Control and Shift keys) |
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
-**What a mod finds in Learn & Play** (not released, [Learn & Play's window](#screen-and-window)) is what it finds in the
-Mac's Learn & Play, with this edition's home, `.so` files and network guard (the table above). Its program, `rs2014_lp`,
-loads every `.so` in `<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS` as above) with the same loader and the
-same rule: only with the system-call filter in force. It loads them once the images are mapped and before the game
-starts, from the game's folder: the one `learn-play/game-dir` names (`LP_GAME_DIR` wins; without it `learn-play/game/`),
-where a mod keeps its settings (`lp_main.c`). `rc_target()` returns `win-x86`, and `rc_slide` is the base of the 4 GB
-guest window (`rc32_mem.c`), as on the Mac. The program exports the 32-bit runtime, the overlay API, `rs_picture_grade`,
-`rs_window_screen` and the six `dw_` calls (it links with `-rdynamic`, `lp-link.sh`), and SDL 3 is one of its libraries.
-The render API is `libRSOpenGL.so`'s, which its Direct3D 9 layer draws through and the program links, so a lookup in the
-process finds it there; its hashes are of the bytes the layer uploads, Learn & Play's, as on the Mac. `make -C linux
-lp-check` holds the program and that library to the names in `linux/lp/test/lp_mod_names.list`, as `make check` holds
-the Mac game's to `linux/test/mod_names.list`.
+**What a mod finds in Learn & Play** (not released) is what it finds in the Mac's Learn & Play, with this edition's
+home, `.so` files and network guard (the table above). Its program, `rs2014_lp`, loads every `.so` in
+`<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS` as above) only with the system-call filter in force, once
+the images are mapped and before the game starts. It runs in the game's folder, the one `learn-play/game-dir` names
+(`LP_GAME_DIR` wins; else `learn-play/game/`), where a mod keeps its settings. `rc_target()` is `win-x86` and
+`rc_slide` the base of the 4 GB guest window (`rc32_mem.c`), as on the Mac. The program exports the 32-bit runtime,
+the overlay API, `rs_picture_grade`, `rs_window_screen` and the six `dw_` calls (`-rdynamic`, `lp-link.sh`), and
+links SDL 3 and `libRSOpenGL.so`, whose render API its Direct3D 9 layer draws through, with Learn & Play's hashes
+(the bytes the layer uploads), as on the Mac. `make -C linux lp-check` holds it to `linux/lp/test/lp_mod_names.list`,
+as `make check` holds the Mac game's program to `linux/test/mod_names.list`.
 
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods
 has a Linux build from its 0.22.0; RS Companion has no Linux build
@@ -1079,26 +1076,22 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   replaced: the Mac installer's self-update replaces a signed app, which has no Linux form. The game asks nothing,
   and its network guard is not involved. `RS_UPDATE_URL` names a test's answer, a `file:` address too.
 - **Learn & Play** (not released; [the plan](details/PLAN.md#status)): `setup --learn-play`, or Learn & Play chosen
-  in the installer's window (offered when the AppImage has its program's part and the seed, or it is set up), takes the
-  Mac's steps with its tools (`linux/install/rs_lp.py` over `win-x86/install/lp_install.py`, [Windows
-  design](../windows/DESIGN.md#installer-and-build)): the seed checked first, Steam's console download of depot
-  221683, the DLC, the copy in `learn-play/game`, Microsoft's DLLs (their cabinets read in Python by `cab.py`), a venv
-  of the system's Python with pinned wheels, the code image unpacked with the seed (`RS_LP_SEED` at the AppImage's
-  build, never in git), then the build driver (`linux/install/lp_build_linux.py`; `lp_driver.py` is the interface).
-  The driver translates and compiles with the player's clang, else gcc (jobs by the free memory), else clang 23.1.8
-  downloaded once into `learn-play/tools` with the sysroot an AppImage built with `LP_SYSROOT=1` carries, and links
-  with the AppImage's `lp-host.o`. The setup installs `learn-play/image` (`rs2014_lp`, `lp_game.exe`, the DLLs, the
-  AppImage's libraries and sound modules beside it) and a menu entry of its own, `RS Re-ARMed Learn & Play`.
-  `run --learn-play` links the program again, the link alone, when the AppImage's `lp-host.o` changed; if it can't,
-  the program linked before starts.
-  Settings and switches, with Learn & Play chosen, is a page of its own (`SettingsPage` with `lp`), over the same
-  lists: the built-in mods, and the options its program reads on Linux (`rs_settings.LP_OFFERED`, each with the source
-  that reads it, which a test checks), in `learn-play/settings.env` and `options.env`, which the program reads itself
-  (`lp_settings.c`). Of Linux's own options it has the four the program's sound reads, which its reader takes from
-  `options.env` on Linux alone (`lp_linux_options_keys`), exclusive mode among them as a choice of default, on and
-  off (`LP_CHOICES`), as its default is `ExclusiveMode` in Learn & Play's `Rocksmith.ini` (`lp_audio.c`), on as the
-  Windows game comes; not what only the Mac game's start does around its program (the latency buffer, PipeWire's
-  minimum buffer, Wi-Fi's power saving), nor Steady latency for USB audio, whose WirePlumber rule is every program's
-  and stays the Mac game's page's to write or remove, nor Anti-aliasing, as its Direct3D 9 layer's targets don't take
-  the MSAA of `picture_gl.c` (the game's own Adv Display Settings leaves it out too). The Performance overlay is on
-  it: Learn & Play's start puts its program in MangoHud for it as the Mac game's does (`rs_install.with_hud`).
+  in the window (offered when the AppImage has its program's part and the seed, or it is set up), takes the Mac's
+  steps with its tools (`linux/install/rs_lp.py` over `win-x86/install/lp_install.py`, [Windows
+  design](../windows/DESIGN.md#installer-and-build)): the seed checked first; Steam's console download of depot 221683
+  and the DLC; the copy in `learn-play/game`; Microsoft's DLLs (their cabinets read by `cab.py`); a venv of the
+  system's Python with pinned wheels; the code image unpacked with the seed (`RS_LP_SEED` at the AppImage's build,
+  never in git); then the build driver (`linux/install/lp_build_linux.py`, behind `lp_driver.py`). The driver
+  compiles with `$LP_CC`, else the system's clang, else gcc (jobs by the free memory), else clang 23.1.8 downloaded
+  into `learn-play/tools` with the sysroot an `LP_SYSROOT=1` AppImage carries, and links with the AppImage's
+  `lp-host.o`. The install is `learn-play/image` (`rs2014_lp`, `lp_game.exe`, the DLLs, and the AppImage's libraries
+  and sound modules beside them) with a menu entry of its own. `run --learn-play` relinks the program, the link alone,
+  when the AppImage's `lp-host.o` changed; if it can't, the program linked before starts.
+  Its Settings and switches page (`SettingsPage` with `lp`) writes `learn-play/settings.env` and `options.env`: the
+  built-in mods and the options its program reads on Linux (`rs_settings.LP_OFFERED`, each with the source that reads
+  it, which a test checks). Four are Linux's sound options, which `lp_settings.c` takes from `options.env` on Linux
+  alone (`lp_linux_options_keys`); exclusive mode among them is a choice (`LP_CHOICES`) whose default is `ExclusiveMode`
+  in Learn & Play's `Rocksmith.ini` (`lp_audio.c`). Left out: what only the Mac game's start does (the latency buffer,
+  PipeWire's minimum buffer, Wi-Fi's power saving), Steady latency for USB audio (its WirePlumber rule is every
+  program's, and the Mac game's page owns it), and Anti-aliasing. The Performance overlay is MangoHud around the
+  program, as for the Mac game (`rs_install.with_hud`).

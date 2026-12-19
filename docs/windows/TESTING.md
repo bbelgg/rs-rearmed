@@ -35,24 +35,16 @@ ctest names are tests of the root CMake build ([Mac testing](../mac/TESTING.md#t
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | the translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, an effect against the D3D9 layer |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2> [-n frames] [-png out.png] [-wait]` | the translated Bink on the game's Win32 seam: header, every frame a picture, the PCM; `.bk2` files come from the game's `video.psarc` and `etudes.psarc` (`tools/psarc_extract.py <psarc> <dir> --match .bk2`). The audio check wants a peak over 64 in the frames it decodes, so a video that opens quietly fails it with `-n 60`: use another video or more frames |
 
-On x86-64 Linux, for Learn & Play on Linux (not released, [the Linux plan](../linux/details/PLAN.md#status)), the
-kernel32 and input tests, the Steam face's, the online layer's and the hook tests build with the host's compiler, gcc
-or clang (`CC=`, and `CXX=` for the Steam face), and the names of macOS from `linux/compat`, and pass; the hook tests
-leave out `test_fftsetup`, which is the Mac's alone. The D3D9 layer's host test is `make -C linux check-d3d9` there, on
-the OpenGL backend, with two threads handing its context over. `make -C linux lp-check` builds the program without
-the game and checks it. Its window test runs under SDL's offscreen driver, and under `xvfb-run` it also checks the
-pictures: the back buffer letterboxed with black bars, and a Reset. It also hands the window's context between
-threads: another thread presents, a second device is made on a third thread while the game's thread holds the
-context, and that thread ends holding it. The Win32 waits that let the context go are not in this test; `test_ksync`
-checks them on their own. The program then starts with no display and no game: the guard and its filter come
-first, then the sound (a sound server, else ALSA), and it stops at the image. The test also checks the names a mod
-looks up, and those the sound servers' modules find in the program. The audio layer's test runs there on the Linux
-edition's sound, `make -C linux check-lp-audio` (in `make -C linux check`): with no sound system, and on a made-up one
-([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The installer's tests pass there too: off the Mac
-`lp_install.py` reads the cabinets with `cab.py` (`test_cab.py`), where the Mac's `tar` is `bsdtar`. The Linux setup
-and its build driver have tests of their own (`linux/install/test_rs_lp.py`, `test_lp_build_linux.py`: [Linux
-testing](../linux/TESTING.md#installer-tests)). The iOS build and the CRT, D3DX and Bink probes have not been tried on
-Linux.
+On x86-64 Linux, for Learn & Play on Linux (not released), the kernel32 and input tests, the Steam face's, the online
+layer's and the hook tests (but `test_fftsetup`, the Mac's alone) build with gcc or clang (`CC=`, `CXX=`) and the
+names of macOS from `linux/compat`, and pass. There the D3D9 layer's host test is `make -C linux check-d3d9`, on the
+OpenGL backend; `make -C linux lp-check` checks the program without the game (its window, with the pictures under
+`xvfb-run` and the context handed between threads; its start, the guard and its filter first; the names a mod and
+the sound servers' modules look up); and the audio layer's test runs on the Linux edition's sound,
+`make -C linux check-lp-audio` ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The installer's tests
+pass there too, with `cab.py` reading the cabinets (`test_cab.py`), and the Linux setup and its build driver have
+their own ([Linux testing](../linux/TESTING.md#installer-tests)). The iOS build and the CRT, D3DX and Bink probes
+have not been tried on Linux.
 
 ### The recompiler
 
@@ -77,9 +69,9 @@ where the reference is known not to be hardware counts as `reference_limit`, not
 the value bound to the slot, what was translated is the file's bytes. Every math export an image imports is a
 native override (`win32_crtmath.c`), so the translated ones do not run in the game either way.
 
-On x86-64 Linux (not released) the same commands run with the host's compiler (`CC=gcc` or `CC=clang`) and pass. There
-Wine's 32-bit DLLs stood in for Microsoft's, and Wine's `ucrtbase.dll` shows 9 mismatches that are Unicorn's, not the
-translation's, the same on the Mac ([Linux testing](../linux/TESTING.md#the-recompiler) lists them).
+On x86-64 Linux (not released) the same commands pass with `CC=gcc` or `CC=clang`. Run on Wine's 32-bit DLLs,
+`ucrtbase.dll` shows 9 mismatches that are Unicorn's, the same on the Mac
+([Linux testing](../linux/TESTING.md#the-recompiler) lists them).
 
 The app build's checks, the seam unit test and the translation's determinism are the Mac edition's:
 [Mac testing](../mac/TESTING.md#the-recompiler).

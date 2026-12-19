@@ -635,11 +635,8 @@ sheet, with Learn & Play chosen, writes `learn-play/settings.env` and `learn-pla
 edition's ([Mac design](../mac/DESIGN.md#installer-and-build)).
 
 On x86-64 Linux (not released) the Linux edition's setup takes the same steps with the same tools
-([Linux design](../linux/DESIGN.md#installer-and-build)): the depot from Steam's console, the copy in
-`learn-play/game`, the DLLs (the cabinets read by `cab.py`, as GNU tar can't), the image unpacked with the seed the
-AppImage carries, then `linux/install/lp_build_linux.py` in the place of step 6: `lp_build.py`'s units and keys,
-compiled by the player's clang or gcc, else a pinned clang downloaded once, and linked with the AppImage's
-`lp-host.o`. The install is `learn-play/image` with a menu entry of its own. The window's Settings and switches…,
-with Learn & Play chosen, writes `learn-play/settings.env` and `options.env` as the Mac sheet does, with the switches
-its program reads there; on Linux that program's reader also takes four of the Linux edition's own sound switches
-(`lp_linux_options_keys` in `lp_settings.c`: the sound system, exclusive mode, its output and the render when asked).
+([Linux design](../linux/DESIGN.md#installer-and-build)), with `cab.py` reading the cabinets (GNU tar can't) and
+`linux/install/lp_build_linux.py` in the place of step 6: `lp_build.py`'s units and keys, compiled by the player's
+clang or gcc and linked with the AppImage's `lp-host.o`. Its Settings and switches page writes `learn-play/settings.env`
+and `options.env` as the Mac sheet does; on Linux `lp_settings.c` also takes four of that edition's sound switches
+from them (`lp_linux_options_keys`).

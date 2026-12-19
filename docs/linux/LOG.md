@@ -1652,3 +1652,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   on, then real-time again. `linux/test/rt_test.c` runs a real-time thread 400 ms without a pause: the old code was
   ended (`Killed`, 137), this one goes on. On the Arch PC, with the thread real-time again, a new profile's first
   sign-in had the freeze and then the game's questions for a new player.
+- **2026-12-19, Learn & Play on Linux: set up and played** (not released). The setup and the build driver ran
+  together with the game: the Windows game from Steam's download of its depot or from a folder, the exe unpacked with
+  the seed the AppImage carries, Microsoft's DLLs downloaded, the game translated, compiled and linked, and the
+  install in `learn-play/` with its menu entry. Built on the Arch desktop with clang and on the Bazzite PC with gcc
+  (about 40 minutes), and played with the player's own profile (`RS_STEAM_ID`, the SteamID64) and rearmed-mods
+  loaded. The installer's window has Game: Learn & Play and a settings page for it, and Adv Display Settings lists
+  this edition's rows but ANTI-ALIASING (the ten rows first seen in a run under `xvfb-run`). Found: every run ends
+  with signal 11 at quit; Steam's window comes to the front for each DLC's download command (`-silent` doesn't stop
+  it); the game plays as the account whose license has it. What is left: [Next work](details/PLAN.md#next-work).

@@ -156,14 +156,13 @@ and no test of this repository builds or runs them: a change here can break one 
   Linux build rests on; `make -C linux check` holds the program to the names it looks up and is linked to
   (`linux/test/mod_names.list`).
 - **Learn & Play on Linux** (not released; [what a mod finds](docs/linux/DESIGN.md#built-in-fixes-and-mods)), with the
-  headers, names and `rc_ctx` layout of the Mac's Learn & Play: its home is `<home>/learn-play/`, a mod is a `.so` file
-  in `<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS` as on the Mac), loaded only with the system-call filter
-  in force; the process is `rs2014_lp`; `rc_target()` is `win-x86` and `rc_slide` the base of the 4 GB guest window, as
-  on the Mac; the game runs in the folder `learn-play/game-dir` names (`LP_GAME_DIR` wins; else `learn-play/game/`),
-  where a mod keeps its settings; `rs_picture_grade`, `rs_window_screen`, the six `dw_` calls and `SDL_GetModState` are
-  found in the process as in the Mac game's program, and the render API is `libRSOpenGL.so`'s, which the program links,
-  with Learn & Play's hashes (the bytes its Direct3D 9 layer uploads). `make -C linux lp-check` holds it to
-  `linux/lp/test/lp_mod_names.list`.
+  headers, names and `rc_ctx` layout of the Mac's Learn & Play: the home is `<home>/learn-play/`; a mod is a `.so` file
+  in `<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS`), loaded only with the system-call filter in force; the
+  process is `rs2014_lp`; `rc_target()` is `win-x86` and `rc_slide` the base of the 4 GB guest window, as on the Mac;
+  the game runs in the folder `learn-play/game-dir` names (`LP_GAME_DIR` wins; else `learn-play/game/`), where a mod
+  keeps its settings; `rs_picture_grade`, `rs_window_screen`, the six `dw_` calls and `SDL_GetModState` are found in
+  the process as in the Mac game's program; the render API is `libRSOpenGL.so`'s, with Learn & Play's hashes.
+  `make -C linux lp-check` holds it to `linux/lp/test/lp_mod_names.list`.
 
 ### When a change touches any of that
 

@@ -16,7 +16,7 @@ The usual commands, from the repository's root:
 | run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
 | build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
-| build an AppImage that sets Learn & Play up, for a test (not released; never shared: it carries the seed) | `RS_LP_SEED=FILE LP_SYSROOT=1 linux/install/container-build.sh` | x86-64 Linux, podman or docker |
+| build an AppImage that sets Learn & Play up (not released; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
@@ -33,8 +33,7 @@ make -C linux check            # the Darwin layer, calls into the game, the patc
                                # and the Python tests of the setup, the import table and the first run
 make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
 make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (not released)
-make -C linux lp-check         # Learn & Play's program with no game: its window, its start with its sound, its names
-                               # (not released); and Adv Display Settings' rows against the overlay's
+make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (not released)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (not released; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
@@ -81,12 +80,10 @@ Of the shared tests in the Mac's CTest run, `play-native.cache_overlay` has the 
 renderer's choice, and of Metal's rows only those the Linux build has), and `play-native.gamefiles` the account Steam
 last signed in, where Steam for Linux keeps no ticket.
 
-Besides `check-d3d9`, Learn & Play's tests that need no game also build and pass on x86-64 Linux (not released:
-[PLAN.md](PLAN.md#status)), with `CC=gcc` or `CC=clang` (and `CXX=g++` or `CXX=clang++` for the Steam face's C++), as
-their `Makefile`s take the host's compiler and the names of macOS in `linux/compat` off the Mac: the Win32 layer's
-kernel32 and input tests, the Steam face's and the online layer's ([Windows
-testing](../windows/TESTING.md#tests-in-the-repository) says what each checks), and the recompiler's
-([below](#the-recompiler)):
+Learn & Play's other tests that need no game build and pass on x86-64 Linux too (not released), with `CC=gcc` or
+`CC=clang` (and `CXX=` for the Steam face): the Win32 layer's kernel32 and input tests, the Steam face's and the
+online layer's ([Windows testing](../windows/TESTING.md#tests-in-the-repository) says what each checks), and the
+recompiler's ([below](#the-recompiler)):
 
 ```sh
 make -C win-x86/shims/tests test OUT=DIR CC=gcc     # kernel32's waits and files, the input (test_close under ASan)
@@ -94,14 +91,11 @@ make -C win-x86/shims/steam test OUT=DIR CC=gcc CXX=g++
 make -C win-x86/online test OUT=DIR CC=gcc
 ```
 
-Learn & Play's installer tests (`python3 -m unittest discover -s win-x86/install -p 'test_*.py'`) pass on Linux too:
-off the Mac `lp_install.py` reads the redistributables' cabinets with `win-x86/install/cab.py`, as GNU tar can't (on the
-Mac it is `bsdtar`, as before). Learn & Play's window rules have not been tried on Linux; its audio layer's
-test is `check-lp-audio`'s, above. `python3 linux/lp_audio_test.py` (`--backend`, `--cable`, `--keep`) measures the
-layer's own delay, as `latency_test.py` does the game's: between two made-up PipeWire devices, `test_audio --system
-loop` plays the input straight to the output, as the game opens its guitar's stream and its sink; nothing is played
-aloud. On the Bazzite PC (2026-12-18): 8.0 ms with PipeWire (5.3 ms with `--cable`), 21.3 ms with PulseAudio (the
-same with `--cable`).
+Learn & Play's installer tests (`python3 -m unittest discover -s win-x86/install -p 'test_*.py'`) pass on Linux, where
+`lp_install.py` reads the redistributables' cabinets with `win-x86/install/cab.py` (GNU tar can't; the Mac's `bsdtar`
+can). `python3 linux/lp_audio_test.py` (`--backend`, `--cable`, `--keep`) measures the audio layer's own delay between
+two made-up PipeWire devices, the input played straight to the output (`test_audio --system loop`), nothing aloud. On
+the Bazzite PC (2026-12-18): 8.0 ms with PipeWire (5.3 ms with `--cable`), 21.3 ms with PulseAudio.
 
 ### The recompiler
 
@@ -109,8 +103,8 @@ Not applicable on x86-64 to the Mac game: nothing of it is translated, its own c
 [its README](../recompiler/README.md#tests); an arm64 Linux port would translate the game as the Mac does
 ([ARM64.md](ARM64.md#tests)).
 
-Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game also build and pass
-on x86-64 Linux with gcc or clang (`CC`), with a Python that has Capstone and Unicorn (`$PY`), as on the Mac
+Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game pass on x86-64 Linux
+with gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac
 ([Windows testing](../windows/TESTING.md#the-recompiler)):
 
 ```sh
@@ -121,16 +115,14 @@ CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 4
 ```
 
-The hook tests leave out `test_fftsetup`, whose setups are Accelerate's. With gcc the hook tests and the runners
-compile the runtime's `rc_hook.c` and `rc_mid.c` at `-O0`, as `linux/Makefile` does: gcc optimizing takes their weak
-tables of one element, which a test's own table takes the place of, for that one element. No Microsoft DLL was at hand
-for the differential test, so its inputs were Wine's 32-bit DLLs (Proton's `i386-windows`): `kernelbase.dll` (with
-`--sample 1500`) and `msvcrt.dll` show no mismatch, and `ucrtbase.dll` shows 9 in 7 functions, with either compiler,
-on the Mac too, and before Learn & Play's Linux changes. Each is a case where Unicorn isn't the hardware, not yet
-counted as `reference_limit`: seven are a 64-bit `fisttp` of a value out of range, which the hardware and the
-translation store as 0x8000000000000000 and Unicorn as 0x7fffffffffffffff; one is a `divsd` of two NaNs of opposite
-signs, where SSE gives the first and Unicorn the positive one; and one is a piece found between functions and entered
-with a frame it doesn't own, whose `ret` the translation refuses, as a return to an address that isn't its caller's.
+The hook tests leave out `test_fftsetup` (Accelerate's). With gcc the hook tests and the runners compile the
+runtime's `rc_hook.c` and `rc_mid.c` at `-O0`, as `linux/Makefile` does: optimizing, gcc takes the value of their weak
+one-element tables, which a test's own table replaces. The differential test ran on Wine's 32-bit DLLs (Proton's
+`i386-windows`): `kernelbase.dll` (`--sample 1500`) and `msvcrt.dll` show no mismatch; `ucrtbase.dll` shows 9 in 7
+functions, with either compiler and on the Mac too. Each is Unicorn, not the translation, and not yet counted as
+`reference_limit`: seven a 64-bit `fisttp` of a value out of range (the hardware stores 0x8000000000000000, Unicorn
+0x7fffffffffffffff), one a `divsd` of two NaNs of opposite signs (SSE gives the first, Unicorn the positive one), and
+one a piece entered between functions with a frame it doesn't own, whose `ret` the translation refuses.
 
 What the x86-64 build takes from the recompiler is its reading of the game. `linux/check_patch_sites.py` reads the
 function of each hook point, mid point and longer edit with the recompiler's disassembler and discovery (the target's
@@ -200,28 +192,22 @@ cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp
   not 200, versions compared number by number). It takes `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_`
   and `LP_` variable out of its environment, so started without a terminal (by `systemd-run`, from an editor) it opens
   no zenity dialog and no installer window; the tests that want a window have a stand-in for zenity.
-- **`test_rs_lp.py`** (ctest `linux.lp-setup`): Learn & Play's setup and start (not released), on a made-up Windows
-  game in Steam's download folder or a folder given, with Microsoft's packages made up as `test_lp_install.py` makes
-  them: the install in `learn-play/` (the program, the image, the DLLs, the AppImage's libraries and sound modules
-  beside it), the menu entry, the console command when nothing may be downloaded, another build of the game, no seed,
-  no room, a failed build, a refresh, the start's environment and saves, a relink after the AppImage changed, and the
-  build's Python from pinned wheels. The seed's unpacking and the build driver are stood in for (`lp_driver.py` is
-  their interface). `win-x86/install/test_cab.py` (ctest `win-x86.cab`) holds the cabinet reader the setup uses to LZX
+- **`test_rs_lp.py`** (ctest `linux.lp-setup`): Learn & Play's setup and start (not released) on a made-up Windows
+  game and made-up Microsoft packages, with the seed's unpacking and the build driver stood in for (`lp_driver.py`):
+  the install in `learn-play/`, the menu entry, the console command when nothing may be downloaded, another build of
+  the game, no seed, no room, a failed build, a refresh, the start's environment and saves, a relink, and the build's
+  Python from pinned wheels. `win-x86/install/test_cab.py` (ctest `win-x86.cab`) checks the cabinet reader on LZX
   streams of its own making.
 - **`test_rs_settings.py`** (ctest `linux.settings`): the page's built-in mods and options against the Mac installer's
   lists in `tools/installer/RSReARMedInstaller.swift` (keys, titles, order, defaults; skipped where that source is not
   there, as in a packaged build), the values an option takes, and `settings.env` and `options.env` read and written as
   the launchers have them.
-- **`test_lp_build_linux.py`** (ctest `linux.lp_build`; Learn & Play's build on Linux, not released): the copy of the
-  build's tools (the AppImage's and the build's own), the compiler's choice (the system's clang first, then gcc, then
-  `$LP_CC` alone, the recorded one while it works, the pinned clang downloaded once with the sysroot, and no download
-  for an AppImage without one), the pinned clang's download from a small archive made by the test (the files the build
-  runs and no more, a partial download finished, another file refused and deleted), the link's command (the game, then
-  the DLLs, D3DCompiler_42 and Bink 2 named), a part gcc fails on by itself compiled again at -O1, the jobs by the free
-  memory, the cleaning that keeps what a relink takes, the relink as the link alone (no download, whatever the
-  compiler and the Python), its exit 4 when the translator or the runtime changed and 3 when there is nothing to link
-  from, and a stopped build stopping what it started. No game and no compile; on x86-64 Linux the system's compiler is
-  tried on the probe too.
+- **`test_lp_build_linux.py`** (ctest `linux.lp_build`; not released): Learn & Play's build driver with no game and
+  no compile: the copy of the build's tools, the compiler's choice (`$LP_CC`, clang, gcc, the recorded one, the pinned
+  clang with the sysroot, no download without one), the pinned clang's download (from a small archive the test makes:
+  a partial one finished, another file refused), the link's command, a part gcc fails on compiled again at -O1, the
+  jobs by the free memory, the cleaning that keeps what a relink takes, the relink as the link alone with its exits 3
+  and 4, and a stopped build stopping what it started. On x86-64 Linux the system's compiler is tried on the probe.
 
 By hand, the commands a player's setup runs, with a test home and stand-ins that keep the real Steam and the player's
 folder out of it:
@@ -696,14 +682,14 @@ reads as it is (the runtime's hook points, mid points, files and mods, the built
 C half and the seam, the renderer's OpenGL backend, Cg, the Steam layer and its tests, the guard's rules, the game
 libraries' AES and online stub, the Mac target's tables), calls for Linux's build and a Linux game run, under "Linux's
 build" and "Linux's run". Learn & Play's D3D9 layer, and what of the Win32 layer and the runtime its test links, call
-for Linux's build alone: `check-d3d9` builds them, and no Linux player has them yet. The setup (`linux/install/`) and
+for Linux's build alone (`check-d3d9`). The setup (`linux/install/`) and
 the machine report (`linux/first_run.py`), Python the AppImage carries, call for a run alone, the C tests
 (`linux/test/`) for the build alone. The `linux` suite is the Python tests (`test_import_census.py`,
 `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`), which `tools/release/check.py`
 runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so `check.py` lists
 Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
-build is `make -C linux check` and `check-gl` here (and `check-d3d9`, for a change to that layer: `scope.py` names
-Linux's build as the AppImage's `make check`, which runs neither of the two), the release's Linux job, or the Tests
+build is `make -C linux check` and `check-gl` here (and `check-d3d9` and `lp-check` for Learn & Play, which the
+AppImage's `make check`, the build `scope.py` names, doesn't run), the release's Linux job, or the Tests
 workflow's for a pushed commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy
 of a set-up home. The release tools' test holds the rules to `linux/Makefile`.
 

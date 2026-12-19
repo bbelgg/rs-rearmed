@@ -103,7 +103,7 @@ LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.
                "Linux job, or the Tests workflow's for a push's last commit)")
 LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattended runs)"
 # And the arm64 build's, by hand: no workflow makes it
-LINUX_ARM64_BUILD = ("make -C linux rt64 on arm64 Linux, or on x86-64 Linux with a cross compiler "
+LINUX_ARM64_BUILD = ("make -C linux check on arm64 Linux, or on x86-64 Linux with a cross compiler and qemu-user "
                      "(docs/linux/TESTING.md, The recompiler)")
 
 
@@ -155,6 +155,8 @@ RULES = {
     "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
+    # (and the 64-bit runtime's, which arm64's make check alone builds)
+    "linux/test/rt64_test.c": rule(build=[LINUX_ARM64]),
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
@@ -224,7 +226,8 @@ RULES = {
     # check-d3d9 on x86-64 Linux, below)
     "tools/ws7/recomp/runtime/rc32_mem.c": rule(BOTH, build=ALL, run=BOTH, suites=RECOMP + ("targets", "lp.d3d9")),
     # (the 64-bit runtime that the Mac game's arm64 Linux build links, make -C linux rt64, and the header of it that
-    # only it includes: arm64's build, not the AppImage's, which compiles none of it)
+    # only it includes; arm64's make check runs it with no game, linux/test/rt64_test.c: arm64's build, by hand on
+    # arm64 or under qemu-user, not the AppImage's, which compiles none of it)
     **{"tools/ws7/recomp/runtime/" + f: rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH, suites=RECOMP + ("targets",))
        for f in ("rc_image.c", "rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
                  "rc_tramp_arm64.S", "rc_native_arm64.S", "rc_int.h")},

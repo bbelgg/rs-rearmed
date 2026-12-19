@@ -171,14 +171,14 @@ autosave_timer                    0x20    # 0x120af2f: 4.0 from 0x1d18d48
 autosave_query_slot               0x1e    # 0x120ae5a: [edx + 0x78]
 signin_player_slot                0xe     # mp_options_player_rows: [vtable+0x38](player), compared with -1 (0x11ec9c4)
 signin_name_slot                  0x32    # the same: [vtable+0xc8](&string, player) at 0x11ec9e0
-signin_as_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-signin_out_slot                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-signin_start_slot                 unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-signin_is_slot                    unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-signin_profiles                   unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profiles_list                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profiles_entry_size               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profiles_entry_name               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_as_slot                    0x17    # RSConnect 0x143ae20 (the vtable 0x1d5d3dc, a slot before the Mac's from the destructor on): marks the entry of signin_profiles' list with the player (0x143dbc0), and has the profile service sign the player in; ret 8. An id not in the list writes through null
+signin_out_slot                   0x1b    # 0x143af80 -> the profile service's [vtable+0x60], 0x144ab50 (player, bool), ret 8
+signin_start_slot                 0x1f    # 0x17fc6b0 -> the profile service's [vtable+0x30], signin_start_no_uplay (player, pad), ret 8: refused unless the machine of states is at rest
+signin_is_slot                    0x34    # 0x143ab50: "SignedInPlayers.<n>" "IsSignedIn" (0x143ab94), ret 4
+signin_profiles                   0xc     # 0x143ae20: [object+0xc] (0x143ae2d)
+profiles_list                     0xbc    # the profile service: [service+0xbc] (0x143ae46, 0x144ab89); filled from LocalProfiles.json by 0x1440fc0 (0x14411d7)
+profiles_entry_size               0x38    # 0x143dbc0: the id compared, 16 bytes, and the player written at +0x30; the count by / 0x38 (0x143dbd7)
+profiles_entry_name               0x10    # 0x1440fc0: "PlayerName" read there (0x1441187); "LastModified" at +0x28, the player -1 at +0x30
 intensity_meter_renderer          0x90    # 0x126e4cf
 intensity_renderer_click          0x30d4  # 0x126e4de
 intensity_click_on                0x1c    # 0x126e4e8

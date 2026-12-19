@@ -1,6 +1,6 @@
 // A third and a fourth player (RS_MODS_PLAYERS, mods_shared.h): Player 2's profile chosen on the Multiplayer options
 // (players_menu.c's row PROFILE there), by the game's own sign-in. Written as a mod is (rc_mod.h), one source for
-// every edition; called with the switch taken alone, which is the Mac game's so far.
+// every edition; called with the switch taken alone.
 //
 // What the game has. One object signs players in (autosave_signin_query's), and its profile service has the saved
 // profiles in a list, each with its id, its name and the player who has it. A player who signs in is given a pad, and
@@ -20,6 +20,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 
 #define SECOND 1      // the player it is for, and the pad the main menu gives them
 #define UID 16        // a profile's id, the first thing of its entry
@@ -58,7 +59,7 @@ static int pad(uint64_t service) { return (int32_t)OV_VCALL(service, RC_SLOT(sig
 const char *rs_players_signing_in(void) { return g_state == IDLE ? NULL : g_name; }
 
 int rs_players_sign_in(const char *name) {
-  uint64_t service = g_able ? OV_GUESTV(autosave_signin_query, NULL, 0) : 0;
+  uint64_t service = g_able ? rs_g_signin() : 0;
   if (!service || g_state != IDLE || !(g_uid || (g_uid = rc_guest_alloc(UID))) || !find_uid(service, name)) return 0;
   snprintf(g_name, sizeof g_name, "%s", name);
   if (pad(service) != -1) OV_VCALL(service, RC_SLOT(signin_out), SECOND, 0);
@@ -70,7 +71,7 @@ int rs_players_sign_in(const char *name) {
 }
 
 int rs_players_sign_in_frame(void) {
-  uint64_t service = g_state != IDLE ? OV_GUESTV(autosave_signin_query, NULL, 0) : 0;
+  uint64_t service = g_state != IDLE ? rs_g_signin() : 0;
   if (!service) return 0;
   g_frames++;
   if (g_state == STARTING) {
@@ -109,7 +110,7 @@ static void on_ended(rc_mid_frame *f, void *user) {
 }
 
 int rs_players_sign_in_start(void) {
-  g_able = RC_ADDR(autosave_signin_query) && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_as_slot) &&
+  g_able = rs_g_has_signin() && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_as_slot) &&
            RC_HAS_OFF(signin_out_slot) && RC_HAS_OFF(signin_start_slot) && RC_HAS_OFF(signin_is_slot) &&
            RC_HAS_OFF(signin_profiles) && RC_HAS_OFF(profiles_list) && RC_HAS_OFF(profiles_entry_size) &&
            RC_HAS_OFF(profiles_entry_name) && RC_HAS_OFF(efd_str_size) && RC_HAS_OFF(efd_str_inline);

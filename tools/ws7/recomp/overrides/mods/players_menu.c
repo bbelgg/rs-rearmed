@@ -457,18 +457,11 @@ static void on_game_input(const uint8_t *page, uint64_t s, int player) {
   game_word(s, game_place(player, names, n, direct), direct);
 }
 
-// Who answers for the profiles signed in: a function of the Mac's, the object it answers with in Learn & Play
-static int has_signin(void) { return RS_G64() ? RC_ADDR(autosave_signin_query) != 0 : RC_ADDR(rs_connect_service) != 0; }
-static uint64_t signin_service(void) {
-  if (RS_G64()) return OV_GUESTV(autosave_signin_query, NULL, 0);
-  return rs_g_ptr((const void *)(uintptr_t)RC_GA(rs_connect_service));
-}
-
 // The name of the profile a player of the game's has signed in with, in `name` (NAME bytes), as the page puts it
 // beside PLAYER 1: 0 with none
 static int game_profile(int player, char *name) {
   name[0] = 0;
-  uint64_t service = signin_service();
+  uint64_t service = rs_g_signin();
   if (!service || (int32_t)OV_VCALL(service, RC_SLOT(signin_player), (uint64_t)player) == -1) return 0;
   rs_mods_text_begin(g_mem + STRING);
   rs_g_vcall_out(g_mem + STRING, service, (int)RC_SLOT(signin_name), (uint64_t)player);
@@ -1024,7 +1017,7 @@ void rs_players_menu_start(void) {
       g_rows = 1;
   }
   g_profiles = g_rows && RC_ADDR(ui_slider_text) && RC_ADDR(mp_options_row_changed) && RC_HAS_OFF(ui_slider_changed);
-  g_signed = g_profiles && has_signin() && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_name_slot);
+  g_signed = g_profiles && rs_g_has_signin() && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_name_slot);
   g_game_inputs = g_profiles && RC_ADDR(input_mode) && RC_ADDR(input_profile_string) && RC_ADDR(profile_set_u8) &&
                   RC_ADDR(profile_set_string) && has_mode_changed() && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
   g_second_able = g_signed && g_game_inputs && RC_HAS_OFF(menu_page_focus) && RC_HAS_OFF(efd_str_size) &&

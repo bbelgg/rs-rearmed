@@ -30,6 +30,16 @@ static inline uint64_t rs_g_holder(void) {
   return RS_G64() ? OV_GUESTV(input_apply_holder, NULL, 0) : rs_g_ptr((const void *)(uintptr_t)RC_GA(service_holder));
 }
 
+// The object that signs the players in (the RSConnect service's): a function of the Mac's gives it, a global holds it
+// in Learn & Play; 0 before there is one
+static inline int rs_g_has_signin(void) {
+  return RS_G64() ? RC_ADDR(autosave_signin_query) != 0 : RC_ADDR(rs_connect_service) != 0;
+}
+static inline uint64_t rs_g_signin(void) {
+  if (RS_G64()) return OV_GUESTV(autosave_signin_query, NULL, 0);
+  return rs_g_ptr((const void *)(uintptr_t)RC_GA(rs_connect_service));
+}
+
 // The game's small string with its text outside, at `s` (RS_G_STRING bytes will do for either game): where the text
 // is, its end, and the end of its room
 #define RS_G_STRING 32

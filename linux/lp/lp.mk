@@ -165,12 +165,17 @@ lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test check-lp-menu lp/test/lp_mod_na
 	 echo "$$out" | grep -q 'no copy of the game files' || { echo "no message about the game's copy"; exit 1; }; \
 	 echo "installed without the game's copy: its message, exit 1"
 	@rm -rf $(LP_CHECK_HOME)
-	@# the names a mod looks up in the program (lp/test/lp_mod_names.list), the program's names each sound server's
-	@# module finds in it, and SDL 3 its library
+	@# the names a mod looks up in the program (lp/test/lp_mod_names.list; the render API's in libRSOpenGL.so, its
+	@# library), the program's names each sound server's module finds in it, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(LPO)/rs2014_lp | awk '{print $$NF}'); bad=0; \
+	 gl=$$(nm -D --defined-only $(LPO)/libRSOpenGL.so | awk '{print $$NF}'); \
 	 for n in $$(grep -v '^#' lp/test/lp_mod_names.list); do \
-	   echo "$$names" | grep -qx "$$n" || { echo "rs2014_lp does not export $$n, which a mod looks up by name"; bad=1; }; \
+	   case $$n in \
+	   libRSOpenGL.so:*) echo "$$gl" | grep -qx "$${n#*:}" || { echo "libRSOpenGL.so does not export $${n#*:}, which a mod looks up by name"; bad=1; } ;; \
+	   *) echo "$$names" | grep -qx "$$n" || { echo "rs2014_lp does not export $$n, which a mod looks up by name"; bad=1; } ;; \
+	   esac; \
 	 done; \
+	 readelf -d $(LPO)/rs2014_lp | grep -q 'NEEDED.*libRSOpenGL\.so' || { echo "rs2014_lp does not load libRSOpenGL.so"; bad=1; }; \
 	 for m in $(AUDIO_MODULES); do \
 	   for n in $$(nm -D --undefined-only $$m | awk '{print $$NF}' | grep -E '^(rs_|rsl_|dw_)'); do \
 	     echo "$$names" | grep -qx "$$n" || { echo "rs2014_lp does not export $$n, which $$(basename $$m) needs"; bad=1; }; \

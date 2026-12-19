@@ -519,13 +519,18 @@ $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
+# (EMULATED=1: a build in an emulated system, as container-build.sh makes one for another machine's architecture:
+# the tests are told so (RS_EMULATED=1), and leave out what qemu-user can't do, saying so: the network guard's test
+# the system-call filter, which qemu-user has not got, and the setup's a stopped build's end, whose signal it loses)
+EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
+NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
     $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
-	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+	$(NETGUARD_TEST)
 	$(OUT)/rt_test
 	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
@@ -540,16 +545,16 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test 
 	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib and AES against the game's"; fi
 	@# (the setup's Python the AppImage carries, under the build system's Python: Ubuntu 22.04's 3.10 in the container;
 	@# test_loader.py is not here: it builds and runs the tests above itself)
-	$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_import_census.py
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
 else
 # arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
 # library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), and the setup's Python tests
 check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
-	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+	$(NETGUARD_TEST)
 	$(OUT)/rt_test
-	$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 endif
 
 # Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk

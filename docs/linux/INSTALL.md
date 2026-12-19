@@ -152,7 +152,8 @@ Every detail: [Learn & Play](details/INSTALL.md#learn--play).
 - **Uninstall**:
   1. If **Steady latency for USB audio** is on, turn it off in Settings and switches. Its rule applies to every USB
      audio device, even with the game gone.
-  2. To keep your progress, back up `~/.local/share/rs-rearmed/steam/`.
+  2. To keep your progress, back up `~/.local/share/rs-rearmed/steam/` (Learn & Play's: `learn-play/steam/` in that
+     folder).
   3. Delete `~/.local/share/rs-rearmed`, `~/.local/share/applications/rs-rearmed.desktop` and
      `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`; with Learn & Play, also
      `~/.local/share/applications/rs-rearmed-learn-play.desktop`.

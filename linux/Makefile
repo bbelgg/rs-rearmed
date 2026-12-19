@@ -7,7 +7,8 @@
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
 #
 # On arm64 Linux (aarch64) it builds Learn & Play's part alone (lp/lp.mk), whose game is translated C: the Mac game's
-# x86-64 code can't run there (docs/linux/ARM64.md). The architecture is the compiler's, so a cross compiler
+# x86-64 code can't run there (docs/linux/ARM64.md). Its translation can: `make -C linux mac` builds the program's part
+# for it, without the game (mac/mac.mk; not released). The architecture is the compiler's, so a cross compiler
 # (CC='clang --target=aarch64-linux-gnu --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
@@ -53,8 +54,8 @@ NATIVE_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-funct
 NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_glue.o $(OUT)/native/online.o \
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
-    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(ZLIB_OBJ) $(CRYPTO_OBJ) \
-    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
+    $(CRYPTO_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -67,10 +68,11 @@ $(OUT)/native/rc_hook.o: $(RUNTIME)/rc_hook.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -O0 -c -o $@ $<
 # (rc_edit_enable there is the translated build's, where an edit group is a switch the translated code reads. The
-# program has its own, src/patch.c, which asks that one whether the group may go on and then writes the edits.)
+# x86-64 program has its own, src/patch.c, which asks that one whether the group may go on and then writes the edits;
+# arm64's runs the translation, and takes it as it is: linux/mac/mac.mk.)
 $(OUT)/native/rc_mid.o: $(RUNTIME)/rc_mid.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CC) $(NATIVE_CFLAGS) -O0 -Drc_edit_enable=rc_edit_enable_translated -c -o $@ $<
+	$(CC) $(NATIVE_CFLAGS) -O0 $(if $(filter x86_64,$(ARCH)),-Drc_edit_enable=rc_edit_enable_translated) -c -o $@ $<
 $(OUT)/native/rc_file.o: $(RUNTIME)/rc_file.c $(RUNTIME)/rc_file.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -162,6 +164,11 @@ $(OUT)/rt64/%_arm64.o: $(RUNTIME)/%_arm64.S
 rt64: $(RT64_OBJ)
 endif
 $(OUT)/native/direct.o: src/direct.c $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
+# (on either CPU: the mods folder's loading, and what the native code needs of the program; linux/mac/mac.mk has them
+# in arm64's program too)
+$(OUT)/native/mods.o $(OUT)/native/native_common.o: $(OUT)/native/%.o: src/%.c src/rsl.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
@@ -532,7 +539,7 @@ $(OUT)/rt64_test: test/rt64_test.c $(RT64_OBJ) $(OUT)/rt64/seam_platform.o $(OUT
 endif
 
 # What the program writes into the game's code (src/patch.c: edits, mid points), on code of the test's own.
-$(OUT)/patch_test: test/patch_test.c src/patch.c src/rsl.h
+$(OUT)/patch_test: test/patch_test.c src/patch.c src/mods.c src/rsl.h
 	$(CC) $(NATIVE_CFLAGS) -o $@ $<
 
 $(OUT)/imports_table.inc: darwin-imports.tsv bink-imports.tsv gen_import_table.py import_census.py
@@ -598,6 +605,8 @@ endif
 
 # Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk
 include lp/lp.mk
+# The Mac game's on arm64, translated (its host part, without the game) and its check: mac/mac.mk
+include mac/mac.mk
 
 # --- the packaged build -------------------------------------------------------------------------------------
 #
@@ -675,7 +684,7 @@ appimage: appdir
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
 	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
-	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play
+	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
 .PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

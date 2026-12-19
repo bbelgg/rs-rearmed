@@ -154,6 +154,13 @@ RULES = {
     # the Mac's: a build, no run. What lp.mk takes from win-x86/ keeps that folder's rules, Learn & Play's alone,
     # while no player has it)
     "linux/lp/": rule(build=[LINUX], suites=["linux"]),
+    # (the Mac game's program on arm64 Linux, not released (docs/linux/ARM64.md): mac.mk, which builds its host part
+    # without the game, and its check with no game, make -C linux mac-check, which arm64's make check runs: arm64's
+    # build, by hand on arm64 or under qemu-user, not the AppImage's. The x86-64 Makefile includes mac.mk, and builds
+    # none of it; and its loader, src/translated.c, the program's on arm64 alone)
+    "linux/mac/": rule(build=[LINUX_ARM64], suites=["linux"]),
+    "linux/mac/mac.mk": rule(build=[LINUX, LINUX_ARM64], suites=["linux"]),
+    "linux/src/translated.c": rule(build=[LINUX_ARM64]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
     # (and the 64-bit runtime's, which arm64's make check alone builds)
@@ -232,6 +239,9 @@ RULES = {
     **{"tools/ws7/recomp/runtime/" + f: rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH, suites=RECOMP + ("targets",))
        for f in ("rc_image.c", "rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
                  "rc_tramp_arm64.S", "rc_native_arm64.S", "rc_int.h")},
+    # (and the override modules' own runtime, the Mac's `rt` module, which it links too: linux/mac/mac.mk)
+    "tools/ws7/recomp/overrides/src/rc_ov.c": rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH,
+                                                  suites=RECOMP + ("targets",)),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     # (the Mac game's import thunks: the Mac's build and iOS's, ios/build_mac.sh; their prototypes from clang's AST)
     "tools/ws7/recomp/thunks/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets", "thunks")),

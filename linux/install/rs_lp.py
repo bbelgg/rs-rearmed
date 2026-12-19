@@ -549,7 +549,11 @@ def run(args, execve=os.execve, run_child=None):
         try:
             relink(lp, host, gamefiles.Progress(False), version, run_child)
         except r.Failure as e:  # (the program linked before is there, with its own libraries: it starts as it was)
-            notes.append("[lp] not linked again for %s: %s. The program linked before starts instead." % (version, e))
+            if e.code == 3:  # (to be built again: said in a window too, as a start from the menu has no terminal)
+                r.tell("%s. The version built before starts now." % e, error=False)
+            else:
+                notes.append("[lp] not linked again for %s: %s. The program linked before starts instead."
+                             % (version, e))
     env = dict(os.environ)
     env["RS_NATIVE_HOME"] = home
     env["LP_HOME"] = lp

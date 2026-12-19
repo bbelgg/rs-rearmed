@@ -147,8 +147,9 @@ Every detail: [Learn & Play](details/INSTALL.md#learn--play).
   and open it once. That is the whole update: the applications menu now starts the new version, nothing is downloaded
   or rebuilt, and your saves, settings and game files are kept.
 - **Learn & Play** (not released): its first start after an update takes a few seconds longer. Now and then a release
-  needs Learn & Play built again, and its release notes say so; until then it starts as before. To build it, choose
-  **Game: Learn & Play** and click **Install Again**. The game isn't downloaded again.
+  needs Learn & Play built again: its release notes say so, and Learn & Play's first start tells you; until then it
+  starts as before. To build it, choose **Game: Learn & Play** and click **Install Again**. The game isn't downloaded
+  again.
 - **Uninstall**:
   1. If **Steady latency for USB audio** is on, turn it off in Settings and switches. Its rule applies to every USB
      audio device, even with the game gone.

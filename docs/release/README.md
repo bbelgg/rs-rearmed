@@ -14,7 +14,7 @@ change a player or a mod's author will notice, written in the same piece of work
 and of each edition's INSTALL.md ([Mac](../mac/INSTALL.md#known-issues),
 [Learn & Play](../windows/INSTALL.md#known-issues), [Linux](../linux/INSTALL.md#known-issues)), edited when an issue
 opens or closes. A change that has Learn & Play on Linux built again (its translator, hook tables, runtime headers or
-list of built-in fixes) says so in its entry: the player's relink refuses it, and only a start from a terminal says why.
+list of built-in fixes) says so in its entry: the player's relink refuses it, and the start says so in a window.
 
 In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), mark an entry that isn't out yet with
 `(not released)` or `(after 1.12.0, not released)`; the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.

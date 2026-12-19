@@ -368,12 +368,16 @@ class Start(Base):
         shutil.rmtree(os.path.join(self.lp, "build", "lp", "out"))
         write(os.path.join(self.host, "lp-host.o"), b"host 2")
         write(os.path.join(self.libs, "libRSOpenGL.so"), b"new")
-        with self.stderr() as err:
+        with self.stderr() as err, mock.patch.object(rs_install, "tell") as tell:
             path, _, _ = self.run_()
         self.assertEqual(path, os.path.join(self.lp, "image", "rs2014_lp"))
         self.assertEqual(read(path), "program linked with host 1")
         self.assertEqual(read(os.path.join(self.lp, "image", "libRSOpenGL.so")), "libRSOpenGL.so")
-        self.assertIn("install it again", err.read())
+        tell.assert_called_once()  # (in a window: a start from the menu has no terminal)
+        self.assertIn("install it again", tell.call_args[0][0])
+        self.assertIn("The version built before starts now", tell.call_args[0][0])
+        self.assertFalse(tell.call_args[1]["error"])
+        self.assertNotIn("not linked again", err.read())
         self.assertTrue(rs_lp.relink_needed(self.lp, self.host))  # (tried again at the next start)
 
     def test_a_relink_that_calls_for_a_build_says_to_install_again(self):
@@ -381,18 +385,19 @@ class Start(Base):
         self.installed()
         write(os.path.join(self.host, "lp-host.o"), b"host 2")
         calls = []
-        with self.stderr() as err:
+        with self.stderr(), mock.patch.object(rs_install, "tell") as tell:
             rs_lp.run(self.args(), execve=lambda path, argv, env: calls.append(path),
                       run_child=lambda argv, p: lp_driver.EXIT_REBUILD)
         self.assertEqual(read(calls[0]), "program linked with host 1")
-        self.assertIn("install it again", err.read())
+        self.assertIn("install it again", tell.call_args[0][0])
 
     def test_a_failed_relink_starts_the_program_linked_before(self):
         self.installed()
         write(os.path.join(self.host, "lp-host.o"), b"host 2")
         calls = []
-        with self.stderr() as err:
+        with self.stderr() as err, mock.patch.object(rs_install, "tell") as tell:
             rs_lp.run(self.args(), execve=lambda path, argv, env: calls.append(path), run_child=lambda argv, p: 1)
+        tell.assert_not_called()  # (a fault of the link's, in the log: not the player's to act on)
         self.assertEqual(calls, [os.path.join(self.lp, "image", "rs2014_lp")])
         self.assertEqual(read(calls[0]), "program linked with host 1")
         self.assertIn("could not be linked again", err.read())

@@ -759,9 +759,8 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../../mac/IN
   again for the Mac game: its code runs as it is.
 - **Learn & Play** (not released): the first start after an update links its program again with the new AppImage's
   part, in seconds, from what the last build kept. When the new version changed the translator, the hook tables, the
-  runtime's headers or the list of built-in fixes, the link is refused: the program linked before starts instead
-  (started from a terminal, it says so), and **Install Again** with **Game: Learn & Play** builds it anew, with the game
-  files kept.
+  runtime's headers or the list of built-in fixes, the link is refused: a window says so, the program linked before
+  starts instead, and **Install Again** with **Game: Learn & Play** builds it anew, with the game files kept.
 - **New DLC or custom songs**: a [refresh](#game-files).
 - **Uninstall**: where **Steady latency for USB audio** is on, switch it off first in Settings and switches, which
   takes away its rule for WirePlumber (or delete `~/.config/wireplumber/wireplumber.conf.d/51-rs-rearmed-usb-audio.conf`

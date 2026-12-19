@@ -296,3 +296,22 @@ tuner_show_send_begin  0x012c3bf0  ()  # tuner_stage_show sends an event in plac
 tuner_show_send_end    0x012c3c18  ()  # the event's end, after each listener has been told (0x12c3bfc jumps here when there is none)
 tuner_switch_input     0x012c52c3  (int slot@ebx, uint32_t input@ecx)  # tuner_stage_switch: input_of_slot of the player's number in place (0x12c52b2), about to start the detector of the input (0x1069830)
 profile_save_asked     0x011249fc  (void *saves@eax, int player@esi) -> skip=0x01124a14  # profile_save in place in 0x11249e0 (the Mac's 0x100373490): about to ask whether saving is on; skip returns with nothing saved or kept for later
+colours_player1       0x00f8c9e9  (int player@eax)  # 0xf8c9b0 (the Mac's 0x100655a00, which calls string_colour): the player of [[ebp+0xc]+8], before its check
+colours_player2       0x00fe167a  (int player@eax)  # 0xfe1540, the first of four places: the player of [[ebp-0xc]+8], before its check
+colours_player3       0x00fe16a8  (int player@eax)  # 0xfe1540, the second
+colours_player4       0x00fe16ce  (int player@eax)  # 0xfe1540, the third
+colours_player5       0x00fe16f4  (int player@eax)  # 0xfe1540, the fourth
+colours_player6       0x0100f53d  (int player@esi)  # ResolveExtraDataColor 0x100f520 (the Mac's 0x1003c12e0, which calls string_colour_at): its player, before its check
+colours_player7       0x011194f3  (int player@eax)  # Rnd_GuitarString_GetStateColor 0x11194f0 (the string lines; seven_cbstr is at its first instruction): its player, before its two places
+colours_player8       0x0111d153  (int player@ecx)  # the named colours 0x111d150 (called by 0x111d360, the Mac's 0x1001b6450, which calls string_colour nine times): its player, before the jump to the colour asked for, eight places
+colours_player9       0x011337b7  (int player@eax)  # 0x1133600: the player of [[ebp+8]+8], before its check
+colours_player10      0x0113673b  (int player@eax)  # 0x1136320 (the Mac's 0x100653310, which calls string_colour): the player of [[esi+0x1c]+8], before its check
+colours_player11      0x0131ca20  (int player@ecx)  # 0x131ca20 (called by 0x1324ce0, the Mac's 0x10000e490, which calls string_colour_at): its player, at its first instruction, before its two places
+colours_player12      0x0131ca80  (int player@eax)  # 0x131ca80 (called by 0x1324690, the Mac's 0x10000ef10, which calls string_colour_at): its player, at its first instruction, before its two places
+colours_player13      0x0131cae0  (int player@eax)  # 0x131cae0 (called by 0x1322d10): its player, at its first instruction, before its two places
+colours_player14      0x013220a1  (int player@eax)  # the chord spawner 0x1321860: the player of [[ebp-8]+8], before its two places
+colours_player15      0x01324467  (int player@eax)  # 0x1324110 (the Mac's 0x10000da60, which calls string_colour_at): the player of [[ebp+0xc]+8], before its two places
+colours_player16      0x013292d3  (int player@ecx)  # Rnd_Gem_GetColorRGB 0x13292d0 (seven_cbrgb is at its first instruction): its player, before its three places
+colours_player17      0x013293d3  (int player@eax)  # Rnd_Gem_GetColorUV 0x13293d0 (seven_cbuv is at its first instruction): its player, before its two places
+colours_player18      0x013735f1  (int player@eax)  # 0x1373520 (called by 0x1363250): the player of [[ebp+8]+8], before its check
+colours_player19      0x013ddb43  (int player@ecx)  # UI_NoteTuner_Initialize 0x13dd9e0 (the Mac's 0x100150f10, which calls string_colour twice): the player of [[esi+0x14]+8], before its two places

@@ -9,7 +9,8 @@ The compiler is `clang`, for the host, unless the Protos are given another (`cla
 names one: RC_SIGS_CLANG the command (words split as a shell would), RC_SIGS_FLAGS flags put before each source's
 own, such as `--target=aarch64-linux-gnu --sysroot=DIR` for arm64 Linux. Apple's clang and a newer one print some
 things differently, and both are read: `__size_t` for an implicit builtin's size_t, `definition external-linkage`
-for a record, and arm64 Linux's va_list, `struct __va_list`.
+for a record, a typedef of an unnamed struct as `Name 'struct Name'` (the older `'struct Name':'Name'`), and arm64
+Linux's va_list, `struct __va_list`.
 """
 import os
 import re
@@ -107,6 +108,10 @@ class Protos:
                         self.enums.add(name)
                     if self._anon is not None and sp[2] == name:  # typedef struct {...} Name;
                         self.records.setdefault(name, self._anon)
+                    elif self._anon is not None and sp[2] is None and sp[1] in ("struct " + name, "union " + name):
+                        # (as a newer clang prints it: Name 'struct Name', which the uses' canonical type is too)
+                        self.records.setdefault(name, self._anon)
+                        self.records.setdefault(sp[1], self._anon)
                 self._anon = None
                 self._rec = None
             elif cur is not None and l[2:].startswith(("|-ParmVarDecl", "`-ParmVarDecl")) and l[:2] in ("| ", "  "):

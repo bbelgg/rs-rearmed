@@ -1547,8 +1547,9 @@ calibration_update         unsupported  not looked for: a third and a fourth pla
 calibration_leave          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 calibration_back           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 calibration_button         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profile_save               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profile_save_now           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_save               unsupported  inlined in 0x11249e0 (the Mac's 0x100373490, its one caller): the saves at [service_holder+0x30], saving on at +0xc (0x11249fc), then profile_save_now_one of saves[player] (0x1124a05)
+profile_save_now           unsupported  profile_save_now_one: it takes the save alone
+profile_save_now_one       0x0134e310  custom  void(void *save@esi)  # plain ret; 0x134e3d0 makes the text and writes it (as the Mac's 0x10023c5a0), then LocalProfiles.json (0x134e3a8); called by profile_save's place (0x1124a05) and the saves put off (0x102f1ec, 0x11e0184, 0x12bcf94, 0x134e778)
 tuners_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 player_tuner_start         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 session_tuning             unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
@@ -1603,9 +1604,10 @@ song_page_texts            0x011c2be0  thiscall  int(void *page)  # the page's v
 song_page_open             0x011c5d20  custom  void(void *page, const void *id@ecx)  # ret 4; the page on the stack (0x11c456f, 0x11bf352); "ChangeMenu" (0x11c5d52); a press at 0x11c4577
 nonstop_hub_fill           0x011f5940  thiscall  void(void *page)  # the update's 0x11f377e; 0x11f4a5e and 0x11f4b87 as the next song is changed
 nonstop_hub_update         0x011f3670  thiscall  int(void *page)  # the vtable's 0x1d3aa20; adds up players 0 and 1 (0x11f44d0) before the first fill
-profile_text               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-save_file_write            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profile_save_done          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_text               0x01416b80  custom  void(void *database@edx, int player, void *text@ecx)  # ret 4; 0x134e402: the save's player (+4), tone_context in edx; profile_of_player's entry (0x1416ba5), then a property object (0x1416bc1), as the Mac's
+save_file_write            unsupported  save_file_write_short: it has no player and no arguments of one value, and takes the functor itself
+profile_save_done          0x01344e90  cdecl  void(int failed, int code, int error, void *context)  # with no context nothing (0x1344ead); the context {save, data} (+4): frees the data, marks the save (+8, +0xc), "GRProfileSave::WriteCompleted()"; passed at 0x13451aa
+save_file_write_short      0x0134ec00  custom  void(const char *name, void *context@ecx, const void *data@edx, size_t size, void *done, void *functor)  # the caller removes 0x10 (0x13451ba); "EVAS" (0x134ecad), compress2, rsg_profile_encrypt; with signin_cloud the service's [vtable+0x17c], else fopen; done(0, 0, 0, context) when written; the functor released at the end (0x134ee40)
 profile_set_float          0x013e2570  cdecl  void(int player, const char *key, float value)  # the player's Options (0x13e1580), the member, then 0x13e1e00 when it changed, as the Mac's; the calibration page's NoiseFloor and InputVolumeCalibration (0x11132e8, 0x1112d8e), the mixer's handler (0x11ea71a)
 two_cables_dialog_ret      0x01341b34  code  -  # in 0x1341670 (the two cables' screen, a frame of it; the Mac's 0x1000e11a0): yes calls 0x13e7450, the dialog
 two_cables_notice_ret      0x01341a34  code  -  # in 0x1341670: no, with the byte two_cables_notice_due set, shows the notice $[34872] (0x1d51670) by 0x12d2f80; yes names the dialog "TooManyGuitarInputs"

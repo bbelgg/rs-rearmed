@@ -1506,6 +1506,7 @@ calibration_back           0x10065f7f0  sysv  int(void *page, uint32_t what, voi
 calibration_button         0x10065fcb0  sysv  void(void *page, uint64_t a, uint32_t key, uint32_t what, ...)  # slot 18
 profile_save               0x10023ccc0  sysv  void(void *saves, int player)  # the profile saves (0x1000dc450 +0x58): their two GRProfileSave at +0 and +8, saving on at +0x18; the profile manager's vtable 0x10187c6d8 slot 31 (0x100373490) asks it
 profile_save_now           0x10023c510  sysv  void(void *saves, void *save)  # GRProfileSave: 0x10023c5a0 makes the text and writes it (0x10023b9a0)
+profile_save_now_one       unsupported  profile_save_now
 tuners_update              0x1005315c0  sysv  int(void *manager)  # calls 0x100524d00 for each of the four
 player_tuner_start         0x100526cf0  sysv  void(void *tuner, int mode, int how)  # 0x100526d9c: 0x1002315d0(input)
 session_tuning             0x10053a290  sysv  void *(void **out, void *session, int player)  # every reader and writer of it: 0x10053a350, 0x10053a530, 0x10053a5f0, 0x10053a6c0
@@ -1562,6 +1563,7 @@ nonstop_hub_fill           0x1006ad780  sysv  void(void *page)  # the update's 0
 nonstop_hub_update         0x1006af780  sysv  int(void *page)  # the vtable's 0x10180bab0; adds up players 0 and 1 (0x1006b04e0) before the first fill
 profile_text               0x1000a0bb0  sysv  void(void *database, int player, void *text)  # 0x10023c5ee: the save's text, by the player at +4 of the save (GRProfileSave 0x10023c5a0); the database is tone_context's
 save_file_write            0x1001689d0  sysv  void(int player, const char *name, void *unused, void *context, const void *data, size_t size, void *done, int zero, void *functor)  # 0x10023bb1c; the header "EVAS", 1, the account, the size; zlib at 9 (0x100e07620), rsg_profile_encrypt; the Steam storage's FileWrite (service +0x300) where its cloud is on, else fopen; done (8 bytes on the stack) is called before it returns
+save_file_write_short      unsupported  save_file_write
 profile_save_done          0x10023bb80  sysv  void(int failed, int code, int error, void *context)  # with a context {save, data}: frees the data, marks and counts down the save, deletes the context; with none, returns
 profile_set_float          0x1001c1bd0  sysv  void(int player, const char *key, float value)  # the entry (0x10009d390), its "Options" (0x100106350), the member; the calibration page's NoiseFloor and InputVolumeCalibration
 two_cables_dialog_ret                                            0x1000e16ca  code  -  # in 0x1000e11a0 (the two cables' screen, a frame of it): yes calls 0x1001d0d70, the dialog

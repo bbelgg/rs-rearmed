@@ -626,6 +626,7 @@ ui_stage_in               # (stage, int how, &with) -> 1 while the stage has not
 ui_stage_find             # (&out, tone_context, name): the definition of a stage of the menus, counted, or null; players_results.c
 profile_text              # (database, int player, &string): a player's profile as the text its save writes, from the player's entry (profile_of_player)
 save_file_write           # (player, name, unused, context, data, size, done, 0, &functor): SaveSystemIO::WriteFile, the data packed, encrypted and written to the save file of that name; done(failed, code, errno, context) before it returns
+save_file_write_short     # (name, context, data, size, done, functor): save_file_write without the player and the two of one value, and with the functor itself, not its place
 profile_save_done         # GRProfileSave's done for save_file_write: with a null context it does nothing
 profile_set_float         # (int player, const char *key, float value): sets a number of the player's profile's Options, as the calibration page does
 two_cables_dialog_ret    # return address of too_many_inputs's call before the dialog "TooManyGuitarInputs" of the two cables' screen

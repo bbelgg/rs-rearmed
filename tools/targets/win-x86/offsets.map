@@ -651,7 +651,7 @@ arrangement_entry_name             0x1c        # 0x11a9c17, the Mac's 0x10073b13
 nonstop_hub_changed                0x2d7       # 0x11f3811: set after the fill, and the update then gives ui_stage_state 0xf (0x11f3840); the Mac's 0x413
 main_menu_multiplayer_closed       0x352       # written at 0x11de2f3 (main_menu_access), asked at 0x11e1476 and 0x11e1b1d (main_menu_select): set, the press opens "not available in Disconnected Mode"
 nonstop_hub_shown                  0x2dc       # 0x11f3783: counted up after each fill; the Mac's 0x418
-signin_save_name_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-signin_cloud_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+signin_save_name_slot              0x28        # +0xa0 (0x134516f, with "PRFLDB"): 0x143b220 -> 0x1442010 (the Mac's 0x100a17160), ret 0xc; the place of the name after the object, as a method that gives a string does here
+signin_cloud_slot                  0x3c        # +0xf0 (0x134ec42, save_file_write_short): 0x1447300, the storage wrapper's (+0x108) +0x3c
 two_cables_notice_due              0x14a       # read at 0x1341aa3 and cleared at 0x1341b1a once shown (0x1341670, two_cables_notice_ret), the screen in ebx
 # --- A third and a fourth player in a song: end

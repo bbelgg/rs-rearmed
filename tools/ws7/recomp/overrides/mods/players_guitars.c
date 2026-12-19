@@ -70,8 +70,10 @@ static int before_request(rc_ctx *c, void *user) {
 
 // The game looks up what a player's instrument is in a table first, which says "ask" for its two and has nothing
 // for ours: it says so for them too, from before the first thing asked about them (the tuning a song has for a
-// player is kept by their instrument, and a bass's kept as a guitar's is not found by the tuner)
+// player is kept by their instrument, and a bass's kept as a guitar's is not found by the tuner). Learn & Play's table
+// has no room for them, and player_instrument is answered for them instead (before_instrument)
 void rs_players_instruments(void) {
+  if (!RC_ADDR(player_instrument_fixed)) return;
   uint32_t *fixed = (uint32_t *)(uintptr_t)RC_GA(player_instrument_fixed);
   for (int p = RS_PLAYERS_GAME; p < RS_PLAYERS_MAX; p++) fixed[p] = ANY_KIND;
 }

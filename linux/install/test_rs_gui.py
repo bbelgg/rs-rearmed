@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """linux/install/rs_gui.py: the installer's window and its Settings and switches page, built for real with GTK 3 in a
-made-up home: the page of each game, what it writes and where, and the button with Learn & Play chosen. Needs
-PyGObject and a display (xvfb-run on a machine with none); skips without them.
+made-up home: the page of each game, what it writes and where, the button with Learn & Play chosen, and the step line
+as a setup's output comes. Needs PyGObject and a display (xvfb-run on a machine with none); skips without them.
 
     xvfb-run -a python3 linux/install/test_rs_gui.py
 """
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -163,6 +164,45 @@ class Window(unittest.TestCase):
         rule.assert_called_once_with(False)
         self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_FRAMES": "128"})
         self.assertFalse(os.path.exists(self.lp))
+
+    def test_the_step_line_follows_the_setups_sections(self):
+        self.win.said = []
+        self.win.line("progress 0.42 Copying the game files… 2.1 GB of 5.8 GB")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Copying the game files…",
+                                                                                   "2.1 GB of 5.8 GB"))
+        self.win.line("== Building the game (translating it the first time takes most of the time; a stopped run "
+                      "continues)")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Building the game…", ""))
+        self.win.line("msvcr100: translating")
+        self.assertEqual(self.win.step.get_text(), "Building the game…")
+        self.win.line("progress 0.10 Building the game… 1 of 6")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Building the game…", "1 of 6"))
+        self.win.line("== Installing")
+        self.assertEqual(self.win.step.get_text(), "Installing…")
+        log = self.win.log.get_buffer()
+        text = log.get_text(log.get_start_iter(), log.get_end_iter(), False)
+        self.assertIn("== Building the game (translating", text)  # (the log keeps the whole line)
+
+    def test_section_step(self):
+        # (the Mac installer's titles of the same steps)
+        self.assertEqual(rs_gui.section_step("== The Windows game (Learn & Play)"), "Downloading the Windows game…")
+        self.assertEqual(rs_gui.section_step("== Microsoft libraries"), "Getting Microsoft libraries…")
+        self.assertEqual(rs_gui.section_step("== The app's own copy of the game files"), "Copying the game files…")
+        self.assertEqual(rs_gui.section_step("== Code image"), "Code image…")
+        self.assertIsNone(rs_gui.section_step("game: /somewhere"))
+        self.assertIsNone(rs_gui.section_step("=="))
+        self.assertIsNone(rs_gui.section_step("progress 0.5 Copying… 1 of 2"))
+
+    def test_each_section_is_a_step_of_the_mac_installers(self):
+        swift = os.path.join(HERE, "..", "..", "tools", "installer", "RSReARMedInstaller.swift")
+        if not os.path.exists(swift):
+            self.skipTest("the Mac installer's source is not here (a packaged build)")
+        lp_steps = re.search(r'game == "learnplay" \{(.*?)\]', read(swift), re.S).group(1)
+        titles = re.findall(r'\("([^"]+)",\s+Steps\.windows', lp_steps)
+        sections = re.findall(r'say\("(== [^"]*)"\)', read(os.path.join(HERE, "rs_lp.py")))
+        self.assertEqual(len(sections), 7)
+        for line in sections:
+            self.assertIn(rs_gui.section_step(line)[:-1], titles, line)
 
 
 if __name__ == "__main__":

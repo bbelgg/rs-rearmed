@@ -378,6 +378,23 @@ GUIDE_BUTTON = {"steam-missing": "Get Steam", "steam-starting": "Open Steam", "s
                 "paste": "Try Again"}
 
 
+# Learn & Play's setup's sections (rs_lp.py, as learn-play.sh's) by the Mac installer's titles of the same steps
+SECTION_STEPS = {"The Windows game": "Downloading the Windows game", "Your DLC": "Downloading your DLC",
+                 "The app's own copy of the game files": "Copying the game files",
+                 "Microsoft libraries": "Getting Microsoft libraries"}
+
+
+def section_step(line):
+    """The step a setup's section header names ("== Building the game (translating it…)": "Building the game…"),
+    for the window's step line, under the Mac installer's title for it (SECTION_STEPS); None for any other line.
+    Learn & Play's setup (rs_lp.py) starts each of its sections with one, and the first progress line of some comes
+    much later (the build's, after its first library)."""
+    if not line.startswith("== "):
+        return None
+    name = line[3:].split(" (", 1)[0].strip()
+    return SECTION_STEPS.get(name, name) + "…" if name else None
+
+
 class Installer(Gtk.Window):
     def __init__(self, home=None, steam=None):
         super().__init__(title="%s v%s" % (TITLE, version()))
@@ -792,6 +809,10 @@ class Installer(Gtk.Window):
             else:
                 self.hide_guide()
         elif line.strip():
+            step = section_step(line)
+            if step:  # a new section of the setup: the step line says it at once, not at its first progress
+                self.step.set_text(step)
+                self.detail.set_text("")
             self.said.append(line)
             self.add_log(line + "\n")
 

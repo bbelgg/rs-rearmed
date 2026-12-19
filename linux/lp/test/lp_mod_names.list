@@ -22,6 +22,12 @@ rc_mid_add_name
 rc_mid_is_none
 rc_slide
 rc_target
+# (and what a mod links to that serves the game files or reads the game's own tables: rc_file_provide; RC_ADDR, RC_OFF
+# and rc_mod_ptr in rc_mod.h)
+rc_addr
+rc_file_provide
+rc_guest_ptr_size
+rc_off
 # The overlay API (shims/include/rs_overlay.h), and the render API (shims/include/rs_render.h), libRSOpenGL's
 rs_overlay_api_version
 rs_overlay_draw_image

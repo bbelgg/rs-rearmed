@@ -251,14 +251,28 @@ static void test_sysctl(void) {
   n = sizeof cpus;
   CHECK(byname("hw.logicalcpu", &cpus, &n, NULL, 0) == 0 && n == 4 && cpus >= 1);
   n = sizeof sse2;
+#if defined(__x86_64__)
   CHECK(byname("hw.optional.sse2", &sse2, &n, NULL, 0) == 0 && sse2 == 1);
+#else
+  // On arm64 the answers are an Apple silicon Mac's to native code (hw.machine arm64, no hw.optional.sse2), as the Mac
+  // edition's translated build gets them, from macOS's own sysctl: what the game is told is the same as the Mac's arm64
+  // app is told. Its code only records them (the engine's description of the machine has three flags for MMX, SSE and
+  // SSE2, set on an answer of 1; Wwise asks for SSE3 and SSSE3), and its translation runs any x86-64 code either way.
+  errno = 0;
+  CHECK(byname("hw.optional.sse2", &sse2, &n, NULL, 0) == -1 && errno == ENOENT);
+#endif
   n = sizeof os;
   CHECK(byname("kern.ostype", os, &n, NULL, 0) == 0 && n == 7 && !strcmp(os, "Darwin"));
+#if defined(__x86_64__)
+  const char *arch = "x86_64";
+#else
+  const char *arch = "arm64";
+#endif
   n = 0;
-  CHECK(byname("hw.machine", NULL, &n, NULL, 0) == 0 && n == 7);  // the size alone
+  CHECK(byname("hw.machine", NULL, &n, NULL, 0) == 0 && n == strlen(arch) + 1);  // the size alone
   n = sizeof machine;
   errno = 0;
-  CHECK(byname("hw.machine", machine, &n, NULL, 0) == -1 && errno == ENOMEM && !memcmp(machine, "x8", 2));
+  CHECK(byname("hw.machine", machine, &n, NULL, 0) == -1 && errno == ENOMEM && !memcmp(machine, arch, 2));
   errno = 0;
   CHECK(byname("hw.no.such.name", &mem, &n, NULL, 0) == -1 && errno == ENOENT);
   int mib[2] = {6, 15};  // CTL_HW, HW_CPU_FREQ: asked by the engine into four bytes

@@ -30,14 +30,11 @@ endif
 
 # -fno-strict-aliasing: the layer reads and writes the game's objects through its own types.
 ALL_CFLAGS = -std=gnu11 -Wall -Wextra -fno-strict-aliasing -pthread $(CFLAGS) $(ALL_CFLAGS_EXTRA) -Isrc -Idarwin -I$(OUT) -I$(OUT)/target
-# libmvec: glibc's vector maths (vForce's vcosf and vpowf, darwin/dw_accelerate.c), a part of glibc on x86-64
-LIBS = -ldl -lmvec -lm -pthread -lstdc++
+# libmvec: glibc's vector maths (vForce's vcosf and vpowf, darwin/dw_accelerate.c), a part of glibc on x86-64 (on
+# arm64 from glibc 2.38 alone, after Ubuntu 22.04's: the layer calls cosf and powf there)
+LIBS = -ldl $(if $(filter x86_64,$(ARCH)),-lmvec) -lm -pthread -lstdc++
 
 LAYER = $(sort $(wildcard darwin/*.c))
-ifeq ($(ARCH),aarch64)
-# (the Mac game's vector maths, x86's SSE: not Learn & Play's, which takes of the layer its Core Audio alone)
-LAYER := $(filter-out darwin/dw_simd.c darwin/dw_accelerate.c,$(LAYER))
-endif
 SRC = src/main.c src/loader.c src/imports.c $(LAYER)
 OBJ = $(SRC:%.c=$(OUT)/%.o)
 
@@ -180,7 +177,8 @@ $(OUT)/darwin/dw_audio.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 OBJ += $(POLICY_OBJ)
 LAYER_OBJ += $(POLICY_OBJ)
 
-# PFFFT (third_party/pffft, as it is): the FFT under vDSP's (darwin/dw_accelerate.c), built with its own flags.
+# PFFFT (third_party/pffft, as it is): the FFT under vDSP's (darwin/dw_accelerate.c), built with its own flags (SSE's
+# form on x86-64, NEON's on arm64: it chooses by the compiler's architecture).
 PFFFT = third_party/pffft
 PFFFT_OBJ = $(OUT)/darwin/pffft.o
 $(PFFFT_OBJ): $(PFFFT)/pffft.c $(PFFFT)/pffft.h
@@ -470,6 +468,11 @@ $(OUT)/test/layer_test.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+# The layer's vector maths (darwin/dw_simd.c, dw_accelerate.c with PFFFT) on either architecture, against references
+# in doubles: SSE's and libmvec's on x86-64, NEON's and the C library's on arm64.
+$(OUT)/vector_test: $(OUT)/test/vector_test.o $(LAYER_OBJ)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+
 # The zlib and AES the program puts in the game's place, against the game's own on the same inputs (the image
 # loaded as the program loads it; RS_GAME_DIR, the game's folder, adds its archives and songs).
 CRYPTO_TEST_CFLAGS = -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(GAME)/test -Wno-sign-compare -Wno-unused-variable
@@ -525,9 +528,10 @@ $(OUT)/%.o: %.c
 EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
 NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
 ifeq ($(ARCH),x86_64)
-check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
-    $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
+check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
+	$(OUT)/vector_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
 	$(NETGUARD_TEST)
@@ -550,9 +554,11 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test 
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
 else
 # arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
-# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), and the setup's Python tests
-check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
+# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the Darwin layer's vector maths (the Mac
+# game's, for its arm64 build), and the setup's Python tests
+check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/vector_test check-steam $(LP_AUDIO_CHECK)
 	$(NETGUARD_TEST)
+	$(OUT)/vector_test
 	$(OUT)/rt_test
 	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 endif
@@ -635,8 +641,8 @@ appimage: appdir
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
 	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play
 
 .PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio appdir appimage clean
--include $(OBJ:.o=.d) $(OUT)/test/layer_test.d
+-include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

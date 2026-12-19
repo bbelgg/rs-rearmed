@@ -954,6 +954,19 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
 | The modifier keys | AppKit's | SDL 3's `SDL_GetModState`, in the process (rearmed-mods' Control and Shift keys) |
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
+**What a mod finds in Learn & Play** (not released, [Learn & Play's window](#screen-and-window)) is what it finds in the
+Mac's Learn & Play, with this edition's home, `.so` files and network guard (the table above). Its program, `rs2014_lp`,
+loads every `.so` in `<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS` as above) with the same loader and the
+same rule: only with the system-call filter in force. It loads them once the images are mapped and before the game
+starts, from the game's folder: the one `learn-play/game-dir` names (`LP_GAME_DIR` wins; without it `learn-play/game/`),
+where a mod keeps its settings (`lp_main.c`). `rc_target()` returns `win-x86`, and `rc_slide` is the base of the 4 GB
+guest window (`rc32_mem.c`), as on the Mac. The program exports the 32-bit runtime, the overlay API, `rs_picture_grade`,
+`rs_window_screen` and the six `dw_` calls (it links with `-rdynamic`, `lp-link.sh`), and SDL 3 is one of its libraries.
+The render API is `libRSOpenGL.so`'s, which its Direct3D 9 layer draws through and the program links, so a lookup in the
+process finds it there; its hashes are of the bytes the layer uploads, Learn & Play's, as on the Mac. `make -C linux
+lp-check` holds the program and that library to the names in `linux/lp/test/lp_mod_names.list`, as `make check` holds
+the Mac game's to `linux/test/mod_names.list`.
+
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods
 has a Linux build from its 0.22.0; RS Companion has no Linux build
 ([PLAN.md](PLAN.md)). `linux/test/mods/test_mod.c` is the tests' own mod.

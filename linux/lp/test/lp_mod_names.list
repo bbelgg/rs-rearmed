@@ -28,6 +28,20 @@ rc_addr
 rc_file_provide
 rc_guest_ptr_size
 rc_off
+# (and the runtime's names rearmed-mods' Linux build is linked to, which the dynamic loader finds in the program when
+# it loads the mod: without one, "mod not loaded". rc_hook.h, rc_mid.h, rc_rt.h, rc_ov.h)
+ov_vcall_n
+rc_call_name
+rc_call_name_f
+rc_guest_alloc
+rc_img_hi
+rc_img_lo
+rc_mid_cont
+rc_mid_get
+rc_mid_get_f
+rc_mid_set
+rc_mid_set_f
+rc_mid_value
 # The overlay API (shims/include/rs_overlay.h), and the render API (shims/include/rs_render.h), libRSOpenGL's
 rs_overlay_api_version
 rs_overlay_draw_image

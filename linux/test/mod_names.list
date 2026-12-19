@@ -16,6 +16,26 @@ rc_file_readdir
 rc_file_stat
 rc_mid_add_name
 rc_mid_is_none
+# The runtime's names rearmed-mods' Linux build is linked to, which the dynamic loader finds in the program when it
+# loads the mod: without one, "mod not loaded" (rc_hook.h, rc_mid.h, rc_mod.h, rc_rt.h, rc_ov.h)
+ov_vcall_n
+rc_addr
+rc_call_name
+rc_call_name_f
+rc_guest_alloc
+rc_guest_ptr_size
+rc_hook_add_name
+rc_img_hi
+rc_img_lo
+rc_mid_cont
+rc_mid_get
+rc_mid_get_f
+rc_mid_set
+rc_mid_set_f
+rc_mid_value
+rc_off
+rc_slide
+rc_target
 # The overlay's and the render API's (shims/include/rs_overlay.h, rs_render.h)
 rs_overlay_api_version
 rs_overlay_draw_image

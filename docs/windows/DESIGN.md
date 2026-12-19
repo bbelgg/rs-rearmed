@@ -521,7 +521,10 @@ What differs, fix by fix:
   each runs in front of the translated method whoever calls it. The game's helpers it calls differ in their calls, as
   the tables say: several take register arguments, a JSON key is one word, the game's string is 24 bytes, and
   `json_get_number`, `json_get_bool`, `menu_screens` and `get_resolution` are inlined here, so they are made from the
-  same pieces the game's own code uses. A change is written to `options.env` in `LP_HOME`.
+  same pieces the game's own code uses. A change is written to `options.env` in `LP_HOME`. On Linux (not released)
+  the list is the Linux edition's, in its words, without ANTI-ALIASING (`LP_LINUX_MENU_OPTIONS`,
+  [Linux design](../linux/DESIGN.md#built-in-fixes-and-mods)), and PERFORMANCE OVERLAY is MangoHud, which the start
+  puts the game in.
 - **Song ownership during a mount**: the shared hook, which this edition's mounting loop tells when its steps run.
   `RS_MODS_BYPASS=0` also brings back the song-key table, which hides custom songs here whatever their AppID.
 - **A clean quit while the gear loads**: not needed. This game's teardown of the JSON number table (`0x13fff00`) frees

@@ -337,7 +337,8 @@ test runs showed: wait for the `menu:` line, or look at a snapshot, rather than 
   times); Return on one opens it, Left and Right move a slider, Return ticks a checkbox, and Esc goes back to the list.
   Each change is a `[rs-mods] menu options:` line in the log, with the switch and its value (and `, at once` for
   SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR, which change the picture as soon as Edit Setting closes, with
-  an `[rs-mtl]` line from the renderer); the menu's first opening logs `menu options: 11 in Adv Display Settings`. A
+  an `[rs-mtl]` line from the renderer); the menu's first opening logs `menu options: 11 in Adv Display Settings` (10
+  on Linux, [its list](../linux/DESIGN.md#built-in-fixes-and-mods)). A
   build started without the app writes `options.env` to `LP_HOME` only when it is set. With the mouse, as in the Mac
   edition ([its page](../mac/TESTING.md)): the scroll bar at x 686, a row at x 250 (a press opens it), and Esc while the
   button is held leaves no drag behind.

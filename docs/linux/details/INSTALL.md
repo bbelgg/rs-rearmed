@@ -599,7 +599,8 @@ them under Linux's names). A change is written to `options.env`, as the installe
 ANTI-ALIASING and TEXTURE FILTERING take effect at once, the others the next time the game starts. A switch the
 environment sets to another value than `options.env` shows that value, greyed, with SET FOR THIS SESSION; LOW LATENCY
 is greyed at a fixed FRAME RATE, and SHARPER UPSCALING with the render scale at 100% or more. They come with the menu
-overlay, so not with `RS_MODS_OVERLAY=0`.
+overlay, so not with `RS_MODS_OVERLAY=0`. Learn & Play (not released) lists the same rows but ANTI-ALIASING, which its
+Direct3D 9 drawing doesn't take on Linux: ten, in the same words, and its PERFORMANCE OVERLAY is MangoHud too.
 
 Each row is a switch set away from its default, and what that does on Linux.
 

@@ -894,9 +894,13 @@ What differs from the Mac:
   `#ifdef __linux__`, `cache_overlay.py`'s `LINUX_MENU_OPTIONS`): frame rate, any window shape, the multithreaded GL
   engine, low latency, sharper upscaling, full resolution, render scale, sharpening, anti-aliasing (off by default
   here), texture filtering and the performance overlay. The renderer's choice and the Metal renderer's options that
-  have no OpenGL form (COLOR) are left out.
+  have no OpenGL form (COLOR) are left out. Learn & Play's (not released) is the same list in the same words, without
+  anti-aliasing (`LP_LINUX_MENU_OPTIONS`; `rs_menu_opt_here` with Learn & Play's list): `picture_gl.c`'s MSAA twins a
+  target whose depth is a texture, and its Direct3D 9 layer gives every target a renderbuffer's, so `RS_METAL_MSAA`
+  does nothing there. `make -C linux lp-check` holds the native half's rows, both games', against the overlay's.
 - **The menu overlay and the title logo** are made at setup and refresh, as on the Mac, and the start remakes the
-  overlay when `cache_overlay.py` has changed (`.rearmed/overlay-tool` records the one that made it). The title logo is
+  overlay when `cache_overlay.py` has changed (`.rearmed/overlay-tool` records the one that made it); Learn & Play's
+  start does the same for its copy (not released). The title logo is
   `tools/loadscreen/logo.py`, with Python's standard library and `openssl` alone, putting the tag
   (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
 

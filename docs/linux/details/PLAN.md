@@ -109,6 +109,13 @@ What the edition does today. What has not been tested or done is under [Open iss
   `make -C linux lp-check` checks it: the window under SDL's offscreen driver and under `xvfb-run`, the start with no
   display and no game, and the names a mod looks up ([TESTING.md](../TESTING.md#tests-in-the-repository)).
 
+  Its picture switches are this program's (not released): Adv Display Settings lists ten, the Mac game's eleven on
+  Linux in the same words without ANTI-ALIASING (`LP_LINUX_MENU_OPTIONS`; `RS_METAL_MSAA` does nothing on the
+  Direct3D 9 layer's targets, whose depth is a renderbuffer), its PERFORMANCE OVERLAY is MangoHud, which its start puts
+  it in, and its start makes the menu overlay again after an AppImage with another `cache_overlay.py`
+  ([DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)). The ten rows were seen in a game run (2026-12-19, Mesa's
+  llvmpipe under `xvfb-run`); MangoHud around the program was not run.
+
   Its sound is written too (not released): Learn & Play's audio layer (`win-x86/shims/audio`) builds on x86-64 Linux
   with a host of its own on this edition's sound (`linux/lp/lp_audio.c`, behind the seam `wa_host.h`; the Mac's AUHAL
   units moved as they were into `wa_coreaudio.c`), so its backends, switches, levels and hand-over are the Mac game's on
@@ -388,10 +395,12 @@ To do before a release, and after it, with no promise of when:
     program has them. To settle in a game run: whether the game calls the device from a second thread (the log line of
     stage 1, and `LP_GL_LOG=1`'s hand-overs), and SDL's swap from the game's thread on X11, Xwayland, KWin, Mutter and
     NVIDIA's driver (if it fails: `eglSwapBuffers` of the program's own). Also to settle there: the three window modes
-    and their Resets, the pacing of a hidden window, MSAA and filtering on the layer's framebuffers, and mods as `.so`
-    files. Left out so far: whether Alt+Enter should be the game's own full screen, as in this edition's program. The
-    app id, the applications menu entry, the linking again after the AppImage changes and the sound servers' modules
-    beside the linked program (`audio_select.c` loads them from the program's own folder) are the setup's: stage 3.
+    and their Resets, the pacing of a hidden window, filtering on the layer's framebuffers, MangoHud around the
+    program, and mods as `.so` files. MSAA: `picture_gl.c`'s twins take a target whose depth is a texture, and the
+    layer's depth is a renderbuffer, so ANTI-ALIASING is not in its list until they take that too. Left out so far:
+    whether Alt+Enter should be the game's own full screen, as in this edition's program. The app id, the applications
+    menu entry, the linking again after the AppImage changes and the sound servers' modules beside the linked program
+    (`audio_select.c` loads them from the program's own folder) are the setup's: stage 3.
   - **Stage 3, its setup** (written, [Status](#status)): to run with the game, the depot's download through Steam
     for Linux, the seed's unpacking of the real exe, the build driver and the program it links, a relink after an
     AppImage of another version (a relink that fails starts the program linked before, with its own libraries), the

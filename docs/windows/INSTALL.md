@@ -331,7 +331,9 @@ LATENCY at once, and PERFORMANCE OVERLAY in a game started with it). A switch se
 (`launchctl setenv`) still wins over it, so its row shows the session's value, greyed, with SET FOR THIS SESSION; LOW
 LATENCY is greyed at a fixed FRAME RATE, unless `RS_METAL_DRAWABLES` has a value it has no choice for (3), which the row
 can then take out, and METALFX UPSCALING with nothing upscaled. The list scrolls with the focus, and its scroll bar can
-be dragged. They come with the menu overlay, so not with `RS_MODS_OVERLAY=0`.
+be dragged. They come with the menu overlay, so not with `RS_MODS_OVERLAY=0`. On Linux (not released) the list is
+the Linux edition's, in its words, without ANTI-ALIASING
+([Linux's settings](../linux/details/INSTALL.md#settings-and-switches)).
 
 ```
 RS_MODS_INTRO=0

@@ -6,13 +6,23 @@
 //
 // x0..x7 = ix[0..7], d0..d7 = dx[0..7] (low 64 bits), then `blr fn`. ret gets
 // x0, x1, d0, d1 (and d2, d3 for _hfa). The callee sees no stack arguments.
+// Assembles for Mach-O (C names take a leading underscore) and for ELF (arm64 Linux).
+
+#if defined(__APPLE__)
+#define SYM(n) _##n
+#else
+#define SYM(n) n
+#endif
 
         .text
         .p2align 2
 
         .macro RC_NATIVE_CALL name, sret, hfa
-        .globl _\name
-_\name:
+        .globl \name
+#if defined(__ELF__)
+        .type   \name, %function
+#endif
+\name:
         stp     x29, x30, [sp, #-32]!
         mov     x29, sp
         stp     x19, x20, [sp, #16]
@@ -41,8 +51,15 @@ _\name:
         ldp     x19, x20, [sp, #16]
         ldp     x29, x30, [sp], #32
         ret
+#if defined(__ELF__)
+        .size   \name, . - \name
+#endif
         .endmacro
 
-        RC_NATIVE_CALL rc_native_call, 0, 0
-        RC_NATIVE_CALL rc_native_call_x8, 1, 0
-        RC_NATIVE_CALL rc_native_call_hfa, 0, 1
+        RC_NATIVE_CALL SYM(rc_native_call), 0, 0
+        RC_NATIVE_CALL SYM(rc_native_call_x8), 1, 0
+        RC_NATIVE_CALL SYM(rc_native_call_hfa), 0, 1
+
+#if defined(__ELF__)
+        .section .note.GNU-stack, "", %progbits
+#endif

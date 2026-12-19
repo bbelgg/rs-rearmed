@@ -1429,9 +1429,11 @@ session_level_active       unsupported  0xf9c2a0 is it for Player 1 alone (DD_Ac
 song_banner_update         0x01374c80  thiscall  int(void *banner)  # slot 5 of the vtable 0x1d52f28
 string_colour              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 string_colour_at           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-lyrics_update              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-notification_show          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-notification_queue         unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+lyrics_update              0x013ae620  custom  void(void *lyrics@esi, float time)  # ret 4; the time at +0x98 and +0xdc set, as the Mac's +0x98 and +0x118; its one caller 0x1376020 has the lyrics at [[service_holder] + 0x28] + 0x1f4
+notification_show          unsupported  another shape: its data and its last string by value, and the seconds before the byte and the int (notification_show_by_value)
+notification_queue         unsupported  another shape: its data and its strings by value, its id in ecx (notification_queue_by_value)
+notification_show_by_value 0x012d30e0  custom  void *(void *id, int player, const void *title, const void *body@ecx, int x@edx, void *data, int kind, float seconds)  # plain ret; then a byte, an int and a string by value (0x18 bytes), which it destroys (0x12d3274) as it releases the data (0x12d3266); the kind 7 at 0x12d31c5 as the Mac's 0x1005b7400 has its own
+notification_queue_by_value 0x012d4c70  custom  void *(void *id@ecx, void *queues, void *data, int x, float seconds, int y, int queue)  # ret 0x4c: then an int and two strings by value, the style and another; the queue checked against 17 (0x12d4d23) and its table at queues +0x7c8, the Mac's +0xac0
 arrangement_for_player     0x011a8420  custom  int(int player@ecx, const void *list@eax)  # 10000000 for the path, 100000 for the default one; plain ret
 session_last_song          0x00f9b750  custom  void *(void **out@edi, void *session@ecx, int player@eax)  # "LastSong", "LastSong_Player2" (0x1e70184); gives out back
 session_last_song_clear    unsupported  inlined: session_last_song, then json_clear of what it gave (0xfed588, 0xff2822)

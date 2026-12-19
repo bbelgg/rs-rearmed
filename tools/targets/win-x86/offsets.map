@@ -542,7 +542,7 @@ rs_object_size_guitar_keeper       0x2c        # with the edit GK2; the game's o
 guitar_keeper_guitars              0x1c        # the edits GK1 to GK16 put four here; the game's own two are at 0x10 (guitar_manager_holders)
 song_banner_game                   0xc         # 0x1374cc3
 song_banner_shown                  0x25        # 0x1374ca7
-lyrics_y                           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+lyrics_y                           0x4         # 0x13ad58a: 350 with two playing (0x1d16dac), 97 alone, as the Mac's 0x100139880
 colours_set                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_rgb                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 colours_packed                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

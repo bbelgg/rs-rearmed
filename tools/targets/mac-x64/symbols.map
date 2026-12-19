@@ -1389,6 +1389,8 @@ string_colour_at           0x1006eace0  sysv  void *(void *colours, int player, 
 lyrics_update              0x10013cf30  sysv  void(void *lyrics, float time)
 notification_show          0x1005b7400  sysv  void *(void *id, int player, const void *title, const void *body, int x, void **data, int kind, int y, int z, const void *s, float seconds)
 notification_queue         0x1005c3f80  sysv  void *(void *id, void *queues, const void *style, void **data, int x, int y, int queue, const void *s, int z, float seconds)
+notification_show_by_value unsupported  notification_show takes its data by its place
+notification_queue_by_value unsupported  notification_queue takes its data by its place
 arrangement_for_player     0x100738bd0  sysv  int(int player, const void *list)
 session_last_song          0x1002b4ab0  sysv  void *(void **out, void *session, int player)
 session_last_song_clear    0x1002b4b00  sysv  void(void *session, int player)

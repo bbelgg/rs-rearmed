@@ -519,6 +519,11 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
   listing, in a list of their own so that the Mac build is as it was.
 - **Tests on Linux**: `shims/libstdcxx`'s ABI test and its 93 names against the system's library, the first thing
   to run; `recomp.hooks` in both runtimes; a test of each adapter against Darwin's layout and numbers.
+- **From Learn & Play's arm64 build** (step 6): the Makefile's architecture switch, `-fsigned-char` and the cross
+  build (clang `--target=aarch64-linux-gnu` with an Ubuntu 22.04 arm64 sysroot, run under qemu-user) carry over;
+  the Darwin layer builds for arm64 but `dw_simd.c` and `dw_accelerate.c` (SSE: NEON or plain C to write; PFFFT has
+  NEON); a new thread inherits its maker's FPCR on Linux, so the 64-bit runtime's threads (`rc_thread.c`) need the
+  default set as `rc32_teb.c` now does.
 
 Done when: `--bind-only` binds all 681 imports with none unresolved, and `--init-only` runs the game's 3,487
 initializers.
@@ -581,7 +586,12 @@ rules in `tools/release/scope.py` and both `TESTING.md` pages; the editions' com
 ### 6. Learn & Play
 
 Its window on the shell, its audio engine on the audio layer, Direct3D 9 with a window on the OpenGL path, and
-about 50 lines of small replacements ([Learn & Play](../ARM64.md#learn--play)). Written and built, not run here.
+about 50 lines of small replacements ([Learn & Play](../ARM64.md#learn--play)). These came with Learn & Play on x86-64
+Linux, and its program builds for arm64 (not released): cross-built, translated and linked, its checks run and the
+game started to its title screen under qemu-user (2026-12-19), and an arm64 AppImage made by
+`container-build.sh aarch64`. Left: a run on the machine (16 KB pages, the filter and mods, Mesa on the Apple GPU,
+sound, speed, Steam under muvm), an arm64 job in the Tests workflow (GitHub's arm64 runners, a real kernel, so the
+filter's check runs), and the AppImage among a release's files.
 
 ## Open questions
 

@@ -301,17 +301,23 @@ def flatpak_installed():
     return any(os.path.isdir(os.path.join(p, "app", STEAM_FLATPAK)) for p in places)
 
 
-def process_running(name):
-    """A process of that name runs (its comm, as pgrep -x reads it)."""
+def process_running(name, proc="/proc"):
+    """A process of that name runs: its comm, as pgrep -x reads it, or the name its program was started by (the
+    last part of its first argument). The second is for an x86-64 program on an arm64 PC, run by an emulator (the
+    Steam snap's FEX), whose processes all have the comm "exe"."""
     try:
-        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+        pids = [p for p in os.listdir(proc) if p.isdigit()]
     except OSError:
         return False
     for pid in pids:
         try:
-            with open("/proc/%s/comm" % pid) as f:
+            with open(os.path.join(proc, pid, "comm")) as f:
                 if f.read().strip() == name:
                     return True
+            with open(os.path.join(proc, pid, "cmdline"), "rb") as f:
+                first = f.read().split(b"\0", 1)[0]
+            if first and os.path.basename(first.decode("utf-8", "replace")) == name:
+                return True
         except OSError:
             pass
     return False

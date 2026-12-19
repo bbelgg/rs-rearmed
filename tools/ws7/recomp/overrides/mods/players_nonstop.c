@@ -27,6 +27,7 @@
 
 #include "mods_shared.h"
 #include "players.h"
+#include "players_game.h"
 #include "players_song.h"
 
 #define U64(p) ((uint64_t)(uintptr_t)(p))
@@ -86,11 +87,7 @@ enum { OUT = 0, KEY = 16, VALUE = 32, ID = 48, READ = 64, NAME = READ + RS_MODS_
 static uint8_t *g_mem;  // room in the game's memory for what its calls read and write here
 static int have_mem(void) { return g_mem || (g_mem = rc_guest_alloc(SIZE)); }
 
-static uint64_t ptr_at(const void *at) {
-  uint64_t g = 0;
-  memcpy(&g, at, (size_t)rc_guest_ptr_size);
-  return g;
-}
+static uint64_t ptr_at(const void *at) { return rs_g_ptr(at); }
 static uint64_t name_at(const char *name) {
   snprintf((char *)g_mem + NAME, TEXT - NAME, "%s", name);
   return U64(g_mem + NAME);
@@ -98,26 +95,26 @@ static uint64_t name_at(const char *name) {
 static uint64_t child(uint64_t object, const char *name) {
   return object ? OV_GUEST(json_find, object, name_at(name)) : 0;
 }
+static void key_begin(const char *name) {
+  memset(g_mem, 0, VALUE);
+  rs_g_key(g_mem + KEY, (const char *)(uintptr_t)name_at(name));
+}
+static void key_end(void) {
+  const uint64_t set = ptr_at(g_mem + OUT);
+  if (set) OV_VCALL(set, RC_SLOT(json_node_release));
+  rs_g_key_free(g_mem + KEY);
+}
 static void set_text(uint64_t object, const char *name, const char *text) {
   if (!object) return;
-  memset(g_mem, 0, VALUE);
-  OV_GUEST(json_key_make, U64(g_mem + KEY), name_at(name));
+  key_begin(name);
   snprintf((char *)g_mem + TEXT, SIZE - TEXT, "%s", text);
   OV_GUEST(json_set_text, U64(g_mem + OUT), object, U64(g_mem + KEY), U64(g_mem + TEXT));
-  const uint64_t set = ptr_at(g_mem + OUT);
-  if (set) OV_VCALL(set, RC_SLOT(json_node_release));
-  OV_GUEST(json_key_free, U64(g_mem + KEY));
+  key_end();
 }
 static void set_number(uint64_t object, const char *name, double v) {
-  uint64_t d;
-  memcpy(&d, &v, sizeof d);
-  memset(g_mem, 0, VALUE);
-  OV_GUEST(json_key_make, U64(g_mem + KEY), name_at(name));
-  const uint64_t ints[] = {U64(g_mem + OUT), object, U64(g_mem + KEY)};
-  rc_call_guest(RC_GA(json_set_number), ints, 3, &d, 1, NULL);
-  const uint64_t set = ptr_at(g_mem + OUT);
-  if (set) OV_VCALL(set, RC_SLOT(json_node_release));
-  OV_GUEST(json_key_free, U64(g_mem + KEY));
+  key_begin(name);
+  rs_g_set_number(g_mem + OUT, object, g_mem + KEY, v);
+  key_end();
 }
 static void get_text(uint64_t object, const char *name, char *text, size_t room) {
   text[0] = 0;
@@ -132,8 +129,8 @@ static void get_text(uint64_t object, const char *name, char *text, size_t room)
 static int before_stat_set(rc_ctx *c, void *user) {
   (void)user;
   if ((uint32_t)c->r[2] != RS_PLAYERS_GAME - 1 || !c->r[1] || !c->r[7]) return 0;
-  g_second.stats = c->r[7];
-  memcpy(g_second.id, RC_HOST(c->r[1]), sizeof g_second.id);
+  g_second.stats = RS_G_REG(c, 7);
+  memcpy(g_second.id, (const void *)(uintptr_t)c->r[1], sizeof g_second.id);  // a hook's pointer is the host's
   g_second.have = 1;
   return 0;
 }
@@ -157,14 +154,23 @@ static int numbers(int player, double *mastery, double *accuracy) {
   return 1;
 }
 
+// What signs the players in: Learn & Play has the Mac's getter in place, the object made long before this page
+static int has_signin(void) {
+  return RS_G64() ? RC_ADDR(autosave_signin_query) != 0 : RC_ADDR(rs_connect_service) != 0;
+}
+static uint64_t signin(void) {
+  if (RS_G64()) return OV_GUESTV(autosave_signin_query, NULL, 0);
+  return rs_g_ptr((const void *)(uintptr_t)RC_GA(rs_connect_service));
+}
+
 // Whether a second player is in the game, as the page asks it before it adds up Player 2's
 static int for_several(void) {
-  const uint64_t who = OV_GUESTV(autosave_signin_query, NULL, 0);
+  const uint64_t who = signin();
   return who && (uint8_t)OV_VCALL(who, RC_SLOT(autosave_query), (uint64_t)(RS_PLAYERS_GAME - 1));
 }
 
 static uint64_t texts(uint64_t page) {
-  return child(child(AT(uint64_t, page, RC_OFF(ui_stage_data)), PANEL), "TextFields");
+  return child(child(rs_g_at(page, RC_OFF(ui_stage_data)), PANEL), "TextFields");
 }
 
 // The page's data has the numbers of a player, and whose they are
@@ -199,7 +205,7 @@ static void turn_to(uint64_t page, int player) {
 static uint64_t g_filling;
 static int before_fill(rc_ctx *c, void *user) {
   (void)user;
-  g_filling = c->r[7];
+  g_filling = RS_G_REG(c, 7);
   return 0;
 }
 static void after_fill(rc_ctx *c, void *user) {
@@ -220,7 +226,7 @@ static void after_fill(rc_ctx *c, void *user) {
 static uint64_t g_updating;
 static int before_update(rc_ctx *c, void *user) {
   (void)user;
-  g_updating = c->r[7];
+  g_updating = RS_G_REG(c, 7);
   return 0;
 }
 static void after_update(rc_ctx *c, void *user) {
@@ -234,15 +240,15 @@ static void after_update(rc_ctx *c, void *user) {
   turn_to(page, g_turn = turn);
   // as the page does when the next song is changed: it then shows its data again by itself
   const uint32_t count = ++AT(uint32_t, page, RC_OFF(nonstop_hub_shown));
-  set_number(AT(uint64_t, page, RC_OFF(ui_stage_data)), "ReloadIdx", count);
+  set_number(rs_g_at(page, RC_OFF(ui_stage_data)), "ReloadIdx", count);
   AT(uint8_t, page, RC_OFF(nonstop_hub_changed)) = 1;
   c->r[0] = was;
 }
 
 void rs_players_nonstop_start(void) {
-  if (!RC_ADDR(autosave_signin_query) || !RC_HAS_OFF(ui_stage_data) || !RC_HAS_OFF(ui_stage_state) ||
+  if (!has_signin() || !rs_g_has_keys() || !RC_HAS_OFF(ui_stage_data) || !RC_HAS_OFF(ui_stage_state) ||
       !RC_HAS_OFF(nonstop_hub_changed) || !RC_HAS_OFF(nonstop_hub_shown) ||
-      rc_hook_add_name("song_stat_set", before_stat_set, NULL, NULL) ||
+      rc_hook_add_name(RS_G64() ? "song_stat_set" : "song_stat_store", before_stat_set, NULL, NULL) ||
       rc_hook_add_name("nonstop_hub_fill", before_fill, after_fill, NULL) ||
       rc_hook_add_name("nonstop_hub_update", before_update, after_update, NULL))
     rs_mods_logf("players: between the songs of Nonstop Play the numbers are Player 1's (a hook point is missing)");

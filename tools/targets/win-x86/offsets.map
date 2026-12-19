@@ -648,9 +648,9 @@ movie_value_number                 0x8         # 0x140d316, the type at +4 (0x14
 context_session                    0x14        # 0x11c3dd4; the Mac's 0x28
 session_document                   0x20        # 0x11c3dd7, read in place; the Mac's 0x40
 arrangement_entry_name             0x1c        # 0x11a9c17, the Mac's 0x10073b130 (0x11a9bf0) and 0x28
-nonstop_hub_changed                unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+nonstop_hub_changed                0x2d7       # 0x11f3811: set after the fill, and the update then gives ui_stage_state 0xf (0x11f3840); the Mac's 0x413
 main_menu_multiplayer_closed       unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-nonstop_hub_shown                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+nonstop_hub_shown                  0x2dc       # 0x11f3783: counted up after each fill; the Mac's 0x418
 signin_save_name_slot              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 signin_cloud_slot                  unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 two_cables_notice_due              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far

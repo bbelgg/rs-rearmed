@@ -37,7 +37,6 @@
 #include "players_game.h"
 #include "players_song.h"
 
-#define U64(p) ((uint64_t)(uintptr_t)(p))
 #define FRAMES 30     // a look at what changed, every so many of the game's
 #define SLOTS 10      // the game's slots of open inputs
 #define FULL 100.0f   // a volume's most, and what it is without a profile's
@@ -70,10 +69,10 @@ static uint64_t text(const char *s) {
 // A volume into the player's profile (its Options, as the game keeps Player 1's), which is then written with it
 static void put_volume(int player, int kind, float v) {
   if (!RC_ADDR(profile_set_float)) return;
-  const uint64_t ints[] = {(uint64_t)player, text(KEY[kind])};
-  uint64_t xmm = 0;
-  memcpy(&xmm, &v, sizeof v);
-  rc_call_guest(RC_GA(profile_set_float), ints, 2, &xmm, 1, NULL);
+  uint32_t bits;
+  memcpy(&bits, &v, sizeof bits);
+  const uint64_t args[] = {(uint64_t)player, text(KEY[kind]), bits};
+  rc_call_name_f("profile_set_float", args, 3, 1u << 2);
 }
 
 // A player's volumes, read from their profile when it is another one than before; one kept by the profile in
@@ -120,13 +119,12 @@ static void apply(int again) {
     const float v = heard ? volumes(player)[kind] : 0;
     const int other = v != g_p[i].set;
     if (!other && !again) continue;
-    rs_game_string *name = (rs_game_string *)(void *)(t_mem + STRING);
     snprintf((char *)t_mem + TEXT, TEXT_SIZE, "Mixer_Player%d", player + 1);
-    rs_game_string_over(name, (char *)t_mem + TEXT, TEXT_SIZE);
-    const uint64_t ints[] = {U64(name)};
-    uint64_t xmm = 0;
-    memcpy(&xmm, &v, sizeof v);
-    rc_call_guest(RC_GA(tone_set_parameter), ints, 1, &xmm, 1, NULL);
+    rs_g_string_over(t_mem + STRING, (char *)t_mem + TEXT, TEXT_SIZE);
+    uint32_t bits;
+    memcpy(&bits, &v, sizeof bits);
+    const uint64_t args[] = {RC_GUEST(t_mem + STRING), bits};
+    rc_call_name_f("tone_set_parameter", args, 2, 1u << 1);
     g_p[i].set = v;
     if (other) rs_mods_logf("player %d mixer: %s %.0f%s", player + 1, WORD[kind], v, heard ? "" : " (no input)");
   }

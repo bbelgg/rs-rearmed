@@ -281,9 +281,9 @@ mp_options_meter2     0x011ee0d0  (void *page@ebx, void *meter@ecx, int input@ed
 mp_main_build         0x011eafe3  (uint8_t session_locked@[esp+0x13], uint8_t others_open@eax)  # MP_Main's build, after 0x1126e10 (its answer inverted at 0x11eafd1) and the service's [vtable+0x48], before it writes "Disabled" to its entries
 mp_main_up            0x011eb9e2  (uint8_t session_locked@[esp+0x12], uint8_t others_open@eax)  # its step up, the same two asked
 mp_main_down          0x011ebc92  (uint8_t session_locked@[esp+0x12], uint8_t others_open@eax)  # its step down
-mixer_rows            unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
-mixer_row_value       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
-mixer_row_moved       unsupported not looked for: a third and a fourth player (players.c) are the Mac game's so far
+mixer_rows            0x01177834  (void *page@esi)  # the list pages' load 0x1177800 (the mixer's vtable slot at 0x1d39fb0, as the Mac's 0x1006dd870, and five other pages' of the same code), after 0x1148580 has answered 1 and before the rows' IDs are listed (+0x220)
+mixer_row_value       0x011e9f30  (void *row@ebx, float value@[esp+0x28])  # the mixer's build 0x11e9c90, after it has read the value from Player 1's profile's Options in place (0 with no key): InitialValue and Value are set from it next
+mixer_row_moved       0x011ea567  (void *slider@eax)  # the handler 0x11ea550(page, slider), before it reads the slider's value
 scene_draw_begin      0x0134c761  ()  # after the loop of the frame's eight clicks (0x134be20 to 0x134c75b)
 scene_draw_end        0x0134c8c4  ()  # after the steps that come after the frame's own; a frame that is left out comes here too
 tone_put              0x01354e53  (void *store@edx, uint32_t player@edi)  # 0x13549e0, where 0x1129d90 is inlined; the player is read again after it with the edit TG2

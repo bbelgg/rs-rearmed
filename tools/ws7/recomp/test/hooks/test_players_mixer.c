@@ -10,7 +10,6 @@
 
 #include "mods/mods_shared.h"
 #include "mods/players.h"
-#include "mods/players_song.h"
 
 static int g_fail;
 #define CHECK(c) do { if (!(c)) { g_fail++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -22,7 +21,9 @@ void rs_mods_logf(const char *fmt, ...) { (void)fmt; }
 void rs_mods_text_begin(uint8_t *s) { (void)s; }
 void rs_mods_text_end(uint8_t *s, char *text, size_t room) { (void)s; snprintf(text, room, "%s", ""); }
 void *rc_guest_alloc(size_t size) { return calloc(1, size); }
-int64_t rc_off(const char *name) { (void)name; return -1; }  // (not the page's: its mid points are not asked for)
+int64_t rc_off(const char *name) {  // a string's places; not the page's: its mid points are not asked for
+  return !strcmp(name, "efd_str_size") ? 0x10 : !strcmp(name, "efd_str_inline") ? 0x18 : -1;
+}
 uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
   (void)obj; (void)slot; (void)args; (void)nargs;
   return 0;
@@ -60,18 +61,22 @@ static float g_set[5];
 static int g_sets;
 static float g_put[5];  // a volume put into the player's profile: Player 4's guitar, the one kept in players.txt
 static int g_puts;
-uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *xmm, int nxmm, uint64_t *xmm0) {
-  (void)nint; (void)nxmm; (void)xmm0;
-  if (fn == 0x2000) {
-    CHECK(ints[0] == 3 && !strcmp(RC_HOST(ints[1]), "GuitarVolume"));
-    memcpy(&g_put[ints[0] + 1], xmm, sizeof(float));
+uint64_t rc_call_name_f(const char *name, const uint64_t *a, int n, uint32_t floats) {
+  float v;
+  uint32_t bits = (uint32_t)a[n - 1];
+  memcpy(&v, &bits, sizeof v);
+  CHECK(floats == 1u << (n - 1));
+  if (!strcmp(name, "profile_set_float")) {
+    CHECK(n == 3 && a[0] == 3 && !strcmp(RC_HOST(a[1]), "GuitarVolume"));
+    g_put[a[0] + 1] = v;
     g_puts++;
     return 0;
   }
   int player = 0;
-  CHECK(sscanf(RC_HOST(((const rs_game_string *)RC_HOST(ints[0]))->text), "Mixer_Player%d", &player) == 1);
+  CHECK(!strcmp(name, "tone_set_parameter") && n == 2);
+  CHECK(sscanf(RC_HOST(*(const uint64_t *)RC_HOST(a[0])), "Mixer_Player%d", &player) == 1);
   CHECK(player == 3 || player == 4);
-  memcpy(&g_set[player], xmm, sizeof(float));
+  g_set[player] = v;
   g_sets++;
   return 0;
 }

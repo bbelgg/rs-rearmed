@@ -1493,7 +1493,7 @@ input_sound_start          0x0110b460  cdecl  int(int input, const char *play, c
 input_sound_again          0x0110b670  cdecl  int(int input)  # calls input_sound_stop and input_sound_start with what it has kept (0x110b7a1, 0x110b7b4)
 input_sound_stop           0x0110b8a0  custom  void(int input@eax)  # plain ret
 part_volume_name           unsupported  read in place: the mid points part_volume1 and part_volume2
-volumes_apply              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+volumes_apply              0x0134f840  cdecl  void(int player)  # "Mixer_Player2" in it; nothing for Player 2 (0x134f85d); 0x11f07e7 and the profile's change 0x13e4de0 call it
 detector_tune              0x0106bb90  custom  void(void *detector@esi, int how@edx)
 player_tuning              0x01137920  cdecl  void(int player)
 song_game_follow           unsupported  inlined: the field is written in place, by split_game_init (0x136f1ae: +0x395 to 1, +0x398 to the other game)
@@ -1606,7 +1606,7 @@ nonstop_hub_update         0x011f3670  thiscall  int(void *page)  # the vtable's
 profile_text               unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 save_file_write            unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
 profile_save_done          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-profile_set_float          unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+profile_set_float          0x013e2570  cdecl  void(int player, const char *key, float value)  # the player's Options (0x13e1580), the member, then 0x13e1e00 when it changed, as the Mac's; the calibration page's NoiseFloor and InputVolumeCalibration (0x11132e8, 0x1112d8e), the mixer's handler (0x11ea71a)
 two_cables_dialog_ret      0x01341b34  code  -  # in 0x1341670 (the two cables' screen, a frame of it; the Mac's 0x1000e11a0): yes calls 0x13e7450, the dialog
 two_cables_notice_ret      0x01341a34  code  -  # in 0x1341670: no, with the byte two_cables_notice_due set, shows the notice $[34872] (0x1d51670) by 0x12d2f80; yes names the dialog "TooManyGuitarInputs"
 # --- A third and a fourth player in a song: end

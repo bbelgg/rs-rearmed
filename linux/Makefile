@@ -5,14 +5,27 @@
 #                           the Python tests of the setup, the import table and the first run
 #
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
+#
+# On arm64 Linux (aarch64) it builds Learn & Play's part alone (lp/lp.mk), whose game is translated C: the Mac game's
+# x86-64 code can't run there (docs/linux/ARM64.md). The architecture is the compiler's, so a cross compiler
+# (CC='clang --target=aarch64-linux-gnu --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
 # (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default)
 CFLAGS ?= -O2 -g -fPIE
 IMAGE ?= $(or $(RC_IMAGE),../build/steamless/Rocksmith2014_x64_decrypted)
 
-ifneq ($(shell uname -sm),Linux x86_64)
-$(error This builds for x86-64 Linux alone, where the game's code runs as it is: see linux/README.md)
+ifneq ($(shell uname -s),Linux)
+$(error This builds on Linux, for x86-64 (where the game's code runs as it is) or arm64 (Learn & Play): see linux/README.md)
+endif
+ARCH := $(shell $(CC) -dumpmachine 2>/dev/null | cut -d- -f1)
+ifeq ($(ARCH),aarch64)
+# Plain char is signed on x86-64 and on the Mac's arm64, which the shared sources are written for, and unsigned on
+# arm64 Linux: the compilers are told it is signed (every rule here and in lp/lp.mk compiles with $(CC) or $(CXX))
+override CC += -fsigned-char
+override CXX += -fsigned-char
+else ifneq ($(ARCH),x86_64)
+$(error This builds for x86-64 Linux or arm64 Linux, not $(ARCH) (the compiler's: $(CC) -dumpmachine): see linux/README.md)
 endif
 
 # -fno-strict-aliasing: the layer reads and writes the game's objects through its own types.
@@ -21,6 +34,10 @@ ALL_CFLAGS = -std=gnu11 -Wall -Wextra -fno-strict-aliasing -pthread $(CFLAGS) $(
 LIBS = -ldl -lmvec -lm -pthread -lstdc++
 
 LAYER = $(sort $(wildcard darwin/*.c))
+ifeq ($(ARCH),aarch64)
+# (the Mac game's vector maths, x86's SSE: not Learn & Play's, which takes of the layer its Core Audio alone)
+LAYER := $(filter-out darwin/dw_simd.c darwin/dw_accelerate.c,$(LAYER))
+endif
 SRC = src/main.c src/loader.c src/imports.c $(LAYER)
 OBJ = $(SRC:%.c=$(OUT)/%.o)
 
@@ -247,7 +264,11 @@ $(OUT)/shell/rsp_%.o: $(PLATFORM)/src/rsp_%.c $(wildcard $(PLATFORM)/include/*.h
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 endif
 
+ifeq ($(ARCH),x86_64)
 all: $(OUT)/rs-rearmed $(OUT)/libsteam_api.so $(AUDIO_MODULES)
+else
+all: lp $(AUDIO_MODULES)
+endif
 
 # The renderer's libraries need OpenGL's and EGL's headers (on Bazzite: in a distrobox): `make -C linux gl`.
 gl: $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so
@@ -498,6 +519,7 @@ $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
+ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
     $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
@@ -521,6 +543,14 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test 
 	$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_import_census.py
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
+else
+# arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
+# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), and the setup's Python tests
+check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
+	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+	$(OUT)/rt_test
+	$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+endif
 
 # Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk
 include lp/lp.mk

@@ -560,19 +560,19 @@ builds it too, and on arm64 builds Learn & Play's part alone. What arm64 needed:
   no libmvec), the setup's probe (NEON), its pinned clang (LLVM's arm64 release) and the translator's wheels.
 - **A new thread's FPCR**, which a Linux thread inherits from the one that made it (seen under qemu-user), set to
   the default as a Windows thread's MXCSR is (`rc32_teb.c`); the stack guard a page at least.
-- **The Darwin layer's** two SSE files are the Mac game's and are left out. The network guard's filter, the
-  runtime's fences and the FPCR mapping were arm64-ready from the Mac's code.
+- **The Darwin layer's** two SSE files are the Mac game's and are left out. The network guard's filter had its
+  arm64 branch already (`netguard_linux.c`); the runtime's fences and the FPCR mapping are the Mac's code.
 
 The game was translated and compiled for arm64 on an x86-64 PC (clang `--target=aarch64-linux-gnu`, the same
 translation as x86-64's, 22 minutes), and started under qemu-user in an arm64 Ubuntu 22.04 container with Xvfb and
 Mesa's llvmpipe, by the setup's own `run`: it reaches the title screen in about three minutes at 640x360. So did a
 program linked by the setup's driver with the AppImage's route: the host part built by gcc 11 in that container and
-the game linked by the pinned clang with the AppImage's sysroot. The checks that are Learn & Play's pass there
-(`make check`, `lp-check`, `check-d3d9`, `check-gl`), but for what `EMULATED=1` leaves out: the system-call filter,
-which qemu-user has not got (so no mods load under emulation), and the setup's test of a stopped build, whose signal
-qemu-user loses. `container-build.sh aarch64` makes an arm64 AppImage of it (6 MB, glibc 2.34 at most), Learn & Play
-alone, whose setup offers Learn & Play alone, takes PyPI's arm64 wheels for the translator, and builds with the
-system's compiler or the pinned clang.
+the game linked with the AppImage's sysroot by the pinned clang, which the driver downloaded, checked and unpacked
+itself. The checks that are Learn & Play's pass there (`make check`, `lp-check`, `check-d3d9`, `check-gl`), but
+for what `EMULATED=1` leaves out: the system-call filter, which qemu-user has not got (so no mods load under
+emulation), and the setup's test of a stopped build, whose signal qemu-user loses. `container-build.sh aarch64` makes
+an arm64 AppImage of it (6 MB, glibc 2.34 at most), Learn & Play alone, whose setup offers Learn & Play alone, takes
+PyPI's arm64 wheels for the translator, and builds with the system's compiler or the pinned clang.
 
 Not yet known, as it needs the machine: 16 KB pages (qemu-user has the host's 4 KB), the filter and mods, Mesa on the
 Apple GPU and the window on Wayland, sound and the guitar, the game's speed, Steam under FEX and muvm (whether the

@@ -180,7 +180,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   checked one by one: the three window modes and their Resets, a change of the default output while it plays,
   calibration with the cable's control, JACK, Texture filtering, and the swap on each desktop (X11, Xwayland, KWin,
   Mutter).
-- **arm64**: investigated only ([the steps](#arm64-the-steps)).
+- **arm64**: Learn & Play builds and reaches its title screen under qemu-user (not released, [step 6](#6-learn--play));
+  the Mac game investigated only ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.
 - **A cable plugged in and pulled out by hand** while the game runs: on the Linux Mint PC the cable put back never came
@@ -589,9 +590,11 @@ Its window on the shell, its audio engine on the audio layer, Direct3D 9 with a 
 about 50 lines of small replacements ([Learn & Play](../ARM64.md#learn--play)). These came with Learn & Play on x86-64
 Linux, and its program builds for arm64 (not released): cross-built, translated and linked, its checks run and the
 game started to its title screen under qemu-user (2026-12-19), and an arm64 AppImage made by
-`container-build.sh aarch64`. Left: a run on the machine (16 KB pages, the filter and mods, Mesa on the Apple GPU,
-sound, speed, Steam under muvm), an arm64 job in the Tests workflow (GitHub's arm64 runners, a real kernel, so the
-filter's check runs), and the AppImage among a release's files.
+`container-build.sh aarch64`. Left: a run on an arm64 PC (Fedora Asahi Remix on an Apple silicon Mac for 16 KB pages
+and the Apple GPU; a Raspberry Pi 5, whose kernel comes with 4 KB or 16 KB pages; an ARM laptop) for the filter and
+mods, Mesa and Wayland, sound, speed, Steam under FEX and muvm and the AppImage's FUSE runtime; an arm64 job in the
+Tests workflow (GitHub's arm64 runners, a real kernel, so the filter's check runs); and the AppImage among a
+release's files.
 
 ## Open questions
 

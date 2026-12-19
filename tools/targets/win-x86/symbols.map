@@ -1427,8 +1427,8 @@ player_of_input            unsupported  inlined: the edit group four_players has
 input_of_player            unsupported  inlined: the edit group four_players has each place know players 2 and 3 (IN1 to IN11)
 session_level_active       unsupported  0xf9c2a0 is it for Player 1 alone (DD_ActiveP1 at 0x1e70138): the player it had is folded in
 song_banner_update         0x01374c80  thiscall  int(void *banner)  # slot 5 of the vtable 0x1d52f28
-string_colour              unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-string_colour_at           unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+string_colour              0x0109a160  custom  int(void *colours@esi, int player, int what@edx, int string@edi, float *rgb@ecx)  # ret 4; 0x100f4a9 and 0x140b767 call it, the rest of the game has it in place (string_colour_at)
+string_colour_at           unsupported  in place where the Mac calls it, as is string_colour in all but two places: in 0x100f520 and 0x1324110 (the Mac's 0x1003c12e0 and 0x10000da60); 51 places in 26 functions read or set colours_set, each for a player under 2. A table of four sets (the edits each place would need) needs room at the colour manager's end, whose size (0x1099534) the edits seven_string already change
 lyrics_update              0x013ae620  custom  void(void *lyrics@esi, float time)  # ret 4; the time at +0x98 and +0xdc set, as the Mac's +0x98 and +0x118; its one caller 0x1376020 has the lyrics at [[service_holder] + 0x28] + 0x1f4
 notification_show          unsupported  another shape: its data and its last string by value, and the seconds before the byte and the int (notification_show_by_value)
 notification_queue         unsupported  another shape: its data and its strings by value, its id in ecx (notification_queue_by_value)

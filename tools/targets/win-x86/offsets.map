@@ -543,9 +543,9 @@ guitar_keeper_guitars              0x1c        # the edits GK1 to GK16 put four 
 song_banner_game                   0xc         # 0x1374cc3
 song_banner_shown                  0x25        # 0x1374ca7
 lyrics_y                           0x4         # 0x13ad58a: 350 with two playing (0x1d16dac), 97 alone, as the Mac's 0x100139880
-colours_set                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-colours_rgb                        unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
-colours_packed                     unsupported  not looked for: a third and a fourth player (players.c) are the Mac game's so far
+colours_set                        0x348       # the setters 0x100f3f1, 0x109a116; 0x109a176 in string_colour
+colours_rgb                        0x350       # 0x109a195 in string_colour
+colours_packed                     0x890       # 0x100f56a, where the Mac's 0x1003c12e0 calls string_colour_at
 song_part_player                   0x8         # 0x1374cc6
 song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
 guitar_entry_state                 0x10        # 0x1117281, 0x1118216

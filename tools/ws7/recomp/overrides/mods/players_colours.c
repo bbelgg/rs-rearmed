@@ -86,7 +86,9 @@ static int before_packed(rc_ctx *c, void *user) {
 }
 
 void rs_players_colours_start(void) {
+  // (both or neither: Learn & Play has the first in two places alone, the rest of its asking in place)
   if (!RC_HAS_OFF(colours_set) || !RC_HAS_OFF(colours_rgb) || !RC_HAS_OFF(colours_packed) ||
+      !RC_ADDR(string_colour) || !RC_ADDR(string_colour_at) ||
       rc_hook_add_name("string_colour", before_colour, NULL, NULL) ||
       rc_hook_add_name("string_colour_at", before_packed, NULL, NULL))
     rs_mods_logf("players: no colours for the strings of players 3 and 4 (a name is missing)");

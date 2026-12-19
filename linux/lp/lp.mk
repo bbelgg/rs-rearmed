@@ -1,5 +1,5 @@
-# Learn & Play's program on x86-64 Linux, included by linux/Makefile: everything of it but the game, built here
-# without the game, as one relocatable object the setup links with the translated game (stage 3).
+# Learn & Play's program on Linux (x86-64 and arm64), included by linux/Makefile: everything of it but the game,
+# built here without the game, as one relocatable object the setup links with the translated game (stage 3).
 #
 #   make -C linux lp        build/linux/learn-play/lp-host.o and lp-link.sh beside it
 #   make -C linux lp-check  its window test, and the program linked with no game (lp/test/lp_nogame.c): its start, the

@@ -37,7 +37,10 @@ class Repo(unittest.TestCase):
             hooks = open(os.path.join(d, "skip", "hooks.skip")).read().split("\n")
             self.assertIn("10017a020 wrap", hooks)
             self.assertIn("1005e7e10 wrap", hooks)
-            self.assertEqual(len([x for x in hooks if x.endswith(" wrap")]), len(targets.name_lists()["hooks"]))
+            # every hook point but those the Mac game has another name for (a Learn & Play function of another shape)
+            mac = targets.Target("mac-x64")
+            self.assertEqual(len([x for x in hooks if x.endswith(" wrap")]),
+                             len([n for n in targets.name_lists()["hooks"] if n not in mac.unsupported]))
             c = open(os.path.join(d, "rc_target.c")).read()
             self.assertIn('{"game_frame", 0x10017a020ull, 0x10017a020ull},', c)
         finally:

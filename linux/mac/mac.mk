@@ -100,6 +100,11 @@ mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o mac/test/imports.expected t
 	 echo "mac-host.o: $$(echo "$$game" | grep -cE '^(F|I)_') of the game's functions and its table asked of the translation; \
 	the other $$(echo "$$asked" | grep -cvE '^(F|I)_[0-9a-f]+$$|^rc_table') names it asks for, of the libraries"
 	@$(call mac_mod_names,$(MACO)/check/rs-rearmed)
+	@# (and the project's libraries beside it, none with libm's functions of its own either)
+	@for l in libRSOpenGL.so libRSSystemGL.so libCg.so libsteam_api.so; do \
+	   libm=$$(nm -D --defined-only $(OUT)/$$l | awk '{print $$NF}' | grep -xE '$(LIBM_NAMES)' | tr '\n' ' '); \
+	   [ -z "$$libm" ] || { echo "$$l (arm64) has libm's functions of its own ($$libm): linked from libm.a"; exit 1; }; \
+	 done; echo "the project's libraries: none of libm's functions their own"
 	@# Given the image: mapped and bound as the translated program binds it (--bind-only), and the report's lines on
 	@# who answers the imports exactly the x86-64 program's on the same image (mac/test/imports.expected). The filter's
 	@# line may say it could not be set (qemu-user has no seccomp): nothing here needs it, and no mod is loaded.
@@ -145,7 +150,21 @@ for n in $$(grep -v '^#' test/mod_names.list); do \
   echo "$$names" | grep -qx "$$n" || { echo "$(1) (arm64) does not export $$n, which a mod looks up by name"; bad=1; }; \
 done; \
 readelf -d $(1) | grep -q 'NEEDED.*libSDL3\.so' || { echo "$(1) (arm64) does not load SDL 3 as its own library"; bad=1; }; \
-[ $$bad = 0 ] && echo "the names a mod looks up: $$(grep -vc '^#' test/mod_names.list) exported, SDL 3 among the program's libraries"
+[ $$bad = 0 ] || exit 1; \
+echo "the names a mod looks up: $$(grep -vc '^#' test/mod_names.list) exported, SDL 3 among the program's libraries"; \
+$(call mac_libm,$(1))
+endef
+
+# The maths library: the system's, loaded (NEEDED libm.so.6), not linked in from libm.a. A linker that finds no
+# libm.so it can open (a sysroot's link to an absolute path) takes libm.a without a word, and with -rdynamic the
+# program then gives its copy of libm's functions to every library in the process, the system's libm's in place.
+# A few of the functions the program calls stand for the rest.
+LIBM_NAMES = cos|sin|pow|exp|log|lround|floorf|expf
+define mac_libm
+readelf -d $(1) | grep -q 'NEEDED.*\[libm\.so\.6\]' || { echo "$(1) (arm64) does not load the system's maths library (libm.so.6): linked from libm.a?"; exit 1; }; \
+libm=$$(nm -D --defined-only $(1) | awk '{print $$NF}' | grep -xE '$(LIBM_NAMES)' | tr '\n' ' '); \
+[ -z "$$libm" ] || { echo "$(1) (arm64) has libm's functions of its own ($$libm): linked from libm.a"; exit 1; }; \
+echo "the maths library: the system's, loaded, none of its functions the program's own"
 endef
 
 check: mac-check mac-init-check

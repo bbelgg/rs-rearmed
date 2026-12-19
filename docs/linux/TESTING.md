@@ -128,7 +128,10 @@ keep it out of the tree. The build took 636 s at `-j8` on the x86-64 PC
 the system-call filter can't be set, so no mod is loaded. A sysroot unpacked from a container image may have an empty
 `/etc/hosts`, which qemu-user reads in the system's place: give it `127.0.0.1 localhost`, or the network guard's test
 fails its two lookups of loopback. Its links may be absolute (`libm.so` to `/lib/...`), which the linker can't follow
-from outside it: it then takes the static `libm.a`, and a library linked with `-lm` carries its own copy.
+from outside it: it then takes the static `libm.a`, a library linked with `-lm` carries its own copy, and the program,
+which exports its names (`-rdynamic`), gives its copy to every library in the process in the system's place. Make them
+relative (`libm.so` to `libm.so.6`, beside it). `mac-check` and `mac-init-check` fail a program that does not load
+`libm.so.6` or has libm's functions of its own, and `mac-check` the project's libraries with them.
 
 Built on an x86-64 PC, the checks run on an arm64 one when copied there: `WORK/out` (the program with its libraries
 beside it, SDL 3's too) and the image; the test programs `make check` built in `OUT` (`layer_test`, `vector_test`,

@@ -138,7 +138,8 @@ RULES = {
     # (Learn & Play's program on x86-64 Linux, not released (docs/linux/PLAN.md): its window, its start, the D3D9
     # context's hand-over between threads, its sound's host on this edition's sound with its made-up backend, and
     # lp.mk, which builds its host part without the game and checks it, make -C linux lp-check, which the AppImage's
-    # make check does not run; make check runs the sound's, check-lp-audio. It reaches no player yet, and nothing of
+    # make check does not run; make check runs the sound's, check-lp-audio, and Adv Display Settings' rows,
+    # check-lp-menu (the built-in fix's against cache_overlay.py's). It reaches no player yet, and nothing of
     # the Mac's: a build, no run. What lp.mk takes from win-x86/ keeps that folder's rules, Learn & Play's alone,
     # while no player has it)
     "linux/lp/": rule(build=[LINUX], suites=["linux"]),
@@ -172,7 +173,9 @@ RULES = {
     # (both installs run it on the app they made: install.sh, learn-play.sh and the installer app)
     "tools/play-native/warm-shaders.sh": rule(BOTH, run=BOTH, installer=True),
     "tools/play-native/learn-play.sh": rule([LP], run=[LP], installer=True),
-    "tools/play-native/cache_overlay.py": rule(ALL, run=ALL, suites=["cache_overlay"]),
+    # (its Linux lists of Adv Display Settings' rows are held to the built-in fix's by Linux's make check,
+    # check-lp-menu)
+    "tools/play-native/cache_overlay.py": rule(ALL, build=[LINUX], run=ALL, suites=["cache_overlay"]),
     "tools/psarc_extract.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
     "tools/psarc_pack.py": rule(ALL, suites=["cache_overlay", "gamefiles"]),
     "tools/steamless/": rule(MAC_GAME, suites=["decrypt"], installer=True),

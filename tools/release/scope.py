@@ -48,8 +48,9 @@ SUITES = {
     "logo":          ("the title logo without Pillow", "cmd", "{py} tools/loadscreen/test_logo.py"),
     "latency":       ("the cable's delay measure", "cmd", "{py} tools/latency/test_loop_test.py"),
     "decrypt":       ("the Mac image's decryption", "cmd", "{py} tools/steamless/test_decrypt.py"),
-    "thunks":        ("the import thunks' prototypes from clang's AST", "cmd",
-                      "{py} -I tools/ws7/recomp/thunks/test_sigs.py"),
+    "thunks":        ("the import thunks: their prototypes from clang's AST, and the Mac's and arm64 Linux's", "cmd",
+                      "{py} -I tools/ws7/recomp/thunks/test_sigs.py"
+                      " && {py} -I tools/ws7/recomp/thunks/test_gen_thunks.py"),
     "targets":       ("the per-game tables", "cmd",
                       "{py} tools/targets/check.py && {py} tools/targets/test_targets.py"),
     "hooks":         ("hook points and mods, both runtimes", "cmd",
@@ -235,6 +236,7 @@ RULES = {
     # (the Mac game's import thunks: the Mac's build and iOS's, ios/build_mac.sh; their prototypes from clang's AST)
     "tools/ws7/recomp/thunks/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets", "thunks")),
     "tools/ws7/recomp/thunks/test_sigs.py": rule(suites=["thunks"]),
+    "tools/ws7/recomp/thunks/test_gen_thunks.py": rule(suites=["thunks"]),
     "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT
     # (ct.audio: audio.level runs its inputs' levels)
     "tools/ws7/recomp/overrides/src/audio_devs.c": rule(BOTH, build=BOTH, run=BOTH,

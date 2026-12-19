@@ -21,7 +21,8 @@ An edit's row also counts the instructions the build has to correct as it moves 
 instruction pointer, a branch's or a call's), so the program can tell its own reading of them agrees with this one.
 
 The tables hold addresses and counts, none of the game's bytes. Needs the decrypted image ($RC_IMAGE or
-build/steamless), capstone and objdump, as the recompiler's own build does.
+build/steamless) and capstone, as the recompiler's own build does (which reads the image's tables itself off the Mac,
+tools/ws7/vtables/macho.py).
 """
 import bisect
 import os

@@ -512,7 +512,7 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
 - **The runtime**: its dozen Darwin calls, the two assembly files, the `va_list`, the `jmp_buf` size, the main
   thread's stack, `.so` mods ([the table](../ARM64.md#runtime)). About 150 lines in 10 files.
 - **Thunks without the macOS SDK**: the Darwin layer's own header as `sigs.py`'s source of prototypes, and
-  `import_census.py`'s reader in the place of `xcrun objdump`.
+  the recompiler's own reader of the Mach-O (`macho.py`, not released) in the place of `xcrun objdump` and `nm`.
 - **The Darwin layer, first cut**: the table from `darwin-imports.tsv`; the `same` rows; the `adapt` and `emulate`
   rows the initializers and the boot reach (memory, threads and their static initializers, `errno`, the rune table,
   files, time); every other row a function that logs its name and stops. About 1,500 lines with its tests.

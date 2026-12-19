@@ -75,7 +75,7 @@ step](docs/linux/details/INSTALL.md#from-git-in-one-step)).
 
 The Mac and Learn & Play editions are released and play. Learn & Play has had far less testing than the Mac edition.
 The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been tried on
-([status](docs/linux/PLAN.md#status)).
+([status](docs/linux/PLAN.md#status)). It also plays Learn & Play, built on your PC (not released).
 
 ✅ works (tested) · ⚠️ present, not tested · ❌ not implemented
 
@@ -119,6 +119,7 @@ The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been trie
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; a newer release is told, not installed by it |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the app was shared; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
+| On an x86-64 Linux PC | the Linux edition (last column) | ✅ played, built on the PC by the Linux installer (not released): [how](docs/linux/INSTALL.md#learn--play) | ✅ the Mac game's own code, run as it is |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
 | Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every PC it's been tested on, from a gaming PC to an Intel desktop of 2014 on its integrated graphics, and on a Steam Deck; frame times, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 
@@ -150,6 +151,8 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
   again (found in the code).
 - Mods on Linux are Linux builds (`.so`): rearmed-mods has one from 0.22.0, without ToneHost, whose helper is a Mac
   program, and Song Stems, a Mac feature for now; RS Companion has none.
+- Learn & Play on Linux (not released) crashes as it quits and has no anti-aliasing
+  ([the rest](docs/linux/INSTALL.md#known-issues)).
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 
 More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues),

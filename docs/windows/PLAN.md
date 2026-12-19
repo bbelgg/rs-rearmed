@@ -150,19 +150,10 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 **Linux**
 
-- **x86-64 Linux** (not released): being written, in three stages, as a part of the Linux edition: this game translated
-  as here, on the same Win32 layer, drawn by the D3D9 layer through the renderer's OpenGL path, to be built by
-  the Linux setup on the player's PC. Stage 1 is done: the Win32 layer, the Steam face, the online layer, the 32-bit
-  runtime, the translation's scripts and the D3D9 layer build on x86-64 Linux with gcc and with clang, and their tests,
-  the hook tests and the recompiler's 32-bit tests pass there ([TESTING.md](TESTING.md#tests-in-the-repository)).
-  Stage 2 is written: an SDL 3 window presented from the game's thread; `lp_main.c`'s start on Linux with the guard
-  and its filter first, then the sound; and the sound, this audio layer with a host of its own on the Linux edition's
-  sound (`wa_engine.c`'s Core Audio units moved, as they were, to `wa_coreaudio.c`). They are one program, built
-  without the game, and pass their tests there. Stage 3 is written: the Linux setup (`setup --learn-play`) takes this
-  installer's steps with its tools (`lp_install.py`, the cabinets read by `cab.py` off the Mac), and a build driver
-  (`linux/install/lp_build_linux.py`, over `lp_build.py`) translates, compiles and links the game on the player's PC.
-  The Linux window's Settings and switches, with this game chosen, has a page of its own, with the switches its
-  program reads there. The game has not been translated or run there. Where it stands:
+- **x86-64 Linux** (not released): plays. The Linux edition's installer sets this game up and builds it on the
+  player's PC, with this installer's steps and tools: the same Win32 layer, the D3D9 layer drawing through the
+  renderer's OpenGL path, and this audio layer on the Linux edition's sound. Built with clang on the Arch desktop and
+  with gcc on the Bazzite PC, and played with rearmed-mods. Where it stands:
   [the Linux plan](../linux/details/PLAN.md#status).
 
 ## Open issues
@@ -349,11 +340,9 @@ Being looked into, with no promise of if or when:
   that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11).
   `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
   Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
-- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, in the Linux edition (new in 1.23.0)
-  ([docs/linux](../linux/README.md)); arm64 is investigated only. This game on x86-64 Linux is being written (not
-  released, [Status](#status)): its program's window, start and sound, its setup and its build on the player's PC
-  are written, and wait for a run with the game ([the Linux plan](../linux/details/PLAN.md#next-work)). Proton runs the Windows game as it is meanwhile. On arm64 this game would be the smaller port, as on the iPhone: of macOS it has its window
-  (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which presents through Metal alone
+- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux in the Linux edition (new in 1.23.0)
+  ([docs/linux](../linux/README.md)), and this game plays there too (not released, [Status](#status)). arm64 is
+  investigated only: there this game would be the smaller port, as on the iPhone
   ([its plan](../linux/details/PLAN.md#6-learn--play)).
 - **One code base for both games**: what is shared and what is still written twice is in the
   [Mac plan](../mac/PLAN.md#next-work).

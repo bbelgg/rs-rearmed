@@ -220,8 +220,8 @@ keeps the programs between runs: not checked.
 
 ### Against the Windows port
 
-Not applicable: Learn & Play does not run on Linux ([Learn & Play's route](#learn--plays-route)). The Windows game under
-Proton is under [Against Rosetta](#against-rosetta).
+Not measured: Learn & Play on Linux (not released) has not been compared with this edition yet ([Learn & Play's
+route](#learn--plays-route)). The Windows game under Proton is under [Against Rosetta](#against-rosetta).
 
 ## Audio latency
 
@@ -677,9 +677,10 @@ Not measured yet: `tools/perf/soak.py`, the other editions' thirty-minute run
 
 ## Learn & Play's route
 
-Not applicable: Learn & Play does not run on Linux. Its Steam license has no Mac download, and this edition runs the Mac
-game alone; on x86-64 nothing is planned for it, Proton running the Windows game ([PLAN.md](PLAN.md#open-issues),
-[its next work](PLAN.md#next-work)).
+Learn & Play on Linux (not released) plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)). Its
+first build took about 40 minutes with gcc on the Bazzite PC. Its frame times, CPU, memory and guitar delay in a game
+are not measured; its audio layer's own delay between made-up PipeWire devices is in
+[TESTING.md](../TESTING.md#tests-in-the-repository).
 
 ## Hook points
 

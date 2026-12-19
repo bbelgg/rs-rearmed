@@ -6,6 +6,9 @@ used to sell the game as one app with a Windows and a Mac version, and the insta
 with your own account; the AppImage itself contains none of the game. First released in 1.23.0
 ([status](PLAN.md#status)).
 
+It can also set up **Learn & Play**, the Windows-only edition, built on your PC as on the Mac (not released:
+[how](INSTALL.md#learn--play)).
+
 ## Start here
 
 | To… | Read | Every detail |
@@ -78,7 +81,7 @@ Where the two differ for a player:
 
 | | This edition | The Windows game under Proton |
 |---|---|---|
-| Learn & Play | not available: it has no Mac version | runs |
+| Learn & Play | built on your PC from the Windows game (not released) | runs |
 | Custom songs | the Mac versions (`*_m.psarc`) | the PC versions (`*_p.psarc`) |
 | Your progress | a copy of your Steam saves, made at the first start; not copied back | Steam's own saves |
 | Disk space | Steam's download of the Mac game (6.4 GB and your DLC), and RS Re-ARMed's copy of it (none extra on btrfs or XFS, with Steam's folder on the same file system) | the Windows game, as Steam installs it |

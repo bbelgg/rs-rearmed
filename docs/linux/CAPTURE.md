@@ -4,6 +4,9 @@ The Linux edition needs no capture: no Windows PC, no harvester and no seed. Tho
 Windows exe is packed with VMProtect ([Windows capture](../windows/CAPTURE.md)). The Linux edition runs the Steam macOS
 game, which is only encrypted by SteamStub, so everything happens on the Linux machine during the setup.
 
+Learn & Play on Linux (not released) needs no capture either: the AppImage carries the seed, as the Mac installer
+does, and its setup unpacks your own exe with it ([Windows capture](../windows/CAPTURE.md)).
+
 ## Path A: harvest the image
 
 Not needed. The setup has Steam for Linux download the Mac game, then decrypts its code from the file on disk with the

@@ -223,13 +223,11 @@ network guard's rules; the setup's game-file copy, decryption and menu overlay; 
 (`tools/loadscreen/tag.png`), which the Mac's install and the Linux setup each put on the logo with a tool of their
 own.
 
-Learn & Play is not part of a released AppImage yet: there, when Steam says the signed-in account can't download the
-Mac game, the setup says that Learn & Play can't be used on Linux yet (in this tree it names `setup --learn-play`). A
-Linux build of it, the Windows game translated as on the
-Mac, is being written (not released): its window is SDL 3's, its start this program's order and its sound this
-edition's ([Audio](#audio)); where it stands and what it
-still needs, [the plan](details/PLAN.md#next-work);
-on arm64, [ARM64.md](ARM64.md#learn--play).
+Learn & Play (not released) is a second program, `rs2014_lp`: the Windows game translated as on the Mac and built on
+the player's PC, in an SDL 3 window ([Screen and window](#screen-and-window)), with its sound on this edition's
+([Audio](#audio)) and its setup beside this one's ([Installer and build](#installer-and-build)). When Steam says the
+signed-in account can't download the Mac game, the setup names `setup --learn-play`. Where it stands:
+[the plan](details/PLAN.md#status); on arm64, [ARM64.md](ARM64.md#learn--play).
 
 ## Getting the game image
 

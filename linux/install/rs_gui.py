@@ -440,9 +440,12 @@ class Installer(Gtk.Window):
         line.pack_start(styled(label("Game:"), "rs-row-label"), False, False, 0)
         self.game = Gtk.ComboBoxText()
         games = GAMES if rs_lp.offered(self.home) else GAMES[:1]  # (Learn & Play where this build can set it up)
+        if not rs_install.mac_game_here():
+            games = GAMES[1:]  # (arm64 Linux: Learn & Play alone, whose setup says what this build lacks for it)
         for value, title in games:
             self.game.append(value, title)
-        lp_only = rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.set_up(self.home)
+        lp_only = (rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.set_up(self.home)) or \
+            not rs_install.mac_game_here()
         self.game.set_active_id("learnplay" if lp_only else "mac")
         self.game.connect("changed", lambda w: self.game_changed())
         line.pack_start(self.game, False, False, 0)

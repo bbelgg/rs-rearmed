@@ -14,3 +14,22 @@ says so.
 **The Steam account chosen by hand takes its number from Steam's userdata folder too.** `RS_STEAM_ID` (Steam account
 in the settings) set to the number of `Steam/userdata/<number>` now plays as that account, as the guides say it does;
 before, only the long SteamID64 did, and with the short number the game showed no profile.
+
+**Learn & Play runs on Linux** (Linux). The Linux installer now sets up Rocksmith 2014 Learn & Play, the edition Steam
+sells for Windows only, on an x86-64 PC: Steam downloads the Windows game, and the installer translates and builds it on
+your PC, as the Mac installer does on a Mac. Before, the Linux edition played the Mac game alone, and told Learn &
+Play's owners it couldn't be used on Linux.
+
+- **Game: Learn & Play** in the installer's window sets it up and adds **RS Re-ARMed Learn & Play** to the applications
+  menu. It needs clang or gcc, about 2 GB for the build, and time for the first build (about 40 minutes with gcc on one
+  PC).
+- **Settings and switches** has a page of its own for it, with the switches its program reads on Linux, the sound
+  system and exclusive mode among them.
+- **Adv Display Settings** in the game lists the Linux edition's picture switches, in the same words, without
+  anti-aliasing. Its PERFORMANCE OVERLAY is MangoHud.
+- **Updates**: a newer AppImage relinks it at its first start, in seconds. Only a release that changes how the game is
+  translated needs a new build (Install Again).
+- **Mods** are `.so` files in `~/.local/share/rs-rearmed/learn-play/mods/`, built with the same headers; `rc_target()`
+  is `win-x86`, as on the Mac.
+
+[Learn & Play on Linux](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#learn--play).

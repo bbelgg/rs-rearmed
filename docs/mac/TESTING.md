@@ -72,8 +72,13 @@ differential test is in [Windows testing](../windows/TESTING.md#the-recompiler).
   `adler32`/`crc32` against the system's (`RC_SMOKE=0` skips it; the default with `RC_LTO`).
 - **Thunk prototypes** (`python3 -I tools/ws7/recomp/thunks/test_sigs.py`): what `sigs.py` reads of clang's AST
   for the import thunks, as Apple's clang prints it and as a newer clang does for arm64 Linux (`__size_t`, a
-  record's linkage, the `struct __va_list`), and the Darwin layer's 4-float vector as a vector in and out. Its
-  cases that run clang skip without one.
+  record's linkage, a typedef of an unnamed struct, the `struct __va_list`), and the Darwin layer's 4-float vector
+  as a vector in and out. Its cases that run clang skip without one.
+- **Thunks for each host** (`python3 -I tools/ws7/recomp/thunks/test_gen_thunks.py`): the Mac's thunks and arm64
+  Linux's (`gen_thunks.py --host linux`): the file functions, the decorated names, the printf family, NSLog and the
+  struct-returning send, and a callback's trampoline, on each; the Darwin layer's prototypes read from its sources
+  (with clang). With `RC_IMAGE`, capstone and `RC_SIGS_FLAGS` for arm64 Linux, the game's thunks are made and
+  compiled, and what their object needs from outside is checked; otherwise those cases skip.
 - **Seam unit test**: `tools/ws7/recomp/app/test/build.sh OUTDIR` (or `RC_UNIT_TEST=1` for `app/build.sh`): the
   engine seam without the game.
 - **Translation**: the generated C of the whole image is the same across runs and scheduling (`--jobs`,

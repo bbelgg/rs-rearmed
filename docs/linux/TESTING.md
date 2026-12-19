@@ -120,6 +120,7 @@ make -C linux all gl mac check IMAGE=IMG   # the runtime (rt64_test), the progra
 make -C linux mac-init-check MAC_BUILD=WORK IMAGE=IMG   # the game's program: its imports and initializers
 ```
 
+IMG and WORK are absolute paths: `make -C linux` reads a relative one from `linux/`, the driver from where it runs.
 `$CC` is the compiler for arm64 (`-fsigned-char` is added), `$NM` an `nm` for its objects, and `$PY` a Python with
 capstone; the thunks' prototypes need a clang. WORK holds the generated C and all made from it, the player's own game:
 keep it out of the tree. The build took 636 s at `-j8` on the x86-64 PC

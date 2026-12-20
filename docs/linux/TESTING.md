@@ -146,13 +146,16 @@ mods) the keys of [the tuner's route](#unattended-runs),
 `--keys 1300:return,1800:return,2700:return,3300:return,3900:return`, reach the main menu by frame 2100, LEARN A SONG's
 list (Walk This Way first), its page and the tuner by 4200, as on x86-64 with the same saves. With those saves the tuner
 says the cable is unplugged, with the made-up cable below and a tone played into it too, there and on x86-64, so
-`4500:delete,4800:delete` don't pass it. `LIBGL_ALWAYS_SOFTWARE=1` draws with Mesa's llvmpipe there, to tell the GPU's
-doing from the game's. For sound without touching the desktop's, a PipeWire of the run's own: `pipewire` and
-`wireplumber` under `dbus-run-session`, with `XDG_RUNTIME_DIR`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `XDG_DATA_HOME`
-in a folder of their own and WirePlumber's `monitor.alsa`, `monitor.alsa-midi`, `monitor.bluez`, `monitor.bluez-midi`,
-`monitor.v4l2` and `monitor.libcamera` disabled, a null sink and the made-up cable of
-[Unattended runs](#unattended-runs) in it, and the game started with that `XDG_RUNTIME_DIR`, `RS_AUDIO_BACKEND=pipewire`,
-`RS_AUDIO_OUTPUT_NODE` and `RS_AUDIO_ONLY_INPUT`.
+`4500:delete,4800:delete` don't pass it. With rearmed-mods in the home's `mods/` (`RS_LOAD_MODS=1`, `RS_MODS_LOG=1` for
+its lines) and the saves' `RSMods.ini`, whose Autoload Last Used Profile presses Enter through the profiles itself,
+`--keys 1300:return,2398:5,2700:return,3300:return,3900:return` reach LEARN A SONG's list by 1400, Control Game Volume's
+text at 2400 (the 5 key), and the song's page and the tuner, there and on x86-64. `LIBGL_ALWAYS_SOFTWARE=1` draws with
+Mesa's llvmpipe there, to tell the GPU's doing from the game's. For sound without touching the desktop's, a PipeWire of
+the run's own: `pipewire` and `wireplumber` under `dbus-run-session`, with `XDG_RUNTIME_DIR`, `XDG_CONFIG_HOME`,
+`XDG_STATE_HOME` and `XDG_DATA_HOME` in a folder of their own and WirePlumber's `monitor.alsa`, `monitor.alsa-midi`,
+`monitor.bluez`, `monitor.bluez-midi`, `monitor.v4l2` and `monitor.libcamera` disabled, a null sink and the made-up
+cable of [Unattended runs](#unattended-runs) in it, and the game started with that `XDG_RUNTIME_DIR`,
+`RS_AUDIO_BACKEND=pipewire`, `RS_AUDIO_OUTPUT_NODE` and `RS_AUDIO_ONLY_INPUT`.
 
 Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game pass on x86-64 Linux
 with gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac

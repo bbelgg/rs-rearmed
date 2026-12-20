@@ -112,6 +112,7 @@ x86-64 PC, with all the game files):
 | Peak memory | 653 MB resident | 553 MB |
 | Sound | with `RS_AUDIO_BACKEND=pipewire` and a made-up cable: 128 frames (2.7 ms) each way, the cable found | the same |
 | The game's own log to the tuner, every level on | about 15,850 messages, with the same errors and warnings as x86-64's | about 15,700 |
+| rearmed-mods 0.22.0 | its arm64 library (not released; one file for either game) loads behind the filter with every hook point it asks for; to the tuner its log is x86-64's: Autoload Last Used Profile, Control Game Volume's text, Toggle Loft. A test mod's hooks, added in its constructor: the same 73 mid points reached as often, `si_io` on PipeWire's thread | the same |
 
 Until the `strncpy` fix the M1 differed: the room was dark, the game slept 28-29 ms a frame (33 frames a second),
 the preloader's threads were never stopped, the song list had a first entry x86-64 doesn't show, and Play Song did
@@ -132,7 +133,11 @@ Not done yet:
   it; not looked into.
 - **A song**: the tuner says the cable is unplugged, and Skip Tuner does nothing behind it, with no input, and with
   the made-up cable found and a low E played into it. x86-64 does the same with these saves, so not arm64's doing;
-  x86-64 got to the note highway from another home ([TESTING.md](TESTING.md#unattended-runs)).
+  x86-64 got to the note highway from another home ([TESTING.md](TESTING.md#unattended-runs)). So the mods' parts that
+  need a song (the mid points at its load, `seven_pp1` and `plain_pp_sngd`, and the highway's mods) haven't run here.
+- **rearmed-mods' own tools**: its settings app and `build.sh --install` take arm64 Linux for Learn & Play alone, so
+  they neither install the library into the Mac game's `mods/` nor show its `RSMods.ini`; the runs above had it copied
+  by hand. The library needs no change. That project's work, once this program is offered.
 - Whether the initializers leave the same data as on x86-64 (only that none faulted), sound heard, a window. How the
   checks run: [TESTING.md](TESTING.md#the-recompiler).
 

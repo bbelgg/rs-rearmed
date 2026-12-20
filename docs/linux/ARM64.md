@@ -79,7 +79,7 @@ and on the M1:
 | Compile | 491 s, 249 objects; `libgame_rc.a` 138 MB |
 | Thunks and link | 2.5 s and 0.2 s: 1,383 slots, 445 typed, 57 untyped (each a `stub` row) |
 | The program | 108 MB, with its host part's debug information; 145 MB on the M1 with its libraries and the image |
-| `--bind-only` | `imports: 681 (597 called)`: 247 the host's own, 190 the Darwin layer's (Bink's 16 as no video), 146 the project's libraries', 98 stubs. The same lines as x86-64's on the same image, under qemu-user and on the M1. 40 functions replaced, 21 hook points, 25 mid points with a hook |
+| `--bind-only` | `imports: 681 (597 called)`: 246 the host's own, 191 the Darwin layer's (Bink's 16 as no video), 146 the project's libraries', 98 stubs. The same lines as x86-64's on the same image, under qemu-user and on the M1. 40 functions replaced, 21 hook points, 25 mid points with a hook |
 | `--init-only` | 3,487 of 3,487 initializers ran, translated: in 2.2 s under qemu-user (the whole run 2.4 s), in 2-5 ms on the M1 (110 MB resident). x86-64's own code takes 2 ms on the PC |
 
 On the M1 (16 KB pages, Fedora's glibc 2.44), with the program's libraries beside it as the AppImage has them (the
@@ -219,7 +219,7 @@ libraries** through the thunks ([Mac design](../mac/DESIGN.md#overview)). The im
 
 | Library | Call | Data | same | adapt | emulate | runtime | shim | game | layer | refuse | stub |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| libSystem | 254 | 9 | 157 | 39 | 36 | 11 | | | | 15 | 5 |
+| libSystem | 254 | 9 | 156 | 40 | 36 | 11 | | | | 15 | 5 |
 | OpenGL | 107 | | | | | | 105 | | | | 2 |
 | libstdc++ | 64 | 29 | 90 | 3 | | | | | | | |
 | libobjc | 31 | 11 | | | | | | | | | 42 |
@@ -234,17 +234,17 @@ libraries** through the thunks ([Mac design](../mac/DESIGN.md#overview)). The im
 | CoreVideo | 7 | | | | | | | | | | 7 |
 | Accelerate | 5 | | | | 5 | | | | | | |
 | Carbon, CoreServices | 3 | | | | | | | | | | 3 |
-| **Total** | **597** | **84** | **247** | **42** | **75** | **11** | **146** | **16** | **31** | **15** | **98** |
+| **Total** | **597** | **84** | **246** | **43** | **75** | **11** | **146** | **16** | **31** | **15** | **98** |
 
 The classes: **same**, the host's own function of that name; **adapt**, a function of ours with Darwin's prototype
 over the host's; **emulate**, a Darwin-only facility written anew; **runtime**, the recompiler runtime's own;
 **shim**, one of the project's replacement libraries; **game**, the game's own library beside the image (RAD's Bink);
 **layer**, part of a stand-in for a macOS service; **refuse**, the network; **stub**, nothing the app runs calls it.
-The counts are the table's today, as running the game on x86-64 Linux settled them; the first reading had 259
-`same`, 30 `adapt` and Bink's 16 among the shims.
+The counts are the table's today, as running the game on x86-64 Linux and on arm64 settled them; the first reading
+had 259 `same`, 30 `adapt` and Bink's 16 among the shims.
 
-The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 247 the
-host's own, 190 the Darwin layer's, 146 the project's libraries', 98 stubs that stop the run and name themselves. On
+The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 246 the
+host's own, 191 the Darwin layer's, 146 the project's libraries', 98 stubs that stop the run and name themselves. On
 arm64 Bink's library is x86-64 code, so its 16 are among the layer's, answered as no video
 ([Where the Mac game stands](#where-the-mac-game-stands)).
 
@@ -267,11 +267,11 @@ libc's.
 
 ### libSystem (263)
 
-- **Same, 157.** The string, memory, math, time and stdio functions with one meaning on both systems, called as
+- **Same, 156.** The string, memory, math, time and stdio functions with one meaning on both systems, called as
   they are. A `FILE *` is opaque to the game (it imports `fputc`, `feof` and `fileno` as functions and none of the
   inline `getc` internals), `struct tm` has the same layout, `CLOCKS_PER_SEC` is the same. `rand` is another
   generator with the same range.
-- **Adapt, 39.** Where a number or a layout differs:
+- **Adapt, 40.** Where a number or a layout differs:
   - `open`, `fcntl`, `sem_open`: the `O_` flags (`O_CREAT` is 0x200 on Darwin, 0x40 here).
   - `stat`, `fstat`, `readdir`: Darwin's `struct stat` (144 bytes) and `struct dirent` (a 1,024-byte name, `d_namlen`).
     The game's file imports already go through the runtime's `rc_file_*`, so the conversion has one place.
@@ -285,7 +285,8 @@ libc's.
     `pthread_cond_timedwait` returns `ETIMEDOUT`, 60 there and 110 here.
   - Found by running the game on x86-64: `malloc` and `realloc` (a block of up to 32 KiB zeroed, as macOS's allocator
     gives one), the paths of `chdir`, `mkdir`, `rename`, `remove` and `unlink` (found whatever their letter case),
-    `strerror` (Darwin's numbers) and `system` (never runs a command).
+    `strerror` (Darwin's numbers) and `system` (never runs a command); found on arm64: `strncpy`, which the game
+    calls over itself, and glibc's arm64 one pads before it copies ([Where the Mac game stands](#where-the-mac-game-stands)).
 - **`errno`.** The game reads it through `__error()`, with Darwin's numbers (`EAGAIN` is 35, 11 here; the first 34
   agree but for `EDEADLK`). One per-thread value of ours: at each look, a host `errno` that is set is translated
   into it and cleared.

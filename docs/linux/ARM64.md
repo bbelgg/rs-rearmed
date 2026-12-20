@@ -8,9 +8,9 @@ install) has been built there since. The headings follow [how the Mac port works
 read side by side; the steps that come out of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
 The Mac game has been translated and linked for arm64 Linux on an x86-64 PC, and its initializers run, under emulation
-there and on an Apple M1 with Fedora Asahi Remix, where it reaches the tuner on the M1's GPU, as x86-64 does (not
-released, [where it stands](#where-the-mac-game-stands)); Learn & Play's program has been built for it and started under
-emulation ([Learn & Play](#learn--play)). What was measured, and how, is [at the end](#how-this-was-found); a
+there and on an Apple M1 with Fedora Asahi Remix, where it reaches a song's note highway on the M1's GPU, as x86-64 does
+(not released, [where it stands](#where-the-mac-game-stands)); Learn & Play's program has been built for it and started
+under emulation ([Learn & Play](#learn--play)). What was measured, and how, is [at the end](#how-this-was-found); a
 statement that rests on general knowledge of Linux and not on this tree says "to check".
 
 ## Overview
@@ -52,9 +52,9 @@ macOS that ring is mostly macOS itself.
 [Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done (not released,
 2026-12-19): the game translated, compiled and linked for arm64 Linux on an x86-64 PC, and run there under qemu-user and
 on an Apple M1 with Fedora Asahi Remix ([The machine](#the-machine)). Offscreen, it reaches the title screen, the
-profiles and the main menu under qemu-user (at about a frame a second), and on the M1's GPU those, the song list and the
-tuner at 60 frames a second, and ends cleanly; it has not yet reached a song's note highway ([step 2](details/PLAN.md#2-a-picture), and
-below).
+profiles and the main menu under qemu-user (at about a frame a second), and on the M1's GPU those, the song list, the
+tuner, calibration and a song's note highway at 60 frames a second, and ends cleanly
+([step 2](details/PLAN.md#2-a-picture), and below).
 
 - **One program for both CPUs.** It is the x86-64 edition's `rs-rearmed` with one piece swapped: where x86-64 runs the
   image's own code (`linux/src/loader.c`, `patch.c`, `direct.c`), arm64 runs its translation on the Mac edition's
@@ -138,12 +138,36 @@ the M1's GPU with either Cg backend, at 60 frames a second (two barriers a frame
 before. `check-gl`'s offscreen test has the tuner's pattern, which fails without the barrier on the M1's GPU, and on
 radeonsi on x86-64 too.
 
+**Into a song** (2026-12-20; the same set-up with the made-up cable on a private PipeWire, the program with the stack
+size fix below, tones played into the cable by a script that follows the pictures;
+[the route](TESTING.md#into-a-song-on-the-m1)):
+
+| | Apple M1, arm64 | x86-64 PC |
+|---|---|---|
+| Screens | Path/Input's input set to REAL TONE CABLE, LEARN A SONG, Walk This Way, Play Song, the tuner, its "Volume Too High" asking for calibration, calibration (MUTE THE STRINGS, MAKE SOME NOISE, twice: about 2,600 frames, x86-64's 1,900), the tuner again, each string taken, "Your guitar is in tune", and the song: its note highway with notes scrolling | the same |
+| Frames a second | 60.0 in the song (each 300 frames from 8,400 to 12,600), 60.0 at the tuner, 59.6 in the menus with their loading | 60 |
+| Note detection | the tuner read the script's tones, swept a few cents around each string, as E +3, A +6, D +1 cents, then 0, and took all six; a wrong one as far off (110 Hz on the E string: +504 cents); in the song the open A played was not the notes asked for, which showed MISS | the 110 Hz tone +507 cents; the strings' readings not compared; MISS the same |
+| The sound engine's renders | 0.15 ms each on average, the worst 2.64 ms; 10 of 91,239 over half the 2.67 ms period; no empty read of the input in 210 s | 0.09 ms, the worst 2.69 ms; 1 of 82,535; 3 empty reads |
+| Real-time thread | refused by RTKit (`AccessDenied`) to a run started over SSH | given (the run started on the desktop) |
+| CPU, memory | 87 s user and 9 s system of 213 s for 12,600 frames; 687 MB resident at the most | |
+
+The M1 first crashed as the input was set to the cable (a segmentation fault at 0x78 by way of `tone_change`): the
+tone change has an object start a thread with a 64 KB stack, which glibc's arm64 `pthread_attr_setstacksize` refuses,
+its least being 128 KB (x86-64's 16 KB); the game gave the thread up and then used it. The Darwin layer now takes a
+stack size as Darwin does ([libSystem](#libsystem-263)). The tuner and calibration took longer there (calibration
+2,600 frames against 1,900, the tuning 4,400 against 3,300, the song from the calibrated saves at 8,400 against 7,100),
+and the 110 Hz tone read 3 cents apart, but not from arm64's pitch detection: with the same samples at the cable's
+input (put in the game in the cable's place, past PipeWire and `audio_in.c`), its readings on the M1 are x86-64's, bit
+for bit. The test's tone feed made the difference: a pipe holds 256 KB on the M1 kernel's 16 KB pages against 64 KB on
+4 KB pages, so every tone change reached the game about 2.5 s later. Fed without gaps inside the game, both took about
+1,260 to 1,280 frames to tune.
+
 Not done yet:
 
-- **A song**: the tuner says the cable is unplugged, and Skip Tuner does nothing behind it, with no input, and with
-  the made-up cable found and a low E played into it. x86-64 does the same with these saves, so not arm64's doing;
-  x86-64 got to the note highway from another home ([TESTING.md](TESTING.md#unattended-runs)). So the mods' parts that
-  need a song (the mid points at its load, `seven_pp1` and `plain_pp_sngd`, and the highway's mods) haven't run here.
+- **A song played**: its notes matched from the input, with a guitar or tones from its arrangement, and its score. The
+  tuner said the cable was unplugged until the input was set to the cable: these saves' profile had DIRECT CONNECT
+  with no input. The mods' parts that need a song (the mid points at its load, `seven_pp1` and `plain_pp_sngd`, and
+  the highway's mods) haven't run here: the song runs loaded no mods.
 - **rearmed-mods' own tools**: its settings app and `build.sh --install` take arm64 Linux for Learn & Play alone, so
   they neither install the library into the Mac game's `mods/` nor show its `RSMods.ini`; the runs above had it copied
   by hand. The library needs no change. That project's work, once this program is offered.

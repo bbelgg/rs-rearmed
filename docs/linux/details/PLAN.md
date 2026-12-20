@@ -353,7 +353,8 @@ To do before a release, and after it, with no promise of when:
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
 - **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done, under emulation and on the Asahi
-  machine; step 2 has the tuner on the machine's GPU, not yet a song.
+  machine; step 2 has a song's note highway on the machine's GPU, and step 3 the tuner and calibration hearing a
+  made-up cable.
 
 ## Risks
 
@@ -588,14 +589,16 @@ llvmpipe, at 1280x720): the title screen by frame 100, about 3 minutes in, then 
 profiles and the main menu by frame 500; the 600 frames end cleanly. Two things stopped it first: the game joins and
 detaches its threads again after joining them, which the Darwin layer now answers as macOS does, and a scripted run's
 window asked for below 800x600, now made that size. On the Asahi machine (2026-12-20), offscreen on the M1's GPU (Mesa's
-asahi driver): the title, the profiles, the main menu, the song list, a song's page and the tuner, as on x86-64 with
-the same keys, in 1280x720 frames at 60 frames a second, 653 MB resident. A third fix got it there: the game copies a
-path over itself with `strncpy`, which glibc's arm64 one cut short, and until the layer answered it the game's boot
-never finished (a dark room, 33 frames a second, no tuner). A fourth drew the tuner's target string red on the M1's
-GPU, as llvmpipe and x86-64 do: the game blurs its glow with draws that sample the texture they draw into, and the
-asahi driver gave them the texture as the pass before left it, until Linux's OpenGL library put a texture barrier
-before such a draw. Not done: a song's note highway (the tuner says the cable is unplugged with this test home's
-saves, on x86-64 too) ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
+asahi driver): the title, the profiles, the main menu, the song list, a song's page and the tuner, as on x86-64 with the
+same keys, in 1280x720 frames at 60 frames a second, 653 MB resident. A third fix got it there: the game copies a path
+over itself with `strncpy`, which glibc's arm64 one cut short, and until the layer answered it the game's boot never
+finished (a dark room, 33 frames a second, no tuner). A fourth drew the tuner's target string red on the M1's GPU, as
+llvmpipe and x86-64 do: the game blurs its glow with draws that sample the texture they draw into, and the asahi driver
+gave them the texture as the pass before left it, until Linux's OpenGL library put a texture barrier before such a draw.
+Then a song's note highway (2026-12-20): Walk This Way's notes scrolling at 60 frames a second, by the keys and the
+made-up cable of [TESTING.md](../TESTING.md#into-a-song-on-the-m1), once a fifth fix let the game take the Real Tone
+Cable as its input (glibc's arm64 refused the 64 KB stack it asks for a thread there, and the game crashed). Done but
+for the menus by mouse and a window ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 3. Sound and the guitar
 
@@ -610,6 +613,17 @@ Needs the machine, and an interface or the cable.
   ([Mac install](../../mac/INSTALL.md#audio-latency)).
 
 Done when: the tuner hears a string, calibration finishes, and a song is played with a guitar.
+
+**Where it stands** (not released, 2026-12-20): the layer is x86-64's. On the Asahi machine, offscreen with a private
+PipeWire and the made-up cable, tones played into it: the cable found (128 frames, 2.7 ms, each way), calibration
+finished, the tuner read the script's tones (swept a few cents around each string) and took all six, and the song
+started.
+The sound engine's renders kept up (0.15 ms each on average, 10 in 210 s over half the 2.7 ms period; x86-64 0.09 ms and
+1), with no empty read of the input; started over SSH, the run was refused a real-time thread by RTKit (x86-64's,
+started on the desktop, had one; [TESTING.md](../TESTING.md#unattended-runs)). With the same samples at the cable's
+input, the game's pitch detection reads the same on the M1 as on x86-64, bit for bit: its slower tuning there was the
+test's tone feed. Not done: a song played with a guitar or its notes matched, sound heard, latency
+([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 4. Install and play, from a clean machine
 

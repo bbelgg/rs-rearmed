@@ -146,8 +146,10 @@ mods) the keys of [the tuner's route](#unattended-runs),
 `--keys 1300:return,1800:return,2700:return,3300:return,3900:return`, reach the main menu by frame 2100, LEARN A SONG's
 list (Walk This Way first), its page and the tuner by 4200, as on x86-64 with the same saves. With those saves the tuner
 says the cable is unplugged, with the made-up cable below and a tone played into it too, there and on x86-64, so
-`4500:delete,4800:delete` don't pass it. With rearmed-mods in the home's `mods/` (`RS_LOAD_MODS=1`, `RS_MODS_LOG=1` for
-its lines) and the saves' `RSMods.ini`, whose Autoload Last Used Profile presses Enter through the profiles itself,
+`4500:delete,4800:delete` don't pass it: the profile's input is DIRECT CONNECT, with no input (Path/Input's "CURRENT
+INPUT: None"). [Into a song](#into-a-song-on-the-m1) sets it to the cable. With rearmed-mods in the home's `mods/`
+(`RS_LOAD_MODS=1`, `RS_MODS_LOG=1` for its lines) and the saves' `RSMods.ini`, whose Autoload Last Used Profile presses
+Enter through the profiles itself,
 `--keys 1300:return,2398:5,2700:return,3300:return,3900:return` reach LEARN A SONG's list by 1400, Control Game Volume's
 text at 2400 (the 5 key), and the song's page and the tuner, there and on x86-64. `LIBGL_ALWAYS_SOFTWARE=1` draws with
 Mesa's llvmpipe there, to tell the GPU's doing from the game's. For sound without touching the desktop's, a PipeWire of
@@ -156,6 +158,48 @@ the run's own: `pipewire` and `wireplumber` under `dbus-run-session`, with `XDG_
 `monitor.bluez`, `monitor.bluez-midi`, `monitor.v4l2` and `monitor.libcamera` disabled, a null sink and the made-up
 cable of [Unattended runs](#unattended-runs) in it, and the game started with that `XDG_RUNTIME_DIR`,
 `RS_AUDIO_BACKEND=pipewire`, `RS_AUDIO_OUTPUT_NODE` and `RS_AUDIO_ONLY_INPUT`.
+
+#### Into a song on the M1
+
+2026-12-20, on the M1 and on x86-64 with the same saves and keys, no mods, offscreen, 1280x720 (`RS_FULLSCREEN=0`),
+`RS_AUDIO_LOG=1`, the private PipeWire above with its null sink as the output and the made-up cable as the one input.
+The tones go into the cable's sink through `pw-cat --playback --raw --format s16 --rate 48000 --channels 1 --target
+FEED -`, written by a script that reads the run's latest picture (`--picture-every 25`) and chooses what to play. The
+keys, from saves whose profile has never been given an input:
+
+`--keys 1300:return,1800:return,2300:ctrl,2600:down,2700:left,2800:left,2900:left,3100:escape,3400:return,4000:return,4600:return,5400:return`
+
+| Frame, about | Screen | Keys, and what is played |
+|---|---|---|
+| 1300, 1800 | the title, then the profile | `return`, `return` |
+| 2000 | the main menu | `ctrl` at 2300: Path/Input |
+| 2400 | Path/Input: INPUT, DIRECT CONNECT | `down` to the Input row, `left` three times: DISCONNECTED, MICROPHONE, REAL TONE CABLE ("CURRENT INPUT: Real Tone Cable"); `escape` at 3100 |
+| 3300 | the main menu | `return`: LEARN A SONG |
+| 3500 | its list, Walk This Way first | `return`: the song's page by 4100 |
+| 4100 | the song's page, Play Song | `return` at 4600: the tuner by 4700, E STANDARD, low E's peg lit |
+| 4800 | the tuner | an 82.41 Hz sine at 0.1 of full scale for 400 frames: "Volume Too High. Please Calibrate.", Calibrate Now lit by 5300 |
+| 5400 | that notice | `return`: calibration |
+| 5500 | MUTE THE STRINGS! | silence |
+| 5600 | MAKE SOME NOISE!, then KEEP GOING! | plucks: the six open strings in turn, one each 0.5 s, the fundamental and its octave, 0.7 of full scale, decaying in 0.6 s (the game ramps the input's level up, then settles it) |
+| 6200 | MUTE THE STRINGS (no "!") | silence |
+| 6400 | MAKE SOME NOISE! | plucks |
+| 6900 | MUTE THE STRINGS | silence; the tuner is back by 7300 on x86-64, 8000 on the M1 |
+| 7500 | the tuner | for the string whose peg is lit (E red, A yellow, D blue, G orange, B green, e purple), a tone at its pitch (harmonics 1 to 8 at 1/n, about 0.3 of full scale, struck again every 2 s), stepped a cent either side each 2 s while the same peg stays lit. Each string is taken in 100 to 400 frames, the six twice: about 3,300 frames on x86-64, 4,400 on the M1 |
+| then | "Your guitar is in tune", then the song | its note highway, the notes from 600 to 800 frames later |
+
+The saves then keep the cable and the calibration, and the next runs take
+`--keys 1300:return,1800:return,2400:return,3000:return,3600:return` to the tuner by 3700 (the song by about 7100 on
+x86-64, 8400 on the M1, from 3900 tuned as above). The whole route was run through calibration to the tuner on both; the
+songs were reached by these shorter runs, from the saves it left. A pure sine reads 16 cents sharp at 82.41 Hz and is
+never taken; a tone with harmonics is. Calibration's heading was told apart by the count of bright pixels in rows 222 to
+262 right of x=640 (MUTE THE STRINGS! from x=686), the lit peg by the commonest saturated hue around the headstock: a
+script's detail, which moves with the picture's size. With this feed the tuner and calibration took longer on the M1
+(calibration 700 frames more, the tuning 1,100, the song 1,300 frames later from the calibrated saves): a pipe holds 16
+pages, 256 KB on the M1's 16 KB pages against 64 KB on 4 KB pages, so each tone change reached the game about 2.5 s
+later. To make the feed equal, give the pipe into `pw-cat` the same size on both, 65,536 bytes
+(`fcntl(fd, F_SETPIPE_SZ, 65536)`; a smaller size is rounded up to a page). RTKit refuses a run started over SSH its
+real-time thread (`[audio] org.freedesktop.RealtimeKit1 ... AccessDenied`, `Wwise thread: not made real-time`). What
+the runs gave: [ARM64.md](ARM64.md#where-the-mac-game-stands).
 
 Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game pass on x86-64 Linux
 with gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac

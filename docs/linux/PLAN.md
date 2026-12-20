@@ -15,7 +15,7 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but Tone Host and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
 | **Learn & Play** | Plays, not released yet: the Windows game, built on your PC by the installer, as on the Mac ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
-| **arm64** | Not released. Under emulation Learn & Play reaches its title screen. The Mac game, translated, reaches its main menu under emulation, and on an Apple M1 with Fedora Asahi Remix, on its GPU, the tuner at 60 frames a second, but not yet a song ([ARM64.md](ARM64.md#where-the-mac-game-stands)). |
+| **arm64** | Not released. Under emulation Learn & Play reaches its title screen. The Mac game, translated, reaches its main menu under emulation, and on an Apple M1 with Fedora Asahi Remix, on its GPU, a song's note highway at 60 frames a second, through the tuner and calibration with a made-up cable ([ARM64.md](ARM64.md#where-the-mac-game-stands)). |
 
 The edition was asked for in the project's issue 18, by a player on Bazzite. It was first played on 2026-11-28.
 

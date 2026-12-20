@@ -61,15 +61,27 @@ static int with_set(uint64_t colours, int set) {
   return -1;
 }
 
+// The player of ours whose colour the game is reading now as one of its two's (the Mac's getters, between the hook
+// before and the one after): 2 or 3, -1 otherwise. For a mod whose colours differ by player (rearmed-mods'
+// Seven-String: an extended bass's low B and high C), which sees the game's player there; found with dlsym.
+static _Thread_local int g_for = -1;
+int rs_players_colour_for(void) { return g_for; }
+static void after_colour(rc_ctx *c, void *user) {
+  (void)c; (void)user;
+  g_for = -1;
+}
+
 // (colours, player, what, string, out): asked as one of the game's two with the same set. 0: nobody has it, and
 // SET is what is asked for
 static int as_another(rc_ctx *c, int *set) {
   const uint32_t i = (uint32_t)c->r[6] - RS_PLAYERS_GAME;
+  g_for = -1;
   if (i >= RS_PLAYERS_MORE || !c->r[7]) return 1;
   *set = g_set[i];
   const int player = with_set(c->r[7], *set);
   if (player < 0) return 0;
   c->r[6] = (uint64_t)player;
+  g_for = (int)i + RS_PLAYERS_GAME;
   return 1;
 }
 
@@ -131,7 +143,7 @@ static void on_asked(rc_mid_frame *f, void *user) {
 }
 
 static int asked_start(void) {
-  if (RC_ADDR(string_colour_at)) return !rc_hook_add_name("string_colour_at", before_packed, NULL, NULL);
+  if (RC_ADDR(string_colour_at)) return !rc_hook_add_name("string_colour_at", before_packed, after_colour, NULL);
   if (!RC_ADDR(game_color_manager)) return 0;
   for (int k = 0; k < ASKED; k++) {
     const int at = rc_mid_add_name(g_asked[k].name, on_asked, &g_asked_player[k]);
@@ -143,6 +155,6 @@ static int asked_start(void) {
 void rs_players_colours_start(void) {
   // (the Mac asks two functions; Learn & Play the first in two places alone, and the rest in place: asked_start)
   if (!RC_HAS_OFF(colours_set) || !RC_HAS_OFF(colours_rgb) || !RC_HAS_OFF(colours_packed) ||
-      !RC_ADDR(string_colour) || rc_hook_add_name("string_colour", before_colour, NULL, NULL) || !asked_start())
+      !RC_ADDR(string_colour) || rc_hook_add_name("string_colour", before_colour, after_colour, NULL) || !asked_start())
     rs_mods_logf("players: no colours for the strings of players 3 and 4 (a name is missing)");
 }

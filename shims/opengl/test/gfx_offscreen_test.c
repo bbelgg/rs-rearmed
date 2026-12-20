@@ -2,7 +2,9 @@
 // (RS_GL_BACKEND=gl|metal): clear framebuffer 0, draw a triangle with a GLSL
 // 1.20 program from a VBO, read the pixels back and check them exactly. Then
 // rs_gl_current_program across binds, links, deletes and context switches,
-// framebuffer 0 after deleting the bound framebuffer, and the render API for mods.
+// framebuffer 0 after deleting the bound framebuffer, the render API for mods, and (off the Mac) a draw that
+// samples the texture it draws into, in a core profile and in the legacy one, and draws that leave that texture
+// bound to a unit they don't sample (GLSL, an ARB fragment program, fixed function).
 //
 //   gfx_offscreen_test        prints "N passed, 0 failed"
 #include "gl_api.h"
@@ -12,6 +14,10 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+#ifndef __APPLE__
+#include <dlfcn.h>
+#include <link.h>
+#endif
 
 #define GL_COLOR_BUFFER_BIT 0x4000
 #define GL_DEPTH_BUFFER_BIT 0x0100
@@ -46,6 +52,10 @@
 #define GL_PIXEL_UNPACK_BUFFER 0x88EC
 #define GL_PIXEL_UNPACK_BUFFER_BINDING 0x88EF
 #define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
+#define GL_FRAGMENT_PROGRAM_ARB 0x8804
+#define GL_PROGRAM_FORMAT_ASCII_ARB 0x8875
+#define GL_PROGRAM_ERROR_POSITION_ARB 0x864B
+#define GL_EXTENSIONS 0x1F03
 
 enum { W = 64, H = 48 };
 
@@ -398,6 +408,360 @@ static void render_api(void) {
     check(glGetError() == 0, "render API: no GL error");
 }
 
+// A draw that samples the texture it draws into reads what was drawn to it before the draw: the games' tuner blurs
+// the glow of its peg in place that way, twice a frame. GL leaves it undefined; Linux's OpenGL library has a texture
+// barrier before such a draw (linux/gl/picture_gl.c), without which a GPU that keeps a pass in tile memory (Mesa's
+// asahi on an Apple M1) reads the texture as the pass before left it. A draw that leaves the texture bound to a unit
+// it doesn't sample has none (the library counts them for this test). On the Mac the Metal core has its own rule for
+// it, with its own test (metal_core_test.c, case_own_target), and Apple's OpenGL is left to itself.
+static const char kTurnFS[] =
+    "#version 120\n"
+    "uniform sampler2D tex;\n"
+    "void main() { vec4 c = texture2D(tex, gl_FragCoord.xy / 32.0); gl_FragColor = vec4(c.b, c.r, c.g, c.a); }\n";
+
+// The same, from the second of two samplers of an array (both used, the first with no weight)
+static const char kTurnsFS[] =
+    "#version 120\n"
+    "uniform sampler2D texs[2];\n"
+    "void main() {\n"
+    "  vec4 c = texture2D(texs[1], gl_FragCoord.xy / 32.0) + 0.0 * texture2D(texs[0], vec2(0.5));\n"
+    "  gl_FragColor = vec4(c.b, c.r, c.g, c.a);\n"
+    "}\n";
+
+static void own_pixel(int x, int y, unsigned r, unsigned g, unsigned b, const char *what) {
+    unsigned char p[4] = {0x5A, 0x5A, 0x5A, 0x5A};
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
+    int ok = p[0] + 1 >= r && p[0] <= r + 1 && p[1] + 1 >= g && p[1] <= g + 1 && p[2] + 1 >= b && p[2] <= b + 1;
+    if (!ok)
+        printf("%s: pixel %d,%d = %u,%u,%u,%u, want %u,%u,%u\n", what, x, y, p[0], p[1], p[2], p[3], r, g, b);
+    check(ok, what);
+}
+
+#ifndef __APPLE__
+// Linux's OpenGL library's count of the draws that sampled their own target, each with its barrier (its
+// rs_system_gl_own_target_draws, for the tests): the library libRSOpenGL loaded, found among the process's
+static int system_gl_path(struct dl_phdr_info *info, size_t size, void *out) {
+    (void)size;
+    const char *slash = info->dlpi_name ? strrchr(info->dlpi_name, '/') : NULL;
+    if (!slash || strcmp(slash, "/libRSSystemGL.so"))
+        return 0;
+    snprintf(out, 4096, "%s", info->dlpi_name);
+    return 1;
+}
+
+static long own_draws(void) {
+    static unsigned long (*count)(void);
+    if (!count) {
+        char path[4096] = "";
+        void *lib = dl_iterate_phdr(system_gl_path, path) ? dlopen(path, RTLD_NOW | RTLD_NOLOAD) : NULL;
+        if (lib)
+            *(void **)&count = dlsym(lib, "rs_system_gl_own_target_draws");
+    }
+    return count ? (long)count() : -1;
+}
+#endif
+
+// A 1x1 texture of one colour, sampled without mipmaps
+static GLuint one_texel(const unsigned char *rgba) {
+    GLuint t;
+    glGenTextures(1, &t);
+    glBindTexture(GL_TEXTURE_2D, t);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return t;
+}
+
+// The turn of kTurnFS as an ARB fragment program, sampling texture[0]; the unit in its comment isn't one it samples
+static const char kArbTurn[] =
+    "!!ARBfp1.0\n"
+    "# texture[1] here is a comment\n"
+    "PARAM k = {0.03125, 0.03125, 0, 1};\n"
+    "TEMP t, c;\n"
+    "MUL t, fragment.position, k;\n"
+    "TEX c, t, texture[0], 2D;\n"
+    "MOV result.color, c.zxyw;\n"
+    "END\n";
+
+static void own_target(void) {
+#ifdef __APPLE__
+    return;
+#else
+    GLuint color, fbo;
+    glGenTextures(1, &color);
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, 0x8CE0 /* GL_COLOR_ATTACHMENT0 */, GL_TEXTURE_2D, color, 0);
+    check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE, "own target: framebuffer complete");
+    GLuint solid = link_program();
+    GLuint turn = glCreateProgram();
+    GLuint vs = shader(GL_VERTEX_SHADER, kVS), fs = shader(GL_FRAGMENT_SHADER, kTurnFS);
+    glAttachShader(turn, vs);
+    glAttachShader(turn, fs);
+    glBindAttribLocation(turn, 0, "pos");
+    glLinkProgram(turn);
+    // the whole target, its left half, its right half
+    static const GLfloat quads[] = {-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1,  -1, -1, 0, -1, 0, 1, -1, -1, 0, 1, -1, 1,
+                                    0, -1, 1, -1, 1, 1, 0, -1, 1, 1, 0, 1};
+    GLuint vbo;
+    glGenBuffers(1, &vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof quads, quads, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, (const void *)0);
+    glEnableVertexAttribArray(0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glViewport(0, 0, 32, 32);
+    glActiveTexture(GL_TEXTURE0);
+    // The tuner's frame, three times: a clear, red drawn on one half, then two draws over the whole target that
+    // read it (red, then green, then blue). The second reads what the first wrote, and nothing is left of the frame
+    // before: its red was on the other half. Each of those two draws has its barrier.
+    long start = own_draws();
+    for (int frame = 0; frame < 3; frame++) {
+        int left = !(frame & 1);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glUseProgram(solid);
+        glUniform4fv(glGetUniformLocation(solid, "color"), 1, (const GLfloat[]){1, 0, 0, 1});
+        glDrawArrays(GL_TRIANGLES, left ? 6 : 12, 6);
+        glUseProgram(turn);
+        glUniform1i(glGetUniformLocation(turn, "tex"), 0);
+        glBindTexture(GL_TEXTURE_2D, color);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        own_pixel(left ? 8 : 24, 16, 0, 0, 255, "own target: this frame's red, read and written twice");
+        own_pixel(left ? 24 : 8, 16, 0, 0, 0, "own target: nothing of the frame before");
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+    long want = start + 6;
+    check(own_draws() == want, "own target: a barrier before each draw that samples it");
+    // The texture bound first, on another unit, and the framebuffer after it; a clear with no draw after it is what
+    // the draw reads.
+    GLint tex = glGetUniformLocation(turn, "tex");
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, color);
+    glActiveTexture(GL_TEXTURE0);
+    glUniform1i(tex, 1);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glClearColor(0.5f, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    own_pixel(16, 16, 0, 128, 0, "own target: the clear before the draw, on another unit");
+    check(own_draws() == ++want, "own target: the barrier, on another unit");
+    // Left bound on a unit the draw doesn't sample (as Learn & Play leaves its targets): no such draw, and no barrier.
+    // The program samples unit 0, which has a green texel; then unit 1 again, set as an array of one.
+    static const unsigned char green[4] = {0, 255, 0, 255};
+    GLuint other = one_texel(green);
+    glBindTexture(GL_TEXTURE_2D, other);
+    glUniform1i(tex, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    own_pixel(16, 16, 0, 0, 255, "own target: left on a unit the program doesn't sample, drawn");
+    check(own_draws() == want, "own target: no barrier for a unit the program doesn't sample");
+    glUniform1iv(tex, 1, (const GLint[]){1});
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    own_pixel(16, 16, 0, 128, 0, "own target: sampled again (glUniform1iv)");
+    check(own_draws() == ++want, "own target: the barrier again (glUniform1iv)");
+    // An array of samplers, set as a whole and by its element's own location
+    GLuint turns = glCreateProgram();
+    GLuint fs2 = shader(GL_FRAGMENT_SHADER, kTurnsFS);
+    glAttachShader(turns, vs);
+    glAttachShader(turns, fs2);
+    glBindAttribLocation(turns, 0, "pos");
+    glLinkProgram(turns);
+    glUseProgram(turns);
+    glUniform1iv(glGetUniformLocation(turns, "texs[0]"), 2, (const GLint[]){2, 0});
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    own_pixel(16, 16, 0, 0, 255, "own target: an array of samplers on other units, drawn");
+    check(own_draws() == want, "own target: no barrier for an array of samplers on other units");
+    glUniform1i(glGetUniformLocation(turns, "texs[1]"), 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    own_pixel(16, 16, 0, 128, 0, "own target: an array's element on its unit");
+    check(own_draws() == ++want, "own target: the barrier for an array's element on its unit");
+    // A program with no sampler, the target bound on unit 0: none
+    glBindTexture(GL_TEXTURE_2D, color);
+    glUseProgram(solid);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    own_pixel(16, 16, 255, 0, 0, "own target: a program with no sampler, drawn");
+    check(own_draws() == want, "own target: no barrier for a program with no sampler");
+    // Fixed function: GL_TEXTURE_2D on unit 0, the target there, is a draw that samples it (its one texel, at the
+    // current coordinate 0,0, times the current colour, white); off, it is not
+    glUseProgram(0);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    own_pixel(16, 16, 255, 255, 255, "own target: fixed function, no texture on, drawn");
+    check(own_draws() == want, "own target: fixed function, no barrier with no texture on");
+    glEnable(GL_TEXTURE_2D);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glDisable(GL_TEXTURE_2D);
+    own_pixel(16, 16, 128, 0, 0, "own target: fixed function, GL_TEXTURE_2D on, the clear before");
+    check(own_draws() == ++want, "own target: fixed function, the barrier with GL_TEXTURE_2D on");
+    // An ARB fragment program (the Cg library's arb backend): the units its text samples, texture[0] here
+    const char *ext = (const char *)glGetString(GL_EXTENSIONS);
+    if (ext && strstr(ext, "GL_ARB_fragment_program")) {
+        GLuint fp;
+        GLint at = 0;
+        glGenProgramsARB(1, &fp);
+        glBindProgramARB(GL_FRAGMENT_PROGRAM_ARB, fp);
+        glProgramStringARB(GL_FRAGMENT_PROGRAM_ARB, GL_PROGRAM_FORMAT_ASCII_ARB, (GLsizei)strlen(kArbTurn), kArbTurn);
+        glGetIntegerv(GL_PROGRAM_ERROR_POSITION_ARB, &at);
+        check(at == -1, "own target: the ARB fragment program loads");
+        glEnable(GL_FRAGMENT_PROGRAM_ARB);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        own_pixel(16, 16, 0, 128, 0, "own target: an ARB program, the clear before");
+        check(own_draws() == ++want, "own target: an ARB program, the barrier for its texture[0]");
+        glActiveTexture(GL_TEXTURE1);  // the target on unit 1, which it doesn't sample, and the green texel on 0
+        glBindTexture(GL_TEXTURE_2D, color);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, other);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        own_pixel(16, 16, 0, 0, 255, "own target: an ARB program, the target on a unit it doesn't sample, drawn");
+        check(own_draws() == want, "own target: an ARB program, no barrier for a unit it doesn't sample");
+        glDisable(GL_FRAGMENT_PROGRAM_ARB);
+        glBindProgramARB(GL_FRAGMENT_PROGRAM_ARB, 0);
+        glDeleteProgramsARB(1, &fp);
+    } else {
+        printf("own target, ARB program: skipped, the driver has no GL_ARB_fragment_program\n");
+    }
+    check(glGetError() == 0, "own target: no GL error");
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, W / 2, H / 2);
+    glDeleteFramebuffers(1, &fbo);
+    glDeleteTextures(1, &color);
+    glDeleteTextures(1, &other);
+    glDeleteBuffers(1, &vbo);
+    glUseProgram(0);
+    glDeleteProgram(solid);
+    glDeleteProgram(turn);
+    glDeleteProgram(turns);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    glDeleteShader(fs2);
+#endif
+}
+
+// The same draw in a core profile, as a context asked for with kCGLOGLPVersion_3_2_Core is made: run before
+// own_target, as the library looks for its barrier once, at the first such draw. A core profile has no extension
+// list in one string; the look leaves no GL error behind for the caller's next glGetError. Skipped where the driver
+// makes no such context (the Raspberry Pi 5's V3D has OpenGL 3.1).
+static const char kCoreVS[] =
+    "#version 150\n"
+    "in vec2 pos;\n"
+    "void main() { gl_Position = vec4(pos, 0.0, 1.0); }\n";
+static const char kCoreSolidFS[] =
+    "#version 150\n"
+    "uniform vec4 color;\n"
+    "out vec4 frag;\n"
+    "void main() { frag = color; }\n";
+static const char kCoreTurnFS[] =
+    "#version 150\n"
+    "uniform sampler2D tex;\n"
+    "out vec4 frag;\n"
+    "void main() { vec4 c = texture(tex, gl_FragCoord.xy / 32.0); frag = vec4(c.b, c.r, c.g, c.a); }\n";
+
+static GLuint core_program(const char *fs_src) {
+    GLuint p = glCreateProgram();
+    GLuint vs = shader(GL_VERTEX_SHADER, kCoreVS), fs = shader(GL_FRAGMENT_SHADER, fs_src);
+    glAttachShader(p, vs);
+    glAttachShader(p, fs);
+    glBindAttribLocation(p, 0, "pos");
+    glBindFragDataLocation(p, 0, "frag");
+    glLinkProgram(p);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    return p;
+}
+
+static void own_target_core(rs_gfx_context *ctx) {
+#ifdef __APPLE__
+    (void)ctx;
+#else
+    CGLPixelFormatAttribute attrs[] = {kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute)kCGLOGLPVersion_3_2_Core,
+                                       kCGLPFAColorSize, 24, kCGLPFAAlphaSize, 8, 0};
+    CGLPixelFormatObj pf = NULL;
+    GLint npf = 0;
+    CGLContextObj core = NULL;
+    if (CGLChoosePixelFormat(attrs, &pf, &npf) || !pf || CGLCreateContext(pf, NULL, &core) || !core ||
+        CGLSetCurrentContext(core)) {
+        if (pf)
+            CGLDestroyPixelFormat(pf);
+        if (core)
+            CGLDestroyContext(core);
+        CGLSetCurrentContext(rs_gfx_cgl(ctx));
+        printf("own target, core profile: skipped, the driver makes no 3.2 core profile context\n");
+        return;
+    }
+    CGLDestroyPixelFormat(pf);
+    GLuint color, fbo, vao, vbo;
+    glGenTextures(1, &color);
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, 0x8CE0 /* GL_COLOR_ATTACHMENT0 */, GL_TEXTURE_2D, color, 0);
+    check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+          "own target, core profile: framebuffer complete");
+    GLuint solid = core_program(kCoreSolidFS), turn = core_program(kCoreTurnFS);
+    static const GLfloat quads[] = {-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1,
+                                    -1, -1, 0, -1, 0, 1, -1, -1, 0, 1, -1, 1};
+    glGenVertexArrays(1, &vao);
+    glBindVertexArray(vao);
+    glGenBuffers(1, &vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof quads, quads, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, (const void *)0);
+    glEnableVertexAttribArray(0);
+    glViewport(0, 0, 32, 32);
+    glActiveTexture(GL_TEXTURE0);
+    check(glGetError() == 0, "own target, core profile: no GL error before the draws");
+    // red on the left half, then the two draws over the whole target that read it
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(solid);
+    glUniform4fv(glGetUniformLocation(solid, "color"), 1, (const GLfloat[]){1, 0, 0, 1});
+    glDrawArrays(GL_TRIANGLES, 6, 6);
+    glUseProgram(turn);
+    glUniform1i(glGetUniformLocation(turn, "tex"), 0);
+    glBindTexture(GL_TEXTURE_2D, color);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    check(glGetError() == 0, "own target, core profile: no GL error after the draws");
+    own_pixel(8, 16, 0, 0, 255, "own target, core profile: the red, read and written twice");
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glUseProgram(0);
+    glBindVertexArray(0);
+    glDeleteVertexArrays(1, &vao);
+    glDeleteBuffers(1, &vbo);
+    glDeleteFramebuffers(1, &fbo);
+    glDeleteTextures(1, &color);
+    glDeleteProgram(solid);
+    glDeleteProgram(turn);
+    CGLSetCurrentContext(rs_gfx_cgl(ctx));
+    CGLDestroyContext(core);
+#endif
+}
+
 int main(void) {
     const char *be = rs_gfx_backend() == RS_GFX_METAL ? "metal" : "gl";
     printf("backend %s\n", be);
@@ -496,6 +860,8 @@ int main(void) {
     delete_bound_framebuffer();
     current_program(ctx);
     render_api();
+    own_target_core(ctx);
+    own_target();
 
     glDeleteBuffers(1, &vbo);
     glDeleteProgram(prog);

@@ -96,7 +96,7 @@ and `mac-check` holds the program to the system's: [TESTING.md](TESTING.md#the-r
 - **The checks** of arm64's `make -C linux check`, built on the PC: the network guard's with its filter, the Darwin
   layer's own (`layer_test`, which held the layer to x86-64's sysctl answers until then, and is now in arm64's check),
   its vector maths, `rt64_test` with and without the image, and mac-check's program on the image. `rt_test` skips over
-  SSH, as wherever no thread can be made real-time. The renderer's offscreen tests (`check-gl`'s: 82 and 14 checks,
+  SSH, as wherever no thread can be made real-time. The renderer's offscreen tests (`check-gl`'s: 125 and 14 checks,
   and Cg's programs on both its backends) pass on the machine's Mesa.
 
 **The game on the M1** (2026-12-20; the program with the thread, libm and `strncpy` fixes, the game files without

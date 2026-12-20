@@ -555,6 +555,14 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8 through a multisampled twin of each framebuffer, resolved
   into the game's own textures; 1, off, is the default here, where the Mac's is 4, for the cost on a GPU in the
   processor). Supersampling's framebuffer 0 is here too. `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
+  A draw that samples the texture it draws into (the tuner blurs its peg's glow in place that way, twice a frame)
+  has a texture barrier before it, where the Metal core samples a copy: OpenGL leaves such a draw undefined, and a
+  driver that keeps a pass in tile memory (Mesa's asahi on an Apple M1) gives it the texture as the pass before left
+  it. The bound framebuffer's colour texture counts, attached whole, on the `GL_TEXTURE_2D` of a unit the draw
+  samples, as the Metal core counts only the units its program samples: a GLSL program's samplers, an ARB fragment
+  program's `texture[N]`, or fixed function's units with `GL_TEXTURE_2D` on (every unit, where that isn't known). A
+  target merely left bound on another unit, as Learn & Play leaves one, is no such draw: a barrier before each of
+  those took its menus on a Raspberry Pi 5 from about 31 frames a second to 5.
 - **The Cg shim** (`shims/cg`, built as `libCg.so`) runs on its `arb` backend, the default on OpenGL: the game's ARB
   programs go to the driver's own (`RS_CG_BACKEND=glsl` translates them to GLSL instead). `main.c` turns the Cg
   library's pair cache off (`RS_CG_PAIR_CACHE=0`), as its default is in the Mac's `~/Library`. The program loads it
@@ -578,7 +586,7 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   library is loaded to itself here (`linux/src/imports.c`). The texture log is the Metal core's
   (`RS_GL_TEX_LOG`, `RS_GL_TEX_DUMP`, `RS_GL_TEX_MARK`), with the seconds since the start in its lines where the Mac's
   have the frame, and without its kinds of draw (`<file>.draws`).
-- Not here: the Metal core's copy for draws that sample their own target, and Metal's shader preparation.
+- Not here: Metal's shader preparation.
 
 ### Shader corpus
 

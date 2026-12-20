@@ -12,8 +12,8 @@ a PulseAudio daemon. It has been installed and played on two Ubuntu PCs with Ste
 Intel Core i7-4790S with its HD Graphics 4600) and Ubuntu 26.04.1 (an Intel Core i7-7700 with its HD Graphics 630); and
 on a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics 4600, on Ubuntu 22.04's base) with Ubuntu's own
 Steam package and a PulseAudio daemon. What hasn't been tested is under [Known issues](../INSTALL.md#known-issues).
-arm64 Linux is not released: under emulation Learn & Play reaches its title screen and the Mac game its main menu,
-and the Mac game runs its initializers on an Apple M1 too; neither has drawn a picture on an arm64 PC ([ARM64.md](../ARM64.md)).
+arm64 Linux is not released: under emulation Learn & Play reaches its title screen, and the Mac game its main menu;
+on an Apple M1's GPU the Mac game reaches the tuner, but not yet a song ([ARM64.md](../ARM64.md)).
 
 Rocksmith 2014 Edition - Remastered is one app on Steam with a Windows and a Mac edition, and the setup has Steam
 download the Mac one. Whether every account that bought the game for Windows can download the Mac edition is for

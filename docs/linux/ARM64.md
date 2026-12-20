@@ -8,10 +8,10 @@ install) has been built there since. The headings follow [how the Mac port works
 read side by side; the steps that come out of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
 The Mac game has been translated and linked for arm64 Linux on an x86-64 PC, and its initializers run, under emulation
-there and on an Apple M1 with Fedora Asahi Remix (not released, [where it stands](#where-the-mac-game-stands)); Learn &
-Play's program has been built for it and started under emulation ([Learn & Play](#learn--play)). Neither has drawn a
-picture on an arm64 PC yet. What was measured, and how, is [at the end](#how-this-was-found); a statement that rests
-on general knowledge of Linux and not on this tree says "to check".
+there and on an Apple M1 with Fedora Asahi Remix, where it reaches the tuner on the M1's GPU, as x86-64 does (not
+released, [where it stands](#where-the-mac-game-stands)); Learn & Play's program has been built for it and started under
+emulation ([Learn & Play](#learn--play)). What was measured, and how, is [at the end](#how-this-was-found); a
+statement that rests on general knowledge of Linux and not on this tree says "to check".
 
 ## Overview
 
@@ -51,9 +51,10 @@ macOS that ring is mostly macOS itself.
 
 [Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done (not released,
 2026-12-19): the game translated, compiled and linked for arm64 Linux on an x86-64 PC, and run there under qemu-user and
-on an Apple M1 with Fedora Asahi Remix ([The machine](#the-machine)). Under qemu-user, offscreen and silent, it reaches
-the title screen, and with Enter twice the profiles and the main menu, at its window's size, and ends cleanly
-([step 2](details/PLAN.md#2-a-picture)); it has not drawn on an arm64 PC yet.
+on an Apple M1 with Fedora Asahi Remix ([The machine](#the-machine)). Offscreen, it reaches the title screen, the
+profiles and the main menu under qemu-user (at about a frame a second), and on the M1's GPU those, the song list and the
+tuner at 60 frames a second, and ends cleanly; it has not yet reached a song's note highway ([step 2](details/PLAN.md#2-a-picture), and
+below).
 
 - **One program for both CPUs.** It is the x86-64 edition's `rs-rearmed` with one piece swapped: where x86-64 runs the
   image's own code (`linux/src/loader.c`, `patch.c`, `direct.c`), arm64 runs its translation on the Mac edition's
@@ -98,8 +99,42 @@ and `mac-check` holds the program to the system's: [TESTING.md](TESTING.md#the-r
   SSH, as wherever no thread can be made real-time. The renderer's offscreen tests (`check-gl`'s: 82 and 14 checks,
   and Cg's programs on both its backends) pass on the machine's Mesa.
 
-Not yet known: whether the initializers leave the same data as on x86-64 (only that none faulted); a picture on the
-M1's GPU, and past the main menu; sound; the game's speed. How the checks run: [TESTING.md](TESTING.md#the-recompiler).
+**The game on the M1** (2026-12-20; the program with the thread, libm and `strncpy` fixes, the game files without
+`etudes.psarc` and `guitarcade/`, offscreen and in a home of its own; x86-64's from the same keys and saves on the
+x86-64 PC, with all the game files):
+
+| | Apple M1, arm64 | x86-64 PC |
+|---|---|---|
+| Renderer | Mesa 26.3.2's asahi driver on the GPU (`Apple M1 (G13G B1)`), OpenGL 4.6 compatibility | radeonsi |
+| Screens | the title by frame 300, the profiles, the main menu by 2100 (its lit room), LEARN A SONG's list (Walk This Way first), the song's page and, by 4200, the tuner ([the keys](TESTING.md#the-recompiler)) | the same |
+| Frames a second | 60, title to tuner (300 frames in 5.0 s) | 60 |
+| CPU | 20 s user and 3 s system of 78 s for 4,500 frames | |
+| Peak memory | 653 MB resident | 553 MB |
+| Sound | with `RS_AUDIO_BACKEND=pipewire` and a made-up cable: 128 frames (2.7 ms) each way, the cable found | the same |
+| The game's own log to the tuner, every level on | about 15,850 messages, with the same errors and warnings as x86-64's | about 15,700 |
+
+Until the `strncpy` fix the M1 differed: the room was dark, the game slept 28-29 ms a frame (33 frames a second),
+the preloader's threads were never stopped, the song list had a first entry x86-64 doesn't show, and Play Song did
+nothing. One cause, found with the game's log: the game takes "/./" out of a path with `strncpy` over the same buffer,
+and glibc's arm64 `strncpy` pads before it copies, which cut every animated model's `.nif` and `.kf` path two
+characters short. Those models never loaded, so the game's boot never finished: the 30 ms frame time it sets, the
+preloader and the tuner's service all wait on its end (the extra song went with the same fix; how the unfinished boot
+put it in the list was not traced). The Darwin layer's `strncpy` now copies first, as macOS's does
+([libSystem](#libsystem-263)). The sysctl answers an Intel Mac gives (`hw.optional.sse2` and the rest, `hw.machine`
+`x86_64`) were tried in their place and changed none of it. x86-64 had the same fault with glibc 2.35 (Ubuntu 22.04,
+Linux Mint 21) on a processor without AVX2, whose `strncpy` garbles some of these paths: the released 1.23.0, run there
+with AVX2 masked off, ran at about 34 frames a second and Play Song did nothing; with the fix it reaches the tuner.
+
+Not done yet:
+
+- **The tuner's target**: on the M1's GPU the string to tune (the low E) isn't drawn red; with Mesa's llvmpipe on the
+  same machine (`LIBGL_ALWAYS_SOFTWARE=1`) and on x86-64 it is. So the asahi driver's doing, or the renderer's use of
+  it; not looked into.
+- **A song**: the tuner says the cable is unplugged, and Skip Tuner does nothing behind it, with no input, and with
+  the made-up cable found and a low E played into it. x86-64 does the same with these saves, so not arm64's doing;
+  x86-64 got to the note highway from another home ([TESTING.md](TESTING.md#unattended-runs)).
+- Whether the initializers leave the same data as on x86-64 (only that none faulted), sound heard, a window. How the
+  checks run: [TESTING.md](TESTING.md#the-recompiler).
 
 ## The machine
 

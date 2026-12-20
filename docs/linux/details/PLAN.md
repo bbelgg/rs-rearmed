@@ -353,7 +353,7 @@ To do before a release, and after it, with no promise of when:
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
 - **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done, under emulation and on the Asahi
-  machine; step 2 is next.
+  machine; step 2 has the tuner on the machine's GPU, not yet a song.
 
 ## Risks
 
@@ -581,13 +581,18 @@ would do for correctness).
 
 Done when: the title screen, the menus by keyboard and mouse, and a song's note highway, without sound.
 
-**Where it stands** (not released, 2026-12-19): the pieces above are x86-64's, in the program step 1 builds. That
+**Where it stands** (not released, 2026-12-20): the pieces above are x86-64's, in the program step 1 builds. That
 program, with nothing added for the picture, runs under qemu-user on the x86-64 PC (offscreen, no sound, Mesa's
 llvmpipe, at 1280x720): the title screen by frame 100, about 3 minutes in, then with Enter at frames 200 and 400 the
 profiles and the main menu by frame 500; the 600 frames end cleanly. Two things stopped it first: the game joins and
 detaches its threads again after joining them, which the Darwin layer now answers as macOS does, and a scripted run's
-window asked for below 800x600, now made that size. Not yet run on the Asahi machine's GPU, nor taken past the main
-menu.
+window asked for below 800x600, now made that size. On the Asahi machine (2026-12-20), offscreen on the M1's GPU (Mesa's
+asahi driver): the title, the profiles, the main menu, the song list, a song's page and the tuner, as on x86-64 with
+the same keys, in 1280x720 frames at 60 frames a second, 653 MB resident. A third fix got it there: the game copies a
+path over itself with `strncpy`, which glibc's arm64 one cut short, and until the layer answered it the game's boot
+never finished (a dark room, 33 frames a second, no tuner). Not done: a song's note highway (the tuner says the cable
+is unplugged with this test home's saves, on x86-64 too), and the tuner's target string, not drawn red on the M1's GPU
+as it is with llvmpipe ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 3. Sound and the guitar
 

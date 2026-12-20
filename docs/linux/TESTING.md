@@ -140,6 +140,20 @@ library from `WORK/out`). Each runs as the Makefile runs it, the programs in a h
 (`RS_NATIVE_HOME=DIR RS_LOAD_MODS=0`), and the report's lines are compared with `linux/mac/test/imports.expected`. So
 they ran on an Apple M1 with Fedora Asahi Remix, with the filter set ([ARM64.md](ARM64.md#where-the-mac-game-stands)).
 
+The game runs there as an [unattended run](#unattended-runs) does, with a copy of the game folder and saves in the home,
+and `--picture` given a whole path (a relative one is not saved). On the M1 (2026-12-20, a profile in the saves, no
+mods) the keys of [the tuner's route](#unattended-runs),
+`--keys 1300:return,1800:return,2700:return,3300:return,3900:return`, reach the main menu by frame 2100, LEARN A SONG's
+list (Walk This Way first), its page and the tuner by 4200, as on x86-64 with the same saves. With those saves the tuner
+says the cable is unplugged, with the made-up cable below and a tone played into it too, there and on x86-64, so
+`4500:delete,4800:delete` don't pass it. `LIBGL_ALWAYS_SOFTWARE=1` draws with Mesa's llvmpipe there, to tell the GPU's
+doing from the game's. For sound without touching the desktop's, a PipeWire of the run's own: `pipewire` and
+`wireplumber` under `dbus-run-session`, with `XDG_RUNTIME_DIR`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `XDG_DATA_HOME`
+in a folder of their own and WirePlumber's `monitor.alsa`, `monitor.alsa-midi`, `monitor.bluez`, `monitor.bluez-midi`,
+`monitor.v4l2` and `monitor.libcamera` disabled, a null sink and the made-up cable of
+[Unattended runs](#unattended-runs) in it, and the game started with that `XDG_RUNTIME_DIR`, `RS_AUDIO_BACKEND=pipewire`,
+`RS_AUDIO_OUTPUT_NODE` and `RS_AUDIO_ONLY_INPUT`.
+
 Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game pass on x86-64 Linux
 with gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac
 ([Windows testing](../windows/TESTING.md#the-recompiler)). The Mac game's tables, which the recompiler reads with no

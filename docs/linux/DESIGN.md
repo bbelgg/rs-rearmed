@@ -40,7 +40,7 @@ flowchart TB
 ```
 
 Then `rs-rearmed` is one Linux process. Each of the image's imports is drawn once, in the box that answers it:
-245 + 176 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
+243 + 178 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
 
 ```mermaid
 ---
@@ -57,8 +57,8 @@ flowchart LR
       stubs["Patch stubs, past the image<br>37 overrides, 21 hook points,<br>and those in use of<br>178 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
-    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>245 imports"]
-    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>176 imports"]
+    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
+    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>178 imports"]
     gl["The renderer: libRSOpenGL.so<br>over libRSSystemGL.so<br>105 imports"]
     cg["The Cg shim: libCg.so<br>29 imports"]
     steam["Offline Steam:<br>libsteam_api.so<br>12 imports"]
@@ -293,12 +293,12 @@ The classes of `darwin-imports.tsv`:
 
 | Class | Imports | What answers | From |
 |---|---|---|---|
-| `same` | 245 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 155, libstdc++ 90 |
+| `same` | 243 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 153, libstdc++ 90 |
 | `shim` | 146 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg) | OpenGL 105, Cg 29, libsteam_api 12 |
 | `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run | libobjc 42, AppKit 14, CoreFoundation 8, ApplicationServices 7, CoreVideo 7, Foundation 6, libSystem 5, IOKit 4, Carbon 2, OpenGL 2, CoreServices 1 |
 | `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 36, CoreFoundation 29, Accelerate 5, IOKit 5 |
-| `adapt` | 44 | a function of the layer's with Darwin's prototype over the host's | libSystem 41, libstdc++ 3 |
+| `adapt` | 46 | a function of the layer's with Darwin's prototype over the host's | libSystem 43, libstdc++ 3 |
 | `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph | AudioToolbox 11, CoreAudio 10, ApplicationServices 6, AudioUnit 4 |
 | `refuse` | 15 | the network, answered as with no network at all | libSystem 15 |
 | `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's | libSystem 11 |
@@ -405,7 +405,9 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   numbers translated at each look; the rune table and the C locale; `open`'s flags, Darwin's `struct stat` and
   `struct dirent`, `fcntl`, `poll`, `select`, `sem_open`; `__bzero`, `memset_pattern16`, `__exp10`; `strncpy`, which
   copies before it pads, as macOS's: the game copies a path over itself with it, and glibc's arm64 one, or x86-64's in
-  glibc 2.35 on a processor without AVX2, would garble the path ([ARM64.md](ARM64.md#where-the-mac-game-stands)).
+  glibc 2.35 on a processor without AVX2, would garble the path ([ARM64.md](ARM64.md#where-the-mac-game-stands));
+  `memcpy` and `__memcpy_chk` as `memmove`, as macOS's are: the game moves a wide string forward over itself, which
+  glibc's arm64 `memcpy` gets 4 bytes wrong ([ARM64.md](ARM64.md#libsystem-263)).
 - **Memory as macOS hands it out** (`dw_libc.c`): `malloc`, what `realloc` grows a block by, `operator new` (its
   nothrow form too) and `new[]` come back zeroed up to 32 KiB, as macOS's allocator gives a block back (it zeroes a
   small block when it is freed); `calloc`, `free` and the larger blocks are the host's. The game reads memory it never

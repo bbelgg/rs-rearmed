@@ -162,16 +162,20 @@ for bit. The test's tone feed made the difference: a pipe holds 256 KB on the M1
 4 KB pages, so every tone change reached the game about 2.5 s later. Fed without gaps inside the game, both took about
 1,260 to 1,280 frames to tune.
 
+**With the Real Tone Cable** (2026-12-20): the program, started in a window on the M1's KDE Plasma desktop, with
+the real cable plugged in. The cable is found and works, by the player who ran it; nothing more of that run is
+recorded here.
+
 Not done yet:
 
-- **A song played**: its notes matched from the input, with a guitar or tones from its arrangement, and its score. The
-  tuner said the cable was unplugged until the input was set to the cable: these saves' profile had DIRECT CONNECT
-  with no input. The mods' parts that need a song (the mid points at its load, `seven_pp1` and `plain_pp_sngd`, and
-  the highway's mods) haven't run here: the song runs loaded no mods.
+- **A song played**: its notes matched from the input, with a guitar on the real cable or tones from its arrangement,
+  its sound heard, and its score, written up. The tuner said the cable was unplugged until the input was set to the
+  cable: these saves' profile had DIRECT CONNECT with no input. The mods' parts that need a song (the mid points at its
+  load, `seven_pp1` and `plain_pp_sngd`, and the highway's mods) haven't run here: the song runs loaded no mods.
 - **rearmed-mods' own tools**: its settings app and `build.sh --install` take arm64 Linux for Learn & Play alone, so
   they neither install the library into the Mac game's `mods/` nor show its `RSMods.ini`; the runs above had it copied
   by hand. The library needs no change. That project's work, once this program is offered.
-- Whether the initializers leave the same data as on x86-64 (only that none faulted), sound heard, a window. How the
+- Whether the initializers leave the same data as on x86-64 (only that none faulted), and the menus by mouse. How the
   checks run: [TESTING.md](TESTING.md#the-recompiler).
 
 ## The machine

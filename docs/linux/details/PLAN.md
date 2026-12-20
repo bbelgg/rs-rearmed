@@ -353,8 +353,8 @@ To do before a release, and after it, with no promise of when:
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
 - **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done, under emulation and on the Asahi
-  machine; step 2 has a song's note highway on the machine's GPU, and step 3 the tuner and calibration hearing a
-  made-up cable.
+  machine; step 2 has a song's note highway on the machine's GPU, and the game in a window, and step 3 the tuner and
+  calibration hearing a made-up cable, and the Real Tone Cable working.
 
 ## Risks
 
@@ -597,8 +597,9 @@ llvmpipe and x86-64 do: the game blurs its glow with draws that sample the textu
 gave them the texture as the pass before left it, until Linux's OpenGL library put a texture barrier before such a draw.
 Then a song's note highway (2026-12-20): Walk This Way's notes scrolling at 60 frames a second, by the keys and the
 made-up cable of [TESTING.md](../TESTING.md#into-a-song-on-the-m1), once a fifth fix let the game take the Real Tone
-Cable as its input (glibc's arm64 refused the 64 KB stack it asks for a thread there, and the game crashed). Done but
-for the menus by mouse and a window ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
+Cable as its input (glibc's arm64 refused the 64 KB stack it asks for a thread there, and the game crashed). The game
+has since run in a window on the machine's desktop. Done but for the menus by mouse
+([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 3. Sound and the guitar
 
@@ -622,8 +623,9 @@ The sound engine's renders kept up (0.15 ms each on average, 10 in 210 s over ha
 1), with no empty read of the input; started over SSH, the run was refused a real-time thread by RTKit (x86-64's,
 started on the desktop, had one; [TESTING.md](../TESTING.md#unattended-runs)). With the same samples at the cable's
 input, the game's pitch detection reads the same on the M1 as on x86-64, bit for bit: its slower tuning there was the
-test's tone feed. Not done: a song played with a guitar or its notes matched, sound heard, latency
-([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
+test's tone feed. In a window on the machine's desktop (2026-12-20), with the Real Tone Cable plugged in, the cable is
+found and works, by the player who ran it. Not done, or not written up: a song played with a guitar and its notes
+matched, sound heard, latency ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 4. Install and play, from a clean machine
 

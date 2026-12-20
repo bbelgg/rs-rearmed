@@ -708,7 +708,10 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   players 3 and 4` (with three, `player 3`, and the lower meter has no name). Esc leaves it, at times only after a few
   seconds; the tuner comes back for players 1 and 2 and goes on at once to players 3 and 4 (`players: back from the
   calibration of players 3 and 4, to their turn`), where Skip Tuner and Return go on as before. On the test input the
-  meters move with its tones; the calibration itself waits for strings that are muted and then played.
+  meters move with its tones; the calibration itself waits for strings that are muted and then played, which its
+  `calibrate` signal does (`RS_AUDIO_FAKE_INPUT=…,…,calibrate,calibrate`): channels 3 and 4's levels are set together
+  (`[rs-audio] input level: …`), "MUTE THE STRINGS", and the page closes by itself in under 30 s (`players: the
+  calibration of players 3 and 4 has ended`), back to their turn; then the song (run with four, 2026-12-20).
   At its bottom left is a small tuner for each player, Player 1's at the top, and the log has `[rs-mods] player 3: a
   small tuner in the pause menu` each time the menu is made (and Player 4's). To see that each listens to its own input,
   `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`: they read E, A, D and G.

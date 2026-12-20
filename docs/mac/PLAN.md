@@ -374,8 +374,9 @@ Being looked into, with no promise of if or when:
     again) was not made, so that one is not seen yet.
     Calibrate in their turn opens the calibration page for players 3 and 4 (with three, Player 3 alone), with their names
     and inputs, and writes its result into their profiles in memory; back at the tuner it is their turn again (not
-    released). Seen on the test input: the page, its names and the way back; a meter that moves and a level that is
-    right need a guitar.
+    released). Run on the test input's calibration signal with four: the page, its names, both inputs' levels set
+    together, the page closing by itself and the way back to their turn and the song; a level that is right for a
+    guitar needs one.
   - **The mixer** (`players_mixer.c`): a guitar and a bass volume for each of players 3 and 4 too, muted while they have
     no input.
   - **The pause menu's small tuners** (`players_pause.c`, the overlay's edit of the menu's movie): one for each player at

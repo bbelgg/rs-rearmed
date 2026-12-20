@@ -18,7 +18,7 @@ notes and empties this file. -->
   inputs stay at their own level, and a calibration is known by a run of level changes on one input. Two players
   calibrated together have their inputs stepped in turn, which broke every run, so their levels stayed as they were,
   the calibration kept asking for more and never finished. Each input now has its own run. Found with players 3 and 4
-  on Learn & Play's test input; the same in every edition.
+  on Learn & Play's test input, and run so in both; the same in every edition.
 - **Learn & Play: an input or output has its sound after a stream with a smaller buffer on the same device.** The
   audio layer's unit took the most frames it handles from the device's buffer as it was before the stream set its
   own, so the guitar input opened after the game's other way of reading an input (waveIn) had used the device was

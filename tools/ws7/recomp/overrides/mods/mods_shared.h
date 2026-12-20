@@ -173,6 +173,7 @@ unsigned rs_mods_loader_pause_us(void);
 #define RS_MODS_PLAYER_2 1
 #define RS_MODS_MODE_CABLE 0
 #define RS_MODS_MODE_MIC 1
+#define RS_MODS_MODE_DISCONNECTED 2
 #define RS_MODS_MODE_DIRECT 3
 static inline int rs_mods_any_input(uint8_t mode) { return mode == RS_MODS_MODE_MIC || mode == RS_MODS_MODE_DIRECT; }
 

@@ -673,7 +673,9 @@ What each does:
   game writes it for a player past two (not run).
   *A microphone* of player 3 or 4 is the input mode in their profile in memory, which the detector, the song and the gain
   read by the player's number. INPUT lists every input but a Real Tone Cable a second time as "Mic: NAME", and
-  `players.txt`, `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` name one as `mic:NAME`.
+  `players.txt`, `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` name one as `mic:NAME`. With no input (INPUT on
+  "Disconnected") the mode is Disconnected, as the game's two have it: a song's game asks it whether to listen for the
+  player's notes, and a mode left from an input they had earlier counted every note missed.
   *The text and the look*: the lyrics are the game's object with its height set each frame, in the strip between the two
   rows (`players_text.c`). The title and the tones' names are clips of one movie: their data gets a place and a size of
   ours, which the overlay's edit of `notifications.gfx` (`edit_notifications`) reads, so the title is in the same strip and

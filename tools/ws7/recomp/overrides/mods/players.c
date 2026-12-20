@@ -26,6 +26,7 @@
 //   - the mode the game's two have in their profile, in the player's own in memory: Microphone for an input asked for
 //     as one (the detector and the song then take it as such, and the gain is the one for it), Real Tone Cable for a
 //     cable and Direct Connect for any other, so that what the saved profile was played with last doesn't decide;
+//     and Disconnected for a player with no input, whose notes a song then doesn't listen for, as for the game's two;
 //   - their sound: each time the game starts Player 1's, and when a player gets a slot after that, at the next
 //     frame the manager is asked to start theirs with their own two events. The manager says yes at once for a
 //     slot that plays already.
@@ -127,20 +128,29 @@ int rs_players_is_mic(int player) {
   return i >= 0 && i < more() && g_p[i].want && g_p[i].mic;
 }
 
-// The mode of a player's input into their profile in memory, once they have both
+// The mode of a player's input into their profile in memory, once they have both; and Disconnected once they have a
+// profile and no input asked for, as the game's two have it with none: a song's game asks the mode whether to listen
+// for their notes at all, and a mode left from an input they had (or from the profile's last run) counts each note
+// missed. An input asked for that isn't there leaves the mode as it was.
 static void set_mode(int i) {
-  if (!g_profile_read[i] || g_p[i].slot < 0 || !g_p[i].name || !RC_HAS_OFF(input_cable_slot) || !RC_ADDR(profile_set_u8) ||
-      !RC_ADDR(input_mode))
+  if (!g_profile_read[i] || (g_p[i].want && (g_p[i].slot < 0 || !g_p[i].name)) || !RC_HAS_OFF(input_cable_slot) ||
+      !RC_ADDR(profile_set_u8) || !RC_ADDR(input_mode))
     return;
   const void *key = rc_mod_ptr((const void *)(uintptr_t)RC_GA(input_key_mode));
   if (!key) return;
   const uint64_t player = (uint64_t)(i + RS_PLAYERS_GAME);
-  const int mode = !rs_players_can_mic(g_p[i].name) ? RS_MODS_MODE_CABLE : g_p[i].mic ? RS_MODS_MODE_MIC : RS_MODS_MODE_DIRECT;
+  const int mode = !g_p[i].want                      ? RS_MODS_MODE_DISCONNECTED
+                   : !rs_players_can_mic(g_p[i].name) ? RS_MODS_MODE_CABLE
+                   : g_p[i].mic                       ? RS_MODS_MODE_MIC
+                                                      : RS_MODS_MODE_DIRECT;
   if (mode == RS_MODS_MODE_CABLE) g_p[i].mic = 0;
   if ((uint8_t)OV_GUEST(input_mode, player) == mode) return;
   OV_GUEST(profile_set_u8, player, (uint64_t)(uintptr_t)key, (uint64_t)mode);
   rs_mods_logf("player %d input mode: %s", (int)player + 1,
-               mode == RS_MODS_MODE_MIC ? "Microphone" : mode == RS_MODS_MODE_CABLE ? "Real Tone Cable" : "Direct Connect");
+               mode == RS_MODS_MODE_MIC     ? "Microphone"
+               : mode == RS_MODS_MODE_CABLE ? "Real Tone Cable"
+               : mode == RS_MODS_MODE_DIRECT ? "Direct Connect"
+                                             : "Disconnected");
 }
 
 // Where the game itself looks a detector up in the service by the input's id (Learn & Play, with the edits in): the
@@ -318,6 +328,7 @@ int rs_players_set_input(int player, const char *name, int mic) {
   if (!name || !*name) {
     g_p[i].want = NULL;
     rs_mods_logf("player %d input: none", player + 1);
+    set_mode(i);
     return 1;
   }
   if (name != g_set[i]) snprintf(g_set[i], NAME, "%s", name);

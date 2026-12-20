@@ -2342,14 +2342,33 @@ static void players_layout(void) {
   CHECK(!rs_players_fret_place(where, said, -1, &there) && !rs_players_fret_place(where, said, RS_PLAYERS_FRETS, &there));
   // the piece of the neck it shows: one size for a hand's place, and a larger one is narrower before it is lower
   float piece[2], larger[2], largest[2];
-  rs_players_piece(0, piece);
-  rs_players_piece(5.5f, larger);
-  rs_players_piece(7.5f, largest);
+  rs_players_piece(0, 1, piece);
+  rs_players_piece(5.5f, 1, larger);
+  rs_players_piece(7.5f, 1, largest);
   CHECK(piece[0] > 8 && piece[0] < 11 && piece[1] > 0);
   CHECK(larger[0] == 13 && larger[1] == piece[1]);
   CHECK(largest[0] == 17 && largest[1] > piece[1] && largest[1] / largest[0] < piece[1] / piece[0]);
-  rs_players_piece(1, larger);
+  rs_players_piece(1, 1, larger);
   CHECK(larger[0] == piece[0] && larger[1] == piece[1]);
+  // under the bar of the song's phrases, the upper highways' pieces have that size; the lower two, with none over
+  // them, a smaller one of the same shape, and a larger piece as wide as an upper one's
+  for (int n = 3; n <= 4; n++) {
+    float scale[RS_PLAYERS_MAX];
+    for (int q = 0; q < n; q++) {
+      rs_players_cell c;
+      CHECK(rs_players_layout(n, q, &c));
+      scale[q] = rs_players_scale(&c);
+    }
+    if (n == 3) CHECK(scale[0] == 1 && scale[1] == 1 && scale[2] == 1);
+    else CHECK(scale[0] == 1 && scale[1] == 1 && scale[2] == scale[3] && scale[2] < 1 && scale[2] > .7f);
+    if (n == 4) {
+      float lower[2];
+      rs_players_piece(0, scale[2], lower);
+      CHECK(lower[0] < piece[0] && fabsf(lower[0] / lower[1] - piece[0] / piece[1]) < 1e-4f);
+      rs_players_piece(5.5f, scale[2], lower);
+      CHECK(lower[0] == 13 && lower[1] > 0);
+    }
+  }
   // Its view stays in one place for hands that are near each other
   static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {8, 11, 6}, {9, 12, 30}};
   rs_players_place p = {0};
@@ -2373,6 +2392,11 @@ static void players_layout(void) {
   }
   rs_players_place_for(ASIDE, 4, 19.5f, &p);
   CHECK(p.middle == 6 && p.half == 0);
+  // a smaller piece has less of it whole: what is beside it is not in its picture, and the place goes to one for both
+  p = (rs_players_place){.seen = 3.4f};
+  rs_players_place_for(ASIDE, 1, 0, &p);
+  rs_players_place_for(ASIDE, 3, 9.5f, &p);
+  CHECK(p.middle == 4.75f && p.half == 0);
   // by the nut the picture ends at the nut, so its place does for more up the neck, and for all there is below
   static const rs_players_span NUT[] = {{1, 4, 0}, {5.5f, 8.3f, 10}, {1, 4, 40}};
   p = (rs_players_place){.least = 4.75f, .most = 20};

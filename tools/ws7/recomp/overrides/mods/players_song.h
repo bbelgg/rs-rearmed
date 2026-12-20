@@ -149,11 +149,13 @@ typedef struct {
   float from, to;  // and when the first and the last of what the place was chosen for begin
   float goal;    // where the view goes now: the place, or as near it as the frets still played let it
   float least, most;  // the caller's: the places nearest the ends of the neck that a usual piece has (both 0: any)
+  float seen;    // and how much to either side the usual piece has whole (0: SEEN, the upper quarters')
 } rs_players_place;
 void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell, float own[4]);
 void rs_players_place_for(const rs_players_span *spans, int n, float time, rs_players_place *p);
 void rs_players_follow(float want, float dt, float *at, float *speed);
-void rs_players_piece(float half, float size[2]);
+void rs_players_piece(float half, float scale, float size[2]);
+float rs_players_scale(const rs_players_cell *cell);  // how large a highway's usual piece is: smaller with no bar over it
 int rs_players_fret_place(const float *pos, uint32_t has, int fret, float *out);
 void rs_players_camera_song(void);   // a song begins or has ended
 void rs_players_camera_start(void);  // its hook; without it, and with the game's own view, the highways are as small as their places

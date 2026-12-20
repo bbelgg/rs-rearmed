@@ -430,6 +430,21 @@ SETTINGS (2026-12-19), with `RS_STEAM_LOG=1 RS_MODS_LOG=1`:
 `@callback 1101,40:24,50:24,@DLC:,25:31,30:7d,33:7d,36:7d,40:24,48:7d,51:7d,54:7d,58:24`, then Down, 3 s apart, through
 the game's rows to RS Re-ARMed's ten; the menu's first opening logs `menu options: 10 in Adv Display Settings`.
 
+To a song's note highway with no cable (2026-12-20, the Bazzite PC's GPU, `SDL_VIDEODRIVER=offscreen`,
+`RS_FULLSCREEN=0`, `RS_AUDIO=silent`, no mods, `RS_MODS_LOG=1`, `LP_INPUT_WAIT=300`). The program links as the setup
+links it: `lp-link.sh` with this tree's `lp-host.o`, the home's `build/lp` archives (`game/obj/libgame_rc.a` and each
+DLL's in `modules/`, `-Wl,-u,d3dcompiler_42_rc32_mod -Wl,-u,bink2w32_rc32_mod`), `LP_LIBS` the folder with this
+tree's libraries, into an `image/` of a home of its own. The saves were a copy of a Mac game profile, whose input is
+the cable: the run then stayed at the tuner, as Skip Tuner and Return didn't pass it. On the main menu Control is
+Path/Input, Down goes to the Input row and Left from DIRECT CONNECT to DISCONNECTED; Esc leaves it, and the saves keep
+it: `@callback 1101,40:24,46:24,@DLC:,10:3b,14:7d,17:7b,21:35,27:24,39:24,51:24,55:24,59:24,63:24,95:24,105:24`
+(LEARN A SONG, the first song, four Returns on its page, where the first ones may come before it takes keys, then two
+on the notices of Disconnected Mode). From those saves this reaches the highway about 100 s after the `DLC:` line:
+`@callback 1101,40:24,46:24,@DLC:,10:24,22:24,34:24,38:24,42:24,46:24,80:24,90:24`. The profile's first load, with its
+unlocks, took about 95 s, and the DLC's mounting up to 135 s. Offscreen, the pictures are not of the whole window
+(the lower left 640x360 of a 1024x768 picture shows the upper left of the game's frame): enough to tell the screens
+apart.
+
 ### Measured runs
 
 `tools/perf/run.py` is not for Linux yet: it sends its keys through keyfifo and measures with macOS's tools. What is

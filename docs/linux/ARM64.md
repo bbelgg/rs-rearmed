@@ -126,11 +126,20 @@ put it in the list was not traced). The Darwin layer's `strncpy` now copies firs
 Linux Mint 21) on a processor without AVX2, whose `strncpy` garbles some of these paths: the released 1.23.0, run there
 with AVX2 masked off, ran at about 34 frames a second and Play Song did nothing; with the fix it reaches the tuner.
 
+The tuner's peg to turn (the low E) was not drawn red on the M1's GPU, where Mesa's llvmpipe on the same machine and
+x86-64 draw it. The game blurs the peg's glow in place: two draws over a 640x360 texture that sample the texture they
+draw into, which OpenGL leaves undefined. The asahi driver keeps a pass's pixels in the GPU's tile memory until the
+pass ends, so the blur read the texture as the pass before left it, and the glow never reached the picture: the case
+the Metal core met on the Mac, where these draws sample a copy. Found with the renderer's call trace and a pixel read
+back after each draw, which split the passes and brought the red back; a `glFlush` after the draws into that texture
+alone did too, after the others' did not. Not the driver's fault, as the result is undefined: Linux's OpenGL library
+now puts a texture barrier before a draw that samples its own target (`linux/gl/picture_gl.c`), and the peg is red on
+the M1's GPU with either Cg backend, at 60 frames a second (two barriers a frame at the tuner). x86-64 draws it as
+before. `check-gl`'s offscreen test has the tuner's pattern, which fails without the barrier on the M1's GPU, and on
+radeonsi on x86-64 too.
+
 Not done yet:
 
-- **The tuner's target**: on the M1's GPU the string to tune (the low E) isn't drawn red; with Mesa's llvmpipe on the
-  same machine (`LIBGL_ALWAYS_SOFTWARE=1`) and on x86-64 it is. So the asahi driver's doing, or the renderer's use of
-  it; not looked into.
 - **A song**: the tuner says the cable is unplugged, and Skip Tuner does nothing behind it, with no input, and with
   the made-up cable found and a low E played into it. x86-64 does the same with these saves, so not arm64's doing;
   x86-64 got to the note highway from another home ([TESTING.md](TESTING.md#unattended-runs)). So the mods' parts that

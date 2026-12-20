@@ -367,7 +367,8 @@ To do before a release, and after it, with no promise of when:
 4. **Differences no prototype shows**: glibc's locale, `printf` and `strtod` corners, another `rand` sequence, the
    order `qsort` leaves equal items in. The check is the same session on the Mac app and the Linux one.
 5. **Tile-based GPU and draws that sample their own target** (the tuner's glow), undefined in OpenGL: the Metal
-   core needed a copy for it.
+   core needed a copy for it. Met on the M1 (Mesa's asahi driver): on OpenGL a texture barrier before such a draw
+   (not released, `linux/gl/picture_gl.c`).
 6. **An external display on a MacBook Air** needs DisplayPort over USB-C, which Asahi lists as in progress.
 7. **Memory**: the build and the game on an 8 GB machine. The game takes about 1.2 GB on the Mac; ThinLTO's link is
    the peak of the build.
@@ -590,9 +591,11 @@ window asked for below 800x600, now made that size. On the Asahi machine (2026-1
 asahi driver): the title, the profiles, the main menu, the song list, a song's page and the tuner, as on x86-64 with
 the same keys, in 1280x720 frames at 60 frames a second, 653 MB resident. A third fix got it there: the game copies a
 path over itself with `strncpy`, which glibc's arm64 one cut short, and until the layer answered it the game's boot
-never finished (a dark room, 33 frames a second, no tuner). Not done: a song's note highway (the tuner says the cable
-is unplugged with this test home's saves, on x86-64 too), and the tuner's target string, not drawn red on the M1's GPU
-as it is with llvmpipe ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
+never finished (a dark room, 33 frames a second, no tuner). A fourth drew the tuner's target string red on the M1's
+GPU, as llvmpipe and x86-64 do: the game blurs its glow with draws that sample the texture they draw into, and the
+asahi driver gave them the texture as the pass before left it, until Linux's OpenGL library put a texture barrier
+before such a draw. Not done: a song's note highway (the tuner says the cable is unplugged with this test home's
+saves, on x86-64 too) ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 3. Sound and the guitar
 

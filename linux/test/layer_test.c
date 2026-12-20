@@ -215,6 +215,15 @@ static void test_threads(void) {
   CHECK(id != FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")(pthread_self()));
   CHECK(FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")((pthread_t)0) == 0);  // no thread, no port
   CHECK(FN(int (*)(pthread_attr_t *, int), "_pthread_attr_setdetachstate")(&attr.host, 7) == 22);
+  // a stack size as Darwin takes it: 64 KB, as the game asks for a thread when a tone changes, below glibc's least on
+  // arm64 (128 KB), taken and made that least; not a whole number of pages, or below Darwin's 8 KB, refused
+  int (*setstack)(pthread_attr_t *, size_t) = FN(int (*)(pthread_attr_t *, size_t), "_pthread_attr_setstacksize");
+  size_t stack = 0;
+  CHECK(setstack(&attr.host, 0x10000) == 0);
+  CHECK(!pthread_attr_getstacksize(&attr.host, &stack) && stack >= 0x10000 && stack >= (size_t)PTHREAD_STACK_MIN);
+  CHECK(setstack(&attr.host, 8192) == 0 && setstack(&attr.host, 4096) == 22 && setstack(&attr.host, 0x10001) == 22);
+  CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
+  CHECK(join(t, NULL) == 0);
   pthread_attr_destroy(&attr.host);
   int policy = 0, priority[2] = {0, 0}, want[2] = {40, 0};
   CHECK(FN(int (*)(pthread_t, int, const int *), "_pthread_setschedparam")(pthread_self(), 2, want) == 0);

@@ -438,7 +438,7 @@ libSystem	_pthread_attr_setinheritsched	call	adapt	the constants
 libSystem	_pthread_attr_setschedparam	call	same	
 libSystem	_pthread_attr_setschedpolicy	call	adapt	SCHED_OTHER is 1 and SCHED_FIFO 4 on Darwin
 libSystem	_pthread_attr_setscope	call	adapt	the constants
-libSystem	_pthread_attr_setstacksize	call	same	
+libSystem	_pthread_attr_setstacksize	call	adapt	Darwin takes 8 KB and up in whole pages; glibc's least is 128 KB on arm64, so a smaller size is raised to it
 libSystem	_pthread_cond_broadcast	call	adapt	see pthread_cond_wait
 libSystem	_pthread_cond_destroy	call	same	
 libSystem	_pthread_cond_init	call	same	48 bytes in both

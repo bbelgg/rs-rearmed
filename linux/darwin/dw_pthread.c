@@ -163,6 +163,18 @@ int dw_pthread_attr_setdetachstate(pthread_attr_t *attr, int state) {
 }
 DW_FUNCTION("_pthread_attr_setdetachstate", dw_pthread_attr_setdetachstate);
 
+// Darwin takes a stack size that is a whole number of its 4 KB pages and at least its PTHREAD_STACK_MIN, 8 KB.
+// glibc's least is its own PTHREAD_STACK_MIN: 16 KB on x86-64, 128 KB on arm64. There the 64 KB the game asks for a
+// thread it starts on a change of tone (from tone_change, as the Real Tone Cable is chosen in Path/Input) was refused,
+// the game gave the thread up and went on to lock its mutex at a null pointer. A size Darwin takes is made at least the
+// host's least (dw_pthread_create makes it 1 MB anyway).
+int dw_pthread_attr_setstacksize(pthread_attr_t *attr, size_t size) {
+  if (size % 4096 || size < 8192) return 22;
+  size_t least = (size_t)PTHREAD_STACK_MIN;  // a call to sysconf in glibc from 2.34, with _GNU_SOURCE
+  return DW_ERR(pthread_attr_setstacksize(attr, size < least ? least : size));
+}
+DW_FUNCTION("_pthread_attr_setstacksize", dw_pthread_attr_setstacksize);
+
 // --- scheduling ---
 // The game asks for a policy and a priority between 15 and 47 for its threads (macOS's range, see
 // dw_sched_get_priority_min). Linux gives an ordinary thread one policy with one priority, 0, and refuses the

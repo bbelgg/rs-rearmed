@@ -1602,7 +1602,7 @@ class Players(TmpDir):
             self.assertEqual((list(shown), seen), (["a"], [want]))
         with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
                                "mods", "players_text.c")) as f:  # the native half gives them by these names
-            self.assertEqual(re.findall(r'set_number\(\*data, "(\w+)"', f.read()), list(place))
+            self.assertEqual(re.findall(r'set_number\(\*?data, "(\w+)"', f.read()), list(place))
 
     def test_pause_tuners(self):
         """A song's pause menu has a small tuner for each player the game gives data for: the game's two where they

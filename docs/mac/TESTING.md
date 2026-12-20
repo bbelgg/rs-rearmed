@@ -696,8 +696,12 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   with `RS_MODS_PLAYERS_VIEW=normal` the start logs that they have the game's own view. For a song that goes along
   the whole neck, type `bodom` in the song list's search (Are You Dead Yet?): its lead goes from the first frets to
   the 23rd and back within its first two minutes. Pictures of it every few seconds with four show, in the optimized
-  view, each quarter filled from under the phrases' bar to the frets' numbers, by the nut a chord's name whole at its
-  left, up the neck the frets to the 24th, and no highway slanting across its quarter.
+  view, each quarter filled from under the phrases' bar (the lower two from under the lyrics) to the frets' numbers,
+  by the nut a chord's name whole at its left, up the neck the frets to the 24th, and no highway slanting across its
+  quarter; the log has `8.3 frets by the nut across` for players 3 and 4, 9.5 for 1 and 2. To make Player 3 or 4
+  left-handed without the options page, put `LeftHandGuitar=1` under the profile's `[NAME]` in `players.txt` before
+  the start: the log then has `player 4 options, as last time: LeftHandGuitar 1`, and the line goes from the file
+  once the profile is written.
   Played to its end, the song comes to the results of players 1 and 2 (`LearnASong_SongReview`), which go on by
   themselves after some 20 seconds or at Return, then to those of 3 and 4 (`LearnASong_SongReview34`), with
   `[rs-mods] player 3 results: mastery …` in the log. `players.txt` then has a line for the arrangement under each of

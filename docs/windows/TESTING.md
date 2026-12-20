@@ -559,8 +559,8 @@ runtime library next to it).
   neck the frets to the 24th, none blank, off its quarter or slanting, with `[rs-mods] player N view: optimized, about
   fret …` for each player; with `RS_MODS_PLAYERS_VIEW=normal` the game's own view, smaller and the upper part of each
   quarter empty, and at the start `players: highways side by side have the game's own view`. The three mods loaded in
-  both. Player 4 on Bass has the upper part of its quarter empty in the optimized view too, as on the Mac (its plan's
-  Left).
+  both. Run again since the lower two have a closer piece: their highways up to under the lyrics, `8.3 frets by the
+  nut across` in the lines of players 3 and 4, as on the Mac.
 
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
   from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG

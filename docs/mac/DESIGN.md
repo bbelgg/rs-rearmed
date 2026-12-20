@@ -531,7 +531,12 @@ What each does:
   lower, so the strings stay as far apart. A place is chosen for a stretch of the song, and not asked about again for
   that stretch. The game's camera is told of that place in place of its range, so it stays as close as it gets, and
   for each frame it is put straight in front of the place: the game moves it there over many seconds, and a picture
-  taken from the side on the way has the highway slanting across it. A highway that has the whole width (Player 1's with three) keeps the game's view in both.
+  taken from the side on the way has the highway slanting across it. With four, the lower two quarters have no bar
+  of the song's phrases over them, only the lyrics at the left, so their piece is smaller, 0.87 of the upper two's
+  (`rs_players_scale`), and their highways reach up to under the lyrics; a place and its moves are chosen as the upper
+  two's are, and only what the piece has whole to either side is less. That goes by where the quarter is, so a bass,
+  a left-handed player or strings upside down there get the same. A highway that has the whole width (Player 1's
+  with three) keeps the game's view in both.
   *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a
   keeper each, a copy with empty places whose second player they are, worked with the game's own methods, the one
   that loads the packages the parts are in included.

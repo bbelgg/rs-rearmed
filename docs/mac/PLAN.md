@@ -385,20 +385,25 @@ Being looked into, with no promise of if or when:
     icon of a path and an input at the top right of their own highway; the pause menu's tuner keeps the pairs' names.
   - **The view where highways are side by side** (`players_camera.c`; **Highways side by side** in Settings and
     switches, `RS_MODS_PLAYERS_VIEW`). *Optimized*, the default: a piece of the neck 9.5 frets wide by the nut, which
-    fills the quarter, stays in one place on the neck until the hand leaves it, and has the camera straight in front
-    of it. A part that goes to and fro along the neck is shown whole in a larger piece, not followed. *Normal*: the
-    game's own view, whole and smaller. A replay of the optimized view's choices on the 1,168 charts of the test
-    library, with the neck's fret places as the game has them: 1.91 moves a minute (half the charts under 1.75), still
-    94% of the time, a larger piece 11% of the time, the frets played not whole in the picture 0.2% of the time, and a
-    played fret 118 pixels wide on average in a quarter of a 2560-pixel screen, 135 by the nut. The view before it
-    (a piece of the game's picture 1.2 times as close, anchored at its bottom, the camera left to the game) moved 1.95
-    times a minute by the same count with a larger piece 17% of the time, its frets were 111 pixels by the nut and
-    fewer up the neck, the upper 40% of a quarter was empty, and after a far move the picture was taken from the side
-    for seconds. Seen in runs of a song that goes along the whole neck (Are You Dead Yet?): with four in this edition
-    and in Learn & Play, chords' names clear of the phrases' bar and whole by the nut, nothing slanted, and the normal
-    view with four in both; with three in this edition, before the last change of the height and of the room by the
-    nut. An earlier run of four on Metal, on the same M2, before this view: 60 frames a
-    second, 6.6 ms of the game's work a frame, the GPU busy 88% of the time, no frame late; not measured again.
+    fills the quarter, stays in one place on the neck until the hand leaves it, and has the camera straight in front of
+    it. A part that goes to and fro along the neck is shown whole in a larger piece, not followed. *Normal*: the game's
+    own view, whole and smaller. A replay of the optimized view's choices on the 1,168 charts of the test library, with
+    the neck's fret places as the game has them: 1.91 moves a minute (half the charts under 1.75), still 94% of the
+    time, a larger piece 11% of the time, the frets played not whole in the picture 0.2% of the time, and a played fret
+    118 pixels wide on average in a quarter of a 2560-pixel screen, 135 by the nut. With four, the lower two quarters
+    have no bar over them, only the lyrics at the left, and the highway's far end was a quarter of the way down whatever
+    was played there (a bass, a left-handed player, strings upside down); so theirs is a piece 0.87 as large, 8.3 frets,
+    up to under the lyrics, with the same places and moves as the upper two: 2.05 moves a minute, still 94% of the time,
+    a larger piece 11.5%, the frets played not whole 0.4%, a played fret 134 pixels wide on average and 155 by the nut.
+    The view before it (a piece of the game's picture 1.2 times as close, anchored at its bottom, the camera left to the
+    game) moved 1.95 times a minute by the same count with a larger piece 17% of the time, its frets were 111 pixels by
+    the nut and fewer up the neck, the upper 40% of a quarter was empty, and after a far move the picture was taken from
+    the side for seconds. Seen in runs of a song that goes along the whole neck (Are You Dead Yet?): with four in this
+    edition (Player 4 a left-handed bass, in the lower right) and in Learn & Play, chords' names clear of the phrases'
+    bar and whole by the nut, the lower two up to under the lyrics, nothing slanted, and the normal view with four in
+    both; with three in this edition, before the last change of the height and of the room by the nut. An earlier run of
+    four on Metal, on the same M2, before this view: 60 frames a second, 6.6 ms of the game's work a frame, the GPU busy
+    88% of the time, no frame late; not measured again.
   - **The song's page** (`players_arrangement.c`): a button for each of players 3 and 4, as Player 2 has, and every
     player's arrangement in words on their button ("OTHER ARRANGEMENTS PLAYER 3: Rhythm").
   - **The results** (`players_results.c`): the page comes again for players 3 and 4.
@@ -456,10 +461,6 @@ Being looked into, with no promise of if or when:
        for players 3 and 4 is made once a run and lives to its end.
      - Tests: `test_players_tuner.c` has four playing alone, and no test switches a profile mid-run with a write of
        the first between.
-  7. **A bass's highway beside another** (not released): the optimized view's height is for six strings, so a bass's
-     four leave the upper part of its quarter empty (seen in the runs with four, Player 4 on Bass). Its height could be
-     the strings the arrangement has.
-
   Not to be done: a camera a player can change. Left as they are: the lyrics with three players, which touch the chords'
   names over Player 3's highway, and the text other mods draw where two players have it (rearmed-mods' Current Note,
   key and song timer), which is that project's.

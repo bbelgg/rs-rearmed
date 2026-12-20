@@ -293,12 +293,12 @@ Being looked into, with no promise of if or when:
   same code: [the Mac's plan](../mac/PLAN.md#next-work) says what each part does and how far it has been run there,
   [DESIGN.md](DESIGN.md#built-in-fixes-and-mods) what differs here, and [TESTING.md](TESTING.md#by-hand-and-with-computer-use)
   how to run it. Run on 2026-12-19 on test signals, Play a Song with four to the song's end and its results and with three to the
-  pause menu, and not yet played with guitars ([TESTING.md](TESTING.md#by-hand-and-with-computer-use) has what the run showed):
+  pause menu, on 2026-12-20 the two views of highways side by side with four, and not yet played with guitars ([TESTING.md](TESTING.md#by-hand-and-with-computer-use) has what the run showed):
   - **The code.** Every `players*.c` file is written for both games; what differs (a pointer's width, the order of a
     result's place, a string by value, a call that takes its arguments in registers) is in `players_game.h`, and
     `rc_call_name` reaches a `custom` function whose prototype names its registers
     ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Here as on the Mac: a song for four and for three
-    in Play a Song and Nonstop Play (the split game, the highways' views, clicks and cameras, the closer view), the
+    in Play a Song and Nonstop Play (the split game, the highways' views, clicks and cameras, the optimized view of highways side by side and its setting), the
     guitars (this game's keeper given four places by edits, where the Mac has a keeper a player), the tones, the
     Multiplayer options with Player 2's profile as a row and a second page for players 3 and 4, the mixer, the tuner
     shown twice with Calibrate for players 3 and 4, the pause menu's small tuners and names, the song's page with a

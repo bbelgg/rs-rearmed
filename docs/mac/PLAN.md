@@ -383,12 +383,22 @@ Being looked into, with no promise of if or when:
     its bottom left, Player 1's at the top, each on its player's own input.
   - **The names in the pause menu** (`players_names.c`, the overlay's edit of the panel's movie): each player's name and
     icon of a path and an input at the top right of their own highway; the pause menu's tuner keeps the pairs' names.
-  - **A closer view where highways are side by side** (`players_camera.c`). It stays in one place on the neck until the
-    hand leaves it. A part that goes to and fro along the neck is shown whole and smaller, not followed. A replay of its choices: 0.8
-    moves a minute in three recorded Nonstop songs and 3.1 in a song that jumps more; on the chart of a song whose riff
-    jumps nine frets several times a second (Now), 1.2 a minute for the lead and the rhythm, which were 21 and 39 while
-    the larger piece had 11 frets at most, and 3.0 for the bass. Seen so in a run of that song with four. Four with it on Metal, on the same
-    M2: 60 frames a second, 6.6 ms of the game's work a frame, the GPU busy 88% of the time, no frame late.
+  - **The view where highways are side by side** (`players_camera.c`; **Highways side by side** in Settings and
+    switches, `RS_MODS_PLAYERS_VIEW`). *Optimized*, the default: a piece of the neck 9.5 frets wide by the nut, which
+    fills the quarter, stays in one place on the neck until the hand leaves it, and has the camera straight in front
+    of it. A part that goes to and fro along the neck is shown whole in a larger piece, not followed. *Normal*: the
+    game's own view, whole and smaller. A replay of the optimized view's choices on the 1,168 charts of the test
+    library, with the neck's fret places as the game has them: 1.91 moves a minute (half the charts under 1.75), still
+    94% of the time, a larger piece 11% of the time, the frets played not whole in the picture 0.2% of the time, and a
+    played fret 118 pixels wide on average in a quarter of a 2560-pixel screen, 135 by the nut. The view before it
+    (a piece of the game's picture 1.2 times as close, anchored at its bottom, the camera left to the game) moved 1.95
+    times a minute by the same count with a larger piece 17% of the time, its frets were 111 pixels by the nut and
+    fewer up the neck, the upper 40% of a quarter was empty, and after a far move the picture was taken from the side
+    for seconds. Seen in runs of a song that goes along the whole neck (Are You Dead Yet?): with four in this edition
+    and in Learn & Play, chords' names clear of the phrases' bar and whole by the nut, nothing slanted, and the normal
+    view with four in both; with three in this edition, before the last change of the height and of the room by the
+    nut. An earlier run of four on Metal, on the same M2, before this view: 60 frames a
+    second, 6.6 ms of the game's work a frame, the GPU busy 88% of the time, no frame late; not measured again.
   - **The song's page** (`players_arrangement.c`): a button for each of players 3 and 4, as Player 2 has, and every
     player's arrangement in words on their button ("OTHER ARRANGEMENTS PLAYER 3: Rhythm").
   - **The results** (`players_results.c`): the page comes again for players 3 and 4.
@@ -429,8 +439,8 @@ Being looked into, with no promise of if or when:
      tables, the setting and the overlay's making are there; never built or run
      ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
      tables, run on test signals in Play a Song with four (to the song's end and its results) and with three, Calibrate
-     and Nonstop Play with four; their strings' colours by mid points where that game works them
-     out in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
+     and Nonstop Play with four, and the two views of highways side by side with four; their strings' colours by mid
+     points where that game works them out in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
   5. **Nonstop Play's arrangement for players 3 and 4** (not released): until 2026-12-19 Player 2's, on a neck of
      their own path, so a bass player's highway had a guitar's notes, those of the fifth and sixth strings drawn off its
      four as long lines. Now the first of the song's arrangements of their path; run with four, a bass among them, three
@@ -446,6 +456,9 @@ Being looked into, with no promise of if or when:
        for players 3 and 4 is made once a run and lives to its end.
      - Tests: `test_players_tuner.c` has four playing alone, and no test switches a profile mid-run with a write of
        the first between.
+  7. **A bass's highway beside another** (not released): the optimized view's height is for six strings, so a bass's
+     four leave the upper part of its quarter empty (seen in the runs with four, Player 4 on Bass). Its height could be
+     the strings the arrangement has.
 
   Not to be done: a camera a player can change. Left as they are: the lyrics with three players, which touch the chords'
   names over Player 3's highway, and the text other mods draw where two players have it (rearmed-mods' Current Note,

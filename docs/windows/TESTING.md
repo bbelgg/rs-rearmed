@@ -553,6 +553,15 @@ runtime library next to it).
   notes long green and purple lines above it; since, each song logs `players: Nonstop Play's song, N arrangements;
   player 3's …, player 4's …` with an arrangement of each one's path, and player 4 plays a bass's (the Mac the same).
 
+  The view of highways side by side, on 2026-12-20 with four, on the song the Mac's run takes (`bodom` in the song
+  list's search, Are You Dead Yet?), pictures every three seconds: the optimized view framed each quarter as on the
+  Mac, filled from under the phrases' bar to the frets' numbers, by the nut a chord's name whole at its left, up the
+  neck the frets to the 24th, none blank, off its quarter or slanting, with `[rs-mods] player N view: optimized, about
+  fret …` for each player; with `RS_MODS_PLAYERS_VIEW=normal` the game's own view, smaller and the upper part of each
+  quarter empty, and at the start `players: highways side by side have the game's own view`. The three mods loaded in
+  both. Player 4 on Bass has the upper part of its quarter empty in the optimized view too, as on the Mac (its plan's
+  Left).
+
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
   from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG
   and the Mac's six Downs then end on EXIT GAME (whose question a Return answers Yes). Wait two seconds on the

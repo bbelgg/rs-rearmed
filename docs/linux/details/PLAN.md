@@ -226,7 +226,7 @@ To do before a release, and after it, with no promise of when:
 - **A third and a fourth player** (experimental, not released, and **paused on 2026-12-17** until the Mac edition's
   is finished: [the Mac's plan](../../mac/PLAN.md#next-work) says what there is). All of it is the Mac's: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points, mid
   points and edits (every jump can be written, `patch-sites.tsv`), and the overlay's pages, sound banks and scene, made from
-  the same files of the Mac game. This edition has the setting (**Players** in Settings and switches, `RS_MODS_PLAYERS`),
+  the same files of the Mac game. This edition has the settings (**Players** and **Highways side by side** in Settings and switches, `RS_MODS_PLAYERS` and `RS_MODS_PLAYERS_VIEW`),
   the AppImage has `bank_players.py`, the setup and a refresh make the overlay for the number of players set, and the first
   start after a change makes it again. Its edit group `four_players` is the first a built-in fix switches on, before
   the image is there, so it is written with the hook points (`rsl_install_edits` in `src/patch.c`). Nothing of this has been

@@ -692,7 +692,12 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   what has loaded first: the dots on each fretboard have their colors, and the arrows at a wrong fret are yellow
   (gray is the engine's stand-in for a missing shader). The pause menu, its way out and a quit work as with two.
   Look in the log for `[rsp] renderer: metal` before judging a picture or a cost: two runs that ended badly leave the
-  next ones on OpenGL. The closer view logs `[rs-mods] player N view: about fret …` once a song.
+  next ones on OpenGL. The optimized view of highways side by side logs `[rs-mods] player N view: optimized, about fret …` once a song, and
+  with `RS_MODS_PLAYERS_VIEW=normal` the start logs that they have the game's own view. For a song that goes along
+  the whole neck, type `bodom` in the song list's search (Are You Dead Yet?): its lead goes from the first frets to
+  the 23rd and back within its first two minutes. Pictures of it every few seconds with four show, in the optimized
+  view, each quarter filled from under the phrases' bar to the frets' numbers, by the nut a chord's name whole at its
+  left, up the neck the frets to the 24th, and no highway slanting across its quarter.
   Played to its end, the song comes to the results of players 1 and 2 (`LearnASong_SongReview`), which go on by
   themselves after some 20 seconds or at Return, then to those of 3 and 4 (`LearnASong_SongReview34`), with
   `[rs-mods] player 3 results: mastery …` in the log. `players.txt` then has a line for the arrangement under each of

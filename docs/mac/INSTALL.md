@@ -504,6 +504,12 @@ guitars. It is off until you choose it:
    PATH, as they do in Nonstop Play. The tuner comes twice: players 1 and 2, then 3 and 4, and so do the results after
    Play a Song.
 
+Highways that are side by side, all four with four players and the upper two with three, have a view of their own:
+closer, on the frets being played, filling the player's part of the screen, and moving along the neck as seldom as it
+can (a part that goes to and fro along the neck is shown whole instead of followed). **Highways side by side** in
+Settings and switches chooses it: **Optimized** is that view and the default, **Normal** is the game's own view of
+each highway, whole and smaller. Player 1's highway with three has the full width and the game's view in both.
+
 What players 3 and 4 choose on the options (who plays and the input) is there the next time, in `players.txt` in the
 app's home, and so is the mastery of what they play there, by profile and arrangement. What they change in their profile
 (the rows, the volumes, the calibration) is written to that profile, in the app's copy of the saves (never Steam's), when
@@ -587,6 +593,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and the lists' scroll bars as the game has them ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
 | `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental, not released). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after it is switched on or off makes the overlay again |
+| `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller, in place of [the optimized one](#three-and-four-players), which is closer, fills the player's part of the screen and moves as little as it can |
 | `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with `RS_MODS_PLAYERS` (not released): the saved profile and the input, as the game lists it, a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)) |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)); set for the install, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |

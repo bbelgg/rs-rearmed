@@ -513,15 +513,25 @@ What each does:
   light service takes off again those out of reach, for groups it has as a player's, so `four_players` adds 12 and 13.
   Left on, they were for a shader the game doesn't have: gray dots on the fretboard, and gray squares for the arrows
   that say which way a wrong fret was off.
-  *The closer view* (`players_camera.c`): a highway beside another would have frets half the size they have with two
-  players, so it shows a piece of its camera's picture, 1.2 times as close. The game works out for each frame which
-  frets are played now and in the seconds to come, and where they are in the world (`song_camera_range`). From that
-  list a place on the neck is chosen that does for as many of the coming anchors as fit together, and the view stays
-  there while what is played is near it. Then it goes to the next place in one even move, with the frets still played
-  kept in the picture until the next are due (`rs_players_place_for`). What lies a little outside and is soon over needs
-  no move. A hand that goes to and fro, or far and straight back, is not followed: it has a larger piece with all of it in (up to 18 frets), smaller and still, for as long as the part goes on so and 15 seconds after. A place is chosen
-  for a stretch of the song, and not asked about again for that stretch. The game's camera is told of that place in place of its range, and the piece is put
-  round it through the camera as it is in that frame, so the camera's own easing isn't seen.
+  *The view of a highway beside another* (`players_camera.c`): there are two, chosen with **Highways side by side**
+  (`RS_MODS_PLAYERS_VIEW`). *Normal* is the game's own: its camera and the whole of its picture in a quarter of the
+  screen, where the frets are half the size they have with two players and the picture's upper half is empty.
+  *Optimized*, the default, shows a piece of the neck of one width, 9.5 frets as wide as those by the nut (the game's
+  own picture has 13 at its closest), and as much of the height as has the highway in it, so that the highway fills
+  the quarter from under the bar of the song's phrases to the frets' numbers. The game works out for each frame which
+  frets are played now and in the seconds to come, and where they are in the world (`song_camera_range`); the frets
+  of its neck get narrower up the neck, so places are counted along the neck in the world and not in frets, and a
+  piece has more frets in it up there. From that list a place on the neck is chosen that does for as many of the
+  coming anchors as fit together, and the view stays there, with nothing moving, while what is played is near it.
+  Then it goes to the next place in one even move, with the frets still played kept in the picture until those the
+  place is for are due (`rs_players_place_for`). What lies a little outside and is soon over needs no move, and by the
+  nut the picture ends a little before the nut, with room for a chord's name there, so one place does for the first
+  eight frets. A hand that goes to and fro, or far and straight back, is not followed: it has a larger piece with all
+  of it in, still, for as long as the part goes on so and 15 seconds after; a larger piece is narrower before it is
+  lower, so the strings stay as far apart. A place is chosen for a stretch of the song, and not asked about again for
+  that stretch. The game's camera is told of that place in place of its range, so it stays as close as it gets, and
+  for each frame it is put straight in front of the place: the game moves it there over many seconds, and a picture
+  taken from the side on the way has the highway slanting across it. A highway that has the whole width (Player 1's with three) keeps the game's view in both.
   *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a
   keeper each, a copy with empty places whose second player they are, worked with the game's own methods, the one
   that loads the packages the parts are in included.

@@ -127,28 +127,36 @@ typedef struct {
 int rs_players_notice(int players, int player, int kind, rs_players_place_of *out);
 void rs_players_text_start(void);
 
-// The closer view of a highway with another beside it (players_camera.c): what the player's camera sees, `own`, made
-// the piece of it with the frets being played in the middle. `own` stays for a cell of the whole width, and until the
-// game has said which frets. And its choice of a place on the neck, from the N spans of time known, the one that is
-// played first, each with its frets; `p` is kept from one time to the next, all 0 before the first. And a step of DT
-// seconds towards a place.
+// The view of a highway with another beside it (players_camera.c), unless the game's own is asked for
+// (RS_MODS_PLAYERS_VIEW=normal). What the player's camera sees, `own`, is made the piece of the neck with the frets
+// being played in its middle, and the camera is put in front of it; `own` stays for a cell of the whole width, and
+// until the game has said which frets. Then its choice of a place on the neck, from the N spans of time known, the one
+// that is played first, each with its frets; `p` is kept from one time to the next, all 0 before the first. A step
+// of DT seconds towards a place. How much of the neck and of the height a piece has that holds HALF to either side
+// of its place (0: the usual one). And where a fret is along the neck, from where the game has said those of `has`
+// (a bit each) are: between two of them, or on from the nearest two; 0 when they don't say.
+// Along the neck everything is counted in frets as wide as those by the nut, which the frets up the neck are not.
+#define RS_PLAYERS_FRETS 32
 typedef struct {
-  int low, high;  // frets
-  float start;    // seconds of the song
+  float low, high;  // its lowest and its highest fret, along the neck
+  float start;      // seconds of the song
 } rs_players_span;
 typedef struct {
   int chosen;
-  float middle;  // the place, a fret
-  float half;    // how many frets to either side a larger piece has to have, 0 for the usual one
+  float middle;  // the place
+  float half;    // how much to either side a larger piece has to have, 0 for the usual one
   float time;    // the song's when it was last asked about
   float from, to;  // and when the first and the last of what the place was chosen for begin
   float goal;    // where the view goes now: the place, or as near it as the frets still played let it
+  float least, most;  // the caller's: the places nearest the ends of the neck that a usual piece has (both 0: any)
 } rs_players_place;
 void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell, float own[4]);
 void rs_players_place_for(const rs_players_span *spans, int n, float time, rs_players_place *p);
 void rs_players_follow(float want, float dt, float *at, float *speed);
+void rs_players_piece(float half, float size[2]);
+int rs_players_fret_place(const float *pos, uint32_t has, int fret, float *out);
 void rs_players_camera_song(void);   // a song begins or has ended
-void rs_players_camera_start(void);  // its hook; without it the highways are as small as their places
+void rs_players_camera_start(void);  // its hook; without it, and with the game's own view, the highways are as small as their places
 
 // The colours of their strings and notes (players_colours.c): which of the game's two sets a profile's
 // ColorBlindMode means, 0 the usual; each one's set read from their profile; and the hooks

@@ -2327,7 +2327,30 @@ static void players_layout(void) {
     }
   CHECK(rs_players_notice(2, 1, RS_PLAYERS_NOTICE_TONE, &notice) == RS_PLAYERS_NOTICE_OWN);
   CHECK(rs_players_notice(0, 0, RS_PLAYERS_NOTICE_DIFFICULTY, &notice) == RS_PLAYERS_NOTICE_OWN);
-  // a highway beside another. Its view stays in one place for hands that are near each other
+  // a highway beside another. Where its frets are along the neck, from the ones the game has said: between two of
+  // them, on from the nearest two, and nowhere with fewer
+  float where[RS_PLAYERS_FRETS] = {0}, there = 0;
+  where[1] = 10, where[4] = 25, where[9] = 45;
+  const uint32_t said = 1u << 1 | 1u << 4 | 1u << 9;
+  CHECK(rs_players_fret_place(where, said, 4, &there) && there == 25);
+  CHECK(rs_players_fret_place(where, said, 2, &there) && there == 15);
+  CHECK(rs_players_fret_place(where, said, 7, &there) && there == 37);
+  CHECK(rs_players_fret_place(where, said, 0, &there) && there == 5);
+  CHECK(rs_players_fret_place(where, said, 11, &there) && there == 53);
+  CHECK(rs_players_fret_place(where, 1u << 4, 4, &there) && there == 25);
+  CHECK(!rs_players_fret_place(where, 1u << 4, 5, &there) && !rs_players_fret_place(where, 0, 4, &there));
+  CHECK(!rs_players_fret_place(where, said, -1, &there) && !rs_players_fret_place(where, said, RS_PLAYERS_FRETS, &there));
+  // the piece of the neck it shows: one size for a hand's place, and a larger one is narrower before it is lower
+  float piece[2], larger[2], largest[2];
+  rs_players_piece(0, piece);
+  rs_players_piece(5.5f, larger);
+  rs_players_piece(7.5f, largest);
+  CHECK(piece[0] > 8 && piece[0] < 11 && piece[1] > 0);
+  CHECK(larger[0] == 13 && larger[1] == piece[1]);
+  CHECK(largest[0] == 17 && largest[1] > piece[1] && largest[1] / largest[0] < piece[1] / piece[0]);
+  rs_players_piece(1, larger);
+  CHECK(larger[0] == piece[0] && larger[1] == piece[1]);
+  // Its view stays in one place for hands that are near each other
   static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {8, 11, 6}, {9, 12, 30}};
   rs_players_place p = {0};
   for (float at = 0; at < 4.7f; at += .1f) {
@@ -2340,7 +2363,7 @@ static void players_layout(void) {
   rs_players_place_for(NEAR_BY, 5, 5.8f, &p);
   CHECK(p.middle == 10 && p.goal == 10 && p.half == 0);
   // to the side of it but in the picture: no move for what is soon over, one for what stays
-  static const rs_players_span ASIDE[] = {{2, 5, 0}, {5, 8, 10}, {2, 5, 11}, {4, 7, 20}};
+  static const rs_players_span ASIDE[] = {{2, 5, 0}, {4.5f, 7.5f, 10}, {2, 5, 11}, {4.5f, 7.5f, 20}};
   p = (rs_players_place){0};
   rs_players_place_for(ASIDE, 1, 0, &p);
   CHECK(p.middle == 3.5f);
@@ -2349,7 +2372,19 @@ static void players_layout(void) {
     CHECK(p.middle == 3.5f);
   }
   rs_players_place_for(ASIDE, 4, 19.5f, &p);
-  CHECK(p.middle == 3.5f);  // (3.5 to a side is near enough)
+  CHECK(p.middle == 6 && p.half == 0);
+  // by the nut the picture ends at the nut, so its place does for more up the neck, and for all there is below
+  static const rs_players_span NUT[] = {{1, 4, 0}, {5.5f, 8.3f, 10}, {1, 4, 40}};
+  p = (rs_players_place){.least = 4.75f, .most = 20};
+  for (float at = 0; at < 41; at += .5f) {
+    rs_players_place_for(NUT, 3, at, &p);
+    CHECK(p.middle == 4.75f && p.goal == 4.75f && p.half == 0);
+  }
+  p = (rs_players_place){0};
+  rs_players_place_for(NUT, 3, 0, &p);
+  CHECK(p.middle == 2.5f);
+  rs_players_place_for(NUT, 3, 9.5f, &p);
+  CHECK(fabsf(p.middle - 6.9f) < 1e-4f && p.half == 0);
   // far away and straight back: a larger piece with both, until one place does for long
   static const rs_players_span BACK[] = {{2, 5, 0}, {10, 13, 14}, {2, 5, 14.5f}, {2, 5, 60}};
   p = (rs_players_place){0};

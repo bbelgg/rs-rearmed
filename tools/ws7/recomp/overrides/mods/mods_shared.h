@@ -44,6 +44,8 @@
 //                      they play) and an input (INPUT; players 1 and 2 theirs too, into their profile), and every
 //                      player the row OVERRIDE TO MAX (players_menu.c, with the overlay's pages). Any other value,
 //                      or unset: the game as it is, with nothing of this read or run (default)
+//   RS_MODS_PLAYERS_VIEW=normal  with RS_MODS_PLAYERS, highways side by side have the game's own view, whole and
+//                      smaller (default: the optimized one, closer and steadier, players_camera.c)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
 // The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
 // mounting holds the start's room to 15 frames a second, one of 16 ms to 33, for a second more in all (1,987

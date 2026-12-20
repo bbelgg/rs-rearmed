@@ -1,23 +1,34 @@
-// A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the closer view of a highway beside another.
+// A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the view of a highway beside another.
 // Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
 //
 // What the game has for two. Each has a song camera, which the game moves along the neck and back from it: for every
 // frame it works out the frets that are played now and in the seconds to come, from the first anchor to the last in
 // that time, with the places of the lowest and the highest in the world (song_camera_range), and the camera eases to
-// the middle of them. Its picture is the whole screen's, and a highway has the lower half of it.
+// the middle of them. Its picture is the whole screen's, and a highway has the lower half of it. The frets of its
+// neck are not of one width: they get narrower up the neck, as a guitar's do.
 //
-// What is added where two highways are side by side, each in half of the width: the whole of that picture in a
-// quarter of the screen makes the frets half the size they have with two players. So a piece of it is shown, of one
-// size (CLOSER), round a place on the neck. The place is chosen so that the frets of the seconds to come are about its
-// middle, and it stays, with nothing moving, while what is played is near enough to it (NEAR). Then it goes to the
-// next such place in one even move (STIFF), with the frets still played kept in the picture until the next ones are
-// due. The piece is wide enough that this is seldom. A hand that goes to and fro between places, or far and straight
-// back, is not followed: it has a larger piece with all of it in, smaller frets and nothing moving, for as long as the
-// part goes on so and a while after (SETTLED_S). A still picture comes before a close one.
+// Where two highways are side by side, each in half of the width, there are two views to choose from
+// (RS_MODS_PLAYERS_VIEW). Normal is the game's own: its camera and the whole of its picture in a quarter of the
+// screen, where the frets are half the size they have with two players and the picture's upper half is empty.
+// Optimized, the default, is ours, and all of the rest here.
 //
-// The game's camera is told to look at that place and not at its range, so it stays too; and the piece is put round
-// it through the camera as it is in that frame, so whatever the camera does on its way, only the place's move is seen.
+// The optimized view shows a piece of the neck of one width (SHOWN) round a place on it, and as much of the height
+// as has the highway in it, a little taller than it is wide (TALL), so that the highway fills its part of the screen.
+// The place is chosen so that the frets of the seconds to come are about its middle, and it stays, with nothing
+// moving, while what is played is near enough to it (NEAR). Then it goes to the next such place in one even move
+// (STIFF), with the frets still played kept in the picture until the next ones are due. A hand that goes to and fro
+// between places, or far and straight back, is not followed: it has a larger piece with all of it in and nothing
+// moving, for as long as the part goes on so and a while after (SETTLED_S). A larger piece is narrower before it is
+// lower (SQUEEZE): the strings stay as far apart as they were. A still picture comes before a close one.
+//
+// Places are counted along the neck in the world, in frets as wide as those by the nut (UNIT), from what the game
+// says of each anchor: so the piece has more frets in it up the neck, where a hand goes further without a move.
+//
+// The game's camera is told to look at that place and not at its range, so it stays as close as it gets; and it is
+// put straight in front of the place for each frame, since the game moves it there over many seconds, and a picture
+// taken from the side has the highway slanting across it. So only the place's own move is seen.
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -28,29 +39,40 @@
 #include "players_game.h"
 #include "players_song.h"
 
-// The view's numbers, all of them. Frets are counted from the middle of one to the middle of another
-#define CLOSER 1.2f     // how many times as large as the whole picture: 2 would have the frets as with two players
-#define NEAR 3.9f       // frets to either side of the place that need no move: a hand is 1.5
-#define SEEN 4.6f       // and that are in the picture, whole, which does for what is soon over
+// The view's numbers, all of them. Along the neck they are in frets by the nut, from the middle of one to the middle
+// of another: by the nut eight frets are 6.5 from the first's middle to the last's, and from the twelfth up eleven are
+#define UNIT 5.8f       // a fret by the nut in the world, the game's own measure
+#define SHOWN 9.5f      // how much of the neck is across the picture: the game's own has 13 at its closest
+#define TALL 4.85f      // and how much of the height, up from BELOW the line the frets' numbers are on
+#define BELOW .6f
+#define SQUEEZE 1.4f    // how many times narrower a larger piece gets before it gets lower too
+#define NEAR 3.6f       // to either side of the place, what needs no move: a hand by the nut is 1.5
+#define SEEN 4.05f      // and what is in the picture, whole, which does for what is soon over
 #define SOON_S 3.f      // seconds of the song that are soon over
-#define TOGETHER 7      // frets from the lowest to the highest that can have one place
+#define TOGETHER 7.2f   // from the lowest to the highest of what can have one place
 #define LEAD_S 1.2f     // seconds before other frets are played for the move to begin
 #define DUE_S .3f       // and for the ones still played to be let go
 #define BACK_S 3.f      // a hand that is gone for less than this comes straight back
-#define WIDE_MAX 9.f    // the most frets to either side that a larger piece has for that
+#define WIDE_MAX 7.5f   // the most to either side that a larger piece has for that
 #define AGAIN_S 12.f    // seconds in which a third place, so a second move, means a part that goes to and fro
-#define AGAIN_MAX 9.f   // and the most frets to either side that a larger piece has for that
+#define AGAIN_MAX 7.5f  // and the most to either side that a larger piece has for that
 #define SETTLED_S 15.f  // how long one place has to do before the larger piece is let go
-#define HAND 1.5f       // frets to either side that the game's camera is told of, or those of a larger piece
-#define WHOLE_MAX 2.f   // the most of the picture's width a larger piece has: the camera is slow to go back
+#define HAND 1.5f       // to either side, what the game's camera is told of
+#define EDGE 2.f        // past the middle of the first fret and of the last, what the picture has at most: by the
+                        // nut a chord's name is there
+#define LAST 24         // the last fret of a neck
 #define STIFF 4.f       // how fast a move is: most of the way in 3 / STIFF seconds
 #define STEP_MAX_S .05  // a longer frame than this (loading, the pause menu) counts as this
 
+static int g_normal;  // the game's own view is asked for
 static struct {
   int known;                // the game has said which frets, and the view is at some
   rs_players_place place;   // where it is to be
-  float origin[3], fret;    // where fret 0 would be in the world, and the next one from it, along the second axis
-  float at[2], speed[2];    // where it is on its way: the place, and how many frets to either side
+  float pos[RS_PLAYERS_FRETS];  // where each fret is along the neck in the world, for those the game has said,
+  uint32_t has;                 // a bit each
+  float line[2];            // the other two of a place on the neck's line, where the frets' numbers are
+  float zero, way;          // where the counting begins in the world, and which way it goes: 0 before it is known
+  float at[2], speed[2];    // where it is on its way: the place, and how much to either side
   double time;              // when that was
   int said;
 } g_c[RS_PLAYERS_MAX];
@@ -67,15 +89,27 @@ static int holds(const rs_players_span *s, float middle, float half) {
   return s->low >= middle - half && s->high <= middle + half;
 }
 
+// The same of a place: at an end of the neck it has all there is to that side
+static int has(const rs_players_span *s, const rs_players_place *p, float half) {
+  const int ends = p->most > p->least;
+  return (s->low >= p->middle - half || (ends && p->middle <= p->least)) &&
+         (s->high <= p->middle + half || (ends && p->middle >= p->most));
+}
+
+// A place for the usual piece: not so near an end of the neck that the picture has what is past it
+static float kept(const rs_players_place *p, float middle) {
+  return p->most > p->least ? fminf(fmaxf(middle, p->least), p->most) : middle;
+}
+
 // The frets of those from FROM to before TO: how many to either side of the middle
 static float around(const rs_players_span *s, int from, int to, float *middle) {
-  int low = s[from].low, high = s[from].high;
+  float low = s[from].low, high = s[from].high;
   for (int i = from + 1; i < to; i++) {
     if (s[i].low < low) low = s[i].low;
     if (s[i].high > high) high = s[i].high;
   }
-  *middle = (float)(low + high) / 2;
-  return (float)(high - low) / 2;
+  *middle = (low + high) / 2;
+  return (high - low) / 2;
 }
 
 // Those from FROM on that can have one place: the first that is not among them
@@ -89,11 +123,11 @@ static int together(const rs_players_span *s, int n, int from) {
 // Whether the place does for one: it is near enough, or in the picture and soon over
 static int does(const rs_players_span *s, int n, int i, const rs_players_place *p) {
   if (p->half > 0) return holds(&s[i], p->middle, p->half);
-  if (holds(&s[i], p->middle, NEAR)) return 1;
-  if (!holds(&s[i], p->middle, SEEN)) return 0;
+  if (has(&s[i], p, NEAR)) return 1;
+  if (!has(&s[i], p, SEEN)) return 0;
   int next = i + 1;
-  while (next < n && !holds(&s[next], p->middle, NEAR) && holds(&s[next], p->middle, SEEN)) next++;
-  return next < n && holds(&s[next], p->middle, NEAR) && s[next].start - s[i].start < SOON_S;
+  while (next < n && !has(&s[next], p, NEAR) && has(&s[next], p, SEEN)) next++;
+  return next < n && has(&s[next], p, NEAR) && s[next].start - s[i].start < SOON_S;
 }
 
 // Another place, for the one at I and what comes after it, while NOW is played or is the first to come
@@ -111,8 +145,8 @@ static void choose(const rs_players_span *s, int n, float time, int now, int i, 
       half = around(s, now, end = next, &middle);
     if (half > WIDE_MAX) around(s, i, end = next, &middle), half = 0;
   }
-  p->middle = middle;
   p->half = half > TOGETHER / 2.f ? half : 0;
+  p->middle = p->half > 0 ? middle : kept(p, middle);
   p->from = s[i].start;
   p->to = s[end - 1].start;
 }
@@ -133,19 +167,35 @@ void rs_players_place_for(const rs_players_span *s, int n, float time, rs_player
     const int other = together(s, n, now);
     if (other == n || s[other].start > time + SETTLED_S) {
       around(s, now, other, &p->middle);
+      p->middle = kept(p, p->middle);
       p->half = 0;
       p->to = s[other - 1].start;
     }
   }
-  // the frets that are played stay in the picture till the next are due
+  // the frets that are played stay in the picture till those the place is for are due
   p->goal = p->middle;
-  if (p->half > 0 || s[now].start > time || (now + 1 < n && s[now + 1].start <= time + DUE_S)) return;
+  if (p->half > 0 || s[now].start > time || p->from <= time + DUE_S) return;
   if (s[now].high - s[now].low > 2 * SEEN) return;
-  p->goal = fmaxf(fminf(p->goal, (float)s[now].low + SEEN), (float)s[now].high - SEEN);
+  p->goal = kept(p, fmaxf(fminf(p->goal, s[now].low + SEEN), s[now].high - SEEN));
+}
+
+int rs_players_fret_place(const float *pos, uint32_t has, int fret, float *out) {
+  if (fret < 0 || fret >= RS_PLAYERS_FRETS) return 0;
+  int below[2] = {-1, -1}, above[2] = {-1, -1};  // the nearest two that are known, to either side
+  for (int i = fret; i >= 0 && below[1] < 0; i--)
+    if (has >> i & 1) below[below[0] >= 0] = i;
+  for (int i = fret; i < RS_PLAYERS_FRETS && above[1] < 0; i++)
+    if (has >> i & 1) above[above[0] >= 0] = i;
+  const int a = below[0] >= 0 && above[0] >= 0 ? below[0] : below[1] >= 0 ? below[1] : above[0];
+  const int b = below[0] >= 0 && above[0] >= 0 ? above[0] : below[1] >= 0 ? below[0] : above[1];
+  if (a < 0 || b < 0) return 0;
+  *out = a == b ? pos[a] : pos[a] + (pos[b] - pos[a]) * (float)(fret - a) / (float)(b - a);
+  return 1;
 }
 
 // The game's range is an object on its stack: the part of the song it is for, the spans of time of its anchors and of
-// single notes outside one, in a list by time, and what it makes of them here, which is where the camera goes.
+// single notes outside one, in a list by time, and what it makes of them here, which is where the camera goes. An
+// anchor's span has the places of its two frets; a single note's has none, and gets its place from those.
 #define SPANS 128
 static _Thread_local uint64_t g_range;
 static int before_range(rc_ctx *c, void *user) {
@@ -165,34 +215,54 @@ static void after_range(rc_ctx *c, void *user) {
   if (player >= RS_PLAYERS_MAX || !rs_players_layout(rs_players_in_song(), (int)player, &cell)) return;
   if (cell.view[1] - cell.view[0] == 1) return;
 
-  const uint64_t end = rs_g_at(range, RC_OFF(camera_range_spans_end)), size = (uint64_t)RC_OFF(camera_span_size);
+  const uint64_t first = rs_g_at(range, RC_OFF(camera_range_spans)), end = rs_g_at(range, RC_OFF(camera_range_spans_end));
+  const uint64_t size = (uint64_t)RC_OFF(camera_span_size);
+  for (uint64_t at = first; at < end; at += size) {  // what it says of the neck
+    if (!AT(uint8_t, at, RC_OFF(camera_span_placed))) continue;
+    const uint8_t *frets = &AT(uint8_t, at, RC_OFF(camera_span_frets));
+    const float *low = &AT(float, at, RC_OFF(camera_span_low)), *high = &AT(float, at, RC_OFF(camera_span_high));
+    if (!isfinite(low[1]) || !isfinite(high[1])) continue;
+    for (int i = 0; i < 2; i++)
+      if (frets[i] < RS_PLAYERS_FRETS) {
+        g_c[player].pos[frets[i]] = (i ? high : low)[1];
+        g_c[player].has |= 1u << frets[i];
+      }
+    if (g_c[player].way != 0 || frets[0] == frets[1] || low[1] == high[1]) continue;
+    g_c[player].way = (high[1] > low[1]) == (frets[1] > frets[0]) ? 1 : -1;
+    g_c[player].zero = low[1] - g_c[player].way * (float)frets[0] * UNIT;
+    g_c[player].line[0] = low[0];
+    g_c[player].line[1] = low[2];
+  }
+  if (g_c[player].way == 0) return;
   rs_players_span s[SPANS];
   int n = 0;
-  for (uint64_t at = rs_g_at(range, RC_OFF(camera_range_spans)); at < end && n < SPANS; at += size, n++) {
+  for (uint64_t at = first; at < end && n < SPANS; at += size) {
     const uint8_t *frets = &AT(uint8_t, at, RC_OFF(camera_span_frets));
+    float a, b;
+    if (!rs_players_fret_place(g_c[player].pos, g_c[player].has, frets[0], &a)) continue;
+    b = a;
+    if (AT(uint8_t, at, RC_OFF(camera_span_placed)) &&
+        !rs_players_fret_place(g_c[player].pos, g_c[player].has, frets[1], &b))
+      continue;
+    a = (a - g_c[player].zero) * g_c[player].way / UNIT;
+    b = (b - g_c[player].zero) * g_c[player].way / UNIT;
     s[n].start = AT(float, at, RC_OFF(camera_span_start));
-    s[n].low = s[n].high = frets[0];
-    if (!AT(uint8_t, at, RC_OFF(camera_span_placed))) continue;  // a single note
-    s[n].low = frets[0] < frets[1] ? frets[0] : frets[1];
-    s[n].high = frets[0] < frets[1] ? frets[1] : frets[0];
-    if (frets[0] == frets[1]) continue;
-    float a[3], b[3];
-    memcpy(a, &AT(float, at, RC_OFF(camera_span_low)), sizeof a);
-    memcpy(b, &AT(float, at, RC_OFF(camera_span_high)), sizeof b);
-    g_c[player].fret = (b[1] - a[1]) / (float)(frets[1] - frets[0]);
-    memcpy(g_c[player].origin, a, sizeof a);
-    g_c[player].origin[1] -= (float)frets[0] * g_c[player].fret;
+    s[n].low = fminf(a, b);
+    s[n++].high = fmaxf(a, b);
   }
-  if (!n || g_c[player].fret == 0 || !isfinite(g_c[player].fret)) return;
+  if (!n) return;
+  float nut, last;
+  if (rs_players_fret_place(g_c[player].pos, g_c[player].has, 1, &nut) &&
+      rs_players_fret_place(g_c[player].pos, g_c[player].has, LAST, &last)) {
+    g_c[player].place.least = (nut - g_c[player].zero) * g_c[player].way / UNIT - EDGE + SHOWN / 2;
+    g_c[player].place.most = (last - g_c[player].zero) * g_c[player].way / UNIT + EDGE - SHOWN / 2;
+  }
   rs_players_place_for(s, n, AT(float, part, RC_OFF(song_part_time)), &g_c[player].place);
-  if (!g_c[player].known) g_c[player].at[0] = g_c[player].place.goal;
+  if (!g_c[player].known) g_c[player].at[0] = g_c[player].place.goal, g_c[player].at[1] = g_c[player].place.half;
   g_c[player].known = 1;
-  const float hand = fmaxf(HAND, g_c[player].place.half);
-  for (int i = 0; i < 2; i++) {
-    const float fret = g_c[player].place.middle + ((g_c[player].fret < 0) == i ? -hand : hand);
+  for (int i = 0; i < 2; i++)  // the lowest place has the least of each
     AT(float, range, (i ? RC_OFF(camera_range_high) : RC_OFF(camera_range_low)) + 4) =
-        g_c[player].origin[1] + fret * g_c[player].fret;
-  }
+        g_c[player].zero + (g_c[player].place.middle * g_c[player].way + (i ? HAND : -HAND)) * UNIT;
 }
 
 void rs_players_follow(float want, float dt, float *at, float *speed) {  // a critically damped spring, solved
@@ -201,42 +271,70 @@ void rs_players_follow(float want, float dt, float *at, float *speed) {  // a cr
   *speed = (*speed - STIFF * push) * left;
 }
 
-// Where a place in the world is across the picture, as the frustum counts it (at distance 1). The camera's transform:
-// nine floats whose columns are the way it looks, up and right, then its place. 0 for a place not in front of it.
-static int across(const float w[12], const float p[3], float *out) {
+// Where a place in the world is in a camera's picture, across it and up it, as the frustum counts them (at distance
+// 1), and how deep. The camera's transform: nine floats whose columns are the way it looks, up and right, then its
+// place. 0 for a place not in front of it.
+static int pictured(const float w[12], const float p[3], float out[3]) {
   const float d[3] = {p[0] - w[9], p[1] - w[10], p[2] - w[11]};
   const float deep = d[0] * w[0] + d[1] * w[3] + d[2] * w[6];
   if (!(deep > 0)) return 0;
-  *out = (d[0] * w[2] + d[1] * w[5] + d[2] * w[8]) / deep;
-  return isfinite(*out);
+  out[0] = (d[0] * w[2] + d[1] * w[5] + d[2] * w[8]) / deep;
+  out[1] = (d[0] * w[1] + d[1] * w[4] + d[2] * w[7]) / deep;
+  out[2] = deep;
+  return isfinite(out[0]) && isfinite(out[1]);
+}
+
+void rs_players_piece(float half, float size[2]) {
+  size[0] = 2 * fmaxf(SHOWN / 2, half > 0 ? half + 1 : 0);
+  size[1] = TALL * fmaxf(1, size[0] / (SHOWN * SQUEEZE));
 }
 
 void rs_players_closer(int player, uint64_t camera, const rs_players_cell *cell, float own[4]) {
-  if (player < 0 || player >= RS_PLAYERS_MAX || !camera || cell->view[1] - cell->view[0] == 1) return;
+  if (g_normal || player < 0 || player >= RS_PLAYERS_MAX || !camera || cell->view[1] - cell->view[0] == 1) return;
   if (!g_c[player].known) return;
   const double t = now_s(), dt = g_c[player].time ? fmin(fmax(t - g_c[player].time, 0), STEP_MAX_S) : 0;
   g_c[player].time = t;
-  float *at = g_c[player].at, *speed = g_c[player].speed, w[12], x[3];
+  float *at = g_c[player].at, *speed = g_c[player].speed, w[12], in[3], side[2][3], size[2];
   rs_players_follow(g_c[player].place.goal, (float)dt, &at[0], &speed[0]);
   rs_players_follow(g_c[player].place.half, (float)dt, &at[1], &speed[1]);
-  memcpy(w, (const uint8_t *)RC_HOST(camera) + RC_OFF(ni_world_scale) - sizeof w, sizeof w);
-  for (int i = 0; i < 3; i++) {  // the place, and the two ends of a larger piece
-    const float *o = g_c[player].origin, fret = at[0] + (float)(i == 2 ? -1 : i) * (at[1] + 1);
-    if (!across(w, (const float[3]){o[0], o[1] + fret * g_c[player].fret, o[2]}, &x[i])) return;
+  float *world = (float *)((uint8_t *)RC_HOST(camera) + RC_OFF(ni_world_scale) - sizeof w);
+  memcpy(w, world, sizeof w);
+  const float place[3] = {g_c[player].line[0], g_c[player].zero + at[0] * g_c[player].way * UNIT, g_c[player].line[1]};
+  // the camera straight in front of the place: along the neck, to where the place is in the middle of its picture
+  if (fabsf(w[5]) > .5f) {
+    w[10] = place[1] + ((place[0] - w[9]) * w[2] + (place[2] - w[11]) * w[8]) / w[5];
+    if (isfinite(w[10])) world[10] = w[10];
+    else w[10] = world[10];
   }
-  const float whole = own[1] - own[0], middle = fmaxf(fminf(x[0], own[1]), own[0]);
-  if (!(whole > 0)) return;
-  const float width = fminf(fmaxf(whole / CLOSER, 2 * fmaxf(fabsf(x[1] - x[0]), fabsf(x[2] - x[0]))), whole * WHOLE_MAX);
+  rs_players_piece(at[1], size);
+  if (!pictured(w, place, in)) return;
+  for (int i = 0; i < 2; i++) {  // the two ends of the piece
+    const float end[3] = {place[0], place[1] + (i ? .5f : -.5f) * size[0] * UNIT, place[2]};
+    if (!pictured(w, end, side[i])) return;
+  }
+  const float width = fabsf(side[1][0] - side[0][0]), unit = width / size[0];
+  if (!(width > 0)) return;
   if (!g_c[player].said) {
     g_c[player].said = 1;
-    rs_mods_logf("player %d view: about fret %.1f, %.2f times as close", player + 1, at[0], whole / width);
+    int fret = 0;
+    for (int i = 0; i < RS_PLAYERS_FRETS; i++)
+      if (g_c[player].has >> i & 1 && (!fret || fabsf(g_c[player].pos[i] - place[1]) < fabsf(g_c[player].pos[fret] - place[1])))
+        fret = i;
+    rs_mods_logf("player %d view: optimized, about fret %d, %.1f frets by the nut across", player + 1, fret, size[0]);
   }
-  own[0] = middle - width / 2;  // past the picture's own edge there is only more of the same
-  own[1] = middle + width / 2;
-  own[2] = own[3] + (own[2] - own[3]) * (width / whole);  // at the bottom, as the game's lower half
+  own[0] = fminf(side[0][0], side[1][0]);  // past the camera's own picture there is only more of the same
+  own[1] = fmaxf(side[0][0], side[1][0]);
+  own[3] = in[1] - unit * BELOW * size[1] / TALL;
+  own[2] = own[3] + unit * size[1];
 }
 
 void rs_players_camera_start(void) {
+  const char *view = getenv("RS_MODS_PLAYERS_VIEW");
+  g_normal = view && !strcmp(view, "normal");
+  if (g_normal) {
+    rs_mods_logf("players: highways side by side have the game's own view (RS_MODS_PLAYERS_VIEW=normal)");
+    return;
+  }
   if (rc_hook_add_name("song_camera_range", before_range, after_range, NULL))
     rs_mods_logf("players: highways side by side are small (a hook point is missing)");
 }

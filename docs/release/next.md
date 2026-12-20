@@ -41,4 +41,7 @@ notes and empties this file. -->
   `mp_main_select` and `mp_main_back` of them),
   and in Learn & Play `rc_call_name` reaches a `custom` function whose prototype names the register of each argument,
   which needed `rc_call_name_regs` before. The 162 hook points of a third and a fourth player are not released and
-  may change.
+  may change. For a mod: `rs_players_guitar_for` (found with `dlsym`) is 2 or 3 while a third or fourth player's
+  guitar is made, else -1, as on the Mac the game's code then sees Player 2; `rs_players_colour_for` is 2 or 3 while
+  the Mac's colour getters answer a third or fourth player's question as Player 1's or Player 2's, else -1, for a mod
+  whose colours differ by player.

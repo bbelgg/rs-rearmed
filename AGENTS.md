@@ -85,14 +85,16 @@ structure in each part of the code and docs. So every change has to consider the
 
 ### Docs mirror each other
 
-`docs/mac`, `docs/windows` and `docs/linux` have the same set of files (README, INSTALL, CAPTURE, DESIGN,
-PERFORMANCE, PLAN, TESTING; Mac also has METAL, Linux ARM64 (the arm64 findings) and LOG (its plan's dated log))
-with **the same headings where the topics match**, so they can be read side by side. Linux's INSTALL, PERFORMANCE and
-PLAN are short pages for readers, and each one's full text, with the headings that match the other editions', is
-the page of the same name in `docs/linux/details`. When you add or change a section in
-one, add or adjust the matching section in the others, even if it only says "not yet" or "not applicable". Recompiler
-material goes in `docs/recompiler`, not in an edition's docs. What a release needs (the notes' entries, the known
-issues, the steps) goes in `docs/release`, once for all.
+`docs/mac`, `docs/windows` and `docs/linux` have the same set of files: README, INSTALL, CAPTURE, DESIGN,
+PERFORMANCE, PLAN and TESTING. Mac also has METAL. Linux also has ARM64 (the arm64 findings) and LOG (its plan's
+dated log). INSTALL, PERFORMANCE and PLAN are short pages for players. Each one's full text is the page of the same
+name in the edition's `details/` folder. The short pages share one set of headings across the editions, and so do
+the details pages, wherever the topics match, so they can be read side by side. When you add or change a section in
+one, add or adjust the matching section in the others, even if it only says "not yet" or "not applicable". A fact
+goes once on the details page; the short page says what the player does and links there. Keep an anchor that
+other files link to, and update the links when a section moves. Recompiler material goes in `docs/recompiler`, not
+in an edition's docs. What a release needs (the notes' entries, the known issues, the steps) goes in
+`docs/release`, once for all.
 
 ### Writing for players
 

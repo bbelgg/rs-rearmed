@@ -492,7 +492,8 @@ static void *run_game(void *p) {
 }
 
 void lp_window_loop(void);  // lp_window.m
-void lp_mods_init(void);    // win32_overrides.c
+void lp_mods_init(void);     // win32_overrides.c
+void lp_display_init(void);  // win32_overrides.c
 
 int rs_gfx_warm_only(double max_seconds, double interval, FILE *out);  // libRSOpenGL
 
@@ -549,6 +550,7 @@ int main(int argc, char **argv) {
   title_logo(getenv("LP_GAME_DIR"));
   if (installed) players_overlay(getenv("LP_GAME_DIR"));
   lp_mods_init();
+  lp_display_init();  // a saved Exclusive Fullscreen resolution that isn't a display mode here
 
   struct sigaction sa;
   memset(&sa, 0, sizeof sa);

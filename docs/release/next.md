@@ -78,3 +78,5 @@ before, only the long SteamID64 did, and with the short number the game showed n
   and Play Song did nothing. This was mostly on processors made before 2013 (Intel) or 2015 (AMD).
 - **The installer shows RS Re-ARMed's icon on KDE Plasma** (Linux). Its title bar and taskbar could show the Wayland
   logo instead.
+- **Learn & Play no longer closes at start in Exclusive Fullscreen** (Learn & Play). It closed when the saved resolution
+  was no longer in the game's list, for example after you lowered the render scale. Now it uses your screen's size.

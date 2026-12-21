@@ -148,7 +148,7 @@ A window the user resizes becomes the game's resolution at the same scale.
 | `Fullscreen` | Device | Window |
 |---|---|---|
 | `1` Non-Exclusive Fullscreen (the default the game writes) | windowed, the desktop's size | borderless over the screen |
-| `2` Exclusive Fullscreen | full screen, `ScreenWidth` x `ScreenHeight` (0: 1280x720) | borderless over the screen, the back buffer letterboxed; the display mode never changes |
+| `2` Exclusive Fullscreen | full screen, `ScreenWidth` x `ScreenHeight` (0: 1280x720) when that is a display mode here, else the size the game picks (the desktop's), which its settings then take | borderless over the screen, the back buffer letterboxed; the display mode never changes |
 | `0` Windowed | windowed, `ScreenWidth` x `ScreenHeight` | a titled, resizable window of that size in points, shrunk to fit the screen |
 
 Changing it in the game resets the device and restyles the window at once (`lp_window_style` from
@@ -161,6 +161,21 @@ the Mac edition's switch). The original draws 16:9 whatever its resolution: its 
 `GRDisplayRatioAdjuster`, which squeezes the picture into a 16:9 band with bars, both go by one 16/9 constant. Nothing
 else reads it, so `lp_game_shape` (`win-x86/shims/win32_overrides.c`) sets it to the back buffer's width / height at
 each `CreateDevice` and `Reset`, on the game's thread before its next frame.
+
+**A resolution that isn't a display mode.** The display modes the game is offered are the standard ones no larger
+than the desktop, and the desktop's own (`d3d9_main.c`); with the desktop at `RS_METAL_SCALE`'s percentage, a resolution
+chosen at one scale, on one screen or with `RS_D3D9_DISPLAY` may not be listed at the next start (1920x1080 isn't at
+50% on a 1920x1080 screen). With Exclusive Fullscreen the game then makes its device at a listed size, the desktop's,
+but keeps the saved resolution in its settings, and a few frames later it reads through null and ends (`signal 11:
+guest address 0x14`). The original presumably does the same on Windows with a saved mode the adapter doesn't list,
+such as after a move to a smaller monitor: that is inferred, not run on Windows, from its own code crashing the same
+way here at 100% (2560x1440 saved on a 1920x1080 screen). So the frame after each `CreateDevice` or `Reset` of a
+full-screen device at the desktop's size (`d3d9_game_device`), the size the game falls back to in every case seen, the
+game's thread gives its settings the device's size with the game's own settings calls, as a pick in Visual Settings
+does, and logs `lp: Exclusive Fullscreen at WxH is not a display mode here`
+(`win-x86/shims/win32_overrides.c`); a full-screen device at another size is a listed mode, and the game isn't
+called. The game renders at the scaled desktop's size, as the scale means it to, and saves that size with its
+settings.
 
 **Resizing.** A window the user resizes, or takes in or out of macOS full screen, becomes the game's resolution,
 as on the Mac. The game has no path for that (its window procedure takes no `WM_SIZE`), so `lp_window.m` asks

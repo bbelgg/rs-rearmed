@@ -271,8 +271,10 @@ static void listen_end(int k) {
 }
 
 void rs_players_menu_frame(void) {
-  if ((g_listens[0] || g_listens[1]) && ++g_unseen >= GONE_FRAMES)
+  if ((g_listens[0] || g_listens[1]) && ++g_unseen >= GONE_FRAMES) {
     for (int k = 0; k < RS_PLAYERS_MORE; k++) listen_end(k);
+    rs_players_inputs_out();
+  }
 }
 
 // A player's INPUT moved to a place: the player takes the input there, or the next one on that no other player
@@ -496,6 +498,7 @@ static int profile_holder(const char *profile, int player) {
 static void put_out(const uint8_t *page, int player) {
   for (int p = player; p < RS_PLAYERS_GAME + rs_players_more(); p++) {
     if (!rs_players_profile(p)) continue;
+    listen_end(p - RS_PLAYERS_GAME);  // (while they still have the input)
     rs_players_choose(p, NULL);
     uint64_t s = slider(page, PROFILE_ROW, p);
     if (s) slide(s, 0.0f);
@@ -792,6 +795,7 @@ static void on_options(rc_mid_frame *f, void *user) {
     return;
   }
   g_last_options = next_page();
+  rs_players_inputs_shown();
   for (int i = 0; i < more; i++) {
     int player = RS_PLAYERS_GAME + i;
     char row[16], label[NAME + 16];

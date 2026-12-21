@@ -103,6 +103,37 @@ static void stop_sound(uint64_t manager, int i) {
 static int g_profile_read[RS_PLAYERS_MORE];  // a saved profile is in the player's entry (see the profiles)
 static uint64_t input_of(const char *name);
 
+// Whether a player is in, or is about to be: they and those of ours before them have a profile, or one asked for that
+// is still looked for. Only a player who is in keeps an input from the others. One who is out has theirs while their
+// page of the options is shown (its meter), silent and for anyone else to take, and its name for when they are in.
+static int is_in(int i);
+
+static void let_go(int i) {
+  if (g_p[i].slot < 0) return;
+  int32_t *binding = (int32_t *)(uintptr_t)RC_GA(input_binding);
+  stop_sound(OV_GUESTV(input_manager, NULL, 0), i);
+  if (binding[g_p[i].slot] == rs_players_input(i + RS_PLAYERS_GAME)) binding[g_p[i].slot] = INPUT_NONE;
+  g_p[i].slot = -1;
+  g_p[i].said = 0;
+}
+
+void rs_players_inputs_out(void) {
+  for (int i = 0; g_inputs && i < more(); i++)
+    if (!is_in(i)) let_go(i);
+}
+
+// Whether a slot that serves HELD is the input ID's to take: it has it, nobody has, a microphone input has (which takes
+// any slot, and finds another), or a player of ours who is out, who lets go of it
+static int can_have(int32_t held, int id) {
+  if (held == INPUT_NONE || held == INPUT_P1_MIC || held == INPUT_P2_MIC || held == id) return 1;
+  for (int i = 0; i < more(); i++)
+    if (held == rs_players_input(i + RS_PLAYERS_GAME) && !is_in(i)) {
+      let_go(i);
+      return 1;
+    }
+  return 0;
+}
+
 // Whether an input can be one's microphone: any that isn't a Real Tone Cable, which has a mode of its own. 0 when
 // there is none of the name, or the modes can't be set.
 int rs_players_can_mic(const char *name) {
@@ -220,53 +251,59 @@ const char *rs_players_input_device(const char *name, char *out) {
   return name;
 }
 
-// The players' ids into their slots: after each bind of the game's, and harmless when nothing changed
-static void bind(void) {
+// A player's id into the slot of their input, if it is there and theirs to have. One who is out gets none unless ASKED
+static void bind_one(int i, int asked) {
   int32_t *binding = (int32_t *)(uintptr_t)RC_GA(input_binding);
-  uint64_t manager = 0;
-  for (int i = 0; i < more(); i++) {
-    if (!g_p[i].want) continue;
-    put_detector(i);
-    int id = rs_players_input(i + RS_PLAYERS_GAME);
-    if (g_p[i].slot >= 0 && binding[g_p[i].slot] == id) continue;
-    if (!manager) manager = OV_GUESTV(input_manager, NULL, 0);
-    if (g_p[i].slot >= 0) {  // the game gave the slot to another input, or cleared them all
-      stop_sound(manager, i);
-      g_p[i].slot = -1;
-    }
-    if (!g_p[i].name) {
-      char *mem = rc_guest_alloc(NAME + 2 * EVENT);
-      if (!mem) continue;
-      snprintf(mem, NAME, "%s", g_p[i].want);
-      snprintf(mem + NAME, EVENT, "Play_Player%d_Input", i + RS_PLAYERS_GAME + 1);
-      snprintf(mem + NAME + EVENT, EVENT, "Stop_Player%d_Input", i + RS_PLAYERS_GAME + 1);
-      g_p[i].name = mem, g_p[i].play = mem + NAME, g_p[i].stop = mem + NAME + EVENT;
-    }
-    const uint8_t *in = RC_HOST(input_of(g_p[i].name));
-    if (!in) {
-      say(i, 1, "has no input: none is named \"%s\"", g_p[i].name);
-      continue;
-    }
-    uint32_t slot = RC_LD(uint32_t, in + RC_OFF(input_slot));
-    if (slot >= SLOTS) continue;
-    int32_t held = binding[slot];  // a microphone input takes any slot, and finds another
-    if (held != INPUT_NONE && held != INPUT_P1_MIC && held != INPUT_P2_MIC && held != id) {
-      say(i, 2, "has no input: \"%s\" is another player's (input %d)", g_p[i].name, held);
-      continue;
-    }
-    if (!atomic_load(&g_p[i].detector)) {
-      void *d = rc_guest_alloc((size_t)RC_OFF(detector_size));
-      if (!d) continue;
-      OV_GUEST(detector_init, (uint64_t)(uintptr_t)d, (uint64_t)id);
-      atomic_store(&g_p[i].detector, RC_GUEST(d));
-      put_detector(i);
-    }
-    binding[slot] = id;
-    g_p[i].slot = (int)slot;
-    say(i, 3 + (int)slot, "on \"%s\" (slot %u, input %d)", g_p[i].name, slot, id);
-    if (atomic_load(&g_p1_played)) atomic_store(&g_sound_due, 1);
-    set_mode(i);
+  if (!g_p[i].want) return;
+  put_detector(i);
+  int id = rs_players_input(i + RS_PLAYERS_GAME);
+  if (g_p[i].slot >= 0 && binding[g_p[i].slot] == id) return;
+  if (g_p[i].slot >= 0) {  // the game gave the slot to another input, or cleared them all
+    stop_sound(OV_GUESTV(input_manager, NULL, 0), i);
+    g_p[i].slot = -1;
   }
+  if (!asked && !is_in(i)) return;
+  if (!g_p[i].name) {
+    char *mem = rc_guest_alloc(NAME + 2 * EVENT);
+    if (!mem) return;
+    snprintf(mem, NAME, "%s", g_p[i].want);
+    snprintf(mem + NAME, EVENT, "Play_Player%d_Input", i + RS_PLAYERS_GAME + 1);
+    snprintf(mem + NAME + EVENT, EVENT, "Stop_Player%d_Input", i + RS_PLAYERS_GAME + 1);
+    g_p[i].name = mem, g_p[i].play = mem + NAME, g_p[i].stop = mem + NAME + EVENT;
+  }
+  const uint8_t *in = RC_HOST(input_of(g_p[i].name));
+  if (!in) {
+    say(i, 1, "has no input: none is named \"%s\"", g_p[i].name);
+    return;
+  }
+  uint32_t slot = RC_LD(uint32_t, in + RC_OFF(input_slot));
+  if (slot >= SLOTS) return;
+  int32_t held = binding[slot];
+  if (!can_have(held, id)) {
+    say(i, 2, "has no input: \"%s\" is another player's (input %d)", g_p[i].name, held);
+    return;
+  }
+  if (!atomic_load(&g_p[i].detector)) {
+    void *d = rc_guest_alloc((size_t)RC_OFF(detector_size));
+    if (!d) return;
+    OV_GUEST(detector_init, (uint64_t)(uintptr_t)d, (uint64_t)id);
+    atomic_store(&g_p[i].detector, RC_GUEST(d));
+    put_detector(i);
+  }
+  binding[slot] = id;
+  g_p[i].slot = (int)slot;
+  say(i, 3 + (int)slot, "on \"%s\" (slot %u, input %d)", g_p[i].name, slot, id);
+  if (atomic_load(&g_p1_played)) atomic_store(&g_sound_due, 1);
+  set_mode(i);
+}
+
+// All of them: after each bind of the game's, and harmless when nothing changed
+static void bind(void) {
+  for (int i = 0; i < more(); i++) bind_one(i, 0);
+}
+
+void rs_players_inputs_shown(void) {
+  for (int i = 0; g_inputs && i < more(); i++) bind_one(i, 1);
 }
 
 static void after_input_bind(rc_ctx *c, void *user) {
@@ -298,8 +335,7 @@ int rs_players_game_input(int player, const char *name) {
     if (!in) return 0;
     slot = (int)RC_LD(uint32_t, in + RC_OFF(input_slot));
     if (slot < 0 || slot >= SLOTS) return 0;
-    int32_t held = binding[slot];
-    if (held != INPUT_NONE && held != INPUT_P1_MIC && held != INPUT_P2_MIC && held != id) return 0;
+    if (!can_have(binding[slot], id)) return 0;
   }
   for (int k = 0; k < SLOTS; k++)
     if (binding[k] == id) binding[k] = INPUT_NONE;
@@ -317,12 +353,7 @@ const char *rs_players_input_name(int player) {
 int rs_players_set_input(int player, const char *name, int mic) {
   int i = player - RS_PLAYERS_GAME;
   if (!g_inputs || i < 0 || i >= more() || (name && strlen(name) >= NAME)) return 0;
-  if (g_p[i].slot >= 0) {
-    int32_t *binding = (int32_t *)(uintptr_t)RC_GA(input_binding);
-    stop_sound(OV_GUESTV(input_manager, NULL, 0), i);
-    if (binding[g_p[i].slot] == rs_players_input(player)) binding[g_p[i].slot] = INPUT_NONE;
-    g_p[i].slot = -1;
-  }
+  let_go(i);
   g_p[i].said = 0;
   g_p[i].mic = mic && rs_players_can_mic(name);
   if (!name || !*name) {
@@ -334,7 +365,7 @@ int rs_players_set_input(int player, const char *name, int mic) {
   if (name != g_set[i]) snprintf(g_set[i], NAME, "%s", name);
   g_p[i].want = g_set[i];
   if (g_p[i].name) snprintf(g_p[i].name, NAME, "%s", g_set[i]);
-  bind();
+  bind_one(i, 1);
   return g_p[i].slot >= 0;
 }
 
@@ -429,7 +460,7 @@ static int before_frame(rc_ctx *c, void *user) {
   if (!atomic_exchange(&g_sound_due, 0)) return 0;
   uint64_t manager = 0;
   for (int i = 0; i < more(); i++) {
-    if (g_p[i].slot < 0) continue;
+    if (g_p[i].slot < 0 || !is_in(i)) continue;
     if (!manager) manager = OV_GUESTV(input_manager, NULL, 0);
     int ok = (uint8_t)OV_VCALL(manager, RC_SLOT(input_start), (uint64_t)g_p[i].slot, (uint64_t)(uintptr_t)g_p[i].play,
                                (uint64_t)(uintptr_t)g_p[i].stop) != 0;
@@ -475,6 +506,12 @@ static int g_mixed[RS_PLAYERS_MORE];         // another has been read into it si
 const char *rs_players_profile(int player) {
   int i = player - RS_PLAYERS_GAME;
   return i >= 0 && i < RS_PLAYERS_MORE && g_profile_read[i] ? g_profile[i] : NULL;
+}
+
+static int is_in(int i) {
+  for (int k = 0; k <= i; k++)
+    if (!g_profile_read[k] && (!g_profile[k] || g_profile_tries <= 0)) return 0;
+  return 1;
 }
 
 // A file of the save folder as the game's document, with a reference for the caller, and its object in `object`
@@ -587,6 +624,8 @@ static int profiles_load(void) {
       else if (strcmp(g_first[i], g_profile[i])) g_mixed[i] = 1;
       g_profile_read[i] = 1;
       rs_mods_logf("player %d profile: \"%s\" (read)", i + RS_PLAYERS_GAME + 1, g_profile[i]);
+      if (g_inputs) bind_one(i, 0);  // in from now on: their input is theirs, if nobody took it, and is heard
+      if (g_p[i].slot >= 0 && atomic_load(&g_p1_played)) atomic_store(&g_sound_due, 1);
       set_mode(i);
       read_from(i, file);  // as read, with the mode of the input it is played on: what is put over it after is a change
       rs_players_saved_options(i + RS_PLAYERS_GAME);
@@ -840,6 +879,7 @@ int rs_players_choose(int player, const char *name) {
     g_profile[i] = NULL;
     g_profile_read[i] = 0;
     rs_mods_logf("player %d profile: none", player + 1);
+    rs_players_inputs_out();  // their input is the others' to take, and those after them are out too
     return 1;
   }
   if (i < 0 || i >= more() || !name || !*name || !g_entry[i] || !profiles_can_load()) return 0;
@@ -863,6 +903,7 @@ static void profiles_look(void) {
   if (g_profile_tries <= 0) return;
   if (profiles_load()) g_profile_tries = 0;
   else if (!--g_profile_tries) rs_mods_logf("players: no saved profiles (the list of profiles could not be read)");
+  if (!g_profile_tries) rs_players_inputs_out();  // whose profile there was none of
 }
 
 static void on_profiles(rc_mid_frame *f, void *user) {

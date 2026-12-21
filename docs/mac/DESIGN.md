@@ -382,7 +382,7 @@ What each does:
   entries. A bank the overlay doesn't have is the game's own, with a line in the log. Not with `RS_MODS_OVERLAY=0`.
   Refused, with a log line, on iPhone and iPad (`players_here` in `mods_shared.c`). Learn & Play takes it, with the
   same code and its own banks (`audio/windows`), names, edits and mid points
-  ([Windows design](../windows/DESIGN.md#built-in-fixes-and-mods)); Linux takes it, and has not been built or run with it.
+  ([Windows design](../windows/DESIGN.md#built-in-fixes-and-mods)); Linux takes it, built and checked with it, and no song run.
   Their inputs (`players.c`, the same switch; `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input
   as the game lists it, `<device> channel <n>` for a device with several). The game gives each input an id (0 and 2
   the two guitars, 1 and 3 the microphones, 5 none), each of its ten slots of open devices serves one id, and its
@@ -465,7 +465,10 @@ What each does:
   "Rocksmith USB Guitar Adapter 1" and "… 2", where the game's own lookup by name finds the first alone). The one chosen is the player's from then on, in place of
   `RS_MODS_PLAYER3_INPUT`'s: the slot the player had is given up and its sound stopped, and the new one gets
   the player's id, detector and sound as at the start. An input another player has is passed over, on to the
-  next free one, and with none that way the slider goes back. It is kept for the next run. Players 1 and
+  next free one, and with none that way the slider goes back. It is kept for the next run. Only a player who is in keeps
+  an input from the others (`is_in` in `players.c`; also one whose profile is still looked for at the start): one who
+  goes out lets go of the slot, its sound stopped, and keeps the name for when they are in again. One who is out and
+  chooses an input has its slot for the meter while the page is shown, unheard, and anyone else can take it. Players 1 and
   2 have INPUT on the game's page, and theirs is their profile's, as the game's own Options writes it: Real
   Tone Cable, Microphone (the one the profile has), Disconnected, then each input but a Real Tone Cable (its place is
   the first) as the profile's Direct Connect input. A choice is written to the profile (`profile_set_u8` with the mode's key, `profile_set_string`

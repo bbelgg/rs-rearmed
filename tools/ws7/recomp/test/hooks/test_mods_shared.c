@@ -2580,6 +2580,13 @@ static void player_inputs(void) {
   CHECK_EQ(orig_ran, 0);
   CHECK_EQ(call_lookup(6), 0);
   CHECK_EQ(orig_ran, 0);
+  // with no profile Player 3 is out, and takes no slot; in, or with a profile that is still looked for, they do
+  bind_at(0, 0, BOX, 4);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set());
+  CHECK_EQ(det_inits, 0);
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  rs_players_start();
   // no input of that name
   bind_at(0, 0, "Another", 4);
   log_start();
@@ -2699,6 +2706,7 @@ static void player_inputs(void) {
   CHECK_EQ(orig_ran, 0);
 
   pt_text[2] = "{\"A\":1}";  // the text the game makes of Player 3's entry
+  sv_reads = 0;
   // a saved profile for each: looked for twice a second until the list of profiles can be read, then the file of
   // the profile of that name is merged into the player's entry, and every reference taken is given back
   setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
@@ -3069,6 +3077,7 @@ static void player_inputs(void) {
     in_list("A", "B", "C");
     input_name = NULL;
     for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
+    CHECK(rs_players_choose(2, "Ann") && rs_players_choose(3, "Di"));  // both in: each keeps an input from the other
     CHECK_EQ(rs_players_inputs(listed, 4), 3);
     CHECK(!strcmp(listed[0], "A") && !strcmp(listed[2], "C"));
     CHECK_EQ(rs_players_inputs(listed, 2), 2);
@@ -3165,6 +3174,48 @@ static void player_inputs(void) {
       CHECK(!rs_players_input_name(2));
     }
     in_list("A", "B", "C");
+    // a player who goes out lets go of their input, its sound stopped first, and keeps its name; another can have it,
+    // and has it still when the first is in again, who gets it once it is free
+    CHECK(rs_players_set_input(2, "C", 0) && binding[2] == 6 && !rs_players_set_input(3, "C", 0));
+    CHECK(rs_players_set_input(3, NULL, 0));
+    start_answer = 1;
+    call_post("Play_Player1_Input");
+    call_frame();
+    int starts = start_calls;
+    const int stops = stop_calls;
+    CHECK(rs_players_choose(2, NULL) && binding[2] == NONE && !strcmp(rs_players_input_name(2), "C"));
+    CHECK(stop_calls == stops + 1 && stop_slot == 2);
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(binding[2], NONE);
+    CHECK(rs_players_choose(2, "Ann") && binding[2] == 6);  // nobody took it
+    call_frame();
+    CHECK(start_calls == starts + 1 && start_slot == 2);  // and it is heard again
+    CHECK(rs_players_choose(2, NULL));
+    CHECK(rs_players_choose(2, "Ann") && rs_players_choose(3, "Di"));
+    CHECK(rs_players_set_input(2, NULL, 0) && rs_players_set_input(3, "C", 0));
+    CHECK(!rs_players_set_input(2, "C", 0) && binding[2] == 8);
+    CHECK(rs_players_choose(2, NULL) && binding[2] == NONE);  // Player 3 out, and Player 4 after them
+    CHECK(rs_players_choose(2, "Ann") && binding[2] == 6);
+    CHECK(rs_players_choose(3, NULL) && rs_players_choose(3, "Di") && binding[2] == 6);
+    CHECK(rs_players_set_input(2, NULL, 0));
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(binding[2], 8);
+    // one who is out has the input they choose for as long as their page is shown, not heard, and it is anybody's
+    CHECK(rs_players_choose(3, NULL) && rs_players_choose(2, NULL) && rs_players_set_input(3, NULL, 0));
+    CHECK(rs_players_set_input(2, "C", 0) && binding[2] == 6);
+    starts = start_calls;
+    call_post("Play_Player1_Input");
+    call_frame();
+    CHECK_EQ(start_calls, starts);
+    meters_frame();
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(binding[2], NONE);
+    rc_mid_call(M_OPTIONS, ctx, &fl);  // their page again
+    CHECK_EQ(binding[2], 6);
+    CHECK(rs_players_game_input(1, "C") && binding[2] == P2_GUITAR && binding[1] == NONE);
+    CHECK(rs_players_game_input(1, "B") && binding[2] == NONE && binding[1] == P2_GUITAR);
+    CHECK(rs_players_set_input(2, "C", 0) && rs_players_set_input(3, "C", 0) && binding[2] == 8);
+    CHECK(rs_players_set_input(2, NULL, 0) && rs_players_set_input(3, NULL, 0) && binding[2] == NONE);
     // as microphones: after the inputs each is there again but the cable. The mode of what is chosen is the
     // profile's in memory, once there is one; and a player has one input, as either
     in_list("A", "Cable", "C");
@@ -3331,6 +3382,7 @@ static void player_inputs(void) {
     // two inputs of one name (two Real Tone Cables): each by its number among them, as the game's lookup by the name
     // finds the first alone. Player 2 has the first; Player 4 takes the second, and keeps it by its name
     in_list("Cable", "Cable", "C");
+    CHECK(rs_players_choose(2, "Ann") && rs_players_choose(3, "Di"));
     CHECK_EQ(rs_players_inputs(listed, 4), 3);
     CHECK(!strcmp(listed[0], "Cable 1") && !strcmp(listed[1], "Cable 2") && !strcmp(listed[2], "C"));
     char dev[RS_PLAYERS_NAME];
@@ -3384,6 +3436,7 @@ static void player_inputs(void) {
     for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
     in_list(NULL, NULL, NULL);
     CHECK_EQ(rs_players_inputs(listed, 4), 0);
+    CHECK(rs_players_choose(3, NULL));
     #undef INPUT
     // PROFILE of Player 2, on the game's page, by the game's sign-in. Nobody is signed in: the first place, and
     // CONTINUE does nothing. (A page without the row is the game's.)

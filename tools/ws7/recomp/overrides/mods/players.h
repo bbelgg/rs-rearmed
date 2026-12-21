@@ -52,6 +52,11 @@ int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max);
 const char *rs_players_input_device(const char *name, char *out);
 const char *rs_players_input_name(int player);
 int rs_players_set_input(int player, const char *name, int mic);
+
+// A player of ours who is out (no profile) keeps no input from the others. Their page of the options is shown: they
+// have the input they chose, for its meter, where nobody else has it. And it has gone: they let go of it.
+void rs_players_inputs_shown(void);
+void rs_players_inputs_out(void);
 // Whether the input of a name can be a microphone (it is there, and no Real Tone Cable). And whether a player, any of
 // them counted from 0, plays on a microphone: one of the game's by the profile's mode, one of ours by their input's
 #define RS_PLAYERS_MIC "mic:"  // in front of an input's name, in the switch and in what is kept: as a microphone

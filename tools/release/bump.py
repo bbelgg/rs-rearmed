@@ -10,7 +10,7 @@
 In the tree:
   VERSION                                 the new version
   .github/ISSUE_TEMPLATE/bug_report.md    its example version
-  docs/mac/PLAN.md, docs/windows/PLAN.md, docs/linux/PLAN.md, docs/linux/details/PLAN.md (the Linux plan in full)
+  docs/{mac,windows,linux}/PLAN.md, docs/{mac,windows,linux}/details/PLAN.md (each plan in full)
   and docs/linux/LOG.md (the Linux plan's log)
                                           "(after 1.12.0, not released)" becomes "(new in 1.13.0)"
   docs/release/next.md                    emptied, once its lines are in the notes
@@ -33,8 +33,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
-PLANS = ("docs/mac/PLAN.md", "docs/windows/PLAN.md", "docs/linux/PLAN.md", "docs/linux/details/PLAN.md",
-         "docs/linux/LOG.md")
+PLANS = ("docs/mac/PLAN.md", "docs/windows/PLAN.md", "docs/linux/PLAN.md", "docs/mac/details/PLAN.md",
+         "docs/windows/details/PLAN.md", "docs/linux/details/PLAN.md", "docs/linux/LOG.md")
 TEMPLATE = ".github/ISSUE_TEMPLATE/bug_report.md"
 NEXT, INSTALL = "docs/release/next.md", "docs/release/install.md"
 NOT_RELEASED = re.compile(r"\((?:after \d+\.\d+\.\d+, )?not released\)")

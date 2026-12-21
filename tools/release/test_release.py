@@ -237,6 +237,8 @@ class Bump(unittest.TestCase):
             "docs/mac/PLAN.md": "- **A** (new in 1.12.0): x\n- **B** (after 1.12.0, not released): y\n- **C** (not released)\n",
             "docs/windows/PLAN.md": "- **A** (new in 1.12.0): x\n",
             "docs/linux/PLAN.md": "- **L** (not released): z\n- **M** (rearmed-mods' fork; not released): w\n",
+            "docs/mac/details/PLAN.md": "- **D** (after 1.12.0, not released): u\n",
+            "docs/windows/details/PLAN.md": "- **E** (not released): t\n",
             "docs/linux/details/PLAN.md": "- **P** (not released): v\n",
             "docs/linux/LOG.md": "- **2026-12-10, a thing** (not released). x\n",
             bump.NEXT: NEXT, bump.INSTALL: INSTALL,
@@ -263,6 +265,8 @@ class Bump(unittest.TestCase):
         # (another project's release is not this one's)
         self.assertEqual(self.read(root, "docs/linux/PLAN.md"),
                          "- **L** (new in 1.13.0): z\n- **M** (rearmed-mods' fork; not released): w\n")
+        self.assertEqual(self.read(root, "docs/mac/details/PLAN.md"), "- **D** (new in 1.13.0): u\n")
+        self.assertEqual(self.read(root, "docs/windows/details/PLAN.md"), "- **E** (new in 1.13.0): t\n")
         self.assertEqual(self.read(root, "docs/linux/details/PLAN.md"), "- **P** (new in 1.13.0): v\n")
         self.assertEqual(self.read(root, "docs/linux/LOG.md"), "- **2026-12-10, a thing** (new in 1.13.0). x\n")
 

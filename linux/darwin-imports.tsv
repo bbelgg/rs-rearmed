@@ -306,7 +306,7 @@ libSystem	___exp10	call	emulate	glibc's exp10
 libSystem	___exp10f	call	emulate	glibc's exp10f
 libSystem	___invert_f4	call	emulate	a 4x4 float inverse (the thunk is the runtime's own, rc_simd_invert_f4)
 libSystem	___maskrune	call	emulate	the C locale's rune table in Darwin's layout
-libSystem	___memcpy_chk	call	same	
+libSystem	___memcpy_chk	call	adapt	as __memmove_chk, as macOS's: safe over overlapping buffers
 libSystem	___memmove_chk	call	same	
 libSystem	___memset_chk	call	same	
 libSystem	___sincosf_stret	call	emulate	sinf and cosf, returned as Darwin's pair
@@ -416,7 +416,7 @@ libSystem	_matrix_identity_float4x4	data	emulate	a constant
 libSystem	_mbtowc	call	same	
 libSystem	_memchr	call	same	
 libSystem	_memcmp	call	same	
-libSystem	_memcpy	call	same	
+libSystem	_memcpy	call	adapt	as memmove, as macOS's: the game copies a wide string over itself with it
 libSystem	_memmove	call	same	
 libSystem	_memset	call	same	
 libSystem	_memset_pattern16	call	emulate	

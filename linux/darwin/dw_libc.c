@@ -86,6 +86,18 @@ char *dw_strncpy(char *dst, const char *src, size_t n) {
 }
 DW_FUNCTION("_strncpy", dw_strncpy);
 
+// memcpy and __memcpy_chk: as memmove, as macOS's are. Apple's memcpy has been safe over overlapping buffers for
+// years, by design, and the game makes such a copy: a wide string's assign (in the function at 0x100ccbd90) moves 452
+// bytes 448 bytes forward, over the source's last 4. glibc's arm64 memcpy copies forwards above 128 bytes, writes
+// over those 4 before it reads them, and ends the copy with the string's first 4 bytes in their place; x86-64's gave
+// that copy whole in every version tried, glibc 2.35's SSSE3 one too (that one goes wrong only the other way round).
+// memmove costs a few instructions more, on long copies alone.
+void *__memmove_chk(void *dst, const void *src, size_t n, size_t dstlen);
+void *dw_memcpy(void *dst, const void *src, size_t n) { return memmove(dst, src, n); }
+DW_FUNCTION("_memcpy", dw_memcpy);
+void *dw_memcpy_chk(void *dst, const void *src, size_t n, size_t dstlen) { return __memmove_chk(dst, src, n, dstlen); }
+DW_FUNCTION("___memcpy_chk", dw_memcpy_chk);
+
 // __exp10, __exp10f: what Apple's compiler makes of pow(10, x). As pow, which is exact where the result is (a
 // thousand for 3): glibc's own exp10 is that only from 2.39.
 double dw_exp10(double x) { return pow(10.0, x); }

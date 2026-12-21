@@ -305,6 +305,17 @@ static void test_libc(void) {
   CHECK(!memcmp(buf, "abc\0\0\0x", 7));  // padded to n, and no further
   game_strncpy(buf, "abcdefgh", 4);
   CHECK(!memcmp(buf, "abcd\0\0x", 7));   // no NUL where the source is longer
+  // memcpy over itself, as the game's wide string assign makes it: 452 bytes moved 448 bytes forward, as by memmove
+  static unsigned char wide[904], want[904];
+  for (int chk = 0; chk < 2; chk++) {
+    for (int i = 0; i < 904; i++) wide[i] = (unsigned char)(i * 7 + 1);
+    memcpy(want, wide, sizeof want);
+    memmove(want + 448, want, 452);
+    void *to = chk ? FN(void *(*)(void *, const void *, size_t, size_t), "___memcpy_chk")(wide + 448, wide, 452, 456)
+                   : FN(void *(*)(void *, const void *, size_t), "_memcpy")(wide + 448, wide, 452);
+    CHECK(to == wide + 448);
+    CHECK(!memcmp(wide, want, sizeof want));  // the last 4 bytes too: glibc's arm64 memcpy writes the first 4 there
+  }
   struct float2 { float sin, cos; };
   typedef struct float2 (*sincos_fn)(float);
   struct float2 sc = FN(sincos_fn, "___sincosf_stret")(0.0f);

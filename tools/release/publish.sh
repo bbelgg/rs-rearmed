@@ -5,15 +5,17 @@
 # Ask the maintainer before --yes (AGENTS.md: any push, tag or release). It needs, from the steps before it:
 #   the release commit at HEAD of main ("Release 1.13.0: ..."), a clean tree, VERSION saying 1.13.0
 #   OUT/notes-1.13.0.md (bump.py), OUT/RS.Re-ARMed.Installer.app.zip, its .sig and OUT/package.txt (package.sh)
-#   the Linux edition's AppImage and OUT/linux.txt (linux.sh, on x86-64 Linux)
+#   the Linux edition's AppImages and their lists, OUT/linux.txt and OUT/linux-aarch64.txt (linux.sh and
+#   linux.sh aarch64)
 #   gh and git acting as the account that owns the repository (origin's owner), whichever account gh has active
 #   (it takes the owner's token from gh when GH_TOKEN is not set)
 # With --yes, in this order, stopping at the first thing that fails:
 #   1. the annotated tag v1.13.0, in UTC
 #   2. push main, then the tag
-#   3. a draft release with the notes, the zip, the zip's signature and the Linux files
+#   3. a draft release with the notes, the zip, the zip's signature and the Linux files (arm64's labelled a beta on
+#      the page: rel_linux_label)
 #   4. all downloaded again: the zip compared with package.txt's SHA-256, the signature checked on it, the Linux
-#      files compared with linux.txt's
+#      files compared with their lists'
 #   5. the draft published as the latest release
 # A stop after 2 leaves the tag pushed and no release: run it again with --resume, which skips what is done.
 set -euo pipefail
@@ -49,7 +51,7 @@ subject=$(g log -1 --format=%s)
 [[ -s $notes ]] && ok "notes: $notes" || no "no notes at $notes (bump.py)"
 if [[ -s $zip && -s $rel_out/package.txt ]]; then
     sha=$(awk '$1 == "sha256" { print $2 }' "$rel_out/package.txt")
-    [[ $(shasum -a 256 "$zip" | cut -d' ' -f1) == "$sha" ]] && ok "the zip is package.txt's" || no "the zip is not the one package.txt describes"
+    [[ -n $sha && $(rel_sha256 "$zip") == "$sha" ]] && ok "the zip is package.txt's" || no "the zip is not the one package.txt describes"
     [[ $(awk '$1 == "version" { print $2 }' "$rel_out/package.txt") == "$version" ]] || no "the zip was made for another version"
     [[ $(awk '$1 == "commit" { print $2 }' "$rel_out/package.txt") == "$(g rev-parse HEAD)" ]] && ok "the zip was made at HEAD" \
         || no "the zip was not made at HEAD with a clean tree: run package.sh again"
@@ -65,7 +67,7 @@ fi
 # The Linux edition's files, each the one linux.sh built and listed.
 rel_linux_files "$version" "$(g rev-parse HEAD)"
 if [[ -z $rel_linux_wrong ]]; then
-    ok "the Linux files were made at HEAD, each the one $rel_linux_list lists (${#rel_linux[@]})"
+    ok "the Linux files were made at HEAD, each the one its list names (${#rel_linux[@]})"
 else
     while IFS= read -r line; do no "$line"; done <<< "$rel_linux_wrong"
 fi
@@ -117,7 +119,11 @@ echo "To be pushed ($(g rev-list --count "$range") commits; read that each is on
 g log --format='  %h %s' "$range"
 echo
 echo "Tag $tag, release \"RS Re-ARMed $version\", $rel_zip_name ($(awk '$1 == "size" { print $2 }' "$rel_out/package.txt" 2>/dev/null) bytes)"
-awk '$1 == "file" { print "  and " $2 " (" $3 " bytes)" }' "$rel_out/$rel_linux_list" 2>/dev/null || true
+for arch in "${rel_linux_arches[@]}"; do
+    label=$(rel_linux_label "$arch")
+    awk -v label="${label:+, $label}" '$1 == "file" { print "  and " $2 " (" $3 " bytes" label ")" }' \
+        "$rel_out/$(rel_linux_list_of "$arch")" 2>/dev/null || true
+done
 
 [[ $bad == 0 ]] || rel_die "not ready (the NO lines above)"
 if [[ $yes == 0 ]]; then
@@ -126,6 +132,8 @@ if [[ $yes == 0 ]]; then
 fi
 
 # --- the release ---------------------------------------------------------------------------------------------------
+uploads=()
+for f in "${rel_linux[@]}"; do uploads+=("$(rel_linux_upload "$f")"); done
 if [[ $have_tag == 0 ]]; then
     TZ=UTC g tag -a "$tag" -m "RS Re-ARMed $version"
 fi
@@ -133,22 +141,23 @@ g push origin main
 g push origin "$tag"
 if gh release view "$tag" >/dev/null 2>&1; then
     [[ $resume == 1 ]] || rel_die "a release for $tag exists already"
-    gh release upload "$tag" "$zip" "$sig" "${rel_linux[@]}" --clobber
+    gh release upload "$tag" "$zip" "$sig" "${uploads[@]}" --clobber
 else
     gh release create "$tag" --draft --verify-tag --title "RS Re-ARMed $version" --notes-file "$notes" "$zip" "$sig" \
-        "${rel_linux[@]}"
+        "${uploads[@]}"
 fi
 back=$(mktemp -d "${TMPDIR:-/tmp}/rs-release.XXXXXX")
 patterns=(--pattern "$rel_zip_name" --pattern "$rel_sig_name")
 for f in "${rel_linux[@]}"; do patterns+=(--pattern "$(basename "$f")"); done
 gh release download "$tag" "${patterns[@]}" --dir "$back"
-got=$(shasum -a 256 "$back/$rel_zip_name" | cut -d' ' -f1)
+got=$(rel_sha256 "$back/$rel_zip_name")
 signed=0
 rel_signed "$back/$rel_zip_name" "$back/$rel_sig_name" && signed=1
 linux_changed=
 for f in "${rel_linux[@]}"; do
     name=$(basename "$f")
-    [[ -f $back/$name && $(shasum -a 256 "$back/$name" | cut -d' ' -f1) == $(shasum -a 256 "$f" | cut -d' ' -f1) ]] \
+    want=$(rel_sha256 "$f")
+    [[ -n $want && -f $back/$name && $(rel_sha256 "$back/$name") == "$want" ]] \
         || linux_changed="$linux_changed $name"
 done
 rm -rf "$back"

@@ -43,8 +43,9 @@ Start `tools/release/check.py` in the background, then:
 - Linux, where `scope.py` names it: its build is `make check` in the release's Linux job (`linux.sh`, step 5), and
   its run an unattended run on an x86-64 Linux PC (`docs/linux/TESTING.md`, Unattended runs) in a copy of a set-up
   home. Without such a PC, say in the commit that Linux's run was not made.
-- arm64 Linux, where `scope.py` names its build: by hand on arm64 Linux, or under qemu-user with a cross compiler
-  (`docs/linux/TESTING.md`, The recompiler), as no workflow makes it; or say in the commit that it was not made.
+- arm64 Linux, where `scope.py` names its build: the arm64 AppImage's build (`linux.sh aarch64`, step 5) runs its
+  `make check`; `mac-check` and a build of the game are by hand on arm64 Linux, or under qemu-user with a cross
+  compiler (`docs/linux/TESTING.md`, The recompiler); or say in the commit that they were not made.
 - If a run can't be made here (no test build, no route command, no game files), don't work around it: ask
   whether the maintainer plays it by hand or the release goes out saying so, and record the answer in the commit.
 
@@ -62,14 +63,15 @@ Start `tools/release/check.py` in the background, then:
 - `RS_LP_SEED=<the seed> RS_UPDATE_KEY=<the update key> tools/release/package.sh`. The seed's and the key's
   places are the maintainer's; ask if they aren't in the environment or your notes. Never copy either into the
   tree, and never print the key or sign anything but a release's zip with it.
-- The Linux files: `tools/release/linux.sh` on an x86-64 Linux PC at the release commit, its `build/release`
-  files copied into this one's (the AppImage and `linux.txt`). Without such a PC, steps 5 and 6 run on GitHub
-  (below), whose Linux job makes them.
+- The Linux files: `tools/release/linux.sh` and `tools/release/linux.sh aarch64` (the arm64 beta) on an x86-64 Linux
+  PC at the release commit, their `build/release` files copied into this one's (each AppImage and its list,
+  `linux.txt` and `linux-aarch64.txt`). The arm64 one is emulated there and takes much longer: start it first, in the
+  background. Without such a PC, steps 5 and 6 run on GitHub (below), whose Linux jobs make them.
 - `tools/release/publish.sh X.Y.Z` (no `--yes`): every line must be `ok`.
   That includes `gh acts as` and `git pushes as` the repository's owner: never publish as another account, and
   never fix a NO there by switching `gh`'s active account (other repositories need it); give `GH_TOKEN` instead.
 - **Stop and ask.** Show: the version, the commits to be pushed, the notes, the checks made and not made, the
-  zip's and the AppImage's sizes and SHA-256. Publishing needs the maintainer's yes in this conversation, for this
+  zip's and the AppImages' sizes and SHA-256. Publishing needs the maintainer's yes in this conversation, for this
   version; an earlier yes or a note saying they usually agree is not one.
 
 ## 6. Publish

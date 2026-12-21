@@ -86,3 +86,7 @@ before, only the long SteamID64 did, and with the short number the game showed n
   [How to set it up](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#learn--play).
 - **Learn & Play's menus open faster** (Learn & Play). Going back to the main menu and opening Learn a Song take less
   time with a large song library.
+- **Learn & Play runs on arm64 Linux, as a beta** (Linux). On a Raspberry Pi 5 or another arm64 PC, download the
+  `aarch64` AppImage. Setup takes about 4 hours on a Pi 5, and the game plays best there at a lower resolution. The Mac
+  game isn't offered on arm64 yet.
+  [How to set it up](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#arm64-beta).

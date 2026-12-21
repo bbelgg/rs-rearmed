@@ -5,8 +5,26 @@ rel_out=${RS_RELEASE_OUT:-${RS_BUILD_DIR:-$rel_root/build}/release}
 rel_zip_name="RS.Re-ARMed.Installer.app.zip"
 rel_sig_name="$rel_zip_name.sig"
 rel_linux_list="linux.txt"
+# Each Linux AppImage of a release: its architecture, its list (linux.sh ARCH writes it), and the words the release
+# page adds to its name ("" for none). arm64 is a beta: change its words here when it isn't.
+rel_linux_arches=(x86_64 aarch64)
+rel_linux_list_of() { [[ $1 == x86_64 ]] && echo "$rel_linux_list" || echo "linux-$1.txt"; }
+rel_linux_label() { [[ $1 == aarch64 ]] && echo "arm64, beta" || true; }
+# rel_linux_upload FILE: FILE as gh release takes it, FILE#LABEL where the page shows its name with those words
+rel_linux_upload() {
+    local arch label=
+    for arch in "${rel_linux_arches[@]}"; do
+        [[ $1 != *-$arch.AppImage ]] || label=$(rel_linux_label "$arch")
+    done
+    echo "$1${label:+#$(basename "$1") ($label)}"
+}
 
 rel_die() { echo "error: $*" >&2; exit 1; }
+
+# rel_sha256 FILE: its SHA-256, by sha256sum (Linux) or shasum (macOS, and Linux with perl's); nothing when it can't
+rel_sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi 2>/dev/null | cut -d' ' -f1
+}
 
 # No builds during a game run (AGENTS.md): the Mac game, Learn & Play's, the Linux edition's.
 rel_no_game_run() {
@@ -38,31 +56,54 @@ rel_signed() {
     return $rc
 }
 
-# rel_linux_files VERSION COMMIT: the Linux edition's files in OUT, as tools/release/linux.sh listed them in
-# linux.txt. Sets rel_linux to those that are the files listed (by SHA-256), and rel_linux_wrong to a line for each
-# thing that is not as it should be: no list, another version's or commit's, a file missing or changed, no AppImage.
+# rel_linux_list_write VERSION COMMIT ARCH FILE...: OUT's list of ARCH's files, as publish.sh checks them.
+rel_linux_list_write() {
+    local version=$1 commit=$2 arch=$3 f sha lines
+    shift 3
+    lines=$(printf 'version %s\ncommit %s' "$version" "$commit")
+    for f in "$@"; do
+        sha=$(rel_sha256 "$f")
+        [[ $sha =~ ^[0-9a-f]{64}$ ]] || rel_die "no SHA-256 of $f (neither sha256sum nor shasum read it)"
+        lines+=$(printf '\nfile %s %s %s' "$(basename "$f")" "$(wc -c < "$f" | tr -d ' ')" "$sha")
+    done
+    printf '%s\n' "$lines" > "$rel_out/$(rel_linux_list_of "$arch")"
+}
+
+# rel_linux_files VERSION COMMIT: the Linux edition's files in OUT, as tools/release/linux.sh listed them, one list
+# for each architecture (linux.txt for x86-64, linux-aarch64.txt for arm64). Sets rel_linux to those that are the
+# files listed (by SHA-256), and rel_linux_wrong to a line for each thing that is not as it should be: no list,
+# another version's or commit's, a file missing or changed, no AppImage of that architecture.
 rel_linux_files() {
-    local list="$rel_out/$rel_linux_list" kind name size sha f appimage=0
+    local arch list how kind name size sha f appimage
     rel_linux=()
     rel_linux_wrong=
-    if [[ ! -s $list ]]; then
-        rel_linux_wrong="no $list (tools/release/linux.sh on x86-64 Linux, or the Release workflow's Linux job)"
-        return 0
-    fi
-    [[ $(awk '$1 == "version" { print $2 }' "$list") == "$1" ]] \
-        || rel_linux_wrong+="the Linux files were made for another version"$'\n'
-    [[ $(awk '$1 == "commit" { print $2 }' "$list") == "$2" ]] \
-        || rel_linux_wrong+="the Linux files were not made at HEAD with a clean tree: run linux.sh again"$'\n'
-    while read -r kind name size sha; do
-        [[ $kind == file ]] || continue
-        f="$rel_out/$name"
-        if [[ -f $f && $(shasum -a 256 "$f" | cut -d' ' -f1) == "$sha" ]]; then
-            rel_linux+=("$f")
-            [[ $name != *-x86_64.AppImage ]] || appimage=1
+    for arch in "${rel_linux_arches[@]}"; do
+        list="$rel_out/$(rel_linux_list_of "$arch")"
+        if [[ $arch == x86_64 ]]; then
+            how="tools/release/linux.sh on x86-64 Linux, or the Release workflow's Linux job"
         else
-            rel_linux_wrong+="$name is not the file $rel_linux_list describes"$'\n'
+            how="tools/release/linux.sh $arch on Linux, or the Release workflow's $arch job"
         fi
-    done < "$list"
-    [[ $appimage == 1 ]] || rel_linux_wrong+="$rel_linux_list lists no AppImage"$'\n'
+        if [[ ! -s $list ]]; then
+            rel_linux_wrong+="no $list ($how)"$'\n'
+            continue
+        fi
+        [[ $(awk '$1 == "version" { print $2 }' "$list") == "$1" ]] \
+            || rel_linux_wrong+="the $arch Linux files were made for another version"$'\n'
+        [[ $(awk '$1 == "commit" { print $2 }' "$list") == "$2" ]] \
+            || rel_linux_wrong+="the $arch Linux files were not made at HEAD with a clean tree: run linux.sh again"$'\n'
+        appimage=0
+        while read -r kind name size sha; do
+            [[ $kind == file ]] || continue
+            f="$rel_out/$name"
+            if [[ -n $sha && -f $f && $(rel_sha256 "$f") == "$sha" ]]; then
+                rel_linux+=("$f")
+                [[ $name != *-$arch.AppImage ]] || appimage=1
+            else
+                rel_linux_wrong+="$name is not the file $(basename "$list") describes"$'\n'
+            fi
+        done < "$list"
+        [[ $appimage == 1 ]] || rel_linux_wrong+="$(basename "$list") lists no $arch AppImage"$'\n'
+    done
     rel_linux_wrong=${rel_linux_wrong%$'\n'}
 }

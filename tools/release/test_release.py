@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Tests of the release tools: scope.py's rules and bump.py's edits, on made-up trees. No game, no network, no git
-remote."""
+"""Tests of the release tools: scope.py's rules, bump.py's edits and lib.sh's Linux files, on made-up trees. No game,
+no network, no git remote."""
 import fnmatch
+import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -331,6 +334,49 @@ class Bump(unittest.TestCase):
         self.assertEqual(self.read(root, "docs/linux/details/PLAN.md"), "- **P** (new in 1.13.0): v\n")
         self.assertEqual(self.read(root, "docs/linux/LOG.md"), "- **2026-12-10, a thing** (new in 1.13.0). x\n")
 
+    def test_a_players_pages_lose_their_marks(self):
+        page = """# Installing
+
+It has a thing (not released: [how](#a)), another (after 1.12.0, not released)
+(not released) and one more (with this, `that` too, not released).
+
+| A row (not released) | not applicable |
+
+## The thing
+
+*Not released yet.*
+
+Not released. With **Game** chosen it does. Not released yet: the
+list is shorter. On the thing (not released,
+[there](Y.md)).
+
+Experimental, not released, built from a clone. The app (experimental, not released) and so on.
+"""
+        want = """# Installing
+
+It has a thing ([how](#a)), another
+and one more (with this, `that` too).
+
+| A row | not applicable |
+
+## The thing
+
+With **Game** chosen it does. The
+list is shorter. On the thing ([there](Y.md)).
+
+Experimental, not released, built from a clone. The app (experimental, not released) and so on.
+"""
+        design = "It is new (not released).\n\n- **iPhone** (experimental, not released): x\n"
+        root = self.tree(**{"README.md": page, "docs/linux/details/INSTALL.md": page, "docs/linux/DESIGN.md": design,
+                            "docs/mac/INSTALL.md": "Nothing.\n"})
+        said = bump.bump(root, "1.13.0", os.path.join(root, "out"))
+        self.assertEqual(self.read(root, "README.md"), want)
+        self.assertEqual(self.read(root, "docs/linux/details/INSTALL.md"), want)
+        self.assertEqual(self.read(root, "docs/linux/DESIGN.md"), design)  # (a developer's page: said, not edited)
+        self.assertEqual([s for s in said if s.startswith("by hand")],
+                         ["by hand, what is in this release: docs/linux/DESIGN.md says \"not released\" on line 1",
+                          "by hand, what is in this release: docs/linux/PLAN.md says \"not released\" on line 2"])
+
     def test_the_notes(self):
         root = self.tree()
         out = os.path.join(root, "out")
@@ -391,6 +437,107 @@ class Bump(unittest.TestCase):
         self.assertIn("Skipped: Cg (no CMake build).", msg)
         # (what check.py can't make on a Mac is said to be owed, not passed)
         self.assertIn("Owed on Linux: the Linux build, a Linux game run (say whether each was made, and where).", msg)
+
+
+class LinuxFiles(unittest.TestCase):
+    """lib.sh's lists of the Linux AppImages, one for each architecture, as linux.sh writes them and publish.sh checks
+    and uploads them."""
+    COMMIT = "c0ffee"
+
+    def setUp(self):
+        self.out = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.out)
+
+    def sh(self, script, *args, fails=False):
+        env = dict(os.environ, RS_RELEASE_OUT=self.out)
+        r = subprocess.run(["bash", "-c", 'source "$0/lib.sh"; ' + script, HERE] + list(args), env=env,
+                           capture_output=True, text=True)
+        if fails:
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            return r.stderr
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def appimage(self, arch, version="1.24.0", text="an AppImage"):
+        path = os.path.join(self.out, "RS_Re-ARMed-%s-%s.AppImage" % (version, arch))
+        with open(path, "w") as f:
+            f.write(text + arch)
+        return path
+
+    def built(self, *arches):
+        for arch in arches:
+            self.sh('rel_linux_list_write 1.24.0 %s "$1" "$2"' % self.COMMIT, arch, self.appimage(arch))
+
+    def check(self, version="1.24.0", commit=COMMIT):
+        said = self.sh('rel_linux_files "$1" "$2"; printf "%s\n" "${rel_linux[@]}"; echo ---; '
+                       'printf "%s\n" "$rel_linux_wrong"', version, commit)
+        files, wrong = said.split("---\n")
+        return [os.path.basename(f) for f in files.split()], [w for w in wrong.split("\n") if w]
+
+    def test_a_list_for_each_architecture(self):
+        self.built("x86_64", "aarch64")
+        with open(os.path.join(self.out, "linux.txt")) as f:
+            x86 = f.read().split("\n")
+        self.assertEqual(x86[:2], ["version 1.24.0", "commit " + self.COMMIT])
+        name, size, sha = x86[2].split()[1:]
+        self.assertEqual((name, size, len(sha)), ("RS_Re-ARMed-1.24.0-x86_64.AppImage", "17", 64))
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "linux-aarch64.txt")))
+        self.assertEqual(self.check(), (["RS_Re-ARMed-1.24.0-x86_64.AppImage", "RS_Re-ARMed-1.24.0-aarch64.AppImage"],
+                                        []))
+
+    def test_a_release_needs_both(self):
+        self.built("x86_64")
+        files, wrong = self.check()
+        self.assertEqual(files, ["RS_Re-ARMed-1.24.0-x86_64.AppImage"])
+        self.assertEqual(len(wrong), 1)
+        self.assertIn("linux-aarch64.txt (tools/release/linux.sh aarch64", wrong[0])
+        os.remove(os.path.join(self.out, "linux.txt"))
+        self.built("aarch64")
+        self.assertIn("linux.txt (tools/release/linux.sh on x86-64 Linux", self.check()[1][0])
+
+    def test_each_list_names_its_own_architecture(self):
+        # (an x86-64 AppImage listed as arm64's is not arm64's, and the other way round)
+        self.built("x86_64")
+        self.sh('rel_linux_list_write 1.24.0 %s aarch64 "$1"' % self.COMMIT, self.appimage("x86_64"))
+        self.assertEqual(self.check()[1], ["linux-aarch64.txt lists no aarch64 AppImage"])
+
+    def test_a_changed_file_or_another_commit(self):
+        self.built("x86_64", "aarch64")
+        self.appimage("aarch64", text="another")
+        files, wrong = self.check(commit="beef")
+        self.assertEqual(files, ["RS_Re-ARMed-1.24.0-x86_64.AppImage"])
+        self.assertIn("RS_Re-ARMed-1.24.0-aarch64.AppImage is not the file linux-aarch64.txt describes", wrong)
+        self.assertEqual(len([w for w in wrong if "not made at HEAD" in w]), 2)
+        self.assertEqual(len([w for w in self.check(version="1.25.0")[1] if "another version" in w]), 2)
+
+    def test_no_list_without_its_sums(self):
+        # (sha256sum on Linux, shasum on a Mac: with neither, linux.sh writes no list, and a list with a file but no
+        # sum is no list of that file)
+        path = self.appimage("x86_64")
+        with open(path, "rb") as f:
+            self.assertEqual(self.sh('rel_sha256 "$1"', path).strip(), hashlib.sha256(f.read()).hexdigest())
+        self.assertIn("no SHA-256", self.sh('rel_sha256() { :; }; rel_linux_list_write 1.24.0 c0ffee x86_64 "$1"',
+                                            path, fails=True))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "linux.txt")))
+        self.built("x86_64", "aarch64")
+        with open(os.path.join(self.out, "linux.txt"), "w") as f:
+            f.write("version 1.24.0\ncommit %s\nfile %s 17 \n" % (self.COMMIT, os.path.basename(path)))
+        files, wrong = self.check()
+        self.assertEqual(files, ["RS_Re-ARMed-1.24.0-aarch64.AppImage"])
+        self.assertIn("RS_Re-ARMed-1.24.0-x86_64.AppImage is not the file linux.txt describes", wrong)
+
+    def test_arm64_is_labelled_a_beta(self):
+        said = self.sh('rel_linux_upload /o/RS_Re-ARMed-1.24.0-x86_64.AppImage; '
+                       'rel_linux_upload /o/RS_Re-ARMed-1.24.0-aarch64.AppImage').split("\n")
+        self.assertEqual(said[:2], ["/o/RS_Re-ARMed-1.24.0-x86_64.AppImage",
+                                    "/o/RS_Re-ARMed-1.24.0-aarch64.AppImage#RS_Re-ARMed-1.24.0-aarch64.AppImage"
+                                    " (arm64, beta)"])
+
+    def test_linux_sh_takes_the_two_architectures_alone(self):
+        r = subprocess.run([os.path.join(HERE, "linux.sh"), "riscv64"], capture_output=True, text=True,
+                           env=dict(os.environ, RS_RELEASE_OUT=self.out))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("usage: linux.sh [x86_64|aarch64]", r.stderr)
 
 
 if __name__ == "__main__":

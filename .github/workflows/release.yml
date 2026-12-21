@@ -1,6 +1,6 @@
 # The installer of a release, built, signed and published on GitHub's runner: steps 6 to 8 of
 # docs/release/README.md (package.sh, linux.sh, publish.sh), by the same scripts as on the maintainer's Mac, the
-# Linux edition's AppImage on a Linux runner beside it.
+# Linux edition's AppImages on Linux runners beside it (x86-64's, and arm64's on an arm64 runner).
 #
 # Before it, as for any release: the release commit ("Release 1.18.0: ...") is at the head of main and pushed.
 # The workflow makes no commit and changes no file of the tree; it adds the tag and the release.
@@ -112,9 +112,55 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  linux-aarch64:
+    name: The Linux AppImage for arm64 (beta)
+    needs: allowed
+    # As the Linux job's, in the same container for arm64, on an arm64 runner so that nothing is emulated.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TZ: UTC
+      VERSION: ${{ inputs.version }}
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # As the installer's job takes it: from the newest published release's installer, its signature checked (here
+      # with OpenSSL, lib.sh's rel_signed off the Mac)
+      - name: The seed, from the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source tools/release/lib.sh
+          last="$RUNNER_TEMP/last"
+          mkdir -p "$last"
+          gh release download --pattern "$rel_zip_name" --pattern "$rel_sig_name" --dir "$last"
+          rel_signed "$last/$rel_zip_name" "$last/$rel_sig_name" \
+            || rel_die "the newest release's installer is not signed with the key this source trusts: make this release by hand"
+          unzip -p "$last/$rel_zip_name" 'RS Re-ARMed Installer.app/Contents/Resources/seed.bin' > "$RUNNER_TEMP/seed.bin"
+          [[ -s $RUNNER_TEMP/seed.bin ]] || rel_die "the newest release's installer has no seed"
+
+      - name: The AppImage
+        run: |
+          [[ $(head -1 VERSION) == "$VERSION" ]] \
+            || { echo "::error::VERSION at main is $(head -1 VERSION): make and push the release commit first"; exit 1; }
+          RS_LP_SEED="$RUNNER_TEMP/seed.bin" RS_RELEASE_OUT="$RUNNER_TEMP/linux" tools/release/linux.sh aarch64
+          { echo '```'; cat "$RUNNER_TEMP/linux/linux-aarch64.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: linux-aarch64
+          path: ${{ runner.temp }}/linux/
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: Build, sign and publish
-    needs: [allowed, linux]
+    needs: [allowed, linux, linux-aarch64]
     # The installer takes its look and some of its layout from the SDK it is built with, so it is built with the
     # Xcode it is looked at with on the maintainer's Mac (docs/mac/TESTING.md, Installer tests): the image that has
     # it, and DEVELOPER_DIR below, since the image's default is another. Change both when that Xcode changes.
@@ -148,10 +194,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release"
           echo "RS_RELEASE_OUT=$RUNNER_TEMP/release" >> "$GITHUB_ENV"
 
-      # The Linux job's files, beside the installer's, for publish.sh
+      # The Linux jobs' files, beside the installer's, for publish.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: linux
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: linux-aarch64
           path: ${{ runner.temp }}/release
 
       - name: The notes
@@ -184,7 +234,7 @@ jobs:
           { echo; echo '```'; cat "$RS_RELEASE_OUT/package.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # A run that doesn't publish keeps what it would have published, to try before a run that does: the installer's
-      # zip, its signature and the notes, beside the Linux job's AppImage (docs/release/README.md, On GitHub)
+      # zip, its signature and the notes, beside the Linux jobs' AppImages (docs/release/README.md, On GitHub)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ !inputs.publish }}
         with:

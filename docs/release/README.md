@@ -1,7 +1,7 @@
 # Making a release
 
 One release covers every edition: one version, one tag, one installer for the Mac game and Learn & Play, and the
-Linux edition's AppImage (from 1.23.0). The steps that are the same
+Linux edition's AppImages (x86-64 from 1.23.0; arm64, a beta, from 1.24.0). The steps that are the same
 every time are scripts in `tools/release`, and what has to be built, tested and run is decided by what changed since
 the last release, not by habit. With Claude Code, `/release` walks through all of it and stops before anything is
 sent.
@@ -30,6 +30,7 @@ In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), 
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
 | 6, Linux | `RS_LP_SEED=… tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, and its SHA-256 |
+| 6, arm64 Linux | `RS_LP_SEED=… tools/release/linux.sh aarch64`, on Linux | the arm64 AppImage (a beta), built the same way for arm64, and its SHA-256 |
 | 7. Ready? | `tools/release/publish.sh 1.13.0` | every check of the tree, the history, the notes, the zip, the Linux files and the account it would act as; sends nothing |
 | 8. Publish | `tools/release/publish.sh 1.13.0 --yes` | the tag, the push, a draft release with the zip, its signature and the Linux files, the upload compared by download, then published |
 
@@ -57,11 +58,12 @@ AES), which reach it beside the Mac edition. Its build is the AppImage's `make c
 output and in `checks.json`. Its `linux` suite is the edition's Python tests, which build nothing off Linux. The
 release's Linux job (`linux.sh`) runs `make check` in its container, and so does the Tests workflow's Linux job for
 the last commit of each push ([Linux testing](../linux/TESTING.md#on-github)); a Linux run on the release's code is
-made on a Linux PC, or the release says it wasn't. What only arm64 Linux builds (the 64-bit runtime the Mac game's
-translation runs on there, not released: [Linux ARM64](../linux/ARM64.md)) calls for arm64's build instead, which no
-workflow makes: `scope.py` names it under "arm64 Linux build", and `check.py` says it is owed. The test of the release
-tools holds the rules to `linux/Makefile`: a file of the other editions it names without a rule that calls for Linux's
-build (or arm64's, for what it names only for arm64) fails it.
+made on a Linux PC, or the release says it wasn't. Files only the arm64 build uses (the 64-bit runtime for the Mac
+game on arm64, not released: [Linux ARM64](../linux/ARM64.md)) call for the arm64 build. `scope.py` lists them under
+"arm64 Linux build", and `check.py` says the build is owed. `linux.sh aarch64` runs its `make check`; `mac-check` and
+a build of the game are made by hand. The test of the release tools holds the rules to `linux/Makefile`: a file of
+the other editions it names without a rule that calls for Linux's build (or arm64's, for what it names only for
+arm64) fails it.
 
 What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 
@@ -93,6 +95,17 @@ the player's copy of the game. It needs x86-64 Linux with podman or docker, so a
 files from the Release workflow's Linux job ([On GitHub](#on-github)), or from a Linux PC at the release commit,
 copied into `build/release`. `publish.sh` refuses a release without them, or with files other than the ones
 `linux.txt` lists. The AppImage is not signed and doesn't update itself: a player downloads the new one.
+
+The arm64 AppImage is a beta:
+
+- **Build**: `tools/release/linux.sh aarch64`, with the same seed. It lists the files in `linux-aarch64.txt`.
+- **Where**: on an arm64 Linux PC it runs natively. On an x86-64 PC it is emulated, which needs qemu-user registered
+  for arm64 (Fedora: `qemu-user-static`). There it took 18.5 minutes on a 6-core PC once the container's image was
+  made (2026-12-21); making the image the first time takes some hours.
+- **On GitHub**: the Release workflow builds it on an arm64 runner.
+- **Publish**: `publish.sh` refuses a release without both AppImages. The release page labels this one
+  "(arm64, beta)"; when it stops being a beta, change `rel_linux_label` in `tools/release/lib.sh`.
+- **Updates**: the installer's update notice links the release page, and each player picks the file for their PC.
 
 ### The update signature
 
@@ -130,11 +143,11 @@ Steps 6 to 8 can also be run on GitHub, by the same scripts: the **Release** wor
 release commit is made as above and pushed to `main` first, which is a push to ask about like any other. The
 workflow then checks that the head of `main` is that commit, writes the notes
 (`bump.py --notes --next-from HEAD^`, since the release commit has emptied `next.md`), builds and signs the
-installer, builds the Linux files on a Linux runner (`linux.sh`, in its container) and runs `publish.sh`. With
-**Publish** off it stops where step 7 does, having sent nothing, and keeps for a week the files it would have
-published, to try first: the run's artifacts `installer` (the zip, its signature, `package.txt` and the notes) and
-`linux` (the AppImage and `linux.txt`). Its installer is tried with `RS_SOURCE_URL` ([The installer of a
-release](#the-installer-of-a-release)), which can be GitHub's archive of the release commit,
+installer, builds the Linux files on Linux runners (`linux.sh`, and `linux.sh aarch64` on an arm64 runner) and runs
+`publish.sh`. With **Publish** off it stops at step 7 and sends nothing. It keeps the files for a week, to try first:
+the run's artifacts `installer` (the zip, its signature, `package.txt` and the notes), `linux` and `linux-aarch64`
+(each AppImage and its list). Its installer is tried with `RS_SOURCE_URL`
+([The installer of a release](#the-installer-of-a-release)), which can be GitHub's archive of the release commit,
 `https://github.com/bbelgg/rs-rearmed/archive/<commit>.tar.gz`. A run with Publish on builds them again from the same
 commit. **Resume** is `--resume`.
 
@@ -169,7 +182,7 @@ step 3 is still the release's.
   Starting the Release workflow with Publish on is step 8 too.
 - The seed is never in git; `package.sh` and `linux.sh` take it from `RS_LP_SEED` and refuse to build a release's
   installer or AppImage without it ([Shipping the seed](../../win-x86/unpack/README.md#shipping-the-seed)). The
-  Release workflow's two jobs take it from the newest release's installer, its signature checked.
+  Release workflow's jobs take it from the newest release's installer, its signature checked.
 - The update key is never in git either, nor in a log or a message: `package.sh` takes its path from
   `RS_UPDATE_KEY` and refuses to go on without it, or with a key other than the one the installer trusts
   ([The update signature](#the-update-signature)). Only a release's zip is signed with it. Its one copy outside

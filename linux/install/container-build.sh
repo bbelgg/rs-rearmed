@@ -12,8 +12,9 @@
 # build/linux-release beside the others. At the end it says which C library the result asks for.
 #
 # For another machine's architecture (arm64 on an x86-64 PC, or the other way round) the engine runs the container
-# emulated (qemu-user, registered with binfmt_misc: on Fedora the package qemu-user-static), which takes some hours
-# for the first build: the checks are then told so (EMULATED=1: qemu-user has no system-call filter to check).
+# emulated (qemu-user, registered with binfmt_misc: on Fedora the package qemu-user-static). The first build then
+# takes some hours, as it makes the container's image; once it is made, arm64's took 18.5 minutes on a 6-core x86-64
+# PC (2026-12-21). The checks are told so (EMULATED=1: qemu-user has no system-call filter to check).
 #
 # RS_LP_SEED=FILE: the unpacker's seed for Learn & Play's setup (win-x86/unpack), which a release's AppImage carries as
 # the Mac's installer does (tools/release/package.sh); never in git, and given to the container read-only, not copied

@@ -105,10 +105,12 @@ RECOMP = ("hooks", "inner64", "inner32", "hand32")
 LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.sh, the Release workflow's "
                "Linux job, or the Tests workflow's for a push's last commit)")
 LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattended runs)"
-# And the arm64 build's, by hand: no workflow makes it
+# And the arm64 build's: the release's arm64 AppImage (linux.sh aarch64) runs make check, rt64_test without the image;
+# the rest by hand
 LINUX_ARM64_BUILD = ("make -C linux check on arm64 Linux, or on x86-64 Linux with a cross compiler and qemu-user "
-                     "(docs/linux/TESTING.md, The recompiler): rt64_test, mac-check, and mac-init-check on a build of "
-                     "the game (linux/install/mac_build_linux.py); or the arm64 AppImage's, with the Mac game "
+                     "(docs/linux/TESTING.md, The recompiler): rt64_test, which tools/release/linux.sh aarch64 runs "
+                     "without the image; by hand, mac-check, and mac-init-check on a build of the game "
+                     "(linux/install/mac_build_linux.py); or the arm64 AppImage's, with the Mac game "
                      "(MAC_GAME=1 linux/install/container-build.sh aarch64)")
 
 

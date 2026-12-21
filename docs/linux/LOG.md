@@ -1615,6 +1615,32 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   window from opening, the two settings files name this edition's page for their switches, and the texts on the
   system-call filter say what it doesn't cover: a service outside it, asked over a local socket, can still go online.
   The points left for later are in [Next work](PLAN.md#next-work).
+- **2026-12-14, Learn & Play on Linux: stage 1** (not released). On a branch of its own, Learn & Play's parts that need
+  no window, no sound and no game were made to build on x86-64 Linux, on the Bazzite PC in a container with gcc 16 and
+  clang 23, in three pieces each reviewed and tested alone, then together: the Win32 layer (the names of macOS it uses
+  added to `linux/compat`; a guest thread's ID the kernel's, a file's times from `st_mtim`, the CRT's fences C11's off
+  arm64); the recompiler (`build.ninja`'s compiler and archiver, the differential test's runners, a guest's `ldmxcsr` on
+  an x86-64 host, the translation's scripts, the mod loader on ELF libraries, the hook tests); and the Direct3D 9 layer
+  (its test's texture formats, `LP_THREAD_CPU` from `/proc`, a line when a second thread calls the device, and the
+  target `check-d3d9`). With each compiler: `check-d3d9`'s 1,818 checks, the seam's, the Steam face's, the online
+  layer's and the hook tests, the 696 hand cases and the inner cases pass, and so do `make check` and `check-gl` as
+  before. The differential test, with Wine's 32-bit DLLs from Proton for inputs (no Microsoft DLL was at hand):
+  `kernelbase.dll` (1,500 functions sampled) and `msvcrt.dll` match; `ucrtbase.dll` has 9 mismatches in 7 functions, the
+  same on the Mac and before this work, each a case where Unicorn isn't the hardware
+  ([TESTING.md](TESTING.md#the-recompiler)). `win-x86/install`'s tests fail 11 of their cabinet cases on Linux, where
+  `tar` is GNU tar, as they did before. The Mac's objects were compared byte for byte; what changed there is meant ([For
+  the maintainer](details/PLAN.md#for-the-maintainer)). Designs for stage 2, the sound and the window with the program's
+  start, were written and judged; nothing of them is built. Next: stage 2 ([Next work](details/PLAN.md#next-work)).
+- **2026-12-18, Learn & Play on Linux: stage 2** (not released). Its window and start, and its sound, were written on
+  branches of their own from the two designs, each reviewed and fixed, then joined. The window is SDL 3's, presented
+  from whichever thread presents, with the one EGL context handed between threads and let go of when a thread ends;
+  the start puts the home, the network guard and its filter first, then the sound. The sound is Learn & Play's audio
+  layer with a host of its own on this edition's (`linux/lp/lp_audio.c`), the Mac's Core Audio units moved as they were
+  to `wa_coreaudio.c`. `lp-host.o`, everything but the game, links both, and the AppImage carries it. On the Bazzite
+  PC `make check` (with `check-lp-audio`), `check-gl`, `check-d3d9` and `lp-check` pass, and the AppImage builds in
+  its Ubuntu 22.04 container with them; on the Mac, the seam's, the audio layer's, the Steam face's, the online
+  layer's and the D3D9 layer's tests pass as before. Nothing of it has run with the game, which nobody working on it
+  owns. Next: what needs the game, and stage 3 ([Next work](details/PLAN.md#next-work)).
 - **2026-12-18, a new profile's first sign-in ended the game** (not released). On an Arch PC and a Steam Deck, signing
   in to a profile just made, after another had been signed in, ended the game after a short freeze: the shell said
   `Killed`, the log had nothing, and there was no core dump. The kernel, with `kernel.print-fatal-signals=1`, said why:
@@ -1626,6 +1652,15 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   on, then real-time again. `linux/test/rt_test.c` runs a real-time thread 400 ms without a pause: the old code was
   ended (`Killed`, 137), this one goes on. On the Arch PC, with the thread real-time again, a new profile's first
   sign-in had the freeze and then the game's questions for a new player.
+- **2026-12-19, Learn & Play on Linux: set up and played** (not released). The setup and the build driver ran
+  together with the game: the Windows game from Steam's download of its depot or from a folder, the exe unpacked with
+  the seed the AppImage carries, Microsoft's DLLs downloaded, the game translated, compiled and linked, and the
+  install in `learn-play/` with its menu entry. Built on the Arch desktop with clang and on the Bazzite PC with gcc
+  (about 40 minutes), and played with the player's own profile (`RS_STEAM_ID`, the SteamID64) and rearmed-mods
+  loaded. The installer's window has Game: Learn & Play and a settings page for it, and Adv Display Settings lists
+  this edition's rows but ANTI-ALIASING (the ten rows first seen in a run under `xvfb-run`). Found: every run ends
+  with signal 11 at quit; Steam's window comes to the front for each DLC's download command (`-silent` doesn't stop
+  it); the game plays as the account whose license has it. What is left: [Next work](details/PLAN.md#next-work).
 - **2026-12-20, Play Song did nothing on glibc 2.35 without AVX2** (not released). The game takes each `/./` out of
   a path with `strncpy(p, p + 2, strlen(p + 2) + 1)`, over the same buffer, and the import was glibc's own. macOS's
   `strncpy` copies the bytes and then pads; glibc's x86-64 one copies in blocks and can write over source it has yet
@@ -1637,3 +1672,12 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   second) and Play Song did nothing however often it was pressed. Masking the processor's fast unaligned loads and
   copies as well gave the same; a single garbled path was enough. Now the Darwin layer answers `strncpy` as macOS's
   does, and the same runs give 60 frames a second and the tuner. Not tried on a processor that lacks AVX2.
+- **2026-12-21, Learn & Play's crash at quit** (not released). The crash was the display's end, not the game's: the
+  runs that had ended with signal 11 were ones under `xvfb-run`, whose X server goes when the run is stopped. Xlib then
+  calls `exit(1)` on the main thread, and the DLLs' detach that runs at exit (`rc32_images_fini`) took the C runtime's
+  locks from under the game's thread (`critical section 0x780b1598 used before InitializeCriticalSection`, then a read
+  through null). A desktop session that ends on X11 while the game runs would do the same. Now the program takes that
+  error itself and asks the game to quit, as the close button does, so it ends with `ExitProcess(0)`; on Wayland SDL
+  sends its quit event. `make -C linux lp-check` ends an X server under the window's test. Thirteen quits on the Linux
+  Mint PC: the window closed four times (9 to 75 s in), SIGTERM three times, EXIT GAME three times and the X server ended
+  three times, each with `w32: ExitProcess(0)` in the log and exit status 0.

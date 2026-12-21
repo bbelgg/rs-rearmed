@@ -83,11 +83,26 @@ jobs:
         with:
           persist-credentials: false
 
+      # As the installer's job takes it: from the newest published release's installer, its signature checked (here
+      # with OpenSSL, lib.sh's rel_signed off the Mac)
+      - name: The seed, from the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source tools/release/lib.sh
+          last="$RUNNER_TEMP/last"
+          mkdir -p "$last"
+          gh release download --pattern "$rel_zip_name" --pattern "$rel_sig_name" --dir "$last"
+          rel_signed "$last/$rel_zip_name" "$last/$rel_sig_name" \
+            || rel_die "the newest release's installer is not signed with the key this source trusts: make this release by hand"
+          unzip -p "$last/$rel_zip_name" 'RS Re-ARMed Installer.app/Contents/Resources/seed.bin' > "$RUNNER_TEMP/seed.bin"
+          [[ -s $RUNNER_TEMP/seed.bin ]] || rel_die "the newest release's installer has no seed"
+
       - name: The AppImage
         run: |
           [[ $(head -1 VERSION) == "$VERSION" ]] \
             || { echo "::error::VERSION at main is $(head -1 VERSION): make and push the release commit first"; exit 1; }
-          RS_RELEASE_OUT="$RUNNER_TEMP/linux" tools/release/linux.sh
+          RS_LP_SEED="$RUNNER_TEMP/seed.bin" RS_RELEASE_OUT="$RUNNER_TEMP/linux" tools/release/linux.sh
           { echo '```'; cat "$RUNNER_TEMP/linux/linux.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

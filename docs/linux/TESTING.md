@@ -10,9 +10,13 @@ The usual commands, from the repository's root:
 |---|---|---|
 | build the program and run its tests | `make -C linux all check` | x86-64 Linux |
 | build and test the renderer and Cg | `make -C linux gl check-gl` | x86-64 Linux |
+| build and test Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | x86-64 Linux |
+| build Learn & Play's program without the game, and test its window and its start, with its sound (not released) | `make -C linux lp-check` | x86-64 Linux, with `xvfb-run` for the pictures |
+| measure Learn & Play's audio layer's delay (not released) | `python3 linux/lp_audio_test.py` | x86-64 Linux with PipeWire |
 | run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
 | build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
+| build an AppImage that sets Learn & Play up (not released; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
@@ -28,6 +32,10 @@ with `python3` on any machine, and the root CMake build on a Mac registers them 
 make -C linux check            # the Darwin layer, calls into the game, the patches, the network guard, Steam, the initializers,
                                # and the Python tests of the setup, the import table and the first run
 make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
+make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (not released)
+make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (not released)
+make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (not released; also in check)
+make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
 
@@ -52,11 +60,15 @@ tables hold addresses and counts, none of the game's bytes.
 | The game's initializers | `make -C linux check`, with the image | `rs-rearmed --init-only` in a home of its own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`): the image mapped and bound, the game's functions replaced, every initializer run. Without the image its line says they were not run |
 | zlib and AES | `make -C linux check`, with the image; `RS_GAME_DIR=` the game's folder adds its archives and songs | `linux/test/crypto_test.c`: the image loaded as the program loads it, nothing replaced, and what the program puts in the place of the game's zlib (zlib-ng) and AES (AES-NI) run against the game's own on the same inputs. The shared crypto cases (`shims/game/test/crypto_cases.h`) that reach the AES, each run on the game's functions and on the Linux build's mix and the transcripts compared: rijndael, ctr, cfb and preview, and with the game's folder every archive's table and the songs' files; every compressed block of the game's own archives and of one DLC archive in fifty, and made-up streams, inflated by both (an error the same error), with `crc32`; and the time each side took. On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files |
 | Renderer | `make -C linux check-gl` | `shims/opengl`'s offscreen test with every call checked for an OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends, built for Linux over `libRSSystemGL.so`. They draw: a GPU or Mesa's software renderer, and no display. The offscreen test's render API cases run here on OpenGL (`linux/gl/render_gl.c`): a texture replaced, hidden and given back, on another unit, from a mipmapped texture, and a compressed one, with the game's binding, active unit and pixel-store state (an unpack buffer bound) found as they were |
+| Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | the layer's host test (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend with every call checked for an OpenGL error; its 1,818 checks pass. It draws as `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display |
+| Learn & Play's audio layer (not released) | `make -C linux check-lp-audio` (also in `check`) | the layer's test (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`): with no sound system (the output on the layer's clock, a 44.1 kHz render refused), then twice on a made-up one (`linux/lp/test/made_up_backend.c`: the cable, a four-channel interface, a microphone and a virtual input), its inputs as they come and handed over on the output's thread: the shared test's endpoints, render, capture, waveIn and `si_io`, then the list's order and game names, the tone through each input, the settings' gain once, the cable's control and another input's level with calibration's mark, 1024-frame input pieces with none dropped, the output's frames a call, starts and stops, 3 x 256 and 1024 frames asked at once with no underrun (and many with `RS_AUDIO_ONE_CALLBACK=0`), the graph running for an input alone, and the cable pulled out and put back while its stream runs. `test_audio --system` runs the shared test on the desktop's sound system (it plays a tone; `--system --list` lists the devices alone) |
+| Adv Display Settings' rows | `make -C linux check-lp-menu` (also in `check` and `lp-check`) | the native half's list of RS Re-ARMed's rows on Linux (`menu_options_common.c`, as the built-in fix is compiled for Learn & Play's program; `linux/lp/test/lp_menu_list.c`), Learn & Play's (not released) and the Mac game's, each the same rows in the same order as the overlay's (`cache_overlay.py`: `LP_LINUX_MENU_OPTIONS`, `LINUX_MENU_OPTIONS`) |
 | Import table | `python3 linux/test_import_census.py` (ctest `linux.imports`) | the census on a made-up Mach-O, the table's form, and with the image that `linux/darwin-imports.tsv` names exactly its imports (`python3 linux/import_census.py --check` does that last part by itself); and that what [DESIGN.md](DESIGN.md)'s Overview (its drawing of the process included) and Per-game tables, and `linux/README.md`, say of the imports, the patch sites, the edits and the overrides is the tables' own: the imports by class and library, the hook points, mid points, breakpoints and edits of `patch-sites.tsv` and `patch-edits.tsv`, the overrides the Makefile takes from `tools/targets/names`, and the built-in fixes' mid points (not the image's 3,487 initializers, nor the 49 imports of RAD's Bink library) |
 | First run | `python3 linux/test_first_run.py` (ctest `linux.first_run`) | the game's code run untranslated in the Python process: a made-up image's initializer and its counted import, an unanswered import named, and with the image its 3,487 initializers; on arm64 only its tables |
 | Loader | `python3 linux/test_loader.py` (ctest `linux.loader`) | on any machine: the C table made from the import table, the mid points' and the edits' tables as the build takes them, `latency_test.py`'s reading of a recording, and that the layer answers only what the table gives it. On x86-64 Linux with `make` and a C compiler: the build into a folder of its own with no warning, `check`'s layer, call and patch tests and the Steam library's, a made-up image (an initializer's import counted, `--bind-only`, an unanswered import named, a file that is no image refused), with the image its initializers and their counts, and with `RS_GAME_DIR` the game's start (`--boot`). Where `pkg-config` finds SDL 3, EGL and OpenGL: `check-gl`, and with `RS_GAME_DIR` the game run with no display: its first screens, a fixed frame rate with the window's switches, a mod from the mods folder (its hook, its edit group, its drawing read back through the overlay API, a mid point's hook asked for after its constructor refused, the game's code read and run only and a constant among it written as the game runs), every edit and mid point of the tables put in, and Enter on the title screen leading to the profiles past the sign-in, with the intro skip |
 | Setup | `python3 linux/install/test_rs_install.py` (ctest `linux.install`) | [Installer tests](#installer-tests) |
 | Installer's settings | `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`) | [Installer tests](#installer-tests) |
+| Learn & Play's build driver (not released) | `python3 linux/install/test_lp_build_linux.py` (ctest `linux.lp_build`) | [Installer tests](#installer-tests) |
 | Title logo | `python3 tools/loadscreen/test_logo.py` (ctest `loadscreen.logo`) | the tag put on a made-up texture with the standard library alone, as the Linux setup does it, and `tag.png` against what `rearmed.py` draws where Pillow, numpy and the Mac's font are |
 | The cable's delay measure | `python3 tools/latency/test_loop_test.py` | `tools/latency/loop_test.py`'s reading of made-up recordings ([Measured runs](#measured-runs)) |
 
@@ -68,11 +80,49 @@ Of the shared tests in the Mac's CTest run, `play-native.cache_overlay` has the 
 renderer's choice, and of Metal's rows only those the Linux build has), and `play-native.gamefiles` the account Steam
 last signed in, where Steam for Linux keeps no ticket.
 
+Learn & Play's other tests that need no game build and pass on x86-64 Linux too (not released), with `CC=gcc` or
+`CC=clang` (and `CXX=` for the Steam face): the Win32 layer's kernel32 and input tests, the Steam face's and the
+online layer's ([Windows testing](../windows/TESTING.md#tests-in-the-repository) says what each checks), and the
+recompiler's ([below](#the-recompiler)):
+
+```sh
+make -C win-x86/shims/tests test OUT=DIR CC=gcc     # kernel32's waits and files, the input (test_close under ASan)
+make -C win-x86/shims/steam test OUT=DIR CC=gcc CXX=g++
+make -C win-x86/online test OUT=DIR CC=gcc
+```
+
+Learn & Play's installer tests (`python3 -m unittest discover -s win-x86/install -p 'test_*.py'`) pass on Linux, where
+`lp_install.py` reads the redistributables' cabinets with `win-x86/install/cab.py` (GNU tar can't; the Mac's `bsdtar`
+can). `python3 linux/lp_audio_test.py` (`--backend`, `--cable`, `--keep`) measures the audio layer's own delay between
+two made-up PipeWire devices, the input played straight to the output (`test_audio --system loop`), nothing aloud. On
+the Bazzite PC (2026-12-18): 8.0 ms with PipeWire (5.3 ms with `--cable`), 21.3 ms with PulseAudio.
+
 ### The recompiler
 
-Not applicable on x86-64: nothing is translated, the game's own code runs. The recompiler's tests are in
+Not applicable on x86-64 to the Mac game: nothing of it is translated, its own code runs. The recompiler's tests are in
 [its README](../recompiler/README.md#tests); an arm64 Linux port would translate the game as the Mac does
 ([ARM64.md](ARM64.md#tests)).
+
+Learn & Play on Linux (not released) is translated, and the recompiler's tests that need no game pass on x86-64 Linux
+with gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac
+([Windows testing](../windows/TESTING.md#the-recompiler)):
+
+```sh
+make -C tools/ws7/recomp/test/hooks test OUT=DIR CC=gcc   # hook points and mods, both runtimes; the mods are .so files
+cd tools/ws7/recomp
+CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR
+CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR
+CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 4
+```
+
+The hook tests leave out `test_fftsetup` (Accelerate's). With gcc the hook tests and the runners compile the
+runtime's `rc_hook.c` and `rc_mid.c` at `-O0`, as `linux/Makefile` does: optimizing, gcc takes the value of their weak
+one-element tables, which a test's own table replaces. The differential test ran on Wine's 32-bit DLLs (Proton's
+`i386-windows`): `kernelbase.dll` (`--sample 1500`) and `msvcrt.dll` show no mismatch; `ucrtbase.dll` shows 9 in 7
+functions, with either compiler and on the Mac too. Each is Unicorn, not the translation, and not yet counted as
+`reference_limit`: seven a 64-bit `fisttp` of a value out of range (the hardware stores 0x8000000000000000, Unicorn
+0x7fffffffffffffff), one a `divsd` of two NaNs of opposite signs (SSE gives the first, Unicorn the positive one), and
+one a piece entered between functions with a frame it doesn't own, whose `ret` the translation refuses.
 
 What the x86-64 build takes from the recompiler is its reading of the game. `linux/check_patch_sites.py` reads the
 function of each hook point, mid point and longer edit with the recompiler's disassembler and discovery (the target's
@@ -131,7 +181,7 @@ The setup and the start (`linux/install/rs_install.py`) and the settings page's 
 real Steam for anything, and they run on any machine. From `linux/install`:
 
 ```sh
-cd linux/install && python3 -m unittest test_rs_install test_rs_settings
+cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux test_rs_lp
 ```
 
 - **`test_rs_install.py`** (ctest `linux.install`): where Steam's downloads are, the Mac's install tools with Linux's
@@ -142,10 +192,22 @@ cd linux/install && python3 -m unittest test_rs_install test_rs_settings
   not 200, versions compared number by number). It takes `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_`
   and `LP_` variable out of its environment, so started without a terminal (by `systemd-run`, from an editor) it opens
   no zenity dialog and no installer window; the tests that want a window have a stand-in for zenity.
+- **`test_rs_lp.py`** (ctest `linux.lp-setup`): Learn & Play's setup and start (not released) on a made-up Windows
+  game and made-up Microsoft packages, with the seed's unpacking and the build driver stood in for (`lp_driver.py`):
+  the install in `learn-play/`, the menu entry, the console command when nothing may be downloaded, another build of
+  the game, no seed, no room, a failed build, a refresh, the start's environment and saves, a relink, and the build's
+  Python from pinned wheels. `win-x86/install/test_cab.py` (ctest `win-x86.cab`) checks the cabinet reader on LZX
+  streams of its own making.
 - **`test_rs_settings.py`** (ctest `linux.settings`): the page's built-in mods and options against the Mac installer's
   lists in `tools/installer/RSReARMedInstaller.swift` (keys, titles, order, defaults; skipped where that source is not
   there, as in a packaged build), the values an option takes, and `settings.env` and `options.env` read and written as
   the launchers have them.
+- **`test_lp_build_linux.py`** (ctest `linux.lp_build`; not released): Learn & Play's build driver with no game and
+  no compile: the copy of the build's tools, the compiler's choice (`$LP_CC`, clang, gcc, the recorded one, the pinned
+  clang with the sysroot, no download without one), the pinned clang's download (from a small archive the test makes:
+  a partial one finished, another file refused), the link's command, a part gcc fails on compiled again at -O1, the
+  jobs by the free memory, the cleaning that keeps what a relink takes, the relink as the link alone with its exits 3
+  and 4, and a stopped build stopping what it started. On x86-64 Linux the system's compiler is tried on the probe.
 
 By hand, the commands a player's setup runs, with a test home and stand-ins that keep the real Steam and the player's
 folder out of it:
@@ -354,6 +416,34 @@ songs that share an arrangement ID ([INSTALL.md](INSTALL.md#known-issues)). To c
 repository); on the Mac the same mod, or the search's `N Matches` (`/` on the list), gives the other side. Compare the
 keys, not the counts alone, and use copies of the same profile: one of the game's own songs showed with one copy and
 not with another ([LOG.md](LOG.md), 2026-12-08).
+
+**Learn & Play's (not released).** Its program plays `LP_INPUT_SCRIPT` and takes pictures with `RS_GL_SNAPSHOT_DIR`
+(PPM here, every `RS_GL_SNAPSHOT_SECS`), as on the Mac ([Windows testing](../windows/TESTING.md#unattended-runs)).
+Run in a container of Ubuntu 22.04 (`linux/install/Containerfile`) under `xvfb-run` (Mesa's llvmpipe: about seven frames a second), with
+`SDL_VIDEODRIVER=x11`, `RS_AUDIO=silent` and `LP_WINDOW_SCRIPT=20:1280x720` for pictures of 1280x720, as
+`rs_install.py --home COPY run --learn-play`, which links the program again from this tree's `lp-host.o`. On a copy of
+a home, first point the copy's `learn-play/game-dir` at its own `learn-play/game`: it names the game folder by its
+whole path, and the program would read the first home's copy. A profile: `RS_STEAM_ID` the account whose saves have
+one; without, "Enter new profile name". After a profile is loaded the game may show what it unlocked (GEAR, INLAY, SKIN
+or VENUE UNLOCKED!) over the main menu, one Return each, and saves them: a run after that has none. To ADV DISPLAY
+SETTINGS (2026-12-19), with `RS_STEAM_LOG=1 RS_MODS_LOG=1`:
+`@callback 1101,40:24,50:24,@DLC:,25:31,30:7d,33:7d,36:7d,40:24,48:7d,51:7d,54:7d,58:24`, then Down, 3 s apart, through
+the game's rows to RS Re-ARMed's ten; the menu's first opening logs `menu options: 10 in Adv Display Settings`.
+
+To a song's note highway with no cable (2026-12-20, the Bazzite PC's GPU, `SDL_VIDEODRIVER=offscreen`,
+`RS_FULLSCREEN=0`, `RS_AUDIO=silent`, no mods, `RS_MODS_LOG=1`, `LP_INPUT_WAIT=300`). The program links as the setup
+links it: `lp-link.sh` with this tree's `lp-host.o`, the home's `build/lp` archives (`game/obj/libgame_rc.a` and each
+DLL's in `modules/`, `-Wl,-u,d3dcompiler_42_rc32_mod -Wl,-u,bink2w32_rc32_mod`), `LP_LIBS` the folder with this
+tree's libraries, into an `image/` of a home of its own. The saves were a copy of a Mac game profile, whose input is
+the cable: the run then stayed at the tuner, as Skip Tuner and Return didn't pass it. On the main menu Control is
+Path/Input, Down goes to the Input row and Left from DIRECT CONNECT to DISCONNECTED; Esc leaves it, and the saves keep
+it: `@callback 1101,40:24,46:24,@DLC:,10:3b,14:7d,17:7b,21:35,27:24,39:24,51:24,55:24,59:24,63:24,95:24,105:24`
+(LEARN A SONG, the first song, four Returns on its page, where the first ones may come before it takes keys, then two
+on the notices of Disconnected Mode). From those saves this reaches the highway about 100 s after the `DLC:` line:
+`@callback 1101,40:24,46:24,@DLC:,10:24,22:24,34:24,38:24,42:24,46:24,80:24,90:24`. The profile's first load, with its
+unlocks, took about 95 s, and the DLC's mounting up to 135 s. Offscreen, the pictures are not of the whole window
+(the lower left 640x360 of a 1024x768 picture shows the upper left of the game's frame): enough to tell the screens
+apart.
 
 ### Measured runs
 
@@ -624,14 +714,17 @@ knows Linux as an edition: a change under `linux/`, or to a file of the other ed
 reads as it is (the runtime's hook points, mid points, files and mods, the built-in fixes, the input queue, the shell's
 C half and the seam, the renderer's OpenGL backend, Cg, the Steam layer and its tests, the guard's rules, the game
 libraries' AES and online stub, the Mac target's tables), calls for Linux's build and a Linux game run, under "Linux's
-build" and "Linux's run". The setup (`linux/install/`) and the machine report (`linux/first_run.py`), Python the
-AppImage carries, call for a run alone, the C tests (`linux/test/`) for the build alone. The `linux` suite is the Python
-tests (`test_import_census.py`, `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`),
-which `tools/release/check.py` runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so
-`check.py` lists Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
-build is `make -C linux check` and `check-gl` here, the release's Linux job, or the Tests workflow's for a pushed
-commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy of a set-up home. The
-release tools' test holds the rules to `linux/Makefile`.
+build" and "Linux's run". Learn & Play's D3D9 layer, and what of the Win32 layer and the runtime its test links, call
+for Linux's build alone (`check-d3d9`). The setup (`linux/install/`) and
+the machine report (`linux/first_run.py`), Python the AppImage carries, call for a run alone, the C tests
+(`linux/test/`) for the build alone. The `linux` suite is the Python tests (`test_import_census.py`,
+`test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`), which `tools/release/check.py`
+runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so `check.py` lists
+Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
+build is `make -C linux check` and `check-gl` here (and `check-d3d9` and `lp-check` for Learn & Play, which the
+AppImage's `make check`, the build `scope.py` names, doesn't run), the release's Linux job, or the Tests
+workflow's for a pushed commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy
+of a set-up home. The release tools' test holds the rules to `linux/Makefile`.
 
 The AppImage to hand out is built in a container of an old system, so that it runs there and on everything newer:
 

@@ -96,6 +96,9 @@ void dw_audio_set_backend(const dw_audio_backend *backend);
 // The calling thread real-time through the backend (dw_audio_backend.realtime): 0 when it is.
 int dw_audio_thread_realtime(void);
 int dw_audio_render_when_asked(void);  // the chosen backend's render_when_asked
+// 1 when the inputs are handed to their procedures on the output's thread, as the output asks (the backend's
+// hand_input, unless RS_AUDIO_INPUT_HAND_OVER=0): then nothing comes of an input while the output does not run
+int dw_audio_hands_input(void);
 // A thread of the game that wants something done as it starts (dw_pthread.c): SPECIAL says which, by its start
 // routine, and BEGINS is then called in the new thread before that routine. The audio module's engine thread
 // (linux/src/audio_glue.c).

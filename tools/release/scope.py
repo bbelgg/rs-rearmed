@@ -81,9 +81,12 @@ SUITES = {
     "ct.bink":       ("Bink", "ctest", r"^bink\."),
     "ct.game":       ("the game libraries", "ctest", r"^game\."),
     "ct.shims":      ("the shims' architectures and names", "ctest", r"^(shim|libstdcxx)\."),
-    "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup", "cmd",
+    "linux":         ("the Linux edition's Python tests: the import table, the first run, the loader, the setup, "
+                      "Learn & Play's setup and build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
-                      " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"),
+                      " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
+                      " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
+                      " && {py} linux/install/test_rs_gui.py"),
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
@@ -133,11 +136,20 @@ RULES = {
     # (what builds and packs the AppImage, and its command)
     **{"linux/install/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"])
        for f in ("Containerfile", "container-build.sh", "appimage.sh", "launch.sh")},
+    # (Learn & Play's program on x86-64 Linux, not released (docs/linux/PLAN.md): its window, its start, the D3D9
+    # context's hand-over between threads, its sound's host on this edition's sound with its made-up backend, and
+    # lp.mk, which builds its host part without the game and checks it, make -C linux lp-check, which the AppImage's
+    # make check does not run; make check runs the sound's, check-lp-audio, and Adv Display Settings' rows,
+    # check-lp-menu (the built-in fix's against cache_overlay.py's). It reaches no player yet, and nothing of
+    # the Mac's: a build, no run. What lp.mk takes from win-x86/ keeps that folder's rules, Learn & Play's alone,
+    # while no player has it)
+    "linux/lp/": rule(build=[LINUX], suites=["linux"]),
     # (the tests make check builds and runs; the tools beside the build: the latency measure, and the tests)
     "linux/test/": rule(build=[LINUX], suites=["linux"]),
     **{"linux/" + f: rule(suites=["linux"])
-       for f in ("latency_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
-                 "install/test_rs_install.py", "install/test_rs_settings.py")},
+       for f in ("latency_test.py", "lp_audio_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
+                 "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
+                 "install/test_rs_gui.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
@@ -162,8 +174,10 @@ RULES = {
     # (both installs run it on the app they made: install.sh, learn-play.sh and the installer app)
     "tools/play-native/warm-shaders.sh": rule(BOTH, run=BOTH, installer=True),
     "tools/play-native/learn-play.sh": rule([LP], run=[LP], installer=True),
-    # (launch.sh runs it too, and the Linux setup's tests hold its start to it)
-    "tools/play-native/cache_overlay.py": rule(ALL, run=ALL, suites=["cache_overlay", "settings", "linux"]),
+    # (launch.sh runs it too, and the Linux setup's tests hold its start to it; its Linux lists of Adv Display Settings'
+    # rows are held to the built-in fix's by Linux's make check, check-lp-menu)
+    "tools/play-native/cache_overlay.py": rule(ALL, build=[LINUX], run=ALL,
+                                               suites=["cache_overlay", "settings", "linux"]),
     # (the overlay runs it when asked, the setting Players; the AppImage and Learn & Play's install carry it)
     "tools/play-native/bank_players.py": rule(ALL, run=ALL,
                                               suites=["bank_players", "cache_overlay", "linux", "lp.install"]),
@@ -197,6 +211,9 @@ RULES = {
     **{"tools/ws7/recomp/app/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME) for f in ("seam.h", "seam_platform.c")},
     # tools/ws7/'s, and the iOS builds' (IOS_BUILT)
     "tools/ws7/recomp/runtime/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
+    # (the 32-bit guest window, which Learn & Play's D3D9 test links too: lp.d3d9 on the Mac, and make -C linux
+    # check-d3d9 on x86-64 Linux, below)
+    "tools/ws7/recomp/runtime/rc32_mem.c": rule(BOTH, build=ALL, run=BOTH, suites=RECOMP + ("targets", "lp.d3d9")),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT
     # (ct.audio: audio.level runs its inputs' levels)
@@ -207,14 +224,16 @@ RULES = {
     "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks", "linux"]),
     "tools/targets/mac-x64/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
                                    suites=["targets", "hooks", "inner64", "linux"]),
-    "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32"]),
+    # (Learn & Play's tables and figures, which the AppImage carries for its Linux setup: linux/Makefile)
+    "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32", "linux"]),
     # (each game's figures are also its installer's: the depot Steam is asked for and the build that is accepted;
     # another build of the Mac game has other imports: linux/darwin-imports.tsv)
     "tools/targets/mac-x64/target.toml": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
                                               suites=["targets", "hooks", "inner64", "gamefiles", "linux"],
                                               installer=True),
     "tools/targets/win-x86/target.toml": rule([LP], build=[LP], run=[LP],
-                                              suites=["targets", "hooks", "inner32", "lp.install"], installer=True),
+                                              suites=["targets", "hooks", "inner32", "lp.install", "linux"],
+                                              installer=True),
     # (what Learn & Play's built-in fixes replace: its translation's skip file is made of it)
     "tools/targets/names/overrides/win32.list": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.install"]),
     "tools/metal/": rule(BOTH, run=BOTH, suites=["ct.msl", "lp.shaders"]),
@@ -224,6 +243,8 @@ RULES = {
        for f in ("src/rsgl.c", "src/gltrace.c", "src/rs_gfx.c", "src/gl_api.h", "src/gltrace.h", "src/rs_gfx.h",
                  "src/rs_hash.h", "src/rsmtl_gfx.h", "tools/gen-gl-api.py", "tools/gen-gl-enums.py",
                  "game-gl-imports.txt", "extra-gl-imports.txt", "test/gfx_offscreen_test.c")},
+    # (the context over a window's own, which Learn & Play's window on Linux makes: make -C linux check-gl's alone)
+    "shims/opengl/test/gfx_current_test.c": rule(build=[LINUX], suites=["linux"]),
     "shims/coreaudio/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.audio", "lp.audio"]),
     # (the guitar input's policy, which Linux's audio layer compiles)
     **{"shims/coreaudio/" + f: rule(ALL, build=ALL, run=ALL, suites=["ct.audio", "lp.audio"])
@@ -275,27 +296,45 @@ RULES = {
 
     # Learn & Play alone.
     "win-x86/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
-    "win-x86/install/": rule([LP], suites=["lp.install"], installer=True),
-    "win-x86/unpack/": rule([LP], suites=["lp.install", "lp.unpack"], installer=True),
+    # (and the Linux edition's Learn & Play setup, which runs them from its AppImage: linux/install/rs_lp.py)
+    "win-x86/install/": rule([LP], suites=["lp.install", "linux"], installer=True),
+    "win-x86/unpack/": rule([LP], suites=["lp.install", "lp.unpack", "linux"], installer=True),
+    # (the code image's tools and the DLL rebaser, which the AppImage carries for its Learn & Play setup:
+    # linux/Makefile)
+    **{"win-x86/" + d: rule([LP], build=[LP], run=[LP], suites=["lp.shims", "lp.install", "linux"], installer=True)
+       for d in ("image/", "imports/", "d3dx/")},
     "win-x86/harvest/": NOTHING,
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
     "win-x86/shims/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
-    "win-x86/shims/audio/": rule([LP], build=[LP], run=[LP], suites=["lp.audio"]),
+    # (the audio layer: on x86-64 Linux make -C linux check-lp-audio builds it, on the Linux edition's sound
+    # (linux/lp/lp_audio.c), and runs its test, win-x86/shims/audio/tests/test_audio.c, with no sound system and on a
+    # made-up one. A Linux build, though no Linux player has the layer yet, docs/linux/PLAN.md)
+    "win-x86/shims/audio/": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.audio", "linux"]),
     "win-x86/shims/steam/": rule([LP], build=[LP], run=[LP], suites=["lp.steam"]),
-    "win-x86/shims/d3d9/": rule([LP], build=[LP], run=[LP], suites=["lp.d3d9"]),
-    "win-x86/shims/win32_d3d9.c": rule([LP], build=[LP], run=[LP], suites=["lp.d3d9"]),
+    # (the D3D9 layer: on x86-64 Linux make -C linux check-d3d9 builds it and its host test, win-x86/test/d3d9_test.c,
+    # with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend. That is a Linux
+    # build, though no Linux player has the layer yet: Learn & Play on Linux is not released, docs/linux/PLAN.md)
+    "win-x86/shims/d3d9/": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.d3d9"]),
+    "win-x86/shims/win32_d3d9.c": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.d3d9"]),
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
     "win-x86/shims/win32_overrides.c": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.shims"]),
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
-    # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them)
-    **{"win-x86/shims/" + f: rule([LP], build=[LP], run=[LP],
-                                  suites=["lp.shims", "lp.audio", "lp.steam", "lp.online", "lp.d3d9"])
+    # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
+    # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and
+    # win32_ksync.c into the audio layer's, make -C linux check-lp-audio)
+    **{"win-x86/shims/" + f: rule([LP], build=[LP, LINUX], run=[LP],
+                                  suites=["lp.shims", "lp.audio", "lp.steam", "lp.online", "lp.d3d9", "linux"])
        for f in ("win32_ksync.c", "win32_guestobj.c", "win32_guestobj.h", "win32_frame.c", "win32_handles.h",
                  "win32_shims.h")},
     "win-x86/online/": rule([LP], build=[LP], run=[LP], suites=["lp.online"]),
     # (settings: the test compiles lp_settings.c beside the Mac launcher's reader)
     "win-x86/app/": rule([LP], build=[LP], run=[LP], suites=["lp.screen", "settings"]),
+    # (its options reader, which on Linux takes the Linux edition's own sound switches too, and which the Linux
+    # installer's Learn & Play page is held to: linux/install/rs_settings.py; Linux builds it into lp-host.o)
+    "win-x86/app/lp_settings.c": rule([LP], build=[LP, LINUX], run=[LP],
+                                      suites=["lp.screen", "settings", "linux"]),
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
+    "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
     "win-x86/README.md": NOTHING,
 
     # iPhone and iPad (experimental, not in a release's installer).

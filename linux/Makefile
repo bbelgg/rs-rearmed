@@ -7,7 +7,8 @@
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
 OUT ?= ../build/linux
 PYTHON ?= python3
-CFLAGS ?= -O2 -g
+# (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default)
+CFLAGS ?= -O2 -g -fPIE
 IMAGE ?= $(or $(RC_IMAGE),../build/steamless/Rocksmith2014_x64_decrypted)
 
 ifneq ($(shell uname -sm),Linux x86_64)
@@ -188,7 +189,7 @@ SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-
     -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP)
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
     $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/picture_grade.o \
-    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o
+    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library,
 # libGL.so.1, which every desktop with OpenGL has, and not libOpenGL.so.0, which Ubuntu 26.04's desktop has not.)
 SDL_LIBS += -lGL
@@ -229,10 +230,14 @@ $(OUT)/libRSAudioJack.so: src/audio_jack.c src/rsl_audio.h darwin/dw.h
 	$(AUDIO_MODULE) $(shell pkg-config --cflags jack) -o $@ $< $(JACK_LIBS)
 endif
 endif
-$(OUT)/shell/shell.o: src/shell.c src/rsl.h $(OUT)/target/rc_target_names.h
+$(OUT)/shell/shell.o: src/shell.c src/rsl.h src/rsl_sdl.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 $(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/gl_pass.h
+	@mkdir -p $(OUT)/shell
+	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
+# (the keys and the window's screen, which Learn & Play's window shares: linux/lp/lp.mk)
+$(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 $(OUT)/shell/seam_platform.o: $(APP)/seam_platform.c $(OUT)/target/rc_target_names.h
@@ -360,12 +365,90 @@ GL_TEST_FLAGS = -std=gnu11 -O1 -g -Wno-deprecated-declarations -Icompat -include
 check-gl: gl
 	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_offscreen_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_offscreen_test \
 	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	@# (the context over a window's own, rs_gfx_create_current, on SDL's window without a display: Learn & Play's)
+	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_current_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_current_test \
+	    $(shell pkg-config --cflags --libs sdl3) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	$(CC) $(GL_TEST_FLAGS) -I$(CGS) ../shims/cg/tests/render_test.c $(OUT)/shims/compat.o -o $(GLDIR)/cg_render_test \
 	    -L$(OUT) -lCg -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/gfx_offscreen_test
+	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(GLDIR)/gfx_current_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=arb $(GLDIR)/cg_render_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
 
+# Learn & Play's D3D9 layer (win-x86/shims/d3d9, with the pieces of its Win32 layer and runtime it is linked with)
+# and its host test, as win-x86/test/d3d9_test.sh runs them on the Mac: no game and no guest code, the layer's draws
+# read back pixel by pixel, here on the renderer's OpenGL backend with every call checked for an OpenGL error. The
+# layer takes Darwin's clock from compat/, as the renderer does. With the context's hand-over between threads
+# (lp/d3d9_ctx_egl.c), which the test runs on two.
+LP = ../win-x86
+D3D9_TEST_SRC = $(LP)/test/d3d9_test.c $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/shims/win32_d3d9.c \
+    $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c lp/d3d9_ctx_egl.c
+check-d3d9: gl
+	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
+	    -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OGL)/src \
+	    -I$(PLATFORM)/include $(D3D9_TEST_SRC) $(OUT)/shims/compat.o -o $(GLDIR)/d3d9_test \
+	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/d3d9_test
+
+# Learn & Play's audio layer (win-x86/shims/audio: its shared core and its WASAPI and winmm faces, as they are, with
+# linux/compat's Darwin names) on the Linux edition's sound: its host (lp/lp_audio.c) on the Darwin layer's Core Audio
+# and the backends, as the Mac game's program has them. Where the program has its sound (SDL 3 and ALSA to build with).
+# `make -C linux check-lp-audio` (run by check): the layer's test, test_audio, with no sound system, and on a made-up
+# one (lp/test/made_up_backend.c) with its inputs as they come and handed over.
+ifneq ($(AUDIO_CFLAGS),)
+LPA = $(LP)/shims/audio
+LPOUT = $(OUT)/lp
+# (its objects in a folder of their own, with flags of their own: lp/lp.mk builds the program's beside it)
+LPA_OUT = $(LPOUT)/audio
+LPA_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
+    -fno-strict-aliasing -pthread $(CFLAGS) -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims \
+    -I$(LPA) -I$(POLICY) -Isrc -Idarwin -Ilp
+LP_AUDIO_OBJ = $(LPA_OUT)/wa_engine.o $(LPA_OUT)/wa_com.o $(LPA_OUT)/wa_winmm.o
+$(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(COMPAT_H)
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -c -o $@ $<
+$(LPA_OUT)/libwinaudio.a: $(LP_AUDIO_OBJ)
+	rm -f $@ && ar rcs $@ $^
+$(LPA_OUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -c -o $@ $<
+# What Learn & Play's program links for its sound (in lp/lp.mk's lp-host.o): the layer, its host, the backends'
+# common code, ALSA's and the choice, and of the Darwin layer what they use (its Core Audio, and what that needs: an
+# archive of the layer, of which the linker takes those). Each sound server's backend is a module beside the program,
+# which finds the program's functions in it (-rdynamic).
+$(LPA_OUT)/libdarwin.a: $(LAYER_OBJ)
+	@mkdir -p $(LPA_OUT)
+	rm -f $@ && ar rcs $@ $^
+LP_SOUND_OBJ = $(LPA_OUT)/lp_audio.o $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o \
+    $(OUT)/shell/audio_select.o $(LPA_OUT)/libwinaudio.a $(LPA_OUT)/libdarwin.a
+LP_SOUND_LIBS = $(AUDIO_LIBS) -lm -pthread
+# The test: the layer through its guest objects, as on the Mac (with the Win32 layer's events and the 32-bit runtime)
+LPA_RT = rc32_mem rc32_teb rc32_image rc32_seh rc_file
+$(LPA_OUT)/rt_%.o: $(RUNTIME)/%.c
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -w -c -o $@ $<
+$(LPA_OUT)/win32_guestobj.o $(LPA_OUT)/win32_ksync.o: $(LPA_OUT)/%.o: $(LP)/shims/%.c
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -w -c -o $@ $<
+LP_TEST_SRC = $(LPA)/tests/test_audio.c lp/test/audio_setup.c lp/test/made_up_backend.c
+$(LPOUT)/test_audio: $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPA_OUT)/win32_guestobj.o $(LPA_OUT)/win32_ksync.o \
+    $(LPA_RT:%=$(LPA_OUT)/rt_%.o) $(OUT)/shims/compat.o
+	$(CC) $(LPA_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPA_OUT)/win32_guestobj.o \
+	    $(LPA_OUT)/win32_ksync.o $(LPA_RT:%=$(LPA_OUT)/rt_%.o) $(OUT)/shims/compat.o $(LP_SOUND_LIBS)
+# (the sound servers' modules beside it, as the program's are: --system finds them there)
+LP_TEST_MODULES = $(AUDIO_MODULES:$(OUT)/%=$(LPOUT)/%)
+$(LP_TEST_MODULES): $(LPOUT)/%: $(OUT)/%
+	@mkdir -p $(LPOUT)
+	ln -sf ../$* $@
+check-lp-audio: $(LPOUT)/test_audio $(LP_TEST_MODULES)
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up hand
+LP_AUDIO_CHECK = check-lp-audio
+endif
+
+# (the shared audio policy's header, with compat's Core Audio names: the layer answers its calls)
+$(OUT)/test/layer_test.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
@@ -419,7 +502,7 @@ $(OUT)/%.o: %.c
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
-    $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam
+    $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
@@ -442,6 +525,9 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test 
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_import_census.py
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
 
+# Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk
+include lp/lp.mk
+
 # --- the packaged build -------------------------------------------------------------------------------------
 #
 # `make -C linux appdir`: the program, its libraries and the setup (install/rs_install.py with the Mac's tools it
@@ -460,15 +546,38 @@ APP_VERSION := $(shell cat ../VERSION)
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
 APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
-appdir: all gl
+appdir: all gl lp
 	rm -rf $(APPDIR)
 	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/linux $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
 	for f in $(APP_PROGRAMS); do strip --strip-debug -o $(APPLIB)/$$f $(OUT)/$$f || exit 1; done
 	chmod 755 $(APPLIB)/rs-rearmed
 	cp -L $(SDL_SO) $(APPLIB)/
+	@# Learn & Play's program but the game, which its setup links with the translated game (lp/lp.mk; not released)
+	mkdir -p $(APPLIB)/learn-play
+	strip --strip-debug -o $(APPLIB)/learn-play/lp-host.o $(LPDIR)/lp-host.o
+	install -m 755 lp/lp-link.sh $(APPLIB)/learn-play/
+	@# with the sysroot for the compiler the setup downloads where the PC has none, only when asked (LP_SYSROOT=1): it
+	@# is Ubuntu's C library, gcc's runtime and ALSA's library, which THIRD_PARTY_NOTICES.md doesn't list yet, so a
+	@# release leaves it out until Learn & Play is released here (docs/linux/details/PLAN.md)
+	if [ "$(LP_SYSROOT)" = 1 ]; then cp -a $(LPDIR)/sysroot $(APPLIB)/learn-play/ && \
+	    rm $(APPLIB)/learn-play/sysroot/.made; fi
+	@# and its build: the driver beside rs_install.py, with the tools it reads as they are in the repository (KIT)
+	install -m 644 install/lp_build_linux.py $(APPSHARE)/
+	$(PYTHON) -I install/lp_build_linux.py kit $(APPSHARE)
+	@# and its setup (install/rs_lp.py): the Mac's steps and their tools, laid out as in the repository (lp_build.py,
+	@# rebase_pe.py and the target's files are the kit's), with the unpacker's seed when the build is given one
+	@# (RS_LP_SEED=FILE, as tools/release/package.sh names it: a release's, never in git; without it the setup says it
+	@# can't make the code image)
+	mkdir -p $(APPSHARE)/win-x86/install $(APPSHARE)/win-x86/unpack $(APPSHARE)/win-x86/image $(APPSHARE)/win-x86/imports
+	install -m 644 ../win-x86/install/lp_install.py ../win-x86/install/cab.py $(APPSHARE)/win-x86/install/
+	install -m 644 ../win-x86/unpack/lp_unpack.py $(APPSHARE)/win-x86/unpack/
+	install -m 644 ../win-x86/image/lp_image.py $(APPSHARE)/win-x86/image/
+	install -m 644 ../win-x86/imports/lp_harvest.py ../win-x86/imports/*.tsv $(APPSHARE)/win-x86/imports/
+	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
-	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
+	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_lp.py install/lp_driver.py \
+	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py \
@@ -490,9 +599,9 @@ appimage: appdir
 	sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-x86_64.AppImage $(OUT)/appimagetool
 
 clean:
-	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
+	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
 	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
-	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR)
+	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play
 
-.PHONY: all gl check check-steam check-gl appdir appimage clean
+.PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio appdir appimage clean
 -include $(OBJ:.o=.d) $(OUT)/test/layer_test.d

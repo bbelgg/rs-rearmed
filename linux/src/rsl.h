@@ -87,11 +87,20 @@ void rsl_upscale_run(int width, int height);
 void rsl_supersample_begin(int width, int height);  // before the game's frame: its 0 at the render size (above 100%)
 void rsl_supersample_end(int width, int height);    // after it: scaled down to the window
 void rsl_sharpen_run(int width, int height);        // RS_METAL_SHARPEN, after any scaling, before the overlay
+// A texture of BW x BH (TEX) drawn into the rectangle R (x and y from the bottom left, w, h) of the window's W x H
+// framebuffer 0, with the render scale's filters: up, down or pixel for pixel (Learn & Play's back buffer)
+void rsl_fit_run(unsigned tex, int bw, int bh, const int r[4], int width, int height);
+// A switch of Adv Display Settings changed as the game runs, the ones the shell's passes and libRSSystemGL take at
+// once (RS_METAL_DRAWABLES, RS_METAL_SHARPEN, RS_METAL_MSAA, RS_METAL_ANISO): 1 when taken
+int rsl_live_switch(const char *name, const char *value);
 void rsl_set_sharpen(const char *value);            // Adv Display Settings' SHARPENING, as the game runs
 void rsl_after_swap(int vsync);
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
 // Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)
 int rsl_audio_exclusive_wanted(void);
+// The Rocksmith.ini it reads ExclusiveMode from, from now on: PATH (NULL or empty: the home's game/Rocksmith.ini, the
+// Mac game's). Learn & Play's program names its own, as its settings are its own.
+void rsl_audio_exclusive_ini(const char *path);
 int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);

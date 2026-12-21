@@ -84,6 +84,23 @@ What the edition does today. What has not been tested or done is under [Open iss
   (`first_run.py`), the x86-64 build (`Makefile`: the loader and patching in `src`, the Darwin layer in `darwin`, the
   shell, the OpenGL libraries) and its tests, the install (`install/`), and the latency tools (`latency_test.py`, with
   `tools/latency/loop_test.py` beside it).
+- **Learn & Play** (not released): plays. The Windows game is translated to C as on the Mac and built on the player's
+  PC: the same Win32 layer (`win-x86/shims`), its Direct3D 9 layer drawing through the renderer's OpenGL path, an SDL 3
+  window, and its audio layer on this edition's sound ([DESIGN.md](../DESIGN.md#screen-and-window)). The setup
+  (`setup --learn-play`, or **Game: Learn & Play** in the installer's window) has Steam download the Windows game or
+  takes a folder, unpacks the exe with the seed the AppImage carries (`RS_LP_SEED` at its build), downloads Microsoft's
+  DLLs, then translates, compiles and links the game (`linux/install/lp_build_linux.py`) with the PC's clang or gcc,
+  or a pinned clang 23 it downloads where the AppImage has a sysroot (`LP_SYSROOT=1`). It installs into `learn-play/`
+  with a menu entry of its own, and a newer AppImage relinks it at its first start
+  ([INSTALL](INSTALL.md#learn--play)).
+  - **Played** on 2026-12-19 on the Arch desktop, built there with clang, with the player's own profile
+    (`RS_STEAM_ID`) and rearmed-mods loaded; also built with gcc on the Bazzite PC (about 40 minutes)
+    ([the Log](../LOG.md#log)).
+  - **Without the game**, on x86-64 Linux with gcc and clang: the Win32 layer, the Steam face, the online layer, the
+    32-bit runtime, the recompiler's tests and the D3D9 layer pass their tests, and `make -C linux lp-check` checks the
+    program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
+  - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows but
+    ANTI-ALIASING ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
   builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
   [the Mac's plan](../../mac/PLAN.md#status), [Learn & Play's](../../windows/PLAN.md#status).
@@ -148,10 +165,21 @@ What the edition does today. What has not been tested or done is under [Open iss
   (`rs_render.h`) is here on OpenGL ([DESIGN.md](../DESIGN.md#renderer)); unlike the Metal core's, it counts every
   texture unit, so a hidden texture left bound to a unit the draw's program doesn't sample hides that draw too.
 
+- **Learn & Play** (not released):
+  - Every run ends with signal 11 as the game quits. Not looked into.
+  - Steam's window comes to the front for each DLC the setup has it download (each is a console command; `-silent`
+    doesn't stop it). Steam's own behaviour.
+  - No anti-aliasing: `picture_gl.c`'s MSAA takes a target whose depth is a texture, and the Direct3D 9 layer's
+    targets have a renderbuffer's. Its settings page and Adv Display Settings leave it out.
+  - `learn-play/game-dir` names the game folder by its whole path, so a copy of the home reads the first home's game
+    until that file is changed ([TESTING.md](../TESTING.md#unattended-runs)).
+
 **Not tested or not done yet**
 
-- **Learn & Play**: not on Linux. Its Steam license has no Mac download; where Steam won't give an account the Mac
-  depot, the setup says that Learn & Play can't be used on Linux yet ([open question 14](#open-questions)).
+- **Learn & Play** (not released): played with ALSA's exclusive mode and a USB interface, and with MangoHud; not yet
+  checked one by one: the three window modes and their Resets, a change of the default output while it plays,
+  calibration with the cable's control, JACK, Texture filtering, and the swap on each desktop (X11, Xwayland, KWin,
+  Mutter).
 - **arm64**: investigated only ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.
@@ -242,6 +270,9 @@ To do before a release, and after it, with no promise of when:
   the group is off again, and players 3 and 4 then have no
   tones, with a line in the log (`players_tones.c`). Also open: a test input for an unattended run, as this edition
   has neither the Mac's (`RS_AUDIO_FAKE_INPUT`) nor its test cables (`RS_AUDIO_FAKE_CABLES`).
+  Learn & Play here has it too (not released): its program is built with the same files
+  (`linux/lp/lp.mk`), its page offers both settings, and its start makes the overlay (`rs_lp.py`). Three and four
+  highways were seen in a song on x86-64 in a test build (2026-12-21).
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
   this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job
@@ -331,8 +362,20 @@ To do before a release, and after it, with no promise of when:
     FFmpeg's.
 - **Left from X1**: the test programs built as x86-64 Mach-O, and `shims/libstdcxx`'s ABI test against the system's
   library ([X1](../LOG.md#x1-the-games-initializers-run)).
-- **Learn & Play**: on arm64, [step 6](#6-learn--play); on x86-64 nothing is planned, Proton running the Windows game
-  ([Decisions](#decisions)).
+- **Learn & Play on x86-64 Linux** (not released), before its release; on arm64, [step 6](#6-learn--play):
+  - **The crash at quit** ([Open issues](#open-issues)).
+  - **Its start**: what the Mac game's start does around its program, PipeWire's minimum buffer and Wi-Fi's power
+    saving for the run, and the latency buffer (written into the Mac game's `Rocksmith.ini`). Its settings page leaves
+    them out until the start has them.
+  - **Anti-aliasing**: `picture_gl.c`'s MSAA for a target whose depth is a renderbuffer, then ANTI-ALIASING in its
+    list.
+  - **`learn-play/game-dir`** relative to the home.
+  - **The release**: the release tools naming `check-gl`, `check-d3d9` and `lp-check` for Linux's build: they name the AppImage's
+    `make check`, which has none of them (Learn & Play's setup and driver tests are in the `linux` suite).
+  - **The sysroot's notices**, if a release ever sets `LP_SYSROOT=1` (it doesn't, so a PC with no compiler is told to
+    install clang or gcc): `THIRD_PARTY_NOTICES.md` naming Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and
+    alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
+  - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
 - **arm64**: [the steps](#arm64-the-steps), from step 0 on the Mac; the Asahi machine is not at hand.
 
 ## Risks
@@ -368,7 +411,8 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 
 - **The Mac game first.** Learn & Play is the smaller port, and the iPhone and iPad app (`ios/`) began with it for that
   reason; this one begins with the game it can run. The shell, the renderer's window, the audio layer and the install
-  are written for both.
+  are written for both. Learn & Play follows on x86-64 (not released), translated as on the Mac so that it has the
+  same built-in fixes, switches and folders, and built on the player's PC, as what it makes holds the game's code.
 - **A Darwin layer of our own**, a table made from `darwin-imports.tsv`, and not an existing macOS layer for
   Linux: the game needs a few hundred functions, most of them libc's, linked into an ELF program.
 - **GNU libstdc++ from the system**, as the Mac app takes Apple's copy of it.
@@ -457,6 +501,12 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
   `/release` skill, THIRD_PARTY_NOTICES.md, and the Mac's and Windows' pages where they link Linux's). A change to any
   of it reaches Linux too (`tools/release/scope.py` says which suites). What of the input queue was played on the
   Mac, and what was not reached there, is in [its plan](../../mac/PLAN.md#open-issues).
+- **Learn & Play on Linux** (not released). Its changes outside `linux/` and `docs/` are compiled out on the Mac or
+  leave the Mac's objects as they were (compared byte for byte for stage 1), but for two that are meant:
+  `LP_THREAD_CPU`'s reading of the threads (`win-x86/shims/win32_frame.c`), whose line reads the same on the Mac, and
+  the 32-bit differential test's runner, which sets each case's rounding and flushing on the Mac too. The audio
+  layer's Core Audio units moved, as they were, into `wa_coreaudio.c`. A mod for it on Linux is a `.so` file with
+  `rc_mod_abi` (`runtime/rc_mods.c`); what it finds: [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods).
 - **JACK, to check**: its input in pieces ([Open issues](#open-issues)), and its latency, never measured
   ([Next work](#next-work)).
 
@@ -587,7 +637,7 @@ To find out:
 - **14.** **Who can download the Mac depot.** The game on Steam is one app with a Windows and a Mac depot, and an
   account that has it for the Mac has both; whether every account that bought it for Windows does is for the
   console to say (`missing license for depot`). Learn & Play's license has no Mac download
-  ([Windows install](../../windows/INSTALL.md)), so its owners are not served by this port.
+  ([Windows install](../../windows/INSTALL.md)): its owners have its own setup (not released, [Status](#status)).
 
 To decide:
 

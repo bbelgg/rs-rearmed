@@ -32,6 +32,7 @@ enum {
   GL_FRAMEBUFFER_SRGB = 0x8DB9, GL_COLOR_WRITEMASK = 0x0C23, GL_POLYGON_MODE = 0x0B40, GL_FRONT_AND_BACK = 0x0408,
   GL_FILL = 0x1B02, GL_TRIANGLES = 0x0004, GL_VERTEX_SHADER = 0x8B31, GL_FRAGMENT_SHADER = 0x8B30,
   GL_COMPILE_STATUS = 0x8B81, GL_LINK_STATUS = 0x8B82, GL_TRUE = 1, GL_FALSE = 0,
+  GL_COLOR_BUFFER_BIT = 0x4000,
   GL_SYNC_GPU_COMMANDS_COMPLETE = 0x9117, GL_SYNC_FLUSH_COMMANDS_BIT = 0x1, GL_TIMEOUT_EXPIRED = 0x911B,
 };
 
@@ -82,7 +83,9 @@ enum {
   X(void, glUniform4f, (GLint, GLfloat, GLfloat, GLfloat, GLfloat))                                               \
   X(GLsync, glFenceSync, (GLenum, GLenum))                                                                        \
   X(GLenum, glClientWaitSync, (GLsync, GLenum, GLuint64))                                                         \
-  X(void, glDeleteSync, (GLsync))
+  X(void, glDeleteSync, (GLsync))                                                                                \
+  X(void, glClearColor, (GLfloat, GLfloat, GLfloat, GLfloat))                                                     \
+  X(void, glClear, (GLenum))
 
 #define RSL_GL_DECLARE(ret, name, args) extern ret(*p_##name) args;
 RSL_GL_CALLS(RSL_GL_DECLARE)
@@ -108,6 +111,9 @@ GLuint rsl_gl_program(const char *who, const char *fragment);
 // Draws the triangle over the frame, into framebuffer 0's back buffer at W x H, with blending, depth, the scissor
 // and the like off (the program bound by the caller)
 void rsl_gl_draw_over(int w, int h);
+// The same into the rectangle at (X, Y) (from the bottom left) of W x H pixels of framebuffer 0's back buffer: v_uv
+// goes from 0 to 1 over it
+void rsl_gl_draw_into(int x, int y, int w, int h);
 // Copies the back buffer's (0, 0, W, H) to the frame texture (unit RSL_UNIT_FRAME, bound there; FILTER for
 // sampling it), made again at a new size
 void rsl_gl_copy_frame(int w, int h, GLint filter);

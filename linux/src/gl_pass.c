@@ -147,11 +147,13 @@ static GLuint triangle(void) {
   return vao;
 }
 
-void rsl_gl_draw_over(int w, int h) {
+void rsl_gl_draw_over(int w, int h) { rsl_gl_draw_into(0, 0, w, h); }
+
+void rsl_gl_draw_into(int x, int y, int w, int h) {
   p_glBindVertexArray(triangle());
   p_glReadBuffer(GL_BACK);
   p_glDrawBuffer(GL_BACK);
-  p_glViewport(0, 0, w, h);
+  p_glViewport(x, y, w, h);
   p_glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
   p_glDisable(GL_BLEND);
   p_glDisable(GL_DEPTH_TEST);

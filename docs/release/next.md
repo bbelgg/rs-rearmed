@@ -80,3 +80,7 @@ before, only the long SteamID64 did, and with the short number the game showed n
   logo instead.
 - **Learn & Play no longer closes at start in Exclusive Fullscreen** (Learn & Play). It closed when the saved resolution
   was no longer in the game's list, for example after you lowered the render scale. Now it uses your screen's size.
+- **Learn & Play runs on Linux** (Linux). In the installer, set **Game** to **Learn & Play** and click **Install**.
+  Steam downloads the game and the installer builds it on your PC, which takes about 40 minutes on a 6-core PC. You
+  need clang or gcc, and 2 GB free for the build.
+  [How to set it up](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#learn--play).

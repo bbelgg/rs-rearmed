@@ -1,0 +1,78 @@
+# The names a mod finds in Learn & Play's program on Linux by name at run time (dlsym with RTLD_DEFAULT), which
+# `make -C linux check-lp-program` holds the program to, as linux/test/mod_names.list holds the Mac game's: each among its
+# dynamic symbols (it links with -rdynamic, lp-link.sh), and SDL 3 one of its own libraries. The mods of the Mac
+# and Learn & Play editions look these up (AGENTS.md, "Projects that build on this one"); rearmed-mods' Linux build,
+# one file for both games, looks up the Mac game's list (linux/test/mod_names.list) here too. One name a line; a name
+# after "libRSOpenGL.so:" is held to that library instead, which the program loads (it links with it), so that a
+# dlsym with RTLD_DEFAULT finds it there.
+#
+# The runtime's (tools/ws7/recomp/runtime: rc_hook.h, rc_file.h, rc_mid.h, rc_call.h, the edits, rc_rt.h)
+rc_call_name_regs
+rc_edit_enable
+rc_edit_is_on
+rc_file_close
+rc_file_closedir
+rc_file_open
+rc_file_opendir
+rc_file_pread
+rc_file_readdir
+rc_file_stat
+rc_hook_add_name
+rc_mid_add_name
+rc_mid_is_none
+rc_slide
+rc_target
+# (and what a mod links to that serves the game files or reads the game's own tables: rc_file_provide; RC_ADDR, RC_OFF
+# and rc_mod_ptr in rc_mod.h)
+rc_addr
+rc_file_provide
+rc_guest_ptr_size
+rc_off
+# (and the runtime's names rearmed-mods' Linux build is linked to, which the dynamic loader finds in the program when
+# it loads the mod: without one, "mod not loaded". rc_hook.h, rc_mid.h, rc_rt.h, rc_ov.h)
+ov_vcall_n
+rc_call_name
+rc_call_name_f
+rc_guest_alloc
+rc_img_hi
+rc_img_lo
+rc_mid_cont
+rc_mid_get
+rc_mid_get_f
+rc_mid_set
+rc_mid_set_f
+rc_mid_value
+# The overlay API (shims/include/rs_overlay.h), and the render API (shims/include/rs_render.h), libRSOpenGL's
+rs_overlay_api_version
+rs_overlay_draw_image
+rs_overlay_image_create
+rs_overlay_image_destroy
+rs_overlay_image_update
+rs_overlay_read_pixels
+rs_overlay_register
+libRSOpenGL.so:rs_render_api_version
+libRSOpenGL.so:rs_render_hash
+libRSOpenGL.so:rs_render_match
+libRSOpenGL.so:rs_render_replace
+# The Linux programs' own (linux/src/rsl.h)
+rs_picture_grade
+rs_window_screen
+# The Darwin layer's Core Audio and CoreFoundation calls, which the sound links in (linux/darwin; rearmed-mods'
+# Override Input Volume reaches the game's inputs through them)
+dw_AudioObjectGetPropertyData
+dw_AudioObjectGetPropertyDataSize
+dw_AudioObjectHasProperty
+dw_AudioObjectSetPropertyData
+dw_CFRelease
+dw_CFStringGetCString
+# The Steam face's files, which the built-in fix of players 3 and 4 looks up by name, built as a mod is (players.c
+# writes their profiles through them: win-x86/shims/steam/steam32_host.h)
+steam32h_file_exists
+steam32h_file_read
+steam32h_file_size
+steam32h_file_timestamp
+steam32h_file_write
+# The built-in fix of players 3 and 4's (tools/ws7/recomp/overrides/mods/players_song.h): whose guitar is made and
+# whose colour is read now, which rearmed-mods' Seven-String looks up for a third and a fourth player
+rs_players_colour_for
+rs_players_guitar_for

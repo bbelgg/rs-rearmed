@@ -12,12 +12,17 @@
         --no-download                only look for the game: Steam is asked for nothing
         --no-dlc                     leave the account's DLC
         --progress-lines             progress and steps as lines (a window that shows them reads these)
+        --learn-play                 Learn & Play instead, the Windows game, built on this PC (rs_lp.py; not
+                                     released): its depot from Steam, the copy, Microsoft's DLLs, the code image,
+                                     the build (--jobs N), the install in learn-play/ and its own menu entry
     rs_install.py refresh            new DLC from Steam, and the copy checked against the game's files
+        --learn-play                 Learn & Play's copy
         --steam DIR                  Steam's folder (setup, refresh, run and status take it alike)
     rs_install.py installer          the installer's window: Install, Refresh Game Files, Settings and switches
                                      (rs_gui.py; GTK 3 through PyGObject)
     rs_install.py menu               RS Re-ARMed in the desktop's applications menu
     rs_install.py run [-- ARGS]      start the game (ARGS go to rs-rearmed)
+        --learn-play                 Learn & Play's (rs2014_lp), linked again first after the AppImage changed
     rs_install.py status             what is set up
 
 The game is the Mac game, from your own Steam account: Steam for Linux installs the Windows one, and downloads the
@@ -64,6 +69,8 @@ import threading
 import time
 import traceback
 
+if __name__ == "__main__":  # rs_lp and rs_gui import this file by its name: the same module, whose Failure main catches
+    sys.modules.setdefault("rs_install", sys.modules[__name__])
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)  # rs_settings and rs_gui, beside this file (python3 -I leaves a script's folder out)
@@ -79,6 +86,7 @@ GAME_BINARY = os.path.join("Rocksmith2014.app", "Contents", "MacOS", "Rocksmith2
 IMAGE_NAME = "Rocksmith2014_x64_decrypted"
 BINK_LIBRARY = "libBink2Macx64.dylib"  # beside the game's program in its folder, and beside the image in image/
 PROGRAM = "rs-rearmed"
+LP_PROCESS = "rs2014_lp"  # Learn & Play's program (rs_lp.py), its name as on the Mac
 GAME_NAME = "Rocksmith 2014 Edition - Remastered"
 FICLONE = 0x40049409
 # Steam for Linux comes three ways, each with its own folder, pipe and program (steams): the system's (Valve's own
@@ -310,7 +318,9 @@ def steam_running():
 
 
 def game_running(edition=None):
-    return process_running(os.environ.get("RS_GAME_PROCESS") or PROGRAM)
+    """The game of EDITION runs: the Mac game's rs-rearmed, or Learn & Play's rs2014_lp (gamefiles.PROCESS's names,
+    as on the Mac)."""
+    return process_running(os.environ.get("RS_GAME_PROCESS") or (LP_PROCESS if edition == "learn-play" else PROGRAM))
 
 
 def spawn(argv):
@@ -489,9 +499,9 @@ GUIDE = {
                           "Steam is signed in as %(name)s, and Steam says that account can't download %(game)s for "
                           "Mac, the edition RS Re-ARMed runs. If another account owns the game, open the Steam menu "
                           "in Steam, choose Change Account…, and sign in with it: Steam restarts, and the setup goes "
-                          "on by itself. Learn & Play, the edition Steam sells for Windows only, has no Mac download, "
-                          "and RS Re-ARMed can't use it on Linux yet: if that is what this account has, stop the "
-                          "setup."),
+                          "on by itself. Learn & Play, the edition Steam sells for Windows only, has no Mac download: "
+                          "if that is what this account has, stop the setup, choose Game: Learn & Play and click "
+                          "Install (setup --learn-play from a terminal)."),
     "wrong-account": ("This Steam account doesn't have the game",
                       "Steam is signed in as %(name)s, and Steam says that account doesn't own %(game)s. In Steam, "
                       "open the Steam menu, choose Change Account…, and sign in with the account that owns it. Steam "
@@ -645,12 +655,15 @@ def overlay_stamp():
         return ""
 
 
-def menu_overlay(home, made=False, players=False):
+def menu_overlay(home, made=False, edition="mac", players=False, older=False):
     """The copy's menu overlay (Update/patcharchives.psarc: the menus' added rows) is the work of this program's
     cache_overlay.py: a newer program, as a new AppImage is, makes it again at the first start, where the Mac
     installer's Build & Install would have. So does a start with a third and a fourth player switched on or off since it
     was made (PLAYERS: this start has them), as the Mac's launcher does. MADE: a setup or refresh has just made it.
-    Returns a note or None."""
+    EDITION: the game's, whose copy is in HOME/game (Learn & Play's: its own home, learn-play/). OLDER: the program that
+    starts now was built on this PC with an earlier version and could not be linked again: its overlay stays that
+    version's, as the rows of this one have native halves the program lacks. Only players 3 and 4 switched off are
+    taken out of it. Returns a note or None."""
     game = os.path.join(home, "game")
     path, stamp = os.path.join(game, ".rearmed", "overlay-tool"), overlay_stamp()
     if not stamp:
@@ -665,9 +678,10 @@ def menu_overlay(home, made=False, players=False):
         try:
             gamefiles, _ = the_tools()
             overlay = gamefiles.cache_overlay
-            if overlay is None or (same and overlay.players_marked(game) == players):
+            marked = overlay is not None and overlay.players_marked(game)
+            if overlay is None or (same and marked == players) or (older and not (marked and not players)):
                 return None
-            names = overlay.make(game, "mac", players)
+            names = overlay.make(game, edition, players)
             note = ("[menus] the menu overlay made again %s (%d files)"
                     % ("by this version" if not same else "%s players 3 and 4" % ("with" if players else "without"),
                        len(names)))
@@ -1289,6 +1303,21 @@ def hud_settings(env, notes, nvidia=NVIDIA_DRIVER):
                  "NVIDIA's driver (MANGOHUD_CONFIG=read_cfg,gpu_stats=0)")
 
 
+def with_hud(argv, env, notes, on=None):
+    """ARGV, the game's program, in MangoHud when the Performance overlay is on (ON; by default RS_METAL_HUD=1 in ENV):
+    on Linux MangoHud's, the desktops' usual one (frame rate, frame times, the processor's and the GPU's load), around
+    the game. Its --dlsym: SDL opens EGL as the game runs. Both games' starts (Learn & Play's: rs_lp.run)."""
+    if not (env.get("RS_METAL_HUD") == "1" if on is None else on):
+        return argv
+    hud = shutil.which("mangohud", path=env.get("PATH"))
+    if not hud:
+        notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
+        return argv
+    notes.append("the performance overlay: MangoHud (RS_METAL_HUD=1)")
+    hud_settings(env, notes)
+    return [hud, "--dlsym"] + argv
+
+
 # The mark a run leaves in the home's logs folder while Wi-Fi power saving is off for it, which its helper takes away
 # when it has switched power saving on again. steamos-manager keeps the state in NetworkManager's settings, so a run
 # whose helper never ran (the machine lost power, the session was killed) leaves power saving off for good: the mark
@@ -1484,6 +1513,22 @@ def prepare(home, steam, base=None):
     return env, notes
 
 
+def run_log(logs, name="RS Re-ARMed"):
+    """The game's output in LOGS/last-run.log, after a line with NAME, the version and the time, the run before's
+    kept as previous-run.log: all of it where it would go nowhere (a start from the desktop), and a copy of what goes
+    to a terminal or a file. Both games' starts (Learn & Play's: rs_lp.run), just before the game."""
+    last = os.path.join(logs, "last-run.log")
+    with fresh_log(last, os.path.join(logs, "previous-run.log")) as log:
+        log.write("%s v%s on Linux — %s\n" % (name, version(), time.strftime("%Y-%m-%d %H:%M:%S")))
+        log.flush()
+        for fd in (1, 2):
+            if goes_nowhere(fd):
+                os.dup2(log.fileno(), fd)
+        shown = [fd for fd in (1, 2) if not os.path.samestat(os.fstat(fd), os.fstat(log.fileno()))]
+        if shown:
+            keep_output(last, shown)
+
+
 def run(args):
     processor_check()
     home = home_folder(args.home)
@@ -1499,29 +1544,8 @@ def run(args):
     except OSError:
         raise Failure("RS Re-ARMed is already running.")
     os.set_inheritable(lock, True)
-    # The game's output in logs/last-run.log, the run before's kept as previous-run.log: all of it where it would
-    # go nowhere (a start from the desktop), and a copy of what goes to a terminal or a file.
-    last = os.path.join(home, "logs", "last-run.log")
-    with fresh_log(last, os.path.join(home, "logs", "previous-run.log")) as log:
-        log.write("RS Re-ARMed v%s on Linux — %s\n" % (version(), time.strftime("%Y-%m-%d %H:%M:%S")))
-        log.flush()
-        for fd in (1, 2):
-            if goes_nowhere(fd):
-                os.dup2(log.fileno(), fd)
-        shown = [fd for fd in (1, 2) if not os.path.samestat(os.fstat(fd), os.fstat(log.fileno()))]
-        if shown:
-            keep_output(last, shown)
-    argv = [exe, "--image", image, "--run", game] + list(args.rest)
-    # RS_METAL_HUD=1 (the Performance overlay): on Linux MangoHud's, the desktops' usual one (frame rate, frame times,
-    # the processor's and the GPU's load), around the game. Its --dlsym: SDL opens EGL as the game runs.
-    if env.get("RS_METAL_HUD") == "1":
-        hud = shutil.which("mangohud", path=env.get("PATH"))
-        if hud:
-            argv = [hud, "--dlsym"] + argv
-            notes.append("the performance overlay: MangoHud (RS_METAL_HUD=1)")
-            hud_settings(env, notes)
-        else:
-            notes.append("the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed here")
+    run_log(os.path.join(home, "logs"))
+    argv = with_hud([exe, "--image", image, "--run", game] + list(args.rest), env, notes)
     lower_quantum(game, env, notes)
     wifi_awake(env, notes, mark=wifi_mark(home))
     for line in notes:
@@ -1529,11 +1553,8 @@ def run(args):
     os.execve(argv[0], argv, env)
 
 
-def status(args, out=sys.stdout):
-    home = home_folder(args.home)
-    steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
+def mac_status(home, out):
     game = os.path.join(home, "game")
-    out.write("home: %s\n" % home)
     out.write("the game's copy: %s\n" % ("complete" if os.path.isfile(os.path.join(game, ".rearmed", "manifest.json"))
                                          else "not made"))
     out.write("the game's code: %s\n" % ("decrypted" if os.path.isfile(os.path.join(home, "image", IMAGE_NAME))
@@ -1543,11 +1564,20 @@ def status(args, out=sys.stdout):
     except OSError:
         songs = 0
     out.write("song archives in game/dlc: %d\n" % songs)
+
+
+def status(args, out=sys.stdout):
+    home = home_folder(args.home)
+    steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
+    out.write("home: %s\n" % home)
+    mac_status(home, out)
     for line in describe_steams(steam, why):
         out.write(line + "\n")
     found = [d for d in (os.path.join(c, "app_%d" % APP, "depot_221682") for c in content_folders(steam))
              if os.path.isfile(os.path.join(d, GAME_BINARY))]
     out.write("Steam's download of the Mac game: %s\n" % (found[0] if found else "not there"))
+    import rs_lp
+    rs_lp.status(home, out)
     return 0
 
 
@@ -1630,7 +1660,7 @@ def hybrid_laptop(sysfs="/sys"):
 def menu_command(home):
     """What an entry in the desktop's applications menu runs, with the icon put in XDG's data folder: started from an
     AppImage, a copy of it is kept in the home folder (app/) and the entry starts that, so the download can be moved or
-    deleted. Returns (the command, XDG's data folder)."""
+    deleted. Returns (the command, XDG's data folder); each game's entry is its own (menu_entry, rs_lp.menu_entry)."""
     data = data_folder()
     appimage = os.environ.get("APPIMAGE")
     if appimage and os.path.isfile(appimage):
@@ -1973,14 +2003,18 @@ def main(argv=None):
     p.add_argument("--no-download", action="store_true")
     p.add_argument("--no-dlc", action="store_true")
     p.add_argument("--progress-lines", action="store_true")
+    p.add_argument("--learn-play", action="store_true")
+    p.add_argument("--jobs", type=int, default=None)
     p = sub.add_parser("refresh")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)
     p.add_argument("--no-dlc", action="store_true")
     p.add_argument("--progress-lines", action="store_true")
+    p.add_argument("--learn-play", action="store_true")
     p = sub.add_parser("run")
     p.add_argument("--home", default=argparse.SUPPRESS)
     p.add_argument("--steam", default=argparse.SUPPRESS)
+    p.add_argument("--learn-play", action="store_true")
     p.add_argument("rest", nargs=argparse.REMAINDER)
     p = sub.add_parser("status")
     p.add_argument("--home", default=argparse.SUPPRESS)
@@ -1997,6 +2031,13 @@ def main(argv=None):
         if as_root() and a.cmd not in ("status", "machine"):
             raise Failure("RS Re-ARMed doesn't run as root or with sudo: it sets up the game in your own home folder, "
                           "with your own Steam. Start it again as yourself.")
+        if a.cmd in ("setup", "refresh") and a.learn_play:
+            import rs_lp
+            step = rs_lp.setup if a.cmd == "setup" else rs_lp.refresh
+            if a.progress_lines:
+                return step(a)
+            with Logged(rs_lp.home_of(home_folder(a.home)), a.cmd):
+                return step(a)
         if a.cmd in ("setup", "refresh"):
             if a.progress_lines:  # a window's run: the window keeps the log
                 return (setup if a.cmd == "setup" else refresh)(a)
@@ -2009,10 +2050,16 @@ def main(argv=None):
         if a.cmd == "installer":
             return installer(a)
         if a.cmd == "menu":
+            import rs_lp
             print(menu_entry(home_folder(a.home)))
+            if rs_lp.installed(rs_lp.home_of(home_folder(a.home))):
+                print(rs_lp.menu_entry(home_folder(a.home)))
             return 0
         a.rest = getattr(a, "rest", [])
         a.rest = a.rest[1:] if a.rest[:1] == ["--"] else a.rest
+        if a.cmd == "run" and a.learn_play:
+            import rs_lp
+            return rs_lp.run(a)
         return run(a) if a.cmd == "run" else start(a)
     except Failure as e:
         tell(str(e))

@@ -1,0 +1,431 @@
+// Learn & Play's audio layer on Linux: the host of its shared core (win-x86/shims/audio/wa_host.h) on the Linux
+// edition's sound. The Darwin layer's Core Audio (linux/darwin/dw_audio.c) is the hardware here, as it is the Mac
+// game's on Linux: the inputs' entries (the Real Tone Cable first, an interface's channels, ten at most; their names,
+// levels, the hand-over, retries, the watch of devices that come and go) and one output, with whichever backend
+// rsl_audio_choose took (PipeWire, JACK, PulseAudio, ALSA, exclusive mode) behind them. So the sound is the Linux
+// edition's own, with its switches.
+//
+//   render   One graph for the process, into the output: each render stream is a bus of it (four), its frames
+//            rendered on the output's thread in pieces of a period at most, as two channels (mono doubled; of more
+//            than two, the first two). Only 48 kHz, as nothing converts the rate.
+//   capture  Each capture stream hangs off its entry's I/O procedure: one procedure an entry, which feeds the
+//            streams on it (four). The entry's channel, its settings' gain and its level are in what the layer hands
+//            over, so the core applies none of them again.
+//
+// When the output asks for more than a render stream's ring holds (PulseAudio's three game buffers at once, a quantum
+// PipeWire or JACK forces), a piece the ring has not got yet is waited for: the game is told there is room and its
+// write is waited for, for three quarters of the request's time at most (RS_AUDIO_ONE_CALLBACK, on where the Linux
+// edition has it on: dw_audio_render_when_asked; =0 off). A wait that runs out is not tried again until the game
+// writes, so a game that has stopped writing costs one wait.
+//
+// The graph runs while a render stream runs, and while a capture runs on a backend that hands its inputs over on the
+// output's thread (PulseAudio, ALSA, exclusive mode), so that the guitar is heard before the game's sound starts.
+#include <CoreAudio/AudioHardware.h>
+#include <linux/futex.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "dw.h"
+#include "dw_audio.h"
+#include "lp_audio.h"
+#include "rs_audio_host.h"
+#include "rs_audio_input.h"
+#include "rsl.h"
+#include "rsl_audio.h"
+#include "wa_host.h"
+
+// What the sound servers' modules report to (audio_pipewire.c, audio_jack.c): in the Mac game's program, its input
+// queue's reader (overrides/src/audio_in.c), which this program has not. Kept, for the modules to find (-rdynamic).
+_Atomic int64_t rs_audio_input_arrived_ns;
+_Atomic uint32_t rs_audio_input_burst_frames;
+_Atomic int rs_audio_input_burst_in_step;
+
+#define CC(a, b, c, d) ((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))
+#define BUSES 4
+#define FANOUT 4
+#define PIECE 4096u  // a render stream's frames rendered at once at most (host_buf)
+
+static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;  // the streams' starts, stops, attaches and closes
+
+// A stream's place: published by its start, emptied by its stop, which then waits for the I/O thread to leave it
+typedef struct {
+  _Atomic(wa_stream *) s;
+  _Atomic int busy;
+  int used;
+} place;
+
+static void leave_wait(place *p) {
+  const struct timespec nap = {0, 100000};
+  while (atomic_load(&p->busy)) nanosleep(&nap, NULL);
+}
+
+// --- render: the output's graph ---
+static place g_bus[BUSES];
+static _Atomic uint32_t g_bus_ring[BUSES];  // an open stream's ring, for the output's buffer (output_cap)
+static graph *g_graph;
+static int g_graph_on, g_renders, g_captures;  // (g_mu)
+
+// The waits for the game's sound (RS_AUDIO_ONE_CALLBACK): each bus's stream's writes counted, a waiter woken by one
+static struct {
+  _Atomic uint32_t writes;
+  _Atomic int waiting;
+  uint32_t gave_up;   // the writes when a wait last ran out (the output's thread's)
+  int given_up;
+  _Atomic uint32_t missed;  // waits that ran out, since the stream started
+} g_pace[BUSES];
+static int g_waits;  // set as the graph starts (g_mu)
+
+static int64_t now_ns(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+
+// wa_render_write's call, on the game's thread: a waiting output woken
+static void written(wa_stream *s) {
+  int b = s->host_slot - 1;
+  if (b < 0 || b >= BUSES) return;
+  atomic_fetch_add(&g_pace[b].writes, 1);
+  if (atomic_load(&g_pace[b].waiting)) syscall(SYS_futex, &g_pace[b].writes, FUTEX_WAKE_PRIVATE, 1, NULL, NULL, 0);
+}
+
+// Until the ring has FRAMES, or DEADLINE: the game told there is room, and its write waited for
+static void wait_for(int b, wa_stream *s, uint32_t frames, int64_t deadline) {
+  while (wa_render_queued(s) < frames) {
+    uint32_t w = atomic_load(&g_pace[b].writes);
+    if (g_pace[b].given_up && w == g_pace[b].gave_up) return;  // (no write since the last wait ran out)
+    int64_t left = deadline - now_ns();
+    if (left <= 0) {
+      g_pace[b].gave_up = w, g_pace[b].given_up = 1;
+      atomic_fetch_add_explicit(&g_pace[b].missed, 1, memory_order_relaxed);
+      return;
+    }
+    wa_stream_signal(s);
+    atomic_store(&g_pace[b].waiting, 1);
+    if (wa_render_queued(s) < frames && atomic_load(&g_pace[b].writes) == w) {
+      struct timespec t = {(time_t)(left / 1000000000), (long)(left % 1000000000)};
+      syscall(SYS_futex, &g_pace[b].writes, FUTEX_WAIT_PRIVATE, w, &t, NULL, 0);
+    }
+    atomic_store(&g_pace[b].waiting, 0);
+  }
+}
+
+// The output's thread: bus B's stream's next FRAMES frames, as two channels
+static int bus_render(void *ref, uint32_t *flags, const time_stamp *when, uint32_t bus, uint32_t frames, buffer_list *data) {
+  (void)flags, (void)when, (void)bus;
+  place *p = ref;
+  float *out = data->buffers[0].data;
+  atomic_store(&p->busy, 1);
+  wa_stream *s = atomic_load(&p->s);
+  if (!s || data->count < 1 || data->buffers[0].channels != 2) {
+    memset(out, 0, (size_t)frames * 2 * sizeof(float));
+    atomic_store(&p->busy, 0);
+    return 0;
+  }
+  uint32_t ch = s->fmt.channels, most = s->period_frames && s->period_frames < PIECE ? s->period_frames : PIECE;
+  int b = (int)(p - g_bus);
+  int64_t deadline = g_waits ? now_ns() + (int64_t)frames * 1000000000 / 48000 * 3 / 4 : 0;
+  for (uint32_t done = 0; done < frames;) {
+    uint32_t n = frames - done < most ? frames - done : most;
+    const float *x = s->host_buf;
+    float *o = out + (size_t)done * 2;
+    if (g_waits && atomic_load_explicit(&s->fed, memory_order_relaxed)) wait_for(b, s, n, deadline);
+    wa_stream_render_io(s, s->host_buf, n);
+    if (ch == 2) memcpy(o, x, (size_t)n * 2 * sizeof(float));
+    else
+      for (uint32_t i = 0; i < n; i++) o[2 * i] = x[(size_t)i * ch], o[2 * i + 1] = x[(size_t)i * ch + (ch > 1)];
+    done += n;
+  }
+  atomic_store(&p->busy, 0);
+  return 0;
+}
+
+// The graph, made once: an output unit, its four inputs at 48 kHz, two channels of interleaved float (g_mu)
+static int graph_make(void) {
+  if (g_graph) return 0;
+  graph *g = NULL;
+  int32_t node = 0;
+  unit *u = NULL;
+  component out = {CC('a', 'u', 'o', 'u'), CC('d', 'e', 'f', ' '), CC('a', 'p', 'p', 'l'), 0, 0};
+  if (dw_NewAUGraph(&g) || dw_AUGraphAddNode(g, &out, &node) || dw_AUGraphNodeInfo(g, node, NULL, &u)) return -1;
+  stream_format f = {48000.0, CC('l', 'p', 'c', 'm'), 0x1 | 0x8, 8, 1, 8, 2, 32, 0};  // float, packed
+  for (uint32_t b = 0; b < BUSES; b++) {
+    render_callback cb = {bus_render, &g_bus[b]};
+    if (dw_AudioUnitSetProperty(u, 8, 1, b, &f, sizeof f) || dw_AUGraphSetNodeInputCallback(g, node, b, &cb)) return -1;
+  }
+  dw_AUGraphInitialize(g);
+  g_graph = g;
+  return 0;
+}
+
+// The graph started or stopped as the streams need it (g_mu): 0, or the start's error
+static int graph_update(void) {
+  int want = g_renders > 0 || (g_captures > 0 && dw_audio_hands_input());
+  if (want && !g_graph_on) {
+    g_waits = rs_audio_env_on("RS_AUDIO_ONE_CALLBACK", dw_audio_render_when_asked());
+    int r = graph_make() ? -1 : dw_AUGraphStart(g_graph);
+    if (r) return r;
+    g_graph_on = 1;
+  } else if (!want && g_graph_on) {
+    dw_AUGraphStop(g_graph);
+    g_graph_on = 0;
+  }
+  return 0;
+}
+
+// The output's buffer at most half the smallest ring of an open render stream, as on the Mac (0: none open)
+static uint32_t output_cap(void) {
+  uint32_t cap = 0;
+  for (int b = 0; b < BUSES; b++) {
+    uint32_t r = atomic_load_explicit(&g_bus_ring[b], memory_order_relaxed) / 2;
+    if (r && (!cap || r < cap)) cap = r;
+  }
+  return cap;
+}
+
+// --- capture: the entries' I/O procedures ---
+typedef struct {
+  void *proc_id;  // its procedure, while a stream has the entry attached
+  int attached, started;
+  place fan[FANOUT];
+} entry;
+static entry g_entries[DW_AUDIO_INPUTS];
+
+// An entry's procedure: what its device gave (its channels, interleaved), to each stream on it
+static int entry_io(uint32_t device, const void *now, const void *input, const void *input_time, void *output,
+                    const void *output_time, void *client) {
+  (void)device, (void)now, (void)input_time, (void)output, (void)output_time;
+  const struct { uint32_t count; audio_buffer buffer; } *in = input;
+  entry *e = client;
+  if (!in || !in->count || !in->buffer.data || !in->buffer.channels) return 0;
+  uint32_t ch = in->buffer.channels, frames = in->buffer.bytes / (4u * ch);
+  const float *x = in->buffer.data;
+  for (int k = 0; k < FANOUT; k++) {
+    place *p = &e->fan[k];
+    atomic_store(&p->busy, 1);
+    wa_stream *s = atomic_load(&p->s);
+    if (s && s->dev_ch == ch) {
+      // what one piece brings is not stale input (wa_capture_available's trim): a piece and a period kept
+      uint32_t floor = frames + s->period_frames;
+      if (floor > atomic_load_explicit(&s->trim_floor, memory_order_relaxed))
+        atomic_store_explicit(&s->trim_floor, floor, memory_order_relaxed);
+      for (uint32_t done = 0; done < frames;) {
+        uint32_t n = frames - done < s->in_max ? frames - done : s->in_max;
+        wa_stream_capture_io(s, x + (size_t)done * ch, n);
+        done += n;
+      }
+    }
+    atomic_store(&p->busy, 0);
+  }
+  return 0;
+}
+
+// --- the seam (wa_host.h) ---
+int wa_host_entries_budget(void) { return 0; }  // (the layer's 'dev#' is the list of entries already)
+int wa_host_applies_input(void) { return 1; }   // (the layer has applied the channel, the gain and the level)
+uint32_t wa_host_capture_room(void) { return 4096; }  // (a PipeWire or JACK piece: up to a quantum of 4096)
+
+int wa_host_open(wa_stream *s) {
+  s->host_slot = s->host_entry = 0;
+  if (s->ep.flow == WA_CAPTURE)
+    return s->ep.dev >= DW_AUDIO_INPUT_FIRST && s->ep.dev < DW_AUDIO_INPUT_FIRST + DW_AUDIO_INPUTS ? 0 : -1;
+  if (s->ep.dev != DW_AUDIO_OUTPUT) return -1;
+  if (s->fmt.rate != WA_RATE) {  // (no unit here to convert it, as the Mac's does)
+    rs_audio_log("WASAPI render: \"%s\" at %u Hz: refused, the output plays 48000 Hz alone", s->ep.name, s->fmt.rate);
+    return -1;
+  }
+  return 0;
+}
+
+int wa_host_attach(wa_stream *s) {
+  int r = -1;
+  pthread_mutex_lock(&g_mu);
+  if (s->ep.flow == WA_CAPTURE) {
+    uint32_t i = s->ep.dev - DW_AUDIO_INPUT_FIRST;
+    entry *e = &g_entries[i];
+    int k = 0;
+    while (k < FANOUT && e->fan[k].used) k++;
+    if (k < FANOUT && (e->attached || dw_AudioDeviceCreateIOProcID(s->ep.dev, (void *)entry_io, e, &e->proc_id) == 0)) {
+      e->fan[k].used = 1;
+      e->attached++;
+      s->host_entry = (int)i + 1, s->host_slot = k + 1;
+      r = 0;
+    } else if (k == FANOUT) {
+      rs_audio_log("WASAPI capture: \"%s\": %d streams open on it already", s->ep.name, FANOUT);
+    }
+  } else {
+    int b = 0;
+    while (b < BUSES && g_bus[b].used) b++;
+    s->host_buf = b < BUSES ? malloc(sizeof(float) * PIECE * s->fmt.channels) : NULL;
+    if (s->host_buf && !graph_make()) {
+      g_bus[b].used = 1;
+      atomic_store(&g_bus_ring[b], s->ring_frames);
+      s->host_slot = b + 1;
+      s->written = written;
+      r = 0;
+      if (s->fmt.channels > 2)
+        rs_audio_log("WASAPI render: \"%s\": %u channels, of which the output plays the first two", s->ep.name,
+                     s->fmt.channels);
+    } else if (b == BUSES) {
+      rs_audio_log("WASAPI render: %d streams open already", BUSES);
+    }
+  }
+  pthread_mutex_unlock(&g_mu);
+  return r;
+}
+
+int wa_host_start(wa_stream *s) {
+  int r = 0;
+  pthread_mutex_lock(&g_mu);
+  if (s->host_entry) {
+    entry *e = &g_entries[s->host_entry - 1];
+    atomic_store(&e->fan[s->host_slot - 1].s, s);
+    if (!e->started && (r = dw_AudioDeviceStart(s->ep.dev, e->proc_id)) != 0) {
+      atomic_store(&e->fan[s->host_slot - 1].s, NULL);
+    } else {
+      e->started++;
+      g_captures++;
+      graph_update();  // (for the hand-over: a failed start of the output leaves the input to its own thread)
+    }
+  } else if (s->host_slot) {
+    g_pace[s->host_slot - 1].given_up = 0;
+    atomic_store(&g_pace[s->host_slot - 1].missed, 0);
+    atomic_store(&g_bus[s->host_slot - 1].s, s);
+    g_renders++;
+    if ((r = graph_update()) != 0) {
+      g_renders--;
+      atomic_store(&g_bus[s->host_slot - 1].s, NULL);
+    }
+  } else {
+    r = -1;
+  }
+  pthread_mutex_unlock(&g_mu);
+  return r;
+}
+
+void wa_host_stop(wa_stream *s) {
+  pthread_mutex_lock(&g_mu);
+  if (s->host_entry) {
+    entry *e = &g_entries[s->host_entry - 1];
+    place *p = &e->fan[s->host_slot - 1];
+    if (atomic_exchange(&p->s, NULL)) {
+      leave_wait(p);
+      if (!--e->started) dw_AudioDeviceStop(s->ep.dev, e->proc_id);
+      g_captures--;
+      graph_update();
+    }
+  } else if (s->host_slot) {
+    place *p = &g_bus[s->host_slot - 1];
+    if (atomic_exchange(&p->s, NULL)) {
+      leave_wait(p);
+      uint32_t missed = atomic_load(&g_pace[s->host_slot - 1].missed);
+      if (missed)
+        rs_audio_log("WASAPI render: \"%s\": the output went on without the game's sound %u times", s->ep.name, missed);
+      g_renders--;
+      graph_update();
+    }
+  }
+  pthread_mutex_unlock(&g_mu);
+}
+
+void wa_host_close(wa_stream *s) {
+  wa_host_stop(s);  // (the core closes a stream it has not stopped)
+  pthread_mutex_lock(&g_mu);
+  if (s->host_entry) {
+    entry *e = &g_entries[s->host_entry - 1];
+    e->fan[s->host_slot - 1].used = 0;
+    if (!--e->attached) {
+      dw_AudioDeviceDestroyIOProcID(s->ep.dev, e->proc_id);
+      e->proc_id = NULL;
+    }
+  } else if (s->host_slot) {
+    g_bus[s->host_slot - 1].used = 0;
+    atomic_store(&g_bus_ring[s->host_slot - 1], 0);
+  }
+  s->host_entry = s->host_slot = 0;
+  pthread_mutex_unlock(&g_mu);
+  free(s->host_buf);
+  s->host_buf = NULL;
+}
+
+// --- endpoints ---
+// The defaults: the first entry, and the output. The backends follow the sound server's own default output, so
+// the game is never told of a change of it.
+int wa_default_endpoint(int flow, wa_endpoint *out) {
+  AudioObjectPropertyAddress a = {flow == WA_CAPTURE ? kAudioHardwarePropertyDefaultInputDevice
+                                                     : kAudioHardwarePropertyDefaultOutputDevice,
+                                  kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+  AudioObjectID dev = kAudioObjectUnknown;
+  UInt32 sz = sizeof dev;
+  if (rs_audio_hal_get(kAudioObjectSystemObject, &a, 0, NULL, &sz, &dev) != noErr || dev == kAudioObjectUnknown) return 0;
+  return wa_fill_endpoint(dev, flow == WA_CAPTURE ? WA_CAPTURE : WA_RENDER, out);
+}
+
+void wa_watch_default_output(void (*fn)(void)) { (void)fn; }
+
+// --- an input's level: the layer's ('volm'), the Linux edition's own ---
+// The Real Tone Cable's level is its own control (put back at each start of it); another input's, the shared level
+// rule as a gain of the layer's. wa_com.c keeps the mute.
+int wa_host_input_levels(void) { return 1; }
+float wa_host_level_get(const wa_endpoint *ep) {
+  AudioObjectPropertyAddress a = {kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeInput, 0};
+  float level = 1.f;
+  UInt32 sz = sizeof level;
+  return rs_audio_hal_get(ep->dev, &a, 0, NULL, &sz, &level) == noErr ? level : 1.f;
+}
+void wa_host_level_set(const wa_endpoint *ep, float level) {
+  AudioObjectPropertyAddress a = {kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeInput, 0};
+  rs_audio_hal_set(ep->dev, &a, 0, NULL, sizeof level, &level);
+}
+
+// --- the start ---
+// The game is told nothing of its inputs' changes (WASAPI's device notifications are not answered); listening for
+// them is what starts the layer's watch, which keeps a started input running when its device goes and comes back.
+static OSStatus devices_changed(AudioObjectID obj, UInt32 n, const AudioObjectPropertyAddress *a, void *client) {
+  (void)obj, (void)n, (void)a, (void)client;
+  rs_audio_log("the inputs have changed");
+  return noErr;
+}
+
+void lp_audio_use(void) {
+  static int listening;
+  dw_audio_output_cap = output_cap;
+  if (!listening++) {
+    AudioObjectPropertyAddress a = {kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
+                                    kAudioObjectPropertyElementMain};
+    rs_audio_hal_listen(kAudioObjectSystemObject, &a, devices_changed, NULL, 1);
+  }
+}
+
+static void setenv_default(const char *name, const char *value) {
+  const char *v = getenv(name);
+  if (!v || !*v) setenv(name, value, 1);
+}
+
+void lp_audio_init(const char *user_dir, const char *game_dir) {
+  // The rs-rearmed home, as the Mac game's program finds it (linux/src/main.c): its guitar-input.ini is both
+  // editions', as on the Mac
+  char home[2048], path[2304];
+  const char *e = getenv("RS_NATIVE_HOME"), *xdg = getenv("XDG_DATA_HOME"), *user = getenv("HOME");
+  if (e && *e) snprintf(home, sizeof home, "%s", e);
+  else if (xdg && *xdg == '/') snprintf(home, sizeof home, "%s/rs-rearmed", xdg);
+  else snprintf(home, sizeof home, "%s/.local/share/rs-rearmed", user ? user : "");
+  snprintf(path, sizeof path, "%s/guitar-input.ini", home);
+  setenv_default("RS_AUDIO_INPUT_FILE", path);
+  // Learn & Play's Rocksmith.ini: the game's own writes (win32_kfile.c's overlay), else the game's folder's
+  struct stat st;
+  path[0] = 0;
+  if (user_dir && *user_dir) snprintf(path, sizeof path, "%s/game/Rocksmith.ini", user_dir);
+  if ((!path[0] || stat(path, &st) != 0) && game_dir && *game_dir) snprintf(path, sizeof path, "%s/Rocksmith.ini", game_dir);
+  if (path[0]) rsl_audio_exclusive_ini(path);
+  const char *audio = getenv("RS_AUDIO");  // RS_AUDIO=silent: the game's sound asked for and dropped
+  if (!(audio && !strcmp(audio, "silent"))) rsl_audio_choose();
+  lp_audio_use();
+}

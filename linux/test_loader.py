@@ -3,7 +3,7 @@
 Darwin layer's own test, a made-up image (test_first_run.py's: a dozen bytes of code that call one import), and the
 real image's initializers when it is at $RC_IMAGE or build/steamless. No game bytes here.
 
-It needs x86-64 Linux with make and a C compiler, and skips its builds anywhere else. The table the build makes
+It needs x86-64 Linux with make, a C and a C++ compiler, and skips its builds anywhere else. The table the build makes
 from darwin-imports.tsv is checked everywhere.
 
     python3 linux/test_loader.py
@@ -31,7 +31,8 @@ import import_census as census  # noqa: E402
 import test_first_run as made_up  # noqa: E402
 
 BUILDS = (sys.platform.startswith("linux") and platform.machine() == "x86_64"
-          and shutil.which("make") and (shutil.which("cc") or shutil.which("gcc")))
+          and shutil.which("make") and (shutil.which("cc") or shutil.which("gcc"))
+          and shutil.which(os.environ.get("CXX") or "g++"))
 REAL = os.environ.get("RC_IMAGE") or census.DEFAULT_IMAGE
 GAME = os.environ.get("RS_GAME_DIR")  # the game's folder (the Mac depot): with it, the game's start is run too
 
@@ -188,7 +189,7 @@ class Table(unittest.TestCase):
             self.assertIn(rows[sym], ("adapt", "emulate", "runtime", "layer", "refuse"), sym)
 
 
-@unittest.skipUnless(BUILDS, "the loader builds on x86-64 Linux with make and a C compiler")
+@unittest.skipUnless(BUILDS, "the loader builds on x86-64 Linux with make, a C and a C++ compiler")
 class Loader(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

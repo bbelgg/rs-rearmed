@@ -441,7 +441,9 @@ engine: `DefWindowProc` destroys the window, the game's `WM_DESTROY` posts `WM_Q
 tells its service to quit. A game that does not answer in 8 s goes anyway. Every end of the process runs
 `w32_host_exit` (the shader cache saved, the streams flushed, `_exit`), since the game's threads still run there,
 and DLLs get `DLL_PROCESS_DETACH` with `lpReserved` set, the process-exit form, which leaves the CRT's locks and
-TLS to those threads. The game's teardown of its JSON tables frees them whatever documents still hold entries, so a
+TLS to those threads. On Linux a stop (SIGTERM, SIGINT) and the end of the display ask the game to quit in the same
+way, and `exit()` called by a library ends the process there and then, with no detach on that library's thread
+(`watch_display`, `linux/lp/lp_window.c`). The game's teardown of its JSON tables frees them whatever documents still hold entries, so a
 quit while the profile's gear is loading ends cleanly here; the Mac game's checks the tables first and needs a fix
 ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)).
 

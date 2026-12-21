@@ -220,8 +220,8 @@ keeps the programs between runs: not checked.
 
 ### Against the Windows port
 
-Not applicable: Learn & Play does not run on Linux ([Learn & Play's route](#learn--plays-route)). The Windows game under
-Proton is under [Against Rosetta](#against-rosetta).
+Not measured: Learn & Play on Linux (not released) has not been compared with this edition yet ([Learn & Play's
+route](#learn--plays-route)). The Windows game under Proton is under [Against Rosetta](#against-rosetta).
 
 ## Audio latency
 
@@ -677,9 +677,10 @@ Not measured yet: `tools/perf/soak.py`, the other editions' thirty-minute run
 
 ## Learn & Play's route
 
-Not applicable: Learn & Play does not run on Linux. Its Steam license has no Mac download, and this edition runs the Mac
-game alone; on x86-64 nothing is planned for it, Proton running the Windows game ([PLAN.md](PLAN.md#open-issues),
-[its next work](PLAN.md#next-work)).
+Learn & Play on Linux (not released) plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)). Its
+first build took about 40 minutes with gcc on the Bazzite PC. Its frame times, CPU, memory and guitar delay in a game
+are not measured; its audio layer's own delay between made-up PipeWire devices is in
+[TESTING.md](../TESTING.md#tests-in-the-repository).
 
 ## Hook points
 
@@ -691,9 +692,9 @@ to a stub just past the image, or a breakpoint where no jump can be written. Wha
 | Patch | On each call | Where |
 |---|---|---|
 | An override | the jump, a far jump, the registers saved into an `rc_ctx` (400 bytes), the native function, a return to the game's caller | the `online` module's functions, two of the `audio` module's, zlib's, four of AES, the built-in fixes' |
-| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 170 (28 for mods, 142 for a third and a fourth player), with a hook on them or not |
+| A hook point | the same, then `rc_hook_call` with the hooks before and after, and the function from the context: the argument registers loaded, eight words of stack arguments copied, the moved first instructions, a jump to the rest | all 179 (28 for mods, 151 for a third and a fourth player), with a hook on them or not |
 | A mid point | the jump, a stub that steps over the 128 bytes below the stack pointer, the flags and every register saved, `rc_mid_call`, then the moved instruction or a continuation | only a point with a hook |
-| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 363 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
+| A mid point where no jump fits | a breakpoint: a `SIGTRAP` and its handler, then the same stub | 5 of the tables' 371 sites, all Seven-String Guitar's (`linux/patch-sites.tsv`) |
 | An edit in place | nothing: the game's bytes are other bytes | when a mod switches its group on |
 | An edit longer than its range | a jump to the new instructions in a stub, and a jump back | 153 (`linux/patch-edits.tsv`), all with a jump |
 

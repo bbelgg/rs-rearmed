@@ -153,10 +153,19 @@ edition" is described there. What has not been tested is under [Open issues](#op
   tried with this game on a device. The Mac edition's counterpart, run on an iPad Air:
   [its plan](../mac/PLAN.md#status).
 
+**Linux**
+
+- **x86-64 Linux** (not released): plays. The Linux edition's installer sets this game up and builds it on the
+  player's PC, with this installer's steps and tools: the same Win32 layer, the D3D9 layer drawing through the
+  renderer's OpenGL path, and this audio layer on the Linux edition's sound. Where it stands:
+  [the Linux plan](../linux/details/PLAN.md#status).
+
 ## Open issues
 
 **Faults and limits**
 
+- **On Linux** (not released): there is no anti-aliasing
+  ([the Linux plan](../linux/details/PLAN.md#open-issues)).
 - winmm's device names stop at 31 characters, so on that fallback path a long interface name can lose its channel.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each, where the Mac edition
   takes 2.3 to 3.3 ms an archive. Three things differ, none of them measured apart: 2,100 of these archives are the
@@ -322,7 +331,8 @@ Being looked into, with no promise of if or when:
     `cache.psarc`. The start makes it again when the setting has changed since it was made (`players_overlay` in
     `lp_main.c`, with the Mac's `[menus]` lines), and this edition's FrontEnd_OpenFile (`win32_overrides.c`) asks
     `rs_mods_players_name` first, as the Mac's hook does. The installer offers the setting for both editions;
-    iPhone and iPad refuse it (`players_here` in `mods_shared.c`).
+    iPhone and iPad refuse it (`players_here` in `mods_shared.c`). On Linux (not released) the start makes the overlay
+    before the program runs (`linux/install/rs_lp.py`, [Linux's plan](../linux/details/PLAN.md#next-work)).
 
   - **The strings' colours**: the Mac game asks `string_colour_at` for a string's colour; this game works it out in
     place, in 16 functions, each checking the player against its two first, so a third or a fourth player's strings
@@ -336,7 +346,10 @@ Being looked into, with no promise of if or when:
   2. **The rest of a game run.** Run so far: the overlay, the options' two pages, the tuner twice and a song for four
      to its end and the results, each player's notes scored, and for three to its pause menu, with players 3 and 4's
      profiles written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out. Not
-     yet: a second run with what was chosen ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)).
+     yet: a second run with what was chosen ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)), and, on a Mac,
+     three or four players with the game's resolution below the screen's, where each player's part is now cut from the
+     game's picture instead of the whole back buffer (`before_clip_lp` in `players_view.c`; seen on Linux with
+     `RS_METAL_SCALE=150`).
   3. **More players' word**, as on the Mac, and what three and four highways cost here
      ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
   4. What the Mac's plan has left (the difficulty players 3 and 4 reach, Nonstop Play's favourites and tuning filter
@@ -395,12 +408,10 @@ Being looked into, with no promise of if or when:
   that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11).
   `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
   Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
-- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, in the Linux edition (new in 1.23.0)
-  ([docs/linux](../linux/README.md)); arm64 is investigated only. On arm64 this game would be the smaller port, as on
-  the iPhone: of macOS it has its window (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which
-  presents through Metal alone. The plan starts with the Mac game and writes the shell, the OpenGL window and the audio
-  layer for both ([its plan](../linux/details/PLAN.md#6-learn--play)). On x86-64 Proton runs the Windows game today, and nothing
-  is planned.
+- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux in the Linux edition (new in 1.23.0)
+  ([docs/linux](../linux/README.md)), and this game plays there too (not released, [Status](#status)). arm64 is
+  investigated only: there this game would be the smaller port, as on the iPhone
+  ([its plan](../linux/details/PLAN.md#6-learn--play)).
 - **One code base for both games**: what is shared and what is still written twice is in the
   [Mac plan](../mac/PLAN.md#next-work).
 

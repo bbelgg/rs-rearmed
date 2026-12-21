@@ -225,6 +225,7 @@ Making a release: [docs/release](docs/release/README.md). Contributing: [CONTRIB
 - [rs-mac-fixes](https://github.com/glebb/rs-mac-fixes) by glebb.
 - [RSBypass](https://github.com/aik002/RSBypass) by aik002.
 - [RSMods](https://github.com/Lovrom8/RSMods) by Lovrom8, for the menu entries that Enumerate and Exit Game do the job of.
+- CaludeZ33, contributor to the multiplayer for up to four players.
 - The Rocksmith modding community.
 - [FFmpeg](https://ffmpeg.org/), for Bink 2 decoding.
 - [Lua](https://www.lua.org/), [libpng](http://www.libpng.org/pub/png/libpng.html) and

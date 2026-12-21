@@ -39,7 +39,7 @@ notes and empties this file. -->
   and Real Tone Cables, but not by many people yet, so please report what goes wrong. Known: Nonstop Play passes over
   players 3 and 4's favourites and its tuning filter for them; what a player changes in a profile chosen after another
   one in the same run isn't kept; and in Learn & Play a third or fourth player whose colour-blind setting is neither
-  Player 1's nor Player 2's has Player 1's colours.
+  Player 1's nor Player 2's has Player 1's colours. Thanks to CaludeZ33, who contributed to this feature.
 - **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
   `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_options_select`,
   `mp_main_select` and `mp_main_back` of them),

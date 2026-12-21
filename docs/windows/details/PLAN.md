@@ -1,12 +1,12 @@
 # Windows port: status and plan
 
-The Mac port's plan: [Mac plan](../mac/PLAN.md). How things are checked is in [TESTING.md](TESTING.md), the
-measurements in [PERFORMANCE.md](PERFORMANCE.md); earlier releases are in git and on the
+The Mac port's plan: [Mac plan](../../mac/PLAN.md). How things are checked is in [TESTING.md](../TESTING.md), the
+measurements in [PERFORMANCE.md](../PERFORMANCE.md); earlier releases are in git and on the
 [Releases](https://github.com/bbelgg/rs-rearmed/releases) page.
 
 ## Status
 
-What the edition does today, in the order of the [Mac plan](../mac/PLAN.md#status): an item that says "as the Mac
+What the edition does today, in the order of the [Mac plan](../../mac/details/PLAN.md#status): an item that says "as the Mac
 edition" is described there. What has not been tested is under [Open issues](#open-issues).
 
 **The game**
@@ -41,7 +41,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 - **Renderer**: Metal only, through the Mac edition's renderer; a window, full screen, Retina.
 - **Screen shape**: the game draws at its screen's or window's own shape, with no bars, as the Mac edition; the
-  original fits a 16:9 picture into the screen ([DESIGN.md](DESIGN.md#screen-and-window)). A window resized in Windowed
+  original fits a 16:9 picture into the screen ([DESIGN.md](../DESIGN.md#screen-and-window)). A window resized in Windowed
   mode becomes the game's resolution. `RS_WINDOW_ANY_SHAPE=0` keeps the original.
 - **Retina, colour and a sharper picture**: as the Mac edition, the renderer being shared.
 - **Sharpening** (new in 1.21.0): `RS_METAL_SHARPEN`, as the Mac edition, the renderer being shared; compiled, not run
@@ -49,7 +49,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
 - **Performance overlay and low latency** (new in 1.20.0): `RS_METAL_HUD` and `RS_METAL_DRAWABLES`, as the Mac edition,
   from the same header (`shims/platform/include/rsp_layer.h`); compiled, not run yet.
 - **The tuner's red peg** (new in 1.18.0): as the Mac edition, from the renderer's rule for a draw that samples its
-  own target ([DESIGN.md](DESIGN.md#direct3d-9)). Before it the tuner also turned purple with a back buffer of
+  own target ([DESIGN.md](../DESIGN.md#direct3d-9)). Before it the tuner also turned purple with a back buffer of
   1102x717 or 1104x718, in 9 of 10 runs at those sizes; with the rule five runs at 1102x717 and one at 1470x956
   show the tuner as it should be.
 - **Render scale** (new in 1.18.0; above 100% new in 1.22.0): `RS_METAL_SCALE=N`, as the Mac edition, from the same
@@ -66,7 +66,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
   changed row.
 
 **Built-in fixes** (the Mac edition's, on this game's own functions and with the same switches:
-[DESIGN.md](DESIGN.md#built-in-fixes-and-mods))
+[DESIGN.md](../DESIGN.md#built-in-fixes-and-mods))
 
 - **Switched off in the installer**: as the Mac edition; `lp_settings.c` reads `learn-play/settings.env` and
   `learn-play/options.env` (new in 1.17.0) before anything reads a switch, and logs what it used at the top of
@@ -97,7 +97,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
   For Player 2's saved input this game's `input_bind` is a hook point, the Mac's call with its second argument folded
   away, and the shared hook frees the name's text, which this port's own version left behind as the Mac's did.
 - **By name** (new in 1.16.0): `win32_overrides.c` names every function, global and field of the game through
-  `tools/targets/win-x86`, as the Mac's overrides do through `mac-x64` ([DESIGN.md](DESIGN.md#per-game-tables)). The
+  `tools/targets/win-x86`, as the Mac's overrides do through `mac-x64` ([DESIGN.md](../DESIGN.md#per-game-tables)). The
   list of functions it replaces is a table too (`names/overrides/win32.list`), and the translation's skip file is made
   of it.
 
@@ -111,14 +111,14 @@ edition" is described there. What has not been tested is under [Open issues](#op
   Steam's log and the wait are in `tools/play-native/gamefiles.py`, where the Mac game uses them when it isn't
   installed in Steam; `lp_install.py` keeps this game's figures.
 - **The game image**: unpacked on the Mac from the user's own exe with the release's seed, or a capture for a build
-  without one ([win-x86/unpack](../../win-x86/unpack/README.md)).
+  without one ([win-x86/unpack](../../../win-x86/unpack/README.md)).
 
 **Mods**
 
 - **Loading and hook points**: 20 of the 21 hook points. `si_io`, a guitar input's buffers before the game has them,
   is the latest (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the capture stream
   runs the hooks; `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces. The overlay API,
-  the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
+  the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)):
   `rearmed-mods.dylib` runs as the same file. No mod code runs without the network guard.
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
 - **Edits and mid points, and 7-string charts**: as the Mac edition, with this game's tables
@@ -139,14 +139,14 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 **iPhone and iPad**
 
-- **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../ios/README.md)): the game,
+- **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../../ios/README.md)): the game,
   seam and renderer compiled for iOS, played by touch with a key bar that hides in a song, guitar input from the Real
   Tone Cable or an interface. It was run on an iPhone 15 Plus with a free Apple account (built without the two
   entitlements, `LP_IOS_BASIC=1`), before the app became shared with the Mac edition. Since then it is compiled
   (`ios/check.sh`) and not run on a device. The deploy leaves `dlc/` out unless asked (`LP_IOS_DLC=1`; not
   released): songs go into `game/dlc` with the Files app or come from the song folder, as in the Mac edition, not yet
   tried with this game on a device. The Mac edition's counterpart, run on an iPad Air:
-  [its plan](../mac/PLAN.md#status).
+  [its plan](../../mac/details/PLAN.md#status).
 
 ## Open issues
 
@@ -165,7 +165,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
 - **The white loading screen and Learn a Song's long songs** have fixes that have not been run in this game: the
   menu movie's request asked for again (`RS_MODS_MENU_RETRY`) and four alternate arrangements on the page
   (`RS_MODS_ARRANGEMENTS`: four alternates at a time, the arrow keys and the wheel scrolling the rest; not Page Up and
-  Down, [the Mac plan](../mac/PLAN.md#open-issues)).
+  Down, [the Mac plan](../../mac/details/PLAN.md#open-issues)).
 - **Two crashes seen once each**: one on the stage at the tuner skip (`lp: signal 10: guest address 0x0`), and a fault
   at guest address 0x168 before it. Neither has come back.
 - **A song ending a few seconds in**: with the machine heavily loaded by other builds, a song went back to its page
@@ -179,14 +179,14 @@ edition" is described there. What has not been tested is under [Open issues](#op
   display's rate ([PERFORMANCE.md](PERFORMANCE.md#memory-order)).
 - **Shaders the list doesn't have**: the corpus has the programs seen in runs. The Guitarcade's games wait for a guitar
   at calibration, so it has only their effects, and one venue of Venue Mode. Run them with `LP_SHADER_LOG` and add them
-  ([TESTING.md](TESTING.md#shaders-of-a-run)). A program not in it stalls about 0.25 s the first time.
+  ([TESTING.md](../TESTING.md#shaders-of-a-run)). A program not in it stalls about 0.25 s the first time.
 - **After a macOS update** the first play compiles again unless the warm-up is run again; the Mac edition does it at
   its next start when safe load is on. Here it would be `rs_gfx_prepare` at context creation, with a line on the black
   window.
 - **One DLC archive differs between depots**: one name (`notegew2_p.psarc`) has two versions 2 bytes apart. The copy
   keeps one; what the bytes do has not been read.
 - **Song archives per platform**: this game reads the PC archives (`*_p.psarc`), and RS Re-ARMed has no converter
-  ([Mac plan](../mac/PLAN.md#open-issues)).
+  ([Mac plan](../../mac/details/PLAN.md#open-issues)).
 - **A new exe build** needs a loaded copy of the game for its relocation sites, which nothing reads out of the capture
   VM yet.
 - Fixed function not implemented (logged once): vertex blending, sphere maps, bump mapping, user clip
@@ -202,7 +202,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
 - **The published installer**: recent releases' hasn't been run, nor a full install from the tag; the install scripts
   and test installs were.
 - **The installer's update of itself** (new in 1.17.0): as the Mac edition
-  ([Mac plan](../mac/PLAN.md#open-issues)).
+  ([Mac plan](../../mac/details/PLAN.md#open-issues)).
 - **Game files**: the Game files choice and the move of the copy, by hand on this edition; a download from the real
   Steam since the download code moved into `gamefiles.py`.
 - **Batched DLC mounting**: not run with the new code: a library of thousands of this game's own archives (the
@@ -222,10 +222,10 @@ edition" is described there. What has not been tested is under [Open issues](#op
   read from the code, not seen in a run: the title's tick can show the warning for 4 s when a flag is set; what sets it
   isn't known, so whether a player can reach it isn't either. If so, the skip needs the tick wrapped too, to clear its
   timer.
-- **Guitar input**: as in the [Mac plan](../mac/PLAN.md#open-issues); and guitar latency against the Mac edition has not
+- **Guitar input**: as in the [Mac plan](../../mac/details/PLAN.md#open-issues); and guitar latency against the Mac edition has not
   been measured.
 - **A mod on the guitar input** (`si_io`, new in 1.18.0): the game heard what a test mod and rearmed-mods' Drop Pedal
-  wrote, with the Mac's microphone as the input ([TESTING.md](TESTING.md#unattended-runs)). Not played: a guitar, a
+  wrote, with the Mac's microphone as the input ([TESTING.md](../TESTING.md#unattended-runs)). Not played: a guitar, a
   cable or an interface, two players, the waveIn path, and a device that can't run at 48 kHz (the audio layer's
   test has the hooks on a stream at another rate than its device, without the game).
 - **Two players**: a cable with an interface, two interfaces, and SWAP CABLE ASSIGNMENT on interfaces. Two inputs have
@@ -239,8 +239,8 @@ edition" is described there. What has not been tested is under [Open issues](#op
 - **The fixes from the code review of 2026-11-09** (a thread that ends gives its stack, TEB and TLS blocks to the next,
   a guest path that starts with `/` is a host path only inside the game's own folders, and `HeapAlloc` clears a block it
   uses again): four songs played with a guitar since, in Learn a Song, with no fault; no long session, where the reused
-  blocks matter. What the shared code got from the same review is in the [Mac plan](../mac/PLAN.md#open-issues).
-- **A long run** (thirty minutes of Nonstop Play, as the [Mac plan](../mac/PLAN.md#open-issues)'s;
+  blocks matter. What the shared code got from the same review is in the [Mac plan](../../mac/details/PLAN.md#open-issues).
+- **A long run** (thirty minutes of Nonstop Play, as the [Mac plan](../../mac/details/PLAN.md#open-issues)'s;
   [PERFORMANCE.md](PERFORMANCE.md#a-long-run)): it found the leak of every release so far, 5 MB a minute in a song,
   fixed (new in 1.17.0) and checked for ten minutes, not yet for thirty. Left: a song's start stops the picture for
   2.2 s where the Mac edition's takes 0.8 s (most of this library is served by a mod as it is opened; not
@@ -248,7 +248,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
   (the Mac edition had none); the guest window's memory rose 22 MB in 29 minutes over eight songs, which is the
   game's own heap and was not looked into; rearmed-mods logs 40 `game note` lines a second here, 2.7 MB of log
   in half an hour.
-- **The code review of 2026-11-17** (new in 1.17.0): as in the [Mac plan](../mac/PLAN.md#open-issues), which lists
+- **The code review of 2026-11-17** (new in 1.17.0): as in the [Mac plan](../../mac/details/PLAN.md#open-issues), which lists
   what it left for both editions; its fixes passed the suites, and this game was relinked on them and run once
   to the note highway with the three mod libraries loaded (`150 archives mounted in 8 frames, 0.47 s, their songs
   in the lists 0.21 s later`, 1,490 of the 1,500 file questions alone, as before them), not played with a guitar.
@@ -265,11 +265,11 @@ edition" is described there. What has not been tested is under [Open issues](#op
   screen on a second display.
 - **Retina, colour and a sharper picture**: run once, full screen on a built-in Retina screen; the upscaled picture
   itself wasn't looked at (snapshots are the back buffer), and nothing was compared with them off.
-- **Rocksmith 1 DLC found as owned** (new in 1.17.1): as in the [Mac edition](../mac/PLAN.md#open-issues): no account
+- **Rocksmith 1 DLC found as owned** (new in 1.17.1): as in the [Mac edition](../../mac/details/PLAN.md#open-issues): no account
   that owns one has been at hand; in the game the DLC was named by hand (`test_steam32` covers the face's answers,
   `test_settings.py` the AppIDs set by hand).
 - **The DLC of an account with only Learn & Play** (not released): with no ownership ticket, the list comes from Steam's
-  caches ([Mac design](../mac/DESIGN.md#installer-and-build)). Checked against the caches of a Steam whose ticket names
+  caches ([Mac design](../../mac/DESIGN.md#installer-and-build)). Checked against the caches of a Steam whose ticket names
   the same 73; the fetch itself not yet run with an account that has no ticket.
 - **Game Mode**: that macOS leaves it off for this app.
 - **Present but not tested**: the Workshop's other screens, the DLC preview, and the prebuilt harvester
@@ -281,7 +281,7 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
-- **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
+- **iPhone and iPad** ([ios/README.md](../../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
   reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a
   key bar of the keys the menus name that hides while a song is played (the game's current menu, `lp_current_menu`);
@@ -305,22 +305,22 @@ Being looked into, with no promise of if or when:
   session takes a USB input over the built-in microphone when it is set up and when it is plugged in later, for both
   editions (new in 1.23.0; not yet run with Learn & Play): what this game does when the input under its open stream
   changes is to be looked at on a device before a release. The choice of the microphone with a cable plugged in is open
-  for both editions ([the Mac plan](../mac/PLAN.md#next-work)). Open for this edition on iOS, in one place: the 16:9
+  for both editions ([the Mac plan](../../mac/details/PLAN.md#next-work)). Open for this edition on iOS, in one place: the 16:9
   bars (the Mac edition's default, not applied here: the stretch of the 2D layer is not yet looked at on this game),
   the interruption restart, the background GPU gate, and a run of the shared app on a device of its own. The song
   folder could be read in place (local, iCloud-downloaded, USB) instead of copied into `dlc/ios-import`; a network
   share may still want the copy (deferred, for both editions).
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
-- **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).
+- **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../../mac/details/PLAN.md#next-work).
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them ([Mac
-  plan](../mac/PLAN.md#status)): here the capture stream's trim (`wa_capture_available`,
+  plan](../../mac/details/PLAN.md#status)): here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period, with no switch to
   keep less; the installer offers Lower guitar latency to the Mac edition only (the launcher's settings know the key,
   `lp_settings.c`).
 - **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it (2.7 ms less on
   made-up devices there and 2.6 through an interface, the render asked of the engine's thread with a deadline of three
-  quarters of a period; the [Mac plan](../mac/PLAN.md#next-work) has it too): here the
+  quarters of a period; the [Mac plan](../../mac/details/PLAN.md#next-work) has it too): here the
   Windows game's Wwise renders on its own thread into WASAPI's buffer (`win-x86/shims/audio`); not looked into.
 - **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them: their
   rows take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game
@@ -330,19 +330,19 @@ Being looked into, with no promise of if or when:
   detection and the Wwise thread, where relaxing more functions gave nothing and what is left is the threads' own work
   or not safe to relax; the D3D9 layer's bookkeeping; zero-copy dynamic buffers; the index-range scan of the draw-time
   upload; memory (guest copies of D3D9 buffers).
-- **Measured runs**: what is left of `tools/perf` is in the [Mac plan](../mac/PLAN.md#next-work), for both editions.
+- **Measured runs**: what is left of `tools/perf` is in the [Mac plan](../../mac/details/PLAN.md#next-work), for both editions.
 - **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports, so a report
-  that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11).
+  that waits on a lock another thread holds still ends the process ([Linux log](../../linux/LOG.md), 2026-12-11).
   `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
-  Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
+  Mac app's handler has the same open ([Mac plan](../../mac/details/PLAN.md#next-work)). Never seen; not looked into.
 - **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, in the Linux edition (new in 1.23.0)
-  ([docs/linux](../linux/README.md)); arm64 is investigated only. On arm64 this game would be the smaller port, as on
+  ([docs/linux](../../linux/README.md)); arm64 is investigated only. On arm64 this game would be the smaller port, as on
   the iPhone: of macOS it has its window (`lp_window.m`), its audio engine (`wa_engine.c`) and the renderer, which
   presents through Metal alone. The plan starts with the Mac game and writes the shell, the OpenGL window and the audio
-  layer for both ([its plan](../linux/details/PLAN.md#6-learn--play)). On x86-64 Proton runs the Windows game today, and nothing
+  layer for both ([its plan](../../linux/details/PLAN.md#6-learn--play)). On x86-64 Proton runs the Windows game today, and nothing
   is planned.
 - **One code base for both games**: what is shared and what is still written twice is in the
-  [Mac plan](../mac/PLAN.md#next-work).
+  [Mac plan](../../mac/details/PLAN.md#next-work).
 
 ## Risks
 
@@ -358,7 +358,7 @@ Being looked into, with no promise of if or when:
 - Two targets, one source tree. Per-game data is in per-target tables, and native code names the game through them
   (`tools/targets`), the built-in fixes included; the import sites and the vtables the online layer patches have
   tables of their own (`win-x86/imports`, `win-x86/online`).
-- A built-in fix that needs nothing of one game alone is the Mac's source ([Mac plan](../mac/PLAN.md#decisions)); one
+- A built-in fix that needs nothing of one game alone is the Mac's source ([Mac plan](../../mac/details/PLAN.md#decisions)); one
   that does is written here, for a function left out of translation or wrapped (`names/overrides/win32.list`).
 - Offline by design, as the Mac edition: the offline Steam layer and the offline online layer; no host socket is linked
   in, the Win32 seam refuses the game's own network calls (`win-x86/shims/win32_net.c`), and mods load only with the
@@ -375,4 +375,4 @@ Being looked into, with no promise of if or when:
 - The game image from the user's own exe, unpacked on the Mac with a seed that holds no game code; for a build without
   one, a one-time capture of the user's own game, with the harvester prebuilt beside its source.
 - The user's installed game and saves are only read, and Steam's download folder is used as in the
-  [Mac plan](../mac/PLAN.md#decisions).
+  [Mac plan](../../mac/details/PLAN.md#decisions).

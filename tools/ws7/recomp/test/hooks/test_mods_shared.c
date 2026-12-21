@@ -114,7 +114,8 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"input_mode_is_cable", ADDR(CABLE_AT), ADDR(CABLE_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
-const rc_target_value rc_target_symbols[] = {
+const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
+                                            
     {"efd_str_destroy", ADDR(DESTROY), CC(THISCALL)},
     {"input_binding", DATA + D_BINDING, -1},     {"input_by_name", ADDR(BYNAME), CC(STDCALL)},
     {"input_key_direct", DATA + D_KEY_DIRECT, -1}, {"input_key_mic", DATA + D_KEY_MIC, -1},

@@ -294,6 +294,10 @@ tuner_show_send_begin  unsupported the hook point event_send
 tuner_show_send_end    unsupported the hook point event_send
 tuner_switch_input     unsupported the hook point input_of_slot
 profile_save_asked     unsupported the hook point profile_save
+cables_swap_main      unsupported the hook point cables_can_swap
+cables_swap_footer    unsupported the hook point cables_can_swap
+cables_swap_button    unsupported the hook point cables_can_swap
+cables_swap           unsupported the hook point cables_can_swap
 colours_player1       unsupported the hook point string_colour_at
 colours_player2       unsupported the hook point string_colour_at
 colours_player3       unsupported the hook point string_colour_at

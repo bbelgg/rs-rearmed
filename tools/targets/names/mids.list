@@ -272,6 +272,11 @@ tuner_show_send_begin  # the tuner's stage, as it is shown, sends an event where
 tuner_show_send_end    # the end of that
 tuner_switch_input     # the tuner's switch of a bass asks for the input of the slot of its player where that isn't input_of_slot: the slot and the input
 profile_save_asked     # a player's profile is to be saved where that isn't profile_save: the saves and the player; skip: not saved, nor kept for later
+cables_swap_main       # "can the cables be swapped?" (Swap Cable Assignment) where that isn't cables_can_swap: Player 1's input
+                       #   mode, about to be compared with Player 2's; 4 (not set) is no. The Multiplayer menu's footer
+cables_swap_footer     # the same for the footer of the Multiplayer options
+cables_swap_button     # the same for their button
+cables_swap            # the same as it is pressed
 colours_player1        # a string's colour asked for where that isn't string_colour_at or string_colour (the game has them in
                        #   place): the player, about to be checked against the game's two; players_colours.c gives one of ours
                        #   the game's player with the same set

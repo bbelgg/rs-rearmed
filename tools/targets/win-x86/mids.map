@@ -296,6 +296,10 @@ tuner_show_send_begin  0x012c3bf0  ()  # tuner_stage_show sends an event in plac
 tuner_show_send_end    0x012c3c18  ()  # the event's end, after each listener has been told (0x12c3bfc jumps here when there is none)
 tuner_switch_input     0x012c52c3  (int slot@ebx, uint32_t input@ecx)  # tuner_stage_switch: input_of_slot of the player's number in place (0x12c52b2), about to start the detector of the input (0x1069830)
 profile_save_asked     0x011249fc  (void *saves@eax, int player@esi) -> skip=0x01124a14  # profile_save in place in 0x11249e0 (the Mac's 0x100373490): about to ask whether saving is on; skip returns with nothing saved or kept for later
+cables_swap_main      0x011eab73  (uint8_t mode@ebx)  # MP_Main's footer: Player 1's input_mode (0x13e3fb0) in bl and 2's in al, about to be compared, then with 2 and 4; where they pass, its entry 0x6f, Swap Cables
+cables_swap_footer    0x011ec154  (uint8_t mode@ebx)  # the same in MP_Options' footer
+cables_swap_button    0x011ed4c6  (uint8_t mode@ebx)  # the same before MP_Options' button is made able or not
+cables_swap           0x011f043f  (uint8_t mode@ebx)  # the same at the start of the swap itself 0x11f0420
 colours_player1       0x00f8c9e9  (int player@eax)  # 0xf8c9b0 (the Mac's 0x100655a00, which calls string_colour): the player of [[ebp+0xc]+8], before its check
 colours_player2       0x00fe167a  (int player@eax)  # 0xfe1540, the first of four places: the player of [[ebp-0xc]+8], before its check
 colours_player3       0x00fe16a8  (int player@eax)  # 0xfe1540, the second

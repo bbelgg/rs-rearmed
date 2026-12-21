@@ -503,6 +503,11 @@ What differs, fix by fix:
     (page+0x2ce), and on the next page the rows are players 3 and 4's, so it marked past them, where this game keeps
     the first meter (+0x2d0; the Mac game has padding there). The mid point `players_row_marked`, in both games, leaves
     out the mark for a player past two; their profiles are written by the players' code, not by the marks.
+  - *Swap Cable Assignment.* The Mac asks one function whether the cables can be swapped (`cables_can_swap`: the two
+    players in one mode). This game compares the two modes in place, at four: the footers of the Multiplayer menu and
+    of its options, the options' button, and the swap itself. The mid points `cables_swap_main`, `_footer`, `_button`
+    and `cables_swap` have Player 1's mode there, and make it "not set", which is no, unless players 1 and 2 are both on
+    a Real Tone Cable and two are connected, the Mac's rule.
   - *The edits.* The group `four_players` has 228 edits here, where the Mac's has 73: what the Mac asks of a function
     (a part's player and group, an input's player, the guitar keeper's places) this game has inlined at each place.
   - *The strings' colours.* Where the Mac game asks `string_colour_at`, this game works a string's colour out in place,

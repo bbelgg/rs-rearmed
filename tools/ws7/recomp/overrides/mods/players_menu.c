@@ -1,6 +1,6 @@
 // A third and a fourth player (RS_MODS_PLAYERS, mods_shared.h) in the menus: the Multiplayer options. Written as a
 // mod is (rc_mod.h), one source for every edition; it does something only where the switch is taken, which is the
-// Mac game so far. With the switch unset no mid point is hooked and nothing here runs.
+// Mac game so far. With the switch at 2 no mid point is hooked and nothing here runs.
 //
 // What the game has for two. The screen (the stage MP_Options) is a list of rows from its definition, five a
 // player: NameP1, InstrumentP1, HandP1, HeadStockP1, StringsP1 and the same with P2, then two buttons. Its movie
@@ -52,7 +52,8 @@
 //
 // SWAP CABLE ASSIGNMENT trades the slots of players 1 and 2's guitars. The game offers it when both are in one mode,
 // whatever that is; with INPUT on the page it is for two Real Tone Cables, and off otherwise. The game asks one
-// function wherever it matters (the button, the footer's Swap Cables, and the swap itself).
+// function wherever it matters (the button, the footer's Swap Cables, and the swap itself); Learn & Play has it in
+// place there, at four mid points.
 //
 // The two meters at the right are players 1 and 2's on the game's page. On the next one they are players 3 and 4's:
 // each frame the page asks for the level of two inputs, by their ids, and those are the players' there (the two mid
@@ -868,15 +869,43 @@ static int meters_start(void) {
 
 // "Can the cables be swapped?": no, unless players 1 and 2 are both on a Real Tone Cable and two are there. With that
 // the game answers.
-static int before_can_swap(rc_ctx *c, void *user) {
-  (void)user;
+static int swap_for_none(void) {
   if (!rs_players_more()) return 0;
   static char names[INPUTS][NAME];
   int cables = 0, n = rs_players_inputs(names, INPUTS);
   if (n < 0) return 0;
   for (int k = 0; k < n; k++) cables += strstr(names[k], "Rocksmith USB") != NULL;  // the game's own test of a name
-  if (cables >= 2 && !(uint8_t)OV_GUEST(input_mode, 0) && !(uint8_t)OV_GUEST(input_mode, 1)) return 0;
+  return cables < 2 || (uint8_t)OV_GUEST(input_mode, 0) != RS_MODS_MODE_CABLE ||
+         (uint8_t)OV_GUEST(input_mode, 1) != RS_MODS_MODE_CABLE;
+}
+
+static int before_can_swap(rc_ctx *c, void *user) {
+  (void)user;
+  if (!swap_for_none()) return 0;
   ov_ret_u32(c, 0);
+  return 1;
+}
+
+// Learn & Play has the question in place at four: the two modes, about to be compared with each other and then with
+// "not set" (and Disconnected), which is no. Player 1's is made "not set", so it is no whatever Player 2's is.
+#define MODE_NOT_SET 4
+#define SWAPS 4
+static const struct {
+  const char *name, *value;
+} g_swap[SWAPS] = {{"cables_swap_main", "mode"}, {"cables_swap_footer", "mode"}, {"cables_swap_button", "mode"},
+                   {"cables_swap", "mode"}};
+static int g_swap_mode[SWAPS];
+
+static void on_can_swap(rc_mid_frame *f, void *user) {
+  if (swap_for_none()) rc_mid_set(f, *(const int *)user, MODE_NOT_SET);
+}
+
+static int swap_start(void) {
+  if (RC_ADDR(cables_can_swap)) return !rc_hook_add_name("cables_can_swap", before_can_swap, NULL, NULL);
+  for (int k = 0; k < SWAPS; k++) {
+    const int at = rc_mid_add_name(g_swap[k].name, on_can_swap, &g_swap_mode[k]);
+    if (at < 0 || rc_mid_is_none(at) || (g_swap_mode[k] = rc_mid_value(at, g_swap[k].value)) < 0) return 0;
+  }
   return 1;
 }
 
@@ -1053,8 +1082,8 @@ void rs_players_menu_start(void) {
   if (started > 0 && !meters_start()) rs_mods_logf("players: no meters of players 3 and 4 (a name or a mid point is missing)");
   if (started > 0 && !main_start())
     rs_mods_logf("players: the Multiplayer menu has every entry with more than two (a name or a mid point is missing)");
-  if (g_game_inputs && rc_hook_add_name("cables_can_swap", before_can_swap, NULL, NULL))
-    rs_mods_logf("players: Swap Cable Assignment is the game's (a hook point is missing)");
+  if (g_game_inputs && !swap_start())
+    rs_mods_logf("players: Swap Cable Assignment is the game's (a hook point or a mid point is missing)");
   if (g_game_inputs && rc_hook_add_name("input_mode_is_cable", before_is_cable, NULL, NULL))
     rs_mods_logf("players: Player 2 is put on a Real Tone Cable from Disconnected (a hook point is missing)");
   if (started > 0 && (!RC_ADDR(two_cables_dialog_ret) || !RC_ADDR(two_cables_notice_ret) ||

@@ -277,6 +277,17 @@ static void set_open_err(rc_ctx *c, const char *host) {
   w32_set_error(c, err_of(e));
 }
 
+// A file's three times as Windows has them: created, last read, last written. Linux's stat has no time of birth: the
+// last write stands for it there, as it does in the Darwin layer's stat for the Mac game (linux/darwin/dw_file.c).
+#ifdef __linux__
+#define ST_CREATED(st) ((st).st_mtim)
+#define ST_READ(st) ((st).st_atim)
+#define ST_WRITTEN(st) ((st).st_mtim)
+#else
+#define ST_CREATED(st) ((st).st_birthtimespec)
+#define ST_READ(st) ((st).st_atimespec)
+#define ST_WRITTEN(st) ((st).st_mtimespec)
+#endif
 static uint64_t filetime(struct timespec t) {
   return ((uint64_t)t.tv_sec + 11644473600ull) * 10000000ull + (uint64_t)t.tv_nsec / 100;
 }
@@ -462,9 +473,9 @@ static void k_GetFileTime(rc_ctx *c) {
   struct stat st;
   int fd = w32_file_fd(w32_arg(c, 0));
   if (fd < 0 || rc_file_fstat(fd, &st)) { w32_ret(c, 0, 4); return; }
-  if (w32_arg(c, 1)) w32_wr64(w32_arg(c, 1), filetime(st.st_birthtimespec));
-  if (w32_arg(c, 2)) w32_wr64(w32_arg(c, 2), filetime(st.st_atimespec));
-  if (w32_arg(c, 3)) w32_wr64(w32_arg(c, 3), filetime(st.st_mtimespec));
+  if (w32_arg(c, 1)) w32_wr64(w32_arg(c, 1), filetime(ST_CREATED(st)));
+  if (w32_arg(c, 2)) w32_wr64(w32_arg(c, 2), filetime(ST_READ(st)));
+  if (w32_arg(c, 3)) w32_wr64(w32_arg(c, 3), filetime(ST_WRITTEN(st)));
   w32_ret(c, 1, 4);
 }
 static void k_SetFileTime(rc_ctx *c) {
@@ -488,9 +499,9 @@ static void k_GetFileInformationByHandle(rc_ctx *c) {
   if (!o || rc_file_fstat(o->u.file.fd, &st)) { w32_set_error(c, W32_ERROR_INVALID_HANDLE); w32_ret(c, 0, 2); return; }
   memset(RC32_H(b), 0, 52);
   w32_wr32(b, attrs(&st, o->u.file.path ? o->u.file.path : ""));
-  w32_wr64(b + 4, filetime(st.st_birthtimespec));
-  w32_wr64(b + 12, filetime(st.st_atimespec));
-  w32_wr64(b + 20, filetime(st.st_mtimespec));
+  w32_wr64(b + 4, filetime(ST_CREATED(st)));
+  w32_wr64(b + 12, filetime(ST_READ(st)));
+  w32_wr64(b + 20, filetime(ST_WRITTEN(st)));
   w32_wr32(b + 28, (uint32_t)st.st_dev);
   w32_wr32(b + 32, (uint32_t)((uint64_t)st.st_size >> 32));
   w32_wr32(b + 36, (uint32_t)st.st_size);
@@ -535,9 +546,9 @@ static int attr_data(rc_ctx *c, const char *win, uint32_t b) {
     return 0;
   }
   w32_wr32(b, attrs(&st, host));
-  w32_wr64(b + 4, filetime(st.st_birthtimespec));
-  w32_wr64(b + 12, filetime(st.st_atimespec));
-  w32_wr64(b + 20, filetime(st.st_mtimespec));
+  w32_wr64(b + 4, filetime(ST_CREATED(st)));
+  w32_wr64(b + 12, filetime(ST_READ(st)));
+  w32_wr64(b + 20, filetime(ST_WRITTEN(st)));
   w32_wr32(b + 28, (uint32_t)((uint64_t)st.st_size >> 32));
   w32_wr32(b + 32, (uint32_t)st.st_size);
   return 1;
@@ -744,9 +755,9 @@ static int find_next(w32_obj *o, uint32_t fd, int wide) {
     if (rc_file_stat(host, &st)) continue;
     memset(RC32_H(fd), 0, wide ? 592 : 320);
     w32_wr32(fd, attrs(&st, host));
-    w32_wr64(fd + 4, filetime(st.st_birthtimespec));
-    w32_wr64(fd + 12, filetime(st.st_atimespec));
-    w32_wr64(fd + 20, filetime(st.st_mtimespec));
+    w32_wr64(fd + 4, filetime(ST_CREATED(st)));
+    w32_wr64(fd + 12, filetime(ST_READ(st)));
+    w32_wr64(fd + 20, filetime(ST_WRITTEN(st)));
     w32_wr32(fd + 28, (uint32_t)((uint64_t)st.st_size >> 32));
     w32_wr32(fd + 32, (uint32_t)st.st_size);
     if (wide) w32_put_wstr(fd + 44, 260, e->d_name);

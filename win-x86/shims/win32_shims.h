@@ -155,5 +155,14 @@ int w32_event_reset(uint32_t handle);
 int w32_event_pulse(uint32_t handle);
 // WaitForMultipleObjects on host values (events; other handles count as signalled).
 uint32_t w32_wait_multiple(uint32_t n, const uint32_t *handles, int all, uint32_t timeout);
+#ifdef __linux__
+// Before a Win32 wait blocks: on Linux the D3D9 layer's OpenGL context is current on one thread at a time, and a
+// thread that holds it outside the device lets it go (linux/lp/d3d9_ctx_egl.c), so the thread it waits for can use
+// the device. W32_PARK_BLOCK for a wait that blocks (a wait still blocking after 2 ms, a contended critical section,
+// GetMessage's poll, Sleep(n >= 1)); W32_PARK_YIELD for Sleep(0) and SwitchToThread, which let it go only when another
+// thread wants it. A no-op without the D3D9 layer (win32_ksync.c's weak one).
+enum { W32_PARK_BLOCK, W32_PARK_YIELD };
+void w32_ctx_park(int how);
+#endif
 
 #endif

@@ -1,7 +1,8 @@
 // Adv Display Settings: RS Re-ARMed's own options in the game's own menu, the counterpart of the Mac's
 // (tools/ws7/recomp/overrides/mods/menu_options.c, which says what each method does and why). The options, their
 // switches and files and why one is locked are one source with it (menu_options_common.c); Learn & Play's list
-// leaves out the renderer and the OpenGL engine, as its overlay does (cache_overlay.py, LP_MENU_OPTIONS).
+// leaves out the renderer and the OpenGL engine, as its overlay does (cache_overlay.py, LP_MENU_OPTIONS). On Linux
+// its list is the Mac game's there, in Linux's words, without Anti-Aliasing (LP_LINUX_MENU_OPTIONS).
 //
 // The Mac sets its methods in the classes' vtables; here the same five functions are `wrap` lines of the win32
 // override module (tools/targets/names/overrides/win32.list), so the native one below runs in front of the
@@ -30,6 +31,11 @@
 #include "menu_options.h"
 #include "mods_shared.h"
 #include "rs_gfx.h"
+#ifdef __linux__
+// On Linux the window's passes take Sharpening and Low Latency, and libRSSystemGL Anti-Aliasing and Texture Filtering
+// (linux/src/upscale.c, in Learn & Play's program); libRSOpenGL's otherwise
+__attribute__((weak)) int rsl_live_switch(const char *name, const char *value);
+#endif
 
 enum { EAX = 0, ECX = 1, EDX = 2, EBX = 3, ESP = 4, EBP = 5, ESI = 6, EDI = 7 };
 
@@ -225,8 +231,14 @@ static int ready(rc_ctx *c) {
   rs_menu_opts_init(1);
   // A change taking effect at once where it can, as on the Mac: Sharpening, Anti-Aliasing, Texture Filtering and
   // Color are libRSOpenGL's (from the next frame); it takes no other. Low Latency and the Performance Overlay are the
-  // window's layer's, set once as the game starts (lp_window.m): those at the next start.
+  // window's layer's, set once as the game starts (lp_window.m): those at the next start. On Linux, the Mac game's
+  // there: Sharpening and Low Latency the window's passes', Texture Filtering libRSSystemGL's, the rest at the next
+  // start (the Performance Overlay is MangoHud, which the launcher starts the game in).
+#ifdef __linux__
+  rs_menu_live_switch = rsl_live_switch ? rsl_live_switch : rs_gfx_set_switch;
+#else
   rs_menu_live_switch = rs_gfx_set_switch;
+#endif
   frame f;
   frame_open(&f, c);
   for (size_t i = 0; i < rs_menu_nopts; i++) {

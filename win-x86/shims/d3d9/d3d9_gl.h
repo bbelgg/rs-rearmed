@@ -96,6 +96,7 @@ void glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, G
 void glUniform1i(GLint location, GLint v0);
 void glUniform1iv(GLint location, GLsizei count, const GLint *value);
 void glUniform4fv(GLint location, GLsizei count, const GLfloat *value);
+GLboolean glUnmapBuffer(GLenum target);
 void glUseProgram(GLuint program);
 void glVertexAttribDivisorARB(GLuint index, GLuint divisor);
 void glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride,

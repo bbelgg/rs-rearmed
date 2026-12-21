@@ -25,12 +25,14 @@ import json
 import math
 import os
 import random
+import shlex
 import struct
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECOMP = os.path.normpath(os.path.join(HERE, "..", ".."))
+COMPAT = os.path.normpath(os.path.join(RECOMP, "..", "..", "..", "linux", "compat"))
 sys.path.insert(0, RECOMP)
 
 from capstone import x86  # noqa: E402
@@ -547,6 +549,37 @@ def compare(case, c, u, tol):
 
 
 # --- build ------------------------------------------------------------------------------
+def host_cc():
+    """The compiler, the flags of the C and the libraries of a runner. The compiler is the one build.ninja compiles the
+    translation with (gen_image.py: clang for arm64 on the Mac; $CC on Linux, position-independent). On Linux the
+    runtime takes the macOS names it uses from linux/compat, rs_linux.h first in every file, as linux/Makefile builds
+    it; the runner is position-independent, as Learn & Play's program on Linux has to be (gen_image.py: host_tools);
+    and libm is linked, which the Mac's C library has in it."""
+    sys.path.insert(0, os.path.join(RECOMP, "build"))
+    from gen_image import host_tools
+    cc, arch, _ = host_tools()
+    cc = shlex.split(cc) + shlex.split(arch)
+    if sys.platform == "darwin":
+        return cc, [], []
+    return cc, ["-I", COMPAT, "-include", os.path.join(COMPAT, "rs_linux.h")], ["-pie", "-ldl", "-lm", "-pthread"]
+
+
+def runtime_sources(out, cc, flags):
+    """The runtime's files a runner links. On Linux rc_mid.c is an object of its own at -O0, as linux/Makefile builds
+    it: its weak defaults of the tables are arrays of one element, and gcc optimizing takes a table linked in their
+    place (innercases' mid_table.c) for that one element. linux/compat's compat.c is linked there too, built as
+    linux/Makefile builds it, without rs_linux.h."""
+    rt = os.path.join(RECOMP, "runtime")
+    files = [os.path.join(rt, f) for f in RUNTIME]
+    if sys.platform == "darwin":
+        return files
+    o, compat = os.path.join(out, "rc_mid.o"), os.path.join(out, "compat.o")
+    subprocess.check_call(cc + flags + ["-O0", "-w", "-DRC_GUEST32", "-I", rt, "-c", os.path.join(rt, "rc_mid.c"),
+                                        "-o", o])
+    subprocess.check_call(cc + ["-O2", "-w", "-I", COMPAT, "-c", os.path.join(COMPAT, "compat.c"), "-o", compat])
+    return [o if os.path.basename(f) == "rc_mid.c" else f for f in files] + [compat]
+
+
 def build(image, out, jobs, cflags, trace=False, wrappers=None, extra=()):
     cflags = "-DRC32_KEEP_LOADS " + cflags
     gen = os.path.join(out, "gen-trace" if trace else "gen")
@@ -559,9 +592,10 @@ def build(image, out, jobs, cflags, trace=False, wrappers=None, extra=()):
     subprocess.check_call(["ninja", "-C", gen, "-j", str(jobs)], stdout=subprocess.DEVNULL)
     rt = os.path.join(RECOMP, "runtime")
     exe = os.path.join(out, "runner-trace" if trace else "runner")
-    subprocess.check_call(["clang", "-arch", "arm64", "-O1", "-w", "-DRC_GUEST32", "-DRC32_NO_FAIL", "-I", rt,
-                           os.path.join(HERE, "runner.c")] + [os.path.join(rt, f) for f in RUNTIME] +
-                          [os.path.join(gen, "obj", "libgame_rc.a"), "-o", exe])
+    cc, flags, libs = host_cc()
+    subprocess.check_call(cc + flags + ["-O1", "-w", "-DRC_GUEST32", "-DRC32_NO_FAIL", "-I", rt,
+                                        os.path.join(HERE, "runner.c")] + runtime_sources(out, cc, flags) +
+                          [os.path.join(gen, "obj", "libgame_rc.a"), "-o", exe] + libs)
     return exe, json.load(open(os.path.join(gen, "manifest.json")))
 
 

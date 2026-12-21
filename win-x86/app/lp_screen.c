@@ -66,3 +66,19 @@ int lp_output_size(int w, int h, double backing, double game_scale, double sw, d
   *oh = dh;
   return 1;
 }
+
+void lp_letterbox(int w, int h, int ww, int wh, int r[4]) {
+  int fw = ww, fh = wh;
+  if (w > 0 && h > 0 && ww > 0 && wh > 0) {
+    if ((long long)ww * h <= (long long)wh * w)  // the window is narrower: bars above and below
+      fh = (int)(((long long)ww * h * 2 + w) / (2LL * w));
+    else  // wider: bars left and right
+      fw = (int)(((long long)wh * w * 2 + h) / (2LL * h));
+    if (fw < 1) fw = 1;
+    if (fh < 1) fh = 1;
+  }
+  r[0] = (ww - fw) / 2;
+  r[1] = (wh - fh) / 2;
+  r[2] = fw;
+  r[3] = fh;
+}

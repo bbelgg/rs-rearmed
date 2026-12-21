@@ -6,13 +6,19 @@
 //
 //   d3d9_test                 device, textured quad, readback (exact pixels), Present flip,
 //                             vs_3_0 / ps_3_0 constants, DrawIndexedPrimitive with a base
-//                             vertex, a render-target texture, viewport, fixed-function draws
-//                             (pre-transformed, transformed and textured, lit, fogged, and mixed
-//                             with shaders); prints "N passed, 0 failed"
+//                             vertex, a render-target texture, viewport, each texture format the
+//                             layer maps (DXT, half and single floats, luminance and alpha),
+//                             fixed-function draws (pre-transformed, transformed and textured, lit,
+//                             fogged, and mixed with shaders), no OpenGL error left; on Linux a
+//                             second thread's textures and draws while the first presents and waits
+//                             (the context passed between them), and which way each upload of a
+//                             dynamic buffer at a draw goes; prints "N passed, 0 failed"
 //   d3d9_test --corpus DIR    also create every shader blob in DIR (vs_*.bin / ps_*.bin, e.g. the
 //                             ones embedded in the game image) and link each in a draw
 #include <dirent.h>
+#include <pthread.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +26,12 @@
 
 #include "d3d9_internal.h"
 #include "rs_gfx.h"
+#ifdef __linux__
+#include <semaphore.h>
+#include <unistd.h>
+
+#include "win32_shims.h"
+#endif
 
 void shim_Direct3DCreate9(rc_ctx *c);
 extern int d3d9_program_failures;
@@ -42,7 +54,7 @@ _Noreturn void rc_fail(const char *what, uint64_t addr) {
     abort();
 }
 
-static int passed, failed;
+static atomic_int passed, failed;  // (two threads check, on Linux)
 static void check(int ok, const char *fmt, ...) {
     if (ok) { passed++; return; }
     failed++;
@@ -70,7 +82,8 @@ static int keeps_time(void) {
 }
 
 // --- guest calls -------------------------------------------------------------------------------
-static rc_ctx ctx, *c = &ctx;
+static rc_ctx ctx;
+static _Thread_local rc_ctx *c = &ctx;  // each thread's own guest stack (a second one on Linux)
 
 static void push(uint32_t v) {
     c->r[4] = (uint32_t)(c->r[4] - 4);
@@ -200,6 +213,10 @@ static void read_target(uint32_t dev, uint32_t rt, int w, int h, uint32_t *out) 
 }
 
 static void corpus(uint32_t dev, const char *dir);
+#ifdef __linux__
+static void two_threads(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
+#endif
+static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
 static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb, uint32_t vs, uint32_t ps);
 
 // the seam's display size (win32_user32.c in the game): a fixed 1920x1080 desktop here
@@ -445,8 +462,26 @@ int main(int argc, char **argv) {
     com(dev, DEV_SetRenderState, 2, RS_ALPHABLENDENABLE, 0);
     check(com(dev, DEV_CreateQuery, 2, QT_EVENT, out) == D3D_OK, "CreateQuery event");
     uint32_t q = gptr(out);
-    com(q, Q_Issue, 1, ISSUE_END);
-    check(com(q, Q_GetData, 3, out, 4, 1) == D3D_OK && gptr(out) == 1, "event query signalled");
+    // an event is reached at once, or (on Linux, where dynamic buffers upload unsynchronized) once the GPU has done
+    // the commands before it: S_FALSE till then, for a NULL pData too
+#ifdef __linux__
+    uint64_t events_was = d3d9_events[0];
+    int fenced = d3d9_buffer_unsync() && !(getenv("LP_D3D9_EAGER") && *getenv("LP_D3D9_EAGER") == '1');
+#endif
+    for (int pass = 0; pass < 2; pass++) {
+        com(q, Q_Issue, 1, ISSUE_END);
+        uint32_t hr;
+        int polls = 0;
+        while ((hr = pass ? com(q, Q_GetData, 3, 0, 0, 1) : com(q, Q_GetData, 3, out, 4, 1)) == S_FALSE_ &&
+               polls++ < 50000)
+            nanosleep(&(struct timespec){0, 100000}, 0);
+        check(hr == D3D_OK, "event query %d reached (%d polls)", pass, polls);
+        check(com(q, Q_GetData, 3, out, 4, 1) == D3D_OK && gptr(out) == 1, "event query %d signalled", pass);
+    }
+#ifdef __linux__
+    check(d3d9_events[0] - events_was == (uint64_t)(fenced ? 2 : 0), "event queries %s the GPU",
+          fenced ? "wait for" : "don't wait for");
+#endif
     check(com(dev, DEV_DrawPrimitiveUP, 4, PT_TRIANGLESTRIP, 2, gcopy(quad, sizeof quad), 24) == D3D_OK, "DrawPrimitiveUP");
     read_target(dev, bb, W, H, px);
     bad = 0;
@@ -456,8 +491,20 @@ int main(int argc, char **argv) {
     // 6. a dynamic vertex buffer as the game streams into it: every lock of the whole buffer
     // (offset 0, size 0), DISCARD then NOOVERWRITE appends, each drawn before the next lock (indexed
     // with a base vertex, and not indexed), then a plain lock overwriting the first quad. Uploads
-    // happen at the draws (d3d9_buffer_sync): each quarter of the target must show its quad.
+    // happen at the draws (d3d9_buffer_sync): each quarter of the target must show its quad. On
+    // Linux, then the last quad again: a NOOVERWRITE lock over the second quad's vertices (which D3D9
+    // allows after the plain lock), a DISCARD, a NOOVERWRITE; and each draw's upload goes the way its
+    // locks allow (unsynchronized, or glBufferSubData from a plain lock until a DISCARD), with
+    // glBufferSubData always where the layer says so (LP_D3D9_UNSYNC=0, Mesa's own thread), and none
+    // at the draws with LP_D3D9_EAGER=1 (d3d9_resource.c).
     {
+#ifdef __linux__
+        const char *unsync_env = getenv("LP_D3D9_UNSYNC"), *eager_env = getenv("LP_D3D9_EAGER");
+        int unsync = d3d9_buffer_unsync(), lazy = !(eager_env && *eager_env == '1');
+        if (unsync_env && *unsync_env == '0') check(!unsync, "LP_D3D9_UNSYNC=0: uploads with glBufferSubData");
+        if (unsync_env && *unsync_env == '1') check(unsync, "LP_D3D9_UNSYNC=1: uploads unsynchronized");
+        printf("dynamic buffers' uploads at draws: %s\n", unsync ? "unsynchronized" : "with glBufferSubData");
+#endif
         check(com(dev, DEV_SetRenderTarget, 2, 0, rts) == D3D_OK, "SetRenderTarget (streaming)");
         uint32_t vpf[6] = {0, 0, W, H, fbits(0.0f), fbits(1.0f)};
         memcpy(RC32_H(vp), vpf, 24);
@@ -473,9 +520,19 @@ int main(int argc, char **argv) {
         com(dev, DEV_SetPixelShader, 1, ps3);
         com(dev, DEV_BeginScene, 0);
         // quarter q of the target, as vertices first..first+3 (a strip and the {0,1,2,2,1,3} list)
-        for (int step = 0; step < 4; step++) {
-            static const uint32_t flags[4] = {LOCK_DISCARD, LOCK_NOOVERWRITE, LOCK_NOOVERWRITE, 0};
-            static const int first[4] = {0, 4, 8, 0}, quarter[4] = {0, 1, 2, 3};
+#ifdef __linux__
+        const int steps = 7;
+#else
+        const int steps = 4;
+#endif
+        for (int step = 0; step < steps; step++) {
+            static const uint32_t flags[7] = {LOCK_DISCARD, LOCK_NOOVERWRITE, LOCK_NOOVERWRITE, 0,
+                                              LOCK_NOOVERWRITE, LOCK_DISCARD, LOCK_NOOVERWRITE};
+            static const int first[7] = {0, 4, 8, 0, 4, 0, 4}, quarter[7] = {0, 1, 2, 3, 3, 3, 3};
+#ifdef __linux__
+            static const int waits[7] = {0, 0, 0, 1, 1, 0, 0};  // its upload with glBufferSubData
+            uint64_t was[2] = {d3d9_buffer_uploads[0][0], d3d9_buffer_uploads[1][0]};
+#endif
             check(com(vb3, BUF_Lock, 4, 0, 0, out, flags[step]) == D3D_OK, "VB 3 lock %d", step);
             float *v = (float *)RC32_H(gptr(out)) + first[step] * 4;
             float x0 = -1 + 0.5f * (float)quarter[step], x1 = x0 + 0.5f;
@@ -484,6 +541,14 @@ int main(int argc, char **argv) {
             com(vb3, BUF_Unlock, 0);
             if (step == 2) check(com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, first[step], 2) == D3D_OK, "VB 3 draw %d", step);
             else check(com(dev, DEV_DrawIndexedPrimitive, 6, PT_TRIANGLELIST, first[step], 0, 4, 0, 2) == D3D_OK, "VB 3 draw %d", step);
+#ifdef __linux__
+            int k = unsync ? waits[step] : 1;
+            uint64_t got[2] = {d3d9_buffer_uploads[0][0] - was[0], d3d9_buffer_uploads[1][0] - was[1]};
+            check(got[k] == (uint64_t)lazy && got[!k] == 0,
+                  "VB 3 draw %d: %d upload %s (%llu unsynchronized, %llu with glBufferSubData)", step, lazy,
+                  k ? "with glBufferSubData" : "unsynchronized", (unsigned long long)got[0],
+                  (unsigned long long)got[1]);
+#endif
         }
         com(dev, DEV_EndScene, 0);
         read_target(dev, rts, W, H, px);
@@ -498,8 +563,15 @@ int main(int argc, char **argv) {
         check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer again");
     }
 
+    formats(dev, bb, rts, vb, decl, vs, ps);
     fixed_function(dev, bb, tex, vb, vs, ps);
     if (corpus_dir) corpus(dev, corpus_dir);
+#ifdef __linux__
+    two_threads(dev, bb, rts, vb, decl, vs, ps);
+#endif
+    // nothing above left an OpenGL error (with RS_GL_CHECK=1: no call made one)
+    GLenum gl_error = glGetError();
+    check(gl_error == 0, "no OpenGL error left (0x%04x)", gl_error);
 
     // a Reset to a full-screen back buffer of another size: the game's settings are told of it (a full-screen device
     // they follow, win32_overrides.c)
@@ -519,6 +591,113 @@ int main(int argc, char **argv) {
 done:
     printf("%d passed, %d failed\n", passed, failed);
     return failed != 0;
+}
+
+// --- texture formats -----------------------------------------------------------------------------
+// Each format the layer maps for textures (d3d9_tex_format), filled through LockRect and drawn 1:1 by the ps_2_0
+// quad into the A8R8G8B8 render target. The values are ones every decoder gives exactly: DXT colours of whole or
+// no channels and alphas at a block's first value; float channels to within 1 of 255 times them.
+static const uint16_t blk565[8] = {0xF800, 0x07E0, 0x001F, 0xFFFF, 0x0000, 0xFFE0, 0xF81F, 0x07FF};
+static const uint8_t blk_a4[8] = {15, 0, 8, 4, 12, 1, 15, 7}, blk_a8[8] = {255, 0, 128, 64, 200, 17, 255, 99};
+static uint32_t rgb565(uint16_t c) {
+    return (c & 0xF800 ? 0xFF0000u : 0) | (c & 0x07E0 ? 0xFF00u : 0) | (c & 0x001F ? 0xFFu : 0);
+}
+// 0, 0.25, 0.5, 0.75, 1 as halves, and the 8-bit channel each draws as
+static const uint16_t half_q[5] = {0x0000, 0x3400, 0x3800, 0x3A00, 0x3C00};
+static const uint8_t half_q8[5] = {0, 64, 128, 191, 255};
+
+static uint32_t format_want(uint32_t fmt, int x, int y) {
+    int b = (y / 4) * (W / 4) + x / 4;  // the 4x4 block
+    uint32_t l = (uint32_t)(x * 16 + y), a = (uint32_t)(255 - x * 8 - y);
+    switch (fmt) {
+    case FMT_DXT1: return 0xFF000000u | rgb565(blk565[b]);
+    case FMT_DXT3: return (uint32_t)blk_a4[b] * 17 << 24 | rgb565(blk565[b]);
+    case FMT_DXT5: return (uint32_t)blk_a8[b] << 24 | rgb565(blk565[b]);
+    case FMT_A16B16G16R16F:
+        return (uint32_t)half_q8[y < 4 ? 4 : 2] << 24 | (uint32_t)half_q8[x & 3] << 16 | (uint32_t)half_q8[(y & 1) * 4] << 8 |
+               half_q8[x / 4];
+    case FMT_R32F: return (uint32_t)(17 * x) << 16;
+    case FMT_L8: return 0xFF000000u | l << 16 | l << 8 | l;
+    case FMT_A8L8: return a << 24 | l << 16 | l << 8 | l;
+    case FMT_A8: return a << 24;
+    case FMT_X8R8G8B8: return texel(x, y);
+    }
+    return 0;
+}
+
+static void format_fill(uint32_t fmt, uint8_t *bits, uint32_t pitch) {
+    if (fmt == FMT_DXT1 || fmt == FMT_DXT3 || fmt == FMT_DXT5) {
+        for (int by = 0; by < H / 4; by++)
+            for (int bx = 0; bx < W / 4; bx++) {
+                int b = by * (W / 4) + bx;
+                uint8_t *p = bits + (uint32_t)by * pitch + (uint32_t)bx * (fmt == FMT_DXT1 ? 8 : 16);
+                if (fmt == FMT_DXT3) memset(p, blk_a4[b] * 17, 8), p += 8;  // 4 bits a texel, the same for all
+                if (fmt == FMT_DXT5) memset(p, 0, 8), p[0] = blk_a8[b], p += 8;  // every texel index 0: alpha0
+                // colour0 = colour1, every texel index 0
+                p[0] = p[2] = (uint8_t)blk565[b], p[1] = p[3] = (uint8_t)(blk565[b] >> 8);
+                memset(p + 4, 0, 4);
+            }
+        return;
+    }
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            uint8_t *row = bits + (uint32_t)y * pitch;
+            uint32_t l = (uint32_t)(x * 16 + y), a = (uint32_t)(255 - x * 8 - y);
+            switch (fmt) {
+            case FMT_A16B16G16R16F: {  // R, G, B, A in memory
+                uint16_t h[4] = {half_q[x & 3], half_q[(y & 1) * 4], half_q[x / 4], half_q[y < 4 ? 4 : 2]};
+                memcpy(row + 8 * x, h, 8);
+                break;
+            }
+            case FMT_R32F: { float r = (float)x / 15; memcpy(row + 4 * x, &r, 4); break; }
+            case FMT_L8: row[x] = (uint8_t)l; break;
+            case FMT_A8L8: row[2 * x] = (uint8_t)l, row[2 * x + 1] = (uint8_t)a; break;
+            case FMT_A8: row[x] = (uint8_t)a; break;
+            case FMT_X8R8G8B8: { uint32_t v = texel(x, y) & 0x00FFFFFFu; memcpy(row + 4 * x, &v, 4); break; }  // (Bink's 0 alpha)
+            }
+        }
+}
+
+static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps) {
+    static const struct { uint32_t fmt; const char *name; uint32_t mask; int tol; } fm[] = {
+        {FMT_DXT1, "DXT1", ~0u, 0}, {FMT_DXT3, "DXT3", ~0u, 0}, {FMT_DXT5, "DXT5", ~0u, 0},
+        {FMT_A16B16G16R16F, "A16B16G16R16F", ~0u, 1},
+        {FMT_R32F, "R32F (red)", 0x00FF0000u, 1},  // (its red alone: D3D and GL 2.1 fill the others differently)
+        {FMT_L8, "L8", ~0u, 0}, {FMT_A8L8, "A8L8", ~0u, 0}, {FMT_A8, "A8", ~0u, 0},
+        {FMT_X8R8G8B8, "X8R8G8B8 (alpha 1)", ~0u, 0},
+    };
+    uint32_t out = galloc(4), lr = galloc(8), px[W * H];
+    check(com(dev, DEV_SetRenderTarget, 2, 0, rt) == D3D_OK, "SetRenderTarget (formats)");
+    com(dev, DEV_SetVertexDeclaration, 1, decl);
+    com(dev, DEV_SetStreamSource, 4, 0, vb, 0, 24);
+    com(dev, DEV_SetVertexShader, 1, vs);
+    com(dev, DEV_SetPixelShader, 1, ps);
+    for (size_t k = 0; k < sizeof fm / sizeof fm[0]; k++) {
+        if (com(dev, DEV_CreateTexture, 8, W, H, 1, 0, fm[k].fmt, POOL_MANAGED, out, 0) != D3D_OK) {
+            check(0, "CreateTexture %s", fm[k].name);
+            continue;
+        }
+        uint32_t t = gptr(out);
+        check(com(t, TEX_LockRect, 4, 0, lr, 0, 0) == D3D_OK, "%s LockRect", fm[k].name);
+        format_fill(fm[k].fmt, RC32_H(gptr(lr + 4)), gptr(lr));
+        check(com(t, TEX_UnlockRect, 1, 0) == D3D_OK, "%s UnlockRect", fm[k].name);
+        com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET, 0xFF102030u, fbits(1.0f), 0);
+        com(dev, DEV_SetTexture, 2, 0, t);
+        com(dev, DEV_BeginScene, 0);
+        check(com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, 0, 2) == D3D_OK, "%s draw", fm[k].name);
+        com(dev, DEV_EndScene, 0);
+        read_target(dev, rt, W, H, px);
+        int bad = 0;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                uint32_t v = px[y * W + x] & fm[k].mask, w = format_want(fm[k].fmt, x, y) & fm[k].mask;
+                if (!near(v, w, fm[k].tol) && bad++ < 2) printf("  %s (%d,%d) = %08x, want %08x\n", fm[k].name, x, y, v, w);
+            }
+        check(bad == 0, "texture format %s sampled as D3D does (%d wrong)", fm[k].name, bad);
+        com(dev, DEV_SetTexture, 2, 0, 0);
+        com(t, RES_Release, 0);
+    }
+    check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer after the formats");
 }
 
 // --- fixed function ------------------------------------------------------------------------------
@@ -873,3 +1052,107 @@ static void corpus(uint32_t dev, const char *dir) {
     com(decl, RES_Release, 0);
     com(vb, RES_Release, 0);
 }
+
+#ifdef __linux__
+// --- two threads (Linux) -------------------------------------------------------------------------
+// EGL has the context current on one thread at a time, and the layer passes it between the threads that call the device
+// (linux/lp/d3d9_ctx_egl.c). The main thread presents (the device's owner, which keeps the context); a second thread
+// makes a texture and draws it into the render target while the first is blocked in a wait the second ends (the first
+// lets the context go before it blocks, as the Win32 waits do: w32_ctx_park), then calls the device while the first
+// presents in a loop (the presenter lets it go at the end of a Present when the other wants it). The pixels are right
+// on both threads and nothing deadlocks: the test ends at a timeout otherwise.
+static struct {
+    uint32_t dev, bb, rts, vb, decl, vs, ps, stack;
+    sem_t drawn;       // the second thread's draw is done: the first's wait ends
+    atomic_int done;   // its calls are done
+    atomic_int calls;  // the calls it made in the second part
+} tt;
+
+static void *second_thread(void *arg) {
+    (void)arg;
+    static rc_ctx ctx_b;
+    c = &ctx_b;
+    c->r[4] = tt.stack + (1 << 20) - 64;
+    uint32_t dev = tt.dev, out = galloc(4), lr = galloc(8);
+    check(com(dev, DEV_CreateTexture, 8, W, H, 1, 0, FMT_A8R8G8B8, POOL_MANAGED, out, 0) == D3D_OK, "thread 2: CreateTexture");
+    uint32_t tex = gptr(out);
+    check(com(tex, TEX_LockRect, 4, 0, lr, 0, 0) == D3D_OK, "thread 2: LockRect");
+    uint32_t pitch = gptr(lr), bits = gptr(lr + 4);
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) d3d9_wr32(bits + (uint32_t)y * pitch + 4 * (uint32_t)x, texel(x, y));
+    check(com(tex, TEX_UnlockRect, 1, 0) == D3D_OK, "thread 2: UnlockRect");
+    check(com(dev, DEV_SetRenderTarget, 2, 0, tt.rts) == D3D_OK, "thread 2: SetRenderTarget");
+    com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET, 0xFF00FF00u, fbits(1.0f), 0);
+    com(dev, DEV_BeginScene, 0);
+    com(dev, DEV_SetRenderState, 2, RS_ZENABLE, 0);
+    com(dev, DEV_SetRenderState, 2, RS_CULLMODE, 1);
+    com(dev, DEV_SetVertexDeclaration, 1, tt.decl);
+    com(dev, DEV_SetStreamSource, 4, 0, tt.vb, 0, 24);
+    com(dev, DEV_SetVertexShader, 1, tt.vs);
+    com(dev, DEV_SetPixelShader, 1, tt.ps);
+    com(dev, DEV_SetTexture, 2, 0, tex);
+    com(dev, DEV_SetSamplerState, 3, 0, SS_MINFILTER, 1);
+    com(dev, DEV_SetSamplerState, 3, 0, SS_MAGFILTER, 1);
+    check(com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, 0, 2) == D3D_OK, "thread 2: DrawPrimitive");
+    com(dev, DEV_EndScene, 0);
+    uint32_t px[W * H];
+    read_target(dev, tt.rts, W, H, px);
+    int bad = 0;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) bad += px[y * W + x] != texel(x, y);
+    check(bad == 0, "thread 2: its texture drawn into the render target, every pixel its texel (%d wrong)", bad);
+    com(dev, DEV_SetTexture, 2, 0, 0);
+    check(com(dev, DEV_SetRenderTarget, 2, 0, tt.bb) == D3D_OK, "thread 2: SetRenderTarget back buffer");
+    com(tex, RES_Release, 0);
+    sem_post(&tt.drawn);
+    // the second part: calls while the first thread presents
+    for (int k = 0; k < 20; k++) {
+        read_target(dev, tt.rts, W, H, px);
+        atomic_fetch_add(&tt.calls, 1);
+    }
+    check(px[0] == texel(0, 0) && px[W * H - 1] == texel(W - 1, H - 1), "thread 2: the render target read back while thread 1 presents");
+    atomic_store(&tt.done, 1);
+    return NULL;
+}
+
+static void two_threads(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps) {
+    alarm(60);  // a deadlock ends the test (SIGALRM)
+    tt.dev = dev, tt.bb = bb, tt.rts = rts, tt.vb = vb, tt.decl = decl, tt.vs = vs, tt.ps = ps;
+    tt.stack = rc32_alloc(1 << 20);
+    sem_init(&tt.drawn, 0, 0);
+    check(com(dev, DEV_Present, 4, 0, 0, 0, 0) == D3D_OK, "thread 1: Present before the second thread");
+    pthread_t t;
+    pthread_create(&t, NULL, second_thread, NULL);
+    // a wait the second thread ends: the context goes first, as a Win32 wait lets it go once it blocks
+    w32_ctx_park(W32_PARK_BLOCK);
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_sec += 20;
+    check(sem_timedwait(&tt.drawn, &ts) == 0, "thread 1: the wait the second thread ends, ended");
+    int presents = 0;
+    while (!atomic_load(&tt.done) && presents < 100000) {
+        com(dev, DEV_Present, 4, 0, 0, 0, 0);
+        presents++;
+    }
+    pthread_join(t, NULL);
+    printf("two threads: the second's 20 calls while the first presented %d times\n", presents);
+    check(atomic_load(&tt.calls) == 20, "thread 2: its calls made while thread 1 presented %d times", presents);
+    // the presenting thread's picture as before: the back buffer, upright, in framebuffer 0
+    check(com(dev, DEV_Present, 4, 0, 0, 0, 0) == D3D_OK, "thread 1: Present after the second thread");
+    uint8_t fb[W * H * 4];
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, fb);
+    uint32_t want[W * H];
+    read_target(dev, bb, W, H, want);
+    int fbad = 0;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            const uint8_t *p = fb + 4 * (y * W + x);
+            uint32_t v = 0xFF000000u | (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
+            fbad += v != (want[(H - 1 - y) * W + x] | 0xFF000000u);
+        }
+    check(fbad == 0, "thread 1: Present shows the back buffer after the second thread's calls (%d wrong)", fbad);
+    sem_destroy(&tt.drawn);
+    alarm(0);
+}
+#endif

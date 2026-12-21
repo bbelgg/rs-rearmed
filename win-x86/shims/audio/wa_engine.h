@@ -148,4 +148,12 @@ int wa_endpoint_mute(const wa_endpoint *ep);
 void wa_endpoint_set_mute(const wa_endpoint *ep, int mute);
 float wa_endpoint_gain(const wa_endpoint *ep);
 
+// An input's level as the audio host's own (wa_host.h's host): 1 when the host keeps a capture endpoint's level
+// itself, as the Linux edition moves the Real Tone Cable's own control or applies the shared level rule to what it
+// hands over (wa_com.c then keeps the mute alone, and the stream's gain is 1). 0 on the Mac, where the level is a
+// software gain of wa_com.c's, and the other two are never called.
+int wa_host_input_levels(void);
+float wa_host_level_get(const wa_endpoint *ep);  // 0..1
+void wa_host_level_set(const wa_endpoint *ep, float level);
+
 #endif

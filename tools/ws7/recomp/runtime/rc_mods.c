@@ -46,8 +46,13 @@ int rc_mods_count(const char *where) {
 // A library built without rc_mod.h has the Mac's addresses and offsets compiled in and reads a pointer as 8
 // bytes: on this game it would misread memory without a word, so nothing of it runs (its constructor would).
 // rc_mod.h defines rc_mod_abi; a symbol's name is in the library's string table, however many slices it has.
+// (On Linux an ELF name, which has no underscore before it: the NUL that ends the name before it is the mark's start.)
 static int built_for_every_target(const char *path) {
+#ifdef __linux__
+  static const char mark[] = "\0rc_mod_abi";
+#else
   static const char mark[] = "_rc_mod_abi";
+#endif
   int fd = open(path, O_RDONLY), found = 0;
   struct stat st;
   if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0) {

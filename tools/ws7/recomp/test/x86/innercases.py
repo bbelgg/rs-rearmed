@@ -370,8 +370,10 @@ def main():
     tab = os.path.join(args.out, "mid_table.c")
     open(tab, "w").write(mid_table(labels))
     mr = os.path.join(args.out, "midrun")
-    subprocess.check_call(["clang", "-arch", "arm64", "-O1", "-w", "-DRC_GUEST32", "-I", rt, os.path.join(HERE, "midrun.c"), tab]
-                          + [os.path.join(rt, f) for f in D.RUNTIME] + [os.path.join(gen, "obj", "libgame_rc.a"), "-o", mr])
+    cc, flags, libs = D.host_cc()
+    subprocess.check_call(cc + flags + ["-O1", "-w", "-DRC_GUEST32", "-I", rt, os.path.join(HERE, "midrun.c"), tab]
+                          + D.runtime_sources(args.out, cc, flags) + [os.path.join(gen, "obj", "libgame_rc.a"),
+                                                                      "-o", mr] + libs)
     fns = ["%s=%x" % (n, labels[n]) for n in list(MIDS) + [v[0] for v in VAR_EDITS]]
     got = {}
     for side in ("off", "on"):

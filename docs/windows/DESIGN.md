@@ -197,6 +197,10 @@ the frames, so the wait is at the end of Present. Present also turns an autorele
 frame: the game's thread has no run loop to empty one, and what the Metal backend autoreleases on it during a frame
 (render encoders, a buffer's old storage) would otherwise stay for the whole run.
 
+On x86-64 Linux (not released) the window is SDL 3's, `linux/lp/lp_window.c`, with this one's switches, modes and log
+lines. The game's thread presents there too, through OpenGL rather than a Metal layer, and the one EGL context passes
+between the threads that call the device ([Linux design](../linux/DESIGN.md#screen-and-window)).
+
 ## Renderer
 
 ### Direct3D 9
@@ -219,7 +223,15 @@ are shared with the Mac edition ([Mac renderer](../mac/METAL.md)). Only Metal pr
   back buffer of 1102x717 or 1104x718 the tuner turned purple from its right edge.
 - **Dynamic buffers**: an `Unlock` of a dynamic buffer only marks the range; a draw uploads the part it
   reads (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about
-  2,900 times a second.
+  2,900 times a second. On Linux (not released) that upload is written without waiting for the GPU (a map
+  unsynchronized) while every lock since the buffer's last `DISCARD` had `NOOVERWRITE`, the game's promise that it
+  writes nothing a draw already made reads; after any other lock it is `glBufferSubData`. On a Raspberry Pi 5,
+  Mesa's `glBufferSubData` into a buffer the frame draws from waited for the GPU, 6-9 ms a draw. Where Mesa runs
+  its own thread for OpenGL (glthread: AMD's driver and zink do by default), a map waits for that thread and the
+  driver copies a `glBufferSubData` rather than wait, so the uploads stay `glBufferSubData` there.
+  `LP_D3D9_UNSYNC=0` keeps them `glBufferSubData` everywhere, `=1` maps with glthread too. With those maps an event
+  query is answered once the GPU has reached it (a GL fence), as a game may wait for one before it writes over what
+  earlier draws read; elsewhere it is answered at once, as GL keeps a `glBufferSubData` after those draws.
 - **Shaders**: SM2/SM3 bytecode is translated to GLSL 1.20 (`d3d9_shader.c`), the dialect the GLSL to MSL
   path takes; all 1,226 shaders in the game's files translate. The corpus and the warm-up compile the programs
   ahead ([Shader corpus](#shader-corpus)).
@@ -291,12 +303,14 @@ input stream per device (48 kHz mono float, always exclusive), or waveIn on the 
 `win-x86/shims/audio` gives it CoreAudio underneath: the COM objects PortAudio calls (`IMMDeviceEnumerator`,
 `IMMDevice`, `IPropertyStore`, `IAudioClient`, the render and capture clients, `IAudioEndpointVolume`) in
 `wa_com.c`, winmm's waveIn and mixer in `wa_winmm.c`, and one CoreAudio HAL unit per stream with a ring
-between it and the guest in `wa_engine.c`. Every CoreAudio device is a render and/or capture endpoint,
-inputs first, with stable ids. In exclusive event mode the ring holds two periods and the device's I/O
-thread signals the guest's event; it takes any format the HAL unit can convert. A unit is told the most frames it is
-given at a time (8192): left alone it takes that from its device's buffer as it was before the stream set its own, so
-a stream after one with a smaller buffer on the same device (waveIn's 32 frames, then the guitar input's 128) was
-refused every buffer and ran with no sound.
+between it and the guest: the ring and the endpoints in `wa_engine.c`, the unit in `wa_coreaudio.c`, behind the
+seam `wa_host.h` (open, attach, start, stop, close, and what the host does itself). Every CoreAudio device is a
+render and/or capture endpoint, inputs first, with stable ids. In exclusive event mode the ring holds two periods
+and the device's I/O thread signals the guest's event; it takes any format the HAL unit can convert. A unit is told
+the most frames it is given at a time (8192): left alone it takes that from its device's buffer as it was before the
+stream set its own, so a stream after one with a smaller buffer on the same device (waveIn's 32 frames, then the guitar
+input's 128) was refused every buffer and ran with no sound. On Linux (not released) the same core has a host of its own
+on that edition's sound (`linux/lp/lp_audio.c`, [Linux design](../linux/DESIGN.md#audio)).
 
 The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c`; the
 [Mac design](../mac/DESIGN.md#audio) says why):
@@ -589,7 +603,10 @@ What differs, fix by fix:
   each runs in front of the translated method whoever calls it. The game's helpers it calls differ in their calls, as
   the tables say: several take register arguments, a JSON key is one word, the game's string is 24 bytes, and
   `json_get_number`, `json_get_bool`, `menu_screens` and `get_resolution` are inlined here, so they are made from the
-  same pieces the game's own code uses. A change is written to `options.env` in `LP_HOME`.
+  same pieces the game's own code uses. A change is written to `options.env` in `LP_HOME`. On Linux (not released)
+  the list is the Linux edition's, in its words, without ANTI-ALIASING (`LP_LINUX_MENU_OPTIONS`,
+  [Linux design](../linux/DESIGN.md#built-in-fixes-and-mods)), and PERFORMANCE OVERLAY is MangoHud, which the start
+  puts the game in.
 - **Song ownership during a mount**: the shared hook, which this edition's mounting loop tells when its steps run.
   `RS_MODS_BYPASS=0` also brings back the song-key table, which hides custom songs here whatever their AppID.
 - **A clean quit while the gear loads**: not needed. This game's teardown of the JSON number table (`0x13fff00`) frees
@@ -675,8 +692,8 @@ editions and the parts both share). Neither touches the Mac game install or its 
    `*_p.psarc` of its `dlc/` and the Mac game's `dlc/`. `lp_main.c` refuses to start without the copy's
    `.rearmed/manifest.json`.
 4. **The Microsoft DLLs** (`redist`): from Steam's Common Redistributables on the Mac
-   (`Steamworks Shared/_CommonRedist`), else Microsoft's two redistributables downloaded with `/usr/bin/curl`
-   (SHA-256 pinned; the only network access besides Steam), or a folder given with `--from`. `/usr/bin/tar`
+   (`Steamworks Shared/_CommonRedist`), else Microsoft's two redistributables downloaded with `/usr/bin/curl` (on
+   Linux, by Python; SHA-256 pinned; the only network access besides Steam), or a folder given with `--from`. `/usr/bin/tar`
    unpacks the cabinets; every DLL's SHA-256 is checked. D3DCompiler_42 is written rebased.
 5. **The code image**: from a capture folder when one is given (`lp_image.py`); else the pinned image an earlier run
    made; else the copy's exe unpacked with the seed (`game-image`; the seed is `LP_SEED`, `win-x86/unpack/seed.bin`, or
@@ -702,3 +719,10 @@ editions and the parts both share). Neither touches the Mac game install or its 
 The installer's Refresh Game Files button runs the installed `gamefiles.py refresh`, and its Settings and switches…
 sheet, with Learn & Play chosen, writes `learn-play/settings.env` and `learn-play/options.env`, as it writes the Mac
 edition's ([Mac design](../mac/DESIGN.md#installer-and-build)).
+
+On x86-64 Linux (not released) the Linux edition's setup takes the same steps with the same tools
+([Linux design](../linux/DESIGN.md#installer-and-build)), with `cab.py` reading the cabinets (GNU tar can't) and
+`linux/install/lp_build_linux.py` in the place of step 6: `lp_build.py`'s units and keys, compiled by the player's
+clang or gcc and linked with the AppImage's `lp-host.o`. Its Settings and switches page writes `learn-play/settings.env`
+and `options.env` as the Mac sheet does; on Linux `lp_settings.c` also takes four of that edition's sound switches
+from them (`lp_linux_options_keys`).

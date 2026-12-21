@@ -41,7 +41,8 @@ the menu (manifests/ui_menu_pillar_options.database.json) and their texts to the
 (gfxassets/views/displaysettings.gfx of static.psarc) greys a row that can't be used and scrolls its list, which no
 longer fits (edit_display_settings). The rest is native (tools/ws7/recomp/overrides/mods/menu_options.c), on the Mac
 game's own menu code; Learn & Play's list leaves out the renderer and the OpenGL engine (LP_MENU_OPTIONS), and its
-native half is win-x86/shims/win32_menu_options.c.
+native half is win-x86/shims/win32_menu_options.c. On Linux each game has a list of its own, of the switches its
+Linux program has, in Linux's words (LINUX_MENU_OPTIONS, LP_LINUX_MENU_OPTIONS).
 
 This makes those edits in the user's own copies of the files and packs each archive that holds them, rewritten
 with only those files changed, into the patch container the engine mounts at start when it is there,
@@ -93,7 +94,8 @@ rs_mods_overlay_name); without it they are never read. When they can't be made (
 the game's) the overlay is made without them, with a line saying why. An overlay made again without the switch has
 none. GAME_DIR/.rearmed/overlay-players is there when the overlay was made with the switch, so that a start can tell
 whether it has to be made again: the Mac launcher runs `players` then (launch.sh), Linux's start does the same
-(linux/install/rs_install.py), and so does Learn & Play's (`players GAME_DIR learn-play`, win-x86/app/lp_main.c).
+(linux/install/rs_install.py), and so does Learn & Play's (`players GAME_DIR learn-play`, win-x86/app/lp_main.c; on
+Linux its start, linux/install/rs_lp.py).
 
 cache.psarc itself is never written, so a modded cache works too: files that already have the entries are left
 as they are, and with nothing to change there is no overlay. Both editions use it (gamefiles.py runs it after a copy
@@ -827,7 +829,13 @@ LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's draw
                                       "starts."}
 LINUX_MENU_OPTIONS = [(o[0], o[1], LINUX_LABEL.get(o[0], o[2]), o[3], LINUX_TEXT.get(o[0], o[4]), o[5])
                       for o in MENU_OPTIONS if o[0] in LINUX_OPTIONS]
-# Which system's list the Mac game gets: this one's (a test sets it).
+# Learn & Play on Linux draws on the same OpenGL, with the same window passes and launcher: its list is the Mac game's
+# on Linux, in the same words, but for ANTI-ALIASING. libRSSystemGL's MSAA twins a target whose depth is a texture,
+# and its Direct3D 9 layer gives every target a renderbuffer's (linux/gl/picture_gl.c, win-x86/shims/d3d9), so the
+# switch does nothing there (menu_options_common.c has the same rule: rs_menu_opt_here).
+LP_LINUX_LACKS = ("rsAntiAliasing",)
+LP_LINUX_MENU_OPTIONS = [o for o in LINUX_MENU_OPTIONS if o[0] not in LP_LINUX_LACKS]
+# Which system's lists the games get: this one's (a test sets it).
 HOST = "linux" if sys.platform.startswith("linux") else "mac"
 
 
@@ -892,6 +900,16 @@ def edit_options_lp(text):
 def edit_maingame_lp(text):
     """Learn & Play's edit_maingame: the rows of its own list (LP_MENU_OPTIONS)."""
     return edit_maingame(text, LP_MENU_OPTIONS)
+
+
+def edit_options_lp_linux(text):
+    """Learn & Play's edit_options on Linux: its own list there (LP_LINUX_MENU_OPTIONS)."""
+    return edit_options(text, LP_LINUX_MENU_OPTIONS)
+
+
+def edit_maingame_lp_linux(text):
+    """Learn & Play's edit_maingame on Linux: the rows of its own list there (LP_LINUX_MENU_OPTIONS)."""
+    return edit_maingame(text, LP_LINUX_MENU_OPTIONS)
 
 
 def edit_notice(text):
@@ -1921,6 +1939,9 @@ MOVIE_EDITS = {DISPLAY_SETTINGS: edit_display_settings}  # a static.psarc movie'
 LP_EDITS = dict(EDITS, **{OPTIONS: edit_options_lp, NOTICES: edit_maingame_lp})
 # The Mac game on Linux: its own list too (LINUX_MENU_OPTIONS; the native half is the Mac's, menu_options.c)
 LINUX_EDITS = dict(EDITS, **{OPTIONS: edit_options_linux, NOTICES: edit_maingame_linux})
+# Learn & Play on Linux: the Mac game's Linux list without what its Linux program lacks (LP_LINUX_MENU_OPTIONS; the
+# native half is win32_menu_options.c's, built for Linux)
+LP_LINUX_EDITS = dict(EDITS, **{OPTIONS: edit_options_lp_linux, NOTICES: edit_maingame_lp_linux})
 EDITIONS = ("mac", "learn-play")
 
 
@@ -1930,7 +1951,7 @@ def edits_of(edition):
         raise ValueError("no such edition: %s" % edition)
     if edition == "mac":
         return (LINUX_EDITS if HOST == "linux" else EDITS, MOVIE_EDITS)
-    return (LP_EDITS, MOVIE_EDITS)
+    return (LP_LINUX_EDITS if HOST == "linux" else LP_EDITS, MOVIE_EDITS)
 
 
 def edit_file(name, data, edits=EDITS):

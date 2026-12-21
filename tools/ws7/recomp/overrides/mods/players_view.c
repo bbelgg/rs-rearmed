@@ -196,7 +196,9 @@ static int view_make(int i, uint64_t step, uint64_t beside) {
 // are there from the start
 static int before_frame(rc_ctx *c, void *user) {
   (void)c; (void)user;
-  if (g_pipeline) return 0;
+  // (nothing where the tables lack the pipeline's offsets: this hook is added before the view's other hook points,
+  // which are missing then too, and a field read at RC_NO_OFF is outside any object)
+  if (g_pipeline || !RC_HAS_OFF(scene_pipeline) || !RC_HAS_OFF(scene_click_lower)) return 0;
   uint64_t pipe = pipeline(), beside = pipe ? rs_g_at(pipe, RC_OFF(scene_click_lower)) : 0;
   if (!beside || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return 0;
   g_pipeline = pipe;

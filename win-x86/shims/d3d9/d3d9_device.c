@@ -42,11 +42,24 @@ __attribute__((weak)) void d3d9_game_device(int w, int h, int windowed) { (void)
 
 static d3d9_device *dev_of(uint32_t g) { return (d3d9_device *)d3d9_obj_get(g, D3D9K_DEVICE); }
 
+// On Linux the context is EGL's, current on one thread at a time: it passes between the threads that call the device
+// (linux/lp/d3d9_ctx_egl.c).
 void d3d9_dev_lock(d3d9_device *d) {
     pthread_mutex_lock(&d->mu);
-    if (rs_gfx_current() != d->ctx) rs_gfx_make_current(d->ctx);
+#ifdef __linux__
+    d3d9_ctx_take(d);
+#else
+    if (rs_gfx_current() != d->ctx) {
+        rs_gfx_make_current(d->ctx);
+    }
+#endif
 }
-void d3d9_dev_unlock(d3d9_device *d) { pthread_mutex_unlock(&d->mu); }
+void d3d9_dev_unlock(d3d9_device *d) {
+#ifdef __linux__
+    d3d9_ctx_leave(d);
+#endif
+    pthread_mutex_unlock(&d->mu);
+}
 
 // Every method body runs locked, with the device's context current.
 #define DEV(a)                              \
@@ -967,6 +980,8 @@ __attribute__((weak)) void rsp_overlay_run(int width, int height) { (void)width;
 // draw, as when the render target changes with a clear pending, a buffer's old storage, an attachment's texture):
 // left to the thread's own pool they stay for the whole run, two render encoders a frame and every buffer that
 // was replaced, 5 MB a minute in a song. So the thread has a pool of its own from one present to the next.
+// (Linux has no Metal backend and no Objective-C runtime: nothing to turn there.)
+#ifdef __APPLE__
 extern void *objc_autoreleasePoolPush(void);
 extern void objc_autoreleasePoolPop(void *pool);
 static _Thread_local void *t_frame_pool;
@@ -974,6 +989,9 @@ static void frame_pool_turn(void) {
     if (t_frame_pool) objc_autoreleasePoolPop(t_frame_pool);
     t_frame_pool = objc_autoreleasePoolPush();
 }
+#else
+static void frame_pool_turn(void) {}
+#endif
 
 uint32_t d3d9_dev_present(d3d9_device *d) {
     w32_input_frame();
@@ -982,6 +1000,9 @@ uint32_t d3d9_dev_present(d3d9_device *d) {
     lp_frame_present();
     uint64_t t0 = LP_FRAME_ON() ? lp_frame_now() : 0;
     d3d9_dev_lock(d);
+#ifdef __linux__
+    d3d9_ctx_owner(d);
+#endif
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, d->width, d->height);
     // back buffer row 0 is the top: draw it flipped onto framebuffer 0 (row 0 at the bottom)
@@ -1911,6 +1932,9 @@ static void dev_destroy(d3d9_obj *o) {
     // and objects created on it may still be released later)
     d3d9_obj *d3d = d3d9_obj_get(d->d3d, D3D9K_D3D);
     if (d3d) d3d9_obj_release(d3d);
+#ifdef __linux__
+    d3d9_buffer_log_uploads();
+#endif
     fprintf(stderr, "d3d9: device released\n");
 }
 
@@ -1937,6 +1961,9 @@ uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, 
         free(d);
         return D3DERR_NOTAVAILABLE;
     }
+#ifdef __linux__
+    d3d9_ctx_owner(d);  // the thread that makes the device presents, until another does
+#endif
     uint32_t vt = d3d9_vtable(dev_slots, 119);
     if (!vt || !d3d9_obj_publish(&d->o, vt)) {
         free(d);

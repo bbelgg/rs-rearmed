@@ -11,7 +11,9 @@
 //   * min/max: second operand when either is NaN or both are zero;
 //   * float->int conversion out of range / NaN: integer indefinite (INT_MIN);
 //   * cmpXX: all-ones / all-zero masks, x86 predicate semantics for NaN.
-// MXCSR is not modelled: round-to-nearest-even, no FTZ/DAZ, no exceptions.
+// MXCSR's rounding control, FTZ and DAZ are the host's, which a guest ldmxcsr
+// sets (rc_int.h, rc_ldmxcsr: FPCR on arm64, the host's MXCSR on x86-64);
+// its exceptions are not modelled.
 // The NEON forms (arm64) use the same FPCR-dependent ops as the scalar ones,
 // so they match them in every rounding mode and with FZ set too.
 // rcpps/rsqrtps are exact 1/x and 1/sqrt(x); Intel's are 12-bit estimates, so
@@ -290,6 +292,14 @@ RC_AI rc_v128 rc_cmpsd(rc_v128 a, rc_v128 b, int p) {
 }
 
 // --- conversions ------------------------------------------------------------
+#if defined(__x86_64__)
+// x86-64: the host's own cvtsd2si, which rounds as its MXCSR says (rc_ldmxcsr) and gives the integer indefinite out
+// of range and for NaN, as the guest's does. rint would not do: gcc's inline one rounds |d| and puts the sign back,
+// which is right in round to nearest alone.
+#include <emmintrin.h>
+static inline int32_t rc_cvt_f64_i32(double d) { return _mm_cvtsd_si32(_mm_set_sd(d)); }
+static inline int64_t rc_cvt_f64_i64(double d) { return _mm_cvtsd_si64(_mm_set_sd(d)); }
+#else
 static inline int32_t rc_cvt_f64_i32(double d) {  // round to nearest even
   double r = __builtin_rint(d);
   return (r >= -2147483648.0 && r < 2147483648.0) ? (int32_t)r : INT32_MIN;
@@ -298,6 +308,7 @@ static inline int64_t rc_cvt_f64_i64(double d) {
   double r = __builtin_rint(d);
   return (r >= -9223372036854775808.0 && r < 9223372036854775808.0) ? (int64_t)r : INT64_MIN;
 }
+#endif
 static inline int32_t rc_cvt_f32_i32(float f) { return rc_cvt_f64_i32((double)f); }
 static inline int64_t rc_cvt_f32_i64(float f) { return rc_cvt_f64_i64((double)f); }
 

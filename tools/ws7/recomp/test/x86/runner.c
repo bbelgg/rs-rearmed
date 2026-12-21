@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "rc32.h"
+#include "rc_int.h"
 #include "rc_mid.h"
 
 extern void rc32_resume_reset(void);
@@ -115,7 +116,7 @@ int main(int argc, char **argv) {
     memset(&c, 0, sizeof c);
     for (int k = 0; k < 8; k++) c.r[k] = rd32();
     c.fs = rd32();
-    c.mxcsr = rd32();
+    rc_ldmxcsr(&c, rd32());  // the host's rounding and flushing too: a case that changes them doesn't leave them on
     wire_fpu wf;
     rd(&wf, sizeof wf);
     memcpy(c.fpu.st, wf.st, sizeof wf.st);

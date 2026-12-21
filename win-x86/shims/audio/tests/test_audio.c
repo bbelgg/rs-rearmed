@@ -9,7 +9,11 @@
 // guitar input as the game opens it (exclusive, event mode, 48 kHz mono float) when there is a
 // capture device, waveIn / mixer as NSoundInputMgr_Win32 uses them, and a mod's hooks on the hook point si_io.
 // --fake, with RS_AUDIO_FAKE_INPUT=tone:57,silence: the test input (shims/coreaudio/rs_audio_fake.h) as the game sees
-// it, an endpoint per channel, and its guitar input's stream.
+// it, an endpoint per channel, and its guitar input's stream (the Mac's).
+//
+// On Linux the layer's host is the Linux edition's sound (linux/lp/lp_audio.c), which lp_audio_test_setup starts
+// (linux/lp/test): with no argument, no sound system (RS_AUDIO=silent: the output on a clock, no inputs); --system,
+// the one the Linux edition chooses.
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -27,6 +31,10 @@
 #include "win32_shims.h"
 
 void shim_CreateEventW(rc_ctx *c);
+#ifdef __linux__
+void lp_audio_test_setup(int argc, char **argv);
+void lp_audio_test_more(void);  // --made-up: the Linux host's own (linux/lp/test/made_up_backend.c)
+#endif
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
 #define CHECK_HR(x) do { uint32_t hr_ = (uint32_t)(x); if (hr_ != 0) { fprintf(stderr, "FAIL %s:%d: %s = 0x%08x\n", __FILE__, __LINE__, #x, hr_); exit(1); } } while (0)
@@ -371,6 +379,15 @@ static void test_render(uint32_t en) {
   CHECK_HR(vcall(dev, D_ACTIVATE, 4, (uint32_t[]){IID_IAudioClient, 1, 0, pc}));
   client = rd(pc);
   uint64_t p44 = 256ull * 10000000ull / 44100;
+#ifdef __linux__
+  // (Linux: no unit converts the rate, so the output takes 48 kHz alone, as the game's sink opens it)
+  CHECK(vcall(client, C_INIT, 8, (uint32_t[]){1, 0x40000, (uint32_t)p44, 0, (uint32_t)p44, 0, w44, 0}) == 0x88890004u);
+  printf("render at 44.1 kHz: refused, as no unit converts it here\n");
+  vcall(client, RELEASE, 0, 0);
+  wa_taskmem_free(mix);
+  CHECK(vcall(dev, RELEASE, 0, 0) == 0);
+  return;
+#endif
   CHECK_HR(vcall(client, C_INIT, 8, (uint32_t[]){1, 0x40000, (uint32_t)p44, 0, (uint32_t)p44, 0, w44, 0}));
   CHECK_HR(vcall(client, C_PERIOD, 2, (uint32_t[]){pdef, pmin}));
   uint64_t frames48 = (period * 48000 + 5000000) / 10000000, frames44 = (rd64(pdef) * 44100 + 5000000) / 10000000;
@@ -561,6 +578,7 @@ static void test_si_io(void) {
   CHECK(frames >= 8192 && (!odd || wa_capture_overruns(st)));
   wa_stream_close(st);
   CHECK(!si_bad);
+  atomic_store(&si_mode, SI_PASS);  // (its hooks stay, and leave the buffers as they are)
   printf("si_io: ok\n");
 }
 
@@ -764,6 +782,7 @@ static void notify_test(uint32_t en) {
   printf("default output change: 3 calls, none after Unregister\n");
 }
 
+#ifdef __APPLE__
 // The test input: one endpoint a channel, capture only, found again by its id; a guitar input's stream on each
 // channel, as the game opens one, has the tone (A3, at -6 dBFS) or silence, in real time.
 static void fake_stream(const wa_endpoint *ep, float *peak, uint32_t *frames, uint32_t *crossings, double *secs) {
@@ -829,11 +848,15 @@ static void test_fake(void) {
   CHECK(!keeps_time() || frames > 0.8 * 48000 * secs);
   printf("fake: ok\n");
 }
+#endif
 
 int main(int argc, char **argv) {
   CHECK(rc32_mem_init() == 0);
   fake_image();
   C = rc32_thread_ctx();
+#ifdef __linux__
+  lp_audio_test_setup(argc, argv);
+#endif
   CLSID_MMDeviceEnumerator = guid("bcde0395-e52f-467c-8e3d-c4579291692e");
   IID_IUnknown = guid("00000000-0000-0000-c000-000000000046");
   IID_IMMDeviceEnumerator = guid("a95664d2-9614-4f35-a746-de8db63617e6");
@@ -867,17 +890,22 @@ int main(int argc, char **argv) {
 
   test_game_names();
   list_endpoints(en);
-  if (argc > 1 && !strcmp(argv[1], "--list")) return 0;  // the device list only, nothing opened
+  if (argc > 1 && !strcmp(argv[argc - 1], "--list")) return 0;  // the device list only, nothing opened (also last)
+#ifdef __APPLE__
   if (argc > 1 && !strcmp(argv[1], "--fake")) {  // the test input only
     test_fake();
     CHECK(vcall(en, RELEASE, 0, 0) == 0);
     printf("ok\n");
     return 0;
   }
+#endif
   test_render(en);
   test_capture(en);
   test_wavein();
   test_si_io();  // last: its hooks stay; and after waveIn, whose device buffer is smaller than this stream's
+#ifdef __linux__
+  if (argc > 1 && !strcmp(argv[1], "--made-up")) lp_audio_test_more();
+#endif
   CHECK(vcall(en, RELEASE, 0, 0) == 0);
   printf("ok\n");
   return 0;

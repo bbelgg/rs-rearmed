@@ -92,16 +92,26 @@ def translator_hash():
                      [os.path.join(RECOMP, "build", f) for f in ("gen_image_pe.py", "gen_image.py")])
 
 
-_clang = []
+def host_cc():
+    """The compiler gen_image.py's build.ninja runs (its host_tools): clang on the Mac; on Linux $CC, default cc."""
+    return "clang" if sys.platform == "darwin" else os.environ.get("CC") or "cc"
+
+
+_cc_version = []
+
+
+def compiler_version():
+    """What the compiler says to --version."""
+    if not _cc_version:
+        r = subprocess.run(shlex.split(host_cc()) + ["--version"], capture_output=True, text=True)
+        _cc_version.append(r.stdout)
+    return _cc_version[0]
 
 
 def compiler_hash():
     """What compiling the generated C depends on besides the C: the runtime headers and the compiler."""
-    if not _clang:
-        r = subprocess.run(["clang", "--version"], capture_output=True, text=True)
-        _clang.append(r.stdout)
     return tree_hash(files_in(os.path.join(RECOMP, "runtime"), (".h",))) + hashlib.sha256(
-        _clang[0].encode()).hexdigest()
+        compiler_version().encode()).hexdigest()
 
 
 def read_key(path):
@@ -218,8 +228,9 @@ class Ninja:
                 return True
         return False
 
-    def run(self, jobs, progress=None, log=None):
-        """Build every edge (the compiles in parallel, then what depends on them). Returns how many ran."""
+    def run(self, jobs, progress=None, log=None, retry=None):
+        """Build every edge (the compiles in parallel, then what depends on them). Returns how many ran. retry: for a
+        command that failed, retry(cmd, output) is another to try once instead, or None (on the Mac, none)."""
         produced = {e["out"] for e in self.edges}
         first = [e for e in self.edges if not any(i in produced for i in e["in"])]
         later = [e for e in self.edges if e not in first]
@@ -245,6 +256,12 @@ class Ninja:
                 os.makedirs(os.path.dirname(e["out"]) or ".", exist_ok=True)
                 r = subprocess.run(["/bin/sh", "-c", cmd], cwd=self.dir, capture_output=True, text=True,
                                    errors="replace")
+                again = retry(cmd, r.stdout + r.stderr) if r.returncode and retry else None
+                if again:
+                    first = r.stdout + r.stderr
+                    r = subprocess.run(["/bin/sh", "-c", again], cwd=self.dir, capture_output=True, text=True,
+                                       errors="replace")
+                    r.stdout = "%s\n(failed; tried again as: %s)\n%s" % (first, again, r.stdout)
                 with lock:
                     done[0] += 1
                     if log:
@@ -288,8 +305,9 @@ def find_case(folder, name):
     return None
 
 
-# what translate() passes gen_image_pe.py besides the paths (part of each translation's key)
-TRANSLATE_OPTS = ["--cflags=-w", "--opt=-O2 -mno-outline"]
+# what translate() passes gen_image_pe.py besides the paths (part of each translation's key). -mno-outline is for
+# clang on arm64, the Mac's (win-x86/build/translate.sh); gcc doesn't take it, so Linux leaves it out.
+TRANSLATE_OPTS = ["--cflags=-w", "--opt=-O2 -mno-outline" if sys.platform == "darwin" else "--opt=-O2"]
 
 
 _py_ids = {}
@@ -309,13 +327,42 @@ def python_id(py):
 JOB_MEMORY = 600 << 20   # a translation worker peaks at 0.37 GB, a compile at 0.8 GB and about 0.35 on average
 
 
-def default_jobs(cores=None, memory=None):
+def available_memory(meminfo="/proc/meminfo"):
+    """Linux: the memory free for a new program (the kernel's MemAvailable, the page cache it can give back with it),
+    else all of it."""
+    try:
+        with open(meminfo) as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) << 10
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError):
+        return 8 << 30
+
+
+def default_jobs(cores=None, memory=None, compiler=None):
     """One job per core, as many as fit in half the memory: an 8 GB Mac gets 6, with the system and whatever else
-    is open. Measured on the game: docs/windows/PERFORMANCE.md."""
+    is open. Measured on the game: docs/windows/PERFORMANCE.md. gcc, the cc of most Linux systems, takes about twice
+    clang's memory on the same C (measured on x86-64 Linux, on a 10 MB part of a translated DLL: 1.3 GB against
+    0.65), so with it a job counts double. COMPILER is what the compiler says to --version; on the Mac it is clang.
+    On Linux the memory counted is what is free (available_memory), not all of it: the build runs from the setup,
+    with the desktop and whatever else is open."""
     if memory is None:
-        r = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True)
-        memory = int(r.stdout) if r.stdout.strip().isdigit() else 8 << 30
-    return max(1, min(cores or os.cpu_count() or 4, memory // 2 // JOB_MEMORY))
+        if sys.platform == "darwin":
+            r = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True)
+            memory = int(r.stdout) if r.stdout.strip().isdigit() else 8 << 30
+        else:
+            memory = available_memory()
+    if compiler is None and sys.platform != "darwin":
+        try:
+            compiler = compiler_version()
+        except OSError:
+            compiler = ""
+    job = JOB_MEMORY if compiler is None or "clang" in compiler else 2 * JOB_MEMORY
+    return max(1, min(cores or os.cpu_count() or 4, memory // 2 // job))
 
 
 class Unit:
@@ -332,6 +379,8 @@ class Unit:
              "wrappers": sha256_file(self.wrappers) if self.wrappers else None,
              "skip": sha256_file(self.skip) if self.skip else None, "obj": self.obj,
              "hooks": hook_tables_hash() if self.module is None else None}
+        if sys.platform != "darwin":
+            k["cc"] = host_cc()  # build.ninja names it: another $CC is another translation (on the Mac, always clang)
         return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
 
     def lib_key(self, tkey):
@@ -346,6 +395,7 @@ class Builder:
     WEIGHTS = {"translate:game": 0.50, "compile:game": 0.36, "modules": 0.08, "app": 0.06}
     DISCOVERY, DISCOVERY_SECS = 0.8, 640.0  # the game's translation: share and time of finding its functions
     ALIVE_SECS = 60.0
+    compile_retry = None  # Ninja.run's retry (Linux's build has one: lp_build_linux.py)
 
     def __init__(self, work, image, dlls, game, py, jobs=None, progress=None, say=None, run=subprocess.run,
                  translator=None):
@@ -470,7 +520,7 @@ class Builder:
         os.makedirs(self.logs, exist_ok=True)
         with open(os.path.join(self.logs, "compile-%s.log" % u.name), "w") as log:
             Ninja(os.path.join(u.gen, "build.ninja")).run(
-                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log)
+                self.jobs, (lambda n, total: self.frac(part, n / total)) if part else None, log, self.compile_retry)
 
     @contextlib.contextmanager
     def alive(self, what):

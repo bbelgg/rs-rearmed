@@ -36,6 +36,17 @@ ctest names are tests of the root CMake build ([Mac testing](../mac/TESTING.md#t
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | the translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, an effect against the D3D9 layer |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2> [-n frames] [-png out.png] [-wait]` | the translated Bink on the game's Win32 seam: header, every frame a picture, the PCM; `.bk2` files come from the game's `video.psarc` and `etudes.psarc` (`tools/psarc_extract.py <psarc> <dir> --match .bk2`). The audio check wants a peak over 64 in the frames it decodes, so a video that opens quietly fails it with `-n 60`: use another video or more frames |
 
+On x86-64 Linux, for Learn & Play on Linux (not released), the kernel32 and input tests, the Steam face's, the online
+layer's and the hook tests (but `test_fftsetup`, the Mac's alone) build with gcc or clang (`CC=`, `CXX=`) and the
+names of macOS from `linux/compat`, and pass. There the D3D9 layer's host test is `make -C linux check-d3d9`, on the
+OpenGL backend; `make -C linux lp-check` checks the program without the game (its window, with the pictures under
+`xvfb-run` and the context handed between threads; its start, the guard and its filter first; the names a mod and
+the sound servers' modules look up); and the audio layer's test runs on the Linux edition's sound,
+`make -C linux check-lp-audio` ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). The installer's tests
+pass there too, with `cab.py` reading the cabinets (`test_cab.py`), and the Linux setup and its build driver have
+their own ([Linux testing](../linux/TESTING.md#installer-tests)). The iOS build and the CRT, D3DX and Bink probes
+have not been tried on Linux.
+
 ### The recompiler
 
 The 32-bit front end's differential test runs each translated function and the original bytes under
@@ -58,6 +69,10 @@ where the reference is known not to be hardware counts as `reference_limit`, not
 `msvcr100.dll`'s, 5 of `steam_api.dll`'s. `msvcr100.dll` leaves out its import slots: what Unicorn runs there is
 the value bound to the slot, what was translated is the file's bytes. Every math export an image imports is a
 native override (`win32_crtmath.c`), so the translated ones do not run in the game either way.
+
+On x86-64 Linux (not released) the same commands pass with `CC=gcc` or `CC=clang`. Run on Wine's 32-bit DLLs,
+`ucrtbase.dll` shows 9 mismatches that are Unicorn's, the same on the Mac
+([Linux testing](../linux/TESTING.md#the-recompiler) lists them).
 
 The app build's checks, the seam unit test and the translation's determinism are the Mac edition's:
 [Mac testing](../mac/TESTING.md#the-recompiler).
@@ -318,7 +333,8 @@ test runs showed: wait for the `menu:` line, or look at a snapshot, rather than 
   times); Return on one opens it, Left and Right move a slider, Return ticks a checkbox, and Esc goes back to the list.
   Each change is a `[rs-mods] menu options:` line in the log, with the switch and its value (and `, at once` for
   SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR, which change the picture as soon as Edit Setting closes, with
-  an `[rs-mtl]` line from the renderer); the menu's first opening logs `menu options: 11 in Adv Display Settings`. A
+  an `[rs-mtl]` line from the renderer); the menu's first opening logs `menu options: 11 in Adv Display Settings` (10
+  on Linux, [its list](../linux/DESIGN.md#built-in-fixes-and-mods)). A
   build started without the app writes `options.env` to `LP_HOME` only when it is set. With the mouse, as in the Mac
   edition ([its page](../mac/TESTING.md)): the scroll bar at x 686, a row at x 250 (a press opens it), and Esc while the
   button is held leaves no drag behind.
@@ -679,6 +695,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_QOS=0` | the default QoS for the game's threads |
 | `LP_WAKE_ALL=1` | every wait woken on every change |
 | `LP_D3D9_EAGER=1` | dynamic buffers uploaded at `Unlock` instead of at the draw |
+| `LP_D3D9_UNSYNC=0\|1` | on Linux (not released), those uploads at the draw: always with `glBufferSubData`, which can wait for the GPU / written without waiting where Mesa runs its own thread too ([DESIGN.md](DESIGN.md#direct3d-9)); the device's release logs how many went each way, and how many event queries waited for the GPU |
 | `LP_INPUT_SCRIPT`, `LP_INPUT_WAIT`, `LP_WINDOW_SCRIPT`, `LP_OFFSCREEN=1` | [Unattended runs](#unattended-runs) |
 | `LP_GAME_DIR`, `LP_USER_DIR`, `LP_HOME`, `LP_IMAGE`, `LP_DLL_DIR`, `LP_ARGS`, `RS_STEAM_DATA_DIR` | folders, images and the command line (`win-x86/app/lp_main.c`) |
 

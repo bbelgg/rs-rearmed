@@ -443,7 +443,14 @@ void w32_window_size(uint32_t h, int w, int ht) {
 static void u_PeekMessageW(rc_ctx *c) { u_PeekMessageA(c); }
 static void u_GetMessageA(rc_ctx *c) {
   uint32_t m = w32_arg(c, 0);
+#ifdef __linux__
+  while (!peek(m, 1)) {
+    w32_ctx_park(W32_PARK_BLOCK);  // (the D3D9 layer's OpenGL context, for another thread: win32_shims.h)
+    usleep(1000);
+  }
+#else
   while (!peek(m, 1)) usleep(1000);
+#endif
   w32_ret(c, w32_rd32(m + 4) != 0x12, 4);
 }
 static void u_GetMessageW(rc_ctx *c) { u_GetMessageA(c); }

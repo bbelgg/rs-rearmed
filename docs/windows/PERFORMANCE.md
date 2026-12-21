@@ -258,7 +258,10 @@ same sources translated without `--target`, where the nine hook points that were
 a mean frame of 13.36 ms in both and the game thread at 38.1% of a core against 38.0%, 120 s of frames from the tuner
 into the song. One run with a probe mod on every point has the same figures. In the unit test a point without hooks is
 0.01 ns a call more than the function, and a mod's pre and post hook 36 ns; a song calls `ak_set_rtpc_name` 9 times a
-frame and `camera_set_frustum` 6.4 times.
+frame and `camera_set_frustum` 6.4 times. Measured with the table of that time: the hook points added since (three for
+mods and 123 of a third and a fourth player's have an address here, not released) are not measured, with or without
+a mod, and neither is what three and four players cost in a song here (the Mac edition's figures:
+[its plan](../mac/PLAN.md#next-work)).
 
 ## The build: memory and time
 

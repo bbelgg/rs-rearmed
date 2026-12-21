@@ -75,7 +75,36 @@ json_number_base_ctor                                            unsupported  in
 json_number_base_dtor                                            unsupported  inlined into num_dtor (0x13fff60), which writes the base vtable 0x1d5a358
 sng_load_verify_ret                                              0x010d96f7  code      -  # the return of the verifier's call at 0x10d96f2 in the SNG check 0x10d96a0; its only other caller is the package config, 0x130aaed
 input_mode_is_cable                                              unsupported  inlined into input_p2_force_cable (0x11f08d0), which forces Player 2 to Real Tone: win32_overrides.c replaces that
+cables_can_swap                                                  unsupported  inlined: the two modes compared, then with 2 and 4, at 0x11eab73, 0x11ec154, 0x11ed4c6 and 0x11f043f (the mid points cables_swap_main, _footer, _button and cables_swap)
+mp_options_select                                                0x011ef780  thiscall  void(void *page)  # MP_Options' vtable slot at 0x1d3a430, the place of the Mac's: the focused entry's OnSelect with its AutoSave and CableSwap, then the way on (0x115b880)
+mp_main_select                                                   0x011eb330  thiscall  void(void *page)  # MP_Main's: the focused entry's "OnSelect", "LaunchSessionMode" or "ChangeMenu", as the Mac's
+mp_main_back                                                     0x011eb840  thiscall  void(void *page)  # MP_Main's vtable slot at 0x1d3a1b4, the place of the Mac's, before mp_main_select: the menu's things put away, then the way back every page has (0x115bb60)
 input_bind                                                       0x01344640  custom    void(int input@eax, int force=0)  # the Mac's 0x10044aaf0 with `force` folded away, by its one value. On the Mac every call passes force 0 (0x10044aaae, 0x10044aabb, 0x10044aac8 and the tail jump 0x10044aad6, all in 0x10044aa80, for the inputs 0, 2, 1, 3; nothing else refers to the function). Here the one call, 0x1344544 in the same function (0x1344510, a loop over the same four inputs, 0x1e6a340), sets eax and nothing else, no other register is read before it is written, and the body is the Mac's force == 0 path: the slot the input has (input_binding), then the setting "preferredInputIndex", then each of the ten, tried with a pushed 0 (0x13446e7, 0x1344732) where the Mac passes edx = 0; the Mac's tail under `force`, which takes another input's slot (0x10044ad66, edx = 1), is not in it. al = it looked for a slot, as on the Mac, where no caller reads it either. mods_shared.c hooks it (Player 2's saved input)
+input_list                                                       unsupported  not looked for: the Mac's 0x10044a480 (ten inputs into a vector of name, index and cable flag), whose one caller is the list dialog; Learn & Play's should be near its input_bind (0x1344640)
+detect_for_input                                                 unsupported  inlined into the feed (0x106b1cd) and everywhere else: the edit group four_players has each such place take the detector of any even input from the service (detection_service_by_input)
+detector_init                                                    0x0106b740  custom    void(void *detector@eax, int input)  # ret 4; the service's init 0x105bfb0 makes one of detector_size bytes for input 0 and one for 2, as the Mac's; the input at detector_input
+profile_storage                                                  0x01438150  cdecl     void *(void)  # the global 0x1ef5e94 after the same check that it is there (0x1438320) as the Mac's; the service reads LocalProfiles.json through it (0x1440e90, where it is inlined)
+json_find_array                                                  0x014096c0  custom    void *(void *object@ecx, const char *name@eax)  # plain ret: the child ([vtable+0x18]) as an array ([vtable+0x2c])
+json_array_count                                                 unsupported  inlined: ([array+0x14] - [array+0x10]) >> 2 (json_array_items)
+json_array_at                                                    0x013f8a90  custom    void *(void **out@edi, void *array@eax, unsigned index@ecx)  # plain ret: the index against ([+0x14] - [+0x10]) >> 2, the value with a reference for out, as the Mac's
+json_get_text                                                    0x01409470  custom    bool(void *out, void *object@ecx, const char *name@eax)  # out on the stack, plain ret; the member ([vtable+0x14]) as a string ([vtable+0x60]), assigned to out
+mp_options_player_rows                                           0x011ec880  thiscall  void(void *page, int player)  # "NameP%i" (0x11ec8ea) in +0x1c4; the build 0x11ec630 calls it with 0 (0x11ec72a) and 1
+mp_options_row_changed                                           0x011efd10  thiscall  void(void *page, void *slider)  # the build calls it for each slider at 0x11ec7c5, then makes it the slider's handler (by the thunk 0x11ec610)
+intensity_meter_on                                               unsupported  inlined (0x126e4cf..0x126e4e8): the byte at intensity_click_on of the click of the meter's renderer
+profile_get_bool                                                 0x013e1f30  cdecl     bool(int player, const char *key, bool *out)  # "MicrophoneEnabled" at 0x110b748, where the Mac's 0x1002da070 has it
+profile_get_float                                                0x013e2020  cdecl     bool(int player, const char *key, float *out)  # "MicrophoneVolume" at 0x110b77c, in the same function
+profile_set_bool                                                 0x013e2170  cdecl     void(int player, const char *key, bool on)
+profile_set_u8                                                   0x013e2260  cdecl     void(int player, const char *key, uint8_t value)  # "InputMode" at 0x117aefd, then tuning_save, input_mode_stop and input_mode_start
+profile_set_string                                               0x013e2680  custom    void(int player, const char *key, void *text@ecx)  # the player and the key on the stack, plain ret
+input_mode_changed                                               unsupported  inlined: tuning_save(player, null) at 0x117af0f, 0x13e3e25
+input_apply_holder                                               unsupported  inlined: what it is for, input_mode_apply, is in two parts here that take no object
+input_mode_apply                                                 unsupported  in two parts, called one after the other (0x117af19, 0x13e3e2f): input_mode_stop and input_mode_start
+input_mode_stop                                                  0x01342300  custom    void(int input@edi)  # 0 and 2, any other does nothing; the manager's [+0x1c] and detect_stop
+input_mode_start                                                 0x01342400  cdecl     void(int input)  # binds (0x1344510), the volumes, input_sound_again, the detector; after input_mode_stop at 0x117af1f
+ui_find                                                          0x0114a490  custom    void *(void *page, void *path@eax)  # ret 4; the string in eax
+ui_slider_set                                                    0x01145730  custom    void(float value, void *slider@edi, bool always)  # ret 8; the value at ui_slider_value, unless it has it and `always` is 0
+ui_slider_refresh                                                0x01145450  stdcall   void(void *slider)  # calls the slider's handler at ui_slider_changed (0x114551a)
+ui_slider_text                                                   0x01143980  thiscall  void(void *slider, void *text, ...)  # ret 0x18: the string itself is the argument, six words, and the function destroys it (a text outside it is freed, 0x11439f0); players_menu.c makes one
 input_mode                                                       0x013e3fb0  cdecl     uint8_t(int player)  # al = the mode
 input_profile_string                                             0x013e2080  cdecl     bool(int player, const char *key, void *out)
 input_manager                                                    0x017c3200  cdecl     void *(void)
@@ -83,6 +112,7 @@ input_by_name                                                    0x017c3890  std
 input_binding                                                    0x1ed87b0  data      int[10]
 input_key_direct                                                 0x1e69558  data      const char *  # the Mac's table of pointers to the profile keys is in .data here too, in the same order ("InputMode" at 0x1e69554 before this one). No code reads the word: where the Mac loads it, this game pushes its value 0x1d57a4c, the text "DirectConnectDefaultInput", as a literal (0x11dec45 for input_profile_string, 0x13e7419)
 input_key_mic                                                    0x1e6955c  data      const char *  # the next word of that table, as on the Mac: 0x1d57a34, "MicrophoneDefaultInput", a literal in the code too (0x11dec55, 0x13e742f)
+input_key_mode                                                   0x1e69554  data      const char *  # "InputMode": input_mode (0x13e3fb0) reads the profile by it; beside input_key_direct
 autosave_signin_query                                            unsupported  inlined into 0x120adf0: the global 0x1ef5e90, made by 0x1438320
 autosave_query_arg                                               unsupported  folded: push 1 at 0x120ae60
 input_mode_restore                                               unsupported  inlined into 0x120adf0, 0x120ae72-0x120ae8d: 0x13e3ed0 and 0x13e3de0 (edi = the player), then 0x1342300 and 0x1342400
@@ -116,9 +146,9 @@ dsp_four4                                                        unsupported  no
 dsp_k046                                                         unsupported  not needed: a constant of the Mac DSP kernels (overrides/src), with their functions unproved here
 dsp_k054                                                         unsupported  not needed: a constant of the Mac DSP kernels (overrides/src), with their functions unproved here
 dsp_one4                                                         unsupported  not needed: a constant of the Mac DSP kernels (overrides/src), with their functions unproved here
-efd_malloc                                                       0x0147aa80  custom    void *(size_t size, int hint)  # eax = size, one cdecl argument: the allocator's slot 1 with 5 where efd_alloc has 1, as on the Mac; win32_overrides.c runs it
+efd_malloc                                                       0x0147aa80  custom    void *(size_t size@eax, int hint)  # eax = size, one cdecl argument: the allocator's slot 1 with 5 where efd_alloc has 1, as on the Mac; win32_overrides.c runs it
 psarc_key_iv                                                     unsupported  no global in LP: the IV is built from immediates on the stack (0x19be16b: mov [ebp-0x2c], 0x1aa15e9 ...)
-property_object_ctor                                             unsupported  not needed: only the Mac's rebuilt online factory calls it; the Windows online layer keeps rsconnect_factory (win-x86/online)
+property_object_ctor                                             0x01400a50  custom    void *(void *obj@esi)  # plain ret, answers obj; the profile list's entries at 0x14126e9
 game_interface_helper_new                                        unsupported  inlined into rsconnect_factory: efd_alloc, then the vtable 0x1d2d590 (0x143c9db)
 rs_steam_service_ctor                                            0x014474e0  stdcall   void(void *obj)  # rsconnect_factory: alloc 0xd0, this on the stack, returns this, stored and passed on as the Mac factory does
 rs_connect_service_steam_ctor                                    unsupported  inlined into rsconnect_factory (0x143c9a0): base constructor 0x1438550, then the vtable 0x1d5d3dc
@@ -1300,12 +1330,12 @@ fixed_string_create    0x0149b430  cdecl     const char *(const char *text)  # r
 mesh_float_extra       0x01330720  cdecl     void *(void *mesh, const char *name, float value)  # the float extra data `name` of a mesh, found or made with value (Rnd_SetStringShaderParams 0x111acc0 calls it for 8 of a segment's values, 0x111ad72); returned without a reference for the caller
 mesh_colour_extra      0x01330960  cdecl     void *(void *mesh, const float *rgba)  # the mesh's g_diffuseColor colour extra data, found or made with rgba (0x111acf6)
 pegs_apply_transforms  0x0111da10  stdcall   void(void *pegs)  # rs7string's X_PEGPLACE Rnd_PegSet_ApplyTransforms 0x59C630 (the call 0x111470d): each taken peg of the active count on its locator's world transform
+play_detect_input            unsupported  0x105bf70 is its body (fastcall, the input in ecx) with nine callers; the others have it in place, so a hook on it would see few of the lookups: the edit group four_players changes them all
 fretgrid_cell_ctor           unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
 fretgrid_wire_ctor           unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
 fretgrid_wire_reset          unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
 fretgrid_wire_flush          unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
 ref_release                  unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
-play_detect_input            unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
 entity_model_root            unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
 json_key_make                unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
 chord_slide_head             unsupported  the Mac game's (Seven-String Guitar); Learn & Play has no counterpart
@@ -1344,7 +1374,7 @@ menu_screens                                                     unsupported    
 menu_push                                                        0x012ed4e0   thiscall  void(void *screens, const void *cls, const void *alias, void *owner)  # the Mac's out is an owner pointer by value here, the press passes 0 (0x117ca64); ret 0xc
 json_find                                                        0x01409680   custom    void *(void *object@ecx, const char *name@eax)  # member slot 6 then the object slot 0x17 (0x1409688..0x14096ab); plain ret, the result borrowed
 json_get_number                                                  unsupported             # inlined: the member (json_node_member_slot), its number (json_node_number_slot), the double at json_number_value (0x12d7d11)
-json_get_bool                                                    unsupported             # inlined: the member (json_node_member_slot), its bool (json_node_bool_slot), the byte at +8 (0xf81ec7..0xf81eef)
+json_get_bool                                                    0x014095e0   custom    int(uint8_t *out, void *object@ecx, const char *name@eax)  # plain ret; the member by name (+0x14), its bool (+0x38) and the byte at +8 into out, al = 1; 60 calls, as "DLCPreview" at 0x104574d where the Mac's 0x1004e4070 calls it
 json_set_text                                                    0x01402e60   custom    void(void **out@edi, void *object, void **key, const char *text)  # ret 0xc; a text value of the interned text (vtable 0x1d5a298), *out with a reference ("Component" 0x117e9fc)
 json_set_bool                                                    0x01402d30   custom    void(void **out@edi, void *object, void **key, int value)  # ret 0xc; the true or false singleton (0x1e7239c, 0x1e723a8)
 json_set_number                                                  0x01402d90   custom    void(void **out@eax, void *object, void **key, double value)  # ret 0x10; num_intern then json_object_set
@@ -1373,3 +1403,221 @@ menu_focus_down          0x0115b280  thiscall  void(void *page, int steps)  # +0
 arr_record_dtor          0x0106e2a0  thiscall  void(void *record)  # an arrangement record's destructor (the page's destructor 0x11be640 calls it for each of +0x388 and +0x394's records, 0xfc each); plain ret
 arr_coop_vtable          0x01d36640  data      void *[]  # the co-op arrangement list page's vtable (slot 0 0x11c6bf0, builder +0xb0 0x11c6d40, focus steps +0xdc / +0xe0 the menu class's)
 arr_coop_build           0x011c6d40  thiscall  void(void *page)  # the co-op list page's builder (vtable +0xb0); plain ret
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+split_game_def             0x0136e690  custom  void(void **out, void *part, const char *name@ecx)  # plain ret, the caller drops the two; name "GameSplitLAS" at 0xff25a6, "Player1" and "Player2" in it; `part` is the object itself
+split_game_init            0x0136f0c0  thiscall  int(void *split, void *def)  # slot 3 of 0x1d21ce0; "Player1", "Player2"; the definition itself, with a reference it gives back
+split_game_load            0x0136f440  thiscall  int(void *split)  # slot 4
+split_game_update          0x0136f5d0  thiscall  int(void *split)  # slot 5
+split_game_end             0x0136f740  thiscall  int(void *split)  # slot 6
+split_game_input           0x0136f7e0  thiscall  int(void *split, int event)  # slot 7
+split_game_pause           0x0136f820  thiscall  int(void *split, int on, int how)  # slot 8
+split_game_can             0x0136f8b0  thiscall  int(void *split, uint32_t what)  # slot 9; 1, 8 and 16 as the Mac's
+split_game_message         0x0136fd40  thiscall  void(void *split, void **message)  # slot 11: this and the next are the other way round than the Mac's
+split_game_by_id           0x0136fd90  thiscall  int(void *split, uint32_t what, uint16_t id)  # slot 10
+split_game_restart         0x0136f920  thiscall  void(void *split)  # slot 14
+split_game_leave           0x0136fcd0  thiscall  void(void *split)  # slot 19
+split_game_refresh         0x0136fde0  thiscall  int(void *split)  # slot 21
+split_game_idle            0x0136f990  thiscall  int(void *split)  # slot 15
+split_game_ready           unsupported  inlined in split_game_ready_one
+split_game_ready_one       0x013604f0  thiscall  int(void *game, uint16_t moment)  # its split game is at +0x39c, and the Mac's inlined
+split_game_destroy         0x0136e530  thiscall  void(void *split)  # the destructor, from the deleting one 0xfecb30
+player_of_part             unsupported  inlined in seven places: the edit group four_players has them know parts 3 and 4 (PN1 to PN7)
+player_of_input            unsupported  inlined: the edit group four_players has the three places that are asked of any input know 6 and 8 (NI1 to NI3)
+input_of_player            unsupported  inlined: the edit group four_players has each place know players 2 and 3 (IN1 to IN11)
+session_level_active       unsupported  0xf9c2a0 is it for Player 1 alone (DD_ActiveP1 at 0x1e70138): the player it had is folded in
+song_banner_update         0x01374c80  thiscall  int(void *banner)  # slot 5 of the vtable 0x1d52f28
+string_colour              0x0109a160  custom  int(void *colours@esi, int player, int what@edx, int string@edi, float *rgb@ecx)  # ret 4; 0x100f4a9 and 0x140b767 call it, the rest of the game has it in place (string_colour_at)
+string_colour_at           unsupported  in place where the Mac calls it, as is string_colour in all but two places: in 0x100f520 and 0x1324110 (the Mac's 0x1003c12e0 and 0x10000da60); 51 places in 26 functions read or set colours_set, each for a player under 2. A table of four sets (the edits each place would need) needs room at the colour manager's end, whose size (0x1099534) the edits seven_string already change
+lyrics_update              0x013ae620  custom  void(void *lyrics@esi, float time)  # ret 4; the time at +0x98 and +0xdc set, as the Mac's +0x98 and +0x118; its one caller 0x1376020 has the lyrics at [[service_holder] + 0x28] + 0x1f4
+notification_show          unsupported  another shape: its data and its last string by value, and the seconds before the byte and the int (notification_show_by_value)
+notification_queue         unsupported  another shape: its data and its strings by value, its id in ecx (notification_queue_by_value)
+notification_show_by_value 0x012d30e0  custom  void *(void *id, int player, const void *title, const void *body@ecx, int x@edx, void *data, int kind, float seconds)  # plain ret; then a byte, an int and a string by value (0x18 bytes), which it destroys (0x12d3274) as it releases the data (0x12d3266); the kind 7 at 0x12d31c5 as the Mac's 0x1005b7400 has its own
+notification_queue_by_value 0x012d4c70  custom  void *(void *id@ecx, void *queues, void *data, int x, float seconds, int y, int queue)  # ret 0x4c: then an int and two strings by value, the style and another; the queue checked against 17 (0x12d4d23) and its table at queues +0x7c8, the Mac's +0xac0
+arrangement_for_player     0x011a8420  custom  int(int player@ecx, const void *list@eax)  # 10000000 for the path, 100000 for the default one; plain ret
+arrangement_on_path        0x010ec9f0  custom  bool(int player@esi, const void *name)  # plain ret, the caller drops name; player_instrument against "Bass", "ArticulationBass", and not "Vocals"
+nonstop_song_arrangements  0x0106e5e0  thiscall  void(void *list, uint32_t song)  # ret 4; each record of the song filled in (0x11a9530) and asked by 0x106ee20 and 0x106df40, which call arrangement_on_path, for player 0 (0x106e925) and 1, to +0x80 and +0x8c
+session_last_song          0x00f9b750  custom  void *(void **out@edi, void *session@ecx, int player@eax)  # "LastSong", "LastSong_Player2" (0x1e70184); gives out back
+session_last_song_clear    unsupported  inlined: session_last_song, then json_clear of what it gave (0xfed588, 0xff2822)
+session_level_up           0x00f9c430  stdcall  int(void *session, int player)  # DD_LevelUpEnabledP1 (0x1e7014c)
+session_level_up_set       0x00f9c4b0  custom  void(void *session, int player@ecx, int on)  # ret 8
+session_level_down         0x00f9c540  stdcall  int(void *session, int player)  # DD_LevelDownEnabledP1 (0x1e70154)
+session_level_down_set     0x00f9c5c0  custom  void(void *session, int player@ecx, int on)  # ret 8
+scene_add                  unsupported  scene_add_id: it takes the id itself
+scene_add_id               0x0134d2d0  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)  # sets scene_changed
+scene_remove               unsupported  scene_remove_id: it takes the id itself
+scene_remove_id            0x0134d370  thiscall  void(void *pipeline, uint32_t id, uint32_t id_high, void *node)
+entity_group_now           unsupported  0x13405f0, and inlined in two places: it asks for no group, the edits GR1 to GR3 have it know parts 3 and 4
+part_group                 unsupported  inlined in four places and a function of its own: the edit group four_players has each give parts 3 and 4 the groups 12 and 13 (GR1 to GR6)
+entity_spawn               unsupported  the maker 0x1019b50 gives a new entity its group, by the edit GR4 that of parts 3 and 4 too
+song_camera                unsupported  song_camera_id: it takes the id itself
+song_camera_id             0x0134bbe0  custom  void(void *pipeline@eax, uint32_t id, uint32_t id_high, uint16_t part@ecx)  # ret 8
+scene_add_to               0x0134d580  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the groups by the table at 0x134d6c8
+scene_remove_from          0x0134d7a0  custom  void(void *pipeline@edi, int group, void *node@esi)  # ret 4; the table at 0x134d8e8
+scene_remove_all           0x0134d530  thiscall  void(void *pipeline, const void *id, void *node)  # out of the views at +0x60, +0x6c and the halves'; the id is not read
+scene_add_halves           0x0134d430  thiscall  void(void *pipeline, const void *id, void *node, int split, int upper, int lower)  # ret 0x14; the id is not read
+scene_cameras              0x0134cfe0  custom  void(void *pipeline@eax)  # services 0x7002001 and 0x7002002, then camera_update for the cameras at +0x1c0 and +0x1c8
+song_camera_range          0x013714d0  stdcall  void(void *range)  # ret 4; its one caller is the updater 0x1371b40 (0x13728be), as the Mac's 0x10041df80
+scene_click_draw           0x01575160  thiscall  void(void *click, uint32_t frame)  # the click's +0x1c
+scene_clip                 0x017515f0  thiscall  void(void *renderer, const float *rect)  # the renderer's +0x1a4: SetScissorRect, with the test switched on, from the upper left corner: nothing to put right here
+scene_target               0x0174d5d0  thiscall  uint32_t(void *renderer, void *target, uint32_t clear)  # a bool; the renderer's +0x1b0; SetRenderTarget makes the box the whole target again
+scene_draw                 unsupported  inlined into the pipeline's draw (0x134bc60): its loops are from 0x134c7ec to 0x134c8c4
+game_part_set              unsupported  inlined: [[service_holder] + scene_spawner] + scene_spawner_part, wherever the number is set
+guitar_request_song        0x011174d0  custom  int(void *keeper@edi, void *def)  # ret 4; the definition itself, let go of when it is done
+guitar_keeper_update       0x01117fe0  stdcall  int(void *keeper)  # the first of a frame's three steps (0x1118fb0)
+guitar_keeper_empty        0x01117200  stdcall  int(void *keeper)
+guitar_keeper_is_busy      unsupported  guitar_keeper_busy is read in place
+guitar_new                 unsupported  0x1032cf0 with the player on the stack; nothing to put right, the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_describe            0x01115050  custom  int(int player@ecx, void *description@edx)  # nobody looks at the answer
+guitar_entry               unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_is                  unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_inlays              unsupported  0x111c8a0 does more: guitar_inlays_load is its part that counts
+guitar_inlays_load         0x0111cc20  custom  uint8_t(void *name@ecx, void *inlays)  # ret 4; the other's entry at 0x111cd6d
+guitar_has                 unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_of_player           unsupported  inlined; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_on            unsupported  0x1116f10 with the player in eax; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_off           unsupported  inlined at 0x111b71b; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+guitar_piece_set           unsupported  0x1116f80 with the player in eax; the keeper holds four (GK1 to GK16 in the edit group four_players give it four)
+tone_update                0x01352340  custom  int(void *manager@eax)
+tone_store_put             0x01129d90  custom  void(void *store, void *def, int player@eax, int slot@ecx)  # ret 8; the definition itself, let go of when it is done. Inlined once (0x1354e4d): the mid point tone_put
+tone_store_add             unsupported  0x1357760 (tone_register_def) has it in it, with the tone system in place of the store: the mid point tone_put_other
+tone_store_drop            unsupported  0x1129ee0 does it for Player 2 alone
+tone_store_clear           0x01129de0  stdcall  void(void *store)
+tone_effect_load           0x013eb1d0  custom  void(void *effect, void *def@ecx, int player)  # ret 8
+ak_effect_listen           0x01a75590  custom  void(void *effect@ecx, uint32_t parameter, uint32_t a, uint32_t b, uint32_t c, uint32_t d)  # thiscall, and three more; ret 0x20
+tone_knob_slot             unsupported  tone_knobs sets all of a tone's
+tone_knobs                 0x013ecc10  stdcall  void(void *tone, int player)
+tone_knob_moved            0x013ec970  custom  void(void *effect, int player, int id@edx, void *out@ecx, float value, ...)
+tone_knob                  unsupported  tone_knob_moved: the name is on the stack as it is, and comes last
+tone_set_parameter         0x0134f5c0  custom  void(void *name@eax, float value)  # plain ret
+tone_apply                 0x013eb870  custom  void(void *tone@esi, void *buses, void *others@ecx)
+pedal_add                  unsupported  0x10142f0 is given the rack, not the player: the mid point tone_rack is before it is chosen
+pedal_drop                 0x01015740  custom  void(void *pedals@eax, int player)  # ret 4
+input_sound_start          0x0110b460  cdecl  int(int input, const char *play, const char *stop, float level, float floor)  # 0x40 bytes for each input at [0x1ee05b8], as for 0 to 4
+input_sound_again          0x0110b670  cdecl  int(int input)  # calls input_sound_stop and input_sound_start with what it has kept (0x110b7a1, 0x110b7b4)
+input_sound_stop           0x0110b8a0  custom  void(int input@eax)  # plain ret
+part_volume_name           unsupported  read in place: the mid points part_volume1 and part_volume2
+volumes_apply              0x0134f840  cdecl  void(int player)  # "Mixer_Player2" in it; nothing for Player 2 (0x134f85d); 0x11f07e7 and the profile's change 0x13e4de0 call it
+detector_tune              0x0106bb90  custom  void(void *detector@esi, int how@edx)
+player_tuning              0x01137920  cdecl  void(int player)
+song_game_follow           unsupported  inlined: the field is written in place, by split_game_init (0x136f1ae: +0x395 to 1, +0x398 to the other game)
+song_game_split            unsupported  inlined: the field is written in place, by split_game_init (0x136f151: +0x39c)
+song_game_ready            unsupported  inlined: the field is written in place, by split_game_init (0x136f32b: byte 1 of what +0x334 points to)
+song_game_input            unsupported  inlined: the field is written in place, by split_game_init (0x136f378: +0x1c)
+song_game_go               unsupported  inlined twice in split_game_update (0x136f660, 0x136f6c1: the moment +0x390, the one waited for +0x392, with 0x1360400 and 0x1360240)
+song_game_finish           0x01360400  custom  void(void *game@esi, uint16_t moment)  # ret 4; 0x136f677
+song_game_begin            0x01360240  stdcall  void(void *game, uint16_t moment)  # 0x136f685
+song_game_idle             0x013615e0  custom  int(void *game@edi)  # split_game_idle asks it of its second game, and has it inlined for its first
+song_game_refresh          0x0135f0c0  stdcall  void(void *game)  # split_game_refresh calls it for both
+guitar_request             0x01117270  custom  int(void *keeper, int player, void *kind@edx)  # ret 8; the one place an entry is put in
+json_clear                 0x013fbaf0  custom  void(void *object@eax)  # what session_last_song gave at 0xfed593 and 0xff282d
+tone_let_go                unsupported  inlined (0x12bcf34): players_tones.c does the same to the fields
+guitar_keeper_load         unsupported  a loop of guitar_entry_load wherever it is needed (0x1119028)
+guitar_entry_load          0x010330d0  custom  void(void *entry@eax)
+detect_stop                0x01069990  fastcall  void(unsigned input)  # the same two lookups; 0x133c716
+detect_start               0x01069830  fastcall  void(unsigned input)  # only for an input input_binding has a slot for, and then 0 or 2 as the detectors are looked up; 0x12c52c3 starts a player's
+input_levels               0x013e6630  custom  void(int player, float *floor, float *level@ecx)  # cdecl for the two on the stack
+scene_entity               unsupported  inlined: scene_things_find in the holder's scene_things, and scene_thing_place (0x134d2d4)
+scene_entity_group         unsupported  inlined: scene_place_group, else scene_place_group_own (0x134d305)
+entity_group_set           unsupported  0x13406c0 without the holder; nothing needs it here, the edits GR1 to GR6 give the groups
+scene_view_ctor            unsupported  inlined where the pipeline makes its views (0x13482c6 to 0x13482e9)
+scene_things_find          0x014c4420  custom  void *(void *things@esi, const void *id@edx)
+scene_view_base            0x010b12c0  custom  void *(void *view@esi)  # 0x13482c6
+scene_view_table           0x1d29054  data  void *  # 0x13482cb
+scene_view_list_table      0x1d28570  data  void *  # 0x13482e2
+scene_sorter_new           0x0164f2c0  cdecl  void *(void)  # makes one of 0xbc bytes
+scene_click_ctor           0x010971b0  custom  void(void *click@eax)  # vtable 0x1d28550
+scene_processor_ctor       0x01345670  custom  void *(void *self@esi, float e, float f, float g)  # ret 0xc; given 0, 0 and the float at 0x1d0f8bc (0x13485fb), where the Mac has four ints and two floats
+camera_find                0x01539380  custom  void(void **out, uint32_t id, uint32_t id_high, void *service@eax)  # ret 0xc; the id itself, where the Mac has its place
+gl_switch                  unsupported  Direct3D 9 has its test on (scene_clip)
+camera_update              0x015393d0  stdcall  void(void *service, void *list, uint32_t id, uint32_t id_high)  # ret 0x10; the id itself and last
+scene_changed              0x01ee0c24  data  uint8_t  # 0x134bc6c reads and clears it, scene_add (0x134d359) sets it
+player_instrument_fixed    unsupported  the table is there (0x1e6e530, two entries of 0xff), and with two pointers of the game's right after it: no room for a third and a fourth; players_guitars.c answers player_instrument for them
+player_instrument          0x01115620  custom  uint32_t(int player@ecx)  # the table at 0x1e6e530, else the profile's "GuitarClass"; plain ret
+tuner_stage_show           0x012c37b0  thiscall  int(void *stage)  # vtable 0x1d43bd0, slot 5 (the Mac's 6), "ForcePrecisionTuner"; its two tuners' places are 0 and 2 at 0x1f8 (made by 0x12c3270); sets the manager's tuner_manager_split_before as the Mac's does
+tuner_stage_in             0x012c3e80  thiscall  int(void *stage, int how, void **with)  # ret 8; slot 10 (the Mac's 11): ui_stage_in (0x12c3ec4), and 1 while either tuner is missing or not ready (player_tuner_ready). `with` is MSVC's smart pointer by value, the pointer itself and the callee's to release, where the Mac passes its place: what the hook gets it hands on to ui_stage_in as it came
+tuner_stage_update         0x012c3c50  thiscall  int(void *stage)  # slot 6; calls tuner_stage_complete (0x12c3cab) when both places are empty and both of tuner_stage_ended are set
+tuner_stage_leave          0x012c3df0  thiscall  int(void *stage)  # slot 7; lets both tuners go in place (tuner_drop's work)
+tuner_stage_back           0x012c3f70  thiscall  int(void *stage, uint32_t what, void **with)  # ret 8; slot 11 (the Mac's 12); `with` by value as tuner_stage_in's
+tuner_stage_button         0x012c4050  thiscall  void(void *stage, uint32_t a, uint32_t key, uint32_t what, ...)  # ret 0x1c; slot 17 (the Mac's 18); key at [ebp+0xc] picks 0xb, 0xc, 0x5b, 0xaa-0xac ("DontShowSkipTunerWarning"), 0xf9 (tuner_stage_switch)
+tuner_stage_switch         0x012c50b0  thiscall  void(void *stage, int player)  # ret 4; "$[34688]Switching to Emulated Bass Guitar"; asks player_instrument, then bass_on_guitar_switch (0x12c5165), then input_of_slot's work in place (tuner_switch_input)
+bass_on_guitar_switch      0x011156c0  custom  bool(int player@esi)  # plain ret; profile_get_bool and profile_set_bool of "GuitarSimulated", as the Mac's; tuner_stage_switch 0x12c5165
+input_of_slot              unsupported  in place where tuner_stage_switch asks it (0x12c52b2: 5 past slot 9, else input_binding of the slot): the mid point tuner_switch_input
+input_is_disconnected      0x013e4020  custom  bool(int player@eax)  # plain ret; input_mode is 2, or the byte 0x1ee0c22 (the Mac's 0x1018e3540, which its 0x1000e0320 reads); 0xfdd8a4 and others. The song pages have it in place (tuning_needed)
+tuner_stage_complete       0x012c5490  thiscall  void(void *stage)  # "ExecutePlaynext", "OnComplete"; tuner_stage_update 0x12c3cab and the skip's 0x12c5c35, 0x12c5c47; sends its event by event_send (0x12c55d2)
+calibration_load           0x01169b10  thiscall  int(void *page, void *data)  # ret 4; vtable 0x1d317f8 slot 4 (the Mac's 5), "RequireComplete", "IsMultiplayer" (into calibration_two)
+calibration_show           0x0116a9d0  thiscall  int(void *page)  # slot 5; "DoingFirstEncounter" as the Mac's
+calibration_update         0x0116b580  thiscall  int(void *page)  # slot 6; "CalibrationText"
+calibration_leave          0x0116ba90  thiscall  int(void *page, int how=0)  # slot 7, plain ret: it takes no second argument, which the Mac's doesn't read either; asks calibration_two (0x116baae) and the names (0x116baca) as the Mac's
+calibration_back           0x0116be30  thiscall  int(void *page, uint32_t what, void **with)  # ret 8; slot 11 (also of vtable 0x1d3bb18); `with` by value as tuner_stage_in's
+calibration_button         0x0116c690  thiscall  void(void *page, uint32_t a, uint32_t key, uint32_t what, ...)  # ret 0x1c; slot 17
+profile_save               unsupported  inlined in 0x11249e0 (the Mac's 0x100373490, its one caller): the saves at [service_holder+0x30], saving on at +0xc (0x11249fc), then profile_save_now_one of saves[player] (0x1124a05)
+profile_save_now           unsupported  profile_save_now_one: it takes the save alone
+profile_save_now_one       0x0134e310  custom  void(void *save@esi)  # plain ret; 0x134e3d0 makes the text and writes it (as the Mac's 0x10023c5a0), then LocalProfiles.json (0x134e3a8); called by profile_save's place (0x1124a05) and the saves put off (0x102f1ec, 0x11e0184, 0x12bcf94, 0x134e778)
+tuners_update              0x01136d90  thiscall  int(void *manager)  # the tuner manager's frame: its four places from +0x10, each tuner's own update in place (the Mac's 0x100524d00, with tuner_end at 0x1136f30), and a tuner that is no longer live let go; sets +0x20 as the Mac's +0x38
+player_tuner_start         0x0112fc40  custom  void(void *tuner@esi, int mode@eax, int how=0)  # plain ret; sets player_tuner_live (a word of 1 over +0x10 to +0x13), the mode at +0x14, 5 at +0x18, 6 at +0x28 as the Mac's, and 0 at +0x1c where the Mac puts `how`: its one caller 0x1137020 (the Mac's 0x100531720) takes none; then 0x112fdf0 sets the strings and starts the detector of player_tuner_input
+session_tuning             0x00fa9e30  custom  void *(void **out, void *session@eax, int player)  # ret 8; "Tuning", json_array_at; 0xfa9ef0, 0xfaa0c0, 0xfaa1d0, 0xfaa2c0 as the Mac's four
+profile_of_player          0x01416650  custom  void *(void **out, void *database@eax, int player)  # ret 8; "Persistent" (0x14165e0), "Profiles", json_array_at; by 0x13e1580, which profile_get_bool, input_mode and player_path go through
+tuning_save                0x011375f0  cdecl  void(int player, void *tuning)  # takes the tuning itself and its reference, not its place as on the Mac; null at 0x117af0f
+tuning_done                0x01138840  custom  int(int player@esi)  # plain ret, al; "Completed" by 0xfaa1d0 as the Mac's by 0x10053a5f0; tuning_needed 0x11c64cd
+song_tuning_set            unsupported  the pages share one, with no page: manifest_tuning_set
+nonstop_tuning_set         unsupported  the pages share one, with no page: manifest_tuning_set
+tuner_drop                 unsupported  in place in tuner_stage_leave (0x12c3df0) and 0x1137020: slot 0 of the tuner (player_tuner_delete_slot) with 1, and the place emptied; players_tuner.c does that
+tuning_differs             0x011382e0  custom  int(int player@ecx)  # plain ret; tuning_needed 0x11c64d8
+tuning_cents_differ        0x011386a0  custom  int(int player@eax)  # plain ret; "CentOffset"; tuning_needed 0x11c64ee
+tuning_capo_differs        0x011385e0  custom  int(int player@eax)  # plain ret; "CapoFret"; tuning_needed 0x11c64e3
+event_send                 0x00ff0fc0  custom  void(void *events@eax, void *event@edi)  # plain ret; the listeners of the event's kind at +0x18 (0xff19f0, the Mac's 0x100273120 at +0x28), each told by slot 1 of the event (the Mac's 2); eax is [0x1ee054c] at every call (0x12c55d2). Some sends are in place, the same lookup and loop: tuner_stage_send_shown, tuner_stage_send_done, profile_changed_send, and the one in tuner_stage_show (tuner_show_send_begin)
+input_names_fill           0x012e7120  stdcall  void(void *panel, int redraw)  # ret 8; "Player1Name", the panel's ui_stage_data (0x12e71fd); 0x12e5885, 0x12e5f77, 0x12e7f3f
+input_names_update         0x012e5840  thiscall  int(void *panel)  # vtable 0x1d45e10, slot 6; as the Mac's: state 0x12 turned to 0xf (0x12e588a), the byte of input_is_disconnected at 0x12e587a
+player_path                0x013e3b00  cdecl  uint32_t(int player)  # "Route", 5 when there is none
+neck_light_set             0x010c8590  custom  void(void *lights, int player, float *a@eax, float *b, int, int, float *c)  # ret 0x18; a's three floats at +8, b's at +0x14, the two bytes at +0x45, +0x46 (the Mac's +0x59, +0x5a); the tuner's 0x1131c7a (the Mac's 0x10052505f) and three others as the Mac's
+guitar_group_now           0x01114460  custom  void(void *guitar@eax)  # plain ret; its four parts at +0xc, +0x10, +0x18, +0x14 (the Mac's +0x10, +0x18, +0x28, +0x20); the song's 0x135ce85 (the Mac's 0x10042ef8f)
+tuner_end                  0x0112fec0  custom  void(void *tuner@eax)  # plain ret; while player_tuner_live: 0x11305a0 (the Mac's 0x100526eb0), live cleared (0x112ff30), then the detector of its input (0x112ff39); tuners_update 0x1136f30, as the Mac's one caller
+pause_stage_load           0x012034f0  thiscall  int(void *stage, void *def)  # ret 4; the definition by value (an owner pointer, released at the end) where the Mac has its place; "ChromaticTuner" kept at stage +0x2c0 and, when the service 0x1ef5e90 says multiplayer (+0x78), "ChromaticTunerP2" at +0x2c4
+main_menu_access           0x011dddb0  stdcall  int(void *menu)  # the answer in al; Player 1's input_mode 2 or the byte 0x1ee0c22, then 0x11ddd20; "Disabled" and "DisableAccess" of Buttons' sessionmode, guitarcadepre, multiplayer, tonedesigner; its own answers at +0x34f to +0x353
+main_menu_select           0x011e12c0  thiscall  void(void *menu)  # plain ret; asks +0x352 for multiplayer (0x11e1476, 0x11e1b1d) and +0x353 for the Tone Designer (0x11e1b3b)
+json_set_object            0x01402df0  custom  void *(void **out@edi, void *object, void **key)  # ret 8; a property object of 0x2c bytes (0x1400a50) set by json_object_set (0x1402e3c); 0x1203570
+ui_component_make          0x01156a30  custom  void *(void *stage, void **data@ecx, void *name)  # ret 8; 0x120363d, 0x120376e; "ChromaticTuner" at 0x1156cd8
+chromatic_tuner_input      unsupported  inlined in pause_stage_load (0x1203788..0x12037a3): chromatic_tuner_in, then detection_pitch_on of play_get_detection(input)
+song_stat_get              0x01100b20  custom  int(void *stats, int which@eax, int player@ecx, const void *id, double *out, int how=0)  # ret 0xc; a bool in al; it takes no how: where the Mac's passes it on (0x100577630) this one's 0x10ff820 has no place for it; 0 for a player past the game's two (0x1100b44)
+song_stat_set              unsupported  song_stat_store: its value comes last on the stack
+song_stat_store            0x010ffde0  custom  void(void *stats, int which@eax, int player@edi, const void *id, int how, double v)  # ret 0x14; nothing for a player past the game's two (0x10ffded); its value at [ebp+0x14]
+session_performance        0x00fa0c40  custom  void *(void **out, void *session@eax, int player)  # ret 8; "GamePlayers" of the session's data, [[session]+0x14]+0x20 (0xfa0c43)
+session_song_id            0x00fa0430  custom  int(void *session, int player, void *id@ecx)  # ret 8; "SongId" (0xfa046c); review_image's 0x11cf99e
+song_level_now             0x010ef8f0  custom  uint32_t(int player, const void *id@edx, void *out@ecx)  # plain ret, the caller takes player off (0x113b28e); nobody looks at the answer; 0x113b289, the Mac's 0x1007fec20
+song_level_ahead           0x010efd90  custom  uint32_t(int player, const void *id@edx, void *in, void *out@ecx)  # plain ret, the caller takes both off (0x113b2a1); 0x113b29c
+ranks_ask                  0x01142070  custom  int(void *panel, int player, const void *id@eax)  # ret 8; review_ranks' 0x11cfa44 asks with player 0 and the identity at page +0x284; the panel's +0x78 gets them
+songs_played_count         0x010cb800  custom  void(void *awards@edi, int player@ecx)  # review_gather's 0x11cf60e and 0x11cf64c, with [[0x1ee0510]+0x10]; 99 at 0x10cb817, as the Mac's
+songs_played_count_second  0x010cba70  stdcall  void(void *awards, int player)  # review_gather's 0x11cf5d9 and 0x11cf5ff; awards +0xac checked first (0x10cba8e), as the Mac's +0xf8
+movie_profile_name         0x0140d2c0  thiscall  void(void *unused, void *call)  # ret 4; GetPlayerProfileName of the movies' db (the table's 0x1e68f04); the profile's name at [service_holder]+0x30, by the player
+movie_text_make            0x017fba60  thiscall  void(void *movie, void *value, const char *text)  # jumps to [movie+0xc]'s slot 0x24 (the Mac's [+0x18] slot 0x25); 0x140d364 and the movies' db's others, where the Mac calls 0x100c68160
+review_init                0x011cd920  thiscall  int(void *page, void *def)  # ret 4; the definition itself, which it lets go of (0x11cdd61); LAS_SongReview's vtable 0x1d38488
+review_gather              0x011cf310  custom  void(void *page@esi)  # plain ret; 0x11cdf3d, the Mac's 0x100467f9e
+review_fill                0x011ce300  stdcall  void(void *page)  # ret 4; 0x11cdf43
+review_ranks               0x011cfa30  custom  void(void *page@esi)  # plain ret; 0x11cdf48
+review_image               0x011cf950  thiscall  void(void *page, uint32_t movie)  # ret 4; the vtable's 0x1d384e0
+review_leave               0x0121bf10  thiscall  int(void *page)  # the vtable's 0x1d38494: "Stop_Crowd" and the stages' 0x114d560, one function with another stage's (0x1d3d564)
+review_continue            0x011cf670  stdcall  int(void *page)  # ret 4; nobody looks at the answer; "Controller.NextStage" at 0x11cf7a8; the update's 0x11ce27b and the button's 0x11ce2f0
+ui_stage_in                0x0114d230  thiscall  int(void *stage, int how, void **with)  # ret 8; `with` by value as tuner_stage_in's; tuner_stage_in 0x12c3ec4
+ui_stage_find              0x0115c550  custom  void *(void **out, void *context, const char *name@eax)  # plain ret; "UI.Menus.Entries" (0x115c572); 0x1153090
+manifest_tuning_set        0x011c6350  stdcall  void(int player, uint64_t id0, uint64_t id1)  # ret 0x14; the work of the Mac's song_tuning_set and nonstop_tuning_set ("Tuning", "CapoFret", "CentOffset" into the session), one for the song page (0x11c4a5a, 0x11c4b13), Nonstop Play (0x11f3c06, 0x11f3d0f) and Score Attack (0x1218369, 0x1218421)
+tuning_needed              0x011c64b0  custom  bool(int player@eax)  # plain ret; input_is_disconnected in place, then tuning_done, tuning_differs, tuning_capo_differs, tuning_cents_differ: the Mac's 0x100340743 to 0x10034077e; after each manifest_tuning_set (0x11c4a61, 0x11c4b1d, 0x11f3c0d, 0x11f3d19)
+tuner_stage_send_shown     0x012c5940  cdecl  void(void)  # plain ret; events of kind 0xc, 0 then 1 (0xfbfe00), each sent in place; tuner_stage_show 0x12c3c2c
+tuner_stage_send_done      0x012c5880  cdecl  void(void)  # plain ret; events of kind 0xd, 0 then 1, each sent in place; tuner_stage_complete 0x12c55f6, 0x12c506c
+profile_changed_send       0x013e1e00  custom  void(int player, const char *key@ecx)  # plain ret, the caller takes the player off; the event of a profile's value, sent in place; profile_set_bool 0x13e2237
+mission_done               0x010465a0  custom  void(void *missions@esi, int player, int kind@eax, void **key, ...)  # ret 8; 0xff31c2
+mission_event              0x010463c0  stdcall  void(void *missions, void *event)  # 0x1361e11, a song's end
+song_page_arrangements     0x011c3d80  stdcall  int(void *page)  # ret 4; arrangement_for_player for players 0 and 1 (0x11c3da1), the first's to page +0x3a0, the second's to LAS_ArrangementIdxP2 (0x11c3dbe)
+song_page_words            0x011c0870  thiscall  void(void *page, void *unused=hidden)  # ret 4; the page's vtable +0xf8, called by its base 0x1148be0 with page +0x1fc, which it doesn't read (0x1149545)
+song_page_texts            0x011c2be0  thiscall  int(void *page)  # the page's vtable +0xc0: its base's 0x1148be0, then "DisconnectedModeText" (0x11c2e3b) under "TextFields"
+song_page_open             0x011c5d20  custom  void(void *page, const void *id@ecx)  # ret 4; the page on the stack (0x11c456f, 0x11bf352); "ChangeMenu" (0x11c5d52); a press at 0x11c4577
+nonstop_hub_fill           0x011f5940  thiscall  void(void *page)  # the update's 0x11f377e; 0x11f4a5e and 0x11f4b87 as the next song is changed
+nonstop_hub_update         0x011f3670  thiscall  int(void *page)  # the vtable's 0x1d3aa20; adds up players 0 and 1 (0x11f44d0) before the first fill
+profile_text               0x01416b80  custom  void(void *database@edx, int player, void *text@ecx)  # ret 4; 0x134e402: the save's player (+4), tone_context in edx; profile_of_player's entry (0x1416ba5), then a property object (0x1416bc1), as the Mac's
+save_file_write            unsupported  save_file_write_short: it has no player and no arguments of one value, and takes the functor itself
+profile_save_done          0x01344e90  cdecl  void(int failed, int code, int error, void *context)  # with no context nothing (0x1344ead); the context {save, data} (+4): frees the data, marks the save (+8, +0xc), "GRProfileSave::WriteCompleted()"; passed at 0x13451aa
+save_file_write_short      0x0134ec00  custom  void(const char *name, void *context@ecx, const void *data@edx, size_t size, void *done, void *functor)  # the caller removes 0x10 (0x13451ba); "EVAS" (0x134ecad), compress2, rsg_profile_encrypt; with signin_cloud the service's [vtable+0x17c], else fopen; done(0, 0, 0, context) when written; the functor released at the end (0x134ee40)
+profile_set_float          0x013e2570  cdecl  void(int player, const char *key, float value)  # the player's Options (0x13e1580), the member, then 0x13e1e00 when it changed, as the Mac's; the calibration page's NoiseFloor and InputVolumeCalibration (0x11132e8, 0x1112d8e), the mixer's handler (0x11ea71a)
+two_cables_dialog_ret      0x01341b34  code  -  # in 0x1341670 (the two cables' screen, a frame of it; the Mac's 0x1000e11a0): yes calls 0x13e7450, the dialog
+two_cables_notice_ret      0x01341a34  code  -  # in 0x1341670: no, with the byte two_cables_notice_due set, shows the notice $[34872] (0x1d51670) by 0x12d2f80; yes names the dialog "TooManyGuitarInputs"
+# --- A third and a fourth player in a song: end

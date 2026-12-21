@@ -47,9 +47,37 @@ json_number_value         # number object: double value
 json_number_add_ref_slot  # number object vtable: AddRef
 json_number_release_slot  # number object vtable: Release
 input_slot                # SoundInput: its slot
+detector_size             # a note detector: its size
+input_start_slot          # the input manager's vtable: bool(manager, int slot, const char *play, const char *stop), starts a slot's sound by its two events
+input_stop_slot           # the input manager's vtable: (manager, int slot, bool keep the events' names), stops it
+input_first               # the input manager: its first SoundInput (it holds its ten, one after another)
+input_size                # a SoundInput's size there
+input_name_slot           # the vtable of a SoundInput's device (the object its first word points to): const char *(device), its name
+input_cable_slot          # the same vtable: bool(device), it is a Real Tone Cable
+input_list_entry          # input_list's entry: its size; an efd string (the name) at its start
+input_list_index          # the entry's input index (int)
+input_list_cable          # the entry's cable flag (byte, the device's input_cable_slot)
+profile_storage_json_slot # the storage's vtable: (&out, storage, const char *file), the file read and parsed, with a reference of its own; null when it can't
+mp_options_buttons        # the Multiplayer options' page: its rows' definitions, an object with one member a row
+menu_page_definition      # a page of the menus: its stage's definition, an object (Controller.BackStage is the stage Escape goes to)
+ui_control_definition     # a control of a page (a slider, a button): its definition object, the row's of the page's
+ui_slider_changed         # RSSlider: the function it calls when its value changed (its argument is the next word)
 autosave_menu             # UI event handler: created-dialog slot
 autosave_timer            # UI event handler: state-machine timer double
 autosave_query_slot       # sign-in query object vtable: the dialog predicate
+signin_player_slot        # the same object's vtable: int(object, int player), -1 when the player has no profile signed in
+signin_name_slot          # its vtable: (string *out, object, int player), the name of the player's profile; the string is the caller's to destroy
+signin_as_slot            # its vtable: (object, int player, const uint8_t *id), the player signed in as the saved profile of that id (16 bytes), which has to be in the list
+signin_out_slot           # its vtable: (object, int player, bool), the player signed out and the pad given back
+signin_start_slot         # its vtable: bool(object, int player, int pad), the sign-in begun: false while the service is busy
+signin_is_slot            # its vtable: bool(object, int player), the player is signed in as a profile; the machine then asks nobody for one
+signin_profiles           # the same object: the profile service, a pointer
+profiles_list             # the profile service: the saved profiles, a pointer to {begin, end} of their entries
+profiles_entry_size       # an entry of it: its id first, 16 bytes
+profiles_entry_name       # an entry of it: the profile's name, a string of the game's
+intensity_meter_renderer  # an input meter: what draws its graph
+intensity_renderer_click  # the renderer: that click
+intensity_click_on        # the click a meter's graph is drawn with: u8 whether it draws
 
 # Learn & Play's built-in fixes (win-x86/shims/win32_overrides.c)
 frontend_fs_open_slot     # front-end file system vtable: Open(const char *path, DataStream **) -> bool
@@ -142,6 +170,7 @@ game_color_table     # GameColorManager: pointers to each string's color (three 
 song_search_key      # a macOS key code: the key the game's song lists open their search with
 song_search_key2     # a macOS key code: the other key that does, or the same
 detection_service_detector  # DetectionService: Player 1's detector (what the song asks whether a note is played)
+detection_service_by_input  # the same table asked by the input's id, two bytes each: 0 and 2, and 6 and 8 where the edit group four_players has made the service larger (players.c)
 detector_detection          # the detector: its pitch detection
 detection_instrument        # pitch detection: u32 instrument, 2 = bass
 detection_note              # pitch detection: s32 the note played (MIDI), a guitar's
@@ -486,3 +515,157 @@ las_page_slot_counter   # the Learn a Song page: the count the builder raises fo
 arr_record_size         # an arrangement record's size
 arr_coop_records        # the co-op arrangement list page: its record vector (begin, end pointers)
 arr_coop_selected       # the co-op arrangement list page: the selected record's index, 32 bits
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+split_game_make_slot                # a split game's vtable: makes one of its games
+split_game_first                    # a split game: the first player's game
+split_game_second                   # the second's
+split_ready_first                   # the moment the first waits at, a u16
+split_ready_second                  # the second
+game_refs                           # a game: its reference count
+game_destroy_slot                   # its vtable: destroys it
+game_init_slot                      # takes its definition
+game_load_slot                      # loads, 2 when done
+game_update_slot                    # a frame
+game_end_slot                       # ends, 2 when done
+game_input_slot                     # an event
+game_pause_slot                     # (int, int)
+game_can_slot                       # (u32 what) -> bool
+game_message_slot                   # (&message)
+game_by_id_slot                     # (what, u16 id)
+song_game_leave_slot                # a Learn a Song game's vtable: the song is left
+song_game_restart_slot              # it starts over
+song_game_id                        # a Learn a Song game: its id, a u16
+song_game_follows                   # 1: the game goes by another's time, the next
+song_game_leader                    # that other game
+song_game_split_at                  # the split game it is one of
+song_game_start                     # an object whose byte 1 lets the song start
+song_game_input_at                  # the id of the input it listens to
+song_game_moment                    # (u16) the moment of the song it is at
+song_game_waits                     # (u16) the moment it waits at for the others
+song_game_places                    # where its highway is in the picture: numbers the split game gives its two
+song_game_places_size               # their size
+song_game_frames                    # frames since it loaded, an int
+message_first                       # a game message: its first part
+message_next                        # the part read next
+rs_object_size_guitar_keeper        # the keeper of guitars
+guitar_keeper_guitars               # in it: an entry for each player, two pointers
+song_banner_game                    # the bar of a song's phrases: whose part it is, a pointer
+song_banner_shown                   # and whether it is to be on the screen, a byte the next song_banner_update goes by
+lyrics_y                            # a song's lyrics: how far down a screen of 720 lines they start, a float
+colours_set                         # the strings' colours (string_colour): the set each of two players has, an int
+colours_rgb                         # their table of three floats, by pointer: [set 2][what 28][string 6]
+colours_packed                      # and the same as a u32
+song_part_player                    # a Learn a Song game: its player, a u32
+song_part_time                      # the part: where the song is now, in seconds, a float
+guitar_entry_state                  # a guitar's entry: how far it has come, a pointer
+guitar_state_stage                  # in that: 0 asked for, 1 loading, 2 being put together, 3 made
+guitar_keeper_busy                  # a guitar is being made, a byte
+json_node_copy_slot                 # JSON value vtable: (&out, value): a copy
+json_node_remove_slot               # an object's vtable: (object, member): takes the member out
+arrangement_entry_id                # an arrangement in such a list: its identity, a game string
+rs_object_size_arrangement_entry    # its size
+arrangement_entry_path_name         # the name of its kind (ArrangementName: Lead, Bass, ...), a game string: what arrangement_on_path is asked of
+scene_pipeline                      # the service holder: the render pipeline
+scene_spawner                       # what makes entities from stored ones
+scene_spawner_part                  # that: the number game_part_set has set
+scene_object_refs                   # a render object: its reference count
+scene_object_delete_slot            # its vtable: destroys it
+scene_frames                        # the pipeline: its frames, a list of pointers
+scene_frames_end                    # the list's end
+scene_frame_step                    # a frame: its step
+scene_steps                         # the pipeline: seven more steps, pointers
+scene_step_clicks                   # a step: its list of clicks
+scene_closed                        # the pipeline: takes nothing in now, a byte
+scene_split                         # 0 one picture, 1 halves with one above the other, 2 side by side
+scene_click_lower                   # the click of the second half
+scene_halves_cut                    # what is seen of them
+scene_camera_list                   # what camera_update is given
+rs_object_size_scene_view           # a view
+scene_view_sorter                   # a view: its sorter
+scene_things                        # the service holder: the drawn things of the entities
+scene_thing_place                   # an entry of those: the entity's place among the drawn
+scene_place_group                   # that: the group it was given, 0 for none
+scene_place_group_own               # and its own
+scene_view_list                     # a view: its list
+scene_view_open                     # a view: a byte that is 1 from the start
+scene_list_entry_slot               # a list's vtable: () -> a new entry
+scene_view_camera                   # its camera
+scene_view_add_slot                 # a view's vtable: (node) takes a thing in
+scene_view_remove_slot              # lets it go
+rs_object_size_scene_click          # a render click
+scene_click_flags                   # a click: bit 0, it is on
+scene_click_port                    # where its picture goes, four floats
+scene_click_cut                     # what is seen of it
+scene_click_clear                   # what it clears first
+scene_click_views                   # its list of views
+scene_click_processor               # its processor
+rs_object_size_scene_processor      # a click's processor
+camera_service_id                   # the camera service's number
+service_find_slot                   # the service manager's vtable: (id) -> the service
+object_query_slot                   # an object's vtable: (id, &out) -> bool: its interface of that number
+camera_record_refs                  # a camera's record: its count, an int
+camera_record_camera                # the camera
+camera_frustum                      # a camera: its frustum, as camera_set_frustum takes it
+camera_port                         # where its picture goes, four floats
+frustum_size                        # the frustum: thirteen floats
+frustum_offset                      # how far the picture is moved up, a float
+frustum_rect                        # the part of the screen that is seen, four floats
+camera_range_part                   # a song camera's range: the part of the song (a Learn a Song game) it is for
+camera_range_spans                  # its anchors' spans of time, a list
+camera_range_spans_end              # its end
+camera_range_low                    # the place in the world of the lowest fret of them all, three floats
+camera_range_high                   # the highest's
+camera_span_size                    # a span
+camera_span_frets                   # in it: the lowest and the highest fret, two bytes
+camera_span_placed                  # whether it is an anchor's, whose places are worked out, a byte
+camera_span_start                   # when it begins in the song, a float
+camera_span_low                     # the lowest fret's place in the world, three floats
+camera_span_high                    # the highest's
+chromatic_tuner_in                  # a pause menu's small tuner: the input it listens to, an int (chromatic_tuner_input sets it)
+detection_pitch_on                  # a note detector's detection (detector_detection): a byte, 1 for a small tuner that wants its pitch
+tone_players                        # the tone system: a record for each player, a list
+tone_player_size                    # such a record
+tone_player_events                  # in it: the names of the events that start and stop the sound, a list
+tone_now                            # the tone system with the edit group four_players: the tone each player has, ints
+tone_next                           # the one asked for while another loads, ints, -1 none
+tone_playing                        # their sound plays, bytes
+tone_changing                       # a change has begun, bytes
+tone_drop                           # the tone is to go, bytes
+tone_reload                         # it is to be read again, bytes
+tone_name                           # its name, twelve bytes each
+tone_name_size                      # the size of one
+tone_store_record_size              # a record of the store (tone_store_records)
+tone_player                         # a tone: its player
+tone_volume                         # how loud, a float
+detector_part_fed                   # a note detector's first part: it is being fed its input's sound, a byte set as the feed is given to the slot and cleared before the parts are made again
+detector_input                      # a note detector: its input
+tuner_stage_ended                   # the tuner's stage for two: which of its players have ended, a byte each
+tuner_manager_split_before          # the tuner manager: the screen was split before the tuner, and stays so after it
+calibration_inputs                  # the calibration page: the input of each of its two players, by the player's number, 4 bytes each
+calibration_names                   # the calibration page: the names of each player's sound parameters and events, seven strings of 0x20 from here
+calibration_names_size              # the calibration page: one player's names, from one to the next
+calibration_two                     # the calibration page: a byte, it has two players (its movie's IsMultiplayer)
+ui_stage_state                      # a stage or a panel of the menus: how far it is, 0x12 as it stays on the screen, 0xf for its data to be shown again
+ui_stage_data                       # the data its movie shows, a JSON object
+guitar_entry_guitar                 # a guitar's entry: the guitar
+player_tuner_ready                  # a tuner: it is ready to be shown, a byte, which its stage waits for before it comes onto the screen
+player_tuner_live                   # a tuner: it has begun and not ended, a byte
+player_tuner_delete_slot            # a tuner: the vtable slot that destroys and frees it (MSVC's takes 1); tuner_drop where that is in place
+ui_stage_definition                 # its definition, a JSON object
+review_song_info                    # the results page: what the song's page knew ("PreSongInfo"), a JSON object
+context_session_holder              # the tone context: what holds the session
+session_holder_session              # in that: the session
+session_holder_data                 # the session's data, a JSON object
+movie_call_args                     # a call from a menu's movie: its arguments
+movie_value_number                  # a value of a movie: the number, a double
+context_session                     # the object tone_context points to: the session
+session_document                    # the session: what it keeps by name, a JSON object
+arrangement_entry_name              # an arrangement in a page's list: its name, a string of the game's
+nonstop_hub_changed                 # Nonstop Play's page between songs: its data has changed and is to be shown again, a byte
+main_menu_multiplayer_closed         # the main menu: MULTIPLAYER is closed (Player 1 is Disconnected), a byte it keeps of its last answer and asks as the button is pressed
+nonstop_hub_shown                   # the same: how many times its data has been written, a u32, which the data has as "ReloadIdx"
+signin_save_name_slot    # the profile service: (&string out, service, player, "PRFLDB"), the name of a signed-in player's save file of that kind, its id and the kind
+signin_cloud_slot        # the profile service: () -> bool, whether a save file is written to the Steam storage (else by its name, with fopen)
+two_cables_notice_due    # the two cables' screen: a byte, set when the notice 34872 is due, cleared once it is shown
+# --- A third and a fourth player in a song: end

@@ -1,6 +1,7 @@
 // rs_audio_fake: the switch, the tone, WAV files and the test input as a device, through the HAL calls of
 // rs_audio_host.h, its I/O function run in real time. No game. --off: the same calls with the switch unset. --live:
-// live channels fed by a made-up capture, as iOS's RemoteIO feeds them.
+// live channels fed by a made-up capture, as iOS's RemoteIO feeds them. --cables: two cables (RS_AUDIO_FAKE_CABLES)
+// beside the test input, each a device of its own, run at once.
 #include "rs_audio_fake.h"
 
 #include <mach/mach_time.h>
@@ -296,7 +297,10 @@ static void test_off(void) {
   UInt32 sz = sizeof s;
   CHECK(rs_audio_hal_get(RS_AUDIO_FAKE_DEV, &a, 0, NULL, &sz, &s) != noErr);
   CHECK(!rs_audio_has_input(RS_AUDIO_FAKE_DEV) && !rs_audio_hal_has(RS_AUDIO_FAKE_DEV, &a));
-  printf("off: %d devices, none the test input: ok\n", n);
+  CHECK(rs_audio_fake_cables() == 0);
+  for (int i = 0; i < n; i++) CHECK(devs[i] != RS_AUDIO_FAKE_CABLE_DEV(0));
+  CHECK(!rs_audio_has_input(RS_AUDIO_FAKE_CABLE_DEV(0)));
+  printf("off: %d devices, none the test input or a cable: ok\n", n);
 }
 
 static _Atomic uint32_t g_calls, g_frames, g_bad;
@@ -354,6 +358,7 @@ static void test_device(void) {
   char name[128];
   rs_audio_dev_name(RS_AUDIO_FAKE_DEV, name, sizeof name);
   CHECK(!strcmp(name, RS_AUDIO_FAKE_NAME));
+  CHECK(rs_audio_dev_number(RS_AUDIO_FAKE_DEV) == 0);  // of its own name: as it is
   CHECK(rs_audio_has_input(RS_AUDIO_FAKE_DEV) && !rs_audio_has_output(RS_AUDIO_FAKE_DEV));
   CHECK(rs_audio_channels(RS_AUDIO_FAKE_DEV, kAudioObjectPropertyScopeInput) == 3);
   CHECK(rs_audio_channels(RS_AUDIO_FAKE_DEV, kAudioObjectPropertyScopeOutput) == 0);
@@ -646,10 +651,127 @@ static void test_another(void) {
   printf("live: another input in its place: ok\n");
 }
 
+// ------------------------------------------------------------------------------------------------
+// Cables: RS_AUDIO_FAKE_CABLES=tone:40,tone:52 beside a test input of one channel
+// ------------------------------------------------------------------------------------------------
+#define CABLE_KEEP 24000  // the first half second each cable gives
+static float g_cable_s[2][CABLE_KEEP];
+static _Atomic uint32_t g_cable_n[2], g_cable_bad;
+
+static OSStatus io_cable(AudioObjectID dev, const AudioTimeStamp *now, const AudioBufferList *in,
+                         const AudioTimeStamp *in_time, AudioBufferList *out, const AudioTimeStamp *out_time,
+                         void *client) {
+  (void)now, (void)in_time, (void)out, (void)out_time;
+  int k = (int)(intptr_t)client;
+  if (dev != RS_AUDIO_FAKE_CABLE_DEV(k) || in->mNumberBuffers != 1 || in->mBuffers[0].mNumberChannels != 1)
+    atomic_fetch_add(&g_cable_bad, 1);
+  const float *x = in->mBuffers[0].mData;
+  uint32_t n = in->mBuffers[0].mDataByteSize / sizeof(float), had = atomic_load(&g_cable_n[k]);
+  for (uint32_t i = 0; i < n && had + i < CABLE_KEEP; i++) g_cable_s[k][had + i] = x[i];
+  atomic_store(&g_cable_n[k], had + n);
+  return noErr;
+}
+
+static void test_cables(void) {
+  CHECK(rs_audio_fake_channels() == 1 && rs_audio_fake_cables() == 2);
+  AudioObjectID devs[128], a0 = RS_AUDIO_FAKE_CABLE_DEV(0), a1 = RS_AUDIO_FAKE_CABLE_DEV(1);
+  int n = system_devices(devs, 128);
+  // the test input, then the two cables, then the system's
+  CHECK(n >= 3 && devs[0] == RS_AUDIO_FAKE_DEV && devs[1] == a0 && devs[2] == a1);
+  for (int i = 3; i < n; i++) CHECK(devs[i] != a0 && devs[i] != a1);
+  char uid[2][256];
+  for (int k = 0; k < 2; k++) {
+    AudioObjectID d = RS_AUDIO_FAKE_CABLE_DEV(k);
+    char name[128];
+    rs_audio_dev_name(d, name, sizeof name);
+    // a cable by its name and by its model's vendor and product, as the game and rs_audio_is_cable tell one
+    CHECK(!strcmp(name, "Rocksmith USB Guitar Adapter") && rs_audio_is_cable(d));
+    CHECK(rs_audio_dev_number(d) == 0);  // two of one name, but cables: never numbered
+    CHECK(rs_audio_has_input(d) && !rs_audio_has_output(d));
+    CHECK(rs_audio_channels(d, kAudioObjectPropertyScopeInput) == 1);
+    CFStringRef s = NULL;
+    CHECK(rs_audio_dev_get(d, kAudioDevicePropertyDeviceUID, &s, sizeof s) && s);
+    CFStringGetCString(s, uid[k], sizeof uid[k], kCFStringEncodingUTF8);
+    AudioObjectPropertyAddress a = {kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyScopeGlobal,
+                                    kAudioObjectPropertyElementMain};
+    AudioObjectID found = 0;
+    UInt32 sz = sizeof found;
+    CHECK(rs_audio_hal_get(kAudioObjectSystemObject, &a, sizeof s, &s, &sz, &found) == noErr && found == d);
+    CFRelease(s);
+    UInt32 transport = 0;
+    CHECK(rs_audio_dev_get(d, kAudioDevicePropertyTransportType, &transport, sizeof transport) &&
+          transport == kAudioDeviceTransportTypeUSB);
+    // 48 kHz alone, as the real one
+    Float64 rate = 0;
+    CHECK(rs_audio_dev_get(d, kAudioDevicePropertyNominalSampleRate, &rate, sizeof rate) && rate == 48000);
+    a = (AudioObjectPropertyAddress){kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal,
+                                     kAudioObjectPropertyElementMain};
+    rate = 44100;
+    CHECK(rs_audio_hal_set(d, &a, 0, NULL, sizeof rate, &rate) != noErr);
+    rate = 48000;
+    CHECK(rs_audio_hal_set(d, &a, 0, NULL, sizeof rate, &rate) == noErr);
+    CHECK(rs_audio_set_device_buffer(d, 128, "test") == 128);
+  }
+  CHECK(strcmp(uid[0], uid[1]) != 0);
+  CHECK(!strcmp(uid[0], "rs-rearmed-test-cable-1") && !strcmp(uid[1], "rs-rearmed-test-cable-2"));
+  // the cables first in the list of inputs, an entry each, in their order; the test input's after
+  rs_audio_entry es[128];
+  int m = rs_audio_input_entries(devs, n, 64, es, 128);
+  CHECK(m >= 3 && es[0].dev == a0 && es[1].dev == a1);
+  int fake = 0;
+  for (int i = 2; i < m; i++) {
+    CHECK(es[i].dev != a0 && es[i].dev != a1);
+    fake += es[i].dev == RS_AUDIO_FAKE_DEV;
+  }
+  CHECK(fake == 1);
+  // both at once, each its own note: E2 on the first, E3 on the second
+  AudioDeviceIOProcID id[2] = {NULL, NULL};
+  for (int k = 0; k < 2; k++) {
+    CHECK(rs_audio_hal_io_create(RS_AUDIO_FAKE_CABLE_DEV(k), io_cable, (void *)(intptr_t)k, &id[k]) == noErr);
+    CHECK(id[k] == io_cable);  // its first registration on each device
+  }
+  CHECK(rs_audio_hal_start(RS_AUDIO_FAKE_DEV, io_cable) != noErr);  // not the test input's
+  double t0 = now_s();
+  for (int k = 0; k < 2; k++) CHECK(rs_audio_hal_start(RS_AUDIO_FAKE_CABLE_DEV(k), id[k]) == noErr);
+  UInt32 running = 0;
+  CHECK(rs_audio_dev_get(a1, kAudioDevicePropertyDeviceIsRunning, &running, sizeof running) && running);
+  CHECK(rs_audio_dev_get(RS_AUDIO_FAKE_DEV, kAudioDevicePropertyDeviceIsRunning, &running, sizeof running) && !running);
+  usleep(700000);
+  CHECK(rs_audio_hal_stop(a0, id[0]) == noErr);
+  uint32_t n0 = atomic_load(&g_cable_n[0]);
+  usleep(50000);
+  CHECK(atomic_load(&g_cable_n[0]) == n0 && atomic_load(&g_cable_n[1]) > n0);  // one stopped, the other runs on
+  CHECK(rs_audio_hal_io_destroy(a1, id[1]) == noErr && rs_audio_hal_io_destroy(a0, id[0]) == noErr);
+  double secs = now_s() - t0;
+  uint32_t n1 = atomic_load(&g_cable_n[1]);
+  printf("cables: %u and %u frames in %.3f s; uids %s, %s\n", n0, n1, secs, uid[0], uid[1]);
+  CHECK(!atomic_load(&g_cable_bad));
+  CHECK(n0 > 0.85 * 48000 * 0.7 && n0 >= CABLE_KEEP && n1 > n0);
+  double e2 = 82.4069, e3 = 164.8138;
+  uint32_t from = 480, len = 19200;
+  for (int k = 0; k < 2; k++) {
+    double at2 = level_at(g_cable_s[k], from, len, e2, 48000), at3 = level_at(g_cable_s[k], from, len, e3, 48000);
+    printf("cables: cable %d: at E2 %.4f, at E3 %.4f\n", k + 1, at2, at3);
+    // the first's E2 is there and E3 below its harmonic; the second has no E2 at all
+    if (k == 0) CHECK(at2 > 0.05 && strongest_cents(g_cable_s[k], from, len, e2, 48000) == 0);
+    else CHECK(at3 > 0.05 && at2 < 0.1 * at3 && strongest_cents(g_cable_s[k], from, len, e3, 48000) == 0);
+  }
+  printf("cables: ok\n");
+}
+
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--off")) {
     unsetenv("RS_AUDIO_FAKE_INPUT");
+    unsetenv("RS_AUDIO_FAKE_CABLES");
     test_off();
+    printf("ok\n");
+    return 0;
+  }
+  if (argc > 1 && !strcmp(argv[1], "--cables")) {
+    setenv("RS_AUDIO_FAKE_INPUT", "tone:57", 1);
+    setenv("RS_AUDIO_FAKE_CABLES", "tone:40, tone:52", 1);
+    setenv("RS_AUDIO_LOG", "1", 1);
+    test_cables();
     printf("ok\n");
     return 0;
   }

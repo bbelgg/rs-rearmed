@@ -82,8 +82,18 @@ si_open             0x017c50a0  custom    bool<zero>(void *self@edi, int slot, .
 
 A point a map marks `unsupported` can still run: the platform layer takes it with `rc_hook_add_seam` (Learn &
 Play's `input_sink` and `set_app_focus`, `win-x86/shims/win32_input.c`, and `si_io`, its capture stream's,
-`win-x86/shims/audio/wa_engine.c`). So Learn & Play has 20 of the 21 hook points, 17 in its table and these three;
-it lacks `input_mode_is_cable`.
+`win-x86/shims/audio/wa_engine.c`). So Learn & Play has 23 of the 28 hook points for mods, 20 in its table and these three;
+it lacks `input_mode_is_cable` and `cables_can_swap`, inlined into their callers, `input_list`, not found in it yet,
+and the two lookups of a note detector, `play_detect_input` and `detect_for_input`, which it has in place wherever one
+is asked for. Of the 162 for a third and a fourth player (not released) the Mac game has 149 and Learn & Play 123: 13
+are Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value,
+`scene_add_id`, `notification_show_by_value` and the like), `unsupported` in the Mac's table, and Learn & Play's other
+39 are the Mac's functions it has inlined or in another shape, each saying which name, edit or mid point does its work
+there (`string_colour_at`'s by the mid points `colours_player1` to `19`).
+
+A call by name (`rc_call_name`, a mod's `OV_GUEST`) to a `custom` function passes the prototype's arguments, which
+are the Mac's in the Mac's order, where the prototype says: so a prototype with every register named is all it takes,
+and one that names none is refused.
 
 A `custom` function without an `@register` is refused too, and so is a stdcall, thiscall or fastcall one whose
 stack arguments don't match its own `ret N`. A cdecl or `custom` function's `ret` says nothing of its arguments,

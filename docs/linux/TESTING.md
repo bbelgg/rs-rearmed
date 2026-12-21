@@ -498,6 +498,24 @@ play have not been measured on Linux.
   too small: a 1280x720 window with its title bar fits neither, and KWin keeps it on the first.
 - **Two players**, **the output device changed during a song**, **full screen on a second display** by hand: no run
   is recorded on Linux.
+- **Three and four players** (not released; a beta, on by default): built, checked and played on x86-64 Linux, with Real
+  Tone Cables too ([PLAN.md](details/PLAN.md#next-work)); no log of a run is kept here. `make -C linux check` passes,
+  `--init-only` with four players writes the edits, and the AppImage builds. What a recorded run goes through; the steps and
+  the log lines are the Mac's ([Mac testing](../mac/TESTING.md#by-hand-and-with-computer-use)), with `RS_MODS_LOG=1`:
+  1. Players at 2 (off) in Settings and switches, and a start: `[options] RS_MODS_PLAYERS=2`, `[menus] the menu overlay made
+     again without players 3 and 4`, no `[rs-rearmed] edits four_players`, no `game/Update/game_split.psarc`, and a song for
+     two as before.
+  2. Players at its default, and a start: `[menus] the menu overlay made again with players 3 and 4`,
+     `[rc] edits four_players: on (N)` and, once the image is there, `[rs-rearmed] edits
+     four_players: N written into the game's code` with the same N, `[rs-mods] players: 4` and `[rs-mods] players: 4
+     profiles`; no `(a name or hook point is missing)` or `no jump` line. The next start has no `[menus]` line.
+  3. With four inputs, an interface's channels or made-up devices of the sound server (this edition has no test
+     input: `RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_CABLES` are the Mac's): the Multiplayer options' second page, a
+     profile and an input for each, and a song with four highways and with three, to its end and out of it.
+     On Are You Dead Yet? check the jumps in both rows as in the Mac run, with level strings and both positions
+     visible at the change.
+  4. By hand: two channels or more of an interface, and a Real Tone Cable each; the frame rate and the audio's late buffers
+     with four, on a Steam Deck too.
 - **The Steam Deck's own screen, recorded** (Game Mode, 2026-12-10): gamescope shows only a window Steam has marked as
   a game's, so a start over SSH (`DISPLAY=:0`) draws nothing on the screen until its X window is given Steam's
   property `STEAM_GAME` (a 32-bit cardinal; 769, Steam's own app id, does): `xprop -id WINDOW -f STEAM_GAME 32c -set

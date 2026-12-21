@@ -11,7 +11,8 @@
 #       the same volume, which take no extra space, else a real copy; a game on another APFS drive: the copy is
 #       on that drive, <drive>/RS Re-ARMed/game, and game/ a link to it) with a copy of APP (default: the
 #       build-m4.sh output, $RS_BUILD_DIR/m4/app/Rocksmith2014.app, RS_BUILD_DIR default <repo>/build),
-#       libnetguard.dylib, gamefiles.py, cache_overlay.py and psarc_key.py (for a refresh without the repository),
+#       libnetguard.dylib, gamefiles.py, cache_overlay.py, bank_players.py and psarc_key.py (for a refresh without the
+#       repository),
 #       in game/ also the "Re-ARMed 2026" title logo, static.psarc.rearmed (tools/loadscreen, once, unless
 #       RS_REARMED=0; RS_PY or the build's venv has its packages, else it makes its own with pip),
 #       steam/ (the shim's offline cloud, made on first launch), logs/
@@ -90,7 +91,7 @@ fi
 echo "game files: $RS_GAME_DIR -> $home/game"
 python3 -I "$here/gamefiles.py" ${progress[@]+"${progress[@]}"} sync "$RS_GAME_DIR" "$home/game" --edition mac ||
     rs_die "the game files could not be copied (see above); nothing else was changed"
-cp "$here/gamefiles.py" "$here/cache_overlay.py" "$here/psarc_key.py" "$home/"
+cp "$here/gamefiles.py" "$here/cache_overlay.py" "$here/bank_players.py" "$here/psarc_key.py" "$home/"
 # The title logo goes in the copy, as Learn & Play's does, and not in Steam's folder. Without it the game shows
 # its own.
 if [[ ${RS_REARMED:-1} != 0 && ! -f "$home/game/static.psarc.rearmed" ]]; then

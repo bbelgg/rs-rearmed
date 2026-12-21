@@ -23,15 +23,16 @@ game is in the repository.
 | Decryption | `steamless.decrypt` (`tools/steamless/test_decrypt.py`) | the key found in a made-up Mach-O, and what is refused; with `RS_DEPOT_GAME` set to a clean Mac depot folder, the real output against the pin |
 | Game files | `play-native.gamefiles` (`tools/play-native/test_gamefiles.py`) | shared with Learn & Play: the installs' own copy of the game files (`gamefiles.py`) on made-up game folders: what each edition copies, clones and real copies, the space check, resuming, refreshes, the earlier mirror's links, the completeness check; the Mac game's folder (chosen, installed in Steam, Steam's download), the download of the Mac depot with a Steam the test plays, the copy and the refresh of a downloaded game; the first Rocksmith's DLC found as owned, from each place a copy looks and with a stand-in for Valve's library (needs a C compiler), and what the copy says about them |
 | Menu overlay | `play-native.cache_overlay` (`tools/play-native/test_cache_overlay.py`) | shared with Learn & Play: the menu edits (DIRECT CONNECT, the INPUT slider's fourth value, ENUMERATE, the notice, the lists' scroll bars in cache.psarc and static.psarc, and the bar of a list that had none, run in a small ActionScript interpreter), the psarc and 7z readers and writers on made-up archives, the overlay made, and left out for a cache that has the entries. With the game's `cache.psarc` (`RS_TEST_CACHE`, or the installs' copies) also the real files; skipped without one |
+| Players 3 and 4 in the sound banks | `play-native.bank_players` (`tools/play-native/test_bank_players.py`) | shared with Learn & Play (not released: the overlay runs `bank_players.py` only when made with `RS_MODS_PLAYERS`, and `play-native.cache_overlay` has that: the players' files under `players/`, none without the switch, Learn & Play's from its banks in `audio/windows`, and left out alone when they can't be made): made-up banks with two players' buses, effects, parameters, input sounds and events: what is one player's own, the copies' numbers (the name's hash where the game names it), every reference inside a copy changed and nothing else, parents before children, a second run changing nothing, the tone manager's two new entries; with `RS_TEST_BANKS=<folder with init.bnk and core.bnk>` (from the Mac game's `audio.psarc`, `audio/mac`, or Learn & Play's, `audio/windows`) also the real banks |
 | Built-in mod settings | `play-native.settings` (`tools/play-native/test_settings.py`) | shared with Learn & Play: `settings.env`, `options.env` and the copy's `steam.env`. The launchers' readers (macOS's `/bin/bash`) and Learn & Play's (`win-x86/app/lp_settings.c`, compiled by the test) read the same made-up files and must set and log the same; the launcher's `--env` pairs; the same keys in both and in the installer |
 | Measuring tools | `perf.tools` (`tools/perf/test_perf.py`) | shared with Learn & Play: the frame-time statistics, the settings file's pins and the report of [measured runs](#measured-runs), on made-up data |
 | Installer update | `installer.update` (`tools/installer/test_update.sh`) | shared with Learn & Play: the installer built with a key made for the test and updated, without its window, from made-up releases (`RS_UPDATE_URL`, `file://`): a signed newer release replaces the app and the new one verifies; a zip changed after signing, another key's or an empty signature, a release without one, a signed installer of another version than the release names, and an app in a folder that can't be written to are refused with the app as it was; the same or an older version is no update. Needs `swiftc`, no game and no network |
 | Release tools | `release.tools` (`tools/release/test_release.py`) | shared with Learn & Play: the rules that say what a change calls for (every file of the repository has one), and a release's edits and notes on a made-up tree ([Release checks](#release-checks)) |
 | Per-game tables | `targets.check` (`tools/targets/test_targets.py`); also `python3 tools/targets/check.py` | shared with Learn & Play: every name resolves in every target or is `unsupported`; no stale entries; native code uses only listed names, Learn & Play's own only names `win-x86` has; the mid points, values, continuations and edit groups the built-in fixes name are in each target's table; and (`InnerRules`) what rearmed-mods' Seven-String Guitar, one source for both games, needs of the edits and mid points: every point of its section placed or `none` in each game (none `unsupported`) and no point `none` in both, the same values by name and kind and the same continuations in both (but the four it reads by game), Learn & Play's injected `Entity_SetScale` calls in groups of their own with the Mac's `*_setscale` points in their place, `seven_e8` with no Seven-String edit stopping at seven strings (the peg pool's PSQ1 aside), and no `=HEX` replacement reading a register a call in it may have changed or branching past its range to an instruction of its own, which is the game's code there (both with capstone, in the build's venv) |
-| Hook points and mods | `recomp.hooks` (`make -C tools/ws7/recomp/test/hooks test OUT=DIR`) | shared with Learn & Play: one mod dylib in the 64-bit and the 32-bit runtime, for each convention (`test_hooks64`, `test_hooks32`): what a hook reads, changes, sets and calls; adapted calls, refusals, names by run-time lookup, the mods folder; the cost of a point without hooks. `test_files`: the files a mod serves (`rc_file.h`) as descriptors, as a `FILE` and in a folder's listing. `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times from 30 to 360 Hz. `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`): one of each size made and handed out again, also to eight threads at once, a kept one known as such, and the game's own call with the fixes off. `test_quit_tables`: the quit's teardown of the game's JSON tables (`overrides/mods/quit_tables.c`) on tables of the game's layout: an empty one freed as the game frees it (every node, the buckets, the table, its mutex), one a cut-short load left entries in kept whole with a working mutex, and no table at all. `test_shared64`, `test_shared32` (`test_mods_shared.c`): the built-in fixes that are one source for both editions (`overrides/mods/mods_shared.c`), as one object beside each runtime: the switches, the log lines and the start, each fix's hook against a game of the test's own, called by that runtime's convention, and the batched DLC mounting's shared part: the manifests' counts, hold and log lines, a manifest that never comes, the file questions step by step with each safeguard, the check at the mounting's end, and a mounting that does not go by the book (an enumeration during the hold, a flag cleared elsewhere, a step a frame); the white loading screen's table (a refused request asked again when its file is indexed, by each game's form of the request, a movie that is gone, the 5 s fallback, the switch) the arrangement slots' continuation, the scroll of Learn a Song's alternates and the co-op list against a page of the test's own, and their window arithmetic at its edges (no alternates, exactly four and five, the selection first, last or no record, the co-op list at eight and nine records, every list of up to twenty scrolled to its end and back). The frame rate fixes' hooks are not in it. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs |
+| Hook points and mods | `recomp.hooks` (`make -C tools/ws7/recomp/test/hooks test OUT=DIR`) | shared with Learn & Play: one mod dylib in the 64-bit and the 32-bit runtime, for each convention (`test_hooks64`, `test_hooks32`): what a hook reads, changes, sets and calls; adapted calls, refusals, names by run-time lookup, the mods folder; the cost of a point without hooks. `test_files`: the files a mod serves (`rc_file.h`) as descriptors, as a `FILE` and in a folder's listing. `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times from 30 to 360 Hz. `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`): one of each size made and handed out again, also to eight threads at once, a kept one known as such, and the game's own call with the fixes off. `test_quit_tables`: the quit's teardown of the game's JSON tables (`overrides/mods/quit_tables.c`) on tables of the game's layout: an empty one freed as the game frees it (every node, the buckets, the table, its mutex), one a cut-short load left entries in kept whole with a working mutex, and no table at all. `test_shared64`, `test_shared32` (`test_mods_shared.c`): the built-in fixes that are one source for both editions (`overrides/mods/mods_shared.c`), as one object beside each runtime: the switches, the log lines and the start, each fix's hook against a game of the test's own, called by that runtime's convention, and the batched DLC mounting's shared part: the manifests' counts, hold and log lines, a manifest that never comes, the file questions step by step with each safeguard, the check at the mounting's end, and a mounting that does not go by the book (an enumeration during the hold, a flag cleared elsewhere, a step a frame); the white loading screen's table (a refused request asked again when its file is indexed, by each game's form of the request, a movie that is gone, the 5 s fallback, the switch) the arrangement slots' continuation, the scroll of Learn a Song's alternates and the co-op list against a page of the test's own, and their window arithmetic at its edges (no alternates, exactly four and five, the selection first, last or no record, the co-op list at eight and nine records, every list of up to twenty scrolled to its end and back). The frame rate fixes' hooks are not in it. `test_players_saved` (what players 3 and 4 chose and a song's statistics by profile and arrangement, written and read back, files that aren't whole, and a version 1 file) `test_players_mixer` (their volumes' rows) and `test_players_tuner` (the tuner's turn of players 3 and 4, Calibrate in it and its page made theirs, with four playing) and `test_players_song` (their arrangements in Nonstop Play, picked again for another path, and whose guitar is made) are players 3 and 4's, and `test_mods_shared` has the rest of theirs with a stand-in for the game: the options' rows, who plays, the profiles read and written and when one is not (another player's, one read over another's in the run), and the warning of two cables answered by the game with two playing. It also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs |
 | Edits and mid points | `recomp.inner64` (`tools/ws7/recomp/test/x64/innercases.py`) | [The recompiler](#the-recompiler) |
 | Guitar input | `audio.input` (`shims/coreaudio/test`) | shared with Learn & Play: `guitar-input.ini` and the switches, the default file, a number in any locale, a channel across streams, the gain, the clip, the peak and clip counts, on made-up buffers |
-| Test input | `audio.fake`, `audio.fake.off`, `audio.fake.live`, `audio.level`, `audio.ios.pick` (`shims/coreaudio/test`) | shared with Learn & Play: `RS_AUDIO_FAKE_INPUT`'s entries and what it doesn't take; the tone in tune within a cent from B0 to E6 at both rates, its peak, decay and loop; `calibrate`'s plucks and silence; WAV files (16-bit, 24-bit, float, extensible, stereo mixed to one channel, at the other rate, a data size never filled in, what is refused); the device first in the system's list and an entry a channel in the list of inputs, its properties as the games read and set them, and its I/O function in real time at 48 and 44.1 kHz (about a second); `--off`: without the switch nothing of it is there; `--live`: `live` channels fed by a made-up capture running 0.1% fast, every frame right and none missing once the ring is primed, beside a tone, and the device gone from the list and back as another input; `audio.level`: the levels the Mac game sets its inputs (`audio_devs.c`), none of which another input in the same device's place keeps; `audio.ios.pick`: when the iOS app asks for a USB input (`ios/compat/rs_usb_pick.h`) |
+| Test input | `audio.fake`, `audio.fake.off`, `audio.fake.live`, `audio.level`, `audio.ios.pick` (`shims/coreaudio/test`) | shared with Learn & Play: `RS_AUDIO_FAKE_INPUT`'s entries and what it doesn't take; the tone in tune within a cent from B0 to E6 at both rates, its peak, decay and loop; `calibrate`'s plucks and silence; WAV files (16-bit, 24-bit, float, extensible, stereo mixed to one channel, at the other rate, a data size never filled in, what is refused); the device first in the system's list and an entry a channel in the list of inputs, its properties as the games read and set them, and its I/O function in real time at 48 and 44.1 kHz (about a second); `--off`: without the switch nothing of it is there; `--live`: `live` channels fed by a made-up capture running 0.1% fast, every frame right and none missing once the ring is primed, beside a tone, and the device gone from the list and back as another input; `audio.fake.cables`: two test cables beside the test input, each its own device after it, a cable to `rs_audio_is_cable`, its own UID found again, 48 kHz alone, an entry each at the head of the list of inputs, run at once with each its own note and stopped one at a time; `audio.level`: the levels the Mac game sets its inputs (`audio_devs.c`), none of which another input in the same device's place keeps; `audio.ios.pick`: when the iOS app asks for a USB input (`ios/compat/rs_usb_pick.h`) |
 | Platform shell | `platform.core.*`, `platform.shell.*`, `platform.overlay.*`, `platform.present.*`, `platform.warm.metal`, `platform.difftest.x86_64` (`shims/platform/test`) | the shell's logic, paths and `Rocksmith.ini`, the renderer decision and fallback (`rsp_renderer_decide`), the render scale's sizes and `RS_METAL_SCALE`, the overlay API on both backends, Metal presentation, the shader warm-up; the difftest compares rewritten shell functions with the original image's |
 | Renderer | `opengl.*` (`shims/opengl/test`) | the GL entry-point table and its clients (`opengl.table.clients`), offscreen contexts on both backends, 44 GL sequences run on GL and Metal with their pixels compared (`opengl.metal.*`; `own_target`, a draw that samples the texture it draws into, checks its pixels on Metal only, GL leaving them undefined), every game import with `RS_GL_CHECK=1` (`opengl.metal.coverage`), the Metal disk cache (`opengl.metal.cache`) |
 | Shader translator | `msl.unit`, `msl.verify.builtin`, `msl.verify.corpus` | GLSL to MSL; `msl_verify` runs programs on offscreen GL and Metal with the same inputs and compares pixels, depth and vertex outputs (the corpus test needs shader dumps) |
@@ -232,6 +233,15 @@ recording or a tone. What it has:
   dBFS, 0 clipped`). rearmed-mods' Show Current Note (`ShowCurrentNoteOnScreen = on` in `RSMods.ini`) logs the note
   the game's pitch detection hears, `[rsmods] game note: 40`, with `RS_MODS_LOG=1`. Unset, empty or `0`: no test
   input, and none of its code runs.
+- **Test cables** (`RS_AUDIO_FAKE_CABLES`, both editions): Real Tone Cables that aren't there, a device each, for
+  runs that need more than one cable (several players). The entries are the test input's (`live` is silence: a
+  cable has no capture), one a cable: `RS_AUDIO_FAKE_CABLES=tone:40,tone:52` is two cables, an E2 on the first and an
+  E3 on the second. Each is named "Rocksmith USB Guitar Adapter", with the cable's vendor and product in its model
+  UID, so the game and the shim take it for a cable; mono, 48 kHz alone, its own id (4194064, 4194066, ...) and UID
+  (`rs-rearmed-test-cable-1`, ...), listed after the test input and before the real devices, which it can be used
+  with or without. Its clock is the host's. The log has `[audio] fake input: 2 cables, "Rocksmith USB Guitar
+  Adapter": 1: tone:40 (...), 2: tone:52 (...)`; with `RS_AUDIO_LOG=1`, `[rs-audio] test cable N:` lines say what
+  the game does with each.
 
   What runs showed, the same in both editions (`tone:40,tone:45`, a test profile whose input was the first entry):
   the game opens both channels at the title, and from the main menu on the log has `game note: 40` with each pluck
@@ -629,9 +639,127 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   MULTIPLAYER, Return on any notice, Return on the second profile, Return on CONTINUE, a mode and song, Play
   Song: a split-screen song with each player on their channel. SWAP CABLE ASSIGNMENT is lit with both on Direct
   Connect, and swaps the channels. A second player with no input stops the song at "It sounds like Player 2's
-  cable is unplugged". With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
+  cable is unplugged". By keys: from LEARN A SONG on the main menu Down six times and Return is MULTIPLAYER, Return
+  (with `RS_MODS_PLAYERS=2`) takes the second profile on SELECT A PROFILE, and the options come up with the focus on
+  CONTINUE (Up goes through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's
+  window is at layer 25, not 0. With Players at its default, 4, and `RS_MODS_LOG=1` the log has
+  `[rc] edits four_players: on (N)` (N the group's edits, 73 now) and
+  `[rs-mods] players: 4 profiles` at the start, and with `RS_MODS_PLAYER3_PROFILE=NAME` (a profile's name)
+  `[rs-mods] player 3 profile: "NAME" (read)` half a second into the run. The overlay has to be made for
+  that setting: the launcher does it at the first start after the setting changed, and without the launcher
+  `python3 tools/play-native/cache_overlay.py make GAME`. MULTIPLAYER then comes to the options without
+  SELECT A PROFILE. From the top, INPUT of Player 1, Down six times is Player 2's PROFILE, seven its INPUT, eight its PATH,
+  each row in the order it is drawn; Right on PROFILE takes the next name, and after a rest of a second or two the log has
+  `[rs-mods] player 2 profile: NAME, signing in` and then `[rs-mods] player 2 profile: NAME`, until which CONTINUE does
+  nothing. Return on CONTINUE of the Multiplayer options (a change of an input is in the log as `[rs-mods] player 2 input: Direct Connect, NAME` and is saved with the profile: a
+  run that changes a test profile's input has to put it back) shows PLAYER 3 and PLAYER 4 (the focus on CONTINUE again; Up twice is PLAYER 4's
+  OVERRIDE TO MAX, six times its PATH, seven its INPUT, eight its PROFILE and nine Player 3's OVERRIDE TO MAX;
+  Left and Right change a row, Right on INPUT takes the next input no other player has (a player's seven rows are seven presses apart), with
+  `[rs-mods] player 4 on "NAME" (slot N, input 8)` in the log (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`
+  gives four channels to choose from), and Right on PROFILE
+  takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read)` and
+  `[rs-mods] players: 4 playing` in the log; Left to "-" takes the player out, and Player 4 with Player 3), and their input is
+  free for the others: with four on the test input's channels 1 to 4, Left on Player 4's PROFILE (once, as the names the others
+  have are passed over) until the log has `player 4 profile: none` and `players: 3 playing`; Right on Player 3's INPUT gives
+  `player 3 on "… channel 4" (slot 3, input 6)`; Right on Player 4's PROFILE brings them back with
+  `player 4 has no input: "… channel 4" is another player's (input 6)`, and Left on their INPUT takes channel 3. With a
+  chord on channels 1 and 4 alone, the song's notes are then hit by players 1 and 3 (run 2026-12-21). What is chosen
+  there is back in the next run: who plays on which input from `players.txt` in the home, the rows from the profile,
+  which is written at CONTINUE (`[rs-mods] player 4 profile: "NAME" written (the game saved its players)`, with
+  `[rs-mods] players: ID_PRFLDB kept as ID_PRFLDB.before-players before it is written` before the first of a run, the
+  saves' copies `ID_PRFLDB` and `ID_PRFLDB.before-players` under the home's `steam/<account>/221680/remote`); a run that
+  changes a test profile's rows has to put the file back from the `.before-players` copy; delete the file for a run with nothing chosen, and
+  `RS_MODS_PLAYER3_PROFILE` and the like win over it. Then Return on its CONTINUE goes on to the Multiplayer menu. A scripted run's screenshots, taken every
+  two seconds with a capture in between, fall behind by about a second in ten. Keys sent before the title takes them
+  run ahead: Return and six Downs meant for the main menu then land on the profile list's New profile, which answers
+  "Unable to create profile" (Return, and the title is back); look at the screen after the title's Return. CONTINUE saves both players' profiles, Player 2's last, and the
+  profile lists show the last saved first: after a Multiplayer run the first profile of the list is Player 2's,
+  which a run that takes the first one then plays with. To put a profile first again enter it and go through
+  Path/Input (Control on the main menu, then Escape), which saves it; entering it alone does not. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
   2's saved input its slot. Not played since that fix became one source with Learn & Play
   ([PLAN.md](PLAN.md#open-issues)).
+- **Three and four players in a song** (not released): the overlay made with the switch (it writes
+  `Update/game_split.psarc` too; without that file the log has `songs are for two`), the Multiplayer options as
+  above with a profile and an input for each, then Play a Song: the song's page has OTHER ARRANGEMENTS for each player, with the one each will get in its words (for players 3 and 4 its
+  list opens on that one; a choice is in the log as `[rs-mods] player 3 arrangement chosen: N of the song's`), the tuner comes
+  twice (Skip Tuner, forward delete, in each; at its right each turn has its own pair's tunings, which a song whose
+  arrangements differ shows, as Now's Lead and Rhythm in Drop D and Bass in D standard (players 3 and 4 on Rhythm and Bass), and with three the
+  second turn has one), and the song starts with a highway for each. With Player 2's INPUT on Disconnected (Right on
+  the row until the log has `player 2 input: mode 2 (Disconnected)`) and a third player with no input, the song's page
+  has no Disconnected Mode text, the tuner comes once with Player 1's half alone (`[rs-mods] player 2: Disconnected,
+  no tuner`; Skip Tuner and Return as ever), and in the song Esc brings the pause menu (`LearnASong_Pause`): a run
+  for that presses Esc in the song, as no key was taken there before the tuner's stage was let onto the screen. The log has `[rs-mods] players: a song
+  for 4, 2 of 2 parts made` (for 3, 1 of 1), `[rs-mods] player 3 tone: on` at the start and at each change of tone
+  that is in their arrangement, and when the song is left or over `[rs-mods] player N notes: X hit, Y missed` for
+  every player. For the notes, a file an input in `RS_AUDIO_FAKE_INPUT` with a chord the song has all through (an E5 for
+  a lead or rhythm path tuned to E) and silence for one of the others: only the players with the chord have
+  hits. For the tones, files that take turns, each with a note of its own, and the pause menu, where the song
+  is silent: at the output is the one note whose turn it is. For the look, several fresh starts, as it goes by
+  what has loaded first: the dots on each fretboard have their colors, and the arrows at a wrong fret are yellow
+  (gray is the engine's stand-in for a missing shader). The pause menu, its way out and a quit work as with two.
+  Look in the log for `[rsp] renderer: metal` before judging a picture or a cost: two runs that ended badly leave the
+  next ones on OpenGL. The optimized view of highways side by side logs `[rs-mods] player N view: optimized, about fret …` once a song, and
+  with `RS_MODS_PLAYERS_VIEW=normal` the start logs that they have the game's own view. For a song that goes along
+  the whole neck, type `bodom` in the song list's search (Are You Dead Yet?): its lead goes from the first frets to
+  the 23rd and back within its first two minutes. Pictures of it every few seconds with four show, in the optimized
+  view, each quarter filled from under the phrases' bar (the lower two from under the lyrics) to the frets' numbers,
+  by the nut a chord's name whole at its left, up the neck the frets to the 24th, and no highway slanting across its
+  quarter; the log has `8.3 frets by the nut across` for players 3 and 4, 9.5 for 1 and 2. To make Player 3 or 4
+  left-handed without the options page, put `LeftHandGuitar=1` under the profile's `[NAME]` in `players.txt` before
+  the start: the log then has `player 4 options, as last time: LeftHandGuitar 1`, and the line goes from the file
+  once the profile is written.
+  For the camera check on Metal, leave Players at its default and use the four-player overlay in the test copy.
+  From CONTINUE, Up eight times to Player 2's PROFILE, Right, wait for sign-in, Down eight times, Return.
+  Use Bass, Lead, Rhythm and Bass in that order, all at maximum difficulty. With the last two Disconnected,
+  Return on their CONTINUE, Return on PLAY A SONG, `/`, type `bodom`, Down, Return, wait for the arrangements,
+  Return, then forward delete and Return at the one tuner. Check the log for `a song for 4` and four optimized
+  views. Compare pictures a second apart in the opening minute, especially Player 3's jumps between the first
+  few frets and 21–24. The strings should stay level, the view open for both positions, and the fret numbers keep
+  their proportions as the view closes again. The hook tests play jumps both ways at 30, 60 and 120 fps.
+  A second check with the same four paths uses Ghost's Marks of the Evil One (`marks` in the search). Check the
+  first-fret E♭5 chord label on Lead and Rhythm and the quick trip to fret 12 and back in the first minute.
+  To switch songs, Esc and Down to EXIT (four times from RESUME with Bass first, five with Lead first),
+  Return, then Esc on the song's page. In these runs the search was clear, so `/` and the next search term
+  were enough. With the first two paths swapped, check the third player's E♭5 and B♭5 names at fret 3
+  on the repeated slide in the opening minute of Are You Dead Yet?
+  Played to its end, the song comes to the results of players 1 and 2 (`LearnASong_SongReview`), which go on by
+  themselves after some 20 seconds or at Return, then to those of 3 and 4 (`LearnASong_SongReview34`), with
+  `[rs-mods] player 3 results: mastery …` in the log. `players.txt` then has a line for the arrangement under each of
+  their profiles (`<32 letters and digits>=` and six numbers: the best, the best before, the last, the last before, one
+  the game never set in these runs, the times played), and the next run's log has `[rs-mods] player 3 mastery, as last
+  time: best …` as the song begins and that best as `before` in the results' line. A scripted run that deletes
+  `players.txt` first starts from the profiles'.
+  Learn a Song's pause menu has RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT (its tuner is `LearnASong_PauseTunerMP`;
+  with three or four both pairs' headstocks are whole there, and with three the second turn's lower half is empty; the
+  case `ptune` of the rig shows both pairs, `all3` the three).
+  Calibrate for players 3 and 4: in the tuner's second turn (before a song, or the pause menu's: TUNER, Return), Return
+  is Calibrate and opens `CalibrationMeter_MP` with their names; the log has `[rs-mods] players: the calibration is for
+  players 3 and 4` (with three, `player 3`, and the lower meter has no name). Esc leaves it, at times only after a few
+  seconds; the tuner comes back for players 1 and 2 and goes on at once to players 3 and 4 (`players: back from the
+  calibration of players 3 and 4, to their turn`), where Skip Tuner and Return go on as before. On the test input the
+  meters move with its tones; the calibration itself waits for strings that are muted and then played, which its
+  `calibrate` signal does (`RS_AUDIO_FAKE_INPUT=…,…,calibrate,calibrate`): channels 3 and 4's levels are set together
+  (`[rs-audio] input level: …`), "MUTE THE STRINGS", and the page closes by itself in under 30 s (`players: the
+  calibration of players 3 and 4 has ended`), back to their turn; then the song (run with four, 2026-12-20).
+  At its bottom left is a small tuner for each player, Player 1's at the top, and the log has `[rs-mods] player 3: a
+  small tuner in the pause menu` each time the menu is made (and Player 4's). To see that each listens to its own input,
+  `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`: they read E, A, D and G.
+  Over the highways the pause menu names each player at the top right of their own part of the screen, with the icon of
+  their path and input, and the log has `[rs-mods] players: the pause menu names the 4 players by their highways` (or
+  3); its TUNER (Up eight times, Down twice, Return) has the pair's two names where the game puts them, and Esc back
+  to the menu names all of them again (the case `pnames4`, with `PL=3` `pnames3`, snapshots `pmenu`, `ptuner` and
+  `pmenu2`).
+  Nonstop Play is the Multiplayer menu's second entry: START is at the top of `NonStopPlay_Main`, `NonStopPlay_Hub`
+  counts 7 seconds down, `NonStopPlay_PreSongTunerMP` takes Skip Tuner and Return on its warning, then
+  `NonStopPlay_Game`; Escape there has SKIP, RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT, which returns to `MP_Main`.
+  Escape from `MP_Main` is the second options page again (`MP_Options34`). For a path changed between two sessions:
+  PLAY ORDER, five Down from START, one Right from SHUFFLE is TITLE, an order that starts with the same song each time and
+  is kept for the next session; the log has `players: Nonstop Play's song, N arrangements; player 3's …, player 4's …`
+  as each song is chosen, and with Player 3 from Lead to Bass between the two, the second session's first song has
+  another arrangement for them and the same one for Player 4 (run 2026-12-21).
+  After a song, also a skipped one, `NonStopPlay_Hub` has the played song at the left with the players' numbers in
+  turn, some two seconds each with four: a picture a second shows them all, and the log has
+  `[rs-mods] player N between songs: mastery …` for each.
 - **Fallback**: two forced kills (`kill -9`) of Metal starts in a row; the next start must use OpenGL and write
   `opengl` into `renderer` and `renderer-fallback.txt`; a clean quit removes `metal-session`. To take a test
   install back, write `metal` into its `renderer` and delete `renderer-fallback.txt`.

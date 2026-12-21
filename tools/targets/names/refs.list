@@ -32,8 +32,32 @@ input_profile_string     # (int player, const char *key, string *out): a string 
 input_manager            # () -> SoundInput manager
 input_by_name            # (manager, const char *name) -> the input of that name, or null
 input_binding            # int[10]: what each slot serves: 0-3 an input, 5 nothing
+detector_init            # (detector, int input): a note detector's constructor
+profile_storage          # (): the storage the game reads its save folder's files from (LocalProfiles.json, a profile's file); players.c
+json_find_array          # (object, const char *name): its array of that name, borrowed, or null
+json_array_count         # (array): how many values it has
+json_array_at            # (&out, array, unsigned index): the value at an index with a reference of its own, null past the end
+json_get_text            # (string *out, object, const char *name): 1 with its text of that name in the game's small string; 0 when it has none
+mp_options_player_rows   # (page, int player): the Multiplayer options fill the rows named for a player from their profile; players_menu.c
+mp_options_row_changed   # (page, slider): the Multiplayer options hear of a slider that changed: its value worded, and written to its player's profile
+intensity_meter_on       # (meter): an input meter's graph drawn; every page's meters share the one that draws, and a meter that is closed turns it off
+profile_get_bool         # (int player, const char *key, bool *out): 1 with a switch of the Options of the player's profile
+profile_get_float        # (int player, const char *key, float *out): 1 with a number of the Options of the player's profile, as a volume is
+profile_set_bool         # (int player, const char *key, bool on): sets one
+profile_set_u8           # (int player, const char *key, u8 value): sets a number of the player's profile, as the input mode is
+profile_set_string       # (int player, const char *key, string *text): sets a string of it, as a saved input's name is
+input_mode_changed       # (int player): the game's call after it has written a player's input mode
+input_apply_holder       # () -> the object input_mode_apply is called on
+input_mode_apply         # (holder, int input): a player's changed input mode put to work: every input bound again (input_bind) and the player's sound started; input is 0 for Player 1, 2 for Player 2
+input_mode_stop          # (int input): its first part: the input's sound and its detector stopped
+input_mode_start         # (int input): input_mode_apply's second part where it is in two: every input bound again, the sound and the detector started
+ui_find                  # (page, string *path): a page's control by its path, "Buttons.<row>.States"; null when it has none
+ui_slider_set            # (float value, slider, bool always): a slider's value, with what it shows
+ui_slider_refresh        # (slider): its thumb put at its value, and its page told of the change
+ui_slider_text           # (slider, string *text): the text beside a slider, its value as the page words it
 input_key_direct         # const char *: profile key of the Direct Connect input's name
 input_key_mic            # const char *: profile key of the microphone's name
+input_key_mode           # const char *: profile key of the input mode
 autosave_signin_query    # object answering the sign-in predicate gating the Auto Save dialog
 autosave_query_arg       # int argument (1) of that predicate
 input_mode_restore       # (ServiceManager): restores player 0's cached input mode and applies it, before the Auto Save dialog
@@ -554,3 +578,57 @@ menu_focus_down         # (page, steps): the same, down
 arr_record_dtor         # (record): an arrangement record's destructor (a menu page keeps a vector of them)
 arr_coop_vtable         # the co-op arrangement list page's vtable: a page is that one when its first word is its address
 arr_coop_build          # (page): the co-op list page's builder (the page vtable's +0xb0 on Learn & Play)
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+song_game_follow          # (game, the first player's game)
+song_game_split           # (game, its split game)
+song_game_ready           # (game): its last step of being made
+song_game_input           # (game, int input): the input it is played on
+song_game_go              # (game, u16 moment): the others are there too
+song_game_finish          # (game, u16 moment): what the moment it was at leaves behind
+song_game_begin           # (game, u16 moment): what a song starts with at a moment
+song_game_idle            # (game) -> bool
+song_game_refresh         # (game)
+json_clear                # (object): takes all its values out
+tone_let_go               # (tone manager, unsigned player): the player's tone goes, and the one asked for next, as a song ends
+guitar_keeper_load        # (keeper): the packages its guitars' parts are in are loaded; called once guitars have been asked for
+guitar_entry_load         # (entry): the same for one of them
+detect_stop               # (input): its detector stops listening, as a song ends
+detect_start              # (input): its detector listens, tuned as its player is; nothing without a slot
+input_levels              # (int player, float *noise floor, float *level): those of the player's profile
+scene_entity              # (holder, &entity id) -> its place among the drawn, or null
+scene_entity_group        # (that) -> its group
+entity_group_set          # (holder, entity, int group)
+scene_view_ctor           # a view's constructor
+scene_things_find         # (holder's scene_things, &entity id) -> the entry of an entity, or the things themselves
+scene_view_base           # the constructor of what a view is made from
+scene_view_table          # a view's vtable
+scene_view_list_table     # that of its list
+scene_sorter_new          # () -> what puts the things of a view in order
+scene_click_ctor          # a render click's constructor
+scene_processor_ctor      # the constructor of a click's processor
+camera_find               # (&out, camera service, &entity id): the camera's record, counted
+gl_switch                 # (GLenum, bool): glEnable or glDisable
+camera_update             # (camera service, &entity id, list): a camera follows its entity
+scene_changed             # the scene has other things in it since the last frame
+player_instrument_fixed   # what a player's instrument is whatever they play, 0xff for both players: ask. Two entries, with nothing in the 16 bytes after them
+tuner_drop                # (tuner manager, unsigned place): the tuner there is let go, if there is one; 0 and 2 the stage's, players_tuner.c
+tuning_differs            # (int player) -> bool: the strings of the tuning the session has for the player are not those of their profile's
+tuning_capo_differs       # (int player) -> bool: nor the capo
+tuning_cents_differ       # (int player) -> bool: nor the cents
+player_path               # (int player) -> u8: the path their profile has, by which a panel picks its picture
+guitar_group_now          # (guitar): all it is made of goes to the half of the picture of the part that is at work (game_part_set)
+tuner_end                 # (tuner): what it has put on the screen and on its guitar is taken off (the picks, the dial, the camera, the light), and it listens no more; it is to be let go after it
+json_set_object           # (&out, object, &key): a new, empty object as that member of the object, counted in out
+ui_component_make         # (stage, &its data, &name) -> the component its data asks for ("Component"), which the stage keeps by the name; null when it has one of that name
+chromatic_tuner_input     # (small tuner, int input): the input a pause menu's small tuner listens to, whose detector is to find the pitch; 0 as it is made
+ui_stage_in               # (stage, int how, &with) -> 1 while the stage has not come onto the screen: the stages' own answer, which begins its coming; players_tuner.c
+ui_stage_find             # (&out, tone_context, name): the definition of a stage of the menus, counted, or null; players_results.c
+profile_text              # (database, int player, &string): a player's profile as the text its save writes, from the player's entry (profile_of_player)
+save_file_write           # (player, name, unused, context, data, size, done, 0, &functor): SaveSystemIO::WriteFile, the data packed, encrypted and written to the save file of that name; done(failed, code, errno, context) before it returns
+save_file_write_short     # (name, context, data, size, done, functor): save_file_write without the player and the two of one value, and with the functor itself, not its place
+profile_save_done         # GRProfileSave's done for save_file_write: with a null context it does nothing
+profile_set_float         # (int player, const char *key, float value): sets a number of the player's profile's Options, as the calibration page does
+two_cables_dialog_ret    # return address of too_many_inputs's call before the dialog "TooManyGuitarInputs" of the two cables' screen
+two_cables_notice_ret    # return address of too_many_inputs's call before that screen's notice 34872 ("Two Rocksmith Real Tone Cables have been detected")
+# --- A third and a fourth player in a song: end

@@ -1057,15 +1057,33 @@ static const rsl_edit k_edits[] = {
 // another name here: linux/Makefile) says whether the group may be switched on and keeps the switch; the edits are
 // then written, and a group that cannot be written whole is off again and refused, as the interface has a group
 // refused on a game without it: a mod that went on regardless would have the game's own layouts under its feet.
+// The built-in fixes are part of this program, so their constructors run before the image is mapped, with no code to
+// write to: a group they switch on is on from there and written once the image is there (rsl_install_edits). Where it
+// can't be, it is off again with a line; a fix asks rc_edit_is_on in its hooks, as it was told yes (players.c).
 int rc_edit_enable_translated(const char *group);
 extern const rc_edit_name rc_target_edits[];
+static int g_image_there;
+
+static int edits_write_group(int k) {
+  if (edits_write(k_edits, (int)(sizeof k_edits / sizeof *k_edits), rc_target_edits[k].name) >= 0) return 0;
+  rc_edit_on[k] = 0;
+  return -1;
+}
+
+int rsl_install_edits(void) {
+  int n = 0;
+  g_image_there = 1;
+  for (int k = 0; k < RC_EDIT_GROUPS && rc_target_edits[k].name; k++)
+    if (rc_edit_on[k]) n += !edits_write_group(k);
+  return n;
+}
 
 int rc_edit_enable(const char *group) {
   if (group && rc_edit_is_on(group)) return 0;
   if (rc_edit_enable_translated(group)) return -1;
-  if (edits_write(k_edits, (int)(sizeof k_edits / sizeof *k_edits), group) >= 0) return 0;
+  if (!g_image_there) return 0;
   for (int k = 0; k < RC_EDIT_GROUPS && rc_target_edits[k].name; k++)
-    if (!strcmp(rc_target_edits[k].name, group)) rc_edit_on[k] = 0;
+    if (!strcmp(rc_target_edits[k].name, group)) return edits_write_group(k);
   return -1;
 }
 #endif  // RSL_PATCH_TEST

@@ -68,7 +68,8 @@ what a mod asks for by name, and for its built-in fixes.
   Lua, the crypto, the efd framework, the audio engine's CoreAudio side, the online layer, the built-in
   fixes).
 - **Hook points.** `runtime/rc_hook.h`: `rc_hook_add_name(name, pre, post, user)` runs code before and
-  after a named game function (`tools/targets/names/hooks.list`: 21 points, of which Learn & Play has 20);
+  after a named game function (`tools/targets/names/hooks.list`: 28 points for mods, of which Learn & Play has 23, and 162 not released, for a
+  third and a fourth player, of which the Mac game has 149 and Learn & Play 123);
   `rc_hook_add(addr, ...)` takes a Mac address; `rc_target()` names the target. Both apps export this runtime
   to mods. A name the game doesn't have (`unsupported` in its `symbols.map`, and not taken by its platform
   layer) gives -1 and a log line, at load, in either edition. A hook
@@ -93,7 +94,8 @@ what a mod asks for by name, and for its built-in fixes.
   `RC_OFF`, `RC_SLOT`, `RC_ADDR` and `RC_GA` look the name up when the mod runs (`rc_off`, `rc_addr`, from the
   tables in `rc_target.c`), a guest pointer is read with `rc_mod_ptr` and `RC_HOST`, and `OV_GUEST`
   calls by the game's convention (`rc_call_name`; `rc_call_name_f` with a float among the arguments;
-  `rc_call_name_regs` a Learn & Play `custom` function, with the registers it takes its arguments in). What the
+  also a Learn & Play `custom` function whose prototype names its registers; `rc_call_name_regs` any other, with the
+  registers it takes its arguments in). What the
   game is given has to be its own memory: `rc_guest_alloc`, malloc on the Mac, the guest's arena on a 32-bit
   guest; a pointer it can't see reaches it as null, with a log line. `runtime/rc_mods.c` is the `mods/` folder
   for both apps.
@@ -127,8 +129,10 @@ what a mod asks for by name, and for its built-in fixes.
     it was become one edit per changed instruction, so a jump into the range stays a jump to an
     instruction. When both forms are one instruction that translates to the same C but for its numbers (a
     stride, a displacement, a count: most edits), it is one statement with each such number chosen by the
-    switch; else the two are branches that both go on at the end of the range. In replacing instructions a
-    branch may not land inside the range, and a call pushes an address of the new code. A mod switches a
+    switch; else the two are branches that both go on at the end of the range. Nothing outside the range may
+    jump into it; a jump of the range's own instructions to another of them (an if and its else, all of it
+    replaced) stays inside the game's form. In replacing instructions a branch may not land inside the range,
+    and a call pushes an address of the new code. A mod switches a
     group on with `rc_edit_enable` in its constructor. The switches are fixed when the mods folder has
     loaded (`rc_mods.c`), before the game runs, so no object the game makes is seen by both. Off, an edited
     number costs a load and a select, a branch form a load and a branch. There is room for 64 groups and

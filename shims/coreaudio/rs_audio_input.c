@@ -208,6 +208,24 @@ int rs_audio_is_cable(AudioObjectID dev) {
   return strstr(name, "Rocksmith USB Guitar Adapter") || (vid && strtoul(vid + 6, NULL, 16) == 0xff);
 }
 
+int rs_audio_name_number(const char *const *names, const char *const *uids, int n, int i) {
+  int same = 0, before = 0;
+  for (int k = 0; k < n; k++) {
+    if (k == i || strcmp(names[k], names[i])) continue;
+    same++;
+    int c = strcmp(uids[k], uids[i]);
+    before += c < 0 || (c == 0 && k < i);
+  }
+  return same && before ? before + 1 : 0;
+}
+
+void rs_audio_number_name(char *name, size_t n, int number) {
+  if (!number) return;
+  size_t len = strlen(name);
+  while (len && name[len - 1] == ' ') name[--len] = 0;
+  snprintf(name + len, n - len, " %d", number);
+}
+
 static int input_rank(AudioObjectID dev) {
   UInt32 transport = 0;
   if (rs_audio_is_cable(dev)) return RS_AUDIO_RANK_CABLE;
@@ -331,10 +349,17 @@ static int calibrated(void) {
 }
 
 int rs_audio_level_watch_note(rs_audio_level_watch *w, uintptr_t who, float level) {
-  w->run = who == w->who && level != w->level ? w->run + 1 : 0;
-  w->who = who;
-  w->level = level;
-  return w->run >= RS_AUDIO_LEVEL_RUN;
+  int k = 0;
+  for (int i = 0; i < RS_AUDIO_LEVEL_WATCHED; i++) {
+    if (w->in[i].at && w->in[i].who == who) { k = i; break; }
+    if (w->in[i].at < w->in[k].at) k = i;  // a free place, or the one set longest ago
+  }
+  const int same = w->in[k].at && w->in[k].who == who;
+  w->in[k].run = same && level != w->in[k].level ? w->in[k].run + 1 : 0;
+  w->in[k].who = who;
+  w->in[k].level = level;
+  w->in[k].at = ++w->n;
+  return w->in[k].run >= RS_AUDIO_LEVEL_RUN;
 }
 
 void rs_audio_level_set(uintptr_t who, float level) {

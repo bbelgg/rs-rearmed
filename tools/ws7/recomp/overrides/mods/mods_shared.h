@@ -30,6 +30,22 @@
 //   RS_MODS_ARRANGEMENTS=0 Learn a Song's page fills a slot for every arrangement of a song, as in the original: a song
 //                      with more than five arrangements crashes it (default: the page shows four alternates at a time, and the
 //                      arrow keys and the mouse wheel scroll the rest)
+//   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (a beta; 4 by default, and any other value, as 2, is the game
+//                      as it is, with nothing of this read or run; never on iPhone and iPad). Their sound's data: the
+//                      sound banks and the tone manager's settings come from the overlay's players/ folder
+//                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0, nor with RS_MODS_MULTIPLAYER=0, the
+//                      original rule for two; and their inputs (players.c):
+//                      RS_MODS_PLAYER3_INPUT and RS_MODS_PLAYER4_INPUT each name an input as the game lists it
+//                      ("<device> channel <n>" for a device with several), which gets a slot, a note detector
+//                      and the player's sound; and their profiles (four entries in the game's list), where
+//                      RS_MODS_PLAYER3_PROFILE and RS_MODS_PLAYER4_PROFILE each name a saved profile, which is
+//                      read into the player's, and written back to its file in the app's copy of the saves when
+//                      the game saves its two (players.c); and in the menus the Multiplayer options have a page for
+//                      them after the game's, where each chooses a saved profile (PROFILE, which is also whether
+//                      they play) and an input (INPUT; players 1 and 2 theirs too, into their profile), and every
+//                      player the row OVERRIDE TO MAX (players_menu.c, with the overlay's pages)
+//   RS_MODS_PLAYERS_VIEW=normal  with RS_MODS_PLAYERS, highways side by side have the game's own view, whole and
+//                      smaller (default: the optimized one, closer and steadier, players_camera.c)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
 // The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
 // mounting holds the start's room to 15 frames a second, one of 16 ms to 33, for a second more in all (1,987
@@ -39,6 +55,9 @@
 #else
 #define RS_MODS_BUDGET_DEFAULT_S 0.050
 #endif
+// Players when RS_MODS_PLAYERS is unset or empty. rs_mods_start sets the variable to what the run has, 2 to 4, so a mod
+// that reads it finds that number. The launchers and cache_overlay.py's players_wanted take it the same.
+#define RS_MODS_PLAYERS_DEFAULT 4
 typedef struct {
   int bypass;
   int fixes;
@@ -51,6 +70,7 @@ typedef struct {
   int guitarcade_skip;  // Skip Tuner in a Guitarcade game's tuner
   int menu_retry;       // a rejected menu movie request asked again
   int arrangements;     // four alternate arrangements at a time on Learn a Song's page, scrolled by the arrows and the wheel
+  int players;          // 3 or 4: a third and a fourth player; 0: the game's two
 } rs_mods_config;
 // The switches as they were last read; the defaults until then.
 extern rs_mods_config rs_mods_cfg;
@@ -62,6 +82,13 @@ int rs_mods_env_on(const char *name, int dflt);
 // A line of what a fix did, `[rs-mods] ...`, with RS_MODS_LOG=1; nothing without.
 void rs_mods_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
+// The game's small string as a place for one of its functions to write a text (mods_shared.c): rs_mods_text_begin
+// makes `s`, RS_MODS_TEXT bytes of the game's memory, an empty one; rs_mods_text_end copies the text into `text`
+// (`room` bytes, cut to fit) and destroys the string
+#define RS_MODS_TEXT 64  // room for the string in either game
+void rs_mods_text_begin(uint8_t *s);
+void rs_mods_text_end(uint8_t *s, char *text, size_t room);
+
 // The cache overlay (tools/play-native/cache_overlay.py: <game>/Update/patcharchives.psarc, which the engine mounts at
 // PatchUpdate/): the name a file the game opens through FrontEnd_OpenFile has there, into alt (n bytes), for each
 // edition's hook to open first. A cacheN.7z of cache.psarc is patchupdate/<path> as it is; a menu movie of
@@ -69,6 +96,17 @@ void rs_mods_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 // data\gfxassets\views\<name>.gfx), is patchupdate/gfxassets/views/<name>.gfx in lower case. 0 for any other file
 // (the game opens it as it is) and for a patchupdate/ path, which is the overlay's already.
 int rs_mods_overlay_name(const char *path, char *alt, size_t n);
+
+// Players 3 and 4 (RS_MODS_PLAYERS). What RS_MODS_PLAYERS asks for, 3 or 4 (4 when unset), or 0 for the game's two: for
+// an edition's own reading of the switch, and the tests.
+int rs_mods_players_asked(void);
+// Their sound's files, which the overlay holds under players/ when it was made with the same switch
+// (cache_overlay.py's plan_players): the name there of a file the game opens through FrontEnd_OpenFile, into alt (n
+// bytes), for the hook to open in place of the overlay's or the game's own when the switch is on. A cacheN.7z (one
+// of them has the tone manager's settings) is patchupdate/players/<path>; the two sound banks with a player's own
+// objects, data/audio/<platform>/init.bnk and core.bnk, are patchupdate/players/audio/<platform>/<name> in lower
+// case. 0 for any other file, a bank in a language's folder and a patchupdate/ path.
+int rs_mods_players_name(const char *path, char *alt, size_t n);
 
 // The start of the built-in fixes, once the edition's environment is final and before the game runs: the Mac's
 // from a constructor (the launcher has set it), Learn & Play's from lp_mods_init (after settings.env). Reads the
@@ -136,7 +174,9 @@ unsigned rs_mods_loader_pause_us(void);
 // is on a cable, is each edition's own (the games have it in different functions: mods.c, win32_overrides.c); the
 // second, Player 2's saved input, is here.
 #define RS_MODS_PLAYER_2 1
+#define RS_MODS_MODE_CABLE 0
 #define RS_MODS_MODE_MIC 1
+#define RS_MODS_MODE_DISCONNECTED 2
 #define RS_MODS_MODE_DIRECT 3
 static inline int rs_mods_any_input(uint8_t mode) { return mode == RS_MODS_MODE_MIC || mode == RS_MODS_MODE_DIRECT; }
 

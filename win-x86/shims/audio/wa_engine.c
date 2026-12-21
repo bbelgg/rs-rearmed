@@ -18,6 +18,7 @@
 #define MAX_DEVS 64
 #define MAX_CH 8
 #define MAX_DEV_CH 32  // a device's channels read, of which the game gets at most MAX_CH
+#define UNIT_MAX_FRAMES 8192  // the most frames a HAL unit is given at a time, whatever its device's buffer
 #define WA_RATE 48000u  // the rate the game opens every stream at (sink and guitar input)
 
 // ------------------------------------------------------------------------------------------------
@@ -208,6 +209,8 @@ static int fill_endpoint(AudioObjectID dev, int flow, wa_endpoint *ep) {
   rs_audio_dev_get(dev, kAudioDevicePropertyNominalSampleRate, &ep->rate, sizeof ep->rate);
   usb_ids(dev, ep->name, &ep->vid, &ep->pid);
   wa_game_name(ep->name, sizeof ep->name, ep->vid, ep->pid);
+  // two inputs of one name: the later ones numbered, in the list, as the default one and with the channels unlisted
+  if (flow == WA_CAPTURE) rs_audio_number_name(ep->name, sizeof ep->name, rs_audio_dev_number(dev));
   return 1;
 }
 
@@ -616,8 +619,9 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   s->dev_rate = use_rate(ep->dev, fmt->rate);
   if (s->dev_rate <= 0) s->dev_rate = fmt->rate;
 
-  // The test input has no unit: its I/O function, as the HAL would call one, does the input callback's work.
-  int fake = rs_audio_fake_is(ep->dev);
+  // The test input and its cables have no unit: an I/O function, as the HAL would call one, does the input callback's
+  // work.
+  int fake = rs_audio_fake_ours(ep->dev);
   if (fake && !capture) goto fail;
 #if TARGET_OS_IPHONE
   // iOS: the session's route is the device (ios/compat/rs_hal_ios.m), which RemoteIO plays and records
@@ -645,6 +649,12 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   if (!fake && AudioUnitSetProperty(s->unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &dev,
                                     sizeof dev) != noErr)
     goto fail;
+  // The unit takes the most frames it handles at a time from the device's buffer as it has it, which is still the
+  // size from before the change above: after a stream with a smaller buffer (waveIn's 32 frames, then the guitar
+  // input's 128) every buffer was refused (kAudioUnitErr_TooManyFramesToProcess), and the stream ran with no sound.
+  UInt32 most = UNIT_MAX_FRAMES;
+  if (!fake) AudioUnitSetProperty(s->unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most,
+                                  sizeof most);
 #endif
   AudioStreamBasicDescription c = {0};
   c.mFormatID = kAudioFormatLinearPCM;
@@ -668,7 +678,7 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
     if (!fake &&
         AudioUnitSetProperty(s->unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1, &c, sizeof c) != noErr)
       goto fail;
-    s->in_max = 8192;
+    s->in_max = UNIT_MAX_FRAMES;
     s->in_buf = calloc((size_t)s->in_max * s->dev_ch, sizeof(float));
     s->in_game = calloc((size_t)s->in_max * fmt->channels, sizeof(float));
     if (!s->in_buf || !s->in_game) goto fail;

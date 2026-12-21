@@ -89,6 +89,7 @@ def full_match(pattern):
 
 
 AUDIO, PICTURE, SONGS, STARTUP = "Audio and guitar input", "Picture", "Songs and Steam account", "Startup and logging"
+MULTIPLAYER = "Multiplayer"
 
 # In the Mac installer's order (its optionSpecs), every one of them: the Mac launcher takes them all from the file,
 # and a file brought over from a Mac keeps its lines.
@@ -175,6 +176,15 @@ OPTIONS = (
            text(full_match(r"[0-9]+"), "SteamID64"), SONGS, True, "yes"),
     Option("RS_STEAM_PERSONA", "Player name", "Empty: the name of the account Steam last logged in, else Player.",
            text(None, "Player"), SONGS, True, "yes"),
+    Option("RS_MODS_PLAYERS", "Players",
+           "Beta: up to four players on one screen, each with an input and a saved profile of their own. Choose 2 to turn "
+           "it off, for the game's own two-player menus. Needs Menu additions and Two players on any input. The first "
+           "start after a change takes some seconds longer.",
+           choice(("Up to 4 (default, beta)", ""), ("Up to 3 (beta)", "3"), ("2 (off)", "2")), MULTIPLAYER, False, "yes"),
+    Option("RS_MODS_PLAYERS_VIEW", "Highways side by side",
+           "With three or four players. Optimized shows the frets being played closer, fills each player's part of the "
+           "screen and moves as little as it can. Normal is the game's own view, whole and smaller.",
+           choice(("Optimized (default)", ""), ("Normal", "normal")), MULTIPLAYER, False, "yes"),
     Option("RS_MODS_BUDGET_MS", "DLC mounting budget",
            "Ms per frame for mounting archives; 0 mounts one a frame. Default 16.", text(int_range(0, 1000), "16"),
            STARTUP, False, "yes"),
@@ -316,6 +326,8 @@ LINUX_BRIEF = {
     "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
     "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
     "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
+    "RS_MODS_PLAYERS": "Beta: up to four players on one screen, each with their own input and profile. 2 turns it off.",
+    "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
     "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
     "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",
 }
@@ -335,7 +347,7 @@ LINUX_ORDER = (
     "RS_FULLSCREEN", "RS_WINDOW_ANY_SHAPE", "RS_FPS", "RS_METAL_RETINA", "RS_METAL_SCALE", "RS_METAL_UPSCALE",
     "RS_METAL_MSAA", "RS_METAL_ANISO", "RS_METAL_SHARPEN", "RS_METAL_DRAWABLES", "RS_GL_MTENGINE", "RS_METAL_HUD",
 )
-GROUPS = (AUDIO, PICTURE, SONGS, STARTUP)
+GROUPS = (AUDIO, PICTURE, MULTIPLAYER, SONGS, STARTUP)
 MOD_KEYS = tuple(m.key for m in MODS)
 OPTION = {o.key: o for o in ALL_OPTIONS}
 SOON = "Not in the Linux build yet."

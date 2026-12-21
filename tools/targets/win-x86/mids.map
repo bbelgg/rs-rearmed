@@ -272,3 +272,50 @@ menu_focus_step_up    0x0115b1ac  (void *page@edi, int steps@[ebp+0x8])  # the m
 menu_focus_step_down  0x0115b28c  (void *page@edi, int steps@[ebp+0x8])  # the same, down: 0x115b280 (slot 56, +0xe0; the Mac's 0x1002ee9b0)
 coop_sort_order       0x011c716c  (double row@st0, uint32_t record@[esp+0x38], void *page@[esp+0x18])  # the co-op arrangement list builder 0x11c6d40 (the Mac's 0x10073eea0), after the FILD at 0x11c7168 of the entry's position counter ([esp+0x3c]) that the loop sets as its SortOrder (key 0x1d25d8c): rs7string's COAT 0x64637C; the unsigned fix-up after it (fadd when negative) tests the counter in memory, never negative, not st0: the row a hook sets is passed on as it is; [esp+0x38] is the loop's record index, [esp+0x18] the page
 coop_select           0x011c82cf  (uint32_t record@ecx, void *page@ebx)  # the co-op list's select handler 0x11c8260 (the Mac's 0x100740730): the store of the selected record (ecx = the map's entry for the focus's position in the focus id list, 0x1082e30 at 0x11c82c2) into page+0x37c: rs7string's COAS 0x6474DF
+players_profiles      0x01412719  (void *profiles@[esp+0x54])  # the database service's setup 0x14122b0 (the Mac's 0x10009a330), after its loop of two json_array_add to [esp+0x54] (0x1412701), before the first per-player setup
+players_options       0x011ec727  (void *page@esi)  # the Multiplayer options' build 0x11ec630, before its two calls of mp_options_player_rows
+players_options_row   0x011efd5c  (void *page@[esp+0x34], void *slider@esi)  # the handler 0x11efd10, the slider known to have a definition
+players_row_marked    0x011f03c6  (int player@ebx) -> skip=0x011f03ce  # the handler 0x11efd10: page+0x2ce+player set to 1, two bytes, with the first meter's pointer right after them (+0x2d0)
+mp_options_signed     0x011edd53  ()  # the page's frame 0x11edd00, before it clears the mark (page+0x2cc) that its sign-in listener 0x11efab0 (OnSignInFlowComplete, in its vtable at page+0x2c0) has just set; its state (+0x10c) is 0xf then
+mp_options_meter1     0x011edffe  (void *page@ebx, void *meter@ecx, int input@edx)  # the page's frame 0x11edd00: the level of input 0 read in place for the meter at +0x2d0; the edits put a call of the level's function (0x106a590) here that takes the input in edx
+mp_options_meter2     0x011ee0d0  (void *page@ebx, void *meter@ecx, int input@edx)  # the same for input 2 and the meter at +0x2d4
+mp_main_build         0x011eafe3  (uint8_t session_locked@[esp+0x13], uint8_t others_open@eax)  # MP_Main's build, after 0x1126e10 (its answer inverted at 0x11eafd1) and the service's [vtable+0x48], before it writes "Disabled" to its entries
+mp_main_up            0x011eb9e2  (uint8_t session_locked@[esp+0x12], uint8_t others_open@eax)  # its step up, the same two asked
+mp_main_down          0x011ebc92  (uint8_t session_locked@[esp+0x12], uint8_t others_open@eax)  # its step down
+mixer_rows            0x01177834  (void *page@esi)  # the list pages' load 0x1177800 (the mixer's vtable slot at 0x1d39fb0, as the Mac's 0x1006dd870, and five other pages' of the same code), after 0x1148580 has answered 1 and before the rows' IDs are listed (+0x220)
+mixer_row_value       0x011e9f30  (void *row@ebx, float value@[esp+0x28])  # the mixer's build 0x11e9c90, after it has read the value from Player 1's profile's Options in place (0 with no key): InitialValue and Value are set from it next
+mixer_row_moved       0x011ea567  (void *slider@eax)  # the handler 0x11ea550(page, slider), before it reads the slider's value
+scene_draw_begin      0x0134c761  ()  # after the loop of the frame's eight clicks (0x134be20 to 0x134c75b)
+scene_draw_end        0x0134c8c4  ()  # after the steps that come after the frame's own; a frame that is left out comes here too
+tone_put              0x01354e53  (void *store@edx, uint32_t player@edi)  # 0x13549e0, where 0x1129d90 is inlined; the player is read again after it with the edit TG2
+tone_put_other        0x01357786  (void *store@edx, uint32_t player@edi)  # in tone_register_def; the player isn't looked at again after the place is found (0x1357797)
+tone_rack             0x013ec8ff  (uint32_t player@ebx) -> done=0x013ec935
+part_volume1          0x01368889  (uint32_t part@eax, void *name@ecx)
+part_volume2          0x013688f4  (uint32_t part@edx, void *name@ecx)
+tuner_show_send_begin  0x012c3bf0  ()  # tuner_stage_show sends an event in place (the Mac's event_send 0x1008aa6b8): its lookup of the listeners
+tuner_show_send_end    0x012c3c18  ()  # the event's end, after each listener has been told (0x12c3bfc jumps here when there is none)
+tuner_switch_input     0x012c52c3  (int slot@ebx, uint32_t input@ecx)  # tuner_stage_switch: input_of_slot of the player's number in place (0x12c52b2), about to start the detector of the input (0x1069830)
+profile_save_asked     0x011249fc  (void *saves@eax, int player@esi) -> skip=0x01124a14  # profile_save in place in 0x11249e0 (the Mac's 0x100373490): about to ask whether saving is on; skip returns with nothing saved or kept for later
+cables_swap_main      0x011eab73  (uint8_t mode@ebx)  # MP_Main's footer: Player 1's input_mode (0x13e3fb0) in bl and 2's in al, about to be compared, then with 2 and 4; where they pass, its entry 0x6f, Swap Cables
+cables_swap_footer    0x011ec154  (uint8_t mode@ebx)  # the same in MP_Options' footer
+cables_swap_button    0x011ed4c6  (uint8_t mode@ebx)  # the same before MP_Options' button is made able or not
+cables_swap           0x011f043f  (uint8_t mode@ebx)  # the same at the start of the swap itself 0x11f0420
+colours_player1       0x00f8c9e9  (int player@eax)  # 0xf8c9b0 (the Mac's 0x100655a00, which calls string_colour): the player of [[ebp+0xc]+8], before its check
+colours_player2       0x00fe167a  (int player@eax)  # 0xfe1540, the first of four places: the player of [[ebp-0xc]+8], before its check
+colours_player3       0x00fe16a8  (int player@eax)  # 0xfe1540, the second
+colours_player4       0x00fe16ce  (int player@eax)  # 0xfe1540, the third
+colours_player5       0x00fe16f4  (int player@eax)  # 0xfe1540, the fourth
+colours_player6       0x0100f53d  (int player@esi)  # ResolveExtraDataColor 0x100f520 (the Mac's 0x1003c12e0, which calls string_colour_at): its player, before its check
+colours_player7       0x011194f3  (int player@eax)  # Rnd_GuitarString_GetStateColor 0x11194f0 (the string lines; seven_cbstr is at its first instruction): its player, before its two places
+colours_player8       0x0111d153  (int player@ecx)  # the named colours 0x111d150 (called by 0x111d360, the Mac's 0x1001b6450, which calls string_colour nine times): its player, before the jump to the colour asked for, eight places
+colours_player9       0x011337b7  (int player@eax)  # 0x1133600: the player of [[ebp+8]+8], before its check
+colours_player10      0x0113673b  (int player@eax)  # 0x1136320 (the Mac's 0x100653310, which calls string_colour): the player of [[esi+0x1c]+8], before its check
+colours_player11      0x0131ca20  (int player@ecx)  # 0x131ca20 (called by 0x1324ce0, the Mac's 0x10000e490, which calls string_colour_at): its player, at its first instruction, before its two places
+colours_player12      0x0131ca80  (int player@eax)  # 0x131ca80 (called by 0x1324690, the Mac's 0x10000ef10, which calls string_colour_at): its player, at its first instruction, before its two places
+colours_player13      0x0131cae0  (int player@eax)  # 0x131cae0 (called by 0x1322d10): its player, at its first instruction, before its two places
+colours_player14      0x013220a1  (int player@eax)  # the chord spawner 0x1321860: the player of [[ebp-8]+8], before its two places
+colours_player15      0x01324467  (int player@eax)  # 0x1324110 (the Mac's 0x10000da60, which calls string_colour_at): the player of [[ebp+0xc]+8], before its two places
+colours_player16      0x013292d3  (int player@ecx)  # Rnd_Gem_GetColorRGB 0x13292d0 (seven_cbrgb is at its first instruction): its player, before its three places
+colours_player17      0x013293d3  (int player@eax)  # Rnd_Gem_GetColorUV 0x13293d0 (seven_cbuv is at its first instruction): its player, before its two places
+colours_player18      0x013735f1  (int player@eax)  # 0x1373520 (called by 0x1363250): the player of [[ebp+8]+8], before its check
+colours_player19      0x013ddb43  (int player@ecx)  # UI_NoteTuner_Initialize 0x13dd9e0 (the Mac's 0x100150f10, which calls string_colour twice): the player of [[esi+0x14]+8], before its two places

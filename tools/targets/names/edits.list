@@ -9,3 +9,6 @@ plain_packages  # Plain Packages: unencrypted song archives
 # wave2 P3 the section string mask bits of strings 6/7 (rs7string's string7_line)
 seven_line  # Seven-String Guitar: the section string mask's bits for strings 6 and 7 (N12/N13/SM, [Seven String] string7_line)
 # --- Seven-String Guitar: end
+# --- A third and a fourth player (overrides/mods/players.c, RS_MODS_PLAYERS; not released): begin
+four_players  # the counts of two players the game's setup has as numbers: its profile service sets four profiles up
+# --- A third and a fourth player: end

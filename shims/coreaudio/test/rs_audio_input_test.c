@@ -243,6 +243,26 @@ static void test_entry_ids(void) {
   CHECK(!rs_audio_entry_id(123, 5));
 }
 
+// Inputs of one name: the first keeps it, a later one by its UID is " 2", " 3"; one of its own name is not numbered
+static void test_name_number(void) {
+  const char *names[] = {"Box", "Other", "Box", "Box"}, *uids[] = {"usb-0002", "x", "usb-0001", "usb-0003"};
+  CHECK(rs_audio_name_number(names, uids, 4, 2) == 0);  // the first by its UID, wherever it is in the list
+  CHECK(rs_audio_name_number(names, uids, 4, 0) == 2);
+  CHECK(rs_audio_name_number(names, uids, 4, 3) == 3);
+  CHECK(rs_audio_name_number(names, uids, 4, 1) == 0);
+  // the same order whatever the list's
+  const char *names2[] = {"Box", "Box"}, *uids2[] = {"usb-0002", "usb-0001"}, *uids3[] = {"usb-0001", "usb-0002"};
+  CHECK(rs_audio_name_number(names2, uids2, 2, 0) == 2 && rs_audio_name_number(names2, uids3, 2, 1) == 2);
+  // two of one UID too (none read): by the list's order
+  const char *none[] = {"", ""};
+  CHECK(rs_audio_name_number(names2, none, 2, 0) == 0 && rs_audio_name_number(names2, none, 2, 1) == 2);
+  char name[16] = "Box ";
+  rs_audio_number_name(name, sizeof name, 2);
+  CHECK(!strcmp(name, "Box 2"));
+  rs_audio_number_name(name, sizeof name, 0);
+  CHECK(!strcmp(name, "Box 2"));
+}
+
 static void test_entry_counts(void) {
   enum { I = RS_AUDIO_RANK_INTERFACE, O = RS_AUDIO_RANK_OTHER, V = RS_AUDIO_RANK_VIRTUAL, C = RS_AUDIO_RANK_CABLE };
   int got[8];
@@ -290,6 +310,16 @@ static void test_level(void) {
   int seen = 0;
   for (int i = 0; i < 8; i++) seen |= rs_audio_level_watch_note(&w, 5, 0.4f + 0.01f * (float)i);
   CHECK(seen);
+  // two inputs calibrated at once, set in turn (players 1 and 2, or 3 and 4): calibration as well
+  rs_audio_level_watch two = {0};
+  seen = 0;
+  for (int i = 0; i < 8; i++)
+    for (uintptr_t who = 3; who <= 4; who++) seen |= rs_audio_level_watch_note(&two, who, 0.4f + 0.01f * (float)i);
+  CHECK(seen);
+  // ten inputs set twice in turn, more than are watched: still a start
+  rs_audio_level_watch many = {0};
+  for (int k = 0; k < 3; k++)
+    for (uintptr_t i = 1; i <= 10; i++) CHECK(!rs_audio_level_watch_note(&many, i, 0.3f + 0.1f * (float)k));
 
   // an old saved level is unity until calibration has run, and stays counted after a start
   char dir[] = "/tmp/rs-audio-level-XXXXXX";
@@ -324,6 +354,7 @@ int main(void) {
   test_take();
   test_clip();
   test_entry_counts();
+  test_name_number();
   test_entry_ids();
   test_switches();
   test_level();

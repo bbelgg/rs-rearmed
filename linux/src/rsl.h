@@ -109,6 +109,9 @@ int rsl_install_overrides(void);
 int rsl_hook_point(uint64_t address, int index, const char *name);
 // Every hook point of the tables. How many were put in.
 int rsl_install_hooks(void);
+// The image is there: the edit groups (rc_mid.h) the built-in fixes have switched on so far are written, and one switched
+// on from here on (a mod's) is written at once. How many groups were.
+int rsl_install_edits(void);
 // The mid points (rc_mid.h) that have a hook. How many were put in, and how many of those by a breakpoint, where
 // no jump can be written (linux/patch-sites.tsv).
 int rsl_install_mids(void);

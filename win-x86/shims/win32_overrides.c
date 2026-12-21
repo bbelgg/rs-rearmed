@@ -25,6 +25,7 @@
 
 #include "rc_abi.h"
 #include "mods_shared.h"
+#include "players.h"
 
 // `ret` (ret 0): the return address into c->ret_to, esp past it. For a function with no stack
 // arguments (a register `this`, or none); the same record a translated `ret` makes (rc32_gen.h),
@@ -47,7 +48,9 @@ static inline void ov_ret32(rc_ctx *c, uint32_t eax) {
 // (tools/play-native/cache_overlay.py) is <game>/Update/patcharchives.psarc, which the engine mounts at
 // PatchUpdate/ (0x101b297, "%spatcharchives.psarc"). For a cacheN.7z or a menu movie this opens its name in
 // PatchUpdate/ first (rs_mods_overlay_name, one rule with the Mac) and the path itself when the overlay has
-// none; RS_MODS_OVERLAY=0 turns that off. The rest is the original: the path in lower case (the original's own
+// none; RS_MODS_OVERLAY=0 turns that off. With a third and a fourth player (RS_MODS_PLAYERS) the overlay's players/
+// folder comes before both for the files it has (rs_mods_players_name, as on the Mac): the sound banks and the tone
+// manager's settings with those players in them. The rest is the original: the path in lower case (the original's own
 // lower-casing is behind a packer stub), the front-end file system (the singleton at 0x1ee67c4) Open, slot +0x10,
 // thiscall bool(const char *, DataStream **), and the stream's AddRef (slot +0x4) for *out.
 static uint32_t rd32(uint32_t g) {
@@ -74,7 +77,7 @@ void RC_NFN(frontend_open_file)(rc_ctx *c) {
   uint32_t out = rd32(esp + 4);
   const char *path = RC32_H((uint32_t)c->r[1]);
   // scratch on the guest stack below the caller's frame: the stream slot, the lower-case path and its name in the
-  // overlay (patchupdate/ and at most the path)
+  // overlay (patchupdate/players/ and at most the path)
   size_t n = strnlen(path, 4096);
   uint32_t scratch = (esp - 64 - 2 * (uint32_t)n - 64) & ~15u;
   uint32_t slot = scratch, low = scratch + 16, alt = low + (uint32_t)n + 1;
@@ -83,7 +86,15 @@ void RC_NFN(frontend_open_file)(rc_ctx *c) {
   l[n] = 0;
   c->r[4] = scratch - 16;
   uint32_t s = 0;
-  if (rs_mods_cfg.overlay && rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/")) s = fe_open(c, alt, slot);
+  const size_t room = n + sizeof "patchupdate/players/";
+  if (rs_mods_cfg.overlay && rs_mods_cfg.players && rs_mods_players_name(l, RC32_H(alt), room)) {
+    s = fe_open(c, alt, slot);
+    if (s) rs_mods_logf("players: %s from Update/patcharchives.psarc", path);
+    else if (!rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/"))  // a bank: the game's own, for two
+      rs_mods_logf("players: no %s in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)", l);
+  }
+  if (!s && rs_mods_cfg.overlay && rs_mods_overlay_name(l, RC32_H(alt), n + sizeof "patchupdate/"))
+    s = fe_open(c, alt, slot);
   if (!s) s = fe_open(c, low, slot);
   c->r[4] = esp;
   wr32(out, s);
@@ -174,7 +185,8 @@ void RC_NFN(autosave_warning)(rc_ctx *c) {
 // Two players on any input: the counterpart of the Mac's before_is_cable (tools/ws7/recomp/overrides/mods/mods.c,
 // which says why), off with the same RS_MODS_MULTIPLAYER=0. 0x11f08d0 is the Mac's three inlined checks in one
 // function (input_p2_force_cable): it sets Player 2 to Real Tone unless they are, and returns al = it did. The
-// fix's other half, Player 2's saved input, is the Mac's source: a pre hook on input_bind (mods_shared.c).
+// fix's other half, Player 2's saved input, is the Mac's source: a pre hook on input_bind (mods_shared.c). With a third
+// and a fourth player Disconnected stays too, as the Mac's hook of theirs has it (players_menu.c).
 // ------------------------------------------------------------------------------------------------
 // The game's own: input_mode, cdecl (player) -> al.
 void RC_WFN(input_p2_force_cable)(rc_ctx *c);
@@ -182,7 +194,7 @@ void RC_WFN(input_p2_force_cable)(rc_ctx *c);
 void RC_FN(input_p2_force_cable)(rc_ctx *c) {
   uint32_t player = RS_MODS_PLAYER_2;
   uint8_t mode = rs_mods_cfg.multiplayer ? (uint8_t)rc32_call(c, RC_ADDR(input_mode), &player, 1, 0, 0, 0) : 0;
-  if (rs_mods_any_input(mode)) ov_ret32(c, 0);
+  if (rs_mods_any_input(mode) || rs_players_keeps_mode(mode)) ov_ret32(c, 0);
   else RC_WFN(input_p2_force_cable)(c);
 }
 

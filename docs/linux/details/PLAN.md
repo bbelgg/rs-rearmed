@@ -215,6 +215,33 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
+- **Two inputs of one name** (not released on the Mac and Learn & Play): those editions number a later device of
+  the same name ("NAME 2", by its UID; never a cable), as the game finds an input by its name alone. Their numbers
+  come from the system's list of devices (`rs_audio_dev_number` in `rs_audio_host.c`, which this edition does not
+  compile); the rule itself (`rs_audio_name_number`, `rs_audio_number_name`) is in `rs_audio_input.c`, which it does.
+  `dw_audio.c` names its entries from its own list, so it needs the same rule there, by the device's stable id.
+  Until then two interfaces of one name are one to the game, and with **Players** at its default the players' INPUT
+  row, which tells inputs of one name apart by their place among the game's ("NAME 1", "NAME 2"), is the only
+  place that shows two.
+- **A third and a fourth player** (not released), a beta, on by default since 2026-12-21 ([the Mac's
+  plan](../../mac/PLAN.md#next-work) says what there is). All of it is the Mac's: the code
+  (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points, mid
+  points and edits (every jump can be written, `patch-sites.tsv`), and the overlay's pages, sound banks and scene, made from
+  the same files of the Mac game. This edition has the settings (**Players** and **Highways side by side** in Settings and switches, `RS_MODS_PLAYERS` and `RS_MODS_PLAYERS_VIEW`),
+  the AppImage has `bank_players.py`, the setup and a refresh make the overlay for the number of players set, and the first
+  start after a change makes it again. Its edit group `four_players` is the first a built-in fix switches on, before
+  the image is there, so it is written with the hook points (`rsl_install_edits` in `src/patch.c`). It was
+  built on x86-64 Linux on 2026-12-19: `make -C linux all` and `check` pass, `--init-only` with four players writes the
+  `four_players` edits and runs every initializer, and the AppImage builds. Played on Linux by 2026-12-21, with Real Tone
+  Cables too, with no log kept: what a run has to show is in [TESTING.md](../TESTING.md#by-hand-and-with-computer-use). Open:
+  what three and four highways cost on OpenGL here, a Steam Deck's graphics first; and how the sound systems give
+  several players' channels, with one interface and with a Real Tone Cable each (an input's name is what this edition's
+  audio layer lists). The Mac's code was read against this edition's build on 2026-12-18, and two things that would
+  not have compiled here were put right (the numbering of inputs asked the Mac's system in the file this edition
+  compiles; `players_scene.c` lacked a header glibc needs). Where an edit of the group can't be written here
+  the group is off again, and players 3 and 4 then have no
+  tones, with a line in the log (`players_tones.c`). Also open: a test input for an unattended run, as this edition
+  has neither the Mac's (`RS_AUDIO_FAKE_INPUT`) nor its test cables (`RS_AUDIO_FAKE_CABLES`).
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
   this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job

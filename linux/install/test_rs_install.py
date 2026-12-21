@@ -1335,13 +1335,15 @@ class Start(Base):
         game = self.made()
         stamp = os.path.join(game, ".rearmed", "overlay-tool")
         self.assertEqual(read(stamp).strip(), rs_install.overlay_stamp())  # the setup's
+        gamefiles.cache_overlay.mark_players(game, True)  # (as a cache that can be read leaves it)
+        write(os.path.join(game, "Update", "game_split.psarc"), "their scene")
         made = []
-        with mock.patch.object(gamefiles.cache_overlay, "make", lambda g, e: made.append((g, e)) or ["a", "b"]):
+        with mock.patch.object(gamefiles.cache_overlay, "make", lambda g, e, p: made.append((g, e, p)) or ["a", "b"]):
             _, notes = rs_install.prepare(self.home, self.steam, {})
             self.assertEqual((made, [n for n in notes if "menus" in n]), ([], []))  # the same program: nothing
             write(stamp, "an older program's\n")
             _, notes = rs_install.prepare(self.home, self.steam, {})
-            self.assertEqual(made, [(game, "mac")])
+            self.assertEqual(made, [(game, "mac", True)])  # (players 3 and 4 are on by default)
             self.assertIn("[menus] the menu overlay made again by this version (2 files)", notes)
             rs_install.prepare(self.home, self.steam, {})
             self.assertEqual(len(made), 1)  # once
@@ -1349,6 +1351,53 @@ class Start(Base):
             write(stamp, "an older program's\n")
             _, notes = rs_install.prepare(self.home, self.steam, {})  # never the start's end
             self.assertIn("[menus] the menu overlay was not made again: a cache it cannot read", notes)
+
+    def test_the_menu_overlay_follows_the_number_of_players(self):
+        """Players 3 and 4, on by default, switched off or on in the settings (or the environment): made again once,
+        with them or not; and where their files can't be made the game is started for two."""
+        gamefiles = self.tools()
+        game, overlay, made = self.made(), gamefiles.cache_overlay, []
+
+        split, can = os.path.join(game, "Update", "game_split.psarc"), [True]
+
+        def make(g, edition, players):
+            made.append(players)
+            overlay.mark_players(g, players)
+            if players and can[0]:
+                write(split, "their scene")
+            elif os.path.isfile(split):
+                os.unlink(split)
+            return ["a"]
+
+        def start(env=None):
+            made.clear()
+            env, notes = rs_install.prepare(self.home, self.steam, env or {})
+            return env.get("RS_MODS_PLAYERS"), list(made), [n for n in notes if "[menus]" in n]
+        options = os.path.join(self.home, "options.env")
+        with mock.patch.object(overlay, "make", make):
+            overlay.mark_players(game, False)  # (a copy from before they were on)
+            self.assertEqual(start(), (None, [True], ["[menus] the menu overlay made again with players 3 and 4 (1 files)"]))
+            self.assertEqual(start(), (None, [], []))
+            write(options, "RS_MODS_PLAYERS=2\n")
+            self.assertEqual(start(), ("2", [False],
+                                       ["[menus] the menu overlay made again without players 3 and 4 (1 files)"]))
+            self.assertEqual(start(), ("2", [], []))
+            self.assertFalse(overlay.players_marked(game))
+            self.assertEqual(start({"RS_MODS_PLAYERS": "3"}), ("3", [True], mock.ANY))
+            self.assertEqual(start({"RS_MODS_PLAYERS": "4"}), ("4", [], []))
+            os.unlink(options)
+            overlay.mark_players(game, False)
+            can[0] = False
+            two = "[menus] no files of players 3 and 4 in the copy: the game is for two players"
+            self.assertEqual(start(), ("2", [True], [mock.ANY, two]))
+            self.assertEqual(start(), ("2", [], [two]))  # not tried at each start
+
+    def test_the_appimage_has_the_overlays_tools(self):
+        makefile = os.path.join(HERE, "..", "Makefile")
+        if not os.path.exists(makefile):
+            self.skipTest("the Makefile is not here (a packaged build)")
+        for name in ("gamefiles.py", "cache_overlay.py", "bank_players.py", "psarc_key.py"):
+            self.assertIn("../tools/play-native/%s " % name, read(makefile))
 
     def test_no_copy_no_start(self):
         with self.assertRaises(rs_install.Failure) as e:

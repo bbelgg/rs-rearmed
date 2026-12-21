@@ -16,6 +16,7 @@ ctest names are tests of the root CMake build ([Mac testing](../mac/TESTING.md#t
 | Shader corpus sources | `python3 -m unittest discover -s win-x86/shaders -p 'test_*.py'` (also ctest `win-x86.shaders`) | `lp_shaders` on hand-assembled bytecode at odd offsets: a pair is made for its pixel shader, a shader that isn't there is only counted; `record_programs.py` drops the run's shader numbers and merges. The warm-up itself is `platform.warm.metal` of the [Mac tests](../mac/TESTING.md#tests-in-the-repository) |
 | Game files | `python3 tools/play-native/test_gamefiles.py` (also ctest `play-native.gamefiles`) | shared with the Mac edition: the app's own copy of the game files, for both editions, on made-up game folders; the first Rocksmith's DLC found as owned |
 | Menu overlay | `python3 tools/play-native/test_cache_overlay.py` (also ctest `play-native.cache_overlay`) | shared with the Mac edition: the menu edits, the psarc and 7z readers and writers, the overlay made from a cache and left out when the cache has the entries; with a real `cache.psarc` (`RS_TEST_CACHE=<depot folder>/cache.psarc`, or the installs' copies) also the real files |
+| Players 3 and 4 in the sound banks | `python3 tools/play-native/test_bank_players.py` (also ctest `play-native.bank_players`) | shared with the Mac edition (not released): what is one player's own in made-up banks, and the copies made of it; `bank_players.py` reads this game's banks (`audio/windows` of its `audio.psarc`) unchanged, and `RS_TEST_BANKS` takes a folder of them as it takes the Mac's. `play-native.cache_overlay` has this edition's overlay made with the players' banks from `audio/windows` |
 | Built-in mod settings | `python3 tools/play-native/test_settings.py` (also ctest `play-native.settings`) | shared with the Mac edition: `settings.env`, `options.env` and the copy's `steam.env`. This app's reader (`win-x86/app/lp_settings.c`, compiled by the test) and the Mac launchers' readers read the same made-up files and must set and log the same; the same keys in both and in the installer |
 | Measuring tools | `python3 tools/perf/test_perf.py` (also ctest `perf.tools`) | shared with the Mac edition: frame-time statistics, the settings file's pins, the report ([Measured runs](#measured-runs)) |
 | Installer update | `tools/installer/test_update.sh` (also ctest `installer.update`) | shared with the Mac edition: the installer app replacing itself with a signed newer release, and what it refuses ([Mac testing](../mac/TESTING.md#tests-in-the-repository)) |
@@ -23,9 +24,9 @@ ctest names are tests of the root CMake build ([Mac testing](../mac/TESTING.md#t
 | Per-game tables | `python3 tools/targets/check.py` (ctest `targets.check` runs `test_targets.py`) | shared with the Mac edition: every name in `mac-x64` and `win-x86`, and every hook point's prototype against the Mac's; the names this edition's own code uses (`win32_overrides.c`) are in `win-x86`, none `unsupported` there; the edits and mid points held to what rearmed-mods' one source for both games needs (`InnerRules`, as on the Mac), among them this edition's injected `Entity_SetScale` calls in groups of their own (`seven_glow`, `seven_barre`) |
 | Hook points and mods | `make -C tools/ws7/recomp/test/hooks test OUT=DIR` (also ctest `recomp.hooks`) | shared with the Mac edition, whose page lists the cases ([Mac testing](../mac/TESTING.md#tests-in-the-repository)): `test_hooks32` and `test_shared32` are this edition's runtime, `test_hooks64` and `test_shared64` the Mac's; it also builds `probe_mod.dylib` and `files_mod.dylib` for the game runs |
 | Guitar input | ctest `audio.input` (`shims/coreaudio/test`) | shared with the Mac edition: `guitar-input.ini` and the switches, on made-up buffers |
-| Test input | ctest `audio.fake`, `audio.fake.off`, `audio.fake.live`, `audio.level`, `audio.ios.pick` (`shims/coreaudio/test`) | shared with the Mac edition: `RS_AUDIO_FAKE_INPUT`, the tone, WAV files, a capture's live channels, the device, and when the iOS app asks for a USB input ([Mac testing](../mac/TESTING.md#tests-in-the-repository)) |
+| Test input | ctest `audio.fake`, `audio.fake.off`, `audio.fake.live`, `audio.fake.cables`, `audio.level`, `audio.ios.pick` (`shims/coreaudio/test`) | shared with the Mac edition: `RS_AUDIO_FAKE_INPUT`, `RS_AUDIO_FAKE_CABLES`, the tone, WAV files, a capture's live channels, the device, and when the iOS app asks for a USB input ([Mac testing](../mac/TESTING.md#tests-in-the-repository)) |
 | Kernel32 and input | `make -C win-x86/shims/tests test OUT=DIR` | waits (`test_ksync`, run again with `LP_WAKE_ALL=1`): events, mutexes, semaphores, wait-any and wait-all, timeouts, `PulseEvent`, an idle waiter not woken by other objects, a wait keeping objects whose handles are closed; `CloseHandle` against the other handle calls (`test_close`, under the address sanitizer); files (`test_kfile`: paths per thread, finds, the overlay folder, moves, a file a mod's provider serves); the open-file limit from 256 (`test_nofile`, `rc_nofile.h`, shared with the Mac edition); `input_sink` and `set_app_focus` (`test_input`: events held for the game thread, the Mac's values, a pre hook keeping one from the game; `si_io` handed on to the audio layer) |
-| Audio layer | `make -C win-x86/shims/audio test OUT=DIR` (`test_audio --list` prints the endpoints the game would see) | the WASAPI and winmm faces on CoreAudio: endpoints and names, formats, rings, exclusive event mode, trimming; the hook point `si_io` on the default input (every frame a hook writes reaches the reader in order from the stream's first, and interpolated on a stream at another rate than its device; a buffer changed in place and one of the hook's own, a hook keeping buffers back, an input's `self` over a reopening); then `test_audio --fake` with `RS_AUDIO_FAKE_INPUT=tone:57,silence`: the test input as an endpoint a channel, capture only, found again by its id, and a guitar input's stream on each channel in real time, the tone (its peak, its zero crossings) and the silence |
+| Audio layer | `make -C win-x86/shims/audio test OUT=DIR` (`test_audio --list` prints the endpoints the game would see) | the WASAPI and winmm faces on CoreAudio: endpoints and names, formats, rings, exclusive event mode, trimming; the hook point `si_io` on the default input (every frame a hook writes reaches the reader in order from the stream's first, and interpolated on a stream at another rate than its device; a buffer changed in place and one of the hook's own, a hook keeping buffers back, an input's `self` over a reopening; its stream comes after waveIn's on the same device, whose buffer is smaller, which a stream once got no sound after); then `test_audio --fake` with `RS_AUDIO_FAKE_INPUT=tone:57,silence`: the test input as an endpoint a channel, capture only, found again by its id, and a guitar input's stream on each channel in real time, the tone (its peak, its zero crossings) and the silence |
 | Steam face | `make -C win-x86/shims/steam test OUT=DIR` | the guest ABI end to end (`test_steam32`): exports, interface vtables, `thiscall`, callbacks and call results |
 | Online layer | `make -C win-x86/online test OUT=DIR` | the three vtables in guest memory with fake game functions: every replaced slot, the posted events, a layout that does not match left alone |
 | D3D9 layer | `win-x86/test/d3d9_test.sh <cmake build dir> [out dir]` (needs `cmake --build <dir> --target opengl`) | the layer's host test on both libRSOpenGL backends: fixed-function draws checked pixel by pixel, every stage operation, lights, fog, generated texture coordinates, the draw-time upload of dynamic buffers, the wait in Present while the window is hidden |
@@ -247,6 +248,9 @@ Beside it:
   Return on E STANDARD, then Return on the tuner); with `RS_AUDIO_FAKE_INPUT=calibrate` the calibration ends by
   itself and the tuner comes back, with a tone it waits at "LOUDER!" and Esc (`35`) cancels it. A run's own copy of
   the profile (`RS_STEAM_DATA_DIR`, `LP_USER_DIR`) keeps a shared test folder's input as it was.
+- **Test cables** (`RS_AUDIO_FAKE_CABLES`): the Mac edition's Real Tone Cables that aren't there, a device each
+  ([Mac testing](../mac/TESTING.md#unattended-runs)), opened as the test input is, with no HAL unit; not yet run with
+  this game.
 - **`LP_OFFSCREEN=1`** runs without a window and starts neither script, so the game stays on the title screen
   and a `quit` step never comes. Use `RS_FULLSCREEN=0` for a scripted run.
 - **`tools/ws8/keyfifo`** takes keys one at a time while the game runs, to find a route rather than repeat one.
@@ -504,6 +508,83 @@ runtime library next to it).
   trace doesn't print; `esi` points at it in the caller's list of four). A single player's way to the note
   highway makes no such call, so only two players check that fix in the game. Not played since that fix became
   one source with the Mac edition ([PLAN.md](PLAN.md#open-issues)).
+- **Three and four players in a song** (not released): the Mac's run ([its page](../mac/TESTING.md#by-hand-and-with-computer-use),
+  the Multiplayer options' keys, the song, the tuner and Calibrate, the results, a second run) with this game's app,
+  `rs2014_lp`. The overlay is made at the first start after Players changed: with it at its default, 4, and
+  `RS_MODS_LOG=1` the log has `[menus] menu overlay: made again with players 3 and 4` (and after it is set back,
+  `made again without players 3 and 4`; the next start has no `[menus]` line), then `[rs-mods] players: 4`,
+  `[rc] edits four_players: on (N)` (N the group's edits, 228 now) and `[rs-mods] players: 4 profiles`. As the game
+  opens its banks and the tone manager's settings, `[rs-mods] players: PATH from Update/patcharchives.psarc` for each
+  (`no PATH in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)` when the overlay was made without the
+  setting). Any line with `(a name is missing)`, `(a hook point is missing)` or `(a name or hook point is
+  missing)` is a part that didn't start. Then the Mac's steps: the second page of the options, a profile and an input
+  for each (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`, or an interface's channels), Play a Song with four
+  and with three, the tuner twice and Calibrate for players 3 and 4, the song to its end and the results twice,
+  Nonstop Play, and a second run with what was chosen, from `players.txt` in Learn & Play's home.
+  `test_shared32` of the hooks suite holds that the switch is taken here.
+
+  Run on 2026-12-19 with four and with three on the test input (two more saved profiles for players 3 and 4, on
+  channels 3 and 4), Play a Song to its pause menu: the log lines above; the second page of the options
+  (`MP_Options34`) with `player 3 meter: listening` and `player 4 meter: listening`; the tuner twice (`players: the
+  tuner is for players 3 and 4`, with three `for player 3`); `players: a song for 4, 2 of 2 parts made` (with three
+  `a song for 3, 1 of 1 parts made`), each one's arrangement, view and tone; the pause menu's small tuners for players 3
+  and 4 and `players: the pause menu names the 4 players by their highways`; and as the game saved, `player 3 profile:
+  "NAME" written (the game saved its players)` and the same for Player 4, each profile kept first as
+  `NAME_PRFLDB.before-players`. Four highways in quarters, with three Player 3's across the bottom. Player 4's strings
+  were white before the mid points `colours_player1` to `19` and coloured after, as players 1 to 3's. The three mods loaded (`[rc] mod loaded:` for each).
+
+  Run again with four to the song's end: the results twice (`LearnASong_SongReview`, then
+  `LearnASong_SongReview34`), with `player 3 results: mastery …` and `player 4 results: …` in the log, and the two
+  profiles written. With players 1 to 3 on Lead and the same test note, Player 2 had 55% accuracy and player 3 52%, so
+  player 3's notes are scored as Player 2's are (in a run where player 3 was left on Rhythm, all chords, it had 0%). Player
+  1 had 0% in each: its INPUT was the audio interface, silent, not the test input. Not reached: a second run from
+  `players.txt`.
+
+  Calibrate, with players 3 and 4 on `RS_AUDIO_FAKE_INPUT`'s `calibrate`: in the tuner's second turn Return opened
+  `CalibrationMeter_MP` with their names (`players: the calibration is for players 3 and 4`), the levels of channels 3
+  and 4 were set, "KEEP GOING!" then "MUTE THE STRINGS", and the page closed by itself in under 30 s (`the calibration
+  of players 3 and 4 has ended`, `back from the calibration …, to their turn`), their profiles written. In a home with
+  no `input-level-calibrated` it first never ended, the two inputs' steps in turn never making a run of one input's,
+  until the audio layer watched each input on its own. Then Skip Tuner and Return in their turn, and the song.
+
+  Nonstop Play with four: MULTIPLAYER's main page, Nonstop Play, its tuner in two turns (Skip Tuner, Return), three
+  songs, each left by the pause menu's SKIP, the last by EXIT, back on `MP_Main`; players 3 and 4's profiles written
+  after each. Player 4 on Bass first had Player 2's guitar arrangement on a bass's neck, its fifth and sixth strings'
+  notes long green and purple lines above it; since, each song logs `players: Nonstop Play's song, N arrangements;
+  player 3's …, player 4's …` with an arrangement of each one's path, and player 4 plays a bass's (the Mac the same).
+
+  The view of highways side by side, on 2026-12-20 with four, on the song the Mac's run takes (`bodom` in the song
+  list's search, Are You Dead Yet?), pictures every three seconds: the optimized view framed each quarter as on the
+  Mac, filled from under the phrases' bar to the frets' numbers, by the nut a chord's name whole at its left, up the
+  neck the frets to the 24th, none blank, off its quarter or slanting, with `[rs-mods] player N view: optimized, about
+  fret …` for each player; with `RS_MODS_PLAYERS_VIEW=normal` the game's own view, smaller and the upper part of each
+  quarter empty, and at the start `players: highways side by side have the game's own view`. The three mods loaded in
+  both. Run again since the lower two have a closer piece: their highways up to under the lyrics, `8.3 frets by the
+  nut across` in the lines of players 3 and 4, as on the Mac. Repeat after the change to how the shared camera
+  follows jumps, checking both ends of a jump and the shape of the notes as in the Mac run.
+
+  With Players at its default (nothing set), on 2026-12-21, on the test input: a song for two (players 3 and 4 at "-"
+  on the second page), a song for four on Are You Dead Yet? (the three mods loaded, `a song for 4, 2 of 2 parts made`,
+  both profiles written; pictures every three seconds with the strings level in all four and both positions of a jump in
+  view), and a stock song alone in Learn a Song. With `RS_MODS_PLAYERS=2` a song for two by the game's own way: SELECT A
+  PROFILE, then the options without INPUT. The app as it is installed, from its bundle: the first start logs `[menus]
+  menu overlay: made again with players 3 and 4`, the next one no such line; with `RS_MODS_PLAYERS=2` in `options.env`
+  `made again without players 3 and 4`, and with the line gone made again with them; with `Update/game_split.psarc`
+  missing `[menus] no files of players 3 and 4 in the copy: the game is for two players`, and no `players: 4`.
+
+  Swap Cable Assignment, the same day, with `RS_AUDIO_FAKE_CABLES=tone:40,tone:52` and Players at its default: the row is
+  grey, passed over by Up from CONTINUE, and the footer has no Swap Cables, with players 1 and 2 on Direct Connect, with
+  Player 1 alone on Real Tone Cable, and again once Player 2 went from it to Microphone; lit, on both pages, with both on
+  Real Tone Cable. With one test cable (`tone:40`) and both on Real Tone Cable it stays grey. The swap itself was not
+  pressed.
+
+  The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
+  from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG
+  and the Mac's six Downs then end on EXIT GAME (whose question a Return answers Yes). Wait two seconds on the
+  main menu and leave a third of a second between the Ups. The song's page goes round as well (Play, players 1 to 4, Play), its keys
+  land unevenly and Play takes the focus again after each choice, so a scripted run sets a player's arrangement on
+  the options' second page instead: from CONTINUE, Up to the top (player 3's PROFILE), two Downs to its PATH, and
+  Lefts to Lead, the first.
 - **Full screen on a second display**: not run on Learn & Play. The Mac edition's way of moving the window,
   sending the keys and reading the frame applies; here the game's own full screen comes from its Windowed Mode
   setting.

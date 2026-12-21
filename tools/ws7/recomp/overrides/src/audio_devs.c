@@ -223,6 +223,22 @@ int32_t rs_audio_get_property_data(uint32_t obj, const void *addr, uint32_t qsiz
   }
   uint32_t asked = size ? *size : 0;
   OSStatus st = rs_audio_hal_get(rs_audio_real_dev(obj), addr, qsize, qdata, size, data);
+  // two inputs of one name: the later ones numbered (rs_audio_dev_number), before a channel is put after it
+  int number;
+  if (st == noErr && a && a->mSelector == kAudioObjectPropertyName && size && *size == sizeof(CFStringRef) && data &&
+      *(CFStringRef *)data && rs_audio_has_input(rs_audio_real_dev(obj)) &&
+      (number = rs_audio_dev_number(rs_audio_real_dev(obj)))) {
+    char text[256] = "";
+    CFStringRef numbered = NULL;  // (a name that can't be read as text, or is longer, stays as it is)
+    if (CFStringGetCString(*(CFStringRef *)data, text, sizeof text - 12, kCFStringEncodingUTF8)) {
+      rs_audio_number_name(text, sizeof text, number);
+      numbered = CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
+    }
+    if (numbered) {
+      CFRelease(*(CFStringRef *)data);
+      *(CFStringRef *)data = numbered;
+    }
+  }
   if (st == noErr && a && is_entry(obj) && size && data) {
     if (a->mSelector == kAudioObjectPropertyName && *size == sizeof(CFStringRef) && *(CFStringRef *)data)
       *(CFStringRef *)data = entry_string(*(CFStringRef *)data, "%s channel %d", obj);

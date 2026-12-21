@@ -246,3 +246,56 @@ menu_focus_step_up    # a menu's focus step up (arrow Up, the mouse wheel): the 
 menu_focus_step_down  # the same, down
 coop_sort_order       # the co-op arrangement list's builder, an entry's SortOrder (the movie's row) about to be set: the entry's record index; the row, which the page may change
 coop_select           # the co-op list's select handler, about to store the record that was selected: the record, which the page may replace
+# --- A third and a fourth player (overrides/mods/players.c, RS_MODS_PLAYERS; not released): begin
+players_profiles      # the database service's setup, its list of profiles made with the game's two entries and no per-player setup run yet: the list, which players.c makes two entries longer
+players_options       # the Multiplayer options' build, about to fill the two players' rows: the page, for which players_menu.c fills the next players' or sends CONTINUE to their page
+players_options_row   # the Multiplayer options' handler of a slider that changed: the page and the slider, for the rows that are players_menu.c's own
+players_row_marked    # the Multiplayer options' handler of a slider that changed, about to mark its player's profile as changed, a byte
+                      #   each for the game's two: the player; skip: not marked (players 3 and 4 are past them)
+mp_options_signed     # the Multiplayer options' frame, about to take up a sign-in that has ended (the event OnSignInFlowComplete): players_signin.c's is done
+mp_options_meter1     # the Multiplayer options' frame, about to read the level of the first meter's input: the page, the meter and the input, which players_menu.c makes the page's own player's
+mp_options_meter2     # the same of the second meter
+mp_main_build         # the Multiplayer menu's build, the game asked which entries are open: Session Mode locked, the others (Head-to-Head and Duet) open, which players_menu.c answers for more than two players
+mp_main_up            # the same at a step up in the menu
+mp_main_down          # the same at a step down
+mixer_rows            # the mixer's load, its rows there and not yet listed: the page, from which players_mixer.c takes the rows of a player who isn't in
+mixer_row_value       # the mixer's build, a row about to be made: its definition and the value read for it from Player 1's profile, 0 for a row it has no key for
+mixer_row_moved       # the mixer's handler of a slider that changed: the slider, for the rows that are players_mixer.c's
+scene_draw_begin      # the pipeline's draw, a frame's clicks with their cameras and places, about to draw its steps: scene_draw where that is a function
+scene_draw_end        # the end of that
+tone_put              # a tone's definition on its way into the store, in one of the player's four places: the store and the player, which players_tones.c makes its own store and a player that one has
+tone_put_other        # the same in one of their five others
+tone_rack             # a tone is on, and its gear is about to be asked for, for the rack in the room of a player, Player 1's for any other than Player 2
+part_volume1          # the name of the sound parameter of a part's volume, just read: the part and the name
+part_volume2          # the same at the other place
+tuner_show_send_begin  # the tuner's stage, as it is shown, sends an event where that isn't event_send: about to tell its listeners
+tuner_show_send_end    # the end of that
+tuner_switch_input     # the tuner's switch of a bass asks for the input of the slot of its player where that isn't input_of_slot: the slot and the input
+profile_save_asked     # a player's profile is to be saved where that isn't profile_save: the saves and the player; skip: not saved, nor kept for later
+cables_swap_main       # "can the cables be swapped?" (Swap Cable Assignment) where that isn't cables_can_swap: Player 1's input
+                       #   mode, about to be compared with Player 2's; 4 (not set) is no. The Multiplayer menu's footer
+cables_swap_footer     # the same for the footer of the Multiplayer options
+cables_swap_button     # the same for their button
+cables_swap            # the same as it is pressed
+colours_player1        # a string's colour asked for where that isn't string_colour_at or string_colour (the game has them in
+                       #   place): the player, about to be checked against the game's two; players_colours.c gives one of ours
+                       #   the game's player with the same set
+colours_player2        # the same at another place
+colours_player3        # the same at another place
+colours_player4        # the same at another place
+colours_player5        # the same at another place
+colours_player6        # the same at another place
+colours_player7        # the same at another place
+colours_player8        # the same at another place
+colours_player9        # the same at another place
+colours_player10       # the same at another place
+colours_player11       # the same at another place
+colours_player12       # the same at another place
+colours_player13       # the same at another place
+colours_player14       # the same at another place
+colours_player15       # the same at another place
+colours_player16       # the same at another place
+colours_player17       # the same at another place
+colours_player18       # the same at another place
+colours_player19       # the same at another place
+# --- A third and a fourth player: end

@@ -8,13 +8,14 @@ target_include_directories(rs_audio_input_test PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 target_link_libraries(rs_audio_input_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
 add_test(NAME audio.input COMMAND rs_audio_input_test)
 # the test input (rs_audio_fake.h): runs its device for about a second; --off without the switch; --live fed by a
-# made-up capture for 3 s
+# made-up capture for 3 s; --cables two cables (RS_AUDIO_FAKE_CABLES) at once
 add_executable(rs_audio_fake_test test/rs_audio_fake_test.c ${RS_AUDIO_SOURCES})
 target_include_directories(rs_audio_fake_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rs_audio_fake_test PRIVATE ${RS_AUDIO_FRAMEWORKS})
 add_test(NAME audio.fake COMMAND rs_audio_fake_test)
 add_test(NAME audio.fake.off COMMAND rs_audio_fake_test --off)
 add_test(NAME audio.fake.live COMMAND rs_audio_fake_test --live)
+add_test(NAME audio.fake.cables COMMAND rs_audio_fake_test --cables)
 # the inputs' levels of the Mac game's device list (tools/ws7/recomp/overrides/src/audio_devs.c), kept by input when
 # another takes the live test input's place
 rs_target_names(mac-x64 rsa_target_dir)

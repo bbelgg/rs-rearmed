@@ -12,7 +12,8 @@ given in place of a target's (gen_image_pe.py --inner), and checked:
   * mid points, by test/x86/midrun.c: each snippet's answer without hooks and with the hooks it has there (a value
     in a register, in memory and in st0 changed, a byte register, a pointer value, a continuation taken, a flag
     changed), against the answers written here;
-  * the table errors: old bytes the image hasn't, a range that ends inside an instruction, a jump into a range.
+  * the table errors: old bytes the image hasn't, a range that ends inside an instruction, a jump into a range
+    from outside it (a jump of the range's own code to another of its instructions is not one).
 
 Usage (from tools/ws7/recomp): python3 -m test.x86.innercases --out DIR [--cases N] [--jobs N]
 Skips (exit 0) when clang cannot target i386 PE.
@@ -100,6 +101,24 @@ EDIT_CASES = [
         add eax, edx
         ret
     """),
+    ("ed_else", """
+        mov eax, ecx
+        and eax, 7
+    ed_else_1:
+        cmp eax, 1
+        jne ed_else_two
+        lea edx, [eax + 9]
+        jmp ed_else_end
+    ed_else_two:
+        xor edx, edx
+        cmp eax, 2
+        setne dl
+        dec edx
+        and edx, 0xb
+    ed_else_end:
+        mov eax, edx
+        ret
+    """),
 ]
 # label, the range's length, the edit as edits.map has it
 EDITS = [
@@ -112,6 +131,8 @@ EDITS = [
     ("ed_nop_1", 2, "+0=9090"),          # jne -> nops
     ("ed_seq_1", 5, "=31c0409090"),      # mov eax, 1 -> xor eax, eax; inc eax; nop; nop
     ("ed_split_1", 6, "+2=20,+5=02"),    # two adds, a loop jumping to the second: one edit per instruction
+    # an if and its else, jumping inside the range: 1 to 4 -> 10 to 13 where 1 and 2 were
+    ("ed_else_1", 22, "=8d48ff83f90419c98d500921ca" + "90" * 9),
 ]
 
 # Edits that change the length: the patched image can't show them to Unicorn, so midrun.c runs them (edits on with

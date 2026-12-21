@@ -43,9 +43,12 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
-$(OUT)/target/hooks.inc: $(TARGET)/names/hooks.list
+# (less the ones the Mac game has no counterpart of, `unsupported` in its symbols.map, which the Mac's build leaves out
+# too: Learn & Play's alone)
+$(OUT)/target/hooks.inc: $(TARGET)/names/hooks.list $(TARGET)/mac-x64/symbols.map
 	@mkdir -p $(OUT)/target
-	sed -n 's/^\([a-z][a-z0-9_]*\).*/HOOK(\1)/p' $< > $@
+	awk 'NR == FNR { if ($$2 == "unsupported") no[$$1] = 1; next } /^[a-z][a-z0-9_]*/ && !($$1 in no) { print "HOOK(" $$1 ")" }' \
+	    $(TARGET)/mac-x64/symbols.map $< > $@
 # (-O0, and for rc_mid.c below: each has weak, constant defaults for the tables another file gives it, the hook
 # points' among them; optimizing, gcc reads a default's value where it is used, and the points would number none.)
 $(OUT)/native/rc_hook.o: $(RUNTIME)/rc_hook.c $(OUT)/target/rc_target_names.h
@@ -468,8 +471,8 @@ appdir: all gl
 	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
-	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py ../tools/play-native/psarc_key.py \
-	    $(APPSHARE)/tools/play-native/
+	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py \
+	    ../tools/play-native/bank_players.py ../tools/play-native/psarc_key.py $(APPSHARE)/tools/play-native/
 	install -m 644 ../tools/steamless/decrypt.py $(APPSHARE)/tools/steamless/
 	install -m 644 ../tools/psarc_extract.py ../tools/psarc_pack.py $(APPSHARE)/tools/
 	install -m 644 ../tools/loadscreen/logo.py ../tools/loadscreen/tag.png $(APPSHARE)/tools/loadscreen/

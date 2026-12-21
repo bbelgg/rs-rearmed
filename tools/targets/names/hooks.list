@@ -18,9 +18,183 @@ si_io               # SoundInput I/O (this, uint32 device, const AudioBufferList
 boot_intro_update   # RSBootService intro tick (this) -> bool still loading: the start-up intro movie; mods_shared.c skips it, in both editions
 steam_dlc_owned     # (Steam wrapper, int app id) -> bool: the game's DLC list has the AppID, installed; mods_shared.c, in both editions (songs added while the game runs)
 frontend_open_file  # FrontEnd_OpenFile(DataStream **out, const char *path): opens a game file through the VFS; mods.c (cache overlay)
-input_mode_is_cable # (int player) -> bool: the player is in Real Tone mode; the Multiplayer screens ask it of Player 2 and force the mode when not; mods.c
+input_mode_is_cable # (int player) -> bool: the player is in Real Tone mode; the Multiplayer screens ask it of Player 2 and force the mode when not; mods.c, players_menu.c
+cables_can_swap     # () -> bool: players 1 and 2 are in one input mode, so their slots can be traded (Swap Cable Assignment); players_menu.c asks for two cables too
+mp_options_select   # (page): the Multiplayer options' button with the focus is chosen; players_menu.c holds CONTINUE until Player 2 has a profile
+mp_main_select      # (page): the Multiplayer menu's entry with the focus is chosen; players_menu.c passes the ones for two players by when more play
+mp_main_back        # (page): Escape on the Multiplayer menu; players_menu.c has it go back to the last page of the options
 input_bind          # (int input, int force): finds a slot for an input (0 Player 1's guitar, 2 Player 2's); force is 0 in every call of the game's; mods_shared.c finds Player 2's saved input first, in both editions
+input_list          # (vector *out) -> out: the inputs the device list of Microphone and Direct Connect offers (Path/Input's AVAILABLE INPUTS), one 0x28-byte entry each: the name, the input's index, its cable flag; mods_shared.c leaves the Real Tone Cables out
+play_detect_input   # (int input) -> the input's note detector, or null when the input has no slot: the detection service has one for input 0 and one for input 2; the game's lookup, by 91 calls (and Seven-String Guitar's, rearmed-mods); players.c answers for a third and a fourth player's inputs
+detect_for_input    # (detection service, int input) -> the same, as the service's method: its one caller is the feed of an input's sound, on the I/O thread; players.c
 autosave_warning    # UI event handler (menu, category, event): shows the Auto Save warning dialog; mods.c skips it
 tone_change         # (tone system, int player, int tone): asks for a player's tone; waits while a change is under way (tone_change_busy); rearmed-mods' Prevent Buggy Tones
 song_list_name      # (song lists, efd string *out, int id) -> bool: names a song list for the menus ("SONG LIST 1"; 0 All Songs, 1 Favorites, 2 the first of the profile's lists); rearmed-mods' Custom Song List Titles
 ak_src_submit       # (source, int16 *samples, uint16 frames, uint32 rate, uint32 channel mask, AkPipelineBuffer *state): a Wwise source hands a decoded block (16-bit interleaved for Vorbis) to the mixer, on the audio thread; its file (ak_src_pbi, ak_pbi_src_info, ak_src_info_file_id) and position (ak_src_position); rearmed-mods' Song Stems
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+split_game_def            # (&out, &part, const char *name): the definition of a split game, with the two players' parts of it; players_song.c
+split_game_init           # (split game, &definition): makes its two games and gives each its part
+split_game_load           # (split game) -> 2 when both have loaded; called until then
+split_game_update         # (split game): a frame of both
+split_game_end            # (split game) -> 2 when both have ended; called until then
+split_game_input          # (split game, event) -> bool: either took it
+split_game_pause          # (split game, int, int) -> whether both did
+split_game_can            # (split game, what) -> bool: 1 and 8 both can, 16 either can
+split_game_message        # (split game, &message): passed on to both
+split_game_by_id          # (split game, what, u16 id): to the one of that id (song_game_id)
+split_game_restart        # (split game): both start the song over
+split_game_leave          # (split game): both are told the song is left
+split_game_refresh        # (split game): song_game_refresh on both
+split_game_idle           # (split game) -> bool: song_game_idle of both
+split_game_ready          # (split game, game, u16 moment): one of its two waits for the other at a moment of the song
+split_game_ready_one      # (game, u16 moment) -> int: the same, asked of a player's game, which knows its split game
+split_game_destroy        # (split game): its base destructor, which lets go of the two
+player_of_part            # (int part) -> the player whose part of a song has that number: 1 and 2; -1 for others
+player_of_input           # (int input) -> the player of an input's id, -1 for none
+input_of_player           # (int player) -> the id of their guitar input: 0 or 2
+session_level_active      # (session, int player) -> bool: the song's difficulty follows the player (DD_ActiveP<n>)
+song_banner_update        # (banner): the bar of a song's phrases, a frame; two players have one
+string_colour             # (colours, int player, int what, int string, float rgb[3]) -> bool: a string's colour for a player, by the set they play with
+string_colour_at          # (colours, int player, int what, int string) -> the same, where it is kept, or null
+lyrics_update             # (lyrics, float time): a song's lyrics, a frame
+notification_show         # (std::string *id, int player, title, body, int, JSON **data, int kind, bool, int, string): a notice over a song or a menu, by its kind
+notification_queue        # (std::string *id, queues, style, JSON **data, int, int, int queue, string, bool): and into one of the 17 queues, each showing one at a time
+notification_show_by_value  # (std::string *id, int player, title, body, int, JSON *data, int kind, float seconds, ...): notification_show where that takes its data and its last string by value, which it lets go of itself
+notification_queue_by_value # (std::string *id, queues, JSON *data, int, float seconds, int, int queue, ...): notification_queue where that takes its data and its strings by value
+arrangement_for_player    # (int player, list of a song's arrangements) -> the index of the one for the player's path, -1
+arrangement_on_path       # (int player, the arrangement's name) -> whether it is of the player's path, and not the vocals
+nonstop_song_arrangements # (Nonstop Play's list of songs, uint32_t song): the lists of a song's arrangements for its two, each of their path, when they have none yet
+session_last_song         # (&out, session, int player): what is kept of the song a player played last (LastSong, LastSong_Player2), counted
+session_last_song_clear   # (session, int player): empties it, with no check that there is one
+session_level_up          # (session, int player) -> bool: DD_LevelUpEnabledP<n>
+session_level_up_set      # (session, int player, bool): sets it
+session_level_down        # (session, int player) -> bool: DD_LevelDownEnabledP<n>
+session_level_down_set    # (session, int player, bool): sets it
+scene_add                 # (pipeline, &entity id, node): a drawn thing appears; players_view.c
+scene_add_id              # (pipeline, the entity's id in two words, node): scene_add where that takes the id itself
+scene_remove              # (pipeline, &entity id, node): it goes
+scene_remove_id           # (pipeline, the id in two words, node): scene_remove the same way
+entity_group_now          # (holder, entity): puts an entity in the group of the part being worked on (game_part_set)
+part_group                # (holder) -> that group: 0, 10 or 11
+entity_spawn              # (&out, spawner, name, bool, int): an entity is made from a stored one
+song_camera               # (pipeline, &entity id, u16 part): the camera of a part of the song
+song_camera_id            # (pipeline, the id in two words, u16 part): song_camera the same way
+scene_add_to              # (pipeline, int group, node): put in the view of a group: what is drawn many at once, and is no entity's
+scene_remove_from         # (pipeline, int group, node): out of it again
+scene_remove_all          # (pipeline, &entity id, node): out of the single picture's view and both halves'
+scene_add_halves          # (pipeline, &entity id, node, bool, bool, bool): put in the views of the halves that are asked for
+scene_cameras             # (pipeline): the parts' cameras follow their entities, each frame
+song_camera_range         # (range on the stack): from which fret to which a song camera has to see, worked out before it is told, each frame; players_camera.c
+scene_click_draw          # (click, frame): draws the views of a click, each in its part of the screen
+scene_clip                # (renderer, float rect[4]: left, right, top, bottom in parts of the screen): glScissor for a click's views. Its test is never on, and its numbers are the corners of the part from above, not a box as OpenGL has it
+scene_target              # (renderer, target, uint32 what to clear: 1 colour, 2 stencil, 4 depth): begins to draw in a target, and clears it
+scene_draw                # (frame): draws the steps of a frame, whose clicks have their cameras and places by now
+game_part_set             # (holder, int part): whose part of a song is worked on: 1 or 2, 0 between
+guitar_request_song       # (keeper of guitars, &definition) -> bool: the guitars a song's highways are drawn on are asked for; players_guitars.c
+guitar_keeper_update      # (keeper): its work of a frame
+guitar_keeper_empty       # (keeper): lets go of all it has
+guitar_keeper_is_busy     # (keeper) -> bool: a guitar is still being made
+guitar_new                # (entry, int player): the constructor of the keeper's entry for a player, with their guitar
+guitar_describe           # (int player, description) -> bool: what their guitar is to be, from their profile
+guitar_entry              # (keeper, int player) -> their entry, or null
+guitar_is                 # (keeper, int player) -> bool: the player has an entry
+guitar_inlays             # (inlays, entry) -> bool: the inlays the player has chosen are asked for, once; drops other requests unless the other player's guitar is being made
+guitar_inlays_load        # (name, inlays): the same where the game has it for the inlays of a guitar, which start with the player's number: the other player's entry is looked at in the keeper's guitar_manager_holders
+guitar_has                # (keeper, int player, int what) -> bool
+guitar_of_player          # (&out, keeper, int player): their guitar, counted
+guitar_piece_on           # (&out, keeper, int player, int what): an entity of it, switched on
+guitar_piece_off          # (&out, keeper, int player, int what): the same, switched off
+guitar_piece_set          # (keeper, int player, int what, &entity) -> bool: put in its place
+guitar_request            # (keeper, int player, string *kind) -> bool: a guitar for the player as the kind describes it
+player_instrument         # (int player) -> 1 a guitar, 2 a bass, 0xff neither: by that table, else by the arrangement of the player's profile
+tone_update               # (tone system): its work of a frame; players_tones.c
+tone_store_put            # (store, &definition, int player, int slot): a tone's definition in one of the player's four
+tone_store_add            # (store, &definition, int player, int slot): in one of their five others
+tone_store_drop           # (store, int player): lets go of all nine
+tone_store_clear          # (store): of everyone's
+tone_effect_load          # (effect, definition, int player): an effect of a tone, a copy of a stored one
+ak_effect_listen          # (effect, u32 parameter, ...): the engine's effect follows a sound parameter by its number
+tone_knob_slot            # (slot, int, name, int player, float): a knob's value, when the tone is put on
+tone_knobs                # (tone, int player): the knobs of a whole tone, when it is put on, where the game has that in one
+tone_knob_moved           # (effect, int player, int id, out, float, the name as it is): tone_knob where the name has no place to point to
+tone_knob                 # (effect, int player, int id, name, out, float): the same of an effect that plays
+tone_set_parameter        # (string *name, float): sets a sound parameter; the knobs go through it
+tone_apply                # (tone, lists of buses): its effects go on
+pedal_add                 # (pedals, int player, ...): a piece of the gear of a player's tone is asked for, for the two racks in the room
+pedal_drop                # (pedals, int player): what is asked for and not there yet is dropped, as the tone changes. A rack that is done ends the change of its player's tone (tone_change_busy)
+input_sound_start         # (int input, play event, stop event, float level, float noise floor) -> bool: an input's sound
+input_sound_again         # (int input) -> bool: started again as it was
+input_sound_stop          # (int input): stopped
+part_volume_name          # (part) -> the name of the sound parameter of a volume: 1 and 2 the instruments of a song's parts
+volumes_apply             # (int player): every volume of the mixer set from the profile of that player, who is Player 1: Mixer_Player1 and 2 by what each plays; players_mixer.c
+detector_tune             # (detector, int): a detector starts to listen: its slot and its player's tuning
+player_tuning             # (int player): the tuning a detector is to listen for; asked for Player 1 or, for any other input, 2
+tuner_stage_show          # (stage) -> 2 when the tuner for two is on the screen: called until then; makes the tuners that aren't there; players_tuner.c
+tuner_stage_in            # (stage, int how, &with) -> 1 while it has not come onto the screen, which the menus ask as its page comes: the game's waits for both tuners
+tuner_stage_update        # (stage): a frame; when both tuners have ended it calls tuner_stage_complete
+tuner_stage_leave         # (stage): lets go of its tuners
+tuner_stage_back          # (stage, what, &with) -> bool: a message of the menus, which a tuner may take
+tuner_stage_button        # (stage, ...): a button, of either player
+tuner_stage_switch        # (stage, int player): from a bass to a bass played on a guitar, or back; writes the profile
+bass_on_guitar_switch     # (int player) -> bool: the profile has the player play bass on a guitar, or no longer; the rest of the game is told
+input_of_slot             # (int slot) -> the input bound to it (input_binding); tuner_stage_switch asks with a player's number; players_tuner.c
+input_is_disconnected     # (int player) -> bool: the player's input mode is Disconnected; a song's page asks before tuning_done
+tuner_stage_complete      # (stage): both have tuned or were skipped, and what comes after the stage is asked for (OnComplete)
+calibration_load          # (page, data): the calibration page takes its movie's data and makes its meters, one or two (its IsMultiplayer); players_tuner.c
+calibration_show          # (page): the calibration page is shown; called until it is up
+calibration_update        # (page): a frame of the calibration page
+calibration_leave         # (page, how): the calibration page goes
+calibration_back          # (page, what, with): the calibration page's back
+calibration_button        # (page, ...): a button on the calibration page
+profile_save              # (saves, player): a player's profile is to be saved: at once while saving is on (profile_save_now), else when it is on again; the saves are a table of two, by the player
+profile_save_now          # (saves, save): a player's profile is saved: its text made (0x1000a0bb0, by the player at +4 of the save) and written
+profile_save_now_one      # (save): profile_save_now where that takes the save alone
+tuners_update             # (tuner manager): a frame of each tuner; one that has ended is let go
+player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the detection of its input
+pause_stage_load          # (stage, &definition) -> bool: the pause menu of a song is made, with its small tuners: one, and in multiplayer a second; players_pause.c
+main_menu_access          # (main menu) -> bool: what Player 1 may open is written to its buttons when that changed; Disconnected closes MULTIPLAYER and the Tone Designer; players_menu.c
+main_menu_select          # (main menu, ...): a button of it is pressed; MULTIPLAYER opens a message instead while the menu keeps it closed; players_menu.c
+session_tuning            # (&out, session, int player): what the session keeps of a player's tunings ("Tuning" in tuning.transient.json), counted
+profile_of_player         # (&out, database, int player): a player's entry of Persistent.Profiles, counted, or null
+tuning_save               # (int player, &tuning): the profile's current tuning, for the instrument the player has
+tuning_done               # (int player) -> bool: the player has tuned to the tuning the session has for them
+song_tuning_set           # (song's page, int player, the arrangement's identity in two registers): the session keeps its tuning for the player
+nonstop_tuning_set        # (Nonstop Play's page, ...): the same
+event_send                # (events, event): everyone who listens for it is told, before it returns
+manifest_tuning_set       # (int player, the identity in two words): song_tuning_set and nonstop_tuning_set where the pages share one, with no page
+tuning_needed             # (int player) -> bool: a page's question after it: not Disconnected, and not tuned to it (tuning_done and the three that differ), where that is a function
+tuner_stage_send_shown    # (): the tuner's stage, shown, tells the game (two events of one kind, by event_send or in place)
+tuner_stage_send_done     # (): the same as the stage is done
+profile_changed_send      # (int player, const char *key): who listens is told that a value of the player's profile has changed
+input_names_fill          # (panel, bool redraw): the panel with the players' names, paths and inputs has them written in its data
+input_names_update        # (panel): a frame of it
+neck_light_set            # (lights, int player, ...): the light on a player's neck, kept by the number in the guitar, put where the neck is
+song_stat_get             # (statistics, int which, int player, &identity of an arrangement, double *out, int) -> bool; players_results.c
+song_stat_set             # (double, statistics, int which, int player, &identity, int how): one statistic of a song, in the player's profile
+song_stat_store           # (statistics, int which, int player, &identity, int how, double): song_stat_set where the value comes last
+session_performance       # (&out, session, int player): what the player did in the song, a JSON object, counted
+session_song_id           # (session, int player, &identity out) -> bool: the arrangement the player plays
+song_level_now            # (int player, &identity, out): the levels of a song's parts as the player has them, for the results' picture
+song_level_ahead          # (int player, &identity, in, out): the rest of that
+ranks_ask                 # (panel, int player, &identity) -> 1 when the leaderboard is asked for, else the page has the words for none
+songs_played_count        # (awards, int player): the songs played are counted and what hangs on it given, as the results page is made
+songs_played_count_second # (awards, int player): the rest of that
+movie_profile_name        # (unused, &call): a menu's movie asks for the name of player 0 or 1
+movie_text_make           # (movie, &value, text): a text of the movie's own
+review_init               # (page, &definition) -> bool: the results page after a song (LearnASong_SongReview)
+review_gather             # (page): what it shows of the song and of Player 1
+review_fill               # (page): all of it into the data of its movie
+review_ranks              # (page): the leaderboard's
+review_image              # (page, u32 movie): its movie is there, and gets its pictures of the levels
+review_leave              # (page) -> 2 when it has gone
+review_continue           # (page): CONTINUE: on to "Controller.NextStage" of its definition, else the song's page
+mission_done              # (missions, int player, int kind, &key, ...): the player has done what a mission may ask for; the one list is Player 1's
+mission_event             # (missions, &event): the same of something with no player in it
+song_page_arrangements    # (song's page) -> bool: asks which arrangement is each player's (arrangement_for_player) and has the session keep Player 2's; players_arrangement.c
+song_page_words           # (song's page): the words of the two players' buttons, in multiplayer
+song_page_texts           # (song's page): the texts of its data, with what Disconnected Mode means for a song when the players have no input
+song_page_open            # (song's page, &ID of the pressed button): opens what the button leads to, and says in the session whose list it is
+nonstop_hub_fill          # (page): Nonstop Play's page between songs (NonStopPlay_Hub) writes the played song, the next and the one after it into its data; players_nonstop.c
+nonstop_hub_update        # (page): a frame of it
+# --- A third and a fourth player in a song: end

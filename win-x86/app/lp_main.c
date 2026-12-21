@@ -66,10 +66,12 @@
 #include <pthread.h>
 #include <pthread/qos.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "../online/online32.h"
@@ -191,6 +193,57 @@ static void title_logo(const char *game) {
   unlink(tmp);
   if (symlink(want, tmp) != 0 || rename(tmp, link) != 0)
     fprintf(stderr, "lp: static.psarc not linked to %s: %s\n", want, strerror(errno));
+}
+
+#if !TARGET_OS_IPHONE
+// Players (RS_MODS_PLAYERS: 4 when not set, 3, or 2 for the game's own), as the Mac launcher does it (launch.sh): the
+// menu overlay has a third and a fourth player only when it is made for them. When the setting has changed since it was
+// made (the copy has a note of that, .rearmed/overlay-players), cache_overlay.py in LP_HOME makes it again, some
+// seconds' work, and its lines are logged. Where their files could not be made the game is started for its two.
+static void players_follow(const char *game, int want) {
+  extern char **environ;
+  const char *home = getenv("LP_HOME");
+  if (!home) return;
+  char mark[PATH_MAX], script[PATH_MAX], line[512];
+  snprintf(mark, sizeof mark, "%s/.rearmed/overlay-players", game);
+  snprintf(script, sizeof script, "%s/cache_overlay.py", home);
+  const int have = access(mark, F_OK) == 0;
+  int fd[2];
+  if (want == have || access(script, R_OK) != 0 || pipe(fd) != 0) return;
+  char *args[] = {"/usr/bin/python3", "-I", script, "players", (char *)game, "learn-play", NULL};
+  posix_spawn_file_actions_t fa;
+  posix_spawn_file_actions_init(&fa);
+  posix_spawn_file_actions_adddup2(&fa, fd[1], 1);
+  posix_spawn_file_actions_adddup2(&fa, fd[1], 2);
+  posix_spawn_file_actions_addclose(&fa, fd[0]);
+  pid_t pid;
+  const int err = posix_spawn(&pid, args[0], &fa, NULL, args, environ);
+  posix_spawn_file_actions_destroy(&fa);
+  close(fd[1]);
+  FILE *out = err ? NULL : fdopen(fd[0], "r");
+  while (out && fgets(line, sizeof line, out)) fprintf(stderr, "[menus] %s%s", line, strchr(line, '\n') ? "" : "\n");
+  if (out) fclose(out);
+  else close(fd[0]);
+  if (err) fprintf(stderr, "[menus] cache_overlay.py not started: %s\n", strerror(err));
+  else waitpid(pid, NULL, 0);
+}
+#endif
+
+static void players_overlay(const char *game) {
+#if !TARGET_OS_IPHONE
+  if (!game) return;
+  const char *p = getenv("RS_MODS_PLAYERS");
+  if (!p || !*p) setenv("RS_MODS_PLAYERS", p = "4", 1);  // the start's own answer (RS_MODS_PLAYERS_DEFAULT)
+  const int want = !strcmp(p, "3") || !strcmp(p, "4");
+  char split[PATH_MAX];
+  snprintf(split, sizeof split, "%s/Update/game_split.psarc", game);
+  players_follow(game, want);
+  if (!want || access(split, R_OK) == 0) return;
+  fprintf(stderr, "[menus] no files of players 3 and 4 in the copy: the game is for two players\n");
+  setenv("RS_MODS_PLAYERS", "2", 1);
+#else
+  (void)game;
+#endif
 }
 
 // Without Steam's list of accounts (Steam uninstalled), the account whose saves are in the Steam
@@ -494,6 +547,7 @@ int main(int argc, char **argv) {
   if (*options) lp_options_log(options, stderr);
   if (installed) lp_steam_env_log(stderr);
   title_logo(getenv("LP_GAME_DIR"));
+  if (installed) players_overlay(getenv("LP_GAME_DIR"));
   lp_mods_init();
 
   struct sigaction sa;

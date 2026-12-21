@@ -101,13 +101,13 @@ ends the run; what is done is kept, and Build & Install goes on from there.
   ([Game files](#game-files)).
 - **Settings and switches…** (also ⌘,) sets the game chosen above: the built-in mods (custom songs,
   the rs-mac-fixes fixes, the intro and Auto Save skips, the menu additions, two players on any input, Skip
-  Tuner in the Guitarcade, the frame rate fixes, the title logo) and the other switches below, grouped with the
-  common ones first and the rest under Advanced, which is open when one of its switches is set. A change takes
-  effect the next time the game starts, with nothing to reinstall, once the game has been installed by a version
-  after 1.16.0, except the branding's Dock, menu and launcher names, which wait for the next install, so Build &
-  Install again for a new name; for a game from before, the page says that it takes only the built-in mods it knew
-  ([Settings and switches](#settings-and-switches)). The page starts at what the files have, can copy the other
-  edition's (what only this edition has stays), and Reset to Defaults returns everything to the defaults.
+  Tuner in the Guitarcade, the frame rate fixes, the title logo), the number of players (a beta) and the other
+  switches below, grouped with the common ones first and the rest under Advanced, which is open when one of its
+  switches is set. A change takes effect the next time the game starts, with nothing to reinstall, once the game has
+  been installed by a version after 1.16.0, except the branding's Dock, menu and launcher names, which wait for the
+  next install, so Build & Install again for a new name; for a game from before, the page says that it takes only the
+  built-in mods it knew ([Settings and switches](#settings-and-switches)). The page starts at what the files have, can
+  copy the other edition's (what only this edition has stays), and Reset to Defaults returns everything to the defaults.
 - Quitting the installer while it works stops the build (it asks first); Build & Install starts it again.
   The log of every run is kept in `~/Library/Logs/RS Re-ARMed Installer/`.
 - A newer release is offered when the installer opens, with what is new in it, and stays as a button in the
@@ -446,7 +446,10 @@ The game's list of inputs under Direct Connect (Path/Input, DIRECT CONNECT, then
 channel of an audio interface: `HX Stomp channel 1` to `channel 8`, say. The bar beside each moves with its
 signal, so play and pick the one that moves. The game stops at 10 inputs and the list doesn't scroll, so they go
 in order: the Real Tone cable, interfaces, the built-in microphone, others such as a webcam, then virtual devices.
-Every interface keeps at least one entry, and with too many channels they share the room.
+Every interface keeps at least one entry, and with too many channels they share the room. Not released yet: the
+list of Microphone and Direct Connect leaves the Real Tone cable out, as REAL TONE CABLE is the mode that runs it,
+and with two devices of the same name (two identical interfaces) the later one is listed as "NAME 2", so each
+can be chosen; unplug the first and the other has the plain name at the next start. Neither has a switch.
 
 The game's calibration sets the input's level, and can boost it by up to 24 dB, so a quiet interface reaches the
 top of its meter. It doesn't change the volume of your interface in the system. Run calibration once: until then
@@ -474,14 +477,67 @@ seconds the peak and the samples clipped.
 
 ### Two players
 
-Each player's input is in their own profile. Load the profile on its own, set Path/Input to DIRECT CONNECT or
-MICROPHONE, pick the input, and leave through the menus so it saves. In MULTIPLAYER each player then has their own:
-`HX Stomp channel 5` for Player 1 and `HX Stomp channel 6` for Player 2, say. Two interfaces, or a cable and an
-interface, go the same way but haven't been played yet. A profile on REAL TONE CABLE needs a cable, as in the
-original. With both players in the same mode, SWAP CABLE ASSIGNMENT swaps their inputs and saves them.
+With [up to four players](#three-and-four-players) on, as it is by default, MULTIPLAYER opens the options at once: Player
+2's profile is the row PROFILE there and each player's input is the row INPUT. Leave players 3 and 4 at "-" on the
+second page, and the song is for two.
+
+With it off, MULTIPLAYER asks for Player 2's profile first, and each player's input is in their own profile. Load the
+profile on its own, set Path/Input to DIRECT CONNECT or MICROPHONE, pick the input, and leave through the menus so it
+saves. In MULTIPLAYER each player then has their own: `HX Stomp channel 5` for Player 1 and `HX Stomp channel 6` for
+Player 2, say. Two interfaces, or a cable and an interface, go the same way but haven't been played yet. A profile on
+REAL TONE CABLE needs a cable, as in the original. With both players in the same mode, SWAP CABLE ASSIGNMENT swaps
+their inputs and saves them.
 
 For two channels of one interface, leave `Channel` out of `guitar-input.ini` for it, so its channels are listed.
-`RS_MODS_MULTIPLAYER=0` is the original rule: Player 2 takes a Real Tone cable only.
+`RS_MODS_MULTIPLAYER=0` is the original rule for Player 2's input: Player 2 takes a Real Tone cable only.
+
+### Three and four players
+
+A beta, on by default: a third and a fourth player on the same screen, each with a highway, an input, a tone and a note
+detection of their own, in Multiplayer's Play a Song and Nonstop Play. It has been played with guitars, Real Tone Cables
+among them, but not by many people yet: please [report](https://github.com/bbelgg/rs-rearmed/issues) what goes wrong, and
+[turn it off](#turning-it-off) if it gets in your way. Alone or with two players the songs are as before; what changes
+for two is how MULTIPLAYER asks for Player 2's profile and the inputs ([Two players](#two-players)).
+
+1. Save a profile for each player first. A saved profile is one player's.
+2. MULTIPLAYER opens the options at once. Player 2's profile is the row PROFILE there, and is signed in a moment after it
+   is chosen. CONTINUE leads to a second page with players 3 and 4. PROFILE says who plays: choose a saved profile, or
+   "-" for no one. INPUT is the player's input, and every player has OVERRIDE TO MAX. SWAP CABLE ASSIGNMENT is for
+   two Real Tone Cables: it is lit only with players 1 and 2 both on REAL TONE CABLE and two cables connected, as any
+   other input is chosen by its name.
+3. Play a Song or Nonstop Play. Session Mode, Head-to-Head and Duet are for two players, and locked while more play. The
+   song's page has OTHER ARRANGEMENTS for each player; without a choice there players 3 and 4 get the arrangement of their
+   PATH, as they do in Nonstop Play. The tuner comes twice: players 1 and 2, then 3 and 4, and so do the results after
+   Play a Song.
+
+Highways that are side by side, all four with four players and the upper two with three, have a view of their own:
+closer, on the frets being played, filling the player's part of the screen, and moving along the neck as seldom as it
+can (a part that goes to and fro along the neck is shown whole instead of followed). **Highways side by side** in
+Settings and switches chooses it: **Optimized** is that view and the default, **Normal** is the game's own view of
+each highway, whole and smaller. Player 1's highway with three has the full width and the game's view in both.
+
+What players 3 and 4 choose on the options (who plays and the input) is there the next time, in `players.txt` in the
+app's home, and so is the mastery of what they play there, by profile and arrangement. What they change in their profile
+(the rows, the volumes, the calibration) is written to that profile, in the app's copy of the saves (never Steam's), when
+the game saves players 1 and 2; before the first write of a run the file as it was is kept beside it, with
+`.before-players` after its name. A profile another player has is not written, and neither is one chosen for a player
+who had another profile earlier in the same run: what is changed in it then is there until the game is closed, so
+choose the profiles first and change them after a new start. With two Real Tone cables and more than two playing,
+the game's warning that it doesn't know which cable is whose doesn't come, as each player has chosen an input; with
+two playing it comes as ever. Nonstop Play's results between songs are
+players 1 and 2's. Three or four highways are more work for the graphics.
+
+#### Turning it off
+
+In the installer, open **Settings and switches…** (⌘,), set **Players** to **2 (off)** under Multiplayer, Save, and start
+the game again. Nothing of this then runs: MULTIPLAYER is the game's own for two, and each player's input is the one in
+their profile. That start takes some seconds longer, as it makes the game's own menus again. **Up to 4 (default, beta)**
+turns it on again the same way, and **Up to 3 (beta)** leaves Player 4 out. By hand it is the line `RS_MODS_PLAYERS=2` in
+`options.env` ([Settings and switches](#settings-and-switches)).
+
+It is also off with **Menu additions** or **Two players on any input** off, as it needs both, and when its files could not
+be made from the copy of the game (`[menus] no files of players 3 and 4 in the copy` in `logs/last-run.log`). What players
+3 and 4 chose and played stays in `players.txt` for when it is on again.
 
 ## Settings and switches
 
@@ -551,6 +607,9 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and the lists' scroll bars as the game has them ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
+| `RS_MODS_PLAYERS=2`, or `3` | 4 | Players: `2` turns [three and four players](#three-and-four-players) (a beta) off, `3` is up to three. Needs the menu overlay and any input for Player 2, so it is off with `RS_MODS_OVERLAY=0` or `RS_MODS_MULTIPLAYER=0`; the first start after it is switched on or off makes the overlay again |
+| `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller, in place of [the optimized one](#three-and-four-players), which is closer, fills the player's part of the screen and moves as little as it can |
+| `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with three or four players on: the saved profile and the input, as the game lists it, a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)) |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)); set for the install, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
@@ -583,6 +642,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_AUDIO_STABLE_UIDS=0`, `RS_AUDIO_INPUTS_FIRST=0` | on | the game's own device scan, which loses an interface when another device, such as a webcam, fails to open |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](#guitar-input) |
 | `RS_AUDIO_FAKE_INPUT=…`, `RS_AUDIO_FAKE_GAIN_DB=N` | none | for tests: an input device that isn't there, "RS Re-ARMed Test Input", whose channels play WAV files, tones or silence ([TESTING.md](TESTING.md#unattended-runs)) |
+| `RS_AUDIO_FAKE_CABLES=…` | none | for tests: Real Tone Cables that aren't there, four at most, one a WAV file, tone or silence each ([TESTING.md](TESTING.md#unattended-runs)) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.dylib` in `mods/` | no mods; another folder of mods, or one library (`launchctl setenv` only) |
@@ -710,7 +770,10 @@ install. `RS_IOS_DEVICE=<name or identifier>` chooses.
   click Build & Install again to have it done first.
 - Mods that draw with OpenGL themselves show nothing with Metal; the rest of the mod works. Use a version
   that draws through the overlay API (`shims/include/rs_overlay.h`), or the OpenGL renderer.
-- In Multiplayer each player chooses their input through their own profile, not on the Multiplayer screen.
+- [Three and four players](#three-and-four-players) are a beta. Known in it: Nonstop Play passes over players 3 and 4's
+  favourites and its tuning filter for them; what a player changes in a profile chosen after another one in the same run
+  isn't kept. [Turning it off](#turning-it-off) gives the game's own Multiplayer for two, where each player chooses
+  their input through their own profile.
 - 7-string charts (rearmed-mods' Seven-String Guitar) need a Mac song archive (`_m.psarc`); one published for Windows
   doesn't load here, and RS Re-ARMed has no converter.
 - iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account

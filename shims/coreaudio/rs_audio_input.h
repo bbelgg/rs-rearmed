@@ -71,6 +71,18 @@ int rs_audio_input_entries(const AudioObjectID *devs, int n, int budget, rs_audi
 void rs_audio_entry_counts(const int *rank, const int *want, int m, int budget, int *got);
 // 1 for the Real Tone cable.
 int rs_audio_is_cable(AudioObjectID dev);
+// Inputs of one name (two identical interfaces) told apart, as the game finds an input by its name alone: the first
+// keeps the name and a later one gets " 2", " 3", in the order of their UIDs, which a device keeps from run to run:
+// the same devices connected have the same numbers in every run. The number is a device's place among those of its
+// name that are connected, so with one of them unplugged the ones after it move up, the next one to the plain name.
+// The cables are never numbered (the game takes them by their name; players.c tells them apart).
+// rs_audio_name_number: of n names with their UIDs, the number names[i] gets, 0 when it is the only one of its name
+// or the first. rs_audio_dev_number: that of a device, among the capture devices (kept for a list of devices, as
+// asking each for its name is slow; in rs_audio_host.c, for the Mac and Learn & Play: Linux numbers from its own
+// list). rs_audio_number_name: " N" put after a name (`name` holds n bytes; trailing spaces dropped first), nothing for 0.
+int rs_audio_name_number(const char *const *names, const char *const *uids, int n, int i);
+int rs_audio_dev_number(AudioObjectID dev);
+void rs_audio_number_name(char *name, size_t n, int number);
 
 // An entry's id, for the Mac game, which takes each entry as a device of its own (audio_devs.c): the entry bit, the
 // device and the channel. A device's own id can have that bit too (the test harness's virtual cable is 0x7a7a0001),
@@ -95,12 +107,18 @@ float rs_audio_level_gain(float level);
 
 // Levels saved before this meant nothing, and the game sets them at every start. So an input stays at unity until
 // calibration has run once: a run of level changes on one input, which a start doesn't make, as it sets them all.
+// Each input has its run, as a calibration of two players (or of players 3 and 4) steps their inputs in turn.
 // Then the file input-level-calibrated in the edition's folder keeps that.
 #define RS_AUDIO_LEVEL_RUN 4
+#define RS_AUDIO_LEVEL_WATCHED 8  // inputs with a run at once; another takes the place of the one set longest ago
 typedef struct {
-  uintptr_t who;
-  float level;
-  int run;
+  struct {
+    uintptr_t who;
+    float level;
+    int run;
+    unsigned at;
+  } in[RS_AUDIO_LEVEL_WATCHED];
+  unsigned n;
 } rs_audio_level_watch;
 
 // 1 when this write, of input `who`, shows calibration.

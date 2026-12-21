@@ -37,7 +37,10 @@ class Repo(unittest.TestCase):
             hooks = open(os.path.join(d, "skip", "hooks.skip")).read().split("\n")
             self.assertIn("10017a020 wrap", hooks)
             self.assertIn("1005e7e10 wrap", hooks)
-            self.assertEqual(len([x for x in hooks if x.endswith(" wrap")]), len(targets.name_lists()["hooks"]))
+            # every hook point but those the Mac game has another name for (a Learn & Play function of another shape)
+            mac = targets.Target("mac-x64")
+            self.assertEqual(len([x for x in hooks if x.endswith(" wrap")]),
+                             len([n for n in targets.name_lists()["hooks"] if n not in mac.unsupported]))
             c = open(os.path.join(d, "rc_target.c")).read()
             self.assertIn('{"game_frame", 0x10017a020ull, 0x10017a020ull},', c)
         finally:
@@ -139,6 +142,18 @@ class HookAbi(unittest.TestCase):
     def test_custom_silent_is_refused(self):
         self.assertIsNone(self.abi("custom", "int(void *a, int b)")["args"])
         self.assertIsNone(self.abi("custom", "-")["args"])
+
+    def test_custom_call_by_name(self):
+        def at(proto, conv="custom"):
+            t = targets.Target.__new__(targets.Target)
+            t.id, t.symbols = "t", {"f": (0x401000, conv, proto)}
+            return targets.custom_call(t, "f")
+        self.assertEqual(at("void(void **out@edi, void *o, int f=0, void **key, int n@eax)"),
+                         [~7, 0, targets.CUSTOM_FOLDED, 1, ~0])
+        for proto in ("-", "int(void *a, int b)", "int(int a@eax, double b)", "int(int a@eax, int b=hidden)",
+                      "int(int a@eax, ...)"):
+            self.assertIsNone(at(proto), proto)
+        self.assertIsNone(at("int(int a)", "cdecl"))
 
     def test_variadic_stdcall_has_no_size(self):
         self.assertEqual(self.abi("stdcall", "int(int a, ...)")["pops"], -1)
@@ -412,8 +427,9 @@ class InnerRules(unittest.TestCase):
 
     # A replacement whose branch past its range's end means the game's instruction there, which happens to start
     # where the replacement's own layout has one too: Learn & Play's R1 (released, played) goes on at the game's
-    # 0x11114c6 after its bounds
-    BRANCH_TO_GAME = {("win-x86", 0x11114e0)}
+    # 0x11114c6 after its bounds, and an input that isn't even leaves four_players' DI11, DI12 and DI20 for the end of
+    # their functions (0x10699d2, 0x1069a21, 0x1069d82), as the game's own branch does in each
+    BRANCH_TO_GAME = {("win-x86", 0x11114e0), ("win-x86", 0x10699c1), ("win-x86", 0x1069a10), ("win-x86", 0x1069d71)}
 
     def test_no_branch_into_a_replacement_past_its_range(self):
         # The translator takes a branch target from the range's end on as the game's code (README.md, "Edits and mid

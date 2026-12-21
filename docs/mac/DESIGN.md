@@ -138,7 +138,10 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **The list of inputs.** Each channel of an interface is an input of its own (`shims/coreaudio/rs_audio_input.c`,
   `audio_devs.c`). The game opens a device per slot, 10 at most, so a channel is a device to it: the list it reads has
   ids that hold the real device and the channel, in priority order, and the import thunks of the calls that take a
-  device reach the real one.
+  device reach the real one. The device list of Microphone and Direct Connect (Path/Input's AVAILABLE INPUTS) has no
+  Real Tone Cable: the game lists every open input there and, for a cable, asks to go to Real Tone Cable mode, the one
+  mode that runs it. A built-in fix (`mods_shared.c`, a hook after the hook point `input_list`) takes the cables'
+  entries out; the rows left keep their inputs' numbers. Not in Learn & Play yet (its list is not found).
 - **An input's level.** Calibration raises the level in small steps until its meter reaches the top. It reaches
   a device through `volm`, which most interfaces lack (so it never finished) and which on the others is the
   player's own setting. So every input but the cable reports a volume of ours (`audio_devs.c`), and the level is
@@ -148,7 +151,14 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **Device identifiers.** Devices get stable identifiers, so an interface is not dropped from Direct Connect after
   another device fails to open, and input devices are listed first (`RS_AUDIO_STABLE_UIDS`; `RS_AUDIO_INPUTS_FIRST`
   applies with the list of inputs off, as the list has its own order). A device whose identifier can't be read is
-  skipped (`audio_devs.c`).
+  skipped (`audio_devs.c`). Two inputs of one name (two identical interfaces) are told apart, as the game finds an
+  input by its name alone: the first by its UID keeps the name, a later one is "NAME 2", "NAME 3", before a channel
+  is put after it (`rs_audio_dev_number` in `rs_audio_host.c`, Learn & Play's too; the rule, `rs_audio_name_number`,
+  is in `rs_audio_input.c`). The number is a device's place among the connected ones of its name, so with the first
+  unplugged the second has the plain name at the next start. The game asks for a name many times a second, so the
+  numbers are worked out when the system's list of devices changes and kept until then. A Real Tone Cable is never
+  numbered; the players' code tells two cables apart. There is no switch for it, nor for the list without cables
+  above: both hold with every setting.
 - **The test input.** With `RS_AUDIO_FAKE_INPUT` a capture device that isn't there, "RS Re-ARMed Test Input", is
   first in the system's list, its channels fed from WAV files, plucked tones or silence, so a game run needs no
   guitar ([TESTING.md](TESTING.md#unattended-runs)). Every HAL call the audio code makes with a device goes through
@@ -156,7 +166,8 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
   functions on a real-time thread of its own at the device's rate; the import thunks send the game's start, stop and
   listener calls there too (`rs_audio_io_run`, `rs_audio_listen`). To the game it is an interface: an entry a
   channel, its own level, the game's I/O function called with a buffer of its channels as the HAL calls it. Without
-  the switch the calls go straight to the system's.
+  the switch the calls go straight to the system's. `RS_AUDIO_FAKE_CABLES` adds Real Tone Cables answered the same
+  way, a device each after it, for runs with more than one cable.
 
 The game-independent parts (buffer sizes, real-time threads, workgroups, stable UIDs, input-first order, the input's
 settings and gain, the test input) are in `shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c` and
@@ -357,8 +368,328 @@ What each does:
   profile on Direct Connect or the microphone counts as in the right mode (a pre hook on `input_mode_is_cable`, this
   edition's own). And a saved input is restored for Player 1 alone, while Player 2 takes the first free slot; a shared
   pre hook on `input_bind` finds Player 2's saved input first. It has to be that early: moving the input of a running
-  stream crashes the I/O thread. The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player 2 must
+  stream crashes the I/O thread. A Real Tone Cable saved as Player 2's Direct Connect or microphone input is not
+  taken (the game's own binding gives a cable to the cable mode alone, `input_cable_slot`), and the log says so. The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player 2 must
   use the cable.
+- **A third and a fourth player** (not released; a beta, `RS_MODS_PLAYERS`: 4 by default, 3, and at 2 or any other
+  value nothing of it is read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left). So far the
+  sound's data. The game opens its two main sound banks through FrontEnd_OpenFile, as `data/audio/mac/init.bnk` and
+  `core.bnk` (after a try in the language's folder), and the tone manager's settings come from a `cacheN.7z`. With the
+  switch on, the hook that opens the menu overlay's files opens `patchupdate/players/audio/mac/<name>` and
+  `patchupdate/players/cacheN.7z` first (`rs_mods_players_name` in `mods_shared.c`), which the overlay holds when it
+  was made with the same switch (`cache_overlay.py`'s `plan_players`, with `bank_players.py`): the banks with
+  Player 2's buses, effects, parameters, input sound and events twice more, and `ToneManager.audio_nodes` with four
+  entries. A bank the overlay doesn't have is the game's own, with a line in the log. Off with `RS_MODS_OVERLAY=0`, as
+  their pages are the overlay's, and with `RS_MODS_MULTIPLAYER=0`, the original rule for two; and where a copy has no files
+  of theirs (`Update/game_split.psarc`: an `audio.psarc` or a cache they can't be made from) the launchers start the game
+  for two and say so (`players_overlay` in `launch.sh` and `lp_main.c`, `prepare` in Linux's `rs_install.py`). `rs_mods_start`
+  sets `RS_MODS_PLAYERS` to the number the run has, 2 to 4, which a mod that reads it goes by (rearmed-mods does).
+  Refused, with a log line, on iPhone and iPad (`players_here` in `mods_shared.c`). Learn & Play takes it, with the
+  same code and its own banks (`audio/windows`), names, edits and mid points
+  ([Windows design](../windows/DESIGN.md#built-in-fixes-and-mods)); Linux takes it too. Their inputs (`players.c`, the
+  same switch; `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input as the game lists it,
+  `<device> channel <n>` for a device with several). The game gives each input an id (0 and 2
+  the two guitars, 1 and 3 the microphones, 5 none), each of its ten slots of open devices serves one id, and its
+  detection service has a note detector for ids 0 and 2. Players 3 and 4 get the ids 6 and 8, which no code of the
+  game's gives a meaning. After each bind of the game's (`input_bind`), and twice a second while a player has no
+  slot (the game's first binding passes no hook point), the slot of the named input gets the player's id unless a
+  guitar has it. A detector is made for the id first, by the game's constructor (`detector_init`), and the game's
+  two lookups give it out while the id is in a slot: `play_detect_input`, by 91 calls, and `detect_for_input`,
+  the same as the service's method, which the feed of an input's sound calls on the I/O thread. Both are hook
+  points for it. The sound: the input manager starts a slot's sound from the names of two events, so at the frame
+  after the game starts Player 1's (`Play_Player1_Input`), or after a player gets a slot later, it is asked to
+  start theirs with `Play_Player3_Input` and `Play_Player4_Input`, the bank copies above; for a slot that plays
+  already it says yes and does nothing. A detector's listening parts are made when a song starts the input, below; their
+  sound is not stopped when Player 1's is. Their profiles: the database service keeps a list,
+  Persistent.Profiles, of one property object a player, and every option the game reads for a player (input mode,
+  path, hand, Override to Max, 134 calls of one lookup) is that list's entry at the player's number. Its setup makes
+  two entries and calls twelve per-player setups with the count 2. The edit group `four_players` makes those counts
+  4, and at the mid point `players_profiles`, before the first of them, `players.c` adds two entries made as the
+  game makes its own: both players then have a profile of defaults. A saved profile for one
+  (`RS_MODS_PLAYER3_PROFILE`, `RS_MODS_PLAYER4_PROFILE`: its name) is read, and written back. The game's own way
+  stops at two players in every layer (the profile list's command and the profile service refuse a third, and the
+  object that loads and saves a player's file exists for two), so it is not used: the
+  game's storage reads and parses a file of the save folder (`profile_storage`, as the service has it read
+  `LocalProfiles.json`), that list gives the id of the profile of that name, and the members of the profile's own
+  file are merged into the player's entry, over the defaults. What the player changes is in that entry, and goes back
+  to the same file by the game's own code: the text the game's save makes of a player's entry (`profile_text`, which
+  `GRProfileSave` calls with the player at +4 of its request) and the game's write of a save file (`save_file_write`,
+  SaveSystemIO's: packed, encrypted and handed to the Steam storage's `FileWrite`, the app's copy of the saves). That
+  is done after each save of the game's for players 1 and 2 (`profile_save_now`, which is the moment after a song, at
+  CONTINUE on the options and the autosave), and before another profile is chosen for the player, for a profile whose
+  text is another than at its read or its last write. The write's `done` is the game's own for its saves, given no
+  context, so it frees and counts nothing. Never written: a profile another player has (the other of ours, or Player 1's
+  or 2's, by the names of the save files the profile service gives theirs, `signin_save_name_slot`), one not read whole,
+  any file but the one it was read from, anything while the Steam storage is not the Steam layer's own (it is looked up
+  by `SteamInternal_CreateInterface` and has to be in the layer's image) or the service would write past it
+  (`signin_cloud_slot`), and a profile read into an entry that has had another's in this run: the merge leaves in the
+  entry what the other profile has and this one lacks, so the next run, which reads it into a fresh entry, writes it
+  (the log says so once). Before the first write of a file in a run, the file as it is is kept beside it, its name and
+  `.before-players`, with a line in the log. The input mode set in memory for the player's input (below) is in what is
+  written. In the menus (`players_menu.c`) the Multiplayer options have a page for
+  them. The game's screen is a list of rows from its definition, five a player, which its movie draws a panel a
+  player for without scrolling, and its class fills by one function a player (`mp_options_player_rows`, called
+  with 0 and 1), which looks for the rows named for the player's number plus one and does nothing when there are
+  none; a row then carries its player's number, and a change goes to that player's profile by it. So the overlay
+  made with the switch adds two stages of the same class and movie to the menus' manifest (`MP_Options3` with
+  rows named for Player 3, `MP_Options34` with Player 4's too; `edit_players_options` in `cache_overlay.py`) and
+  a mark in the action of the game's CONTINUE; at the mid point `players_options`, where the class is about to
+  fill the rows, the fix sends a marked CONTINUE to the page of the run's count, and on such a page calls the
+  game's function for players 2 and 3 and puts the name of the profile read into the name row's label (the
+  movie has the name's own text for players 1 and 2 alone). Every player also has a row the game's screen
+  doesn't: OVERRIDE TO MAX, the `DDOverrideMax` of the profile's options, which the game offers in a song's
+  pause menu alone. The overlay makes the row from INVERT STRINGS' (`MaxP<n>`, a slider of NO and YES), and as
+  the movie draws a row at its place in the order and a panel has room for five, a player's six rows share
+  the five places. The game shows and moves the slider as any of the page, and knows no more of it: where the
+  rows are filled the fix sets it from the player's profile with the game's own calls (`ui_find`,
+  `profile_get_bool`, `ui_slider_set`, `ui_slider_refresh`), and at the mid point `players_options_row`, where
+  the page hears of a slider that changed, one named `MaxP<n>` is written to that player's profile
+  (`profile_set_bool`). CONTINUE then saves it with the profile for players 1 and 2, as the rest of the page.
+  The handler marks the player of a row that changed in a byte for each of the game's two (page+0x402); for players 3
+  and 4's rows that is past them, into padding here and onto the first meter in Learn & Play, so the mid point
+  `players_row_marked` leaves their marks out.
+  The main menu closes MULTIPLAYER while Player 1's input is Disconnected (0x100357380 each frame, and again as the
+  button is pressed, 0x10035d340, by the byte it keeps at +0x4ca), as the game's Multiplayer has no input to give. With
+  the switch each player has an INPUT row on the options, so it stays open (`players_menu.c`: `main_menu_access`,
+  `main_menu_select`); the Tone Designer, closed by the same rule, is left closed.
+  Players 3 and 4 also have PROFILE on their page (`ProfileP<n>`, made from the name's row): a slider with no
+  words in its definition, whose places are "-" and the saved profiles in the game's order, worded by the fix
+  where the page would word it (`ui_slider_text`). The one chosen is read into the player's (the one it had is written
+  first, if it changed), and
+  the player's rows are filled again as the page's build fills them: the game's function with the four sliders
+  telling the page nothing (their `ui_slider_changed` emptied for the call), then the page told of each
+  (`mp_options_row_changed`). Told as they are set, the page takes the path's row for the player changing the
+  path, and gives the profile that path's first headstock before the headstock's row is read. The movie keeps
+  the reach a slider was made with, so the row has sixteen places, and a move past the last profile is put
+  back. The row is also who plays: a player with a profile is in, one at "-" is out, and they stay in order
+  (Player 4 has a profile only while Player 3 has one, and loses it with Player 3's), so two, three or four
+  play by the profiles chosen (`rs_players_playing`), up to the switch's count, with no count asked. INPUT (`InputP<n>`) is made the same way: "Disconnected" and the game's inputs
+  by their names (the manager holds its ten one after another, `input_first`, `input_size`, each with its
+  device's name, `input_name_slot`; inputs of the same name, as two Real Tone Cables are, are numbered in that order,
+  "Rocksmith USB Guitar Adapter 1" and "… 2", where the game's own lookup by name finds the first alone; that lookup isn't asked for these players, as it takes all ten
+  to be there, and an input kept from the last run is looked for before the game has made them). The one chosen is the player's from then on, in place of
+  `RS_MODS_PLAYER3_INPUT`'s: the slot the player had is given up and its sound stopped, and the new one gets
+  the player's id, detector and sound as at the start. An input another player has is passed over, on to the
+  next free one, and with none that way the slider goes back. It is kept for the next run. Only a player who is in keeps
+  an input from the others (`is_in` in `players.c`; also one whose profile is still looked for at the start): one who
+  goes out lets go of the slot, its sound stopped, and keeps the name for when they are in again. One who is out and
+  chooses an input has its slot for the meter while the page is shown, unheard, and anyone else can take it. Players 1 and
+  2 have INPUT on the game's page, and theirs is their profile's, as the game's own Options writes it: Real
+  Tone Cable, Microphone (the one the profile has), Disconnected, then each input but a Real Tone Cable (its place is
+  the first) as the profile's Direct Connect input. A choice is written to the profile (`profile_set_u8` with the mode's key, `profile_set_string`
+  with the input's name) and put to work as the game does after it has written a mode (`input_mode_changed`,
+  `input_mode_apply`: the player's sound stopped and started). The game keeps the slot a guitar once has
+  whatever the profile then says (it binds an input that has none), so the fix moves the guitar's slot to the
+  input chosen, or gives it up for a mode without one. The game saves the profile.
+  The Multiplayer screens ask whether Player 2 is on a Real Tone Cable as they are built (`input_mode_is_cable`), and
+  of one who is not they keep the mode (`CachedInputMode_<user id>`, given back and forgotten as Multiplayer is left
+  or the profile signs in) and write Real Tone Cable. Two players on any input answers for a microphone and Direct
+  Connect; with the row there, the players' hook on the same point answers for Disconnected too, or that choice
+  would last until the page is next built. Nothing of the game's writes Player 1's mode but the player's own choice
+  and that giving back, and players 3 and 4's input is not the game's to write.
+  With more than two players the game's two warnings of two Real Tone Cables ("We don't know which cable you are
+  using"), the dialog `TooManyGuitarInputs` at the tuner and the notice 34872, are not shown, as each player has
+  chosen an input: their screen (0x1000e11a0) asks `too_many_inputs` before each, and from there (its return
+  addresses `two_cables_dialog_ret`, `two_cables_notice_ret`) the answer is no and the notice's byte
+  (`two_cables_notice_due`) is cleared. Elsewhere, and with two playing (`rs_players_playing`, whatever the switch
+  says), the answer is the game's.
+  A song for them (Play a Song; `players_song.h` says which file has what). *The games* (`players_song.c`): a song of
+  the Multiplayer menu is a split game, a small object that makes two Learn a Song games, gives each its player's part
+  of the song's definition (`Player1`, `Player2`) and passes every call on to both; a number (`game_part_set`: 1, 2, 0
+  between) says whose part is worked on, and what is made then is that player's. Players 3 and 4 get a part each in
+  the definition (the second's, with their number and arrangement) and a Learn a Song game each, made, loaded,
+  updated, paused, asked and ended by hook points on the split game's own methods, which knows nothing of them. The
+  moments of a song at which each of the two waits for the other wait for all. Their arrangement is what the game
+  picks for their profile's PATH, as the song's page has no choice for them. With three playing there are three games,
+  and no hidden fourth.
+  *The scene* (`players_scene.c`): the second player's place in the world, camera and starting object are three
+  entities of `base/game_split.psarc`. The overlay made with the switch has a copy of that archive with three more for
+  each of players 3 and 4 (`plan_players_scene`), `Update/game_split.psarc`. The engine opens the archive as a file,
+  so a file provider (`rc_file.h`) gives it the copy's bytes. Without the copy a song is for two, with a line in the
+  log. The same overlay lengthens the lists of two in what a song keeps for each player (`edit_players_session`).
+  *The picture* (`players_view.c`): everything drawn is in a group, 10 and 11 for the two players', and each of the
+  two has a view (a list of what is drawn) and a click (a view drawn through a camera into a part of the screen).
+  Players 3 and 4 have groups 12 and 13, a view and a click each, put after the game's in the same step of the frame.
+  Four highways are a quarter of the screen each; with three, the first has the lower half and the other two the upper quarters (`rs_players_layout`). A
+  click has two rectangles, where its picture goes and what is seen of it, and only the second changes: the glow of
+  the strings is a step of its own that takes every picture for a whole screen, so each is drawn over the whole of it
+  and gets to its place in the camera, whose frustum is made as much wider as the place is smaller (`rs_players_see`).
+  The game hands OpenGL a scissor box and never turns the test on, as two pictures one above the other don't meet;
+  here it is on for a click that has a part of the screen, and off before the next target is begun, whose clearing it
+  would cut. The room's four steps are off, so the highways are on black, and the guitars' heads are hidden.
+  The scene's lights go by the groups too: a thing that appears before its group is set gets all of them, and the
+  light service takes off again those out of reach, for groups it has as a player's, so `four_players` adds 12 and 13.
+  Left on, they were for a shader the game doesn't have: gray dots on the fretboard, and gray squares for the arrows
+  that say which way a wrong fret was off.
+  *The view of a highway beside another* (`players_camera.c`): there are two, chosen with **Highways side by side**
+  (`RS_MODS_PLAYERS_VIEW`). *Normal* is the game's own: its camera and the whole of its picture in a quarter of the
+  screen, where the frets are half the size they have with two players and the picture's upper half is empty.
+  *Optimized*, the default, shows a piece of the neck of one width, 9.5 frets as wide as those by the nut (the game's
+  own picture has 13 at its closest), and as much of the height as has the highway in it, so that the highway fills
+  the quarter from under the bar of the song's phrases to the frets' numbers. The game works out for each frame which
+  frets are played now and in the seconds to come, and where they are in the world (`song_camera_range`); the frets
+  of its neck get narrower up the neck, so places are counted along the neck in the world and not in frets, and a
+  piece has more frets in it up there. From that list a place on the neck is chosen that does for as many of the
+  coming anchors as fit together, and the view stays there, with nothing moving, while what is played is near it.
+  For a jump the view opens to include the hand still playing and the first new position together, then closes
+  on the new place once it is played. The centre and width ease together from the size already on screen
+  (`rs_players_place_for`, `rs_players_follow`). What lies a little outside and is soon over needs no move, and by the
+  nut the picture ends a little before the nut, with room for a chord's name there, so one place does for the first
+  eight frets. A hand that goes to and fro, or far and straight back, is not followed: it has a larger piece with all
+  of it in, still, until one place will do for the next six seconds. Widening changes the proportions by at most
+  5% from the close view. The extra height is shared above and below the highway. A place is chosen once for
+  that stretch. The game's camera is told of that place in place of its range, so it stays as close as it gets, and
+  each frame puts it straight in front of the place with its right axis along the strings, keeping the pitch
+  of the game's camera. With four, the lower two quarters have no bar
+  of the song's phrases over them, only the lyrics at the left, so their piece is smaller, 0.87 of the upper two's
+  (`rs_players_scale`), and their highways reach up to under the lyrics; a place and its moves are chosen as the upper
+  two's are, and only what the piece has whole to either side is less. That goes by where the quarter is, so a bass,
+  a left-handed player or strings upside down there get the same. A highway that has the whole width (Player 1's
+  with three) keeps the game's view in both.
+  *The guitars* (`players_guitars.c`): the neck and strings come from a keeper with two places. Players 3 and 4 have a
+  keeper each, a copy with empty places whose second player they are, worked with the game's own methods, the one
+  that loads the packages the parts are in included.
+  *The tones and the listening* (`players_tones.c`): the tone system keeps all it has for a player in pairs, some with
+  no room after them. The edit group `four_players` makes the object larger, puts those pairs at its end with room for
+  four, and raises the counts; every reader of a moved field has to be among the edits, also those outside the tone
+  system (one missed read kept players 1 and 2 on their first tone). Their tones' definitions are in a store of their
+  own, their effects are made from Player 1's stored ones, listening to `<knob>_02` and `<knob>_03`, and the detector
+  is tuned from their own profile and arrangement. A change of tone ends when the player's rack of gear in the room
+  has it; players 3 and 4 have no rack, so theirs ends when the tone is on. With the song their tones go and their
+  detectors stop, as the game has it for its two. Where the edit group is off (Linux, when one of its edits could not
+  be written), the tone system is the game's size and nothing of players 3 and 4 is read or written in it: they have
+  no tones, with a line in the log.
+  *The tuner* (`players_tuner.c`): the game's stage for two is shown twice, for players 1 and 2 and then for 3 and 4,
+  with their profiles, inputs, names and own necks; inside an event sent from there the answers are the game's own.
+  Players 3 and 4's guitars are made as their turn begins and emptied as it ends, because making a guitar seems to hide
+  those already on the screen; the song makes its own. A skipped tuner is ended with the game's own `tuner_end` before
+  it is let go, since it has picks in the picture and a light in the guitar's list. The pause menu's tuner has the
+  game's picture for two, pair by pair, and the song's highways come back as it is left. The objects' effects (the
+  strings' glow, the headstocks' mask) are drawn once for each camera their step was given, over the whole picture,
+  and it has Player 3's from the song; for the second pair the game's two guitars go back to the song's cameras of the
+  two halves. While the tuner is on, those cameras that no half draws with look far to the side and see nothing, set
+  so again each frame, and are given back what they saw as the tuner is left.
+  With three playing the second turn's lower half is nobody's: for each frame its click is off and its camera, the
+  song's of Player 2, sees nothing, or that half would show Player 2's neck with the song's highway.
+  The switch for a bass played on a guitar works for the pair that is shown, and a Disconnected player is left out, as the
+  song's page of the game does; a microphone is tuned.
+  A stage with one of the game's two left out has to be let onto the screen, and kept from going on before it is there.
+  The menus ask a stage each frame whether it has come (its vtable's slot 11), and the tuner's (0x1008abda0) says no
+  while either of its two has no tuner or one that isn't ready (+0x11): with a tuner let go as the stage is made, it
+  stayed behind the song's page for good, its other tuner at work unseen. When that one had ended, the stage went on
+  to the song from there, and the game's menu (its update 0x10036be00) kept the stage's view among those coming in: a
+  view that leaves waits for those to have come, and the top view has the buttons only when none comes or leaves, so
+  from the song on nothing took a key (no pause, no Riff Repeater; the results went on by their 20 seconds, and the
+  song's page after them was dead). Player 2 on Disconnected with a third player playing did it. `tuner_stage_in`
+  now answers for a stage with a player who has ended and has no tuner: the stages' own answer (`ui_stage_in`), and
+  the wait for the tuners that are there. And `tuner_stage_complete` is put off, to be asked again the next frame,
+  until the stage has been on the screen (its state 0x12, or 0xf) since it was made. Not after that: the answer to
+  Skip Tuner's question ends the stage in one frame, in which the stage is coming back from under the question (9).
+  The lines of each player's tuning at the stage's right ("E STANDARD") are the stage's data, written as it is shown
+  (0x1008aa720, from the tunings it keeps for the pair at +0x274 and +0x28c), but the movie's `TunerScene` made their
+  texts once and had nothing that wrote them again with new data, so the second turn kept the first pair's. The
+  overlay's edit of `tunermenu.gfx` (`edit_tuner`) gives it the `UpdateTextFields` that the scenes' base calls when
+  there is one, which writes each line's text and its place again. The stage tells its movie of its data (OnChange, by
+  `ui_stage_state` 0xf, in the base update 0x1002f1620) only when a part of it changes; for the second pair
+  `players_tuner.c` sets that state once the stage is on the screen with nothing new to show, and empties an absent
+  player's line after each time the stage is shown.
+  The session keeps the tuning a song has for a player by their instrument, a guitar's or a bass's
+  (`player_instrument`, by the table `player_instrument_fixed` before the profile), and the table has nothing for
+  players 3 and 4: it is made to say "ask" for them before their tunings are kept (`rs_players_instruments`), not when
+  their guitars are first made, which is later. Before that the first song of a run kept a bass's tuning as a guitar's,
+  and the tuner, which looked for a bass's, had E standard for it.
+  Calibrate in the second turn opens the game's calibration page for two (`UIMenu_CalibrationMeter`, vtable 0x101809798,
+  the stage `CalibrationMeter_MP`) for players 3 and 4. The page keeps everything by the player's number (0 and 1): the
+  input of each at +0x440 (0 and 2, from its maker 0x100658b50), and from +0x280, 0xe0 a player, the names of the sound
+  parameters it sets (`P%d_InputVol_CalibrationSwell`, `..._Calibration`, `..._Calibration_Return`, `P%d_NoiseFloor`) and
+  the events it posts (`InputCalibrate_Start_P%d`, `_Stop_`, `_Full_`). It writes the result into the player's profile
+  with `profile_set_float` (0x1001c1bd0) under `NoiseFloor` and `InputVolumeCalibration`, each with `Bass` after it for a
+  bass, as `input_levels` reads them, and reads its meters from the input's detector (0x100232250, by
+  `play_detect_input`). So as it takes its data (`calibration_load`, slot 5) the inputs become players 3 and 4's and the
+  names say P3 and P4 (the same length, changed in the page's own text), and while its methods run (slots 6, 7, 8, 12,
+  18) the profile of player 0 and 1 is that of 2 and 3, as for the stage. It is theirs only when it is made within three
+  seconds of a button pressed in their turn; else it is the game's. With three, the page's own byte for two players
+  (+0x4b4, the movie's `IsMultiplayer`) is cleared once its two meters are made, so it waits for Player 3 alone and the
+  second meter, its name empty, is nobody's. As it goes, the stage is shown again for players 1 and 2; at its first
+  frame with nothing new to show the stage is completed, which begins the turn of players 3 and 4 again whether or not
+  they have tuned. The parameters `P3_`/`P4_InputVol_Calibration...` are not among the overlay's copies of the banks'
+  (`tools/play-native/bank_players.py`), as the ones `players_tones.c` sets at a song's start are not.
+  *The mixer* (`players_mixer.c`): the game keeps every volume, Player 2's too, in Player 1's profile, by a key for each
+  row's ID. A row with an ID it doesn't know is shown and moved but written nowhere, so the rows of players 3 and 4 are
+  such rows: their values start from the volumes of the player's own profile, and what is changed is put into it
+  (`profile_set_float`, its Options, as the game keeps Player 1's), which is written with it (above). The sound is set where the game sets its own (`volumes_apply`), and when a volume, a profile or an
+  instrument changes.
+  *The pause menu's small tuners* (`players_pause.c`): as a song's pause menu is made, its stage puts an object in its
+  data for a small tuner, and in multiplayer one for Player 2, makes the component each asks for, and gives the second
+  its input (2; the first has 0). A component has its input's note detector find the pitch while it is there, and tells
+  the bar the movie draws for it. After the game's two the same is made for each of players 3 and 4 who plays
+  (`pause_stage_load`), on their own input, whose detector the game finds as it finds its own. The movie has a bar only
+  for the two names it knows, so the overlay's edit of `pausemenu.gfx` (`edit_pause`) makes one for each of the two more
+  that has data: where Player 2's was made, with those before it a step further up.
+  *The names over the highways in the pause menu* (`players_names.c`): over a song's pause menu (and its Riff
+  Repeater's) is the game's panel of names, which the game fills with a name, a path and an input for its two
+  (`input_names_fill`) and says the screen is split; its movie puts each one's icon and name at the top right of their
+  half. On that panel, and not the tuner's (`IsTuner`), the same is written for each of players 3 and 4, and for every
+  player how far their icon and name go from the game's place of the first or second player to the top right of their
+  own part of the screen (`rs_players_layout`). The overlay's edit of `dialog.gfx` (`edit_names`) has the movie make,
+  place and hide theirs with the game's own code, run again with players 3 and 4 given as 1 and 2 and the panel's
+  lists of icons and texts swapped for theirs (so that the game's other texts, a title's, never meet them), then moves
+  each; a panel without them has theirs taken away.
+  *The meters*: a meter's level is its input's note detector's, which the game starts in the menus for its own two
+  inputs. The options page starts those of players 3 and 4 while it is shown and stops them half a second after.
+  *The song's page* (`players_arrangement.c`): the overlay gives it a button for each of players 3 and 4, under IDs the
+  page's movie has a place for and nothing else uses (`edit_players_arrangements`). A press is handed to the game as
+  Player 2's, with Player 2's place in the list of arrangements lent to the player and put back as the page is built
+  again. The choice is the song's, for the run. Every player's button has the name of their arrangement after its words.
+  With any of the game's two on Disconnected the page writes what Disconnected Mode means for a song
+  (`DisconnectedModeText` among its `TextFields`, in `song_page_texts`, 0x10033dfa0), where it has room above one
+  player's button: with a button a player the words lay under the first rows. The game's Multiplayer didn't come there
+  (it is closed to a Disconnected Player 1, and Player 2 had a cable). In multiplayer the text is taken out, and
+  the page's `IsInputModeDisconnected`, which draws the text's box, unset, as the game has both for a player with an
+  input.
+  *The results* (`players_results.c`): the page after a song is shown twice, for players 1 and 2 and then for 3 and 4. The
+  second is a stage of the overlay's (`edit_players_review`), as a page can't lead to itself. While it is made, what it
+  asks about players 0 and 1 is answered for 2 and 3: the session's results, the statistics, the levels and the names.
+  The game's statistics refuse a player past two, so the mastery of players 3 and 4 is worked out here by the game's own
+  rules, from the saved profile's, and kept with their choices (below) each time it changes: the game keeps the
+  statistics of players 1 and 2 alone, so those of players 3 and 4 are not in their profile. The second time no leaderboard is asked and no
+  song counted. With three playing it is the page for one player, with Player 3's name in the artist's line. The missions
+  are Player 1's, and hear nothing from the games of players 3 and 4 (`players_song.c`).
+  *Between the songs of Nonstop Play* (`players_nonstop.c`): the page there (`NonStopPlay_Hub`) has under the played song
+  the best mastery of its arrangement and its accuracy, Player 1's alone, with two playing as well: it asks the statistics
+  about player 0 and has one place for each number. With more than two playing the numbers are each player's in turn,
+  with "P1" to "P4" in front of the words, the page's time shared out between them. The page has a way to show its data
+  again, which it uses when the next song is changed, and a turn is shown that way. Player 2's come from the game's
+  statistics, for the arrangement they were last written for; those of players 3 and 4 are the ones kept for the results.
+  What the page adds up over the whole of Nonstop Play it keeps for players 0 and 1 and shows at the end of a game for one
+  only; nothing of that is changed, and none is kept for players 3 and 4.
+  *Player 2's profile* (`players_signin.c`): the overlay made with the switch takes the way by the screen that asks for it
+  out of the main menu (`edit_players_main`), and Player 2 has PROFILE on the options. The player is signed out and in by
+  the profile service's own calls, with the id from the game's own list, so the game loads and saves the profile.
+  *What is kept* (`players_saved.c`): what isn't in a profile is in a text file of ours, `players.txt` in the app's home:
+  each player's last profile and input, and under a profile a line for each arrangement played with it as player 3 or 4:
+  the six statistics of a song the results use (the best mastery and the one before it, the last and the one before
+  it, the game's fifth, the times played), by the arrangement's identity. A song's begin a run with those, and with the
+  profile's own best and count where its owner has got further since. At most 1024 arrangements are kept, the one kept
+  longest going first. The rows of the options (PATH, the hand, the strings, the headstock, Override to Max) and the two
+  volumes are kept there too by the profile until the profile is written: they are put over it as it is read, which
+  makes it one to write, and once it is written they go from the file. A file of a run before profiles were written
+  (version 2, with them) is read so, once. The environment's names win. A file that can't be read is passed over, a
+  song's line with numbers that are none of a song's by itself, and a later version's file is never written over
+  (version 1 had no songs).
+  The difficulty a song has reached for a player is in the profile in memory by the player's number
+  (`DynamicDifficulty` of the profile and of the song's entry in its `Songs`), so it is in what is written, where the
+  game writes it for a player past two (not run).
+  *A microphone* of player 3 or 4 is the input mode in their profile in memory, which the detector, the song and the gain
+  read by the player's number. INPUT lists every input but a Real Tone Cable a second time as "Mic: NAME", and
+  `players.txt`, `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` name one as `mic:NAME`. With no input (INPUT on
+  "Disconnected") the mode is Disconnected, as the game's two have it: a song's game asks it whether to listen for the
+  player's notes, and a mode left from an input they had earlier counted every note missed.
+  *The text and the look*: the lyrics are the game's object with its height set each frame, in the strip between the two
+  rows (`players_text.c`). The title and the tones' names are clips of one movie: their data gets a place and a size of
+  ours, which the overlay's edit of `notifications.gfx` (`edit_notifications`) reads, so the title is in the same strip and
+  a tone's name in its player's own part. The bars of the song's phrases are Player 1's, along the top for all
+  (`players_skyline.c`). Each player's strings have the colors their own profile asks for (`players_colours.c`).
 - **The same at any frame rate** (`RS_MODS_FRAME_RATE=0` is the original; shared: `framerate.c`, hooks at eight mid
   points, `fps_*`, with each game's places in its `mids.map`). The game's frame time is whole milliseconds with no lower
   bound, and some of its code counts frames, which goes wrong above 60 a second. Calibration sizes its averaging window
@@ -512,8 +843,11 @@ What each does:
   runtime, and `tools/ws7/recomp/runtime/rc_mod.h` is what a mod includes: one source and one arm64 dylib for
   this edition and Learn & Play ([recompiler](../recompiler/README.md#overrides-and-hook-points)). What a mod
   has:
-  - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The 21 hook points
-    are listed in `tools/targets/names/hooks.list`; all are functions of this game (Learn & Play has 20 of them).
+  - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points
+    are listed in `tools/targets/names/hooks.list`: 28 that are there for mods (Learn & Play has 23 of them) and, not
+    released, 162 for three and four players, free to change: this game has 149 of them, and the other 13 are Learn &
+    Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value), which
+    the same `players*.c` hook there; Learn & Play has 123 of the 162.
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`
     and `mids.map`) are for rearmed-mods: its Seven-String Guitar has the group `seven_string` (620 edits: the game's

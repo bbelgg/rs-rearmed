@@ -75,8 +75,8 @@ rs_object_size_steam_service      0xd0    # rsconnect_factory: efd_alloc size (0
 rs_object_size_connect_service    0x10c   # rsconnect_factory (0x143ca07)
 rs_object_size_dlc_service        0xf0    # rsconnect_factory (0x143caa9)
 rs_object_size_profile_service    0xd0    # rsconnect_factory (0x143cb26)
-rs_object_size_property_object    unsupported  not needed: see property_object_ctor
-property_object_ref_slot          0x0     # empty property object vtable (before the destructor, so the Mac's; not checked)
+rs_object_size_property_object    0x2c    # 0x14126d5: efd_alloc(0x2c, 0) before property_object_ctor
+property_object_ref_slot          0x0     # 0x14126f4: the reference its maker takes, [vtable+0]
 profile_regs_pad                  0x4     # RSProfileService: int[2] pad of each player (signin_start_no_uplay, names.tsv)
 profile_pad_player                0xc     # RSProfileService: int[4] player of each pad, -1 = none
 profile_active                    0x24    # RSProfileService: byte[2]
@@ -117,6 +117,7 @@ game_color_table                  0x350   # read in a run; RSMods' StringState, 
 song_search_key                   0x38    # left Shift: the list's own label, SEARCH [SHIFT]
 song_search_key2                  0x3c    # right Shift: the same virtual key to the game (win32_input.c)
 detection_service_detector        0x10    # Player 1's: made for input 0 by its init (0x105bfd8); +0x14 is Player 2's; RSMods' ptr_guitarSpeakOffets
+detection_service_by_input        0x10    # the places the edit group four_players changes: [service + input * 2 + 0x10] for an even input
 detector_detection                0x4     # the note check 0x1067130: [this + 4] (0x1067186)
 detection_instrument              0x11ec  # set at 0x105cbe9; 0x1067189 compares it with 2
 detection_note                    0x5fc   # 0x1067190, RSMods' GetCurrentNote
@@ -150,9 +151,37 @@ ui_score_attack_stats             0x4c    # RSMods' ptr_scoreAttackNoteDataOffse
 score_attack_hits                 0x4c    # RSMods' ScoreAttackNoteData totalNotesHit; seen in that run
 score_attack_misses               0x50    # RSMods' ScoreAttackNoteData totalNotesMissed; seen in that run
 input_slot                        0xc     # 0x11decca: [eax + 0xc]
+detector_size                     0xc0    # the service's init 0x105bfb0: new(0xc0) before each detector_init
+input_start_slot                  0x6     # the manager's vtable +0x18, thiscall with the slot and the two names: 0x110b70b
+input_stop_slot                   0x7     # +0x1c, thiscall (slot, 0): 0x110b6b6
+input_first                       0x214   # input_by_name (0x17c3890) compares the name with that of manager+0x214, +0x428 .. in turn, ten of them
+input_size                        0x214
+input_name_slot                   0x6     # the same: [vtable+0x18] of the device, the first word of an input
+input_cable_slot                  0xc     # the same: [vtable+0x30], asked at 0x1344883 (0x13447d0, the Mac's 0x10044b040), where a yes fits the mode Real Tone Cable (0) alone; [vtable+0x3c] next, as the Mac's +0x60 and +0x78
+input_list_entry                  unsupported  input_list is not looked for
+input_list_index                  unsupported  input_list is not looked for
+input_list_cable                  unsupported  input_list is not looked for
+profile_storage_json_slot         0x2b    # 0x1440eff: [vtable+0xac], thiscall (storage, &out, "LocalProfiles.json"), one slot before the Mac's as after every destructor
+mp_options_buttons                0x1c4   # mp_options_player_rows: [page+0x1c4] asked for "NameP1" at 0x11ec906; menu_definition
+menu_page_definition              0xdc    # the way back 0x115bb60: "Controller.BackStage" read from [page+0xdc] (0x115bbe2)
+ui_control_definition             0x8     # the Multiplayer options' slider handler: [slider+8] at 0x11efd49
+ui_slider_changed                 0xb8    # ui_slider_refresh: (*[slider+0xb8])(slider, [slider+0xbc]) at 0x114551a; set at 0x11ec7ca
 autosave_menu                     0x14    # 0x120aece: the slot's reference at +4 (0x120aedd), not the Mac's +8
 autosave_timer                    0x20    # 0x120af2f: 4.0 from 0x1d18d48
 autosave_query_slot               0x1e    # 0x120ae5a: [edx + 0x78]
+signin_player_slot                0xe     # mp_options_player_rows: [vtable+0x38](player), compared with -1 (0x11ec9c4)
+signin_name_slot                  0x32    # the same: [vtable+0xc8](&string, player) at 0x11ec9e0
+signin_as_slot                    0x17    # RSConnect 0x143ae20 (the vtable 0x1d5d3dc, a slot before the Mac's from the destructor on): marks the entry of signin_profiles' list with the player (0x143dbc0), and has the profile service sign the player in; ret 8. An id not in the list writes through null
+signin_out_slot                   0x1b    # 0x143af80 -> the profile service's [vtable+0x60], 0x144ab50 (player, bool), ret 8
+signin_start_slot                 0x1f    # 0x17fc6b0 -> the profile service's [vtable+0x30], signin_start_no_uplay (player, pad), ret 8: refused unless the machine of states is at rest
+signin_is_slot                    0x34    # 0x143ab50: "SignedInPlayers.<n>" "IsSignedIn" (0x143ab94), ret 4
+signin_profiles                   0xc     # 0x143ae20: [object+0xc] (0x143ae2d)
+profiles_list                     0xbc    # the profile service: [service+0xbc] (0x143ae46, 0x144ab89); filled from LocalProfiles.json by 0x1440fc0 (0x14411d7)
+profiles_entry_size               0x38    # 0x143dbc0: the id compared, 16 bytes, and the player written at +0x30; the count by / 0x38 (0x143dbd7)
+profiles_entry_name               0x10    # 0x1440fc0: "PlayerName" read there (0x1441187); "LastModified" at +0x28, the player -1 at +0x30
+intensity_meter_renderer          0x90    # 0x126e4cf
+intensity_renderer_click          0x30d4  # 0x126e4de
+intensity_click_on                0x1c    # 0x126e4e8
 frontend_fs_open_slot             0x4     # 0x101ba80: call [vtable + 0x10], thiscall bool(const char *, DataStream **)
 stream_add_ref_slot               0x1     # 0x101ba80: call [vtable + 4] on the stream it opened
 menu_refs                         0x4     # 0x120aedd: the reference of the dialog stored at autosave_menu; its release is vtable +4
@@ -476,3 +505,157 @@ las_page_slot_counter   0x3a4   # raised by the builder for each slot it fills (
 arr_record_size         0xfc    # an arrangement record (0x11bf5da); the Mac's 0x180
 arr_coop_records        0x370   # the co-op arrangement list page's records, begin and end (0x11c6e43); the Mac's 0x4e0
 arr_coop_selected       0x37c   # the selected record's index (0x11c6e58, 0x11c82cf); the Mac's 0x4f8
+
+# --- A third and a fourth player in a song (overrides/mods/players_song.c, players_view.c, players_tones.c, RS_MODS_PLAYERS; not released): begin
+split_game_make_slot               0xd         # +0x34: 0x136f102
+split_game_first                   0x30        # 0x136f137
+split_game_second                  0x34        # 0x136f197
+split_ready_first                  0x50        # 0x1360506
+split_ready_second                 0x52        # 0x136050f
+game_refs                          0x4         # 0x136f0c0 counts with it
+game_destroy_slot                  0x1         # +0x4: 0x136f0c0, when the count is 0
+game_init_slot                     0x3         # +0xc: 0x136f0c0
+game_load_slot                     0x4         # +0x10: 0x136f440
+game_update_slot                   0x5         # +0x14: 0x136f5d0
+game_end_slot                      0x6         # +0x18: 0x136f740
+game_input_slot                    0x7         # +0x1c: 0x136f7e0
+game_pause_slot                    0x8         # +0x20: 0x136f820
+game_can_slot                      0x9         # +0x24: 0x136f8b0
+game_message_slot                  0xb         # +0x2c: 0x136fd40
+game_by_id_slot                    0xa         # +0x28: 0x136fd90
+song_game_leave_slot               0x20        # +0x80: 0x136fcd0
+song_game_restart_slot             0x38        # +0xe0: 0x136f920
+song_game_id                       0x378       # 0x136fd90
+song_game_follows                  0x395       # 0x136f1ae
+song_game_leader                   0x398       # 0x136f1b5
+song_game_split_at                 0x39c       # 0x136f151, 0x136f1be
+song_game_start                    0x334       # 0x136f32b
+song_game_input_at                 0x1c        # 0x136f378
+song_game_moment                   0x390       # 0x136f660
+song_game_waits                    0x392       # 0x136f68a
+song_game_places                   0x548       # 0x136f440 writes +0x548 to +0x580
+song_game_places_size              0x38        # 0x548 to 0x580
+song_game_frames                   0x54c       # 0x136f720
+message_first                      0x8         # 0x136fd40
+message_next                       0x14        # 0x136fd40
+rs_object_size_guitar_keeper       0x2c        # with the edit GK2; the game's own is 0x1c
+guitar_keeper_guitars              0x1c        # the edits GK1 to GK16 put four here; the game's own two are at 0x10 (guitar_manager_holders)
+song_banner_game                   0xc         # 0x1374cc3
+song_banner_shown                  0x25        # 0x1374ca7
+lyrics_y                           0x4         # 0x13ad58a: 350 with two playing (0x1d16dac), 97 alone, as the Mac's 0x100139880
+colours_set                        0x348       # the setters 0x100f3f1, 0x109a116; 0x109a176 in string_colour
+colours_rgb                        0x350       # 0x109a195 in string_colour
+colours_packed                     0x890       # 0x100f56a, where the Mac's 0x1003c12e0 calls string_colour_at
+song_part_player                   0x8         # 0x1374cc6
+song_part_time                     0x3b4       # 0x13714dd, 0x1371be2; 0x1360ec0 reads it where the Mac's 0x100436420 has +0x4dc
+guitar_entry_state                 0x10        # 0x1117281, 0x1118216
+guitar_state_stage                 0x28        # 0x1118219
+guitar_keeper_busy                 0x19        # 0x11173cd
+json_node_copy_slot                0x4         # +0x10: 0x136e690, the object and the place for the copy
+json_node_remove_slot              0x1c        # +0x70 of 0x1d5a1c0; the next, +0x74, lists the members (json_clear 0x13fbafd), as +0xf0 on the Mac
+arrangement_entry_id               0x4         # the first of the two strings before the flags at +0x34, as the Mac's +0x8 before +0x48 (the destructor 0x106e51c)
+rs_object_size_arrangement_entry   0xfc        # 0x11a84ff, and the page's arr_record_size
+arrangement_entry_path_name        0xcc        # 0x106ee54: the entry at ebp-0x108, its name at ebp-0x3c
+scene_pipeline                     0x28        # 0x137120c, 0x1371249
+scene_spawner                      0x138       # 0x136f0c0, 0x1340750
+scene_spawner_part                 0x20        # 0x136f0c0, 0x1340750
+scene_object_refs                  0x4         # 0x1348418 counts it down, 0x1348439 up
+scene_object_delete_slot           0x1         # +0x4: 0x1348426, when the count is 0
+scene_frames                       0xc         # 0x134bd7c
+scene_frames_end                   0x10        # 0x134bd79
+scene_frame_step                   0x10        # 0x134bdae
+scene_steps                        0xd0        # 0x134bdb1 to 0x134bdf8, seven in the Mac's order
+scene_step_clicks                  0x2c        # its first entry at +0x30: 0x134be3e
+scene_closed                       0x4d        # 0x134d44d
+scene_split                        0x58        # 0x134c1f6
+scene_click_lower                  0x98        # 0x134c3d0
+scene_halves_cut                   0x16c       # 0x134c20d, and the lower at 0x134c3e0
+scene_camera_list                  0x118       # 0x134d0b2
+rs_object_size_scene_view          0x40        # 0x13482b3
+scene_view_sorter                  0x28        # 0x13483da, the one scene_sorter_new made
+scene_things                       0x54        # 0x134d2db
+scene_thing_place                  0x18        # 0x134d2ec
+scene_place_group                  0x34        # 0x134d305
+scene_place_group_own              0x30        # 0x134d30c
+scene_view_list                    0x2c        # 0x13482e2
+scene_view_open                    0x3c        # 0x13482e9
+scene_list_entry_slot              0x1         # 0x1477ad5
+scene_view_camera                  0x24        # 0x134c6cb
+scene_view_add_slot                0x6         # +0x18: 0x134d45b
+scene_view_remove_slot             0x8         # +0x20: 0x134d53b
+rs_object_size_scene_click         0x94        # 0x13483ee
+scene_click_flags                  0x8         # bit 0 of the u16 set at 0x13484e8, cleared at 0x13484fa
+scene_click_port                   0x14        # 0x134c65a
+scene_click_cut                    0x24        # 0x134c3bc to 0x134c3d0
+scene_click_clear                  0x44        # 7 at 0x13497a7, 0 at 0x1348571
+scene_click_views                  0x60        # the list's vtable is set there, 0x10971cb; its first at 0x134c66e
+scene_click_processor              0x70        # 0x1348673
+rs_object_size_scene_processor     0x90        # 0x13485c1
+camera_service_id                  0x7002002   # 0x134d060
+service_find_slot                  0xf         # +0x3c: 0x134d05d
+object_query_slot                  0x5         # +0x14: 0x134d075
+camera_record_refs                 0x0         # 0x15393f7
+camera_record_camera               0x10        # 0x134c32a
+camera_frustum                     0x114       # 0x134c34b
+camera_port                        0x150       # 0x134c628
+frustum_size                       0x34        # 0x134c355, 13 words
+frustum_offset                     0x20        # 0x134c367
+frustum_rect                       0x24        # 0x134c37a
+camera_range_part                  0x4         # 0x13714da, the range on the updater's stack (0x1371b40)
+camera_range_spans                 0x28        # 0x13714e8
+camera_range_spans_end             0x2c        # 0x13714fd, 0x1371638
+camera_range_low                   0x8         # 0x137166c: the least of each
+camera_range_high                  0x18        # 0x13716e1: and the most
+camera_span_size                   0x2c        # 0x1371635
+camera_span_frets                  0x0         # 0x1371512, 0x137154d
+camera_span_placed                 0x2         # 0x1371541
+camera_span_start                  0x4         # 0x13715da
+camera_span_low                    0x14        # 0x1371619
+camera_span_high                   0x20        # 0x1371628
+chromatic_tuner_in                 0x84        # 0x120378d; read each frame by 0x113bdd0 (0x113be2c), 0 from the constructor 0x113bc20
+detection_pitch_on                 0x1360      # 0x120379c; 0x105c300 sets it as the Mac's 0x10021b2b0 does (0x105c956)
+tone_players                       0x30        # 0x1352bc6
+tone_player_size                   0x28        # 0x1352bc9
+tone_player_events                 0x18        # 0x1352caa
+tone_now                           0x1f8       # TS: +0x78 without
+tone_next                          0x208       # TX: +0x88 without
+tone_playing                       0x218       # TP: +0x80 without
+tone_changing                      0x21c       # TC: +0x84 without
+tone_drop                          0x220       # TD: +0x90 without
+tone_reload                        0x224       # TR: +0x92 without
+tone_name                          0x228       # TN: +0x144 without
+tone_name_size                     0xc         # 0x1352d26
+tone_store_record_size             0xc         # 0x1129dbc
+tone_player                        0x8         # 0x1352bba
+tone_volume                        0x10        # 0x13eb870 sets Meter_Tone_Balance_Return by it
+detector_part_fed                  0x4         # set at 0x106b3a5 with the feed (0x106b160) given to the input's slot, cleared at 0x106b42b, which then waits for a feed under way (+5); the feed asks it (the edit FD1)
+detector_input                     0x20        # detector_init: the one argument (the Mac's 0x1002348cd)
+tuner_stage_ended                  0x1e8       # two bytes: tuner_stage_update 0x12c3c50 asks both before tuner_stage_complete; its maker 0x12c330e clears them
+tuner_manager_split_before         0x21        # tuner_stage_show sets it when the screen is split already; complete, leave and back unsplit only when it is 0 (the Mac's +0x39 next to tuners_update's +0x38, here +0x20)
+calibration_inputs                 0x30c       # two u32: the maker 0x11694f0 puts 0 and 2 (0x11696d6, 0x11696e0); 0x116ae30 reads them by player (0x116b240)
+calibration_names                  0x1bc       # player 0's seven strings from "P%d_InputVol_CalibrationSwell", made by 0x11694f0; calibration_leave 0x116baca
+calibration_names_size             0xa8        # seven strings of 0x18 (efd_str_inline and a pointer)
+calibration_two                    0x370       # "IsMultiplayer", by calibration_load (0x1169cc4 to 0x1169d00); calibration_leave asks it at 0x116baae
+ui_stage_state                     0x10c       # 0x114cf70 (the Mac's 0x1002f1620, the same states: 0xf told as OnChange, 3 OnTransitionIn); input_names_update 0x12e5856
+ui_stage_data                      0x1a0       # 0x114cf70 hands it on; calibration_load reads "IsMultiplayer" from it, input_names_fill 0x12e71fd
+guitar_entry_guitar                0x4         # 0x111821f
+player_tuner_ready                 0x11        # tuner_stage_in 0x12c3e80 reads it as the Mac's 0x100529060; tuners_update sets it (0x1136ef5)
+player_tuner_live                  0x10        # player_tuner_start sets it (0x112fc44), tuner_end asks and clears it (0x112feca, 0x112ff30), tuners_update asks it (0x1136dba)
+ui_stage_definition                0xdc        # 0x11cf79d: "Controller.NextStage" of it in review_continue; the Mac's 0x140
+review_song_info                   0x310       # 0x11ce31e, kept by review_init (0x11cd920); the Mac's 0x448
+context_session_holder             0x14        # 0x11cd931, 0x11cf98d; the Mac's 0x28
+session_holder_session             0x10        # 0x11cd936, 0x11cf990; the Mac's 0x20
+session_holder_data                0x20        # 0x11cd940, 0xfa0c4a: the Mac's 0x1002b4900 inlined; the Mac's 0x40
+movie_call_args                    0x10        # 0x140d301; the Mac's 0x20
+movie_value_number                 0x8         # 0x140d316, the type at +4 (0x140d304); the Mac's 0x10
+context_session                    0x14        # 0x11c3dd4; the Mac's 0x28
+session_document                   0x20        # 0x11c3dd7, read in place; the Mac's 0x40
+arrangement_entry_name             0x1c        # 0x11a9c17, the Mac's 0x10073b130 (0x11a9bf0) and 0x28
+nonstop_hub_changed                0x2d7       # 0x11f3811: set after the fill, and the update then gives ui_stage_state 0xf (0x11f3840); the Mac's 0x413
+main_menu_multiplayer_closed       0x352       # written at 0x11de2f3 (main_menu_access), asked at 0x11e1476 and 0x11e1b1d (main_menu_select): set, the press opens "not available in Disconnected Mode"
+nonstop_hub_shown                  0x2dc       # 0x11f3783: counted up after each fill; the Mac's 0x418
+signin_save_name_slot              0x28        # +0xa0 (0x134516f, with "PRFLDB"): 0x143b220 -> 0x1442010 (the Mac's 0x100a17160), ret 0xc; the place of the name after the object, as a method that gives a string does here
+signin_cloud_slot                  0x3c        # +0xf0 (0x134ec42, save_file_write_short): 0x1447300, the storage wrapper's (+0x108) +0x3c
+two_cables_notice_due              0x14a       # read at 0x1341aa3 and cleared at 0x1341b1a once shown (0x1341670, two_cables_notice_ret), the screen in ebx
+player_tuner_delete_slot           0x0         # the tuner's scalar deleting destructor, with 1: tuner_stage_leave, 0x1137020 (0x1137037), tuners_update (0x1136f90)
+# --- A third and a fourth player in a song: end

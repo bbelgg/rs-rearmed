@@ -115,9 +115,14 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 **Mods**
 
-- **Loading and hook points**: 20 of the 21 hook points. `si_io`, a guitar input's buffers before the game has them,
-  is the latest (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the capture stream
-  runs the hooks; `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces. The overlay API,
+- **Loading and hook points**: 23 of the Mac's 28 hook points for mods. `si_io`, a guitar input's buffers before the
+  game has them, is the latest released (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the
+  capture stream runs the hooks. Not here: `input_mode_is_cable`, inlined into a function `win32_overrides.c`
+  replaces, and four of the seven new with the Mac's work on inputs and players (not released; `mp_options_select`,
+  `mp_main_select` and `mp_main_back` are here), which this game has in place or which are not found yet. The 162 for a
+  third and a fourth player are not released, and 123 of them have an address here; the other 39 are functions of the Mac's
+  that this game has inlined or in another shape, and their work is done here by names of that shape, edits or mid
+  points (`string_colour_at`'s by the mid points `colours_player1` to `19`). The overlay API,
   the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
   `rearmed-mods.dylib` runs as the same file. No mod code runs without the network guard.
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
@@ -281,6 +286,61 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
+- **No Real Tone Cable in the device list of Microphone and Direct Connect** (the Mac's is not released): the Mac
+  edition's built-in fix hooks `input_list` (the Mac's 0x10044a480: the ten inputs into a vector of name, index and
+  cable flag, read by the list dialog alone). This game's function is not found yet (likely near `input_bind`,
+  0x1344640); with its address and its entry's layout (`input_list_entry`, `_index`, `_cable`, and the 32-bit
+  string's) the same fix takes the cables out here too.
+- **A third and a fourth player** (not released), a beta, on by default since 2026-12-21 (**Players** in Settings and
+  switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run). The Mac edition's, from the
+  same code: [the Mac's plan](../mac/PLAN.md#next-work) says what each part does and how far it has been run there,
+  [DESIGN.md](DESIGN.md#built-in-fixes-and-mods) what differs here, and [TESTING.md](TESTING.md#by-hand-and-with-computer-use)
+  how to run it. Run on 2026-12-19 on test signals, Play a Song with four to the song's end and its results and with three to the
+  pause menu, on 2026-12-20 the two views of highways side by side with four
+  ([TESTING.md](TESTING.md#by-hand-and-with-computer-use) has what the run showed):
+  - **The code.** Every `players*.c` file is written for both games; what differs (a pointer's width, the order of a
+    result's place, a string by value, a call that takes its arguments in registers) is in `players_game.h`, and
+    `rc_call_name` reaches a `custom` function whose prototype names its registers
+    ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Here as on the Mac: a song for four and for three
+    in Play a Song and Nonstop Play (the split game, the highways' views, clicks and cameras, the optimized view of highways side by side and its setting), the
+    guitars (this game's keeper given four places by edits, where the Mac has a keeper a player), the tones, the
+    Multiplayer options with Player 2's profile as a row and a second page for players 3 and 4, the mixer, the tuner
+    shown twice with Calibrate for players 3 and 4, the pause menu's small tuners and names, the song's page with a
+    button for each, the results shown twice, Nonstop Play's numbers between songs, the title, lyrics and skyline;
+    players 3 and 4's profiles written back by the game's save code, and what they choose kept in `players.txt` in this
+    edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
+  - **In the tables** (`tools/targets/win-x86`), found by matching this game's functions with the Mac's, the evidence
+    with each name: 123 of the 162 hook points of a song have an address. 13 of those are this game's own shapes of a
+    Mac function (an entity's id where the Mac passes its address, a string by value, a value last on the stack:
+    `scene_add_id`, `song_camera_id`, `notification_show_by_value`, `tone_knob_moved` and the like), which the Mac's
+    table has `unsupported`. The other 39 are `unsupported` here, inlined or in another shape, and their work is done
+    by those names, the edits or mid points, each saying how. The edit group `four_players` has 228 edits here (73 in
+    the Mac's): the loops over two players, the detection service made larger and every place that looks a player's
+    detector up, the parts' groups, the guitar keeper's four places, the places that know a player's input.
+  - **The overlay** (`tools/play-native/cache_overlay.py players GAME_DIR learn-play`): its players' files are made from
+    this game's banks (`audio/windows/init.bnk`, `core.bnk`), which `bank_players.py` reads unchanged, and from its
+    `cache.psarc`. The start makes it again when the setting has changed since it was made (`players_overlay` in
+    `lp_main.c`, with the Mac's `[menus]` lines), and this edition's FrontEnd_OpenFile (`win32_overrides.c`) asks
+    `rs_mods_players_name` first, as the Mac's hook does. The installer offers the setting for both editions;
+    iPhone and iPad refuse it (`players_here` in `mods_shared.c`).
+
+  - **The strings' colours**: the Mac game asks `string_colour_at` for a string's colour; this game works it out in
+    place, in 16 functions, each checking the player against its two first, so a third or a fourth player's strings
+    were white. Nineteen mid points (`colours_player1` to `19`), where each function has the player before its check,
+    give players 3 and 4 the game's player with the same set (seen in a run with four: every highway coloured).
+
+  Left:
+  1. **A colour set none of the game's two has.** With players 1 and 2 on the usual colours and Player 3 or 4 on the
+     colour-blind ones (or the other way round), the Mac answers from the colour manager's table; here that player gets
+     Player 1's colours, with a line in the log (`player N: the strings in Player 1's colours …`). Not run.
+  2. **The rest of a game run.** Run so far: the overlay, the options' two pages, the tuner twice and a song for four
+     to its end and the results, each player's notes scored, and for three to its pause menu, with players 3 and 4's
+     profiles written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out. Not
+     yet: a second run with what was chosen ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)).
+  3. **More players' word**, as on the Mac, and what three and four highways cost here
+     ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
+  4. What the Mac's plan has left (the difficulty players 3 and 4 reach, Nonstop Play's favourites and tuning filter
+     for them, what the review of the code found) holds here too.
 - **iPhone and iPad** ([ios/README.md](../../ios/README.md), not released): built and run on an iPhone 15 Plus with a free
   Apple account; the game starts, draws through Metal (BC textures decoded on the CPU there; no MSAA or MetalFX by default) and
   reaches its menus. Played by touch alone (new in 1.23.0): one finger the mouse, two fingers the wheel and Escape, a

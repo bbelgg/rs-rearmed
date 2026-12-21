@@ -146,9 +146,11 @@ class InnerMixin:
             if not self.ends_flow(eds[-1]):
                 work.append(end)
 
-    def emit_all(self, insns, what):
+    def emit_all(self, insns, what, labels=()):
         out = []
         for i in insns:
+            if i.address in labels:
+                out.append("L_%x:" % i.address)
             stmts = []
             try:
                 self.emit(i, stmts)
@@ -160,13 +162,40 @@ class InnerMixin:
                 out.append("  ;  // %x: %s %s" % (i.address, i.mnemonic, i.op_str))
         return out
 
+    def branch_target(self, i):
+        """The target of a direct jump (or loop) i, else None."""
+        if (x86.X86_GRP_JUMP in i.groups or i.mnemonic in self.LOOPS) and i.operands \
+                and i.operands[0].type == x86.X86_OP_IMM:
+            return i.operands[0].imm & ((1 << 64) - 1)
+        return None
+
+    def own_targets(self, orig, a, end):
+        """The places inside the range a..end that the range's original instructions jump to, each the start of one."""
+        starts = {i.address for i in orig}
+        return {t for t in map(self.branch_target, orig) if t is not None and a < t < end and t in starts}
+
+    def entered_from_outside(self, t, a, end):
+        """True if anything of the function but the range a..end goes to t: the entry, a jump, a table, a mid point."""
+        if t == self.entry:
+            return True
+        for b, i in getattr(self, "cur_seen", {}).items():
+            if not a <= b < end and self.branch_target(i) == t:
+                return True
+        if any(t in tg for b, tg in self.tables.items() if not a <= b < end):
+            return True
+        return any(t in m[1] for m in self.mids.values())
+
     def edit_block(self, a, labels):
         """The C of the edit at a, and the address after its range."""
         g, where = self.edits[a][0], self.edits[a][4]
         orig, eds, end = self.edit_insns(a)
-        inside = sorted(t for t in labels if a < t < end)
+        # a label inside the range is refused unless it is the original code's own: a jump of its instructions to
+        # one of them, which the edit's switch off takes and the edit replaces with the rest of the range
+        own = self.own_targets(orig, a, end)
+        inside = sorted(t for t in labels if a < t < end and (t not in own or self.entered_from_outside(t, a, end)))
         if inside:
             raise TableError("%s: a jump goes into the range 0x%x..0x%x (to 0x%x)" % (where, a, end, inside[0]))
+        own = {t for t in own if t in labels}
         if any(a < t < end for t in self.mids):
             raise TableError("%s: a mid point is inside the range" % where)
         if len(orig) == 1 and len(eds) == 1:
@@ -185,7 +214,7 @@ class InnerMixin:
                     lines.append("  goto L_%x;" % end)
                 return lines, end
         lines = ["  if (__builtin_expect(rc_edit_on[%d], 0)) goto L_e%x;  // %x: edit %d (%s)" % (g, a, a, g, where)]
-        lines += self.emit_all(orig, where)
+        lines += self.emit_all(orig, where, own)
         if not self.ends_flow(orig[-1]):
             lines.append("  goto L_%x;" % end)
         lines.append("L_e%x:" % a)

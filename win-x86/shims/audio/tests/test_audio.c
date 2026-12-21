@@ -856,7 +856,7 @@ int main(int argc, char **argv) {
   test_render(en);
   test_capture(en);
   test_wavein();
-  test_si_io();  // last: its hooks stay
+  test_si_io();  // last: its hooks stay; and after waveIn, whose device buffer is smaller than this stream's
   CHECK(vcall(en, RELEASE, 0, 0) == 0);
   printf("ok\n");
   return 0;

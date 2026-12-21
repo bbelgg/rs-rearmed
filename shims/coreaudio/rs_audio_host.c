@@ -2,6 +2,7 @@
 // real-time thread, workgroup, stable UIDs and inputs first, for the Mac build's overrides
 // (tools/ws7/recomp/overrides/src/audio_*.c) and Learn & Play's faces (win-x86/shims/audio).
 #include "rs_audio_host.h"
+#include "rs_audio_input.h"
 
 #include <mach/mach.h>
 #include <mach/mach_time.h>
@@ -207,4 +208,50 @@ int rs_audio_inputs_first(AudioObjectID *devs, uint32_t n) {
   memcpy(devs, in, ni * sizeof *in);
   memcpy(devs + ni, out, no * sizeof *out);
   return moved;
+}
+
+// --- two inputs of one name (rs_audio_input.h) ---------------------------------------------------------------
+// Here and not with its rule (rs_audio_name_number, rs_audio_input.c), as it asks the system for its devices: Linux
+// compiles that file for its own list of inputs, and has no such call.
+// A device's name and whether it is a cable take a few hundred microseconds each to ask, and the game reads the name
+// of every entry at each look at its inputs: the numbers are worked out once for a list of devices, and again when
+// the list is another.
+#define NUMBERED_MAX 64
+int rs_audio_dev_number(AudioObjectID dev) {
+  AudioObjectPropertyAddress a = {kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
+                                  kAudioObjectPropertyElementMain};
+  AudioObjectID devs[NUMBERED_MAX];
+  UInt32 size = sizeof devs;
+  if (rs_audio_hal_get(kAudioObjectSystemObject, &a, 0, NULL, &size, devs) != noErr) return 0;
+  const int n = (int)(size / sizeof *devs);
+  static AudioObjectID listed[NUMBERED_MAX], ids[NUMBERED_MAX];  // the list the numbers are of; the inputs in it
+  static char names[NUMBERED_MAX][128], uids[NUMBERED_MAX][256];
+  static int listed_n = -1, m, numbers[NUMBERED_MAX];
+  static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+  os_unfair_lock_lock(&lock);
+  if (n != listed_n || memcmp(devs, listed, (size_t)n * sizeof *devs)) {
+    const char *np[NUMBERED_MAX], *up[NUMBERED_MAX];
+    m = 0;
+    for (int k = 0; k < n; k++) {
+      if (!rs_audio_has_input(devs[k]) || rs_audio_is_cable(devs[k])) continue;
+      rs_audio_dev_name(devs[k], names[m], sizeof names[m]);
+      if (!*names[m]) continue;
+      uids[m][0] = 0;
+      CFStringRef s = NULL;
+      if (rs_audio_dev_get(devs[k], kAudioDevicePropertyDeviceUID, &s, sizeof s) && s) {
+        CFStringGetCString(s, uids[m], sizeof uids[m], kCFStringEncodingUTF8);
+        CFRelease(s);
+      }
+      ids[m] = devs[k];
+      np[m] = names[m], up[m] = uids[m], m++;
+    }
+    for (int k = 0; k < m; k++) numbers[k] = rs_audio_name_number(np, up, m, k);
+    memcpy(listed, devs, (size_t)n * sizeof *devs);
+    listed_n = n;
+  }
+  int number = 0;
+  for (int k = 0; k < m; k++)
+    if (ids[k] == dev) number = numbers[k];
+  os_unfair_lock_unlock(&lock);
+  return number;
 }

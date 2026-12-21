@@ -2,10 +2,12 @@
 // runtimes (Makefile): the same object, built as a mod is, beside a 64-bit runtime with the Mac's kind of tables
 // and a 32-bit one with Learn & Play's. The tables below are what targets.py generates in a real build, with
 // values of the test's own.
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifdef RC_GUEST32
@@ -17,6 +19,8 @@
 #include "rc_mid.h"
 
 #include "mods_shared.h"
+#include "players.h"
+#include "players_song.h"
 
 static void log_end(void);  // a failure while the log is captured is said on the real stderr
 #define CHECK(x) do { if (!(x)) { log_end(); \
@@ -29,13 +33,19 @@ const char rc_target_id[] = "test";
 
 // --- the target's tables: the hook points of the fixes, each game's own convention and field offsets, and what
 // the fixes call and read in the game by name: its functions at ADDR, its data at DATA
-enum { INTRO, OWNED, BIND, FRAME, NPOINTS, MODE = 8, PROFILE, MANAGER, BYNAME, DESTROY, FSEXISTS = 14, MIDS = 16,
+enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFILE, MANAGER, BYNAME, DESTROY,
+       FSEXISTS = 14, DETINIT, MIDS = 16,
        REQUEST = 24, G_FIND = 32, G_REMOVE, G_MERGE, G_SET, G_KEY, G_BUILD, G_FUP, G_FDOWN, G_DTOR, G_ADDREF, G_RELEASE,
-       G_CBUILD };
+       G_CBUILD, G_ALLOC, G_PCTOR, G_AADD, G_STORAGE, G_FARRAY, G_ACOUNT, G_AAT, G_GTEXT,
+       G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
+       G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
+       G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT, CABLE_AT };  // (PRESS_AT + 1, + 2: mid points')
+enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
-enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
-       D_LAS_VTABLE = 0xc0, D_OTHER_VTABLE = 0xd0, D_NODE_VTABLE = 0xe0, D_COOP_VTABLE = 0xf0, D_SIZE = 0x100 };
+enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
+       D_LAS_VTABLE = 0xc0, D_OTHER_VTABLE = 0xd0, D_NODE_VTABLE = 0xe0, D_COOP_VTABLE = 0xf0, D_TONE = 0x100,
+       D_SIZE = 0x110 };
 #ifdef RC_GUEST32
 const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x10}, {"boot_intro_playing", 0x2d},
                                              {"boot_intro_state", 0x60}, {"boot_phase", 0x48},
@@ -57,7 +67,7 @@ const rc_hook_name rc_target_hooks[] = {
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NPOINTS] = {4, 4, 0, 0};
+  static const short pops[NALL] = {4, 4, 0, 0};  // (the last seven points are the 64-bit game's alone)
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -72,14 +82,40 @@ const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x18}, {"boot_i
                                              {"menu_page_focus_lists", 0x308}, {"las_page_records", 0x500},
                                              {"las_page_records2", 0x518}, {"las_page_selected", 0x530},
                                              {"las_page_slot_counter", 0x534}, {"arr_record_size", 0x180},
-                                             {"arr_coop_records", 0x4e0}, {"arr_coop_selected", 0x4f8}, {0, 0}};
+                                             {"arr_coop_records", 0x4e0}, {"arr_coop_selected", 0x4f8},
+                                             {"detector_size", 0x40}, {"detector_part_fed", 4}, {"input_start_slot", 20},
+                                             {"input_stop_slot", 21},
+                                             {"rs_object_size_property_object", 0x78},
+                                             {"property_object_ref_slot", 22},
+                                             {"profile_storage_json_slot", 23},
+                                             {"json_node_object_slot", 24},
+                                             {"mp_options_buttons", 0x290}, {"menu_page_definition", 0x140}, {"ui_control_definition", 0x10}, {"ui_slider_changed", 0xe8},
+                                             {"input_first", 0x20}, {"input_size", 0x20}, {"input_cable_slot", 31}, {"input_name_slot", 22},
+                                             {"signin_player_slot", 25}, {"signin_name_slot", 26},
+                                             {"signin_as_slot", 27}, {"signin_out_slot", 28}, {"signin_start_slot", 29},
+                                             {"signin_is_slot", 30}, {"signin_profiles", 0x18}, {"profiles_list", 0x30},
+                                             {"signin_save_name_slot", 32}, {"signin_cloud_slot", 33},
+                                             {"profiles_entry_size", 0x40}, {"profiles_entry_name", 0x10},
+                                             {"ui_slider_value", 0xb8}, {"two_cables_notice_due", 0x1f3},
+                                             {"input_list_entry", 0x28}, {"input_list_index", 0x20}, {"input_list_cable", 0x24}, {0, 0}};  // (slots of the test's own, apart from fs_exists_slot)
 const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(INTRO)},
                                         {"steam_dlc_owned", ADDR(OWNED), ADDR(OWNED)},
                                         {"input_bind", ADDR(BIND), ADDR(BIND)},
-                                        {"game_frame", ADDR(FRAME), ADDR(FRAME)}, {0, 0, 0}};
+                                        {"game_frame", ADDR(FRAME), ADDR(FRAME)},
+                                        {"detect_for_input", ADDR(DETECT), ADDR(DETECT)},
+                                        {"ak_post_event_name", ADDR(POST), ADDR(POST)},
+                                        {"play_detect_input", ADDR(LOOKUP), ADDR(LOOKUP)},
+                                        {"cables_can_swap", ADDR(SWAP_AT), ADDR(SWAP_AT)},
+                                        {"mp_main_select", ADDR(SELECT_AT), ADDR(SELECT_AT)},
+                                        {"mp_main_back", ADDR(BACK_AT), ADDR(BACK_AT)},
+                                        {"mp_options_select", ADDR(PRESS_AT), ADDR(PRESS_AT)},
+                                        {"too_many_inputs", ADDR(MANY_AT), ADDR(MANY_AT)},
+                                        {"input_list", ADDR(LIST_AT), ADDR(LIST_AT)},
+                                        {"input_mode_is_cable", ADDR(CABLE_AT), ADDR(CABLE_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
-const rc_target_value rc_target_symbols[] = {
+const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
+                                            
     {"efd_str_destroy", ADDR(DESTROY), CC(THISCALL)},
     {"input_binding", DATA + D_BINDING, -1},     {"input_by_name", ADDR(BYNAME), CC(STDCALL)},
     {"input_key_direct", DATA + D_KEY_DIRECT, -1}, {"input_key_mic", DATA + D_KEY_MIC, -1},
@@ -90,6 +126,41 @@ const rc_target_value rc_target_symbols[] = {
     {"json_find_ecx", ADDR(G_FIND), RC_CC_THISCALL},          // (node), the name in eax
     {"json_key_intern", ADDR(G_KEY), RC_CC_THISCALL},         // (text, &out)
 #else
+    {"detector_init", ADDR(DETINIT), RC_CC_SYSV},       // a third and a fourth player are this game's alone
+    {"efd_alloc", ADDR(G_ALLOC), RC_CC_SYSV},
+    {"property_object_ctor", ADDR(G_PCTOR), RC_CC_SYSV},
+    {"json_array_add", ADDR(G_AADD), RC_CC_SYSV},
+    {"profile_storage", ADDR(G_STORAGE), RC_CC_SYSV},
+    {"json_find_array", ADDR(G_FARRAY), RC_CC_SYSV},
+    {"json_array_count", ADDR(G_ACOUNT), RC_CC_SYSV},
+    {"json_array_at", ADDR(G_AAT), RC_CC_SYSV},
+    {"json_get_text", ADDR(G_GTEXT), RC_CC_SYSV},
+    {"mp_options_player_rows", ADDR(G_ROWS), RC_CC_SYSV},
+    {"json_set_text", ADDR(G_STEXT), RC_CC_SYSV},
+    {"json_key_free", ADDR(G_KFREE), RC_CC_SYSV},
+    {"ui_find", ADDR(G_UIFIND), RC_CC_SYSV},
+    {"ui_slider_set", ADDR(G_SSET), RC_CC_SYSV},
+    {"ui_slider_refresh", ADDR(G_SREFRESH), RC_CC_SYSV},
+    {"profile_get_bool", ADDR(G_PGET), RC_CC_SYSV},
+    {"profile_set_bool", ADDR(G_PSET), RC_CC_SYSV},
+    {"profile_set_u8", ADDR(G_PSETU8), RC_CC_SYSV},
+    {"profile_set_string", ADDR(G_PSETSTR), RC_CC_SYSV},
+    {"input_mode_changed", ADDR(G_MCHANGED), RC_CC_SYSV},
+    {"input_apply_holder", ADDR(G_HOLDER), RC_CC_SYSV},
+    {"input_mode_apply", ADDR(G_MAPPLY), RC_CC_SYSV},
+    {"input_key_mode", DATA + D_KEY_MODE, -1},
+    {"ui_slider_text", ADDR(G_STXT), RC_CC_SYSV},
+    {"autosave_signin_query", ADDR(G_SIGNIN), RC_CC_SYSV},
+    {"profile_text", ADDR(G_PTEXT), RC_CC_SYSV},
+    {"save_file_write", ADDR(G_SAVEW), RC_CC_SYSV},
+    {"profile_save_done", ADDR(G_DONE), RC_CC_SYSV},
+    {"two_cables_dialog_ret", ADDR(MANY_DIALOG), -1},  {"two_cables_notice_ret", ADDR(MANY_NOTICE), -1},
+    {"tone_context", DATA + D_TONE, -1},
+    {"intensity_meter_on", ADDR(G_METER), RC_CC_SYSV},
+    {"play_detect_input", ADDR(LOOKUP), RC_CC_SYSV},
+    {"detect_start", ADDR(G_LISTEN), RC_CC_SYSV},
+    {"detect_stop", ADDR(G_DEAF), RC_CC_SYSV},
+    {"mp_options_row_changed", ADDR(G_TOLD), RC_CC_SYSV},
     {"menu_movie_request", ADDR(REQUEST), RC_CC_SYSV},  // (movie, a pointer to the id's words)
     {"json_find", ADDR(G_FIND), RC_CC_SYSV},
     {"json_key_make", ADDR(G_KEY), RC_CC_SYSV},         // (&out, text)
@@ -100,15 +171,18 @@ const rc_target_value rc_target_symbols[] = {
     {"menu_focus_down", ADDR(G_FDOWN), CC(THISCALL)},    {"arr_record_dtor", ADDR(G_DTOR), CC(THISCALL)},
     {"arr_coop_vtable", DATA + D_COOP_VTABLE, -1},       {"arr_coop_build", ADDR(G_CBUILD), CC(THISCALL)},
     {0, 0, 0}};
-const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), 0};
-const int rc_hook_npoints = NPOINTS;
+const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
+                                   ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT),
+                                   ADDR(LIST_AT), ADDR(CABLE_AT), 0};
+const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
 // Learn & Play an argument above the frame pointer too, and at the file question the path and the answer in one
 // register, the game's call not yet made.
 #define SKIP_LOCAL (-0x1d)
 enum { M_SKIP, M_REQUEST, M_RESPONSE, M_MOUNT, M_EXISTS, M_ASKED, M_LOCATE, M_LOCATED, M_INDEXED, M_ALT, M_LABEL, M_ROOT,
-       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL };
+       M_OPEN, M_FUP, M_FDOWN, M_CSORT, M_CSEL, M_PROFILES, M_OPTIONS, M_OPTROW, M_METER1,
+       M_METER2, M_MAIN, M_MAINUP, M_MAINDOWN, M_SIGNED, M_MARKED };
 #ifdef RC_GUEST32
 const rc_mid_name rc_target_mids[] = {
     {"tuner_skip_offer", ADDR(DESTROY + 1), 0, 1, {{"offer", 'b', RC_MID_MEM | 5, SKIP_LOCAL}}, 0, {0}, 0},
@@ -157,7 +231,21 @@ const rc_mid_name rc_target_mids[] = {
     {"coop_sort_order", ADDR(MIDS + 14), 0, 3,
      {{"row", 'd', 16, 0}, {"record", 'i', 13, 0}, {"page", 'p', RC_MID_MEM | 5, -0x2e8}}, 0, {0}, 0},
     {"coop_select", ADDR(MIDS + 15), 0, 2, {{"record", 'i', 0, 0}, {"page", 'p', 14, 0}}, 0, {0}, 0},
+    {"players_profiles", ADDR(MIDS + 16), 0, 1, {{"profiles", 'p', RC_MID_MEM | 5, -0x678}}, 0, {0}, 0},
+    {"players_options", ADDR(MIDS + 17), 0, 1, {{"page", 'p', 13, 0}}, 0, {0}, 0},
+    {"players_options_row", ADDR(MIDS + 18), 0, 2, {{"page", 'p', 12, 0}, {"slider", 'p', 6, 0}}, 0, {0}, 0},
+    {"mp_options_meter1", ADDR(MIDS + 19), 0, 3, {{"page", 'p', 15, 0}, {"meter", 'p', 3, 0}, {"input", 'i', 7, 0}}, 0, {0}, 0},
+    {"mp_options_meter2", ADDR(MIDS + 20), 0, 3, {{"page", 'p', 15, 0}, {"meter", 'p', 3, 0}, {"input", 'i', 7, 0}}, 0, {0}, 0},
+    {"mp_main_build", ADDR(MIDS + 21), 0, 2, {{"session_locked", 'i', 13, 0}, {"others_open", 'i', 12, 0}}, 0, {0}, 0},
+    {"mp_main_up", ADDR(MIDS + 22), 0, 2,
+     {{"session_locked", 'i', RC_MID_MEM | 5, -0x6c}, {"others_open", 'i', 0, 0}}, 0, {0}, 0},
+    {"mp_main_down", ADDR(MIDS + 23), 0, 2,
+     {{"session_locked", 'i', RC_MID_MEM | 5, -0x6c}, {"others_open", 'i', 0, 0}}, 0, {0}, 0},
+    {"mp_options_signed", ADDR(PRESS_AT + 1), 0, 0, {{0}}, 0, {0}, 0},
+    {"players_row_marked", ADDR(PRESS_AT + 2), 0, 1, {{"player", 'i', 0, 0}}, 1, {"skip"}, 0},
     {0}};
+// (the one edit group a built-in fix switches on; the 32-bit game has none of it)
+const rc_edit_name rc_target_edits[] = {{"four_players", 12, 0}, {0, 0, 0}};
 #endif
 #define OFF(name) ((uint32_t)rc_off(name))
 
@@ -230,11 +318,14 @@ static char by_name_seen[600];
 #define TEXT_HEAP 512
 static const char *input_name;    // the one input the manager has, and the object it is
 static uint8_t *input_obj, *manager_obj, *text_heap;
+static int input_obj_cable;  // input_obj is a Real Tone Cable
 static uint8_t *profile_out;      // the string the profile's text was last written into
 static int text_live, text_frees, destroy_calls;  // text_heap holds a text the game has not freed; frees of it
 
 // input_mode(player) -> al, the rest of eax whatever it was
+static int more_mode[2], more_modes;  // players 3 and 4's, and how often one was set
 static uint32_t game_mode(uint32_t player) {
+  if (player == 2 || player == 3) return 0xffffff00u | (uint32_t)more_mode[player - 2];
   mode_calls++;
   mode_player = player;
   return 0xffffff00u | (uint32_t)game_mode_is;
@@ -269,8 +360,20 @@ static void game_profile_string(uint32_t player, const char *key, uint8_t *out) 
 }
 // efd_str_destroy(string *): frees the text unless it is in place, as the game's own callers do once they have
 // read the string; what was there is gone
+static uint8_t *list_heap[8];  // the input list's test: texts it allocated, each freed once (null then)
+static int list_destroys;
 static void game_str_destroy(uint8_t *s) {
   uint8_t *end = s + rc_off("efd_str_size"), *in_place = s + rc_off("efd_str_inline");
+  if (list_heap[7] == (uint8_t *)1) {  // (the list's test is on)
+    list_destroys++;
+    if (get_ptr(in_place) == end) return;
+    int k = 0;
+    while (k < 7 && list_heap[k] != get_ptr(s)) k++;
+    CHECK(k < 7);
+    free(list_heap[k]);
+    list_heap[k] = 0;
+    return;
+  }
   destroy_calls++;
   CHECK(s && s == profile_out);
   if (get_ptr(in_place) == end || !get_ptr(s)) return;
@@ -279,12 +382,55 @@ static void game_str_destroy(uint8_t *s) {
   text_live = 0;
   text_frees++;
 }
+// The manager's ten inputs where `in_names` has any (a third and a fourth player's choice of input): each one's
+// first word its device's object, whose name the device's vtable gives, and its slot its place
+static const char *in_names[10];
+static uint8_t in_dev[10][0x20];  // each input's device, which input_by_name gives (its slot at input_slot)
+static void in_list(const char *a, const char *b, const char *c) {
+  const char *const names[3] = {a, b, c};
+  for (int k = 0; k < 10; k++) {
+    uint8_t *in = manager_obj + 0x20 + k * 0x20;
+    uint32_t slot = (uint32_t)k;
+    in_names[k] = k < 3 ? names[k] : NULL;
+    put_ptr(in, a ? in_dev[k] : NULL);
+    memcpy(in_dev[k] + rc_off("input_slot"), &slot, 4);
+  }
+}
 // input_by_name(manager, name) -> the input, or null
 static void *game_by_name(void *manager, const char *name) {
   by_name_calls++;
   CHECK(manager == manager_obj && name);
   snprintf(by_name_seen, sizeof by_name_seen, "%s", name);
+  for (int k = 0; k < 10; k++)
+    if (in_names[k] && !strcmp(name, in_names[k])) return in_dev[k];
   return input_name && !strcmp(name, input_name) ? input_obj : 0;
+}
+
+// A third and a fourth player (players.c): the detector's constructor, and the manager's start and stop of a slot's
+// sound
+static int det_inits, start_calls, stop_calls, start_answer;
+static uint8_t *det_made[4];
+static uint32_t det_input[4], start_slot, stop_slot;
+static char start_play[40], start_stop[40];
+static void game_detector_init(uint8_t *det, uint32_t input) {
+  CHECK(det && det_inits < 4);
+  memset(det, 0xee, (size_t)rc_off("detector_size"));
+  memset(det, 0, 8);  // (no parts yet, as the game's constructor leaves it)
+  det_made[det_inits] = det;
+  det_input[det_inits++] = input;
+}
+static uint32_t game_input_start(void *manager, uint32_t slot, const char *play, const char *stop) {
+  CHECK(manager == manager_obj && play && stop);
+  start_calls++;
+  start_slot = slot;
+  snprintf(start_play, sizeof start_play, "%s", play);
+  snprintf(start_stop, sizeof start_stop, "%s", stop);
+  return 0xffffff00u | (uint32_t)start_answer;
+}
+static void game_input_stop(void *manager, uint32_t slot, uint32_t keep) {
+  CHECK(manager == manager_obj && !keep);
+  stop_calls++;
+  stop_slot = slot;
 }
 
 // The game's request for a menu movie (the white loading screen's resend): what it was given, and its answer
@@ -411,9 +557,424 @@ int rc32_tls_images(const rc32_tls_image **out) {
   return 0;
 }
 #else
+// The profile entries players.c makes: each allocated at the property object's size, constructed, referenced,
+// added to the list and released, in that order (`prof_step` of an entry goes 1 to 5)
+enum { PROF_MAX = 4 };
+static void *prof_obj[PROF_MAX], *prof_list;
+static int prof_n, prof_step[PROF_MAX], prof_bad;
+static int prof_of(const void *o) {
+  for (int i = 0; i < prof_n; i++)
+    if (prof_obj[i] == o) return i;
+  return -1;
+}
+static void prof_next(const void *o, int step) {
+  int i = prof_of(o);
+  if (i < 0 || prof_step[i] != step - 1) prof_bad++;
+  else prof_step[i] = step;
+}
+// The saved profiles players.c reads. The storage gives a document for a file's name: LocalProfiles.json's object
+// has the array "Profiles" of four values, each an object with a name and an id; the files of the first two's ids
+// have an object, the third one's does not exist, and the last's id is no file's name. `sv_refs` counts the
+// references the reader holds: each back to 0 when it is done.
+enum { SV_SAVED = 4, SV_FILES = 2 };
+enum { SV_STORAGE, SV_LIST_DOC, SV_LIST_OBJ, SV_ARRAY, SV_VALUE, SV_ENTRY = SV_VALUE + SV_SAVED,
+       SV_FILE_DOC = SV_ENTRY + SV_SAVED, SV_FILE_OBJ = SV_FILE_DOC + SV_FILES, SV_N = SV_FILE_OBJ + SV_FILES };
+static char sv[SV_N][8];
+static const char *const SV_NAME[SV_SAVED] = {"Ann", "Di", "Bo", "Cy"};
+static const char *const SV_ID[SV_SAVED] = {"AAAA1111", "DDDD4444", "BBBB2222", "../AAAA1111"};
+static int sv_refs[SV_N], sv_reads, sv_there, sv_merges, sv_bad;
+static void *sv_merged[2];
+static int sv_lost;         // the first one's file is gone too
+static int sv_merged_file;  // which file the last one was, of SV_FILES
+static int sv_of(const void *o) {
+  for (int i = 0; i < SV_N; i++)
+    if (o == sv[i]) return i;
+  return -1;
+}
+static uint64_t sv_vcall(int v, int slot, const uint64_t *args, int nargs) {
+  if (slot == (int)rc_off("profile_storage_json_slot")) {
+    const char *file = as_host(args[2]);
+    void *doc = NULL;
+    CHECK_EQ(nargs, 3);
+    CHECK_EQ(v, SV_STORAGE);
+    CHECK_EQ(args[1], as_game(sv[SV_STORAGE]));
+    sv_reads++;
+    if (!strcmp(file, "LocalProfiles.json")) doc = sv_there ? sv[SV_LIST_DOC] : NULL;
+    else if (!strcmp(file, "AAAA1111_PRFLDB")) doc = sv_lost ? NULL : sv[SV_FILE_DOC];
+    else if (!strcmp(file, "DDDD4444_PRFLDB")) doc = sv[SV_FILE_DOC + 1];
+    else if (strcmp(file, "BBBB2222_PRFLDB")) sv_bad++;  // nothing else is ever asked for
+    if (doc) sv_refs[sv_of(doc)]++;
+    put_ptr(as_host(args[0]), doc);
+    return args[0];
+  }
+  CHECK_EQ(nargs, 1);
+  if (slot == (int)rc_off("json_node_release_slot")) sv_refs[v]--;
+  else if (slot != (int)rc_off("json_node_object_slot")) sv_bad++;
+  else if (v == SV_LIST_DOC) return as_game(sv[SV_LIST_OBJ]);
+  else if (v >= SV_FILE_DOC && v < SV_FILE_DOC + SV_FILES) return as_game(sv[v - SV_FILE_DOC + SV_FILE_OBJ]);
+  else if (v >= SV_VALUE && v < SV_VALUE + SV_SAVED) return as_game(sv[v - SV_VALUE + SV_ENTRY]);
+  else sv_bad++;
+  return 0;
+}
+// json_get_text(string *out, object, name): the game's small string, given empty, with the text in place
+static uint64_t sv_text(uint8_t *out, const void *object, const char *name) {
+  uint8_t *end = out + rc_off("efd_str_size"), *in_place = out + rc_off("efd_str_inline");
+  int v = sv_of(object) - SV_ENTRY;
+  const char *t = v < 0 || v >= SV_SAVED ? NULL : !strcmp(name, "PlayerName") ? SV_NAME[v] : !strcmp(name, "UniqueID") ? SV_ID[v] : NULL;
+  CHECK(get_ptr(end) == out && get_ptr(in_place) == end);
+  profile_out = out;  // the string efd_str_destroy is to see next
+  if (!t) return sv_bad++, 0;
+  CHECK(strlen(t) < (size_t)rc_off("efd_str_size"));
+  memcpy(out, t, strlen(t));
+  put_ptr(end, out + strlen(t));
+  return 1;
+}
+// The Multiplayer options' page players_menu.c works on: its rows' object at the page's mp_options_buttons, with
+// the name rows of players 3 and 4 when it is their page (`op_has`), and CONTINUE ("ready") with its action, marked
+// by the overlay or not. While `op_on`, a key is the address of its text.
+enum { OP_ROWS, OP_READY, OP_ACTION, OP_MARK, OP_NAME, OP_SET = OP_NAME + 2, OP_MAIN, OP_WAY, OP_N };
+static char op_obj[OP_N][8];
+static uint8_t op_page[0x400];
+static int op_on, op_has[2], op_marked, op_filled[4], op_fills, op_keys, op_bad;
+static char op_stage[32], op_shown[2][32], op_back[32];
+static int op_of(const void *o) {
+  for (int i = 0; i < OP_N; i++)
+    if (o == op_obj[i]) return i;
+  return -1;
+}
+static void *op_find(int v, const char *name) {
+  if (v == OP_ROWS && !strcmp(name, "ready")) return op_obj[OP_READY];
+  if (v == OP_ROWS && !strcmp(name, "NameP3")) return op_has[0] ? op_obj[OP_NAME] : NULL;
+  if (v == OP_ROWS && !strcmp(name, "NameP4")) return op_has[1] ? op_obj[OP_NAME + 1] : NULL;
+  if (v == OP_READY && !strcmp(name, "OnSelect")) return op_obj[OP_ACTION];
+  if (v == OP_ACTION && !strcmp(name, "Players")) return op_marked ? op_obj[OP_MARK] : NULL;
+  if (v == OP_MAIN && !strcmp(name, "Controller")) return op_obj[OP_WAY];
+  op_bad++;
+  return NULL;
+}
+// Our row of a player, OVERRIDE TO MAX: its slider on the page where `op_max_row` says the page has the row, the
+// slider's definition with the row's ID, and the switch of the player's profile, `op_max`
+static uint8_t op_slider[4][0x100];
+static char op_def[4][8], op_id[4][16];
+static int op_max_row[4], op_max[4], op_slider_sets, op_refreshes, op_max_sets;
+// And the row PROFILE of a player of ours, where `op_profile_row` says the page has it, with the text the page
+// was given beside it; and the game's own four rows of each player, whose sliders tell the page of a change by
+// the function at their ui_slider_changed
+static const char *const OP_GAME_ROW[4] = {"Instrument", "Hand", "HeadStock", "Strings"};
+static uint8_t op_pslider[8][0x100], op_gslider[4][4][0x100];  // (the last four: the row INPUT's)
+static char op_pdef[8][8], op_ptext[8][32];
+static int op_profile_row[8], op_quiet_fills, op_told, op_told_loud;
+static int gi_player, gi_modes, gi_names, gi_changed, gi_applied;
+static char gi_direct[32];
+static uint8_t gi_holder[8];
+// The name of the profile each player of the game's has signed in with (null: none), as the game's service has it;
+// the meters turned on; and the detectors told to listen and to stop, by their inputs
+static const char *signed_in[2];
+static uint8_t signin_service[0x40], op_meter[8];
+// The sign-in of Player 2: the profile service with its list, an entry for each saved profile but Cy's, whose id is
+// a byte over and over; the player signed in as one (`si_as`, -1: none); and what was asked: signed out, and the
+// start, which is refused while `si_busy`
+static uint8_t si_profiles[0x40], si_list[16], si_entries[SV_SAVED - 1][0x40];
+static int si_as = -1, si_outs, si_ases, si_starts, si_busy;
+static uint64_t si_vcall(int slot, const uint64_t *args, int nargs) {
+  CHECK(args[1] == 1);
+  if (slot == (int)rc_off("signin_is_slot")) return 0xffffff00u | (si_as >= 0);
+  if (slot == (int)rc_off("signin_out_slot")) {
+    CHECK(nargs == 3 && !args[2]);
+    signed_in[1] = NULL;
+    si_as = -1;
+    si_outs++;
+  } else if (slot == (int)rc_off("signin_as_slot")) {
+    const uint8_t *id = as_host(args[2]);
+    CHECK(nargs == 3 && id[0] >= 0x10 && id[0] < 0x10 + SV_SAVED - 1 && id[15] == id[0]);  // (one not there: a crash)
+    si_as = id[0] - 0x10;
+    si_ases++;
+  } else {
+    CHECK_EQ(slot, (int)rc_off("signin_start_slot"));
+    CHECK(nargs == 3 && args[2] == 1 && si_as >= 0);  // (signed in before it is started, so it asks nobody)
+    si_starts++;
+    if (si_busy) return 0xffffff00u;
+    signed_in[1] = SV_NAME[si_as];
+    return 0xffffff01u;
+  }
+  return 0;
+}
+static void si_fill(void) {
+  put_ptr(signin_service + 0x18, si_profiles);
+  put_ptr(si_profiles + 0x30, si_list);
+  put_ptr(si_list, si_entries);
+  put_ptr(si_list + 8, si_entries + SV_SAVED - 1);
+  for (int i = 0; i < SV_SAVED - 1; i++) {  // a short name in its own place, but the last one's
+    uint8_t *s = si_entries[i] + 0x10;
+    memset(si_entries[i], 0x10 + i, 16);
+    const int own = i < SV_SAVED - 2;
+    if (own) memcpy(s, SV_NAME[i], strlen(SV_NAME[i]) + 1);
+    else put_ptr(s, SV_NAME[i]);
+    put_ptr(s + 16, (own ? (const char *)s : SV_NAME[i]) + strlen(SV_NAME[i]));
+    put_ptr(s + 24, own ? s + 16 : s);
+  }
+}
+// The profiles players.c writes: the text the game makes of a player's entry (`pt_text`, by the player, short ones
+// in the string's own place), the game's write of a save file, which puts the header and the text into the Steam
+// layer's storage, and the storage, as the layer's own functions in this image: a few files with their bytes and
+// times. `pt_cloud`: the service writes to the storage; `pt_theirs`: Player 1's save file, by its name.
+static const char *pt_text[4];
+static uint8_t pt_database[8];
+static int pt_cloud = 1, pt_writes, pt_bad;
+static const char *pt_theirs = "PRFLDB";
+#define ST_FILES 6
+static struct { char name[64]; uint8_t bytes[64]; int32_t size; int64_t time; } st_file[ST_FILES];
+static int st_find(const char *name, int make) {
+  for (int k = 0; k < ST_FILES; k++)
+    if (!strcmp(st_file[k].name, name)) return k;
+  for (int k = 0; k < ST_FILES && make; k++)
+    if (!*st_file[k].name) return snprintf(st_file[k].name, 64, "%s", name), k;
+  return -1;
+}
+static _Bool st_write(void *o, const char *name, const void *d, int32_t size) {
+  (void)o;
+  const int k = st_find(name, 1);
+  if (k < 0 || size < 0 || size > 64) return 0;
+  memcpy(st_file[k].bytes, d, (size_t)size);
+  st_file[k].size = size;
+  st_file[k].time = (int64_t)time(NULL);
+  return 1;
+}
+static int32_t st_read(void *o, const char *name, void *d, int32_t size) {
+  (void)o;
+  const int k = st_find(name, 0);
+  if (k < 0) return 0;
+  const int32_t n = size < st_file[k].size ? size : st_file[k].size;
+  memcpy(d, st_file[k].bytes, (size_t)n);
+  return n;
+}
+static _Bool st_exists(void *o, const char *name) { (void)o; return st_find(name, 0) >= 0; }
+static int32_t st_size(void *o, const char *name) { (void)o; const int k = st_find(name, 0); return k < 0 ? 0 : st_file[k].size; }
+static int64_t st_time(void *o, const char *name) { (void)o; const int k = st_find(name, 0); return k < 0 ? 0 : st_file[k].time; }
+static void *st_vtable[17] = {[0] = (void *)st_write, [1] = (void *)st_read, [13] = (void *)st_exists,
+                              [15] = (void *)st_size, [16] = (void *)st_time};
+static struct { void **vt; } st_obj = {st_vtable};
+void *SteamInternal_CreateInterface(const char *version);
+void *SteamInternal_CreateInterface(const char *version) {
+  return strcmp(version, "STEAMREMOTESTORAGE_INTERFACE_VERSION014") ? NULL : &st_obj;
+}
+static const char *st_text(const char *name) {  // a file's bytes as text: the header's four letters and the rest
+  static char s[80];
+  const int k = st_find(name, 0);
+  snprintf(s, sizeof s, "%.*s", k < 0 ? 0 : st_file[k].size, k < 0 ? "" : (const char *)st_file[k].bytes);
+  return s;
+}
+static uint64_t pt_make(uint8_t *out, uint64_t database, uint64_t player) {
+  uint8_t *end = out + rc_off("efd_str_size"), *in_place = out + rc_off("efd_str_inline");
+  CHECK(get_ptr(end) == out && get_ptr(in_place) == end && database == as_game(pt_database) && player < 4);
+  profile_out = out;
+  const char *t = player < 4 ? pt_text[player] : NULL;
+  if (!t) return 0;
+  CHECK(strlen(t) < (size_t)rc_off("efd_str_size"));
+  memset(out, 0, (size_t)rc_off("efd_str_size"));
+  memcpy(out, t, strlen(t));
+  put_ptr(end, out + strlen(t));
+  return 0;
+}
+static uint64_t pt_save(const uint64_t *ints, int nint) {
+  CHECK_EQ(nint, 9);
+  const char *name = as_host(ints[1]), *text = as_host(ints[4]);
+  if (ints[2] || ints[3] || ints[6] != rc_slide + ADDR(G_DONE) || ints[7] || !ints[8] || !ints[5] || text[ints[5] - 1])
+    return pt_bad++, 0;
+  char bytes[64];
+  snprintf(bytes, sizeof bytes, "EVAS%s", text);
+  pt_writes++;
+  st_write(NULL, name, bytes, (int32_t)strlen(bytes));
+  return 0;
+}
+static int op_meters, det_listens, det_deafs;
+static uint32_t det_listened, det_deafened;
+static uint64_t call_lookup(uint32_t input);
+static uint64_t detector_now(uint32_t input) {  // play_detect_input, called by a hook: with what the hooks answer
+  const rc_ctx was = *rc_thread_ctx();
+  uint64_t d = call_lookup(input);
+  *rc_thread_ctx() = was;
+  return d;
+}
+static const char *op_string(const uint8_t *s) {  // the game's string, a long one: the text, its end, and a room
+  const char *text = get_ptr(s), *end = get_ptr(s + 16);  // that is not the end's own place
+  if (get_ptr(s + 24) == s + 16 || strlen(text) != (size_t)(end - text)) return op_bad++, "";
+  return text;
+}
+static void *op_ui_find(const uint8_t *page, const uint8_t *path) {
+  char row[16] = "";
+  const char *text = op_string(path), *end = strstr(text, ".States");
+  // "Buttons.<row>P<n>.States"
+  if (page != op_page || strncmp(text, "Buttons.", 8) || !end || end - text < 11 || end - text > 8 + 15 || end[7] ||
+      end[-2] != 'P' || end[-1] < '1' || end[-1] > '4')
+    return op_bad++, NULL;
+  memcpy(row, text + 8, (size_t)(end - 2 - (text + 8)));
+  const int n = end[-1] - '0';
+  if (!strcmp(row, "Max")) return op_max_row[n - 1] ? op_slider[n - 1] : NULL;
+  if (!strcmp(row, "Profile")) return op_profile_row[n - 1] ? op_pslider[n - 1] : NULL;
+  if (!strcmp(row, "Input")) return op_profile_row[4 + n - 1] ? op_pslider[4 + n - 1] : NULL;
+  for (int k = 0; k < 4; k++)
+    if (!strcmp(row, OP_GAME_ROW[k])) return op_gslider[n - 1][k];
+  return op_bad++, NULL;
+}
+static uint8_t *op_slider_of(void *s) {  // a slider of the page, or one nothing reads
+  static uint8_t none[0x100];
+  uint8_t *at = s;
+  if ((at >= op_slider[0] && at < op_slider[0] + sizeof op_slider) || (at >= op_pslider[0] && at < op_pslider[0] + sizeof op_pslider)) return at;
+  return op_bad++, none;
+}
+static int op_quiet(int player) {  // none of the player's own four rows would tell the page of a change
+  for (int k = 0; k < 4; k++)
+    if (get_ptr(op_gslider[player][k] + 0xe8)) return 0;
+  return 1;
+}
+// json_get_text of a slider's definition; of anything else it is the saved profiles' (sv_text)
+static uint64_t op_text(uint8_t *out, const void *object, const char *name) {
+  uint8_t *end = out + rc_off("efd_str_size");
+  for (int i = 0; i < 12; i++) {
+    char profile[16];
+    snprintf(profile, sizeof profile, i < 8 ? "ProfileP%d" : "InputP%d", i < 8 ? i - 3 : i - 7);
+    const char *id = i < 4 ? op_id[i] : profile;
+    if (object == (void *)(i < 4 ? op_def[i] : op_pdef[i - 4]) && !strcmp(name, "ID")) {
+      profile_out = out;
+      memcpy(out, id, strlen(id));
+      put_ptr(end, out + strlen(id));
+      return 1;
+    }
+  }
+  return sv_text(out, object, name);
+}
+static void op_set(uint8_t *out, const void *object, const char *key, const char *text) {
+  int v = op_of(object);
+  if (v == OP_ACTION && !strcmp(key, "StageId")) snprintf(op_stage, sizeof op_stage, "%s", text);
+  else if (v >= OP_NAME && v < OP_NAME + 2 && !strcmp(key, "Label")) snprintf(op_shown[v - OP_NAME], sizeof op_shown[0], "%s", text);
+  else if (v == OP_WAY && !strcmp(key, "BackStage")) snprintf(op_back, sizeof op_back, "%s", text);
+  else op_bad++;
+  put_ptr(out, op_obj[OP_SET]);  // what was set, with a reference for the caller
+  op_keys += 16;
+}
 uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64_t *dbls, int ndbl, uint64_t *xmm0) {
-  (void)dbls; (void)ndbl; (void)xmm0;
+  (void)xmm0;
+  if (op_on) switch (fn - rc_slide) {
+    case ADDR(G_UIFIND): CHECK_EQ(nint, 2); return as_game(op_ui_find(as_host(ints[0]), as_host(ints[1])));
+    case ADDR(G_GTEXT): CHECK_EQ(nint, 3); return op_text(as_host(ints[0]), as_host(ints[1]), as_host(ints[2]));
+    case ADDR(G_PGET):
+      CHECK_EQ(nint, 3);
+      if (ints[0] >= 4 || strcmp(as_host(ints[1]), "DDOverrideMax")) return op_bad++, 0;
+      *(uint8_t *)as_host(ints[2]) = (uint8_t)op_max[ints[0]];
+      return 1;
+    // INPUT of a player of the game's: the profile's mode and Direct Connect input written (and then what the
+    // game's lookups answer), and the mode put to work for that player's input
+    case ADDR(G_PSETU8):
+      CHECK_EQ(nint, 3);
+      if (ints[0] > 3 || as_host(ints[1]) != (void *)(data + D_TEXT_MODE) || ints[2] > 3) return op_bad++, 0;
+      if (ints[0] > 1) {  // (in memory alone: nothing is put to work)
+        more_mode[ints[0] - 2] = (int)ints[2];
+        more_modes++;
+        return 0;
+      }
+      gi_player = (int)ints[0];
+      game_mode_is = (int)ints[2];
+      gi_modes++;
+      return 0;
+    case ADDR(G_PSETSTR):
+      CHECK_EQ(nint, 3);
+      if (ints[0] > 1 || as_host(ints[1]) != (void *)(data + D_TEXT_DIRECT)) return op_bad++, 0;
+      snprintf(gi_direct, sizeof gi_direct, "%s", op_string(as_host(ints[2])));
+      profile_text = gi_direct;
+      gi_names++;
+      return 0;
+    case ADDR(G_MCHANGED): CHECK_EQ(nint, 1); if ((int)ints[0] != gi_player) op_bad++; gi_changed++; return 0;
+    case ADDR(G_HOLDER): return as_game(gi_holder);
+    case ADDR(G_MAPPLY):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != (void *)gi_holder || (int)ints[1] != 2 * gi_player || gi_changed != gi_applied + 1) op_bad++;
+      gi_applied++;
+      return 0;
+    case ADDR(G_PSET):
+      CHECK_EQ(nint, 3);
+      if (ints[0] >= 4 || strcmp(as_host(ints[1]), "DDOverrideMax") || ints[2] > 1) return op_bad++, 0;
+      op_max[ints[0]] = (int)ints[2];
+      op_max_sets++;
+      return 0;
+    case ADDR(G_SSET): {  // (float value, slider, always): the value in the first float register, as the game sets a row
+      CHECK_EQ(nint, 2);
+      CHECK_EQ(ndbl, 1);
+      CHECK_EQ((uint32_t)ints[1], 0);
+      uint32_t bits = (uint32_t)dbls[0];
+      memcpy(op_slider_of(as_host(ints[0])) + 0xb8, &bits, 4);
+      op_slider_sets++;
+      return 0;
+    }
+    case ADDR(G_SREFRESH): op_slider_of(as_host(ints[0])); op_refreshes++; return 0;
+    case ADDR(G_STXT): {
+      CHECK_EQ(nint, 2);
+      uint8_t *s = as_host(ints[0]);
+      if (s < op_pslider[0] || s >= op_pslider[0] + sizeof op_pslider) return op_bad++, 0;
+      snprintf(op_ptext[(s - op_pslider[0]) / sizeof op_pslider[0]], sizeof op_ptext[0], "%s", op_string(as_host(ints[1])));
+      return 0;
+    }
+    case ADDR(G_TOLD): {  // a row of the game's own, in the page's order, while it tells the page nothing itself
+      CHECK_EQ(nint, 2);
+      uint8_t *s = as_host(ints[1]);
+      if (as_host(ints[0]) != (void *)op_page || s < op_gslider[0][0] || s >= op_gslider[0][0] + sizeof op_gslider) return op_bad++, 0;
+      size_t at = (size_t)(s - op_gslider[0][0]) / sizeof op_gslider[0][0];
+      if ((int)(at % 4) != op_told % 4) op_bad++;
+      if (get_ptr(s + 0xe8)) op_told_loud++;
+      op_told++;
+      return 0;
+    }
+    case ADDR(G_FIND): return op_of(as_host(ints[0])) < 0 ? (op_bad++, 0) : as_game(op_find(op_of(as_host(ints[0])), as_host(ints[1])));
+    case ADDR(G_KEY): put_ptr(as_host(ints[0]), as_host(ints[1])); op_keys++; return 0;
+    case ADDR(G_KFREE): op_keys--; return 0;
+    case ADDR(G_STEXT):
+      CHECK_EQ(nint, 4);
+      op_set(as_host(ints[0]), as_host(ints[1]), get_ptr(as_host(ints[2])), as_host(ints[3]));
+      return 0;
+    case ADDR(G_ROWS):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != (void *)op_page || ints[1] >= 4) return op_bad++, 0;
+      op_filled[ints[1]]++;
+      op_fills++;
+      op_quiet_fills += op_quiet((int)ints[1]);
+      return 0;
+  }
   switch (fn - rc_slide) {
+    case ADDR(G_SIGNIN): return as_game(signin_service);
+    case ADDR(G_PTEXT): CHECK_EQ(nint, 3); return pt_make(as_host(ints[2]), ints[0], ints[1]);
+    case ADDR(G_SAVEW): return pt_save(ints, nint);
+    case ADDR(G_METER): CHECK(as_host(ints[0]) == (void *)op_meter); op_meters++; return 0;
+    case ADDR(LOOKUP): CHECK_EQ(nint, 1); return detector_now((uint32_t)ints[0]);
+    // either one finds the detector by the input, so it has to have its slot still
+    case ADDR(G_LISTEN): CHECK(detector_now((uint32_t)ints[0])); det_listens++; det_listened = (uint32_t)ints[0]; return 0;
+    case ADDR(G_DEAF): CHECK(detector_now((uint32_t)ints[0])); det_deafs++; det_deafened = (uint32_t)ints[0]; return 0;
+    case ADDR(G_STORAGE): return as_game(sv[SV_STORAGE]);
+    case ADDR(G_FARRAY):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != (void *)sv[SV_LIST_OBJ] || strcmp(as_host(ints[1]), "Profiles")) return sv_bad++, 0;
+      return as_game(sv[SV_ARRAY]);
+    case ADDR(G_ACOUNT): return as_host(ints[0]) == (void *)sv[SV_ARRAY] ? SV_SAVED : (sv_bad++, 0);
+    case ADDR(G_AAT):
+      CHECK_EQ(nint, 3);
+      if (as_host(ints[1]) != (void *)sv[SV_ARRAY] || ints[2] >= SV_SAVED) return sv_bad++, 0;
+      sv_refs[SV_VALUE + ints[2]]++;
+      put_ptr(as_host(ints[0]), sv[SV_VALUE + ints[2]]);
+      return ints[0];
+    case ADDR(G_GTEXT):
+      CHECK_EQ(nint, 3);
+      return sv_text(as_host(ints[0]), as_host(ints[1]), as_host(ints[2]));
+    case ADDR(G_ALLOC):
+      CHECK_EQ(nint, 2);
+      CHECK_EQ(ints[0], 0x78);
+      if (prof_n == PROF_MAX) return 0;
+      prof_step[prof_n] = 1;
+      return as_game(prof_obj[prof_n++] = calloc(1, 0x78));
+    case ADDR(G_PCTOR): prof_next(as_host(ints[0]), 2); return 0;
+    case ADDR(G_AADD):
+      CHECK_EQ(nint, 2);
+      if (as_host(ints[0]) != prof_list) prof_bad++;
+      prof_next(as_host(ints[1]), 4);
+      return 1;
     case ADDR(MODE):
       CHECK_EQ(nint, 1);
       return game_mode((uint32_t)ints[0]);
@@ -424,6 +985,10 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     case ADDR(MANAGER):
       manager_calls++;
       return as_game(manager_obj);
+    case ADDR(DETINIT):
+      CHECK_EQ(nint, 2);
+      game_detector_init(as_host(ints[0]), (uint32_t)ints[1]);
+      return 0;
     case ADDR(BYNAME):
       CHECK_EQ(nint, 2);
       return as_game(game_by_name(as_host(ints[0]), as_host(ints[1])));
@@ -439,7 +1004,17 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     }
     case ADDR(G_FIND): return as_game(g_find(as_host(ints[0]), as_host(ints[1])));
     case ADDR(G_REMOVE): return (uint64_t)g_remove(as_host(ints[0]), as_host(ints[1]));
-    case ADDR(G_MERGE): g_merge(as_host(ints[0]), as_host(ints[1]), (uint32_t)ints[2]); return 0;
+    case ADDR(G_MERGE):
+      if (sv_of(as_host(ints[1])) >= SV_FILE_OBJ) {  // a saved profile into a player's entry, replacing
+        CHECK_EQ(nint, 3);
+        CHECK_EQ(ints[2], 1);
+        if (sv_merges < 2) sv_merged[sv_merges] = as_host(ints[0]);
+        sv_merges++;
+        sv_merged_file = sv_of(as_host(ints[1])) - SV_FILE_OBJ;
+        return 0;
+      }
+      g_merge(as_host(ints[0]), as_host(ints[1]), (uint32_t)ints[2]);
+      return 0;
     case ADDR(G_SET): g_set(as_host(ints[0]), as_host(ints[1]), as_host(ints[2])); return 0;
     case ADDR(G_KEY): g_key(as_host(ints[1]), as_host(ints[0])); return 0;
     case ADDR(G_BUILD): g_build(as_host(ints[0])); return 0;
@@ -452,8 +1027,72 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
 }
 // OV_VCALL, the Mac app's (overrides/src/rc_ov.c): the one virtual call the fixes here make
 uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
+  if (as_host(obj) == (void *)op_obj[OP_SET]) {  // the reference json_set_text gave, given back
+    if (slot == (int)rc_off("json_node_release_slot")) op_keys -= 16;
+    else op_bad++;
+    return 0;
+  }
+  if (as_host(obj) == (void *)signin_service) {
+    if (slot == (int)rc_off("signin_player_slot")) {
+      CHECK_EQ(nargs, 2);
+      CHECK(args[1] < 2);
+      return signed_in[args[1]] ? args[1] : 0xffffffffu;
+    }
+    if (slot == (int)rc_off("signin_cloud_slot")) {
+      CHECK_EQ(nargs, 1);
+      return 0xffffff00u | (uint64_t)pt_cloud;
+    }
+    if (slot == (int)rc_off("signin_save_name_slot")) {  // (string *out, service, player, kind): theirs, Player 1's
+      CHECK(nargs == 4 && args[1] == obj && args[2] < 2 && !strcmp(as_host(args[3]), "PRFLDB"));
+      uint8_t *out = as_host(args[0]);
+      const char *name = args[2] ? "PRFLDB" : pt_theirs;
+      profile_out = out;
+      memset(out, 0, 16);
+      memcpy(out, name, strlen(name));
+      put_ptr(out + rc_off("efd_str_size"), out + strlen(name));
+      return args[0];
+    }
+    if (slot != (int)rc_off("signin_name_slot")) return si_vcall(slot, args, nargs);
+    CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("signin_name_slot"));  // (string *out, service, player)
+    CHECK_EQ(nargs, 3);
+    CHECK(args[1] == obj && args[2] < 2 && signed_in[args[2]]);
+    uint8_t *out = as_host(args[0]);
+    profile_out = out;
+    memcpy(out, signed_in[args[2]], strlen(signed_in[args[2]]));
+    put_ptr(out + rc_off("efd_str_size"), out + strlen(signed_in[args[2]]));
+    return args[0];
+  }
+  if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_cable_slot")) return 0xffffff00u | input_obj_cable;
+  if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_name_slot")) return as_game(input_name);
+  if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
+    const int k = (int)(((uint8_t *)as_host(obj) - in_dev[0]) / sizeof in_dev[0]);
+    CHECK(as_host(obj) == (void *)in_dev[k] && nargs == 1);
+    if (slot == (int)rc_off("input_cable_slot")) {
+      CHECK(in_names[k]);
+      return 0xffffff00u | !strncmp(in_names[k], "Cable", 5);
+    }
+    CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("input_name_slot"));
+    return as_game(in_names[k]);
+  }
+  if (sv_of(as_host(obj)) >= 0) return sv_vcall(sv_of(as_host(obj)), slot, args, nargs);
+  if (prof_of(as_host(obj)) >= 0) {
+    CHECK_EQ(nargs, 1);
+    if (slot == (int)rc_off("property_object_ref_slot")) prof_next(as_host(obj), 3);
+    else if (slot == (int)rc_off("json_node_release_slot")) prof_next(as_host(obj), 5);
+    else prof_bad++;
+    return 0;
+  }
   if (slot == (int)rc_off("json_node_add_ref_slot") || slot == (int)rc_off("json_node_release_slot")) {
     g_ref(as_host(obj), slot == (int)rc_off("json_node_add_ref_slot"));
+    return 0;
+  }
+  if (slot == (int)rc_off("input_start_slot")) {
+    CHECK_EQ(nargs, 4);
+    return game_input_start(as_host(obj), (uint32_t)args[1], as_host(args[2]), as_host(args[3]));
+  }
+  if (slot == (int)rc_off("input_stop_slot")) {
+    CHECK_EQ(nargs, 3);
+    game_input_stop(as_host(obj), (uint32_t)args[1], (uint32_t)args[2]);
     return 0;
   }
   CHECK_EQ((uint64_t)slot, (uint64_t)rc_off("fs_exists_slot"));
@@ -466,9 +1105,11 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
 static const char *const SWITCHES[] = {"RS_MODS_LOG", "RS_MODS_BYPASS", "RS_MODS_FIXES", "RS_MODS_INTRO",
                                        "RS_MODS_OVERLAY", "RS_MODS_AUTOSAVE", "RS_MODS_MULTIPLAYER",
                                        "RS_MODS_BUDGET_MS", "RS_MODS_FRAME_RATE", "RS_MODS_GUITARCADE_SKIP",
-                                       "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS"};
+                                       "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_PLAYERS"};
 static void no_switches(void) {
   for (size_t k = 0; k < sizeof SWITCHES / sizeof *SWITCHES; k++) unsetenv(SWITCHES[k]);
+  setenv("RS_MODS_PLAYERS", "2", 1);  // (on by default: a test of players 3 and 4 asks for them, players())
+  unsetenv("RS_NATIVE_HOME");  // (nor a home to keep players 3 and 4 in: test_players_saved.c)
 }
 
 // The switches: the defaults, what turns one off, and the budget's range
@@ -539,6 +1180,8 @@ static void start(void) {
   setenv("RS_MODS_LOG", "1", 1);
   setenv("RS_MODS_AUTOSAVE", "0", 1);
   setenv("RS_MODS_BUDGET_MS", "20", 1);
+  setenv("RS_MODS_PLAYERS", "4", 1);
+  setenv("RS_MODS_MULTIPLAYER", "0", 1);
   log_start();
   rs_mods_start();
   log_stop();
@@ -552,6 +1195,11 @@ static void start(void) {
            logged_lines("[rs-mods] no hook point for Player 2's saved input"), 0);
   CHECK(!strstr(logged, "no points for"));  // the batched mounting's four mid points
   CHECK(!rs_mods_cfg.autosave && rs_mods_cfg.log);
+  // the variable is what the run has, for the mods that read it: with the original rule for two, two, whatever was asked
+  CHECK(!strcmp(getenv("RS_MODS_PLAYERS"), "2"));
+  CHECK_EQ(logged_lines("[rs-mods] players: 2 (RS_MODS_MULTIPLAYER is off)"), 1);
+  unsetenv("RS_MODS_MULTIPLAYER");  // (the tests after this one have it on, and the log)
+  rs_mods_reload_config();
 }
 
 // --- a call of a hook point as the game makes it, and the game's function behind it
@@ -715,6 +1363,275 @@ static void call_frame(void) {
   rc_hook_call(FRAME, ctx, o_frame);
   CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
   CHECK_EQ(orig_ran, 1);
+}
+// (service, input) -> the game's detector; and PostEvent(name, ...) -> a playing id
+// (the game's detector is read by the fix: its first word is the part the feed writes through)
+static uint8_t game_part_[8] = {0, 0, 0, 0, 1};  // (fed: detector_part_fed)
+static uint64_t game_detector_[2] = {(uint64_t)(uintptr_t)game_part_, 0};
+#define GAME_DETECTOR ((uint64_t)(uintptr_t)game_detector_)
+static void o_detect(rc_ctx *c) {
+  orig_ran++;
+  orig_arg = (uint32_t)c->r[6];
+  c->r[0] = GAME_DETECTOR;
+  c->r[4] += 8;
+}
+static uint64_t call_detect(uint32_t input) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)obj;
+  ctx->r[6] = input;
+  orig_ran = 0;
+  rc_hook_call(DETECT, ctx, o_detect);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0];
+}
+static void o_lookup(rc_ctx *c) {  // (input)
+  orig_ran++;
+  orig_arg = (uint32_t)c->r[7];
+  c->r[0] = 0x7002u;
+  c->r[4] += 8;
+}
+static uint64_t call_lookup(uint32_t input) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = input;
+  orig_ran = 0;
+  rc_hook_call(LOOKUP, ctx, o_lookup);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0];
+}
+static void o_post(rc_ctx *c) {
+  orig_ran++;
+  c->r[0] = 77;
+  c->r[4] += 8;
+}
+static void call_post(const char *name) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)name;
+  orig_ran = 0;
+  rc_hook_call(POST, ctx, o_post);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  CHECK_EQ(orig_ran, 1);
+  CHECK_EQ(ctx->r[0], 77);
+}
+static void o_swap(rc_ctx *c) {  // "can the cables be swapped?": the game says yes
+  orig_ran++;
+  c->r[0] = 1;
+  c->r[4] += 8;
+}
+// "is a second guitar input active?" asked from where: the game says yes
+static uint64_t call_many(uint64_t from, uint8_t *screen) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = rc_slide + from;
+  const uint64_t r13 = ctx->r[13];
+  ctx->r[13] = (uint64_t)(uintptr_t)screen;
+  orig_ran = 0;
+  rc_hook_call(MANY, ctx, o_swap);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  ctx->r[13] = r13;
+  return ctx->r[0] & 0xff;
+}
+// The input list: the game fills the vector at `vec` and returns it (o_list); the fix takes the cables out
+static uint8_t *list_vec;
+static void o_list(rc_ctx *c) {
+  orig_ran++;
+  c->r[0] = (uint64_t)(uintptr_t)list_vec;
+  c->r[4] += 8;
+}
+// entries: a name each ('*' first: a cable), inline up to 15 bytes, else on the heap
+static uint8_t *list_fill(uint8_t *vec, uint8_t *entries, const char *const *names, int n) {
+  for (int k = 0; k < n; k++) {
+    uint8_t *e = entries + 0x28 * k;
+    const char *name = names[k] + (names[k][0] == '*');
+    size_t len = strlen(name);
+    memset(e, 0x55, 0x28);
+    if (len < 16) {
+      memcpy(e, name, len + 1);
+      put_ptr(e + 0x10, e + len);
+      put_ptr(e + 0x18, e + 0x10);
+    } else {
+      uint8_t *t = malloc(len + 1);
+      memcpy(t, name, len + 1);
+      int h = 0;
+      while (list_heap[h]) h++;
+      list_heap[h] = t;
+      put_ptr(e, t);
+      put_ptr(e + 0x10, t + len);
+      put_ptr(e + 0x18, t + len + 1);
+    }
+    *(int32_t *)(e + 0x20) = 10 + k;
+    e[0x24] = names[k][0] == '*';
+    e[0x25] = 0;
+  }
+  put_ptr(vec, entries);
+  put_ptr(vec + 8, entries + 0x28 * n);
+  put_ptr(vec + 16, entries + 0x28 * 8);
+  return vec;
+}
+// -> how many entries are left; each one's name and index checked against `want` ("name:index")
+static int list_run(const char *const *names, int n, const char *const *want, int nwant) {
+  static uint8_t vec[24], entries[0x28 * 8];
+  list_heap[7] = (uint8_t *)1;
+  list_destroys = 0;
+  list_vec = list_fill(vec, entries, names, n);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  orig_ran = 0;
+  rc_hook_call(LIST, ctx, o_list);
+  CHECK(orig_ran && ctx->r[0] == (uint64_t)(uintptr_t)vec && get_ptr(vec) == entries);
+  int left = (int)(((uint8_t *)get_ptr(vec + 8) - entries) / 0x28);
+  CHECK_EQ((uint64_t)left, (uint64_t)nwant);
+  for (int k = 0; k < left; k++) {
+    uint8_t *e = entries + 0x28 * k;
+    uint8_t *text = get_ptr(e + 0x18) == e + 0x10 ? e : get_ptr(e);  // inline: the size word's address at +0x18
+    char line[64];
+    const long len = (long)((uint8_t *)get_ptr(e + 0x10) - text);  // the end word: in the text, at its zero
+    CHECK(len >= 0 && len < 48 && text[len] == 0 && strlen((const char *)text) == (size_t)len);
+    snprintf(line, sizeof line, "%.*s:%d", (int)len, (const char *)text, *(int32_t *)(e + 0x20));
+    if (strcmp(line, want[k])) { fprintf(stderr, "entry %d: %s, not %s\n", k, line, want[k]); exit(1); }
+    CHECK(!e[0x24]);
+  }
+  CHECK_EQ((uint64_t)list_destroys, (uint64_t)(n - nwant));
+  for (int k = 0; k < left; k++) {  // what is left is the caller's to destroy: its heap texts are still there
+    uint8_t *e = entries + 0x28 * k;
+    if (get_ptr(e + 0x18) != e + 0x10) game_str_destroy(e);
+  }
+  for (int h = 0; h < 7; h++) CHECK(!list_heap[h]);  // every heap text freed once, the cables' by the fix
+  list_heap[7] = 0;
+  return left;
+}
+
+static void o_cable(rc_ctx *c) {  // "is the player on a Real Tone Cable?": the game says no
+  orig_ran++;
+  c->r[0] = 0;
+  c->r[4] += 8;
+}
+static uint64_t call_cable(uint32_t player) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = player;
+  orig_ran = 0;
+  rc_hook_call(CABLE, ctx, o_cable);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0] & 0xff;
+}
+static uint64_t call_swap(void) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  orig_ran = 0;
+  rc_hook_call(SWAP, ctx, o_swap);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return ctx->r[0] & 0xff;
+}
+static void o_select(rc_ctx *c) {
+  orig_ran++;
+  c->r[4] += 8;
+}
+static int select_runs(const char *id) {  // the Multiplayer menu's entry of that id chosen: does the game go there?
+  static uint8_t page[0x400];
+  static char focus[64];
+  const rc_ctx was = *ctx;  // (the options' tests go on with theirs)
+  uint8_t *str = page + rc_off("menu_page_focus"), *end = str + rc_off("efd_str_size");
+  snprintf(focus, sizeof focus, "Buttons.%s.States", id);
+  put_ptr(str, focus);
+  put_ptr(end, focus + strlen(focus));
+  put_ptr(str + rc_off("efd_str_inline"), focus + sizeof focus);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)page;
+  orig_ran = 0;
+  rc_hook_call(SELECT, ctx, o_select);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  *ctx = was;
+  return orig_ran;
+}
+static int press_runs(const char *id) {  // the options' button of that id pressed: does the game hear of it?
+  static char focus[64];
+  const rc_ctx was = *ctx;
+  uint8_t *str = op_page + rc_off("menu_page_focus"), *end = str + rc_off("efd_str_size");
+  snprintf(focus, sizeof focus, "Buttons.%s.States", id);
+  put_ptr(str, focus);
+  put_ptr(end, focus + strlen(focus));
+  put_ptr(str + rc_off("efd_str_inline"), focus + sizeof focus);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = as_game(op_page);
+  orig_ran = 0;
+  rc_hook_call(PRESS, ctx, o_select);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  *ctx = was;
+  return orig_ran;
+}
+static const char *back_to(void) {  // Escape on the Multiplayer menu: where its definition then says it goes ("": as it was)
+  static uint8_t page[0x400];
+  const rc_ctx was = *ctx;
+  put_ptr(page + rc_off("menu_page_definition"), op_obj[OP_MAIN]);
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)page;
+  orig_ran = *op_back = 0;
+  rc_hook_call(BACK, ctx, o_select);
+  CHECK(orig_ran);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  *ctx = was;
+  return op_back;
+}
+// What the Multiplayer menu works with at one of its points, given the game's own "all open": 1 all open, 0 locked
+static int main_open(int point) {
+  static uint8_t frame[0x100];
+  uint32_t fl = 0, locked = 0, open = 1;
+  const int built = point == M_MAIN;
+  const rc_ctx was = *ctx;
+  ctx->r[5] = as_game(frame + 0x80);
+  memcpy(frame + 0x80 - 0x6c, &locked, 4);
+  ctx->r[13] = 0, ctx->r[12] = 1, ctx->r[0] = 1;
+  CHECK_EQ((uint32_t)rc_mid_call(point, ctx, &fl), 0);
+  if (built) locked = (uint32_t)ctx->r[13], open = (uint32_t)ctx->r[12];
+  else memcpy(&locked, frame + 0x80 - 0x6c, 4), open = (uint32_t)ctx->r[0];
+  CHECK(locked == !open);
+  *ctx = was;
+  return (int)open;
+}
+// A frame of the Multiplayer options' page: the inputs whose levels its two meters read
+static uint32_t meters_frame(void) {
+  uint32_t fl = 0, input[2];
+  const rc_ctx was = *ctx;
+  for (int k = 0; k < 2; k++) {
+    ctx->r[15] = as_game(op_page), ctx->r[3] = as_game(op_meter), ctx->r[7] = (uint64_t)(2 * k);
+    CHECK_EQ((uint32_t)rc_mid_call(k ? M_METER2 : M_METER1, ctx, &fl), 0);
+    input[k] = (uint32_t)ctx->r[7];
+  }
+  *ctx = was;
+  return input[0] * 16 + input[1];
+}
+// The rows Up and Down go through on that page, as the game has sorted them (by their ids, ended by NULL): the ids
+// after a frame, and whether they came in the order of `want`
+static int rows_come(const char *const *ids, const char *const *want) {
+  static char text[24][40];
+  static uint8_t list[24 * 32];
+  const size_t word = (size_t)rc_guest_ptr_size, size = OFF("efd_str_inline") + word;
+  uint8_t *vec = op_page + OFF("menu_page_focus_lists") + 3 * word;
+  int n = 0, same = 1;
+  for (; ids[n]; n++) {
+    uint8_t *str = list + (size_t)n * size;
+    snprintf(text[n], sizeof text[n], "Buttons.%s.States", ids[n]);
+    memset(str, 0, size);
+    put_ptr(str, text[n]);
+    put_ptr(str + OFF("efd_str_size"), text[n] + strlen(text[n]));
+    put_ptr(str + OFF("efd_str_inline"), text[n] + sizeof text[n]);
+  }
+  put_ptr(vec, list), put_ptr(vec + word, list + (size_t)n * size);
+  meters_frame();
+  for (int i = 0; i < n; i++) {
+    uint64_t at = 0;
+    memcpy(&at, list + (size_t)i * size, word);
+    const char *got = as_host(at);
+    const size_t len = strlen(want[i]);
+    if (strncmp(got + 8, want[i], len) || strcmp(got + 8 + len, ".States")) same = 0;
+  }
+  memset(vec, 0, 2 * word);
+  return same;
 }
 rc_ctx *rc_thread_ctx(void) { return ctx; }  // the runtime's (rc_thread.c): this test's one context
 #define OBJ_AS_GIVEN ((uint32_t)(uintptr_t)obj)
@@ -937,6 +1854,20 @@ static void saved_input(void) {
     CHECK_EQ(text_frees, 1);
     CHECK_EQ(binding[9], P2_GUITAR);
   }
+#ifndef RC_GUEST32
+  // a Real Tone Cable named for Direct Connect: not taken, and said once
+  bind_at(3, SHORT, SHORT, 4);
+  input_obj_cable = 1;
+  log_start();
+  bind(P2_GUITAR);
+  CHECK(slots_as_set());
+  bind_at(3, SHORT, SHORT, 4);
+  bind(P2_GUITAR);
+  log_stop();
+  input_obj_cable = 0;
+  CHECK(slots_as_set());
+  CHECK_EQ(logged_lines("[rs-mods] player 2: the profile's input \"USB Codec\" is a Real Tone Cable, not one for mode 3: none taken"), 1);
+#endif
   // a slot a guitar holds stays that guitar's, and nothing is said
   bind_at(3, SHORT, SHORT, 0);
   log_start();
@@ -1232,6 +2163,1482 @@ static void overlay_names(void) {
   CHECK(!rs_mods_overlay_name(NULL, alt, sizeof alt));
   CHECK(!rs_mods_overlay_name("data\\gfxassets\\views\\a_name_too_long_for_the_buffer.gfx", alt, 40));
   CHECK(!rs_mods_overlay_name("cache8.7z", alt, 21) && rs_mods_overlay_name("cache8.7z", alt, 22));
+}
+
+// A third and a fourth player (RS_MODS_PLAYERS): 4 by default, 3 or 4, and any other value the game's two; on in either
+// game, but not without the menu overlay or with the original rule for two players' inputs. Their
+// files' names in the overlay (rs_mods_players_name): any cacheN.7z and the two banks of a platform's folder.
+static void players(void) {
+  no_switches();
+  rs_mods_reload_config();
+  CHECK(!rs_mods_players_asked() && !rs_mods_cfg.players);
+  for (int k = 0; k < 2; k++) {
+    if (k) setenv("RS_MODS_PLAYERS", "", 1);
+    else unsetenv("RS_MODS_PLAYERS");
+    rs_mods_reload_config();
+    CHECK_EQ(rs_mods_players_asked(), 4);
+    CHECK_EQ(rs_mods_cfg.players, 4);
+    static const char *const without[] = {"RS_MODS_OVERLAY", "RS_MODS_MULTIPLAYER"};
+    for (int w = 0; w < 2; w++) {
+      setenv(without[w], "0", 1);
+      rs_mods_reload_config();
+      CHECK_EQ(rs_mods_players_asked(), 4);
+      CHECK(!rs_mods_cfg.players);
+      unsetenv(without[w]);
+    }
+  }
+  const char *off[] = {"0", "1", "2", "5", "on", "33", "4 ", "3p"};
+  for (size_t i = 0; i < sizeof off / sizeof *off; i++) {
+    setenv("RS_MODS_PLAYERS", off[i], 1);
+    rs_mods_reload_config();
+    CHECK(!rs_mods_players_asked() && !rs_mods_cfg.players);
+  }
+  for (int k = 3; k <= 4; k++) {
+    setenv("RS_MODS_PLAYERS", k == 3 ? "3" : "4", 1);
+    rs_mods_reload_config();
+    CHECK_EQ(rs_mods_players_asked(), k);
+    CHECK_EQ(rs_mods_cfg.players, k);
+  }
+  no_switches();
+  rs_mods_reload_config();
+
+  char alt[64];
+  CHECK(rs_mods_players_name("cache7.7z", alt, sizeof alt) && !strcmp(alt, "patchupdate/players/cache7.7z"));
+  CHECK(rs_mods_players_name("data/audio/mac/init.bnk", alt, sizeof alt) &&
+        !strcmp(alt, "patchupdate/players/audio/mac/init.bnk"));
+  CHECK(rs_mods_players_name("Data\\Audio\\Windows\\Core.bnk", alt, sizeof alt) &&
+        !strcmp(alt, "patchupdate/players/audio/windows/core.bnk"));
+  const char *not[] = {"data/audio/mac/english(us)/init.bnk", "data/audio/mac/boot.bnk", "data/audio/init.bnk",
+                       "data/audio//init.bnk", "data/audio/mac/init.bnk.x", "audio/mac/init.bnk",
+                       "data/audiox/mac/init.bnk", "patchupdate/cache7.7z", "PatchUpdate/players/cache7.7z",
+                       "patchupdate/players/audio/mac/init.bnk", "data\\gfxassets\\views\\x.gfx", "cache.7z", ""};
+  for (size_t i = 0; i < sizeof not / sizeof *not; i++) CHECK(!rs_mods_players_name(not[i], alt, sizeof alt));
+  CHECK(!rs_mods_players_name(NULL, alt, sizeof alt));
+  CHECK(!rs_mods_players_name("cache7.7z", alt, 29) && rs_mods_players_name("cache7.7z", alt, 30));
+  CHECK(!rs_mods_players_name("data/audio/mac/init.bnk", alt, 38) &&
+        rs_mods_players_name("data/audio/mac/init.bnk", alt, 39));
+}
+
+// The scene's archive that is opened in place of the game's, and no other file's
+static void players_scene(void) {
+  char copy[64];
+  CHECK(rs_players_scene_path("/a/game/base/game_split.psarc", copy, sizeof copy) &&
+        !strcmp(copy, "/a/game/Update/game_split.psarc"));
+  CHECK(rs_players_scene_path("/a/game/Base/Game_Split.psarc", copy, sizeof copy));
+  const char *not[] = {"", "/base/game_split.psarc", "/a/base/game_flow.psarc", "/a/game/Update/game_split.psarc",
+                       "/a/base/game_split.psarc.x", "/a/xbase/game_split.psarc", "base/game_split.psarc"};
+  for (size_t i = 0; i < sizeof not / sizeof *not; i++) CHECK(!rs_players_scene_path(not[i], copy, sizeof copy));
+  CHECK(!rs_players_scene_path("/a/game/base/game_split.psarc", copy, sizeof "/a/game/Update/game_split.psarc" - 1));
+}
+
+// A statistic of players 3 and 4, kept beside the game's (players_results.c), what a song's begin a run with, and an
+// arrangement's identity as text
+static void players_results(void) {
+  static const double WANT[] = {0.5, 0.75, 0.5, 1.25, 0.25};  // 0.75 and 0.5: set, the greater, the less, added, off
+  for (int how = 0; how < 5; how++) CHECK(rs_players_stat(0.75, 0.5, how) == WANT[how]);
+  CHECK(rs_players_stat(0, 0.5, 1) == 0.5 && rs_players_stat(0.75, 0.9, 2) == 0.75);
+  // what a run begins with: nothing, the saved profile's best and count, or what was kept, and of those the greater
+  static const double KEPT[RS_PLAYERS_STATS] = {0.5, 0.25, 0.5, 0.125, 1, 3};
+  double v[RS_PLAYERS_STATS] = {9, 9, 9, 9, 9, 9};
+  rs_players_stats_begin(v, NULL, 0.75, 2);
+  CHECK(v[0] == 0.75 && v[5] == 2 && !v[1] && !v[2] && !v[3] && !v[4]);
+  rs_players_stats_begin(v, KEPT, 0, 0);
+  CHECK(!memcmp(v, KEPT, sizeof v));
+  rs_players_stats_begin(v, KEPT, 0.75, 7);
+  CHECK(v[0] == 0.75 && v[5] == 7 && v[1] == 0.25 && v[2] == 0.5 && v[3] == 0.125 && v[4] == 1);
+  rs_players_stats_begin(v, KEPT, 0.25, 2);
+  CHECK(!memcmp(v, KEPT, sizeof v));
+  static const uint8_t ID[] = {0x44, 0x33, 0x22, 0x11, 0x66, 0x55, 0x88, 0x77, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0};
+  uint64_t id[2];
+  char text[33];
+  memcpy(id, ID, sizeof id);
+  rs_players_id_text(id, text);
+  CHECK(!strcmp(text, "112233445566778899AABBCCDDEEFF00"));
+  // between the songs of Nonstop Play (players_nonstop.c): a statistic as that page writes it, cut off as the game
+  // cuts it, at ten binary digits and then at a tenth; and each player's turn, the page's time shared out
+  static const struct { double v; const char *whole, *rest; } SAID[] = {
+      {0, "0", ".0%"}, {0.5, "50", ".0%"}, {1, "100", ".0%"}, {0.895, "89", ".5%"}, {0.9119, "91", ".1%"},
+      {0.9999, "99", ".9%"}, {0.013, "1", ".2%"}, {0.0131, "1", ".3%"}, {-1, "0", ".0%"}, {7, "100", ".0%"}};
+  for (size_t i = 0; i < sizeof SAID / sizeof *SAID; i++) {
+    char whole[8], rest[8];
+    rs_players_percent(SAID[i].v, whole, rest);
+    CHECK(!strcmp(whole, SAID[i].whole) && !strcmp(rest, SAID[i].rest));
+  }
+  for (int n = 3; n <= RS_PLAYERS_MAX; n++) {
+    CHECK_EQ(rs_players_turn(0, n), 0);
+    CHECK_EQ(rs_players_turn(-1, n), 0);
+    for (int i = 0; i < 2 * n; i++) CHECK_EQ(rs_players_turn((i + .5) * 9 / n, n), i % n);  // and round again
+  }
+  CHECK_EQ(rs_players_turn(2.5, 4), 1);
+  CHECK_EQ(rs_players_turn(8.9, 4), 3);
+  double mastery, accuracy;
+  for (int player = 0; player <= RS_PLAYERS_MAX; player++)  // nothing is kept of a song until one has been played
+    CHECK(!rs_players_results_last(player, &mastery, &accuracy));
+}
+
+// The small tuners of a song's pause menu (players_pause.c): a name each for players 3 and 4, after the game's own
+// for its second, and none for anyone else
+static void players_pause(void) {
+  CHECK(!strcmp(rs_players_pause_tuner(2), "ChromaticTunerP3") && !strcmp(rs_players_pause_tuner(3), "ChromaticTunerP4"));
+  CHECK(!rs_players_pause_tuner(0) && !rs_players_pause_tuner(1) && !rs_players_pause_tuner(4) && !rs_players_pause_tuner(-1));
+}
+
+// Their names in it (players_names.c): each moved from the game's place of the first or second player to the top right
+// of their own part of the screen: the game's own for the fourth of four and the third of three
+static void players_names(void) {
+  static const float FOUR[RS_PLAYERS_MAX][2] = {{-640, 0}, {0, -360}, {-640, 360}, {0, 0}};
+  static const float THREE[3][2] = {{0, 360}, {-640, -360}, {0, 0}};
+  float m[2];
+  for (int p = 0; p < RS_PLAYERS_MAX; p++) {
+    CHECK(rs_players_name_move(4, p, m) && m[0] == FOUR[p][0] && m[1] == FOUR[p][1]);
+    CHECK(p < 3 ? rs_players_name_move(3, p, m) && m[0] == THREE[p][0] && m[1] == THREE[p][1]
+                : !rs_players_name_move(3, p, m));
+  }
+  CHECK(!rs_players_name_move(2, 0, m) && !rs_players_name_move(4, 4, m) && !rs_players_name_move(4, -1, m));
+}
+
+// Where each highway goes with three or four players (players_view.c), and the numbers of their parts of a song
+static double cell_area(const rs_players_cell *c) { return (double)(c->cut[1] - c->cut[0]) * (c->cut[2] - c->cut[3]); }
+static void players_layout(void) {
+  rs_players_cell c, d;
+  for (int n = 0; n < 7; n++)
+    for (int p = -1; p < 5; p++) CHECK_EQ(rs_players_layout(n, p, &c), (n == 3 || n == 4) && p >= 0 && p < n);
+  for (int n = 3; n <= 4; n++) {
+    double all = 0;
+    for (int p = 0; p < n; p++) {
+      CHECK(rs_players_layout(n, p, &c));
+      all += cell_area(&c);
+      CHECK(c.cut[0] >= c.view[0] && c.cut[1] <= c.view[1] && c.cut[2] <= c.view[2] && c.cut[3] >= c.view[3]);
+      for (int q = 0; q < p; q++) {  // no two on the same part of the screen
+        rs_players_layout(n, q, &d);
+        CHECK(c.cut[0] >= d.cut[1] || d.cut[0] >= c.cut[1] || c.cut[3] >= d.cut[2] || d.cut[3] >= c.cut[2]);
+      }
+      // four: players 1 and 2 side by side above, the others below; three: the first below, the others above
+      if (n == 4) CHECK(p < 2 ? c.cut[3] == .5f && c.cut[0] == p * .5f : c.cut[2] == .5f);
+      else CHECK(p ? c.cut[3] == .5f && c.cut[0] == (p - 1) * .5f : c.cut[2] == .5f);
+    }
+    CHECK(all == 1);  // and nothing of it left over
+  }
+  // a camera that sees what is twice as wide and high has its old picture in a quarter, and the point in the middle
+  // of that where the quarter's middle is
+  static const float OWN[4] = {-.5f, .5f, .25f, -.25f};
+  float s[4];
+  for (int p = 0; p < 4; p++) {
+    rs_players_layout(4, p, &c);
+    rs_players_see(OWN, &c, s);
+    CHECK(s[1] - s[0] == 2 && s[2] - s[3] == 1);
+    CHECK(-s[0] / 2 == (c.view[0] + c.view[1]) / 2 && -s[3] == (c.view[2] + c.view[3]) / 2);
+  }
+  rs_players_layout(3, 0, &c);
+  rs_players_see(OWN, &c, s);
+  CHECK(!memcmp(s, OWN, sizeof s));  // the first of three has a whole screen's, and is seen in half of it
+  CHECK(c.cut[0] == 0 && c.cut[1] == 1);  // three players: the first's is the whole width
+  // the colours of a player's strings: the profile's word for the colour-blind ones, and the usual without one
+  CHECK(rs_players_colour_set("ColorBlindMild") == 1 && rs_players_colour_set("ColorBlindExtreme") == 1);
+  CHECK(rs_players_colour_set("ColorBlindNone") == 0 && rs_players_colour_set("") == 0);
+  // the game's notices: the title once, a tone's name in its player's cell, no difficulty, the rest as they were
+  rs_players_place_of notice;
+  for (int n = 3; n <= RS_PLAYERS_MAX; n++)
+    for (int i = 0; i < n; i++) {
+      CHECK(rs_players_notice(n, i, RS_PLAYERS_NOTICE_TITLE, &notice) ==
+            (i ? RS_PLAYERS_NOTICE_NONE : RS_PLAYERS_NOTICE_PLACED));
+      CHECK(rs_players_notice(n, i, RS_PLAYERS_NOTICE_DIFFICULTY, &notice) == RS_PLAYERS_NOTICE_NONE);
+      CHECK(rs_players_notice(n, i, 9, &notice) == RS_PLAYERS_NOTICE_OWN);
+      CHECK(rs_players_notice(n, i, RS_PLAYERS_NOTICE_TONE, &notice) == RS_PLAYERS_NOTICE_PLACED);
+      CHECK(rs_players_layout(n, i, &c));
+      const float right = (notice.x + .945f * 1280 * notice.scale / 100) / 1280;
+      const float top = (notice.y + .2f * 720 * notice.scale / 100) / 720;
+      CHECK(right < c.cut[1] && right > c.cut[1] - .05f);
+      CHECK(top > 1 - c.cut[2] + .118f && top < 1 - c.cut[3]);  // below the bar of the song's phrases
+    }
+  CHECK(rs_players_notice(2, 1, RS_PLAYERS_NOTICE_TONE, &notice) == RS_PLAYERS_NOTICE_OWN);
+  CHECK(rs_players_notice(0, 0, RS_PLAYERS_NOTICE_DIFFICULTY, &notice) == RS_PLAYERS_NOTICE_OWN);
+  // a highway beside another. Where its frets are along the neck, from the ones the game has said: between two of
+  // them, on from the nearest two, and nowhere with fewer
+  float where[RS_PLAYERS_FRETS] = {0}, there = 0;
+  where[1] = 10, where[4] = 25, where[9] = 45;
+  const uint32_t said = 1u << 1 | 1u << 4 | 1u << 9;
+  CHECK(rs_players_fret_place(where, said, 4, &there) && there == 25);
+  CHECK(rs_players_fret_place(where, said, 2, &there) && there == 15);
+  CHECK(rs_players_fret_place(where, said, 7, &there) && there == 37);
+  CHECK(rs_players_fret_place(where, said, 0, &there) && there == 5);
+  CHECK(rs_players_fret_place(where, said, 11, &there) && there == 53);
+  CHECK(rs_players_fret_place(where, 1u << 4, 4, &there) && there == 25);
+  CHECK(!rs_players_fret_place(where, 1u << 4, 5, &there) && !rs_players_fret_place(where, 0, 4, &there));
+  CHECK(!rs_players_fret_place(where, said, -1, &there) && !rs_players_fret_place(where, said, RS_PLAYERS_FRETS, &there));
+  // the piece of the neck it shows: one size for a hand's place, and a larger one keeps nearly the same proportions
+  float piece[2], larger[2], largest[2];
+  rs_players_piece(0, 1, piece);
+  rs_players_piece(5.5f, 1, larger);
+  rs_players_piece(7.5f, 1, largest);
+  CHECK(piece[0] > 8 && piece[0] < 11 && piece[1] > 0);
+  CHECK(larger[0] == 13 && larger[1] > piece[1]);
+  CHECK(largest[0] == 17 && largest[1] > piece[1] && largest[1] / largest[0] < piece[1] / piece[0]);
+  rs_players_piece(1, 1, larger);
+  CHECK(larger[0] == piece[0] && larger[1] == piece[1]);
+  // under the bar of the song's phrases, the upper highways' pieces have that size; the lower two, with none over
+  // them, a smaller one of the same shape, and a larger piece as wide as an upper one's
+  for (int n = 3; n <= 4; n++) {
+    float scale[RS_PLAYERS_MAX];
+    for (int q = 0; q < n; q++) {
+      rs_players_cell c;
+      CHECK(rs_players_layout(n, q, &c));
+      scale[q] = rs_players_scale(&c);
+    }
+    if (n == 3) CHECK(scale[0] == 1 && scale[1] == 1 && scale[2] == 1);
+    else CHECK(scale[0] == 1 && scale[1] == 1 && scale[2] == scale[3] && scale[2] < 1 && scale[2] > .7f);
+    if (n == 4) {
+      float lower[2];
+      rs_players_piece(0, scale[2], lower);
+      CHECK(lower[0] < piece[0] && fabsf(lower[0] / lower[1] - piece[0] / piece[1]) < 1e-4f);
+      rs_players_piece(5.5f, scale[2], lower);
+      CHECK(lower[0] == 13 && lower[0] / lower[1] <= 1.051f * piece[0] / piece[1]);
+    }
+  }
+  // Its view stays in one place for hands that are near each other
+  static const rs_players_span NEAR_BY[] = {{2, 5, 0}, {1, 4, 2}, {2, 5, 4}, {8, 11, 6}, {9, 12, 30}};
+  rs_players_place p = {0};
+  for (float at = 0; at < 4.7f; at += .1f) {
+    rs_players_place_for(NEAR_BY, 5, at, &p);
+    CHECK(p.middle == 3 && p.goal == 3 && p.half == 0);
+  }
+  // others, for long: there, first only as far as keeps the frets still played in the picture
+  rs_players_place_for(NEAR_BY, 5, 5, &p);
+  CHECK(p.middle == 10 && p.goal > 5 && p.goal < 8);
+  rs_players_place_for(NEAR_BY, 5, 5.8f, &p);
+  CHECK(p.middle == 10 && p.goal == 6.5f && p.reach == 4.5f);
+  rs_players_place_for(NEAR_BY, 5, 6, &p);
+  CHECK(p.middle == 10 && p.goal == 10 && p.half == 0);
+  // Play a jump in each direction through the actual spring, in both rows. At the change
+  // both sets of frets must be whole. The view then settles on the new hand without reversing.
+  for (int row = 0; row < 2; row++) {
+    rs_players_cell cell;
+    CHECK(rs_players_layout(4, row * 2, &cell));
+    const float scale = rs_players_scale(&cell);
+    for (int reverse = 0; reverse < 2; reverse++) {
+      const float first = reverse ? 14 : 2, next = reverse ? 2 : 14;
+      const rs_players_span jump[] = {{first, first + 3, 0}, {next, next + 3, 4}};
+      for (int fps = 30; fps <= 120; fps *= 2) {
+        rs_players_place view = {.seen = 4.05f - 4.75f * (1 - scale)};
+        float centre = first + 1.5f, reach = 0, pan = 0, zoom = 0;
+        for (int frame = 0; frame <= 6 * fps; frame++) {
+          rs_players_place_for(jump, 2, (float)frame / fps, &view);
+          if (!frame) reach = view.reach;
+          const float previous = centre;
+          rs_players_follow(view.goal, 1.f / fps, &centre, &pan);
+          rs_players_follow(view.reach, 1.f / fps, &reach, &zoom);
+          CHECK((centre - previous) * (next - first) >= -1e-4f);
+          float size[2];
+          rs_players_piece(reach, scale, size);
+          CHECK(size[0] / size[1] <= 1.051f * piece[0] / piece[1]);
+          const float hand = frame < 4 * fps ? first : next;
+          CHECK(centre - size[0] / 2 <= hand - .5f && centre + size[0] / 2 >= hand + 3.5f);
+          if (frame == 4 * fps) CHECK(centre - size[0] / 2 <= 1.5f && centre + size[0] / 2 >= 17.5f);
+        }
+        CHECK(fabsf(centre - next - 1.5f) < .01f);
+      }
+    }
+  }
+  // to the side of it but in the picture: no move for what is soon over, one for what stays
+  static const rs_players_span ASIDE[] = {{2, 5, 0}, {4.5f, 7.5f, 10}, {2, 5, 11}, {4.5f, 7.5f, 20}};
+  p = (rs_players_place){0};
+  rs_players_place_for(ASIDE, 1, 0, &p);
+  CHECK(p.middle == 3.5f);
+  for (float at = 0; at < 12; at += .1f) {
+    rs_players_place_for(ASIDE, 3, at, &p);
+    CHECK(p.middle == 3.5f);
+  }
+  rs_players_place_for(ASIDE, 4, 19.5f, &p);
+  CHECK(p.middle == 6 && p.half == 0);
+  // a smaller piece has less of it whole: what is beside it is not in its picture, and the place goes to one for both
+  p = (rs_players_place){.seen = 3.4f};
+  rs_players_place_for(ASIDE, 1, 0, &p);
+  rs_players_place_for(ASIDE, 3, 9.5f, &p);
+  CHECK(p.middle == 4.75f && p.half == 0);
+  // by the nut the picture ends at the nut, so its place does for more up the neck, and for all there is below
+  static const rs_players_span NUT[] = {{1, 4, 0}, {5.5f, 8.3f, 10}, {1, 4, 40}};
+  p = (rs_players_place){.least = 4.75f, .most = 20};
+  for (float at = 0; at < 41; at += .5f) {
+    rs_players_place_for(NUT, 3, at, &p);
+    CHECK(p.middle == 4.75f && p.goal == 4.75f && p.half == 0);
+  }
+  p = (rs_players_place){0};
+  rs_players_place_for(NUT, 3, 0, &p);
+  CHECK(p.middle == 2.5f);
+  rs_players_place_for(NUT, 3, 9.5f, &p);
+  CHECK(fabsf(p.middle - 6.9f) < 1e-4f && p.half == 0);
+  // far away and straight back: a larger piece with both, until one place does for long
+  static const rs_players_span BACK[] = {{2, 5, 0}, {10, 13, 14}, {2, 5, 14.5f}, {2, 5, 60}};
+  p = (rs_players_place){0};
+  rs_players_place_for(BACK, 4, 12, &p);
+  CHECK(p.middle == 3.5f && p.half == 0);
+  rs_players_place_for(BACK, 4, 13.2f, &p);
+  CHECK(p.middle == 7.5f && p.half == 5.5f && p.goal == 7.5f);
+  rs_players_place_for(BACK, 4, 14.2f, &p);
+  CHECK(p.middle == 7.5f && p.half == 5.5f);
+  rs_players_place_for(BACK, 4, 14.6f, &p);
+  CHECK(p.middle == 3.5f && p.half == 0);
+  // a part that goes to and fro: one larger piece for all of it, and not a move
+  static const rs_players_span FRO[] = {{2, 5, 0}, {7, 10, 4}, {2, 5, 8}, {7, 10, 12}, {2, 5, 16}, {2, 5, 60}};
+  p = (rs_players_place){0};
+  for (float at = 3; at < 15.5f; at += .1f) {
+    rs_players_place_for(FRO, 6, at, &p);
+    CHECK(p.middle == 6 && p.half == 4);
+  }
+  rs_players_place_for(FRO, 6, 17, &p);
+  CHECK(p.middle == 3.5f && p.half == 0);
+  // A later return should not keep an entire phrase small. The passing note on the way
+  // to the new place must not change the framing of the jump either.
+  static const rs_players_span PHRASE[] = {{11, 14, 0}, {12, 12, 9.5f}, {2, 5, 10}, {11, 14, 19}};
+  p = (rs_players_place){0};
+  rs_players_place_for(PHRASE, 4, 0, &p);
+  rs_players_place_for(PHRASE, 4, 9, &p);
+  CHECK(p.goal == 8 && p.reach == 6);
+  rs_players_place_for(PHRASE, 4, 9.6f, &p);
+  CHECK(p.goal == 8 && p.reach == 6);
+  rs_players_place_for(PHRASE, 4, 10, &p);
+  CHECK(p.goal == 3.5f && p.half == 0);
+  // frets for a moment before others, as a song begins: one choice, and not one after the other each frame
+  static const rs_players_span FIRST[] = {{9, 12, 10}, {2, 5, 10.5f}, {2, 5, 60}};
+  p = (rs_players_place){0};
+  for (float at = 8; at < 10; at += .1f) {
+    rs_players_place_for(FIRST, 3, at, &p);
+    CHECK(p.middle == 7 && p.half == 5);
+  }
+  // it goes there without a jerk and never past, the same in short frames and long
+  float at = 0, speed = 0, last = 0, at2 = 0, speed2 = 0;
+  for (int i = 0; i < 60; i++, last = at) {
+    rs_players_follow(1, 1 / 60.f, &at, &speed);
+    if (i % 2) rs_players_follow(1, 1 / 30.f, &at2, &speed2);
+    CHECK(at >= last && at <= 1 && at - last < .04f);
+  }
+  CHECK(at > .9f && fabsf(at - at2) < 1e-3f);
+  static const int ID[] = {0, 0, 3, 4, 0}, OF[] = {-1, -1, -1, 2, 3, -1};
+  for (int k = 0; k < 5; k++) CHECK_EQ(rs_players_game_id(k), ID[k]);
+  for (int k = 0; k < 6; k++) CHECK_EQ(rs_players_of_game_id(k), OF[k]);
+}
+
+// What players 3 and 4 chose to play, a song at a time, and their button's words (players_arrangement.c)
+static void players_arrangement(void) {
+  static const char ONE[][RS_PLAYERS_ID] = {"A1", "A2", "", "A3"}, TWO[][RS_PLAYERS_ID] = {"B1", "B2"};
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), -1);
+  rs_players_choice_keep(2, ONE, 4, 1);
+  rs_players_choice_keep(3, ONE, 4, 3);
+  rs_players_choice_keep(2, TWO, 2, 0);
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), 1);
+  CHECK_EQ(rs_players_choice_on(3, ONE, 4), 3);
+  CHECK_EQ(rs_players_choice_on(2, TWO, 2), 0);
+  CHECK_EQ(rs_players_choice_on(3, TWO, 2), -1);
+  rs_players_choice_keep(2, ONE, 4, 0);  // another of the same song's
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), 0);
+  CHECK_EQ(rs_players_choice_on(2, TWO, 2), 0);
+  rs_players_choice_keep(2, ONE, 4, 2);  // none of these is one, nor has anyone else a choice
+  rs_players_choice_keep(2, ONE, 4, 4);
+  rs_players_choice_keep(2, ONE, 4, -1);
+  rs_players_choice_keep(1, ONE, 4, 1);
+  rs_players_choice_keep(4, ONE, 4, 1);
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), 0);
+  CHECK_EQ(rs_players_choice_on(1, ONE, 4), -1);
+  CHECK_EQ(rs_players_choice_on(4, ONE, 4), -1);
+  for (int i = 0; i < 64; i++) {  // the oldest goes when there are many
+    char more[1][RS_PLAYERS_ID];
+    snprintf(more[0], sizeof more[0], "C%d", i);
+    rs_players_choice_keep(2, more, 1, 0);
+    CHECK_EQ(rs_players_choice_on(2, more, 1), 0);
+  }
+  CHECK_EQ(rs_players_choice_on(2, ONE, 4), -1);
+  CHECK_EQ(rs_players_choice_on(3, ONE, 4), 3);
+  char label[40];
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 2, "Lead");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS PLAYER 3: Lead"));
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 3, "");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS PLAYER 4"));
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 3, "A long name that has no room");
+  CHECK_EQ(strlen(label), sizeof label - 1);
+  // players 1 and 2's own words get the name alone
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS", 0, "Bass");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS: Bass"));
+  rs_players_choice_label(label, sizeof label, "OTHER ARRANGEMENTS PLAYER 2", 1, "Rhythm");
+  CHECK(!strcmp(label, "OTHER ARRANGEMENTS PLAYER 2: Rhythm"));
+}
+
+// A third and a fourth player's inputs (players.c), the 64-bit game's: nothing until the switch, then the named
+// input's slot, a detector the lookup gives out, and the sound started after Player 1's. Last of the tests: its hooks
+// stay.
+static void player_inputs(void) {
+  CHECK_EQ(rs_players_input(0), -1);
+  CHECK_EQ(rs_players_input(1), -1);
+  CHECK_EQ(rs_players_input(2), 6);
+  CHECK_EQ(rs_players_input(3), 8);
+  CHECK_EQ(rs_players_input(4), -1);
+#ifndef RC_GUEST32
+  static const char BOX[] = "Box channel 3";
+  // the switch unset: nothing is hooked, whatever names an input
+  no_switches();
+  setenv("RS_MODS_LOG", "1", 1);
+  setenv("RS_MODS_PLAYER3_INPUT", BOX, 1);
+  rs_mods_reload_config();
+  log_start();
+  rs_players_start();
+  log_stop();
+  CHECK(!strstr(logged, "player"));
+  bind_at(0, 0, BOX, 4);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set());
+  CHECK_EQ(manager_calls + by_name_calls + det_inits, 0);
+  CHECK_EQ(call_detect(6), GAME_DETECTOR);
+  CHECK_EQ(call_lookup(6), 0x7002u);
+  CHECK_EQ(start_calls, 0);
+  CHECK(!rc_edit_is_on("four_players"));
+  {  // and the list of profiles stays the game's
+    static char list[8];
+    uint32_t fl = 0;
+    char frame[0x700];
+    ctx->r[5] = as_game(frame + sizeof frame);
+    put_ptr(frame + sizeof frame - 0x678, list);
+    rc_mid_call(M_PROFILES, ctx, &fl);
+    CHECK_EQ(prof_n, 0);
+  }
+
+  // three players: Player 3's input alone, whatever is named for a fourth
+  setenv("RS_MODS_PLAYERS", "3", 1);
+  setenv("RS_MODS_PLAYER4_INPUT", "Other", 1);
+  rs_mods_reload_config();
+  log_start();
+  rs_players_start();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 input: \"Box channel 3\""), 1);
+  CHECK(!strstr(logged, "player 4"));
+  // the game is to set four profiles up, and at its list's point the list gets two more entries, made as the game
+  // makes its own; always two, whatever the count
+  CHECK(!strstr(logged, "no profiles"));
+  CHECK(rc_edit_is_on("four_players"));
+  {
+    static char list[8];
+    uint32_t fl = 0;
+    char frame[0x700];
+    ctx->r[5] = as_game(frame + sizeof frame);
+    put_ptr(frame + sizeof frame - 0x678, prof_list = list);
+    log_start();
+    CHECK_EQ((uint32_t)rc_mid_call(M_PROFILES, ctx, &fl), 0);
+    log_stop();
+    CHECK_EQ(prof_n, 2);
+    CHECK_EQ(prof_step[0], 5);
+    CHECK_EQ(prof_step[1], 5);
+    CHECK_EQ(prof_bad, 0);
+    CHECK_EQ(logged_lines("[rs-mods] players: 4 profiles"), 1);
+    put_ptr(frame + sizeof frame - 0x678, NULL);  // no list: nothing is made
+    rc_mid_call(M_PROFILES, ctx, &fl);
+    CHECK_EQ(prof_n, 2);
+  }
+  // the game's lookups are the game's; Player 3's has nothing before a bind, and Player 4's id is nobody's
+  CHECK_EQ(call_detect(0), GAME_DETECTOR);
+  CHECK_EQ(call_detect(2), GAME_DETECTOR);
+  CHECK_EQ(call_detect(8), GAME_DETECTOR);
+  game_detector_[0] = 0;  // not started yet, so without its parts: the feed is given none
+  CHECK_EQ(call_detect(0), 0);
+  CHECK_EQ(call_detect(2), 0);
+  game_detector_[0] = (uint64_t)(uintptr_t)game_part_;
+  game_part_[4] = 0;  // its parts are being made again, or its slot's feed is another input's
+  CHECK_EQ(call_detect(0), 0);
+  game_part_[4] = 1;
+  CHECK_EQ(call_detect(0), GAME_DETECTOR);
+  CHECK_EQ(call_lookup(0), 0x7002u);
+  CHECK_EQ(call_lookup(8), 0x7002u);
+  CHECK_EQ(call_detect(6), 0);
+  CHECK_EQ(orig_ran, 0);
+  CHECK_EQ(call_lookup(6), 0);
+  CHECK_EQ(orig_ran, 0);
+  // with no profile Player 3 is out, and takes no slot; in, or with a profile that is still looked for, they do
+  bind_at(0, 0, BOX, 4);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set());
+  CHECK_EQ(det_inits, 0);
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  rs_players_start();
+  // the game has made none of its ten inputs yet, then the first alone, another's: its own lookup, which takes all of
+  // them to be there, isn't asked, and the player waits
+  for (int k = 0; k < 10; k++) put_ptr(manager_obj + 0x20 + k * 0x20, NULL);
+  bind_at(0, 0, BOX, 4);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set() && !rs_players_is_cable(BOX));
+  bind_at(0, 0, "Another", 4);
+  put_ptr(manager_obj + 0x20, input_obj);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set());
+  CHECK_EQ(by_name_calls + det_inits, 0);
+  rs_players_start();  // (what it said of the input is said again)
+  // no input of that name
+  bind_at(0, 0, "Another", 4);
+  log_start();
+  bind(P1_GUITAR);
+  seen = 0;
+  bind(P1_MIC);
+  log_stop();
+  CHECK_EQ(by_name_calls, 0);
+  CHECK(slots_as_set());
+  CHECK_EQ(logged_lines("[rs-mods] player 3 has no input: none is named \"Box channel 3\""), 1);  // said once
+  CHECK_EQ(det_inits, 0);
+  // a slot a guitar holds stays that guitar's
+  bind_at(0, 0, BOX, 0);
+  log_start();
+  bind(P1_GUITAR);
+  log_stop();
+  CHECK(slots_as_set());
+  CHECK_EQ(logged_lines("[rs-mods] player 3 has no input: \"Box channel 3\" is another player's (input 0)"), 1);
+  CHECK_EQ(det_inits, 0);
+  // a free slot: the detector is made first, then the id is in the slot; a second bind changes nothing
+  bind_at(0, 0, BOX, 4);
+  log_start();
+  bind(P1_GUITAR);
+  CHECK_EQ(binding[4], 6);
+  CHECK_EQ(det_inits, 1);
+  CHECK_EQ(det_input[0], 6);
+  CHECK_EQ(call_detect(6), 0);  // made, and not started: the feed is given none
+  *(uint64_t *)det_made[0] = (uint64_t)(uintptr_t)game_part_;  // (started: its part, fed)
+  CHECK_EQ(call_detect(6), as_game(det_made[0]));
+  CHECK_EQ(orig_ran, 0);
+  CHECK_EQ(call_lookup(6), as_game(det_made[0]));
+  CHECK_EQ(orig_ran, 0);
+  int asked = manager_calls;
+  seen = 0;
+  bind(P1_MIC);
+  log_stop();
+  CHECK_EQ(manager_calls, asked);
+  CHECK_EQ(det_inits, 1);
+  CHECK_EQ(binding[4], 6);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 on \"Box channel 3\" (slot 4, input 6)"), 1);
+  binding[4] = NONE;
+  CHECK(slots_as_set());
+  CHECK_EQ(call_detect(6), 0);  // the id in no slot: no detector, as the game says of its own
+  CHECK_EQ(call_lookup(6), 0);
+  binding[4] = 6;
+  // the sound: not before the game has started Player 1's; then at the next frame, and after each start of
+  // Player 1's; no other event starts it
+  start_answer = 1;
+  log_start();
+  call_frame();
+  CHECK_EQ(start_calls, 0);
+  call_post("Play_Player1_Input");
+  call_frame();
+  CHECK_EQ(start_calls, 1);
+  CHECK_EQ(start_slot, 4);
+  CHECK(!strcmp(start_play, "Play_Player3_Input") && !strcmp(start_stop, "Stop_Player3_Input"));
+  call_frame();
+  call_post("Play_Player2_Input");
+  call_post("Stop_Player1_Input");
+  call_frame();
+  CHECK_EQ(start_calls, 1);
+  call_post("Play_Player1_Input");
+  CHECK_EQ(start_calls, 1);  // not inside the game's own start
+  call_frame();
+  call_frame();
+  log_stop();
+  CHECK_EQ(start_calls, 2);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 sound: started (Play_Player3_Input, slot 4)"), 1);
+  CHECK_EQ(stop_calls, 0);
+  // the game clears the slots and the input is in another: the old slot's sound is stopped, the same detector serves
+  memcpy(input_obj + rc_off("input_slot"), &(uint32_t){7}, 4);
+  for (int k = 0; k < SLOTS; k++) binding[k] = k ? NONE : P1_GUITAR;
+  seen = 0;
+  bind(P1_GUITAR);
+  CHECK_EQ(stop_calls, 1);
+  CHECK_EQ(stop_slot, 4);
+  CHECK_EQ(binding[7], 6);
+  CHECK_EQ(binding[4], NONE);
+  CHECK_EQ(det_inits, 1);
+  call_frame();
+  CHECK_EQ(start_calls, 3);
+  CHECK_EQ(start_slot, 7);
+  // a microphone's slot is taken, as Player 2's saved input takes one
+  memcpy(input_obj + rc_off("input_slot"), &(uint32_t){2}, 4);
+  for (int k = 0; k < SLOTS; k++) binding[k] = k ? NONE : P1_GUITAR;
+  binding[2] = P2_MIC;
+  seen = 0;
+  bind(P1_GUITAR);
+  CHECK_EQ(binding[2], 6);
+  // a start the manager refuses is said, and asked again at Player 1's next
+  start_answer = 0;
+  log_start();
+  call_frame();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 sound: not started (Play_Player3_Input, slot 2)"), 0);  // it was not playing
+  start_answer = 1;
+  call_post("Play_Player1_Input");
+  log_start();
+  call_frame();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 sound: started (Play_Player3_Input, slot 2)"), 1);
+  // the slots cleared with no bind of the game's after it, as at its start: found again within half a second
+  for (int k = 0; k < SLOTS; k++) binding[k] = k ? NONE : P1_GUITAR;
+  for (int k = 0; k < 30; k++) call_frame();
+  CHECK_EQ(binding[2], 6);
+  CHECK_EQ(det_inits, 1);
+
+  // four players: both, the fourth's detector for input 8
+  setenv("RS_MODS_PLAYERS", "4", 1);
+  unsetenv("RS_MODS_PLAYER4_INPUT");
+  rs_mods_reload_config();
+  log_start();
+  rs_players_start();
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 4 input: none (RS_MODS_PLAYER4_INPUT names it)"), 1);
+  CHECK_EQ(call_detect(8), 0);
+  CHECK_EQ(orig_ran, 0);
+
+  pt_text[2] = "{\"A\":1}";  // the text the game makes of Player 3's entry
+  sv_reads = 0;
+  // a saved profile for each: looked for twice a second until the list of profiles can be read, then the file of
+  // the profile of that name is merged into the player's entry, and every reference taken is given back
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  setenv("RS_MODS_PLAYER4_PROFILE", "Bo", 1);
+  rs_players_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  CHECK_EQ(sv_reads, 1);  // no list yet
+  CHECK_EQ(sv_merges, 0);
+  sv_there = 1;
+  log_start();
+  for (int k = 0; k < 60; k++) call_frame();  // read at the first look, and not again
+  log_stop();
+  CHECK_EQ(sv_reads, 4);  // the list, and a file each
+  CHECK_EQ(sv_merges, 1);
+  CHECK(sv_merged[0] == prof_obj[0]);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" (read)"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 4 has no profile: the file of \"Bo\" could not be read"), 1);
+#ifndef RC_GUEST32
+  // Player 3's profile written back: not while its text is as at the read; then to the file it was read from, by the
+  // game's write, with the file as it was kept beside it first, once a run; not again while nothing changes
+  st_write(NULL, "AAAA1111_PRFLDB", "EVASold", 7);
+  log_start();
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(pt_writes, 0);
+  pt_text[2] = "{\"A\":2}";
+  log_start();
+  rs_players_profiles_write("a test");
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(pt_writes, 1);
+  CHECK_EQ(logged_lines("[rs-mods] players: AAAA1111_PRFLDB kept as AAAA1111_PRFLDB.before-players before it is written"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" written (a test)"), 1);
+  CHECK(!strcmp(st_text("AAAA1111_PRFLDB"), "EVAS{\"A\":2}") && !strcmp(st_text("AAAA1111_PRFLDB.before-players"), "EVASold"));
+  pt_text[2] = "{\"A\":3}";
+  log_start();
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(pt_writes, 2);
+  CHECK_EQ(logged_lines("[rs-mods] players: AAAA1111_PRFLDB kept as AAAA1111_PRFLDB.before-players before it is written"), 0);
+  CHECK(!strcmp(st_text("AAAA1111_PRFLDB"), "EVAS{\"A\":3}") && !strcmp(st_text("AAAA1111_PRFLDB.before-players"), "EVASold"));
+  // never while Player 1 has the file (said once), nor while the service writes elsewhere than the storage
+  pt_theirs = "aaaa1111_PRFLDB";
+  pt_text[2] = "{\"A\":4}";
+  log_start();
+  rs_players_profiles_write("a test");
+  rs_players_profiles_write("a test");
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" not written (Player 1 or 2 has it)"), 1);
+  pt_theirs = "PRFLDB";
+  pt_cloud = 0;
+  rs_players_profiles_write("a test");
+  CHECK_EQ(pt_writes, 2);
+  pt_cloud = 1;
+  rs_players_profiles_write("a test");
+  CHECK(pt_writes == 3 && !strcmp(st_text("AAAA1111_PRFLDB"), "EVAS{\"A\":4}"));
+  CHECK_EQ(pt_bad, 0);
+  pt_text[2] = "{\"A\":1}";
+#endif
+  // a name no profile has, and one whose id is no file's name: no file is asked for
+  setenv("RS_MODS_PLAYER3_PROFILE", "Cy", 1);
+  setenv("RS_MODS_PLAYER4_PROFILE", "Dee", 1);
+  rs_players_start();
+  log_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  log_stop();
+  CHECK_EQ(sv_reads, 5);
+  CHECK_EQ(sv_merges, 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 3 has no profile: the file of \"Cy\" could not be read"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] player 4 has no profile: none is named \"Dee\""), 1);
+  // three players: the fourth's is not read; and never the list's, when it stays away: ten seconds of looks
+  setenv("RS_MODS_PLAYERS", "3", 1);
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  setenv("RS_MODS_PLAYER4_PROFILE", "Ann", 1);
+  rs_mods_reload_config();
+  rs_players_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  CHECK_EQ(sv_merges, 2);
+  CHECK(sv_merged[1] == prof_obj[0]);
+  sv_there = 0;
+  rs_players_start();
+  log_start();
+  for (int k = 0; k < 30 * 30; k++) call_frame();
+  log_stop();
+  CHECK_EQ(sv_reads, 7 + 20);
+  CHECK_EQ(logged_lines("[rs-mods] players: no saved profiles (the list of profiles could not be read)"), 1);
+  for (int v = 0; v < SV_N; v++) CHECK_EQ(sv_refs[v], 0);
+  CHECK_EQ(sv_bad, 0);
+  // the switch unset: nothing is read, whatever is named
+  no_switches();
+  rs_mods_reload_config();
+  rs_players_start();
+  for (int k = 0; k < 60; k++) call_frame();
+  CHECK_EQ(sv_reads, 7 + 20);
+
+  // the Multiplayer options with four players and Player 3's profile read. On the game's page CONTINUE goes to
+  // the page of players 3 and 4 where the overlay left its mark, and nowhere else without it; on their page the
+  // game's function fills the rows of both, and Player 3's name row's label has the profile's name
+  setenv("RS_MODS_PLAYERS", "4", 1);
+  setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
+  unsetenv("RS_MODS_PLAYER4_PROFILE");
+  rs_mods_reload_config();
+  sv_there = 1;
+  rs_players_start();
+  for (int k = 0; k < 30; k++) call_frame();
+  {
+    uint32_t fl = 0;
+    put_ptr(op_page + 0x290, op_obj[OP_ROWS]);
+    ctx->r[13] = as_game(op_page);
+    op_on = 1;
+    CHECK_EQ((uint32_t)rc_mid_call(M_OPTIONS, ctx, &fl), 0);
+    CHECK(!*op_stage);
+    op_marked = 1;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!strcmp(op_stage, "MP_Options34"));
+    CHECK_EQ(op_fills, 0);
+    CHECK(!strcmp(back_to(), "MP_Options"));  // (the last page shown)
+    op_has[0] = op_has[1] = 1;
+    *op_stage = 0;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!*op_stage);
+    CHECK_EQ(op_fills, 2);
+    CHECK_EQ(op_filled[2], 1);
+    CHECK_EQ(op_filled[3], 1);
+    CHECK(!strcmp(op_shown[0], "PLAYER 3 - Ann") && !*op_shown[1]);
+    CHECK(!strcmp(back_to(), "MP_Options34"));
+    // three players: their page is another, and the fourth's rows are not filled
+    setenv("RS_MODS_PLAYERS", "3", 1);
+    rs_mods_reload_config();
+    rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();
+    op_has[0] = op_has[1] = 0;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!strcmp(op_stage, "MP_Options3"));
+    op_has[0] = 1;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK_EQ(op_fills, 3);
+    CHECK_EQ(op_filled[2], 2);
+    CHECK(!strcmp(back_to(), "MP_Options3"));
+    // the switch unset: the page is the game's
+    no_switches();
+    rs_mods_reload_config();
+    rs_players_start();
+    *op_stage = 0;
+    op_has[0] = 0;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(!*op_stage && !*back_to());
+    CHECK_EQ(op_fills, 3);
+    CHECK_EQ(op_slider_sets, 0);  // no page had our row so far, and nothing was set
+    CHECK_EQ(op_max_sets, 0);
+
+    // our row, OVERRIDE TO MAX, with four players. On the game's page the sliders of players 1 and 2 are set from
+    // their profiles; on the next page those of players 3 and 4, where the page has the row
+    setenv("RS_MODS_PLAYERS", "4", 1);
+    setenv("RS_MODS_LOG", "1", 1);
+    rs_mods_reload_config();
+    rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();  // (Player 3's profile read again)
+    for (int i = 0; i < 4; i++) put_ptr(op_slider[i] + 0x10, op_def[i]), snprintf(op_id[i], sizeof op_id[i], "MaxP%d", i + 1);
+    const float one = 1.0f, two = 2.0f, none = 0.0f, unset = 7.0f;
+    #define SLIDER(i) (*(float *)(void *)(op_slider[i] + 0xb8))
+    for (int i = 0; i < 4; i++) SLIDER(i) = unset;
+    op_max_row[0] = op_max_row[1] = op_max_row[2] = 1;
+    op_max[0] = 1, op_max[2] = 1;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK_EQ(op_slider_sets, 2);
+    CHECK_EQ(op_refreshes, 2);
+    CHECK(SLIDER(0) == one && SLIDER(1) == none && SLIDER(2) == unset);
+    op_has[0] = op_has[1] = 1;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK_EQ(op_slider_sets, 3);  // Player 3's; this page has no row of Player 4
+    CHECK_EQ(op_refreshes, 3);
+    CHECK(SLIDER(2) == one && SLIDER(3) == unset);
+    CHECK_EQ(op_max_sets, 0);
+    // a slider that changed: ours goes to its player's profile, by the row's name; any other is the game's
+    ctx->r[12] = as_game(op_page);
+    ctx->r[6] = as_game(op_slider[3]);
+    SLIDER(3) = one;
+    CHECK_EQ((uint32_t)rc_mid_call(M_OPTROW, ctx, &fl), 0);
+    CHECK_EQ(op_max_sets, 1);
+    CHECK_EQ(op_max[3], 1);
+    ctx->r[6] = as_game(op_slider[0]);
+    SLIDER(0) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(op_max_sets, 2);
+    CHECK_EQ(op_max[0], 0);
+    static const char *const OTHER[] = {"StringsP4", "MaxP5", "MaxP0", "MaxP12", "MaxP", "Max", "xMaxP1", ""};
+    for (size_t i = 0; i < sizeof OTHER / sizeof *OTHER; i++) {
+      snprintf(op_id[0], sizeof op_id[0], "%s", OTHER[i]);
+      rc_mid_call(M_OPTROW, ctx, &fl);
+    }
+    CHECK_EQ(op_max_sets, 2);
+    put_ptr(op_slider[0] + 0x10, NULL);  // (a control with no definition)
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    ctx->r[6] = 0;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+
+    // the row PROFILE of players 3 and 4, on their page: the slider at the place of the profile the player has
+    // among the saved ones, from 1 (Player 3 has the first, Ann; Player 4 none), and no name in the label
+    #define PROFILE(i) (*(float *)(void *)(op_pslider[i] + 0xb8))
+    for (int i = 0; i < 4; i++) {
+      put_ptr(op_pslider[i] + 0x10, op_pdef[i]);
+      PROFILE(i) = unset;
+      for (int k = 0; k < 4; k++) put_ptr(op_gslider[i][k] + 0xe8, op_obj[OP_MARK]);  // (any handler)
+    }
+    op_profile_row[2] = op_profile_row[3] = 1;
+    *op_shown[0] = 0;
+    op_quiet_fills = 0;
+    int fills = op_fills, fills4 = op_filled[3], merges = sv_merges, sets = op_slider_sets;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE(2) == one && PROFILE(3) == none);
+    CHECK(!*op_shown[0]);
+    CHECK_EQ(op_fills, fills + 2);
+    CHECK_EQ(op_quiet_fills, 0);  // as the page is built, the game's function fills the rows as it is
+    CHECK_EQ(sv_merges, merges);
+    // Player 4's moved to the first place: Ann is Player 3's and is passed over, on to Di, who is read into the
+    // player's; and the player's rows are filled again as the build fills them, the game's function with the
+    // sliders quiet and the page told of each after
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = one;
+    sets = op_slider_sets;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(sv_merges, merges + 1);
+    CHECK_EQ(sv_merged_file, 1);
+    CHECK_EQ(op_fills, fills + 3);
+    CHECK_EQ(op_filled[3], fills4 + 2);
+    CHECK_EQ(op_quiet_fills, 1);
+    CHECK_EQ(op_told, 4);
+    CHECK_EQ(op_told_loud, 0);
+    CHECK(!op_quiet(3) && get_ptr(op_gslider[3][2] + 0xe8) == (void *)op_obj[OP_MARK]);  // each handler back
+    CHECK(!strcmp(op_ptext[3], "Di") && PROFILE(3) == two);
+    CHECK_EQ(op_slider_sets, sets + 1);  // (its own, one place on; this page has no OVERRIDE TO MAX of Player 4)
+    CHECK(!strcmp(rs_players_profile(3), "Di") && !strcmp(rs_players_profile(2), "Ann"));
+    // to a profile whose file can't be read (Bo's), and past the last one (whose can't either): with none to read
+    // on that way the slider is put back where the player's profile is, and the player keeps it
+    PROFILE(3) = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == two && !strcmp(op_ptext[3], "Di") && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(op_slider_sets, sets + 2);
+    PROFILE(3) = 9.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == two && !strcmp(op_ptext[3], "Di") && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(op_slider_sets, sets + 3);
+    CHECK_EQ(rs_players_playing(), 4);
+    // to "-": the player is out, and three play; and in again, at Di's own place
+    PROFILE(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == none && !strcmp(op_ptext[3], "-") && !rs_players_profile(3));
+    CHECK_EQ(rs_players_playing(), 3);
+    CHECK_EQ(op_slider_sets, sets + 4);
+    CHECK_EQ(sv_merges, merges + 1);
+    CHECK_EQ(op_told, 4);
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == two && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(rs_players_playing(), 4);
+    CHECK_EQ(sv_merges, merges + 2);
+    // a step down from there: Ann is passed over on that way too, to "-"
+    PROFILE(3) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == none && !strcmp(op_ptext[3], "-") && !rs_players_profile(3));
+    CHECK_EQ(sv_merges, merges + 2);
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(rs_players_playing(), 4);
+    // Player 3 out takes Player 4 out, whose slider goes to "-" too; and Player 4 can't come in before Player 3
+    ctx->r[6] = as_game(op_pslider[2]);
+    PROFILE(2) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(2) == none && PROFILE(3) == none && !rs_players_profile(2) && !rs_players_profile(3));
+    CHECK_EQ(rs_players_playing(), 2);
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == none && !rs_players_profile(3));
+    // a profile that can't be read is passed over: Ann's file gone, the step is on to Di; and there again, back
+    ctx->r[6] = as_game(op_pslider[2]);
+    sv_lost = 1;
+    PROFILE(2) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(2) == two && !strcmp(op_ptext[2], "Di") && !strcmp(rs_players_profile(2), "Di"));
+    sv_lost = 0;
+    PROFILE(2) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(2) == one && !strcmp(rs_players_profile(2), "Ann"));
+    CHECK_EQ(sv_merged_file, 0);
+    CHECK_EQ(rs_players_playing(), 3);
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(rs_players_playing(), 4);
+    // Player 3's on its own place: worded, nothing read
+    merges = sv_merges, fills = op_fills;
+    ctx->r[6] = as_game(op_pslider[2]);
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(!strcmp(op_ptext[2], "Ann"));
+    // to Di, who is Player 4's, so on to Bo, who can't be read: back to Ann
+    PROFILE(2) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(2) == one && !strcmp(rs_players_profile(2), "Ann") && !strcmp(rs_players_profile(3), "Di"));
+    CHECK_EQ(sv_merges, merges);
+    CHECK_EQ(op_fills, fills);
+
+    // a profile players 1 and 2 have signed in with is passed over too
+    ctx->r[6] = as_game(op_pslider[3]);
+    PROFILE(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    signed_in[0] = "Di";
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == none && !rs_players_profile(3));
+    CHECK_EQ(sv_merges, merges);
+    signed_in[0] = "Someone";  // (one the list hasn't: nobody's here)
+    PROFILE(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE(3) == two && !strcmp(rs_players_profile(3), "Di"));
+    // and signed in with after the player here has it, it is the game's player's: within half a second of the page
+    // ours is out, and the one after; one whose profile nobody else has stays
+    #define HALF_A_SECOND() do { log_start(); for (int k = 0; k < 30; k++) meters_frame(); log_stop(); } while (0)
+    HALF_A_SECOND();
+    CHECK_EQ(rs_players_playing(), 4);
+    CHECK(!strstr(logged, " is out: "));
+    signed_in[1] = "Di";
+    HALF_A_SECOND();
+    CHECK_EQ(logged_lines("[rs-mods] player 4 is out: the profile is player 2's"), 1);
+    CHECK_EQ(logged_lines("[rs-mods] players: 3 playing"), 1);
+    CHECK(PROFILE(3) == none && !rs_players_profile(3) && PROFILE(2) == one && !strcmp(rs_players_profile(2), "Ann"));
+    signed_in[1] = NULL;
+    PROFILE(3) = two;
+    ctx->r[6] = as_game(op_pslider[3]);
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(rs_players_playing(), 4);
+    signed_in[0] = "Ann";
+    HALF_A_SECOND();
+    CHECK_EQ(logged_lines("[rs-mods] player 3 is out: the profile is player 1's"), 1);
+    CHECK_EQ(logged_lines("[rs-mods] players: 2 playing"), 1);
+    CHECK(PROFILE(2) == none && PROFILE(3) == none && !rs_players_profile(2) && !rs_players_profile(3));
+    signed_in[0] = NULL;
+    // the switches can name one profile for both: the later of the two is out
+    setenv("RS_MODS_PLAYER4_PROFILE", "Ann", 1);
+    rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(rs_players_playing(), 4);
+    HALF_A_SECOND();
+    CHECK_EQ(logged_lines("[rs-mods] player 4 is out: the profile is player 3's"), 1);
+    CHECK(!strcmp(rs_players_profile(2), "Ann") && !rs_players_profile(3));
+    unsetenv("RS_MODS_PLAYER4_PROFILE");
+    #undef HALF_A_SECOND
+    for (int k = 0; k < 30; k++) call_frame();  // (the page has gone: its meters stop listening)
+
+    // the Multiplayer menu: with three playing its entries for two are locked, at each of the points the game asks,
+    // and one chosen all the same goes nowhere; with two they are the game's
+    CHECK_EQ(rs_players_playing(), 3);
+    CHECK(!main_open(M_MAIN) && !main_open(M_MAINUP) && !main_open(M_MAINDOWN));
+    log_start();
+    CHECK(!select_runs("playSessionModeMP") && !select_runs("playH2H") && !select_runs("playDuet"));
+    log_stop();
+    CHECK_EQ(logged_lines("[rs-mods] players: playDuet is for two, and 3 play"), 1);
+    CHECK(select_runs("playSongMP") && select_runs("nonstopPlayMP"));
+    CHECK(rs_players_choose(2, NULL));
+    CHECK(main_open(M_MAIN) && main_open(M_MAINUP) && main_open(M_MAINDOWN));
+    CHECK(select_runs("playSessionModeMP") && select_runs("playH2H") && select_runs("playDuet"));
+    #undef PROFILE
+    // the row INPUT of players 3 and 4: "Disconnected" and the game's inputs by name. Three here, A Player 1's
+    // and B Player 2's; Player 3 has asked for one that isn't there, Player 4 for none
+    #define INPUT(i) (*(float *)(void *)(op_pslider[4 + i] + 0xb8))
+    char listed[4][RS_PLAYERS_NAME];
+    in_list("A", "B", "C");
+    input_name = NULL;
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
+    CHECK(rs_players_choose(2, "Ann") && rs_players_choose(3, "Di"));  // both in: each keeps an input from the other
+    CHECK_EQ(rs_players_inputs(listed, 4), 3);
+    CHECK(!strcmp(listed[0], "A") && !strcmp(listed[2], "C"));
+    CHECK_EQ(rs_players_inputs(listed, 2), 2);
+    for (int i = 2; i < 4; i++) {
+      put_ptr(op_pslider[4 + i] + 0x10, op_pdef[4 + i]);
+      INPUT(i) = unset;
+      op_profile_row[4 + i] = 1;
+    }
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(2) == none && INPUT(3) == none);
+    // Player 4's moved to the first place: A and B are other players', and C is taken
+    ctx->r[6] = as_game(op_pslider[4 + 3]);
+    INPUT(3) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == 3.0f && !strcmp(op_ptext[4 + 3], "C") && !strcmp(rs_players_input_name(3), "C"));
+    CHECK_EQ(binding[2], 8);
+    CHECK(binding[0] == P1_GUITAR && binding[1] == P2_GUITAR);
+    // Player 3's to it: another player's, none further on, and the slider goes back
+    ctx->r[6] = as_game(op_pslider[4 + 2]);
+    INPUT(2) = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == none && !strcmp(op_ptext[4 + 2], "Disconnected") && !rs_players_input_name(2));
+    CHECK_EQ(binding[2], 8);
+    // Player 4's to none gives the slot up, and Player 3 can have it; past the last place is the last
+    ctx->r[6] = as_game(op_pslider[4 + 3]);
+    INPUT(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == none && !strcmp(op_ptext[4 + 3], "Disconnected") && !rs_players_input_name(3));
+    CHECK_EQ(binding[2], NONE);
+    ctx->r[6] = as_game(op_pslider[4 + 2]);
+    INPUT(2) = 9.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 6.0f && !strcmp(op_ptext[4 + 2], "Mic: C"));  // (each input is there again, as a microphone)
+    CHECK_EQ(binding[2], 6);
+    // the handler marks the player of a row that changed, a byte each for the game's two: ours are not marked
+    for (int p = 0; p < 4; p++) {
+      const rc_ctx was = *ctx;
+      ctx->r[0] = (uint64_t)p;
+      CHECK_EQ((uint32_t)rc_mid_call(M_MARKED, ctx, &fl), p < 2 ? 0u : 1u);
+      *ctx = was;
+    }
+    // the two meters: the levels of players 1 and 2's inputs on the game's page, of ours on theirs, and the meters
+    // are turned on every frame. Player 3's detector is started once, and Player 4, with no input, has none
+    op_has[0] = op_has[1] = 0;
+    op_meters = det_listens = det_deafs = 0;
+    CHECK_EQ(meters_frame(), 0x02);
+    CHECK_EQ(op_meters, 2);
+    CHECK_EQ(det_listens, 0);
+    op_has[0] = op_has[1] = 1;
+    log_start();
+    for (int k = 0; k < 3; k++) CHECK_EQ(meters_frame(), 0x68);
+    log_stop();
+    CHECK_EQ(op_meters, 8);
+    CHECK(det_listens == 1 && det_listened == 6 && !det_deafs);
+    CHECK_EQ(logged_lines("[rs-mods] player 3 meter: listening"), 1);
+    // it stops half a second after the page's last frame, once; and the page, back, starts it again
+    for (int k = 0; k < 29; k++) call_frame();
+    CHECK_EQ(det_deafs, 0);
+    call_frame();
+    CHECK(det_deafs == 1 && det_deafened == 6);
+    for (int k = 0; k < 40; k++) call_frame();
+    CHECK_EQ(det_deafs, 1);
+    for (int k = 0; k < 40; k++) meters_frame(), call_frame();  // (a page that stays is not one that went)
+    CHECK(det_listens == 2 && det_deafs == 1);
+    // the input loses its slot and gets it back: started again, with nothing there to stop in between
+    binding[2] = NONE;
+    meters_frame();
+    CHECK(det_listens == 2 && det_deafs == 1);
+    binding[2] = 6;
+    meters_frame();
+    CHECK(det_listens == 3 && det_deafs == 1);
+    // down from it: B and A are passed over, to none; the detector is stopped while the input still has its slot
+    INPUT(2) = 2.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == none && !strcmp(op_ptext[4 + 2], "Disconnected"));
+    CHECK_EQ(binding[2], NONE);
+    CHECK(binding[0] == P1_GUITAR && binding[1] == P2_GUITAR);
+    CHECK(det_deafs == 2 && det_deafened == 6);
+    for (int k = 0; k < 31; k++) meters_frame(), call_frame();
+    CHECK(det_listens == 3 && det_deafs == 2);
+    // a name too long for the place beside the slider loses its middle and keeps its channel; the input keeps its name
+    static const char *const LONG[][2] = {
+        {"Scarlett 18i20 USB channel 2", "Scarlett 1... ch 2"}, {"Focusrite Scarlett channel 12", "Focusrite... ch 12"},
+        {"A very long microphone name", "A very long mic..."}, {"Exactly eighteen c", "Exactly eighteen c"},
+        {"\xc3\x84\xc3\xa4kk\xc3\xb6s\xc3\xa4\xc3\xa4nirasia channel 3", "\xc3\x84\xc3\xa4kk\xc3\xb6s\xc3\xa4\xc3\xa4ni... ch 3"},
+    };
+    for (size_t k = 0; k < sizeof LONG / sizeof *LONG; k++) {
+      in_list("A", "B", LONG[k][0]);
+      INPUT(2) = 3.0f;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(INPUT(2) == 3.0f && !strcmp(op_ptext[4 + 2], LONG[k][1]) && !strcmp(rs_players_input_name(2), LONG[k][0]));
+      INPUT(2) = none;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(!rs_players_input_name(2));
+    }
+    in_list("A", "B", "C");
+    // a player who goes out lets go of their input, its sound stopped first, and keeps its name; another can have it,
+    // and has it still when the first is in again, who gets it once it is free
+    CHECK(rs_players_set_input(2, "C", 0) && binding[2] == 6 && !rs_players_set_input(3, "C", 0));
+    CHECK(rs_players_set_input(3, NULL, 0));
+    start_answer = 1;
+    call_post("Play_Player1_Input");
+    call_frame();
+    int starts = start_calls;
+    const int stops = stop_calls;
+    CHECK(rs_players_choose(2, NULL) && binding[2] == NONE && !strcmp(rs_players_input_name(2), "C"));
+    CHECK(stop_calls == stops + 1 && stop_slot == 2);
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(binding[2], NONE);
+    CHECK(rs_players_choose(2, "Ann") && binding[2] == 6);  // nobody took it
+    call_frame();
+    CHECK(start_calls == starts + 1 && start_slot == 2);  // and it is heard again
+    CHECK(rs_players_choose(2, NULL));
+    CHECK(rs_players_choose(2, "Ann") && rs_players_choose(3, "Di"));
+    CHECK(rs_players_set_input(2, NULL, 0) && rs_players_set_input(3, "C", 0));
+    CHECK(!rs_players_set_input(2, "C", 0) && binding[2] == 8);
+    CHECK(rs_players_choose(2, NULL) && binding[2] == NONE);  // Player 3 out, and Player 4 after them
+    CHECK(rs_players_choose(2, "Ann") && binding[2] == 6);
+    CHECK(rs_players_choose(3, NULL) && rs_players_choose(3, "Di") && binding[2] == 6);
+    CHECK(rs_players_set_input(2, NULL, 0));
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(binding[2], 8);
+    // one who is out has the input they choose for as long as their page is shown, not heard, and it is anybody's
+    CHECK(rs_players_choose(3, NULL) && rs_players_choose(2, NULL) && rs_players_set_input(3, NULL, 0));
+    CHECK(rs_players_set_input(2, "C", 0) && binding[2] == 6);
+    starts = start_calls;
+    call_post("Play_Player1_Input");
+    call_frame();
+    CHECK_EQ(start_calls, starts);
+    meters_frame();
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK_EQ(binding[2], NONE);
+    rc_mid_call(M_OPTIONS, ctx, &fl);  // their page again
+    CHECK_EQ(binding[2], 6);
+    CHECK(rs_players_game_input(1, "C") && binding[2] == P2_GUITAR && binding[1] == NONE);
+    CHECK(rs_players_game_input(1, "B") && binding[2] == NONE && binding[1] == P2_GUITAR);
+    CHECK(rs_players_set_input(2, "C", 0) && rs_players_set_input(3, "C", 0) && binding[2] == 8);
+    CHECK(rs_players_set_input(2, NULL, 0) && rs_players_set_input(3, NULL, 0) && binding[2] == NONE);
+    // as microphones: after the inputs each is there again but the cable. The mode of what is chosen is the
+    // profile's in memory, once there is one; and a player has one input, as either
+    in_list("A", "Cable", "C");
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : NONE;
+    CHECK(rs_players_choose(2, "Ann"));
+    CHECK(rs_players_can_mic("C") && !rs_players_can_mic("Cable") && !rs_players_can_mic("Z") && !rs_players_can_mic(NULL));
+    ctx->r[6] = as_game(op_pslider[4 + 2]);
+    INPUT(2) = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 3.0f && !strcmp(op_ptext[4 + 2], "C") && more_mode[0] == 3 && !rs_players_is_mic(2));
+    INPUT(2) = 4.0f;  // A as a microphone is Player 1's input: on to C
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 5.0f && !strcmp(op_ptext[4 + 2], "Mic: C") && more_mode[0] == 1 && rs_players_is_mic(2));
+    CHECK(binding[2] == 6 && !rs_players_is_mic(3) && !strcmp(rs_players_input_name(2), "C"));
+    const int set = more_modes;
+    INPUT(2) = unset;
+    rc_mid_call(M_OPTIONS, ctx, &fl);  // the page's next visit
+    CHECK(INPUT(2) == 5.0f && more_modes == set);
+    more_mode[0] = 0;  // a profile read anew has the mode it was saved with
+    CHECK(rs_players_choose(2, "Bo") || rs_players_choose(2, "Di"));
+    CHECK(more_mode[0] == 1 && more_modes == set + 1);
+    INPUT(2) = 2.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == two && !strcmp(op_ptext[4 + 2], "Cable") && more_mode[0] == 0 && !rs_players_is_mic(2));
+    // the longest name has room with it
+    in_list("A", "Cable", "Scarlett 18i20 USB channel 2");
+    INPUT(2) = 5.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(2) == 5.0f && !strcmp(op_ptext[4 + 2], "Mic: Scarl... ch 2"));
+    INPUT(2) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(!rs_players_is_mic(2) && !rs_players_input_name(2));
+    // and by the environment
+    setenv("RS_MODS_PLAYER3_INPUT", "mic:C", 1);
+    in_list("A", "B", "C");
+    more_mode[0] = 0;
+    rs_players_start();
+    for (int k = 0; k < 30; k++) call_frame();
+    CHECK(!strcmp(rs_players_input_name(2), "C") && rs_players_is_mic(2) && binding[2] == 6);
+    CHECK(rs_players_choose(2, "Ann") && more_mode[0] == 1);
+#ifndef RC_GUEST32
+    // a profile read into an entry that has had another's in this run (Di's, above) is written to no file, as what
+    // the other left in the entry would go with it; said once
+    {
+      const int writes = pt_writes;
+      const char *text = pt_text[2];
+      pt_text[2] = "{\"A\":9}";
+      log_start();
+      rs_players_profiles_write("a test");
+      rs_players_profiles_write("a test");
+      log_stop();
+      pt_text[2] = text;
+      CHECK_EQ(pt_writes, writes);
+      CHECK_EQ(logged_lines("[rs-mods] player 3 profile: \"Ann\" not written (another profile was read into this "
+                            "player's before it in this run: the next run writes it)"), 1);
+    }
+#endif
+    CHECK(rs_players_set_input(2, NULL, 0));
+    unsetenv("RS_MODS_PLAYER3_INPUT");
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
+    // INPUT of players 1 and 2, on the game's page: the profile's. Player 2's has Direct Connect on B, and is
+    // shown there (three modes, then the inputs); a profile whose input isn't there, at the modes' end, by its name
+    op_has[0] = op_has[1] = 0;
+    for (int i = 0; i < 2; i++) {
+      put_ptr(op_pslider[4 + i] + 0x10, op_pdef[4 + i]);
+      INPUT(i) = unset;
+    }
+    op_profile_row[4 + 1] = 1;
+    game_mode_is = 3;
+    profile_text = "B";
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == 4.0f && !strcmp(op_ptext[4 + 1], "B") && INPUT(0) == unset);
+    CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
+    // the slider telling of the place it has: nothing is written, and the page is not filled again
+    const int was_filled = op_filled[1], was_told = op_told, was_loud = op_fills - op_quiet_fills;
+    ctx->r[6] = as_game(op_pslider[4 + 1]);
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
+    CHECK_EQ(binding[1], P2_GUITAR);
+    CHECK_EQ(op_filled[1], was_filled);
+    // to A, Player 1's: passed over, down to Disconnected; the guitar's slot is given up and the mode written
+    INPUT(1) = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(1) == 2.0f && !strcmp(op_ptext[4 + 1], "Disconnected"));
+    CHECK(gi_modes == 1 && gi_names == 0 && gi_applied == 1 && gi_player == 1 && game_mode_is == 2);
+    CHECK(binding[1] == NONE && binding[0] == P1_GUITAR);
+    // to the last place, and past it: C, as the Direct Connect input, and the guitar has its slot
+    INPUT(1) = 9.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(1) == 5.0f && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C"));
+    CHECK(gi_modes == 2 && gi_names == 1 && gi_applied == 2 && game_mode_is == 3);
+    CHECK(binding[2] == P2_GUITAR && binding[1] == NONE);
+    // to the microphone's place: the mode alone
+    INPUT(1) = one;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Microphone") && game_mode_is == 1);
+    CHECK(gi_modes == 3 && gi_names == 1 && gi_applied == 3 && binding[2] == NONE);
+    // after each of the three the page has filled the player's rows again, which is where it asks about the cables,
+    // with no row telling of itself and none told of; a row tells again as before
+    CHECK(op_filled[1] == was_filled + 3 && op_told == was_told && op_fills - op_quiet_fills == was_loud);
+    CHECK(!op_quiet(1));
+    // an input that isn't among the game's: shown at the modes' end by its name, and not written from there
+    game_mode_is = 3;
+    profile_text = "Gone";
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == 2.0f && !strcmp(op_ptext[4 + 1], "Gone"));
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(gi_modes == 3 && gi_applied == 3 && !strcmp(op_ptext[4 + 1], "Gone"));
+    op_profile_row[4 + 1] = 0;
+    profile_text = NULL;
+    // Swap Cable Assignment: the game's to answer with two Real Tone Cables and players 1 and 2 on them; else no
+    game_mode_is = 0;
+    in_list("Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter 2", "C");
+    CHECK(call_swap() && orig_ran);
+    game_mode_is = 3;
+    CHECK(!call_swap() && !orig_ran);
+    game_mode_is = 0;
+    in_list("Rocksmith USB Guitar Adapter", "B", "C");
+    CHECK(!call_swap() && !orig_ran);
+    // "is Player 2 on a cable?", which the Multiplayer screens ask before they write Real Tone Cable: yes for
+    // whatever the INPUT row says, Disconnected too; the game's answer on a cable, with no mode yet, and of Player 1
+    for (int mode = 1; mode <= 3; mode++) {
+      game_mode_is = mode;
+      CHECK(call_cable(1) && !orig_ran);
+    }
+    CHECK(rs_players_keeps_mode(1) && rs_players_keeps_mode(2) && rs_players_keeps_mode(3));  // (Learn & Play asks this)
+    CHECK(!rs_players_keeps_mode(0) && !rs_players_keeps_mode(4));
+    game_mode_is = 2;
+    CHECK(!call_cable(0) && orig_ran);
+    game_mode_is = 4;
+    CHECK(!call_cable(1) && orig_ran);
+    game_mode_is = 0;
+    CHECK(!call_cable(1) && orig_ran);
+    // the two cables' warnings: no dialog, and the notice's byte cleared; asked from elsewhere, the game's answer
+    {
+      static uint8_t screen[0x200];
+      screen[0x1f3] = 1;
+      CHECK(!call_many(ADDR(MANY_DIALOG), screen) && !orig_ran && screen[0x1f3] == 1);
+      CHECK(!call_many(ADDR(MANY_NOTICE), screen) && !orig_ran && screen[0x1f3] == 0);
+      CHECK(call_many(ADDR(MANY_AT) + 0x40, screen) && orig_ran);
+      // with two playing, the switch still set: the game's answer at both places, and the byte as it was
+      char third[RS_PLAYERS_NAME] = "", fourth[RS_PLAYERS_NAME] = "";
+      if (rs_players_profile(2)) snprintf(third, sizeof third, "%s", rs_players_profile(2));
+      if (rs_players_profile(3)) snprintf(fourth, sizeof fourth, "%s", rs_players_profile(3));
+      CHECK(*third && rs_players_choose(2, NULL));
+      CHECK_EQ(rs_players_playing(), 2);
+      screen[0x1f3] = 1;
+      CHECK(call_many(ADDR(MANY_DIALOG), screen) && orig_ran);
+      CHECK(call_many(ADDR(MANY_NOTICE), screen) && orig_ran && screen[0x1f3] == 1);
+      CHECK(rs_players_choose(2, third) && (!*fourth || rs_players_choose(3, fourth)));
+    }
+    // the Microphone and Direct Connect device list: no Real Tone Cable, first, between or last; inline and heap
+    // names moved down whole, each with its own input index; nothing but cables: nothing
+    {
+      const char *a[] = {"*Rocksmith USB Guitar Adapter", "Mic", "*Rocksmith USB Guitar Adapter", "A long interface name 1",
+                         "B", "*C"};
+      const char *a_left[] = {"Mic:11", "A long interface name 1:13", "B:14"};
+      CHECK(list_run(a, 6, a_left, 3) == 3);
+      const char *b[] = {"Mic", "A long interface name 1"};
+      const char *b_left[] = {"Mic:10", "A long interface name 1:11"};
+      CHECK(list_run(b, 2, b_left, 2) == 2);
+      const char *c[] = {"*Rocksmith USB Guitar Adapter", "*C"};
+      CHECK(list_run(c, 2, c, 0) == 0);
+      CHECK(list_run(c, 0, c, 0) == 0);
+    }
+    // two inputs of one name (two Real Tone Cables): each by its number among them, as the game's lookup by the name
+    // finds the first alone. Player 2 has the first; Player 4 takes the second, and keeps it by its name
+    in_list("Cable", "Cable", "C");
+    CHECK(rs_players_choose(2, "Ann") && rs_players_choose(3, "Di"));
+    CHECK_EQ(rs_players_inputs(listed, 4), 3);
+    CHECK(!strcmp(listed[0], "Cable 1") && !strcmp(listed[1], "Cable 2") && !strcmp(listed[2], "C"));
+    char dev[RS_PLAYERS_NAME];
+    CHECK(!strcmp(rs_players_input_device("Cable 2", dev), "Cable") && !strcmp(rs_players_input_device("C", dev), "C"));
+    CHECK(!rs_players_can_mic("Cable 2") && !rs_players_can_mic("Cable") && rs_players_can_mic("C"));
+    CHECK(rs_players_is_cable("Cable 1") && rs_players_is_cable("Cable") && !rs_players_is_cable("C") && !rs_players_is_cable("D"));
+    CHECK(rs_players_is_cable("cable") && rs_players_can_mic("c"));  // in any case, as the game's lookup compares
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P2_GUITAR : k == 2 ? P1_GUITAR : NONE;
+    put_ptr(op_pslider[4 + 3] + 0x10, op_pdef[4 + 3]);
+    ctx->r[6] = as_game(op_pslider[4 + 3]);
+    INPUT(3) = one;  // Cable 1: Player 2's, on to Cable 2
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == two && !strcmp(op_ptext[4 + 3], "Cable 2") && !strcmp(rs_players_input_name(3), "Cable 2"));
+    CHECK(binding[1] == 8 && binding[0] == P2_GUITAR);
+    CHECK(!rs_players_set_input(2, "Cable 2", 0) && rs_players_set_input(2, NULL, 0));  // Player 4's now
+    // exchanged: Player 2 to Disconnected, Player 4 to Cable 1, Player 2 to Cable 2 (the profile gets its device's name)
+    CHECK(rs_players_game_input(1, NULL) && binding[0] == NONE);
+    CHECK(rs_players_set_input(3, "Cable 1", 0) && binding[0] == 8 && binding[1] == NONE);
+    CHECK(rs_players_game_input(1, "Cable 2") && binding[1] == P2_GUITAR && binding[0] == 8);
+    CHECK(!rs_players_game_input(1, "Cable 1"));
+    // Player 2's Direct Connect inputs: the cables are not among them (theirs is the first place)
+    {
+      const uint64_t r6 = ctx->r[6];
+      const int was_mode = game_mode_is;
+      int32_t was[SLOTS];
+      memcpy(was, binding, sizeof was);
+      for (int k = 0; k < SLOTS; k++) binding[k] = NONE;
+      put_ptr(op_pslider[4 + 1] + 0x10, op_pdef[4 + 1]);
+      ctx->r[6] = as_game(op_pslider[4 + 1]);
+      game_mode_is = 2;
+      INPUT(1) = 2.0f;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      INPUT(1) = 4.0f;  // past the last: C, the first and only one
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(INPUT(1) == 3.0f && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C") && game_mode_is == 3);
+      CHECK(rs_players_game_input(1, NULL));
+      memcpy(binding, was, sizeof was);
+      game_mode_is = was_mode;
+      ctx->r[6] = r6;
+    }
+    // a bare name, as an earlier run kept it: the first of the name
+    CHECK(rs_players_set_input(3, NULL, 0) && rs_players_set_input(3, "Cable", 0) && binding[0] == 8);
+    CHECK(rs_players_set_input(3, NULL, 0));
+    // a long name keeps its number in sight
+    in_list("Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter", "C");
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P2_GUITAR : NONE;
+    INPUT(3) = two;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(3) == two && !strcmp(op_ptext[4 + 3], "Rocksmith USB... 2"));
+    INPUT(3) = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
+    in_list(NULL, NULL, NULL);
+    CHECK_EQ(rs_players_inputs(listed, 4), 0);
+    CHECK(rs_players_choose(3, NULL));
+    #undef INPUT
+    // PROFILE of Player 2, on the game's page, by the game's sign-in. Nobody is signed in: the first place, and
+    // CONTINUE does nothing. (A page without the row is the game's.)
+    #define PROFILE2 (*(float *)(void *)(op_pslider[1] + 0xb8))
+    game_mode_is = 2;
+    gi_player = 1;
+    si_fill();
+    CHECK(rs_players_choose(2, "Ann"));
+    signed_in[0] = "Someone", signed_in[1] = NULL;
+    CHECK(press_runs("ready"));
+    op_profile_row[1] = 1;
+    PROFILE2 = unset;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE2 == none && !press_runs("ready") && press_runs("cableswap"));
+    // one step on: Ann is Player 3's, so Di, shown at once and signed in when the slider has rested a while
+    ctx->r[6] = as_game(op_pslider[1]);
+    PROFILE2 = one;
+    CHECK(press_runs("ProfileP2"));  // (the focus is on the row)
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di"));
+    for (int k = 0; k < 44; k++) meters_frame();
+    CHECK(si_ases + si_starts + si_outs == 0 && !op_quiet(1));
+    si_busy = 1;
+    rc_mid_call(M_SIGNED, ctx, &fl);  // (of an earlier one)
+    const int applied = gi_applied, p2_fills = op_filled[1], p2_told = op_told;
+    for (int k = 0; k < 4; k++) meters_frame();
+    CHECK(si_ases == 1 && si_starts == 3 && si_outs == 0 && si_as == 1 && op_quiet(1));
+    // while it is signed in the row stays, CONTINUE waits, and Player 4 can't have it
+    PROFILE2 = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di") && !press_runs("ready"));
+    si_busy = 0;
+    for (int k = 0; k < 9; k++) meters_frame();
+    CHECK(si_starts == 4 && op_filled[1] == p2_fills);
+    // the game has it loaded: the rows are filled from it, the input put to work, and each row tells again
+    rc_mid_call(M_SIGNED, ctx, &fl);
+    for (int k = 0; k < 3; k++) meters_frame();
+    CHECK(op_filled[1] == p2_fills + 1 && op_told == p2_told + 4 && gi_applied == applied + 1 && !op_quiet(1));
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di") && press_runs("ready"));
+    // to Bo, and the focus leaves the row: Di is signed out and Bo in, without the wait
+    press_runs("ProfileP2");
+    PROFILE2 = 3.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(!press_runs("ready"));
+    meters_frame();
+    CHECK(si_outs == 1 && si_as == 2 && si_ases == 2);
+    meters_frame();
+    CHECK(si_starts == 5 && op_quiet(1));
+    // which fails: nobody is signed in, and the row says so
+    signed_in[1] = NULL, si_as = -1;
+    meters_frame();
+    rc_mid_call(M_OPTROW, ctx, &fl);  // (the slider telling of the place it was set to)
+    CHECK(PROFILE2 == none && !strcmp(op_ptext[1], "-") && !op_quiet(1) && !press_runs("ready"));
+    // the last place, whose profile the game's list hasn't: as it was, and nothing is asked of the game
+    PROFILE2 = 4.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    meters_frame();
+    CHECK(PROFILE2 == none && si_ases == 2 && si_outs == 1);
+    // the page's next visit, Player 2 signed out by the main menu: the last one signed in is taken up again
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(PROFILE2 == two && !press_runs("ready"));
+    for (int k = 0; k < 2; k++) meters_frame();
+    CHECK(si_as == 1 && si_starts == 6);
+    rc_mid_call(M_SIGNED, ctx, &fl);
+    for (int k = 0; k < 3; k++) meters_frame();
+    CHECK(PROFILE2 == two && press_runs("ready"));
+    // and back to the first place there is no way: the profile stays
+    PROFILE2 = none;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(PROFILE2 == two && !strcmp(op_ptext[1], "Di"));
+    // Up and Down go over a player's rows as they are drawn, whatever order the game's sorting left the rows of one
+    // place in; once for a page, and a page's other rows stay where they are
+    static const char *const sorted[] = {"InputP1", "HandP1", "InstrumentP1", "MaxP1", "ProfileP2", "InstrumentP2",
+                                         "InputP2", "StringsP2", "HandP2", "HeadStockP2", "MaxP2", "ready", NULL};
+    static const char *const drawn[] = {"InputP1", "InstrumentP1", "HandP1", "MaxP1", "ProfileP2", "InputP2",
+                                        "InstrumentP2", "HandP2", "HeadStockP2", "StringsP2", "MaxP2", "ready", NULL};
+    meters_frame();  // the page has no list yet: the order waits for it
+    CHECK(rows_come(sorted, drawn));
+    CHECK(rows_come(sorted, sorted));
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(rows_come(drawn, drawn));
+    op_profile_row[1] = 0;
+    signed_in[0] = signed_in[1] = NULL;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    #undef PROFILE2
+    // the switch unset: nothing is filled, and a change is the game's alone
+    no_switches();
+    rs_mods_reload_config();
+    rs_players_start();
+    snprintf(op_id[3], sizeof op_id[3], "MaxP4");
+    ctx->r[6] = as_game(op_slider[3]);
+    sets = op_slider_sets, fills = op_fills, merges = sv_merges;
+    int max_sets = op_max_sets;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    ctx->r[6] = as_game(op_pslider[3]);
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(call_swap() && orig_ran);
+    game_mode_is = 2;  // and Player 2's Disconnected is the game's to put on a cable
+    CHECK(!call_cable(1) && orig_ran && !rs_players_keeps_mode(2));
+    game_mode_is = 0;
+    CHECK(main_open(M_MAIN) && select_runs("playDuet"));
+    op_meters = 0;
+    CHECK_EQ(meters_frame(), 0x02);
+    CHECK_EQ(op_meters, 0);
+    CHECK_EQ(op_max_sets, max_sets);
+    CHECK_EQ(op_slider_sets, sets);
+    CHECK_EQ(op_fills, fills);
+    CHECK_EQ(sv_merges, merges);
+    #undef SLIDER
+    CHECK_EQ(op_keys, 0);  // every key freed, every reference given back
+    CHECK_EQ(op_bad, 0);
+    op_on = 0;
+  }
+  unsetenv("RS_MODS_PLAYER3_INPUT");
+  unsetenv("RS_MODS_PLAYER3_PROFILE");
+  unsetenv("RS_MODS_PLAYER4_PROFILE");
+#endif
 }
 
 // A step's file questions: one the step before had "no" for is asked of the archive this step mounted alone, by
@@ -2359,6 +4766,7 @@ int main(void) {
   obj = calloc(1, 256);
   data = image;
   rc_slide = (uint64_t)(uintptr_t)image - DATA;
+  put_ptr(data + D_TONE, pt_database);
 #endif
   // the image's data: the ten slots, and the two pointers to the profile keys' text
   binding = (int32_t *)(data + D_BINDING);
@@ -2366,10 +4774,12 @@ int main(void) {
   strcpy((char *)data + D_TEXT_MIC, "MicKey");
   put_ptr(data + D_KEY_DIRECT, data + D_TEXT_DIRECT);
   put_ptr(data + D_KEY_MIC, data + D_TEXT_MIC);
+  strcpy((char *)data + D_TEXT_MODE, "Mode");
+  put_ptr(data + D_KEY_MODE, data + D_TEXT_MODE);
   put_ptr(data + D_NODE_VTABLE, as_host(ADDR(G_ADDREF)));  // the nodes' reference methods (the 32-bit runtime calls
   put_ptr(data + D_NODE_VTABLE + rc_guest_ptr_size, as_host(ADDR(G_RELEASE)));  // these; the 64-bit test dispatches by slot)
   input_obj = game_alloc(64);
-  manager_obj = game_alloc(16);
+  manager_obj = game_alloc(0x20 + 10 * 0x20);
   text_heap = game_alloc(TEXT_HEAP);
   // the file system objects: in Learn & Play's kind of image each has a vtable with the question's function
   uint8_t *vtable = game_alloc(64);
@@ -2393,6 +4803,14 @@ int main(void) {
   mounting_edges();
   file_questions();
   overlay_names();
+  players();
+  players_scene();
+  players_results();
+  players_pause();
+  players_names();
+  players_layout();
+  players_arrangement();
+  player_inputs();
   printf("mods_shared: ok (%s)\n", rc_guest_ptr_size == 4 ? "32-bit guest" : "64-bit guest");
   return 0;
 }

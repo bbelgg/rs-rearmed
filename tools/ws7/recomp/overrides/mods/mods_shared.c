@@ -11,12 +11,16 @@
 #include <string.h>
 #include <strings.h>
 #include <time.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include "rc_mod.h"
 #include "rc_nofile.h"
 
 #include "framerate.h"
 #include "mods_shared.h"
+#include "players.h"
 
 // ------------------------------------------------------------------------------------------------
 // Configuration
@@ -30,6 +34,23 @@ int rs_mods_env_on(const char *name, int dflt) {
   return !(v[0] == '0' || v[0] == 'n' || v[0] == 'N' || v[0] == 'f' || v[0] == 'F');
 }
 
+int rs_mods_players_asked(void) {
+  const char *v = getenv("RS_MODS_PLAYERS");
+  if (!v || !*v) return RS_MODS_PLAYERS_DEFAULT;
+  return (v[0] == '3' || v[0] == '4') && !v[1] ? v[0] - '0' : 0;
+}
+
+// The editions a third and a fourth player are in: the Mac game's on a Mac and on Linux, and Learn & Play's. Not the
+// iPhone and iPad app's, which takes the Mac's options.env but has one guitar input and a copy whose overlay may not
+// have them.
+static int players_here(void) {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+  return 0;
+#else
+  return 1;
+#endif
+}
+
 void rs_mods_reload_config(void) {
   rs_mods_cfg.log = rs_mods_env_on("RS_MODS_LOG", 0);
   rs_mods_cfg.bypass = rs_mods_env_on("RS_MODS_BYPASS", 1);
@@ -41,6 +62,8 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.guitarcade_skip = rs_mods_env_on("RS_MODS_GUITARCADE_SKIP", 1);
   rs_mods_cfg.menu_retry = rs_mods_env_on("RS_MODS_MENU_RETRY", 1);
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
+  // (their pages and sound are the menu overlay's, and the original rule for two players' inputs is for two)
+  rs_mods_cfg.players = players_here() && rs_mods_cfg.overlay && rs_mods_cfg.multiplayer ? rs_mods_players_asked() : 0;
   rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
   const char *b = getenv("RS_MODS_BUDGET_MS");
   if (b && *b) {
@@ -103,6 +126,24 @@ int rs_mods_overlay_name(const char *path, char *alt, size_t n) {
   const char *m = views_movie(path);
   size_t k = m ? strlen(m) : 0;
   if (!m || pn + k + 1 > n) return 0;
+  memcpy(alt, pre, pn);
+  for (size_t i = 0; i <= k; i++) alt[pn + i] = m[i] == '\\' ? '/' : (char)tolower((unsigned char)m[i]);
+  return 1;
+}
+
+int rs_mods_players_name(const char *path, char *alt, size_t n) {
+  static const char pre[] = "patchupdate/players/";
+  const size_t pn = sizeof pre - 1;
+  if (!path || !alt || !strncasecmp(path, pre, sizeof "patchupdate/" - 1)) return 0;
+  if (is_cache_7z(path)) return snprintf(alt, n, "%s%s", pre, path) < (int)n;
+  if (strncasecmp(path, "data", 4) || !is_sep(path[4]) || strncasecmp(path + 5, "audio", 5) || !is_sep(path[10]))
+    return 0;
+  const char *name = path + 11;  // <platform>/<name>
+  while (*name && !is_sep(*name)) name++;
+  if (name == path + 11 || !*name || (strcasecmp(name + 1, "init.bnk") && strcasecmp(name + 1, "core.bnk"))) return 0;
+  const char *m = path + 5;
+  size_t k = strlen(m);
+  if (pn + k + 1 > n) return 0;
   memcpy(alt, pre, pn);
   for (size_t i = 0; i <= k; i++) alt[pn + i] = m[i] == '\\' ? '/' : (char)tolower((unsigned char)m[i]);
   return 1;
@@ -570,7 +611,7 @@ void rs_mods_mount_end(void) {
 #define INPUT_P2_MIC 3
 #define INPUT_NONE 5
 #define INPUT_SLOTS 10
-#define P2_STRING 64  // room for the game's small string in either game
+#define P2_STRING RS_MODS_TEXT
 #define P2_NAME 256
 
 // A pointer for the game, at its own width
@@ -579,26 +620,37 @@ static void put_ptr(uint8_t *at, const void *p) {
   memcpy(at, &g, (size_t)rc_guest_ptr_size);
 }
 
-// The string of Player 2's profile under `key`, as text in `name` (P2_NAME bytes of the game's memory, as is `s`):
-// empty when the profile has none. The game writes it into a small string of its own: the text in place or behind
-// a pointer at its start, its end at efd_str_size, and efd_str_inline holds the address of that word while the
-// text is in place. A text behind the pointer is the game's allocation, for a name too long to be in place: once
-// the name is copied the string is destroyed as the game's own callers of input_profile_string destroy theirs
-// (efd_str_destroy, a call in Learn & Play at 0x11dee5e, the same steps inlined on the Mac at 0x1003594b9), which
-// frees that text and nothing when it is in place.
-static void profile_string(const void *key, uint8_t *s, char *name) {
+// The game's small string, which its functions write a text into: the text in place or behind a pointer at its
+// start, its end at efd_str_size, and efd_str_inline holds the address of that word while the text is in place.
+// rs_mods_text_begin makes `s` (RS_MODS_TEXT bytes of the game's memory) an empty one. rs_mods_text_end copies its
+// text out and destroys it: a text behind the pointer is the game's allocation, for one too long to be in place,
+// and the string is destroyed as the game's own callers of input_profile_string destroy theirs (efd_str_destroy, a
+// call in Learn & Play at 0x11dee5e, the same steps inlined on the Mac at 0x1003594b9), which frees that text and
+// nothing when it is in place.
+void rs_mods_text_begin(uint8_t *s) {
   uint8_t *end = s + RC_OFF(efd_str_size), *in_place = s + RC_OFF(efd_str_inline);
-  memset(s, 0, P2_STRING);
+  memset(s, 0, RS_MODS_TEXT);
   put_ptr(end, s);
   put_ptr(in_place, end);
-  OV_GUEST(input_profile_string, RS_MODS_PLAYER_2, (uint64_t)(uintptr_t)key, (uint64_t)(uintptr_t)s);
+}
+
+void rs_mods_text_end(uint8_t *s, char *text, size_t room) {
+  uint8_t *end = s + RC_OFF(efd_str_size), *in_place = s + RC_OFF(efd_str_inline);
   const char *from = rc_mod_ptr(in_place) == (void *)end ? (const char *)s : rc_mod_ptr(s);
   const char *to = rc_mod_ptr(end);
   size_t len = from && to > from ? (size_t)(to - from) : 0;
-  if (len >= P2_NAME) len = P2_NAME - 1;
-  if (len) memcpy(name, from, len);
-  name[len] = 0;
+  if (len >= room) len = room - 1;
+  if (len) memcpy(text, from, len);
+  text[len] = 0;
   OV_GUEST(efd_str_destroy, (uint64_t)(uintptr_t)s);
+}
+
+// The string of Player 2's profile under `key`, as text in `name` (P2_NAME bytes of the game's memory, as is `s`):
+// empty when the profile has none
+static void profile_string(const void *key, uint8_t *s, char *name) {
+  rs_mods_text_begin(s);
+  OV_GUEST(input_profile_string, RS_MODS_PLAYER_2, (uint64_t)(uintptr_t)key, (uint64_t)(uintptr_t)s);
+  rs_mods_text_end(s, name, P2_NAME);
 }
 
 static int before_input_bind(rc_ctx *c, void *user) {
@@ -626,6 +678,13 @@ static int before_input_bind(rc_ctx *c, void *user) {
   uint64_t manager = OV_GUESTV(input_manager, NULL, 0);
   const uint8_t *in = RC_HOST(OV_GUEST(input_by_name, manager, (uint64_t)(uintptr_t)name));
   if (!in) return 0;
+  // a Real Tone Cable is the cable mode's alone (the game's own binding takes it for no other): one a profile
+  // names for Direct Connect or the microphone is left, and the player has no input until another is chosen
+  if (RC_HAS_OFF(input_cable_slot) && (uint8_t)OV_VCALL((uint64_t)(uintptr_t)RC_GUEST(in), RC_SLOT(input_cable))) {
+    static int said;
+    if (!said++) rs_mods_logf("player 2: the profile's input \"%s\" is a Real Tone Cable, not one for mode %d: none taken", name, mode);
+    return 0;
+  }
   uint32_t slot = RC_LD(uint32_t, in + RC_OFF(input_slot));
   if (slot >= INPUT_SLOTS) return 0;
   int32_t held = binding[slot];  // a microphone input takes any slot, and finds another
@@ -634,6 +693,49 @@ static int before_input_bind(rc_ctx *c, void *user) {
     rs_mods_logf("player 2 on \"%s\"", name);
   }
   return 0;
+}
+
+// ------------------------------------------------------------------------------------------------
+// No Real Tone Cable in the device list of Microphone and Direct Connect (Path/Input's AVAILABLE INPUTS). Not in
+// the original: the list is every open input, a cable too, and a cable picked there gets the game's question to go
+// to Real Tone Cable mode, as no other mode runs one. The list (input_list) is a vector of entries, each the input's
+// name (an efd string), its index and its cable flag; its one caller, the list's dialog, keeps each row's index, so
+// the inputs left keep theirs. A cable's entry is taken out: its string destroyed the game's way, the entries after
+// it moved down, an inline string's two pointers (its end and the address of its size word) moved with it. The 64-bit
+// game's alone so far (Learn & Play's list is not looked for).
+static void drop_cables(uint8_t *vec) {
+  const size_t size = (size_t)RC_OFF(input_list_entry), cable = (size_t)RC_OFF(input_list_cable);
+  const size_t end_at = (size_t)RC_OFF(efd_str_size), cap_at = (size_t)RC_OFF(efd_str_inline);
+  uint8_t *begin = RC_HOST(RC_LD(uint64_t, vec)), *end = RC_HOST(RC_LD(uint64_t, vec + 8)), *to = begin;
+  if (!begin || end < begin || (size_t)(end - begin) % size) return;
+  int dropped = 0;
+  for (uint8_t *e = begin; e < end; e += size) {
+    if (e[cable]) {
+      OV_GUEST(efd_str_destroy, (uint64_t)(uintptr_t)RC_GUEST(e));
+      dropped++;
+      continue;
+    }
+    if (to != e) {
+      const int inline_text = RC_LD(uint64_t, e + cap_at) == (uint64_t)(uintptr_t)RC_GUEST(e + end_at);
+      const uint64_t len = RC_LD(uint64_t, e + end_at) - (uint64_t)(uintptr_t)RC_GUEST(e);
+      memmove(to, e, size);
+      if (inline_text) {
+        RC_ST(uint64_t, to + end_at, (uint64_t)(uintptr_t)RC_GUEST(to) + len);
+        RC_ST(uint64_t, to + cap_at, (uint64_t)(uintptr_t)RC_GUEST(to + end_at));
+      }
+    }
+    to += size;
+  }
+  if (!dropped) return;
+  RC_ST(uint64_t, vec + 8, (uint64_t)(uintptr_t)RC_GUEST(to));
+  static int said;
+  if (!said++) rs_mods_logf("input list: %d Real Tone Cable%s left out (not for Microphone or Direct Connect)", dropped,
+                            dropped == 1 ? "" : "s");
+}
+
+static void after_input_list(rc_ctx *c, void *user) {
+  (void)user;
+  if (RC_HAS_OFF(input_list_cable) && rc_guest_ptr_size == 8 && c->r[0]) drop_cables(RC_HOST(c->r[0]));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1490,15 +1592,28 @@ int rs_mods_coop_focus_index(const char *focus) {
 
 void rs_mods_start(void) {
   rs_mods_reload_config();
+  // What this run has, for the mods, which load after this: rearmed-mods goes by the variable (3 or 4), as it was when
+  // the players were off unless it was set
+  const int asked = rs_mods_players_asked();
+  const char players[] = {(char)('0' + (rs_mods_cfg.players ? rs_mods_cfg.players : RS_PLAYERS_GAME)), 0};
+  setenv("RS_MODS_PLAYERS", players, 1);
   if (rc_hook_add_name("boot_intro_update", before_intro_update, NULL, NULL)) rs_mods_logf("no intro hook point");
   if (rc_hook_add_name("steam_dlc_owned", before_dlc_owned, NULL, NULL)) rs_mods_logf("no DLC ownership hook point");
   mount_points();
   if (rc_hook_add_name("input_bind", before_input_bind, NULL, NULL))
     rs_mods_logf("no hook point for Player 2's saved input");
+  if (RC_HAS_OFF(input_list_cable) && rc_hook_add_name("input_list", NULL, after_input_list, NULL))
+    rs_mods_logf("no hook point for the input list");
   if (rs_mods_cfg.fixes) rs_mods_raise_nofile();
   rs_mods_logf("fixes %s, bypass %s, overlay %s, intro skip %s, autosave %s, budget %.0f ms",
                rs_mods_cfg.fixes ? "on" : "off", rs_mods_cfg.bypass ? "on" : "off", rs_mods_cfg.overlay ? "on" : "off",
                rs_mods_cfg.intro ? "on" : "off", rs_mods_cfg.autosave ? "on" : "off", rs_mods_cfg.budget_s * 1000);
+  if (rs_mods_cfg.players) rs_mods_logf("players: %d", rs_mods_cfg.players);
+  else if (!players_here()) rs_mods_logf("players: 2 (three and four are not for this edition)");
+  else if (asked)
+    rs_mods_logf("players: 2 (%s is off)", rs_mods_cfg.overlay ? "RS_MODS_MULTIPLAYER" : "RS_MODS_OVERLAY");
+  rs_players_start();  // players.c: the inputs of a third and a fourth player
+  rs_players_mixer_start();  // players_mixer.c: their volumes
   int fr = rs_framerate_init();  // framerate.c: its own switch, RS_MODS_FRAME_RATE
   if (fr < 0) rs_mods_logf("frame rate: off");
   else rs_mods_logf("frame rate: on, %d of %d points", fr, RS_FR_POINTS);

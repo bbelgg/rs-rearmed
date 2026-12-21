@@ -300,13 +300,34 @@ has inputs). The delay has not been measured against the Mac edition.
 The same as in the Mac edition, from the same code and the same `guitar-input.ini`:
 [Guitar input](../mac/INSTALL.md#guitar-input). The list with each channel of an interface, the calibration that
 can boost, the per-device `Channel` and `GainDb` and the `RS_AUDIO_INPUT…` switches all hold here. Only a device
-named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable. On iPhone and iPad (experimental) the file is
+named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable. Not released yet: two devices of the same name are
+told apart as on the Mac ("NAME 2"); the list of Microphone and Direct Connect still has the Real Tone cable here. On iPhone and iPad (experimental) the file is
 `guitar-input.ini` in the app's folder, the one the Files app shows ([ios/README.md](../../ios/README.md#playing)).
 
 ### Two players
 
-As in the Mac edition: [Two players](../mac/INSTALL.md#two-players). SWAP CABLE ASSIGNMENT on interfaces hasn't
-been played in this edition yet.
+As in the Mac edition: [Two players](../mac/INSTALL.md#two-players), with the profile and the inputs chosen on the
+Multiplayer options while [three and four players](#three-and-four-players) are on, as they are by default. SWAP CABLE
+ASSIGNMENT on interfaces hasn't been played in this edition yet.
+
+### Three and four players
+
+As in the Mac edition ([Three and four players](../mac/INSTALL.md#three-and-four-players)), from the same code:
+a beta, on by default (with **Menu additions** and **Two players on any input** on, as they are by default). The menu
+overlay with the files of players 3 and 4 is made from this game's own files. The options, the song's page, the tuner,
+the results and the rest are the Mac edition's. What players 3 and 4 choose on the options is kept in `players.txt` in
+Learn & Play's home (`~/Library/Application Support/RS Re-ARMed/learn-play/`), and what they change in their profiles
+is written to them in the app's copy of the saves, as on the Mac.
+
+What is run and what is left is in [PLAN.md](PLAN.md#next-work). A player whose colour-blind setting differs from both
+Player 1's and Player 2's has the strings in Player 1's colours here.
+
+#### Turning it off
+
+In the installer, choose Learn & Play, open **Settings and switches…**, set **Players** to **2 (off)** under Multiplayer,
+Save, and start the game again ([as on the Mac](../mac/INSTALL.md#turning-it-off)). Nothing of this then runs, and that
+start makes the game's own menus again. By hand it is the line `RS_MODS_PLAYERS=2` in `options.env` in Learn & Play's
+home.
 
 ## Settings and switches
 
@@ -362,6 +383,9 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and the lists' scroll bars as the game has them ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
+| `RS_MODS_PLAYERS=2`, or `3` | 4 | Players: `2` turns [three and four players](#three-and-four-players) (a beta) off, `3` is up to three. Needs the menu overlay and any input for Player 2, so it is off with `RS_MODS_OVERLAY=0` or `RS_MODS_MULTIPLAYER=0`; the first start after it is switched on or off makes the overlay again |
+| `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller, in place of [the optimized one](../mac/INSTALL.md#three-and-four-players), which is closer, fills the player's part of the screen and moves as little as it can |
+| `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with three or four players on: the saved profile and the input, as the game lists it, a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)) |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)); set for the build, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
@@ -393,6 +417,7 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_AUDIO_RS_NAMES=0` | on | keep CoreAudio's device names (by default only the cable is called "Rocksmith") |
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](../mac/INSTALL.md#guitar-input) |
 | `RS_AUDIO_FAKE_INPUT=…`, `RS_AUDIO_FAKE_GAIN_DB=N` | none | for tests: an input device that isn't there, "RS Re-ARMed Test Input", whose channels play WAV files, tones or silence ([Mac testing](../mac/TESTING.md#unattended-runs)) |
+| `RS_AUDIO_FAKE_CABLES=…` | none | for tests: Real Tone Cables that aren't there, one a WAV file, tone or silence each ([Mac testing](../mac/TESTING.md#unattended-runs)) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.dylib` in `mods/` | no mods; another folder of mods, or one library (`launchctl setenv` or `open --env` only) |
@@ -491,6 +516,9 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - It uses more memory than the Mac edition (1.4 GB against 1.3 GB) and more CPU (about 7-8 points of a core in a song).
 - The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so
   far.
+- [Three and four players](#three-and-four-players) are a beta, with the Mac's [known
+  issues](../mac/INSTALL.md#known-issues); [turning it off](#turning-it-off). Here a third or fourth player
+  whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours.
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs
   need the `_p.psarc` (PC) version; a Mac-only collection does not load. Official DLC has both in each DLC's
   Steam depot, and only the `_p` one goes into the copy.
@@ -502,8 +530,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - Metal only: there is no OpenGL choice or fallback, and none is planned (`RS_GL_BACKEND=gl` draws offscreen,
   for the tests).
 - Mods: mods built without `rc_mod.h` are left out, with a line in the log. While a mod hooks `input_sink` or
-  `set_app_focus`, input reaches the game a frame later. 20 of the 21 hook points, the overlay API and `OV_VCALL` are
-  there. A mod can't yet: use what else the
+  `set_app_focus`, input reaches the game a frame later. 23 of the Mac's 28 hook points for mods (not
+  `input_mode_is_cable`, nor four that are new and not released), the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point
   arguments to `rc_call_guest` (`rc_call_name_f` can; `rc_call_name_regs` calls a function that takes its own

@@ -447,6 +447,7 @@ class Translator(IntMixin, SseMixin, JumpTableMixin, CallsMixin, InnerMixin):
         self.entry = entry
         self.callees = set()
         seen, labels = self.discover(entry)
+        self.cur_seen = seen         # the edits' ranges ask what jumps where (inner.py)
         self.rbp_frame = self.frame_pointer(entry, seen)
         self.relaxed = False
         self.inner_done = set()      # the edits and mid points placed (inner.py)

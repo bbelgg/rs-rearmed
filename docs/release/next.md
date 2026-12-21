@@ -5,6 +5,51 @@ change, in the words the release notes will use: the bold lead says what is now 
 like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
 notes and empties this file. -->
 
+- **Two inputs of the same name can both be used** (Mac and Learn & Play editions): with two identical interfaces
+  the later one is listed as "NAME 2" (its channels "NAME 2 channel 1", ...). Before, the game found the first by
+  the name whichever was chosen. A Real Tone Cable keeps its name. Not on Linux yet, where two such devices are
+  still one to the game.
+- **A Real Tone Cable is offered as Real Tone Cable alone** (Mac and Linux editions): the device list of Microphone
+  and Direct Connect (Path/Input's AVAILABLE INPUTS, and the players' INPUT in Multiplayer) no longer lists a cable,
+  and a cable saved as Player 2's Direct Connect or microphone input is no longer taken for it (the log says the
+  profile's input was passed over). Before, a cable there was a choice the game then asked to change to Real Tone
+  Cable mode, or ran in a mode that doesn't run one.
+- **The first calibration of two players at once sets their levels.** Until the game's calibration has run once, the
+  inputs stay at their own level, and a calibration is known by a run of level changes on one input. Two players
+  calibrated together have their inputs stepped in turn, which broke every run, so their levels stayed as they were,
+  the calibration kept asking for more and never finished. Each input now has its own run. Found with players 3 and 4
+  on Learn & Play's test input, and run so in both; the same in every edition.
+- **Learn & Play: an input or output has its sound after a stream with a smaller buffer on the same device.** The
+  audio layer's unit took the most frames it handles from the device's buffer as it was before the stream set its
+  own, so the guitar input opened after the game's other way of reading an input (waveIn) had used the device was
+  refused every buffer and stayed silent. Found by the edition's audio tests on a Mac with an interface.
+- **Up to four players on one screen, a beta** (every edition; on by default). Multiplayer's Play a Song and Nonstop
+  Play have a third and a fourth player, each with a highway, an input, a tone and a note detection of their own. Save a
+  profile for each player, then open MULTIPLAYER: it now opens the options at once, where Player 2's profile and each
+  player's input are rows, and CONTINUE leads to a second page with players 3 and 4, who play when they have a profile
+  there. What they choose is kept for the next time. SWAP CABLE ASSIGNMENT is lit only with players 1 and 2 both on a
+  Real Tone Cable, and two connected. The song's page has a choice of arrangement for each, the tuner and
+  the results come twice, and the mixer has their volumes. Highways side by side keep the strings level and show the
+  frets being played close up; for a big jump the view widens to show both positions, then closes in again (**Highways
+  side by side** in Settings and switches has Normal for the game's own view). What they change in their profiles is
+  written to them, in the app's copy of the saves. Before, the game was for two. **To turn it off**, set **Players** to
+  **2 (off)** in the installer's **Settings and switches…** and start the game again: MULTIPLAYER is then the game's
+  own for two. The first start after the update, and after a change of Players, takes some seconds longer, as the menus
+  are made again. If the new Multiplayer menus can't be made, the game starts with its own two-player menus.
+  The beta is off, too, with Menu additions or Two players on any input off. It has been played with guitars
+  and Real Tone Cables, but not by many people yet, so please report what goes wrong. Known: Nonstop Play passes over
+  players 3 and 4's favourites and its tuning filter for them; what a player changes in a profile chosen after another
+  one in the same run isn't kept; and in Learn & Play a third or fourth player whose colour-blind setting is neither
+  Player 1's nor Player 2's has Player 1's colours. Thanks to CaludeZ33, who contributed to this feature.
+- **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
+  `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_options_select`,
+  `mp_main_select` and `mp_main_back` of them),
+  and in Learn & Play `rc_call_name` reaches a `custom` function whose prototype names the register of each argument,
+  which needed `rc_call_name_regs` before. The 162 hook points of a third and a fourth player are part of
+  the beta and may change. For a mod: `rs_players_guitar_for` (found with `dlsym`) is 2 or 3 while a third or fourth player's
+  guitar is made, else -1, as on the Mac the game's code then sees Player 2; `rs_players_colour_for` is 2 or 3 while
+  the Mac's colour getters answer a third or fourth player's question as Player 1's or Player 2's, else -1, for a mod
+  whose colours differ by player.
 **Signing in to a new profile no longer ends the game on a slower PC** (Linux). The first sign-in of a profile just
 made keeps the game's audio engine busy for a moment, and on a Steam Deck or an older PC that was long enough for Linux
 to end the game, as it ends a real-time thread that runs too long without a pause: the window closed after a short

@@ -5,6 +5,7 @@ static.psarc.
 
     cache_overlay.py make GAME_DIR [EDITION]     write GAME_DIR/Update/patcharchives.psarc (or remove it: nothing
                                                  to change)
+    cache_overlay.py players GAME_DIR [EDITION]  make it again when players 3 and 4 were switched on or off since
     cache_overlay.py show CACHE.psarc [EDITION]  print what the overlay would change, write nothing (with the
                                                  static.psarc beside it: static_of)
     EDITION                                      the game's: mac (when not given) or learn-play
@@ -50,10 +51,49 @@ with only those files changed, into the patch container the engine mounts at sta
       cache4.7z, cache7.7z, ...     the cache.psarc archives with the changed files (whichever cacheN.7z has them)
       gfxassets/views/<name>.gfx    the static.psarc menu movies with the changed lists
 
+      players/...                   players 3 and 4, unless they are switched off (below)
+
 The engine's own patch layer takes only .new/.delta archives from the container, so the game reads them from
 there through a hook: FrontEnd_OpenFile opens PatchUpdate/cacheN.7z or PatchUpdate/gfxassets/views/<name>.gfx
 first and the game's own when the overlay has none (rs_mods_overlay_name in
 tools/ws7/recomp/overrides/mods/mods_shared.c, both editions). Without the hook the overlay does nothing.
+
+Players 3 and 4 (the setting Players, RS_MODS_PLAYERS: the environment's, else the one in the options.env beside
+GAME_DIR, where Settings and switches writes it). Unless that is 2 when the overlay is made, it also holds the game's sound
+for a third and a fourth player (bank_players.py, next to this file, which says what that is), made from the user's own
+audio.psarc and cache.psarc:
+
+      players/audio/mac/init.bnk    the two sound banks with Player 2's sound twice more (Learn & Play's in
+      players/audio/mac/core.bnk    players/audio/windows/)
+      players/cacheN.7z             the overlay's archive (or the game's) that has
+                                    manifests/tonemanager.database.json, with the two players in ToneManager.audio_nodes
+                                    and, where the same archive has the Multiplayer menus (the game's does), the
+                                    options' pages for players 3 and 4 (edit_players_options) and an entry for each
+                                    in what a song keeps for a player (edit_players_session)
+                                    and, where it has the Learn a Song menus, their page of the results after a song
+                                    (edit_players_review)
+                                    and, where it has the options' menus, the mixer's rows for their volumes
+                                    (edit_players_mixer)
+                                    and, where it has Learn a Song's menus, a button for each on a song's page that
+                                    lists the arrangements for them (edit_players_arrangements)
+      gfxassets/views/mixermenu.gfx the mixer's movie of static.psarc with room for those rows (edit_mixer); without it
+                                    the mixer gets no rows for them
+      gfxassets/views/mp_main.gfx   the Multiplayer menu's movie with its locked entries grey (edit_multiplayer)
+      gfxassets/views/pausemenu.gfx a song's pause menu's movie with a small tuner for each of them (edit_pause)
+      gfxassets/views/tunermenu.gfx the tuner's movie, whose lines of a tuning are written again for players 3 and 4
+                                    (edit_tuner)
+      gfxassets/views/dialog.gfx    the panel of the players' names, with theirs too and each where the pause menu
+                                    of a song for them has it (edit_names)
+
+and, beside it, Update/game_split.psarc: base/game_split.psarc with players 3 and 4 in the scene of a song for several
+(edit_players_scene), which the game gets in that file's place (players_scene.c).
+
+The game opens these in place of its own only when it runs with the same switch (rs_mods_players_name, beside
+rs_mods_overlay_name); without it they are never read. When they can't be made (no audio.psarc, banks that aren't
+the game's) the overlay is made without them, with a line saying why. An overlay made again without the switch has
+none. GAME_DIR/.rearmed/overlay-players is there when the overlay was made with the switch, so that a start can tell
+whether it has to be made again: the Mac launcher runs `players` then (launch.sh), Linux's start does the same
+(linux/install/rs_install.py), and so does Learn & Play's (`players GAME_DIR learn-play`, win-x86/app/lp_main.c).
 
 cache.psarc itself is never written, so a modded cache works too: files that already have the entries are left
 as they are, and with nothing to change there is no overlay. Both editions use it (gamefiles.py runs it after a copy
@@ -63,6 +103,7 @@ Standard library only (any Python 3.9+); the archive tables are AES-encrypted, d
 the key read from the player's own game (psarc_key.py, next to this file).
 """
 import hashlib
+import json
 import lzma
 import os
 import re
@@ -538,6 +579,13 @@ NOTICE = "Looking for new songs. They will be in the song list in a moment."
 MULTIPLAYER_ID = "37359"
 MULTIPLAYER = ("Each player can use any valid input device. To choose one load that profile on its own. "
                "Multiplayer is not available in Disconnected Mode.")
+# With players 3 and 4 the options that follow have an INPUT row for each player, and Player 1 gets there in
+# Disconnected Mode too (players_menu.c). The words hold without that row as well: the iPhone and iPad app reads the same
+# copy and refuses the switch, and the players' files may not have been made. (Not a second archive under players/ for
+# them: rearmed-mods' Custom Tunings answers for cache4.7z, the localization's, by that name alone.)
+MULTIPLAYER_MORE = ("Each player can use any valid input device. Choose it with INPUT on the options that follow. "
+                    "If there is no INPUT row load that profile on its own.")
+_notice_more = False  # the overlay being made is for players 3 and 4 (build)
 
 
 def _close(text, i):
@@ -850,7 +898,7 @@ def edit_notice(text):
     """The notices of the Shop's overlay check and of Multiplayer's inputs, in every language; None when they say
     that already or the table has no such rows. A row is `id,text,text,...`, a comma in a text written {C}."""
     out = text
-    for row, notice in ((NOTICE_ID, NOTICE), (MULTIPLAYER_ID, MULTIPLAYER)):
+    for row, notice in ((NOTICE_ID, NOTICE), (MULTIPLAYER_ID, MULTIPLAYER_MORE if _notice_more else MULTIPLAYER)):
         m = re.search(r'^%s,([^\r\n]*)' % row, out, re.M)
         if m and not m.group(1).startswith(notice + ","):
             fields = [notice if f else f for f in m.group(1).split(",")]
@@ -863,6 +911,7 @@ def edit_notice(text):
 SONGS_LIST = "gfxassets/views/las_songslist.gfx"
 LIST_SCENE, THUMB_ID = "ListScene", "ListSceneThumb"
 DO_INIT_ACTION = 59  # Flash tag: a sprite's script
+DO_ACTION = 12  # and a frame's
 A_CONSTANT_POOL, A_PUSH, A_GET_MEMBER, A_SET_MEMBER, A_CALL_METHOD, A_JUMP, A_POP = (
     0x88, 0x96, 0x4E, 0x4F, 0x52, 0x99, 0x17)
 P_STRING, P_REGISTER, P_DOUBLE, P_INT, P_POOL = 0, 4, 6, 7, 8  # a push's value kinds
@@ -1066,8 +1115,9 @@ def _as_branch(op, offset):
 
 # A few actions put together (_as_asm): ("label", name) marks a place, ("if" | "jump", name) branches to it,
 # ("push", value, ...) pushes strings (the pool's, else their own), whole numbers, booleans, None (undefined) and
-# ("r", n) registers, ("store", n) stores the top in register n, ("function", registers, items) is a method (this in
-# r1, as the game's: no arguments or super), and an int is an action without data.
+# ("r", n) registers, ("store", n) stores the top in register n, ("function", registers, items[, parameters]) is a
+# method (this in r1, its parameters from r2, as the game's: no arguments or super), and an int is an action without
+# data.
 A_ADD2, A_SUBTRACT, A_MULTIPLY, A_DIVIDE, A_LESS2, A_OR, A_NOT, A_STORE_REGISTER = (
     0x47, 0x0B, 0x0C, 0x0D, 0x48, 0x11, 0x12, 0x87)
 A_GET_VARIABLE = 0x1C
@@ -1107,8 +1157,10 @@ def _as_asm(pool, items):
         if kind == "push":
             return _as_push(*(_as_value(pool, v) for v in item[1:]))
         if kind == "function":
-            body = _as_asm(pool, item[2])
-            head = b"\x00" + struct.pack("<HBH", 0, item[1], AS_METHOD_FLAGS) + struct.pack("<H", len(body))
+            body, params = _as_asm(pool, item[2]), item[3] if len(item) > 3 else ()
+            head = (b"\x00" + struct.pack("<HBH", len(params), item[1], AS_METHOD_FLAGS)
+                    + b"".join(bytes([2 + i]) + p.encode("latin-1") + b"\x00" for i, p in enumerate(params))
+                    + struct.pack("<H", len(body)))
             return bytes([A_DEFINE_FUNCTION2]) + struct.pack("<H", len(head)) + head + body
         raise ValueError(kind)
     labels, at = {}, 0
@@ -1428,22 +1480,25 @@ def _edit_list_scroll(script):
     return _as_replace(script, at, at + 1, _scroll_install(pool) + b"\x00")
 
 
-def edit_display_settings(data):
-    """Adv Display Settings' movie with a locked row greyed and its list scrolled; None when it has that already
-    or is not the expected file. Each script it edits gets longer: its tag and the movie say their new lengths."""
+def _edit_scripts(data, *edits, tag=DO_INIT_ACTION):
+    """A movie with each of EDITS made, in turn, in each class's script (with TAG DO_ACTION, each of its frames'; an
+    edit gives the new script, or None for one it leaves); None when no script changes or DATA is not a movie this can
+    read. A script gets longer: its tag and the movie say their new lengths."""
     if len(data) < 9 or data[:3] not in (b"GFX", b"FWS"):  # (an uncompressed movie, as the game's is)
         return None
     try:
         out, last = [], 0
         for code, start, body, end in _swf_tag_list(data):
-            if code != DO_INIT_ACTION:
+            if code != tag:
                 continue
-            old = data[body + 2:end]  # (after the sprite's id)
-            script = _edit_row_color(old) or old
-            script = _edit_list_scroll(script) or script
+            own = body + (2 if tag == DO_INIT_ACTION else 0)  # (after the sprite's id)
+            old = data[own:end]
+            script = old
+            for edit in edits:
+                script = edit(script) or script
             if script == old:
                 continue
-            content = data[body:body + 2] + script
+            content = data[body:own] + script
             out += [data[last:start], struct.pack("<HI", (code << 6) | 0x3F, len(content)), content]
             last = end
         if not out:
@@ -1453,6 +1508,408 @@ def edit_display_settings(data):
         return bytes(movie)
     except (struct.error, ValueError, IndexError, Unsupported):
         return None
+
+
+def edit_display_settings(data):
+    """Adv Display Settings' movie with a locked row greyed and its list scrolled; None when it has that already
+    or is not the expected file."""
+    return _edit_scripts(data, _edit_row_color, _edit_list_scroll)
+
+
+# --- the mixer's list, with rows for players 3 and 4 ------------------------------------------------------
+# MixerScene (the one list of the mixer's movie) draws row i at MIXER_ENTRY_STARTPOS_Y (157) + i * mEntryHeight, a
+# slider's height and 8: its eight rows end at about 570 on a panel that ends at 680, and it has no scroll. With the
+# rows edit_players_mixer adds there are ten or twelve. The edit makes a row's y, where there are more than eight,
+#
+#   yPos: this.mSortedData.length < 9 ? <as it was> : MIXER_TOP + i * (MIXER_LAST - MIXER_TOP) / (length - 1)
+#
+# so a longer list starts higher, its rows closer together as far as it takes. Eight rows are drawn as before.
+MIXER = "gfxassets/views/mixermenu.gfx"
+MIXER_ROWS, MIXER_TOP, MIXER_LAST = 8, 84, 600  # the game's rows; the first and last row's y in a longer list
+
+
+def _edit_mixer_places(script):
+    """MixerScene's script with the places of a list longer than the game's (above); None when it has them already or
+    is not the script this knows."""
+    pool = _as_pool(script)
+    names = ("MixerScene", "yPos", "MIXER_ENTRY_STARTPOS_Y", "mEntryHeight", "mSortedData", "length")
+    if pool is None or any(n not in pool for n in names):
+        return None
+    this = bytes([P_REGISTER, 1])
+    head = _as_push(_as_name(pool, "yPos"), this, _as_name(pool, "MIXER_ENTRY_STARTPOS_Y")) + bytes([A_GET_MEMBER])
+    tail = this + _as_name(pool, "mEntryHeight")
+    step = bytes([A_PUSH]) + struct.pack("<H", 2 + len(tail)) + bytes([P_REGISTER])
+    found = [(m.start(), m.end(), m.group(1)[0]) for m in re.finditer(  # (the row's register)
+        re.escape(head + step) + b"(.)" + re.escape(tail + bytes([A_GET_MEMBER, A_MULTIPLY, A_ADD2])), script, re.S)]
+    if len(found) != 1:
+        return None
+    at, end, row = found[0]
+    if at not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    this, row, get = ("r", 1), ("r", row), A_GET_MEMBER
+    count = [("push", this, "mSortedData"), get, ("push", "length"), get]
+    return _as_replace(script, at, end, _as_asm(pool, [
+        ("push", "yPos")] + count + [("push", MIXER_ROWS + 1), A_LESS2, ("if", "game"),
+        ("push", MIXER_TOP, row, MIXER_LAST - MIXER_TOP), A_MULTIPLY] + count + [
+        ("push", 1), A_SUBTRACT, A_DIVIDE, A_ADD2, ("jump", "placed"), ("label", "game"),
+        ("push", this, "MIXER_ENTRY_STARTPOS_Y"), get, ("push", row, this, "mEntryHeight"), get, A_MULTIPLY, A_ADD2,
+        ("label", "placed")]))
+
+
+def edit_mixer(data):
+    """The mixer's movie with the places of a longer list; None when it has them already or is not the expected file."""
+    return _edit_scripts(data, _edit_mixer_places)
+
+
+# --- the Multiplayer menu, with its locked entries greyed ---------------------------------------------------
+# The game marks an entry of the Multiplayer menu that is not open with "Disabled", and the arrow keys pass it by, but
+# the menu's movie draws it as it draws the others. With more than two players three entries are locked so
+# (players_menu.c). MPMainScene's PopulateButtons has a colour for a demo's menu, though:
+#
+#   if (this.mDataObj.IsE3MainMenu && id != "sessionmode") entry.fontColor = rs.common.Prefs.GREY_CLR;
+#
+# and it is the grey of a button that is off on the options (SWAP CABLE ASSIGNMENT). The edit asks the button's own
+# "Disabled" in place of the demo.
+MP_MAIN = "gfxassets/views/mp_main.gfx"
+
+
+def _edit_locked_entries(script):
+    """MPMainScene's script with a locked entry grey (above); None when it has that already or is not the script this
+    knows."""
+    pool = _as_pool(script)
+    names = ("MPMainScene", "mDataObj", "IsE3MainMenu", "label", "Label", "fontColor", "rs", "common", "Prefs",
+             "GREY_CLR")
+    if pool is None or any(n not in pool for n in names):
+        return None
+    get = A_GET_MEMBER
+    demo = _as_asm(pool, [("push", ("r", 1), "mDataObj"), get, ("push", "IsE3MainMenu"), get, A_NOT]) + bytes([A_IF])
+    at = script.find(demo)
+    if at < 0 or script.count(demo) != 1 or at not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    body = at + len(demo) + 4  # (the branch's offset, past the colour)
+    end = body + struct.unpack_from("<h", script, body - 2)[0]
+    # the button is the register `"label": button.Label` reads, where the entry starts; the entry the one coloured
+    label = re.escape(bytes([A_PUSH]) + struct.pack("<H", 6) + _as_name(pool, "label") + bytes([P_REGISTER]))
+    button = re.findall(label + b"(.)" + re.escape(_as_name(pool, "Label")), script[:at], re.S)
+
+    def grey(entry):
+        return _as_asm(pool, [("push", ("r", entry), "fontColor", "rs"), A_GET_VARIABLE, ("push", "common"), get,
+                              ("push", "Prefs"), get, ("push", "GREY_CLR"), get, A_SET_MEMBER])
+    colour = [c for c in map(grey, range(256)) if script[body:end].endswith(c)]
+    if len(button) != 1 or len(colour) != 1:
+        return None
+    return _as_replace(script, at, end, _as_asm(pool, [("push", ("r", button[0][0]), "Disabled"), get, A_NOT])
+                       + _as_branch(A_IF, len(colour[0])) + colour[0])
+
+
+def edit_multiplayer(data):
+    """The Multiplayer menu's movie with its locked entries grey; None when it has that already or is not the expected
+    file."""
+    return _edit_scripts(data, _edit_locked_entries)
+
+
+# --- the notices over a song, with a place given ------------------------------------------------------------
+# A song's title, a switch of tone and the rest are clips of one movie, each kind at a place of its own on the whole
+# screen. Its UpdateFromObject makes one from the data the game gives:
+#
+#   mNotifications[data.ID] = this.attachMovie(data.Style, "notificationMC_" + data.ID, ..., {_x: ..., _y: ..., ...});
+#   mNotifications[data.ID].Init(data);
+#
+# The edit, between the two, puts it where the data says when that has a PlaceScale, which only a song for three or
+# four gives (players_text.c): its corner in PlaceX and PlaceY, and its size in percent.
+NOTIFICATIONS = "gfxassets/views/notifications.gfx"
+NOTICE_PLACE = (("_x", "PlaceX"), ("_y", "PlaceY"), ("_xscale", "PlaceScale"), ("_yscale", "PlaceScale"))
+
+
+def _edit_notice_place(script):
+    """The movie's script with a notice's place (above); None when it has that already or is not the script this
+    knows."""
+    pool = _as_pool(script)
+    if pool is None or any(n not in pool for n in ("attachMovie", "mNotifications", "ID", "Init")):
+        return None
+    if any(_as_text(key) in script for _, key in NOTICE_PLACE):
+        return None
+    get = A_GET_MEMBER
+    made = _as_asm(pool, [("push", 4, ("r", 1), "attachMovie"), A_CALL_METHOD, A_SET_MEMBER])
+    rest = _as_value(pool, 1) + _as_name(pool, "mNotifications")  # (after the register that has the data)
+    push = bytes([A_PUSH]) + struct.pack("<H", 2 + len(rest)) + bytes([P_REGISTER])
+    found = [(m.start() + len(made), m.group(1)[0]) for m in re.finditer(
+        re.escape(made + push) + b"(.)" + re.escape(rest + bytes([A_GET_VARIABLE])), script, re.S)]
+    if len(found) != 1 or found[0][0] not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    at, data = found[0][0], ("r", found[0][1])
+    place = [("push", data, "PlaceScale"), get, A_NOT, ("if", "own")]
+    for member, key in NOTICE_PLACE:
+        place += [("push", "mNotifications"), A_GET_VARIABLE, ("push", data, "ID"), get, get,
+                  ("push", member, data, key), get, A_SET_MEMBER]
+    return _as_replace(script, at, at, _as_asm(pool, place + [("label", "own")]))
+
+
+def edit_notifications(data):
+    """The notices' movie with a place for one that is given it; None when it has that already or is not the expected
+    file."""
+    return _edit_scripts(data, _edit_notice_place, tag=DO_ACTION)
+
+
+# --- the pause menu's small tuners, for players 3 and 4 too ------------------------------------------------
+# A song's pause menu has a small tuner at its bottom left for each of the game's two players. Its movie's InitOthers
+# makes the first, and the second when the game gives data for it (ChromaticTunerP2), a step above which the first
+# then goes:
+#
+#   mChromaticTuner = this.AttachMovie("ChromaticTuner", "chromaticTunerMC", depth, {_x: 72, _y: 665});
+#   mDataObj.ChromaticTuner.ID = "ChromaticTuner";  mChromaticTuner.Init(mDataObj.ChromaticTuner);
+#   if (mDataObj.ChromaticTunerP2 != undefined) { <the same for it>;  mChromaticTuner._y -= 60; }
+#
+# The edit, after that, makes one more for each of PAUSE_TUNERS that has data, which only a song for three or four
+# gives (players_pause.c): where the second was made, of its size, with those before it a step further up.
+PAUSE = "gfxassets/views/pausemenu.gfx"
+PAUSE_TUNERS = ("ChromaticTunerP3", "ChromaticTunerP4")  # the data, and the ID, of a tuner of players 3 and 4
+PAUSE_TUNER_STEP = 60  # the movie's own, from one to the next
+A_INIT_OBJECT = 0x43
+
+
+def _edit_pause_tuners(script):
+    """PauseMenu's script with a small tuner for players 3 and 4 (above); None when it has them already or is not the
+    script this knows."""
+    pool = _as_pool(script)
+    game = ("ChromaticTuner", "ChromaticTunerP2")
+    names = ("PauseMenu", "InitOthers", "mDataObj", "AttachMovie", "getNextHighestDepth", "Init", "ID", "_x", "_y",
+             "_xscale", "_yscale") + game + tuple("m" + t for t in game)
+    if pool is None or any(n not in pool for n in names) or any(_as_text(t) in script for t in PAUSE_TUNERS):
+        return None
+    this, get, put = ("r", 1), A_GET_MEMBER, A_SET_MEMBER
+
+    def up(tuner):  # (as the game's own, whose step is the number here)
+        return [("push", this, "m" + tuner), get, ("push", "_y", this, "m" + tuner), get, ("push", "_y"), get,
+                ("push", PAUSE_TUNER_STEP), A_SUBTRACT, put]
+    last = _as_asm(pool, up(game[0]))
+    at = script.find(last) + len(last)
+    if script.count(last) != 1 or at not in {start for start, _, _, _ in _as_actions(script)}:
+        return None
+    whole = re.escape(bytes([P_INT])) + b"(.{4})"  # where the second is made: the numbers after "_x" and "_y"
+    place = re.findall(re.escape(bytes([P_REGISTER, 1]) + _as_name(pool, "m" + game[1]) + _as_name(pool, "_x")) + whole
+                       + re.escape(_as_name(pool, "_y")) + whole, script, re.S)
+    if len(place) != 1:
+        return None
+    x, y = (struct.unpack("<i", v)[0] for v in place[0])
+    more, before = [], list(game)
+    for tuner in PAUSE_TUNERS:
+        clip, data = "m" + tuner, [("push", this, "mDataObj"), get, ("push", tuner), get]
+        more += data + [("push", None), A_EQUALS2, ("if", "made"),
+                        ("push", this, clip, "_x", x, "_y", y, 2), A_INIT_OBJECT,
+                        ("push", 0, this, "getNextHighestDepth"), A_CALL_METHOD,
+                        ("push", tuner[0].lower() + tuner[1:] + "MC", game[0], 4, this, "AttachMovie"), A_CALL_METHOD,
+                        put]
+        for scale in ("_xscale", "_yscale"):
+            more += [("push", this, clip), get, ("push", scale, this, "m" + game[1]), get, ("push", scale), get, put]
+        more += data + [("push", "ID", tuner), put] + data + [("push", 1, this, clip), get, ("push", "Init"),
+                                                               A_CALL_METHOD, A_POP]
+        for earlier in before:
+            more += up(earlier)
+        before.append(tuner)
+    return _as_replace(script, at, at, _as_asm(pool, more + [("label", "made")]))
+
+
+def edit_pause(data):
+    """The pause menu's movie with a small tuner for players 3 and 4; None when it has them already or is not the
+    expected file."""
+    return _edit_scripts(data, _edit_pause_tuners)
+
+
+# The tuner's stage: TunerScene makes a text for each of its lines of a tuning (InitTextFields, CreateText) when it is
+# first shown, and has no UpdateTextFields, which the scenes' base calls (if there is one) each time the game gives
+# new data. So with three or four the stage, shown again for players 3 and 4, kept the first pair's lines.
+TUNER = "gfxassets/views/tunermenu.gfx"
+TUNER_LINES = ("P1Tuning", "P2Tuning")  # the IDs of the lines in the data's TextFields, and of their texts
+TUNER_RIGHT = 1280 - 70  # where a line ends, as CreateText puts it: 1280 less its width and 70
+
+
+def _tuner_lines_method():
+    """UpdateTextFields: each line that the data and the scene have gets the data's text, and its place again."""
+    this, data, text, get, put = ("r", 1), ("r", 2), ("r", 3), A_GET_MEMBER, A_SET_MEMBER
+    body = []
+    for line in TUNER_LINES:
+        body += [("push", this, "mDataObj"), get, ("push", "TextFields"), get, ("push", line), get, ("store", 2), A_POP,
+                 ("push", data, None), A_EQUALS2, ("if", line),
+                 ("push", this, "mTextFields"), get, ("push", line), get, ("store", 3), A_POP,
+                 ("push", text, None), A_EQUALS2, ("if", line),
+                 ("push", text, "text", data, "Text"), get, put,
+                 ("push", text, "_x", TUNER_RIGHT, text, "textWidth"), get, A_SUBTRACT, put,
+                 ("label", line)]
+    return body
+
+
+def _tuner_lines_install(pool):
+    """The actions that give TunerScene.prototype its UpdateTextFields, unless it has one (register 2 as the class's
+    script has it)."""
+    path = [x for name in ("views", "tuner", "TunerScene", "prototype") for x in (("push", name), A_GET_MEMBER)]
+    proto = ("r", 2)
+    return _as_asm(pool, [("push", "rs"), A_GET_VARIABLE] + path + [
+        ("store", 2), A_POP,
+        ("push", proto, "UpdateTextFields"), A_GET_MEMBER, ("push", None), A_EQUALS2, A_NOT, ("if", "done"),
+        ("push", proto, "UpdateTextFields"), ("function", 4, _tuner_lines_method()), A_SET_MEMBER,
+        ("label", "done")])
+
+
+def _edit_tuner_lines(script):
+    """TunerScene's script with its lines of a tuning written again with new data (above), added where it ends; None
+    when it has that or is not that script."""
+    pool = _as_pool(script)
+    names = ("TunerScene", "InitTextFields", "CreateText", "mTextFields", "mDataObj", "TextFields", "CLASS_NAME")
+    if pool is None or any(n not in pool for n in names) or any(_as_text(n) not in script for n in TUNER_LINES):
+        return None
+    install = _tuner_lines_install(pool)
+    acts = _as_actions(script)
+    if install in script or not acts or acts[-1][1] != 0:  # (it ends with End)
+        return None
+    at = acts[-1][0]
+    return _as_replace(script, at, at + 1, install + b"\x00")
+
+
+def edit_tuner(data):
+    """The tuner's movie with its lines of a tuning shown again when the game changes them; None when it has that
+    already or is not the expected file."""
+    return _edit_scripts(data, _edit_tuner_lines)
+
+
+# --- the names over the highways in a song's pause menu, for players 3 and 4 too ----------------------------------
+# Over a song's pause menu is the game's panel of its players' names (BibDialog). Its UpdatePathIndicators makes, from
+# the data's Player1Path, Player1InputMode and Player1Name and Player2's, an icon of a path and an input
+# (mImages[BibDialog.PLAYER_1_PATH_ID], ...) and a name (mTextFields[BibDialog.PLAYER_1_NAME_ID], ...), each time
+# they change (it keeps what it made them of in mPlayer1Path, ...); its AdjustPathIndicatorLayouts then puts them in
+# their places, and OnUpdate_TransitionOut hides the names as the panel goes. The panel's other texts are in
+# mTextFields too, which its other methods place as a title's and fade in.
+#
+# The edit, at the end of the class's script, has each of the three do what it did, and then the same again for a
+# third and a fourth player when the data has Player3Path (which only a song for three or four gives,
+# players_names.c): with Player3... and Player4... given as Player1... and Player2..., and the panel's members of
+# NAMES_SWAPPED swapped for those of players 3 and 4, so that what it makes, places and hides for them is theirs, kept
+# apart from the game's own, of the same look and at the same places as the game's two. A panel without that data
+# has theirs taken away. After the places, each player's icon and name goes as far as the data's Player<n>MoveX and
+# Player<n>MoveY say, for each player who has them.
+DIALOG = "gfxassets/views/dialog.gfx"
+NAMES_MORE = ("Player3", "Player4")  # the data of players 3 and 4, as the game's of Player1 and Player2
+NAMES_MOVE = ("MoveX", "MoveY")  # Player<n>MoveX, ...: how far the n-th player's icon and name go, in _x and _y
+NAMES_SWAPPED = (("mImages", "mMoreImages"), ("mTextFields", "mMoreTextFields"),  # (the game's, players 3 and 4's)
+                 ("mPlayer1Path", "mPlayer3Path"), ("mPlayer2Path", "mPlayer4Path"),
+                 ("mPlayer1InputMode", "mPlayer3InputMode"), ("mPlayer2InputMode", "mPlayer4InputMode"))
+NAMES_KEPT = "mMorePlayers"  # the panel's data, while it has players 3 and 4
+NAMES_METHODS = ("UpdatePathIndicators", "AdjustPathIndicatorLayouts", "OnUpdate_TransitionOut")
+
+
+def _names_class():
+    return [("push", "rs"), A_GET_VARIABLE, ("push", "controls"), A_GET_MEMBER, ("push", "BibDialog"), A_GET_MEMBER]
+
+
+def _names_swap(this, temp):
+    """Each of NAMES_SWAPPED's pairs of the panel swapped (TEMP free)."""
+    out = []
+    for game, ours in NAMES_SWAPPED:
+        out += [("push", this, game), A_GET_MEMBER, ("store", temp[1]), A_POP,
+                ("push", this, game, this, ours), A_GET_MEMBER, A_SET_MEMBER, ("push", this, ours, temp), A_SET_MEMBER]
+    return out
+
+
+def _names_ours(this, cls, kind, n):
+    """Players 3 and 4's of KIND (mImages, mTextFields): the n-th's, of the game's name for the first or second."""
+    return [("push", this, "mMore" + kind[1:]), A_GET_MEMBER, ("push", cls, "PLAYER_%d_%s_ID" % (
+        n, "PATH" if kind == "mImages" else "NAME")), A_GET_MEMBER, A_GET_MEMBER]
+
+
+def _names_update():
+    """UpdatePathIndicators(data): the game's, and the same for players 3 and 4 (above)."""
+    this, data, more, cls, temp, get, put = ("r", 1), ("r", 2), ("r", 3), ("r", 4), ("r", 5), A_GET_MEMBER, A_SET_MEMBER
+    body = [("push", data, 1, this, "UpdatePathIndicatorsGame"), A_CALL_METHOD, A_POP] + _names_class() + [
+        ("store", 4), A_POP,
+        ("push", data, NAMES_MORE[0] + "Path"), get, ("push", None), A_EQUALS2, A_NOT, ("if", "more"),
+        ("push", this, NAMES_KEPT, None), put]
+    for kind in ("mImages", "mTextFields"):  # (a method of nothing does nothing)
+        for n in (1, 2):
+            body += [("push", 0)] + _names_ours(this, cls, kind, n) + [
+                ("push", "removeMovieClip" if kind == "mImages" else "removeTextField"), A_CALL_METHOD, A_POP]
+    body += [x for game, ours in NAMES_SWAPPED for x in (("push", this, ours, None), put)]
+    body += [("jump", "done"), ("label", "more"), ("push", this, NAMES_KEPT, data), put]
+    for kind in ("mImages", "mTextFields"):
+        body += [("push", this, "mMore" + kind[1:]), get, ("push", None), A_EQUALS2, A_NOT, ("if", kind),
+                 ("push", this, "mMore" + kind[1:], 0), A_INIT_OBJECT, put, ("label", kind)]
+    body += [("push", 0), A_INIT_OBJECT, ("store", 3), A_POP]
+    for i, player in enumerate(NAMES_MORE):
+        for what in ("Name", "Path", "InputMode"):
+            body += [("push", more, "Player%d%s" % (i + 1, what), data, player + what), get, put]
+    body += _names_swap(this, temp) + [("push", more, 1, this, "UpdatePathIndicatorsGame"), A_CALL_METHOD,
+                                       A_POP] + _names_swap(this, temp) + [("label", "done")]
+    return body
+
+
+def _names_layout():
+    """AdjustPathIndicatorLayouts(): the game's, the same for players 3 and 4, and each player's moved (above)."""
+    this, data, dx, cls, temp, dy, it, get, put = (("r", 1), ("r", 2), ("r", 3), ("r", 4), ("r", 5), ("r", 6),
+                                                   ("r", 7), A_GET_MEMBER, A_SET_MEMBER)
+    body = [("push", 0, this, "AdjustPathIndicatorLayoutsGame"), A_CALL_METHOD, A_POP,
+            ("push", this, NAMES_KEPT), get, ("store", 2), A_POP, ("push", data, None), A_EQUALS2, ("if", "done")]
+    body += _names_class() + [("store", 4), A_POP] + _names_swap(this, temp) + [
+        ("push", 0, this, "AdjustPathIndicatorLayoutsGame"), A_CALL_METHOD, A_POP] + _names_swap(this, temp)
+    for n in range(1, 5):
+        last = "player%d" % n
+        body += [("push", data, "Player%d%s" % (n, NAMES_MOVE[0])), get, ("store", 3), A_POP,
+                 ("push", data, "Player%d%s" % (n, NAMES_MOVE[1])), get, ("store", 6), A_POP,
+                 ("push", dx, None), A_EQUALS2, ("push", dy, None), A_EQUALS2, A_OR, ("if", last)]
+        for kind in ("mImages", "mTextFields"):
+            game = "PLAYER_%d_%s_ID" % (n, "PATH" if kind == "mImages" else "NAME")
+            body += (_names_ours(this, cls, kind, n - 2) if n > 2 else [("push", this, kind), get, ("push", cls, game),
+                                                                        get, get])
+            body += [("store", 7), A_POP, ("push", it, None), A_EQUALS2, ("if", last + kind)]
+            for member, by in (("_x", dx), ("_y", dy)):
+                body += [("push", it, member, it, member), get, ("push", by), A_ADD2, put]
+            body += [("label", last + kind)]
+        body += [("label", last)]
+    return body + [("label", "done")]
+
+
+def _names_out():
+    """OnUpdate_TransitionOut(): the game's, and the same for players 3 and 4's (above)."""
+    this, temp = ("r", 1), ("r", 5)
+    return [("push", 0, this, "OnUpdate_TransitionOutGame"), A_CALL_METHOD, A_POP,
+            ("push", this, NAMES_KEPT), A_GET_MEMBER, ("push", None), A_EQUALS2, ("if", "done")] + _names_swap(
+        this, temp) + [("push", 0, this, "OnUpdate_TransitionOutGame"), A_CALL_METHOD, A_POP] + _names_swap(
+        this, temp) + [("label", "done")]
+
+
+def _names_install(pool):
+    """The actions that give BibDialog.prototype the methods of NAMES_METHODS for players 3 and 4 too (above), the
+    game's kept as ...Game, unless it has them (register 2 as the class's script has it)."""
+    proto = ("r", 2)
+    out = _names_class() + [("push", "prototype"), A_GET_MEMBER, ("store", 2), A_POP,
+                            ("push", proto, NAMES_METHODS[0] + "Game"), A_GET_MEMBER, ("push", None), A_EQUALS2, A_NOT,
+                            ("if", "done")]
+    for method, body, params in zip(NAMES_METHODS, (_names_update(), _names_layout(), _names_out()),
+                                    (("data",), (), ())):
+        out += [("push", proto, method + "Game", proto, method), A_GET_MEMBER, A_SET_MEMBER,
+                ("push", proto, method), ("function", 8, body, params), A_SET_MEMBER]
+    return _as_asm(pool, out + [("label", "done")])
+
+
+def _edit_names(script):
+    """BibDialog's script with a name, an icon and a place for players 3 and 4 and each player moved (above), added
+    where it ends; None when it has that or is not that script."""
+    pool = _as_pool(script)
+    names = (("BibDialog", "mImages", "mTextFields", "_x", "_y") + NAMES_METHODS
+             + tuple(game for game, _ in NAMES_SWAPPED)
+             + tuple("PLAYER_%d_%s_ID" % (n, what) for n in (1, 2) for what in ("PATH", "NAME"))
+             + tuple("Player%d%s" % (n, what) for n in (1, 2) for what in ("Name", "Path", "InputMode")))
+    if pool is None or any(n not in pool for n in names) or _as_text(NAMES_KEPT) in script:
+        return None
+    acts = _as_actions(script)
+    if not acts or acts[-1][1] != 0:  # (it ends with End)
+        return None
+    at = acts[-1][0]
+    return _as_replace(script, at, at + 1, _names_install(pool) + b"\x00")
+
+
+def edit_names(data):
+    """The panel's movie with the names of players 3 and 4 too, and each player's where the data says; None when it
+    has that already or is not the expected file."""
+    return _edit_scripts(data, _edit_names)
 
 
 EDITS = {STARTUP: edit_startup, MISSION: edit_mission, MAIN: edit_main, NOTICES: edit_maingame,
@@ -1578,13 +2035,514 @@ def plan(cache_path, edition="mac"):
     return out
 
 
-def build(cache_path, static_path=None, edition="mac"):
+# --- players 3 and 4 ---------------------------------------------------------------------------------------
+
+PLAYERS_ENV = "RS_MODS_PLAYERS"  # the game's switch (mods_shared.h): 4 when it isn't set, 3, or another for the game's two
+PLAYERS_DIR = "players/"
+PLAYERS_AUDIO = {"mac": "audio/mac", "learn-play": "audio/windows"}  # where an edition's audio.psarc has the banks
+PLAYERS_BANKS = ("init.bnk", "core.bnk")
+TONE_MANAGER = "manifests/tonemanager.database.json"
+# what a song keeps for each player while it is on, a list entry a player: the song's place, the Riff Repeater's
+# settings and a replay's name, and the tuner's
+PLAYERS_SESSION = {"manifests/games.transient.json": ("Song", "GamePlayers", "Replay", "Beats/VisualDensities"),
+                   "manifests/tuning.transient.json": ("Tuning",)}
+
+# the scene a song for several is in, and the second player's things there. The engine loads its archive whole, not
+# by a name the overlay can have: the changed one is a file of its own, which the game is given for it (players_scene.c)
+SPLIT_ARCHIVE = "base/game_split.psarc"
+SPLIT_NAME = "game_split.psarc"
+SPLIT_SCENE = "gamexblocks/games/game_split.xblock"
+PLAYERS_SCENE = {"GuitarReferencePositionB": ("Position",), "GRCameraBotB": ("Position",),
+                 "GRGame_PlaySong_FlowB": ("GameId", "mRenderingViewOverwrite")}
+
+
+def players_wanted(env=None, options=None):
+    """Whether the overlay is to hold players 3 and 4: the game's switch as a start has it, the environment's (ENV) when
+    it has one, else the first line for it in OPTIONS, the install's options.env, else yes."""
+    value = (os.environ if env is None else env).get(PLAYERS_ENV, "").strip()
+    if not value and options:
+        try:
+            with open(options, encoding="utf-8", errors="replace") as f:
+                lines = [[p.strip() for p in line.split("=", 1)] for line in f if "=" in line]
+        except OSError:
+            lines = []
+        value = next((v for k, v in lines if k == PLAYERS_ENV and v), "")
+    return value in ("", "3", "4")
+
+
+def options_of(game_dir):
+    """The options.env of the install whose copy GAME_DIR is (<home>/game, which may be a link to another drive)."""
+    return os.path.join(os.path.dirname(os.path.abspath(game_dir)), "options.env")
+
+
+PLAYERS_MARK = (".rearmed", "overlay-players")  # in the copy: its overlay was made with players 3 and 4 asked for
+
+
+def players_marked(game_dir):
+    return os.path.isfile(os.path.join(game_dir, *PLAYERS_MARK))
+
+
+def mark_players(game_dir, players):
+    """Keep what the overlay was made for, also where they could not be made: a start doesn't try that each time."""
+    mark = os.path.join(game_dir, *PLAYERS_MARK)
+    if not players:
+        if os.path.isfile(mark):
+            os.unlink(mark)
+    elif os.path.isdir(os.path.dirname(mark)):  # (a game folder that is no copy of ours gets no note)
+        with open(mark, "w") as f:
+            f.write("Update/ was made with RS_MODS_PLAYERS (cache_overlay.py)\n")
+
+
+PLAYERS_MENU = "manifests/ui_menu_pillar_multiplayer.database.json"
+PLAYERS_ROWS = ("Name", "Instrument", "Hand", "HeadStock", "Strings")  # a player's rows on the Multiplayer options
+PLAYERS_MAX = ("Max", "OVERRIDE TO MAX")  # a row of ours after them: Override to Max, the profile's (players_menu.c)
+PLAYERS_PROFILE = ("Profile", "PROFILE")  # and one after the name of a player of ours: the saved profile to read
+PLAYERS_PROFILES = 16  # its places after the first, a profile each (players_menu.c's PROFILES)
+PLAYERS_INPUT = ("Input", "INPUT")  # and one after that: the player's input
+PLAYERS_INPUTS = 10  # its places after the first, an input each (players_menu.c's INPUTS), and again as microphones
+PLAYERS_MODES = 3  # a player of the game's has that many places before the inputs (its GAME_MODES)
+PLAYERS_NO_WORDS = r'("ValueText"\s*:\s*)\[(?:\s*"[^"]*"\s*,?)*\s*\]', r'\g<1>[]'  # a row worded by that file
+
+
+def _players_row(text, nl, after, name, label, more=()):
+    """TEXT with the row NAME, labelled LABEL, after the row AFTER and made from the row "Strings" + its player
+    (a slider), with the (pattern, replacement) pairs of MORE applied to it; None when a row isn't there."""
+    player = after[-2:]
+    made = next(iter(_entries(text, "Strings" + player)), None)
+    at = next(iter(_entries(text, after)), None)
+    if made is None or at is None:
+        return None
+    row = text[made[0]:made[2]].replace("Strings" + player, name)
+    for pat, new in ((r'("Label"\s*:\s*")[^"]*', r'\g<1>%s' % label),) + tuple(more):
+        row, n = re.subn(pat, new, row, count=1)
+        if n != 1:
+            return None
+    return text[:at[2]] + "," + nl + _layout(text, at[0])[1] + row + text[at[2]:]
+
+
+def _players_places(text, rows, first):
+    """TEXT with the rows ROWS, a player's in their order, sharing the five places from FIRST that the game's five
+    had: the movie puts a row at its place in the order, and a player's panel has room for five. None when a row
+    isn't there."""
+    for i in reversed(range(1, len(rows))):
+        found = next(iter(_entries(text, rows[i])), None)
+        if found is None:
+            return None
+        k, _, end = found
+        at = ("%.3f" % (first + i * len(PLAYERS_ROWS) / len(rows))).rstrip("0").rstrip(".")
+        row, n = re.subn(r'("SortOrder"\s*:\s*)[\d.]+', r'\g<1>%s' % at, text[k:end], count=1)
+        if n != 1:
+            return None
+        text = text[:k] + row + text[end:]
+    return text
+PLAYERS_PAGES = (("MP_Options3", {1: 3}), ("MP_Options34", {1: 3, 2: 4}))  # a page: whose rows become whose
+
+
+def edit_players_options(text):
+    """The Multiplayer menus with the options' pages for players 3 and 4 (the game's players_menu.c): two more
+    stages of the options' class and movie, MP_Options3 with Player 1's rows as Player 3's and none of Player 2's,
+    MP_Options34 with Player 2's as Player 4's too, back from which is MP_Options; and the mark "Players" in the
+    action of MP_Options' CONTINUE, by which the game knows the pages are there (an empty object: the game's
+    lookup of a member finds objects). Every player also gets a row the game doesn't have, MaxP<n> after
+    StringsP<n> and made from it (a slider of NO and YES; the player's six rows then share the five places of the
+    game's order, where the movie draws them), which the game shows and players_menu.c fills and reads; and a
+    player of the next pages ProfileP<n> and InputP<n> after the name, sliders of no words with a place for each of
+    PLAYERS_PROFILES profiles and PLAYERS_INPUTS inputs twice, the second time as microphones, which that file words;
+    players 1 and 2 have InputP<n> on the game's page, with PLAYERS_MODES places before the inputs, and Player 2
+    ProfileP2 (edit_players_main). None when the file is not the expected one, or has the pages."""
+    stage = next(iter(_entries(text, "MP_Options")), None)
+    if stage is None or '"MP_Options3"' in text:
+        return None
+    key, o, e = stage
+    nl, ind = _layout(text, key)
+    body = text[o:e]
+    ready = next(iter(_entries(body, "ready")), None)
+    if ready is None:
+        return None
+    marked, n = re.subn(r'("OnSelect"\s*:\s*\{)', r'\1 "Players" : {},', body[ready[1]:ready[2]], count=1)
+    if n != 1:
+        return None
+    body = body[:ready[1]] + marked + body[ready[2]:]
+    for player in (2, 1):
+        body = _players_row(body, nl, "StringsP%d" % player, "%sP%d" % (PLAYERS_MAX[0], player), PLAYERS_MAX[1])
+        if body is None:
+            return None
+    first = body
+    for player in (2, 1):  # the game's page: its players' input, which is their profile's
+        first = _players_row(first, nl, "NameP%d" % player, "%sP%d" % (PLAYERS_INPUT[0], player), PLAYERS_INPUT[1],
+                             (PLAYERS_NO_WORDS, (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]',
+                                                 r'\g<1>[0, %d]' % (PLAYERS_MODES - 1 + PLAYERS_INPUTS))))
+        profile = PLAYERS_PROFILE[:1] if player == 2 else ()  # Player 2's profile, which a screen before this asked for
+        if first is not None and profile:
+            first = _players_row(first, nl, "NameP2", "ProfileP2", PLAYERS_PROFILE[1],
+                                 (PLAYERS_NO_WORDS, (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]',
+                                                     r'\g<1>[0, %d]' % PLAYERS_PROFILES)))
+        if first is None:
+            return None
+        rows = PLAYERS_ROWS[:1] + profile + PLAYERS_INPUT[:1] + PLAYERS_ROWS[1:] + PLAYERS_MAX[:1]
+        first = _players_places(first, ["%sP%d" % (r, player) for r in rows],
+                                (player - 1) * len(PLAYERS_ROWS))
+        if first is None:
+            return None
+    pages = ""
+    for name, who in PLAYERS_PAGES:
+        page = body
+        for old, new in (('"Id" : "MP_Options"', '"Id" : "%s"' % name),
+                         ('"Alias" : "mp_options"', '"Alias" : "%s"' % name.lower()),
+                         ('"BackStage" : "MainMenu"', '"BackStage" : "MP_Options"')):
+            pat = re.escape(old).replace(r'\ :\ ', r'\s*:\s*')
+            page, n = re.subn(pat, new, page, count=1)
+            if n != 1:
+                return None
+        for row in PLAYERS_ROWS + PLAYERS_MAX[:1]:
+            for player in (2, 1):
+                found = next(iter(_entries(page, "%sP%d" % (row, player))), None)
+                if found is None:
+                    return None
+                k, _, end = found
+                if player not in who:  # the row goes, with the comma after it
+                    end = re.compile(r'\s*,?').match(page, end).end()
+                    page = page[:k] + page[end:]
+                    continue
+                entry = page[k:end].replace("%sP%d" % (row, player), "%sP%d" % (row, who[player]))
+                if row == "Name":
+                    entry, n = re.subn(r'("Label"\s*:\s*")[^"]*', r'\g<1>PLAYER %d' % who[player], entry, count=1)
+                    if n != 1:
+                        return None
+                page = page[:k] + entry + page[end:]
+        for player in sorted(who, reverse=True):  # a player of ours: the profile's row after the name, of no words
+            n = who[player]
+            for (row, label), places in ((PLAYERS_INPUT, 2 * PLAYERS_INPUTS), (PLAYERS_PROFILE, PLAYERS_PROFILES)):
+                page = _players_row(page, nl, "NameP%d" % n, "%sP%d" % (row, n), label,
+                                    (PLAYERS_NO_WORDS,
+                                     (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]', r'\g<1>[0, %d]' % places)))
+                if page is None:
+                    return None
+            rows = (PLAYERS_ROWS[:1] + PLAYERS_PROFILE[:1] + PLAYERS_INPUT[:1] + PLAYERS_ROWS[1:] +
+                    PLAYERS_MAX[:1])
+            page = _players_places(page, ["%sP%d" % (r, n) for r in rows], (player - 1) * len(PLAYERS_ROWS))
+            if page is None:
+                return None
+        pages += ',%s%s"%s" : %s' % (nl, ind, name, page)
+    body = first
+    return text[:o] + body + pages + text[e:]
+
+
+LAS_MENU = "manifests/ui_menu_pillar_learnasong.database.json"
+PLAYERS_REVIEW = ("LearnASong_SongReview", "las_songreview")  # the results page after a song: its stage and alias
+
+
+def edit_players_review(text):
+    """The Learn a Song menus with a second stage of the results page after a song, LearnASong_SongReview34, the
+    game's again under a name of its own: a page can't lead to itself, and the game's leads to this one for players 3
+    and 4 (players_results.c). None when the file is not the expected one, or has the stage."""
+    name, alias = PLAYERS_REVIEW
+    # (other stages have an entry of its name, of how the one page gives way to the other)
+    stage = next((s for s in _entries(text, name) if '"Controller"' in text[s[1]:s[2]]), None)
+    if stage is None or '"%s34"' % name in text:
+        return None
+    key, o, e = stage
+    nl, ind = _layout(text, key)
+    page = text[o:e]
+    for member, value in (("Id", name), ("Alias", alias)):
+        page, n = re.subn(r'("%s"\s*:\s*"%s)"' % (member, value), r'\g<1>34"', page, count=1)
+        if n != 1:
+            return None
+    return text[:e] + ',%s%s"%s34" : %s' % (nl, ind, name, page) + text[e:]
+
+
+def edit_players_main(text):
+    """The main menu with MULTIPLAYER going straight to the Multiplayer options: its way by ProfileSelect, the screen
+    that asks for Player 2's profile ("OnSelectMP"; the game takes "OnSelect" where there is none), goes, as the
+    options have the row ProfileP2 for it. None when the file is not the expected one, or has it gone."""
+    entry = next(iter(_entries(text, "multiplayer")), None)
+    if entry is None:
+        return None
+    key, o, e = entry
+    way = next(iter(_entries(text[o:e], "OnSelectMP")), None)
+    if way is None or '"ProfileSelect"' not in text[o + way[1]:o + way[2]] or '"MP_Options"' not in text[o:e]:
+        return None
+    end = re.compile(r"\s*,?\s*").match(text, o + way[2]).end()
+    return text[:o + way[0]] + text[end:]
+
+
+PLAYERS_MIXER = (("guitarVolume", "GUITAR"), ("bassVolume", "BASS"))  # a player's rows on the mixer: <row>Player<n>
+
+
+def edit_players_mixer(text):
+    """The options' menus with rows for players 3 and 4 on the mixer (the stage MixerMenu, the options' and the pause
+    menu's): guitarVolumePlayer<n> and bassVolumePlayer<n>, after Player 2's and made from them, the rows after them
+    four places down. Only in multiplayer (the game takes a row marked NotInSP from the list in single player);
+    players_mixer.c takes those of a player who isn't in, gives the rest their value and makes their sound follow.
+    None when the file is not the expected one, or has the rows."""
+    stage = next(iter(_entries(text, "MixerMenu")), None)
+    if stage is None:
+        return None
+    body = text[stage[1]:stage[2]]
+    if '"guitarVolumePlayer3"' in body:
+        return None
+    last = next(iter(_entries(body, PLAYERS_MIXER[-1][0] + "Player2")), None)
+    if last is None:
+        return None
+    nl, ind = _layout(body, last[0])
+    sort = r'("SortOrder"\s*:\s*)(\d+)'
+    order = re.search(sort, body[last[1]:last[2]])
+    if order is None:
+        return None
+    after, rows = int(order.group(2)), ""
+    for player in (3, 4):
+        for row, word in PLAYERS_MIXER:
+            made = next(iter(_entries(body, row + "Player2")), None)
+            if made is None:
+                return None
+            after += 1
+            entry = body[made[0]:made[2]].replace(row + "Player2", "%sPlayer%d" % (row, player))
+            for pat, new in ((r'("Label"\s*:\s*")[^"]*', r'\g<1>PLAYER %d %s VOLUME' % (player, word)),
+                             (sort, r'\g<1>%d, "NotInSP" : true' % after)):
+                entry, n = re.subn(pat, new, entry, count=1)
+                if n != 1:
+                    return None
+            rows += "," + nl + ind + entry
+    old, more = int(order.group(2)), 2 * len(PLAYERS_MIXER)
+    buttons = _open_of(body, last[0])
+    end = _close(body, buttons)
+
+    def down(m):
+        return m.group(1) + str(int(m.group(2)) + (more if int(m.group(2)) > old else 0))
+    body = (body[:buttons] + re.sub(sort, down, body[buttons:last[2]]) + rows + re.sub(sort, down, body[last[2]:end])
+            + body[end:])
+    return text[:stage[1]] + body + text[stage[2]:]
+
+
+PLAYERS_CHOICES = ("techniquesMP", "guitarcadeMP")  # players 3 and 4's on a song's page (players_arrangement.c)
+
+
+def edit_players_arrangements(text):
+    """The menus of Learn a Song with a button for each of players 3 and 4 on a song's page (the stage
+    LearnASong_SongOptions), after Player 2's (songOptions2P) and made from it: the list of the song's arrangements,
+    for that player. The page's movie places a button by its ID, and one it doesn't know nowhere; the IDs of
+    PLAYERS_CHOICES are two it has for multiplayer that the game gives no button. players_arrangement.c takes off those
+    of a player who isn't in, gives the rest their words and makes the list theirs. None when the file is not the
+    expected one, or has a button of those IDs."""
+    if any('"%s"' % b in text for b in PLAYERS_CHOICES):
+        return None
+    stage = next((s for s in _entries(text, "LearnASong_SongOptions") if '"songOptions2P"' in text[s[1]:s[2]]), None)
+    if stage is None:
+        return None
+    body = text[stage[1]:stage[2]]
+    second = next(iter(_entries(body, "songOptions2P")), None)
+    if second is None:
+        return None
+    nl, ind = _layout(body, second[0])
+    made, rows = body[second[0]:second[2]], ""
+    order = re.search(r'"SortOrder"\s*:\s*(\d+)', made)
+    if order is None:
+        return None
+    for i, button in enumerate(PLAYERS_CHOICES):
+        row = made.replace('"songOptions2P"', '"%s"' % button)
+        row = re.sub(r'("SortOrder"\s*:\s*)\d+', r'\g<1>%d' % (int(order.group(1)) + 1 + i), row, count=1)
+        rows += "," + nl + ind + row
+    at = stage[1] + second[2]
+    return text[:at] + rows + text[at:]
+
+
+def plan_movie(static_path, movie, edit):
+    """MOVIE of static.psarc with its EDIT made, or None when it can't be. Without the mixer's (edit_mixer) the mixer
+    gets no rows for players 3 and 4 either, as they would run off its panel; without the Multiplayer menu's
+    (edit_multiplayer) its locked entries look like the others; without the notices' (edit_notifications) a song's
+    title and the names of its tones are where the game has them."""
+    try:
+        ps = Psarc(static_path) if static_path else None
+        if ps is None:
+            return None
+        try:
+            name = next((n for n in ps.names if n.lower() == movie), None)
+            return None if name is None else edit(ps.read(name))
+        finally:
+            ps.close()
+    except Exception:  # (any damage: optional, as plan_movies' are)
+        return None
+
+
+def edit_players_session(text, keys):
+    """A session file with an entry for players 3 and 4 in each list of KEYS (a list in an object: its path, with
+    slashes), a copy of the second player's."""
+    data = json.loads(text)
+    for key in keys:
+        entries = data
+        for part in key.split("/"):
+            entries = entries[part]
+        if not isinstance(entries, list) or len(entries) < 2:
+            raise ValueError("%s has no entry for each player" % key)
+        while len(entries) < 4:
+            entries.append(json.loads(json.dumps(entries[1])))
+    return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+def edit_players_scene(text):
+    """The split game's scene with a highway's place, a camera and a part of the song for players 3 and 4: copies of
+    the second player's three, one further along each, with the player's number and group of drawn things."""
+    ends = text.rindex("</entitySet>")
+    entities = {}
+    for m in re.finditer(r"[ \t]*<entity\s(?:(?!<entity\s).)*?</entity>\r?\n", text[:ends], re.S):
+        name = re.search(r'\sname="([^"]*)"', m.group())
+        entities[name.group(1) if name else ""] = m.group()
+    second = {}
+    for name in PLAYERS_SCENE:
+        found = re.search(r'\sid="([0-9a-f]{32})"', entities.get(name, ""))
+        if not found:
+            raise ValueError("%s has no %s" % (SPLIT_SCENE, name))
+        second[name] = found.group(1)
+
+    def dashed(i):
+        return "-".join((i[:8], i[8:12], i[12:16], i[16:20], i[20:]))
+
+    def value(entity, prop, change):
+        new, n = re.subn(r'(name="%s">\s*<set\s+value=")([^"]*)' % prop,
+                         lambda m: m.group(1) + change(m.group(2)), entity)
+        if n != 1:
+            raise ValueError("%s: no %s" % (SPLIT_SCENE, prop))
+        return new
+
+    def further(player):  # the first player's highway is at 0 of the second axis, the second's at 1000
+        def change(v):
+            x, y, z = v.split(",")
+            return "%s, %s,%s" % (x, repr(float(y) + 1000 * (player - 2)), z)
+        return change
+
+    out = ""
+    for player in (3, 4):
+        for name, props in PLAYERS_SCENE.items():
+            entity = entities[name]
+            for old in second.values():
+                new = hashlib.md5(("%s player %d" % (old, player)).encode()).hexdigest()
+                entity = entity.replace(old, new).replace(dashed(old), dashed(new))
+            entity = entity.replace('name="%s"' % name, 'name="%s"' % (name[:-1] + "ABCD"[player - 1]))
+            for prop in props:
+                entity = value(entity, prop, {"GameId": lambda v: str(player), "Position": further(player),
+                                              "mRenderingViewOverwrite": lambda v: str(9 + player)}[prop])
+            out += entity
+    at = text.rindex("\n", 0, ends) + 1
+    return text[:at] + out + text[at:]
+
+
+def plan_players_scene(path):
+    """The archive PATH, base/game_split.psarc, with players 3 and 4 in its scene."""
+    if not os.path.isfile(path):
+        raise Unsupported("no %s" % SPLIT_ARCHIVE)
+    ps = Psarc(path)
+    try:
+        files = [(n, ps.read(n)) for n in ps.names]
+    finally:
+        ps.close()
+    packed = SPLIT_SCENE + ".7z"
+    data = next((d for n, d in files if n.lower() == packed), None)
+    if data is None:
+        raise Unsupported("no %s in %s" % (packed, SPLIT_ARCHIVE))
+    try:
+        new = edit_players_scene(SevenZip(data).read(SPLIT_SCENE).decode("utf-8")).encode("utf-8")
+    except (KeyError, ValueError) as e:
+        raise Unsupported(str(e) or type(e).__name__)
+    data = rewrite_7z(data, {SPLIT_SCENE: new})
+    return write_psarc([(n, data if n.lower() == packed else d) for n, d in files], (path,))
+
+
+def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
+    """[(name in the overlay, bytes)] of players 3 and 4 for EDITION's cache.psarc and audio.psarc: the two banks,
+    and the archive with the tone manager's settings, which also gets what the overlay changes in it (CHANGES,
+    plan's). With MIXER, the mixer's movie with room for their rows (plan_movie's), also that and the rows. Raises
+    Unsupported when they can't be made."""
+    folder = PLAYERS_AUDIO.get(edition)
+    if folder is None:
+        raise Unsupported("not for the %s game yet" % edition)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python3 -I, as psarc_key above)
+    try:
+        import bank_players
+    except ImportError:
+        raise Unsupported("bank_players.py is not beside cache_overlay.py")
+    finally:
+        del sys.path[0]
+    if not audio_path or not os.path.isfile(audio_path):
+        raise Unsupported("no audio.psarc beside cache.psarc")
+    try:
+        au = Psarc(audio_path)
+        try:
+            banks = [au.read("%s/%s" % (folder, b)) for b in PLAYERS_BANKS]
+        finally:
+            au.close()
+        init, core, _ = bank_players.make(*banks)
+        out = [("%s%s/%s" % (PLAYERS_DIR, folder, b), data) for b, data in zip(PLAYERS_BANKS, (init, core))]
+        ps = Psarc(cache_path)
+        try:
+            for name in ps.names:
+                if not name.lower().endswith(".7z"):
+                    continue
+                data = ps.read(name)
+                try:
+                    z = SevenZip(data)
+                except Unsupported:
+                    continue
+                inner = next((n for n in z.names() if n.lower() == TONE_MANAGER), None)
+                if inner is None:
+                    continue
+                text = z.read(inner).decode("utf-8")
+                settings = json.loads(text)
+                bank_players.add_nodes(settings)
+                files = dict(changes.get(name, {}))
+                files[inner] = json.dumps(settings, indent=2, ensure_ascii=False).encode("utf-8")
+                # The launchers take the scene as the sign that the players are ready. Without both the options
+                # and the way straight to them, leave out their whole overlay so no scene is made.
+                for path, edit, encoding in ((PLAYERS_MENU, edit_players_options, "utf-8"),
+                                             (MAIN, edit_players_main, "latin-1")):
+                    menu = next((n for n in z.names() if n.lower() == path), None)
+                    if menu is None:
+                        raise Unsupported("no %s in %s" % (path, name))
+                    changed = edit(files.get(menu, z.read(menu)).decode(encoding))
+                    if changed is None:
+                        raise Unsupported("can't edit %s in %s" % (path, name))
+                    files[menu] = changed.encode(encoding)
+                options = next((n for n in z.names() if n.lower() == OPTIONS), None)
+                if options is not None and mixer is not None:  # and their volumes on the mixer
+                    rows = edit_players_mixer(files.get(options, z.read(options)).decode("utf-8"))
+                    if rows is not None:
+                        files[options] = rows.encode("utf-8")
+                        out.append((MIXER, mixer))
+                songs = next((n for n in z.names() if n.lower() == LAS_MENU), None)
+                for edit in (edit_players_review, edit_players_arrangements) if songs is not None else ():
+                    # and their page of the results after a song, and their arrangements on a song's page
+                    more = edit(files.get(songs, z.read(songs)).decode("utf-8"))
+                    if more is not None:
+                        files[songs] = more.encode("utf-8")
+                for n in z.names():  # and what a song keeps for each of them
+                    if n.lower() in PLAYERS_SESSION:
+                        text = files.get(n, z.read(n)).decode("utf-8")
+                        files[n] = edit_players_session(text, PLAYERS_SESSION[n.lower()]).encode("utf-8")
+                return out + [(PLAYERS_DIR + name, rewrite_7z(data, files))]
+        finally:
+            ps.close()
+    except (bank_players.BankError, KeyError, ValueError, TypeError, AttributeError, IndexError, struct.error) as e:
+        # (banks or settings of another shape than the game's: the overlay is made without the players' files)
+        raise Unsupported(str(e) or type(e).__name__)
+    raise Unsupported("no %s in cache.psarc" % TONE_MANAGER)
+
+
+def audio_of(game_dir):
+    return os.path.join(game_dir, "audio.psarc")
+
+
+def build(cache_path, static_path=None, edition="mac", players=False, audio_path=None):
     """(patcharchives.psarc as bytes, [changed file names]) for EDITION's cache.psarc and the static.psarc beside it;
-    (None, []) when they need no change. The psarc holds the changed cacheN.7z archives under their own names and
+    (None, []) when they need no change. With PLAYERS also players 3 and 4 from AUDIO_PATH (plan_players), left out
+    with a line on stderr when they can't be made. The psarc holds the changed cacheN.7z archives under their own names and
     the changed menu movies under theirs. An archive with a menu file that can't be rewritten (Unsupported: a solid
     one) costs the whole overlay, one with only BYTE_EDITS files only those."""
     edits = edits_of(edition)[0]
-    changes = plan(cache_path, edition)
+    global _notice_more
+    _notice_more = bool(players) and edition in PLAYERS_AUDIO
+    try:
+        changes = plan(cache_path, edition)
+    finally:
+        _notice_more = False
     movies = plan_movies(static_path, edition)
     entries, names = [], []
     if changes:
@@ -1602,40 +2560,77 @@ def build(cache_path, static_path=None, edition="mac"):
             ps.close()
     entries += sorted(movies.items())
     names += movies
+    if players:
+        try:
+            more = plan_players(cache_path, audio_path, changes, edition,
+                                plan_movie(static_path, MIXER, edit_mixer))
+            for name, edit in ((MP_MAIN, edit_multiplayer), (NOTIFICATIONS, edit_notifications), (PAUSE, edit_pause),
+                               (TUNER, edit_tuner), (DIALOG, edit_names)):
+                movie = plan_movie(static_path, name, edit)
+                more += [(name, movie)] if movie is not None else []
+            entries += more
+            names += [n for n, _ in more]
+        except Unsupported as e:
+            sys.stderr.write("players 3 and 4: not in the overlay (%s)\n" % e)
     if not entries:
         return None, []
     return write_psarc(entries, (cache_path,)), sorted(names)
 
 
-def make(game_dir, edition="mac"):
+def make(game_dir, edition="mac", players=None):
     """Write (or remove) GAME_DIR/Update/patcharchives.psarc for GAME_DIR/cache.psarc and its static.psarc, for
-    EDITION's game (gamefiles.py's).
+    EDITION's game (gamefiles.py's), with players 3 and 4 if PLAYERS (None: as the settings say, players_wanted).
     Returns the names of the files the overlay changes ([] when there is none). Raises Unsupported when the cache
     cannot be read (the overlay is then removed)."""
     dst = os.path.join(game_dir, PATCH_DIR, PATCH_NAME)
     cache = os.path.join(game_dir, "cache.psarc")
+    if players is None:
+        players = edition in PLAYERS_AUDIO and players_wanted(options=options_of(game_dir))
     try:
-        data, names = build(cache, static_of(game_dir), edition) if os.path.isfile(cache) else (None, [])
+        data, names = (build(cache, static_of(game_dir), edition, players, audio_of(game_dir))
+                       if os.path.isfile(cache) else (None, []))
     except Unsupported:
         remove(game_dir)
+        mark_players(game_dir, players)
         raise
     if data is None:
         remove(game_dir)
+        mark_players(game_dir, players)
         return []
+    scene = None
+    if any(n.startswith(PLAYERS_DIR) for n in names):
+        try:
+            scene = plan_players_scene(os.path.join(game_dir, *SPLIT_ARCHIVE.split("/")))
+            names = names + [PATCH_DIR + "/" + SPLIT_NAME]
+        except Unsupported as e:
+            sys.stderr.write("players 3 and 4: no scene for a song of theirs (%s)\n" % e)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    tmp = dst + ".part"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    os.replace(tmp, dst)
+    split = os.path.join(game_dir, PATCH_DIR, SPLIT_NAME)
+    if scene is None and os.path.isfile(split):
+        os.unlink(split)
+    for to, what in ((dst, data), (split, scene)):
+        if what is not None:
+            part = "%s.%d.part" % (to, os.getpid())  # (two starts at once: each its own)
+            with open(part, "wb") as f:
+                f.write(what)
+            os.replace(part, to)
+    mark_players(game_dir, players)
     return names
+
+
+def follow_players(game_dir, edition="mac"):
+    """Make EDITION's overlay again when players 3 and 4 were switched on or off since it was made. Returns make's
+    names, or None when it is as the settings ask."""
+    players = players_wanted(options=options_of(game_dir))
+    return None if players == players_marked(game_dir) else make(game_dir, edition, players)
 
 
 def remove(game_dir):
     """Remove the overlay (and Update/ when that leaves it empty)."""
     d = os.path.join(game_dir, PATCH_DIR)
-    p = os.path.join(d, PATCH_NAME)
-    if os.path.isfile(p):
-        os.unlink(p)
+    for p in (os.path.join(d, PATCH_NAME), os.path.join(d, SPLIT_NAME)):
+        if os.path.isfile(p):
+            os.unlink(p)
     try:
         os.rmdir(d)
     except OSError:
@@ -1644,7 +2639,8 @@ def remove(game_dir):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    if not 2 <= len(argv) <= 3 or argv[0] not in ("make", "show") or argv[2:] and argv[2] not in EDITIONS:
+    if not 2 <= len(argv) <= 3 or argv[0] not in ("make", "players", "show") or \
+            argv[2:] and argv[2] not in EDITIONS:
         sys.stderr.write(__doc__.split("\n\n")[1] + "\n")
         return 64
     try:
@@ -1654,6 +2650,11 @@ def main(argv=None):
                     print("%s: %s" % (name, f))
             for f in sorted(plan_movies(static_of(os.path.dirname(os.path.abspath(argv[1]))), *argv[2:])):
                 print("%s: %s" % (STATIC, f))
+        elif argv[0] == "players":
+            names = follow_players(*argv[1:])
+            if names is not None:
+                print("menu overlay: made again %s players 3 and 4" % (
+                    "with" if any(n.startswith(PLAYERS_DIR) for n in names) else "without"))
         else:
             names = make(*argv[1:])
             print("overlay: %s" % (", ".join(names) if names else "nothing to change"))

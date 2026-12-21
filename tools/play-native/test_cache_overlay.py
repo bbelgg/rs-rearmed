@@ -1269,20 +1269,20 @@ class Players(TmpDir):
                 + thing(5, "GRGame_PlaySong_FlowB", GameId="2", mRenderingViewOverwrite="11",
                         GuitarRefPoint="00000003-0011-2233-4455-6677889900aa") + '  </entitySet>\n</game>\n')
 
-    def game(self, tone=True, audio=True, modded=False, menus=False, session=None, scene=True, mixer=False,
-             main=MAIN, banks="audio/mac"):
+    def game(self, tone=True, audio=True, modded=False, session=None, scene=True, mixer=False,
+             banks="audio/mac", notices=NOTICES):
         import test_bank_players as tb
         game = os.path.join(self.tmp, "game")
         os.makedirs(game)
         more = [(co.TONE_MANAGER, json.dumps(tb.SETTINGS).encode())] if tone else []
-        if menus:
-            more += [(co.PLAYERS_MENU, MP_MENUS.encode()), (co.LAS_MENU, LAS_MENUS.encode())]
+        main = self.MAIN_MP % self.ASKS
+        more += [(co.PLAYERS_MENU, MP_MENUS.encode()), (co.LAS_MENU, LAS_MENUS.encode())]
         more += [(n, json.dumps(v).encode()) for n, v in (session or {}).items()]
         if modded:
             make_cache(os.path.join(game, "cache.psarc"), co.edit_startup(STARTUP), co.edit_mission(MISSION), "lzma2",
-                       co.edit_main(MAIN), co.edit_maingame(NOTICES), options=co.edit_options(OPTIONS), more=more)
+                       main, co.edit_maingame(notices), options=co.edit_options(OPTIONS), more=more)
         else:
-            make_cache(os.path.join(game, "cache.psarc"), main=main,
+            make_cache(os.path.join(game, "cache.psarc"), main=main, notices=notices,
                        options=MIXER_MENUS if mixer else OPTIONS, more=more)
         if audio:
             with open(os.path.join(game, "audio.psarc"), "wb") as f:
@@ -1811,8 +1811,7 @@ class Players(TmpDir):
     def test_made_with_menus(self):
         """The players' archive has the Multiplayer menus with the pages, and the main menu's way straight to them;
         the overlay's own archive not."""
-        asks = self.MAIN_MP % self.ASKS
-        game, _ = self.game(menus=True, main=asks)
+        game, _ = self.game()
         names, err = self.make(game)
         self.assertEqual(err, "")
         ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
@@ -1823,8 +1822,32 @@ class Players(TmpDir):
         self.assertEqual(theirs, co.edit_players_arrangements(co.edit_players_review(LAS_MENUS)))
         self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.LAS_MENU).decode(), LAS_MENUS)
         self.assertEqual(co.SevenZip(ps.read("players/cache7.7z")).read(co.MAIN).decode("latin-1"), self.MAIN_MP % "")
-        self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.MAIN).decode("latin-1"), asks)
+        self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.MAIN).decode("latin-1"), self.MAIN_MP % self.ASKS)
         ps.close()
+
+    def test_incomplete_multiplayer_menus_leave_two_players(self):
+        """A rebuild without the input rows or the way to them must retire even a previous start's scene."""
+        for edition, banks in co.PLAYERS_AUDIO.items():
+            for menu, main, failed in ((None, self.MAIN_MP % self.ASKS, co.PLAYERS_MENU),
+                                       (MP_MENUS.replace("NameP2", "OtherP2"), self.MAIN_MP % self.ASKS, co.PLAYERS_MENU),
+                                       (MP_MENUS, MAIN, co.MAIN)):
+                with self.subTest(edition=edition, failed=failed, missing=menu is None):
+                    game, tb = self.game(banks=banks)
+                    split = os.path.join(game, "Update", co.SPLIT_NAME)
+                    self.make(game, edition, switch="")
+                    self.assertTrue(os.path.isfile(split))
+                    more = [(co.TONE_MANAGER, json.dumps(tb.SETTINGS).encode())]
+                    if menu is not None:
+                        more.append((co.PLAYERS_MENU, menu.encode()))
+                    make_cache(os.path.join(game, "cache.psarc"), main=main, more=more)
+                    names, err = self.make(game, edition, switch="")
+                    self.assertIn(failed, err)
+                    self.assertFalse(os.path.exists(split))
+                    self.assertFalse(any(n.startswith(co.PLAYERS_DIR) for n in names))
+                    ps = co.Psarc(os.path.join(game, "Update", co.PATCH_NAME))
+                    self.assertEqual(ps.names, ["cache4.7z", "cache7.7z"])
+                    ps.close()
+                shutil.rmtree(game)
 
     def test_made(self):
         game, tb = self.game()
@@ -1929,9 +1952,7 @@ class Players(TmpDir):
     def test_the_notices_archive_is_not_among_the_players(self):
         """rearmed-mods' Custom Tunings answers for cache4.7z by that name: a players/cache4.7z would pass it by. So the
         one notice has words that hold without an INPUT row too."""
-        game, _ = self.game()
-        make_cache(os.path.join(game, "cache.psarc"), notices=NOTICES + "37359,Player 2 must use the cable.,,,,,,,\r\n",
-                   more=[(co.TONE_MANAGER, json.dumps(__import__("test_bank_players").SETTINGS).encode())])
+        game, _ = self.game(notices=NOTICES + "37359,Player 2 must use the cable.,,,,,,,\r\n")
         names, err = self.make(game)
         self.assertEqual((err, [n for n in names if n.endswith(".7z")]), ("", ["players/cache7.7z"]))
         ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))

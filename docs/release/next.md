@@ -35,7 +35,8 @@ notes and empties this file. -->
   written to them, in the app's copy of the saves. Before, the game was for two. **To turn it off**, set **Players** to
   **2 (off)** in the installer's **Settings and switches…** and start the game again: MULTIPLAYER is then the game's
   own for two. The first start after the update, and after a change of Players, takes some seconds longer, as the menus
-  are made again. It is off, too, with Menu additions or Two players on any input off. It has been played with guitars
+  are made again. If the new Multiplayer menus can't be made, the game starts with its own two-player menus.
+  The beta is off, too, with Menu additions or Two players on any input off. It has been played with guitars
   and Real Tone Cables, but not by many people yet, so please report what goes wrong. Known: Nonstop Play passes over
   players 3 and 4's favourites and its tuning filter for them; what a player changes in a profile chosen after another
   one in the same run isn't kept; and in Learn & Play a third or fourth player whose colour-blind setting is neither

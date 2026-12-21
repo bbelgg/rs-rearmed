@@ -2490,17 +2490,17 @@ def plan_players(cache_path, audio_path, changes, edition="mac", mixer=None):
                 bank_players.add_nodes(settings)
                 files = dict(changes.get(name, {}))
                 files[inner] = json.dumps(settings, indent=2, ensure_ascii=False).encode("utf-8")
-                # the menus' pages for them, where the same archive has the Multiplayer menus (the game's does)
-                menu = next((n for n in z.names() if n.lower() == PLAYERS_MENU), None)
-                if menu is not None:
-                    paged = edit_players_options(files.get(menu, z.read(menu)).decode("utf-8"))
-                    if paged is not None:
-                        files[menu] = paged.encode("utf-8")
-                        main = next((n for n in z.names() if n.lower() == MAIN), None)
-                        if main is not None:  # (not UTF-8, the game's)
-                            way = edit_players_main(files.get(main, z.read(main)).decode("latin-1"))
-                            if way is not None:
-                                files[main] = way.encode("latin-1")
+                # The launchers take the scene as the sign that the players are ready. Without both the options
+                # and the way straight to them, leave out their whole overlay so no scene is made.
+                for path, edit, encoding in ((PLAYERS_MENU, edit_players_options, "utf-8"),
+                                             (MAIN, edit_players_main, "latin-1")):
+                    menu = next((n for n in z.names() if n.lower() == path), None)
+                    if menu is None:
+                        raise Unsupported("no %s in %s" % (path, name))
+                    changed = edit(files.get(menu, z.read(menu)).decode(encoding))
+                    if changed is None:
+                        raise Unsupported("can't edit %s in %s" % (path, name))
+                    files[menu] = changed.encode(encoding)
                 options = next((n for n in z.names() if n.lower() == OPTIONS), None)
                 if options is not None and mixer is not None:  # and their volumes on the mixer
                     rows = edit_players_mixer(files.get(options, z.read(options)).decode("utf-8"))

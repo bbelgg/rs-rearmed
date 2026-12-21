@@ -196,7 +196,7 @@ class Setup(Base):
                 self.setup()
         self.assertEqual(e.exception.code, 1)
         self.assertIn("No connection to content servers", str(e.exception))
-        self.assertIn("Run the setup again", str(e.exception))
+        self.assertIn("Install again when Steam can download", str(e.exception))
         self.assertFalse(self.built)
 
     def test_another_build_of_the_game(self):

@@ -1,4 +1,4 @@
-"""The Mac game on arm64 Linux (not released): its x86-64 code can't run there, so the setup builds its program on the
+"""The Mac game on arm64 Linux (a beta): its x86-64 code can't run there, so the setup builds its program on the
 player's PC from their own copy of the game, as Learn & Play's is built (rs_lp.py), with the Mac game's names and
 folders. rs_install.py's setup does steps 1 to 3 as on x86-64, and these after them:
 
@@ -68,12 +68,12 @@ def find_host():
 
 
 def host_dir():
-    """find_host's folder; a Failure for a build without it, which reaches a player only where the Mac game was set
-    up by a build that had it (offered): the release's AppImage, after a test build's."""
+    """find_host's folder; a Failure for a build without it (MAC_GAME=0), which reaches a player only where another
+    build set the Mac game up (offered)."""
     host = find_host()
     if not host:
-        raise Failure("This version of RS Re-ARMed can't build the Mac game on this PC. To install it again, use the "
-                      "test version that set it up. The game built before still plays.", 2)
+        raise Failure("This copy of RS Re-ARMed was made without the Mac game, so it can't build it. To install it "
+                      "again, use the AppImage of a release. The game built before still plays.", 2)
     return host
 
 
@@ -168,9 +168,8 @@ def intro(home, say):
 
 
 def build_time(cfg):
-    """How long the first build takes, as the setup and the window say it (an estimate from a cross build:
-    target.toml)."""
-    return ("The first build takes about %d minutes on a fast 8-core PC, and a few hours on a Raspberry Pi."
+    """How long the first build takes, as the setup and the window say it (target.toml)."""
+    return ("The first build takes about %d minutes on an M1 MacBook Air, and may take hours on a Raspberry Pi."
             % cfg["build_minutes"])
 
 
@@ -244,8 +243,8 @@ def relink(home, host, progress, version, run=None):
     code = (run or rs_lp.lines_through)(mac_driver.relink_argv(work, host, os.path.join(home, "tools"),
                                                                progress.lines), progress)
     if code in (mac_driver.EXIT_NO_LINK, mac_driver.EXIT_REBUILD):
-        raise Failure("This version of RS Re-ARMed has to build the game again. Install it again (Install Again in "
-                      "the installer's window, or setup)", 3)
+        raise Failure("This version of RS Re-ARMed needs the Mac game built again. Open the installer, choose Game: "
+                      "Rocksmith 2014 for Mac and click Install Again", 3)
     if code:
         raise Failure("The game's program could not be linked again", code)
     dest = os.path.join(home, "image")

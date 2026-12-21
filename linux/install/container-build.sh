@@ -4,7 +4,7 @@
 #
 #   linux/install/container-build.sh            ->  build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage
 #   linux/install/container-build.sh aarch64    ->  build/linux-release-aarch64/RS_Re-ARMed-<version>-aarch64.AppImage
-#                                                   (arm64: Learn & Play alone; not released)
+#                                                   (arm64, a beta: both games, each built on the player's PC)
 #
 # It needs podman 3.2 or newer or Docker 20.10 or newer (CONTAINER_ENGINE names another), and the network for the
 # first run: the base image, its packages, SDL 3's source and, by the build itself, appimagetool, each a fixed release
@@ -21,16 +21,16 @@
 # into the tree. Without it the AppImage has none, and its Learn & Play setup says it can't make the code image.
 # LP_SYSROOT=1: the AppImage also carries the sysroot for the compiler Learn & Play's setup downloads where the PC has
 # none (linux/Makefile appdir); a release leaves it out until THIRD_PARTY_NOTICES.md names what it holds.
-# MAC_GAME=1 (aarch64): the AppImage also sets up the Mac game, building its program on the PC (linux/Makefile appdir;
-# not released). Its checks are then the Mac game's too (mac-check, with no game).
+# MAC_GAME=0 (or empty; aarch64): the AppImage is made without the Mac game's part (linux/Makefile appdir), and sets up
+# Learn & Play alone. The checks have the Mac game's (mac-check, with no game) either way, as make check runs them.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
 arch=${1:-x86_64}
 case $arch in
 # An x86-64 container on any machine, as the edition is x86-64's (on another machine the engine emulates it)
-x86_64) image=rs-rearmed-linux-build out=build/linux-release platform="--platform linux/amd64" ;;
-aarch64) image=rs-rearmed-linux-build-arm64 out=build/linux-release-aarch64 platform="--platform linux/arm64" ;;
+x86_64) image=localhost/rs-rearmed-linux-build out=build/linux-release platform="--platform linux/amd64" ;;
+aarch64) image=localhost/rs-rearmed-linux-build-arm64 out=build/linux-release-aarch64 platform="--platform linux/arm64" ;;
 *) echo "container-build: x86_64 or aarch64, not $arch" >&2; exit 2 ;;
 esac
 host=$(uname -m)
@@ -54,7 +54,7 @@ if [ -n "${RS_LP_SEED:-}" ]; then
 fi
 "$engine" run --rm $platform --security-opt label=disable $as_caller -v "$root":/src "$@" -w /src/linux "$image" \
     make OUT=../$out APP_BUILD="$build" LP_SYSROOT="${LP_SYSROOT:-}" ${1:+RS_LP_SEED=/lp-seed.bin} ${emulated:+EMULATED=1} \
-    MAC_GAME="${MAC_GAME:-}" all gl check ${MAC_GAME:+mac-check} appimage
+    MAC_GAME="${MAC_GAME-1}" all gl check appimage
 if [ -f "$root/$out/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin" ]; then
     echo "with the seed: Learn & Play's setup can make its code image"
 else

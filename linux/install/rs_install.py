@@ -26,7 +26,7 @@
     rs_install.py status             what is set up
 
 On arm64 Linux, where the Mac game's x86-64 code can't run, the setup builds the Mac game's program on the PC from
-the game's own code (rs_mac.py; not released), where the AppImage has the part of it that is built without the game;
+the game's own code (rs_mac.py), where the AppImage has the part of it that is built without the game;
 the program is then image/rs-rearmed in the home. An AppImage without that part has Learn & Play alone: setup,
 refresh, run and the app's start are its, without --learn-play (mac_game_here).
 
@@ -107,6 +107,7 @@ STEAM_FLATPAK = "com.valvesoftware.Steam"
 SNAP_BINS = ("/snap/bin", "/var/lib/snapd/snap/bin")  # (snapd's, where /snap is not its mount point: Fedora, Arch)
 SYSTEM_BINS = ("/usr/games", "/usr/bin", "/usr/local/bin")  # (Debian's steam is in /usr/games, which a PATH may lack)
 FLATPAK_INSTALLATIONS = "/etc/flatpak/installations.d"
+FOLDER_NO_DLC = "The game is from the folder you chose, so no DLC is downloaded with Steam."
 RUNNING = "it is running"  # (steam_choice's reason for the Steam that reads its pipe)
 
 
@@ -520,12 +521,11 @@ GUIDE = {
                       "Steam isn't connected right now. Check that this computer is on the internet. Steam "
                       "reconnects by itself, and the setup goes on when it has."),
     "wrong-account-mac": ("This Steam account doesn't have the Mac game",
-                          "Steam is signed in as %(name)s, and Steam says that account can't download %(game)s for "
-                          "Mac, the edition RS Re-ARMed runs. If another account owns the game, open the Steam menu "
-                          "in Steam, choose Change Account…, and sign in with it: Steam restarts, and the setup goes "
-                          "on by itself. Learn & Play, the edition Steam sells for Windows only, has no Mac download: "
-                          "if that is what this account has, stop the setup, choose Game: Learn & Play and click "
-                          "Install (setup --learn-play from a terminal)."),
+                          "Steam is signed in as %(name)s, and that account can't download the Mac version of "
+                          "%(game)s. If the account has Learn & Play, stop the setup, choose Learn & Play under Game "
+                          "and click Install (setup --learn-play from a terminal). If another account owns the game, "
+                          "open the Steam menu in Steam, choose Change Account… and sign in with it. The setup then "
+                          "goes on by itself."),
     "wrong-account": ("This Steam account doesn't have the game",
                       "Steam is signed in as %(name)s, and Steam says that account doesn't own %(game)s. In Steam, "
                       "open the Steam menu, choose Change Account…, and sign in with the account that owns it. Steam "
@@ -536,6 +536,9 @@ GUIDE = {
     "downloading": ("Steam is downloading the game",
                     "Nothing to do here: leave Steam open. Steam's own window doesn't show this download, only the "
                     "progress here does. If it is stopped, the next setup continues from where it was."),
+    "downloading-dlc": ("Steam is downloading your DLC",
+                        "Nothing to do here: leave Steam open. Its window can come to the front as each DLC starts, "
+                        "which is normal. It doesn't show this download: only the progress here does."),
     "download-stalled": ("The download has stopped moving",
                          "Nothing has arrived for a while. Check that this computer is on the internet, and that "
                          "Steam is open and signed in. It goes on by itself when it can."),
@@ -545,6 +548,16 @@ GUIDE = {
               "in the box at the bottom of the console window, paste or type this command, and press Enter. "
               "The command is: %(command)s"),
 }
+# On arm64 Steam's website has nothing that runs, as its client is x86-64: the guide says what to install.
+GUIDE_ARM64 = {
+    "steam-missing": ("Install Steam",
+                      "Steam isn't on this computer yet. The install guide says how to get it on an arm64 PC. Install "
+                      "it, open it and sign in. The setup goes on by itself."),
+}
+
+
+def guide_words():
+    return GUIDE if runs_as_is() else {**GUIDE, **GUIDE_ARM64}
 
 
 def the_tools():
@@ -569,7 +582,7 @@ def the_tools():
     gamefiles.GAME_MAC = GAME_NAME
     # Steam for Linux installs the Windows game: an install of it that Steam is busy with is not this game's.
     gamefiles.mac_game_pending = lambda steam: False
-    gamefiles.GUIDE.update(GUIDE)
+    gamefiles.GUIDE.update(guide_words())
 
     def open_console(self):
         copy_text(self.command)
@@ -725,6 +738,19 @@ def recorded_steam(home):
         return None
 
 
+def chosen_folder(home):
+    """The game folder the player chose for the copy in HOME (its source.json), while it is there; None when the copy
+    is from Steam's own folders, which a setup finds by itself."""
+    try:
+        with open(os.path.join(home, "game", ".rearmed", "source.json"), encoding="utf-8") as f:
+            source = json.load(f).get("source")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(source, str) or not os.path.isdir(source):
+        return None
+    return None if re.search(r"/steamapps/(common|content)/", source) else source
+
+
 def setup_steam(gamefiles, args, home, lines, say):
     """Steam's folder for the setup (steam_choice), said in its log. Where Steam is to download the Mac game and no
     Steam runs yet, the setup waits for one to be up and signed in first, opening the one chosen, and chooses again
@@ -802,6 +828,8 @@ def setup(args, run_child=None):
             "video, as a lesson does. Copy the folder again and install again." % (BINK_LIBRARY, game))
     # 3. the DLC, then the copy, which takes the Mac archives from Steam's downloads
     dlc = []
+    if origin == "folder" and not args.no_dlc and not gamefiles.depot_source(game):
+        say(FOLDER_NO_DLC)
     if gamefiles.depot_source(game):
         if not args.no_dlc and not args.no_download:
             fetch_dlc(gamefiles, steam, home, lines, say, 120.0)
@@ -1912,11 +1940,23 @@ def on_terminal():
     return sys.stderr.isatty() or sys.stdout.isatty()
 
 
-def tell(text, error=True):
+SAYS = "rs-rearmed: "  # what tell() puts before an error on stderr
+
+
+def last_words(said):
+    """How a setup that failed ended, for a box: its error as tell() wrote it (SAID: the lines it said), or, where
+    that points to the lines above it or there is none, its last three lines."""
+    at = next((i for i in range(len(said) - 1, -1, -1) if said[i].startswith(SAYS)), None)
+    if at is None or "(see above)" in said[at]:
+        at = max(len(said) - 3, 0)
+    return "\n".join(s[len(SAYS):] if s.startswith(SAYS) else s for s in said[at:])
+
+
+def tell(text, error=True, window=True):
     """TEXT in a window where there is no terminal to read it in (zenity or kdialog, else a notification), and on
-    stderr."""
-    sys.stderr.write("rs-rearmed: %s\n" % text)
-    if on_terminal() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+    stderr. WINDOW false: on stderr alone, for the window that started this setup, which shows it itself."""
+    sys.stderr.write(SAYS + "%s\n" % text)
+    if not window or on_terminal() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         return
     for argv in (["zenity", "--error" if error else "--info", "--title", "RS Re-ARMed", "--width", "480", "--text", text],
                  ["kdialog", "--title", "RS Re-ARMed", "--error" if error else "--msgbox", text],
@@ -1989,7 +2029,7 @@ def setup_in_window(argv, child=None, home=None):
     except (OSError, ValueError):
         pass
     bar.wait()
-    return (130 if cancelled else code), "\n".join(said[-3:])
+    return (130 if cancelled else code), last_words(said)
 
 
 def opened_download(home):
@@ -2177,7 +2217,7 @@ def main(argv=None):
                 return start_learn_play(a)
         return run(a) if a.cmd == "run" else start(a)
     except Failure as e:
-        tell(str(e))
+        tell(str(e), window=not getattr(a, "progress_lines", False))
         return e.code
     except KeyboardInterrupt:
         sys.stderr.write("\nstopped: what is done is kept, and the next run goes on from there\n")

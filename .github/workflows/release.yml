@@ -115,7 +115,8 @@ jobs:
   linux-aarch64:
     name: The Linux AppImage for arm64 (beta)
     needs: allowed
-    # As the Linux job's, in the same container for arm64, on an arm64 runner so that nothing is emulated.
+    # As the Linux job's, in the same container for arm64, on an arm64 runner so that nothing is emulated. It sets up
+    # both games, each built on the player's PC (linux.sh refuses one without the Mac game's part).
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     permissions:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Mac game's program on arm64 Linux, built on the PC that has the game (not released; docs/linux/ARM64.md): the
+"""The Mac game's program on arm64 Linux, built on the PC that has the game (a beta; docs/linux/ARM64.md): the
 game's x86-64 code translated to C by the recompiler's 64-bit route, as the Mac's arm64 app has it
 (tools/ws7/recomp/app/build-m4.sh), compiled for arm64 and linked with the rest of the program, which is built without
 the game (linux/mac/mac.mk), as Learn & Play's program is (lp_build_linux.py). The setup (rs_mac.py) runs it through
@@ -63,7 +63,7 @@ a file with the translated C's headers compiled as build.ninja compiles it, put 
 links and run. A developer's build takes $CC (default cc), which has to make arm64 Linux code (a cross compiler too:
 clang --target=aarch64-linux-gnu --sysroot=DIR), and $AR (default ar). Either is told that plain char is signed where
 it isn't already, as the shared sources expect (-fsigned-char). The jobs are as many as fit in the free memory
-(lp_build.default_jobs; gcc's count double); $RS_JOBS or --jobs sets them.
+(default_jobs, with gcc's measured memory); $RS_JOBS or --jobs sets them.
 
 Stopped (SIGTERM, SIGHUP), it stops what it started and exits with 130; the next run goes on from there. With
 --progress-lines (run by the setup) it is stopped too when the setup ends, however that ends.
@@ -128,6 +128,10 @@ EXIT_REFUSED = 5  # gen_library.py's: a library it can't translate whole
 LIBRARY = "rc_library_bink"  # what the library's archive has for the runtime, which asks for it weakly (rc_library.h)
 EXIT_NO_LINK = 3
 EXIT_REBUILD = 4
+# What a gcc job takes at the most. Measured on an M1 MacBook Air, two builds of the game at one job with gcc 16: a peak
+# of 723 and 685 MB for all of the build's processes. (gcc 11, under emulation: about 0.5 GB for the largest parts.
+# Learn & Play's parts take more, lp_build.default_jobs.)
+GCC_JOB_MEMORY = 800 << 20
 # The weights of the steps in the progress, from the build measured (docs/linux/ARM64.md): the translation (of it
 # the no-return analysis, on one core, about two thirds), the compile, the thunks and the link
 W_TRANSLATE, W_COMPILE = 0.22, 0.76
@@ -815,7 +819,7 @@ class Build:
         if start != "link" and not (self.image and os.path.isfile(self.image)):
             raise BuildError("no image at %s (the decrypted game: tools/steamless/decrypt.py)" % self.image)
         if self.jobs is None:
-            self.jobs = self.lpb().default_jobs(compiler="clang" if "clang" in self.cc[0] else "gcc")
+            self.jobs = default_jobs(self.lpb(), "clang" if "clang" in self.cc[0] else "gcc")
         self.say("the Mac game for %s: %s, %d jobs, in %s" % (machine, self.env["CC"], self.jobs, self.work))
         os.makedirs(self.work, exist_ok=True)
         if start == "translation":
@@ -877,8 +881,18 @@ def choose_compiler(work, tools, host, kit, fetch=False, progress=None, say=lbl.
                                install="install clang or gcc from your distribution's packages, then install again")
 
 
+def default_jobs(lpb, compiler, cores=None, memory=None):
+    """Learn & Play's rule (LPB, lp_build.default_jobs): one job per core, as many as fit in half the free memory. With
+    gcc a job counts GCC_JOB_MEMORY, so that an 8 GB PC gets more than one."""
+    if "clang" in compiler:
+        return lpb.default_jobs(cores, memory, compiler)
+    if memory is None:
+        memory = lpb.available_memory()
+    return max(1, min(cores or os.cpu_count() or 4, memory // 2 // GCC_JOB_MEMORY))
+
+
 def compiler_kind(c):
-    """What default_jobs is told of the compiler: gcc's jobs count double."""
+    """What default_jobs is told of the compiler, whose jobs take more memory with gcc."""
     if c.kind in ("clang", "pinned"):
         return "clang"
     if c.kind == "gcc":
@@ -931,7 +945,7 @@ class Run:
 
     def build(self, image, py, jobs=None, bink=None):
         b = self.builder(image, py, jobs, bink)
-        jobs = jobs or b.lpb().default_jobs(compiler=compiler_kind(self.compiler))
+        jobs = jobs or default_jobs(b.lpb(), compiler_kind(self.compiler))
         b.jobs = jobs
         self.say("  %d jobs at a time" % jobs)
         b.build()

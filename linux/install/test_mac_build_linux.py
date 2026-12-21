@@ -727,12 +727,17 @@ class Compilers(Tmp):
             self.choose({"clang"}, ok=lambda cc: False)
         self.assertIn("clang -fsigned-char", str(e.exception))  # (and why it didn't do)
 
-    def test_gcc_counts_double(self):
+    def test_the_jobs_fit_the_memory(self):
         self.assertEqual(mbl.compiler_kind(fake_compiler("gcc")), "gcc")
         self.assertEqual(mbl.compiler_kind(fake_compiler("pinned")), "clang")
         lpb = mbl.lp_build_at(mbl.ROOT)
-        self.assertEqual(lpb.default_jobs(cores=8, memory=8 << 30, compiler="gcc") * 2,
-                         lpb.default_jobs(cores=8, memory=8 << 30, compiler="clang"))
+        self.assertEqual(mbl.default_jobs(lpb, "clang", 8, 8 << 30), lpb.default_jobs(8, 8 << 30, "clang"))
+        # (an 8 GB PC with the desktop open: 4 to 5 GB free)
+        self.assertEqual([mbl.default_jobs(lpb, "gcc", 8, m) for m in (1 << 30, 4 << 30, 5 << 30, 16 << 30)],
+                         [1, 2, 3, 8])
+        self.assertEqual(mbl.default_jobs(lpb, "gcc", 4, 16 << 30), 4)
+        with mock.patch.object(lpb, "available_memory", lambda: 4 << 30):
+            self.assertEqual(mbl.default_jobs(lpb, "gcc", 8), 2)
 
 
 class Kit(Tmp):

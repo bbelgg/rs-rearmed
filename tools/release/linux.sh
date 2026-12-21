@@ -5,7 +5,8 @@
 #   tools/release/linux.sh        on an x86-64 Linux PC with podman or docker; the Release workflow's Linux job runs it
 #   tools/release/linux.sh aarch64    the arm64 AppImage (a beta): on arm64 Linux, or on x86-64 Linux with qemu-user
 #                                 registered for arm64 (emulated, which takes much longer); the Release workflow's
-#                                 aarch64 job runs it on an arm64 runner
+#                                 aarch64 job runs it on an arm64 runner. It sets up both games; MAC_GAME=0 makes
+#                                 it without the Mac game (linux/install/container-build.sh)
 #   RS_LP_SEED=/path/to/seed.bin tools/release/linux.sh    the unpacker's seed, which a release's AppImage carries for
 #                                 Learn & Play's setup, as the installer does (package.sh); never in git. Both
 #                                 architectures take the same seed.
@@ -51,6 +52,15 @@ for f in "${files[@]}"; do [[ -s $f ]] || rel_die "the build made no $f"; done
 seed=$built/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin
 cmp -s "$RS_LP_SEED" "$seed" || rel_die "the AppImage's seed.bin is not $RS_LP_SEED"
 echo "the AppImage carries the seed (Learn & Play's setup)"
+if [[ $arch == aarch64 ]]; then
+    part=$built/AppDir/usr/lib/rs-rearmed/mac-game/mac-host.o
+    if [[ ${MAC_GAME-1} == 1 ]]; then
+        [[ -s $part ]] || rel_die "the AppImage has no part of the Mac game ($part)"
+        echo "the AppImage carries the Mac game's part (its setup)"
+    else
+        echo "WITHOUT the Mac game (MAC_GAME=${MAC_GAME-}): this AppImage sets up Learn & Play alone"
+    fi
+fi
 
 mkdir -p "$rel_out"
 list=$(rel_linux_list_of "$arch")

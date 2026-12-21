@@ -100,7 +100,7 @@ is set up in your own home folder, with your own Steam, and it says so and stops
 
    | The box says | What to do |
    |---|---|
-   | **Install Steam** | Click Get Steam (Steam's website opens), install Steam (your distribution has it too), open it and sign in. |
+   | **Install Steam** | Click Get Steam (Steam's website opens), install Steam (your distribution has it too), open it and sign in. On an arm64 PC the button opens [the install guide](../INSTALL.md#arm64-beta) instead. |
    | **Steam is starting** | Wait: Steam may update itself first. If it asks you to sign in, use the account that owns the game. |
    | **Sign in to Steam** | Sign in, in Steam's window, with the account that owns the game. In Offline Mode, open the Steam menu and choose Go Online…. |
    | **This Steam account doesn't have the Mac game** | Steam says the signed-in account can't download the Mac edition. If another account owns the game, open the Steam menu, choose Change Account…, and sign in with it: Steam restarts, and the setup goes on by itself. If what the account has is Learn & Play, click Stop and set that up instead ([Learn & Play](#learn--play), not released). |
@@ -120,7 +120,7 @@ is set up in your own home folder, with your own Steam, and it says so and stops
 4. **Copying the game files**: RS Re-ARMed's own copy of the game, `~/.local/share/rs-rearmed/game`
    ([Game files](#game-files)), with the [title logo](#the-title-logo) and the menu overlay. On btrfs the Bazzite
    PC's 312 files, 7.7 GB, were cloned in eight seconds.
-5. **The applications menu**: an entry for RS Re-ARMed, when **Add RS Re-ARMed to the applications menu** is on.
+5. **The applications menu**: an entry for RS Re-ARMed, when **Add the game to the applications menu** is on.
 
 - **Mac game folder** stays empty for Steam's download; choose a folder (**Browse…**) only for a game that is
   somewhere else, such as a copy from a Mac.

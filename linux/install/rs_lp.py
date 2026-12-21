@@ -1,4 +1,4 @@
-"""Learn & Play on Linux (not released): the Windows game, from the player's own Steam account, translated and built on
+"""Learn & Play on Linux: the Windows game, from the player's own Steam account, translated and built on
 their PC, as tools/play-native/learn-play.sh does it on the Mac, step for step and with its tools:
 
     rs_install.py setup --learn-play     1. the game: Steam's download of the Windows depot (download_depot, the
@@ -51,6 +51,7 @@ HOST_PART = "lp-host.o"  # the program's part the AppImage carries, which the tr
 LINKED = ".linked"  # in image/: what the program was linked with (relink_needed)
 BUILD_DIR = "build-dir"  # in the game's home: the build's folder, when RS_BUILD_DIR put it elsewhere (build_dir)
 LIBRARIES = ("libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libSDL3.so.0")  # and libRSAudio*.so
+KEEPS = 900 << 20  # what stays after a build, measured with gcc on x86-64: image/ 253 MB, build/ 608 MB
 
 # The build's Python packages (win-x86/install/requirements.txt) as PyPI's wheels for x86-64 Linux, or arm64 Linux on
 # an arm64 PC, each checked by its SHA-256 and unpacked into a Python environment of the build's own: no pip, which a
@@ -244,7 +245,7 @@ def lp_game(gamefiles, lpi, cfg, steam, folder, progress, guide, download=True, 
         loc = gamefiles.depot_wait(depot, None, steam, progress, 0, kw.get("interval", 2.0), driver=driver,
                                    **{k: kw[k] for k in ("clock", "sleep") if k in kw})
     except gamefiles.Failure as e:  # (Steam failed more than its retries, out of room, ...: said, as the Mac game's)
-        raise Failure("%s\nRun the setup again when Steam can download: it goes on from what Steam has already "
+        raise Failure("%s\nInstall again when Steam can download: it goes on from what Steam has already "
                       "downloaded." % e, e.code or 1)
     guide.clear()
     progress.say(depot.describe(loc))
@@ -282,7 +283,7 @@ def python_env(build, progress, fetch=None, wheels=None):
             got = sha256(whl + ".part")
             if got != want:
                 os.unlink(whl + ".part")
-                raise Failure("%s is not the file expected (SHA-256 %s); run the setup again" % (url, got))
+                raise Failure("%s is not the file expected (SHA-256 %s). Install again." % (url, got))
             os.replace(whl + ".part", whl)
         with zipfile.ZipFile(whl) as z:
             for m in z.infolist():
@@ -373,7 +374,7 @@ def install(lp, work, host, game, version):
     program, image, dlls = lp_driver.out_files(work)
     for f in (program, image):
         if not os.path.isfile(f):
-            raise Failure("no %s: the build did not finish (setup --learn-play again)" % f)
+            raise Failure("No %s: the build did not finish. Install again." % f)
     dest = os.path.join(lp, "image")
     new = dest + ".new"
     shutil.rmtree(new, ignore_errors=True)
@@ -514,6 +515,12 @@ def compiler_check(lp, host, say):
         raise Failure(problem, 2)
 
 
+def build_time():
+    """How long it takes, as the setup and the window say it."""
+    return ("The first build takes about 40 minutes on a 6-core PC." if rsi().runs_as_is() else
+            "On a Raspberry Pi 5 the whole setup takes about 4 hours; a faster PC takes less.")
+
+
 def setup(args, run_child=None):
     """setup --learn-play: learn-play.sh's steps, on Linux."""
     r = rsi()
@@ -540,11 +547,9 @@ def setup(args, run_child=None):
         raise Failure(NO_SEED, 2)
     compiler_check(lp, host, say)
     say("RS Re-ARMed for the Windows game (Learn & Play).")
-    say("Building the game translates its code and compiles it on this PC: the first time takes the most (about %d "
-        "minutes on a Mac with 8 cores; a PC's time depends on its cores and its compiler), and needs about %s free for "
-        "its files (about %s is kept: the program and a cache that makes a rerun and a relink quick)."
-        % (cfg["build_minutes"], lpi.human(cfg["build_disk_bytes"]),
-           lpi.human(cfg["app_disk_bytes"] + cfg["cache_disk_bytes"])))
+    say("On this PC the setup builds Learn & Play from the game's own code. %s The build needs about %s "
+        "free, and keeps about %s." % (build_time(), lpi.human(cfg["build_disk_bytes"]),
+                                       lpi.human(KEEPS)))
     given = getattr(args, "steam", None)
     steam, why = r.steam_choice(given, r.recorded_steam(lp))
     for line in r.describe_steams(steam, why):
@@ -554,6 +559,8 @@ def setup(args, run_child=None):
     guide = gamefiles.Guide(lines)
     game = lp_game(gamefiles, lpi, cfg, steam, args.game, progress, guide, download=not args.no_download)
     say("game: %s" % game)
+    if args.game and not args.no_dlc:
+        say(r.FOLDER_NO_DLC)
     if not args.game and not args.no_dlc and not args.no_download and os.environ.get("RS_DLC_FETCH", "1") != "0":
         say("== Your DLC")
         try:
@@ -601,8 +608,7 @@ def setup(args, run_child=None):
                                 getattr(args, "jobs", None), lines)
     code = (run_child or lines_through)(argv, progress)
     if code:
-        raise Failure("the build did not finish (see above); run the setup again to go on from where it stopped",
-                      code)
+        raise Failure("The build did not finish (see above). Install again to go on from where it stopped.", code)
     r.make_title_logo(lp, say)
     r.menu_overlay(lp, made=True, edition="learn-play")
     # 5. the install

@@ -8,7 +8,7 @@
 #
 # On arm64 Linux (aarch64) the Mac game's x86-64 code can't run (docs/linux/ARM64.md), so it builds the parts of the
 # games that are translated C: Learn & Play's (lp/lp.mk), and the Mac game's translated program's (`make -C linux
-# mac`, mac/mac.mk; not released), whose translation install/mac_build_linux.py makes from the game's decrypted image. The architecture is the compiler's, so a cross compiler (CC='clang --target=aarch64-linux-gnu
+# mac`, mac/mac.mk), whose translation install/mac_build_linux.py makes from the game's decrypted image. The architecture is the compiler's, so a cross compiler (CC='clang --target=aarch64-linux-gnu
 # --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
@@ -638,10 +638,12 @@ APP_VERSION := $(shell cat ../VERSION)
 # passes it, as the build container has no git; a build from a checkout finds it itself.
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
 APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
-# On arm64 the AppImage is Learn & Play's alone, unless MAC_GAME=1: then it also carries the Mac game's part (mac.mk's
-# mac-game/: mac-host.o, mac-link.sh, libz.a, modules.txt, protos.json) and its build (install/mac_build_linux.py,
-# install/rs_mac.py), and its setup builds the Mac game's program on the PC (not released)
+# On arm64 the AppImage carries, in the program's place, the Mac game's part (mac.mk's mac-game/: mac-host.o,
+# mac-link.sh, libz.a, modules.txt, protos.json) and its build (install/mac_build_linux.py, install/rs_mac.py): its setup
+# builds the Mac game's program on the PC, as Learn & Play's is built. MAC_GAME=0 (or empty) leaves them out, and the
+# AppImage is Learn & Play's alone.
 ifeq ($(ARCH),aarch64)
+MAC_GAME ?= 1
 APP_PROGRAMS := $(filter-out rs-rearmed $(if $(filter 1,$(MAC_GAME)),,libsteam_api.so),$(APP_PROGRAMS))
 APP_MAC = $(if $(filter 1,$(MAC_GAME)),mac $(OUT)/libsteam_api.so)
 endif
@@ -653,21 +655,21 @@ appdir: all gl lp $(APP_MAC)
 	for f in $(APP_PROGRAMS); do strip --strip-debug -o $(APPLIB)/$$f $(OUT)/$$f || exit 1; done
 	if [ -f $(APPLIB)/rs-rearmed ]; then chmod 755 $(APPLIB)/rs-rearmed; fi
 	cp -L $(SDL_SO) $(APPLIB)/
-	@# Learn & Play's program but the game, which its setup links with the translated game (lp/lp.mk; not released)
+	@# Learn & Play's program but the game, which its setup links with the translated game (lp/lp.mk)
 	mkdir -p $(APPLIB)/learn-play
 	strip --strip-debug -o $(APPLIB)/learn-play/lp-host.o $(LPDIR)/lp-host.o
 	install -m 755 lp/lp-link.sh $(APPLIB)/learn-play/
 	@# with the sysroot for the compiler the setup downloads where the PC has none, only when asked (LP_SYSROOT=1): it
 	@# is Ubuntu's C library, gcc's runtime and ALSA's library, which THIRD_PARTY_NOTICES.md doesn't list yet, so a
-	@# release leaves it out until Learn & Play is released here (docs/linux/details/PLAN.md)
+	@# release leaves it out (docs/linux/details/PLAN.md)
 	if [ "$(LP_SYSROOT)" = 1 ]; then cp -a $(LPDIR)/sysroot $(APPLIB)/learn-play/ && \
 	    rm $(APPLIB)/learn-play/sysroot/.made; fi
 	@# and its build: the driver beside rs_install.py, with the tools it reads as they are in the repository (KIT)
 	install -m 644 install/lp_build_linux.py $(APPSHARE)/
 	$(PYTHON) -I install/lp_build_linux.py kit $(APPSHARE)
 ifeq ($(ARCH),aarch64)
-	@# the Mac game's setup on arm64 (install/rs_mac.py, which says where the AppImage has no Mac game's part); with
-	@# MAC_GAME=1 the part, and the build driver with the tools it reads (its KIT)
+	@# the Mac game's setup on arm64 (install/rs_mac.py, which also says where the AppImage has no Mac game's part), the
+	@# part, and the build driver with the tools it reads (its KIT)
 	install -m 644 install/rs_mac.py install/mac_driver.py $(APPSHARE)/
 	if [ "$(MAC_GAME)" = 1 ]; then mkdir -p $(APPLIB)/mac-game && \
 	    strip --strip-debug -o $(APPLIB)/mac-game/mac-host.o $(MACDIR)/mac-host.o && \

@@ -38,10 +38,10 @@ exe_name = "Rocksmith2014.app/Contents/MacOS/Rocksmith2014"
 exe_size = 54856856
 exe_sha256 = "22d9ddc072bf8dcbeb910b5f4e8b204b907bbbb182bbc6a27ae2b35e73be4e90"
 
-# --- The build of its program on arm64 Linux (linux/install/mac_build_linux.py; not released), what the setup says
-# up front and checks before it starts. Estimated from the build measured on a 6-core x86-64 PC (11 minutes with a
-# cross clang at 8 jobs; the translation 2.4 of them): about 15 minutes on an 8-core arm64 PC with clang.
-build_minutes = 15
+# --- The build of its program on arm64 Linux (linux/install/mac_build_linux.py), what the setup says
+# up front and checks before it starts. Measured on an M1 MacBook Air (8 GB, Fedora Asahi Remix, gcc 16) at the two jobs
+# the setup gives it, the videos' library included. (At one job: 33. A 6-core x86-64 PC with a cross clang at 8: 11.)
+build_minutes = 20
 # Peak space in the build folder: the generated C (0.63 GB), the objects (0.27 GB), the program and its libraries
 # (0.11 GB), the translator's Python; 1.1 GB measured, with room to spare.
 build_disk_bytes = 1610612736

@@ -14,8 +14,8 @@ no rule matches counts as everything, and is listed, so a new directory is never
 give it a rule in the same change.
 
 The suites are the ones of docs/mac/TESTING.md, docs/windows/TESTING.md and docs/linux/TESTING.md ("Tests in the
-repository"). Keep the four in step. The Linux edition's build and run are made on x86-64 Linux, and the arm64 build
-of the Mac game's program on arm64 Linux or under qemu-user: no suite here is them, and check.py says they are owed.
+repository"). Keep the four in step. The Linux edition's builds and runs are made on x86-64 Linux and on arm64 Linux:
+no suite here is them, and check.py says they are owed.
 """
 import argparse
 import json
@@ -27,12 +27,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 MAC, LP, LINUX = "mac", "lp", "linux"
 BOTH = (MAC, LP)          # the two apps a Mac runs
-MAC_GAME = (MAC, LINUX)   # the Mac game's code: in the Mac app, and run as it is on x86-64 Linux
+MAC_GAME = (MAC, LINUX)   # the Mac game's code: in the Mac app, and on Linux, run as it is on x86-64
+LP_GAME = (LP, LINUX)     # Learn & Play's: in the Mac's app of it, and in the Linux edition's
 ALL = (MAC, LP, LINUX)
-# A build alone, of no edition yet: the Mac game's program on arm64 Linux (docs/linux/ARM64.md, not released), which
-# the AppImage's x86-64 build compiles none of
+# A build and a game run beside the editions': arm64 Linux's (docs/linux/ARM64.md), whose AppImage sets up the same two
+# games. Its editions are Linux's, and it is asked for wherever Linux's build is (X86_64_ALONE, below), and
+# alone for what the x86-64 AppImage's build doesn't compile.
 LINUX_ARM64 = "linux-arm64"
-BUILDS = ALL + (LINUX_ARM64,)
+BUILDS = RUNS = ALL + (LINUX_ARM64,)
 
 # Suite: (what it checks, kind, command or CTest pattern). Kinds:
 #   cmd    a shell command run from the repository's root. {py} is the Python to use, {out} a scratch folder of
@@ -104,16 +106,19 @@ SUITES = {
 RECOMP = ("hooks", "inner64", "inner32", "hand32")
 
 # How the Linux edition's build and game run are made: on x86-64 Linux, where neither scope.py nor check.py goes.
-LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.sh, the Release workflow's "
-               "Linux job, or the Tests workflow's for a push's last commit)")
-LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattended runs)"
-# And the arm64 build's: the release's arm64 AppImage (linux.sh aarch64) runs make check, rt64_test without the image;
-# the rest by hand
-LINUX_ARM64_BUILD = ("make -C linux check on arm64 Linux, or on x86-64 Linux with a cross compiler and qemu-user "
-                     "(docs/linux/TESTING.md, The recompiler): rt64_test, which tools/release/linux.sh aarch64 runs "
-                     "without the image; by hand, mac-check, mac-library-check, mac-init-check and "
-                     "mac-video-check on a build of the game (linux/install/mac_build_linux.py); or the arm64 AppImage's, with "
-                     "the Mac game (MAC_GAME=1 linux/install/container-build.sh aarch64)")
+LINUX_BUILD = ("the AppImage's make check, which links both games' programs, on x86-64 Linux (tools/release/linux.sh, "
+               "the Release workflow's Linux job, or the Tests workflow's for a push's last commit); by hand, with a "
+               "graphics driver, make -C linux check-gl, check-d3d9 and lp-check")
+LINUX_RUN = ("an unattended run on x86-64 Linux of each game the change reaches, Learn & Play for win-x86/ and "
+             "linux/lp/ (docs/linux/TESTING.md, Unattended runs)")
+# And the arm64 build's and its run's: the arm64 AppImage's make check has no game, so the checks that need one are by
+# hand
+LINUX_ARM64_BUILD = ("the arm64 AppImage's make check, mac-check and rt64_test in it (tools/release/linux.sh aarch64, "
+                     "the Release workflow's arm64 job, or the Tests workflow's for a push's last commit); by hand, "
+                     "mac-init-check and mac-video-check on a build of the game (linux/install/mac_build_linux.py), on "
+                     "arm64 Linux or with a cross compiler and qemu-user (docs/linux/TESTING.md, The recompiler)")
+LINUX_ARM64_RUN = ("an unattended run on arm64 Linux of each game the change reaches, from a home its setup made "
+                   "(docs/linux/TESTING.md, Unattended runs)")
 
 
 def rule(editions=(), build=(), run=(), suites=(), installer=False):
@@ -143,11 +148,12 @@ RULES = {
     # standard library alone, is the Linux setup's (linux/install/rs_install.py).
     "tools/loadscreen/": rule(suites=["logo", "linux"]),
     # The Linux edition (linux/): the table of what the Mac game imports from macOS, the loader, the Darwin layer and
-    # the shell of x86-64 Linux's program, and what packs it as an AppImage. None of it reaches the other two.
+    # the shell of its programs, and what packs them as an AppImage. None of it reaches the other two. (Where Linux's
+    # build is named here, arm64's is added below, but for X86_64_ALONE)
     "linux/": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
-    # (the Darwin layer, the import table and the program's shell, which the Mac game's arm64 program compiles as well
-    # (mac.mk), and whose functions the arm64 thunks take their prototypes from (gen_thunks.py --host linux))
-    **{"linux/" + f: rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX], suites=["linux", "thunks"])
+    # (the Darwin layer, the import table and the program's shell, whose functions the arm64 thunks take their
+    # prototypes from (gen_thunks.py --host linux))
+    **{"linux/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux", "thunks"])
        for f in ("darwin/", "src/", "darwin-imports.tsv")},
     # (words, but with figures test_import_census.py holds to the tables: the import table's, the patch sites', the
     # overrides')
@@ -155,28 +161,37 @@ RULES = {
     "docs/linux/DESIGN.md": rule(suites=["linux"]),
     # (the setup and its window, Python the AppImage carries as it is: a run, no build)
     "linux/install/": rule([LINUX], run=[LINUX], suites=["linux"]),
+    # (Learn & Play's setup and its build on the player's PC, each CPU's with its own compiler and packages)
+    **{"linux/install/" + f: rule([LINUX], run=[LINUX, LINUX_ARM64], suites=["linux"])
+       for f in ("rs_lp.py", "lp_build_linux.py", "lp_driver.py")},
     # (what builds and packs the AppImage, and its command)
     **{"linux/install/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"])
        for f in ("Containerfile", "container-build.sh", "appimage.sh", "launch.sh")},
-    # (Learn & Play's program on x86-64 Linux, not released (docs/linux/PLAN.md): its window, its start, the D3D9
-    # context's hand-over between threads, its sound's host on this edition's sound with its made-up backend, and
-    # lp.mk, which builds its host part without the game and checks it, make -C linux lp-check, which the AppImage's
-    # make check does not run; make check runs the sound's, check-lp-audio, and Adv Display Settings' rows,
-    # check-lp-menu (the built-in fix's against cache_overlay.py's). It reaches no player yet, and nothing of
-    # the Mac's: a build, no run. What lp.mk takes from win-x86/ keeps that folder's rules, Learn & Play's alone,
-    # while no player has it)
-    "linux/lp/": rule(build=[LINUX], suites=["linux"]),
-    # (the Mac game's program on arm64 Linux, not released (docs/linux/ARM64.md): mac.mk, which builds its host part
-    # without the game, and its checks, make -C linux mac-check with no game and mac-init-check on a build of the game,
-    # which arm64's make check runs: arm64's build, by hand on arm64 or under qemu-user, not the AppImage's. The x86-64
-    # Makefile includes mac.mk, and builds none of it; and its loader, src/translated.c, the program's on arm64 alone)
-    "linux/mac/": rule(build=[LINUX_ARM64], suites=["linux"]),
-    "linux/mac/mac.mk": rule(build=[LINUX, LINUX_ARM64], suites=["linux"]),
-    "linux/src/translated.c": rule(build=[LINUX_ARM64]),
-    # (and the build that translates the game and links it with that host part, and the setup that runs it: the arm64
-    # AppImage carries them with MAC_GAME=1, which no release makes, so no player runs them: arm64's build; and their
-    # tests. rs_mac.py is in every arm64 AppImage, where it says the Mac game isn't there)
-    **{"linux/install/" + f: rule(build=[LINUX_ARM64], suites=["linux"])
+    # (the x86-64 program's loader and patches, which run the Mac game's code as it is, with their tests and tables:
+    # arm64's program has translated.c in their place)
+    **{"linux/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux", "thunks"])
+       for f in ("src/loader.c", "src/patch.c", "src/direct.c")},
+    **{"linux/" + f: rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"])
+       for f in ("gen_mids.py", "gen_edits.py", "patch-sites.tsv", "patch-edits.tsv")},
+    **{"linux/test/" + f: rule(build=[LINUX], suites=["linux"])
+       for f in ("call_test.c", "patch_test.c", "crypto_test.c")},
+    # (Learn & Play's program: its window, its start, the D3D9 context's hand-over between threads, its sound's host on
+    # this edition's sound with its made-up backend, and lp.mk, which builds its host part without the game and checks
+    # it: make check links the program and runs check-lp-program, check-lp-menu and check-lp-audio; the window's test,
+    # make -C linux lp-check, needs a graphics driver and is by hand)
+    "linux/lp/": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
+    "linux/lp/test/": rule(build=[LINUX], suites=["linux"]),
+    # (the Mac game's program on arm64 Linux, a beta (docs/linux/ARM64.md): mac.mk, which builds its host part without
+    # the game, and its checks, make -C linux mac-check with no game and mac-init-check on a build of the game, which
+    # arm64's make check runs: arm64's build and run. The x86-64 Makefile includes mac.mk, and builds none of it; and
+    # its loader, src/translated.c, the program's on arm64 alone)
+    "linux/mac/": rule([LINUX], build=[LINUX_ARM64], run=[LINUX_ARM64], suites=["linux"]),
+    "linux/mac/test/": rule(build=[LINUX_ARM64], suites=["linux"]),
+    "linux/mac/mac.mk": rule([LINUX], build=[LINUX, LINUX_ARM64], run=[LINUX_ARM64], suites=["linux"]),
+    "linux/src/translated.c": rule([LINUX], build=[LINUX_ARM64], run=[LINUX_ARM64]),
+    # (and the build that translates the game and links it with that host part, and the setup that runs it, which the
+    # arm64 AppImage carries)
+    **{"linux/install/" + f: rule([LINUX], build=[LINUX_ARM64], run=[LINUX_ARM64], suites=["linux"])
        for f in ("mac_build_linux.py", "rs_mac.py", "mac_driver.py")},
     "linux/install/test_mac_build_linux.py": rule(suites=["linux"]),
     "linux/install/test_rs_mac.py": rule(suites=["linux"]),
@@ -187,7 +202,7 @@ RULES = {
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "video_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
-                 "install/test_rs_gui.py")},
+                 "install/test_lp_build_linux.py", "install/test_rs_gui.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
@@ -231,10 +246,20 @@ RULES = {
     # (Linux's program compiles some of the Mac's sources as they are, and the headers they include: linux/Makefile.
     # Those reach all three editions, or the Mac game's two; the rest of their folders reaches the Mac's apps alone.)
     "tools/ws7/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
+    # (the translator and the runtime's headers, with which the player's PC translates on Linux, from the AppImage
+    # (lp_build_linux.py's and mac_build_linux.py's KIT, in linux/install): a header changed is a game built again; and
+    # what of the 32-bit runtime Learn & Play's program compiles)
+    **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
+       for f in ("xlat/", "build/gen_image.py", "build/gen_image_pe.py", "runtime/rc_gen.h", "runtime/rc_int.h",
+                 "runtime/rc_sse.h", "runtime/rc32.h", "runtime/rc32_gen.h", "runtime/rc32_hook.h",
+                 "runtime/rc32_sse.h", "runtime/rc32_x87.h", "runtime/rc32_hook.c", "runtime/rc32_image.c",
+                 "runtime/rc32_main.c", "runtime/rc32_seh.c", "runtime/rc32_teb.c", "runtime/rc32_wrappers.c")},
     # (the Mac game's Mach-O read for the translator and the thunks: Xcode's objdump and nm on the Mac, macho.py's own
-    # reader elsewhere, which its test holds to LLVM's)
-    **{"tools/ws7/" + f: rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets", "macho"))
-       for f in ("vtables/macho.py", "recomp/thunks/imports.py")},
+    # reader elsewhere, which its test holds to LLVM's; on Linux both games' builds carry the first, and the Mac game's,
+    # arm64's, the second)
+    "tools/ws7/vtables/macho.py": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "macho")),
+    "tools/ws7/recomp/thunks/imports.py": rule(ALL, build=BOTH + (LINUX_ARM64,), run=BOTH + (LINUX_ARM64,),
+                                               suites=RECOMP + ("targets", "macho", "thunks")),
     "tools/ws7/vtables/test_macho.py": rule(suites=["macho"]),
     **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
        for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
@@ -256,28 +281,30 @@ RULES = {
     "tools/ws7/recomp/runtime/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     # (the 32-bit guest window, which Learn & Play's D3D9 test links too: lp.d3d9 on the Mac, and make -C linux
     # check-d3d9 on x86-64 Linux, below)
-    "tools/ws7/recomp/runtime/rc32_mem.c": rule(BOTH, build=ALL, run=BOTH, suites=RECOMP + ("targets", "lp.d3d9")),
-    # (the 64-bit runtime that the Mac game's arm64 Linux build links, make -C linux rt64, and the header of it that
-    # only it includes; arm64's make check runs it with no game, linux/test/rt64_test.c: arm64's build, by hand on
-    # arm64 or under qemu-user, not the AppImage's, which compiles none of it)
-    "tools/ws7/recomp/runtime/rc_image.c": rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH,
+    "tools/ws7/recomp/runtime/rc32_mem.c": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "lp.d3d9")),
+    # (the 64-bit runtime that the Mac game's arm64 Linux build links, make -C linux rt64; arm64's make check runs it
+    # with no game, linux/test/rt64_test.c: arm64's build and run, not x86-64's, which compiles none of it)
+    "tools/ws7/recomp/runtime/rc_image.c": rule(ALL, build=BOTH + (LINUX_ARM64,), run=BOTH + (LINUX_ARM64,),
                                                 suites=RECOMP + ("targets", "library")),
-    **{"tools/ws7/recomp/runtime/" + f: rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH, suites=RECOMP + ("targets",))
+    **{"tools/ws7/recomp/runtime/" + f: rule(ALL, build=BOTH + (LINUX_ARM64,), run=BOTH + (LINUX_ARM64,),
+                                             suites=RECOMP + ("targets",))
        for f in ("rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
-                 "rc_tramp_arm64.S", "rc_native_arm64.S", "rc_int.h")},
+                 "rc_tramp_arm64.S", "rc_native_arm64.S")},
     # (the game's Bink library translated beside the image, on arm64 Linux alone: its generator and header are in the
     # game's build there, and in no other edition's)
-    "tools/ws7/recomp/library/": rule(build=[LINUX_ARM64], suites=["library", "thunks", "linux"]),
+    "tools/ws7/recomp/library/": rule([LINUX], build=[LINUX_ARM64], run=[LINUX_ARM64],
+                                      suites=["library", "thunks", "linux"]),
     # (its test: arm64's make check runs it too, mac-library-check, where it runs what it translated)
     **{"tools/ws7/recomp/library/" + f: rule(build=[LINUX_ARM64], suites=["library"])
        for f in ("test_library.py", "library_run.c")},
     # (and the override modules' own runtime, the Mac's `rt` module, which it links too: linux/mac/mac.mk)
-    "tools/ws7/recomp/overrides/src/rc_ov.c": rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH,
+    "tools/ws7/recomp/overrides/src/rc_ov.c": rule(ALL, build=BOTH + (LINUX_ARM64,), run=BOTH + (LINUX_ARM64,),
                                                   suites=RECOMP + ("targets",)),
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
     # (the Mac game's import thunks: the Mac's build and iOS's, ios/build_mac.sh; their prototypes from clang's AST)
     # (and arm64 Linux's, gen_thunks.py --host linux)
-    "tools/ws7/recomp/thunks/": rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH, suites=RECOMP + ("targets", "thunks")),
+    "tools/ws7/recomp/thunks/": rule(ALL, build=BOTH + (LINUX_ARM64,), run=BOTH + (LINUX_ARM64,),
+                                     suites=RECOMP + ("targets", "thunks")),
     "tools/ws7/recomp/thunks/test_sigs.py": rule(suites=["thunks"]),
     "tools/ws7/recomp/thunks/test_gen_thunks.py": rule(suites=["thunks"]),
     "tools/ws7/recomp/overrides/": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),  # + IOS_BUILT
@@ -289,18 +316,20 @@ RULES = {
     "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks", "linux"]),
     "tools/targets/mac-x64/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
                                    suites=["targets", "hooks", "inner64", "linux"]),
-    # (Learn & Play's tables and figures, which the AppImage carries for its Linux setup: linux/Makefile)
-    "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32", "linux"]),
+    # (Learn & Play's tables and figures, which the AppImage carries for its Linux setup, whose build reads them)
+    "tools/targets/win-x86/": rule(LP_GAME, build=LP_GAME, run=LP_GAME,
+                                   suites=["targets", "hooks", "inner32", "linux"]),
     # (each game's figures are also its installer's: the depot Steam is asked for and the build that is accepted;
     # another build of the Mac game has other imports: linux/darwin-imports.tsv)
     "tools/targets/mac-x64/target.toml": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
                                               suites=["targets", "hooks", "inner64", "gamefiles", "linux"],
                                               installer=True),
-    "tools/targets/win-x86/target.toml": rule([LP], build=[LP], run=[LP],
+    "tools/targets/win-x86/target.toml": rule(LP_GAME, build=LP_GAME, run=LP_GAME,
                                               suites=["targets", "hooks", "inner32", "lp.install", "linux"],
                                               installer=True),
     # (what Learn & Play's built-in fixes replace: its translation's skip file is made of it)
-    "tools/targets/names/overrides/win32.list": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.install"]),
+    "tools/targets/names/overrides/win32.list": rule(LP_GAME, build=LP_GAME, run=LP_GAME,
+                                                     suites=["targets", "lp.install"]),
     "tools/metal/": rule(BOTH, run=BOTH, suites=["ct.msl", "lp.shaders"]),
     "shims/opengl/": rule(BOTH, build=BOTH, run=BOTH, suites=["ct.opengl", "ct.msl", "lp.d3d9"]),
     # (Linux's libRSOpenGL: the OpenGL backend and its generated tables, without Metal; its offscreen test)
@@ -359,47 +388,51 @@ RULES = {
     "CMakeLists.txt": rule([MAC], build=[MAC], suites=["ct.shims"]),
     "cmake/": rule([MAC], build=[MAC], suites=["ct.shims"]),
 
-    # Learn & Play alone.
+    # Learn & Play's: its app on the Mac, and what the Linux edition takes of it. There its setup runs the installer's
+    # steps and tools from the AppImage (linux/install/rs_lp.py), and its program is compiled from the Win32 layer, the
+    # D3D9 and audio layers, the Steam face, the online layer and the app (linux/lp/lp.mk).
     "win-x86/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
-    # (and the Linux edition's Learn & Play setup, which runs them from its AppImage: linux/install/rs_lp.py)
-    "win-x86/install/": rule([LP], suites=["lp.install", "linux"], installer=True),
-    "win-x86/unpack/": rule([LP], suites=["lp.install", "lp.unpack", "linux"], installer=True),
-    # (the code image's tools and the DLL rebaser, which the AppImage carries for its Learn & Play setup:
-    # linux/Makefile)
-    **{"win-x86/" + d: rule([LP], build=[LP], run=[LP], suites=["lp.shims", "lp.install", "linux"], installer=True)
+    "win-x86/install/": rule(LP_GAME, suites=["lp.install", "linux"], installer=True),
+    "win-x86/unpack/": rule(LP_GAME, suites=["lp.install", "lp.unpack", "linux"], installer=True),
+    # (the code image's tools and the DLL rebaser)
+    **{"win-x86/" + d: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.shims", "lp.install", "linux"],
+                            installer=True)
        for d in ("image/", "imports/", "d3dx/")},
     "win-x86/harvest/": NOTHING,
     "win-x86/shaders/": rule([LP], run=[LP], suites=["lp.shaders"]),
-    "win-x86/shims/": rule([LP], build=[LP], run=[LP], suites=["lp.shims"]),
-    # (the audio layer: on x86-64 Linux make -C linux check-lp-audio builds it, on the Linux edition's sound
-    # (linux/lp/lp_audio.c), and runs its test, win-x86/shims/audio/tests/test_audio.c, with no sound system and on a
-    # made-up one. A Linux build, though no Linux player has the layer yet, docs/linux/PLAN.md)
-    "win-x86/shims/audio/": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.audio", "linux"]),
-    "win-x86/shims/steam/": rule([LP], build=[LP], run=[LP], suites=["lp.steam"]),
-    # (the D3D9 layer: on x86-64 Linux make -C linux check-d3d9 builds it and its host test, win-x86/test/d3d9_test.c,
-    # with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend. That is a Linux
-    # build, though no Linux player has the layer yet: Learn & Play on Linux is not released, docs/linux/PLAN.md)
-    "win-x86/shims/d3d9/": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.d3d9"]),
-    "win-x86/shims/win32_d3d9.c": rule([LP], build=[LP, LINUX], run=[LP], suites=["lp.d3d9"]),
+    "win-x86/shims/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.shims"]),
+    # (the audio layer: make -C linux check-lp-audio builds it, on the Linux edition's sound (linux/lp/lp_audio.c), and
+    # runs its test, win-x86/shims/audio/tests/test_audio.c, with no sound system and on a made-up one. Its host on
+    # Core Audio is the Mac's alone)
+    "win-x86/shims/audio/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.audio", "linux"]),
+    "win-x86/shims/audio/wa_coreaudio.c": rule([LP], build=[LP], run=[LP], suites=["lp.audio"]),
+    "win-x86/shims/steam/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.steam"]),
+    # (the D3D9 layer: on Linux make -C linux check-d3d9 builds it and its host test, win-x86/test/d3d9_test.c, with
+    # the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend)
+    "win-x86/shims/d3d9/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.d3d9"]),
+    "win-x86/shims/win32_d3d9.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.d3d9"]),
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
-    "win-x86/shims/win32_overrides.c": rule([LP], build=[LP], run=[LP], suites=["targets", "lp.shims"]),
+    "win-x86/shims/win32_overrides.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims"]),
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
     # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and
     # win32_ksync.c into the audio layer's, make -C linux check-lp-audio)
-    **{"win-x86/shims/" + f: rule([LP], build=[LP, LINUX], run=[LP],
+    **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME,
                                   suites=["lp.shims", "lp.audio", "lp.steam", "lp.online", "lp.d3d9", "linux"])
        for f in ("win32_ksync.c", "win32_guestobj.c", "win32_guestobj.h", "win32_frame.c", "win32_handles.h",
                  "win32_shims.h")},
-    "win-x86/online/": rule([LP], build=[LP], run=[LP], suites=["lp.online"]),
-    # (settings: the test compiles lp_settings.c beside the Mac launcher's reader)
-    "win-x86/app/": rule([LP], build=[LP], run=[LP], suites=["lp.screen", "settings"]),
+    "win-x86/online/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.online"]),
+    # (settings: the test compiles lp_settings.c beside the Mac launcher's reader; the window is the Mac's alone,
+    # linux/lp/lp_window.c being Linux's)
+    "win-x86/app/": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.screen", "settings"]),
+    "win-x86/app/lp_window.m": rule([LP], build=[LP], run=[LP], suites=["lp.screen"]),
     # (its options reader, which on Linux takes the Linux edition's own sound switches too, and which the Linux
-    # installer's Learn & Play page is held to: linux/install/rs_settings.py; Linux builds it into lp-host.o)
-    "win-x86/app/lp_settings.c": rule([LP], build=[LP, LINUX], run=[LP],
-                                      suites=["lp.screen", "settings", "linux"]),
+    # installer's Learn & Play page is held to: linux/install/rs_settings.py)
+    "win-x86/app/lp_settings.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.screen", "settings", "linux"]),
     "win-x86/test/": rule(suites=["lp.screen", "lp.d3d9"]),
+    # (make -C linux check-d3d9 and lp-check)
     "win-x86/test/d3d9_test.c": rule(build=[LINUX], suites=["lp.d3d9"]),
+    "win-x86/test/lp_screen_test.c": rule(build=[LINUX], suites=["lp.screen"]),
     "win-x86/README.md": NOTHING,
 
     # iPhone and iPad (experimental, not in a release's installer).
@@ -423,7 +456,19 @@ for _prefix, _rule in RULES.items():
     if _prefix.startswith(IOS_BUILT) and set(_rule["build"]) & set(BOTH):
         _rule["suites"] += ("ios.compile",)
 
-EVERYTHING = rule(ALL, build=BUILDS, run=ALL, suites=tuple(SUITES), installer=True)
+# What the x86-64 AppImage's build compiles or carries, the arm64 one's does too, and a run there shows it on a CPU and
+# a page size of its own. So wherever a rule names Linux's build, arm64's is asked for with it, and with Linux's run
+# arm64's; but for what only the x86-64 program has: the Mac game's code run as it is.
+X86_64_ALONE = ("linux/src/loader.c", "linux/src/patch.c", "linux/src/direct.c", "linux/gen_mids.py",
+                "linux/gen_edits.py", "linux/patch-sites.tsv", "linux/patch-edits.tsv", "linux/test/call_test.c",
+                "linux/test/patch_test.c", "linux/test/crypto_test.c")
+for _prefix, _rule in RULES.items():
+    if LINUX in _rule["build"] and _prefix not in X86_64_ALONE:
+        for _k in ("build", "run"):
+            if LINUX in _rule[_k] and LINUX_ARM64 not in _rule[_k]:
+                _rule[_k] += (LINUX_ARM64,)
+
+EVERYTHING = rule(ALL, build=BUILDS, run=RUNS, suites=tuple(SUITES), installer=True)
 
 
 def rule_for(path):
@@ -454,7 +499,7 @@ def scope(paths):
     return {
         "editions": [e for e in order if e in got["editions"]],
         "build": [e for e in BUILDS if e in got["build"]],
-        "run": [e for e in order if e in got["run"]],
+        "run": [e for e in RUNS if e in got["run"]],
         "suites": [s for s in SUITES if s in got["suites"]],
         "installer": installer,
         "unknown": unknown,
@@ -487,8 +532,8 @@ def words(editions, none="none"):
 
 
 def owed(s):
-    """What scope S calls for that is made on x86-64 Linux, and so by neither scope.py nor check.py: Linux's build
-    and its game run, and the arm64 build of the Mac game's program, each {"what", "how"}."""
+    """What scope S calls for that is made on Linux, and so by neither scope.py nor check.py: Linux's build and its
+    game run, and those of the Mac game's program on arm64, each {"what", "how"}."""
     out = []
     if LINUX in s["build"]:
         out.append({"what": "the Linux build", "how": LINUX_BUILD})
@@ -496,6 +541,8 @@ def owed(s):
         out.append({"what": "a Linux game run", "how": LINUX_RUN})
     if LINUX_ARM64 in s["build"]:
         out.append({"what": "the arm64 Linux build", "how": LINUX_ARM64_BUILD})
+    if LINUX_ARM64 in s["run"]:
+        out.append({"what": "an arm64 Linux game run", "how": LINUX_ARM64_RUN})
     return out
 
 
@@ -513,6 +560,8 @@ def report(s, since):
         out.append("Linux's run:       " + LINUX_RUN)
     if LINUX_ARM64 in s["build"]:
         out.append("arm64 Linux build: " + LINUX_ARM64_BUILD)
+    if LINUX_ARM64 in s["run"]:
+        out.append("arm64 Linux run:   " + LINUX_ARM64_RUN)
     out.append("Installer:         " + ("build it and look at it" if s["installer"] else "build for the package only"))
     if s["suites"]:
         out.append("Suites (tools/release/check.py runs them):")
@@ -534,7 +583,7 @@ def main():
     paths = changed(since)
     s = scope(paths)
     if a.all:
-        s = dict(EVERYTHING, editions=list(ALL), build=list(BUILDS), run=list(ALL), suites=list(SUITES),
+        s = dict(EVERYTHING, editions=list(ALL), build=list(BUILDS), run=list(RUNS), suites=list(SUITES),
                  unknown=[], files=len(paths))
     s["since"] = since
     print(json.dumps(s, indent=2) if a.json else report(s, since))

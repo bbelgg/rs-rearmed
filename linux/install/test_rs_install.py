@@ -112,7 +112,7 @@ class Root(Base):
     def test_root_is_told_to_start_it_as_the_player(self):
         told = []
         with mock.patch.object(rs_install, "as_root", lambda: True), \
-                mock.patch.object(rs_install, "tell", lambda text, error=True: told.append(text)):
+                mock.patch.object(rs_install, "tell", lambda text, **kw: told.append(text)):
             for argv in (["setup", "--home", self.home], [], ["menu"], ["run", "--home", self.home]):
                 self.assertEqual(rs_install.main(argv), 1)
         self.assertEqual(len(told), 4)
@@ -606,6 +606,13 @@ class Tools(Base):
             for word in ("this Mac", "⌘", "Click", "click Stop", "Try Again", "installer", "Applications"):
                 self.assertNotIn(word, title + " " + text, code)
 
+    def test_where_steam_comes_from_on_arm64_is_the_install_guide(self):
+        def text(machine):
+            with mock.patch.object(rs_install, "MACHINE", machine):
+                return rs_install.guide_words()["steam-missing"][1]
+        self.assertIn("The install guide says how to get it on an arm64 PC", text("aarch64"))
+        self.assertIn("Steam's website", text("x86_64"))
+
     def test_an_account_without_the_mac_game_is_told_what_learn_and_play_can_do(self):
         title, text = self.tools().GUIDE["wrong-account-mac"]
         self.assertIn("Learn & Play", text)
@@ -708,6 +715,7 @@ class Setup(Base):
         self.assertTrue(log.startswith("RS Re-ARMed Installer v%s on Linux — setup, " % rs_install.version()), log)
         self.assertIn("The Mac game: %s" % src, log)
         self.assertIn("not the Mac game's folder", read(os.path.join(logs, "previous-installer.log")))
+        self.assertIn(rs_install.FOLDER_NO_DLC, log)
         self.assertIn("The Mac game: %s" % src, sys.stdout.getvalue())  # what it said is where it went as well
 
     def test_a_terminals_status_line_is_not_the_logs(self):
@@ -1905,6 +1913,42 @@ class Menu(Base):
                 mock.patch("sys.stderr", io.StringIO()):
             rs_install.tell("what went wrong")
         self.assertEqual(shown, [["notify-send", "--urgency", "critical", "RS Re-ARMed", "what went wrong"]])
+
+    def test_a_windows_setup_says_its_error_without_a_box_of_its_own(self):
+        os.environ["RS_NATIVE_HOME"] = self.home
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install, "setup", side_effect=rs_install.Failure("no room", 4)), \
+                mock.patch.object(rs_install, "mac_game_here", return_value=True), \
+                mock.patch.object(rs_install.shutil, "which", lambda name, *a, **k: "/usr/bin/" + name), \
+                mock.patch.object(rs_install.subprocess, "run") as run, \
+                mock.patch("sys.stderr", io.StringIO()) as err:
+            self.assertEqual(rs_install.main(["--home", self.home, "setup", "--progress-lines"]), 4)
+            self.assertEqual((run.call_count, err.getvalue()), (0, "rs-rearmed: no room\n"))
+            self.assertEqual(rs_install.main(["--home", self.home, "setup"]), 4)
+            self.assertEqual(run.call_count, 1)
+
+    def test_the_last_words_of_a_setup_are_its_error(self):
+        steam = ["Flathub's Steam: no folder", "the Steam snap: no folder"]
+        self.assertEqual(rs_install.last_words(steam + ["rs-rearmed: not the Mac game's folder", "    a command"]),
+                         "not the Mac game's folder\n    a command")
+        self.assertEqual(rs_install.last_words(["a", "b", "ld: no space left", "rs-rearmed: It did not finish (see above)."]),
+                         "b\nld: no space left\nIt did not finish (see above).")
+        self.assertEqual(rs_install.last_words(["a", "b", "c", "d"]), "b\nc\nd")
+        self.assertEqual(rs_install.last_words([]), "")
+
+    def test_the_folder_chosen_before(self):
+        source = os.path.join(self.home, "game", ".rearmed", "source.json")
+        self.assertIsNone(rs_install.chosen_folder(self.home))
+        for path, kept in (("mac-copy", True), ("steamapps/common/Rocksmith2014", False),
+                           ("steamapps/content/app_221680/depot_221682", False)):
+            path = os.path.join(self.tmp, path)
+            write(source, json.dumps({"source": path}))
+            self.assertIsNone(rs_install.chosen_folder(self.home))  # (gone: Steam's, as with none chosen)
+            os.makedirs(path)
+            self.assertEqual(rs_install.chosen_folder(self.home), path if kept else None)
+        write(source, "{")
+        self.assertIsNone(rs_install.chosen_folder(self.home))
 
     def sysfs(self, gpus, supplies):
         """A made-up /sys: GPUS PCI devices with a card each (and a connector), SUPPLIES (type, scope) power supplies."""

@@ -112,8 +112,8 @@ class Setup(Base):
         self.tools()
         self.assertEqual(self.setup("--game", self.game(os.path.join(self.tmp, "game")), "--no-download"), 0)
         said = sys.stdout.getvalue()
-        self.assertIn("The first build takes about 15 minutes on a fast 8-core PC, and a few hours on a Raspberry "
-                      "Pi.", said)
+        self.assertIn("The first build takes about 20 minutes on an M1 MacBook Air, and may take hours on a "
+                      "Raspberry Pi.", said)
         self.assertIn("== Building the Mac game for this PC (this can take hours on a small PC)\n", said)
         self.assertIn("== Installing\n", said)
         self.assertNotIn("Bink", said)
@@ -229,7 +229,7 @@ class Setup(Base):
             self.assertTrue(rs_install.mac_game_here(self.home))
             with mock.patch.object(rs_install, "tell") as t:
                 self.assertEqual(self.setup("--game", os.path.join(self.tmp, "game"), "--no-download"), 2)
-        self.assertIn("can't build the Mac game", t.call_args[0][0])
+        self.assertIn("made without the Mac game", t.call_args[0][0])
         self.assertNotIn("make -C", t.call_args[0][0])
         self.assertTrue(rs_install.set_up(self.home))  # (and what was built stays)
 
@@ -298,7 +298,7 @@ class Start(Base):
     def test_a_home_without_the_bink_library_gets_it_or_says_so(self):
         self.installed()
         bink = os.path.join(self.home, "image", rs_install.BINK_LIBRARY)
-        os.remove(bink)  # a home a test version set up, before the videos were built here
+        os.remove(bink)  # a home whose game folder had none when it was set up
         self.run_()
         self.assertTrue(os.path.isfile(bink))
         self.assertNotIn("[videos]", self.err)
@@ -347,7 +347,7 @@ class Start(Base):
             path, _, _ = self.run_()
         self.assertEqual(read(path), "program linked with host 1")
         tell.assert_called_once()  # (in a window: a start from the menu has no terminal)
-        self.assertIn("Install it again", tell.call_args[0][0])
+        self.assertIn("choose Game: Rocksmith 2014 for Mac and click Install Again", tell.call_args[0][0])
         self.assertIn("The version built before starts now", tell.call_args[0][0])
         self.assertFalse(tell.call_args[1]["error"])
         self.assertTrue(rs_mac.relink_needed(self.home, self.host))  # (tried again at the next start)

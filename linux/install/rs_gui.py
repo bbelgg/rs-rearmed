@@ -32,10 +32,12 @@ import rs_lp  # noqa: E402
 import rs_settings  # noqa: E402
 
 TITLE = "RS Re-ARMed Installer"
-# The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py;
-# not released), each in its own folder of the home and with its own entry in the applications menu.
+# The game to set up, as the Mac installer's Game choice: the Mac game, or the Windows game, Learn & Play (rs_lp.py),
+# each in its own folder of the home and with its own entry in the applications menu.
 GAMES = [("mac", "Rocksmith 2014 for Mac"), ("learnplay", "Learn & Play (the Windows game)")]
 STEAM_PAGE = "https://store.steampowered.com/about/"
+# (where Steam's own page has nothing for the PC: rs_install.GUIDE_ARM64)
+STEAM_PAGE_ARM64 = rs_install.PROJECT_URL + "/blob/main/docs/linux/INSTALL.md#arm64-beta"
 
 
 def version(build=False):
@@ -131,7 +133,7 @@ class SettingsPage(Gtk.Dialog):
         for side in ("start", "end", "top", "bottom"):
             getattr(box, "set_margin_" + side)(20)
         box.pack_start(styled(label("Settings and switches: %s" % ("Rocksmith 2014 Learn & Play" if lp else
-                                                                   "Rocksmith 2014 for Linux")), "rs-sheet-title"),
+                                                                   "Rocksmith 2014 for Mac")), "rs-sheet-title"),
                        False, False, 0)
         box.pack_start(label("Set what you want. A change takes effect the next time the game starts, with nothing to "
                              "reinstall. Empty fields and Default choices are the game's own settings.", wrap=True),
@@ -460,6 +462,12 @@ class Installer(Gtk.Window):
         box.pack_start(folder, False, False, 0)
         line = Gtk.Box(spacing=8)
         self.game_dir = Gtk.Entry()
+        # Each game's own folder, the one its copy was made from to start with
+        self.folders = {"mac": rs_install.chosen_folder(self.home) or "",
+                        "learnplay": rs_install.chosen_folder(rs_lp.home_of(self.home)) or ""}
+        self.shown_game = self.game.get_active_id()
+        self.game_dir.set_text(self.folders[self.shown_game])
+        self.game_dir.connect("changed", lambda w: self.update_dlc())
         self.game_dir.set_placeholder_text("Steam's download folder")
         line.pack_start(self.game_dir, True, True, 0)
         self.browse = Gtk.Button(label="Browse…")
@@ -482,10 +490,8 @@ class Installer(Gtk.Window):
         self.dlc = Gtk.CheckButton(label="Download my DLC with Steam")
         self.dlc.set_margin_top(6)
         self.dlc.set_active(True)
-        self.dlc.set_tooltip_text("Each DLC the Steam account owns, a few seconds apiece. Refresh Game Files gets the "
-                                  "ones bought later.")
         box.pack_start(self.dlc, False, False, 0)
-        self.menu = Gtk.CheckButton(label="Add RS Re-ARMed to the applications menu")
+        self.menu = Gtk.CheckButton(label="Add the game to the applications menu")
         self.menu.set_active(True)
         box.pack_start(self.menu, False, False, 0)
 
@@ -600,9 +606,25 @@ class Installer(Gtk.Window):
 
     def game_changed(self):
         self.folder.set_text(self.folder_text())
-        if self.child is None:
+        self.folders[self.shown_game] = self.game_dir.get_text()
+        self.shown_game = self.game.get_active_id()
+        self.game_dir.set_text(self.folders[self.shown_game])
+        if self.child is None:  # (how the other game's run ended is not this one's)
+            self.hide_guide()
+            self.bar.set_fraction(0.0)
+            self.step.set_text("Ready")
+            self.detail.set_text("")
             self.set_log(self.what_happens())
+            self.suggest_usb_steady()
         self.update_buttons()
+
+    def update_dlc(self):
+        """The DLC box, which is for a game from Steam: with a game folder chosen, Install downloads none."""
+        own = bool(self.game_dir.get_text().strip())
+        self.dlc.set_sensitive(self.child is None and not own)
+        self.dlc.set_tooltip_text("With a game folder chosen, Install downloads no DLC." if own else
+                                  "Each DLC the Steam account owns, a few seconds apiece. Refresh Game Files gets the "
+                                  "ones bought later.")
 
     def is_set_up(self):
         return rs_lp.installed(self.edition_home()) if self.learn_play() else rs_install.set_up(self.home)
@@ -613,14 +635,12 @@ class Installer(Gtk.Window):
                 return ("Learn & Play is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought "
                         "since, and checks the copy of the game's files. Custom songs go in %s, as PC archives "
                         "(*_p.psarc).\n" % (self.edition_home(), os.path.join(self.edition_home(), "game", "dlc")))
-            slow = not rs_install.runs_as_is()  # (arm64)
             return ("Click Install. Steam downloads the Windows game (5.5 GB), then the installer builds it for this PC. "
-                    "The first build takes %s and needs about 2 GB free. The installer tells you, in a box above this "
+                    "%s The build needs about 2 GB free. The installer tells you, in a box above this "
                     "text, whenever it needs you.\n\nWhat you need: Steam on this computer, signed in with the account "
                     "that owns Rocksmith 2014 Learn & Play, an internet connection, and clang or gcc from your "
                     "distribution's packages.\n%s"
-                    % (("a few hours on a Raspberry Pi", "\nLearn & Play on arm64 is a beta.\n") if slow else
-                       ("about 40 minutes on a 6-core PC", "")))
+                    % (rs_lp.build_time(), "" if rs_install.runs_as_is() else "\nLearn & Play on arm64 is a beta.\n"))
         if self.is_set_up():
             return ("RS Re-ARMed is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought since, "
                     "and checks the copy of the game's files. Settings and switches change at the next start of the "
@@ -648,13 +668,14 @@ class Installer(Gtk.Window):
                 "you.\n\n"
                 "What you need: Steam on this computer, signed in with the account that owns Rocksmith 2014 Edition - "
                 "Remastered, an internet connection, and clang or gcc from your distribution's packages.\n\nThe Mac "
-                "game on arm64 is a test.\n" % took)
+                "game on arm64 is a beta.\n" % took)
 
     def update_buttons(self):
         running = self.child is not None
         there = self.is_set_up()
-        for w in (self.game, self.game_dir, self.browse, self.dlc, self.menu):
+        for w in (self.game, self.game_dir, self.browse, self.menu):
             w.set_sensitive(not running)
+        self.update_dlc()
         self.settings.set_sensitive(not running)
         self.install.set_sensitive(not running)
         self.install.set_label("Install Again" if there else "Install")
@@ -705,7 +726,7 @@ class Installer(Gtk.Window):
                 self.result_action()
             return
         if self.guide_code == "steam-missing":
-            self.open_uri(STEAM_PAGE)
+            self.open_uri(STEAM_PAGE if rs_install.runs_as_is() else STEAM_PAGE_ARM64)
         elif self.guide_code in ("download-stalled", "download-failed", "paste"):
             try:
                 self.child.send_signal(signal.SIGUSR1)  # (gamefiles.mac_game: the download's Try Again)
@@ -812,7 +833,7 @@ class Installer(Gtk.Window):
             self.line(self.pending.decode("utf-8", "replace"))
         code = self.child.wait()
         self.child, self.watch = None, None
-        self.finished(code, "\n".join(self.said[-3:]))
+        self.finished(code, rs_install.last_words(self.said))
         return False
 
     def line(self, line):
@@ -830,7 +851,10 @@ class Installer(Gtk.Window):
             parts = line.split("\t")
             if len(parts) >= 4:
                 self.guide_code = parts[1]
-                self.show_guide(parts[2], parts[3], GUIDE_BUTTON.get(parts[1], ""))
+                button = GUIDE_BUTTON.get(parts[1], "")
+                if parts[1] == "steam-missing" and not rs_install.runs_as_is():
+                    button = "Open the Guide"
+                self.show_guide(parts[2], parts[3], button)
                 self.add_log("== %s\n%s\n" % (parts[2], parts[3]))
             else:
                 self.hide_guide()
@@ -910,7 +934,8 @@ class Installer(Gtk.Window):
         page.destroy()
 
     def browse_game(self, _):
-        d = Gtk.FileChooserDialog(title="The Mac game's folder", transient_for=self, action=Gtk.FileChooserAction.SELECT_FOLDER)
+        d = Gtk.FileChooserDialog(title="The %s game's folder" % ("Windows" if self.learn_play() else "Mac"),
+                                  transient_for=self, action=Gtk.FileChooserAction.SELECT_FOLDER)
         d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
         if d.run() == Gtk.ResponseType.OK:
             self.game_dir.set_text(d.get_filename() or "")

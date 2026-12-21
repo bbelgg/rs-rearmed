@@ -19,6 +19,11 @@ import scope  # noqa: E402
 
 
 class Scope(unittest.TestCase):
+    # Whose builds and runs a change to every edition's code calls for, and to one game's
+    EVERY = ["mac", "lp", "linux", "linux-arm64"]
+    MAC_GAME = ["mac", "linux", "linux-arm64"]
+    LP_GAME = ["lp", "linux", "linux-arm64"]
+
     def test_words_need_nothing(self):
         s = scope.scope(["README.md", "docs/mac/PLAN.md", "docs/release/next.md", "win-x86/README.md", "VERSION"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"], s["unknown"]), ([], [], [], [], []))
@@ -28,66 +33,84 @@ class Scope(unittest.TestCase):
         self.assertIs(scope.rule_for("tools/targets/README.md"), scope.NOTHING)
         self.assertIs(scope.rule_for("shims/steam/README.md"), scope.NOTHING)
 
-    def test_learn_and_play_alone(self):
+    def test_learn_and_play_and_no_mac_game(self):
         s = scope.scope(["win-x86/shims/win32_net.c"])
-        self.assertEqual((s["editions"], s["build"], s["run"]), (["lp"], ["lp"], ["lp"]))
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["lp", "linux"], self.LP_GAME, self.LP_GAME))
         self.assertEqual(s["suites"], ["lp.shims", "ios.compile"])
         # the built-in fixes name the game through the tables
         s = scope.scope(["win-x86/shims/win32_overrides.c"])
-        self.assertEqual((s["build"], s["run"], s["suites"]), (["lp"], ["lp"], ["targets", "lp.shims", "ios.compile"]))
+        self.assertEqual((s["build"], s["run"], s["suites"]), (self.LP_GAME, self.LP_GAME, ["targets", "lp.shims", "ios.compile"]))
         s = scope.scope(["tools/targets/names/overrides/win32.list"])
         self.assertEqual((s["build"], s["run"], s["suites"]),
-                         (["lp"], ["lp"], ["targets", "lp.install", "ios.compile"]))
+                         (self.LP_GAME, self.LP_GAME, ["targets", "lp.install", "ios.compile"]))
+        # the Mac app of it alone
+        s = scope.scope(["win-x86/app/lp_window.m"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["lp"], ["lp"], ["lp"]))
 
     def test_the_mac_alone(self):
         s = scope.scope(["shims/steam/steam_api.c"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), (["mac"], ["mac"], ["mac"], ["steam"]))
 
     def test_shared_code_reaches_both(self):
-        for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc32_hook.c",
+        for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc32_imports.c",
                      "shims/coreaudio/rs_audio_host.c", "shims/platform/src/rsp_shell.m"):
             s = scope.scope([path])
             self.assertEqual((s["build"], s["run"]), (["mac", "lp"], ["mac", "lp"]), path)
 
     def test_linux_alone(self):
         s = scope.scope(["linux/darwin/dw_file.c"])
-        # (the Darwin layer: the Mac game's arm64 program compiles it too, and its thunks read it)
+        # (the arm64 AppImage's programs compile the Darwin layer too, and the arm64 thunks read it)
         self.assertEqual((s["editions"], s["build"], s["run"], sorted(s["suites"])),
-                         (["linux"], ["linux", "linux-arm64"], ["linux"], ["linux", "thunks"]))
+                         (["linux"], ["linux", "linux-arm64"], ["linux", "linux-arm64"], ["linux", "thunks"]))
+        # (the x86-64 program's own: the Mac game's code run as it is)
+        for path in ("linux/src/loader.c", "linux/patch-sites.tsv"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"],) * 3, path)
+        self.assertEqual(scope.scope(["linux/test/patch_test.c"])["build"], ["linux"])
         s = scope.scope(["linux/first_run.py"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), (["linux"], [], ["linux"], ["linux"]))
         # (the setup is Python the AppImage carries: a run, no build; the tests are make check's: a build, no run)
         s = scope.scope(["linux/install/rs_install.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
-        self.assertEqual(scope.scope(["linux/install/container-build.sh"])["build"], ["linux"])
-        s = scope.scope(["linux/test/layer_test.c"])
-        self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux"], []))
-        s = scope.scope(["linux/lp/lp_audio.c"])
-        self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux"], []))
+        for path in ("linux/install/container-build.sh", "linux/Makefile", "linux/lp/lp_audio.c", "linux/lp/lp.mk"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]),
+                             (["linux"], ["linux", "linux-arm64"], ["linux", "linux-arm64"]), path)
+        for path in ("linux/test/layer_test.c", "linux/lp/test/made_up_backend.c"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux", "linux-arm64"], []), path)
+        # (Learn & Play's setup and its build on the player's PC)
+        for path in ("linux/install/rs_lp.py", "linux/install/lp_build_linux.py"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux", "linux-arm64"]), path)
         # (the 64-bit runtime's test: arm64's make check alone builds it)
         s = scope.scope(["linux/test/rt64_test.c"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], ["linux-arm64"], [], []))
-        # (the Mac game's program on arm64, not released: arm64's build; mac.mk, which x86-64's Makefile reads, both)
-        for path in ("linux/mac/test/nogame.py", "linux/src/translated.c"):
-            s = scope.scope([path])
-            self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux-arm64"], []), path)
+        # (the Mac game's program on arm64: arm64's build and run; mac.mk, which x86-64's Makefile reads, both builds)
+        s = scope.scope(["linux/src/translated.c"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], ["linux-arm64"], ["linux-arm64"]))
+        s = scope.scope(["linux/mac/test/nogame.py"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), ([], ["linux-arm64"], []))
         self.assertEqual(scope.scope(["linux/mac/mac.mk"])["build"], ["linux", "linux-arm64"])
-        # (the Mac game's arm64 build, run by hand: no player has it, and the AppImage's build doesn't make it)
+        # (and its build on the player's PC)
         s = scope.scope(["linux/install/mac_build_linux.py"])
-        self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], ["linux-arm64"], [], ["linux"]))
+        self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]),
+                         (["linux"], ["linux-arm64"], ["linux-arm64"], ["linux"]))
         s = scope.scope(["linux/install/test_mac_build_linux.py"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["linux"]))
-        # (and its setup, which the arm64 AppImage carries with MAC_GAME=1 alone)
+        # (and its setup, which the arm64 AppImage carries)
         for path in ("linux/install/rs_mac.py", "linux/install/mac_driver.py"):
             s = scope.scope([path])
-            self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], ["linux-arm64"], [], ["linux"]),
-                             path)
-        self.assertEqual(scope.scope(["linux/install/test_rs_mac.py"])["suites"], ["linux"])
+            self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]),
+                             (["linux"], ["linux-arm64"], ["linux-arm64"], ["linux"]), path)
+        for name in ("test_rs_mac.py", "test_lp_build_linux.py"):
+            s = scope.scope(["linux/install/" + name])
+            self.assertEqual((s["editions"], s["run"], s["suites"]), ([], [], ["linux"]), name)
         self.assertEqual(scope.scope(["linux/test_loader.py"])["build"], [])
         s = scope.scope(["linux/first_run.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
-        self.assertEqual(scope.scope(["tools/release/linux.sh"])["build"], ["linux"])
-        self.assertEqual(scope.scope(["tools/ws8/netguard/netguard_linux.c"])["run"], ["linux"])
+        self.assertEqual(scope.scope(["tools/release/linux.sh"])["build"], ["linux", "linux-arm64"])
+        self.assertEqual(scope.scope(["tools/ws8/netguard/netguard_linux.c"])["run"], ["linux", "linux-arm64"])
         # (words whose figures the import table's test reads: that test, and no build or run)
         for path in ("docs/linux/DESIGN.md", "linux/README.md"):
             s = scope.scope([path])
@@ -101,30 +124,44 @@ class Scope(unittest.TestCase):
                      "tools/ws7/recomp/runtime/rc_mods.c", "tools/ws7/recomp/runtime/rc_mid.h",
                      "tools/ws7/recomp/overrides/mods/mods_shared.c", "tools/targets/names/hooks.list",
                      "shims/opengl/src/rs_gfx.c", "shims/platform/src/rsp_engine.c", "shims/coreaudio/rs_audio_input.c",
-                     "shims/include/rs_render.h"):
+                     "shims/include/rs_render.h", "tools/ws7/recomp/xlat/core.py",
+                     "tools/ws7/recomp/build/gen_image.py", "tools/ws7/vtables/macho.py",
+                     "tools/ws7/recomp/runtime/rc32_hook.c", "tools/ws7/recomp/runtime/rc32_mem.c",
+                     "tools/ws7/recomp/runtime/rc.h", "tools/ws7/recomp/runtime/rc_hook.c"):
             s = scope.scope([path])
-            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"],) * 3, path)
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], self.EVERY, self.EVERY),
+                             path)
         # (the guard's rules: the Mac's guard is built by the install, Learn & Play's and Linux's with the game)
         s = scope.scope(["tools/ws8/netguard/netguard_rules.h"])
-        self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], ["lp", "linux"],
-                                                                 ["mac", "lp", "linux"]))
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], self.LP_GAME, self.EVERY))
         # (the Mac game's own: the Mac app and Linux, not Learn & Play)
         for path in ("shims/game/src/crypto_aes.c", "shims/cg/src/cg_shim.cpp",
                      "tools/ws7/recomp/app/seam_platform.c", "tools/targets/mac-x64/mids.map"):
             s = scope.scope([path])
-            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "linux"],) * 3, path)
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "linux"], self.MAC_GAME, self.MAC_GAME),
+                             path)
+        # (Learn & Play's: its app on the Mac, and its program on Linux)
+        for path in ("win-x86/shims/win32_kernel32.c", "win-x86/shims/audio/wa_engine.c",
+                     "win-x86/shims/d3d9/d3d9_device.c", "win-x86/shims/steam/steam32.c", "win-x86/online/online32.c",
+                     "win-x86/app/lp_main.c", "win-x86/imports/lp_harvest.py", "tools/targets/win-x86/edits.map"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["lp", "linux"], self.LP_GAME, self.LP_GAME), path)
+        s = scope.scope(["win-x86/install/lp_build.py"])
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["lp", "linux"], [], []))
         # (the 64-bit runtime the Mac game's arm64 build links: built by Linux's Makefile there, on arm64 alone, so
-        # arm64's build, not the AppImage's; run by the Mac app)
+        # arm64's build and run, not x86-64's; and the Mac app's)
         for path in ("tools/ws7/recomp/runtime/rc_tramp.c", "tools/ws7/recomp/runtime/rc_image.c",
-                     "tools/ws7/recomp/runtime/rc_native_arm64.S", "tools/ws7/recomp/runtime/rc_int.h",
+                     "tools/ws7/recomp/runtime/rc_native_arm64.S",
                      "tools/ws7/recomp/overrides/src/rc_ov.c"):
             s = scope.scope([path])
-            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp"], ["mac", "lp", "linux-arm64"],
-                                                                     ["mac", "lp"]), path)
+            self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"],
+                                                                     ["mac", "lp", "linux-arm64"],
+                                                                     ["mac", "lp", "linux-arm64"]), path)
         # (and what it doesn't: Metal, the recompiler, the Mac app's own)
         for path in ("shims/opengl/src/metal/mtl_draw.m", "tools/ws7/recomp/runtime/rc_objc.c",
                      "tools/ws7/recomp/app/rc_main.c", "shims/game/src/efd_util.c", "tools/ws8/netguard/netguard.c",
-                     "shims/bink/bink_shim.c", "shims/bink/test/bink_play.c", "tools/targets/win-x86/edits.map"):
+                     "shims/bink/bink_shim.c", "shims/bink/test/bink_play.c", "win-x86/app/lp_window.m",
+                     "win-x86/shims/audio/wa_coreaudio.c", "win-x86/build/build.sh", "win-x86/shaders/corpus.py"):
             self.assertNotIn("linux", scope.scope([path])["build"], path)
         self.assertEqual(scope.scope(["tools/play-native/gamefiles.py"])["editions"], ["mac", "lp", "linux"])
         self.assertEqual(scope.scope(["tools/steamless/decrypt.py"])["editions"], ["mac", "linux"])
@@ -167,6 +204,11 @@ class Scope(unittest.TestCase):
                 (arm64 if any(open_) else common).append(line)
             return "\n".join(common), "\n".join(arm64)
         common, arm64 = by_arch(build)
+        # (and Learn & Play's program, lp.mk, its runtime by name)
+        with open(os.path.join(scope.ROOT, "linux", "lp", "lp.mk")) as f:
+            lp_mk = f.read()
+        runtime = re.search(r"^LP_RT = (.*)$", lp_mk, re.M).group(1).split()
+        common += "\n" + lp_mk + "\n" + " ".join("$(RUNTIME)/%s.c" % n for n in runtime)
         # (and what the Makefile includes for arm64 alone: the Mac game's program, mac.mk)
         with open(os.path.join(scope.ROOT, "linux", "mac", "mac.mk")) as f:
             mac_common, mac_arm64 = by_arch(f.read())
@@ -187,20 +229,37 @@ class Scope(unittest.TestCase):
             if r is not scope.NOTHING:
                 self.assertTrue("linux" in r["editions"] or "linux" in r["suites"], p)
 
+    def test_what_the_appimage_carries_for_the_games_builds_calls_for_linux(self):
+        """The files each game's build on the player's PC reads, which the AppImage carries (the KIT lists of
+        linux/install), reach Linux; and but for the version and Learn & Play's install steps, its builds and runs."""
+        sys.path.insert(0, os.path.join(scope.ROOT, "linux", "install"))
+        import lp_build_linux
+        import mac_build_linux
+        for kit, arches in ((lp_build_linux.KIT, {"linux", scope.LINUX_ARM64}),
+                            (mac_build_linux.KIT, {scope.LINUX_ARM64})):
+            for p in lp_build_linux.kit_files(scope.ROOT, kit):
+                r = scope.rule_for(p)
+                if r is scope.NOTHING:
+                    continue
+                self.assertIn("linux", r["editions"], p)
+                if not p.startswith("win-x86/install/"):
+                    self.assertLessEqual(arches, set(r["build"]), p)
+                    self.assertLessEqual(arches, set(r["run"]), p)
+
     def test_linux_builds_and_runs_are_owed_by_name(self):
         self.assertEqual([o["what"] for o in scope.owed(scope.scope(["linux/darwin/dw_file.c"]))],
-                         ["the Linux build", "a Linux game run", "the arm64 Linux build"])
+                         ["the Linux build", "a Linux game run", "the arm64 Linux build", "an arm64 Linux game run"])
         self.assertEqual([o["what"] for o in scope.owed(scope.scope(["linux/first_run.py"]))], ["a Linux game run"])
-        self.assertEqual(scope.owed(scope.scope(["win-x86/shims/win32_net.c"])), [])
-        # (the arm64 build alone, for what the AppImage's build doesn't compile)
+        self.assertEqual(scope.owed(scope.scope(["win-x86/app/lp_window.m"])), [])
+        # (arm64's alone, for what the x86-64 AppImage's build doesn't compile)
         self.assertEqual([o["what"] for o in scope.owed(scope.scope(["tools/ws7/recomp/runtime/rc_tramp.c"]))],
-                         ["the arm64 Linux build"])
-        self.assertEqual(len(scope.owed(scope.EVERYTHING)), 3)
+                         ["the arm64 Linux build", "an arm64 Linux game run"])
+        self.assertEqual(len(scope.owed(scope.EVERYTHING)), 4)
 
     def test_what_one_edition_borrows_from_the_other_reaches_both(self):
         s = scope.scope(["shims/steam/src/interfaces.cpp"])
         # (and Linux's libsteam_api.so is built from it too)
-        self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"],) * 3)
+        self.assertEqual((s["editions"], s["build"], s["run"]), (["mac", "lp", "linux"], self.EVERY, self.EVERY))
         self.assertEqual(s["suites"], ["steam", "lp.steam", "ios.compile"])  # and the Mac edition's iOS build
         for path in ("tools/play-native/warm-shaders.sh", "tools/rs-env.sh"):
             s = scope.scope([path])
@@ -225,14 +284,14 @@ class Scope(unittest.TestCase):
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["ct.shims", "ios.compile"]))
         # what Linux's program compiles of the Mac's apps is the iOS builds' too; what only Linux's build takes isn't
         s = scope.scope(["tools/ws7/recomp/runtime/rc_file.c"])
-        self.assertEqual(s["build"], ["mac", "lp", "linux"])
+        self.assertEqual(s["build"], self.EVERY)
         self.assertIn("ios.compile", s["suites"])
         for path in ("tools/ws8/netguard/netguard_linux.c", "tools/ws8/netguard/netguard_test.c",
                      "linux/darwin/dw_file.c", "linux/test/layer_test.c"):
             self.assertNotIn("ios.compile", scope.scope([path])["suites"], path)
 
     def test_the_longest_prefix_decides(self):
-        self.assertEqual(scope.scope(["tools/targets/win-x86/edits.map"])["run"], ["lp"])
+        self.assertEqual(scope.scope(["tools/targets/win-x86/edits.map"])["run"], self.LP_GAME)
         self.assertEqual(scope.scope(["tools/ws7/recomp/app/build.sh"])["build"], ["mac"])
         self.assertEqual(scope.scope(["win-x86/install/lp_install.py"])["build"], [])
 
@@ -262,14 +321,14 @@ class Scope(unittest.TestCase):
         s = scope.scope(["somewhere/new.c"])
         self.assertEqual(s["unknown"], ["somewhere/new.c"])
         self.assertEqual(s["suites"], list(scope.SUITES))
-        self.assertEqual(s["run"], ["mac", "lp", "linux"])
+        self.assertEqual(s["run"], ["mac", "lp", "linux", "linux-arm64"])
 
     def test_every_rule_names_real_suites(self):
         for prefix, r in scope.RULES.items():
             for s in r["suites"]:
                 self.assertIn(s, scope.SUITES, prefix)
             self.assertLessEqual(set(r["build"]), set(r["editions"]) | set(scope.BUILDS), prefix)
-            self.assertLessEqual(set(r["run"]), set(r["editions"]) | set(scope.ALL), prefix)
+            self.assertLessEqual(set(r["run"]), set(r["editions"]) | set(scope.RUNS), prefix)
 
     def test_every_file_of_the_repository_has_a_rule(self):
         try:

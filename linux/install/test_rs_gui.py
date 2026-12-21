@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """linux/install/rs_gui.py: the installer's window and its Settings and switches page, built for real with GTK 3 in a
 made-up home: the page of each game, what it writes and where, the button with Learn & Play chosen, and the step line
-as a setup's output comes. Needs PyGObject and a display (xvfb-run on a machine with none); skips without them.
+as a setup's output comes. Needs PyGObject and a display with a screen (xvfb-run on a machine with none); skips
+without them.
 
-    xvfb-run -a python3 linux/install/test_rs_gui.py
+    GDK_BACKEND=x11 xvfb-run -a python3 linux/install/test_rs_gui.py
+
+(GDK_BACKEND: GTK 3 draws on the Wayland session of a logged-in user before xvfb-run's X, and a session whose screen is
+off has no monitor, where a list gets no size.)
 """
+import json
 import os
 import re
 import shutil
@@ -21,7 +26,7 @@ try:
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
     from gi.repository import Gdk, GLib, Gtk
-    GTK = Gtk.init_check(sys.argv[:1])[0]
+    GTK = Gtk.init_check(sys.argv[:1])[0] and Gdk.Display.get_default().get_n_monitors() > 0
 except (ImportError, ValueError):
     GTK = False
 
@@ -40,8 +45,8 @@ def read(path):
 
 @unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
 class Arm64(unittest.TestCase):
-    """The Game list on arm64 Linux: both games where the AppImage has the Mac game's part, Learn & Play alone where
-    it hasn't (today's release); the Mac game's text says it is built here."""
+    """The Game list on arm64 Linux: both games where the AppImage has the Mac game's part (a release's has), Learn &
+    Play alone where it hasn't (MAC_GAME=0); the Mac game's text says it is built here."""
 
     def window(self, mac_part):
         home = tempfile.mkdtemp(prefix="rs-gui-test-")
@@ -64,8 +69,8 @@ class Arm64(unittest.TestCase):
         text = win.what_happens()
         self.assertIn("builds the game for this PC", text)
         self.assertIn("clang or gcc", text)
-        self.assertIn("about 15 minutes", text)
-        self.assertIn("a few hours on a Raspberry Pi", text)
+        self.assertIn("about 20 minutes on an M1 MacBook Air", text)
+        self.assertIn("arm64 is a beta", text)
         self.assertIn("6.4 GB", text)
 
     def test_without_it_learn_and_play_alone(self):
@@ -73,8 +78,18 @@ class Arm64(unittest.TestCase):
         self.assertEqual([r[1] for r in win.game.get_model()], ["learnplay"])
         self.assertEqual(win.game.get_active_id(), "learnplay")
         text = win.what_happens()
-        self.assertIn("a few hours on a Raspberry Pi", text)
+        self.assertIn("On a Raspberry Pi 5 the whole setup takes about 4 hours", text)
         self.assertIn("arm64 is a beta", text)
+
+
+    def test_steam_missing_opens_the_install_guide(self):
+        # (Steam's website has nothing for arm64)
+        win = self.window(True)
+        win.line("guide\tsteam-missing\t%s\t%s" % rs_gui.rs_install.GUIDE_ARM64["steam-missing"])
+        self.assertEqual(win.guide_action.get_label(), "Open the Guide")
+        with mock.patch.object(win, "child", mock.Mock()), mock.patch.object(win, "open_uri") as opened:
+            win.guide_clicked(None)
+        opened.assert_called_once_with("https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#arm64-beta")
 
 
 @unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
@@ -231,6 +246,52 @@ class Window(unittest.TestCase):
         log = self.win.log.get_buffer()
         text = log.get_text(log.get_start_iter(), log.get_end_iter(), False)
         self.assertIn("== Building the game (translating", text)  # (the log keeps the whole line)
+
+    def test_another_game_is_not_shown_how_the_last_ones_run_ended(self):
+        for end in (0, 1):
+            self.win.what, self.win.said = "install", []
+            self.win.menu.set_active(False)
+            self.win.finished(end, "no room")
+            self.assertTrue(self.win.guide.get_visible())
+            self.choose("learnplay")
+            self.assertFalse(self.win.guide.get_visible())
+            self.assertIsNone(self.win.result_action)
+            self.assertEqual((self.win.step.get_text(), self.win.bar.get_fraction()), ("Ready", 0.0))
+            self.choose("mac")
+
+    def copy_from(self, home, source):
+        meta = os.path.join(home, "game", ".rearmed")
+        os.makedirs(meta, exist_ok=True)
+        with open(os.path.join(meta, "source.json"), "w", encoding="utf-8") as f:
+            json.dump({"source": source}, f)
+
+    def test_each_games_folder_is_its_own_and_the_one_used_before(self):
+        mac, win = (os.path.join(self.home, d) for d in ("mac-game", "win-game"))
+        os.makedirs(mac)
+        os.makedirs(win)
+        self.win.game_dir.set_text("/typed")
+        self.choose("learnplay")
+        self.assertEqual(self.win.game_dir.get_text(), "")
+        self.choose("mac")
+        self.assertEqual(self.win.game_dir.get_text(), "/typed")
+        self.copy_from(self.home, mac)
+        self.copy_from(self.lp, win)
+        again = rs_gui.Installer(self.home)
+        self.addCleanup(again.destroy)
+        self.assertEqual(again.game_dir.get_text(), mac)
+        again.game.set_active_id("learnplay")
+        self.assertEqual(again.game_dir.get_text(), win)
+        argv = again.command("install")
+        self.assertEqual(argv[argv.index("--game") + 1], win)
+        self.assertNotIn("--game", again.command("refresh"))
+
+    def test_the_dlc_box_is_for_a_game_from_steam(self):
+        self.assertTrue(self.win.dlc.get_sensitive())
+        self.win.game_dir.set_text("/a/folder")
+        self.assertFalse(self.win.dlc.get_sensitive())
+        self.assertIn("downloads no DLC", self.win.dlc.get_tooltip_text())
+        self.choose("learnplay")
+        self.assertTrue(self.win.dlc.get_sensitive())
 
     def test_the_mac_games_build_is_a_step_too(self):
         # (rs_mac.py's section, on arm64: the step line as Learn & Play's build has it)

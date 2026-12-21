@@ -5,6 +5,12 @@
 // stack slots, which is what its va_list points to. We parse the format to
 // learn the type of every argument, fetch each from the guest, and lay them
 // out as slots; the thunk then calls the native v* function.
+//
+// On arm64 Linux (AAPCS64) a va_list is {__stack, __gr_top, __vr_top,
+// __gr_offs, __vr_offs}, 32 bytes, which a call passes by its address: the
+// result is then such a header, in the first slots, over the same 8-byte
+// slots. Both offsets are 0, so every argument is read from __stack, as on
+// Darwin; a long double there is binary128, 16 bytes at a 16-aligned slot.
 #include <dlfcn.h>
 #include <math.h>
 #include <stdio.h>
@@ -13,10 +19,22 @@
 
 #include "rc_call.h"
 
+#if defined(__linux__) && defined(__aarch64__)
+#define VA_HDR 4  // the AAPCS64 va_list's words, ahead of the slots
+#else
+#define VA_HDR 0
+#endif
+
 size_t rc_va_max(const char *fmt) {
+#if VA_HDR
+  size_t n = 1 + VA_HDR + 1;  // and a pad that puts the slots at 16 bytes
+  for (; *fmt; fmt++)
+    if (*fmt == '%') n += 5;  // "%*.*Lf": two, a long double's two and a pad
+#else
   size_t n = 1;
   for (; *fmt; fmt++)
     if (*fmt == '%') n += 3;  // "%*.*d" takes three
+#endif
   return n;
 }
 
@@ -74,6 +92,10 @@ static uint64_t fetch_ld(src *s) {
 }
 
 static void *build(src *s, const char *fmt, int kind, uint64_t *slots) {
+#if VA_HDR
+  uint64_t *hdr = slots;
+  slots = (uint64_t *)(((uintptr_t)(slots + VA_HDR) + 15) & ~(uintptr_t)15);
+#endif
   size_t n = 0;
   const char *p = fmt;
   while (*p) {
@@ -112,6 +134,18 @@ static void *build(src *s, const char *fmt, int kind, uint64_t *slots) {
     }
     switch (*p) {
       case 'e': case 'E': case 'f': case 'F': case 'g': case 'G': case 'a': case 'A':
+#if VA_HDR
+        if (ldbl) {  // the double the Mac's arm64 prints, as glibc's binary128
+          uint64_t b = fetch_ld(s);
+          double d;
+          memcpy(&d, &b, 8);
+          long double q = d;
+          n = (n + 1) & ~(size_t)1;
+          memcpy(&slots[n], &q, 16);
+          n += 2;
+          break;
+        }
+#endif
         slots[n++] = ldbl ? fetch_ld(s) : fetch_d(s);
         break;
       case 0: continue;
@@ -120,7 +154,14 @@ static void *build(src *s, const char *fmt, int kind, uint64_t *slots) {
     }
     p++;
   }
+#if VA_HDR
+  hdr[0] = (uint64_t)(uintptr_t)slots;  // __stack
+  hdr[1] = hdr[2] = 0;                  // __gr_top, __vr_top: not read, with the offsets at 0
+  hdr[3] = 0;                           // __gr_offs, __vr_offs
+  return hdr;
+#else
   return slots;
+#endif
 }
 
 void *rc_va_from_regs(rc_args *a, const char *fmt, int kind, uint64_t *slots) {
@@ -139,7 +180,11 @@ void *rc_va_from_x86(const void *va, const char *fmt, int kind, uint64_t *slots)
 const char *rc_va_nsfmt(uint64_t cfstring, char *buf, size_t cap) {
   typedef unsigned char (*get_cstring)(const void *, char *, long, unsigned);
   static get_cstring fn;
+#ifdef __linux__
+  if (!fn) fn = (get_cstring)dlsym(RTLD_DEFAULT, "dw_CFStringGetCString");  // the Darwin layer's, which the program exports
+#else
   if (!fn) fn = (get_cstring)dlsym(RTLD_DEFAULT, "CFStringGetCString");
+#endif
   buf[0] = 0;
   if (cfstring && fn) fn((const void *)(uintptr_t)cfstring, buf, (long)cap, 0x08000100 /* kCFStringEncodingUTF8 */);
   return buf;

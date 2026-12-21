@@ -23,12 +23,13 @@ int rcapp_seam_booted(void);
 
 // Call the translated function at image address `vmaddr` (unslid) with up to
 // 6+ integer arguments, on the calling thread's guest context and, off the
-// main thread, on a large native stack (translated C functions nest as C
-// frames; a CVDisplayLink thread has only 512 KB).
+// main thread (on Linux on it too), on a large native stack (translated C
+// functions nest as C frames; a CVDisplayLink thread has only 512 KB).
 uint64_t rcapp_gcall(uint64_t vmaddr, int nargs, const uint64_t *args);
 
-// Run fn(arg) on a large native stack unless this is the main thread or the
-// stack is already switched. RC_NATIVE_STACK_MB (default 256, 0 = never).
+// Run fn(arg) on a large native stack unless this is the main thread (on
+// Apple: Linux's main thread has the stack limit's, often 8 MB) or the stack
+// is already switched. RC_NATIVE_STACK_MB (default 256, 0 = never).
 void rcapp_on_big_stack(void (*fn)(void *), void *arg);
 
 #ifdef __cplusplus

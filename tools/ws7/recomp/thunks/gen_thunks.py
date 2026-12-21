@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the import thunks of an x86_64 Mach-O image.
 
-    gen_thunks.py IMAGE OUT.c [--report OUT.json] [--check]
+    gen_thunks.py IMAGE OUT.c [--report OUT.json] [--host darwin|linux] [--clang-flags FLAGS]
 
 For every __stubs slot that is a real import (not a weak instance defined by
 the image itself, which xlat/calls.py turns into a direct call) emit
@@ -11,10 +11,25 @@ the arm64 calling convention and writes rax/rdx/xmm0/xmm1 back.
 
 Signatures come from the macOS SDK headers (hdr_system.m, hdr_gl3.m), the
 project's shim headers and protos_extra.c, via clang's AST dump (sigs.py).
+
 Imports without a prototype get the universal thunk (rc_native_generic: six
 integer registers + two stack words, eight FP registers) and are listed in the
 report. Report categories: typed, callback (function-pointer parameters wrapped with rc_tramp_get),
 variadic, sret, special, cxx (libstdc++ members through the untyped bridge), universal, local.
+
+--host linux makes the thunks of the Mac game translated for arm64 Linux, whose
+imports are answered by the Linux edition's table (linux/darwin-imports.tsv): a
+slot holds the Darwin layer's function (linux/darwin), the host's own or a stub
+trap. The prototypes there are the Darwin layer's own definitions, each
+DW_FUNCTION("_sym", fn) pair giving the symbol fn's, ahead of hdr_linux.c (the
+C library, OpenGL) and protos_extra.c. A file function and a decorated name
+(stat$INODE64) are called through the slot as any other, as the layer's function
+there makes Darwin's flags and layouts the host's and calls the runtime's
+rc_file_* itself; the printf family's v-functions are referred to by their ELF
+names; what has no Linux function (NSLog, the struct-returning sends) gets the
+universal thunk, its slot being a stub trap. --clang-flags are given to every AST
+run (sigs.py; else RC_SIGS_FLAGS), for that build: --target=aarch64-linux-gnu
+--sysroot=DIR on a PC of another CPU. darwin, the Mac's, is the default.
 
 Run with the capstone venv python (xlat.core.Translator provides the stub map).
 """
@@ -22,6 +37,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -201,6 +217,12 @@ SPECIAL_BODY = {
 # objc_msgSend / objc_msgSendSuper2: the callee's real signature is unknown at the call site, and
 # arm64's objc_msgSend preserves every argument register: the universal bridge is exact.
 UNIVERSAL_OK = {"objc_msgSend", "objc_msgSendSuper2", "objc_msgSend_fpret", "objc_msgSendSuper"}
+# On Linux (--host linux): what no Linux library has, whose slot is the Darwin layer's stub trap
+# (linux/darwin-imports.tsv `stub`): the universal thunk calls it, and it says which import was reached. The
+# struct-returning sends (rc_objc.c is the Mac's alone) and NSLog (no NSLogv to format with).
+LINUX_UNIVERSAL = {"objc_msgSend_stret", "objc_msgSendSuper2_stret", "NSLog"}
+# The Darwin layer's registrations: DW_FUNCTION("_symbol", function) (linux/darwin/dw.h)
+DW_PAIR = re.compile(r'^\s*DW_FUNCTION\("([^"]+)",\s*(\w+)\)', re.M)
 
 # libstdc++ functions that return a class by value (hidden result pointer: rdi on x86-64, x8 on arm64)
 CXX_SRET = {
@@ -241,14 +263,32 @@ def ctype(k):
     raise ValueError(kind)
 
 
+def dw_pairs(root=ROOT):
+    """{source file: [(Mach-O symbol, C function)]} of the Darwin layer's DW_FUNCTION registrations."""
+    out = {}
+    for d in ("darwin", "src"):
+        folder = os.path.join(root, "linux", d)
+        for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
+            if f.endswith(".c"):
+                with open(os.path.join(folder, f)) as fh:
+                    pairs = DW_PAIR.findall(fh.read())
+                if pairs:
+                    out[os.path.join(folder, f)] = pairs
+    return out
+
+
 class Gen:
-    def __init__(self, image, root=ROOT):
+    def __init__(self, image, root=ROOT, host="darwin", clang_flags=None):
+        """IMAGE None: no image read (the tests', which plan single imports; no capstone needed)."""
         sys.path.insert(0, os.path.join(HERE, ".."))
-        from xlat.core import Translator
-        self.tr = Translator(image)
-        self.info = slot_info(image)
+        self.tr, self.info = None, {}
+        if image:
+            from xlat.core import Translator
+            self.tr = Translator(image)
+            self.info = slot_info(image)
         self.root = root
-        self.P = sigs.Protos()
+        self.host = host
+        self.P = sigs.Protos(flags=clang_flags)
         self.aggs = {}       # definition text (insertion order = dependency order)
         self.agg_sizes = {}  # record name -> (size, align, 'struct'|'union')
         self.direct = {}     # link-time symbol -> C identifier
@@ -257,6 +297,8 @@ class Gen:
 
     # --- prototype database -----------------------------------------------------
     def load_protos(self, headers=()):
+        if self.host == "linux":
+            return self.load_protos_linux(headers)
         shims = os.path.join(self.root, "shims")
         errs = []
         errs.append(self.P.add_source(os.path.join(HERE, "hdr_system.m"), ["-DGL_GLEXT_PROTOTYPES"], "sdk"))
@@ -264,6 +306,39 @@ class Gen:
                                       ["-I", os.path.join(shims, "bink"), "-I", os.path.join(shims, "cg", "src")],
                                       "project", lang="c"))
         errs.append(self.P.add_source(os.path.join(HERE, "hdr_gl3.m"), [], "sdk-gl3"))
+        for h in headers:
+            errs.append(self.P.add_source(os.path.abspath(h), ["-I", os.path.dirname(os.path.abspath(h))], "header", lang="c"))
+        return errs
+
+    def load_protos_linux(self, headers=()):
+        """The Darwin layer's prototypes first (each symbol its function's, under the symbol's name without the
+        underscore, decoration and all: stat$INODE64), then hdr_linux.c's, protos_extra.c's and the headers'."""
+        root, shims = self.root, os.path.join(self.root, "shims")
+        inc = ["-std=gnu11", "-D_GNU_SOURCE"] + [
+            "-I" + os.path.join(root, *p) for p in (("linux", "darwin"), ("linux", "src"), ("linux", "compat"),
+                                                     ("linux", "third_party", "pffft"), ("shims", "coreaudio"),
+                                                     ("tools", "ws7", "recomp", "runtime"))]
+        errs, self.dw_found, self.dw_missing = [], {}, []
+        for src, pairs in sorted(dw_pairs(root).items()):
+            # one source at a time: a static function's name is its file's alone
+            one = sigs.Protos(clang=self.P.clang, flags=self.P.flags)
+            errs.append(one.add_source(src, inc, "darwin-layer", lang="c"))
+            for sym, fn in pairs:
+                name = sym[1:] if sym.startswith("_") else sym
+                if fn not in one.funcs:
+                    self.dw_missing.append(sym)
+                    continue
+                self.P.funcs[name] = dict(one.funcs[fn], src="darwin-layer")
+                self.dw_found[sym] = fn
+            for k, v in one.typedefs.items():
+                self.P.typedefs.setdefault(k, v)
+            for k, v in one.records.items():
+                self.P.records.setdefault(k, v)
+            self.P.enums |= one.enums
+        errs.append(self.P.add_source(os.path.join(HERE, "hdr_linux.c"), [], "linux", lang="c"))
+        errs.append(self.P.add_source(os.path.join(HERE, "protos_extra.c"),
+                                      ["-I", os.path.join(shims, "bink"), "-I", os.path.join(shims, "cg", "src")],
+                                      "project", lang="c"))
         for h in headers:
             errs.append(self.P.add_source(os.path.abspath(h), ["-I", os.path.dirname(os.path.abspath(h))], "header", lang="c"))
         return errs
@@ -424,6 +499,8 @@ class Gen:
         return ["rc_native_generic(c, rc_imp(0x%xull, \"%s\"), 0);" % (slot, name)]
 
     def fn_expr(self, slot, name, sym):
+        if self.host == "linux":  # the slot's function: the Darwin layer's converts and calls rc_file_* itself
+            return "rc_imp(0x%xull, \"%s\")" % (slot, name)
         if name.split("$")[0] in FILE_FUNCS:
             return self.direct_ref(FILE_FUNCS[name.split("$")[0]])
         if "$" in sym:  # legacy decoration (stat$INODE64, select$1050): the plain symbol is the arm64 one
@@ -463,18 +540,22 @@ class Gen:
         """Returns (category, reason, body lines) for one import."""
         n = sym[1:] if sym.startswith("_") else sym
         base = n.split("$")[0]
+        if self.host == "linux" and n in LINUX_UNIVERSAL:
+            return "universal", "no Linux function: its slot is a stub trap", self.thunk_universal(slot, n)
         if n in SPECIAL_BODY:
             return "special", "", [SPECIAL_BODY[n]]
         if base in UNIVERSAL_OK:
             return "universal", "objc_msgSend family: untyped by design", self.thunk_universal(slot, n)
         if n.startswith("_Z"):
             return self.plan_cxx(slot, sym, n)
-        p = self.P.proto(base)
+        # (a decorated name has a prototype of its own only from the Darwin layer: stat$INODE64)
+        key = n if self.host == "linux" and n in self.P.funcs else base
+        p = self.P.proto(key)
         if not p:
             return "universal", "no prototype found", self.thunk_universal(slot, n)
         # sigs.py looks for "...)" anywhere in the type, which also matches a variadic function-pointer
         # parameter: the function itself is variadic only if its own parameter list ends in "..."
-        if p["variadic"] and not self.P.funcs[base]["type"].rstrip().endswith("...)"):
+        if p["variadic"] and not self.P.funcs[key]["type"].rstrip().endswith("...)"):
             p["variadic"] = False
         ret = self.P.classify(p["ret"])
         params = [self.P.classify(t) for t in p["params"]]
@@ -614,12 +695,15 @@ class Gen:
         for name, (size, align, tag) in sorted(self.agg_sizes.items()):
             o.append('_Static_assert(sizeof(%s rc_%s) == %d && _Alignof(%s rc_%s) == %d, "layout of %s");'
                      % (tag, name, size, tag, name, align, name))
+        prefix = "" if self.host == "linux" else "_"  # (Mach-O's C names begin with an underscore, ELF's don't)
         for sym, ident in sorted(self.direct.items()):
-            o.append('extern char %s __asm__("_%s");' % (ident, sym))
+            o.append('extern char %s __asm__("%s%s");' % (ident, prefix, sym))
         o.append("")
         for slot, sym, body in self.thunks:
             o.append("// %s" % sym)
             o.append("void I_%x(rc_ctx *c) {" % slot)
+            if self.host == "linux":  # (an ELF weak reference, which gcc makes of `weak` alone)
+                body = [b.replace("__attribute__((weak_import))", "__attribute__((weak))") for b in body]
             o += ["  " + b for b in body]
             o.append("}")
         o += ["", "static const struct { uint64_t slot; rc_fn fn; } rc_imp_tab[] = {"]
@@ -676,12 +760,19 @@ def main():
     ap.add_argument("--variadic", action="append", default=[], metavar="NAME=int,long",
                     help="a variadic function whose extra arguments are these integer types (repeatable)")
     ap.add_argument("--header", action="append", default=[], help="extra C header with prototypes (repeatable)")
+    ap.add_argument("--host", choices=("darwin", "linux"), default="darwin",
+                    help="where the translated game runs: the Mac (and iOS), or arm64 Linux")
+    ap.add_argument("--clang-flags", metavar="FLAGS",
+                    help="flags for every AST run, split as a shell would (default: $RC_SIGS_FLAGS)")
     a = ap.parse_args()
     for v in a.variadic:
         name, _, types = v.partition("=")
         EXTRA_VARIADIC[name] = [t for t in types.split(",") if t]
-    g = Gen(a.image)
+    g = Gen(a.image, host=a.host, clang_flags=None if a.clang_flags is None else shlex.split(a.clang_flags))
     errs = g.load_protos(a.header)
+    if a.host == "linux":
+        sys.stderr.write("[gen_thunks] the Darwin layer: %d functions with a prototype%s\n" % (
+            len(g.dw_found), ", none for " + " ".join(g.dw_missing) if g.dw_missing else ""))
     for e in errs:
         if "error:" in e:
             sys.stderr.write("[gen_thunks] header errors (non-fatal):\n" + "\n".join(

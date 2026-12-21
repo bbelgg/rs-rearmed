@@ -102,6 +102,17 @@ void rc_native_generic(rc_ctx *c, uint64_t fn, unsigned stack_off) {
 // rsp (an import call pushes no return address) and the result through the
 // hidden pointer in rdi, returned in rax. arm64 passes and returns it in v0-v3.
 void rc_simd_invert_f4(rc_ctx *c) {
+#ifdef __linux__
+  // the Darwin layer's (linux/darwin/dw_simd.c), which the program exports (-rdynamic); glibc has none. The same four
+  // vectors of four floats, in a form gcc knows too.
+  typedef float v4 __attribute__((vector_size(16)));
+  typedef struct { v4 col[4]; } m4;
+  static m4 (*fn)(m4);
+  if (!fn) {
+    fn = (m4 (*)(m4))dlsym(RTLD_DEFAULT, "dw_invert_f4");
+    if (!fn) rc_fail("dw_invert_f4 not found", 0);
+  }
+#else
   typedef float v4 __attribute__((ext_vector_type(4)));
   typedef struct { v4 col[4]; } m4;
   static m4 (*fn)(m4);
@@ -109,6 +120,7 @@ void rc_simd_invert_f4(rc_ctx *c) {
     fn = (m4 (*)(m4))dlsym(RTLD_DEFAULT, "__invert_f4");
     if (!fn) rc_fail("__invert_f4 not found", 0);
   }
+#endif
   m4 a, r;
   memcpy(&a, (const void *)(uintptr_t)c->r[4], sizeof a);
   r = fn(a);

@@ -353,6 +353,14 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   copy with the new bytes, or on a twin function written with the edited instructions where the length
   changes. Its runner is built with every register through `rc_ctx` at calls and with `RC_ABI_TRUST`, as
   the Mac build compiles.
+- **The Mach-O's tables, 64-bit**: `tools/ws7/vtables/test_macho.py` (release suite `macho`) builds a small x86-64
+  Mach-O with every rebase and bind opcode, the three bind tables, function starts and symbols of each kind, and
+  checks `macho.py`'s own reader of them (`Dyld`), which the translator and `thunks/imports.py` use off the Mac in
+  the place of `objdump --macho` and `nm -U`: the tables, the text it prints as LLVM's tools do, and what
+  `macho.Image` and `imports.slot_info` make of it. With `llvm-objdump` and `llvm-nm` on `PATH` (or Xcode's
+  `objdump` and `nm`) it compares that text with theirs line for line; with the decrypted image at `RC_IMAGE`, the
+  image's too, and its binds with `linux/import_census.py`'s decoder. On the Mac the translator still asks Xcode's
+  tools, until this comparison has been made there.
 - **The 64-bit front end as a whole** is checked by the Mac build itself: the whole image regenerates byte
   for byte across runs and scheduling, and the shims' differential tests compare replaced functions against
   the original code.

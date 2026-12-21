@@ -34,6 +34,10 @@ int w32_log;  // win32_guestobj.c's log level (win32_ksync.c has it in the game)
 // math_probe.c: the native math overrides (win32_crtmath.c) against the translated exports
 int crt_math_probe(rc_ctx *c, const rc32_module *crt, const rc32_module *cpp, int verbose, int bench);
 void crt_math_probe_setup(void);
+// fmt_probe.c: the native formatting overrides (win32_crtfmt.c) against the translated exports
+int crt_fmt_probe(rc_ctx *c, const rc32_module *crt, int verbose, int bench);
+// lib_probe.c: the native div, ldiv and strchr (win32_crtmath.c) against the translated exports
+int crt_lib_probe(rc_ctx *c, const rc32_module *crt, int verbose, int bench);
 
 static uint32_t arg(rc_ctx *c, int k) { return w32_rd32((uint32_t)(c->r[4] + 4 * k)); }
 static void ret(rc_ctx *c, uint32_t v, int nargs) { c->r[0] = v; c->r[4] = (uint32_t)(c->r[4] + 4 * nargs); }
@@ -441,6 +445,7 @@ int main(int argc, char **argv) {
   rc32_image_alias("msvcr100.dll", "msvcrt.dll");  // as d3dx9_42 imports it
   fprintf(stderr, "%d native math overrides\n", w32_crtmath_register());  // as lp_main does
   fprintf(stderr, "%d native memory overrides\n", w32_crtmem_register());
+  fprintf(stderr, "%d native formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
   crt_math_probe_setup();
   if (rc32_images_bind()) { fprintf(stderr, "cannot bind the imports\n"); return 2; }
   crt_base = rc32_image_base("msvcr100.dll");
@@ -539,6 +544,8 @@ int main(int argc, char **argv) {
 #else
   fails += crt_math_probe(C, &msvcr100_rc32_mod, 0, verbose, bench);
 #endif
+  fails += crt_fmt_probe(C, &msvcr100_rc32_mod, verbose, bench);
+  fails += crt_lib_probe(C, &msvcr100_rc32_mod, verbose, bench);
 #ifdef WITH_EH
   if (eh) probe_eh();
 #endif

@@ -235,13 +235,15 @@ static void prof_note(rc_ctx *c, const char *name) {
 }
 
 // --- calls --------------------------------------------------------------------------------------
-static void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
-  uint64_t t0 = LP_FRAME_ON() ? lp_frame_now() : 0;
+// An import's call with what the logs and the profile want around it: its first call, and every call while LP_LOG=2,
+// LP_PROF_IMPORTS or the frame log's LP_FRAME_CALLS=1 is on.
+static __attribute__((noinline)) void run_noted(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
   int first = seen && !*seen;
-  if (w32_log > 1 || (w32_log && seen && !*seen)) {
-    if (seen) *seen = 1;
+  // (an import's first call is timed whenever the frame log is on; every call with LP_FRAME_CALLS=1)
+  uint64_t t0 = LP_FRAME_CALLS() || (first && LP_FRAME_ON()) ? lp_frame_now() : 0;
+  if (w32_log > 1 || (w32_log && first))
     fprintf(stderr, "w32: %s%s (esp 0x%x)\n", w32_log > 1 ? "" : "first call: ", name, (uint32_t)c->r[4]);
-  }
+  if (first) *seen = 1;
   if (f == audio_marker) {
     if (!audio_dispatch(c, name)) rc_fail("w32: audio_dispatch refused an import it named", 0);
   } else {
@@ -253,6 +255,17 @@ static void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
     lp_frame_call(name, dt);
     if (first) lp_frame_event(LPF_IMPORT, dt, 0);
   }
+}
+
+// Each call: the function itself when nothing is noted. The game's menus make millions of calls a frame (a lock's
+// EnterCriticalSection, GetCurrentThreadId and LeaveCriticalSection for each item of a list), so what is done for
+// each one beside the function is a part of the pause. (No seen: a GetProcAddress cell's, which has no first call.)
+static inline void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
+  if (__builtin_expect((!seen || *seen) && !(w32_log > 1 || prof || LP_FRAME_CALLS()) && f != audio_marker, 1)) {
+    f(c);
+    return;
+  }
+  run_noted(c, name, f, seen);
 }
 
 static _Noreturn void missing(const char *name, uint32_t slot) {

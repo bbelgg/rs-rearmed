@@ -57,7 +57,7 @@
 // The Metal disk cache is the app's own too (RS_METAL_CACHE_DIR, default
 // ~/Library/Caches/rs-rearmed/learn-play/metal), beside the Mac edition's .../rs-rearmed/metal.
 //
-// x86-64 Linux (not released; its __linux__ branches, with linux/lp/lp_host.c): the home is learn-play/ in the Linux
+// Linux (its __linux__ branches, with linux/lp/lp_host.c): the home is learn-play/ in the Linux
 // edition's (~/.local/share/rs-rearmed/learn-play; LP_HOME, RS_NATIVE_HOME and XDG_DATA_HOME as there), laid out as
 // above; the installed program is in its image/, beside the game's image and the DLLs. The network guard is linked
 // into the program and starts first, with its system-call filter, and mods (.so files) load only with the filter in
@@ -718,6 +718,7 @@ int main(int argc, char **argv) {
   // native libm for msvcr100's _CIpow & co. (docs/windows/DESIGN.md "Libraries"), before the binding
   fprintf(stderr, "lp: %d native msvcr100 math overrides\n", w32_crtmath_register());
   fprintf(stderr, "lp: %d native msvcr100 memory overrides\n", w32_crtmem_register());
+  fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
   if (rc32_images_bind()) {
     fprintf(stderr, "lp: cannot bind the imports\n");
     return 1;

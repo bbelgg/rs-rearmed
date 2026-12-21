@@ -32,7 +32,7 @@ ctest names are tests of the root CMake build ([Mac testing](../mac/TESTING.md#t
 | D3D9 layer | `win-x86/test/d3d9_test.sh <cmake build dir> [out dir]` (needs `cmake --build <dir> --target opengl`) | the layer's host test on both libRSOpenGL backends: fixed-function draws checked pixel by pixel, every stage operation, lights, fog, generated texture coordinates, the draw-time upload of dynamic buffers, the wait in Present while the window is hidden |
 | Window rules | `cc -I win-x86/app win-x86/test/lp_screen_test.c win-x86/app/lp_screen.c -o lp_screen_test && ./lp_screen_test` | the window mode a style or back buffer means, `RS_FULLSCREEN`, sizes on a small screen and with Retina pixels, the pointer in a letterboxed back buffer, `RS_WINDOW_ANY_SHAPE` and the resolution a resized window asks for |
 | iOS build | `ios/check.sh` (needs Xcode's iOS SDKs; skipped without them) | what of the iPhone and iPad build needs no game, for the device and the simulator: `ios/build_lp.sh`'s `gl`, `shims` and `runtime` steps, the app's source, a link of all of it in which only the game's own symbols are missing, and `ios/RSReARMed.xcodeproj` against `ios/project.yml` (with XcodeGen). The translation, the app's bundle and a run on a device need the game ([ios/README.md](../../ios/README.md)) |
-| CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-eh OUT/eh.dll]` | the translated CRT without the game: start-up, heap, strings, `printf`/`sscanf`, iostreams, `DllMain` attach and detach; `math_probe` (linked in): every native math override against the translated export (result bits, errno, x87 depth, return address); `-bench` times them; `-eh`: C++ throw and catch, unwinding through inner frames, `__except`, `setjmp` and `longjmp` on that CRT (`test/x86/ehcases.py`, needs clang's i386 PE target) |
+| CRT | `win-x86/crt/tests/build.sh <msvcr100.dll> [<msvcp100.dll>] OUT`, then `OUT/crt_probe <msvcr100.dll> [<msvcp100.dll>] [-v] [-bench] [-eh OUT/eh.dll]` | the translated CRT without the game: start-up, heap, strings, `printf`/`sscanf`, iostreams, `DllMain` attach and detach; `math_probe` (linked in): every native math override against the translated export (result bits, errno, x87 depth, return address); `fmt_probe` (linked in): the native formatting overrides against the translated exports, byte for byte, with each count around the output's length; `-bench` times them; it builds on the Mac and on x86-64 Linux (with clang); `-eh`: C++ throw and catch, unwinding through inner frames, `__except`, `setjmp` and `longjmp` on that CRT (`test/x86/ehcases.py`, needs clang's i386 PE target) |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | the translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, an effect against the D3D9 layer |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2> [-n frames] [-png out.png] [-wait]` | the translated Bink on the game's Win32 seam: header, every frame a picture, the PCM; `.bk2` files come from the game's `video.psarc` and `etudes.psarc` (`tools/psarc_extract.py <psarc> <dir> --match .bk2`). The audio check wants a peak over 64 in the frames it decodes, so a video that opens quietly fails it with `-n 60`: use another video or more frames |
 
@@ -247,6 +247,7 @@ the DLC (add `RS_MODS_LOG=1`):
 | Enumerate, then search `amor` and play | `@callback 1101,40:24,46:24,@DLC:,10:7d,14:24,22:24,27:7e,31:24,41:38,45:00,47:2e,49:1f,51:0f,55:24,67:24,85:75,91:24` |
 | A game folder with no `dlc` songs (a clean depot), the first song | `@callback 1101,40:24,46:24,75:24,90:24,102:24,122:75,128:24` |
 | No profile: New profile, a letter, Return | `@callback 1101,25:24,32:24,38:00,41:24,@DLC:` |
+| The menus' pauses: into Learn a Song and back (a profile save) twice, then into Lessons' technique list and back | `@callback 1101,40:24,46:24,@archives mounted in,10:24,25:35,40:24,55:35,65:7d,66:7d,67:7d,68:7d,70:24,85:35` |
 | Leaving the stage over and over (rounds of 74 s) | `...,@DLC:,10:24,22:24,34:24,52:75,58:24,86:35,89:7d,90:7d,91:7d,92:7d,94:24,108:24,126:75,132:24,160:35,...` |
 
 Beside it:
@@ -290,6 +291,7 @@ test runs showed: wait for the `menu:` line, or look at a snapshot, rather than 
 | Title (TitleScreen) | Return | up about 9 s after the start with the intro skip, "ENTER Begin" at about 15 s; about 30 s with the intro. 10 s after `menu: TitleScreen` or the `callback 1101` line is safe |
 | Profile list (ProfileSelect) | Return | `fwddelete` here deletes the profile. With no profile, Return starts a new one (below). With rearmed-mods' `ForceProfileLoad` the game goes to the main menu by itself |
 | Main menu (MainMenu) | Return on LEARN A SONG | up about 20 s after the profile; wait for `[rs-mods] DLC:` and 10 s more. The list is the Mac's ([Mac testing](../mac/TESTING.md#unattended-runs)). Now and then "The Ubisoft servers are not available" comes up over it and takes a Return: run again |
+| Technique list (GE_TechniqueList) | from the main menu, Down four times from LEARN A SONG to LESSONS, Return; Esc goes back | the main menu keeps LEARN A SONG highlighted when Learn a Song is left with Esc |
 | Mission notices (MissionMenu) | Return on each | Mission Complete, New Mission, on a profile that has them |
 | Song list (LearnASong_Songs) | Shift, the letters, Down, Return | Shift opens the search (`/` on the Mac). The default sort is DATE ADDED, so search rather than count rows. Letters 1.5-2 s apart, the second of two equal letters a second later; a letter is dropped now and then, so read the search text in a snapshot. Esc clears the search (with no match it closes it), and Esc with it closed leaves the list. A new account owns no DLC: Down to the first song with no DLC tag |
 | Song page (LearnASong_SongOptions) | Return on Play Song | a song with only an Alternate Lead shows an X instead of a percentage on the Lead path; it still plays |
@@ -674,7 +676,8 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_LOG_FILES=1\|2` | files the game opens, including the missing ones it probes for |
 | `LP_LOG_DLC_CLOSE=1` | for the first closes of a song archive the game read from, the code addresses on the caller's stack |
 | `LP_LOG_TO=FILE` | append the log there |
-| `LP_FRAME_LOG=MS` | every frame longer than MS ms, with the game thread's CPU, context switches and what ran in it (links, file reads, first import calls, exceptions, the slowest COM methods); the frame rate every 10 s |
+| `LP_FRAME_LOG=MS` | every frame longer than MS ms, with the time it ended (seconds of the monotonic clock, as `perf record -k CLOCK_MONOTONIC` stamps its samples on Linux), the game thread's CPU, context switches and what ran in it (links, file reads, first import calls, exceptions); the frame rate every 10 s |
+| `LP_FRAME_CALLS=1` | with `LP_FRAME_LOG`, the slowest COM methods and imports of each frame too. Each call is timed, which slows the frames: a menu's busiest make millions of calls, and the pause into Learn a Song showed about 40% longer than it was. Where a clock read is slow (a PC whose clock source is HPET: about a microsecond a read, against tens of nanoseconds with the TSC) the calls are not timed and the log says so |
 | `LP_THREAD_CPU=S` | each thread's CPU over the last S seconds, by name (`w32 game`, `w32 thread <start address>`), and a line of what has gone of the guest's memory: the arena, `VirtualAlloc` and `VirtualFree`, threads made, handles open, GL programs |
 | `LP_PROF_IMPORTS=S` | import calls and indirect-call targets per interval |
 | `LP_PROF_NEW=N` | indirect-call targets seen for the first time from profile round N on |
@@ -690,8 +693,10 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_RS_NAMES=0` | keep CoreAudio's device names |
 | `RS_AUDIO_FRAMES`, `RS_AUDIO_RT`, `RS_AUDIO_INPUT_TRIM`, `RS_AUDIO_SET_RATE` | the audio policy ([INSTALL.md](INSTALL.md#settings-and-switches)) |
 | `RS_REARMED=0` | the game's own title logo ([INSTALL.md](INSTALL.md#the-title-logo)) |
-| `LP_NATIVE_MATH=0` | the CRT's math translated instead of libm |
-| `LP_NATIVE_MEM=0` | the CRT's `memcpy`, `memmove`, `memset` and `memcpy_s` translated instead of the host's |
+| `LP_NATIVE_MATH=0` | the CRT's math translated instead of libm, and its `div` and `ldiv` |
+| `LP_NATIVE_MEM=0` | the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated instead of the host's |
+| `LP_NATIVE_FMT=0` | the CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated instead of the host's |
+| `LP_NATIVE_ZLIB=0` | (Linux) the game's `compress2`, which the profile save calls, translated instead of zlib-ng's |
 | `LP_QOS=0` | the default QoS for the game's threads |
 | `LP_WAKE_ALL=1` | every wait woken on every change |
 | `LP_D3D9_EAGER=1` | dynamic buffers uploaded at `Unlock` instead of at the draw |

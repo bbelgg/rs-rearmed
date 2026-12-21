@@ -84,3 +84,5 @@ before, only the long SteamID64 did, and with the short number the game showed n
   Steam downloads the game and the installer builds it on your PC, which takes about 40 minutes on a 6-core PC. You
   need clang or gcc, and 2 GB free for the build.
   [How to set it up](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#learn--play).
+- **Learn & Play's menus open faster** (Learn & Play). Going back to the main menu and opening Learn a Song take less
+  time with a large song library.

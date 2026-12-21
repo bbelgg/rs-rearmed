@@ -126,6 +126,9 @@ static inline const char *w32_cstr(uint32_t g) { return g ? (const char *)RC32_H
 // them by export name, 0 when it has none (tests).
 int w32_crtmath_register(void);
 int w32_crtmem_register(void);   // memcpy, memmove, memset, memcpy_s; LP_NATIVE_MEM=0 leaves them out
+// _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf, _scprintf (win32_crtfmt.c), with msvcr100's translated tree for
+// what they leave to the CRT; LP_NATIVE_FMT=0 leaves them out
+int w32_crtfmt_register(const rc32_module *msvcr100);
 rc_fn w32_crtmath_fn(const char *name);
 
 // Debug output (LP_LOG): 0 quiet, 1 first call of each import, 2 every call
@@ -133,17 +136,20 @@ extern int w32_log;
 
 // Frame-time log (win32_frame.c, LP_FRAME_LOG=MS): a frame longer than MS ms is logged with the
 // events of its time. lp_frame_event(kind, ns, amount): one event (amount 0 counts 1) that took
-// ns; lp_frame_present at the start of each Present. LP_FRAME_ON() guards the timing calls.
+// ns; lp_frame_present at the start of each Present. LP_FRAME_ON() guards the timing calls;
+// LP_FRAME_CALLS() the timing of each import call: LP_FRAME_CALLS=1, where reading the clock is cheap.
 enum {
   LPF_PROGRAM, LPF_SHADER, LPF_TEXTURE, LPF_UPLOAD, LPF_BUFFER, LPF_FILE_READ, LPF_FILE_OPEN, LPF_WAIT,
   LPF_SLEEP, LPF_LOCK, LPF_IMPORT, LPF_LOOKUP_MISS, LPF_RAISE, LPF_PRESENT, LPF_DRAW, LPF_ALLOC, LPF_KINDS
 };
 extern int lp_frame_on;  // -1 until first used
+extern int lp_frame_calls;
 void lp_frame_event(int kind, uint64_t ns, uint64_t amount);
 void lp_frame_present(void);
 void lp_frame_call(const char *name, uint64_t ns);  // one call (COM method, import) that took ns
 uint64_t lp_frame_now(void);
 #define LP_FRAME_ON() (lp_frame_on != 0)
+#define LP_FRAME_CALLS() (lp_frame_calls != 0)
 
 // Events from host code (win32_kernel32.c), for host threads that stand in for a Windows driver
 // (the CoreAudio I/O thread of the WASAPI face, win-x86/shims/audio): SetEvent / ResetEvent /

@@ -386,6 +386,15 @@ Being looked into, with no promise of if or when:
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).
+- **The rest of the menus' pauses** (not released): with the formatting native ([DESIGN.md](DESIGN.md#libraries)), the
+  save was about 0.37 s on a Linux PC, 40% of it the game's own zlib (`compress2`, which the game calls directly, so no
+  import override reaches it). On Linux the link now gives it to zlib-ng, with no new translation: 0.26 s. On the Mac,
+  whose linker can't do that, a built-in fix would (the name in `symbols.map` and an entry in the overrides' lists),
+  with the next change that needs a new translation anyway; Linux's would then move there too. Into Learn a Song (about
+  2,000 songs) takes about 0.45 s and into Lessons 0.51 s, three quarters of it the game's own list code: for each item,
+  two functions (0x13fcae0, 0x13fc890) each take and give back a critical section and ask for the thread's id, about 3
+  million import calls a pause. Built-in fixes in `tools/targets/names/overrides/win32.list` would replace them, and
+  need a new translation.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them ([Mac
   plan](../mac/PLAN.md#status)): here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period, with no switch to

@@ -445,6 +445,11 @@ unlocks, took about 95 s, and the DLC's mounting up to 135 s. Offscreen, the pic
 (the lower left 640x360 of a 1024x768 picture shows the upper left of the game's frame): enough to tell the screens
 apart.
 
+Its menus' pauses: `LP_FRAME_LOG=100` logs each frame over 100 ms with the game thread's CPU, and `perf record -k
+CLOCK_MONOTONIC` what ran in it, by the log's `ends at` times. The route through Learn a Song, the profile save and
+Lessons' technique list is in [Windows testing](../windows/TESTING.md#unattended-runs). `LP_FRAME_CALLS=1` adds the
+slowest calls of each frame, and makes the busiest frames about 40% longer.
+
 ### Measured runs
 
 `tools/perf/run.py` is not for Linux yet: it sends its keys through keyfifo and measures with macOS's tools. What is

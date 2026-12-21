@@ -289,9 +289,13 @@ above, not run on one.
 - **`RC_RELAXED`** (on by default): the functions of `tools/targets/win-x86/relaxed.map`, and those named in
   `tools/targets/names/relaxed.list` that `symbols.map` has here, fence at entry and exit instead of at each access.
   `RC_RELAXED=0` at the build fences them too.
-- **`LP_NATIVE_MATH=0`** (at run time): the CRT's math runs translated. Native math saves 30% of the note detection
-  thread.
-- **`LP_NATIVE_MEM=0`** (at run time): the CRT's `memcpy`, `memmove`, `memset` and `memcpy_s` run translated.
+- **`LP_NATIVE_MATH=0`** (at run time): the CRT's math runs translated, `div` and `ldiv` too. Native math saves 30% of
+  the note detection thread.
+- **`LP_NATIVE_MEM=0`** (at run time): the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` run translated.
+- **`LP_NATIVE_FMT=0`** (at run time): the CRT's string formatting (`_vsnprintf`, `sprintf` and the like) runs
+  translated. Native formatting takes about a third off the pause of a profile save.
+- **`LP_NATIVE_ZLIB=0`** (at run time, Linux): the game's `compress2` runs translated. Native, it takes about a third
+  off the rest of the profile save's pause ([DESIGN.md](DESIGN.md#libraries)).
 - **`LP_QOS=0`** (at run time): the default QoS for the game's threads. User-interactive QoS on the game thread keeps the
   frames on a loaded machine: with eight busy loops 45% of a core and no frame over 33 ms, against 72% and 5 without.
 

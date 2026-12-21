@@ -1,7 +1,11 @@
 // LP_FRAME_LOG=MS: every frame (Present to Present) longer than MS milliseconds is logged with
 // what happened in it (win32_shims.h, lp_frame_*): per kind of event, how many and how long, on
 // the presenting thread ("main") and on all threads. Off (one load and a branch per event) when
-// the variable is not set.
+// the variable is not set. LP_FRAME_CALLS=1 adds the slowest import and COM calls, by timing each
+// call (two clock reads), and only where reading the clock is cheap. Even there it is not free: a
+// menu's busiest frames make millions of calls, about 35 ns more each with the TSC, and the pause
+// into Learn a Song (5 million calls) showed 40% longer than it was. Where the read is slow (a
+// clock source such as HPET, about a microsecond) the frames would be many times slower.
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +23,7 @@
 #include "win32_shims.h"
 
 int lp_frame_on = -1;
+int lp_frame_calls;  // the calls are timed (LP_FRAME_CALLS=1, LP_FRAME_CALLS())
 // the runtime's (rc32_image.c); weak here for tests that link the seam without the runtime
 __attribute__((weak)) void (*rc32_note)(int what, uint64_t ticks);
 static double threshold_ms;
@@ -188,9 +193,25 @@ static void init(void) {
   mach_timebase_info_data_t tb;
   mach_timebase_info(&tb);
   tick_ns = (double)tb.numer / tb.denom;
-  if (threshold_ms > 0) {
-    rc32_note = note;
-    w32_call_timed = lp_frame_call;  // COM methods and other host functions (win32_guestobj.c)
+  const char *fc = getenv("LP_FRAME_CALLS");
+  if (threshold_ms > 0) rc32_note = note;
+  if (threshold_ms > 0 && fc && atoi(fc) > 0) {
+    // what a clock read costs: under about 100 ns with the TSC, a microsecond with HPET or ACPI's timer (the least of
+    // five runs, so that a run the thread was switched out in doesn't count)
+    double read_ns = 1e9;
+    for (int run = 0; run < 5; run++) {
+      uint64_t t0 = lp_frame_now();
+      for (int k = 0; k < 200; k++) (void)lp_frame_now();
+      double t = (double)(lp_frame_now() - t0) / 201;
+      if (t < read_ns) read_ns = t;
+    }
+    if (read_ns < 200) {
+      w32_call_timed = lp_frame_call;  // COM methods and other host functions (win32_guestobj.c)
+      lp_frame_calls = 1;
+    } else {
+      fprintf(stderr, "lp: frame log: a clock read takes %.0f ns here (a slow clock source), so calls are not "
+              "timed, or the frames would be slower than they are\n", read_ns);
+    }
   }
   lp_frame_on = threshold_ms > 0;
 }
@@ -221,9 +242,9 @@ void lp_frame_present(void) {
     slow++;
     char line[2048];
     int o = snprintf(line, sizeof line,
-                     "lp: frame %llu: %.1f ms (%llu slow), main thread on CPU %.1f ms, process switches %ld/%ld "
-                     "(vol/invol), page faults %ld:",
-                     (unsigned long long)frames, ms, (unsigned long long)slow, (cpu - last_cpu) / 1e6,
+                     "lp: frame %llu: %.1f ms (%llu slow, ends at %.3f s), main thread on CPU %.1f ms, "
+                     "process switches %ld/%ld (vol/invol), page faults %ld:",
+                     (unsigned long long)frames, ms, (unsigned long long)slow, now / 1e9, (cpu - last_cpu) / 1e6,
                      ru.ru_nvcsw - last_ru.ru_nvcsw, ru.ru_nivcsw - last_ru.ru_nivcsw, ru.ru_majflt - last_ru.ru_majflt);
     for (int k = 0; k < LPF_KINDS; k++) {
       uint64_t c0 = cnt[k][0], c1 = cnt[k][1];

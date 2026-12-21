@@ -290,8 +290,25 @@ edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) is not needed here, on 
 
 **Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`): the note detection calls `_CIpow` four times
 per spectrum element, so every math export the five images import runs on the host's libm, with the CRT's error rules and
-calling convention (within 4 ulp of the translated code, 2-6 times faster). `LP_NATIVE_MATH=0` turns them off. `memcpy`,
-`memmove`, `memset` and `memcpy_s` are native the same way (`LP_NATIVE_MEM=0`), fenced once around the call.
+calling convention (within 4 ulp of the translated code, 2-6 times faster), and `div` and `ldiv` with them, which the
+menus call for each item of a list. `LP_NATIVE_MATH=0` turns them off. `memcpy`, `memmove`, `memset`, `memcpy_s` and
+`strchr` are native the same way (`LP_NATIVE_MEM=0`), fenced once around the call.
+
+**Native formatting** (`win-x86/shims/win32_crtfmt.c`): the game writes its profile as JSON one token at a time,
+about 270,000 calls of `vsprintf` and `_vsnprintf` each time it saves, and builds the text of its song lists through
+`_vscprintf` and `vsprintf`. Translated, those calls made about a third of the pause on the way back to the main menu
+and a quarter of the one into Learn a Song. `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and
+`_scprintf` now run on the host for what the game asks of them (narrow strings and characters, integers, `%f`), with
+msvcr100's rules, not C's: `%f` rounds as the CRT does, from 17 digits, half up. Anything else, and every call once the
+game sets a locale other than "C", goes to the translated export. `crt_probe` checks them against it. `LP_NATIVE_FMT=0`
+turns them off.
+
+**Native zlib on Linux** (`linux/lp/lp_zlib.c`, not released): the profile save compresses the JSON with the game's own
+zlib, which the game calls directly, at level 9: deflate's match search was about 40% of that pause, translated. On
+Linux the program's link takes the game's `compress2` (`--wrap=F_19b0840` in `linux/lp/lp-link.sh`) and gives it to
+zlib-ng, as the Mac game's Linux program has it, at the game's level; the game's inflate reads what it makes. It needs
+no new translation, as a built-in fix would (`win32.list` and `symbols.map` are part of what a translation is keyed
+by). The Mac's linker has no `--wrap`, so there it waits for a built-in fix. `LP_NATIVE_ZLIB=0` turns it off.
 
 ## Audio
 

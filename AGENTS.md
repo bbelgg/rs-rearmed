@@ -94,6 +94,30 @@ one, add or adjust the matching section in the others, even if it only says "not
 material goes in `docs/recompiler`, not in an edition's docs. What a release needs (the notes' entries, the known
 issues, the steps) goes in `docs/release`, once for all.
 
+### Writing for players
+
+Pages players read (README.md, each edition's README and INSTALL, the short PLAN and PERFORMANCE pages,
+`docs/release/next.md`, the Known issues) and text in the installer and settings are for someone who wants to
+install and play.
+
+- Start with what the player needs to do or know. Causes, internals and edge cases go on a details page
+  (DESIGN.md, TESTING.md, an edition's `details/` pages), linked.
+- Short sentences in everyday words. Most are under 25 words.
+- Say each thing once. Don't restate the heading or repeat a point in other words.
+- No function names, file names or explanations of how a fix works, unless the player types, picks or sees them.
+- No hedging, padding or sales tone.
+- Numbers only when they help a player decide: how long a build takes, how much space it needs.
+- A release-note entry: a bold first line saying what changed for the player, then one to three plain sentences.
+  Bullets only for a large feature, and only a few.
+- Installer and settings text: short labels ("Automatic", "HDMI 0 (disconnected)"), and one or two plain sentences
+  for a description.
+
+Developer pages (DESIGN, TESTING, `docs/recompiler`, the READMEs beside the code) keep their full detail, with the
+same short sentences, and each thing said once. This file is the exception: it is for agents and stays detailed.
+
+Before player-facing text is committed, someone who didn't write it reads it as a player in a hurry would: another
+person, or an agent that didn't write it. They flag anything long, vague, repeated or technical.
+
 ## Rules that hold for all
 
 - **No game content in the repository.** No game files, extracted or decrypted binaries, generated C,

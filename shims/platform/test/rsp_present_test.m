@@ -34,6 +34,19 @@ static int g_pass, g_fail;
     }                                             \
   } while (0)
 
+// A Mac that keeps time: GitHub's are virtual (RS_VIRTUAL_MAC=1, docs/mac/TESTING.md), and a present there may take
+// far longer than its work while the runner is busy (the first one compiles the present's pipeline through a virtual
+// GPU), so the checks of how long presents take are left out; that each got a drawable still counts.
+static int keeps_time(void) {
+  static int known, keeps;
+  if (!known) {
+    const char *v = getenv("RS_VIRTUAL_MAC");
+    keeps = !(v && !strcmp(v, "1"));
+    known = 1;
+  }
+  return keeps;
+}
+
 static double now_s(void) {
   static mach_timebase_info_data_t tb;
   if (!tb.denom) mach_timebase_info(&tb);
@@ -59,6 +72,20 @@ static double frame(float r, float g, float b, int w, int h, unsigned char px[4]
   rsp_mtl_present(g_m);
   return now_s() - t;
 }
+
+// A layer that counts the drawables asked of it and those it had none to give: nextDrawable gives nil once it has
+// waited 1 s for one to come back. test_metal's layer; nothing else of CAMetalLayer is changed.
+static atomic_int g_asked, g_none;
+@interface RSPCountLayer : CAMetalLayer
+@end
+@implementation RSPCountLayer
+- (id<CAMetalDrawable>)nextDrawable {
+  id<CAMetalDrawable> d = [super nextDrawable];
+  atomic_fetch_add(&g_asked, 1);
+  if (!d) atomic_fetch_add(&g_none, 1);
+  return d;
+}
+@end
 
 // A layer whose drawables can be read back (framebufferOnly stays NO, whatever it is set to), keeping the last one it
 // handed out: what the screen got, for test_presented.
@@ -141,7 +168,7 @@ static int test_gl(void) {
 static int test_metal(void) {
   CHECK(rsp_mtl_selected(), "RS_GL_BACKEND=metal: Metal presentation selected");
   if (!rsp_mtl_selected()) return 1;
-  CAMetalLayer *layer = [CAMetalLayer layer];
+  CAMetalLayer *layer = [RSPCountLayer layer];
   layer.device = MTLCreateSystemDefaultDevice();
   [layer.device release];
   g_m = rsp_mtl_create(layer, 64, 48, 1);
@@ -180,7 +207,7 @@ static int test_metal(void) {
   rsp_mtl_size(g_m, &w, &h);
   CHECK(w == 64 && h == 48, "size %dx%d", w, h);
   double worst = 0, t0 = now_s();
-  int bad_px = 0;
+  int bad_px = 0, asked0 = atomic_load(&g_asked), none0 = atomic_load(&g_none);
   for (int i = 0; i < 30; i++) {
     @autoreleasepool {
       rsp_mtl_lock(g_m);
@@ -196,9 +223,18 @@ static int test_metal(void) {
   double total = now_s() - t0;
   CHECK(glGetError() == GL_NO_ERROR, "no GL errors");
   CHECK(bad_px == 0, "cleared colour read back in %d of 30 frames", 30 - bad_px);
-  // nextDrawable times out after 1 s when no drawable comes back; frames in flight are capped at 2.
-  CHECK(worst < 0.5, "slowest present %.3f s", worst);
-  CHECK(total < 5.0, "30 frames in %.3f s", total);
+  // Every present got a drawable: nextDrawable gives none once it has waited 1 s for one to come back (frames in
+  // flight are capped at 2, the drawables are 3), so none means a frame dropped and the present stalled.
+  int asked = atomic_load(&g_asked) - asked0, none = atomic_load(&g_none) - none0;
+  CHECK(asked == 30 && none == 0, "a drawable for each of 30 presents: %d asked for, %d not given", asked, none);
+  // And quickly, the first one too, which compiles the present's pipeline.
+  if (keeps_time()) {
+    CHECK(worst < 0.5, "slowest present %.3f s", worst);
+    CHECK(total < 5.0, "30 frames in %.3f s", total);
+  } else {
+    printf("SKIP the checks of how long presents take: RS_VIRTUAL_MAC, a virtual Mac (slowest %.3f s, 30 frames in "
+           "%.3f s)\n", worst, total);
+  }
 
   // Swap interval 0 (RS_FPS, no_vsync): applied at the next present.
   rsp_mtl_set_swap_interval(g_m, 0);
@@ -269,8 +305,12 @@ static int test_metal(void) {
 
   // Safe load's warm-up: no disk cache outside an app bundle, so nothing to wait for.
   double p0 = now_s();
-  CHECK(rsp_mtl_prepare(g_m, 5.0) == 0, "rs_gfx_prepare with nothing to warm");
-  CHECK(now_s() - p0 < 1.0, "prepare with nothing to warm took %.3f s", now_s() - p0);
+  CHECK(rsp_mtl_prepare(g_m, 5.0) == 0, "rs_gfx_prepare with nothing to warm");  // 1: it reached its limit
+  double pt = now_s() - p0;
+  if (keeps_time())
+    CHECK(pt < 1.0, "prepare with nothing to warm took %.3f s", pt);
+  else
+    printf("SKIP the check of how long prepare takes: RS_VIRTUAL_MAC, a virtual Mac (%.3f s)\n", pt);
   rsp_mtl_hold_black(g_m);
   CHECK(layer.backgroundColor != NULL, "black behind the drawable");
   int pdone = -1, ptotal = -1;

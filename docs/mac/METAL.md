@@ -164,7 +164,10 @@ Objective-C (`-fobjc-arc`), one context object per `rs_gfx_context`, current per
   by their MSL text, and ones the game has not linked for 8 runs leave the manifest. The archive is
   written every 32 new pipelines, 3 s after the last one, and at the end: `rsp_exit` ends in `_exit`, so
   it calls `rs_gfx_flush_cache` first (at most 2 s; the context stays up, the game's threads may still
-  run). A build that fails while warming is left for the game's own use to build again.
+  run). A build that fails while warming is left for the game's own use to build again. More than 8 archive
+  files are compacted into one while warming, and the old ones go unless the new one is found to lack most of the
+  pipelines put in it: then the new one is deleted, the old ones stay, and the next start compacts again (one that
+  lacks a few replaces them all the same, and the next run builds those again).
 - **Uniforms** live in CPU shadow blocks per stage, uploaded per draw with `setVertexBytes`/`setFragmentBytes`
   (or a ring buffer when over 4 KB).
 - **Pipelines**: key = program, vertex layout (formats, strides, step functions), colour/depth formats,

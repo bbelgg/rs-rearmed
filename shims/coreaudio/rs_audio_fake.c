@@ -963,6 +963,8 @@ static void live_read(float *out, uint32_t n, uint32_t rate, live_state *st) {
     st->skipped += fill - target;
     r = w - target;
     fill = target;
+    st->sum = 0;  // and the pace from what it holds now: the fills before were the stall's
+    st->reads = st->frames = 0;
   }
   if (!st->primed && fill >= target) {
     st->primed = 1;
@@ -987,9 +989,13 @@ static void live_read(float *out, uint32_t n, uint32_t rate, live_state *st) {
   if (st->frames >= LIVE_EVERY_S * rate) {
     double dt = (double)st->frames / rate, most = 0.005 * rate, u = 0;
     if (st->reads) {
-      double err = (double)st->sum / st->reads - target;
-      st->integral = fmax(-most, fmin(most, st->integral + 0.02 * err * dt));
-      u = fmax(-most, fmin(most, 0.2 * err + st->integral));
+      double err = (double)st->sum / st->reads - target, p = 0.2 * err;
+      // the integral learns the capture's clock against the host's; while the pace is at its limit and the error
+      // would take it further (a hold-up's frames being read off) it waits, or it would keep the clock reading fast
+      // once they are gone, and run the ring dry every few seconds until it had unlearned it
+      if (fabs(p + st->integral) < most || (err > 0) != (p + st->integral > 0))
+        st->integral = fmax(-most, fmin(most, st->integral + 0.02 * err * dt));
+      u = fmax(-most, fmin(most, p + st->integral));
     }
     set_ratio(rate / (rate + u));
     st->sum = 0;

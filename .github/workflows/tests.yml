@@ -119,8 +119,9 @@ jobs:
                         " Linux edition, this run's Linux job makes its build.\n" % "; ".join(c["owed"]))
           if os.environ.get("RS_VIRTUAL_MAC") == "1":
               out.write("\nThis Mac is a virtual one, with no OpenGL: the tests that need it were left out (each"
-                        " suite's note says how many), and lp.d3d9 and lp.audio left out their checks of pace. A Mac"
-                        " runs them: tools/release/check.py.\n")
+                        " suite's note says how many), lp.d3d9, lp.audio and ct.platform left out their checks of"
+                        " pace, and ct.audio's audio.fake.live let its ring run dry after a hold-up. A Mac runs them:"
+                        " tools/release/check.py.\n")
           out.write("\nNo game was run, and no game file was here. Logs: the artifact mac-checks.\n")
           # The end of each failed suite's log, in this step's log: once a log (the suites the CMake build stopped
           # share its log)
@@ -133,6 +134,16 @@ jobs:
               print("".join(open(log, errors="replace").readlines()[-200:]))
               print("::endgroup::")
           EOF
+
+      # A test that crashed leaves macOS's crash report of it, with the stack, which its suite's log has not: into
+      # the artifact with the logs (this job's only: the runner is new for each job)
+      - name: Crash reports
+        if: ${{ failure() }}
+        run: |
+          mkdir -p build/release/crash-reports
+          find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -type f \
+              \( -name '*.ips' -o -name '*.crash' \) -mmin -180 -exec cp {} build/release/crash-reports/ \; 2>/dev/null || true
+          ls build/release/crash-reports
 
       # (check.py's folder: a log for each suite, checks.json, and the suites' scratch folders, a few MB)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

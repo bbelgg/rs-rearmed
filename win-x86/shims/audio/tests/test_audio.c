@@ -424,12 +424,20 @@ static void si_post(rc_ctx *c, void *user) {
   si_post_calls++;
 }
 
-// What a reader of the stream gets in `secs`: the frames, and how many of them are `want`
-static uint32_t si_read(wa_stream *st, double secs, float want, uint32_t *same) {
+// The checks below wait for what they check to happen, not for a time: the stream's I/O thread runs on its device's
+// clock, and a busy computer (a virtual Mac on a shared host) can hold the whole process up for longer than a
+// window of a tenth of a second, in which case the reader got nothing. What one waits for, it waits for this long.
+#define SI_PATIENCE 5.0
+
+// What a reader of the stream gets until it has `min` frames and the hooks have had `calls` buffers more (or until
+// SI_PATIENCE): the frames, and how many of them are `want`
+static uint32_t si_read(wa_stream *st, uint32_t min, int calls, float want, uint32_t *same) {
   static float buf[4096];
   uint32_t frames = 0;
+  int until = atomic_load(&si_pre_calls) + calls;
   *same = 0;
-  for (double t0 = now(); now() - t0 < secs; usleep(2000)) {
+  for (double t0 = now(); (frames < min || atomic_load(&si_pre_calls) < until) && now() - t0 < SI_PATIENCE;
+       usleep(2000)) {
     uint32_t n = wa_capture_available(st, 0);
     if (n > 4096) n = 4096;
     n = wa_capture_peek(st, buf, n);
@@ -440,14 +448,33 @@ static uint32_t si_read(wa_stream *st, double secs, float want, uint32_t *same) 
   return frames;
 }
 
-// The same of a stream whose hook numbers its frames (SI_RAMP): how many are not `step` above the one before,
-// the first above -1. At another rate than the device's the first frames lead in from silence, and are not counted.
-static uint32_t si_read_ramp(wa_stream *st, double secs, double step, uint32_t *odd) {
+// The hooks' mode from here on. Once two more buffers have reached them, the one that may have had the old mode has
+// gone into the ring (the I/O thread hands them over one at a time), and the ring is emptied of it: what the reader
+// gets next is the new mode's, from the first frame.
+static void si_switch(wa_stream *st, int mode) {
+  uint32_t same;
+  atomic_store(&si_mode, mode);
+  int calls = atomic_load(&si_pre_calls);
+  si_read(st, 0, 2, 0, &same);
+  CHECK(atomic_load(&si_pre_calls) >= calls + 2);
+  for (uint32_t n; (n = wa_capture_available(st, 0)) > 0;) wa_capture_consume(st, n);
+}
+
+// The input as the hooks have it once a buffer of a stream's has reached them (or until SI_PATIENCE): si_self[i]
+static void *si_wait_self(int i) {
+  for (double t0 = now(); !atomic_load(&si_self[i]) && now() - t0 < SI_PATIENCE;) usleep(2000);
+  return atomic_load(&si_self[i]);
+}
+
+// The same of a stream whose hook numbers its frames (SI_RAMP), until it has `min` frames: how many are not `step`
+// above the one before, the first above -1. At another rate than the device's the first frames lead in from silence,
+// and are not counted.
+static uint32_t si_read_ramp(wa_stream *st, uint32_t min, double step, uint32_t *odd) {
   static float buf[4096];
   uint32_t frames = 0, lead = step == 1.0 ? 0 : 4;
   float prev = -1;
   *odd = 0;
-  for (double t0 = now(); now() - t0 < secs; usleep(2000)) {
+  for (double t0 = now(); frames < min && now() - t0 < SI_PATIENCE; usleep(2000)) {
     uint32_t n = wa_capture_available(st, 0);
     if (n > 4096) n = 4096;
     n = wa_capture_peek(st, buf, n);
@@ -484,38 +511,31 @@ static void test_si_io(void) {
   // behind and the ring dropped some)
   atomic_store(&si_mode, SI_RAMP);
   CHECK(!wa_stream_start(st));
-  frames = si_read_ramp(st, 0.1, inf.device_rate / f.rate, &odd);
+  frames = si_read_ramp(st, 4096, inf.device_rate / f.rate, &odd);
   printf("si_io: %u numbered frames read, %u out of step\n", frames, odd);
-  CHECK(frames > 0 && (!odd || wa_capture_overruns(st)));
+  CHECK(frames >= 4096 && (!odd || wa_capture_overruns(st)));
   // the buffer changed in place is what the reader gets
-  atomic_store(&si_mode, SI_FILL);
-  usleep(50000);
-  si_read(st, 0.02, 0, &same);
-  frames = si_read(st, 0.3, 0.25f, &same);
+  si_switch(st, SI_FILL);
+  frames = si_read(st, 8192, 0, 0.25f, &same);
   int calls = si_pre_calls;
   printf("si_io: %d buffers, %u frames read, %u as the hook left them\n", calls, frames, same);
-  CHECK(calls > 0 && frames > 0 && same == frames);
+  CHECK(calls > 0 && frames >= 8192 && same == frames);
   CHECK(atomic_load(&si_dev) == in.dev && atomic_load(&si_self[0]) && !atomic_load(&si_self[1]));
   // a list of the hook's own
-  atomic_store(&si_mode, SI_OWN);
-  usleep(50000);
-  si_read(st, 0.02, 0, &same);
-  frames = si_read(st, 0.2, 0.5f, &same);
-  CHECK(frames > 0 && same == frames);
+  si_switch(st, SI_OWN);
+  frames = si_read(st, 4096, 0, 0.5f, &same);
+  CHECK(frames >= 4096 && same == frames);
   // a pre hook that answers keeps the buffers from the game, and the post hooks don't run
-  atomic_store(&si_mode, SI_KEEP);
-  usleep(50000);
-  si_read(st, 0.02, 0, &same);
+  si_switch(st, SI_KEEP);
   calls = si_pre_calls;
   int posts = si_post_calls;
-  CHECK(posts > 0 && si_read(st, 0.2, 0, &same) == 0);
-  CHECK(si_pre_calls > calls && si_post_calls == posts);
+  CHECK(posts > 0 && si_read(st, 0, 16, 0, &same) == 0);
+  CHECK(si_pre_calls >= calls + 16 && si_post_calls == posts);
   // the input is the same one when its stream is opened again, and another while the first is open
   atomic_store(&si_mode, SI_PASS);
   wa_stream *two = wa_stream_open(&in, &f, 256, 256, 1);
   CHECK(two && !wa_stream_start(two));
-  si_read(two, 0.2, 0, &same);
-  void *first = atomic_load(&si_self[0]), *second = atomic_load(&si_self[1]);
+  void *first = atomic_load(&si_self[0]), *second = si_wait_self(1);
   CHECK(second && second != first);
   wa_stream_close(two);
   wa_stream_close(st);
@@ -523,7 +543,8 @@ static void test_si_io(void) {
   atomic_store(&si_self[1], NULL);
   st = wa_stream_open(&in, &f, 256, 256, 1);
   CHECK(st && !wa_stream_start(st));
-  si_read(st, 0.2, 0, &same);
+  CHECK(si_wait_self(0) == first);
+  si_read(st, 0, 16, 0, &same);  // and no other in the buffers after it
   CHECK(atomic_load(&si_self[0]) == first && !atomic_load(&si_self[1]));
   wa_stream_close(st);
   // a stream at another rate than its device, as the game's is on a device that can't run at 48 kHz: the frames
@@ -535,9 +556,9 @@ static void test_si_io(void) {
   st = wa_stream_open(&in, &g, 256, 256, 1);
   CHECK(st && !wa_stream_start(st));
   wa_stream_info_get(st, &inf);
-  frames = si_read_ramp(st, 0.2, inf.device_rate / g.rate, &odd);
+  frames = si_read_ramp(st, 8192, inf.device_rate / g.rate, &odd);
   printf("si_io: at %u Hz from %.0f, %u numbered frames read, %u out of step\n", g.rate, inf.device_rate, frames, odd);
-  CHECK(frames > 0 && (!odd || wa_capture_overruns(st)));
+  CHECK(frames >= 8192 && (!odd || wa_capture_overruns(st)));
   wa_stream_close(st);
   CHECK(!si_bad);
   printf("si_io: ok\n");

@@ -22,6 +22,9 @@
 //               with a cold system Metal cache (RS_MTL_SALT_COMPILE), and timing out; then the
 //               throttled pool on a cold first run (2 workers, utility QoS; RS_MTL_COMPILE_THREADS)
 //   quit        rs_gfx_flush_cache and _exit, as the shell ends: the next run misses nothing
+//   compact     too many archive files become one, unless it is seen to lack most of their pipelines (as
+//               RS_MTL_TEST_FAIL_COMPACT=all makes it: it is deleted, the old files stay, the disk as it was
+//               however often); the next run misses nothing. One that lacks a few (=1) replaces them all the same
 //   corrupt     garbage archive and a torn manifest; then a garbage manifest: discarded, no crash
 //   stale       directories of other formats/OS/GPUs are removed, foreign files left alone
 //   async       --async children with the compile pool and with RS_MTL_COMPILE_THREADS=0
@@ -39,6 +42,7 @@
 #include "rs_gfx.h"
 #include "msl_internal.h"  // the corpus writer (rsmsl, linked into this test too)
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <mach/mach_time.h>
 #include <pthread.h>
@@ -59,14 +63,19 @@ enum { W = 16, H = 16, NPROG = 16, NVAR = 4 };
 
 static int passed, failed;
 
-// A virtual Mac's Metal device (GitHub's: RS_VIRTUAL_MAC=1, docs/mac/TESTING.md) builds some of the pipelines an
-// archive lacks under MTLPipelineOptionFailOnBinaryArchiveMiss, so a run's misses can't be counted there: the checks
-// of them are left out, and said so.
+// GitHub's Mac (RS_VIRTUAL_MAC=1, docs/mac/TESTING.md): Metal through a virtual device.
+static int virtual_mac(void) {
+    const char *v = getenv("RS_VIRTUAL_MAC");
+    return v && !strcmp(v, "1");
+}
+
+// A virtual Mac's Metal device builds some of the pipelines an archive lacks under
+// MTLPipelineOptionFailOnBinaryArchiveMiss, so a run's misses can't be counted there: the checks of them are left
+// out, and said so.
 static int counts_misses(void) {
     static int known, counts;
     if (!known) {
-        const char *v = getenv("RS_VIRTUAL_MAC");
-        counts = !(v && !strcmp(v, "1"));
+        counts = !virtual_mac();
         known = 1;
         if (!counts)
             printf("SKIP the checks of archive misses: RS_VIRTUAL_MAC, a virtual Mac's Metal device\n");
@@ -678,6 +687,29 @@ static off_t file_size(const char *path) {
     return stat(path, &sb) ? -1 : sb.st_size;
 }
 
+// The archive-<seq>.bin files in a cache directory.
+static int archive_files(const char *sub) {
+    DIR *d = opendir(sub);
+    if (!d)
+        return -1;
+    int n = 0, seq;
+    struct dirent *de;
+    while ((de = readdir(d))) {
+        int end = -1;  // (left as it is when the name stops matching after the number)
+        n += sscanf(de->d_name, "archive-%d.bin%n", &seq, &end) == 1 && end > 0 && !de->d_name[end];
+    }
+    closedir(d);
+    return n;
+}
+
+// A run's own lines about the cache on disk ("[rs-mtl] cache: ..."), for a check that failed.
+static void print_cache_lines(const char *name, const char *log) {
+    for (const char *p = log; (p = strstr(p, "[rs-mtl] cache: ")); p++) {
+        int len = (int)strcspn(p, "\n");
+        printf("  %s: %.*s\n", name, len, p);
+    }
+}
+
 // --- Benchmark (not a test) ------------------------------------------------------------------
 static double bench_one(const char *name, int n, const char *salt, const char *const *env) {
     static char saltvar[128];
@@ -1018,19 +1050,58 @@ int main(int argc, char **argv) {
     check(aq.rc == 0 && aq.misses == 0 && aq.hits > P, "after a quit every pipeline is in the archive (%d hits, %d misses)",
           aq.hits, aq.misses);
 
-    // Corrupt: garbage archive, torn manifest (cut inside a record).
-    // Compaction: more than 8 archive files (copies of the one there) become one after warming.
+    // Compaction: more than 8 archive files (copies of the one there) become one after warming, unless that one is
+    // seen to lack most of the pipelines put in it (RS_MTL_TEST_FAIL_COMPACT=all: as if it lacked them all). Then it
+    // is deleted and the old files stay: the next start compacts again, and the disk stays as it was however often.
     for (int i = 1; i <= 9; i++)
         sh("cp '%s/archive-000000.bin' '%s/archive-%06d.bin'", sub, sub, 100 + i);
-    run_result comp = run("compact", sync_env);
-    char cmd[2048];
-    snprintf(cmd, sizeof cmd, "test $(ls '%s' | grep -c '^archive-.*\\.bin$') -eq 1", sub);
+    int files = archive_files(sub);
+    const char *rej_env[] = {"RS_METAL_CACHE_WARM_SYNC=1", "RS_MTL_TEST_FAIL_COMPACT=all", NULL};
+    for (int i = 1; i <= 2; i++) {
+        run_result rej = run("compact-rejected", rej_env);
+        check(rej.rc == 0 && rej.bad == 0 && num(rej.log, "compact_rejected=") == 1 &&
+                  num(rej.log, "compacted=") == 0 && archive_files(sub) == files,
+              "refusal %d: a compacted archive that lacks its pipelines is deleted and replaces nothing (%d files, "
+              "were %d)", i, archive_files(sub), files);
+    }
+    // GitHub's virtual Mac has written a compacted archive the next run found none of its pipelines in (once in many
+    // runs): if this run's lookups see that (they may not there, as that device builds some pipelines no archive
+    // holds), it is refused as above, and there the test compacts again, as the next start would. A Mac's Metal
+    // device gets one try.
+    run_result comp;
+    for (int attempt = 1;; attempt++) {
+        comp = run("compact", sync_env);
+        if (num(comp.log, "compact_rejected=") < 1 || !virtual_mac() || attempt == 3)
+            break;
+        printf("compact: attempt %d's archive lacked most of its pipelines and was deleted (RS_VIRTUAL_MAC: again)\n",
+               attempt);
+        print_cache_lines("compact", comp.log);
+    }
     check(comp.rc == 0 && comp.bad == 0 && comp.misses == 0 && comp.hits >= P,
           "compact: runs from the copies (%d hits, %d misses)", comp.hits, comp.misses);
-    check(num(comp.log, "compacted=") == 1 && sh("%s", cmd) == 0, "compact: 10 archive files became one");
+    int compacted = num(comp.log, "compacted=") == 1 && num(comp.log, "compact_rejected=") == 0;
+    check(compacted && archive_files(sub) == 1, "compact: %d archive files became one (%d now)", files,
+          archive_files(sub));
+    if (!compacted)
+        print_cache_lines("compact", comp.log);
     run_result after = run("compacted", sync_env);
     check(after.rc == 0 && after.misses == 0 && after.hits >= P, "after compaction: %d hits, %d misses", after.hits,
           after.misses);
+    if (after.misses) {
+        print_cache_lines("compact", comp.log);  // the compacted file's size beside the old files'
+        print_cache_lines("compacted", after.log);
+    }
+    // One that lacks a few of its pipelines (RS_MTL_TEST_FAIL_COMPACT=1: as if it lacked one) replaces the old files
+    // all the same, as before the check: the next run builds that one again.
+    sh("f=$(ls '%s'/archive-*.bin | head -1); for i in 1 2 3 4 5 6 7 8 9; do cp \"$f\" '%s'/archive-00020$i.bin; done",
+       sub, sub);
+    int files_few = archive_files(sub);
+    const char *few_env[] = {"RS_METAL_CACHE_WARM_SYNC=1", "RS_MTL_TEST_FAIL_COMPACT=1", NULL};
+    run_result few = run("compact-few", few_env);
+    check(few.rc == 0 && few.bad == 0 && num(few.log, "compacted=") == 1 && num(few.log, "compact_rejected=") == 0 &&
+              strstr(few.log, "lacks 1 of") && archive_files(sub) == 1,
+          "a compacted archive that lacks one of its pipelines replaces the %d files all the same (%d now)", files_few,
+          archive_files(sub));
 
     // Corrupt: garbage archives, torn manifest (cut inside a record).
     sh("for f in '%s'/archive-*.bin; do head -c 4096 /dev/urandom > \"$f\"; done", sub);

@@ -19,8 +19,9 @@ recompiler's cases skip without Unicorn.
 
 RS_VIRTUAL_MAC=1 says the Mac is a virtual one, as GitHub's are: Metal, through a virtual device, no OpenGL, and no
 real time under load. The CTest tests labelled needs-opengl are left out, and each suite's note says how many; lp.d3d9
-runs on Metal alone, opengl.metal.cache leaves out its checks of archive misses, and lp.d3d9 and lp.audio their checks
-of pace (docs/mac/TESTING.md, On GitHub).
+runs on Metal alone, opengl.metal.cache leaves out its checks of archive misses, lp.d3d9, lp.audio and
+platform.present.metal (in ct.platform) their checks of pace, and audio.fake.live (in ct.audio) lets its ring run dry
+only after a hold-up (docs/mac/TESTING.md, On GitHub).
 
 Nothing here needs the game, and nothing here runs it: don't start this during a game run, as it builds. Nor does it
 build or run the Linux edition, which needs x86-64 Linux: where the changes call for Linux's build or game run

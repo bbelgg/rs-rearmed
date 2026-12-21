@@ -481,17 +481,43 @@ static _Atomic uint32_t g_run_rate, g_live_bad, g_live_calls, g_primed_at, g_liv
 static pthread_t g_cap;
 static int g_cap_made;
 
+// What runs the ring dry without its being at fault: the capture's frames or the device's clock held up, a write or
+// a call more than HELD_NS past its time (with this test's threads on Linux under load, hold-ups of 3-4 ms, the two
+// threads' together, have run it dry: less than the 4.8 ms a simulation of the ring puts for one late write alone). A
+// Mac that keeps time holds neither up so long, and there the ring must never run dry once primed. A virtual one, as
+// GitHub's are (RS_VIRTUAL_MAC, docs/mac/TESTING.md), holds both up under load, and the ring's own answer to a
+// hold-up, its pace set from the hold-up's fills, lasts a pace window or two (0.5 s each): there each time it ran dry
+// has to fall within HELD_AFTER_NS of a hold-up that began before it (up to 0.5 s after one, measured with the whole
+// process stopped for 5-300 ms on Linux).
+#define HELD_NS 2e6
+#define HELD_AFTER_NS 1e9
+enum { HELD_MAX = 2048, DRY_MAX = 1024 };  // more than 3 s can have: a write every 5.3 ms, a call every 2.7 ms
+static _Atomic uint64_t g_held_from[HELD_MAX], g_held_to[HELD_MAX], g_dry_at[DRY_MAX];  // mach time
+static _Atomic uint32_t g_held, g_cap_late, g_clock_late, g_dry_runs;
+static _Atomic uint64_t g_cap_late_most, g_last_call;  // ns; the clock's last call (mach time), 0 from a start
+static _Atomic int g_was_dry;
+static mach_timebase_info_data_t g_tb;
+
+static double mach_ns(uint64_t t) { return (double)t * g_tb.numer / g_tb.denom; }
+
+static void note_held(uint64_t from, uint64_t to) {
+  uint32_t i = atomic_fetch_add(&g_held, 1);
+  if (i < HELD_MAX) atomic_store(&g_held_from[i], from), atomic_store(&g_held_to[i], to);
+}
+
 static void *capture_main(void *arg) {
   (void)arg;
   rs_audio_make_realtime(CAP_FRAMES, 48000, "made-up capture");
   static float buf[CAP_FRAMES * 2];
   for (int i = 0; i < CAP_FRAMES; i++) buf[2 * i] = 0.25f, buf[2 * i + 1] = -0.5f;
-  mach_timebase_info_data_t tb;
-  mach_timebase_info(&tb);
   uint64_t start = mach_absolute_time();
   for (uint64_t k = 1; !atomic_load(&g_cap_stop); k++) {
-    mach_wait_until(start + (uint64_t)(k * CAP_FRAMES / 48000.0 / 1.001 * 1e9 * tb.denom / tb.numer));
+    uint64_t due = start + (uint64_t)(k * CAP_FRAMES / 48000.0 / 1.001 * 1e9 * g_tb.denom / g_tb.numer);
+    mach_wait_until(due);
     rs_audio_fake_live_write(buf, CAP_FRAMES, 2);
+    uint64_t t = mach_absolute_time(), late = t > due ? (uint64_t)mach_ns(t - due) : 0;  // its frames in the ring
+    if (late > atomic_load(&g_cap_late_most)) atomic_store(&g_cap_late_most, late);
+    if (late > HELD_NS) atomic_fetch_add(&g_cap_late, 1), note_held(due, t);
   }
   return NULL;
 }
@@ -509,6 +535,7 @@ static void run(int on, uint32_t rate) {
   atomic_store(&g_run_rate, rate);
   atomic_store(&g_run_on, on);
   if (on) {
+    atomic_store(&g_last_call, 0);
     cap_join();
     atomic_store(&g_cap_stop, 0);
     CHECK(!pthread_create(&g_cap, NULL, capture_main, NULL));
@@ -519,24 +546,36 @@ static void run(int on, uint32_t rate) {
 }
 
 // channels live:2, tone:57, live:1: -0.5, the tone, 0.25 once the ring has filled, and silence before; never silence
-// again after (the ring running dry)
+// again after (the ring running dry), unless the capture or the clock was held up (above)
 static OSStatus io_live(AudioObjectID dev, const AudioTimeStamp *now, const AudioBufferList *in,
                         const AudioTimeStamp *in_time, AudioBufferList *out, const AudioTimeStamp *out_time,
                         void *client) {
   (void)dev, (void)now, (void)in_time, (void)out, (void)out_time, (void)client;
   const float *x = in->mBuffers[0].mData;
   uint32_t n = in->mBuffers[0].mDataByteSize / (3 * sizeof(float)), call = atomic_fetch_add(&g_live_calls, 1) + 1;
+  uint64_t t = mach_absolute_time(), last = atomic_exchange(&g_last_call, t);
+  if (last && mach_ns(t - last) > n / 48000.0 * 1e9 + HELD_NS) atomic_fetch_add(&g_clock_late, 1), note_held(last, t);
+  int dry = 0;
   for (uint32_t i = 0; i < n; i++) {
     note_peak(1, fabsf(x[i * 3 + 1]));
     int fed = x[i * 3] == -0.5f && x[i * 3 + 2] == 0.25f, quiet = x[i * 3] == 0 && x[i * 3 + 2] == 0;
     if (!fed && !quiet) atomic_fetch_add(&g_live_bad, 1);
     if (fed && !atomic_load(&g_primed_at)) atomic_store(&g_primed_at, call);
-    if (quiet && atomic_load(&g_primed_at)) atomic_fetch_add(&g_live_dry, 1);
+    if (quiet && atomic_load(&g_primed_at)) {
+      atomic_fetch_add(&g_live_dry, 1);
+      dry = 1;
+    }
   }
+  if (dry && !atomic_exchange(&g_was_dry, 1)) {
+    uint32_t i = atomic_fetch_add(&g_dry_runs, 1);
+    if (i < DRY_MAX) atomic_store(&g_dry_at[i], t);
+  }
+  if (!dry) atomic_store(&g_was_dry, 0);
   return noErr;
 }
 
 static void test_live(void) {
+  mach_timebase_info(&g_tb);
   rs_audio_fake_live_source("Made-up Interface", "made-up", run);
   CHECK(rs_audio_fake_channels() == 3);
   char name[128];
@@ -553,17 +592,37 @@ static void test_live(void) {
   CHECK(atomic_load(&g_run_on) == 0);
   cap_join();
   uint32_t calls = atomic_load(&g_live_calls), primed = atomic_load(&g_primed_at);
+  uint32_t runs = atomic_load(&g_dry_runs), held = atomic_load(&g_held), unexplained = 0;
+  held = held < HELD_MAX ? held : HELD_MAX;
   printf("live: %u calls, the ring filled at call %u; %u frames dry, %u wrong; tone peak %.3f\n", calls, primed,
          atomic_load(&g_live_dry), atomic_load(&g_live_bad), peak_of(1));
+  printf("live: ran dry %u times; held up: the capture %u times (at most %.2f ms late), the clock %u times\n", runs,
+         atomic_load(&g_cap_late), atomic_load(&g_cap_late_most) / 1e6, atomic_load(&g_clock_late));
+  // each time it ran dry, the last hold-up that began before it: how long before it that one ended
+  for (uint32_t i = 0; i < runs; i++) {
+    uint64_t at = i < DRY_MAX ? atomic_load(&g_dry_at[i]) : 0;
+    double since = -1;
+    for (uint32_t j = 0; j < held && at; j++) {
+      uint64_t from = atomic_load(&g_held_from[j]), to = atomic_load(&g_held_to[j]);
+      double d = to < at ? mach_ns(at - to) : 0;
+      if (from <= at && (since < 0 || d < since)) since = d;
+    }
+    int excused = since >= 0 && since <= HELD_AFTER_NS;
+    unexplained += !excused;
+    if (i < 16) {
+      if (since < 0) printf("live: ran dry with no hold-up before it\n");
+      else printf("live: ran dry %.1f ms after a hold-up%s\n", since / 1e6, excused ? "" : ", too long after");
+    }
+  }
   CHECK(calls > 900 && primed && primed < 10);  // 375 a second; filled within a few buffers
-  // (a virtual Mac, as GitHub's are, keeps no real time under load: the capture may come a buffer late there, so a
-  // dry call is not counted; RS_VIRTUAL_MAC=1, docs/mac/TESTING.md)
+  CHECK(!atomic_load(&g_live_bad));
   const char *virt = getenv("RS_VIRTUAL_MAC");
   if (virt && !strcmp(virt, "1")) {
-    printf("SKIP the check that no call ran dry: RS_VIRTUAL_MAC, a virtual Mac\n");
-    CHECK(!atomic_load(&g_live_bad));
+    printf("live: RS_VIRTUAL_MAC, a virtual Mac: each time the ring ran dry has to follow a hold-up (%u did not)\n",
+           unexplained);
+    CHECK(!unexplained);
   } else {
-    CHECK(!atomic_load(&g_live_dry) && !atomic_load(&g_live_bad));
+    CHECK(!atomic_load(&g_live_dry));  // a Mac that keeps time: never, held up or not
   }
   CHECK(NEAR(peak_of(1), RS_AUDIO_FAKE_PEAK, 0.01));
   // stopped and started again at once, within one of the clock's periods: the ring starts afresh (silence while it

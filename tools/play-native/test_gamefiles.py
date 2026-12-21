@@ -1725,7 +1725,48 @@ class SteamSteps(Base):
             gamefiles.Guide(True, io.StringIO())(code, game="g", name="n", why="w", command="c")
 
 
-def lp_ticket(dlc, app=221680):
+def appinfo(apps, version=0x29):
+    """A binary appcache/appinfo.vdf with {AppID: its parent or None}: the keys as numbers into a table of strings
+    at the end from version 0x29 on, as names before."""
+    names = [b"appinfo", b"common", b"parent", b"name"]
+    body = b""
+    for app, parent in apps.items():
+        key = struct.pack("<i", names.index(b"parent")) if version >= 0x29 else b"parent\0"
+        kv = b"\x00" + (struct.pack("<i", 0) if version >= 0x29 else b"appinfo\0")
+        if parent is not None:
+            kv += b"\x02" + key + struct.pack("<i", parent)
+        kv += b"\x08\x08"
+        entry = b"\0" * 60 + kv  # the state, the time, the token, two hashes and the change number
+        body += struct.pack("<II", app, len(entry)) + entry
+    body += struct.pack("<I", 0)
+    head = struct.pack("<II", 0x07564400 | version, 1)
+    if version < 0x29:
+        return head + body
+    table = struct.pack("<I", len(names)) + b"".join(n + b"\0" for n in names)
+    return head + struct.pack("<q", 16 + len(body)) + body + table
+
+
+def appinfo_shard(apps, number=0):
+    """One of the 256 files of version 0x2a that a newer Steam keeps in appcache/appinfo/, with {AppID: its parent
+    or None}: a header, a table of 80 bytes an app, the strings, the key-values (gamefiles.shard_children)."""
+    names = [b"appinfo", b"appid", b"common", b"parent", b"name"]
+    strings = b"".join(n + b"\0" for n in names)
+    table, data = b"", b""
+    for app, parent in apps.items():
+        kv = b"\x14" * 20 + b"\x00" + struct.pack("<i", 0)  # (a hash, then the key-values)
+        if parent is not None:
+            kv += b"\x02" + struct.pack("<i", names.index(b"parent")) + struct.pack("<i", parent)
+        kv += b"\x08\x08"
+        table += struct.pack("<IIII", app, len(data), len(kv), 0x40) + b"\0" * 64
+        data += kv
+    head = struct.pack("<9I", 0x0756442A, 1, number, 256, len(apps), len(table), len(names), len(strings), len(data))
+    return head + b"\0" * 8 + table + strings + data
+
+
+APP = gamefiles.APP_ID
+
+
+def lp_ticket(dlc, app=APP):
     b = struct.pack("<IIQIIII", 40, 4, 76561197960265770, app, 0, 0, 0) + struct.pack("<II", 0, 0)
     b = b[:40] + struct.pack("<HI", 1, 1182935) + struct.pack("<H", len(dlc))
     for d in dlc:
@@ -1832,10 +1873,93 @@ class Dlc(SteamSteps):
         self.assertEqual(self.fetch(wait=30), [])
         self.assertIn("note: Steam isn't signed in", self.out.stream.getvalue())
 
-    def test_no_ticket_on_disk_is_only_a_note(self):
+    def test_nothing_that_lists_the_dlc_is_only_a_note(self):
         self.assertEqual(self.fetch(), [])
-        self.assertIn("note: Steam hasn't saved", self.out.stream.getvalue())
+        self.assertIn("note: Steam's files don't list", self.out.stream.getvalue())
         self.assertEqual(self.sent, [])
+
+    def caches(self, packages, apps, parents=None):
+        write(os.path.join(self.steam, "appcache", "packageinfo.vdf"), packageinfo(packages, apps))
+        if parents is not None:
+            write(os.path.join(self.steam, "appcache", "appinfo.vdf"), appinfo(parents))
+
+    def test_learn_and_play_without_a_ticket(self):
+        """A Mac that only has Learn & Play: Steam can't start it there, so it writes no ticket (issue 26). Its
+        package lists its DLC, with no app info needed."""
+        self.caches({1182935: [221683], 7: [8]}, {1182935: [APP, 294990, 899893], 7: [9]})
+        self.assertEqual(gamefiles.account_dlc(self.steam, self.ACCOUNT), [294990, 899893])
+        self.assertEqual(self.fetch(), [])
+        self.assertEqual(self.sent, [(APP, 294990), (APP, 899893)])
+        self.assertEqual(self.out.stream.getvalue().count("note:"), 0)
+        self.assertEqual(gamefiles.dlc_room(self.steam, 1000, 10), 1000)  # (nobody signed in, by its log)
+
+    def test_the_dlc_of_the_licenses_in_steams_caches(self):
+        # 300 is another game's, 500 the game's and nobody's here, 600 the game's by Learn & Play's package alone
+        apps = {1: [APP], 2: [100, 300], 3: [200], 1182935: [APP, 600]}
+        parents = {APP: None, 100: APP, 200: APP, 300: 7, 500: APP}
+        self.caches({1: [221682], 2: [], 3: [], 1182935: [221683]}, apps, parents)
+        self.assertEqual(gamefiles.cached_dlc(self.steam), [100, 200, 600])
+        self.caches({1: [221682], 2: []}, {1: [APP, 300], 2: [100]})
+        self.assertEqual(gamefiles.cached_dlc(self.steam), [100])  # another game in a bundle with the Mac game
+
+    def test_caches_that_cant_tell(self):
+        self.assertIsNone(gamefiles.cached_dlc(self.steam))
+        self.caches({2: []}, {2: [100]}, {100: APP})  # no license of the game: not this account's, or not yet
+        self.assertIsNone(gamefiles.cached_dlc(self.steam))
+        self.caches({1: [221682], 2: []}, {1: [APP], 2: [100]})
+        self.assertEqual(gamefiles.cached_dlc(self.steam), [100])
+        os.unlink(os.path.join(self.steam, "appcache", "appinfo.vdf"))
+        self.assertIsNone(gamefiles.cached_dlc(self.steam))
+
+    def test_the_ticket_counts_first(self):
+        self.caches({1182935: [221683]}, {1182935: [APP, 1, 2]})
+        self.own([1])
+        self.assertEqual(gamefiles.account_dlc(self.steam, self.ACCOUNT), [1])
+        self.own([])
+        self.assertEqual(gamefiles.account_dlc(self.steam, self.ACCOUNT), [])
+
+    def test_a_refusal_is_the_signed_in_accounts_alone(self):
+        """The caches are of every account of this Steam: what one is refused, another may own."""
+        self.caches({1182935: [221683]}, {1182935: [APP, 1, 2]})
+        self.answers = {1: "missing license for depot (No subscription)"}
+        self.fetch()
+        self.answers, self.sent = {}, []
+        self.fetch()
+        self.assertEqual(self.sent, [])
+        self.st = gamefiles.SteamState(True, True, True, 44, "y")
+        self.fetch()
+        self.assertEqual(self.sent, [(APP, 1)])
+
+    def test_the_apps_whose_parent_is_the_game(self):
+        for version in (0x28, 0x29):
+            p = os.path.join(self.tmp, "appinfo-%x.vdf" % version)
+            write(p, appinfo({APP: None, 100: APP, 200: APP, 300: 7, 400: None}, version))
+            self.assertEqual(gamefiles.app_children(p, APP), {100, 200}, hex(version))
+
+    def children_of(self, data):
+        p = os.path.join(self.tmp, "appinfo-x.vdf")
+        write(p, data)
+        return gamefiles.app_children(p, APP)
+
+    def test_a_file_that_is_no_app_info(self):
+        self.assertIsNone(gamefiles.app_children(os.path.join(self.tmp, "none"), APP))
+        self.assertIsNone(self.children_of(b"not app info at all"))
+        self.assertIsNone(self.children_of(appinfo({100: APP})[:20]))
+
+    def test_the_app_info_files_of_a_newer_steam(self):
+        self.assertEqual(self.children_of(appinfo_shard({100: APP, 300: 7, 400: None, 500: APP})), {100, 500})
+        whole = appinfo_shard({100: APP})
+        self.assertIsNone(self.children_of(whole[:-3]))
+        self.assertIsNone(self.children_of(whole[:30]))
+        # no appinfo.vdf: the files of appcache/appinfo/ together, one that can't be read left out
+        folder = os.path.join(self.steam, "appcache", "appinfo")
+        write(os.path.join(folder, "appinfo_00.vdf"), appinfo_shard({100: APP, 300: 7}, 0))
+        write(os.path.join(folder, "appinfo_01.vdf"), appinfo_shard({200: APP}, 1))
+        write(os.path.join(folder, "appinfo_02.vdf"), b"not app info at all")
+        self.assertEqual(gamefiles.steam_app_children(self.steam, APP), {100, 200})
+        # a single appinfo.vdf, where there is one, is the one read
+        write(os.path.join(self.steam, "appcache", "appinfo.vdf"), appinfo({200: APP}))
+        self.assertEqual(gamefiles.steam_app_children(self.steam, APP), {200})
 
     def test_only_pc_archives_reach_the_copy_and_ownership_counts_them(self):
         self.own([294990])

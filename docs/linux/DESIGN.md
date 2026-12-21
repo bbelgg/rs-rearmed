@@ -721,9 +721,9 @@ snap's `~/snap/steam/common/.local/share/Steam` that has a `steamapps` folder. T
 `_NSGetExecutablePath` ([Platform](#platform)).
 
 `gamefiles.py` writes the copy's `steam.env` as on the Mac. The DLC the account owns come from its ownership ticket as
-on the Mac, and where Steam for Linux has none, from Steam's caches: the apps of the licenses in `packageinfo.vdf`
-that `appinfo.vdf` (on a newer Steam, the files of `appcache/appinfo/`) gives the game as their parent (`cached_dlc` in
-`rs_install.py`).
+on the Mac, and as Steam for Linux has none, from Steam's caches, by the Mac's code: the apps of the licenses in
+`packageinfo.vdf` that `appinfo.vdf` (on a newer Steam, the files of `appcache/appinfo/`) gives the game as their
+parent (`cached_dlc` in `gamefiles.py`; [the Mac's DLC step](../mac/DESIGN.md#installer-and-build)).
 
 ## Online services
 

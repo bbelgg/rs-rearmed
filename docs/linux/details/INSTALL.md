@@ -723,7 +723,7 @@ audio setup do.
 | `this copy of the game is a different build from the one RS Re-ARMed is made for` | The game folder you chose has another build. Leave **Mac game folder** empty (no `--game`): Steam's download is the build RS Re-ARMed is made for. |
 | `Rocksmith2014.app is not in …: that is not the Mac game's folder` | The folder you chose must be the Mac game's, with `Rocksmith2014.app` in it; or leave it empty for Steam's download. |
 | `not enough free space for the game files` | The copy can't be clones here (another file system than btrfs or XFS, or Steam's folder on another one), so it is a real copy: free the space it names and run it again (what is copied is kept), or set another home folder on a drive with room (`--home`, `RS_NATIVE_HOME`). |
-| `note: Steam isn't signed in, so no DLC was downloaded`, `Steam hasn't saved this account's list of DLC yet` | Open Steam, sign in with the account that owns the game, then **Refresh Game Files**. |
+| `note: Steam isn't signed in, so no DLC was downloaded`, `Steam's files don't list this account's DLC yet` | Quit Steam, open it again, sign in with the account that owns the game, then **Refresh Game Files**. |
 | `rs-rearmed is not built (make -C linux all gl)` | From a clone: build first ([3. The build on the system at hand](#3-the-build-on-the-system-at-hand)). |
 | `[videos] the game's Bink library (libBink2Macx64.dylib) is not in …` | The home folder has no copy of the game's video library, and the Mac game's folder it was set up from has gone: the game runs, without the lessons' and the calibration's videos. Run the setup again. |
 | `[rs-rearmed] no display` | The game was started outside a desktop session: start it from the desktop, or from a terminal in it. |

@@ -546,6 +546,7 @@ letting it read the files) say what to do themselves. The others:
 | `no seed.bin` | This copy has no offline unpacker: use the released installer, or make a capture. |
 | `no harvest folder at …` | Unzip `rs-harvest.zip` and pass the folder, not the zip. |
 | `not enough free space for the build` | Free some space, or set `RS_BUILD_DIR` to a folder on another disk. |
+| `note: Steam isn't signed in, so no DLC was downloaded`, `Steam's files don't list this account's DLC yet` | Quit Steam, open it again, sign in with the account that owns the game, then **Refresh Game Files**. |
 | a path with spaces refused | Use a build folder and a clone whose paths have no spaces. |
 | The game starts in the wrong mode or size | `RS_FULLSCREEN=0`, or fix `[Renderer.Win32]` in `userdata/game/Rocksmith.ini`. |
 

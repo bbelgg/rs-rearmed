@@ -14,3 +14,9 @@ says so.
 **The Steam account chosen by hand takes its number from Steam's userdata folder too.** `RS_STEAM_ID` (Steam account
 in the settings) set to the number of `Steam/userdata/<number>` now plays as that account, as the guides say it does;
 before, only the long SteamID64 did, and with the short number the game showed no profile.
+- **Learn & Play's DLC is downloaded for an account that has only Learn & Play.** The installer read which DLC you own
+  from an entry Steam writes when it starts the game, which it can't do with Learn & Play on a Mac. It then said Steam
+  hadn't saved the list yet, at each refresh too, and Learn a Song had one song. It now reads the licenses Steam keeps
+  as well, which list the Bachsmith packs, the Classic Melody pack and the exercises that come with the game. If yours
+  are missing, click **Refresh Game Files** in the new installer. The Mac edition does the same for a game that isn't
+  installed in Steam and that Steam hasn't started on this Mac.

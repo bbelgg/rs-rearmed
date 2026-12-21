@@ -1474,10 +1474,17 @@ class Players(TmpDir):
             '\t\t},')
 
     def test_straight_to_the_options(self):
-        """MULTIPLAYER goes to the options without the screen that asks for Player 2's profile, and nothing else
-        of the main menu changes; a file that isn't the expected one is left."""
+        """MULTIPLAYER goes to the options without the screen that asks for Player 2's profile, whose way stays
+        under the name players_menu.c looks for, and nothing else of the main menu changes; a file that isn't the
+        expected one is left."""
         text = self.MAIN_MP % self.ASKS
-        self.assertEqual(co.edit_players_main(text), self.MAIN_MP % "")
+        out = co.edit_players_main(text)
+        self.assertEqual(out, self.MAIN_MP % self.ASKS.replace("OnSelectMP", "OnSelectMPKept"))
+        self.assertNotIn('"OnSelectMP"', out)
+        self.assertIsNone(co.edit_players_main(out))  # once
+        with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
+                               "mods", "players_menu.c")) as f:
+            self.assertIn('#define ASKS_KEPT "%s"\n' % co.PLAYERS_ASKS_KEPT, f.read())
         for other in (self.MAIN_MP % "", text.replace("multiplayer", "other"), text.replace("ProfileSelect", "Else"),
                       text.replace("MP_Options", "Else")):
             self.assertIsNone(co.edit_players_main(other))
@@ -1821,7 +1828,8 @@ class Players(TmpDir):
         theirs = co.SevenZip(ps.read("players/cache7.7z")).read(co.LAS_MENU).decode()
         self.assertEqual(theirs, co.edit_players_arrangements(co.edit_players_review(LAS_MENUS)))
         self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.LAS_MENU).decode(), LAS_MENUS)
-        self.assertEqual(co.SevenZip(ps.read("players/cache7.7z")).read(co.MAIN).decode("latin-1"), self.MAIN_MP % "")
+        self.assertEqual(co.SevenZip(ps.read("players/cache7.7z")).read(co.MAIN).decode("latin-1"),
+                         co.edit_players_main(self.MAIN_MP % self.ASKS))
         self.assertEqual(co.SevenZip(ps.read("cache7.7z")).read(co.MAIN).decode("latin-1"), self.MAIN_MP % self.ASKS)
         ps.close()
 

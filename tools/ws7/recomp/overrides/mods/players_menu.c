@@ -44,8 +44,8 @@
 // put to work with the game's own calls, which bind every input again; CONTINUE then saves it with the profile.
 //
 // PROFILE is there for Player 2 too, who signs in with it (players_signin.c: the game's own sign-in, loading and
-// saving), so the screen that asks for Player 2's profile before this page is passed by (the overlay takes it from
-// the main menu's way here). The game says "loading" in a dialog for each sign-in, so the profile is the slider's
+// saving), so the screen that asks for Player 2's profile before this page is passed by, but where the row has
+// none for them (second_way). The game says "loading" in a dialog for each sign-in, so the profile is the slider's
 // once the slider has rested, or the focus has left it. Until it is signed in the page tells the profile of no
 // change. The main menu signs Player 2 out, so the first place, "-", is where the row begins: the page of the next
 // visit takes up the profile of the last one, and CONTINUE does nothing while there is none.
@@ -243,6 +243,10 @@ static void fill_input(const uint8_t *page, int player) {
   uint64_t s = g_profiles ? slider(page, INPUT_ROW, player) : 0;
   if (!s) return;
   static char names[CHOICES][NAME];
+  if (rs_players_input_taken(player)) {  // (Player 2's profile has it, say: none, rather than one that isn't heard)
+    rs_mods_logf("player %d input: \"%s\" is another player's now", player + 1, rs_players_input_name(player));
+    rs_players_set_input(player, NULL, 0);
+  }
   int direct, n = input_choices(names, &direct);
   slide(s, (float)input_place(player, names, direct, n));
 }
@@ -1031,6 +1035,49 @@ static void after_access(rc_ctx *c, void *user) {
   c->r[0] = was;
 }
 
+// MULTIPLAYER's way by the game's profile screen, for Player 2's profile. The overlay gave its action another name
+// (edit_players_main), as the options have PROFILE for it; but that row has the saved profiles alone. Where it has
+// none for Player 2 (each one is somebody's, or there are more than it has places for) the action gets its name back
+// before the game looks for it, and Player 2 chooses on that screen, which also makes a new one.
+#define ASKS "OnSelectMP"
+#define ASKS_KEPT "OnSelectMPKept"
+
+static int second_can_choose(void) {
+  static char names[PROFILES + 1][NAME];
+  const int n = g_second_able ? rs_players_saved(names, PROFILES + 1) : 0;
+  if (n > PROFILES) return 0;
+  for (int k = 0; k < n; k++)
+    if (profile_holder(names[k], SECOND) < 0) return 1;
+  return 0;
+}
+
+static void second_way(const uint8_t *menu) {
+  if (!rs_players_more() || !mem() || !RC_ADDR(json_object_set) || !RC_ADDR(json_object_remove) ||
+      !RC_HAS_OFF(json_node_copy_slot) || !RC_HAS_OFF(menu_page_focus) || !focus_on(menu, "Buttons.multiplayer."))
+    return;
+  const uint64_t button = find(rs_g_ptr(menu + RC_OFF(mp_options_buttons)), "multiplayer");
+  const uint64_t way = find(button, ASKS_KEPT);
+  if (!way) return;
+  const int asks = !second_can_choose();
+  if (asks == (find(button, ASKS) != 0)) return;
+  uint8_t *value = g_mem + OUT, *key = g_mem + KEY;
+  memset(g_mem, 0, KEYTEXT);
+  snprintf((char *)g_mem + KEYTEXT, TEXT - KEYTEXT, "%s", ASKS);
+  rs_g_key(key, (const char *)g_mem + KEYTEXT);
+  if (asks) {
+    rs_g_copy(value, way);  // (one object is a member of one other)
+    const uint64_t copy = rs_g_ptr(value);
+    if (copy) {
+      OV_GUEST(json_object_set, button, RC_GUEST(key), RC_GUEST(value));  // (it takes a reference of its own)
+      OV_VCALL(copy, RC_SLOT(json_node_release));
+    }
+    rs_mods_logf("players: no saved profile on the options for Player 2: the game's screen asks for one");
+  } else {
+    OV_GUEST(json_object_remove, button, RC_GUEST(key));
+  }
+  rs_g_key_free(key);
+}
+
 // (main menu, ...): a button is pressed
 static _Thread_local uint8_t *g_closed;
 static int before_select(rc_ctx *c, void *user) {
@@ -1039,6 +1086,7 @@ static int before_select(rc_ctx *c, void *user) {
   OV_ARGS(a, c);
   uint8_t *menu = OV_PTR(a, uint8_t);
   if (!menu) return 0;
+  second_way(menu);
   uint8_t *closed = menu + RC_OFF(main_menu_multiplayer_closed);
   if (!*closed) return 0;
   *closed = 0;

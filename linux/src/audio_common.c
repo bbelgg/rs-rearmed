@@ -195,13 +195,13 @@ static void rt_watch(void) {
 }
 
 static void rt_keep(pid_t tid) {
-  int free = -1;
+  for (int i = 0; i < RT_THREADS; i++)
+    if (g_rt_threads[i] == tid) return;
   for (int i = 0; i < RT_THREADS; i++) {
     pid_t t = g_rt_threads[i];
-    if (t == tid) return;
-    if (free < 0 && !rt_ours(t)) free = i;
+    // a free place, or an ended thread's: taken only as it was seen, as another thread may be taking it now
+    if (!rt_ours(t) && atomic_compare_exchange_strong(&g_rt_threads[i], &t, tid)) return;
   }
-  if (free >= 0) g_rt_threads[free] = tid;
 }
 
 // Thread TID real-time: 0 when it is

@@ -135,6 +135,9 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 
 - Three and four players are a beta, on by default. To turn it off, set **Players** to **2 (off)** in **Settings and
   switches** ([how](docs/mac/INSTALL.md#turning-it-off)).
+- With rearmed-mods 0.22.0 or earlier and Players on, Custom Tunings and Default Tones do nothing on the Mac and Linux,
+  and in Learn & Play they take the pages of players 3 and 4 away. Use a later rearmed-mods, or set Players to
+  **2 (off)**.
 - No online features.
 - Progress is kept separately and isn't copied back to your Steam saves.
 - Each edition supports one Steam build of its game.

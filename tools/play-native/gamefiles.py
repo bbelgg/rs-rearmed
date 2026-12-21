@@ -579,9 +579,9 @@ def _packages(packageinfo):
     return out
 
 
-def _package_ids(packageinfo, key):
+def _package_ids(packages, key):
     out = {}
-    for pid, pkg in _packages(packageinfo).items():
+    for pid, pkg in packages.items():
         ids = pkg.get(key, {})
         out[pid] = {v for v in ids.values() if isinstance(v, int)} if isinstance(ids, dict) else set()
     return out
@@ -589,12 +589,12 @@ def _package_ids(packageinfo, key):
 
 def package_depots(packageinfo):
     """{package id: set of depot ids} from Steam's package cache."""
-    return _package_ids(packageinfo, "depotids")
+    return _package_ids(_packages(packageinfo), "depotids")
 
 
 def package_apps(packageinfo):
     """{package id: set of AppIDs} from Steam's package cache."""
-    return _package_ids(packageinfo, "appids")
+    return _package_ids(_packages(packageinfo), "appids")
 
 
 def parent_marks(key, parent):
@@ -695,8 +695,8 @@ def cached_dlc(steam, app=APP_ID):
     and whatever else is in a Learn & Play package, which holds that edition's DLC, app info or not. The caches
     don't say which account: Steam itself refuses a DLC the signed-in one does not own. None when they can't tell:
     no package of the game there, or neither app info nor a Learn & Play package."""
-    path = os.path.join(steam, "appcache", "packageinfo.vdf")
-    licensed, depots = package_apps(path), package_depots(path)
+    packages = _packages(os.path.join(steam, "appcache", "packageinfo.vdf"))  # (once: Steam may be writing it)
+    licensed, depots = _package_ids(packages, "appids"), _package_ids(packages, "depotids")
     if not any(app in apps for apps in licensed.values()):
         return None
     children = steam_app_children(steam, app)
@@ -2238,11 +2238,12 @@ class DlcFetch:
     the same depot fetch everything twice)."""
 
     ANSWER = 600.0  # seconds Steam may take over one DLC before it counts as failed
+    REFUSED = 24 * 3600.0  # seconds a refusal counts: the account may buy the DLC later
 
     def __init__(self, steam, state, progress, guide, wait=120.0, gate=None, send=None, clock=time.monotonic,
-                 sleep=time.sleep, game=None):
+                 sleep=time.sleep, game=None, now=time.time):
         self.steam, self.state, self.progress, self.guide = steam, state, progress, guide
-        self.wait, self.clock, self.sleep = wait, clock, sleep
+        self.wait, self.clock, self.sleep, self.now = wait, clock, sleep, now
         self.gate = gate or SteamGate(steam, game or GAME_LP, guide, clock=clock)
         self.send = send or (lambda app, depot: steam_command(steam, "download_depot", str(app), str(depot)))
 
@@ -2281,6 +2282,22 @@ class DlcFetch:
             self.sleep(0.5)
         return "Steam didn't answer"
 
+    def refusals(self, memo):
+        """What Steam refused the signed-in account: {AppID as text: when}."""
+        accounts = memo.setdefault("refused", {})
+        account = str(self.gate.st.account)
+        if not isinstance(accounts.get(account), dict):
+            accounts[account] = {}
+        return accounts[account]
+
+    def still_refused(self, memo, owned):
+        """The DLC of OWNED not to ask Steam for again yet. A refusal counts for a day (a stopped install goes on
+        without asking for all of them again), and not for a DLC the account's own ownership ticket lists."""
+        ticket = account_ticket_dlc(self.steam, self.gate.st.account) or []
+        now = self.now()
+        return {d for d in owned if d not in ticket
+                and 0 <= now - self.refusals(memo).get(str(d), float("-inf")) < self.REFUSED}
+
     def fetch(self, dlc, memo):
         """Why dlc could not be fetched, or "". What is settled is noted at once, for a stop."""
         why = self.one(dlc)
@@ -2289,7 +2306,7 @@ class DlcFetch:
         elif why == "no-depot":
             memo.setdefault("none", []).append(dlc)
         elif why == "not-owned":  # by this account: another one of this Steam may own it (cached_dlc)
-            memo.setdefault("refused", {}).setdefault(str(self.gate.st.account), []).append(dlc)
+            self.refusals(memo)[str(dlc)] = int(self.now())
         else:
             return why
         write_json(self.state, memo)
@@ -2308,9 +2325,13 @@ class DlcFetch:
             self.guide.clear()
             return []
         memo = read_json(self.state) or {}
-        refused = memo.get("refused", {}).get(str(self.gate.st.account), [])
-        have = {int(k) for k in memo.get("done", []) + memo.get("none", []) + refused}
-        todo = [d for d in sorted(owned) if d not in have]
+        have = {int(k) for k in memo.get("done", []) + memo.get("none", [])}
+        refused = self.still_refused(memo, set(owned) - have)
+        if refused:
+            self.progress.say("note: Steam said in the last day that this account doesn't own %d of the DLC its files "
+                              "list, so they were not asked for again. If you have bought one since, use Refresh Game "
+                              "Files tomorrow." % len(refused))
+        todo = [d for d in sorted(owned) if d not in have and d not in refused]
         failed = []
         if not todo:
             self.guide.clear()

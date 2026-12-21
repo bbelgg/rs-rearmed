@@ -52,6 +52,10 @@ int rs_players_inputs(char (*names)[RS_PLAYERS_NAME], int max);
 const char *rs_players_input_device(const char *name, char *out);
 const char *rs_players_input_name(int player);
 int rs_players_set_input(int player, const char *name, int mic);
+// The slot is about to be Player 2's, whose profile names its input: a player of ours who has it lets go of it. 1 when
+// one did. And whether the input a player of ours has asked for is there and another player's.
+int rs_players_give_up(int slot);
+int rs_players_input_taken(int player);
 
 // A player of ours who is out (no profile) keeps no input from the others. Their page of the options is shown: they
 // have the input they chose, for its meter, where nobody else has it. And it has gone: they let go of it.

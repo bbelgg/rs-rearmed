@@ -29,7 +29,8 @@
 //     and Disconnected for a player with no input, whose notes a song then doesn't listen for, as for the game's two;
 //   - their sound: each time the game starts Player 1's, and when a player gets a slot after that, at the next
 //     frame the manager is asked to start theirs with their own two events. The manager says yes at once for a
-//     slot that plays already.
+//     slot that plays already. Only while Player 2 is signed in, and stopped as they are signed out: who plays alone
+//     doesn't hear the players kept from another run.
 //
 // Not here: their sound is not stopped when Player 1's is. A profile is read for each, and written back by the game's
 // own code when the game saves its two (see the profiles); who plays on what is kept by players_saved.c. A song for them is players_song.c, players_view.c and
@@ -368,6 +369,24 @@ int rs_players_set_input(int player, const char *name, int mic) {
   return g_p[i].slot >= 0;
 }
 
+int rs_players_give_up(int slot) {
+  const int32_t *binding = (const int32_t *)(uintptr_t)RC_GA(input_binding);
+  for (int i = 0; i < more(); i++)
+    if (g_p[i].slot == slot && binding[slot] == rs_players_input(i + RS_PLAYERS_GAME)) {
+      let_go(i);
+      return 1;
+    }
+  return 0;
+}
+
+int rs_players_input_taken(int player) {
+  int i = player - RS_PLAYERS_GAME;
+  if (!g_inputs || i < 0 || i >= more() || !g_p[i].want || g_p[i].slot >= 0) return 0;
+  const uint8_t *in = RC_HOST(input_of(g_p[i].want));
+  const uint32_t slot = in ? RC_LD(uint32_t, in + RC_OFF(input_slot)) : SLOTS;
+  return slot < SLOTS && ((const int32_t *)(uintptr_t)RC_GA(input_binding))[slot] != INPUT_NONE;
+}
+
 // The detector of one of their inputs, as the game holds it, into *out: 0 while the input has no slot, as the game's
 // own lookups say of an input of its own. 0 for another input: the game's to answer.
 static int detector_of(uint32_t input, uint64_t *out) {
@@ -445,6 +464,29 @@ int rs_players_sound(int player) {
 
 static void profiles_look(void);
 
+// Whether Multiplayer is on: Player 2 is signed in, which is the game's own sign of it (its main menu signs them out
+// each time it is shown). Who chose a profile and an input here is in from the start of every run, and is heard only
+// then: somebody who plays alone doesn't hear them. Where the game can't be asked, yes. It is asked only once there is
+// a sound to start or to stop: at the start of a run the game has nothing yet that signs players in.
+static int g_multiplayer;
+
+static int multiplayer(void) {
+  if (!rs_g_has_signin() || !RC_HAS_OFF(signin_player_slot)) return 1;
+  const uint64_t service = rs_g_signin();
+  return service && (int32_t)OV_VCALL(service, RC_SLOT(signin_player), RS_MODS_PLAYER_2) != -1;
+}
+
+static void multiplayer_look(void) {
+  const int was = g_multiplayer;
+  g_multiplayer = multiplayer();
+  if (g_multiplayer == was) return;
+  if (g_multiplayer) {
+    if (atomic_load(&g_p1_played)) atomic_store(&g_sound_due, 1);
+    return;
+  }
+  for (int i = 0; i < more(); i++) stop_sound(OV_GUESTV(input_manager, NULL, 0), i);
+}
+
 static int before_frame(rc_ctx *c, void *user) {
   (void)c; (void)user;
   // the game's first binding of its inputs passes no hook point, and an input can be plugged in later: a player
@@ -452,11 +494,15 @@ static int before_frame(rc_ctx *c, void *user) {
   static unsigned frames;
   if (++frames % BIND_FRAMES == 0) {
     bind();
+    if (g_multiplayer || atomic_load(&g_p1_played)) multiplayer_look();
     profiles_look();
     rs_players_saved_frame();
   }
   rs_players_menu_frame();
-  if (!atomic_exchange(&g_sound_due, 0)) return 0;
+  if (!atomic_load(&g_sound_due)) return 0;
+  multiplayer_look();
+  atomic_store(&g_sound_due, 0);
+  if (!g_multiplayer) return 0;  // (asked for again once it is on)
   uint64_t manager = 0;
   for (int i = 0; i < more(); i++) {
     if (g_p[i].slot < 0 || !is_in(i)) continue;

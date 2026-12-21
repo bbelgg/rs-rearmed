@@ -519,6 +519,9 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - [Three and four players](#three-and-four-players) are a beta, with the Mac's [known
   issues](../mac/INSTALL.md#known-issues); [turning it off](#turning-it-off). Here a third or fourth player
   whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours.
+- With rearmed-mods 0.22.0 or earlier and [Players](#three-and-four-players) on, the mods Custom Tunings and Default Tones
+  take the pages of players 3 and 4 away: they replace the menus made for them. Use a later rearmed-mods, or
+  [turn Players off](#turning-it-off).
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs
   need the `_p.psarc` (PC) version; a Mac-only collection does not load. Official DLC has both in each DLC's
   Steam depot, and only the `_p` one goes into the copy.

@@ -2251,10 +2251,14 @@ def edit_players_review(text):
     return text[:e] + ',%s%s"%s34" : %s' % (nl, ind, name, page) + text[e:]
 
 
+PLAYERS_ASKS_KEPT = "OnSelectMPKept"  # players_menu.c's ASKS_KEPT
+
+
 def edit_players_main(text):
     """The main menu with MULTIPLAYER going straight to the Multiplayer options: its way by ProfileSelect, the screen
-    that asks for Player 2's profile ("OnSelectMP"; the game takes "OnSelect" where there is none), goes, as the
-    options have the row ProfileP2 for it. None when the file is not the expected one, or has it gone."""
+    that asks for Player 2's profile ("OnSelectMP"; the game takes "OnSelect" where there is none), is kept under
+    another name, as the options have the row ProfileP2 for it. players_menu.c gives it its name back where that row
+    has no profile for Player 2. None when the file is not the expected one, or has the way gone."""
     entry = next(iter(_entries(text, "multiplayer")), None)
     if entry is None:
         return None
@@ -2262,8 +2266,8 @@ def edit_players_main(text):
     way = next(iter(_entries(text[o:e], "OnSelectMP")), None)
     if way is None or '"ProfileSelect"' not in text[o + way[1]:o + way[2]] or '"MP_Options"' not in text[o:e]:
         return None
-    end = re.compile(r"\s*,?\s*").match(text, o + way[2]).end()
-    return text[:o + way[0]] + text[end:]
+    at = o + way[0]
+    return text[:at] + text[at:].replace('"OnSelectMP"', '"%s"' % PLAYERS_ASKS_KEPT, 1)
 
 
 PLAYERS_MIXER = (("guitarVolume", "GUITAR"), ("bassVolume", "BASS"))  # a player's rows on the mixer: <row>Player<n>

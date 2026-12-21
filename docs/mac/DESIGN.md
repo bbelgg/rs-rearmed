@@ -368,7 +368,8 @@ What each does:
   profile on Direct Connect or the microphone counts as in the right mode (a pre hook on `input_mode_is_cable`, this
   edition's own). And a saved input is restored for Player 1 alone, while Player 2 takes the first free slot; a shared
   pre hook on `input_bind` finds Player 2's saved input first. It has to be that early: moving the input of a running
-  stream crashes the I/O thread. A Real Tone Cable saved as Player 2's Direct Connect or microphone input is not
+  stream crashes the I/O thread. A slot that Player 3 or 4 kept from another run is given up to Player 2
+  (`rs_players_give_up`). A Real Tone Cable saved as Player 2's Direct Connect or microphone input is not
   taken (the game's own binding gives a cable to the cable mode alone, `input_cable_slot`), and the log says so. The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player 2 must
   use the cable.
 - **A third and a fourth player** (not released; a beta, `RS_MODS_PLAYERS`: 4 by default, 3, and at 2 or any other
@@ -400,7 +401,8 @@ What each does:
   after the game starts Player 1's (`Play_Player1_Input`), or after a player gets a slot later, it is asked to
   start theirs with `Play_Player3_Input` and `Play_Player4_Input`, the bank copies above; for a slot that plays
   already it says yes and does nothing. A detector's listening parts are made when a song starts the input, below; their
-  sound is not stopped when Player 1's is. Their profiles: the database service keeps a list,
+  sound is not stopped when Player 1's is, but it plays only while Player 2 is signed in, the game's own sign of
+  Multiplayer, so that who plays alone doesn't hear a player kept from another run. Their profiles: the database service keeps a list,
   Persistent.Profiles, of one property object a player, and every option the game reads for a player (input mode,
   path, hand, Override to Max, 134 calls of one lookup) is that list's entry at the player's number. Its setup makes
   two entries and calls twelve per-player setups with the count 2. The edit group `four_players` makes those counts
@@ -663,8 +665,11 @@ What each does:
   statistics, for the arrangement they were last written for; those of players 3 and 4 are the ones kept for the results.
   What the page adds up over the whole of Nonstop Play it keeps for players 0 and 1 and shows at the end of a game for one
   only; nothing of that is changed, and none is kept for players 3 and 4.
-  *Player 2's profile* (`players_signin.c`): the overlay made with the switch takes the way by the screen that asks for it
-  out of the main menu (`edit_players_main`), and Player 2 has PROFILE on the options. The player is signed out and in by
+  *Player 2's profile* (`players_signin.c`): the overlay made with the switch keeps the way by the screen that asks for it
+  under another name in the main menu (`edit_players_main`), which the game doesn't look for, and Player 2 has PROFILE on
+  the options. Where that row has no profile for them (each saved one has a player, or there are more than its 16
+  places), a pre hook on `main_menu_select` gives the way its name back before the game looks (`second_way` in
+  `players_menu.c`), and the screen comes, which also makes a new profile. The player is signed out and in by
   the profile service's own calls, with the id from the game's own list, so the game loads and saves the profile.
   *What is kept* (`players_saved.c`): what isn't in a profile is in a text file of ours, `players.txt` in the app's home:
   each player's last profile and input, and under a profile a line for each arrangement played with it as player 3 or 4:

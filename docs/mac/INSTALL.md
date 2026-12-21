@@ -301,11 +301,12 @@ nothing for it is in RS Re-ARMed). The game's program in the game folder shows i
 The game looks in one place only, the `dlc` folder of its own copy (`…/RS Re-ARMed/game/dlc`), when it starts.
 Nothing is downloaded by the game, and Steam's folders are read only when you press ENUMERATE.
 
-1. **What gets into `game/dlc`.** Steam installs your DLC into the Mac game's `dlc` folder; for a game that
-   isn't installed in Steam, the installer has Steam download each DLC your account owns as a download of its own
-   ([the steps](#the-steps)). A copy or a refresh takes every `*_m.psarc` there, in subfolders too (a `dlc/cdlc/`
-   of custom songs keeps its place), and nothing else: the PC archives, `*_p.psarc`, stay behind. A file the game
-   folder no longer has is removed from the copy at the next refresh.
+1. **What gets into `game/dlc`.** Steam installs your DLC into the Mac game's `dlc` folder; for a game that isn't
+   installed in Steam, the installer has Steam download each DLC your account owns as a download of its own ([the
+   steps](#the-steps)). One that Steam says the account doesn't own is asked for again after a day, or at once when the
+   account's ownership ticket lists it. A copy or a refresh takes every `*_m.psarc` there, in subfolders too (a
+   `dlc/cdlc/` of custom songs keeps its place), and nothing else: the PC archives, `*_p.psarc`, stay behind. A file
+   the game folder no longer has is removed from the copy at the next refresh.
 2. **Which archives the game shows.** Each archive carries an AppID, and the game mounts it only when Steam
    lists that AppID as a DLC of the game and says it is installed. RS Re-ARMed's offline Steam layer answers
    that from `game/.rearmed/steam.env` (`RS_STEAM_DLC`), which the copy writes: the DLC Steam installed (for a
@@ -500,11 +501,12 @@ among them, but not by many people yet: please [report](https://github.com/bbelg
 for two is how MULTIPLAYER asks for Player 2's profile and the inputs ([Two players](#two-players)).
 
 1. Save a profile for each player first. A saved profile is one player's.
-2. MULTIPLAYER opens the options at once. Player 2's profile is the row PROFILE there, and is signed in a moment after it
-   is chosen. CONTINUE leads to a second page with players 3 and 4. PROFILE says who plays: choose a saved profile, or
-   "-" for no one. INPUT is the player's input, and every player has OVERRIDE TO MAX. SWAP CABLE ASSIGNMENT is for
-   two Real Tone Cables: it is lit only with players 1 and 2 both on REAL TONE CABLE and two cables connected, as any
-   other input is chosen by its name.
+2. MULTIPLAYER opens the options at once. Player 2's profile is the row PROFILE there, and is signed in a moment after
+   it is chosen. When every saved profile is another player's, or more than 16 are saved (the row's most), the game's
+   own profile screen comes first instead, where Player 2 chooses one or makes a new one. CONTINUE leads to a second
+   page with players 3 and 4. PROFILE says who plays: choose a saved profile, or "-" for no one. INPUT is the player's
+   input, and every player has OVERRIDE TO MAX. SWAP CABLE ASSIGNMENT is for two Real Tone Cables: it is lit only with
+   players 1 and 2 both on REAL TONE CABLE and two cables connected, as any other input is chosen by its name.
 3. Play a Song or Nonstop Play. Session Mode, Head-to-Head and Duet are for two players, and locked while more play. The
    song's page has OTHER ARRANGEMENTS for each player; without a choice there players 3 and 4 get the arrangement of their
    PATH, as they do in Nonstop Play. The tuner comes twice: players 1 and 2, then 3 and 4, and so do the results after
@@ -517,15 +519,17 @@ Settings and switches chooses it: **Optimized** is that view and the default, **
 each highway, whole and smaller. Player 1's highway with three has the full width and the game's view in both.
 
 What players 3 and 4 choose on the options (who plays and the input) is there the next time, in `players.txt` in the
-app's home, and so is the mastery of what they play there, by profile and arrangement. What they change in their profile
-(the rows, the volumes, the calibration) is written to that profile, in the app's copy of the saves (never Steam's), when
+app's home; they are heard only while Player 2 is signed in, so not by someone who plays alone. An input kept that way
+that Player 2's profile names as well is Player 2's, and Player 3 or 4 then has none until another is chosen. Kept
+there, too, is the mastery of what they play there, by profile and arrangement. What they change in their profile (the
+rows, the volumes, the calibration) is written to that profile, in the app's copy of the saves (never Steam's), when
 the game saves players 1 and 2; before the first write of a run the file as it was is kept beside it, with
 `.before-players` after its name. A profile another player has is not written, and neither is one chosen for a player
 who had another profile earlier in the same run: what is changed in it then is there until the game is closed, so
-choose the profiles first and change them after a new start. With two Real Tone cables and more than two playing,
-the game's warning that it doesn't know which cable is whose doesn't come, as each player has chosen an input; with
-two playing it comes as ever. Nonstop Play's results between songs are
-players 1 and 2's. Three or four highways are more work for the graphics.
+choose the profiles first and change them after a new start. With two Real Tone cables and more than two playing, the
+game's warning that it doesn't know which cable is whose doesn't come, as each player has chosen an input; with two
+playing it comes as ever. Nonstop Play's results between songs are players 1 and 2's. Three or four highways are more
+work for the graphics.
 
 #### Turning it off
 
@@ -774,6 +778,9 @@ install. `RS_IOS_DEVICE=<name or identifier>` chooses.
   favourites and its tuning filter for them; what a player changes in a profile chosen after another one in the same run
   isn't kept. [Turning it off](#turning-it-off) gives the game's own Multiplayer for two, where each player chooses
   their input through their own profile.
+- With rearmed-mods 0.22.0 or earlier and [Players](#three-and-four-players) on, the mods Custom Tunings and Default Tones
+  do nothing: they don't know the menus made for players 3 and 4. Use a later rearmed-mods, or
+  [turn Players off](#turning-it-off).
 - 7-string charts (rearmed-mods' Seven-String Guitar) need a Mac song archive (`_m.psarc`); one published for Windows
   doesn't load here, and RS Re-ARMed has no converter.
 - iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account

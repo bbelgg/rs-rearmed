@@ -79,16 +79,9 @@ static atomic_ulong g_trims, g_dropped, g_empty;
 _Atomic uint32_t rs_audio_input_burst_frames;
 _Atomic int rs_audio_input_burst_in_step;  // 1: those pieces come in step with the engine's reads (PipeWire's)
 _Atomic int rs_audio_input_handed;         // 1: the input is handed over as the output asks (above)
-// The slots kept beyond what a burst needs: 1, or 0 with the lean queue until a start's timing misses too often.
-// These and the rest below are the Wwise thread's alone, the one reader.
-static int g_spare = -1;
-static int g_flowing;      // the last read found a slot: the input is running, and a wait is worth it
-static unsigned g_missed;  // waits that ended with nothing
+static int g_lean = -1;  // RS_AUDIO_INPUT_LEAN: the spare is given up whenever it can be; -1: not read yet
 #define MISSES_BEFORE_SPARE 8
-static int g_lean;                  // RS_AUDIO_INPUT_LEAN: the spare is given up whenever it can be
-static int64_t g_full_since;        // every block's first read since then (ns) found the spare slot full; 0: not so
-static int64_t g_lean_since;        // when the spare was last given up (ns), for the ten seconds after; 0: none
-static unsigned g_again_s = 30;     // how long the spare is to go unneeded before it is given up
+#define LEAN_AGAIN_S 30
 #define LEAN_TRIAL_NS 10000000000LL
 
 static int64_t mono_ns(void) {
@@ -97,12 +90,22 @@ static int64_t mono_ns(void) {
   return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
-// What the reads keep for each queue, a guitar input each: the crossfade after a trim (the dropped sound that would
-// have come next, and how far into it the reads are), and a handed-over input's last read at a fresh slot
+// What the reads keep for each queue, a guitar input each (two players' are read one after the other, and one that
+// stopped or runs late says nothing of the other): the lean queue's state, the crossfade after a trim (the dropped
+// sound that would have come next, and how far into it the reads are), and a handed-over input's last read at a fresh
+// slot. All of it is the Wwise thread's alone, the one reader.
 #define FADE_MAX 1024  // samples (mono float): a slot of up to 4 KB
-#define QUEUES 4       // queues kept at once; a fifth takes the place of the one taken longest ago
+#define QUEUES 10      // queues kept at once, the game's ten inputs; one more takes the place of the one taken longest ago
 typedef struct {
   uint8_t *q;
+  int spare;             // the slots kept beyond what a burst needs: 1, or 0 with the lean queue until a start's
+                         // timing misses too often
+  int flowing;           // the last read found a slot: the input is running, and a wait is worth it
+  unsigned missed;       // waits that ended with nothing
+  int64_t fresh;         // the last read at a fresh slot (ns): a block's first read comes after a pause
+  int64_t full_since;    // every block's first read since then (ns) found the spare slot full; 0: not so
+  int64_t lean_since;    // when the spare was last given up (ns), for the ten seconds after; 0: none
+  unsigned again_s;      // how long the spare is to go unneeded before it is given up
   float fade_from[FADE_MAX];
   unsigned fade_len, fade_pos;  // fade_pos == fade_len: no fade under way
   int64_t last;                 // trim_handed: the last read at a fresh slot (ns)
@@ -112,11 +115,14 @@ static queue_state g_queues[QUEUES];
 static unsigned g_queues_next;
 
 static queue_state *state_of(uint8_t *q) {
+  if (g_lean < 0) g_lean = rs_audio_env_on("RS_AUDIO_INPUT_LEAN", 0);
   for (int i = 0; i < QUEUES; i++)
     if (g_queues[i].q == q) return &g_queues[i];
   queue_state *st = &g_queues[g_queues_next++ % QUEUES];
   memset(st, 0, sizeof *st);
   st->q = q;
+  st->spare = !g_lean;
+  st->again_s = LEAN_AGAIN_S;
   return st;
 }
 
@@ -144,8 +150,9 @@ static int wait_for_slot(uint8_t *q) {
   return 0;
 }
 
-// The most filled slots a read may find at a fresh slot before the oldest are dropped; >= Q_SLOTS: never.
-static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
+// The most filled slots a read of a queue that keeps SPARE slots may find at a fresh slot before the oldest are
+// dropped; >= Q_SLOTS: never.
+static unsigned trim_limit(int spare, unsigned slot_bytes, unsigned out_frames) {
   unsigned slot_frames = slot_bytes / 4;  // mono float, as the IOProc writes
   if (!slot_frames) return Q_SLOTS;
   if (!out_frames) out_frames = 512;
@@ -164,10 +171,10 @@ static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
     }
     return keep;
   }
-  if (g_spare < 0) {
-    g_lean = rs_audio_env_on("RS_AUDIO_INPUT_LEAN", 0);
-    g_spare = !g_lean;
-    if (g_lean) rs_audio_log("input queue: lean, no spare slot (RS_AUDIO_INPUT_LEAN)");
+  static int told_lean;
+  if (g_lean > 0 && !told_lean) {
+    told_lean = 1;
+    rs_audio_log("input queue: lean, no spare slot (RS_AUDIO_INPUT_LEAN)");
   }
   unsigned burst = atomic_load_explicit(&rs_audio_input_burst_frames, memory_order_relaxed);
   unsigned burst_slots = burst > slot_frames ? (burst + slot_frames - 1) / slot_frames : 1;
@@ -178,8 +185,8 @@ static unsigned trim_limit(unsigned slot_bytes, unsigned out_frames) {
     rs_audio_log("input queue: the input comes %u slots at a time: room kept for %u more%s", burst_slots,
                  burst_slots - 1, waits ? " (none while the queue is lean: its wait takes them)" : "");
   }
-  unsigned room = !g_spare && waits ? 0 : burst_slots - 1;
-  return per_block * blocks + (unsigned)g_spare + room;
+  unsigned room = !spare && waits ? 0 : burst_slots - 1;
+  return per_block * blocks + (unsigned)spare + room;
 }
 
 // Drops all but the newest `limit` of the filled run that starts at the read index (offset 0).
@@ -262,18 +269,18 @@ static void waiting_report(uint8_t *q) {
 }
 
 // The lean queue's way back (above), at a block's first read with the spare kept: the slots there, after the trim.
-static void lean_again(uint8_t *q, unsigned limit, int64_t now) {
+static void lean_again(queue_state *st, uint8_t *q, unsigned limit, int64_t now) {
   unsigned n = 0;
   uint16_t rd = Q_RD(q);
   while (n < Q_SLOTS && flag_ld(q, (rd + n) % Q_SLOTS) == 1) n++;
   if (n < limit) {  // the spare slot was read into: needed
-    g_full_since = 0;
+    st->full_since = 0;
     return;
   }
-  if (!g_full_since) g_full_since = now;
-  if (now - g_full_since < (int64_t)g_again_s * 1000000000) return;
-  g_spare = 0, g_missed = 0, g_full_since = 0, g_lean_since = now;
-  rs_audio_log("input queue: the spare slot was not needed for %u s: lean again", g_again_s);
+  if (!st->full_since) st->full_since = now;
+  if (now - st->full_since < (int64_t)st->again_s * 1000000000) return;
+  st->spare = 0, st->missed = 0, st->full_since = 0, st->lean_since = now;
+  rs_audio_log("input queue: the spare slot was not needed for %u s: lean again", st->again_s);
 }
 
 // 0x10133b310 with the trim: limit >= Q_SLOTS reads exactly as the original.
@@ -293,36 +300,35 @@ static void trim_handed(uint8_t *q, unsigned limit) {
   if (n > limit && over) trim(q, limit);
 }
 
-static uint16_t rs_queue_read(uint8_t *q, void *dst, uint16_t req, unsigned limit) {
+static uint16_t rs_queue_read(queue_state *st, uint8_t *q, void *dst, uint16_t req, unsigned limit) {
   int handed = atomic_load_explicit(&rs_audio_input_handed, memory_order_relaxed);
   if (limit < Q_SLOTS && Q_OFF(q) == 0 && flag_ld(q, Q_RD(q)) == 1) {
     if (handed) trim_handed(q, limit);
     else trim(q, limit);
   }
-  if (Q_OFF(q) == 0 && g_lean && g_spare && limit < Q_SLOTS && !handed) {
-    static int64_t last;  // the last read at a fresh slot: a block's first read comes after a pause
+  if (Q_OFF(q) == 0 && g_lean && st->spare && limit < Q_SLOTS && !handed) {
     int64_t now = mono_ns();
-    if (now - last >= 1000000) lean_again(q, limit, now);
-    last = now;
+    if (now - st->fresh >= 1000000) lean_again(st, q, limit, now);
+    st->fresh = now;
   }
   if (Q_OFF(q) == 0 && rs_audio_log_on()) waiting_report(q);
   uint16_t rd = Q_RD(q);
   int filled = flag_ld(q, rd) == 1;
-  if (!filled && g_spare == 0 && g_flowing && limit < Q_SLOTS && !handed) {
+  if (!filled && st->spare == 0 && st->flowing && limit < Q_SLOTS && !handed) {
     filled = wait_for_slot(q);
-    int trial = !filled && g_lean_since && mono_ns() - g_lean_since < LEAN_TRIAL_NS;
+    int trial = !filled && st->lean_since && mono_ns() - st->lean_since < LEAN_TRIAL_NS;
     if (trial) {
-      g_spare = 1, g_lean_since = 0;
-      if (g_again_s < 3600) g_again_s *= 2;
+      st->spare = 1, st->lean_since = 0;
+      if (st->again_s < 3600) st->again_s *= 2;
       rs_audio_log("input queue: lean again ran short: the spare slot is kept, until it is not needed for %u s",
-                   g_again_s);
-    } else if (!filled && ++g_missed == MISSES_BEFORE_SPARE) {
-      g_spare = 1;
+                   st->again_s);
+    } else if (!filled && ++st->missed == MISSES_BEFORE_SPARE) {
+      st->spare = 1;
       rs_audio_log("input queue: this start's timing keeps the engine ahead of the input: the spare slot is kept, "
-                   "until it is not needed for %u s", g_again_s);
+                   "until it is not needed for %u s", st->again_s);
     }
   }
-  g_flowing = filled;
+  st->flowing = filled;
   Q_EMPTY(q) = !filled;
   if (!filled) {  // the engine wanted input and none had come: a gap in what the game hears
     unsigned long e = atomic_fetch_add_explicit(&g_empty, 1, memory_order_relaxed) + 1;
@@ -342,8 +348,7 @@ static uint16_t rs_queue_read(uint8_t *q, void *dst, uint16_t req, unsigned limi
   pthread_mutex_lock(Q_LOCK(q));
   memcpy(dst, Q_BUF(q, Q_RD(q)) + Q_OFF(q), n);
   pthread_mutex_unlock(Q_LOCK(q));
-  for (int i = 0; i < QUEUES; i++)
-    if (g_queues[i].q == q && g_queues[i].fade_pos < g_queues[i].fade_len) fade_in(&g_queues[i], dst, n);
+  if (st->fade_pos < st->fade_len) fade_in(st, dst, n);
   Q_OFF(q) = (uint16_t)(Q_OFF(q) + n);
   if (n != avail16) return n;
   pthread_mutex_lock(Q_LOCK(q));
@@ -363,7 +368,9 @@ void RC_FN(input_queue_read)(rc_ctx *c) {
   uint16_t req = (uint16_t)OV_U64(a);
   if (g_trim < 0) g_trim = rs_audio_env_on("RS_AUDIO_INPUT_TRIM", 1);
   rs_audio_chan_report();
-  unsigned limit = g_trim ? trim_limit(Q_SIZE(q), atomic_load_explicit(&rs_audio_out_frames, memory_order_relaxed))
+  queue_state *st = state_of(q);
+  unsigned limit = g_trim ? trim_limit(st->spare, Q_SIZE(q),
+                                       atomic_load_explicit(&rs_audio_out_frames, memory_order_relaxed))
                           : Q_SLOTS;
-  ov_ret_u32(c, rs_queue_read(q, dst, req, limit));
+  ov_ret_u32(c, rs_queue_read(st, q, dst, req, limit));
 }

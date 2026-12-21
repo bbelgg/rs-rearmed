@@ -24,23 +24,30 @@ notes and empties this file. -->
   own, so the guitar input opened after the game's other way of reading an input (waveIn) had used the device was
   refused every buffer and stayed silent. Found by the edition's audio tests on a Mac with an interface.
 - **Up to four players on one screen, a beta** (every edition; on by default). Multiplayer's Play a Song and Nonstop
-  Play have a third and a fourth player, each with a highway, an input, a tone and a note detection of their own. Save a
-  profile for each player, then open MULTIPLAYER: it now opens the options at once, where Player 2's profile and each
-  player's input are rows, and CONTINUE leads to a second page with players 3 and 4, who play when they have a profile
-  there. What they choose is kept for the next time. SWAP CABLE ASSIGNMENT is lit only with players 1 and 2 both on a
-  Real Tone Cable, and two connected. The song's page has a choice of arrangement for each, the tuner and
-  the results come twice, and the mixer has their volumes. Highways side by side keep the strings level and show the
-  frets being played close up; for a big jump the view widens to show both positions, then closes in again (**Highways
-  side by side** in Settings and switches has Normal for the game's own view). What they change in their profiles is
-  written to them, in the app's copy of the saves. Before, the game was for two. **To turn it off**, set **Players** to
-  **2 (off)** in the installer's **Settings and switches…** and start the game again: MULTIPLAYER is then the game's
-  own for two. The first start after the update, and after a change of Players, takes some seconds longer, as the menus
-  are made again. If the new Multiplayer menus can't be made, the game starts with its own two-player menus.
-  The beta is off, too, with Menu additions or Two players on any input off. It has been played with guitars
-  and Real Tone Cables, but not by many people yet, so please report what goes wrong. Known: Nonstop Play passes over
-  players 3 and 4's favourites and its tuning filter for them; what a player changes in a profile chosen after another
-  one in the same run isn't kept; and in Learn & Play a third or fourth player whose colour-blind setting is neither
-  Player 1's nor Player 2's has Player 1's colours. Thanks to CaludeZ33, who contributed to this feature.
+  Play have a third and a fourth player, each with a highway, an input, a tone and a note detection of their own. Save
+  a profile for each player, then open MULTIPLAYER: it now opens the options at once, where Player 2's profile and each
+  player's input are rows (with no saved profile free for Player 2, or more than 16 saved, the game's profile screen
+  comes first, as before), and CONTINUE leads to a second page with players 3 and 4, who play when they have a profile
+  there. What they choose is kept for the next time, and they are heard only in Multiplayer. SWAP CABLE ASSIGNMENT is
+  lit only with players 1 and 2 both on a Real Tone Cable, and two connected. The song's page has a choice of
+  arrangement for each, the tuner and the results come twice, and the mixer has their volumes. Highways side by side
+  keep the strings level and show the frets being played close up; for a big jump the view widens to show both
+  positions, then closes in again (**Highways side by side** in Settings and switches has Normal for the game's own
+  view). What they change in their profiles is written to them, in the app's copy of the saves. Before, the game was
+  for two. **To turn it off**, set **Players** to **2 (off)** in the installer's **Settings and switches…** and start
+  the game again: MULTIPLAYER is then the game's own for two. The first start after the update, and after a change of
+  Players, takes some seconds longer, as the menus are made again. **rearmed-mods 0.22.0 and earlier don't know the new
+  menus**: with Players on, their Custom Tunings and Default Tones do nothing on the Mac and Linux, and in Learn & Play
+  they take the pages of players 3 and 4 away. That needs a rearmed-mods release after 0.22.0; until you have it, use
+  those two mods with Players at 2 (off). If the new Multiplayer menus can't be made, the game starts with its own
+  two-player menus. The beta is off, too, with Menu additions or Two players on any input off. It has been played with
+  guitars and Real Tone Cables, but not by many people yet, so please report what goes wrong. Known: Nonstop Play
+  passes over players 3 and 4's favourites and its tuning filter for them; what a player changes in a profile chosen
+  after another one in the same run isn't kept; and in Learn & Play a third or fourth player whose colour-blind setting
+  is neither Player 1's nor Player 2's has Player 1's colours. Thanks to CaludeZ33, who contributed to this feature.
+- **With Lower guitar latency on, two players' inputs no longer disturb each other** (Mac and Linux editions; off by
+  default). The guitar's input queues shared what the setting keeps track of, so when one player's input stopped or ran
+  late the other's could lose a moment of sound. Each input now has its own.
 - **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
   `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_options_select`,
   `mp_main_select` and `mp_main_back` of them),

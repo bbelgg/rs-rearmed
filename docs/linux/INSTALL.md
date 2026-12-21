@@ -140,7 +140,9 @@ The game runs offline: no Steam, no Ubisoft login, no network.
   - of two custom songs that share an arrangement ID or a song key, one may not be listed (on Linux, which one can
     differ from the Mac, as it follows the order of the files in `game/dlc`, which depends on the file system);
   - [three and four players](details/INSTALL.md#three-and-four-players) are a beta, on by default; set **Players** to
-    **2 (off)** in **Settings and switches** to turn it off.
+    **2 (off)** in **Settings and switches** to turn it off;
+  - with rearmed-mods 0.22.0 or earlier and Players on, the mods Custom Tunings and Default Tones do nothing: use a later
+    rearmed-mods, or set Players to **2 (off)**.
 - The Linux edition is new: it has been played on [six machines](PLAN.md#tested-on).
 - Only Mac song archives (`*_m.psarc`) load, 7-string charts included. Official DLC comes in its Mac version; custom
   songs in their PC versions (`*_p.psarc`) don't load, and RS Re-ARMed has no converter

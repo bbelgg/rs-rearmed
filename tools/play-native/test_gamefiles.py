@@ -1783,6 +1783,7 @@ class Dlc(SteamSteps):
         SteamSteps.setUp(self)
         self.state = os.path.join(self.tmp, "fetched.json")
         self.clock = Clock()
+        self.now = 1.8e9
         self.st = gamefiles.SteamState(True, True, True, self.ACCOUNT, "x")
         self.sent = []
         self.answers = {}
@@ -1812,7 +1813,7 @@ class Dlc(SteamSteps):
                                    opener=lambda u=None: None, clock=self.clock)
         self.out = quiet()
         f = gamefiles.DlcFetch(self.steam, self.state, self.out, self.guide, wait, gate, self.send, self.clock,
-                               self.clock.sleep)
+                               self.clock.sleep, now=lambda: self.now)
         return f.run()
 
     def test_ticket(self):
@@ -1926,9 +1927,54 @@ class Dlc(SteamSteps):
         self.answers, self.sent = {}, []
         self.fetch()
         self.assertEqual(self.sent, [])
+        self.assertIn("doesn't own 1 of the DLC", self.out.stream.getvalue())
         self.st = gamefiles.SteamState(True, True, True, 44, "y")
         self.fetch()
         self.assertEqual(self.sent, [(APP, 1)])
+
+    def refuse(self, dlc):
+        self.answers = {dlc: "missing license for depot (No subscription)"}
+        self.fetch()
+        self.answers, self.sent = {}, []
+
+    def test_a_refused_dlc_bought_since_is_asked_for_again(self):
+        """By the account's own ticket at once; by the caches alone, which had it all along, a day later."""
+        self.caches({1182935: [221683]}, {1182935: [APP, 1, 2]})
+        self.refuse(1)
+        self.own([1, 2])
+        self.fetch()
+        self.assertEqual(self.sent, [(APP, 1)])
+        self.assertNotIn("note:", self.out.stream.getvalue())
+        self.sent = []
+        self.fetch()
+        self.assertEqual(self.sent, [])  # done now
+
+    def test_a_refusal_counts_for_a_day(self):
+        self.caches({1182935: [221683]}, {1182935: [APP, 1, 2]})
+        self.refuse(1)
+        self.now += 23 * 3600
+        self.fetch()
+        self.assertEqual(self.sent, [])
+        self.now += 2 * 3600
+        self.fetch()
+        self.assertEqual(self.sent, [(APP, 1)])
+
+    def test_a_refusal_with_no_time_or_a_later_one_does_not_count(self):
+        """A list of them, as it was first kept, and a clock that was set back."""
+        self.caches({1182935: [221683]}, {1182935: [APP, 1, 2]})
+        for kept in ([1], {"1": self.now + 9 * 86400}):
+            write(self.state, json.dumps({"done": [2], "refused": {str(self.ACCOUNT): kept}}).encode())
+            self.sent = []
+            self.fetch()
+            self.assertEqual(self.sent, [(APP, 1)])
+
+    def test_the_package_cache_is_read_once(self):
+        """Steam may be writing it: two readings could have other packages."""
+        self.caches({1182935: [221683]}, {1182935: [APP, 1]})
+        whole = gamefiles._packages(os.path.join(self.steam, "appcache", "packageinfo.vdf"))
+        with mock.patch.object(gamefiles, "_packages", side_effect=[whole, {}]) as read:
+            self.assertEqual(gamefiles.cached_dlc(self.steam), [1])
+        self.assertEqual(read.call_count, 1)
 
     def test_the_apps_whose_parent_is_the_game(self):
         for version in (0x28, 0x29):

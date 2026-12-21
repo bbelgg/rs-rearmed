@@ -687,8 +687,10 @@ static int before_input_bind(rc_ctx *c, void *user) {
   }
   uint32_t slot = RC_LD(uint32_t, in + RC_OFF(input_slot));
   if (slot >= INPUT_SLOTS) return 0;
-  int32_t held = binding[slot];  // a microphone input takes any slot, and finds another
-  if (held == INPUT_NONE || held == INPUT_P1_MIC || held == INPUT_P2_MIC) {
+  // a microphone input takes any slot, and finds another; and a player of ours who kept this input from another run
+  // gives it to Player 2, or the game would find them another than the one their INPUT shows
+  int32_t held = binding[slot];
+  if (held == INPUT_NONE || held == INPUT_P1_MIC || held == INPUT_P2_MIC || rs_players_give_up((int)slot)) {
     binding[slot] = INPUT_P2_GUITAR;
     rs_mods_logf("player 2 on \"%s\"", name);
   }

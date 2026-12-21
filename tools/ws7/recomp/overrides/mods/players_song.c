@@ -127,7 +127,11 @@ static int page_has(const char *id) {
   return 0;
 }
 static int nonstop_take(const char *second);
-static int on_page_id(const char *id) { return page_has(id) || nonstop_take(id); }
+static int g_page_old;  // Nonstop Play has asked for a song's arrangements since the page was there
+static int on_page_id(const char *id) {
+  if (!g_page_old) return page_has(id) || nonstop_take(id);
+  return nonstop_take(id) || page_has(id);  // picked again each time: a path or who plays may have changed since
+}
 const char *rs_players_arrangement(int player, const char *second) {
   const int i = player - RS_PLAYERS_GAME;
   return i >= 0 && i < RS_PLAYERS_MORE && on_page_id(second) && *g_song[i] ? g_song[i] : NULL;
@@ -747,7 +751,7 @@ static void after_arrangement(rc_ctx *c, void *user) {
   const int64_t size = RC_OFF(rs_object_size_arrangement_entry);
   const int n = end > first ? (int)((int64_t)(end - first) / size) : 0;
   g_asking = 1;
-  g_page_n = 0;
+  g_page_n = g_page_old = 0;
   for (int i = 0; i < n && g_page_n < PAGE; i++) entry_id(first + (uint64_t)(i * size), g_page[g_page_n++]);
   for (int i = 0; i < RS_PLAYERS_MORE; i++) {
     *g_song[i] = 0;
@@ -793,6 +797,7 @@ static int game_text(uint64_t s, char *out, size_t room) {
 
 static int before_nonstop_song(rc_ctx *c, void *user) {
   (void)c; (void)user;
+  g_page_old = 1;
   g_nonstop[g_nonstop_next].n = 0;
   g_making = 1;
   return 0;
@@ -831,6 +836,8 @@ static int nonstop_take(const char *second) {
   if (song < 0 || (!g_mem && !(g_mem = rc_guest_alloc(SIZE)))) return 0;
   memcpy(g_page, g_nonstop[song].id, sizeof g_page);
   g_page_n = g_nonstop[song].n;
+  char was[RS_PLAYERS_MORE][ID];
+  memcpy(was, g_song, sizeof was);
   for (int i = 0; i < RS_PLAYERS_MORE; i++) *g_song[i] = 0;
   for (int at = 0; at < g_page_n; at++) {
     rs_g_string_over(g_mem + STRING, text_at(NAME, g_nonstop[song].kind[at]), ID);
@@ -839,7 +846,7 @@ static int nonstop_take(const char *second) {
           (OV_GUEST(arrangement_on_path, (uint64_t)(i + RS_PLAYERS_GAME), U64(g_mem + STRING)) & 0xff))
         memcpy(g_song[i], g_page[at], ID);
   }
-  if (song != g_nonstop_song)
+  if (song != g_nonstop_song || memcmp(was, g_song, sizeof was))
     rs_mods_logf("players: Nonstop Play's song, %d arrangements; player 3's %s, player 4's %s", g_page_n,
                  *g_song[0] ? g_song[0] : "none of the path", *g_song[1] ? g_song[1] : "none of the path");
   g_nonstop_song = song;

@@ -9,7 +9,8 @@
 #                        JSON tables: freed when empty, kept when a load left entries, overrides/mods/quit_tables.c);
 #                        test_players_saved (what players 3 and 4 chose and played, kept in a file, overrides/mods/players_saved.c); test_players_mixer (their
 #                        volumes, overrides/mods/players_mixer.c); test_players_tuner (their tuner's turn and their
-#                        calibration, and the game's saves aside from them, overrides/mods/players_tuner.c); test_shared64, test_shared32 (the built-in fixes both
+#                        calibration, and the game's saves aside from them, overrides/mods/players_tuner.c); test_players_song (their arrangements in
+#                        Nonstop Play and whose guitar is made, overrides/mods/players_song.c, players_guitars.c); test_shared64, test_shared32 (the built-in fixes both
 #                        editions share, overrides/mods/mods_shared.c: one object, built as a mod is, on both runtimes)
 OUT      ?= build
 root     := ../../../../..
@@ -24,7 +25,7 @@ SHARED   := $(OUT)/mods_shared.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/play
             $(OUT)/players_song.o $(OUT)/players_view.o $(OUT)/players_tones.o $(OUT)/players_guitars.o $(OUT)/players_scene.o \
             $(OUT)/players_camera.o $(OUT)/players_mixer.o $(OUT)/players_tuner.o $(OUT)/players_results.o $(OUT)/players_nonstop.o $(OUT)/players_arrangement.o $(OUT)/players_saved.o $(OUT)/players_colours.o $(OUT)/players_skyline.o $(OUT)/players_pause.o $(OUT)/players_names.o $(OUT)/players_text.o
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(OUT)/test_fftsetup $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.dylib $(OUT)/mods/hooks_mod.dylib $(OUT)/plain/plain_mod.dylib $(OUT)/probe_mod.dylib
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(OUT)/test_fftsetup $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.dylib $(OUT)/mods/hooks_mod.dylib $(OUT)/plain/plain_mod.dylib $(OUT)/probe_mod.dylib
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -55,6 +56,8 @@ $(OUT)/test_players_mixer: test_players_mixer.c $(OUT)/players_mixer.o $(wildcar
 	$(CC) $(CFLAGS) -I$(builtin) test_players_mixer.c $(OUT)/players_mixer.o -o $@
 $(OUT)/test_players_tuner: test_players_tuner.c $(OUT)/players_tuner.o $(wildcard $(builtin)/*.h) | $(OUT)
 	$(CC) $(CFLAGS) -I$(builtin) test_players_tuner.c $(OUT)/players_tuner.o -o $@
+$(OUT)/test_players_song: test_players_song.c $(builtin)/players_song.c $(OUT)/players_guitars.o $(wildcard $(builtin)/*.h) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_players_song.c $(OUT)/players_guitars.o -o $@
 # the shared fixes as both apps build them: one object for either runtime (no RC_GUEST32), names at run time
 $(OUT)/%.o: $(builtin)/%.c $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -77,6 +80,7 @@ test: all
 	$(OUT)/test_players_saved $(OUT)
 	$(OUT)/test_players_mixer
 	$(OUT)/test_players_tuner
+	$(OUT)/test_players_song
 	$(OUT)/test_shared64
 	$(OUT)/test_shared32
 

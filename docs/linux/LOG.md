@@ -1626,3 +1626,14 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   on, then real-time again. `linux/test/rt_test.c` runs a real-time thread 400 ms without a pause: the old code was
   ended (`Killed`, 137), this one goes on. On the Arch PC, with the thread real-time again, a new profile's first
   sign-in had the freeze and then the game's questions for a new player.
+- **2026-12-20, Play Song did nothing on glibc 2.35 without AVX2** (not released). The game takes each `/./` out of
+  a path with `strncpy(p, p + 2, strlen(p + 2) + 1)`, over the same buffer, and the import was glibc's own. macOS's
+  `strncpy` copies the bytes and then pads; glibc's x86-64 one copies in blocks and can write over source it has yet
+  to read. Found on arm64 first, whose `strncpy` cut each animated model's path short. With glibc 2.35 (Ubuntu 22.04,
+  Linux Mint 21) and AVX2 masked off (`GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX2`), the game's call garbles the tuner's
+  `target_icon.nif` path at 52 of 64 alignments and the loft's main model's at 48; with AVX2, at none. 1.23.0 run that
+  way, in an Ubuntu 22.04 container on the Bazzite PC, garbled 91 paths (`/tart_icon.nifif` for `/target_icon.nif`):
+  those models never loaded, the boot never finished, the game kept the boot's 30 ms frame time (about 34 frames a
+  second) and Play Song did nothing however often it was pressed. Masking the processor's fast unaligned loads and
+  copies as well gave the same; a single garbled path was enough. Now the Darwin layer answers `strncpy` as macOS's
+  does, and the same runs give 60 frames a second and the tuner. Not tried on a processor that lacks AVX2.

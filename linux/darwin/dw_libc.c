@@ -72,6 +72,20 @@ void dw_memset_pattern16(void *dst, const void *pattern, size_t n) {
 }
 DW_FUNCTION("_memset_pattern16", dw_memset_pattern16);
 
+// strncpy: the bytes copied first, as by memmove, and the rest padded after, as macOS's does. The game calls it with
+// overlapping buffers: its path tidying (efd's PathRemoveDotDots) takes each "/./" out with strncpy(p, p + 2,
+// strlen(p + 2) + 1). glibc's can write over source it has yet to read: x86-64's in glibc 2.35, on a processor without
+// AVX2, garbled some of the animated models' .nif and .kf paths at most alignments; its generic one, arm64's, pads
+// first, writes the NUL inside the source, and cut each such path two characters short. Either way those models never
+// loaded and the game's boot never finished: Play Song did nothing.
+char *dw_strncpy(char *dst, const char *src, size_t n) {
+  size_t len = strnlen(src, n);
+  memmove(dst, src, len);
+  memset(dst + len, 0, n - len);
+  return dst;
+}
+DW_FUNCTION("_strncpy", dw_strncpy);
+
 // __exp10, __exp10f: what Apple's compiler makes of pow(10, x). As pow, which is exact where the result is (a
 // thousand for 3): glibc's own exp10 is that only from 2.39.
 double dw_exp10(double x) { return pow(10.0, x); }

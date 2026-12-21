@@ -295,6 +295,16 @@ static void test_libc(void) {
   memset(buf, 'x', sizeof buf);
   FN(void (*)(void *, const void *, size_t), "_memset_pattern16")(buf, "0123456789abcdef", 20);
   CHECK(!memcmp(buf, "0123456789abcdef0123x", 21));
+  // strncpy over itself, as the game's path tidying takes a "/./" out: copied first, then padded
+  char *(*game_strncpy)(char *, const char *, size_t) = FN(char *(*)(char *, const char *, size_t), "_strncpy");
+  char path[64] = "data/./assets/gameplay/tuner/target_icon.nif", *at = strstr(path, "/./");
+  CHECK(game_strncpy(at, at + 2, strlen(at + 2) + 1) == at);
+  CHECK(!strcmp(path, "data/assets/gameplay/tuner/target_icon.nif"));  // whole: glibc's own garbled such paths
+  memset(buf, 'x', sizeof buf);
+  game_strncpy(buf, "abc", 6);
+  CHECK(!memcmp(buf, "abc\0\0\0x", 7));  // padded to n, and no further
+  game_strncpy(buf, "abcdefgh", 4);
+  CHECK(!memcmp(buf, "abcd\0\0x", 7));   // no NUL where the source is longer
   struct float2 { float sin, cos; };
   typedef struct float2 (*sincos_fn)(float);
   struct float2 sc = FN(sincos_fn, "___sincosf_stret")(0.0f);

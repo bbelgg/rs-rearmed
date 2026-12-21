@@ -522,7 +522,7 @@ libSystem	_strlen	call	same
 libSystem	_strncasecmp	call	same	
 libSystem	_strncat	call	same	
 libSystem	_strncmp	call	same	
-libSystem	_strncpy	call	same	
+libSystem	_strncpy	call	adapt	copied first, then padded, as macOS's: the game copies a path over itself with it
 libSystem	_strpbrk	call	same	
 libSystem	_strrchr	call	same	
 libSystem	_strspn	call	same	

@@ -74,3 +74,5 @@ before, only the long SteamID64 did, and with the short number the game showed n
   as well, which list the Bachsmith packs, the Classic Melody pack and the exercises that come with the game. If yours
   are missing, click **Refresh Game Files** in the new installer. The Mac edition does the same for a game that isn't
   installed in Steam and that Steam hasn't started on this Mac.
+- **Play Song works on PCs with an older processor** (Linux). On Ubuntu 22.04 and Linux Mint 21 the game could be slow
+  and Play Song did nothing. This was mostly on processors made before 2013 (Intel) or 2015 (AMD).

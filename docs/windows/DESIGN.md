@@ -1,11 +1,12 @@
 # How the Windows port works
 
-The Windows port takes the 32-bit Windows build of Rocksmith 2014 that the Learn & Play edition grants (Steam depot
-221683) and makes a native arm64 Mac app of it, RS Re-ARMed Learn & Play. The game's code and the Microsoft DLLs it
-loads are translated to C at build time by the shared recompiler's 32-bit front end
-([recompiler](../recompiler/README.md#the-32-bit-front-end-windows)); a Win32 seam on macOS stands in for Windows
-underneath. It reuses the Mac edition's renderer, Steam layer and audio policy. User side: [INSTALL.md](INSTALL.md).
-Status: [PLAN.md](PLAN.md).
+The Windows port makes a native arm64 Mac app, RS Re-ARMed Learn & Play. It starts from the 32-bit Windows build of
+Rocksmith 2014 that comes with Learn & Play (Steam depot 221683). At build time, the shared recompiler's 32-bit front end
+translates the game's code and the Microsoft DLLs it loads to C
+([recompiler](../recompiler/README.md#the-32-bit-front-end-windows)). Underneath, a Win32 seam on macOS stands in for
+Windows. The port reuses the Mac edition's renderer, Steam layer and audio policy.
+
+For players: [INSTALL.md](INSTALL.md). Status: [PLAN.md](PLAN.md).
 
 ## Overview
 
@@ -31,119 +32,153 @@ libgame_rc.a                                                     v
 | Shell | `shims/platform` (Cocoa) | `win-x86/app/lp_window.m` under a Win32 seam |
 | Libraries | native replacements (overrides) | Microsoft's DLLs, translated |
 
-Gameplay is the same C++ source compiled twice, so once translated it behaves the same. Learn & Play looks like the PC
-game, drawn through the same Metal renderer.
+The gameplay is the same C++ source compiled twice, so once translated it behaves the same. Learn & Play looks like
+the PC game, drawn through the same Metal renderer.
 
 ## Getting the game image
 
-The exe on disk (pinned by size and SHA-256 in `tools/targets/win-x86/target.toml`) is VMProtect-packed: the
-real `.text`, `.rdata` and `.data` exist only in memory while the game runs.
+The exe on disk is packed with VMProtect: the real `.text`, `.rdata` and `.data` exist only in memory while the game
+runs. `tools/targets/win-x86/target.toml` pins the exe by size and SHA-256.
 
-The released installer carries a seed, a small piece of VMProtect's state with no game code in it. With it
-`win-x86/unpack/lp_unpack.py` runs the exe's own decompression in Unicorn on the Mac, and `lp_image.py` makes the
-game image from the result, with nothing from the user ([win-x86/unpack](../../win-x86/unpack/README.md)).
-`lp_install.py build` stops on an image other than the pinned one, as an image with pages missing has the right
-`.text`, builds and crashes at the start; `learn-play.sh` and the installer make such an image again from the
-seed.
+**With the seed.** The released installer carries a seed: a small piece of VMProtect's state, with no game code in it.
+With it, `win-x86/unpack/lp_unpack.py` runs the exe's own decompression in Unicorn on the Mac. `lp_image.py` makes the
+game image from the result. This needs nothing more from the user ([win-x86/unpack](../../win-x86/unpack/README.md)).
 
-Without a seed a build starts from a capture (`--unpinned` lets its image, which can differ, through). The user
-runs the game once on a Windows PC where they own it, with the harvester
-([win-x86/harvest](../../win-x86/harvest/README.md)): it reads the game's memory with `ReadProcessMemory` (no
-debugger, no injection, so the anti-debugging does not trigger) and records the game's pages and each loaded
-module's exports.
+`lp_install.py build` refuses any image but the pinned one. That catches an image with pages missing: its `.text` is
+right, so it would build and then crash at the start. `learn-play.sh` and the installer make such an image again from
+the seed.
 
-`win-x86/image/lp_image.py` builds a PE of the game alone, at the base it ran at (0xf80000): the true section
-table, `.data` as at load, an import directory over the real IAT, a rebuilt relocation table (the game's own is
-inside VMProtect's packed data; the recompiler needs it to find functions reached only through pointers), the
-entry point `WinMainCRTStartup`, and the VMProtect sections without the execute flag. Words that only look like
-pointers are kept as they were: moving them corrupts the SNG signature key, and no song loads.
+**Without the seed**, a build starts from a capture. The user runs the game once, on a Windows PC where they own it,
+with the harvester ([win-x86/harvest](../../win-x86/harvest/README.md)). The harvester reads the game's memory with
+`ReadProcessMemory`. It uses no debugger and no injection, so the anti-debugging doesn't trigger. It records the
+game's pages and each loaded module's exports. `--unpinned` lets a capture's image through, as it can differ from the pinned one.
 
-**Imports.** VMProtect encrypted 506 of the 585 import slots and replaced the call sites with single-use stubs.
-`win-x86/imports` names the plain slots from a capture's exports (`lp_slots.py`) and runs each stub site as a
-black box until it reaches an export (`lp_wrappers_run.py`, `lp_wrappers.py`). The result, `wrappers.tsv` (3,841
-rows) and `slots.tsv`, is committed (addresses and names only) and passed to the translator with `--wrappers`.
-No game function is virtualised: a sweep of `.text` finds no transfer into VMProtect code other than the import
-stubs.
+**The image.** `win-x86/image/lp_image.py` builds a PE of the game alone, at the base it ran at (0xf80000). The PE
+has:
 
-RS Re-ARMed ships no game code: the seed holds none, and a capture is the user's own game's data and stays on their
-machines.
+- the true section table;
+- `.data` as at load;
+- an import directory over the real IAT;
+- a rebuilt relocation table. The game's own is inside VMProtect's packed data, and the recompiler needs one to find
+  functions reached only through pointers;
+- the entry point `WinMainCRTStartup`;
+- the VMProtect sections, without the execute flag.
+
+Words that only look like pointers are kept as they were. Moving them corrupts the SNG signature key, and then no
+song loads.
+
+**Imports.** VMProtect encrypted 506 of the 585 import slots, and replaced the call sites with single-use stubs.
+`win-x86/imports` names the plain slots from a capture's exports (`lp_slots.py`). It runs each stub site as a black
+box until it reaches an export (`lp_wrappers_run.py`, `lp_wrappers.py`). The results, `wrappers.tsv` (3,841 rows)
+and `slots.tsv`, hold addresses and names only, so they are committed. They are passed to the translator with
+`--wrappers`. No game function is virtualised: a sweep of `.text` finds no transfer into VMProtect code other than
+the import stubs.
+
+RS Re-ARMed ships no game code. The seed holds none, and a capture is the user's own game's data, which stays on
+their machines.
 
 ## Translation
 
-`win-x86/install/lp_build.py` (run by `lp_install.py build`) translates six images with
-`gen_image_pe.py`: the game (about 62,000 functions) and five DLLs as modules, msvcr100, msvcp100 and d3dx9_42
-at their preferred bases, D3DCompiler_42 rebased to `0x11000000` and bink2w32 to `0x12000000`. It compiles each
-tree with a small ninja-subset runner of its own and links with `win-x86/build/build.sh`, so CMake and Ninja
-are not needed. `win-x86/build/` also has the scripts to do each step by hand
-([win-x86/README.md](../../win-x86/README.md)). The front end, its memory-order fences, relaxed functions and
-the stack check: [recompiler](../recompiler/README.md#the-32-bit-front-end-windows).
+`win-x86/install/lp_build.py`, run by `lp_install.py build`, translates six images with `gen_image_pe.py`:
+
+- the game (about 62,000 functions);
+- five DLLs as modules:
+  - msvcr100, msvcp100 and d3dx9_42, at their preferred bases;
+  - D3DCompiler_42, rebased to `0x11000000`;
+  - bink2w32, rebased to `0x12000000`.
+
+It compiles each tree with a small ninja-subset runner of its own, and links with `win-x86/build/build.sh`. So CMake
+and Ninja aren't needed. `win-x86/build/` also has the scripts to do each step by hand
+([win-x86/README.md](../../win-x86/README.md)).
+
+The front end, its memory-order fences, the relaxed functions and the stack check are described in the
+[recompiler](../recompiler/README.md#the-32-bit-front-end-windows).
 
 ## Per-game tables
 
-`tools/targets/win-x86` has the Learn & Play image's names (`symbols.map`: 1,064 of the 1,265 symbols read, an
-`unsupported` line with the reason for the rest: inlined, folded or specialised by LTCG, or no counterpart),
-`offsets.map`, `edits.map`, `mids.map` and `relaxed.map`, and in its `target.toml` the pins (the depot, manifest, exe
-and DLL hashes, build figures). The build uses them for the hook points, what a mod asks for by name, and the built-in
-fixes, which name every function, global and field of the game they touch, as the Mac edition's overrides do
-([tools/targets/README.md](../../tools/targets/README.md)). The other addresses the build needs are in
-`win-x86/imports/*.tsv` (import sites) and `win-x86/online/names.tsv` (the vtables the online layer patches, with their
-Mac counterparts). The Mac edition's overrides are not built here.
+`tools/targets/win-x86` has the Learn & Play image's names:
+
+- `symbols.map`: 1,064 of the 1,265 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+  folded or specialised by LTCG, or no counterpart.
+- `offsets.map`, `edits.map`, `mids.map` and `relaxed.map`.
+- `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
+
+The build uses the tables for the hook points, for what a mod asks for by name, and for the built-in fixes. As with
+the Mac edition's overrides, the fixes name every function, global and field of the game they touch
+([tools/targets/README.md](../../tools/targets/README.md)).
+
+The other addresses the build needs are in `win-x86/imports/*.tsv` (the import sites) and `win-x86/online/names.tsv`
+(the vtables the online layer patches, with their Mac counterparts). The Mac edition's overrides are not built here.
 
 ## Runtime
 
-The 32-bit runtime (`tools/ws7/recomp/runtime/rc32_*`,
-[recompiler](../recompiler/README.md#pe-images-several-per-process)):
+The 32-bit runtime is `tools/ws7/recomp/runtime/rc32_*`
+([recompiler](../recompiler/README.md#pe-images-several-per-process)).
 
-- **The 4 GB guest window.** arm64 macOS keeps the low 4 GB unmapped, so the runtime reserves one 4 GB
-  region and every guest access is `rc_mem + (uint32_t)addr`. Images, guest heaps, stacks, TEBs and every
-  object the guest holds a pointer to (Steam interfaces, D3D9 objects, COM vtables) live inside it. A thread
-  that ends gives its stack, TEB and TLS blocks to the next (`rc32_thread_end`), so short threads don't use the
-  window up.
-- **The image registry** maps each image at its base, binds imports between images (data exports
-  included; `msvcrt.dll` is an alias of msvcr100), runs `DllMain` in dependency order and answers
-  `GetModuleHandle`, `GetProcAddress` and `LoadLibrary` for translated modules (D3DCompiler_42 is
-  deferred: d3dx9 loads it with `LoadLibraryA`).
-- **SEH** for the game's `__try` blocks, C++ exceptions, `setjmp`/`longjmp` and the anti-debugging checks
-  ([recompiler](../recompiler/README.md#seh-and-c-exceptions)). A fault in guest code is not an exception
-  here: it ends the process, with the fault logged.
-- **Memory order.** Translated code is compiled for x86's order, as on the Mac: the game relies on it
-  between its threads. The exceptions are the relaxed functions of `tools/targets/win-x86/relaxed.map`
+- **The 4 GB guest window.** arm64 macOS keeps the low 4 GB unmapped. So the runtime reserves one 4 GB region, and
+  every guest access is `rc_mem + (uint32_t)addr`. Everything the guest holds a pointer to lives inside it: images,
+  guest heaps, stacks, TEBs, and objects such as Steam interfaces, D3D9 objects and COM vtables. A thread that ends
+  gives its stack, TEB and TLS blocks to the next (`rc32_thread_end`), so short threads don't use the window up.
+- **The image registry** maps each image at its base. It binds the imports between images, data exports included
+  (`msvcrt.dll` is an alias of msvcr100). It runs `DllMain` in dependency order. It answers `GetModuleHandle`,
+  `GetProcAddress` and `LoadLibrary` for translated modules. D3DCompiler_42 is deferred: d3dx9 loads it with
+  `LoadLibraryA`.
+- **SEH** covers the game's `__try` blocks, C++ exceptions, `setjmp`/`longjmp` and the anti-debugging checks
+  ([recompiler](../recompiler/README.md#seh-and-c-exceptions)). A fault in guest code is not an exception here: it
+  ends the process, and the fault is logged.
+- **Memory order.** As on the Mac, translated code is compiled for x86's order, which the game relies on between its
+  threads. The exceptions are the relaxed functions of `tools/targets/win-x86/relaxed.map`
   ([recompiler](../recompiler/README.md#memory-ordering)).
-- `win-x86/app/lp_main.c` registers the native overrides, binds the images, installs the online layer and
-  calls `WinMainCRTStartup` on a thread with a large host stack. An import no image exports goes to the
-  Win32 seam by name (`win-x86/shims/win32_dispatch.c`).
+- **The start.** `win-x86/app/lp_main.c` registers the native overrides, binds the images and installs the online
+  layer. Then it calls `WinMainCRTStartup` on a thread with a large host stack. An import that no image exports goes
+  to the Win32 seam by name (`win-x86/shims/win32_dispatch.c`).
 
 ## Platform
 
-`win-x86/shims` is Windows, as much as the game and the DLLs use, on POSIX and Cocoa:
+`win-x86/shims` is as much of Windows as the game and the DLLs use, on POSIX and Cocoa.
 
-- **kernel32** (`win32_kernel32.c`, `win32_kfile.c`, `win32_ksync.c`): files (the game folder is
-  `C:\Rocksmith2014`, read-only, its writes redirected to the user folder; `C:x` paths relative to the
-  drive's current directory; a path that starts with a slash is a host path only inside the game folder, the
-  user folder or a folder the seam handed out), threads, events, mutexes, semaphores, waits (each wait sleeps on
-  its own condition and is woken only by its objects; `LP_WAKE_ALL=1` broadcasts instead), TLS and FLS,
-  time, heaps, `GetVersion` (6.x, so the game takes its Vista paths).
-- **user32** (`win32_user32.c`): window classes, the message queue, `SetWindowLong`, `MoveWindow`, system
-  metrics from the real screen. The host window is `win-x86/app/lp_window.m`.
-- **The rest** (`win32_misc.c`): advapi32 (no registry), ole32 (one apartment; the audio classes), shell32
-  (`ShellExecuteA` opens nothing), setupapi (no devices), rpcrt4, dinput8, xinput1_3 (no controller),
-  gdi32, avrt.dll (all six MMCSS functions, which PortAudio's WASAPI start-up needs).
-- `win32_guestobj.h`: COM objects as guest vtables of stdcall host cells, the way every COM face here
-  (audio, D3D9, Steam) is built.
+- **kernel32** (`win32_kernel32.c`, `win32_kfile.c`, `win32_ksync.c`):
+  - Files. The game folder is `C:\Rocksmith2014`. It is read-only, and its writes are redirected to the user folder.
+    `C:x` paths are relative to the drive's current directory. A path that starts with a slash is a host path only
+    inside the game folder, the user folder, or a folder the seam handed out.
+  - Threads, events, mutexes and semaphores.
+  - Waits. Each wait sleeps on its own condition, and only its objects wake it. `LP_WAKE_ALL=1` broadcasts instead.
+  - TLS and FLS, time and heaps.
+  - `GetVersion` answers 6.x, so the game takes its Vista paths.
+- **user32** (`win32_user32.c`): window classes, the message queue, `SetWindowLong`, `MoveWindow`, and system metrics
+  from the real screen. The host window is `win-x86/app/lp_window.m`.
+- **The rest** (`win32_misc.c`):
+  - advapi32 (no registry);
+  - ole32 (one apartment; the audio classes);
+  - shell32 (`ShellExecuteA` opens nothing);
+  - setupapi (no devices);
+  - rpcrt4, dinput8, gdi32;
+  - xinput1_3 (no controller);
+  - avrt.dll: all six MMCSS functions, which PortAudio's WASAPI start-up needs.
+- `win32_guestobj.h` makes COM objects as guest vtables of stdcall host cells. Every COM face here (audio, D3D9,
+  Steam) is built this way.
 
 ### Screen and window
 
-The game sees the host's main screen as its desktop (`GetSystemMetrics`, `EnumDisplaySettings`, the D3D9
-display mode): in points, or in backing pixels with `RS_METAL_RETINA=1`, at `RS_METAL_SCALE`'s percentage (the Mac
-edition's `shims/platform/include/rsp_scale.h`; `RS_D3D9_DISPLAY=WxH` overrides). With fewer game pixels than the
-screen's (points on a Retina screen, or a scale below 100), `lp_window.m` asks libRSOpenGL for an output of the screen's
-pixels for the back buffer, no larger than the screen (`rs_gfx_set_output_size`), so each frame is scaled up with MetalFX
-before the layer fits it to the window, as on the Mac ([Mac METAL.md](../mac/METAL.md#metal-core-shimsopenglsrcmetal)).
-With more (a scale above 100 on a screen that isn't Retina or with `RS_METAL_RETINA=1`, or a back buffer larger than
-the screen) the output is the screen's pixels too, and each frame is scaled down to them (supersampling); before, the
-layer fitted a back buffer larger than the screen itself.
-A window the user resizes becomes the game's resolution at the same scale.
-`[Renderer.Win32] Fullscreen` in `Rocksmith.ini` (in the game: Options > Visual Settings > Windowed Mode):
+**The desktop.** The game sees the host's main screen as its desktop, through `GetSystemMetrics`,
+`EnumDisplaySettings` and the D3D9 display mode. The size is in points, or in backing pixels with
+`RS_METAL_RETINA=1`. `RS_METAL_SCALE` scales it by a percentage, by the Mac edition's rule
+(`shims/platform/include/rsp_scale.h`). `RS_D3D9_DISPLAY=WxH` overrides it.
+
+**Scaling.** When the game's pixels and the screen's differ, `lp_window.m` asks libRSOpenGL to present the back
+buffer at the screen's pixel size, never larger than the screen (`rs_gfx_set_output_size`).
+
+- With fewer game pixels than the screen's (points on a Retina screen, or a scale below 100), each frame is scaled up
+  with MetalFX, before the layer fits it to the window, as on the Mac
+  ([Mac METAL.md](../mac/METAL.md#metal-core-shimsopenglsrcmetal)).
+- With more game pixels, each frame is scaled down to the screen's pixels (supersampling). This happens with a scale
+  above 100 on a screen that isn't Retina (or with `RS_METAL_RETINA=1`), and with a back buffer larger than the
+  screen. Without it, the layer would fit an oversized back buffer itself.
+
+A window the user resizes becomes the game's resolution, at the same scale.
+
+**Window modes.** `[Renderer.Win32] Fullscreen` in `Rocksmith.ini` sets the mode. In the game it is Options > Visual
+Settings > Windowed Mode.
 
 | `Fullscreen` | Device | Window |
 |---|---|---|
@@ -151,476 +186,611 @@ A window the user resizes becomes the game's resolution at the same scale.
 | `2` Exclusive Fullscreen | full screen, `ScreenWidth` x `ScreenHeight` (0: 1280x720) | borderless over the screen, the back buffer letterboxed; the display mode never changes |
 | `0` Windowed | windowed, `ScreenWidth` x `ScreenHeight` | a titled, resizable window of that size in points, shrunk to fit the screen |
 
-Changing it in the game resets the device and restyles the window at once (`lp_window_style` from
-`SetWindowLong`, `d3d9_platform_resize` from `IDirect3DDevice9::Reset`). `RS_FULLSCREEN=1|0` pins the mode.
-The Metal layer's drawable is always the back buffer, shown aspect-fit in the window; the pointer goes back
-through the same fit. The rules are plain C in `win-x86/app/lp_screen.c`.
+Changing the mode in the game resets the device and restyles the window at once: `SetWindowLong` calls
+`lp_window_style`, and `IDirect3DDevice9::Reset` calls `d3d9_platform_resize`. `RS_FULLSCREEN=1|0` pins the mode.
 
-**Any shape.** The game draws at its back buffer's shape, as the Mac game does (`RS_WINDOW_ANY_SHAPE`, on unless `0`,
-the Mac edition's switch). The original draws 16:9 whatever its resolution: its camera setup and its
-`GRDisplayRatioAdjuster`, which squeezes the picture into a 16:9 band with bars, both go by one 16/9 constant. Nothing
-else reads it, so `lp_game_shape` (`win-x86/shims/win32_overrides.c`) sets it to the back buffer's width / height at
-each `CreateDevice` and `Reset`, on the game's thread before its next frame.
+The Metal layer's drawable is always the back buffer, shown aspect-fit in the window. The pointer goes back through
+the same fit. The rules are plain C, in `win-x86/app/lp_screen.c`.
 
-**Resizing.** A window the user resizes, or takes in or out of macOS full screen, becomes the game's resolution,
-as on the Mac. The game has no path for that (its window procedure takes no `WM_SIZE`), so `lp_window.m` asks
-(`lp_request_resolution`) and the game's thread applies the size at its next `PeekMessage` (`w32_pump`) with the
-game's own settings calls, as its F11 does. Only in the game's Windowed mode: in its full-screen modes the
-device keeps its size, and a window showing them (`RS_FULLSCREEN=0`, or Control-Command-F from the borderless
-full screen) has the layer fit that back buffer.
+**Any shape.** The game draws at its back buffer's shape, as the Mac game does. The switch is the Mac edition's
+`RS_WINDOW_ANY_SHAPE`, on unless `0`. The original draws 16:9 at any resolution. Its camera setup and its
+`GRDisplayRatioAdjuster`, which squeezes the picture into a 16:9 band with bars, both go by one 16/9 constant.
+Nothing else reads that constant. So `lp_game_shape` (`win-x86/shims/win32_overrides.c`) sets it to the back
+buffer's width / height at each `CreateDevice` and `Reset`, on the game's thread, before its next frame.
 
-The screen saver and display sleep stay off while the game is open: `lp_window.m` holds a display-sleep
-assertion from the window's making to the process' end, as the Mac game's view does (not in an offscreen run,
-`LP_OFFSCREEN=1`). A hidden window (covered, minimised) has no layer pacing its presents, so `lp_window.m`
-gives the D3D9 layer the display's period, and Present keeps to it (`d3d9_present_wait`).
+**Resizing.** As on the Mac, a window the user resizes, or takes in or out of macOS full screen, becomes the game's
+resolution. The game has no path for that: its window procedure takes no `WM_SIZE`. So `lp_window.m` asks
+(`lp_request_resolution`). The game's thread applies the size at its next `PeekMessage` (`w32_pump`), with the
+game's own settings calls, as its F11 does.
 
-The frames follow the display's refresh rate: the layer holds each present for a refresh. `RS_FPS=N` fixes a
-rate, as in the Mac edition, and with the Mac's rule and clock (`shims/platform/include/rsp_fps.h`):
-`lp_window.m` takes the layer's vsync off and gives the D3D9 layer a period of 1/N s, which Present keeps to
-whether the window shows or not. The Mac's render thread waits before a frame; here the game's own thread makes
-the frames, so the wait is at the end of Present. Present also turns an autorelease pool of the thread's own each
-frame: the game's thread has no run loop to empty one, and what the Metal backend autoreleases on it during a frame
-(render encoders, a buffer's old storage) would otherwise stay for the whole run.
+This happens only in the game's Windowed mode. In its full-screen modes the device keeps its size. A window that
+shows them (`RS_FULLSCREEN=0`, or Control-Command-F from the borderless full screen) has the layer fit that back
+buffer.
+
+**Display sleep.** The screen saver and display sleep stay off while the game is open. `lp_window.m` holds a
+display-sleep assertion from when the window is made until the process ends, as the Mac game's view does. It holds none in
+an offscreen run (`LP_OFFSCREEN=1`).
+
+**Pacing.** The frames follow the display's refresh rate: the layer holds each present for a refresh.
+
+- A hidden window (covered or minimised) has no layer pacing its presents. So `lp_window.m` gives the D3D9 layer the
+  display's period, and Present keeps to it (`d3d9_present_wait`).
+- `RS_FPS=N` fixes a rate, as in the Mac edition, with the Mac's rule and clock
+  (`shims/platform/include/rsp_fps.h`). `lp_window.m` takes the layer's vsync off and gives the D3D9 layer a period
+  of 1/N s. Present keeps to it whether the window shows or not.
+- The Mac's render thread waits before a frame. Here the game's own thread makes the frames, so the wait is at the
+  end of Present.
+- Present also turns an autorelease pool of the thread's own each frame. The game's thread has no run loop to empty
+  one. Without it, what the Metal backend autoreleases on the thread during a frame (render encoders, a buffer's old
+  storage) would stay for the whole run.
 
 ## Renderer
 
 ### Direct3D 9
 
 The game renders with Gamebryo's `NiDX9Renderer` and Scaleform's D3D9 HAL. `win-x86/shims/d3d9` implements the
-`IDirect3DDevice9` subset they use on the same `gl*` entry points the Mac game calls, so the Metal core and its caches
-are shared with the Mac edition ([Mac renderer](../mac/METAL.md)). Only Metal presents to the window:
-`rs_gfx_create_layer` has no OpenGL path, so `RS_GL_BACKEND=gl` runs offscreen (the D3D9 tests use it on both backends).
+subset of `IDirect3DDevice9` they use, on the same `gl*` entry points the Mac game calls. So the Metal core and its
+caches are shared with the Mac edition ([Mac renderer](../mac/METAL.md)).
 
-- **States and draws**: vertex declarations and FVFs, render and sampler states, state blocks,
-  `DrawPrimitive`/`DrawIndexedPrimitive` (and the `UP` forms), `Lock`/`Unlock`, render targets, `Clear`,
-  `StretchRect`, `ColorFill`, `Reset`; with the D3D9-to-GL conventions (half-pixel offset, depth range,
-  row-major constants, BGRA vertex colours). X8R8G8B8 textures sample with alpha 1 (Bink writes 0 there).
-- **A draw that reads its own render target**: the tuner blurs the glow of the peg to turn in place, with two draws
-  that sample the texture they are drawing into, as the Mac game's does, and about a hundred draws of the first
-  frames after the start read a screen-sized target the same way. Direct3D 9 leaves that undefined; the graphics
-  cards the game was made for give the draw what was drawn before it. The layer passes the draws on as they are,
-  and the Metal core gives each a copy of its target
-  ([Mac renderer](../mac/METAL.md#metal-core-shimsopenglsrcmetal)). Before that the glow was missing, and with a
-  back buffer of 1102x717 or 1104x718 the tuner turned purple from its right edge.
-- **Dynamic buffers**: an `Unlock` of a dynamic buffer only marks the range; a draw uploads the part it
-  reads (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about
-  2,900 times a second.
-- **Shaders**: SM2/SM3 bytecode is translated to GLSL 1.20 (`d3d9_shader.c`), the dialect the GLSL to MSL
-  path takes; all 1,226 shaders in the game's files translate. The corpus and the warm-up compile the programs
-  ahead ([Shader corpus](#shader-corpus)).
-- **Fixed function** (`d3d9_ffp.c`): Gamebryo sets fixed-function state every frame and keeps a
-  fixed-function shader for meshes without one. A draw with no vertex shader, no pixel shader or neither
-  gets a generated program, cached by the state it depends on (positions, transforms, per-vertex lighting,
-  texture coordinates, fog, up to 8 texture stages). Logged once and not implemented: vertex blending, sphere
-  maps, bump mapping, `PREMODULATE`, user clip planes, point sprites.
+Only Metal presents to the window: `rs_gfx_create_layer` has no OpenGL path. So `RS_GL_BACKEND=gl` runs offscreen.
+The D3D9 tests use it, on both backends.
+
+- **States and draws**:
+  - vertex declarations and FVFs, render and sampler states, and state blocks;
+  - `DrawPrimitive` and `DrawIndexedPrimitive`, and their `UP` forms;
+  - `Lock`/`Unlock`, render targets, `Clear`, `StretchRect`, `ColorFill` and `Reset`;
+  - the D3D9-to-GL conventions: the half-pixel offset, the depth range, row-major constants and BGRA vertex colours.
+
+  X8R8G8B8 textures sample with alpha 1, as Bink writes 0 there.
+- **A draw that reads its own render target.** The tuner blurs the glow of the peg to turn in place, with two draws
+  that sample the texture they draw into, as the Mac game's tuner does. About a hundred draws in the first frames
+  after the start read a screen-sized target the same way. Direct3D 9 leaves that undefined. The graphics cards the
+  game was made for give the draw what was drawn before it. The layer passes the draws on as they are, and the Metal
+  core gives each a copy of its target ([Mac renderer](../mac/METAL.md#metal-core-shimsopenglsrcmetal)). Without
+  the copy, the glow is missing, and with a back buffer of 1102x717 or 1104x718 the tuner turns purple from its right
+  edge.
+- **Dynamic buffers.** An `Unlock` of a dynamic buffer only marks the range. A draw uploads the part it reads
+  (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about 2,900 times a
+  second.
+- **Shaders.** `d3d9_shader.c` translates SM2 and SM3 bytecode to GLSL 1.20, the dialect the GLSL-to-MSL path takes.
+  All 1,226 shaders in the game's files translate. The corpus and the warm-up compile the programs ahead
+  ([Shader corpus](#shader-corpus)).
+- **Fixed function** (`d3d9_ffp.c`). Gamebryo sets fixed-function state every frame, and keeps a fixed-function
+  shader for meshes without one. A draw with no vertex shader, no pixel shader, or neither, gets a generated program.
+  The program is cached by the state it depends on: positions, transforms, per-vertex lighting, texture coordinates,
+  fog, and up to 8 texture stages. These are logged once and not implemented: vertex blending, sphere maps, bump
+  mapping, `PREMODULATE`, user clip planes and point sprites.
 
 ### Shader corpus
 
-As on the Mac ([METAL.md](../mac/METAL.md#shader-translation)): MSL made at build time from the user's game files, in the
-app (`Contents/Resources/rsmsl-corpus.bin`), found by `rsmsl_translate` and compiled by the install's warm-up. What differs is
-where the shaders come from and how they pair.
+This works as on the Mac ([METAL.md](../mac/METAL.md#shader-translation)). The MSL is made at build time from the
+user's game files, and kept in the app (`Contents/Resources/rsmsl-corpus.bin`). `rsmsl_translate` finds it, and the
+install's warm-up compiles it. What differs is where the shaders come from, and how they pair.
 
-**Where a program comes from**: every shader the game creates is bytecode in its files: in the image (Scaleform's), in the
-Gamebryo caches `shaders/generated/*.cache` (the standard material's), in `shaders/dx9/*.vso`, `*.pso` and in the effects
-`*.fxo` of `static.psarc`. The game can use `D3DXCompileShader`, but none has come from it in the modes we could reach.
+**Where a program comes from.** Every shader the game creates is bytecode in its files:
 
-**Pairs**: a vertex shader's GLSL depends on the pixel shader it is linked with, so a program is a pair. By their semantics
-103,012 pairs could happen, far too many to make; the game has used 119. Every effect program seen is the vertex and pixel
-shader of one `.fxo`, or a `.vso` and `.pso` of one name, so those pairs are all made (208). For Scaleform's and the standard
-material's shaders nothing in the files says which, so those pairs come from runs: `win-x86/shaders/programs.tsv` lists each
-program seen as `pair VS PS`, hashes of the bytecode, or `ffp VS PS KEY` with the fixed-function state key (no shader text or
-bytecode, so it can be in the repository), and `record_programs.py` adds a run's `LP_SHADER_LOG` to it. The Guitarcade's
-games need a guitar to get past calibration, so only their effects are in.
+- in the image (Scaleform's);
+- in the Gamebryo caches `shaders/generated/*.cache` (the standard material's);
+- in `shaders/dx9/*.vso` and `*.pso`, and in the effects `*.fxo`, of `static.psarc`.
 
-**The build**: `tools/metal/make-corpus.sh --learn-play` takes the shaders of `static.psarc`, and `win-x86/shaders/lp_shaders.c` looks
-through them and the image for bytecode and writes the GLSL of each listed program, by the layer's own
-`d3d9_sm_glsl` and `d3d9_ffp_sources` (`d3d9_ffp_gen.c`, which depends on the state key alone), plus the layer's blit. Then the Mac's
-steps: `build-msl-corpus.sh --pairs`, `msl_verify --translate-only`, `merge_corpus.py`. A failed corpus doesn't fail the build.
+The game can use `D3DXCompileShader`, but no shader has come from it in the modes we could reach.
 
-**The warm-up**: `--warm-shaders` in `lp_main.c`, before anything of the game is loaded, calls `rs_gfx_warm_only`, the loop the Mac
-app runs ([METAL.md](../mac/METAL.md#safe-load)). There is no safe load: its reason on the Mac is the loading screen's race with a
-fast-load `cache.psarc` and a busy CPU (the [loading-screen fix](#built-in-fixes-and-mods) covers the race itself), and after the warm-up nothing here keeps the CPU busy while the game loads
-([PERFORMANCE.md](PERFORMANCE.md#shader-preparation)). A program the list doesn't have is compiled when the game first draws with
-it, kept in the disk cache and warmed from the manifest at the next start.
+**Pairs.** A vertex shader's GLSL depends on the pixel shader it is linked with, so a program is a pair.
+
+- By their semantics, 103,012 pairs could happen: far too many to make. The game has used 119.
+- Every effect program seen is the vertex and pixel shader of one `.fxo`, or a `.vso` and `.pso` of one name. So all
+  of those pairs are made (208).
+- For Scaleform's and the standard material's shaders, nothing in the files says which pairs. Those come from runs.
+  `win-x86/shaders/programs.tsv` lists each program seen, as `pair VS PS` (hashes of the bytecode), or as
+  `ffp VS PS KEY` with the fixed-function state key. It holds no shader text or bytecode, so it can be in the
+  repository. `record_programs.py` adds a run's `LP_SHADER_LOG` to it.
+- The Guitarcade's games need a guitar to get past calibration, so only their effects are in.
+
+**The build.** `tools/metal/make-corpus.sh --learn-play` takes the shaders of `static.psarc`.
+`win-x86/shaders/lp_shaders.c` looks through them and the image for bytecode. It writes the GLSL of each listed
+program with the layer's own `d3d9_sm_glsl` and `d3d9_ffp_sources` (`d3d9_ffp_gen.c`, which depends on the state key
+alone), plus the layer's blit. Then come the Mac's steps: `build-msl-corpus.sh --pairs`, `msl_verify
+--translate-only` and `merge_corpus.py`. A failed corpus doesn't fail the build.
+
+**The warm-up.** `--warm-shaders` in `lp_main.c` calls `rs_gfx_warm_only`, before anything of the game is loaded.
+It is the loop the Mac app runs ([METAL.md](../mac/METAL.md#safe-load)).
+
+There is no safe load. On the Mac its reason is the loading screen's race with a fast-load `cache.psarc` and a busy
+CPU. The [loading-screen fix](#built-in-fixes-and-mods) covers the race itself. After the warm-up, nothing here keeps
+the CPU busy while the game loads ([PERFORMANCE.md](PERFORMANCE.md#shader-preparation)).
+
+A program the list doesn't have is compiled when the game first draws with it. It is kept in the disk cache, and
+warmed from the manifest at the next start.
 
 ### D3DX
 
-The game imports 22 functions of `d3dx9_42.dll`: matrices, the HLSL compiler and assembler, constant
-tables, the effect framework, texture and image loading. They run as Microsoft wrote them: d3dx9_42 and
-D3DCompiler_42 (which d3dx9 loads at run time for compiling) are translated, and their `msvcrt.dll`
-imports are served by the translated msvcr100. Device calls go through the vtable to the D3D9 layer. 3DNow!
-paths in d3dx9's math stay unused (the reported CPU is GenuineIntel without 3DNow!, and
-`IsProcessorFeaturePresent` says no to it); its SSE2 table is what runs.
+The game imports 22 functions of `d3dx9_42.dll`: matrices, the HLSL compiler and assembler, constant tables, the
+effect framework, and texture and image loading. They run as Microsoft wrote them:
+
+- d3dx9_42 and D3DCompiler_42 are translated. d3dx9 loads D3DCompiler_42 at run time, for compiling.
+- Their `msvcrt.dll` imports are served by the translated msvcr100.
+- Device calls go through the vtable to the D3D9 layer.
+- d3dx9's SSE2 math table is what runs. Its 3DNow! paths stay unused: the reported CPU is GenuineIntel without
+  3DNow!, and `IsProcessorFeaturePresent` says no to it.
 
 ## Libraries
 
-The game and D3DX need msvcr100 and msvcp100 (VC++ 2010 SP1 x86) and d3dx9_42 and D3DCompiler_42 (DirectX
-June 2010). They are translated, not rewritten: the guest runs Microsoft's own heap, stdio, locale, C++
-exceptions, RTTI, iostreams and `std::string`, with exactly the layouts the game's code expects, and the
-seam is the kernel32 the game needs anyway. None of these DLLs, nor anything generated from them, is
-shipped: the installer takes the user's copies ([INSTALL.md](INSTALL.md#install-from-a-clone)). So the Mac
-edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) is not needed here, on the Mac or on iOS.
+The game and D3DX need msvcr100 and msvcp100 (VC++ 2010 SP1 x86), and d3dx9_42 and D3DCompiler_42 (DirectX June
+2010).
 
-**Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`): the note detection calls `_CIpow` four times
-per spectrum element, so every math export the five images import runs on the host's libm, with the CRT's error rules and
-calling convention (within 4 ulp of the translated code, 2-6 times faster). `LP_NATIVE_MATH=0` turns them off. `memcpy`,
-`memmove`, `memset` and `memcpy_s` are native the same way (`LP_NATIVE_MEM=0`), fenced once around the call.
+They are translated, not rewritten. The guest runs Microsoft's own heap, stdio, locale, C++ exceptions, RTTI,
+iostreams and `std::string`, with exactly the layouts the game's code expects. The seam is the kernel32 the game
+needs anyway. So the Mac edition's native GNU C++ runtime (`shims/libstdcxx/gnu`) isn't needed here, on the Mac or
+on iOS.
+
+None of these DLLs, nor anything generated from them, is shipped. The installer takes the user's copies
+([INSTALL.md](INSTALL.md#install-from-a-clone)).
+
+**Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`). The note detection calls `_CIpow`
+four times per spectrum element. So every math export the five images import runs on the host's libm, with the CRT's
+error rules and calling convention. The results are within 4 ulp of the translated code, and 2-6 times faster.
+`LP_NATIVE_MATH=0` turns them off.
+
+`memcpy`, `memmove`, `memset` and `memcpy_s` are native the same way. Each call has a store fence before it and a load
+fence after it, not a fence per access.
+`LP_NATIVE_MEM=0` turns them off.
 
 ## Audio
 
-The game reaches its audio devices through PortAudio (linked into the exe) on WASAPI, and winmm. Wwise's
-sink is a PortAudio output stream on the default render device (48 kHz, stereo or 5.1, 256 frames, 128 in
-the game's low-latency mode; exclusive with `[Audio] ExclusiveMode=1`). The guitar input is a PortAudio
-input stream per device (48 kHz mono float, always exclusive), or waveIn on the fallback paths.
+The game reaches its audio devices through PortAudio (linked into the exe) on WASAPI, and through winmm.
 
-`win-x86/shims/audio` gives it CoreAudio underneath: the COM objects PortAudio calls (`IMMDeviceEnumerator`,
-`IMMDevice`, `IPropertyStore`, `IAudioClient`, the render and capture clients, `IAudioEndpointVolume`) in
-`wa_com.c`, winmm's waveIn and mixer in `wa_winmm.c`, and one CoreAudio HAL unit per stream with a ring
-between it and the guest in `wa_engine.c`. Every CoreAudio device is a render and/or capture endpoint,
-inputs first, with stable ids. In exclusive event mode the ring holds two periods and the device's I/O
-thread signals the guest's event; it takes any format the HAL unit can convert.
+- **Wwise's sink** is a PortAudio output stream on the default render device: 48 kHz, stereo or 5.1, 256 frames
+  (128 in the game's low-latency mode). It is exclusive with `[Audio] ExclusiveMode=1`.
+- **The guitar input** is a PortAudio input stream per device (48 kHz mono float, always exclusive), or waveIn on the
+  fallback paths.
 
-The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c`; the
-[Mac design](../mac/DESIGN.md#audio) says why):
+`win-x86/shims/audio` puts CoreAudio underneath:
 
-- **Output.** The device's I/O buffer is `RS_AUDIO_FRAMES` (default 256), at most 128 on a device with inputs;
-  `GetDevicePeriod` reports 256 frames as the default and 128 as the minimum; the feeding guest thread joins the
-  device's audio workgroup as a real-time thread (`RS_AUDIO_RT`); devices are set to 48 kHz when they can be
-  (`RS_AUDIO_SET_RATE`). A change of the system's default output reaches the game's `IMMNotificationClient`s
-  (`wa_com.c`), and Wwise makes a new sink on the new default, which the Mac edition's override does by hand.
+- `wa_com.c`: the COM objects PortAudio calls. These are `IMMDeviceEnumerator`, `IMMDevice`, `IPropertyStore`,
+  `IAudioClient`, the render and capture clients, and `IAudioEndpointVolume`.
+- `wa_winmm.c`: winmm's waveIn and mixer.
+- `wa_engine.c`: one CoreAudio HAL unit per stream, with a ring between it and the guest.
+
+Every CoreAudio device is a render endpoint, a capture endpoint, or both. Inputs come first, with stable ids. In
+exclusive event mode the ring holds two periods, and the device's I/O thread signals the guest's event. The ring
+takes any format the HAL unit can convert.
+
+The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c`). The
+[Mac design](../mac/DESIGN.md#audio) says why.
+
+- **Output.**
+  - The device's I/O buffer is `RS_AUDIO_FRAMES` (default 256), and at most 128 on a device with inputs.
+  - `GetDevicePeriod` reports 256 frames as the default and 128 as the minimum.
+  - The guest thread that feeds the device joins the device's audio workgroup as a real-time thread
+    (`RS_AUDIO_RT`).
+  - Devices are set to 48 kHz when they can be (`RS_AUDIO_SET_RATE`).
+  - A change of the system's default output reaches the game's `IMMNotificationClient`s (`wa_com.c`). Wwise then
+    makes a new sink on the new default. The Mac edition's override does this by hand.
 - **Input buffers.** Stale input is trimmed (`RS_AUDIO_INPUT_TRIM`). The capture stream takes any buffer size
   (`input_cb`), so it needs no collection like the Mac edition's `audio_chan.c`.
-- **The guitar input's channel and gain**: the capture stream reads the device's channels and gives the game the
-  one `guitar-input.ini` sets, with the gain and a clip at full scale ([INSTALL.md](INSTALL.md#guitar-input)).
-  The stream is ours, so the settings need no hook point.
-- **A mod on the guitar input** (new in 1.18.0). The Mac game's input function is the hook point `si_io`; here the
-  capture stream runs a mod's hooks on that name (`wa_engine.h`). In each I/O cycle the device's frames become the
-  game's channels with the settings above, the hooks see them as one buffer of floats at the device's rate, on the
-  device's I/O thread, and what they leave is resampled if need be and goes into the ring: the game's note detection
-  and tones get what a hook wrote. With no mod the hooks cost one test.
-- **The list of inputs.** `wa_engine.c` lists an interface's channels as mono endpoints, in the priority order
-  the game's limit of 10 needs.
-- **The test input** (`RS_AUDIO_FAKE_INPUT`): the Mac edition's device, from the same code
-  (`shims/coreaudio/rs_audio_fake.c`), which the endpoints, rates and buffer sizes here reach through the same
-  `rs_audio_hal_*` calls. A capture stream on it has no HAL unit: the device calls the stream's I/O function, which
-  does what the input callback does with a unit's buffer (`fake_input_cb`).
-- **An input's level.** The game sets the level through `IAudioEndpointVolume` and the winmm mixer, which share
-  one value per endpoint (`wa_com.c`). For any input but the cable that value is the shared level, applied in
+- **The guitar input's channel and gain.** The capture stream reads the device's channels. It gives the game the one
+  that `guitar-input.ini` sets, with the gain, and a clip at full scale ([INSTALL.md](INSTALL.md#guitar-input)). The
+  stream is ours, so the settings need no hook point.
+- **A mod on the guitar input** (new in 1.18.0). The Mac game's input function is the hook point `si_io`. Here the
+  capture stream runs a mod's hooks on that name (`wa_engine.h`). In each I/O cycle:
+  1. the device's frames become the game's channels, with the settings above;
+  2. the hooks see them as one buffer of floats, at the device's rate, on the device's I/O thread;
+  3. what the hooks leave is resampled if need be, and goes into the ring.
+
+  So the game's note detection and tones get what a hook wrote. With no mod, the hooks cost one test.
+- **The list of inputs.** `wa_engine.c` lists an interface's channels as mono endpoints. It lists them in the
+  priority order that the game's limit of 10 needs.
+- **The test input** (`RS_AUDIO_FAKE_INPUT`) is the Mac edition's device, from the same code
+  (`shims/coreaudio/rs_audio_fake.c`). The endpoints, rates and buffer sizes here reach it through the same
+  `rs_audio_hal_*` calls. A capture stream on it has no HAL unit. The device calls the stream's I/O function
+  (`fake_input_cb`), which does what the input callback does with a unit's buffer.
+- **An input's level.** The game sets the level through `IAudioEndpointVolume` and through the winmm mixer. They
+  share one value per endpoint (`wa_com.c`). For any input but the cable, that value is the shared level, applied in
   the capture callback.
-- **Device identifiers and cable detection.** On the PortAudio path the game accepts an input whose USB IDs are
-  in its table (12BA/00FF is the Real Tone cable), read from the endpoint's device instance id; on the waveIn
-  path it takes the first device named "Rocksmith". The layer gives each USB device an instance id from its
-  CoreAudio model UID, and a device named "Rocksmith USB Guitar Adapter" (the cable's name on both systems, also
-  a virtual device of that name) is 12BA/00FF. Any other device's "Rocksmith" is renamed "RS", so a virtual
-  device does not raise the game's cable warning or win the waveIn scan (`RS_AUDIO_RS_NAMES=0` keeps the names).
-  A player's input mode picks the slot: a Real Tone slot only in Real Tone mode, a microphone slot only in
-  Microphone mode, any other input in Microphone or Other Cable mode.
+- **Device identifiers and cable detection.**
+  - On the PortAudio path, the game accepts an input whose USB IDs are in its table. 12BA/00FF is the Real Tone
+    cable. The IDs are read from the endpoint's device instance id.
+  - On the waveIn path, it takes the first device named "Rocksmith".
+  - The layer gives each USB device an instance id from its CoreAudio model UID. A device named "Rocksmith USB Guitar
+    Adapter" is 12BA/00FF. That is the cable's name on both systems, and a virtual device of that name counts too.
+  - Any other device's "Rocksmith" is renamed "RS". So a virtual device doesn't raise the game's cable warning, or
+    win the waveIn scan. `RS_AUDIO_RS_NAMES=0` keeps the names.
+  - A player's input mode picks the slot. A Real Tone slot works only in Real Tone mode, and a microphone slot only
+    in Microphone mode. Any other input works in Microphone or Other Cable mode.
 
 ### Your own plug-in
 
-rearmed-mods' ToneHost add-on plays the guitar through an Audio Unit in place of the game's tones, with a host of its own beside
-the game ([Mac design](../mac/DESIGN.md#your-own-plug-in)). Its mod is the game's side, with the same `ak_set_rtpc_name` hook
-point on this game. Nothing here changes for it ([Audio](#audio)).
+rearmed-mods' ToneHost add-on plays the guitar through an Audio Unit in place of the game's tones. It has a host of
+its own beside the game ([Mac design](../mac/DESIGN.md#your-own-plug-in)). Its mod is the game's side, with the same
+`ak_set_rtpc_name` hook point on this game. Nothing here changes for it ([Audio](#audio)).
 
 ## Video (Bink)
 
-The game plays Bink 2 videos (`video.psarc`: first-run tutorials and credits; `etudes.psarc`: the lesson videos).
-`bink2w32.dll` from the game folder is rebased to `0x12000000` and translated as a fifth module, where the Mac edition
-replaces Bink with FFmpeg. The game reads the files through its own file system (`BINKIOPROCESSOR`) and copies each
-frame into a D3D9 texture it locks. The sound track is decoded by `BinkGetTrackData` into the player's buffer and fed to
-Wwise as an audio-input source, so it reaches the speakers through the game's own output, with nothing Bink-specific in
-the audio layer.
+The game plays Bink 2 videos: `video.psarc` has the first-run tutorials and the credits, and `etudes.psarc` the
+lesson videos. The Mac edition replaces Bink with FFmpeg. Here, `bink2w32.dll` from the game folder is rebased to
+`0x12000000` and translated as a fifth module.
+
+The game reads the files through its own file system (`BINKIOPROCESSOR`), and copies each frame into a D3D9 texture
+it locks. `BinkGetTrackData` decodes the sound track into the player's buffer. The game feeds it to Wwise as an
+audio-input source, so it reaches the speakers through the game's own output. Nothing in the audio layer is
+Bink-specific.
 
 ## Steam
 
-`win-x86/shims/steam` is an offline `steam_api.dll` face: the flat API of the 2019 SDK, interfaces as guest objects with
-MSVC `thiscall` vtables (slot and argument sizes generated from the game's DLL, `steam32_slots.h`), and the behaviour of
-the Mac edition's stub from the same code (`shims/steam/src/interfaces.cpp`; [Mac design](../mac/DESIGN.md#steam)). Its
-Steam Cloud folder is seeded on the first start from the real Steam folder for app 221680, which the Mac and Windows
-games share, without `crd`. It never loads Valve's library. The game does not use Uplay's loader;
-`steam32_dll_blocked()` names the Ubisoft and Valve libraries a `LoadLibrary` must refuse. See
-[win-x86/shims/steam/README.md](../../win-x86/shims/steam/README.md).
+`win-x86/shims/steam` is an offline `steam_api.dll` face
+([win-x86/shims/steam/README.md](../../win-x86/shims/steam/README.md)):
 
-Custom songs show whatever AppID they carry, and the songs of `rs1compatibilitydlc` show for the first Rocksmith's DLC
-that count as owned, by the Mac edition's means and from the same code ([Mac design](../mac/DESIGN.md#steam): the Steam
-client, the account's ownership tickets, Steam's package cache and an installed first Rocksmith): the install's `gamefiles.py` writes `RS_STEAM_DLC` and `RS_STEAM_OWNED` to
-`game/.rearmed/steam.env` at each copy and refresh, and the face answers from them (`GetDLCCount`, `BGetDLCDataByIndex`
-and `BIsDlcInstalled` for the first, `BIsSubscribedApp` alone for the second). This game also keeps a song out of its
-list when it doesn't know the song's key, which a built-in fix answers
+- the flat API of the 2019 SDK;
+- interfaces as guest objects with MSVC `thiscall` vtables. Their slot and argument sizes are generated from the
+  game's DLL (`steam32_slots.h`);
+- the behaviour of the Mac edition's stub, from the same code (`shims/steam/src/interfaces.cpp`;
+  [Mac design](../mac/DESIGN.md#steam)).
+
+Its Steam Cloud folder is seeded on the first start from the real Steam folder for app 221680, without `crd`. The
+Mac and Windows games share that app. The face never loads Valve's library. The game doesn't use Uplay's loader.
+`steam32_dll_blocked()` names the Ubisoft and Valve libraries that a `LoadLibrary` must refuse.
+
+**DLC and custom songs.** Custom songs show whatever AppID they carry. The songs of `rs1compatibilitydlc` show for
+the first Rocksmith's DLC that count as owned. Both work by the Mac edition's means, from the same code: the Steam
+client, the account's ownership tickets, Steam's package cache, and an installed first Rocksmith
+([Mac design](../mac/DESIGN.md#steam)).
+
+- The install's `gamefiles.py` writes `RS_STEAM_DLC` and `RS_STEAM_OWNED` to `game/.rearmed/steam.env`, at each
+  copy and refresh.
+- The face answers from them. `GetDLCCount`, `BGetDLCDataByIndex` and `BIsDlcInstalled` answer from the first.
+  `BIsSubscribedApp` alone answers from the second.
+
+This game also leaves a song out of its list when it doesn't know the song's key. A built-in fix answers that
 ([Built-in fixes and mods](#built-in-fixes-and-mods)).
 
 ## Online services
 
-The game never reaches the network, by the Mac edition's three layers in the form this game needs
-([Mac design](../mac/DESIGN.md#online-services)): the offline Steam layer ([Steam](#steam)), the online stub, and a
-Win32 seam that refuses the game's network calls where the Mac edition has its network guard.
+The game never reaches the network. It has the Mac edition's three layers, in the form this game needs
+([Mac design](../mac/DESIGN.md#online-services)):
 
-**The online stub.** `win-x86/online` gives this game the Mac edition's offline behaviour: no login, Enter on the title
-screen straight to the profile list, the answers of unreachable servers for anything that asks the RSConnect extension
-for a session. `crd` is never read. Every function it changes is a virtual method the game only calls through its
-vtable, so `on32_install` (called by `lp_main.c` once the images are bound) writes a host thunk cell into each slot it
-replaces; the wrapped originals stay callable. Before writing, it checks that every slot still holds the function it
-expects, else it leaves that group alone with a message (another build of the game). Replaced: `RSConnectExtension_RDV`
-(Init, Login, Tick, the session, leaderboard and Uplay queries), `RSConnectGameInterface_Impl::GetConfigBool`
-(`RendezVous.SkipLogin` defaults to true) and `RSProfileService_Win32::StartSignIn` (skips the "Already have a Uplay
-account?" dialog). The addresses and their Mac counterparts are in `win-x86/online/names.tsv`. The DLC preview's
-download jobs fail at once on the calling thread, as on the Mac: the manager's queue functions and its flush are native
-(`win32_overrides.c`).
+- the offline Steam layer ([Steam](#steam));
+- the online stub;
+- a Win32 seam that refuses the game's network calls, where the Mac edition has its network guard.
 
-**The Win32 seam and the network guard.** ws2_32, iphlpapi and wininet refuse every connection and datagram, and every
-name lookup but a literal loopback address (`win-x86/shims/win32_net.c`; `select` with no timeout waits 100 ms and finds
-nothing ready, as with one), and `ShellExecuteA` opens nothing. No host socket call is linked into the binary (`nm -u`
-shows no `socket`, `connect` or `getaddrinfo`), so without mods the Mac edition's network guard is not loaded, and has
-nothing to guard. A mod is native code and could make a socket, so at its start, once `settings.env` and `options.env` are read, the app
-looks whether it has mods to load and, if so, starts itself again with `libnetguard.dylib` inserted (`mods_guard` in
-`lp_main.c`; from its own `Contents/MacOS`, as dyld inserts only at a start): the same library with the same rules as
-the Mac edition always runs with. Without the guard no mods load.
+**The online stub.** `win-x86/online` gives this game the Mac edition's offline behaviour. There is no login, and
+Enter on the title screen goes straight to the profile list. Anything that asks the RSConnect extension for a session
+gets the answers of unreachable servers. `crd` is never read.
 
-On iPhone and iPad the seam is the same and the app loads no mods, so nothing there needs the guard; native code linked
-into the app (FFmpeg, the app's own) is checked at build time for an import of the guard's names (`ios/check.sh`). The
-Mac edition's game on iOS has a narrower guard of its own ([Mac design](../mac/DESIGN.md#online-services)).
+- Every function the stub changes is a virtual method the game calls only through its vtable. So `on32_install`
+  writes a host thunk cell into each slot it replaces. `lp_main.c` calls it once the images are bound. The wrapped
+  originals stay callable.
+- Before writing, it checks that every slot still holds the function it expects. If not (another build of the game),
+  it leaves that group alone, with a message.
+- Replaced:
+  - `RSConnectExtension_RDV`: Init, Login, Tick, and the session, leaderboard and Uplay queries;
+  - `RSConnectGameInterface_Impl::GetConfigBool`: `RendezVous.SkipLogin` defaults to true;
+  - `RSProfileService_Win32::StartSignIn`: it skips the "Already have a Uplay account?" dialog.
+- The addresses and their Mac counterparts are in `win-x86/online/names.tsv`.
+- As on the Mac, the DLC preview's download jobs fail at once, on the calling thread. The manager's queue functions
+  and its flush are native (`win32_overrides.c`).
 
-**What the app passes.** `lp_main.c` takes four keys of `game/.rearmed/steam.env` as `RS_STEAM_*` defaults and no others
-(`RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE`, `RS_STEAM_ID`), as the Mac launcher does
-(`lp_steam_env_apply` in `lp_settings.c`): each unless it is set already, except `RS_STEAM_OWNED`, where the AppIDs set
-by hand are added to the file's. It logs how many of the first Rocksmith's DLC count at each start, in the Mac
-launcher's words.
+**The Win32 seam and the network guard.** `win-x86/shims/win32_net.c` covers ws2_32, iphlpapi and wininet.
+
+- It refuses every connection and datagram, and every name lookup but a literal loopback address.
+- `select` with no timeout waits 100 ms and finds nothing ready, as with one.
+- `ShellExecuteA` opens nothing.
+
+No host socket call is linked into the binary: `nm -u` shows no `socket`, `connect` or `getaddrinfo`. So without
+mods, the Mac edition's network guard isn't loaded, and has nothing to guard.
+
+A mod is native code, and could make a socket. So the app checks at its start, once `settings.env` and `options.env`
+are read, whether it has mods to load (`mods_guard` in `lp_main.c`). If it has, it relaunches itself with
+`libnetguard.dylib` inserted, from its own `Contents/MacOS`. It has to relaunch, as dyld inserts a library only at a
+start.
+This is the same library, with the same rules, that the Mac edition always runs with. Without the guard, no mods
+load.
+
+**On iPhone and iPad** the seam is the same, and the app loads no mods, so nothing there needs the guard. Native code
+linked into the app (FFmpeg, the app's own) is checked at build time for an import of the guard's names
+(`ios/check.sh`). The Mac edition's game on iOS has a narrower guard of its own
+([Mac design](../mac/DESIGN.md#online-services)).
+
+**What the app passes.** `lp_main.c` takes four keys of `game/.rearmed/steam.env` as `RS_STEAM_*` defaults, and no
+others: `RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_STEAM_LANGUAGE` and `RS_STEAM_ID`. `lp_steam_env_apply` (`lp_settings.c`)
+does this, by the Mac launcher's rules. Each is taken only if it isn't set already. The exception is
+`RS_STEAM_OWNED`, where the AppIDs set by hand are added to the file's. At each start it logs how many of the first
+Rocksmith's DLC count, in the Mac launcher's words.
 
 ## Input
 
-The game reads the keyboard and mouse through DirectInput (it quits without a keyboard), and also the
-virtual-key state and window messages. `win-x86/shims/win32_input.c` feeds all three from the host window:
-each macOS key code maps to a DirectInput scan code and a Windows virtual key, so a Mac key arrives as the
-Windows key in the same place (plain Delete is Backspace; fn + Delete is Windows' Delete). Mouse positions
-go through the window's aspect fit into the back buffer. XInput reports no controller. `LP_INPUT_SCRIPT`
-plays key presses for unattended runs ([TESTING.md](TESTING.md#game-runs)).
+The game reads the keyboard and mouse through DirectInput, and quits without a keyboard. It also reads the
+virtual-key state and window messages. `win-x86/shims/win32_input.c` feeds all three from the host window.
 
-Losing the keyboard (`windowDidResignKey:`) lets go of every key and button, since a key's release would go
-to the application in front, and posts `WM_ACTIVATEAPP`, as Windows sends it and as the Mac edition calls
-`rsp_set_focus`; the game's window procedure then releases Wwise's sink until it comes back.
-Modifier keys follow each event's flags, so Command-Tab, whose release goes elsewhere, leaves none inverted.
+- Each macOS key code maps to a DirectInput scan code and a Windows virtual key. So a Mac key arrives as the Windows
+  key in the same place. Plain Delete is Backspace, and fn + Delete is Windows' Delete.
+- Mouse positions go through the window's aspect fit, into the back buffer.
+- XInput reports no controller.
+- `LP_INPUT_SCRIPT` plays key presses for unattended runs ([TESTING.md](TESTING.md#game-runs)).
+
+**Losing the keyboard** (`windowDidResignKey:`) lets go of every key and button, since a key's release would go to the
+application in front. It also posts `WM_ACTIVATEAPP`, as Windows would. This is the counterpart of the Mac edition's
+`rsp_set_focus`. The game's window procedure then releases Wwise's sink until the keyboard comes back. Modifier keys
+follow each event's flags, so Command-Tab, whose release goes elsewhere, leaves none inverted.
 
 **Quitting.** Command-Q and the close button post `WM_CLOSE`, as the Mac edition's `rsp_request_quit` asks the
-engine: `DefWindowProc` destroys the window, the game's `WM_DESTROY` posts `WM_QUIT`, and its loop
-tells its service to quit. A game that does not answer in 8 s goes anyway. Every end of the process runs
-`w32_host_exit` (the shader cache saved, the streams flushed, `_exit`), since the game's threads still run there,
-and DLLs get `DLL_PROCESS_DETACH` with `lpReserved` set, the process-exit form, which leaves the CRT's locks and
-TLS to those threads. The game's teardown of its JSON tables frees them whatever documents still hold entries, so a
-quit while the profile's gear is loading ends cleanly here; the Mac game's checks the tables first and needs a fix
-([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)).
+engine. `DefWindowProc` destroys the window, the game's `WM_DESTROY` posts `WM_QUIT`, and its loop tells its service
+to quit. A game that doesn't answer in 8 s goes anyway.
+
+- Every end of the process runs `w32_host_exit`: the shader cache is saved, the streams are flushed, and `_exit` is
+  called. This is needed as the game's threads are still running at that point.
+- DLLs get `DLL_PROCESS_DETACH` with `lpReserved` set. That is the process-exit form, which leaves the CRT's locks and
+  TLS to those threads.
+- The game's teardown of its JSON tables frees them whatever documents still hold entries. So a quit while the
+  profile's gear is loading ends cleanly here. The Mac game's teardown checks the tables first, and needs a fix
+  ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)).
 
 ## Built-in fixes and mods
 
-Learn & Play has the Mac edition's built-in fixes and mods, with the same switches and the same `[rs-mods] ` log lines.
-The [Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) says what each is for and which are one source for both
-editions; this section says what differs here, and why.
+Learn & Play has the Mac edition's built-in fixes and mods, with the same switches and the same `[rs-mods] ` log
+lines. The [Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) says what each one is for, and which are one source
+for both editions. This section says what differs here, and why.
 
 How a fix gets into this app:
 
-- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`) are built into it as a mod is
-  built. `lp_mods_init()` starts them from `lp_main.c`, once `settings.env` and `options.env` are in the environment, where the Mac edition
-  starts them from a constructor.
-- **This edition's own** are in `win-x86/shims/win32_overrides.c`, written against the 32-bit runtime. A function named
-  in `tools/targets/names/overrides/win32.list` is left out of the translation and defined there; one marked `wrap`
-  stays translated beside the native one, which calls it for the original. The build makes the translator's skip file of
-  that list and `tools/targets/win-x86`'s addresses. One that is also a hook point stays one: a mod's hooks run around
-  the native function.
+- **The shared ones** (`tools/ws7/recomp/overrides/mods`: `mods_shared.c`, `framerate.c`) are built into it as a mod
+  is built. `lp_mods_init()` starts them from `lp_main.c`, once `settings.env` and `options.env` are in the
+  environment. The Mac edition starts them from a constructor.
+- **This edition's own** are in `win-x86/shims/win32_overrides.c`, written against the 32-bit runtime.
+  - A function named in `tools/targets/names/overrides/win32.list` is left out of the translation, and defined there.
+  - One marked `wrap` stays translated beside the native one, which calls it for the original.
+  - The build makes the translator's skip file from that list and `tools/targets/win-x86`'s addresses.
+  - A function that is also a hook point stays one: a mod's hooks run around the native function.
 
 What differs, fix by fix:
 
 - **Built-in fixes** (`RS_MODS_FIXES`, `RS_MODS_BYPASS`):
-  - Batched DLC mounting: the loop is this edition's, and what it calls around its steps is the Mac's source.
-    - This game's loop has to wait for each mount. An install step starts mounting one archive and leaves its file
-      open; the update's head, which the game calls once a frame, finishes the mount and closes the file, and a step
-      taken before that drops the next archive. So the loop calls the head until the file is closed (the seam counts
-      the open song archives of `dlc/`, `win32_kfile.c`) before the next step; an archive still open a second after
-      its step is taken to be one the game keeps open, and the steps go on, with a line in the log. The Mac edition's
-      loop waits the same way, on what the game itself has left to load (`dlc_package`, `dlc_package_queue`, not
-      matched here), for 5 s.
-    - The rest is one source (`mods_shared.c`; the [Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) says what
-      each is for): while archives are mounted the asset loader thread's pause between passes is 0.2 ms, not the
-      game's 10 ms; the flag that "Enumerating downloadable content..." follows is held until every song manifest
-      asked for is in; and a step asks only the archive it mounted for the shader cache's ten hash files, with the
-      Mac's safeguards (the archive's `appid.appid`, the check at the mounting's end). This game has the same
-      functions for all of it. The loader thread's loop is replaced here too (`asset_loader_thread`, its `Sleep(10)`),
-      and the four mid points are in the same functions as the Mac's. One sits differently: `fs_exists` is before the
-      path is pushed for the game's question, not at the call, so that an answer given in its place leaves the stack
-      as the call would; the path and the answer are in the same register there.
-
-    With 2,250 archives (150 of this game's and 2,100 of the Mac edition's, which a mod serves) the text stayed for
-    42 s and a song list opened right after it had 1,494 of its 1,977 matches for `a`; now the text and the last
-    song end together after 20 s. What is left of that is in [PLAN.md](PLAN.md#open-issues).
-  - The song path cache wraps the path intern itself, as this build has the Mac game's wrapper around it inlined.
-  - The number-table hash is a function of its own here, where the Mac edition replaces the three functions it is
+  - **Batched DLC mounting.** The loop is this edition's own, and the steps around it are the Mac's source
+    ([below](#batched-dlc-mounting-in-this-edition)).
+  - **The song path cache** wraps the path intern itself, as this build has the Mac game's wrapper around it inlined.
+  - **The number-table hash** is a function of its own here. The Mac edition replaces the three functions it is
     inlined into. This table masks the hash rather than taking a prime modulus, so the bits are mixed down first.
-  - The signature skip: the song loader's check is a function of its own here, and it answers true. As in the Mac
-    edition only the song loader's check is skipped, not the DSA verifier itself.
-  - The song-key table skip (this game only): the Learn a Song list keeps a song only when the CRC-32 of its `SongKey`
-    is in a table of known keys in the image, so a custom song is left out even with its archive mounted. With the fix
-    every key counts as known (`RS_MODS_BYPASS=0`: the table again). The Mac image has no such table.
-  - Not needed here: the keyboard fixes fill the Mac game's table of Cocoa keys, and this game reads DirectInput
-    ([Input](#input)); the thread priority fix works around macOS refusing the Mac game's values, which `LP_QOS` covers;
-    and the FFT setups the Mac game leaves behind are Accelerate's, where this game has an FFT of its own.
-- **No intro screens**: the shared hook. This game's tick is a stdcall function with the same states, and its fields are
+  - **The signature skip.** The song loader's check is a function of its own here, and it answers true. As in the Mac
+    edition, only the song loader's check is skipped, not the DSA verifier itself.
+  - **The song-key table skip** (this game only). The Learn a Song list keeps a song only when the CRC-32 of its
+    `SongKey` is in a table of known keys in the image. So a custom song is left out, even with its archive mounted.
+    With the fix every key counts as known. `RS_MODS_BYPASS=0` brings the table back. The Mac image has no such
+    table.
+  - **Not needed here:**
+    - the keyboard fixes, which fill the Mac game's table of Cocoa keys. This game reads DirectInput
+      ([Input](#input)).
+    - the thread priority fix, which works around macOS refusing the Mac game's values. `LP_QOS` covers it.
+    - the FFT setups the Mac game leaves behind, which are Accelerate's. This game has an FFT of its own.
+- **No intro screens**: the shared hook. This game's tick is a stdcall function with the same states. Its fields are
   in `tools/targets/win-x86/offsets.map`.
-- **Auto Save warning skipped**: the handler runs as it is and only the dialog's call is left out, where the Mac
-  edition's hook does the handler's branch itself. This game's branch has a release the Mac's lacks, so the rest stays
-  the game's own: the navigate call (`ui_navigate`) answers that one caller with a token and every other caller gets the
-  original, and the native function around the handler (`autosave_warning`) clears the timer once it has returned.
-- **Two players on any input**: the check of Player 2's input mode is inlined here into one function,
-  `input_p2_force_cable`, which sets Player 2 to Real Tone; a native function in front of it leaves a profile on Direct
-  Connect or the microphone as it is. Player 2's saved input is the shared hook.
+- **Auto Save warning skipped.** The handler runs as it is, and only the dialog's call is left out. The Mac edition's
+  hook does the handler's branch itself instead. This game's branch also releases a reference to its third argument,
+  which the Mac's doesn't. So the rest stays the game's own:
+  - the navigate call (`ui_navigate`) answers that one caller with a token, and every other caller gets the original;
+  - the native function around the handler (`autosave_warning`) clears the timer once the handler has returned.
+- **Two players on any input.** The check of Player 2's input mode is inlined here into one function,
+  `input_p2_force_cable`, which sets Player 2 to Real Tone. A native function in front of it leaves a profile on
+  Direct Connect or the microphone as it is. Player 2's saved input is the shared hook.
 - **The same at any frame rate**: the shared source, with this game's eight mid points in
-  `tools/targets/win-x86/mids.map`. The Windows code has the same counts and the same buffers, and its frame time is
-  whole milliseconds too, from `QueryPerformanceCounter`. It keeps the tuner's count of misses in memory, which is why
-  the hook reads the count and picks where the function goes on instead of changing it.
-- **Skip Tuner in the Guitarcade**: the shared hook, with this game's mid point. The game makes the same test and
+  `tools/targets/win-x86/mids.map`. The Windows code has the same counts and the same buffers. Its frame time is whole
+  milliseconds too, from `QueryPerformanceCounter`. It keeps the tuner's count of misses in memory. So the hook
+  reads the count and picks which branch the function takes, without changing the count.
+- **Skip Tuner in the Guitarcade**: the shared hook, with this game's mid point. The game makes the same test, and
   keeps its answer in a local, where the Mac's is in a register.
-- **Loading-screen fix**: the shared fix, with this game's points. The game has the same race: its request to the
-  asset locator takes the movie in `eax` and the id as two words on the stack (the Mac's takes a pointer to the id), so
-  the replay sets `eax` in the thread's context and calls the request by its address
-  (`menu_movie_request_reg`; a call by name does not do a `custom` function). The safe load of the Mac's Metal is not
-  here ([Shader corpus](#shader-corpus)): after the warm-up nothing keeps the CPU busy while the game loads, but the
-  index can be late for other reasons too (a fast-load `cache.psarc`, a busy machine), which the fix covers.
-- **Learn a Song with more than five arrangements**: the shared fix, with this game's mid point `las_alt_slot`: the
-  slots filled so far are a local at `[esp+0x6c]` here, where the Mac's is `[rbp-0x348]`; the scroll of the other
-  arrangements is shared too ([Mac design](../mac/DESIGN.md)), with this game's sites for its points (the page
-  builder 0x11bf440, the page update 0x11beb70, the menu class's focus steps 0x115b1a0 / 0x115b280) and the forms of
-  the game's functions it calls: the member lookup by name takes the name in `eax` (`json_find_ecx`, set in the
-  thread's context before the call), the key maker takes its text in `ecx`, and the others are `thiscall` / `stdcall`.
-  The co-op list's points are the co-op page's builder 0x11c6d40 (the entry's `SortOrder`, an x87 value here, the
-  Mac's `xmm0`) and its select handler 0x11c8260.
-- **Direct Connect choice**: the same overlay, made by the same `tools/play-native/cache_overlay.py`. The archives' key
-  comes from the unpacked code image, which the build step hands to the copy (`gamefiles.key_from_image`).
-  `frontend_open_file` is a native function here: the original's lower-casing of the path is behind a packer stub. For a
-  `cacheN.7z` it opens `PatchUpdate/<name>` first, then does what the original does.
-- **Exit Game.** The same entry and the same edit as the Mac edition's: the game has the action.
-- **Enumerate.** The same entry and the same code as the Mac edition's: the overlay's two edits, and
-  `shims/steam/src/enumerate.h`, compiled in through `interfaces.cpp`. `steam32.c` answers `IsOverlayEnabled` and posts
-  the `DlcInstalled_t`, and the game folder is `LP_GAME_DIR`.
-- **Song list scroll bar**: the same edit in the same overlay. This game's song list is byte for byte the Mac
-  game's, with the same bug. The other lists of `static.psarc`, with a bar for those that had none, come through
-  this edition's hook on FrontEnd_OpenFile by the Mac's rule (`rs_mods_overlay_name`), from this game's own
-  `static.psarc`.
-- **RS Re-ARMed's options in ADV DISPLAY SETTINGS**: the Mac edition's, with eleven of its thirteen switches (no
-  RENDERER or MULTITHREADED GL ENGINE: Metal only). The overlay's edits are the same, the menu's definition and text
-  rows for this edition's list (`LP_MENU_OPTIONS`) and the same movie edit, since this game's `displaysettings.gfx` is
-  byte for byte the Mac game's. The options themselves, their switches and files and why a row is locked, are one source
-  (`overrides/mods/menu_options_common.c`). A change takes effect at once where the renderer can take it, as on the Mac:
-  SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and COLOR go to libRSOpenGL's `rs_gfx_set_switch` (looked up at run time,
-  as the Mac's shell does); LOW LATENCY and PERFORMANCE OVERLAY are the window's layer's, set as the game starts, so the
-  next start. The native half is `win-x86/shims/win32_menu_options.c`: the same five methods as the Mac's, matched in
-  this game (`tools/targets/win-x86`), but as `wrap` lines of the win32 override module rather than vtable slots, so
-  each runs in front of the translated method whoever calls it. The game's helpers it calls differ in their calls, as
-  the tables say: several take register arguments, a JSON key is one word, the game's string is 24 bytes, and
-  `json_get_number`, `json_get_bool`, `menu_screens` and `get_resolution` are inlined here, so they are made from the
-  same pieces the game's own code uses. A change is written to `options.env` in `LP_HOME`.
-- **Song ownership during a mount**: the shared hook, which this edition's mounting loop tells when its steps run.
+- **Loading-screen fix**: the shared fix, with this game's points.
+  - The game has the same race. Its request to the asset locator takes the movie in `eax`, and the id as two words on
+    the stack. The Mac's takes a pointer to the id.
+  - So the replay sets `eax` in the thread's context, and calls the request by its address
+    (`menu_movie_request_reg`). A call by name can't reach a function marked `custom`.
+  - The Mac's Metal safe load isn't here ([Shader corpus](#shader-corpus)). After the warm-up, nothing keeps the CPU
+    busy while the game loads. But the index can be late for other reasons too (a fast-load `cache.psarc`, a busy
+    machine), and the fix covers those.
+- **Learn a Song with more than five arrangements**: the shared fix, with this game's mid point `las_alt_slot`.
+  - The slots filled so far are a local at `[esp+0x6c]` here. The Mac's is `[rbp-0x348]`.
+  - The scroll of the other arrangements is shared too ([Mac design](../mac/DESIGN.md)). It uses this game's sites for
+    its points: the page builder 0x11bf440, the page update 0x11beb70, and the menu class's focus steps 0x115b1a0 /
+    0x115b280.
+  - It calls the game's functions in their forms here. The member lookup by name takes the name in `eax`
+    (`json_find_ecx`, set in the thread's context before the call). The key maker takes its text in `ecx`. The others
+    are `thiscall` or `stdcall`.
+  - The co-op list's points are the co-op page's builder 0x11c6d40, and its select handler 0x11c8260. The builder
+    reads the entry's `SortOrder`, which is an x87 value here, and in `xmm0` on the Mac.
+- **Direct Connect choice**: the same overlay, made by the same `tools/play-native/cache_overlay.py`.
+  - The archives' key comes from the unpacked code image. The build step hands it to the copy
+    (`gamefiles.key_from_image`).
+  - `frontend_open_file` is a native function here, as the original's lower-casing of the path is behind a packer
+    stub. For a `cacheN.7z` it opens `PatchUpdate/<name>` first, then does what the original does.
+- **Exit Game**: the same entry and the same edit as the Mac edition's. The game has the action.
+- **Enumerate**: the same entry and the same code as the Mac edition's. These are the overlay's two edits, and
+  `shims/steam/src/enumerate.h`, compiled in through `interfaces.cpp`. `steam32.c` answers `IsOverlayEnabled` and
+  posts the `DlcInstalled_t`. The game folder is `LP_GAME_DIR`.
+- **Song list scroll bar**: the same edit, in the same overlay. This game's song list is byte for byte the Mac
+  game's, with the same bug. The other lists in this game's own `static.psarc` come through this edition's hook on
+  FrontEnd_OpenFile, by the Mac's rule (`rs_mods_overlay_name`). Lists that had no bar get one.
+- **RS Re-ARMed's options in ADV DISPLAY SETTINGS**: the Mac edition's, with eleven of its thirteen switches. There
+  is no RENDERER or MULTITHREADED GL ENGINE, as this edition is Metal only.
+  - The overlay's edits are the same. The menu's definition and text rows are for this edition's list
+    (`LP_MENU_OPTIONS`). The movie edit is the same, since this game's `displaysettings.gfx` is byte for byte the Mac
+    game's.
+  - The options themselves, their switches and files, and why a row is locked, are one source
+    (`overrides/mods/menu_options_common.c`).
+  - As on the Mac, a change takes effect at once where the renderer can take it. SHARPENING, ANTI-ALIASING, TEXTURE
+    FILTERING and COLOR go to libRSOpenGL's `rs_gfx_set_switch`, looked up at run time, as the Mac's shell does.
+    LOW LATENCY and PERFORMANCE OVERLAY belong to the window's layer, set as the game starts, so they take effect at
+    the next start.
+  - The native half is `win-x86/shims/win32_menu_options.c`. It has the same five methods as the Mac's, matched in
+    this game (`tools/targets/win-x86`). Here they are `wrap` lines of the win32 override module, not vtable slots. So
+    each runs in front of the translated method, whoever calls it.
+  - The game's helpers it calls differ in their calls, as the tables say. Several take register arguments, a JSON key
+    is one word, and the game's string is 24 bytes. `json_get_number`, `json_get_bool`, `menu_screens` and
+    `get_resolution` are inlined here, so they are made from the same pieces the game's own code uses.
+  - A change is written to `options.env` in `LP_HOME`.
+- **Song ownership during a mount**: the shared hook. This edition's mounting loop tells it when its steps run.
   `RS_MODS_BYPASS=0` also brings back the song-key table, which hides custom songs here whatever their AppID.
-- **A clean quit while the gear loads**: not needed. This game's teardown of the JSON number table (`0x13fff00`) frees
-  it with no check of what is left, so the quit that crashes the Mac game is a clean one here (`num_table_free` and
-  `json_key_table_free` are `unsupported` in its table).
-- **Title logo.** The same `tools/loadscreen` and layout as the Mac edition's. `lp_install.py build` makes
-  `static.psarc.rearmed` in the copy, and `title_logo()` in `lp_main.c` links `static.psarc` at each start as
-  `launch.sh` does (`RS_REARMED=0` for the original).
-- **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, shared, called from `win-x86/app/lp_main.c`): every `.dylib` in
-  `<home>/mods/` is loaded at startup, before the game runs, with the Mac edition's switches and log lines and the same
-  `rc_mod.h`; `rc_target()` returns `win-x86`. A library without `rc_mod_abi` is left out, with a log line: built for
-  the Mac edition alone, it would misread this game's memory. The network guard is in the process whenever mods load
-  ([Online services](#online-services)). With mods the installed app goes to `LP_GAME_DIR`, the Mac edition's working
-  directory, before it loads them, so a mod finds its settings there. What a mod has:
-  - **Hook points.** `rc_hook_add_name` as on the Mac; the hooks run on a view of the call, the Mac's SysV one, made
-    from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 21 hook
-    points (`tools/targets/names/hooks.list`) 20 work here. Seventeen are functions of this game, nine of them in this
-    game's own shape, adapted in `symbols.map`. Three have no function here, and the platform layer runs them instead.
-    `input_sink` and `set_app_focus` (the game has window messages and an inlined tick) are `win32_input.c`'s, with the
-    Mac's values: macOS key codes, the character, the pointer from the bottom left. `si_io` (the game reads its input
-    through PortAudio) is the capture stream's ([Audio](#audio); new in 1.18.0): the Mac's arguments, a buffer a hook
-    may change in place, on the device's I/O thread. One is `unsupported`, and a hook on it gives -1 and a log line:
-    `input_mode_is_cable` is inlined into its caller, which the built-in fix replaces.
+- **A clean quit while the gear loads**: not needed. This game's teardown of the JSON number table (`0x13fff00`)
+  frees it with no check of what is left. So the quit that crashes the Mac game is a clean one here.
+  `num_table_free` and `json_key_table_free` are `unsupported` in its table.
+- **Title logo**: the same `tools/loadscreen` and layout as the Mac edition's. `lp_install.py build` makes
+  `static.psarc.rearmed` in the copy. `title_logo()` in `lp_main.c` links `static.psarc` at each start, as `launch.sh`
+  does. `RS_REARMED=0` gives the original.
+- **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, shared, called from `win-x86/app/lp_main.c`).
+  - Every `.dylib` in `<home>/mods/` is loaded at startup, before the game runs. Mods have the Mac edition's switches
+    and log lines, and the same `rc_mod.h`. `rc_target()` returns `win-x86`.
+  - A library without `rc_mod_abi` is left out, with a log line. Built for the Mac edition alone, it would misread
+    this game's memory.
+  - The network guard is in the process whenever mods load ([Online services](#online-services)).
+  - With mods, the installed app changes its working directory to `LP_GAME_DIR` before it loads them, as the Mac
+    edition runs in its game folder. So a mod finds its settings there.
+  - What a mod has is [below](#what-a-mod-has-in-this-edition).
 
-    What differs with the call the same:
-    - `game_frame` is the ServiceManager tick of the Run loop, so it runs more often than frames are presented.
-    - A hook point that is also a fix of this edition's own (`autosave_warning`, `frontend_open_file`) runs a mod's
-      hooks around the fix, where the Mac edition's fix is a pre hook that can answer first. The shared fixes
-      (`boot_intro_update`, `steam_dlc_owned`, `input_bind`) are pre hooks in both, so a mod's hook on those comes after
-      the fix in both.
-    - While a mod hooks `input_sink` or `set_app_focus`, events wait for the game thread (at the start of each Present)
-      and reach the game a frame later. `input_sink`'s arguments, changed by a pre hook, are not taken
-      (`set_app_focus`'s is). A modifier key is a down and an up here, where the Mac sends a down for both.
-    - `si_io`'s first argument is not the game's input object but the audio layer's name for the input: the same each
-      time an input is opened, another for each input open at a time, and nothing to read through. Its second is the
-      CoreAudio device; on the Mac a mod's hook has the game's own id there for a channel of the input list. The buffer
-      is in the game's format already (mono for the game's guitar input, its channel and gain applied), in whatever
-      size the device's I/O cycle has, so a hook sees every buffer where the Mac edition collects small ones into slots
-      of 128 first.
-    - An argument this game's code has folded away is not taken (`input_bind`'s `force`, `ui_event`'s last two): a hook
-      reads its one value, and a change to it goes nowhere.
-  - **Edits and mid points** (`tools/targets/win-x86/edits.map` and `mids.map`): the Mac edition's groups,
-    `seven_string` (731 edits: the game's arrays for six strings grown to eight), `seven_line` (7 edits: the section
-    string mask's bits of strings 6 and 7) and `plain_packages` (2 edits and a mid point on the song file's decrypt),
-    146 mid points of the Seven-String Guitar, and two groups the Mac has not: `seven_glow` (3 edits) and
-    `seven_barre` (1), the fret range glow's and the barre markers' `Entity_SetScale` calls, which this game's edits
-    inject with the scale a mid point at the same address put in `ecx` (`seven_frg*_scale`, `seven_pubbc_scale`), so the
-    mod switches them on only with those points taken (the Mac calls it from the C of the points `*_setscale`, `none`
-    here). The built-in fixes' twenty-five mid points are the Mac's: the eight `fps_*`, `tuner_skip_offer`,
-    `manifest_request`, `manifest_response`, `fs_mount`, `fs_exists`, and the twelve of the stock-game fixes. The 35
-    points only the Mac needs are `none` here. The checks of the two tables are the Mac's
-    ([Mac design](../mac/DESIGN.md)).
-  - **Files** (`rc_file_provide`, `rc_file.h`): the same interface as the Mac edition's. The Win32 seam's opens for
-    reading, reads, seeks, sizes, attributes, finds and mapped views (`win32_kfile.c`, `win32_ksync.c`) go through the
-    runtime's `rc_file_*`, which ask the mod's provider first. The provider sees host paths, after the seam's mapping of
-    `C:\Rocksmith2014` and its lookup without case.
-  - **Drawing.** The render API (`rs_render.h`, [METAL.md](../mac/METAL.md#render-api-shimsincluders_renderh)) is in
-    libRSOpenGL, under the D3D9 layer. The overlay API is the Mac edition's `rsp_overlay.c`, run in `d3d9_dev_present`
-    on the back buffer before it is shown.
+### Batched DLC mounting in this edition
 
-  The rearmed-mods library (`rearmed-mods.dylib`, from 0.3.0) runs here as the same file as on the Mac. What it
-  needs of the game is in the tables ("the mods library" in `tools/targets/names`).
+The loop is this edition's own. What it calls around its steps is the Mac's source.
+
+This game's loop has to wait for each mount. An install step starts mounting one archive and leaves its file open.
+The update's head, which the game calls once a frame, finishes the mount and closes the file. A step taken before that
+drops the next archive.
+
+So the loop calls the head until the file is closed, before the next step. The seam counts the open song archives of
+`dlc/` (`win32_kfile.c`). An archive still open a second after its step is taken to be one the game keeps open. The
+steps go on, with a line in the log.
+
+The Mac edition's loop waits the same way, for 5 s, on what the game itself has left to load (`dlc_package`,
+`dlc_package_queue`, which aren't matched here).
+
+The rest is one source (`mods_shared.c`). The [Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) says what each
+part is for.
+
+- While archives are mounted, the asset loader thread's pause between passes is 0.2 ms, not the game's 10 ms.
+- The flag that "Enumerating downloadable content..." follows is held until every song manifest asked for is in.
+- A step asks only the archive it mounted for the shader cache's ten hash files. It keeps the Mac's safeguards: the
+  archive's `appid.appid`, and the check at the mounting's end.
+
+This game has the same functions for all of it. The loader thread's loop is replaced here too (`asset_loader_thread`,
+its `Sleep(10)`). The four mid points are in the same functions as the Mac's.
+
+One mid point sits differently. `fs_exists` is before the path is pushed for the game's question, not at the call. So
+an answer given in its place leaves the stack as the call would. The path and the answer are in the same register
+there.
+
+Measured with 2,250 archives: 150 of this game's, and 2,100 of the Mac edition's served by a mod. Without the fix,
+"Enumerating downloadable content..." stayed for 42 s. A song list opened right after it had 1,494 of its 1,977
+matches for `a`. With the fix, the text and the last song end together after 20 s. What is left is in
+[PLAN.md](PLAN.md#open-issues).
+
+### What a mod has in this edition
+
+**Hook points.** `rc_hook_add_name` works as on the Mac. The hooks run on a view of the call, the Mac's SysV one, made
+from `tools/targets/win-x86` ([recompiler](../recompiler/README.md#overrides-and-hook-points)). Of the 21 hook points
+(`tools/targets/names/hooks.list`), 20 work here:
+
+- Seventeen are functions of this game. Nine of them are in this game's own shape, adapted in `symbols.map`.
+- Three have no function here, and the platform layer runs them instead. `input_sink` and `set_app_focus` are
+  `win32_input.c`'s, as the game has window messages and an inlined tick. They have the Mac's values: macOS key codes,
+  the character, and the pointer from the bottom left. `si_io` is the capture stream's, as the game reads its input
+  through PortAudio ([Audio](#audio); new in 1.18.0). It has the Mac's arguments: a buffer a hook may change in place,
+  on the device's I/O thread.
+
+The 21st, `input_mode_is_cable`, is `unsupported`. It is inlined into its caller, and the built-in fix replaces that
+caller. A hook on it gives -1 and a log line.
+
+**What differs, with the call the same:**
+
+- `game_frame` is the ServiceManager tick of the Run loop, so it runs more often than frames are presented.
+- A hook point that is also a fix of this edition's own (`autosave_warning`, `frontend_open_file`) runs a mod's hooks
+  around the fix. The Mac edition's fix is a pre hook that can answer first. The shared fixes (`boot_intro_update`,
+  `steam_dlc_owned`, `input_bind`) are pre hooks in both, so a mod's hook on those comes after the fix in both.
+- While a mod hooks `input_sink` or `set_app_focus`, events wait for the game thread, at the start of each Present.
+  They reach the game a frame later. A pre hook's change to `input_sink`'s arguments isn't taken. A change to
+  `set_app_focus`'s is. A modifier key is a down and an up here. The Mac sends a down for both.
+- `si_io`'s first argument isn't the game's input object. It is the audio layer's name for the input: the same each
+  time an input is opened, different for each input open at a time, and not a pointer to read through. On the Mac
+  this argument is the game's own id for a channel of its input list.
+- `si_io`'s second argument is the CoreAudio device. The buffer is in the game's format already: mono for the game's
+  guitar input, with its channel and gain applied. It has whatever size the device's I/O cycle has. So a hook sees
+  every buffer, where the Mac edition collects small ones into slots of 128 first.
+- An argument this game's code has folded away isn't taken (`input_bind`'s `force`, `ui_event`'s last two). A hook
+  reads its one value, and a change to it goes nowhere.
+
+**Edits and mid points** (`tools/targets/win-x86/edits.map` and `mids.map`):
+
+- The Mac edition's groups:
+  - `seven_string` (731 edits: the game's arrays for six strings grown to eight);
+  - `seven_line` (7 edits: the section string mask's bits of strings 6 and 7);
+  - `plain_packages` (2 edits, and a mid point on the song file's decrypt).
+- 146 mid points of the Seven-String Guitar.
+- Two groups the Mac has not: `seven_glow` (3 edits) and `seven_barre` (1). These are the `Entity_SetScale` calls of
+  the fret range glow and the barre markers. This game's edits inject them with the scale that a mid point at the
+  same address put in `ecx` (`seven_frg*_scale`, `seven_pubbc_scale`). So the mod switches them on only with those
+  points taken. The Mac calls it from the C of the points `*_setscale`, which are `none` here.
+- The built-in fixes' twenty-five mid points are the Mac's: the eight `fps_*`, `tuner_skip_offer`,
+  `manifest_request`, `manifest_response`, `fs_mount`, `fs_exists`, and the twelve of the stock-game fixes.
+- The 35 points only the Mac needs are `none` here.
+- The checks of the two tables are the Mac's ([Mac design](../mac/DESIGN.md)).
+
+**Files** (`rc_file_provide`, `rc_file.h`) have the same interface as the Mac edition's. The Win32 seam's opens for
+reading, reads, seeks, sizes, attributes, finds and mapped views (`win32_kfile.c`, `win32_ksync.c`) go through the
+runtime's `rc_file_*`. These ask the mod's provider first. The provider sees host paths, after the seam has mapped
+`C:\Rocksmith2014` and looked the path up without case.
+
+**Drawing.** The render API (`rs_render.h`, [METAL.md](../mac/METAL.md#render-api-shimsincluders_renderh)) is in
+libRSOpenGL, under the D3D9 layer. The overlay API is the Mac edition's `rsp_overlay.c`. It runs in
+`d3d9_dev_present`, on the back buffer, before the frame is shown.
+
+The rearmed-mods library (`rearmed-mods.dylib`, from 0.3.0) runs here as the same file as on the Mac. What it needs of
+the game is in the tables ("the mods library" in `tools/targets/names`).
 
 ## Installer and build
 
-`win-x86/install/lp_install.py` does the steps (standard-library Python, only tools macOS ships).
-`tools/play-native/learn-play.sh` runs all of them in a terminal, and `RS Re-ARMed Installer.app` runs the same commands
-with its own steps ([Mac design](../mac/DESIGN.md#installer-and-build), which has the installer app, the flow of both
-editions and the parts both share). Neither touches the Mac game install or its saves.
+`win-x86/install/lp_install.py` does the steps, in standard-library Python with only the tools macOS ships.
+`tools/play-native/learn-play.sh` runs all of them in a terminal. `RS Re-ARMed Installer.app` runs the same commands,
+with its own steps. The [Mac design](../mac/DESIGN.md#installer-and-build) has the installer app, the flow of both
+editions and the parts both share. Neither touches the Mac game install or its saves.
 
-1. **The game** (`game-locate`, `game-space`, `game-redirect`, `game-download`): Steam's download of depot 221683, got
-   as the Mac edition gets a Mac game that is not installed
-   ([the game from Steam's console](../mac/DESIGN.md#installer-and-build)), with the same `guide` lines. `lp_install.py`
-   has this game's figures and words, and counts the room its build needs with the download's. The exe's SHA-256 is
-   checked against `target.toml`.
-2. **The DLC** (`gamefiles.py dlc-fetch`): from the DLC depots, as for a downloaded Mac game. Steam can't start this game on
-   a Mac, so the account's list comes from Steam's caches more often than from a ticket.
-3. **The game files** (`game-copy`, `game-refresh`; `tools/play-native/gamefiles.py`, shared with the Mac install): the
-   app's own copy in `LP_HOME/game`, as Steam may clear its depot folder. It is the depot folder plus the PC archives
-   `*_p.psarc` of its `dlc/` and the Mac game's `dlc/`. `lp_main.c` refuses to start without the copy's
-   `.rearmed/manifest.json`.
-4. **The Microsoft DLLs** (`redist`): from Steam's Common Redistributables on the Mac
-   (`Steamworks Shared/_CommonRedist`), else Microsoft's two redistributables downloaded with `/usr/bin/curl`
-   (SHA-256 pinned; the only network access besides Steam), or a folder given with `--from`. `/usr/bin/tar`
-   unpacks the cabinets; every DLL's SHA-256 is checked. D3DCompiler_42 is written rebased.
-5. **The code image**: from a capture folder when one is given (`lp_image.py`); else the pinned image an earlier run
-   made; else the copy's exe unpacked with the seed (`game-image`; the seed is `LP_SEED`, `win-x86/unpack/seed.bin`, or
-   in the installer app's Resources). Without any, `harvest-export` writes the harvester folder to take to the PC and
-   the run stops ([Getting the game image](#getting-the-game-image)).
-6. **The build** (`build`, `lp_build.py`): each translation is keyed by the SHA-256 of its input, its options,
-   the translator's sources, the Python and Capstone versions, and the compiler and runtime headers. A step
-   whose key matches is skipped, a stopped run continues, and after an update only what changed is redone. A key
-   is deleted before the step it vouches for is redone, so a stopped run never leaves stale output. About 25
-   minutes the first time on an M2, with a peak of about 2 GB in the build folder.
-7. **The install** (`app-install`): one ad-hoc signed bundle, `~/Applications/RS Re-ARMed Learn & Play.app`:
-   `Contents/MacOS` has `rs2014_lp`, `libRSOpenGL.dylib` and `libnetguard.dylib`, `Contents/Resources` the game image
-   (`lp_game.exe`), the DLL images, the shader corpus and the game's icon. It sets no environment; `lp_main.c` takes its
-   folders from `~/Library/Application Support/RS Re-ARMed/learn-play/` (`LP_HOME`), and the built-in mods switched off
-   and the other switches set from `settings.env` and `options.env` there (`lp_settings.c`, the Mac launcher's rules:
-   only their nine and 39 keys, and a value in the environment wins), read before `mods_guard`, so the start again with
-   the network guard keeps them.
-8. **Clean** (`build-clean`): the intermediates go; the translated libraries (about 140 MB) stay as the
-   cache that makes the next run skip to the link.
+1. **The game** (`game-locate`, `game-space`, `game-redirect`, `game-download`): Steam's download of depot 221683.
+   It is downloaded the way the Mac edition downloads a Mac game that isn't installed
+   ([the game from Steam's console](../mac/DESIGN.md#installer-and-build)), with the same `guide` lines.
+   `lp_install.py` has this game's figures and words. Its space check adds the room the build needs to the
+   download's. The exe's SHA-256 is checked against `target.toml`.
+2. **The DLC** (`gamefiles.py dlc-fetch`): from the DLC depots, as for a downloaded Mac game. Steam can't start this
+   game on a Mac, so the account's list comes from Steam's caches more often than from a ticket.
+3. **The game files** (`game-copy`, `game-refresh`; `tools/play-native/gamefiles.py`, shared with the Mac install):
+   the app's own copy in `LP_HOME/game`, as Steam may clear its depot folder. The copy is the depot folder, plus the
+   PC archives `*_p.psarc` of its `dlc/` and of the Mac game's `dlc/`. `lp_main.c` refuses to start without the
+   copy's `.rearmed/manifest.json`.
+4. **The Microsoft DLLs** (`redist`):
+   - from Steam's Common Redistributables on the Mac (`Steamworks Shared/_CommonRedist`), or a folder given with
+     `--from`;
+   - else from Microsoft's two redistributables, downloaded with `/usr/bin/curl` (SHA-256 pinned). This is the only
+     network access besides Steam.
+
+   `/usr/bin/tar` unpacks the cabinets. Every DLL's SHA-256 is checked. D3DCompiler_42 is written rebased.
+5. **The code image**, from the first of:
+   - a capture folder, when one is given (`lp_image.py`);
+   - the pinned image an earlier run made;
+   - the copy's exe, unpacked with the seed (`game-image`). The seed is `LP_SEED`, `win-x86/unpack/seed.bin`, or the
+     one in the installer app's Resources.
+
+   Without any of them, `harvest-export` writes the harvester folder to take to the PC, and the run stops
+   ([Getting the game image](#getting-the-game-image)).
+6. **The build** (`build`, `lp_build.py`). Each translation is keyed by the SHA-256 of its input, its options, the
+   translator's sources, the Python and Capstone versions, and the compiler and runtime headers.
+   - A step whose key matches is skipped. A stopped run continues. After an update, only what changed is redone.
+   - A key is deleted before the step it vouches for is redone, so a stopped run never leaves stale output.
+   - The first build takes about 25 minutes on an M2, with a peak of about 2 GB in the build folder.
+7. **The install** (`app-install`): one ad-hoc signed bundle, `~/Applications/RS Re-ARMed Learn & Play.app`.
+   - `Contents/MacOS` has `rs2014_lp`, `libRSOpenGL.dylib` and `libnetguard.dylib`.
+   - `Contents/Resources` has the game image (`lp_game.exe`), the DLL images, the shader corpus and the game's icon.
+   - The bundle sets no environment. `lp_main.c` takes its folders from
+     `~/Library/Application Support/RS Re-ARMed/learn-play/` (`LP_HOME`).
+   - It takes the built-in mods switched off, and the other switches, from `settings.env` and `options.env` there
+     (`lp_settings.c`). It follows the Mac launcher's rules. It reads only the 11 keys of `settings.env` and the 40
+     of `options.env`, and a value already in the environment wins. It reads them before `mods_guard`, so the
+     relaunch with the network guard keeps them.
+8. **Clean** (`build-clean`): the intermediates go. The translated libraries (about 140 MB) stay, as the cache that
+   makes the next run skip to the link.
 9. **The shaders** (`tools/play-native/warm-shaders.sh`, the Mac edition's): the installed app's `--warm-shaders`
    ([Shader corpus](#shader-corpus)).
 
-The installer's Refresh Game Files button runs the installed `gamefiles.py refresh`, and its Settings and switches…
-sheet, with Learn & Play chosen, writes `learn-play/settings.env` and `learn-play/options.env`, as it writes the Mac
+The installer's Refresh Game Files button runs the installed `gamefiles.py refresh`. With Learn & Play chosen, its
+Settings and switches… sheet writes `learn-play/settings.env` and `learn-play/options.env`, as it writes the Mac
 edition's ([Mac design](../mac/DESIGN.md#installer-and-build)).

@@ -1,5 +1,5 @@
 // A third and a fourth player (RS_MODS_PLAYERS, mods_shared.h): what they chose is there again in the next run.
-// Written as a mod is (rc_mod.h), one source for every edition; it does something only where the switch is taken. With the switch unset no file is read or written and nothing here runs.
+// Written as a mod is (rc_mod.h), one source for every edition; it does something only where the switch is taken. With the switch at 2 no file is read or written and nothing here runs.
 //
 // The profiles of players 3 and 4 are read for them and written back by the game's code (players.c). What is not in
 // a profile is kept here, in a small text file of our own, players.txt in the app's home (RS_NATIVE_HOME; Learn &

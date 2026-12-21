@@ -30,10 +30,11 @@
 //   RS_MODS_ARRANGEMENTS=0 Learn a Song's page fills a slot for every arrangement of a song, as in the original: a song
 //                      with more than five arrangements crashes it (default: the page shows four alternates at a time, and the
 //                      arrow keys and the mouse wheel scroll the rest)
-//   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (experimental, not released; the Mac and Linux, where it has not
-//                      been run; refused with a log line on Learn & Play, iPhone and iPad). Their sound's data: the sound
-//                      banks and the tone manager's settings come from the overlay's players/ folder
-//                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0; and their inputs (players.c):
+//   RS_MODS_PLAYERS=3 or 4  a third and a fourth player (a beta; 4 by default, and any other value, as 2, is the game
+//                      as it is, with nothing of this read or run; never on iPhone and iPad). Their sound's data: the
+//                      sound banks and the tone manager's settings come from the overlay's players/ folder
+//                      (rs_mods_players_name), so not with RS_MODS_OVERLAY=0, nor with RS_MODS_MULTIPLAYER=0, the
+//                      original rule for two; and their inputs (players.c):
 //                      RS_MODS_PLAYER3_INPUT and RS_MODS_PLAYER4_INPUT each name an input as the game lists it
 //                      ("<device> channel <n>" for a device with several), which gets a slot, a note detector
 //                      and the player's sound; and their profiles (four entries in the game's list), where
@@ -42,8 +43,7 @@
 //                      the game saves its two (players.c); and in the menus the Multiplayer options have a page for
 //                      them after the game's, where each chooses a saved profile (PROFILE, which is also whether
 //                      they play) and an input (INPUT; players 1 and 2 theirs too, into their profile), and every
-//                      player the row OVERRIDE TO MAX (players_menu.c, with the overlay's pages). Any other value,
-//                      or unset: the game as it is, with nothing of this read or run (default)
+//                      player the row OVERRIDE TO MAX (players_menu.c, with the overlay's pages)
 //   RS_MODS_PLAYERS_VIEW=normal  with RS_MODS_PLAYERS, highways side by side have the game's own view, whole and
 //                      smaller (default: the optimized one, closer and steadier, players_camera.c)
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
@@ -55,6 +55,9 @@
 #else
 #define RS_MODS_BUDGET_DEFAULT_S 0.050
 #endif
+// Players when RS_MODS_PLAYERS is unset or empty. rs_mods_start sets the variable to what the run has, 2 to 4, so a mod
+// that reads it finds that number. The launchers and cache_overlay.py's players_wanted take it the same.
+#define RS_MODS_PLAYERS_DEFAULT 4
 typedef struct {
   int bypass;
   int fixes;
@@ -94,8 +97,8 @@ void rs_mods_text_end(uint8_t *s, char *text, size_t room);
 // (the game opens it as it is) and for a patchupdate/ path, which is the overlay's already.
 int rs_mods_overlay_name(const char *path, char *alt, size_t n);
 
-// Players 3 and 4 (RS_MODS_PLAYERS). What RS_MODS_PLAYERS asks for, 3 or 4, or 0: for an edition's own reading of
-// the switch, and the tests.
+// Players 3 and 4 (RS_MODS_PLAYERS). What RS_MODS_PLAYERS asks for, 3 or 4 (4 when unset), or 0 for the game's two: for
+// an edition's own reading of the switch, and the tests.
 int rs_mods_players_asked(void);
 // Their sound's files, which the overlay holds under players/ when it was made with the same switch
 // (cache_overlay.py's plan_players): the name there of a file the game opens through FrontEnd_OpenFile, into alt (n

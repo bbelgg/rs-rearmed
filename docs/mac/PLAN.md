@@ -322,8 +322,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
-- **A third and a fourth player** (experimental, not released; **Players** in Settings and switches,
-  `RS_MODS_PLAYERS=3` or `4`, and with it at its default nothing of this is read or run). The game is made for two
+- **A third and a fourth player** (not released), a beta, on by default since 2026-12-21 (**Players** in Settings and
+  switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run). The game is made for two
   players. The aim: three or four on one screen, each on an input of their own, in Play a Song and Nonstop Play,
   at 60 frames a second. How each built part works is in [DESIGN.md](DESIGN.md#built-in-fixes-and-mods), how to
   run it in [TESTING.md](TESTING.md). Built, each run on this game:
@@ -360,12 +360,12 @@ Being looked into, with no promise of if or when:
     game's work a frame, the GPU busy 87% of the time, 70% of a core. The audio thread at `LatencyBuffer` 1 makes a
     buffer in 0.56 ms in the middle with four and 1.0 ms at the most, of the 5.33 it has (two on OpenGL: 0.3 and
     0.8), and no buffer came late. Those costs are from before the closer view. On Metal since: the notes hit, a second
-    song, songs to their end, and Nonstop Play with four and with three, from song to song and out of it. Not played
-    with real guitars, or on a chart with more than six strings.
+    song, songs to their end, and Nonstop Play with four and with three, from song to song and out of it. Played
+    with real guitars since (Left, 1); not on a chart with more than six strings.
   - **The menus for more than two** (`players_menu.c`, the overlay's pages). A saved profile is one player's: PROFILE
     passes over a taken one, and a player of ours is out when player 1 or 2 signs in with theirs. The Multiplayer
     menu locks what is for two (Session Mode, Head-to-Head, Duet). Swap Cable Assignment is for two Real Tone
-    Cables. The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
+    Cables: off unless players 1 and 2 are both on one and two are there, in Learn & Play too. The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
   - **The tuner** (`players_tuner.c`): shown twice before a song, for players 1 and 2 and then for 3 and 4 with their
     names, inputs and own necks, and in the same pairs from the pause menu, both pairs' headstocks whole there and, with three,
     the fourth's half empty (not released). The switch for a bass works for each pair.
@@ -423,9 +423,10 @@ Being looked into, with no promise of if or when:
     the rows, a tone's name in its player's part, one skyline along the top, each profile's own string colors.
 
   Left:
-  1. **Real guitars.** Every run so far was on the test input, whose channels are in step and clean. To play: a Real Tone
-     Cable each, an interface with four inputs, more than one device, a microphone, a chart with more than six strings,
-     and the view judged by players.
+  1. **More players' word.** Played with real guitars, Real Tone Cables among the inputs, by 2026-12-21, with no log or
+     figures kept here; the runs described above were on the test input, whose channels are in step and clean. Wanted from
+     the beta: which mixes of devices work (an interface with four inputs, more than one device, a microphone), a chart
+     with more than six strings, and the view judged by players.
   2. **The difficulty players 3 and 4 have reached in a song**: the game keeps it in the profile in memory, by the
      player's number: at a song's end 0x1004251f0 writes `DynamicDifficulty` of the profile (`SightReadingLevel`,
      `SightReadingExperience`, and under the song's key `LevelUpThreshold`) and of the song's entry in `Songs`
@@ -444,9 +445,9 @@ Being looked into, with no promise of if or when:
      changes after the switch is lost. Left: the entry made empty with the game's own defaults before each read, as
      the game does at a sign-in, which wants a game run to check.
      A failed write in the second of an earlier good one is taken for written, as the file's time is in whole seconds.
-  4. **The other editions.** **Linux**, paused on 2026-12-17 for the Mac's to be finished first: the code, the
-     tables, the setting and the overlay's making are there; built and its checks passed on x86-64 Linux, no song run
-     ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
+  4. **The other editions.** **Linux**: the code, the tables, the setting and the overlay's making are there; built, its
+     checks passed, and played on x86-64 Linux, with Real Tone Cables too ([Linux
+     plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
      tables, run on test signals in Play a Song with four (to the song's end and its results) and with three, Calibrate
      and Nonstop Play with four, and the two views of highways side by side with four; their strings' colours by mid
      points where that game works them out in place ([Windows plan](../windows/PLAN.md#next-work)). iPhone and iPad refuse the setting.
@@ -458,8 +459,6 @@ Being looked into, with no promise of if or when:
      to Nonstop Play's tuning filter (0x100039710); ours get neither, and a song with no arrangement of a player's path
      leaves them on Player 2's.
   6. **From the review of the code** (2026-12-18), known and left:
-     - The notice on the Multiplayer screen says to choose an input with INPUT also when the players' files could not
-       be made and the options have no such row (`cache_overlay.py`'s `_notice_more`).
      - Read in the code, with no fault seen in a run: `players.txt` is passed over whole, and written anew
        at the next change, when a line in it is longer
        than the reader's buffer (a file changed by hand); the copy `players_song.c` keeps of the session's last song
@@ -494,8 +493,8 @@ Being looked into, with no promise of if or when:
   its releases is the maintainer's call.
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
-- **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile today. With
-  **Players** at 3 or 4 (above, not released) every player has an INPUT row on the Multiplayer options; whether the
+- **Choosing both players' inputs on the Multiplayer screen**: each picks through their own profile with Players at 2. With
+  **Players** at its default (above, not released) every player has an INPUT row on the Multiplayer options; whether the
   row is there for the game's two with the setting off is open.
 - **Performance**: what the profile found to work on, `dsp_fft` and the two Vorbis functions still fenced first
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)).

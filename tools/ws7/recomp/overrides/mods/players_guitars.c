@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the guitar each highway is drawn on. Written
-// as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. A highway's neck and strings are a guitar, made before the song by the keeper of
 // guitars: for Player 1 and Player 2, from a description by the song's kind and the player's number

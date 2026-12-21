@@ -204,7 +204,8 @@ class Used(unittest.TestCase):
 
     def test_the_launcher_has_the_menu_overlay_follow_the_players(self):
         """Made again (cache_overlay.py players, here a stand-in that says what it was run with) only when the copy's
-        note of what it was made for and RS_MODS_PLAYERS differ, and before the game's start."""
+        note of what it was made for and RS_MODS_PLAYERS (4 when not set) differ, and before the game's start; and
+        without their files the game is started for two, whatever was asked."""
         src = read(LAUNCH)
         fn = re.search(r"^players_overlay\(\) \{.*?^\}$", src, re.M | re.S)
         at = [src.index(s) for s in ('\noptions_env "$HOME_DIR/options.env"', "\nplayers_overlay\n",
@@ -215,26 +216,51 @@ class Used(unittest.TestCase):
         stage = os.path.join(home, "game")
         os.makedirs(os.path.join(stage, ".rearmed"))
 
-        def start(players):
+        two = ["[menus] no files of players 3 and 4 in the copy: the game is for two players"]
+
+        def start(players, args="", left=""):
             env = {"PATH": os.environ["PATH"], "HOME": home, "HOME_DIR": home, "stage": stage}
             if players is not None:
                 env["RS_MODS_PLAYERS"] = players
-            r = subprocess.run(["/bin/bash", "-c", "set -u\n" + fn.group(0) + "\nplayers_overlay\n"
-                                "[[ ${#players_log[@]} == 0 ]] || printf '%s\\n' \"${players_log[@]}\""],
+            r = subprocess.run(["/bin/bash", "-c", "set -u\noptions_args=(" + args + ")\n" + fn.group(0)
+                                + "\nplayers_overlay\n"
+                                "[[ ${#players_log[@]} == 0 ]] || printf '%s\\n' \"${players_log[@]}\"\n"
+                                "[[ \"${options_args[*]-}\" == \"" + left + "\" ]] || echo \"options: ${options_args[*]-}\""],
                                capture_output=True, text=True, env=env)
             self.assertEqual((r.returncode, r.stderr), (0, ""))
             return r.stdout.replace(stage, "GAME").splitlines()
-        self.assertEqual(start("4"), [])  # no tool in the home (an install from before it)
+        off = "--env RS_MODS_PLAYERS=2"
+        self.assertEqual(start("4", left=off), two)  # no tool in the home (an install from before it)
+        self.assertEqual(start("2"), [])
         with open(os.path.join(home, "cache_overlay.py"), "w") as f:
             f.write("import os, sys\nprint(os.environ['RS_MODS_PLAYERS'], *sys.argv[1:])\nsys.exit('a reason')\n")
-        for players in (None, "", "2", "5", "33"):
+        for players in ("2", "5", "33"):
             self.assertEqual(start(players), [], players)
-        for players in ("3", "4"):
-            self.assertEqual(start(players), ["[menus] %s players GAME" % players, "[menus] a reason"])
+        for players in (None, "", "3", "4"):
+            self.assertEqual(start(players, left=off),
+                             ["[menus] %s players GAME" % (players or "4"), "[menus] a reason"] + two)
+        # the other options stay, and the one line for the players is the start's
+        self.assertEqual(start("4", "--env RS_FPS=60 --env RS_MODS_PLAYERS=4 --env RS_MODS_LOG=1",
+                               "--env RS_FPS=60 --env RS_MODS_LOG=1 " + off)[2:], two)
+        os.makedirs(os.path.join(stage, "Update"))
+        with open(os.path.join(stage, "Update", "game_split.psarc"), "w"):
+            pass
+        self.assertEqual(start("4", off, off), ["[menus] 4 players GAME", "[menus] a reason"])
         with open(os.path.join(stage, ".rearmed", "overlay-players"), "w"):
             pass
-        self.assertEqual([start("3"), start("4")], [[], []])
-        self.assertEqual(start(None), ["[menus] 2 players GAME", "[menus] a reason"])
+        self.assertEqual([start("3"), start("4"), start(None)], [[], [], []])
+        self.assertEqual(start("2"), ["[menus] 2 players GAME", "[menus] a reason"])
+
+    def test_learn_and_play_takes_the_players_as_the_launcher_does(self):
+        src = read(os.path.join(LP_DIR, "lp_main.c"))
+        shared = read(os.path.join(LP_DIR, "..", "..", "tools", "ws7", "recomp", "overrides", "mods", "mods_shared.h"))
+        default = re.search(r"#define RS_MODS_PLAYERS_DEFAULT (\d)", shared).group(1)
+        self.assertIn('setenv("RS_MODS_PLAYERS", p = "%s", 1)' % default, src)
+        self.assertIn("${RS_MODS_PLAYERS:-%s}" % default, read(LAUNCH))
+        said = "no files of players 3 and 4 in the copy: the game is for two players"
+        self.assertTrue(said in src and said in read(LAUNCH))
+        at = [src.index(s) for s in ('players_overlay(getenv("LP_GAME_DIR"))', "\n  lp_mods_init();")]
+        self.assertEqual(at, sorted(at))
 
     def test_both_editions_are_offered_the_players(self):
         spec = re.search(r'OptionSpec\(key: "RS_MODS_PLAYERS".*?editions: "(\w+)"', read(INSTALLER), re.S)

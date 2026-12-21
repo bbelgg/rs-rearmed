@@ -291,12 +291,13 @@ Being looked into, with no promise of if or when:
   cable flag, read by the list dialog alone). This game's function is not found yet (likely near `input_bind`,
   0x1344640); with its address and its entry's layout (`input_list_entry`, `_index`, `_cable`, and the 32-bit
   string's) the same fix takes the cables out here too.
-- **A third and a fourth player** (experimental, not released; **Players** in Settings and switches,
-  `RS_MODS_PLAYERS=3` or `4`, and with it at its default nothing of this is read or run). The Mac edition's, from the
+- **A third and a fourth player** (not released), a beta, on by default since 2026-12-21 (**Players** in Settings and
+  switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run). The Mac edition's, from the
   same code: [the Mac's plan](../mac/PLAN.md#next-work) says what each part does and how far it has been run there,
   [DESIGN.md](DESIGN.md#built-in-fixes-and-mods) what differs here, and [TESTING.md](TESTING.md#by-hand-and-with-computer-use)
   how to run it. Run on 2026-12-19 on test signals, Play a Song with four to the song's end and its results and with three to the
-  pause menu, on 2026-12-20 the two views of highways side by side with four, and not yet played with guitars ([TESTING.md](TESTING.md#by-hand-and-with-computer-use) has what the run showed):
+  pause menu, on 2026-12-20 the two views of highways side by side with four
+  ([TESTING.md](TESTING.md#by-hand-and-with-computer-use) has what the run showed):
   - **The code.** Every `players*.c` file is written for both games; what differs (a pointer's width, the order of a
     result's place, a string by value, a call that takes its arguments in registers) is in `players_game.h`, and
     `rc_call_name` reaches a `custom` function whose prototype names its registers
@@ -336,7 +337,7 @@ Being looked into, with no promise of if or when:
      to its end and the results, each player's notes scored, and for three to its pause menu, with players 3 and 4's
      profiles written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out. Not
      yet: a second run with what was chosen ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)).
-  3. **Real guitars**, as on the Mac, and what three and four highways cost here
+  3. **More players' word**, as on the Mac, and what three and four highways cost here
      ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
   4. What the Mac's plan has left (the difficulty players 3 and 4 reach, Nonstop Play's favourites and tuning filter
      for them, what the review of the code found) holds here too.

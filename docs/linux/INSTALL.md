@@ -139,7 +139,8 @@ The game runs offline: no Steam, no Ubisoft login, no network.
   - a calibration stopped partway still counts as done;
   - of two custom songs that share an arrangement ID or a song key, one may not be listed (on Linux, which one can
     differ from the Mac, as it follows the order of the files in `game/dlc`, which depends on the file system);
-  - in Multiplayer, each player chooses their input through their own profile.
+  - [three and four players](details/INSTALL.md#three-and-four-players) are a beta, on by default; set **Players** to
+    **2 (off)** in **Settings and switches** to turn it off.
 - The Linux edition is new: it has been played on [six machines](PLAN.md#tested-on).
 - Only Mac song archives (`*_m.psarc`) load, 7-string charts included. Official DLC comes in its Mac version; custom
   songs in their PC versions (`*_p.psarc`) don't load, and RS Re-ARMed has no converter

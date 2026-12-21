@@ -1471,9 +1471,13 @@ def prepare(home, steam, base=None):
         if not there:
             notes.append("[videos] the game's Bink library (%s) is not in %s, nor in the Mac game's folder: the game "
                          "runs without its videos. Run the setup again." % (BINK_LIBRARY, os.path.join(home, "image")))
-    note = menu_overlay(home, players=env.get("RS_MODS_PLAYERS") in ("3", "4"))
+    players = env.get("RS_MODS_PLAYERS", "") in ("", "3", "4")  # (4 when not set, as mods_shared.h has it)
+    note = menu_overlay(home, players=players)
     if note:
         notes.append(note)
+    if players and not os.path.isfile(os.path.join(game, "Update", "game_split.psarc")):
+        env["RS_MODS_PLAYERS"] = "2"
+        notes.append("[menus] no files of players 3 and 4 in the copy: the game is for two players")
     title_logo(game, env)
     write_ini(game, env)
     return env, notes

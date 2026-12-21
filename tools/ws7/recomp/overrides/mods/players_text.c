@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the game's words over their highways.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has is placed for two, one above the other: the lyrics over the lower one's highway, and the notices
 // (the song's title, a switch of tone, the difficulty), which are one movie's, each at its own place on the whole

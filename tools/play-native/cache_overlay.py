@@ -51,7 +51,7 @@ with only those files changed, into the patch container the engine mounts at sta
       cache4.7z, cache7.7z, ...     the cache.psarc archives with the changed files (whichever cacheN.7z has them)
       gfxassets/views/<name>.gfx    the static.psarc menu movies with the changed lists
 
-      players/...                   players 3 and 4, on request (below)
+      players/...                   players 3 and 4, unless they are switched off (below)
 
 The engine's own patch layer takes only .new/.delta archives from the container, so the game reads them from
 there through a hook: FrontEnd_OpenFile opens PatchUpdate/cacheN.7z or PatchUpdate/gfxassets/views/<name>.gfx
@@ -59,7 +59,7 @@ first and the game's own when the overlay has none (rs_mods_overlay_name in
 tools/ws7/recomp/overrides/mods/mods_shared.c, both editions). Without the hook the overlay does nothing.
 
 Players 3 and 4 (the setting Players, RS_MODS_PLAYERS: the environment's, else the one in the options.env beside
-GAME_DIR, where Settings and switches writes it). With 3 or 4 when the overlay is made, it also holds the game's sound
+GAME_DIR, where Settings and switches writes it). Unless that is 2 when the overlay is made, it also holds the game's sound
 for a third and a fourth player (bank_players.py, next to this file, which says what that is), made from the user's own
 audio.psarc and cache.psarc:
 
@@ -580,8 +580,11 @@ MULTIPLAYER_ID = "37359"
 MULTIPLAYER = ("Each player can use any valid input device. To choose one load that profile on its own. "
                "Multiplayer is not available in Disconnected Mode.")
 # With players 3 and 4 the options that follow have an INPUT row for each player, and Player 1 gets there in
-# Disconnected Mode too (players_menu.c)
-MULTIPLAYER_MORE = "Each player can use any valid input device. Choose it with INPUT on the options that follow."
+# Disconnected Mode too (players_menu.c). The words hold without that row as well: the iPhone and iPad app reads the same
+# copy and refuses the switch, and the players' files may not have been made. (Not a second archive under players/ for
+# them: rearmed-mods' Custom Tunings answers for cache4.7z, the localization's, by that name alone.)
+MULTIPLAYER_MORE = ("Each player can use any valid input device. Choose it with INPUT on the options that follow. "
+                    "If there is no INPUT row load that profile on its own.")
 _notice_more = False  # the overlay being made is for players 3 and 4 (build)
 
 
@@ -2034,7 +2037,7 @@ def plan(cache_path, edition="mac"):
 
 # --- players 3 and 4 ---------------------------------------------------------------------------------------
 
-PLAYERS_ENV = "RS_MODS_PLAYERS"  # the game's switch (mods_shared.h): 3 or 4
+PLAYERS_ENV = "RS_MODS_PLAYERS"  # the game's switch (mods_shared.h): 4 when it isn't set, 3, or another for the game's two
 PLAYERS_DIR = "players/"
 PLAYERS_AUDIO = {"mac": "audio/mac", "learn-play": "audio/windows"}  # where an edition's audio.psarc has the banks
 PLAYERS_BANKS = ("init.bnk", "core.bnk")
@@ -2055,7 +2058,7 @@ PLAYERS_SCENE = {"GuitarReferencePositionB": ("Position",), "GRCameraBotB": ("Po
 
 def players_wanted(env=None, options=None):
     """Whether the overlay is to hold players 3 and 4: the game's switch as a start has it, the environment's (ENV) when
-    it has one, else the first line for it in OPTIONS, the install's options.env."""
+    it has one, else the first line for it in OPTIONS, the install's options.env, else yes."""
     value = (os.environ if env is None else env).get(PLAYERS_ENV, "").strip()
     if not value and options:
         try:
@@ -2064,7 +2067,7 @@ def players_wanted(env=None, options=None):
         except OSError:
             lines = []
         value = next((v for k, v in lines if k == PLAYERS_ENV and v), "")
-    return value in ("3", "4")
+    return value in ("", "3", "4")
 
 
 def options_of(game_dir):
@@ -2582,7 +2585,7 @@ def make(game_dir, edition="mac", players=None):
     dst = os.path.join(game_dir, PATCH_DIR, PATCH_NAME)
     cache = os.path.join(game_dir, "cache.psarc")
     if players is None:
-        players = players_wanted(options=options_of(game_dir) if edition in PLAYERS_AUDIO else None)
+        players = edition in PLAYERS_AUDIO and players_wanted(options=options_of(game_dir))
     try:
         data, names = (build(cache, static_of(game_dir), edition, players, audio_of(game_dir))
                        if os.path.isfile(cache) else (None, []))

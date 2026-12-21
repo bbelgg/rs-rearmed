@@ -36,7 +36,8 @@ int rs_mods_env_on(const char *name, int dflt) {
 
 int rs_mods_players_asked(void) {
   const char *v = getenv("RS_MODS_PLAYERS");
-  return v && (v[0] == '3' || v[0] == '4') && !v[1] ? v[0] - '0' : 0;
+  if (!v || !*v) return RS_MODS_PLAYERS_DEFAULT;
+  return (v[0] == '3' || v[0] == '4') && !v[1] ? v[0] - '0' : 0;
 }
 
 // The editions a third and a fourth player are in: the Mac game's on a Mac and on Linux, and Learn & Play's. Not the
@@ -61,7 +62,8 @@ void rs_mods_reload_config(void) {
   rs_mods_cfg.guitarcade_skip = rs_mods_env_on("RS_MODS_GUITARCADE_SKIP", 1);
   rs_mods_cfg.menu_retry = rs_mods_env_on("RS_MODS_MENU_RETRY", 1);
   rs_mods_cfg.arrangements = rs_mods_env_on("RS_MODS_ARRANGEMENTS", 1);
-  rs_mods_cfg.players = players_here() ? rs_mods_players_asked() : 0;
+  // (their pages and sound are the menu overlay's, and the original rule for two players' inputs is for two)
+  rs_mods_cfg.players = players_here() && rs_mods_cfg.overlay && rs_mods_cfg.multiplayer ? rs_mods_players_asked() : 0;
   rs_mods_cfg.budget_s = RS_MODS_BUDGET_DEFAULT_S;
   const char *b = getenv("RS_MODS_BUDGET_MS");
   if (b && *b) {
@@ -1590,6 +1592,11 @@ int rs_mods_coop_focus_index(const char *focus) {
 
 void rs_mods_start(void) {
   rs_mods_reload_config();
+  // What this run has, for the mods, which load after this: rearmed-mods goes by the variable (3 or 4), as it was when
+  // the players were off unless it was set
+  const int asked = rs_mods_players_asked();
+  const char players[] = {(char)('0' + (rs_mods_cfg.players ? rs_mods_cfg.players : RS_PLAYERS_GAME)), 0};
+  setenv("RS_MODS_PLAYERS", players, 1);
   if (rc_hook_add_name("boot_intro_update", before_intro_update, NULL, NULL)) rs_mods_logf("no intro hook point");
   if (rc_hook_add_name("steam_dlc_owned", before_dlc_owned, NULL, NULL)) rs_mods_logf("no DLC ownership hook point");
   mount_points();
@@ -1602,7 +1609,9 @@ void rs_mods_start(void) {
                rs_mods_cfg.fixes ? "on" : "off", rs_mods_cfg.bypass ? "on" : "off", rs_mods_cfg.overlay ? "on" : "off",
                rs_mods_cfg.intro ? "on" : "off", rs_mods_cfg.autosave ? "on" : "off", rs_mods_cfg.budget_s * 1000);
   if (rs_mods_cfg.players) rs_mods_logf("players: %d", rs_mods_cfg.players);
-  else if (rs_mods_players_asked()) rs_mods_logf("players: RS_MODS_PLAYERS is not for this edition");
+  else if (!players_here()) rs_mods_logf("players: 2 (three and four are not for this edition)");
+  else if (asked)
+    rs_mods_logf("players: 2 (%s is off)", rs_mods_cfg.overlay ? "RS_MODS_MULTIPLAYER" : "RS_MODS_OVERLAY");
   rs_players_start();  // players.c: the inputs of a third and a fourth player
   rs_players_mixer_start();  // players_mixer.c: their volumes
   int fr = rs_framerate_init();  // framerate.c: its own switch, RS_MODS_FRAME_RATE

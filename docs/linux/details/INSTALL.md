@@ -502,13 +502,19 @@ Played with a Real Tone cable and with a 12-channel USB mixer, which the game li
 
 ### Two players
 
-As in the Mac edition ([Two players](../../mac/INSTALL.md#two-players)), from the same code. Not played on Linux yet.
+As in the Mac edition ([Two players](../../mac/INSTALL.md#two-players)), from the same code.
 
 ### Three and four players
 
 As in the Mac edition ([Three and four players](../../mac/INSTALL.md#three-and-four-players)), from the same code:
-experimental, set with **Players** under Multiplayer in **Settings and switches**, and not released. Never built or
-run on Linux, and the work on it here is paused ([PLAN.md](PLAN.md#next-work)).
+a beta, on by default, and played on Linux too, with Real Tone Cables among the inputs. What is left is in
+[PLAN.md](PLAN.md#next-work).
+
+#### Turning it off
+
+In **Settings and switches**, set **Players** to **2 (off)** under Multiplayer, Save, and start the game again ([as on
+the Mac](../../mac/INSTALL.md#turning-it-off)). Nothing of this then runs, and that start makes the game's own menus
+again. By hand it is the line `RS_MODS_PLAYERS=2` in `~/.local/share/rs-rearmed/options.env`.
 
 ### On a Steam Deck
 
@@ -622,8 +628,8 @@ Each row is a switch set away from its default, and what that does on Linux.
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and no rows of RS Re-ARMed's in Adv Display Settings ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
-| `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental, not released, and not run on Linux yet). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after it is switched on or off makes the overlay again |
-| `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller, in place of [the optimized one](../../mac/INSTALL.md#three-and-four-players), which is closer, fills the player's part of the screen and moves as little as it can (not run on Linux yet) |
+| `RS_MODS_PLAYERS=2`, or `3` | 4 | Players: `2` turns [three and four players](#three-and-four-players) (a beta) off, `3` is up to three. Needs the menu overlay and any input for Player 2, so it is off with `RS_MODS_OVERLAY=0` or `RS_MODS_MULTIPLAYER=0`; the first start after it is switched on or off makes the overlay again |
+| `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller, in place of [the optimized one](../../mac/INSTALL.md#three-and-four-players), which is closer, fills the player's part of the screen and moves as little as it can |
 | `RS_REARMED=0` | on | the game's own title logo ([The title logo](#the-title-logo)); set for a setup or refresh, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |

@@ -54,8 +54,8 @@ AppImage on a desktop without FUSE. Every issue in full: [Open issues](details/P
 With no promise of when:
 
 - The first release's AppImage, downloaded from its page, played.
-- A third and a fourth player (experimental, not released): the Mac's code and setting are here, built and
-  checked, no song run. Paused until the Mac edition's is finished.
+- A third and a fourth player (not released): a beta, on by default, from the Mac's code, and played on Linux. What it
+  costs on a Steam Deck's graphics is still to be measured.
 - Song Stems on Linux: its helper is on branches of rearmed-mods' fork, with work left.
 - Steam as a Flatpak, and Debian's own package.
 - JACK: its delay measured, and its input handled as PipeWire's is.

@@ -640,13 +640,14 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   Song: a split-screen song with each player on their channel. SWAP CABLE ASSIGNMENT is lit with both on Direct
   Connect, and swaps the channels. A second player with no input stops the song at "It sounds like Player 2's
   cable is unplugged". By keys: from LEARN A SONG on the main menu Down six times and Return is MULTIPLAYER, Return
-  takes the second profile on SELECT A PROFILE, and the options come up with the focus on CONTINUE (Up goes
-  through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's window is at
-  layer 25, not 0. With `RS_MODS_PLAYERS=4` and `RS_MODS_LOG=1` the log has `[rc] edits four_players: on (N)` (N the group's edits, 73 now) and
+  (with `RS_MODS_PLAYERS=2`) takes the second profile on SELECT A PROFILE, and the options come up with the focus on
+  CONTINUE (Up goes through SWAP CABLE ASSIGNMENT and Player 2's rows). For a screenshot by window number the game's
+  window is at layer 25, not 0. With Players at its default, 4, and `RS_MODS_LOG=1` the log has
+  `[rc] edits four_players: on (N)` (N the group's edits, 73 now) and
   `[rs-mods] players: 4 profiles` at the start, and with `RS_MODS_PLAYER3_PROFILE=NAME` (a profile's name)
   `[rs-mods] player 3 profile: "NAME" (read)` half a second into the run. The overlay has to be made for
-  that number: the launcher does it at the first start after the setting changed, and without the launcher
-  `RS_MODS_PLAYERS=4 python3 tools/play-native/cache_overlay.py make GAME`. MULTIPLAYER then comes to the options without
+  that setting: the launcher does it at the first start after the setting changed, and without the launcher
+  `python3 tools/play-native/cache_overlay.py make GAME`. MULTIPLAYER then comes to the options without
   SELECT A PROFILE. From the top, INPUT of Player 1, Down six times is Player 2's PROFILE, seven its INPUT, eight its PATH,
   each row in the order it is drawn; Right on PROFILE takes the next name, and after a rest of a second or two the log has
   `[rs-mods] player 2 profile: NAME, signing in` and then `[rs-mods] player 2 profile: NAME`, until which CONTINUE does
@@ -707,7 +708,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   left-handed without the options page, put `LeftHandGuitar=1` under the profile's `[NAME]` in `players.txt` before
   the start: the log then has `player 4 options, as last time: LeftHandGuitar 1`, and the line goes from the file
   once the profile is written.
-  For the camera check on Metal, set `RS_MODS_PLAYERS=4` and use the four-player overlay in the test copy.
+  For the camera check on Metal, leave Players at its default and use the four-player overlay in the test copy.
   From CONTINUE, Up eight times to Player 2's PROFILE, Right, wait for sign-in, Down eight times, Return.
   Use Bass, Lead, Rhythm and Bass in that order, all at maximum difficulty. With the last two Disconnected,
   Return on their CONTINUE, Return on PLAY A SONG, `/`, type `bodom`, Down, Return, wait for the arrangements,

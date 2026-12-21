@@ -510,7 +510,7 @@ runtime library next to it).
   one source with the Mac edition ([PLAN.md](PLAN.md#open-issues)).
 - **Three and four players in a song** (not released): the Mac's run ([its page](../mac/TESTING.md#by-hand-and-with-computer-use),
   the Multiplayer options' keys, the song, the tuner and Calibrate, the results, a second run) with this game's app,
-  `rs2014_lp`. The overlay is made at the first start after Players changed: with `RS_MODS_PLAYERS=4` and
+  `rs2014_lp`. The overlay is made at the first start after Players changed: with it at its default, 4, and
   `RS_MODS_LOG=1` the log has `[menus] menu overlay: made again with players 3 and 4` (and after it is set back,
   `made again without players 3 and 4`; the next start has no `[menus]` line), then `[rs-mods] players: 4`,
   `[rc] edits four_players: on (N)` (N the group's edits, 228 now) and `[rs-mods] players: 4 profiles`. As the game
@@ -562,6 +562,21 @@ runtime library next to it).
   both. Run again since the lower two have a closer piece: their highways up to under the lyrics, `8.3 frets by the
   nut across` in the lines of players 3 and 4, as on the Mac. Repeat after the change to how the shared camera
   follows jumps, checking both ends of a jump and the shape of the notes as in the Mac run.
+
+  With Players at its default (nothing set), on 2026-12-21, on the test input: a song for two (players 3 and 4 at "-"
+  on the second page), a song for four on Are You Dead Yet? (the three mods loaded, `a song for 4, 2 of 2 parts made`,
+  both profiles written; pictures every three seconds with the strings level in all four and both positions of a jump in
+  view), and a stock song alone in Learn a Song. With `RS_MODS_PLAYERS=2` a song for two by the game's own way: SELECT A
+  PROFILE, then the options without INPUT. The app as it is installed, from its bundle: the first start logs `[menus]
+  menu overlay: made again with players 3 and 4`, the next one no such line; with `RS_MODS_PLAYERS=2` in `options.env`
+  `made again without players 3 and 4`, and with the line gone made again with them; with `Update/game_split.psarc`
+  missing `[menus] no files of players 3 and 4 in the copy: the game is for two players`, and no `players: 4`.
+
+  Swap Cable Assignment, the same day, with `RS_AUDIO_FAKE_CABLES=tone:40,tone:52` and Players at its default: the row is
+  grey, passed over by Up from CONTINUE, and the footer has no Swap Cables, with players 1 and 2 on Direct Connect, with
+  Player 1 alone on Real Tone Cable, and again once Player 2 went from it to Microphone; lit, on both pages, with both on
+  Real Tone Cable. With one test cable (`tone:40`) and both on Real Tone Cable it stays grey. The swap itself was not
+  pressed.
 
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
   from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG

@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the colours of their strings and notes.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. One object has the colours, in two sets, the usual and the one for the colour-blind, and
 // which of them each of the two players has: what their profile's ColorBlindMode says, put there as the options

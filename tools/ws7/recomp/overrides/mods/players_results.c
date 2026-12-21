@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the results after it. Written as a mod is
-// (rc_mod.h), one source for every edition; nothing here runs with the switch unset, or after a song for two.
+// (rc_mod.h), one source for every edition; nothing here runs with the switch at 2, or after a song for two.
 //
 // What the game has for two. A song leads to the stage LearnASong_SongReview, one picture with both players: the
 // name, the mastery of the arrangement before the song and after it, and what each did this time, all gathered once,

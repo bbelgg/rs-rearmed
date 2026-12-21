@@ -156,17 +156,25 @@ if [[ -f "$stage/static.psarc.rearmed" && "${RS_REARMED:-1}" != 0 ]]; then
 else
     ln -sfn static.psarc.original "$stage/static.psarc"
 fi
-# Players (RS_MODS_PLAYERS=3 or 4): the menu overlay has a third and a fourth player only when it is made for them. When
-# the setting has changed since it was made (the copy has a note of that), it is made again, some seconds' work.
-players_overlay() {  # sets players_log
+# Players (RS_MODS_PLAYERS: 4 when not set, 3, or 2 for the game's own): the menu overlay has a third and a fourth player
+# only when it is made for them. When the setting has changed since it was made (the copy has a note of that), it is
+# made again, some seconds' work. Where their files could not be made the game is started for its two.
+players_overlay() {  # sets players_log, and RS_MODS_PLAYERS in options_args where it is to be 2
     players_log=()
-    local want=0 have=0 line
-    [[ ${RS_MODS_PLAYERS:-} == [34] ]] && want=1
+    local want=0 have=0 line a kept=()
+    [[ ${RS_MODS_PLAYERS:-4} == [34] ]] && want=1
     [[ -f "$stage/.rearmed/overlay-players" ]] && have=1
-    [[ $want != "$have" && -f "$HOME_DIR/cache_overlay.py" ]] || return 0
-    while IFS= read -r line; do
-        players_log+=("[menus] $line")
-    done < <(RS_MODS_PLAYERS=${RS_MODS_PLAYERS:-2} python3 -I "$HOME_DIR/cache_overlay.py" players "$stage" 2>&1)
+    if [[ $want != "$have" && -f "$HOME_DIR/cache_overlay.py" ]]; then
+        while IFS= read -r line; do
+            players_log+=("[menus] $line")
+        done < <(RS_MODS_PLAYERS=${RS_MODS_PLAYERS:-4} python3 -I "$HOME_DIR/cache_overlay.py" players "$stage" 2>&1)
+    fi
+    [[ $want == 1 && ! -f "$stage/Update/game_split.psarc" ]] || return 0
+    players_log+=("[menus] no files of players 3 and 4 in the copy: the game is for two players")
+    for a in ${options_args[@]+"${options_args[@]}"}; do
+        [[ $a == RS_MODS_PLAYERS=* ]] && unset "kept[$((${#kept[@]} - 1))]" || kept+=("$a")  # (its --env goes too)
+    done
+    options_args=(${kept[@]+"${kept[@]}"} --env RS_MODS_PLAYERS=2)
 }
 players_overlay
 # [Audio] LatencyBuffer, the game's output buffer in steps of 256 frames (see README, FAQ): RS_LATENCY_BUFFER=N

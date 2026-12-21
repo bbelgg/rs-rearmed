@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the small tuners of its pause menu. Written as
-// a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. As a song's pause menu is made, its stage puts an object in its data for a small tuner,
 // "ChromaticTuner", and in multiplayer one for the second player, "ChromaticTunerP2": each says which component it is

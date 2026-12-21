@@ -8,7 +8,7 @@
 
 // The inputs of players 3 and 4 (RS_MODS_PLAYER3_INPUT, RS_MODS_PLAYER4_INPUT: each the name of an input as the game
 // lists it, "<device> channel <n>" for a device with several, and with "mic:" in front of it a microphone): the hooks that give each a slot, a note detector and
-// its sound. Called by rs_mods_start once the switches are read; does nothing with RS_MODS_PLAYERS unset.
+// its sound. Called by rs_mods_start once the switches are read; does nothing with RS_MODS_PLAYERS=2.
 void rs_players_start(void);
 
 // The guitar input's id of a player counted from 0: 6 and 8 for players 2 and 3; -1 for the game's own two (whose
@@ -69,7 +69,7 @@ int rs_players_is_mic(int player);
 int rs_players_game_input(int player, const char *name);
 
 // The Multiplayer options' page for players 3 and 4 (players_menu.c). Called by rs_players_start; does nothing
-// with RS_MODS_PLAYERS unset.
+// with RS_MODS_PLAYERS=2.
 void rs_players_menu_start(void);
 // Each frame: the page's meters stop listening once it has gone
 void rs_players_menu_frame(void);
@@ -85,10 +85,10 @@ const char *rs_players_signing_in(void);
 void rs_players_sign_in_forget(void);
 
 // Their volumes on the mixer (players_mixer.c). Called by rs_mods_start after rs_players_start; does nothing with
-// RS_MODS_PLAYERS unset.
+// RS_MODS_PLAYERS=2.
 void rs_players_mixer_start(void);
 
-// What they chose, kept from one run to the next in a file of our own (players_saved.c). With RS_MODS_PLAYERS unset
+// What they chose, kept from one run to the next in a file of our own (players_saved.c). With RS_MODS_PLAYERS=2
 // none of these does anything. `start` reads the file, and after it a player's last profile and input have their
 // names (null: none; a microphone's as the switch has it), for where no switch names one. `chose`: the menus gave a player an input or a profile, or none,
 // to be kept; `moved`: a row of the options page is about to change a player's option; `options`: a profile was read

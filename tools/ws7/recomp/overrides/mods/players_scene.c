@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the scene their parts of it are in.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // A song for two has a scene of its own (base/game_split.psarc) with, for each player, a place in the world for the
 // highway, a camera that follows it and an object the player's part of the song starts from. The installer's overlay

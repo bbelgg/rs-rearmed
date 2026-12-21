@@ -809,6 +809,9 @@ class TmpDir(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="overlay-test-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        two = mock.patch.dict(os.environ, {co.PLAYERS_ENV: "2"})  # (on by default: Players asks for them itself)
+        two.start()
+        self.addCleanup(two.stop)
 
 
 def read(path):
@@ -1303,18 +1306,18 @@ class Players(TmpDir):
         return names, err.getvalue()
 
     def test_wanted(self):
-        for v, want in (("3", True), ("4", True), (" 4 ", True), ("", False), ("0", False), ("2", False),
+        for v, want in (("3", True), ("4", True), (" 4 ", True), ("", True), ("0", False), ("2", False),
                         ("5", False), ("on", False)):
             self.assertEqual(co.players_wanted({co.PLAYERS_ENV: v}), want, v)
-        self.assertFalse(co.players_wanted({}))
+        self.assertTrue(co.players_wanted({}))  # on by default, as in the game (RS_MODS_PLAYERS_DEFAULT)
 
     def test_wanted_by_the_settings_file(self):
         """options.env as the launchers read it: the ends trimmed, # a comment, the first of a key; the environment wins."""
         path = os.path.join(self.tmp, "options.env")
-        self.assertFalse(co.players_wanted({}, path))  # no file
+        self.assertTrue(co.players_wanted({}, path))  # no file
         for text, want in (("RS_MODS_PLAYERS=4\n", True), ("# a note\n RS_MODS_PLAYERS = 3 \r\n", True),
-                           ("#RS_MODS_PLAYERS=4\n", False), ("RS_MODS_PLAYERS=2\nRS_MODS_PLAYERS=4\n", False),
-                           ("RS_MODS_PLAYERS=\nRS_MODS_PLAYERS=4\n", True), ("RS_MODS_PLAYERS\n", False)):
+                           ("#RS_MODS_PLAYERS=2\n", True), ("RS_MODS_PLAYERS=2\nRS_MODS_PLAYERS=4\n", False),
+                           ("RS_MODS_PLAYERS=\nRS_MODS_PLAYERS=2\n", False), ("RS_MODS_PLAYERS\n", True)):
             with open(path, "w", newline="") as f:
                 f.write(text)
             self.assertEqual(co.players_wanted({}, path), want, text)
@@ -1335,10 +1338,11 @@ class Players(TmpDir):
             with open(patch, "rb") as f:
                 return f.read()
         with mock.patch.dict(os.environ, {co.PLAYERS_ENV: ""}):
+            setting("RS_MODS_PLAYERS=2\n")
             co.make(game)
             two = read()
             self.assertIsNone(co.follow_players(game))
-            setting("RS_MODS_PLAYERS=4\n")
+            setting("")  # on by default
             self.assertIn("players/cache7.7z", co.follow_players(game))
             four = read()
             self.assertTrue(os.path.isfile(split) and co.players_marked(game))
@@ -1346,7 +1350,7 @@ class Players(TmpDir):
             self.assertIsNone(co.follow_players(game))
             co.make(game)  # a refresh of the game files keeps them
             self.assertEqual(read(), four)
-            setting("")
+            setting("RS_MODS_PLAYERS=2\n")
             self.assertNotIn("players/cache7.7z", co.follow_players(game))
             self.assertEqual(read(), two)
             self.assertFalse(os.path.exists(split) or co.players_marked(game))
@@ -1778,7 +1782,7 @@ class Players(TmpDir):
         self.assertIn(co.NOTIFICATIONS, names)
         self.assertIn(co.PAUSE, names)
         self.assertNotIn(co.MIXER, names)
-        names = self.make(game, switch="")[0]
+        names = self.make(game, switch="2")[0]
         self.assertFalse({co.MP_MAIN, co.NOTIFICATIONS, co.PAUSE} & set(names))
 
     def test_made_with_mixer(self):
@@ -1802,7 +1806,7 @@ class Players(TmpDir):
                 self.assertEqual(ps.read(co.MIXER), co.edit_mixer(make_mixer()))
             self.assertNotIn('"guitarVolumePlayer3"', co.SevenZip(ps.read("cache7.7z")).read(co.OPTIONS).decode())
             ps.close()
-        self.assertNotIn(co.MIXER, self.make(game, switch="")[0])  # without the switch
+        self.assertNotIn(co.MIXER, self.make(game, switch="2")[0])  # without the switch
 
     def test_made_with_menus(self):
         """The players' archive has the Multiplayer menus with the pages, and the main menu's way straight to them;
@@ -1903,7 +1907,7 @@ class Players(TmpDir):
     def test_scene_goes(self):
         """Without the switch, and without the overlay, the scene's archive is gone."""
         game, _ = self.game()
-        for away in (lambda: self.make(game, switch=""), lambda: co.remove(game)):
+        for away in (lambda: self.make(game, switch="2"), lambda: co.remove(game)):
             self.make(game)
             self.assertTrue(os.path.isfile(os.path.join(game, "Update", co.SPLIT_NAME)))
             away()
@@ -1911,11 +1915,29 @@ class Players(TmpDir):
 
     def test_not_asked(self):
         game, _ = self.game()
-        for switch in ("", "0", "2"):
+        for switch in ("0", "2"):
             names, err = self.make(game, switch=switch)
             self.assertEqual((err, [n for n in names if n.startswith("players/")]), ("", []))
         ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
         self.assertEqual(ps.names, ["cache4.7z", "cache7.7z"])  # an overlay made again without the switch has none
+        ps.close()
+
+    def test_on_by_default(self):
+        game, _ = self.game()
+        self.assertIn("players/cache7.7z", self.make(game, switch="")[0])
+
+    def test_the_notices_archive_is_not_among_the_players(self):
+        """rearmed-mods' Custom Tunings answers for cache4.7z by that name: a players/cache4.7z would pass it by. So the
+        one notice has words that hold without an INPUT row too."""
+        game, _ = self.game()
+        make_cache(os.path.join(game, "cache.psarc"), notices=NOTICES + "37359,Player 2 must use the cable.,,,,,,,\r\n",
+                   more=[(co.TONE_MANAGER, json.dumps(__import__("test_bank_players").SETTINGS).encode())])
+        names, err = self.make(game)
+        self.assertEqual((err, [n for n in names if n.endswith(".7z")]), ("", ["players/cache7.7z"]))
+        ps = co.Psarc(os.path.join(game, "Update", "patcharchives.psarc"))
+        text = co.SevenZip(ps.read("cache4.7z")).read("localization/maingame.csv").decode()
+        self.assertIn("37359," + co.MULTIPLAYER_MORE, text)
+        self.assertIn("If there is no INPUT row", co.MULTIPLAYER_MORE)
         ps.close()
 
     def test_a_cache_with_nothing_else_to_change(self):

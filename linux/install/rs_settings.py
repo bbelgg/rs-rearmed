@@ -177,9 +177,10 @@ OPTIONS = (
     Option("RS_STEAM_PERSONA", "Player name", "Empty: the name of the account Steam last logged in, else Player.",
            text(None, "Player"), SONGS, True, "yes"),
     Option("RS_MODS_PLAYERS", "Players",
-           "Experimental: three or four players on one screen, each with an input and a saved profile of their own. Needs "
-           "Menu additions. The first start after a change takes some seconds longer.",
-           choice(("Default (2)", ""), ("3", "3"), ("4", "4")), MULTIPLAYER, False, "yes"),
+           "Beta: up to four players on one screen, each with an input and a saved profile of their own. Choose 2 to turn "
+           "it off, for the game's own two-player menus. Needs Menu additions and Two players on any input. The first "
+           "start after a change takes some seconds longer.",
+           choice(("Up to 4 (default, beta)", ""), ("Up to 3 (beta)", "3"), ("2 (off)", "2")), MULTIPLAYER, False, "yes"),
     Option("RS_MODS_PLAYERS_VIEW", "Highways side by side",
            "With three or four players. Optimized shows the frets being played closer, fills each player's part of the "
            "screen and moves as little as it can. Normal is the game's own view, whole and smaller.",
@@ -325,7 +326,7 @@ LINUX_BRIEF = {
     "RS_METAL_DRAWABLES": "Each frame reaches the screen a little sooner. Switch it off if the picture stutters.",
     "RS_GL_MTENGINE": "Runs Mesa's OpenGL on a separate thread. Off by default; no effect with NVIDIA's driver.",
     "RS_METAL_HUD": "MangoHud's frame rate and frame times over the game, if MangoHud is installed.",
-    "RS_MODS_PLAYERS": "Experimental: three or four players on one screen, each with their own input and profile.",
+    "RS_MODS_PLAYERS": "Beta: up to four players on one screen, each with their own input and profile. 2 turns it off.",
     "RS_MODS_PLAYERS_VIEW": "With three or four players: Optimized is closer and steadier, Normal is the game's own view.",
     "RS_STEAM_DLC": "For tests only: AppIDs that count as the game's DLC. Leave it empty.",
     "RS_STEAM_OWNED": "For tests only: first Rocksmith DLC that counts as owned. Leave it empty.",

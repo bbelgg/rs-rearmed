@@ -83,8 +83,8 @@ The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been trie
 |---|---|---|---|
 | Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ | ✅ songs, Session Mode, lessons with video, Guitarcade; ⚠️ Score Attack, Nonstop Play |
 | Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
-| Multiplayer (local), each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT | ⚠️ the Mac's code; not played on Linux yet |
-| Three or four players on one screen (experimental, not released: **Players** in Settings and switches, off by default) | ⚠️ Play a Song and Nonstop Play, run on test signals; not played with guitars | ⚠️ the Mac's code: Play a Song with four (to the song's end and its results) and with three, Calibrate, Nonstop Play and the two views of highways side by side with four, run on test signals; not played with guitars | ⚠️ the Mac's code, built and checked; no song run on Linux, paused |
+| Multiplayer (local), each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT | ⚠️ the Mac's code |
+| Three or four players on one screen (beta, on by default; **Players** in Settings and switches at 2 turns it off) | ⚠️ beta: Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, Play a Song and Nonstop Play | ⚠️ beta: the Mac's code |
 | DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |
 | Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 23 of the Mac's 28 hook points for mods | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
@@ -133,6 +133,8 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 
 ## Known issues
 
+- Three and four players are a beta, on by default. To turn it off, set **Players** to **2 (off)** in **Settings and
+  switches** ([how](docs/mac/INSTALL.md#turning-it-off)).
 - No online features.
 - Progress is kept separately and isn't copied back to your Steam saves.
 - Each edition supports one Steam build of its game.

@@ -1,6 +1,6 @@
 // A third and a fourth player (RS_MODS_PLAYERS, mods_shared.h): their guitar inputs. Written as a mod is (rc_mod.h),
 // one source for every edition; it does something only where the switch is taken (rs_mods_cfg.players), which is
-// the Mac game so far. With the switch unset no hook is added and nothing here runs.
+// the Mac game so far. With the switch at 2 no hook is added and nothing here runs.
 //
 // What the game has for two. An input has an id: 0 Player 1's guitar, 1 their microphone, 2 Player 2's guitar, 3
 // their microphone, 5 none. Each of the ten slots of open devices serves one id (input_binding). The detection

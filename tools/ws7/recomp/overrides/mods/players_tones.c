@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): each one's tone, and what listens to them.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. The tone system keeps, for each player, the tone that plays, the one asked for while
 // another loads, and the definitions of the song's; all of them in pairs, by the player's number. A tone is a

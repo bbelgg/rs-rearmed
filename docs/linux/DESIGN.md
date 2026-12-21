@@ -144,14 +144,14 @@ runs:
    tables are registered with the host's unwinder, so a C++ exception the game throws (through the host's libstdc++)
    can unwind the game's own frames.
 4. **Patch.** The overrides and the 179 hook points are written: 5-byte jumps to stubs just past the image. Then the
-   edit groups the built-in fixes have switched on, if any (`four_players`, with **Players** at 3 or 4).
+   edit groups the built-in fixes have switched on, if any (`four_players`, unless **Players** is 2).
 5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force. Their
    constructors ask for hooks and switch edit groups on, which are written then.
 6. **Mid points.** Those that now have a hook are written: the built-in fixes' (38 points are theirs, asked for as the
    program starts; the frame rate's eight only while its switch is on, as it is by default, and the twelve of a
-   third and a fourth player only with **Players** at 3 or 4) and the mods'. At the
-   five where a branch of the function lands inside the bytes a jump would cover, a breakpoint takes its place. A mid
-   point's hook asked for later is refused (a hook point takes one at any time).
+   third and a fourth player unless **Players** is 2) and the mods'. At the five where a branch of the function lands
+   inside the bytes a jump would cover, a breakpoint takes its place. A mid point's hook asked for later is refused (a
+   hook point takes one at any time).
 7. **Lock.** The game's code and the stubs become read-execute, and the rest of its executable segments (constants,
    strings, tables) read-write, never run. Nothing more is written into the game's code or the stubs for the rest of
    the run.
@@ -868,11 +868,12 @@ What differs from the Mac:
   `tools/loadscreen/logo.py`, with Python's standard library and `openssl` alone, putting the tag
   (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
 
-- **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; experimental, not released): the Mac's code, hook
-  points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this edition's inputs, with the
-  Mac's overlay. Built and checked on x86-64 Linux, no song run, and paused ([PLAN.md](details/PLAN.md#next-work)). Where an edit of
-  the group `four_players` can't be written the group is off again, the game sets two profiles up, and the players'
-  code leaves the tone system alone (`rc_edit_is_on`).
+- **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; not released; a beta, on by default): the Mac's
+  code, hook points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this edition's
+  inputs, with the Mac's overlay. A start whose copy has no files of theirs (`game/Update/game_split.psarc`) is for two
+  (`prepare` in `rs_install.py`, as the Mac's launcher). Built, checked and played on x86-64 Linux
+  ([PLAN.md](details/PLAN.md#next-work)). Where an edit of the group `four_players` can't be written the group is off
+  again, the game sets two profiles up, and the players' code leaves the tone system alone (`rc_edit_is_on`).
 
 **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, the Mac app's loader): every `.so` in `<home>/mods/`, in name order, is
 loaded at startup with `dlopen` (`RS_MODS_PATH` names another folder or one library, `RS_LOAD_MODS=0` loads none), each

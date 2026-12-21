@@ -306,25 +306,28 @@ told apart as on the Mac ("NAME 2"); the list of Microphone and Direct Connect s
 
 ### Two players
 
-As in the Mac edition: [Two players](../mac/INSTALL.md#two-players). SWAP CABLE ASSIGNMENT on interfaces hasn't
-been played in this edition yet.
+As in the Mac edition: [Two players](../mac/INSTALL.md#two-players), with the profile and the inputs chosen on the
+Multiplayer options while [three and four players](#three-and-four-players) are on, as they are by default. SWAP CABLE
+ASSIGNMENT on interfaces hasn't been played in this edition yet.
 
 ### Three and four players
 
 As in the Mac edition ([Three and four players](../mac/INSTALL.md#three-and-four-players)), from the same code:
-experimental, not released, and off until you set **Players** to 3 or 4 in **Settings and switches…** for Learn & Play
-(**Menu additions** on, as it is by default). The next start takes some seconds longer, as it makes the menu overlay
-with the files of players 3 and 4 from this game's own files. The options, the song's page, the tuner, the results and
-the rest are the Mac edition's. What players 3 and 4 choose on the options is kept in `players.txt` in Learn & Play's
-home (`~/Library/Application Support/RS Re-ARMed/learn-play/`), and what they change in their profiles is written to
-them in the app's copy of the saves, as on the Mac.
+a beta, on by default (with **Menu additions** and **Two players on any input** on, as they are by default). The menu
+overlay with the files of players 3 and 4 is made from this game's own files. The options, the song's page, the tuner,
+the results and the rest are the Mac edition's. What players 3 and 4 choose on the options is kept in `players.txt` in
+Learn & Play's home (`~/Library/Application Support/RS Re-ARMed/learn-play/`), and what they change in their profiles
+is written to them in the app's copy of the saves, as on the Mac.
 
-Run here on test signals, Play a Song with four to the song's end and its results and with three to the pause menu,
-Calibrate and Nonstop Play with four, and not yet played with guitars ([PLAN.md](PLAN.md#next-work)). A player whose colour-blind setting differs from both Player 1's
-and Player 2's has the strings in Player 1's colours here.
+What is run and what is left is in [PLAN.md](PLAN.md#next-work). A player whose colour-blind setting differs from both
+Player 1's and Player 2's has the strings in Player 1's colours here.
 
-Set Players back to the default for the game's two: nothing of this then runs, and the next start makes the game's own
-menus again.
+#### Turning it off
+
+In the installer, choose Learn & Play, open **Settings and switches…**, set **Players** to **2 (off)** under Multiplayer,
+Save, and start the game again ([as on the Mac](../mac/INSTALL.md#turning-it-off)). Nothing of this then runs, and that
+start makes the game's own menus again. By hand it is the line `RS_MODS_PLAYERS=2` in `options.env` in Learn & Play's
+home.
 
 ## Settings and switches
 
@@ -380,9 +383,9 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_MODS_AUTOSAVE=0` | on | the Auto Save warning shows after profile select |
 | `RS_MODS_OVERLAY=0` | on | the game reads `cache.psarc` alone, without the overlay: no DIRECT CONNECT, SHOP instead of ENUMERATE and UPLAY instead of EXIT GAME, and the lists' scroll bars as the game has them ([Game files](#game-files)) |
 | `RS_MODS_MULTIPLAYER=0` | on | [two players](#two-players): Player 2 on a Real Tone cable only |
-| `RS_MODS_PLAYERS=3`, or `4` | 2 | Players: [three or four players](#three-and-four-players) on one screen (experimental, not released, and in this game run only in Play a Song). Needs the menu overlay, so not with `RS_MODS_OVERLAY=0`; the first start after it is switched on or off makes the overlay again |
+| `RS_MODS_PLAYERS=2`, or `3` | 4 | Players: `2` turns [three and four players](#three-and-four-players) (a beta) off, `3` is up to three. Needs the menu overlay and any input for Player 2, so it is off with `RS_MODS_OVERLAY=0` or `RS_MODS_MULTIPLAYER=0`; the first start after it is switched on or off makes the overlay again |
 | `RS_MODS_PLAYERS_VIEW=normal` | optimized | Highways side by side, with three or four players: the game's own view of each, whole and smaller, in place of [the optimized one](../mac/INSTALL.md#three-and-four-players), which is closer, fills the player's part of the screen and moves as little as it can |
-| `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with `RS_MODS_PLAYERS` (not released): the saved profile and the input, as the game lists it, a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)) |
+| `RS_MODS_PLAYER3_PROFILE=NAME`, `RS_MODS_PLAYER4_PROFILE=NAME`, `RS_MODS_PLAYER3_INPUT=NAME`, `RS_MODS_PLAYER4_INPUT=NAME` | none | for tests, with three or four players on: the saved profile and the input, as the game lists it, a third and a fourth player start with, in place of what was chosen the last time ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)) |
 | `RS_REARMED=0` | on | the game's own title as the logo and app name ([The title logo](#the-title-logo)); set for the build, no logo is made |
 | `RS_MODS_FRAME_RATE=0` | on | calibration and the tuner count in frames, as in the original, which goes wrong above 60 Hz |
 | `RS_MODS_GUITARCADE_SKIP=0` | on | a Guitarcade game's tuner has no Skip Tuner, as in the original |
@@ -513,7 +516,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - It uses more memory than the Mac edition (1.4 GB against 1.3 GB) and more CPU (about 7-8 points of a core in a song).
 - The note the game hears, the tone change hook and the song list titles have been played on the Mac edition only so
   far.
-- With [three or four players](#three-and-four-players) (experimental, not released), a third or fourth player
+- [Three and four players](#three-and-four-players) are a beta, with the Mac's [known
+  issues](../mac/INSTALL.md#known-issues); [turning it off](#turning-it-off). Here a third or fourth player
   whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours.
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs
   need the `_p.psarc` (PC) version; a Mac-only collection does not load. Official DLC has both in each DLC's

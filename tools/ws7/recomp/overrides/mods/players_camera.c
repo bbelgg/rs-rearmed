@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the view of a highway beside another.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. Each has a song camera, which the game moves along the neck and back from it: for every
 // frame it works out the frets that are played now and in the seconds to come, from the first anchor to the last in

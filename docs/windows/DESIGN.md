@@ -479,8 +479,8 @@ What differs, fix by fix:
   Connect or the microphone as it is. Player 2's saved input is the shared hook; its refusal of a
   Real Tone Cable saved for Direct Connect or the microphone needs `input_cable_slot`, unsupported here, so a cable
   is still taken.
-- **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, off by default and then nothing of it is
-  read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left): the Mac's code
+- **A third and a fourth player** (not released; a beta, `RS_MODS_PLAYERS`: 4 by default, 3, and at 2 or any other
+  value nothing of it is read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left): the Mac's code
   ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods) says how each part works), every `players*.c` file written
   for both games. What differs between them is in `players_game.h`: a pointer's width, the order of a result's place, a
   string passed by value, a call that takes its arguments in registers (`rc_call_name` with a `custom` prototype).

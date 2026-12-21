@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the bar of the song's phrases, the skyline.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two: each one's part of the song has a skyline, a picture of its own across the screen, the
 // first player's along the top and the second's along the top of the lower half. They are on in the pause menu and

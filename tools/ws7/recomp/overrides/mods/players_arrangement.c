@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): which arrangement they play. Written as a mod
-// is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. A song's page in multiplayer has a button for each player, "songOptions1P" and
 // "songOptions2P", which open one list of the song's arrangements. Whose list it is the session says, as a number

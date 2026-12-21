@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): where each highway is on the screen.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. Everything drawn belongs to an entity, and an entity to a group: 10 and 11 are what
 // Player 1's and Player 2's part of a song made (the number game_part_set has says whose is made now). Each of the

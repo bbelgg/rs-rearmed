@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the games that play their arrangements.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset, or while
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2, or while
 // fewer than three play.
 //
 // What the game has for two. A song of the Multiplayer menu is a split game (GameSplitLAS): a small object that

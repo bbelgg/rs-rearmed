@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): who plays which highway, named in its pause
-// menu. Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// menu. Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. Over a song's pause menu (and its Riff Repeater's) is a panel of its own, the stage
 // PanelBib, which the game fills with a name, a path and an input for each of its two players (input_names_fill), and

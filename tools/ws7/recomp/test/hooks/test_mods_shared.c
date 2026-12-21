@@ -1107,6 +1107,7 @@ static const char *const SWITCHES[] = {"RS_MODS_LOG", "RS_MODS_BYPASS", "RS_MODS
                                        "RS_MODS_MENU_RETRY", "RS_MODS_ARRANGEMENTS", "RS_MODS_PLAYERS"};
 static void no_switches(void) {
   for (size_t k = 0; k < sizeof SWITCHES / sizeof *SWITCHES; k++) unsetenv(SWITCHES[k]);
+  setenv("RS_MODS_PLAYERS", "2", 1);  // (on by default: a test of players 3 and 4 asks for them, players())
   unsetenv("RS_NATIVE_HOME");  // (nor a home to keep players 3 and 4 in: test_players_saved.c)
 }
 
@@ -1178,6 +1179,8 @@ static void start(void) {
   setenv("RS_MODS_LOG", "1", 1);
   setenv("RS_MODS_AUTOSAVE", "0", 1);
   setenv("RS_MODS_BUDGET_MS", "20", 1);
+  setenv("RS_MODS_PLAYERS", "4", 1);
+  setenv("RS_MODS_MULTIPLAYER", "0", 1);
   log_start();
   rs_mods_start();
   log_stop();
@@ -1191,6 +1194,11 @@ static void start(void) {
            logged_lines("[rs-mods] no hook point for Player 2's saved input"), 0);
   CHECK(!strstr(logged, "no points for"));  // the batched mounting's four mid points
   CHECK(!rs_mods_cfg.autosave && rs_mods_cfg.log);
+  // the variable is what the run has, for the mods that read it: with the original rule for two, two, whatever was asked
+  CHECK(!strcmp(getenv("RS_MODS_PLAYERS"), "2"));
+  CHECK_EQ(logged_lines("[rs-mods] players: 2 (RS_MODS_MULTIPLAYER is off)"), 1);
+  unsetenv("RS_MODS_MULTIPLAYER");  // (the tests after this one have it on, and the log)
+  rs_mods_reload_config();
 }
 
 // --- a call of a hook point as the game makes it, and the game's function behind it
@@ -2156,13 +2164,29 @@ static void overlay_names(void) {
   CHECK(!rs_mods_overlay_name("cache8.7z", alt, 21) && rs_mods_overlay_name("cache8.7z", alt, 22));
 }
 
-// A third and a fourth player (RS_MODS_PLAYERS): 3 or 4 and nothing else; on in either game. Their
+// A third and a fourth player (RS_MODS_PLAYERS): 4 by default, 3 or 4, and any other value the game's two; on in either
+// game, but not without the menu overlay or with the original rule for two players' inputs. Their
 // files' names in the overlay (rs_mods_players_name): any cacheN.7z and the two banks of a platform's folder.
 static void players(void) {
   no_switches();
   rs_mods_reload_config();
   CHECK(!rs_mods_players_asked() && !rs_mods_cfg.players);
-  const char *off[] = {"", "0", "1", "2", "5", "on", "33", "4 ", "3p"};
+  for (int k = 0; k < 2; k++) {
+    if (k) setenv("RS_MODS_PLAYERS", "", 1);
+    else unsetenv("RS_MODS_PLAYERS");
+    rs_mods_reload_config();
+    CHECK_EQ(rs_mods_players_asked(), 4);
+    CHECK_EQ(rs_mods_cfg.players, 4);
+    static const char *const without[] = {"RS_MODS_OVERLAY", "RS_MODS_MULTIPLAYER"};
+    for (int w = 0; w < 2; w++) {
+      setenv(without[w], "0", 1);
+      rs_mods_reload_config();
+      CHECK_EQ(rs_mods_players_asked(), 4);
+      CHECK(!rs_mods_cfg.players);
+      unsetenv(without[w]);
+    }
+  }
+  const char *off[] = {"0", "1", "2", "5", "on", "33", "4 ", "3p"};
   for (size_t i = 0; i < sizeof off / sizeof *off; i++) {
     setenv("RS_MODS_PLAYERS", off[i], 1);
     rs_mods_reload_config();

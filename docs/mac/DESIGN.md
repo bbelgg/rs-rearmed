@@ -371,20 +371,24 @@ What each does:
   stream crashes the I/O thread. A Real Tone Cable saved as Player 2's Direct Connect or microphone input is not
   taken (the game's own binding gives a cable to the cable mode alone, `input_cable_slot`), and the log says so. The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player 2 must
   use the cable.
-- **A third and a fourth player** (not released; `RS_MODS_PLAYERS=3` or `4`, off by default and then nothing of it
-  is read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left). So far the sound's data. The
-  game opens its two main sound banks through FrontEnd_OpenFile, as `data/audio/mac/init.bnk` and `core.bnk` (after
-  a try in the language's folder), and the tone manager's settings come from a `cacheN.7z`. With the switch on, the
-  hook that opens the menu overlay's files opens `patchupdate/players/audio/mac/<name>` and
+- **A third and a fourth player** (not released; a beta, `RS_MODS_PLAYERS`: 4 by default, 3, and at 2 or any other
+  value nothing of it is read or run; [PLAN.md](PLAN.md#next-work) has what is there and what is left). So far the
+  sound's data. The game opens its two main sound banks through FrontEnd_OpenFile, as `data/audio/mac/init.bnk` and
+  `core.bnk` (after a try in the language's folder), and the tone manager's settings come from a `cacheN.7z`. With the
+  switch on, the hook that opens the menu overlay's files opens `patchupdate/players/audio/mac/<name>` and
   `patchupdate/players/cacheN.7z` first (`rs_mods_players_name` in `mods_shared.c`), which the overlay holds when it
   was made with the same switch (`cache_overlay.py`'s `plan_players`, with `bank_players.py`): the banks with
   Player 2's buses, effects, parameters, input sound and events twice more, and `ToneManager.audio_nodes` with four
-  entries. A bank the overlay doesn't have is the game's own, with a line in the log. Not with `RS_MODS_OVERLAY=0`.
+  entries. A bank the overlay doesn't have is the game's own, with a line in the log. Off with `RS_MODS_OVERLAY=0`, as
+  their pages are the overlay's, and with `RS_MODS_MULTIPLAYER=0`, the original rule for two; and where a copy has no files
+  of theirs (`Update/game_split.psarc`: an `audio.psarc` or a cache they can't be made from) the launchers start the game
+  for two and say so (`players_overlay` in `launch.sh` and `lp_main.c`, `prepare` in Linux's `rs_install.py`). `rs_mods_start`
+  sets `RS_MODS_PLAYERS` to the number the run has, 2 to 4, which a mod that reads it goes by (rearmed-mods does).
   Refused, with a log line, on iPhone and iPad (`players_here` in `mods_shared.c`). Learn & Play takes it, with the
   same code and its own banks (`audio/windows`), names, edits and mid points
-  ([Windows design](../windows/DESIGN.md#built-in-fixes-and-mods)); Linux takes it, built and checked with it, and no song run.
-  Their inputs (`players.c`, the same switch; `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input
-  as the game lists it, `<device> channel <n>` for a device with several). The game gives each input an id (0 and 2
+  ([Windows design](../windows/DESIGN.md#built-in-fixes-and-mods)); Linux takes it too. Their inputs (`players.c`, the
+  same switch; `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` each name an input as the game lists it,
+  `<device> channel <n>` for a device with several). The game gives each input an id (0 and 2
   the two guitars, 1 and 3 the microphones, 5 none), each of its ten slots of open devices serves one id, and its
   detection service has a note detector for ids 0 and 2. Players 3 and 4 get the ids 6 and 8, which no code of the
   game's gives a meaning. After each bind of the game's (`input_bind`), and twice a second while a player has no

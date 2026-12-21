@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the tuner before it. Written as a mod is
-// (rc_mod.h), one source for every edition; nothing here runs with the switch unset.
+// (rc_mod.h), one source for every edition; nothing here runs with the switch at 2.
 //
 // What the game has for two. As a song is chosen, its page (the Nonstop Play's, before each of its songs) has the
 // session keep the tuning of each player's arrangement, and asks of each whether they have tuned to it; when one

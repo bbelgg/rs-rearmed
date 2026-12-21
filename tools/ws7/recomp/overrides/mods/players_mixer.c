@@ -1,6 +1,6 @@
 // A third and a fourth player (RS_MODS_PLAYERS, mods_shared.h) on the mixer: the volume of their guitar and bass.
 // Written as a mod is (rc_mod.h), one source for every edition; it does something only where the switch is taken,
-// which is the Mac game so far. With the switch unset nothing is hooked and nothing here runs.
+// which is the Mac game so far. With the switch at 2 nothing is hooked and nothing here runs.
 //
 // What the game has for two. The mixer (the stage MixerMenu, reached from the options and from a song's pause menu)
 // is a list of sliders from its definition, 0 to 100: guitarVolume, bassVolume, guitarVolumePlayer2,

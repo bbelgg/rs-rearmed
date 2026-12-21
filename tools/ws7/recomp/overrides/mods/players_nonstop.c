@@ -1,5 +1,5 @@
 // A third and a fourth player in a song (RS_MODS_PLAYERS, players.h): the page between the songs of Nonstop Play.
-// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch unset, and the page
+// Written as a mod is (rc_mod.h), one source for every edition; nothing here runs with the switch at 2, and the page
 // of a game for one or for two is left as it is.
 //
 // What the game has for two. Between two songs the stage NonStopPlay_Hub is there on a clock of eleven seconds, some

@@ -23,26 +23,29 @@ notes and empties this file. -->
   audio layer's unit took the most frames it handles from the device's buffer as it was before the stream set its
   own, so the guitar input opened after the game's other way of reading an input (waveIn) had used the device was
   refused every buffer and stayed silent. Found by the edition's audio tests on a Mac with an interface.
-- **Three and four players on one screen, an experiment** (Mac and Learn & Play editions; off by default). **Players** in Settings
-  and switches, 2, 3 or 4, adds a third and a fourth player to Multiplayer's Play a Song and Nonstop Play, each with a
-  highway, an input, a tone and a note detection of their own. MULTIPLAYER opens the options, where Player 2's
-  profile is a row, and a second page has Player 3 and 4's profiles and inputs, which are kept for the next time. The
-  song's page has a choice of arrangement for each, the tuner and the results come twice, and the mixer has their
-  volumes. Highways side by side keep the strings level and show the frets being played close up. For a big jump
-  the view widens to show both positions with little change in the shape of the notes, then closes in again.
-  **Highways side by side** in Settings and switches has Normal for the game's own view of each. What they change in their profiles (the rows, the volumes, the calibration) is written to them, in the
-  app's copy of the saves, when the game saves its two players; a profile chosen for a player who had another one
-  earlier in the same run is written from the next start on. With two Real Tone Cables and more than two playing, the
-  game's warning that it doesn't know which cable is used doesn't come. Players 1 and 2's INPUT there offers a Real
-  Tone Cable as Real Tone Cable alone, not again as Direct Connect (in the Mac edition). Not yet played with guitars. In Learn & Play a
-  third or fourth player whose colour-blind setting is neither Player 1's nor Player 2's has Player 1's colours. The Linux edition has the setting and the Mac's code, built
-  and checked there with no song run. With Players at its default nothing of it runs. Before, the game was for two.
+- **Up to four players on one screen, a beta** (every edition; on by default). Multiplayer's Play a Song and Nonstop
+  Play have a third and a fourth player, each with a highway, an input, a tone and a note detection of their own. Save a
+  profile for each player, then open MULTIPLAYER: it now opens the options at once, where Player 2's profile and each
+  player's input are rows, and CONTINUE leads to a second page with players 3 and 4, who play when they have a profile
+  there. What they choose is kept for the next time. SWAP CABLE ASSIGNMENT is lit only with players 1 and 2 both on a
+  Real Tone Cable, and two connected. The song's page has a choice of arrangement for each, the tuner and
+  the results come twice, and the mixer has their volumes. Highways side by side keep the strings level and show the
+  frets being played close up; for a big jump the view widens to show both positions, then closes in again (**Highways
+  side by side** in Settings and switches has Normal for the game's own view). What they change in their profiles is
+  written to them, in the app's copy of the saves. Before, the game was for two. **To turn it off**, set **Players** to
+  **2 (off)** in the installer's **Settings and switches…** and start the game again: MULTIPLAYER is then the game's
+  own for two. The first start after the update, and after a change of Players, takes some seconds longer, as the menus
+  are made again. It is off, too, with Menu additions or Two players on any input off. It has been played with guitars
+  and Real Tone Cables, but not by many people yet, so please report what goes wrong. Known: Nonstop Play passes over
+  players 3 and 4's favourites and its tuning filter for them; what a player changes in a profile chosen after another
+  one in the same run isn't kept; and in Learn & Play a third or fourth player whose colour-blind setting is neither
+  Player 1's nor Player 2's has Player 1's colours.
 - **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
   `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_options_select`,
   `mp_main_select` and `mp_main_back` of them),
   and in Learn & Play `rc_call_name` reaches a `custom` function whose prototype names the register of each argument,
-  which needed `rc_call_name_regs` before. The 162 hook points of a third and a fourth player are not released and
-  may change. For a mod: `rs_players_guitar_for` (found with `dlsym`) is 2 or 3 while a third or fourth player's
+  which needed `rc_call_name_regs` before. The 162 hook points of a third and a fourth player are part of
+  the beta and may change. For a mod: `rs_players_guitar_for` (found with `dlsym`) is 2 or 3 while a third or fourth player's
   guitar is made, else -1, as on the Mac the game's code then sees Player 2; `rs_players_colour_for` is 2 or 3 while
   the Mac's colour getters answer a third or fourth player's question as Player 1's or Player 2's, else -1, for a mod
   whose colours differ by player.

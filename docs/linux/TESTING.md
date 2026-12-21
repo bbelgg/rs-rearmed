@@ -178,7 +178,7 @@ points go in, so an edit's branches and a mid point's continuations count. It th
 tables from them (`linux/gen_mids.py`, `linux/gen_edits.py`).
 
 It needs the decrypted image, `objdump`, and a Python with capstone (`$PY` below). That is the build's venv
-(`build/venv/bin/python`, made as in [step 2 of the Mac's manual build](../mac/INSTALL.md#2-python-environment)), or
+(`build/venv/bin/python`, made as in [step 2 of the Mac's manual build](../mac/details/INSTALL.md#2-python-environment)), or
 any Python with `capstone>=5,<6`.
 
 ```sh

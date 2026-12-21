@@ -20,7 +20,7 @@
 # --refresh-game syncs the copy with the game folder again (new DLC and custom songs, a Steam update; for a game
 # from Steam's download, new DLC is downloaded first) and changes nothing else; a full install does that too. game-source holds the folder it is copied from.
 # The renderer: RS_RENDERER=metal|opengl, written to <home>/renderer (the launcher and the game read
-# it; docs/mac/INSTALL.md "Renderer"); without RS_RENDERER an existing setting is kept, else metal.
+# it; docs/mac/details/INSTALL.md "Renderer"); without RS_RENDERER an existing setting is kept, else metal.
 # With Metal it then compiles the game's Metal shaders (tools/play-native/warm-shaders.sh: a few
 # minutes the first time; RS_WARM_SHADERS=0 skips it). With OpenGL there is nothing to prepare (a
 # later switch to Metal compiles them as the game uses them, or run warm-shaders.sh then).

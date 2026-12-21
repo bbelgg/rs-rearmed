@@ -287,7 +287,7 @@ the Mac game. It takes the game's archives and folders, `metadata` and `Rocksmit
 the Mac archives, `*_m.psarc`. It records in `game/.rearmed/steam.env` the DLC the account owns and the account the
 game plays as. Where Steam's record of an install of the game names a language, it records that too.
 
-The copy is made as the Mac edition makes one from [Steam's download](../../mac/INSTALL.md#game-files) of a game that
+The copy is made as the Mac edition makes one from [Steam's download](../../mac/details/INSTALL.md#game-files) of a game that
 isn't installed in Steam, or from the folder given to the setup. What differs on Linux:
 
 - **The account.** Steam writes the game's ownership ticket when the game is started through it. On Linux the Mac game
@@ -303,7 +303,7 @@ isn't installed in Steam, or from the folder given to the setup. What differs on
   account that has them there, without `crd`. Otherwise the game starts with a new profile.
 
 Each copy or refresh also makes the **Direct Connect overlay**, `game/Update/patcharchives.psarc`, as in the
-[Mac edition](../../mac/INSTALL.md#game-files). It has the Linux list of Adv Display Settings
+[Mac edition](../../mac/details/INSTALL.md#game-files). It has the Linux list of Adv Display Settings
 ([Settings and switches](#settings-and-switches)). When a new version's overlay tool (`cache_overlay.py`) has
 changed, its first start makes the overlay again. On the Mac the installer's Build & Install does this.
 
@@ -323,7 +323,7 @@ changed, its first start makes the overlay again. On the Mac the installer's Bui
 ### How the game finds DLC
 
 The game looks in one place only when it starts: the `dlc` folder of its own copy
-(`~/.local/share/rs-rearmed/game/dlc`). This is as in the [Mac edition](../../mac/INSTALL.md#how-the-game-finds-dlc).
+(`~/.local/share/rs-rearmed/game/dlc`). This is as in the [Mac edition](../../mac/details/INSTALL.md#how-the-game-finds-dlc).
 The same five points, with what differs here:
 
 1. **What gets into `game/dlc`.** The setup has Steam download each DLC your account owns, each a download of its own
@@ -446,7 +446,7 @@ Enter (Play Song). Then tune, or skip with Delete and Enter on "Yes, continue wi
   does too.
 - **Size**: the window starts at 1280 x 720 and can't be made smaller than 800 x 600. Drag the edges to resize. The
   new size, in pixels, becomes the game's resolution. The window takes any shape (`RS_WINDOW_ANY_SHAPE=0` keeps it at
-  16:9). The game follows the shape itself, as in the [Mac edition](../../mac/INSTALL.md#window-modes).
+  16:9). The game follows the shape itself, as in the [Mac edition](../../mac/details/INSTALL.md#window-modes).
 - **Pointer**: it hides when it rests and comes back when it moves.
 
 ### Renderer
@@ -535,7 +535,7 @@ The settings for a Deck: [On a Steam Deck](#on-a-steam-deck).
 
 ### Guitar input
 
-This works as in the Mac edition ([Guitar input](../../mac/INSTALL.md#guitar-input)), from the same code
+This works as in the Mac edition ([Guitar input](../../mac/details/INSTALL.md#guitar-input)), from the same code
 (`shims/coreaudio/rs_audio_input.c`). That covers the list with each channel of an audio interface as an input of its
 own, the calibration that can boost a quiet input, the per-device `Channel` and `GainDb`, and the `RS_AUDIO_INPUT…`
 switches. What differs on Linux:
@@ -553,7 +553,7 @@ Played with a Real Tone cable, and with a 12-channel USB mixer that the game lis
 
 ### Two players
 
-As in the Mac edition ([Two players](../../mac/INSTALL.md#two-players)), from the same code. Not played on Linux yet.
+As in the Mac edition ([Two players](../../mac/details/INSTALL.md#two-players)), from the same code. Not played on Linux yet.
 
 ### On a Steam Deck
 

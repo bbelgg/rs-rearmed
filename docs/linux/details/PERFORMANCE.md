@@ -18,7 +18,7 @@ it gives there. Figures from outside the project are marked as such. The other e
 
 ## Summary
 
-The Mac edition's [measured runs](../../mac/PERFORMANCE.md#measured-runs) give CPU by thread, frame times and memory.
+The Mac edition's [measured runs](../../mac/details/PERFORMANCE.md#measured-runs) give CPU by thread, frame times and memory.
 None of these has been measured on Linux yet. What has been measured:
 
 - the guitar's delay through the game: through PipeWire, PipeWire's PulseAudio service and exclusive mode, on two
@@ -74,7 +74,7 @@ None of these has been measured on Linux yet. What has been measured:
 ## Measured runs
 
 Not measured yet. No run of the Mac's bench has been made on Linux: a song at pinned settings, three runs of each
-edition, CPU by thread, frame intervals, memory and the GPU ([Mac](../../mac/PERFORMANCE.md#measured-runs)). It needs
+edition, CPU by thread, frame intervals, memory and the GPU ([Mac](../../mac/details/PERFORMANCE.md#measured-runs)). It needs
 `tools/perf` to read a Linux process, and it needs frame times. The program has no log of its own for them. The Mac's
 `RS_GL_FRAMETIMES` is written by the Mac shell and the Mac's OpenGL hooks (`shims/platform/src/rsp_shell.m`,
 `shims/opengl/src/nsgl_hook.m`), which the Linux build doesn't compile.
@@ -96,8 +96,8 @@ edition, and a profile would show it:
 
 - **The game's code is the original's**, as built for the Mac. Nothing is translated, and there are no memory-order
   fences. The Mac edition's translated code fences its accesses, except in the functions it relaxes
-  ([Mac](../../mac/PERFORMANCE.md#build-options)). In Learn & Play the fences cost about 1 ms a frame
-  ([Windows](../../windows/PERFORMANCE.md#memory-order)).
+  ([Mac](../../mac/details/PERFORMANCE.md#build-options)). In Learn & Play the fences cost about 1 ms a frame
+  ([Windows](../../windows/details/PERFORMANCE.md#memory-order)).
 - **Two of the Mac edition's native builds of the game's libraries are used**, for speed: its `zlib` override module,
   over zlib-ng, and the AES of `crypto`, on AES-NI ([zlib and AES](#zlib-and-aes)). The others are not: `png`, `jpeg`,
   `lua`, `efd`, `dsp`, the DSA check ([Mac](../../mac/DESIGN.md#libraries)). The game's own code for them runs. What
@@ -861,7 +861,7 @@ choice between a smooth room and the songs in sooner. On the Steam Deck (its own
 ## A long run
 
 Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
-([Mac](../../mac/PERFORMANCE.md#a-long-run)), reads macOS's process tables. What there is:
+([Mac](../../mac/details/PERFORMANCE.md#a-long-run)), reads macOS's process tables. What there is:
 
 - **Sound**: a player's three quarters of an hour of songs on the Pro Audio profile with the lean input queue. The
   queue's log had no empty reads, and nothing was heard ([LOG.md](../LOG.md), 2026-11-28).
@@ -880,7 +880,7 @@ game alone. On x86-64 nothing is planned for it, as Proton runs the Windows game
 ## Hook points
 
 Not the Mac's. There, the hook table is built into the translated code, and a function without hooks is called as
-before ([Mac](../../mac/PERFORMANCE.md#hook-points)). Here, the game's code is patched once it is loaded, before its
+before ([Mac](../../mac/details/PERFORMANCE.md#hook-points)). Here, the game's code is patched once it is loaded, before its
 initializers run (`linux/src/patch.c`; [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)). Each patch is a 5-byte jump
 at the place, to a stub just past the image, or a breakpoint where no jump can be written. What each costs on a call:
 
@@ -900,7 +900,7 @@ at the place, to a stub just past the image, or a breakpoint where no jump can b
 - `rc_hook.c` and `rc_mid.c`, which every hook point and hooked mid point pass through, are compiled at `-O0`
   ([Build options](#build-options)).
 - How often a song calls two of the hook points is measured in Learn & Play
-  ([Windows](../../windows/PERFORMANCE.md#hook-points)).
+  ([Windows](../../windows/details/PERFORMANCE.md#hook-points)).
 
 ## The build: memory and time
 
@@ -931,7 +931,7 @@ On a file system without clones the copy is a real one of 7.7 GB. Its time is no
 ## Build options
 
 Not applicable to the game: its code is not compiled. So the Mac's `RC_LTO`, `RC_PGO`, `RC_OPT` and `RC_RELAXED`
-([Mac](../../mac/PERFORMANCE.md#build-options)) have nothing to work on, and there are no fences to relax. What
+([Mac](../../mac/details/PERFORMANCE.md#build-options)) have nothing to work on, and there are no fences to relax. What
 `linux/Makefile` compiles:
 
 - **`CFLAGS`** (default `-O2 -g`) for the program and the sound modules. The renderer's, Cg's and Steam's libraries

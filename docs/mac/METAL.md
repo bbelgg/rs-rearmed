@@ -9,7 +9,7 @@ programs on Metal. Metal also uses a little less CPU per frame, follows displays
 Retina rendering.
 
 The interfaces named on this page are fixed. Change one only together with everything that uses it. How a player
-chooses the renderer: [INSTALL.md](INSTALL.md#renderer).
+chooses the renderer: [INSTALL.md](details/INSTALL.md#renderer).
 
 ## What the game needs from GL
 

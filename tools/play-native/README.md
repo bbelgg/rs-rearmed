@@ -2,8 +2,8 @@
 
 The install scripts and the Mac launcher. The user guides are [docs/mac/INSTALL.md](../../docs/mac/INSTALL.md) for
 the Mac game and [docs/windows/INSTALL.md](../../docs/windows/INSTALL.md) for Learn & Play. Each guide's "Where
-things are" lists what an install puts where ([Mac](../../docs/mac/INSTALL.md#where-things-are),
-[Learn & Play](../../docs/windows/INSTALL.md#where-things-are)).
+things are" lists what an install puts where ([Mac](../../docs/mac/details/INSTALL.md#where-things-are),
+[Learn & Play](../../docs/windows/details/INSTALL.md#where-things-are)).
 
 ```bash
 tools/play-native/install.sh [APP]       # after a build (tools/ws7/recomp/app/build-m4.sh); re-run to update

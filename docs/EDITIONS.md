@@ -23,7 +23,7 @@ then keeps its own progress, so progress in one doesn't reach the other.
 | Lessons, Guitarcade, Session Mode, venues | ✅ | ✅ the same |
 | iZotope tone effects | ❌ | ✅ [see below](#tone) |
 | Testing | the most | far less |
-| CPU in a song at 60 fps | 44-46% of a core | 52-54% of a core ([details](windows/PERFORMANCE.md#toward-the-mac-edition)) |
+| CPU in a song at 60 fps | 44-46% of a core | 52-54% of a core ([details](windows/details/PERFORMANCE.md#toward-the-mac-edition)) |
 | Memory | about 1.3 GB | about 1.4 GB |
 | First build on an M2 | about 15 minutes | about 25 minutes |
 | Game download | about 6.4 GB | about 5.5 GB |

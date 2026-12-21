@@ -10,7 +10,7 @@ recompiles the game to C and compiles that into an arm64 app. Nothing it produce
 - A Mac with Apple Silicon (M1 or later), macOS 12 Monterey or later.
 - The Steam macOS version of **Rocksmith 2014 (Remastered)**, on your Steam account. It doesn't have to be
   installed in Steam. The installer finds it in any Steam library. Otherwise it has Steam download it, as it does
-  for [Learn & Play](../../windows/INSTALL.md#the-steps). For that download, **Steam** must be on the Mac and signed
+  for [Learn & Play](../../windows/details/INSTALL.md#the-steps). For that download, **Steam** must be on the Mac and signed
   in with that account. The download needs about 7 GB, plus your DLC (16 MB each on average). The installer checks
   the space first, and offers a folder on another disk.
 - A Real Tone cable, or another audio input the game accepts. macOS asks for microphone access the first
@@ -73,7 +73,7 @@ the box ends the run. What is done is kept, and Build & Install goes on from the
 2. **Downloading source** and **Checking prerequisites**, then **Finding the Mac game**. A game in any Steam library
    is used as it is. If the game isn't installed in Steam, the installer has Steam download it with your own
    account, without installing it. It does the same with the Windows game for
-   [Learn & Play](../../windows/INSTALL.md#the-steps): step 2 there has Steam's part, the boxes that can come up and
+   [Learn & Play](../../windows/details/INSTALL.md#the-steps): step 2 there has Steam's part, the boxes that can come up and
    the folder on another disk. One box is this edition's own: **This Steam account doesn't have the Mac game**. If
    that account has Learn & Play, click Stop and choose Learn & Play under Game. Otherwise change to the account
    that owns the game. If Steam is installing or updating the game just then, the installer waits for it.

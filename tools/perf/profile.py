@@ -9,7 +9,7 @@ or under ("with callees"). --under NAME gives the self times of what runs under 
 
 Shares within a thread are what to read. A thread's total is not, for a thread that wakes for less than the
 sampling interval at a time: the audio threads come out at about half of what the measured run's CPU says
-(docs/mac/PERFORMANCE.md, Method). A sampled game is slower than a measured one, so its frame times say nothing.
+(docs/mac/details/PERFORMANCE.md, Method). A sampled game is slower than a measured one, so its frame times say nothing.
 """
 import argparse
 import collections

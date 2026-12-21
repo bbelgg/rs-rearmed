@@ -853,7 +853,7 @@ run on an external display.
 
 `tools/perf/soak.py CONFIG OUT mac|lp MINUTES guitar|bass` plays Nonstop Play for that long and samples the game, for
 leaks and for what changes over time. `tools/perf/soak_report.py OUT/EDITION` says what the run shows
-([PERFORMANCE.md](PERFORMANCE.md#a-long-run)). It takes a measured run's `CONFIG`, makes the same checks first, and has
+([PERFORMANCE.md](details/PERFORMANCE.md#a-long-run)). It takes a measured run's `CONFIG`, makes the same checks first, and has
 the same rule: leave the Mac alone, as the game pauses when another app takes the focus.
 
 - **The way in**, from the main menu: Down three times and Return. That is NONSTOP PLAY, the fourth entry; the mods
@@ -887,7 +887,7 @@ the same rule: leave the Mac alone, as the game pauses when another app takes th
   minute and the end.
 - **Run**: thirty minutes of each edition, on a copy of a 2,326-archive library (the test home's `dlc` replaced for
   the run). After each edition's leak fix (this edition's is the FFT setups,
-  [PERFORMANCE.md](PERFORMANCE.md#a-long-run)): ten minutes of Learn & Play and nine of this edition, with the
+  [PERFORMANCE.md](details/PERFORMANCE.md#a-long-run)): ten minutes of Learn & Play and nine of this edition, with the
   stacks, on the test home's own 147 archives.
 
 ### Shaders of a run

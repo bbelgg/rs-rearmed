@@ -83,7 +83,7 @@ listed there too, in `names/overrides/win32.list`. The translation's skip file i
 The installer does all of it. `tools/play-native/learn-play.sh` ([INSTALL.md](../docs/windows/INSTALL.md)) builds
 into `$RS_BUILD_DIR/win-x86/lp` with `lp_install.py build`. It installs `~/Applications/RS Re-ARMed Learn &
 Play.app`. The user's own files stay in `~/Library/Application Support/RS Re-ARMed/learn-play`
-([where things are](../docs/windows/INSTALL.md#where-things-are)).
+([where things are](../docs/windows/details/INSTALL.md#where-things-are)).
 
 By hand, every input path is an environment variable. Nothing made from Microsoft's or the game's binaries is
 committed.

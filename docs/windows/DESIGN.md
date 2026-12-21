@@ -324,7 +324,7 @@ needs anyway. So the Mac edition's native GNU C++ runtime (`shims/libstdcxx/gnu`
 on iOS.
 
 None of these DLLs, nor anything generated from them, is shipped. The installer takes the user's copies
-([INSTALL.md](INSTALL.md#install-from-a-clone)).
+([INSTALL.md](details/INSTALL.md#install-from-a-clone)).
 
 **Native math overrides** (`win-x86/shims/win32_crtmath.c`, `rc32_override_add`). The note detection calls `_CIpow`
 four times per spectrum element. So every math export the five images import runs on the host's libm, with the CRT's
@@ -369,7 +369,7 @@ The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_h
 - **Input buffers.** Stale input is trimmed (`RS_AUDIO_INPUT_TRIM`). The capture stream takes any buffer size
   (`input_cb`), so it needs no collection like the Mac edition's `audio_chan.c`.
 - **The guitar input's channel and gain.** The capture stream reads the device's channels. It gives the game the one
-  that `guitar-input.ini` sets, with the gain, and a clip at full scale ([INSTALL.md](INSTALL.md#guitar-input)). The
+  that `guitar-input.ini` sets, with the gain, and a clip at full scale ([INSTALL.md](details/INSTALL.md#guitar-input)). The
   stream is ours, so the settings need no hook point.
 - **A mod on the guitar input** (new in 1.18.0). The Mac game's input function is the hook point `si_io`. Here the
   capture stream runs a mod's hooks on that name (`wa_engine.h`). In each I/O cycle:

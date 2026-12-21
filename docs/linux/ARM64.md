@@ -82,7 +82,7 @@ files come from on Linux is under [Installer and build](#installer-and-build).
   ([Installer and build](#installer-and-build)).
 - **Memory order, later.** Asahi's kernel can switch a process to the CPU's own x86 memory order, which FEX uses (to
   check). With it, the fences could go on Apple silicon. macOS doesn't allow an ordinary process that. A port doesn't
-  need it, but it is a possible gain once it runs ([PERFORMANCE.md](../mac/PERFORMANCE.md#where-the-cpu-goes)).
+  need it, but it is a possible gain once it runs ([PERFORMANCE.md](../mac/details/PERFORMANCE.md#where-the-cpu-goes)).
 
 ## Per-game tables
 

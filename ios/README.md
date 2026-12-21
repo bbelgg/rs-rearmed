@@ -164,7 +164,7 @@ before starting the game, which lists its inputs only once, at its start.
 - A class-compliant USB interface is the input and the output, as one device, with an entry per channel as on the
   Mac. An HX Stomp is listed as "HX Stomp channel 1" to "channel 8", and its DI is channel 5. The game lists ten
   inputs, and the touch layout can't yet pick every entry. So the channel can be set instead in `guitar-input.ini` in
-  the app's folder (the Files app), as on the Mac ([Guitar input](../docs/windows/INSTALL.md#guitar-input)). The
+  the app's folder (the Files app), as on the Mac ([Guitar input](../docs/windows/details/INSTALL.md#guitar-input)). The
   interface is then one entry:
 
   ```ini

@@ -579,7 +579,7 @@ Needs the machine, and an interface or the cable.
 - **The FFT** behind the note detection and the tuner (`vDSP_fft_zop`), if step 1 has not needed it yet. The x86-64
   build's is PFFFT, which has a NEON form for arm64 (not built there yet).
 - **Latency measured**, against the Mac app's figures on the same hardware
-  ([Mac install](../../mac/INSTALL.md#audio-latency)).
+  ([Mac install](../../mac/details/INSTALL.md#audio-latency)).
 
 Done when: the tuner hears a string, calibration finishes, and a song is played with a guitar.
 

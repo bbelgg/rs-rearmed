@@ -91,7 +91,7 @@ took 44.4-44.6% (game thread 28.2-28.3, game frame 4.49-4.53 ms). That is as muc
 now measures about two points higher than it did, and the code is not the cause. Since then the Mac has had macOS 27.2.1, and
 the harness's other load was 1.1-1.7 cores, with the Claude app open. Learn & Play's note detection is lower since its
 spectrum loop was relaxed, and its footprint since its per-frame leak was fixed ([its
-file](../../windows/PERFORMANCE.md#where-the-cpu-goes)). Not looked at: whether the venue showed, with no notes played.
+file](../../windows/details/PERFORMANCE.md#where-the-cpu-goes)). Not looked at: whether the venue showed, with no notes played.
 
 **What the screen got** (one more run of each with the renderer's own times in the log: `P`, a frame on the screen, and
 `U`, a command buffer on the GPU). This edition's 8,976 frames went on the screen one refresh apart, but for one, which
@@ -230,7 +230,7 @@ preparation](../../windows/PERFORMANCE.md#shader-preparation).
 
 On the same song, screen and settings Learn & Play takes 51.7-53.5% of a core where this edition takes 44.4-45.9%, and
 1.38-1.39 GB where this takes 1.26-1.28 GB ([Measured runs](#measured-runs)). Where its extra time is: [Where the CPU
-goes](#where-the-cpu-goes) and [Toward the Mac edition](../../windows/PERFORMANCE.md#toward-the-mac-edition).
+goes](#where-the-cpu-goes) and [Toward the Mac edition](../../windows/details/PERFORMANCE.md#toward-the-mac-edition).
 
 ## Audio latency
 
@@ -295,7 +295,7 @@ on the code after 1.16.0.
 
 | | This edition | Learn & Play (bass; the same library through a mod) |
 |---|---|---|
-| Footprint | 1.76 to 1.98 GB, lower at the end than at 10 minutes (-2.2 MB a minute over the run) | 1.37 GB rising to 1.60 GB, 4.4 to 5.8 MB a minute; with its fix ([Windows](../../windows/PERFORMANCE.md#a-long-run)) level, 1.42 to 1.45 GB over ten minutes |
+| Footprint | 1.76 to 1.98 GB, lower at the end than at 10 minutes (-2.2 MB a minute over the run) | 1.37 GB rising to 1.60 GB, 4.4 to 5.8 MB a minute; with its fix ([Windows](../../windows/details/PERFORMANCE.md#a-long-run)) level, 1.42 to 1.45 GB over ten minutes |
 | The heap (malloc) | +3.2 MB, +7,564 blocks in 29 minutes | +68.5 MB, +233,000 blocks; with the fix +0.4 MB, +223 blocks in 9 minutes |
 | GPU memory | level (220 MB at 1 minute, 207 MB at 30) | +60 MB; with the fix level |
 | Leaked blocks (`leaks`) | 2.2 MB at 1 minute, 9.1 MB at 30: the game's own, below; with its fix 0.36 MB at 1 minute and at 9 | none of the host's |
@@ -314,7 +314,7 @@ first minute and the same at the ninth, none of them a setup. The run before it 
 
 ## Learn & Play's route
 
-The route of [Toward the Mac edition](../../windows/PERFORMANCE.md#toward-the-mac-edition), run on this edition
+The route of [Toward the Mac edition](../../windows/details/PERFORMANCE.md#toward-the-mac-edition), run on this edition
 (2026-11-06: the 75 Hz display, `RS_FULLSCREEN=0`, no mods, the same keys on the same timing, one run each). It
 compared the editions there, and tried two changes to 1.7.0's build. This edition took 6.1 ms of CPU a frame and
 0.89 GB, where Learn & Play took 7.2 ms and 1.33 GB. The two changes, both kept, are 1.2 points of a core together,
@@ -334,7 +334,7 @@ compared the editions there, and tried two changes to 1.7.0's build. This editio
 ## Hook points
 
 Unchanged for this edition: the hook table is built in as it always was, and a function without hooks is called as
-before. The run-time table and what it costs are Learn & Play's ([Windows](../../windows/PERFORMANCE.md#hook-points)).
+before. The run-time table and what it costs are Learn & Play's ([Windows](../../windows/details/PERFORMANCE.md#hook-points)).
 
 ## The build: memory and time
 
@@ -377,7 +377,7 @@ write it elsewhere, set the path before starting the launcher and keep `%c` in i
 `tools/targets/names/relaxed.list`, are translated without a memory fence per access. The fences were about half their
 time. They fence at entry and exit instead. `RC_RELAXED=0` fences them too, for tracking down a suspected
 memory-ordering problem. Learn & Play's are by address, in `tools/targets/win-x86/relaxed.map` ([its Build
-options](../../windows/PERFORMANCE.md#build-options)).
+options](../../windows/details/PERFORMANCE.md#build-options)).
 
 ## Opportunities, by expected payoff
 

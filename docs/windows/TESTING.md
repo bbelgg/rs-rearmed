@@ -586,7 +586,7 @@ Results are in [PERFORMANCE.md](PERFORMANCE.md).
 
 `tools/perf/soak.py CONFIG OUT lp MINUTES guitar|bass` works as in the Mac edition. That edition's page has the way
 through Nonstop Play, and what is sampled ([Mac testing](../mac/TESTING.md#long-runs)). Results are in
-[PERFORMANCE.md](PERFORMANCE.md#a-long-run).
+[PERFORMANCE.md](details/PERFORMANCE.md#a-long-run).
 
 - Here Path/Input is `lpctrl`.
 - The library of the run was the Mac edition's through songbridge (a link to its `dlc` in the test home's `dlc/`,
@@ -728,7 +728,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_FPS=N` | A fixed frame rate, with vsync off, as in the Mac edition. The log says `lp: RS_FPS=N: a frame every M ms, vsync off`. |
 | `RS_AUDIO_RS_NAMES=0` | Keeps CoreAudio's device names. |
 | `RS_AUDIO_FRAMES`, `RS_AUDIO_RT`, `RS_AUDIO_INPUT_TRIM`, `RS_AUDIO_SET_RATE` | The audio policy ([INSTALL.md](INSTALL.md#settings-and-switches)). |
-| `RS_REARMED=0` | The game's own title logo ([INSTALL.md](INSTALL.md#the-title-logo)). |
+| `RS_REARMED=0` | The game's own title logo ([INSTALL.md](details/INSTALL.md#the-title-logo)). |
 | `LP_NATIVE_MATH=0` | The CRT's math translated, instead of libm. |
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset` and `memcpy_s` translated, instead of the host's. |
 | `LP_QOS=0` | The default QoS for the game's threads. |

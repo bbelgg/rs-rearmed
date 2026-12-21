@@ -81,7 +81,7 @@ The installer holds no game code. It builds the app on your Mac from your own co
 code, so it can't be shared: never download one from anywhere.
 
 To build by hand: [Mac](docs/mac/INSTALL.md#build-by-hand),
-[Learn & Play](docs/windows/INSTALL.md#install-from-a-clone).
+[Learn & Play](docs/windows/details/INSTALL.md#install-from-a-clone).
 
 **On Linux:**
 
@@ -140,7 +140,7 @@ The Linux edition is new in 1.23.0. It plays the Mac game on the PCs it has been
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ⚠️ one frame a refresh of the display; not measured |
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
-| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every PC it's been tested on, from a gaming PC to an Intel desktop of 2014 on its integrated graphics, and on a Steam Deck; frame times, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
+| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/details/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/details/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every PC it's been tested on, from a gaming PC to an Intel desktop of 2014 on its integrated graphics, and on a Steam Deck; frame times, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 | **Mods** | | | |
 | Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ all 21 hook points | ✅ the same dylib, built with `rc_mod.h`; 20 of the 21 hook points | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
@@ -226,12 +226,12 @@ and open it once to update: [Linux](docs/linux/INSTALL.md#update-and-uninstall).
 
 **How do I get the lowest guitar delay?**
 Set the game's audio engine setting to 1 and restart the game (2 if the sound crackles). Listen through headphones or
-a USB interface, not the built-in speakers. More: [Mac](docs/mac/INSTALL.md#audio-latency),
+a USB interface, not the built-in speakers. More: [Mac](docs/mac/details/INSTALL.md#audio-latency),
 [Linux](docs/linux/details/INSTALL.md#audio-latency).
 
 **My interface has several inputs, or the guitar is too quiet.**
 Set INPUT to DIRECT CONNECT in Path/Input and open Available Inputs. Play, pick the channel whose bar moves, then run
-the game's calibration. More: [Guitar input](docs/mac/INSTALL.md#guitar-input).
+the game's calibration. More: [Guitar input](docs/mac/details/INSTALL.md#guitar-input).
 
 **Where do I report bugs?**
 In [GitHub Issues](https://github.com/bbelgg/rs-rearmed/issues). First check that the original game doesn't do the

@@ -108,7 +108,7 @@ uninstalled), the account is the one whose saves are there.
   adopted again every 0.1 s.
 - **Window shape.** A window takes any shape. The original kept it at 16:9, as `RS_WINDOW_ANY_SHAPE=0` does. The
   game sets its cameras from its resolution and lays out its menus to the width, so it needs nothing more
-  ([INSTALL.md](INSTALL.md#window-modes)).
+  ([INSTALL.md](details/INSTALL.md#window-modes)).
 - **Screen saver.** The screen saver and display sleep stay off while the game is open, in a window or full screen.
   The view holds a display-sleep assertion for its whole life, as the original's does.
 
@@ -160,7 +160,7 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
 - **The guitar input's channel and gain.** The game's I/O function handles one channel, or picks one of two. With a
   device of more channels, it queues the start of the buffer as it is, a mix-up of channels. A hook (`si_io`,
   `audio_chan.c`) gives it a mono buffer of the chosen channel, with the gain applied, and the game's mono path does
-  the rest. The settings are in `guitar-input.ini` ([INSTALL.md](INSTALL.md#guitar-input)).
+  the rest. The settings are in `guitar-input.ini` ([INSTALL.md](details/INSTALL.md#guitar-input)).
 - **A mod on the guitar input.** `si_io` is a hook point for mods too. A mod's hook comes after the one above. So it
   gets that mono buffer, or the device's own buffer when nothing is set. What the mod writes there is what the game's
   note detection and tones get. Learn & Play runs the same point from its capture stream (new in 1.18.0;
@@ -321,7 +321,7 @@ that lacks the key or its section. With no file at all, the launcher writes one 
 
 The shell (`rsp_shell.m`) hands key, pointer and focus events to the engine, through the game's own input function
 and `SetAppFocus` (the hook points `input_sink` and `set_app_focus`). It adds the keyboard keys the original lacked
-([INSTALL.md](INSTALL.md#keys)). Learn & Play's input is a layer of its own
+([INSTALL.md](details/INSTALL.md#keys)). Learn & Play's input is a layer of its own
 ([Windows design](../windows/DESIGN.md#input)).
 
 **Quitting.** Command-Q and the close button ask the engine to quit, as EXIT GAME does from the game's own menu

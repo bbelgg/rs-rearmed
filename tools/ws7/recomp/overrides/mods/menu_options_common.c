@@ -62,12 +62,10 @@ static int linux_has(const option *o) {
   return 0;
 }
 
-// Learn & Play on Linux has the same list, Mesa's OpenGL engine included, but for Anti-Aliasing: libRSSystemGL's MSAA
-// twins a target whose depth is a texture, and its Direct3D 9 layer's targets have a renderbuffer's (cache_overlay.py
-// LP_LINUX_LACKS)
+// Learn & Play on Linux has the same list, Mesa's OpenGL engine included (cache_overlay.py LP_LINUX_MENU_OPTIONS)
 int rs_menu_opt_here(const option *o) {
   if (LINUX_LIST && ((o->only == METAL && !linux_has(o)) || !o->env)) return 0;
-  if (LINUX_LIST) return !(g_lp && !strcmp(o->id, "rsAntiAliasing"));
+  if (LINUX_LIST) return 1;
   return !(g_lp && o->mac_only);
 }
 

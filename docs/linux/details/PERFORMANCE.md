@@ -187,7 +187,8 @@ has no figure for a render scale below 100%, MSAA, anisotropic filtering, low-la
 multithreaded OpenGL. The switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 
 - **MSAA** (`RS_METAL_MSAA`) is off by default on Linux, where the Mac's default is 4x: a GPU in a PC's processor pays
-  for it, where Apple's does not (`linux/gl/picture_gl.c`).
+  for it, where Apple's does not (`linux/gl/picture_gl.c`). In Learn & Play (not released) at 1280x720 on the Linux Mint
+  PC (HD Graphics 4600), 4x takes a four-player song from about 53 frames a second to 36.
 - **Anisotropic filtering** (`RS_METAL_ANISO`) is 16x by default, as on the Mac: the least a texture the game filters
   between mipmaps gets (`linux/gl/picture_gl.c`).
 - **Mesa's multithreaded OpenGL** (`RS_GL_MTENGINE=1`) is off by default, as on the Mac: the game's drawing calls

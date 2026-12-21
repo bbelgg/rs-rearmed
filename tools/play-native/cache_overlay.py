@@ -830,11 +830,8 @@ LINUX_TEXT = {"rsMultithreadedGL": "Mesa's multithreaded OpenGL: the game's draw
 LINUX_MENU_OPTIONS = [(o[0], o[1], LINUX_LABEL.get(o[0], o[2]), o[3], LINUX_TEXT.get(o[0], o[4]), o[5])
                       for o in MENU_OPTIONS if o[0] in LINUX_OPTIONS]
 # Learn & Play on Linux draws on the same OpenGL, with the same window passes and launcher: its list is the Mac game's
-# on Linux, in the same words, but for ANTI-ALIASING. libRSSystemGL's MSAA twins a target whose depth is a texture,
-# and its Direct3D 9 layer gives every target a renderbuffer's (linux/gl/picture_gl.c, win-x86/shims/d3d9), so the
-# switch does nothing there (menu_options_common.c has the same rule: rs_menu_opt_here).
-LP_LINUX_LACKS = ("rsAntiAliasing",)
-LP_LINUX_MENU_OPTIONS = [o for o in LINUX_MENU_OPTIONS if o[0] not in LP_LINUX_LACKS]
+# on Linux, in the same words (menu_options_common.c has the same rule: rs_menu_opt_here).
+LP_LINUX_MENU_OPTIONS = LINUX_MENU_OPTIONS
 # Which system's lists the games get: this one's (a test sets it).
 HOST = "linux" if sys.platform.startswith("linux") else "mac"
 
@@ -1939,8 +1936,8 @@ MOVIE_EDITS = {DISPLAY_SETTINGS: edit_display_settings}  # a static.psarc movie'
 LP_EDITS = dict(EDITS, **{OPTIONS: edit_options_lp, NOTICES: edit_maingame_lp})
 # The Mac game on Linux: its own list too (LINUX_MENU_OPTIONS; the native half is the Mac's, menu_options.c)
 LINUX_EDITS = dict(EDITS, **{OPTIONS: edit_options_linux, NOTICES: edit_maingame_linux})
-# Learn & Play on Linux: the Mac game's Linux list without what its Linux program lacks (LP_LINUX_MENU_OPTIONS; the
-# native half is win32_menu_options.c's, built for Linux)
+# Learn & Play on Linux: the Mac game's Linux list (LP_LINUX_MENU_OPTIONS; the native half is win32_menu_options.c's,
+# built for Linux)
 LP_LINUX_EDITS = dict(EDITS, **{OPTIONS: edit_options_lp_linux, NOTICES: edit_maingame_lp_linux})
 EDITIONS = ("mac", "learn-play")
 

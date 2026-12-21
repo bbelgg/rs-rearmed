@@ -651,8 +651,8 @@ them under Linux's names). A change is written to `options.env`, as the installe
 ANTI-ALIASING and TEXTURE FILTERING take effect at once, the others the next time the game starts. A switch the
 environment sets to another value than `options.env` shows that value, greyed, with SET FOR THIS SESSION; LOW LATENCY
 is greyed at a fixed FRAME RATE, and SHARPER UPSCALING with the render scale at 100% or more. They come with the menu
-overlay, so not with `RS_MODS_OVERLAY=0`. Learn & Play (not released) lists the same rows in the same words but
-ANTI-ALIASING, ten, and its PERFORMANCE OVERLAY is MangoHud too.
+overlay, so not with `RS_MODS_OVERLAY=0`. Learn & Play (not released) lists the same rows in the same words, and its
+PERFORMANCE OVERLAY is MangoHud too.
 
 Each row is a switch set away from its default, and what that does on Linux.
 
@@ -747,8 +747,13 @@ the Mac game's), and the switches its program reads on Linux:
   for the Mac game ([Three and four players](#three-and-four-players)). The first start after a change of Players makes
   the menus again, which takes some seconds;
 - **Multithreaded GL engine** (`RS_GL_MTENGINE`) and **Performance overlay** (MangoHud), as on the Mac game's page;
-- four of Linux's own: **Sound system**, **Exclusive mode**, **ALSA output**, and **Render sound when it is needed
-  (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio).
+- **Latency buffer** (`RS_LATENCY_BUFFER`), as on the Mac game's page: each start writes it into
+  `learn-play/userdata/game/Rocksmith.ini` (`[Audio] LatencyBuffer`). Empty: the game's own setting, which you can also
+  change in its Audio settings;
+- six of Linux's own: **Sound system**, **Exclusive mode**, **ALSA output**, **Render sound when it is needed
+  (trial)** (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio), **Lower PipeWire's minimum buffer while playing**
+  (`RS_AUDIO_MIN_QUANTUM`; it does nothing for sound in exclusive mode) and **Wi-Fi power saving off while playing**
+  (`RS_WIFI_POWER_SAVE_OFF`). The last two are put back when the game ends, as for the Mac game.
 
 **Exclusive mode** is a choice of three: by default it follows `ExclusiveMode` in Learn & Play's `Rocksmith.ini`,
 which is on as the Windows game comes, so the game takes its sound cards through ALSA unless **Off**
@@ -756,10 +761,6 @@ which is on as the Windows game comes, so the game takes its sound cards through
 
 Not on the page:
 
-- **Latency buffer**, **Lower PipeWire's minimum buffer while playing** and **Wi-Fi power saving off while playing**:
-  the Mac game's start does them, and Learn & Play's doesn't yet.
-- **Anti-aliasing**: it does nothing on the Direct3D 9 layer's targets yet, so Adv Display Settings leaves it out too
-  ([the plan](PLAN.md#next-work)).
 - **Lower guitar latency**, **Stable device identities** and **Set devices to 48 kHz**: they belong to the Mac game's
   sound. Learn & Play's input is its own stream's ring, it copies a device's identity, and its sound is always 48 kHz.
 - **Steady latency for USB audio**: a WirePlumber rule for every program, which the Mac game's page writes or removes.

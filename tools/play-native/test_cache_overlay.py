@@ -1076,7 +1076,7 @@ class Overlay(TmpDir):
         self.assertEqual(tuple(re.findall(r'"(rs\w+)"', has)), co.LINUX_PICTURE)
 
     def test_learn_play_linux_options(self):
-        """Learn & Play on Linux: the Mac game's Linux list, in its words, without ANTI-ALIASING; on the Mac its own."""
+        """Learn & Play on Linux: the Mac game's Linux list, in its words; on the Mac its own."""
         game = os.path.join(self.tmp, "game")
         os.makedirs(game)
         make_cache(os.path.join(game, "cache.psarc"))
@@ -1090,9 +1090,9 @@ class Overlay(TmpDir):
         ps.close()
         self.assertEqual([o[0] for o in co.LP_LINUX_MENU_OPTIONS],
                          ["rsFrameRate", "rsAnyWindowShape", "rsMultithreadedGL", "rsLowLatency", "rsMetalFXUpscaling",
-                          "rsFullRetina", "rsRenderScale", "rsSharpening", "rsTextureFiltering",
+                          "rsFullRetina", "rsRenderScale", "rsSharpening", "rsAntiAliasing", "rsTextureFiltering",
                           "rsPerformanceOverlay"])
-        self.assertEqual([o for o in co.LINUX_MENU_OPTIONS if o[0] not in co.LP_LINUX_LACKS], co.LP_LINUX_MENU_OPTIONS)
+        self.assertEqual(co.LINUX_MENU_OPTIONS, co.LP_LINUX_MENU_OPTIONS)
         options = inner[co.OPTIONS].decode()
         for o in co.MENU_OPTIONS:
             self.assertEqual('"%s":' % o[0] in options, o[0] in [x[0] for x in co.LP_LINUX_MENU_OPTIONS], o[0])
@@ -1113,8 +1113,7 @@ class Overlay(TmpDir):
         with open(os.path.join(os.path.dirname(os.path.abspath(co.__file__)), "..", "ws7", "recomp", "overrides",
                                "mods", "menu_options_common.c")) as f:
             src = f.read()
-        self.assertIn('if (LINUX_LIST) return !(g_lp && !strcmp(o->id, "rsAntiAliasing"));', src)
-        self.assertEqual(co.LP_LINUX_LACKS, ("rsAntiAliasing",))
+        self.assertIn("  if (LINUX_LIST) return 1;", src)
 
     def test_learn_play_options(self):
         """Learn & Play's overlay: the same edits, with its own list of RS Re-ARMed's options in Adv Display Settings

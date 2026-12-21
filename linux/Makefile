@@ -437,6 +437,7 @@ check-d3d9: gl
 	    -I$(PLATFORM)/include $(D3D9_TEST_SRC) $(OUT)/shims/compat.o -o $(GLDIR)/d3d9_test \
 	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/d3d9_test
+	RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_METAL_MSAA=4 $(GLDIR)/d3d9_test
 
 # Learn & Play's audio layer (win-x86/shims/audio: its shared core and its WASAPI and winmm faces, as they are, with
 # linux/compat's Darwin names) on the Linux edition's sound: its host (lp/lp_audio.c) on the Darwin layer's Core Audio

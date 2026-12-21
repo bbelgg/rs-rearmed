@@ -15,6 +15,9 @@
 //   multisampling. The game sees its own framebuffer: the binding it asks for is the one it set. Off unless asked
 //   for, unlike the Mac's 4: a GPU in a PC's processor pays for it, where Apple's does not (4x took a 1080p menu
 //   from about 165 frames a second to 80 on a Ryzen 5 PRO 4650GE's Radeon).
+//   Learn & Play's Direct3D 9 layer has one framebuffer, whose attachments it changes for each target, with a depth that
+//   is a renderbuffer: such a framebuffer's pass begins where the layer asks for its status, once they are in place, and
+//   the render size is the back buffer's (rs_system_gl_back_buffer).
 //
 // Adv Display Settings changes the two as the game runs (rs_system_gl_set_switch): a texture takes the new least
 // anisotropy when it is next bound, and a twin of another sample count is made again.
@@ -214,6 +217,7 @@ static GLuint bound_fbo(void) {
 // The game's state that decides a clear covers a whole target, kept as it sets it (no glGet in a frame)
 static GLboolean g_scissor, g_color_mask[4] = {1, 1, 1, 1}, g_depth_mask = 1;
 static GLuint g_stencil_mask = ~0u;
+static GLint g_box[4];  // the scissor's: x, y, width, height
 static int g_msaa = -1;  // the samples (RS_METAL_MSAA; Adv Display Settings sets it); -1 unread
 
 static int msaa_value(const char *e) {
@@ -236,7 +240,7 @@ static int msaa_samples(void) {
   return g_msaa;
 }
 
-// A texture the game attaches: its size and format as last specified, and its multisampled twin
+// A texture or a renderbuffer the game attaches: its size and format as last specified, and its multisampled twin
 typedef struct {
   GLint w, h, format;  // level 0 (format: the internal format asked for, 0 unknown)
   GLuint twin;         // renderbuffer, 0 none
@@ -244,17 +248,29 @@ typedef struct {
   int valid;           // the twin holds what the texture last had drawn to it
 } tex_rec;
 
-// A framebuffer of the game's: its colour and depth attachments (textures, level 0), and its twin
+// A framebuffer of the game's: its attachments (textures, level 0; its depth and stencil can be a renderbuffer), and its
+// twin
 typedef struct {
-  GLuint color, depth;  // textures, 0 none
-  int depth_stencil;    // the depth texture is the stencil attachment too
-  int other;            // something else attached (a renderbuffer, a level, a second colour): never twinned
-  GLuint twin;          // framebuffer, 0 none
+  GLuint color, depth, stencil;  // 0 none
+  int depth_rb, stencil_rb;      // renderbuffers, not textures
+  int depth_stencil;             // the depth is the stencil attachment too
+  int other;                     // something else attached (OTHER_...): not twinned
+  int asked;                     // glCheckFramebufferStatus was called on it
+  int by_status;                 // attachments changed since, by Learn & Play's layer, which asks after each change (the
+                                 // Mac game need not): a pass on it begins where it asks
+  GLuint twin;                   // framebuffer, 0 none
   GLuint twin_color, twin_depth;  // the renderbuffers its attachments were made with
+  int twin_stencil;               // and whether the depth's is the stencil's too
+  unsigned twin_gen;              // g_twin_gen then
 } fbo_rec;
+enum { OTHER_COLOR = 1, OTHER_DEPTH = 2, OTHER_STENCIL = 4, OTHER_MORE = 8 };  // (a level, a cube's face, a second colour)
+static unsigned g_twin_gen;  // changes as a renderbuffer of ours is deleted, whose name the next may take
 
-static tex_rec *g_tex;
-static GLuint g_ntex;
+typedef struct {
+  tex_rec *r;
+  GLuint n;
+} tex_recs;
+static tex_recs g_tex, g_rb;  // by name: the textures, the renderbuffers
 static fbo_rec *g_fbo;
 static GLuint g_nfbo;
 static GLuint g_bound;    // the game's framebuffer, as it bound it (GL_FRAMEBUFFER)
@@ -268,18 +284,20 @@ static int g_held;  // the shell's passes are drawing: 0 is the window's own
 // What the game's framebuffer FB is in the driver: ours for 0 while there is one and it is not held
 static GLuint target_of(GLuint fb) { return !fb && g_screen && !g_held ? g_screen : fb; }
 
-static tex_rec *tex_of(GLuint t, int make) {
+static tex_rec *rec_of(tex_recs *l, GLuint t, int make) {
   if (!t) return NULL;
-  if (t >= g_ntex) {
+  if (t >= l->n) {
     if (!make) return NULL;
     GLuint n = t + 64;
-    tex_rec *m = realloc(g_tex, n * sizeof *m);
+    tex_rec *m = realloc(l->r, n * sizeof *m);
     if (!m) return NULL;
-    memset(m + g_ntex, 0, (n - g_ntex) * sizeof *m);
-    g_tex = m, g_ntex = n;
+    memset(m + l->n, 0, (n - l->n) * sizeof *m);
+    l->r = m, l->n = n;
   }
-  return &g_tex[t];
+  return &l->r[t];
 }
+static tex_rec *tex_of(GLuint t, int make) { return rec_of(&g_tex, t, make); }
+static tex_rec *depth_of(const fbo_rec *r, int make) { return rec_of(r->depth_rb ? &g_rb : &g_tex, r->depth, make); }
 
 static fbo_rec *fbo_of(GLuint f, int make) {
   if (!f) return NULL;
@@ -294,8 +312,21 @@ static fbo_rec *fbo_of(GLuint f, int make) {
   return &g_fbo[f];
 }
 
-// The size the game renders at: the window's surface, at the render scale (the shell's upscale.c)
+// Learn & Play's back buffer, told as it is made (rs_gfx.c), and the framebuffer that shows it, which is never twinned
+static GLint g_back_w, g_back_h;
+EXPORT void rs_system_gl_back_buffer(unsigned fbo, int w, int h) {
+  g_back_w = w, g_back_h = h;
+  fbo_rec *r = fbo_of(fbo, 1);
+  if (r) r->other |= OTHER_MORE;
+}
+
+// The size the game renders at: the back buffer's, where there is one, else the window's surface, at the render scale
+// (the shell's upscale.c)
 static void render_size(GLint *w, GLint *h) {
+  if (g_back_w > 0) {
+    *w = g_back_w, *h = g_back_h;
+    return;
+  }
   EGLDisplay d = eglGetCurrentDisplay();
   EGLSurface s = eglGetCurrentSurface(EGL_DRAW);
   EGLint sw = 0, sh = 0;
@@ -315,23 +346,39 @@ static void tex_query(GLuint t, tex_rec *r) {
   get_level(t, 0, GL_TEXTURE_INTERNAL_FORMAT, &r->format);
 }
 
-// A framebuffer of the twinned shape, at the render size: its twin made (or made again at a new size), or NULL
+static int twin_fits(const tex_rec *t, int n) {
+  return t->twin && t->twin_w == t->w && t->twin_h == t->h && t->twin_format == t->format && t->twin_samples == n;
+}
+
+// A framebuffer of the twinned shape, at the render size, or NULL. A twin of another size, format or sample count than
+// is wanted now is out of date
 static fbo_rec *twinnable(GLuint f) {
   fbo_rec *r = fbo_of(f, 0);
   if (!r || r->other || !r->color || !r->depth || msaa_samples() < 2) return NULL;
-  tex_rec *c = tex_of(r->color, 1), *d = tex_of(r->depth, 1);
+  tex_rec *c = tex_of(r->color, 1), *d = depth_of(r, 1);
   if (!c || !d) return NULL;
-  if (!c->format || !d->format) tex_query(r->color, c), tex_query(r->depth, d);
+  if (!c->format) tex_query(r->color, c);
+  if (!d->format && !r->depth_rb) tex_query(r->depth, d);
   GLint w, h;
   render_size(&w, &h);
   if (c->w != w || c->h != h || d->w != w || d->h != h || w <= 0) return NULL;
+  int n = msaa_samples();
+  if (!twin_fits(c, n)) c->valid = 0;
+  if (!twin_fits(d, n)) d->valid = 0;
+  return r;
+}
+
+// The twin of a framebuffer that twinnable() took and that is bound, F's R: made, or made again. 0 where it can't be
+static int make_twin(GLuint f, fbo_rec *r) {
+  tex_rec *c = tex_of(r->color, 0), *d = depth_of(r, 0);
+  GLint w = c->w, h = c->h;
+  int n = msaa_samples();
   MESA_FN(gen_rb, void (*)(GLsizei, GLuint *), "glGenRenderbuffers");
   MESA_FN(bind_rb, void (*)(GLenum, GLuint), "glBindRenderbuffer");
   MESA_FN(storage, void (*)(GLenum, GLsizei, GLenum, GLsizei, GLsizei), "glRenderbufferStorageMultisample");
   MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
-  int n = msaa_samples();
   for (tex_rec *t = c; t; t = t == c ? d : NULL) {
-    if (t->twin && t->twin_w == w && t->twin_h == h && t->twin_format == t->format && t->twin_samples == n) continue;
+    if (twin_fits(t, n)) continue;
     GLint was = 0;
     get_integerv(GL_RENDERBUFFER_BINDING, &was);
     if (!t->twin) gen_rb(1, &t->twin);
@@ -340,31 +387,32 @@ static fbo_rec *twinnable(GLuint f) {
     bind_rb(GL_RENDERBUFFER, (GLuint)was);
     t->twin_w = w, t->twin_h = h, t->twin_format = t->format, t->twin_samples = n, t->valid = 0;
   }
-  if (!r->twin || r->twin_color != c->twin || r->twin_depth != d->twin) {
+  if (!r->twin || r->twin_color != c->twin || r->twin_depth != d->twin || r->twin_stencil != r->depth_stencil ||
+      r->twin_gen != g_twin_gen) {
     MESA_FN(gen_fb, void (*)(GLsizei, GLuint *), "glGenFramebuffers");
     MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
     MESA_FN(attach_rb, void (*)(GLenum, GLenum, GLenum, GLuint), "glFramebufferRenderbuffer");
     MESA_FN(status, GLenum (*)(GLenum), "glCheckFramebufferStatus");
     if (!r->twin) gen_fb(1, &r->twin);
-    GLint was = 0;
-    get_integerv(GL_DRAW_FRAMEBUFFER_BINDING, &was);
     bind_fb(GL_DRAW_FRAMEBUFFER, r->twin);
     attach_rb(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->twin);
-    attach_rb(GL_DRAW_FRAMEBUFFER, r->depth_stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, d->twin);
+    attach_rb(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, d->twin);
+    attach_rb(GL_DRAW_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, r->depth_stencil ? d->twin : 0);
     GLenum ok = status(GL_DRAW_FRAMEBUFFER);
-    bind_fb(GL_DRAW_FRAMEBUFFER, (GLuint)was);
-    r->twin_color = c->twin, r->twin_depth = d->twin;
+    bind_fb(GL_DRAW_FRAMEBUFFER, f);
     static int told;
     if (ok != GL_FRAMEBUFFER_COMPLETE) {
       if (!told++) fprintf(stderr, "[rs-gl] multisampling: a twin is not complete (0x%x): that target draws without\n", ok);
-      return NULL;
+      r->twin_color = r->twin_depth = 0;
+      return 0;
     }
+    r->twin_color = c->twin, r->twin_depth = d->twin, r->twin_stencil = r->depth_stencil, r->twin_gen = g_twin_gen;
     if (told++ < 4) fprintf(stderr, "[rs-gl] multisampling: framebuffer %u, %dx%d, %dx\n", f, w, h, n);
   }
-  return r;
+  return 1;
 }
 
-// The twin's samples into the game's textures: colour, depth, and stencil with it
+// The twin's samples into the game's own: colour, depth, and stencil with it
 static void resolve(GLuint f) {
   fbo_rec *r = fbo_of(f, 0);
   if (!r || !r->twin) return;
@@ -391,13 +439,33 @@ static void leave_twin(void) {
   bind_fb(GL_FRAMEBUFFER, target_of(g_bound));
 }
 
-// What a framebuffer's textures get drawn through: anything but the twin puts the twins out of date
+// What a framebuffer's attachments get drawn through: anything but the twin puts the twins out of date
 static void outdate(GLuint f) {
   fbo_rec *r = fbo_of(f, 0);
   if (!r) return;
   tex_rec *t;
   if ((t = tex_of(r->color, 0))) t->valid = 0;
-  if ((t = tex_of(r->depth, 0))) t->valid = 0;
+  if ((t = depth_of(r, 0))) t->valid = 0;
+}
+
+// The game's pass on F, which is bound: in its twin where that is up to date, else in its own
+static void begin_pass(GLuint f) {
+  fbo_rec *r = twinnable(f);
+  int current = r && tex_of(r->color, 0)->valid && depth_of(r, 0)->valid;
+  if (fbo_log() && r) {  // how the twinned passes go: in their twin at once, or not (yet)
+    static unsigned long twin, plain;
+    if (current) twin++;
+    else plain++;
+    if ((twin + plain) % 600 == 0)
+      fprintf(stderr, "[rs-gl] multisampling: of %lu binds of a twinned target, %lu in the twin at once\n", twin + plain, twin);
+  }
+  if (current && make_twin(f, r)) {
+    MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
+    bind_fb(GL_FRAMEBUFFER, r->twin);
+    g_on_twin = 1;
+    return;
+  }
+  outdate(f);
 }
 
 // --- a draw that samples the target it draws into ---
@@ -798,49 +866,44 @@ EXPORT void glBindFramebuffer(GLenum target, GLuint framebuffer) {
   leave_twin();
   g_bound = framebuffer;
   own_units();
-  fbo_rec *r = twinnable(framebuffer);
-  tex_rec *c = r ? tex_of(r->color, 0) : NULL, *d = r ? tex_of(r->depth, 0) : NULL;
-  if (fbo_log() && r) {  // how the twinned passes go: in their twin at once, or not (yet)
-    static unsigned long twin, plain;
-    if (c->valid && d->valid) twin++;
-    else plain++;
-    if ((twin + plain) % 600 == 0)
-      fprintf(stderr, "[rs-gl] multisampling: of %lu binds of a twinned target, %lu in the twin at once\n", twin + plain, twin);
-  }
-  if (r && c->valid && d->valid) {
-    real(GL_FRAMEBUFFER, r->twin);
-    g_on_twin = 1;
-    return;
-  }
   real(GL_FRAMEBUFFER, target_of(framebuffer));
-  outdate(framebuffer);
+  fbo_rec *r = fbo_of(framebuffer, 0);
+  if (!r || !r->by_status) begin_pass(framebuffer);
+}
+
+// Learn & Play's layer asks as it has changed its framebuffer's attachments: what is drawn next is a pass on them
+EXPORT GLenum glCheckFramebufferStatus(GLenum target) {
+  MESA_FN(real, GLenum (*)(GLenum), "glCheckFramebufferStatus");
+  GLenum st = real(target);
+  fbo_rec *r = target == GL_FRAMEBUFFER && !g_on_twin ? fbo_of(g_bound, 0) : NULL;
+  if (r) r->asked = 1;
+  if (r && r->by_status && st == GL_FRAMEBUFFER_COMPLETE) begin_pass(g_bound);
+  return st;
 }
 
 EXPORT void glClear(GLbitfield mask) {
   MESA_FN(real, void (*)(GLbitfield), "glClear");
-  if (!g_on_twin && g_bound) {
-    fbo_rec *r = twinnable(g_bound);
-    if (r) {
-      // a clear of all of a target makes its twin as good as the target: when that leaves both up to date, the
-      // pass goes on in the twin
-      int whole = !g_scissor;
-      tex_rec *c = tex_of(r->color, 0), *d = tex_of(r->depth, 0);
-      int c_ok = c->valid || (whole && (mask & GL_COLOR_BUFFER_BIT) && g_color_mask[0] && g_color_mask[1] &&
-                              g_color_mask[2] && g_color_mask[3]);
-      int d_ok = d->valid || (whole && (mask & GL_DEPTH_BUFFER_BIT) && g_depth_mask &&
-                              (!r->depth_stencil || ((mask & GL_STENCIL_BUFFER_BIT) && (g_stencil_mask & 0xff) == 0xff)));
-      if (fbo_log()) {
-        static unsigned long clears, taken;
-        clears++, taken += c_ok && d_ok;
-        if (clears % 300 == 0)
-          fprintf(stderr, "[rs-gl] multisampling: of %lu clears of a target out of its twin, %lu took it in\n", clears, taken);
-      }
-      if (c_ok && d_ok) {
-        MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
-        bind_fb(GL_FRAMEBUFFER, r->twin);
-        g_on_twin = 1;
-        c->valid = d->valid = 1;
-      }
+  fbo_rec *r = !g_on_twin && g_bound ? twinnable(g_bound) : NULL;
+  if (r) {
+    // a clear of all of a target makes its twin as good as the target: when that leaves both up to date, the
+    // pass goes on in the twin
+    tex_rec *c = tex_of(r->color, 0), *d = depth_of(r, 0);
+    int whole = !g_scissor || (g_box[0] <= 0 && g_box[1] <= 0 && g_box[0] + g_box[2] >= c->w && g_box[1] + g_box[3] >= c->h);
+    int c_ok = c->valid || (whole && (mask & GL_COLOR_BUFFER_BIT) && g_color_mask[0] && g_color_mask[1] &&
+                            g_color_mask[2] && g_color_mask[3]);
+    int d_ok = d->valid || (whole && (mask & GL_DEPTH_BUFFER_BIT) && g_depth_mask &&
+                            (!r->depth_stencil || ((mask & GL_STENCIL_BUFFER_BIT) && (g_stencil_mask & 0xff) == 0xff)));
+    if (fbo_log()) {
+      static unsigned long clears, taken;
+      clears++, taken += c_ok && d_ok;
+      if (clears % 300 == 0)
+        fprintf(stderr, "[rs-gl] multisampling: of %lu clears of a target out of its twin, %lu took it in\n", clears, taken);
+    }
+    if (c_ok && d_ok && make_twin(g_bound, r)) {
+      MESA_FN(bind_fb, void (*)(GLenum, GLuint), "glBindFramebuffer");
+      bind_fb(GL_FRAMEBUFFER, r->twin);
+      g_on_twin = 1;
+      c->valid = d->valid = 1;
     }
   }
   real(mask);
@@ -852,41 +915,89 @@ EXPORT void glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, 
   real(x, y, w, h, format, type, pixels);
 }
 
+// What is attached to the game's framebuffer now: a texture, or a renderbuffer (RB); PLAIN: as a twin can have it
+static void attached(fbo_rec *r, GLenum attachment, GLuint object, int rb, int plain) {
+  int more = 0;
+  if (attachment == GL_COLOR_ATTACHMENT0) {
+    r->color = plain ? object : 0;
+    r->other = object && !plain ? r->other | OTHER_COLOR : r->other & ~OTHER_COLOR;
+  } else if (attachment == GL_DEPTH_ATTACHMENT || attachment == GL_DEPTH_STENCIL_ATTACHMENT) {
+    r->depth = plain ? object : 0, r->depth_rb = rb;
+    r->other = object && !plain ? r->other | OTHER_DEPTH : r->other & ~OTHER_DEPTH;
+    if (attachment == GL_DEPTH_STENCIL_ATTACHMENT) r->stencil = object, r->stencil_rb = rb;
+  } else if (attachment == GL_STENCIL_ATTACHMENT) {
+    r->stencil = object, r->stencil_rb = rb;
+  } else if (object) {
+    more = OTHER_MORE;
+  }
+  if (r->asked && g_back_w > 0) r->by_status = 1;
+  r->depth_stencil = r->stencil && r->stencil == r->depth && r->stencil_rb == r->depth_rb;
+  r->other = (r->other & ~OTHER_STENCIL) | more | (r->stencil && !r->depth_stencil ? OTHER_STENCIL : 0);
+}
+
+// The same attached again to the framebuffer whose twin is drawn into: nothing changes, and the pass goes on
+static int as_attached(GLenum attachment, GLuint object, int rb) {
+  const fbo_rec *r = g_on_twin ? fbo_of(g_bound, 0) : NULL;
+  if (!r || !r->by_status || !object) return 0;
+  if (attachment == GL_COLOR_ATTACHMENT0) return !rb && r->color == object;
+  if (attachment == GL_DEPTH_ATTACHMENT) return r->depth == object && r->depth_rb == rb;
+  return attachment == GL_STENCIL_ATTACHMENT && r->stencil == object && r->stencil_rb == rb;
+}
+
 EXPORT void glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLenum, GLuint, GLint), "glFramebufferTexture2D");
+  if (textarget == GL_TEXTURE_2D && !level && as_attached(attachment, texture, 0)) return;
   leave_twin();
   real(target, attachment, textarget, texture, level);
   if (fbo_log()) fbo_say(level ? "texture level" : "texture", bound_fbo(), attachment, texture, 1);
   fbo_rec *r = fbo_of(g_bound, 1);
   if (!r) return;
-  int plain = textarget == GL_TEXTURE_2D && level == 0;
-  if (attachment == GL_COLOR_ATTACHMENT0) {
-    r->color = plain ? texture : 0;
-    if (texture && !plain) r->other = 1;
-  } else if (attachment == GL_DEPTH_ATTACHMENT || attachment == GL_DEPTH_STENCIL_ATTACHMENT) {
-    r->depth = plain ? texture : 0;
-    r->depth_stencil = attachment == GL_DEPTH_STENCIL_ATTACHMENT;
-    if (texture && !plain) r->other = 1;
-  } else if (attachment == GL_STENCIL_ATTACHMENT) {
-    if (texture && texture != r->depth) r->other = 1;
-    else if (texture) r->depth_stencil = 1;
-  } else if (texture) {
-    r->other = 1;
-  }
+  attached(r, attachment, texture, 0, textarget == GL_TEXTURE_2D && level == 0);
   own_units();
   if (texture) {
     tex_rec *t = tex_of(texture, 1);
-    if (t) t->format = 0, t->valid = 0;  // asked of the driver again when a twin is made
+    if (t && !r->by_status) t->format = 0, t->valid = 0;  // asked of the driver again when a twin is made
   }
 }
 
 EXPORT void glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum rbtarget, GLuint rb) {
   MESA_FN(real, void (*)(GLenum, GLenum, GLenum, GLuint), "glFramebufferRenderbuffer");
+  if (as_attached(attachment, rb, 1)) return;
   leave_twin();
   real(target, attachment, rbtarget, rb);
   if (fbo_log()) fbo_say("renderbuffer", bound_fbo(), attachment, rb, 0);
   fbo_rec *r = fbo_of(g_bound, 1);
-  if (r && rb) r->other = 1;  // (the game's targets are textures: one with a renderbuffer is left as it is)
+  if (r) attached(r, attachment, rb, 1, attachment != GL_COLOR_ATTACHMENT0);  // (a colour is a texture)
+  own_units();
+}
+
+EXPORT void glRenderbufferStorage(GLenum target, GLenum internal, GLsizei w, GLsizei h) {
+  MESA_FN(real, void (*)(GLenum, GLenum, GLsizei, GLsizei), "glRenderbufferStorage");
+  MESA_FN(get_integerv, void (*)(GLenum, GLint *), "glGetIntegerv");
+  real(target, internal, w, h);
+  GLint rb = 0;
+  get_integerv(GL_RENDERBUFFER_BINDING, &rb);
+  tex_rec *t = rec_of(&g_rb, (GLuint)rb, 1);
+  if (t) t->w = w, t->h = h, t->format = (GLint)internal, t->valid = 0;
+}
+
+// A record's twin deleted with what it is the twin of
+static void forget(tex_rec *t) {
+  if (!t) return;
+  MESA_FN(del_rb, void (*)(GLsizei, const GLuint *), "glDeleteRenderbuffers");
+  if (t->twin) del_rb(1, &t->twin), g_twin_gen++;
+  memset(t, 0, sizeof *t);
+}
+
+EXPORT void glDeleteRenderbuffers(GLsizei n, const GLuint *list) {
+  MESA_FN(real, void (*)(GLsizei, const GLuint *), "glDeleteRenderbuffers");
+  for (GLsizei i = 0; list && i < n; i++) {
+    // (as glDeleteTextures: only the pass's own depth ends its twin, as the layer goes on drawing after any other)
+    const fbo_rec *r = g_on_twin && list[i] ? fbo_of(g_bound, 0) : NULL;
+    if (r && r->depth_rb && list[i] == r->depth) leave_twin();
+    forget(rec_of(&g_rb, list[i], 0));
+  }
+  real(n, list);
 }
 
 EXPORT void glGetFramebufferAttachmentParameteriv(GLenum target, GLenum attachment, GLenum pname, GLint *params) {
@@ -912,13 +1023,10 @@ EXPORT void glDeleteFramebuffers(GLsizei n, const GLuint *list) {
 
 EXPORT void glDeleteTextures(GLsizei n, const GLuint *list) {
   MESA_FN(real, void (*)(GLsizei, const GLuint *), "glDeleteTextures");
-  MESA_FN(del_rb, void (*)(GLsizei, const GLuint *), "glDeleteRenderbuffers");
   for (GLsizei i = 0; i < n; i++) {
-    tex_rec *t = tex_of(list[i], 0);
-    if (t) {
-      if (t->twin) del_rb(1, &t->twin);
-      memset(t, 0, sizeof *t);
-    }
+    const fbo_rec *r = g_on_twin && list[i] ? fbo_of(g_bound, 0) : NULL;
+    if (r && (list[i] == r->color || (list[i] == r->depth && !r->depth_rb))) leave_twin();
+    forget(tex_of(list[i], 0));
     for (int u = 0; list[i] && u < 32; u++) {  // (a bound texture deleted leaves 0 bound in its place)
       if (g_bound_2d[u] == list[i]) g_bound_2d[u] = 0;
       if (g_bound_cube[u] == list[i]) g_bound_cube[u] = 0;
@@ -965,6 +1073,12 @@ EXPORT void glDisable(GLenum cap) {
   if (cap == GL_SCISSOR_TEST) g_scissor = 0;
   sampling_on(cap, 0);
   real(cap);
+}
+
+EXPORT void glScissor(GLint x, GLint y, GLsizei w, GLsizei h) {
+  MESA_FN(real, void (*)(GLint, GLint, GLsizei, GLsizei), "glScissor");
+  g_box[0] = x, g_box[1] = y, g_box[2] = w, g_box[3] = h;
+  real(x, y, w, h);
 }
 
 EXPORT void glColorMask(GLboolean r, GLboolean g, GLboolean b, GLboolean a) {

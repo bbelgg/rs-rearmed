@@ -164,8 +164,6 @@ edition" is described there. What has not been tested is under [Open issues](#op
 
 **Faults and limits**
 
-- **On Linux** (not released): there is no anti-aliasing
-  ([the Linux plan](../linux/details/PLAN.md#open-issues)).
 - winmm's device names stop at 31 characters, so on that fallback path a long interface name can lose its channel.
 - **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each, where the Mac edition
   takes 2.3 to 3.3 ms an archive. Three things differ, none of them measured apart: 2,100 of these archives are the

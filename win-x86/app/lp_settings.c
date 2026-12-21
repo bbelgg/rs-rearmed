@@ -28,11 +28,13 @@ const char *const lp_options_keys[] = {
 #ifdef __linux__
 // The Linux edition's own sound switches, which its installer's page offers for Learn & Play too
 // (linux/install/rs_settings.py, LP_OFFERED) and the program's sound reads there (linux/src/audio_select.c,
-// audio_exclusive.c, linux/lp/lp_audio.c): read from options.env as the others, after them.
+// audio_exclusive.c, linux/lp/lp_audio.c): read from options.env as the others, after them. The last two are the
+// start's (linux/install/rs_lp.py), and are here for the log.
 const char *const lp_linux_options_keys[] = {
-    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK", NULL,
+    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
+    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", NULL,
 };
-static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", NULL};
+static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", NULL};
 #else
 const char *const lp_linux_options_keys[] = {NULL};
 static const char *const linux_toggles[] = {NULL};

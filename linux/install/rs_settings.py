@@ -356,23 +356,21 @@ OPTION = {o.key: o for o in ALL_OPTIONS}
 SOON = "Not in the Linux build yet."
 
 # --- Learn & Play's page ------------------------------------------------------------------------------------------
-# Learn & Play (the Windows game, rs_lp.py; not released on Linux) has the same two files in its own folder,
+# Learn & Play (the Windows game, rs_lp.py) has the same two files in its own folder,
 # learn-play/, and its program reads them itself at every start (win-x86/app/lp_main.c, lp_settings.c), as the Mac's
 # Learn & Play app does: the same built-in mods, and of the options those the Mac installer's Learn & Play sheet has
 # that its program on Linux reads, with the Linux edition's own sound switches its reader takes there
 # (lp_linux_options_keys). Each with the source that reads it (test_rs_settings.py looks for its name there), in the
-# Mac list's order, then Linux's. Its start (rs_lp.run) wraps the program in MangoHud for the performance overlay, as
-# the Mac game's does (rs_install.with_hud), but does nothing else of that start's, so the rest of what that start
-# does is not here: the latency buffer it writes into the Mac game's Rocksmith.ini, PipeWire's minimum buffer and
-# Wi-Fi's power saving for the run. Nor anti-aliasing, which the Direct3D 9 layer's drawing doesn't take (its targets'
-# depth is a renderbuffer, and picture_gl.c multisamples only a target whose depth is a texture). Nor what
-# what is the Mac game's audio's: the lean guitar input (the Mac game's input queue), stable device identities (what
-# they fix is the Mac game's, which keeps the string it was given, where Learn & Play copies a device's identity) and
-# the rate set to 48 kHz (always so here: nothing to set). Steady latency for USB audio is a rule of WirePlumber's for
-# every program, written from the Mac game's page: Learn & Play has it too where it is written, and its page leaves it
-# to that one, so that one rule has one switch.
+# Mac list's order, then Linux's. Its start (rs_lp.run) does what the Mac game's does for its switches: MangoHud around
+# the program for the performance overlay, the latency buffer in the game's Rocksmith.ini, and PipeWire's minimum buffer
+# and Wi-Fi's power saving for the run. Not here: what is the Mac game's audio's, the lean guitar input (the Mac game's
+# input queue), stable device identities (what they fix is the Mac game's, which keeps the string it was given, where
+# Learn & Play copies a device's identity) and the rate set to 48 kHz (always so here: nothing to set). Steady latency
+# for USB audio is a rule of WirePlumber's for every program, written from the Mac game's page: Learn & Play has it too
+# where it is written, and its page leaves it to that one, so that one rule has one switch.
 LP_OFFERED = {
     "RS_AUDIO_FRAMES": "linux/darwin/dw_audio.c",
+    "RS_LATENCY_BUFFER": "linux/install/rs_lp.py",
     "RS_AUDIO_RT": "win-x86/shims/audio/wa_com.c",
     "RS_AUDIO_INPUT_TRIM": "win-x86/shims/audio/wa_com.c",
     "RS_AUDIO_INPUT": "shims/coreaudio/rs_audio_input.c",
@@ -389,6 +387,7 @@ LP_OFFERED = {
     "RS_METAL_SCALE": "shims/platform/include/rsp_scale.h",
     "RS_METAL_UPSCALE": "linux/src/upscale.c",
     "RS_METAL_ANISO": "linux/gl/picture_gl.c",
+    "RS_METAL_MSAA": "linux/gl/picture_gl.c",
     "RS_METAL_SHARPEN": "linux/src/upscale.c",
     "RS_METAL_DRAWABLES": "linux/src/upscale.c",
     "RS_METAL_HUD": "linux/install/rs_lp.py",
@@ -407,11 +406,13 @@ LP_OFFERED = {
     "RS_AUDIO_LOG": "linux/src/audio_common.c",
     "RS_STEAM_LOG": "shims/steam/src/shim.cpp",
     "RS_FILE_LOG": "tools/ws7/recomp/runtime/rc_file.c",
-    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys)
+    # Linux's own (win-x86/app/lp_settings.c's lp_linux_options_keys; the last two are the start's)
     "RS_AUDIO_BACKEND": "linux/src/audio_select.c",
     "RS_AUDIO_EXCLUSIVE": "linux/src/audio_exclusive.c",
     "RS_AUDIO_EXCLUSIVE_OUTPUT": "linux/src/audio_exclusive.c",
     "RS_AUDIO_ONE_CALLBACK": "linux/lp/lp_audio.c",
+    "RS_AUDIO_MIN_QUANTUM": "linux/install/rs_lp.py",
+    "RS_WIFI_POWER_SAVE_OFF": "linux/install/rs_lp.py",
 }
 # The words where Learn & Play's are others than this page's: the Mac installer's for the mods (its lpDetail), and
 # Linux's for what Learn & Play's program does otherwise here; a line under the option where its words are long.
@@ -427,6 +428,9 @@ LP_DETAIL = {
                           "the Windows game's exclusive mode. This can lower the delay. Other programs can't play on "
                           "those cards while the game runs. Default: as ExclusiveMode in the game's Rocksmith.ini "
                           "says, which is on as the game comes. Off: through the sound system.",
+    "RS_AUDIO_MIN_QUANTUM": "Only helps with Exclusive mode set to Off. Exclusive mode is on as the game comes, and does "
+                            "not use PipeWire. "
+                            + OPTION["RS_AUDIO_MIN_QUANTUM"].detail,
     "RS_AUDIO_ONE_CALLBACK": "When the sound system asks for more sound than the game has ready, the game is asked for "
                              "the rest and waited for, for up to three quarters of the time asked for, instead of the "
                              "gap playing as silence. Automatic: on with PulseAudio, which can ask for several blocks "
@@ -436,6 +440,7 @@ LP_BRIEF = {
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",
     "RS_AUDIO_ONE_CALLBACK": "Trial: waits for the game's sound when the sound system asks for more. Off if it ticks.",
     "RS_AUDIO_EXCLUSIVE": "Lower delay; other programs can't use the game's sound cards. Default: the game's own, on.",
+    "RS_AUDIO_MIN_QUANTUM": "Only with Exclusive mode off: limits PipeWire's buffers to the game's size while you play.",
 }
 # Where Learn & Play's choices are others than this page's: exclusive mode, which without the switch follows
 # ExclusiveMode in its own Rocksmith.ini (linux/lp/lp_audio.c, audio_exclusive.c), on as the Windows game comes, so

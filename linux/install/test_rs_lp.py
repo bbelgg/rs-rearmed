@@ -588,6 +588,56 @@ class Start(Base):
         self.assertNotIn("not linked again", err.read())
         self.assertTrue(rs_lp.relink_needed(self.lp, self.host))  # (tried again at the next start)
 
+    def ini(self, *folder):
+        return os.path.join(self.lp, *folder, "Rocksmith.ini")
+
+    def test_the_latency_buffer_goes_into_the_games_ini(self):
+        self.installed()
+        own, came = self.ini("userdata", "game"), self.ini("game")
+        write(os.path.join(self.lp, "options.env"), "RS_LATENCY_BUFFER=2\n")
+        if os.path.exists(came):
+            os.remove(came)
+        self.run_()
+        self.assertFalse(os.path.exists(own))  # none of the game's yet: it makes its own at its first start
+        write(came, b"[Audio]\r\nExclusiveMode=1\r\nLatencyBuffer=4\r\n[Net]\r\nUseProxy=1\r\n")
+        self.run_()
+        with open(own, "rb") as f:  # (its line ends kept, and nothing else changed)
+            self.assertEqual(f.read(), b"[Audio]\r\nLatencyBuffer=2\r\nExclusiveMode=1\r\n[Net]\r\nUseProxy=1\r\n")
+        self.assertIn("LatencyBuffer=4", read(came))  # the copy's stays as it came
+        write(own, "[Audio]\nLatencyBuffer=3\n")
+        write(os.path.join(self.lp, "options.env"), "RS_LATENCY_BUFFER=99\n")
+        self.run_()
+        self.assertEqual(read(own), "[Audio]\nLatencyBuffer=3\n")  # not a value: the game's own choice
+        with mock.patch.dict(os.environ, {"RS_LATENCY_BUFFER": "1"}):  # the environment's first, as in the program
+            self.run_()
+        self.assertEqual(read(own), "[Audio]\nLatencyBuffer=1\n")
+
+    def test_a_latency_buffer_that_can_not_be_written_does_not_stop_the_start(self):
+        self.installed()
+        own = self.ini("userdata", "game")
+        write(own, "[Audio]\nLatencyBuffer=3\n")
+        write(os.path.join(self.lp, "options.env"), "RS_LATENCY_BUFFER=2\n")
+        os.mkdir(own + ".new")  # (in the way of the write, for root too)
+        with self.stderr() as err:
+            path, _, _ = self.run_()
+        self.assertEqual(path, os.path.join(self.lp, "image", "rs2014_lp"))
+        self.assertEqual(read(own), "[Audio]\nLatencyBuffer=3\n")
+        self.assertIn("the latency buffer was not set in Rocksmith.ini", err.read())
+
+    def test_pipewire_and_wifi_for_the_run(self):
+        """The Mac game's start's two, given Learn & Play's switches, its ini's folder and the home's mark."""
+        self.installed()
+        write(self.ini("userdata", "game"), "[Audio]\nLatencyBuffer=1\n")
+        write(os.path.join(self.lp, "options.env"), "RS_AUDIO_MIN_QUANTUM=1\nRS_AUDIO_FRAMES=64\nRS_WIFI_POWER_SAVE_OFF=1\n")
+        seen = []
+        with mock.patch.object(rs_install, "lower_quantum", lambda game, env, notes: seen.append((game, dict(env)))), \
+                mock.patch.object(rs_install, "wifi_awake", lambda env, notes, mark: seen.append((mark, dict(env)))):
+            self.run_()
+        env = {"RS_AUDIO_MIN_QUANTUM": "1", "RS_AUDIO_FRAMES": "64", "RS_WIFI_POWER_SAVE_OFF": "1"}
+        self.assertEqual(seen, [(os.path.join(self.lp, "userdata", "game"), env),
+                                (os.path.join(self.home, "logs", rs_install.WIFI_MARK), env)])
+        self.assertTrue(os.path.isdir(os.path.join(self.home, "logs")))
+
     def test_a_relink_that_calls_for_a_build_says_to_install_again(self):
         """(the driver's exit 4: the kept archives were translated another way)"""
         self.installed()

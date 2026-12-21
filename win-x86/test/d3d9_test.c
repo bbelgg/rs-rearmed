@@ -122,7 +122,7 @@ enum {
 };
 enum {
     DEV_Release = 2, DEV_Reset = 16, DEV_Present = 17, DEV_GetBackBuffer = 18, DEV_CreateTexture = 23, DEV_CreateVertexBuffer = 26,
-    DEV_CreateIndexBuffer = 27, DEV_GetRenderTargetData = 32, DEV_CreateOffscreenPlainSurface = 36,
+    DEV_CreateIndexBuffer = 27, DEV_CreateDepthStencilSurface = 29, DEV_GetRenderTargetData = 32, DEV_CreateOffscreenPlainSurface = 36,
     DEV_SetRenderTarget = 37, DEV_BeginScene = 41, DEV_EndScene = 42, DEV_Clear = 43, DEV_SetTransform = 44,
     DEV_GetTransform = 45, DEV_MultiplyTransform = 46, DEV_SetViewport = 47, DEV_SetMaterial = 49, DEV_SetLight = 51,
     DEV_GetLight = 52, DEV_LightEnable = 53, DEV_SetRenderState = 57, DEV_GetRenderState = 58,
@@ -218,6 +218,9 @@ static void two_threads(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t vb, ui
 #endif
 static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
 static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb, uint32_t vs, uint32_t ps);
+#ifdef __linux__
+static void antialiasing(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps);
+#endif
 
 // the seam's display size (win32_user32.c in the game): a fixed 1920x1080 desktop here
 void w32_display_size(int32_t *w, int32_t *h) {
@@ -563,6 +566,9 @@ int main(int argc, char **argv) {
         check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer again");
     }
 
+#ifdef __linux__
+    antialiasing(dev, bb, rts, decl2, vs3, ps3);
+#endif
     formats(dev, bb, rts, vb, decl, vs, ps);
     fixed_function(dev, bb, tex, vb, vs, ps);
     if (corpus_dir) corpus(dev, corpus_dir);
@@ -1154,5 +1160,81 @@ static void two_threads(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t vb, ui
     check(fbad == 0, "thread 1: Present shows the back buffer after the second thread's calls (%d wrong)", fbad);
     sem_destroy(&tt.drawn);
     alarm(0);
+}
+#endif
+
+#ifdef __linux__
+// Anti-aliasing (RS_METAL_MSAA, linux/gl/picture_gl.c), or none: the edge of a triangle over a cleared back buffer has
+// colours between the two only with it. The pass goes on in its samples after another target's (whose depth is the same
+// surface), after a Present and after the release of a depth surface it does not use; what is behind the triangle stays behind it by its depth, whichever way each pass is
+// drawn; and a target of another shape has none.
+static int between(uint32_t dev, uint32_t rt, uint32_t *px) {
+    read_target(dev, rt, W, H, px);
+    int n = 0;
+    for (int k = 0; k < W * H; k++) {
+        uint32_t r = px[k] >> 16 & 255;
+        n += r > 8 && r < 247;
+    }
+    return n;
+}
+
+static void triangle(uint32_t dev, float z, float r, float g, float b, const float (*v)[2]) {
+    float t[3][4], color[4] = {r, g, b, 1};
+    for (int k = 0; k < 3; k++) t[k][0] = v[k][0], t[k][1] = v[k][1], t[k][2] = z, t[k][3] = 1;
+    com(dev, DEV_SetPixelShaderConstantF, 3, 0, gcopy(color, sizeof color), 1);
+    check(com(dev, DEV_DrawPrimitiveUP, 4, PT_TRIANGLELIST, 1, gcopy(t, sizeof t), 16) == D3D_OK, "a triangle");
+}
+
+static void antialiasing(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps) {
+    const char *e = getenv("RS_METAL_MSAA");
+    int on = e && atoi(e) > 1;
+    static const float corner[3][2] = {{-1, 1}, {1, 1}, {-1, -1}}, all[3][2] = {{-1, 1}, {3, 1}, {-1, -3}};
+    uint32_t px[W * H], again[W * H];
+    float ident[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    com(dev, DEV_SetVertexShaderConstantF, 3, 0, gcopy(ident, sizeof ident), 4);
+    com(dev, DEV_SetVertexDeclaration, 1, decl);
+    com(dev, DEV_SetVertexShader, 1, vs);
+    com(dev, DEV_SetPixelShader, 1, ps);
+    com(dev, DEV_SetRenderState, 2, RS_CULLMODE, 1);
+    com(dev, DEV_SetRenderState, 2, RS_ZENABLE, 1);
+    com(dev, DEV_SetRenderState, 2, RS_ZWRITEENABLE, 1);
+    com(dev, DEV_SetRenderState, 2, RS_ZFUNC, 4 /* LESSEQUAL */);
+    com(dev, DEV_SetRenderTarget, 2, 0, bb);
+    com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET | CLEAR_ZBUFFER | CLEAR_STENCIL, 0xFF000000u, fbits(1.0f), 0);
+    triangle(dev, 0.25f, 1, 0, 0, corner);
+    int n = between(dev, bb, px);
+    check(on ? n >= H / 2 : n == 0, "anti-aliasing %s: %d pixels of the edge between the two colours", on ? "on" : "off", n);
+    check(px[W + 2] == 0xFFFF0000u && (px[W * H - 1] & 0xFFFFFF) == 0, "the triangle, and what is not in it (%08x, %08x)",
+          px[W + 2], px[W * H - 1]);
+    // away to another target and back: the samples are kept, and so is the depth
+    com(dev, DEV_SetRenderTarget, 2, 0, rts);
+    triangle(dev, 0.5f, 0, 0, 1, all);  // (no clear of the target: drawn on the depth as it is, behind the triangle)
+    com(dev, DEV_SetRenderTarget, 2, 0, bb);
+    int kept = between(dev, bb, again);
+    check(kept == n && !memcmp(px, again, sizeof px), "another target between: the edge as it was (%d pixels)", kept);
+    read_target(dev, rts, W, H, again);
+    check(again[W * H - 1] == 0xFF0000FFu, "drawn where the depth lets it (%08x)", again[W * H - 1]);
+    check(again[W + 2] != 0xFF0000FFu, "and not behind the triangle, in a target that shares its depth (%08x)", again[W + 2]);
+    com(dev, DEV_SetRenderTarget, 2, 0, bb);
+    com(dev, DEV_Present, 4, 0, 0, 0, 0);
+    triangle(dev, 0.5f, 0, 1, 0, all);
+    between(dev, bb, again);
+    check(again[W + 2] == 0xFFFF0000u && again[W * H - 1] == 0xFF00FF00u,
+          "after a Present, the same picture goes on: behind the triangle, and beside it (%08x, %08x)", again[W + 2],
+          again[W * H - 1]);
+    // a depth surface no pass uses, released in the middle of one: what is drawn after it stays when the pass goes on
+    com(dev, DEV_SetRenderTarget, 2, 0, bb);
+    com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET | CLEAR_ZBUFFER | CLEAR_STENCIL, 0xFF000000u, fbits(1.0f), 0);
+    triangle(dev, 0.5f, 1, 0, 0, all);
+    uint32_t out = galloc(4);
+    check(com(dev, DEV_CreateDepthStencilSurface, 8, W, H, FMT_D24S8, 0, 0, 0, out, 0) == D3D_OK, "another depth surface");
+    check(com(gptr(out), RES_Release, 0) == 0, "released");
+    triangle(dev, 0.4f, 0, 1, 0, all);
+    com(dev, DEV_SetRenderTarget, 2, 0, bb);
+    triangle(dev, 0.3f, 0, 0, 1, corner);
+    read_target(dev, bb, W, H, again);
+    check(again[W + 2] == 0xFF0000FFu && again[W * H - 1] == 0xFF00FF00u,
+          "a depth surface released in a pass: what was drawn next is there (%08x, %08x)", again[W + 2], again[W * H - 1]);
+    com(dev, DEV_SetRenderState, 2, RS_ZENABLE, 0);
 }
 #endif

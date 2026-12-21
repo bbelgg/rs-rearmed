@@ -565,7 +565,9 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   anisotropic filtering of the textures the game filters between mipmaps (`RS_METAL_ANISO`, 1 to 16, default 16), and
   MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8 through a multisampled twin of each framebuffer, resolved
   into the game's own textures; 1, off, is the default here, where the Mac's is 4, for the cost on a GPU in the
-  processor). Supersampling's framebuffer 0 is here too. `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
+  processor). Learn & Play's too (not released): its Direct3D 9 layer has one framebuffer, whose attachments it changes
+  for each target, and a depth that is a renderbuffer, so a pass there begins at `glCheckFramebufferStatus`, once they
+  are in place, and the render size is its back buffer's (`rs_system_gl_back_buffer`). Supersampling's framebuffer 0 is here too. `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
   A draw that samples the texture it draws into (the tuner blurs its peg's glow in place that way, twice a frame)
   has a texture barrier before it, where the Metal core samples a copy: OpenGL leaves such a draw undefined, and a
   driver that keeps a pass in tile memory (Mesa's asahi on an Apple M1) gives it the texture as the pass before left
@@ -928,10 +930,9 @@ What differs from the Mac:
   `#ifdef __linux__`, `cache_overlay.py`'s `LINUX_MENU_OPTIONS`): frame rate, any window shape, the multithreaded GL
   engine, low latency, sharper upscaling, full resolution, render scale, sharpening, anti-aliasing (off by default
   here), texture filtering and the performance overlay. The renderer's choice and the Metal renderer's options that
-  have no OpenGL form (COLOR) are left out. Learn & Play's (not released) is the same list in the same words without
-  anti-aliasing (`LP_LINUX_MENU_OPTIONS`; `rs_menu_opt_here` with its list): `picture_gl.c`'s MSAA takes a target whose
-  depth is a texture, and the Direct3D 9 layer's targets have a renderbuffer's. `make -C linux check-lp-menu` (in
-  `check` and `lp-check`) holds both games' native rows to the overlay's.
+  have no OpenGL form (COLOR) are left out. Learn & Play's (not released) is the same list in the same words
+  (`LP_LINUX_MENU_OPTIONS`). `make -C linux check-lp-menu` (in `check` and `lp-check`) holds both games' native rows to
+  the overlay's.
 - **The menu overlay and the title logo** are made at setup and refresh, as on the Mac, and the start remakes the
   overlay when `cache_overlay.py` or `bank_players.py` has changed (`.rearmed/overlay-tool` records the ones that made
   it), or when a third and a fourth player were switched on or off since (`.rearmed/overlay-players`, which the Mac's
@@ -1147,9 +1148,10 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   Mac game's on arm64 (`rs_lp.py`, `rs_mac.py`).
   Its Settings and switches page (`SettingsPage` with `lp`) writes `learn-play/settings.env` and `options.env`: the
   built-in mods and the options its program reads on Linux (`rs_settings.LP_OFFERED`, each with the source that reads
-  it, which a test checks). Four are Linux's sound options, which `lp_settings.c` takes from `options.env` on Linux
+  it, which a test checks). Six are Linux's sound options, which `lp_settings.c` takes from `options.env` on Linux
   alone (`lp_linux_options_keys`); exclusive mode among them is a choice (`LP_CHOICES`) whose default is `ExclusiveMode`
-  in Learn & Play's `Rocksmith.ini` (`lp_audio.c`). Left out: what only the Mac game's start does (the latency buffer,
-  PipeWire's minimum buffer, Wi-Fi's power saving), Steady latency for USB audio (its WirePlumber rule is every
-  program's, and the Mac game's page owns it), and Anti-aliasing. The Performance overlay is MangoHud around the
-  program, as for the Mac game (`rs_install.with_hud`).
+  in Learn & Play's `Rocksmith.ini` (`lp_audio.c`). Three are the start's (`rs_lp.run`), as for the Mac game: the latency
+  buffer, written into the game's own `Rocksmith.ini` (`latency_ini`), and PipeWire's minimum buffer and Wi-Fi's power
+  saving for the run (`lower_quantum`, `wifi_awake`; the mark of Wi-Fi left off is the home's, one for both games). Left
+  out: Steady latency for USB audio (its WirePlumber rule is every program's, and the Mac game's page owns it). The
+  Performance overlay is MangoHud around the program, as for the Mac game (`rs_install.with_hud`).

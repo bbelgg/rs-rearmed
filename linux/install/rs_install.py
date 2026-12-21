@@ -909,11 +909,21 @@ def steam_facts(path, env):
 
 def offline_ini(text, latency=None):
     """The game's Rocksmith.ini with the keys the Mac launcher forces too: [Net] AutoLogin=0 and [Renderer.MacOS]
-    DisableBrowser=1, in a file that lacks the key or its section as well, and [Audio] LatencyBuffer when one is
-    given. The game takes its defaults for every key a file lacks."""
+    DisableBrowser=1, and [Audio] LatencyBuffer when one is given (with_keys)."""
     forced = {"[Net]": ("AutoLogin", "0"), "[Renderer.MacOS]": ("DisableBrowser", "1")}
     if latency:
         forced["[Audio]"] = ("LatencyBuffer", str(latency))
+    return with_keys(text, forced)
+
+
+def latency_buffer(value):
+    """RS_LATENCY_BUFFER's VALUE as the game's LatencyBuffer, 1 to 16; None for any other."""
+    return value if re.match(r"([1-9]|1[0-6])$", value or "") else None
+
+
+def with_keys(text, forced):
+    """A Rocksmith.ini's TEXT with FORCED ({"[Section]": (key, value)}), in a file that lacks the key or its section as
+    well. The game takes its defaults for every key a file lacks."""
     out, seen, section = [], set(), None
     for line in text.replace("\r", "").split("\n"):
         if line.startswith("["):
@@ -944,8 +954,7 @@ def write_ini(game, env):
             break
         except OSError:
             pass
-    latency = env.get("RS_LATENCY_BUFFER", "")
-    new = offline_ini(text, latency if re.match(r"([1-9]|1[0-6])$", latency) else None)
+    new = offline_ini(text, latency_buffer(env.get("RS_LATENCY_BUFFER")))
     if new != text or not os.path.exists(path):
         with open(path + ".new", "w", encoding="utf-8") as f:
             f.write(new)
@@ -1391,13 +1400,17 @@ def drop(path):
         pass
 
 
-def wifi_awake(env, notes, run=subprocess.run, keep=None, mark=None, running=game_running):
+def either_running():
+    return game_running() or game_running("learn-play")
+
+
+def wifi_awake(env, notes, run=subprocess.run, keep=None, mark=None, running=either_running):
     """RS_WIFI_POWER_SAVE_OFF=1 (Settings and switches): Wi-Fi power saving off for the run, where it is on, MARK
     written, and KEEP(MARK) started to switch it on again when the game ends (keep_wifi, for this process once it is the
     game's program). Nothing without the switch, steamos-manager, or power saving on. Where MARK is there already, an
     earlier run switched power saving off and did not live to switch it on again: if it is still off, it is the game's
-    to switch on (now, or when this run ends), unless a game runs (RUNNING(), another home's). What it did, or why not,
-    in NOTES."""
+    to switch on (now, or when this run ends), unless a game runs (RUNNING(), another home's, or the home's other game:
+    the two share the home's mark). What it did, or why not, in NOTES."""
     import rs_settings
     key = rs_settings.WIFI_KEY
     wanted = env.get(key) == "1"

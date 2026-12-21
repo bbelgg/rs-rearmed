@@ -2,7 +2,7 @@
 // (tools/ws7/recomp/overrides/mods/menu_options.c, which says what each method does and why). The options, their
 // switches and files and why one is locked are one source with it (menu_options_common.c); Learn & Play's list
 // leaves out the renderer and the OpenGL engine, as its overlay does (cache_overlay.py, LP_MENU_OPTIONS). On Linux
-// its list is the Mac game's there, in Linux's words, without Anti-Aliasing (LP_LINUX_MENU_OPTIONS).
+// its list is the Mac game's there, in Linux's words (LP_LINUX_MENU_OPTIONS).
 //
 // The Mac sets its methods in the classes' vtables; here the same five functions are `wrap` lines of the win32
 // override module (tools/targets/names/overrides/win32.list), so the native one below runs in front of the

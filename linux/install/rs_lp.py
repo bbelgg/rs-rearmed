@@ -28,6 +28,7 @@ What it makes in learn-play/ of the home, as the Mac's ~/Library/Application Sup
     tools/       a compiler the build downloaded, when the PC has none
     settings.env, options.env   read by the program itself (win-x86/app/lp_main.c)
 """
+import contextlib
 import hashlib
 import json
 import os
@@ -654,6 +655,27 @@ def refresh(args):
 
 # --- the start ---------------------------------------------------------------------------------------------------
 
+def latency_ini(lp, latency):
+    """The Rocksmith.ini Learn & Play reads, with LATENCY as its [Audio] LatencyBuffer (None: as it is): the game's own
+    writes, in userdata/game (win-x86/shims/win32_kfile.c), else the one its files came with, which stays as it came.
+    Where there is neither, the game makes one at its first start, and the next start sets it."""
+    own, came = (os.path.join(lp, *d, "Rocksmith.ini") for d in (("userdata", "game"), ("game",)))
+    path = next((p for p in (own, came) if os.path.isfile(p)), own)
+    if not latency or not os.path.isfile(path):
+        return path
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
+        text = f.read()
+    new = rsi().with_keys(text, {"[Audio]": ("LatencyBuffer", latency)})
+    if "\r\n" in text:  # (Windows' line ends, as the game writes them)
+        new = new.replace("\n", "\r\n")
+    if new != text:
+        os.makedirs(os.path.dirname(own), exist_ok=True)
+        with open(own + ".new", "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(new)
+        os.replace(own + ".new", own)
+    return own if os.path.isfile(own) else path
+
+
 def run(args, execve=os.execve, run_child=None):
     r = rsi()
     r.processor_check()
@@ -728,6 +750,18 @@ def run(args, execve=os.execve, run_child=None):
     program = os.path.join(lp, "image", PROGRAM)
     # The Performance overlay (RS_METAL_HUD=1) is MangoHud around the program, as for the Mac game
     argv = r.with_hud([program] + list(args.rest), env, notes, on=setting("RS_METAL_HUD") == "1")
+    # What else the Mac game's start does around its program: the latency buffer in the game's Rocksmith.ini, and for
+    # the run PipeWire's minimum buffer and Wi-Fi's power saving, each put back by a helper when the game ends
+    try:
+        ini = latency_ini(lp, r.latency_buffer(setting("RS_LATENCY_BUFFER")))
+    except OSError as e:  # (the disk full, say: the game starts with the file as it is)
+        notes.append("[audio] the latency buffer was not set in Rocksmith.ini: %s" % e)
+        ini = latency_ini(lp, None)
+    switches = {k: setting(k) for k in ("RS_AUDIO_MIN_QUANTUM", "RS_AUDIO_FRAMES", "RS_WIFI_POWER_SAVE_OFF")}
+    r.lower_quantum(os.path.dirname(ini), switches, notes)
+    with contextlib.suppress(OSError):  # (the mark is the home's: the Mac game's start's too)
+        os.makedirs(os.path.join(home, "logs"), exist_ok=True)
+    r.wifi_awake(switches, notes, mark=r.wifi_mark(home))
     for line in notes:
         os.write(2, (line + "\n").encode())
     execve(argv[0], argv, env)

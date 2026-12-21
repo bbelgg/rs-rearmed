@@ -158,6 +158,7 @@ static struct {
     void (*TexParameteri)(GLenum, GLenum, GLint);
     void (*FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
     void (*ActiveTexture)(GLenum);
+    void (*back_buffer)(unsigned fbo, int w, int h);  // libRSSystemGL's own (NULL without it)
 #endif
 } sys;
 static int sys_ok;
@@ -196,6 +197,7 @@ static void sys_load(void) {
     S(TexParameteri, "glTexParameteri");
     S(FramebufferTexture2D, "glFramebufferTexture2D");
     S(ActiveTexture, "glActiveTexture");
+    *(void **)&sys.back_buffer = dlsym(h, "rs_system_gl_back_buffer");
 #endif
 #undef S
     sys_ok = ok;
@@ -239,6 +241,8 @@ static int gl_storage_tex(rs_gfx_context *c) {
     sys.ActiveTexture((GLenum)unit);
     sys.BindRenderbuffer(GL_RENDERBUFFER, c->depth_stencil);
     sys.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, c->w, c->h);
+    // (the size the caller renders at: libRSSystemGL's multisampling, linux/gl/picture_gl.c, goes by it)
+    if (sys.back_buffer) sys.back_buffer(c->fbo, c->w, c->h);
     sys.BindFramebuffer(GL_FRAMEBUFFER, c->fbo);
     sys.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, c->color, 0);
     sys.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, c->depth_stencil);
@@ -272,6 +276,9 @@ static int gl_storage(rs_gfx_context *c) {
     sys.RenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, c->w, c->h);
     sys.BindRenderbuffer(GL_RENDERBUFFER, c->depth_stencil);
     sys.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, c->w, c->h);
+#ifdef __linux__
+    if (sys.back_buffer) sys.back_buffer(c->fbo, c->w, c->h);  // (as gl_storage_tex)
+#endif
     sys.BindFramebuffer(GL_FRAMEBUFFER, c->fbo);
     sys.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, c->color);
     sys.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, c->depth_stencil);

@@ -216,11 +216,9 @@ class LearnAndPlay(unittest.TestCase):
     """Learn & Play's page: what its program on Linux reads, of the Mac installer's Learn & Play sheet and of Linux's
     own, in the same files of its own folder."""
     ROOT = os.path.join(HERE, "..", "..")
-    # Left out, each for a reason rs_settings.py's LP_OFFERED says: the Mac game's start's work, the Mac game's audio,
-    # anti-aliasing (not taken by the Direct3D 9 layer's drawing), Apple's, and the one rule of WirePlumber's, which the
-    # Mac game's page has
-    LEFT_OUT = ("RS_LATENCY_BUFFER", "RS_METAL_MSAA", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF",
-                "RS_AUDIO_INPUT_LEAN", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE", "RS_AUDIO_INPUTS_FIRST",
+    # Left out, each for a reason rs_settings.py's LP_OFFERED says: the Mac game's audio, Apple's, and the one rule of
+    # WirePlumber's, which the Mac game's page has
+    LEFT_OUT = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE", "RS_AUDIO_INPUTS_FIRST",
                 "RS_METAL_COLORS", "RS_AUDIO_USB_STEADY")
 
     def lp_settings_c(self):
@@ -265,7 +263,8 @@ class LearnAndPlay(unittest.TestCase):
 
     def test_the_macs_learn_and_play_sheet(self):
         """What the Mac installer's sheet has for Learn & Play is here but for what its program on Linux does not read,
-        and what it has for the Mac game alone is not, but Mesa's own thread, which Learn & Play's window here has."""
+        and what it has for the Mac game alone is not, but Mesa's own thread, which Learn & Play's window here has, and
+        the latency buffer, which its start here writes."""
         if not os.path.exists(SWIFT):
             self.skipTest("the Mac installer's source is not here (a packaged build)")
         swift = read(SWIFT)
@@ -273,7 +272,7 @@ class LearnAndPlay(unittest.TestCase):
         offered = set(rs_settings.LP_OFFERED)
         for key, e in editions.items():
             if e == "mac":
-                self.assertEqual(key in offered, key == "RS_GL_MTENGINE", key)
+                self.assertEqual(key in offered, key in ("RS_GL_MTENGINE", "RS_LATENCY_BUFFER"), key)
             else:
                 self.assertEqual(key in offered, key not in self.LEFT_OUT, key)
         lp_details = dict(re.findall(r'BuiltInMod\(key: "(\w+)"(?:(?!BuiltInMod\().)*?lpDetail: "([^"]+)"', swift, re.S))
@@ -290,6 +289,10 @@ class LearnAndPlay(unittest.TestCase):
                 self.assertTrue(rs_settings.available(o, True), o.key)
         for key in rs_settings.LP_BRIEF:
             self.assertIn(key, rs_settings.LP_DETAIL)
+        o = rs_settings.OPTION["RS_AUDIO_MIN_QUANTUM"]  # (no effect in exclusive mode, on by default there: said)
+        for words in (rs_settings.brief(o, True), rs_settings.detail(o, True)):
+            self.assertIn("with Exclusive mode", words)
+        self.assertNotIn("Exclusive mode", rs_settings.detail(o))
         # the Mac game's page keeps its own words
         o = rs_settings.OPTION["RS_AUDIO_FRAMES"]
         self.assertEqual(rs_settings.detail(o), rs_settings.LINUX_DETAIL["RS_AUDIO_FRAMES"])

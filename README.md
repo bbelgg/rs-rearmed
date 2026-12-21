@@ -73,7 +73,7 @@ More: [Linux requirements](docs/linux/INSTALL.md#requirements).
    and open it.
 2. macOS refuses to open it the first time, as the installer isn't notarized. Click **Open Anyway** in **System
    Settings**, **Privacy & Security**.
-3. Choose your game and click **Build & Install**. It tells you when it needs you. A first build takes about 15
+3. Choose your game and click **Build & Install**. It tells you when it needs you. A first install takes about 20
    minutes for the Mac game and about 25 for Learn & Play, on an M2.
 4. Start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from `~/Applications`.
 
@@ -94,8 +94,8 @@ The steps in full are in [the Linux install guide](docs/linux/INSTALL.md). You c
 
 ## Mac, Windows and Linux compared
 
-The Mac and Learn & Play editions are released and playable. Learn & Play has had far less testing than the Mac edition.
-The Linux edition is new in 1.23.0. It plays the Mac game on the PCs it has been tried on
+The Mac and Learn & Play editions are released and playable. Learn & Play has had far less testing than the Mac
+edition. The Linux edition is new in 1.23.0. It plays the Mac game on the PCs it has been tried on
 ([status](docs/linux/PLAN.md#status)).
 
 ✅ works (tested) · ⚠️ present, not tested · ❌ not implemented

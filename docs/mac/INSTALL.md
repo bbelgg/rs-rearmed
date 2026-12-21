@@ -127,8 +127,7 @@ Finder hides the Library folder. To open a folder such as `~/Library/Application
 - **Two players**: load each player's profile on its own, pick their input in Path/Input, and leave through the menus
   so it saves. Then both play in MULTIPLAYER ([Two players](details/INSTALL.md#two-players)).
 - **The renderer**: if two starts with Metal in a row end in a crash or a force quit, the game switches to OpenGL by
-  itself and tells you. Choose
-  Metal in the installer to try it again ([Renderer](details/INSTALL.md#renderer)).
+  itself and tells you. Choose Metal in the installer to try it again ([Renderer](details/INSTALL.md#renderer)).
 
 ## Settings and switches
 
@@ -169,7 +168,8 @@ Each setting, and its switch for a terminal: [Settings and switches](details/INS
   ([Guitar input](details/INSTALL.md#guitar-input)).
 - A calibration stopped partway still counts as done. Run it to the end to set the level.
 - Of two custom songs that share an arrangement ID or a song key, one may not be listed.
-- With Metal, the first play of a song, venue or mode can stutter for up to half a second. Later plays are smooth.
+- With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute. Later plays are
+  smooth.
 - After a macOS update the game prepares its shaders again as it plays. Click **Build & Install** to have this done
   first.
 - Mods that draw with OpenGL show nothing with Metal. Use a version of the mod that draws through RS Re-ARMed's

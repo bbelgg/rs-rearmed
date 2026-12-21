@@ -25,7 +25,7 @@ then keeps its own progress, so progress in one doesn't reach the other.
 | Testing | the most | far less |
 | CPU in a song at 60 fps | 44-46% of a core | 52-54% of a core ([details](windows/details/PERFORMANCE.md#toward-the-mac-edition)) |
 | Memory | about 1.3 GB | about 1.4 GB |
-| First build on an M2 | about 15 minutes | about 25 minutes |
+| First install on an M2 | about 20 minutes | about 25 minutes |
 | Game download | about 6.4 GB | about 5.5 GB |
 
 Learn & Play draws with Metal only: the Mac game also has OpenGL, as a choice and a fallback. Learn & Play's low guitar

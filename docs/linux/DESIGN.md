@@ -1036,7 +1036,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   is linked with `-rdynamic` and finds its libraries beside it (`$ORIGIN`).
 - **The AppImage.** `make -C linux appdir` lays out the program and its libraries in `usr/lib/rs-rearmed` (with the
   build system's SDL 3, the one library a system may lack), the setup in `usr/share/rs-rearmed` (`rs_install.py`,
-  `rs_settings.py`, `rs_gui.py`, the version, the commit built, the licences, and the Mac tools it uses:
+  `rs_settings.py`, `rs_gui.py`, `rs_dropdown.py`, the version, the commit built, the licences, and the Mac tools it uses:
   `gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`, `psarc_pack.py`, `logo.py`
   with `tag.png`, `targets.py` with `mac-x64/target.toml`), and `usr/bin/rs-rearmed` as the command
   (`install/launch.sh`, which runs the setup with the system's Python 3, and says so in a window when there is none).

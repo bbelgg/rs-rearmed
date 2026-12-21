@@ -687,7 +687,8 @@ endif
 	install -m 644 ../win-x86/imports/lp_harvest.py ../win-x86/imports/*.tsv $(APPSHARE)/win-x86/imports/
 	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
-	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_lp.py install/lp_driver.py \
+	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_dropdown.py install/rs_lp.py \
+	    install/lp_driver.py \
 	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi

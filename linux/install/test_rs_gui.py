@@ -20,12 +20,13 @@ try:
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
-    from gi.repository import GLib, Gtk
+    from gi.repository import Gdk, GLib, Gtk
     GTK = Gtk.init_check(sys.argv[:1])[0]
 except (ImportError, ValueError):
     GTK = False
 
 if GTK:
+    import rs_dropdown
     import rs_gui
 import rs_lp  # noqa: E402
 import rs_mac  # noqa: E402
@@ -256,6 +257,232 @@ class Window(unittest.TestCase):
         self.assertEqual(len(sections), 7)
         for line in sections:
             self.assertIn(rs_gui.section_step(line)[:-1], titles, line)
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Lists(unittest.TestCase):
+    """rs_dropdown.py: a list opens whole, under its button or above it, with no menu of GTK's (whose scroll arrows
+    covered a list of two under KDE Plasma's theme), and the keys work in it."""
+
+    def setUp(self):
+        self.win = Gtk.Window()
+        self.addCleanup(self.win.destroy)
+        self.win.set_default_size(400, 420)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.win.add(box)
+        self.top, self.long, self.low = self.make(2), self.make(60, 30), self.make(5, 2)
+        box.pack_start(self.top, False, False, 0)
+        box.pack_start(self.long, False, False, 0)
+        box.pack_end(self.low, False, False, 0)
+        self.win.show_all()
+        self.settle()
+
+    def make(self, n, active=0):
+        c = rs_dropdown.Dropdown()
+        for i in range(n):
+            c.append("id%d" % i, "%s (%d)" % ("Learn & Play" if i % 2 else "Rocksmith", i))
+        c.set_active(active)
+        c.set_tooltip_text("a tip")
+        c.changes = []
+        c.connect("changed", lambda w: w.changes.append(w.get_active_id()))
+        return c
+
+    def settle(self, seconds=0.4):
+        end = GLib.get_monotonic_time() + int(seconds * 1e6)
+        while GLib.get_monotonic_time() < end:
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            GLib.usleep(5000)
+
+    def click(self, c, where=0.5):
+        """A press and a release on C's button, as GDK hands them to it."""
+        for kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+            e = Gdk.Event.new(kind)
+            e.button.window, e.button.button = c.button.get_event_window(), 1
+            e.button.x, e.button.y = c.button.get_allocated_width() * where, c.button.get_allocated_height() / 2
+            pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+            _, e.button.x_root, e.button.y_root = pointer.get_position()  # (the real one's, which may be over the list)
+            e.set_device(pointer)
+            c.button.event(e)
+        self.settle()
+
+    def key(self, c, *names):
+        for name in names:
+            e = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+            e.key.window, e.key.keyval, e.key.send_event = self.win.get_window(), Gdk.keyval_from_name(name), True
+            c.rows.event(e)
+
+    def seen(self, c):
+        """(the texts of the rows wholly in sight, the current one's)."""
+        bar, out = c.scroll.get_vadjustment(), []
+        for row in c.rows.get_children():
+            a = row.get_allocation()
+            if a.y >= bar.get_value() and a.y + a.height <= bar.get_value() + bar.get_page_size():
+                out.append(row.get_child().get_children()[0].get_text())
+        marked = [r.get_index() for r in c.rows.get_children() if r.get_child().get_children()[1].get_opacity() == 1]
+        return out, marked
+
+    def test_a_short_list_opens_whole_under_its_button(self):
+        self.click(self.top)
+        self.assertTrue(self.top.popover.get_mapped())
+        self.assertEqual(self.seen(self.top), (["Rocksmith (0)", "Learn & Play (1)"], [0]))
+        self.assertEqual(self.top.popover.get_position(), Gtk.PositionType.BOTTOM)
+        self.assertFalse(self.top.scroll.get_vscrollbar().get_mapped())
+        self.assertGreaterEqual(self.top.scroll.get_allocated_width(), self.top.get_allocated_width())
+        self.assertTrue(self.top.button.get_active())
+        self.assertFalse(self.top.get_has_tooltip())  # (it would cover the list)
+        self.assertFalse(self.top.get_property("popup-shown"))  # GTK's own menu stayed shut
+
+    def test_one_near_the_foot_opens_above(self):
+        self.click(self.low)
+        self.assertEqual(self.low.popover.get_position(), Gtk.PositionType.TOP)
+        self.assertEqual(len(self.seen(self.low)[0]), 5)
+        self.assertEqual(self.seen(self.low)[1], [2])
+
+    def test_a_long_one_scrolls_and_opens_at_its_current_entry(self):
+        self.click(self.long)
+        texts, marked = self.seen(self.long)
+        self.assertEqual(marked, [30])
+        self.assertIn("Rocksmith (30)", texts)
+        self.assertGreater(len(texts), 4)
+        self.assertLess(len(texts), 60)
+        self.assertTrue(self.long.scroll.get_vscrollbar().get_mapped())
+        self.assertLess(self.long.popover.get_allocated_height(), self.win.get_allocated_height())
+
+    def test_an_entry_chosen(self):
+        self.click(self.top)
+        self.top.rows.get_row_at_index(1).activate()
+        self.settle()
+        self.assertIsNone(self.top.popover)
+        self.assertEqual((self.top.get_active_id(), self.top.changes), ("id1", ["id1"]))
+        self.assertFalse(self.top.button.get_active())
+        self.assertTrue(self.top.get_has_tooltip())
+        self.click(self.top)
+        self.top.rows.get_row_at_index(1).activate()  # the one it has: no change
+        self.settle()
+        self.assertEqual(self.top.changes, ["id1"])
+
+    def test_the_keys(self):
+        self.top.popup()  # (what Space, Return and Alt+Down on the button, and a screen reader's press, come to)
+        self.settle()
+        self.key(self.top, "l", "e", "a", "r", "n", "space")
+        self.settle()
+        self.assertIsNotNone(self.top.popover)  # a space the entry has, "learn "
+        self.top.typed_at -= 10
+        self.key(self.top, "l", "space")        # and one it hasn't: Space chooses
+        self.settle()
+        self.assertEqual((self.top.popover, self.top.changes), (None, ["id1"]))
+        self.long.popup()
+        self.settle()
+        self.key(self.long, "r", "o", "c", "k")
+        self.assertEqual(self.long.rows.get_selected_row().get_index(), 32)  # the next after the current one, 30
+        self.long.typed_at -= 10
+        self.key(self.long, "r", "r")
+        self.assertEqual(self.long.rows.get_selected_row().get_index(), 36)  # a letter again: the next, and the next
+        self.long.typed_at -= 10
+        self.key(self.long, "5", "7")
+        self.assertEqual(self.long.rows.get_selected_row().get_index(), 57)
+        self.long.close()
+        self.settle()
+        self.assertEqual((self.long.popover, self.long.changes), (None, []))
+
+    def current(self, c):
+        """(the index of the row with the highlight, whether all of it is in sight)."""
+        a, bar = c.rows.get_selected_row().get_allocation(), c.scroll.get_vadjustment()
+        return (c.rows.get_selected_row().get_index(),
+                a.y >= bar.get_value() and a.y + a.height <= bar.get_value() + bar.get_page_size())
+
+    def test_the_keys_row_stays_in_sight(self):
+        self.long.set_active(0)
+        self.click(self.long)
+        page = len(self.seen(self.long)[0])
+        for keys, at in ((["Page_Down"], page), (["Page_Down"], 2 * page), (["Page_Up"], page), (["KP_Next"], 2 * page),
+                         (["Up"] * page, page), (["End"], 59), (["Page_Down"], 59), (["Page_Up"], 59 - page),
+                         (["Home"], 0), (["Up"], 0), (["Down"] * page, page)):
+            self.key(self.long, *keys)
+            self.settle(0.3)
+            self.assertEqual(self.current(self.long), (at, True), keys)
+        self.long.close()
+        self.settle()
+
+    def test_tab_closes_the_list_and_changes_nothing(self):
+        for name in ("Tab", "ISO_Left_Tab"):
+            self.click(self.top)
+            self.key(self.top, "Down", name)
+            self.settle()
+            self.assertEqual((self.top.popover, self.top.changes), (None, []))
+
+    def point(self, c, index, x=20, kind=Gdk.EventType.MOTION_NOTIFY if GTK else None):
+        """The pointer on the entry at INDEX, as GDK tells the list."""
+        a, e = c.rows.get_row_at_index(index).get_allocation(), Gdk.Event.new(kind)
+        part = e.motion if kind == Gdk.EventType.MOTION_NOTIFY else e.crossing
+        part.window, part.x, part.y, part.x_root, part.y_root = c.rows.get_window(), x, a.y + a.height / 2, x, a.y + 200
+        e.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
+        c.rows.event(e)
+
+    def highlighted(self, c):
+        """The rows a theme draws as current or as under the pointer."""
+        flags = Gtk.StateFlags.SELECTED | Gtk.StateFlags.PRELIGHT
+        return [r.get_index() for r in c.rows.get_children() if r.get_state_flags() & flags]
+
+    def test_one_highlight_which_goes_with_the_pointer(self):
+        """The entry under the pointer was marked beside the current one, both alike in KDE Plasma's theme."""
+        self.click(self.top)
+        self.assertEqual(self.highlighted(self.top), [0])
+        self.point(self.top, 1)
+        self.assertEqual((self.highlighted(self.top), self.seen(self.top)[1]), ([1], [0]))  # (the tick stays)
+        self.key(self.top, "Up")
+        self.assertEqual(self.highlighted(self.top), [0])
+        self.point(self.top, 1, kind=Gdk.EventType.ENTER_NOTIFY)  # the pointer where it was: the list moved, by the key
+        self.assertEqual(self.highlighted(self.top), [0])
+        self.point(self.top, 1, x=21)
+        self.assertEqual(self.highlighted(self.top), [1])
+        self.assertEqual(self.top.changes, [])
+        self.key(self.top, "Return")
+        self.settle()
+        self.assertEqual(self.top.changes, ["id1"])
+
+    def test_the_window_made_smaller_closes_the_list(self):
+        self.click(self.long)
+        self.win.resize(300, 300)
+        self.settle(0.8)
+        self.assertIsNone(self.long.popover)
+        self.click(self.long)
+        self.assertTrue(self.long.popover.get_mapped())
+        self.assertLess(self.long.popover.get_allocated_height(), self.win.get_allocated_height())
+
+    def test_a_press_dragged_off_opens_nothing_and_the_wheel_changes_nothing(self):
+        e = Gdk.Event.new(Gdk.EventType.BUTTON_PRESS)
+        e.button.window, e.button.button = self.top.button.get_event_window(), 1
+        self.top.button.event(e)
+        e = Gdk.Event.new(Gdk.EventType.BUTTON_RELEASE)
+        e.button.window, e.button.button, e.button.y = self.top.button.get_event_window(), 1, 500
+        self.top.button.event(e)
+        self.assertIsNone(self.top.popover)
+        e = Gdk.Event.new(Gdk.EventType.SCROLL)
+        e.scroll.window, e.scroll.direction = self.top.button.get_event_window(), Gdk.ScrollDirection.DOWN
+        self.assertFalse(self.top.event(e))  # (left to the page under it)
+        self.assertEqual(self.top.changes, [])
+
+    def test_a_list_taken_away_while_it_is_open(self):
+        """As a page made again by a change made elsewhere."""
+        self.click(self.top)
+        self.top.destroy()
+        self.settle()
+        self.click(self.low)
+        self.assertTrue(self.low.popover.get_mapped())
+
+    def test_the_windows_lists_are_all_of_this_kind(self):
+        with mock.patch.object(rs_lp, "offered", return_value=True), \
+                mock.patch.object(rs_settings, "usb_rule_suggested", return_value=[]):
+            win = rs_gui.Installer(tempfile.gettempdir() + "/rs-gui-test-none")
+            self.addCleanup(win.destroy)
+            page = win.settings_page()
+            self.addCleanup(page.destroy)
+        lists = [win.game] + [c for c in page.controls.values() if isinstance(c, Gtk.ComboBox)]
+        self.assertGreater(len(lists), 5)
+        for c in lists:
+            self.assertIsInstance(c, rs_dropdown.Dropdown)
 
 
 if __name__ == "__main__":

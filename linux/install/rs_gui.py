@@ -26,6 +26,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")  # (asked for itself: a newer PyGObject loads Gdk 4 when it is imported first)
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
+import rs_dropdown  # noqa: E402
 import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
 import rs_settings  # noqa: E402
@@ -280,7 +281,7 @@ class SettingsPage(Gtk.Dialog):
         self.names.add_widget(name)
         line.pack_start(name, False, False, 0)
         if kind[0] in ("choice", "outputs"):  # (the outputs: what this computer has, and the one set)
-            control = Gtk.ComboBoxText()
+            control = rs_dropdown.Dropdown()
             for title, v in rs_settings.choices(o, value, self.lp):
                 control.append(v or "default", title)
             control.set_active_id(value or "default")
@@ -440,7 +441,7 @@ class Installer(Gtk.Window):
         line = Gtk.Box(spacing=10)
         line.set_margin_top(12)
         line.pack_start(styled(label("Game:"), "rs-row-label"), False, False, 0)
-        self.game = Gtk.ComboBoxText()
+        self.game = rs_dropdown.Dropdown()
         games = GAMES if rs_lp.offered(self.home) else GAMES[:1]  # (Learn & Play where this build can set it up)
         if not rs_install.mac_game_here(self.home):
             games = GAMES[1:]  # (arm64 Linux without the Mac game's part: Learn & Play alone, whose setup says what

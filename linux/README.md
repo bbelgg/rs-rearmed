@@ -71,10 +71,10 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   `darwin/dw_accelerate.c`'s vDSP
 - `zlib/build-zlib-ng.sh` — the zlib-ng under the game's zlib (the `zlib` override module), with its release's checksum
 - `install/` — `rs_install.py` (the setup and the start, over the Mac's tools: `tools/play-native/gamefiles.py`,
-  `tools/steamless/decrypt.py`), `rs_gui.py` (the installer's window, GTK 3), `rs_settings.py` (Settings and
-  switches, held to the Mac installer's lists by `test_rs_settings.py`), `launch.sh`, `rs-rearmed.desktop`,
-  `rs-rearmed.svg`, `appimage.sh`, `container-build.sh` and `Containerfile` (the AppImage built on Ubuntu 22.04),
-  `build-from-git.sh`; `test_rs_install.py`
+  `tools/steamless/decrypt.py`), `rs_gui.py` (the installer's window, GTK 3), `rs_dropdown.py` (its drop-down lists),
+  `rs_settings.py` (Settings and switches, held to the Mac installer's lists by `test_rs_settings.py`), `launch.sh`,
+  `rs-rearmed.desktop`, `rs-rearmed.svg`, `appimage.sh`, `container-build.sh` and `Containerfile` (the AppImage built on
+  Ubuntu 22.04), `build-from-git.sh`; `test_rs_install.py`
 - `lp/` — Learn & Play's program (not released), built without the game as one object (`lp-host.o`) that the
   setup links with the translated game (`lp-link.sh`): `lp.mk` (`make lp`, `lp-check`), `lp_host.c` (its home and
   start), `lp_window.c` (its SDL 3 window), `lp_audio.c` (the audio layer on this edition's sound; `lp_nosound.c`

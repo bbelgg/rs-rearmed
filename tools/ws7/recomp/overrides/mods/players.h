@@ -71,6 +71,9 @@ int rs_players_game_input(int player, const char *name);
 // The Multiplayer options' page for players 3 and 4 (players_menu.c). Called by rs_players_start; does nothing
 // with RS_MODS_PLAYERS=2.
 void rs_players_menu_start(void);
+// Whether Player 2 keeps an input mode the Multiplayer screens would make Real Tone Cable: with INPUT on the options,
+// whatever that row can say. The Mac's hook asks it, and Learn & Play's input_p2_force_cable (win32_overrides.c)
+int rs_players_keeps_mode(uint8_t mode);
 // Each frame: the page's meters stop listening once it has gone
 void rs_players_menu_frame(void);
 

@@ -476,7 +476,8 @@ What differs, fix by fix:
   original, and the native function around the handler (`autosave_warning`) clears the timer once it has returned.
 - **Two players on any input**: the check of Player 2's input mode is inlined here into one function,
   `input_p2_force_cable`, which sets Player 2 to Real Tone; a native function in front of it leaves a profile on Direct
-  Connect or the microphone as it is. Player 2's saved input is the shared hook; its refusal of a
+  Connect or the microphone as it is, and with a third and a fourth player one on Disconnected too, by the rule of the
+  Mac's hook (`rs_players_keeps_mode`). Player 2's saved input is the shared hook; its refusal of a
   Real Tone Cable saved for Direct Connect or the microphone needs `input_cable_slot`, unsupported here, so a cable
   is still taken.
 - **A third and a fourth player** (not released; a beta, `RS_MODS_PLAYERS`: 4 by default, 3, and at 2 or any other

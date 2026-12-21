@@ -3422,6 +3422,8 @@ static void player_inputs(void) {
       game_mode_is = mode;
       CHECK(call_cable(1) && !orig_ran);
     }
+    CHECK(rs_players_keeps_mode(1) && rs_players_keeps_mode(2) && rs_players_keeps_mode(3));  // (Learn & Play asks this)
+    CHECK(!rs_players_keeps_mode(0) && !rs_players_keeps_mode(4));
     game_mode_is = 2;
     CHECK(!call_cable(0) && orig_ran);
     game_mode_is = 4;
@@ -3618,7 +3620,7 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTIONS, ctx, &fl);
     CHECK(call_swap() && orig_ran);
     game_mode_is = 2;  // and Player 2's Disconnected is the game's to put on a cable
-    CHECK(!call_cable(1) && orig_ran);
+    CHECK(!call_cable(1) && orig_ran && !rs_players_keeps_mode(2));
     game_mode_is = 0;
     CHECK(main_open(M_MAIN) && select_runs("playDuet"));
     op_meters = 0;

@@ -912,13 +912,17 @@ static int swap_start(void) {
 // "Is Player 2 on a Real Tone Cable?": the Multiplayer screens ask it as they are built, and of a player who is not
 // they keep the mode, to give back as Multiplayer is left, and write Real Tone Cable. With INPUT on the options the
 // player has chosen there, so whatever the row can say is left as it is: Disconnected too, which the fix for two
-// players on any input (mods.c) leaves to the game, as without the row a player with no input can't play.
+// players on any input (mods.c) leaves to the game, as without the row a player with no input can't play. Learn & Play
+// has the question in place in input_p2_force_cable, whose native function asks the same (win32_overrides.c).
+int rs_players_keeps_mode(uint8_t mode) {
+  return g_game_inputs && rs_players_more() && mode != RS_MODS_MODE_CABLE && mode <= RS_MODS_MODE_DIRECT;
+}
+
 static int before_is_cable(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
   if (!rs_players_more() || OV_U32(a) != RS_MODS_PLAYER_2) return 0;
-  const uint8_t mode = (uint8_t)OV_GUEST(input_mode, RS_MODS_PLAYER_2);
-  if (mode == RS_MODS_MODE_CABLE || mode > RS_MODS_MODE_DIRECT) return 0;
+  if (!rs_players_keeps_mode((uint8_t)OV_GUEST(input_mode, RS_MODS_PLAYER_2))) return 0;
   ov_ret_u32(c, 1);
   return 1;
 }
@@ -1084,7 +1088,7 @@ void rs_players_menu_start(void) {
     rs_mods_logf("players: the Multiplayer menu has every entry with more than two (a name or a mid point is missing)");
   if (g_game_inputs && !swap_start())
     rs_mods_logf("players: Swap Cable Assignment is the game's (a hook point or a mid point is missing)");
-  if (g_game_inputs && rc_hook_add_name("input_mode_is_cable", before_is_cable, NULL, NULL))
+  if (RS_G64() && g_game_inputs && rc_hook_add_name("input_mode_is_cable", before_is_cable, NULL, NULL))
     rs_mods_logf("players: Player 2 is put on a Real Tone Cable from Disconnected (a hook point is missing)");
   if (started > 0 && (!RC_ADDR(two_cables_dialog_ret) || !RC_ADDR(two_cables_notice_ret) ||
                       !RC_HAS_OFF(two_cables_notice_due) || rc_hook_add_name("too_many_inputs", before_too_many, NULL, NULL)))

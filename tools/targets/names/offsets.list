@@ -611,6 +611,13 @@ camera_port                         # where its picture goes, four floats
 frustum_size                        # the frustum: thirteen floats
 frustum_offset                      # how far the picture is moved up, a float
 frustum_rect                        # the part of the screen that is seen, four floats
+renderer_target                     # the renderer: the target group it draws in now
+renderer_target_main                # its own, the back buffer's
+renderer_width                      # the size of its whole picture in that one, the game's resolution (0: the buffer's)
+renderer_height                     # and the height
+target_colour_slot                  # a target group's vtable: () -> whether it has a colour buffer
+target_width_slot                   # (buffer) -> its width
+target_height_slot                  # (buffer) -> its height
 camera_range_part                   # a song camera's range: the part of the song (a Learn a Song game) it is for
 camera_range_spans                  # its anchors' spans of time, a list
 camera_range_spans_end              # its end

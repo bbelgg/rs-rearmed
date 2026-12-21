@@ -601,6 +601,13 @@ camera_port                        0x150       # 0x134c628
 frustum_size                       0x34        # 0x134c355, 13 words
 frustum_offset                     0x20        # 0x134c367
 frustum_rect                       0x24        # 0x134c37a
+renderer_target                    0x734       # 0x17515f0 (scene_clip), 0x174f157
+renderer_target_main               0x730       # 0x174f1a1: its viewport takes renderer_width there
+renderer_width                     0x154       # 0x174f1a9, 0x174de34
+renderer_height                    0x158       # 0x174f1b3, 0x174de3e
+target_colour_slot                 0x18        # +0x60: 0x1751621
+target_width_slot                  0x12        # +0x48: 0x1751635, 0x174f15f
+target_height_slot                 0x13        # +0x4c: 0x1751657, 0x174f181
 camera_range_part                  0x4         # 0x13714da, the range on the updater's stack (0x1371b40)
 camera_range_spans                 0x28        # 0x13714e8
 camera_range_spans_end             0x2c        # 0x13714fd, 0x1371638

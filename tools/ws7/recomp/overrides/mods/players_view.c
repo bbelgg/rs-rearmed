@@ -22,6 +22,7 @@
 // own, with the room and the heads, and ours off. The song's comes back as the tuner is left. The objects' effects
 // (the strings' glow, the mask of the headstocks) are drawn once for each camera they know, over the whole picture,
 // and they know Player 3's from the song: at the tuner the cameras of ours see nothing.
+#include <math.h>
 #include <string.h>
 
 #include "rc_mid.h"
@@ -563,6 +564,38 @@ static int before_clip(rc_ctx *c, void *user) {
   return 0;
 }
 
+// Learn & Play's box is in the target's pixels: scene_clip takes the target's size times the numbers. In the back
+// buffer that is not the picture's size. With Fullscreen=1 the buffer is the desktop's size, and the game draws at its
+// resolution in the buffer's upper left corner (its whole picture's viewport has the renderer's size there, 0x174f1a1)
+// and stretches that over the buffer at the end. A box of the buffer's size is too big by as much as the desktop is
+// bigger than the game's resolution (half as big again with RS_METAL_SCALE=150 and the game at 1920x1080), and each
+// highway shows past its part of the screen. So the game gets numbers that make its box the part of its picture: whole
+// pixels of the renderer's size, with half a pixel more for the game to drop. The game's own halves (the tuner's, a
+// song for two) get the same.
+static int before_clip_lp(rc_ctx *c, void *user) {
+  (void)user;
+  if (!g_mem || !RC_HAS_OFF(renderer_target)) return 0;
+  OV_ARGS(a, c);
+  const uint64_t renderer = RS_G_ARG(a);
+  const float *cut = OV_PTR(a, const float);
+  const uint64_t target = renderer ? rs_g_at(renderer, RC_OFF(renderer_target)) : 0;
+  if (!cut || !target || target != rs_g_at(renderer, RC_OFF(renderer_target_main))) return 0;
+  const uint32_t w = AT(uint32_t, renderer, RC_OFF(renderer_width));
+  const uint32_t h = AT(uint32_t, renderer, RC_OFF(renderer_height));
+  if (!w || !h || !(uint32_t)OV_VCALL(target, RC_SLOT(target_colour))) return 0;
+  const uint32_t tw = (uint32_t)OV_VCALL(target, RC_SLOT(target_width), 0);
+  const uint32_t th = (uint32_t)OV_VCALL(target, RC_SLOT(target_height), 0);
+  if (!tw || !th || (tw == w && th == h)) return 0;
+  // left and right times the width, and the top and bottom from above: 1 less each, times the height (in double, whose
+  // products of these are exact, as the game's are in the x87's)
+  const float box[4] = {(float)((floor((double)cut[0] * w) + .5) / tw), (float)((floor((double)cut[1] * w) + .5) / tw),
+                        (float)(1 - (floor((1 - (double)cut[2]) * h) + .5) / th),
+                        (float)(1 - (floor((1 - (double)cut[3]) * h) + .5) / th)};
+  memcpy(g_mem + CLIP, box, sizeof box);
+  rc_mod_set_arg(c, 1, U64(g_mem + CLIP));
+  return 0;
+}
+
 static void after_click(rc_ctx *c, void *user) {
   (void)c; (void)user;
   clip_off();
@@ -749,7 +782,8 @@ int rs_players_view_at_tuner(void) { return g_tuner != 0; }
 static int own_way(void) {
   if (!RS_G64())
     return !rc_edit_is_on("four_players") || rc_mid_add_name("scene_draw_begin", on_draw_begin, NULL) < 0 ||
-           rc_mid_add_name("scene_draw_end", on_draw_end, NULL) < 0;
+           rc_mid_add_name("scene_draw_end", on_draw_end, NULL) < 0 ||
+           rc_hook_add_name("scene_clip", before_clip_lp, NULL, NULL);
   return rc_hook_add_name("entity_group_now", before_group_set, NULL, NULL) ||
          rc_hook_add_name("part_group", before_group, NULL, NULL) ||
          rc_hook_add_name("entity_spawn", before_spawn, after_spawn, NULL) ||

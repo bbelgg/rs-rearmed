@@ -594,6 +594,13 @@ camera_port                        0x1a4       # 0x100291630
 frustum_size                       0x34        # 0x100290f80
 frustum_offset                     0x20        # 0x100290ff1
 frustum_rect                       0x24        # 0x100291009
+renderer_target                    unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
+renderer_target_main               unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
+renderer_width                     unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
+renderer_height                    unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
+target_colour_slot                 unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
+target_width_slot                  unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
+target_height_slot                 unsupported  Learn & Play's: the Mac's box is in parts of the screen (players_view.c before_clip)
 camera_range_part                  0x8         # 0x10041df80 (the updater): where it keeps the part; read by 0x10041d6a0
 camera_range_spans                 0x30        # 0x10041d6a0
 camera_range_spans_end             0x38        # 0x10041d6a0

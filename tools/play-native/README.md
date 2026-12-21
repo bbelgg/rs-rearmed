@@ -1,9 +1,9 @@
 # Everyday play: the native arm64 build
 
-The install scripts and the Mac launcher. The user documentation is [docs/mac/INSTALL.md](../../docs/mac/INSTALL.md)
-for the Mac game and [docs/windows/INSTALL.md](../../docs/windows/INSTALL.md) for Learn & Play; what an install
-puts where is under "Where things are" in each
-([Mac](../../docs/mac/INSTALL.md#where-things-are), [Learn & Play](../../docs/windows/INSTALL.md#where-things-are)).
+The install scripts and the Mac launcher. The user guides are [docs/mac/INSTALL.md](../../docs/mac/INSTALL.md) for
+the Mac game and [docs/windows/INSTALL.md](../../docs/windows/INSTALL.md) for Learn & Play. Each guide's "Where
+things are" lists what an install puts where ([Mac](../../docs/mac/INSTALL.md#where-things-are),
+[Learn & Play](../../docs/windows/INSTALL.md#where-things-are)).
 
 ```bash
 tools/play-native/install.sh [APP]       # after a build (tools/ws7/recomp/app/build-m4.sh); re-run to update
@@ -14,43 +14,47 @@ python3 tools/play-native/test_cache_overlay.py   # the menu overlay's tests
 python3 tools/play-native/test_settings.py   # settings.env, options.env and the copy's steam.env, as both editions read them
 ```
 
-`APP` defaults to the build-m4.sh output under `$RS_BUILD_DIR` (default `build/` in the repo). Then start
-**RS Re-ARMed** from `~/Applications`. `RS_NATIVE_HOME` and `RS_NATIVE_LAUNCHER` move the install's folder and
-the launcher; `RS_RENDERER=metal|opengl` sets the renderer, `RS_WARM_SHADERS=0` skips the shader warm-up, and
-`RS_GAME_COPY_DIR=DIR` puts the copy of the game files in `DIR/game` (`home` or `drive`: in the install's folder,
-or on the game's drive, moving a copy that is in the other place).
+`APP` defaults to the output of build-m4.sh under `$RS_BUILD_DIR` (default `build/` in the repository). Then start
+**RS Re-ARMed** from `~/Applications`. These variables change the install:
+
+- `RS_NATIVE_HOME` and `RS_NATIVE_LAUNCHER` move the install's folder and the launcher.
+- `RS_RENDERER=metal|opengl` sets the renderer.
+- `RS_WARM_SHADERS=0` skips the shader warm-up.
+- `RS_GAME_COPY_DIR=DIR` puts the copy of the game files in `DIR/game`. `RS_GAME_COPY_DIR=home` puts it in the
+  install's folder, and `RS_GAME_COPY_DIR=drive` on the game's drive. Either one also moves a copy from the other
+  place.
 
 | File | What |
 |---|---|
-| `install.sh` | the Mac install: the copy of the game files, the app, the title logo, the launcher, the shader warm-up |
-| `launch.sh`, `launch-stub.c` | the launcher in `RS Re-ARMed.app`; the small program runs the script, so macOS's privacy answers go to the app |
-| `learn-play.sh` | Learn & Play, from the game files to the installed app (the steps are `win-x86/install/lp_install.py`'s) |
-| `gamefiles.py` | the install's own copy of the game files, for both editions: `sync`, `refresh`, `check`, `dlc-fetch`, and the Mac game found or downloaded by Steam (`mac-game`, with the download code Learn & Play's installer shares); APFS clones when the game is on the same volume, else a real copy |
-| `cache_overlay.py` | the menu overlay (Direct Connect, Enumerate, Exit Game), a patch archive made from the user's own `cache.psarc` |
-| `psarc_key.py` | the archives' key, read from the player's own game image; nothing of it is in the repository |
-| `warm-shaders.sh` | runs the installed app with `--warm-shaders`, either edition's |
+| `install.sh` | The Mac install: the copy of the game files, the app, the title logo, the launcher and the shader warm-up. |
+| `launch.sh`, `launch-stub.c` | The launcher in `RS Re-ARMed.app`. The small program runs the script, so macOS asks its privacy questions for the app, not for `/bin/bash`, and remembers the answer. |
+| `learn-play.sh` | Learn & Play, from the game files to the installed app. The steps are those of `win-x86/install/lp_install.py`. |
+| `gamefiles.py` | The install's own copy of the game files, for both editions: `sync`, `refresh`, `check` and `dlc-fetch`. `mac-game` finds the Mac game, or has Steam download it, with download code that Learn & Play's installer shares. The copy uses APFS clones when the game is on the same volume, and a real copy otherwise. |
+| `cache_overlay.py` | The menu overlay (Direct Connect, Enumerate, Exit Game): a patch archive made from the user's own `cache.psarc`. |
+| `psarc_key.py` | The archives' key, read from the player's own game image. Nothing of it is in the repository. |
+| `warm-shaders.sh` | Runs the installed app, of either edition, with `--warm-shaders`. |
 
-How the Mac launcher runs the game, every launch:
-- **Offline.** The Steam layer in stub mode (no Steam client, no Steam Cloud), `[Net] AutoLogin=0` and
-  `[Renderer.MacOS] DisableBrowser=1` forced in the copy's `Rocksmith.ini`, and libnetguard refusing every
-  non-local connection. Enter on the title goes straight to the profile list: no Uplay login is shown.
-- **The Steam facts.** The DLC, the language and the account the copy recorded (`game/.rearmed/steam.env`)
-  go to the Steam layer as `RS_STEAM_*` variables, each unless it is set already
+What the Mac launcher does at every launch:
+
+- **Offline.** The Steam layer runs in stub mode: no Steam client, no Steam Cloud. The launcher forces
+  `[Net] AutoLogin=0` and `[Renderer.MacOS] DisableBrowser=1` in the copy's `Rocksmith.ini`. libnetguard refuses
+  every non-local connection. Enter on the title goes straight to the profile list, and no Uplay login is shown.
+- **The Steam facts.** The copy recorded the DLC, the language and the account in `game/.rearmed/steam.env`. They go
+  to the Steam layer as `RS_STEAM_*` variables, each one unless it is set already
   ([shims/steam](../../shims/steam/README.md#settings)).
-- **Saves copied once.** The real Steam folder is only read, on the first launch, and never written; native
-  progress stays in `…/steam`. `crd` (stored Ubisoft credentials) is not copied, and any `crd` in the copy is
-  deleted before each launch.
-- **The game's own files.** The game reads only the copy in `game/`, so a Steam update, uninstall or library
-  move does not change it, and the Steam install itself is never changed. `--refresh-game` copies only new
-  and changed files, and removes from the copy what the game folder lost.
-- **The ini.** `Rocksmith.ini` in the copy is the game's own from its first save on (the install's, when it
-  has one, is only the start). `RS_LATENCY_BUFFER=N` (1-16, in the installer's Settings and switches… or
-  `launchctl setenv`) overrides its
-  `[Audio] LatencyBuffer`.
-- **The title logo.** `static.psarc` is linked to `static.psarc.rearmed` when it is there
-  (`tools/loadscreen`; `RS_REARMED=0` for the original logo and the game's own title as the Dock and menu name).
-- The game is started with `open -n -a … --env …`: exec'ing it from the launcher leaves it without a
-  window when the launcher was opened from the Finder.
+- **Saves copied once.** The real Steam folder is read only on the first launch, and never written. The game saves its
+  progress in `…/steam`. `crd` (stored Ubisoft credentials) is not copied, and any `crd` in the copy is deleted before
+  each launch.
+- **The game's own files.** The game reads only the copy in `game/`. A Steam update, uninstall or library move
+  doesn't change it, and the Steam install itself is never changed. `--refresh-game` copies only new and changed
+  files, and removes from the copy what the game folder lost.
+- **The ini.** Once the game first saves `Rocksmith.ini` in the copy, that file is the game's own. Before that, the
+  install's copy (if any) is used as the start. `RS_LATENCY_BUFFER=N` (1-16) overrides its `[Audio] LatencyBuffer`. Set it in
+  the installer's Settings and switches…, or with `launchctl setenv`.
+- **The title logo.** `static.psarc` is linked to `static.psarc.rearmed` when that file is there
+  (`tools/loadscreen`). `RS_REARMED=0` keeps the original logo, and the game's own title as the Dock and menu name.
+- **The start.** The game is started with `open -n -a … --env …`. If the launcher exec'd it instead, a launcher
+  opened from the Finder would leave the game without a window.
 
 ## Learn & Play (the Windows game)
 
@@ -59,14 +63,19 @@ tools/play-native/learn-play.sh [HARVEST]   # or install.sh --learn-play; re-run
 tools/play-native/learn-play.sh --refresh   # sync the app's copy of the game files (new DLC)
 ```
 
-One run: the game and your DLC (Steam downloads them, nothing to paste), the Microsoft DLLs, the code image, the build
-(about 25 minutes the first time on an M2, about 2 GB free; resumable), the install and the Metal shaders. Then start
-**RS Re-ARMed Learn & Play** from `~/Applications`. There is no launcher script: the app reads its folders itself
-(`win-x86/app/lp_main.c`).
+One run does everything:
 
-The build is in `$RS_BUILD_DIR/win-x86/lp`; afterwards only the translated libraries stay, a cache for the next
-run (`LP_KEEP_BUILD=1` keeps everything, `0` nothing). `LP_GAME_DIR`, `LP_SEED`, `LP_HARVEST` and `LP_DOWNLOAD_DIR`
-name the game folder, the unpacker's seed, a capture and a folder for Steam's download; the script's header has
-each step.
+1. Steam downloads the game and your DLC by itself. You don't paste a command into its console.
+2. It gets the Microsoft DLLs and makes the game's code image.
+3. It builds the game: about 25 minutes the first time on an M2. It needs about 2 GB free, and resumes if stopped.
+4. It installs the app and warms up the Metal shaders.
+
+Then start **RS Re-ARMed Learn & Play** from `~/Applications`. There is no launcher script: the app reads its
+folders itself (`win-x86/app/lp_main.c`).
+
+The build goes in `$RS_BUILD_DIR/win-x86/lp`. Afterwards only the translated libraries stay, as a cache for the
+next run. `LP_KEEP_BUILD=1` keeps everything, and `LP_KEEP_BUILD=0` nothing. These variables name the inputs:
+`LP_GAME_DIR` the game folder, `LP_SEED` the unpacker's seed, `LP_HARVEST` a capture, and `LP_DOWNLOAD_DIR` a
+folder for Steam's download. The script's header describes each step.
 
 Uninstall: [INSTALL.md](../../docs/windows/INSTALL.md#update-and-uninstall).

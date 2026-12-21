@@ -129,7 +129,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **The game without a Steam install**: when the Mac game isn't installed in Steam, the installer and
   `gamefiles.py mac-game` have Steam download depot 221682 and the account's DLC, with the code Learn & Play's download
   uses ([DESIGN.md](DESIGN.md#installer-and-build)). Such an install is in English (no appmanifest), and DLC a family
-  member shares is not fetched: the ownership ticket lists only the account's own, as for Learn & Play.
+  member shares is not fetched: the ownership ticket lists only the account's own, as for Learn & Play. Without a
+  ticket the list is Steam's caches' (not released; [Learn & Play's plan](../windows/PLAN.md#open-issues)).
 
 **Mods**
 

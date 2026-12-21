@@ -133,6 +133,8 @@ int main() {
     EXPECT(vcall<bool>(user, 1));                                  // BLoggedOn
     uint64_t sid = vcall<uint64_t>(user, 2);                       // GetSteamID
     EXPECT((sid >> 52) == 0x011);                                  // public individual account
+    // RS_STEAM_ID as a SteamID64 or as the account id of Steam/userdata/<number>: the same ID (the Makefile's runs)
+    if (getenv("RS_TEST_STEAM_ID64")) EXPECT(sid == strtoull(getenv("RS_TEST_STEAM_ID64"), nullptr, 10));
     char folder[1024] = {0};
     EXPECT(vcall<bool>(user, 6, folder, (int)sizeof folder) && strstr(folder, "/221680/local"));
 

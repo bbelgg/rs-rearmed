@@ -83,6 +83,7 @@ import argparse
 import ctypes
 import errno
 import fnmatch
+import glob
 import hashlib
 import json
 import os
@@ -502,7 +503,7 @@ def ticket_dlc(hexticket, app=APP_ID):
         return None
 
 
-def account_dlc(steam, account, app=APP_ID):
+def account_ticket_dlc(steam, account, app=APP_ID):
     """The DLC account owns, from its ownership ticket in localconfig.vdf (Steam's own file; the signed part of
     it, and nothing to do with signing in); None when Steam hasn't written a ticket for app there."""
     try:
@@ -594,6 +595,123 @@ def package_depots(packageinfo):
 def package_apps(packageinfo):
     """{package id: set of AppIDs} from Steam's package cache."""
     return _package_ids(packageinfo, "appids")
+
+
+def parent_marks(key, parent):
+    """The bytes of an entry's key-values that say PARENT is its parent: KEY (the key's number in the table of
+    strings, or its name before version 0x29) with the parent as a number, or as text."""
+    return (b"\x02" + key + struct.pack("<i", parent), b"\x01" + key + b"%d\0" % parent)
+
+
+def shard_children(d, parent):
+    """app_children of one file of version 0x2a: a newer Steam (seen in December 2026) keeps its app info in 256
+    files (appcache/appinfo/appinfo_00.vdf to _ff.vdf), the apps shared out among them. After a header of 44 bytes
+    (the version, the universe, the file's number and the number of files, then the apps' count, the size of their
+    table, the strings' count and size, the size of the key-values, and 8 bytes not needed here) a table of 80
+    bytes an app (its id, where its key-values begin after the strings, their size, ...), the table of strings the
+    keys are numbers into, and the key-values. None for a file that is not one."""
+    count, table, nstrings, strings_size, data_size = struct.unpack_from("<5I", d, 16)
+    strings = 44 + table
+    data = strings + strings_size
+    if table != count * 80 or data + data_size != len(d):
+        return None
+    names = d[strings:data].split(b"\0", nstrings)[:nstrings]
+    if b"parent" not in names:
+        return set()
+    wanted = parent_marks(struct.pack("<i", names.index(b"parent")), parent)
+    out = set()
+    for i in range(count):
+        app, at, size = struct.unpack_from("<III", d, 44 + i * 80)
+        entry = d[data + at:data + at + size]
+        if any(w in entry for w in wanted):
+            out.add(app)
+    return out
+
+
+def app_children(appinfo, parent):
+    """The AppIDs whose app info names PARENT as their parent (a DLC's game), from Steam's appcache/appinfo.vdf:
+    after a header, one entry per app (its id, the entry's size, then binary key-values), and from version 0x29
+    on the keys as numbers into a table of strings at the end; or from one of the files of version 0x2a that took
+    its place (shard_children). None for a file that is not one."""
+    try:
+        with open(appinfo, "rb") as f:
+            d = f.read()
+    except OSError:
+        return None
+    if len(d) < 16 or d[1:4] != b"DV\x07":
+        return None
+    if d[0] >= 0x2a:
+        try:
+            return shard_children(d, parent) if len(d) >= 44 else None
+        except (struct.error, ValueError):
+            return None
+    at, end = 8, len(d)
+    try:
+        if d[0] >= 0x29:
+            end = struct.unpack_from("<q", d, 8)[0]
+            at = 16
+            if not at <= end <= len(d) - 4:
+                return None
+            count = struct.unpack_from("<I", d, end)[0]
+            names = d[end + 4:].split(b"\0", count)[:count]
+            if b"parent" not in names:
+                return set()
+            key = struct.pack("<i", names.index(b"parent"))
+        else:
+            key = b"parent\0"
+        wanted = parent_marks(key, parent)
+        out = set()
+        while at + 8 <= end:
+            app, size = struct.unpack_from("<II", d, at)
+            if app == 0:
+                break
+            entry = d[at + 8:at + 8 + size]
+            if any(w in entry for w in wanted):
+                out.add(app)
+            at += 8 + size
+        return out
+    except (struct.error, ValueError):
+        return None
+
+
+def steam_app_children(steam, parent):
+    """app_children of Steam's app info: appcache/appinfo.vdf, or where a newer Steam has none, the files of
+    appcache/appinfo/ that took its place, together. None when neither can be read."""
+    one = app_children(os.path.join(steam, "appcache", "appinfo.vdf"), parent)
+    if one is not None:
+        return one
+    out, read = set(), 0
+    for path in sorted(glob.glob(os.path.join(steam, "appcache", "appinfo", "appinfo_*.vdf"))):
+        children = app_children(path, parent)
+        if children is not None:
+            out |= children
+            read += 1
+    return out if read else None
+
+
+def cached_dlc(steam, app=APP_ID):
+    """The game's DLC that an account of this Steam has a license for, from Steam's two caches: the apps of the
+    packages of its accounts' licenses (appcache/packageinfo.vdf) that the app info gives the game as their parent,
+    and whatever else is in a Learn & Play package, which holds that edition's DLC, app info or not. The caches
+    don't say which account: Steam itself refuses a DLC the signed-in one does not own. None when they can't tell:
+    no package of the game there, or neither app info nor a Learn & Play package."""
+    path = os.path.join(steam, "appcache", "packageinfo.vdf")
+    licensed, depots = package_apps(path), package_depots(path)
+    if not any(app in apps for apps in licensed.values()):
+        return None
+    children = steam_app_children(steam, app)
+    learn_play = [apps for pid, apps in licensed.items() if app in apps and LP_DEPOT in depots[pid]]
+    if children is None and not learn_play:
+        return None
+    return sorted((set().union(*licensed.values()) & (children or set())).union(*learn_play) - {app})
+
+
+def account_dlc(steam, account, app=APP_ID):
+    """The DLC account owns: by its ownership ticket, else by Steam's caches (cached_dlc). Steam writes the ticket
+    only once the game was started through it on this computer, which Learn & Play can't be on a Mac, nor the Mac
+    game in Steam for Linux. None when neither can tell."""
+    owned = account_ticket_dlc(steam, account, app)
+    return owned if owned is not None else cached_dlc(steam, app)
 
 
 def steam_accounts(steam, app=APP_ID):
@@ -2168,8 +2286,10 @@ class DlcFetch:
         why = self.one(dlc)
         if why == "done":
             memo.setdefault("done", []).append(dlc)
-        elif why in ("no-depot", "not-owned"):
+        elif why == "no-depot":
             memo.setdefault("none", []).append(dlc)
+        elif why == "not-owned":  # by this account: another one of this Steam may own it (cached_dlc)
+            memo.setdefault("refused", {}).setdefault(str(self.gate.st.account), []).append(dlc)
         else:
             return why
         write_json(self.state, memo)
@@ -2182,13 +2302,14 @@ class DlcFetch:
             self.guide.clear()
             return []
         owned = account_dlc(self.steam, self.gate.st.account)
-        if owned is None:  # the only full list there is: appinfo.vdf and app_status miss most DLC of the later years
-            self.progress.say("note: Steam hasn't saved this account's list of DLC yet. Refresh Game Files gets the "
-                              "DLC later.")
+        if owned is None:
+            self.progress.say("note: Steam's files don't list this account's DLC yet, so none was downloaded. Quit "
+                              "Steam, open it again and sign in, then use Refresh Game Files.")
             self.guide.clear()
             return []
         memo = read_json(self.state) or {}
-        have = {int(k) for k in memo.get("done", [])} | {int(k) for k in memo.get("none", [])}
+        refused = memo.get("refused", {}).get(str(self.gate.st.account), [])
+        have = {int(k) for k in memo.get("done", []) + memo.get("none", []) + refused}
         todo = [d for d in sorted(owned) if d not in have]
         failed = []
         if not todo:
@@ -2273,8 +2394,8 @@ def on_startup_disk(path):
 
 
 def dlc_room(steam, total, average):
-    """Room for the DLC still to come: what is owned at the AVERAGE size, when the signed-in account's ticket is
-    on disk, else all of it (TOTAL) as a Mac library holds it."""
+    """Room for the DLC still to come: what is owned at the AVERAGE size, when Steam's files say what that
+    is (account_dlc), else all of it (TOTAL) as a Mac library holds it."""
     account = steam_connection(steam)[1]
     owned = account_dlc(steam, account) if account else None
     if owned is None:

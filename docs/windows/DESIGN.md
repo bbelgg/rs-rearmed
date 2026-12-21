@@ -647,7 +647,8 @@ editions and the parts both share). Neither touches the Mac game install or its 
    ([the game from Steam's console](../mac/DESIGN.md#installer-and-build)), with the same `guide` lines. `lp_install.py`
    has this game's figures and words, and counts the room its build needs with the download's. The exe's SHA-256 is
    checked against `target.toml`.
-2. **The DLC** (`gamefiles.py dlc-fetch`): from the DLC depots, as for a downloaded Mac game.
+2. **The DLC** (`gamefiles.py dlc-fetch`): from the DLC depots, as for a downloaded Mac game. Steam can't start this game on
+   a Mac, so the account's list comes from Steam's caches more often than from a ticket.
 3. **The game files** (`game-copy`, `game-refresh`; `tools/play-native/gamefiles.py`, shared with the Mac install): the
    app's own copy in `LP_HOME/game`, as Steam may clear its depot folder. It is the depot folder plus the PC archives
    `*_p.psarc` of its `dlc/` and the Mac game's `dlc/`. `lp_main.c` refuses to start without the copy's

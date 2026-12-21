@@ -256,7 +256,7 @@ have brought coming from elsewhere:
 |---|---|---|
 | DLC | the game's `dlc` folder, where Steam installs it | the DLC downloads in Steam's download folder (each has the Mac and the PC archive), fetched by the install and by each refresh |
 | Custom songs | the game's `dlc` folder | the `dlc` folder of `steamapps/common/Rocksmith2014` in a Steam library (make it if it isn't there) |
-| The DLC you own | Steam's appmanifest | your account's ownership ticket in Steam's folder, and the AppIDs the archives carry |
+| The DLC you own | Steam's appmanifest | your account's ownership ticket in Steam's folder, or without one the licenses in Steam's caches, and the AppIDs the archives carry |
 | The language | Steam's appmanifest | English, as for Learn & Play, unless `RS_STEAM_LANGUAGE` says otherwise (`launchctl setenv RS_STEAM_LANGUAGE german`) |
 | Saves | copied in once from `Steam/userdata/<number>/221680/remote` | the same, when the game has run through Steam on this Mac before; otherwise the game starts with a new profile |
 

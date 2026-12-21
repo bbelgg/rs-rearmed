@@ -12,7 +12,6 @@ import os
 import re
 import shutil
 import signal
-import struct
 import subprocess
 import sys
 import tempfile
@@ -41,44 +40,6 @@ def write(path, data=b"x"):
 def read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
-
-
-def appinfo(apps, version=0x29):
-    """A binary appcache/appinfo.vdf with {AppID: its parent or None}: the keys as numbers into a table of strings
-    at the end from version 0x29 on, as names before."""
-    names = [b"appinfo", b"common", b"parent", b"name"]
-    body = b""
-    for app, parent in apps.items():
-        key = struct.pack("<i", names.index(b"parent")) if version >= 0x29 else b"parent\0"
-        kv = b"\x00" + (struct.pack("<i", 0) if version >= 0x29 else b"appinfo\0")
-        if parent is not None:
-            kv += b"\x02" + key + struct.pack("<i", parent)
-        kv += b"\x08\x08"
-        entry = b"\0" * 60 + kv  # the state, the time, the token, two hashes and the change number
-        body += struct.pack("<II", app, len(entry)) + entry
-    body += struct.pack("<I", 0)
-    head = struct.pack("<II", 0x07564400 | version, 1)
-    if version < 0x29:
-        return head + body
-    table = struct.pack("<I", len(names)) + b"".join(n + b"\0" for n in names)
-    return head + struct.pack("<q", 16 + len(body)) + body + table
-
-
-def appinfo_shard(apps, number=0):
-    """One of the 256 files of version 0x2a that a newer Steam keeps in appcache/appinfo/, with {AppID: its parent
-    or None}: a header, a table of 80 bytes an app, the strings, the key-values (shard_children)."""
-    names = [b"appinfo", b"appid", b"common", b"parent", b"name"]
-    strings = b"".join(n + b"\0" for n in names)
-    table, data = b"", b""
-    for app, parent in apps.items():
-        kv = b"\x14" * 20 + b"\x00" + struct.pack("<i", 0)  # (a hash, then the key-values)
-        if parent is not None:
-            kv += b"\x02" + struct.pack("<i", names.index(b"parent")) + struct.pack("<i", parent)
-        kv += b"\x08\x08"
-        table += struct.pack("<IIII", app, len(data), len(kv), 0x40) + b"\0" * 64
-        data += kv
-    head = struct.pack("<9I", 0x0756442A, 1, number, 256, len(apps), len(table), len(names), len(strings), len(data))
-    return head + b"\0" * 8 + table + strings + data
 
 
 class Base(unittest.TestCase):
@@ -596,54 +557,11 @@ class SteamStarts(Base):
 
 
 class Dlc(Base):
-    def test_the_apps_whose_parent_is_the_game(self):
-        for version in (0x28, 0x29):
-            p = write(os.path.join(self.tmp, "appinfo-%x.vdf" % version),
-                      appinfo({APP: None, 100: APP, 200: APP, 300: 7, 400: None}, version))
-            self.assertEqual(rs_install.app_children(p, APP), {100, 200}, hex(version))
-
-    def test_a_file_that_is_no_app_info(self):
-        self.assertIsNone(rs_install.app_children(os.path.join(self.tmp, "none"), APP))
-        self.assertIsNone(rs_install.app_children(write(os.path.join(self.tmp, "x"), b"not app info at all"), APP))
-        cut = appinfo({100: APP})
-        self.assertIsNone(rs_install.app_children(write(os.path.join(self.tmp, "y"), cut[:20]), APP))
-
-    def test_the_files_of_a_newer_steam(self):
-        p = write(os.path.join(self.tmp, "appinfo_f0.vdf"), appinfo_shard({100: APP, 300: 7, 400: None, 500: APP}))
-        self.assertEqual(rs_install.app_children(p, APP), {100, 500})
-        whole = appinfo_shard({100: APP})
-        self.assertIsNone(rs_install.app_children(write(os.path.join(self.tmp, "cut"), whole[:-3]), APP))
-        self.assertIsNone(rs_install.app_children(write(os.path.join(self.tmp, "short"), whole[:30]), APP))
-        # no appinfo.vdf: the files of appcache/appinfo/ together, one that can't be read left out
-        folder = os.path.join(self.steam, "appcache", "appinfo")
-        write(os.path.join(folder, "appinfo_00.vdf"), appinfo_shard({100: APP, 300: 7}, 0))
-        write(os.path.join(folder, "appinfo_01.vdf"), appinfo_shard({200: APP}, 1))
-        write(os.path.join(folder, "appinfo_02.vdf"), b"not app info at all")
-        self.assertEqual(rs_install.steam_app_children(self.steam, APP), {100, 200})
-        licensed = {1: {APP}, 2: {100, 300}, 3: {200}}
-        self.assertEqual(rs_install.cached_dlc(self.steam, lambda path: licensed), [100, 200])
-        # a single appinfo.vdf, where there is one, is the one read
-        write(os.path.join(self.steam, "appcache", "appinfo.vdf"), appinfo({200: APP}))
-        self.assertEqual(rs_install.steam_app_children(self.steam, APP), {200})
-
-    def test_the_dlc_of_the_licenses_in_steams_caches(self):
-        write(os.path.join(self.steam, "appcache", "appinfo.vdf"), appinfo({100: APP, 200: APP, 300: 7, 500: APP}))
-        licensed = {1: {APP}, 2: {100, 300}, 3: {200}}  # 500 is the game's, and nobody's here
-        self.assertEqual(rs_install.cached_dlc(self.steam, lambda path: licensed), [100, 200])
-        self.assertIsNone(rs_install.cached_dlc(self.steam, lambda path: {}))
-        self.assertIsNone(rs_install.cached_dlc(os.path.join(self.tmp, "none"), lambda path: licensed))
-
-    def test_the_ticket_counts_first(self):
+    def test_the_accounts_dlc_is_the_shared_tools_answer(self):
+        """Steam for Linux has no ticket of the game: the licenses in its caches, as on a Mac (test_gamefiles.py)."""
         gamefiles = self.tools()
-        write(os.path.join(self.steam, "appcache", "appinfo.vdf"), appinfo({100: APP, 200: APP}))
-        with mock.patch.object(gamefiles, "package_apps", lambda path: {1: {100, 200}}):
-            self.assertEqual(gamefiles.account_dlc(self.steam, 5), [100, 200])  # no ticket: the caches
-            body = struct.pack("<IQIIIIII", 4, 76561197960265728 + 5, APP, 0, 0, 0, 0, 0)
-            body += struct.pack("<H", 0) + struct.pack("<H", 1) + struct.pack("<IH", 100, 0)
-            ticket = (struct.pack("<I", len(body) + 4) + body).hex()
-            write(os.path.join(self.steam, "userdata", "5", "config", "localconfig.vdf"),
-                  '"UserLocalConfigStore"\n{\n\t"apptickets"\n\t{\n\t\t"%d"\t\t"%s"\n\t}\n}\n' % (APP, ticket))
-            self.assertEqual(gamefiles.account_dlc(self.steam, 5), [100])
+        with mock.patch.object(gamefiles, "cached_dlc", lambda steam, app: [steam, app]):
+            self.assertEqual(gamefiles.account_dlc(self.steam, 5), [self.steam, APP])
 
 
 class Tools(Base):

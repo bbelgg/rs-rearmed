@@ -1615,3 +1615,14 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   window from opening, the two settings files name this edition's page for their switches, and the texts on the
   system-call filter say what it doesn't cover: a service outside it, asked over a local socket, can still go online.
   The points left for later are in [Next work](PLAN.md#next-work).
+- **2026-12-18, a new profile's first sign-in ended the game** (not released). On an Arch PC and a Steam Deck, signing
+  in to a profile just made, after another had been signed in, ended the game after a short freeze: the shell said
+  `Killed`, the log had nothing, and there was no core dump. The kernel, with `kernel.print-fatal-signals=1`, said why:
+  `RT Watchdog Timeout (hard)` for the Wwise thread, a real-time thread that had run past the 200 ms RTKit has the
+  program set (`RLIMIT_RTTIME`) without a pause, for which the kernel sends SIGKILL. A new profile's first sign-in keeps
+  that thread busy for longer than that on those PCs; with **Real-time audio thread** off the freeze passed and the game
+  went on, and on the Bazzite PC, faster, it never ran that long. The Mac has no such limit. Now the limit's soft half
+  is a warning: at 150 ms the threads made real-time are ordinary for five seconds, with a line naming the one that ran
+  on, then real-time again. `linux/test/rt_test.c` runs a real-time thread 400 ms without a pause: the old code was
+  ended (`Killed`, 137), this one goes on. On the Arch PC, with the thread real-time again, a new profile's first
+  sign-in had the freeze and then the game's questions for a new player.

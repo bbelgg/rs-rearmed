@@ -9,8 +9,8 @@ building it yourself, the machines it has been played on) is in [the install gui
 
 - An x86-64 PC with a Linux desktop (Wayland or X11): Ubuntu 22.04 or newer, or another distribution with glibc 2.35
   or newer.
-- **Steam**, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. Steam sells it as one app
-  with a Windows and a Mac version: the installer has Steam download the Mac one and your DLC, so the game doesn't
+- **Steam**, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. Steam used to sell it as one
+  app with a Windows and a Mac version: the installer has Steam download the Mac one and your DLC, so the game doesn't
   have to be installed in Steam.
 - A Real Tone cable or an audio interface.
 - Python 3, `openssl`, and GTK 3 for Python for the installer's window. Most desktops have all three; the installer

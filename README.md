@@ -103,7 +103,7 @@ The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been trie
 | ENUMERATE: new songs without a restart | ✅ | ✅ | ⚠️ the same code, not checked on Linux |
 | EXIT GAME in the main menu | ✅ | ✅ | ⚠️ the same overlay |
 | Scroll bars dragged from anywhere on them: Learn a Song, the Tone Designer's lists and the game's other lists, and a bar for the lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ | ⚠️ the same code |
-| Low guitar latency: a small output buffer, stale input dropped | ✅ | ⚠️ | ✅ measured on PipeWire |
+| Low guitar latency: a small output buffer, stale input dropped | ✅ | ⚠️ | ✅ |
 | Lower guitar latency, the switch: no spare buffer of guitar input | ✅ | ❌ | ✅ |
 | Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ | ❌ ToneHost's helper is a Mac program |
 | Input channel and gain, every channel listed, calibration that can boost | ✅ | ✅ | ✅ the same code |
@@ -121,7 +121,7 @@ The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been trie
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; a newer release is told, not installed by it |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the app was shared; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
-| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ⚠️ the guitar to the sound in 25.4 ms, 22.7 with Lower guitar latency (PipeWire, an interface on Pro Audio at 128 frames); frames, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
+| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every PC it's been tested on, from a gaming PC to an Intel desktop of 2014 on its integrated graphics, and on a Steam Deck; frame times, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
 
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`), the Mac game the Mac ones (`*_m.psarc`), on the Mac and on
 Linux. Official DLC has both, and the installer has Steam fetch what your account owns; custom songs often exist for

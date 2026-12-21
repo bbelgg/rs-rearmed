@@ -916,8 +916,12 @@ choose the game ─┬─ Rocksmith 2014 for Mac → the game in Steam, else Ste
     against the SHA-256 in `target.toml`.
   - The DLC (`dlc-fetch`): a downloaded game has none with it. Each DLC is a depot of its own, with the AppID as its id
     and both the `_m` and the `_p` archive. The DLC the account owns are read from the app ownership ticket in Steam's
-    `localconfig.vdf`, and Steam fetches them one after another with the same command. A state file remembers what is
-    done, and one that fails is named and doesn't stop the install.
+    `localconfig.vdf`, which Steam writes once the game was started through it on this computer. Without one
+    (Learn & Play, which Steam can't start on a Mac, or a Mac game never started through Steam) they are read from
+    Steam's caches: the apps of the licenses in `packageinfo.vdf` that the app info gives the game as their parent, and
+    all that is in a Learn & Play package (`cached_dlc`). Those are of every account of this Steam, and Steam refuses
+    what the signed-in one doesn't own. Steam fetches them one after another with the same command. A state file
+    remembers what is done, and what was refused to which account; one that fails is named and doesn't stop the install.
   - A downloaded game has no appmanifest either: the account is the one whose license has depot 221682, custom songs
     come from a Steam library's `common/Rocksmith2014/dlc`, the language is the Steam layer's default, and the saves are
     there only when the game has run through Steam on this Mac. A refresh of such a copy fetches new DLC first, and

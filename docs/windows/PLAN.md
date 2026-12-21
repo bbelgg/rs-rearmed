@@ -273,6 +273,9 @@ edition" is described there. What has not been tested is under [Open issues](#op
 - **Rocksmith 1 DLC found as owned** (new in 1.17.1): as in the [Mac edition](../mac/PLAN.md#open-issues): no account
   that owns one has been at hand; in the game the DLC was named by hand (`test_steam32` covers the face's answers,
   `test_settings.py` the AppIDs set by hand).
+- **The DLC of an account with only Learn & Play** (not released): with no ownership ticket, the list comes from Steam's
+  caches ([Mac design](../mac/DESIGN.md#installer-and-build)). Checked against the caches of a Steam whose ticket names
+  the same 73; the fetch itself not yet run with an account that has no ticket.
 - **Game Mode**: that macOS leaves it off for this app.
 - **Present but not tested**: the Workshop's other screens, the DLC preview, and the prebuilt harvester
   (`win-x86/harvest/rsharvest2.exe`).

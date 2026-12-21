@@ -59,6 +59,7 @@ static void started(uint32_t frames) {
 static int engine_thread(void *(*start)(void *)) { return (uint64_t)(uintptr_t)start == RC_ADDR(ak_lengine_thread); }
 static void engine_thread_begins(void *(*start)(void *)) {
   (void)start;
+  pthread_setname_np(pthread_self(), "rs-wwise");  // its name in the log's lines of real-time threads (audio_common.c)
   if (!rs_audio_env_on("RS_AUDIO_RT", 1)) return;
   int r = dw_audio_thread_realtime();
   rs_audio_log("Wwise thread: %s", r == 0 ? "real-time" : "not made real-time (the audio backend could not)");

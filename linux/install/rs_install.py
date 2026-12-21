@@ -57,7 +57,6 @@ import select
 import shutil
 import signal
 import stat
-import struct
 import subprocess
 import sys
 import threading
@@ -470,112 +469,6 @@ def reflink(src, dst):
     return True
 
 
-def parent_marks(key, parent):
-    """The bytes of an entry's key-values that say PARENT is its parent: KEY (the key's number in the table of
-    strings, or its name before version 0x29) with the parent as a number, or as text."""
-    return (b"\x02" + key + struct.pack("<i", parent), b"\x01" + key + b"%d\0" % parent)
-
-
-def shard_children(d, parent):
-    """app_children of one file of version 0x2a: a newer Steam (seen in December 2026) keeps its app info in 256
-    files (appcache/appinfo/appinfo_00.vdf to _ff.vdf), the apps shared out among them. After a header of 44 bytes
-    (the version, the universe, the file's number and the number of files, then the apps' count, the size of their
-    table, the strings' count and size, the size of the key-values, and 8 bytes not needed here) a table of 80
-    bytes an app (its id, where its key-values begin after the strings, their size, ...), the table of strings the
-    keys are numbers into, and the key-values. None for a file that is not one."""
-    count, table, nstrings, strings_size, data_size = struct.unpack_from("<5I", d, 16)
-    strings = 44 + table
-    data = strings + strings_size
-    if table != count * 80 or data + data_size != len(d):
-        return None
-    names = d[strings:data].split(b"\0", nstrings)[:nstrings]
-    if b"parent" not in names:
-        return set()
-    wanted = parent_marks(struct.pack("<i", names.index(b"parent")), parent)
-    out = set()
-    for i in range(count):
-        app, at, size = struct.unpack_from("<III", d, 44 + i * 80)
-        entry = d[data + at:data + at + size]
-        if any(w in entry for w in wanted):
-            out.add(app)
-    return out
-
-
-def app_children(appinfo, parent):
-    """The AppIDs whose app info names PARENT as their parent (a DLC's game), from Steam's appcache/appinfo.vdf:
-    after a header, one entry per app (its id, the entry's size, then binary key-values), and from version 0x29
-    on the keys as numbers into a table of strings at the end; or from one of the files of version 0x2a that took
-    its place (shard_children). None for a file that is not one."""
-    try:
-        with open(appinfo, "rb") as f:
-            d = f.read()
-    except OSError:
-        return None
-    if len(d) < 16 or d[1:4] != b"DV\x07":
-        return None
-    if d[0] >= 0x2a:
-        try:
-            return shard_children(d, parent) if len(d) >= 44 else None
-        except (struct.error, ValueError):
-            return None
-    at, end = 8, len(d)
-    try:
-        if d[0] >= 0x29:
-            end = struct.unpack_from("<q", d, 8)[0]
-            at = 16
-            if not at <= end <= len(d) - 4:
-                return None
-            count = struct.unpack_from("<I", d, end)[0]
-            names = d[end + 4:].split(b"\0", count)[:count]
-            if b"parent" not in names:
-                return set()
-            key = struct.pack("<i", names.index(b"parent"))
-        else:
-            key = b"parent\0"
-        wanted = parent_marks(key, parent)
-        out = set()
-        while at + 8 <= end:
-            app, size = struct.unpack_from("<II", d, at)
-            if app == 0:
-                break
-            entry = d[at + 8:at + 8 + size]
-            if any(w in entry for w in wanted):
-                out.add(app)
-            at += 8 + size
-        return out
-    except (struct.error, ValueError):
-        return None
-
-
-def steam_app_children(steam, parent):
-    """app_children of Steam's app info: appcache/appinfo.vdf, or where a newer Steam has none, the files of
-    appcache/appinfo/ that took its place, together. None when neither can be read."""
-    one = app_children(os.path.join(steam, "appcache", "appinfo.vdf"), parent)
-    if one is not None:
-        return one
-    out, read = set(), 0
-    for path in sorted(glob.glob(os.path.join(steam, "appcache", "appinfo", "appinfo_*.vdf"))):
-        children = app_children(path, parent)
-        if children is not None:
-            out |= children
-            read += 1
-    return out if read else None
-
-
-def cached_dlc(steam, packages, app=APP):
-    """The game's DLC that an account of this Steam has a license for, from Steam's two caches: the apps of the
-    packages of its accounts' licenses (PACKAGES reads appcache/packageinfo.vdf: gamefiles.package_apps) that the
-    app info gives the game as their parent. For a Steam that has no ownership ticket of the game, which it only
-    writes once the game was started through it, as nobody starts the Mac game through Steam for Linux. The
-    caches don't say which account: Steam itself refuses a DLC the signed-in one does not own. None without the
-    caches."""
-    children = steam_app_children(steam, app)
-    licensed = packages(os.path.join(steam, "appcache", "packageinfo.vdf"))
-    if children is None or not licensed:
-        return None
-    return sorted(children & set().union(*licensed.values()))
-
-
 # What the user is told at a step of Steam's, where the Mac's words (gamefiles.GUIDE) are the Mac's.
 GUIDE = {
     "steam-missing": ("Install Steam",
@@ -642,14 +535,6 @@ def the_tools():
     # Steam for Linux installs the Windows game: an install of it that Steam is busy with is not this game's.
     gamefiles.mac_game_pending = lambda steam: False
     gamefiles.GUIDE.update(GUIDE)
-
-    ticket_dlc = gamefiles.account_dlc
-
-    def account_dlc(steam, account, app=gamefiles.APP_ID):
-        """The account's DLC by its ownership ticket, as on the Mac; else by Steam's caches (cached_dlc)."""
-        owned = ticket_dlc(steam, account, app)
-        return owned if owned is not None else cached_dlc(steam, gamefiles.package_apps, app)
-    gamefiles.account_dlc = account_dlc
 
     def open_console(self):
         copy_text(self.command)

@@ -54,7 +54,8 @@ class Base(unittest.TestCase):
         self.addCleanup(env.stop)
         # no desktop either: run without a terminal (systemd-run, an IDE), a test would otherwise open real zenity
         # dialogs or the installer's window and wait for a click; the tests that want a window stand in for it
-        for k in [k for k in os.environ if k.startswith(("RS_", "LP_"))] + ["XDG_DATA_HOME", "DISPLAY", "WAYLAND_DISPLAY"]:
+        for k in [k for k in os.environ if k.startswith(("RS_", "LP_"))] + ["XDG_DATA_HOME", "DISPLAY", "WAYLAND_DISPLAY",
+                                                                             "MAC_HOST_DIR"]:
             os.environ.pop(k, None)
         os.environ["RS_GAME_PROCESS"] = "rs-rearmed-test-none"  # a game that runs on this machine is not this test's
         os.environ["RS_DLC_FETCH"] = "0"
@@ -1589,13 +1590,25 @@ class Processor(Base):
 
 
 class Arm64(Base):
-    """arm64 Linux: the Mac game can't run there, and the setup's commands are Learn & Play's."""
+    """arm64 Linux with an AppImage that has no part of the Mac game's program (a build without it: the release's
+    today): the Mac game's code can't run there, and the setup's commands are Learn & Play's. With that part:
+    test_rs_mac.py."""
 
     def setUp(self):
         super().setUp()
         machine = mock.patch.object(rs_install, "MACHINE", "aarch64")
         machine.start()
         self.addCleanup(machine.stop)
+        import rs_mac
+        nohost = mock.patch.object(rs_mac, "find_host", lambda: None)
+        nohost.start()
+        self.addCleanup(nohost.stop)
+
+    def test_the_mac_game_is_not_offered_and_no_processor_is_checked(self):
+        self.assertFalse(rs_install.mac_game_here(self.home))
+        self.assertFalse(rs_install.runs_as_is())
+        cpu = write(os.path.join(self.tmp, "cpuinfo"), "processor\t: 0\nflags\t\t: fpu sse2\n")
+        self.assertIsNone(rs_install.processor_check(cpu))  # (x86-64's check: Processor's)
 
     def test_setup_refresh_and_run_are_learn_plays(self):
         import rs_lp

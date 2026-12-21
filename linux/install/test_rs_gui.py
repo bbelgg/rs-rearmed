@@ -28,12 +28,52 @@ except (ImportError, ValueError):
 if GTK:
     import rs_gui
 import rs_lp  # noqa: E402
+import rs_mac  # noqa: E402
 import rs_settings  # noqa: E402
 
 
 def read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Arm64(unittest.TestCase):
+    """The Game list on arm64 Linux: both games where the AppImage has the Mac game's part, Learn & Play alone where
+    it hasn't (today's release); the Mac game's text says it is built here."""
+
+    def window(self, mac_part):
+        home = tempfile.mkdtemp(prefix="rs-gui-test-")
+        self.addCleanup(shutil.rmtree, home, True)
+        for patch in (mock.patch.object(rs_lp, "offered", return_value=True),
+                      mock.patch.object(rs_settings, "usb_rule_suggested", return_value=[]),
+                      mock.patch.object(rs_gui.rs_install, "MACHINE", "aarch64"),
+                      mock.patch.object(rs_mac, "find_host", lambda: "/host" if mac_part else None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        win = rs_gui.Installer(home)
+        self.addCleanup(win.destroy)
+        return win
+
+    def test_with_the_mac_games_part(self):
+        win = self.window(True)
+        ids = [r[1] for r in win.game.get_model()]
+        self.assertEqual(ids, ["mac", "learnplay"])
+        self.assertEqual(win.game.get_active_id(), "mac")
+        text = win.what_happens()
+        self.assertIn("builds the game for this PC", text)
+        self.assertIn("clang or gcc", text)
+        self.assertIn("about 15 minutes", text)
+        self.assertIn("a few hours on a Raspberry Pi", text)
+        self.assertIn("6.4 GB", text)
+
+    def test_without_it_learn_and_play_alone(self):
+        win = self.window(False)
+        self.assertEqual([r[1] for r in win.game.get_model()], ["learnplay"])
+        self.assertEqual(win.game.get_active_id(), "learnplay")
+        text = win.what_happens()
+        self.assertIn("a few hours on a Raspberry Pi", text)
+        self.assertIn("arm64 is a beta", text)
 
 
 @unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
@@ -190,6 +230,11 @@ class Window(unittest.TestCase):
         log = self.win.log.get_buffer()
         text = log.get_text(log.get_start_iter(), log.get_end_iter(), False)
         self.assertIn("== Building the game (translating", text)  # (the log keeps the whole line)
+
+    def test_the_mac_games_build_is_a_step_too(self):
+        # (rs_mac.py's section, on arm64: the step line as Learn & Play's build has it)
+        self.assertEqual(rs_gui.section_step("== Building the Mac game for this PC (this can take hours on a small "
+                                             "PC)"), "Building the game…")
 
     def test_section_step(self):
         # (the Mac installer's titles of the same steps)

@@ -282,7 +282,8 @@ The setup and the start (`linux/install/rs_install.py`) and the settings page's 
 real Steam for anything, and they run on any machine. From `linux/install`:
 
 ```sh
-cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux test_rs_lp test_mac_build_linux
+cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux test_rs_lp test_mac_build_linux \
+    test_rs_mac
 ```
 
 - **`test_rs_install.py`** (ctest `linux.install`): where Steam's downloads are, the Mac's install tools with Linux's
@@ -313,7 +314,14 @@ cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp
   stand-ins for its tools: the skip list in the override modules' order, the dropped functions still called read by
   their ELF names until none is (and a list that never settles stopping the build), `-fsigned-char` and the AST's
   target given to the compiler, a compiler for another machine refused, a failed step named with its log, `--from
-  link`, and the command line.
+  link`, an x86-64 `mac-host.o` and a build folder with a space refused, the build's options in the relink's key, no
+  compiler said with what to install, and the command line.
+- **`test_rs_mac.py`** (not released): the Mac game's setup and start on arm64, on a made-up game with the build
+  driver stood in for (`mac_driver.py`): the program and its libraries installed beside the image, what the setup
+  says, no compiler or a build folder with a space said before Steam is asked, no room, a failed or stopped build, a
+  build folder given once and kept, the relink after an update and its log, only the libraries copied when they
+  alone changed, a relink that fails or calls for a build, an AppImage without the program's part, and which game
+  the commands and the start take.
 
 By hand, the commands a player's setup runs, with a test home and stand-ins that keep the real Steam and the player's
 folder out of it:

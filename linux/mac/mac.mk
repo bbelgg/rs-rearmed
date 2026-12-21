@@ -3,7 +3,7 @@
 # program but the game is built here, without the game, as one relocatable object, which the game's translation is
 # linked with on the player's PC, as Learn & Play's lp-host.o is (lp/lp.mk). Not released.
 #
-#   make -C linux mac        build/linux/mac-game/mac-host.o, with mac-link.sh and modules.txt beside it
+#   make -C linux mac        build/linux/mac-game/mac-host.o, with mac-link.sh, modules.txt and protos.json beside it
 #   make -C linux mac-check  the program linked with no game (mac/test/nogame.py): what mac-host.o asks of the
 #                            translation and of the libraries, and the names a mod looks up in the program; and given
 #                            the image (IMAGE), its imports bound and held to the x86-64 program's report
@@ -66,7 +66,19 @@ $(MACDIR)/libz.a: $(ZLIBNG)/lib/libz.a
 $(MACDIR)/modules.txt: mac/mac.mk
 	@mkdir -p $(MACDIR)
 	echo $(MAC_MODULES) > $@
-mac: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(MACDIR)/modules.txt
+# The thunks' prototypes (the Darwin layer's functions, the C library's and OpenGL's), read here by clang's AST and
+# written to a file (gen_thunks.py --write-protos), so that the game's build on a player's PC makes the thunks with
+# neither clang nor these sources and headers (--protos). The AST's clang is $(CC)'s where it is a clang, else clang,
+# with $(CC)'s target and sysroot (a cross build's).
+THUNKS = ../tools/ws7/recomp/thunks
+MAC_AST_CLANG ?= $(if $(findstring clang,$(firstword $(CC))),$(firstword $(CC)),clang)
+MAC_AST_FLAGS ?= $(filter --target=% --sysroot=% --gcc-toolchain=%,$(CC))
+$(MACDIR)/protos.json: $(THUNKS)/gen_thunks.py $(THUNKS)/sigs.py $(THUNKS)/hdr_linux.c $(THUNKS)/protos_extra.c \
+    $(wildcard darwin/*.c darwin/*.h src/*.c src/*.h compat/*.h) darwin-imports.tsv
+	@mkdir -p $(MACDIR)
+	RC_SIGS_CLANG="$(MAC_AST_CLANG)" $(PYTHON) -I $(THUNKS)/gen_thunks.py --host linux \
+	    --clang-flags="$(MAC_AST_FLAGS)" --write-protos $@
+mac: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/libz.a $(MACDIR)/modules.txt $(MACDIR)/protos.json
 
 # --- mac-check ----------------------------------------------------------------------------------------------------
 # The program linked by mac-link.sh as it is beside mac-host.o, with no game: nogame.py's stand-ins for the game's
@@ -82,7 +94,7 @@ $(MACO)/check/rs-rearmed: $(MACDIR)/mac-host.o $(MACDIR)/mac-link.sh $(MACDIR)/l
 	cp $(OUT)/libsteam_api.so $(OUT)/libRSOpenGL.so $(OUT)/libRSSystemGL.so $(OUT)/libCg.so $(MACO)/check/
 
 MAC_CHECK_HOME = $(abspath $(MACO))/check-home
-mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o mac/test/imports.expected test/mod_names.list
+mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o $(MACDIR)/protos.json mac/test/imports.expected test/mod_names.list
 	@# What mac-host.o asks of the link: of the translation, its table and the game's functions (the stand-in is held to
 	@# defining no more, in case its generator changes); every other name it needs (its weak ones aside) the libraries
 	@# answer (the link above), none of them the program's own.
@@ -100,6 +112,8 @@ mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o mac/test/imports.expected t
 	 echo "mac-host.o: $$(echo "$$game" | grep -cE '^(F|I)_') of the game's functions and its table asked of the translation; \
 	the other $$(echo "$$asked" | grep -cvE '^(F|I)_[0-9a-f]+$$|^rc_table') names it asks for, of the libraries"
 	@$(call mac_mod_names,$(MACO)/check/rs-rearmed)
+	@# The thunks' prototypes, as the game's build on a player's PC reads them
+	@$(PYTHON) -I mac/test/protos.py $(MACDIR)/protos.json darwin-imports.tsv
 	@# (and the project's libraries beside it, none with libm's functions of its own either)
 	@for l in libRSOpenGL.so libRSSystemGL.so libCg.so libsteam_api.so; do \
 	   libm=$$(nm -D --defined-only $(OUT)/$$l | awk '{print $$NF}' | grep -xE '$(LIBM_NAMES)' | tr '\n' ' '); \

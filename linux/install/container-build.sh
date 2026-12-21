@@ -20,6 +20,8 @@
 # into the tree. Without it the AppImage has none, and its Learn & Play setup says it can't make the code image.
 # LP_SYSROOT=1: the AppImage also carries the sysroot for the compiler Learn & Play's setup downloads where the PC has
 # none (linux/Makefile appdir); a release leaves it out until THIRD_PARTY_NOTICES.md names what it holds.
+# MAC_GAME=1 (aarch64): the AppImage also sets up the Mac game, building its program on the PC (linux/Makefile appdir;
+# not released). Its checks are then the Mac game's too (mac-check, with no game).
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
@@ -51,7 +53,7 @@ if [ -n "${RS_LP_SEED:-}" ]; then
 fi
 "$engine" run --rm $platform --security-opt label=disable $as_caller -v "$root":/src "$@" -w /src/linux "$image" \
     make OUT=../$out APP_BUILD="$build" LP_SYSROOT="${LP_SYSROOT:-}" ${1:+RS_LP_SEED=/lp-seed.bin} ${emulated:+EMULATED=1} \
-    all gl check appimage
+    MAC_GAME="${MAC_GAME:-}" all gl check ${MAC_GAME:+mac-check} appimage
 if [ -f "$root/$out/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin" ]; then
     echo "with the seed: Learn & Play's setup can make its code image"
 else

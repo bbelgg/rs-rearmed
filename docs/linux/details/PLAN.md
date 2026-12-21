@@ -106,7 +106,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   there under qemu-user: its imports bound as on x86-64, and its 3,487 initializers run, translated
   ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run),
   [ARM64.md](../ARM64.md#where-the-mac-game-stands)), and on an Apple M1 with Fedora Asahi Remix to a song's note
-  highway at 60 frames a second. The setup doesn't build it yet.
+  highway at 60 frames a second. An AppImage built with `MAC_GAME=1` sets it up on an arm64 PC, building the program
+  there ([step 4](#4-install-and-play-from-a-clean-machine)); that setup has not run on an arm64 PC yet.
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
   builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
   [the Mac's plan](../../mac/PLAN.md#status), [Learn & Play's](../../windows/PLAN.md#status).
@@ -387,7 +388,8 @@ To do before a release, and after it, with no promise of when:
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
 - **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done, under emulation and on the Asahi
   machine; step 2 has a song's note highway on the machine's GPU, and the game in a window, and step 3 the tuner and
-  calibration hearing a made-up cable, and the Real Tone Cable working.
+  calibration hearing a made-up cable, and the Real Tone Cable working; step 4 has the setup building the program
+  on the PC, in an AppImage built with `MAC_GAME=1`, not yet run on an arm64 PC.
 
 ## Risks
 
@@ -592,9 +594,9 @@ initializers.
   ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 - **Not done of the list above**: the three native overrides for the engine's Objective-C (no build has them; x86-64
   stubs those imports too), and `shims/libstdcxx`'s ABI test on Linux.
-- **Left**: the initializers' results held to x86-64's, not only run; the setup to run the build (it needs an `nm`,
-  which Learn & Play's pinned clang has not got, and clang for the thunks' prototypes where the PC's compiler is gcc);
-  one skip-list fixpoint for this driver and the Mac's `build-m4.sh`.
+- **Left**: the initializers' results held to x86-64's, not only run; one skip-list fixpoint for this driver and the
+  Mac's `build-m4.sh`. (The setup runs the build now, with no `nm` and no clang needed for the thunks:
+  [step 4](#4-install-and-play-from-a-clean-machine).)
 
 ### 2. A picture
 
@@ -674,6 +676,15 @@ matched, sound heard, latency ([ARM64.md](../ARM64.md#where-the-mac-game-stands)
   requirements, build, where things are, playing.
 
 Done when: the documented commands take a fresh Fedora Asahi Remix from a clone to a song.
+
+**Where it stands** (not released, 2026-12-21): an AppImage built with `MAC_GAME=1` sets the Mac game up on an arm64
+PC. It gets the game's files as on x86-64, builds the program there with the PC's clang or gcc, installs it beside
+the image, and links it again at a start after an update ([the setup](../ARM64.md#the-setup-on-arm64)). Run on the
+x86-64 PC only: the installer's tests, the arm64 AppImage's build and checks under emulation, and a player's build
+from its AppDir with a cross clang (633 s), whose program ran the game's initializers under qemu-user. Left: the
+setup on an arm64 PC (the M1 under Fedora Asahi Remix, a Raspberry Pi 5), with the build's time and memory measured
+there; the route from Steam's download on arm64; a song from a home the setup made; `MAC_GAME` on in a release's
+AppImage, with the player's pages; and rearmed-mods' tools for the Mac game on arm64.
 
 ### 5. Parity and performance
 

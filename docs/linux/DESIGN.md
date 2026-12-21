@@ -1137,7 +1137,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   and sound modules beside them) with a menu entry of its own. `run --learn-play` relinks the program, the link alone,
   when the AppImage's `lp-host.o` changed; if it can't, the program linked before starts with the menus it had. When only the AppImage's
   libraries changed (`.linked` has each one's SHA-256), it puts them beside the program. A build folder given with
-  `RS_BUILD_DIR` is recorded in `learn-play/build-dir` for the starts and setups after it.
+  `RS_BUILD_DIR` is recorded in `learn-play/build-dir` for the starts and setups after it. Both are one code with the
+  Mac game's on arm64 (`rs_lp.py`, `rs_mac.py`).
   Its Settings and switches page (`SettingsPage` with `lp`) writes `learn-play/settings.env` and `options.env`: the
   built-in mods and the options its program reads on Linux (`rs_settings.LP_OFFERED`, each with the source that reads
   it, which a test checks). Four are Linux's sound options, which `lp_settings.c` takes from `options.env` on Linux

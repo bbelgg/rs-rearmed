@@ -74,6 +74,12 @@ class Scope(unittest.TestCase):
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], ["linux-arm64"], [], ["linux"]))
         s = scope.scope(["linux/install/test_mac_build_linux.py"])
         self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["linux"]))
+        # (and its setup, which the arm64 AppImage carries with MAC_GAME=1 alone)
+        for path in ("linux/install/rs_mac.py", "linux/install/mac_driver.py"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], ["linux-arm64"], [], ["linux"]),
+                             path)
+        self.assertEqual(scope.scope(["linux/install/test_rs_mac.py"])["suites"], ["linux"])
         self.assertEqual(scope.scope(["linux/test_loader.py"])["build"], [])
         s = scope.scope(["linux/first_run.py"])
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))

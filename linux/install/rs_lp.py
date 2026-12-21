@@ -13,6 +13,9 @@ their PC, as tools/play-native/learn-play.sh does it on the Mac, step for step a
     rs_install.py run --learn-play       the game (linked again first when the AppImage's lp-host.o is another, and the
                                          libraries beside it replaced when the AppImage's are others)
 
+What both of this PC's builds need (the build's folder, the install's libraries and what the program was linked with) is
+here for the Mac game's on arm64 too (rs_mac.py).
+
 What it makes in learn-play/ of the home, as the Mac's ~/Library/Application Support/RS Re-ARMed/learn-play:
 
     game/        the copy of the game files (game-dir names it), custom songs in game/dlc
@@ -394,7 +397,7 @@ def install(lp, work, host, game, version):
     return dest
 
 
-# (what follows: PART is the program's object in the AppImage, NAMES its libraries)
+# (what follows is the Mac game's on arm64 too: PART its mac-host.o, NAMES its libraries)
 
 def put(src, dest):
     """The file SRC into the folder DEST, in place whole."""
@@ -474,7 +477,7 @@ def relink(lp, host, progress, version, run=None):
     code = (run or lines_through)(lp_driver.relink_argv(work, host, tools_dir, progress.lines), progress)
     if code in (lp_driver.EXIT_NO_LINK, lp_driver.EXIT_REBUILD):
         raise Failure("This version of RS Re-ARMed needs Learn & Play built again. Open the installer%s and click "
-                      "Install Again" % (", choose Game: Learn & Play" if rsi().mac_game_here()
+                      "Install Again" % (", choose Game: Learn & Play" if rsi().mac_game_here(os.path.dirname(lp))
                                          else ""), 3)
     if code:
         raise Failure("Learn & Play's program could not be linked again (see above)", code)
@@ -659,7 +662,7 @@ def run(args, execve=os.execve, run_child=None):
     if not installed(lp):
         raise Failure("RS Re-ARMed Learn & Play is not set up in %s yet: open the installer%s and click Install "
                       "(or run setup --learn-play)."
-                      % (lp, ", choose Game: Learn & Play" if r.mac_game_here() else ""), 3)
+                      % (lp, ", choose Game: Learn & Play" if r.mac_game_here(home) else ""), 3)
     if r.game_running("learn-play"):
         raise Failure("RS Re-ARMed Learn & Play is already running.")
     steam, why = r.steam_choice(getattr(args, "steam", None), r.recorded_steam(lp))

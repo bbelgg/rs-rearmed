@@ -25,8 +25,10 @@
         --learn-play                 Learn & Play's (rs2014_lp), linked again first after the AppImage changed
     rs_install.py status             what is set up
 
-On arm64 Linux, where the Mac game's x86-64 code can't run, the game is Learn & Play alone: setup, refresh, run and
-the app's start are its, without --learn-play (mac_game_here).
+On arm64 Linux, where the Mac game's x86-64 code can't run, the setup builds the Mac game's program on the PC from
+the game's own code (rs_mac.py; not released), where the AppImage has the part of it that is built without the game;
+the program is then image/rs-rearmed in the home. An AppImage without that part has Learn & Play alone: setup,
+refresh, run and the app's start are its, without --learn-play (mac_game_here).
 
 The game is the Mac game, from your own Steam account: Steam for Linux installs the Windows one, and downloads the
 Mac one when its console is asked to (download_depot), which setup does. Nothing of the game is in this program.
@@ -38,7 +40,8 @@ laid out as the Mac app's home is:
                  on the Mac): clones where the file system has them (btrfs, XFS), which take no room. A Steam
                  update, an uninstall or a cleared download cannot break it. Custom songs go in game/dlc.
     image/       the game's decrypted code (tools/steamless/decrypt.py), which rs-rearmed loads, and beside it the
-                 game's own Bink library (libBink2Macx64.dylib, RAD's), which it loads to play the videos
+                 game's own Bink library (libBink2Macx64.dylib, RAD's), which it loads to play the videos; on arm64
+                 the program built on the PC and its libraries in that library's place (rs_mac.py)
     steam/       the saves (the offline Steam library's), started from Steam's own copy of them
     logs/        last-run.log, the game's output (on a terminal as well), and previous-run.log, the run before's;
                  installer.log and previous-installer.log, the setup's and refresh's; netguard.log, seed.log
@@ -249,9 +252,20 @@ def content_folders(steam):
     return found + [p for p in usual if p not in found]
 
 
-def set_up(home):
+def files_set_up(home):
+    """The copy of the game's files is complete, and the game's code decrypted."""
     return (os.path.isfile(os.path.join(home, "game", ".rearmed", "manifest.json"))
             and os.path.isfile(os.path.join(home, "image", IMAGE_NAME)))
+
+
+def set_up(home):
+    """The Mac game can start: its files set up, and on arm64 its program built (rs_mac.py)."""
+    if not files_set_up(home):
+        return False
+    if runs_as_is():
+        return True
+    import rs_mac
+    return rs_mac.installed(home)
 
 
 # --- Steam on Linux ------------------------------------------------------------------------------------------
@@ -742,7 +756,8 @@ def setup_steam(gamefiles, args, home, lines, say):
     return steam
 
 
-def setup(args):
+def setup(args, run_child=None):
+    """The Mac game set up in the home. RUN_CHILD: on arm64, the build driver's run, for the tests (rs_mac.build)."""
     processor_check()
     openssl_check()
     home = home_folder(args.home)
@@ -755,6 +770,10 @@ def setup(args):
         os.makedirs(os.path.join(home, d), exist_ok=True)
     if game_running():
         raise Failure("RS Re-ARMed is running: quit the game first.")
+    if not runs_as_is():  # (arm64: the program is built here, by this build's part of it; said before Steam is asked)
+        import rs_mac
+        rs_mac.host_dir()
+        rs_mac.intro(home, say)
     steam = setup_steam(gamefiles, args, home, lines, say)
     # 1. the Mac game: the folder given, else Steam's download of it, started here when it is not there
     try:
@@ -778,7 +797,7 @@ def setup(args):
     code = decrypt.main(["--game", game, "--output", image])
     if code:
         raise Failure("the game's program in %s could not be used (see above)" % game, code)
-    if not copy_bink(game, home):
+    if runs_as_is() and not copy_bink(game, home):  # (arm64: RAD's library is x86-64 code, of no use there)
         say("The game's Bink library (%s) is not in %s: the game runs without its videos." % (BINK_LIBRARY, game))
     # 3. the DLC, then the copy, which takes the Mac archives from Steam's downloads
     dlc = []
@@ -794,6 +813,8 @@ def setup(args):
         raise Failure(str(e), e.code or 1)
     make_title_logo(home, say)
     menu_overlay(home, made=True)
+    if not runs_as_is():  # 4, 5 on arm64: the program built from the image, and installed beside it
+        rs_mac.build(home, image, args, progress, run_child)
     say("RS Re-ARMed is set up in %s. Custom songs go in %s." % (home, os.path.join(dest, "dlc")))
     return 0
 
@@ -998,9 +1019,9 @@ def title_logo(game, env):
 
 def processor_check(cpuinfo="/proc/cpuinfo"):
     """Failure when the processor lacks what the game's code uses (SSE3 and SSSE3: the Mac build's, run as it is);
-    the program checks too (main.c), where its output is a log. An x86-64 processor's alone: on arm64 Linux the game
-    is Learn & Play's, translated and built for the PC it runs on (mac_game_here)."""
-    if not mac_game_here():
+    the program checks too (main.c), where its output is a log. An x86-64 processor's alone: on arm64 Linux each game
+    is translated and built for the PC it runs on (runs_as_is)."""
+    if not runs_as_is():
         return
     try:
         with open(cpuinfo, errors="replace") as f:
@@ -1021,14 +1042,23 @@ def openssl_check():
 
 
 # The machine: the Mac game's x86-64 code runs as it is, so not on arm64 Linux ("aarch64": Linux's name for it; the
-# Mac's is "arm64", where the setup's tests run as on x86-64), whose AppImage has Learn & Play alone
+# Mac's is "arm64", where the setup's tests run as on x86-64), where the setup builds its program (rs_mac.py)
 MACHINE = platform.machine()
 
 
-def mac_game_here():
-    """The Mac game can be set up and played here. Where it can't, setup, refresh and run are Learn & Play's, the
-    installer's window offers it alone, and the app's start is its (start_learn_play)."""
+def runs_as_is():
+    """The Mac game's own code runs here (x86-64); on arm64 its program is built on the PC (rs_mac.py)."""
     return MACHINE != "aarch64"
+
+
+def mac_game_here(home=None):
+    """The Mac game can be set up and played here: on x86-64, and on arm64 where this build can build its program
+    or has built it in HOME (rs_mac.offered). Where it can't, setup, refresh and run are Learn & Play's, the
+    installer's window offers it alone, and the app's start is its (start_learn_play)."""
+    if runs_as_is():
+        return True
+    import rs_mac
+    return rs_mac.offered(home_folder(home))
 
 
 def program():
@@ -1476,6 +1506,9 @@ def prepare(home, steam, base=None):
     """Everything a start does before the game's program is run; the environment for it."""
     game = os.path.join(home, "game")
     if not set_up(home):
+        if files_set_up(home):  # (arm64: the copy made, the program not built)
+            raise Failure("The game isn't built on this PC yet (a setup was stopped). Install again (Install in "
+                          "the installer's window, or setup): what is done is kept.", 3)
         if os.path.isdir(os.path.join(game, ".rearmed")) and not os.path.isfile(os.path.join(game, ".rearmed", "manifest.json")):
             raise Failure("The copy of the game's files is incomplete (a setup or refresh was stopped). Install "
                           "again (Install in the installer's window, or setup): what is copied is kept.", 3)
@@ -1515,8 +1548,8 @@ def prepare(home, steam, base=None):
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     no_credentials(home)
     # A home set up before the videos were RAD's library's has none beside the image yet: it comes from the Mac game
-    # the copy was made from.
-    if not os.path.isfile(os.path.join(home, "image", BINK_LIBRARY)):
+    # the copy was made from. (Not on arm64, where RAD's library, x86-64 code, can't be loaded.)
+    if runs_as_is() and not os.path.isfile(os.path.join(home, "image", BINK_LIBRARY)):
         source = bink_source(home)
         try:
             there = bool(source) and copy_bink(source, home)
@@ -1526,7 +1559,11 @@ def prepare(home, steam, base=None):
             notes.append("[videos] the game's Bink library (%s) is not in %s, nor in the Mac game's folder: the game "
                          "runs without its videos. Run the setup again." % (BINK_LIBRARY, os.path.join(home, "image")))
     players = env.get("RS_MODS_PLAYERS", "") in ("", "3", "4")  # (4 when not set, as mods_shared.h has it)
-    note = menu_overlay(home, players=players)
+    older = False
+    if not runs_as_is() and not os.environ.get("RS_REARMED_BIN"):
+        import rs_mac  # (arm64: the program built here, linked again first when the AppImage is another version)
+        older = not rs_mac.before_start(home, notes)
+    note = menu_overlay(home, players=players, older=older)
     if note:
         notes.append(note)
     if players and not os.path.isfile(os.path.join(game, "Update", "game_split.psarc")):
@@ -1558,8 +1595,11 @@ def run(args):
     home = home_folder(args.home)
     steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
     game, image = os.path.join(home, "game"), os.path.join(home, "image", IMAGE_NAME)
-    exe = program()
+    exe = program() if runs_as_is() else None
     env, notes = prepare(home, steam)
+    if exe is None:  # arm64: the program built here
+        import rs_mac
+        exe = rs_mac.program(home)
     notes.insert(0, "[steam] Steam's folder: %s (%s; %s)" % (tilde(steam), STEAM_NAMES[steam_kind(steam)], why))
     # One game at a time: the lock is the game's from here, and goes when it ends.
     lock = os.open(os.path.join(home, "logs", "running.lock"), os.O_RDWR | os.O_CREAT, 0o644)
@@ -1583,6 +1623,9 @@ def mac_status(home, out):
                                          else "not made"))
     out.write("the game's code: %s\n" % ("decrypted" if os.path.isfile(os.path.join(home, "image", IMAGE_NAME))
                                          else "not made"))
+    if not runs_as_is():
+        import rs_mac
+        rs_mac.status(home, out)
     try:
         songs = len([n for n in os.listdir(os.path.join(game, "dlc")) if n.endswith("_m.psarc")])
     except OSError:
@@ -1594,7 +1637,7 @@ def status(args, out=sys.stdout):
     home = home_folder(args.home)
     steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
     out.write("home: %s\n" % home)
-    mac = mac_game_here()  # (an arm64 AppImage with Learn & Play alone has nothing to say of it)
+    mac = mac_game_here(home)  # (an arm64 AppImage with Learn & Play alone has nothing to say of it)
     if mac:
         mac_status(home, out)
     for line in describe_steams(steam, why):
@@ -2076,7 +2119,7 @@ def main(argv=None):
         if as_root() and a.cmd not in ("status", "machine"):
             raise Failure("RS Re-ARMed doesn't run as root or with sudo: it sets up the game in your own home folder, "
                           "with your own Steam. Start it again as yourself.")
-        if a.cmd in ("setup", "refresh", "run") and not mac_game_here():
+        if a.cmd in ("setup", "refresh", "run") and not mac_game_here(a.home):
             a.learn_play = True  # (Learn & Play's alone: the Mac game's code can't run on this machine)
         if a.cmd in ("setup", "refresh") and a.learn_play:
             import rs_lp
@@ -2098,7 +2141,7 @@ def main(argv=None):
             return installer(a)
         if a.cmd == "menu":
             import rs_lp
-            if mac_game_here():
+            if runs_as_is() or set_up(home_folder(a.home)):
                 print(menu_entry(home_folder(a.home)))
             if rs_lp.installed(rs_lp.home_of(home_folder(a.home))):
                 print(rs_lp.menu_entry(home_folder(a.home)))
@@ -2108,8 +2151,15 @@ def main(argv=None):
         if a.cmd == "run" and a.learn_play:
             import rs_lp
             return rs_lp.run(a)
-        if not mac_game_here():
+        if not mac_game_here(a.home):
             return start_learn_play(a)
+        if a.cmd != "run" and not runs_as_is():
+            # arm64 with both games offered: Learn & Play's start when it is set up and the Mac game's setup has not
+            # begun, as the installer's window chooses it then (one stopped part-way is the Mac game's: its window)
+            import rs_lp
+            home = home_folder(a.home)
+            if rs_lp.installed(rs_lp.home_of(home)) and not files_set_up(home):
+                return start_learn_play(a)
         return run(a) if a.cmd == "run" else start(a)
     except Failure as e:
         tell(str(e))

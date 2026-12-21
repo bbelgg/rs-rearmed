@@ -2,6 +2,8 @@
 """Generate the import thunks of an x86_64 Mach-O image.
 
     gen_thunks.py IMAGE OUT.c [--report OUT.json] [--host darwin|linux] [--clang-flags FLAGS]
+    gen_thunks.py --host linux --write-protos FILE [--clang-flags FLAGS]
+    gen_thunks.py IMAGE OUT.c --host linux --protos FILE [--report OUT.json]
 
 For every __stubs slot that is a real import (not a weak instance defined by
 the image itself, which xlat/calls.py turns into a direct call) emit
@@ -30,6 +32,12 @@ names; what has no Linux function (NSLog, the struct-returning sends) gets the
 universal thunk, its slot being a stub trap. --clang-flags are given to every AST
 run (sigs.py; else RC_SIGS_FLAGS), for that build: --target=aarch64-linux-gnu
 --sysroot=DIR on a PC of another CPU. darwin, the Mac's, is the default.
+
+--write-protos FILE keeps what the AST runs found for --host linux (and the C++
+imports of linux/darwin-imports.tsv demangled, as c++filt gives them) in FILE,
+which --protos FILE reads in their place: the same thunks, made where there is
+no clang, no system header and no c++filt (the player's PC, where the Mac game's
+arm64 build runs; the AppImage's build makes the file: linux/mac/mac.mk).
 
 Run with the capstone venv python (xlat.core.Translator provides the stub map).
 """
@@ -263,6 +271,29 @@ def ctype(k):
     raise ValueError(kind)
 
 
+PROTOS_FORMAT = 1
+
+
+def clang_version(cmd):
+    """The first line of the AST runs' clang's --version (recorded in the prototype file)."""
+    try:
+        r = subprocess.run(list(cmd[:1]) + ["--version"], capture_output=True, text=True)
+    except OSError:
+        return ""
+    return (r.stdout.splitlines() or [""])[0].strip()
+
+
+def cxx_imports(root=ROOT):
+    """The C++ names (no leading underscore, as run() demangles them) of the import table's rows."""
+    out = set()
+    with open(os.path.join(root, "linux", "darwin-imports.tsv")) as f:
+        for line in f:
+            p = line.rstrip("\n").split("\t")
+            if len(p) > 1 and not line.startswith("#") and p[1].startswith("__Z"):
+                out.add(p[1][1:])
+    return out
+
+
 def dw_pairs(root=ROOT):
     """{source file: [(Mach-O symbol, C function)]} of the Darwin layer's DW_FUNCTION registrations."""
     out = {}
@@ -343,11 +374,46 @@ class Gen:
             errs.append(self.P.add_source(os.path.abspath(h), ["-I", os.path.dirname(os.path.abspath(h))], "header", lang="c"))
         return errs
 
+    # --- the prototypes as a file (--write-protos, --protos) ----------------------------------------------------
+    # Made where the sources, the headers and clang are (the AppImage's build: linux/mac/mac.mk), read where they may
+    # not be (the player's PC, where the game's build runs): load_protos_linux's findings, and the C++ imports' names
+    # demangled (the import table's, linux/darwin-imports.tsv, which the image is held to), as c++filt gives them.
+    def save_protos(self, path):
+        cxx = sorted(cxx_imports(self.root))
+        data = {"format": PROTOS_FORMAT, "host": self.host, "clang": clang_version(self.P.clang + self.P.flags),
+                "protos": self.P.to_dict(), "dw_found": self.dw_found, "dw_missing": self.dw_missing,
+                "demangled": dict(zip(cxx, self.demangle(cxx)))}
+        with open(path + ".tmp", "w") as f:
+            json.dump(data, f, indent=0, sort_keys=True)
+            f.write("\n")
+        os.replace(path + ".tmp", path)
+
+    def load_protos_file(self, path):
+        with open(path) as f:
+            data = json.load(f)
+        if data.get("format") != PROTOS_FORMAT or data.get("host") != self.host:
+            sys.exit("[gen_thunks] %s is not a prototype file for --host %s (format %d)" % (path, self.host,
+                                                                                            PROTOS_FORMAT))
+        self.P.load_dict(data["protos"])
+        self.dw_found, self.dw_missing = data.get("dw_found", {}), data.get("dw_missing", [])
+        self.known_demangled = data.get("demangled", {})
+        return []
+
     # --- C++ ------------------------------------------------------------------
-    @staticmethod
-    def demangle(names):
-        out = subprocess.run(["c++filt", "-n"], input="\n".join(names), capture_output=True, text=True).stdout
-        return out.splitlines()
+    def demangle(self, names):
+        """NAMES demangled: the prototype file's, else c++filt's (binutils')."""
+        known = getattr(self, "known_demangled", {})
+        rest = [n for n in names if n not in known]
+        got = {}
+        if rest:
+            try:
+                out = subprocess.run(["c++filt", "-n"], input="\n".join(rest), capture_output=True,
+                                     text=True).stdout
+            except OSError as e:
+                sys.exit("[gen_thunks] c++filt, for the C++ imports the prototype file has not got (%s): %s"
+                         % (" ".join(rest[:3]) + (" ..." if len(rest) > 3 else ""), e))
+            got = dict(zip(rest, out.splitlines()))
+        return [known.get(n) or got.get(n, n) for n in names]
 
     @staticmethod
     def split_top(s):
@@ -754,8 +820,8 @@ class Gen:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("image")
-    ap.add_argument("out")
+    ap.add_argument("image", nargs="?")
+    ap.add_argument("out", nargs="?")
     ap.add_argument("--report")
     ap.add_argument("--variadic", action="append", default=[], metavar="NAME=int,long",
                     help="a variadic function whose extra arguments are these integer types (repeatable)")
@@ -764,19 +830,38 @@ def main():
                     help="where the translated game runs: the Mac (and iOS), or arm64 Linux")
     ap.add_argument("--clang-flags", metavar="FLAGS",
                     help="flags for every AST run, split as a shell would (default: $RC_SIGS_FLAGS)")
+    ap.add_argument("--write-protos", metavar="FILE",
+                    help="(--host linux) the prototypes the AST runs found, into FILE; with no IMAGE, that alone")
+    ap.add_argument("--protos", metavar="FILE",
+                    help="(--host linux) the prototypes from FILE (--write-protos'), with no clang and no headers")
     a = ap.parse_args()
+    if (a.protos or a.write_protos) and a.host != "linux":
+        ap.error("--protos and --write-protos are --host linux's")
+    if a.protos and (a.write_protos or a.header):
+        ap.error("--protos takes no --write-protos or --header")
+    if not (a.image and a.out) and not (a.write_protos and not a.image):
+        ap.error("IMAGE and OUT are needed (but with --write-protos alone)")
     for v in a.variadic:
         name, _, types = v.partition("=")
         EXTRA_VARIADIC[name] = [t for t in types.split(",") if t]
     g = Gen(a.image, host=a.host, clang_flags=None if a.clang_flags is None else shlex.split(a.clang_flags))
-    errs = g.load_protos(a.header)
+    errs = g.load_protos_file(a.protos) if a.protos else g.load_protos(a.header)
     if a.host == "linux":
         sys.stderr.write("[gen_thunks] the Darwin layer: %d functions with a prototype%s\n" % (
             len(g.dw_found), ", none for " + " ".join(g.dw_missing) if g.dw_missing else ""))
     for e in errs:
         if "error:" in e:
-            sys.stderr.write("[gen_thunks] header errors (non-fatal):\n" + "\n".join(
+            sys.stderr.write("[gen_thunks] header errors (%s):\n" % ("the file is not written" if a.write_protos
+                                                                     else "non-fatal") + "\n".join(
                 l for l in e.splitlines() if "error:" in l)[:1500] + "\n")
+    if a.write_protos:
+        # (a header the AST runs could not read, or a function of the layer's without its prototype, would leave
+        # some thunks universal on every PC the file goes to: the file is made only from a clean run)
+        if any("error:" in e for e in errs) or g.dw_missing:
+            sys.exit(1)
+        g.save_protos(a.write_protos)
+        if not a.image:
+            return
     g.run()
     g.emit(a.out)
     rep = g.report()

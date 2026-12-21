@@ -169,9 +169,10 @@ def write_json(path, data):
 
 # --- the build's tools ---------------------------------------------------------------------------------------
 
-def kit_files(root=ROOT):
+def kit_files(root=ROOT, kit=None):
+    """KIT's files (or another list's: the Mac game's build, mac_build_linux.py) in root."""
     out = []
-    for pat in KIT:
+    for pat in KIT if kit is None else kit:
         found = sorted(glob.glob(os.path.join(root, pat)))
         if not found:
             raise BuildError("the build's tools are incomplete: nothing in %s matches %s" % (root, pat))
@@ -179,19 +180,19 @@ def kit_files(root=ROOT):
     return out
 
 
-def kit_hash(root=ROOT):
+def kit_hash(root=ROOT, kit=None):
     """A hash of KIT's files' names and contents."""
     h = hashlib.sha256()
-    for rel in kit_files(root):
+    for rel in kit_files(root, kit):
         with open(os.path.join(root, rel), "rb") as f:
             h.update(rel.encode() + b"\0" + hashlib.sha256(f.read()).digest())
     return h.hexdigest()
 
 
-def copy_kit(dest, root=ROOT, prune=True):
+def copy_kit(dest, root=ROOT, prune=True, kit=None):
     """KIT's files from root into dest, each only when it differs; with prune, a file of dest's that is not one of
     them removed (the build's copy: dest is the kit alone). Returns kit_hash."""
-    files = kit_files(root)
+    files = kit_files(root, kit)
     for rel in files:
         src, dst = os.path.join(root, rel), os.path.join(dest, rel)
         with open(src, "rb") as f:
@@ -212,7 +213,7 @@ def copy_kit(dest, root=ROOT, prune=True):
             rel = os.path.relpath(os.path.join(d, n), dest)
             if rel not in keep and "__pycache__" not in rel:
                 os.remove(os.path.join(d, n))
-    return kit_hash(dest)
+    return kit_hash(dest, kit)
 
 
 _lp_build = []
@@ -237,14 +238,14 @@ def lp_build_module(kit):
 # --- the compiler --------------------------------------------------------------------------------------------
 
 class Compiler:
-    def __init__(self, kind, cc, ar, why=""):
-        self.kind, self.cc, self.ar, self.why = kind, cc, ar, why
+    def __init__(self, kind, cc, ar, why="", own="$LP_CC"):
+        self.kind, self.cc, self.ar, self.why, self.own = kind, cc, ar, why, own
 
     def record(self):
         return {"kind": self.kind, "cc": self.cc, "ar": self.ar}
 
     def describe(self):
-        name = {"own": "$LP_CC", "clang": "the system's clang", "gcc": "the system's gcc",
+        name = {"own": self.own, "clang": "the system's clang", "gcc": "the system's gcc",
                 "pinned": "clang %s (LLVM's release, downloaded once)" % PINNED_CLANG["version"]}[self.kind]
         return "%s: %s" % (name, self.cc) + (" (%s)" % self.why if self.why else "")
 
@@ -253,19 +254,22 @@ def which(name):
     return shutil.which(name)
 
 
-def probe(cc, ar, run=subprocess.run):
-    """None when cc and ar compile, archive, link and run what the build does; else what failed."""
+def probe(cc, ar, run=subprocess.run, source=None, cflags=None, link=None, libs=None):
+    """None when cc and ar compile, archive, link and run what the build does; else what failed. SOURCE, CFLAGS,
+    LINK and LIBS: another build's file and flags (the Mac game's, mac_build_linux.py) in Learn & Play's place."""
+    link = ["-rdynamic"] if link is None else link
     with tempfile.TemporaryDirectory(prefix="lp-probe-") as d:
         with open(os.path.join(d, "p.c"), "w") as f:
-            f.write(PROBE_C)
+            f.write(PROBE_C if source is None else source)
         with open(os.path.join(d, "m.c"), "w") as f:
             f.write(PROBE_MAIN)
         cmd = shlex.split(cc)
-        steps = [cmd + ["-fPIE", "-fno-strict-aliasing", "-O2", "-w", "-c", "p.c", "-o", "p.o"],
+        steps = [cmd + (["-fPIE", "-fno-strict-aliasing", "-O2", "-w"] if cflags is None else cflags)
+                 + ["-c", "p.c", "-o", "p.o"],
                  shlex.split(ar) + ["crs", "libp.a", "p.o"],
-                 cmd + ["-c", "m.c", "-o", "m.o"],
-                 cmd + ["-rdynamic", "-o", "probe", "m.o", "-Wl,--start-group", "libp.a", "-Wl,--end-group"]
-                 + PROBE_LIBS,
+                 cmd + (["-fPIE"] if "-pie" in link else []) + ["-c", "m.c", "-o", "m.o"],
+                 cmd + link + ["-o", "probe", "m.o", "-Wl,--start-group", "libp.a", "-Wl,--end-group"]
+                 + (PROBE_LIBS if libs is None else libs),
                  [os.path.join(d, "probe")]]
         for argv in steps:
             try:
@@ -295,13 +299,13 @@ def pinned_dir(tools):
     return os.path.join(tools, "llvm-" + PINNED_CLANG["version"])
 
 
-def pinned_compiler(tools, host):
+def pinned_compiler(tools, host, sysroot=None):
     """The pinned clang, if it is here, with a copy of the AppImage's sysroot beside it (a stable path: the
-    compiler's command is part of the build's keys)."""
+    compiler's command is part of the build's keys). SYSROOT: the AppImage's, where it is not host's sysroot/."""
     d = pinned_dir(tools)
     if not os.path.isfile(os.path.join(d, ".complete")):
         return None
-    sysroot = stage_sysroot(os.path.join(host, "sysroot"), os.path.join(tools, "sysroot"))
+    sysroot = stage_sysroot(sysroot or os.path.join(host, "sysroot"), os.path.join(tools, "sysroot"))
     if not sysroot:
         return None
     return Compiler("pinned", "%s --sysroot=%s -fuse-ld=lld%s" % (os.path.join(d, "bin", "clang"), sysroot, CHAR_FLAG),
@@ -339,13 +343,20 @@ NO_COMPILER = ("%s. Install clang or gcc with your distribution's package manage
 
 
 def choose_compiler(work, tools, host, fetch=False, progress=None, say=say_nothing, run=subprocess.run,
-                    fetcher=None):
-    """The compiler (see the module's doc): the recorded one while it still works, else the first that does."""
+                    fetcher=None, own=("LP_CC", "LP_AR"), what="Learn & Play's code", tester=None, sysroot=None,
+                    install=None):
+    """The compiler (see the module's doc): the recorded one while it still works, else the first that does. OWN,
+    WHAT, TESTER, SYSROOT and INSTALL: another build's (the Mac game's, mac_build_linux.py): its variables for the
+    compiler and the archiver, what it builds, its probe (probe's arguments), the sysroot for the pinned clang, and
+    what to do when none works, for a build that never downloads one."""
     rec = read_json(os.path.join(work, "compiler.json"))
     tried = []
-    if os.environ.get("LP_CC"):
-        own = os.environ["LP_CC"]
-        cands = [Compiler("own", own + CHAR_FLAG, os.environ.get("LP_AR") or ar_for(own))]
+    test = tester or probe
+    cc_env, ar_env = own
+    sysroot = sysroot or os.path.join(host, "sysroot")
+    if os.environ.get(cc_env):
+        mine = os.environ[cc_env]
+        cands = [Compiler("own", mine + CHAR_FLAG, os.environ.get(ar_env) or ar_for(mine), own="$" + cc_env)]
     else:
         cands = []
         if which("clang"):
@@ -354,39 +365,41 @@ def choose_compiler(work, tools, host, fetch=False, progress=None, say=say_nothi
             if which(g):
                 cands.append(Compiler("gcc", g + CHAR_FLAG, "ar"))
                 break
-        p = pinned_compiler(tools, host)
+        p = pinned_compiler(tools, host, sysroot)
         if p:
             cands.append(p)
         if rec:  # the recorded one first, when it is still among them
             cands.sort(key=lambda c: c.record() != rec)
     for c in cands:
-        why = probe(c.cc, c.ar, run)
+        why = test(c.cc, c.ar, run)
         if why is None:
             write_json(os.path.join(work, "compiler.json"), c.record())
             return c
         tried.append("%s: %s" % (c.describe(), why))
-        say("  %s does not build Learn & Play's code: %s" % (c.describe(), why))
-    if os.environ.get("LP_CC"):
-        raise BuildError("LP_CC (%s) does not build Learn & Play's code: %s" % (os.environ["LP_CC"], tried[0]))
+        say("  %s does not build %s: %s" % (c.describe(), what, why))
+    if os.environ.get(cc_env):
+        raise BuildError("%s (%s) does not build %s: %s" % (cc_env, os.environ[cc_env], what, tried[0]))
+    if install:
+        raise BuildError("no compiler here builds %s%s: %s" % (what, "" if not tried else " (" + "; ".join(tried) + ")",
+                                                             install))
     if not os.path.isfile(os.path.join(pinned_dir(tools), ".complete")):
-        if not os.path.isdir(os.path.join(host, "sysroot")):  # (an AppImage built without LP_SYSROOT=1, as a release's is: a downloaded
+        if not os.path.isdir(sysroot):  # (an AppImage built without LP_SYSROOT=1, as a release's is: a downloaded
             # compiler would have no headers to build with)
-            raise BuildError(NO_COMPILER % ("The compiler on this PC can't build Learn & Play's code (the log says why)" if tried
+            raise BuildError(NO_COMPILER % ("The compiler on this PC can't build %s (the log says why)" % what if tried
                                             else "No compiler found"))
         if not fetch:
-            raise BuildError("no compiler here builds Learn & Play's code%s; the setup downloads one (about %d GB)"
-                             % ("" if not tried else " (" + "; ".join(tried) + ")", PINNED_CLANG["size"] >> 30))
+            raise BuildError("no compiler here builds %s%s; the setup downloads one (about %d GB)"
+                             % (what, "" if not tried else " (" + "; ".join(tried) + ")", PINNED_CLANG["size"] >> 30))
         (fetcher or fetch_clang)(pinned_dir(tools), progress, say)
-        p = pinned_compiler(tools, host)
+        p = pinned_compiler(tools, host, sysroot)
         if not p:
-            raise BuildError("the AppImage has no sysroot for the downloaded compiler (%s)"
-                             % os.path.join(host, "sysroot"))
-        why = probe(p.cc, p.ar, run)
+            raise BuildError("the AppImage has no sysroot for the downloaded compiler (%s)" % sysroot)
+        why = test(p.cc, p.ar, run)
         if why is None:
             write_json(os.path.join(work, "compiler.json"), p.record())
             return p
         tried.append("%s: %s" % (p.describe(), why))
-    raise BuildError("no compiler builds Learn & Play's code: %s" % "; ".join(tried))
+    raise BuildError("no compiler builds %s: %s" % (what, "; ".join(tried)))
 
 
 def compiler_problem(tools, host, say=say_nothing, run=subprocess.run):

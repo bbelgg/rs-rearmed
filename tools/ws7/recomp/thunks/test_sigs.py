@@ -128,6 +128,10 @@ class Common:
         # (Darwin's va_list is a char *: gen_thunks.py knows it by its sugar, va_list)
         self.assertEqual(params[3].get("va"), self.linux)
 
+    def test_va_list_as_an_older_clang_names_it(self):
+        # (clang 14, Ubuntu 22.04's, which makes the AppImage's prototype file: AAPCS64's std::__va_list)
+        self.assertEqual(self.P.classify("struct std::__va_list"), dict(kind="ptr", va=True))
+
     def test_record(self):
         ret, params = kinds(self.P, "sincos2")
         self.assertEqual(ret["kind"], "agg")

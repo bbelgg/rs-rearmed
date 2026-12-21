@@ -636,11 +636,15 @@ APP_VERSION := $(shell cat ../VERSION)
 # passes it, as the build container has no git; a build from a checkout finds it itself.
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
 APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
+# On arm64 the AppImage is Learn & Play's alone, unless MAC_GAME=1: then it also carries the Mac game's part (mac.mk's
+# mac-game/: mac-host.o, mac-link.sh, libz.a, modules.txt, protos.json) and its build (install/mac_build_linux.py,
+# install/rs_mac.py), and its setup builds the Mac game's program on the PC (not released)
 ifeq ($(ARCH),aarch64)
-APP_PROGRAMS := $(filter-out rs-rearmed libsteam_api.so,$(APP_PROGRAMS))  # (Learn & Play's alone)
+APP_PROGRAMS := $(filter-out rs-rearmed $(if $(filter 1,$(MAC_GAME)),,libsteam_api.so),$(APP_PROGRAMS))
+APP_MAC = $(if $(filter 1,$(MAC_GAME)),mac $(OUT)/libsteam_api.so)
 endif
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
-appdir: all gl lp
+appdir: all gl lp $(APP_MAC)
 	rm -rf $(APPDIR)
 	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/linux $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
@@ -659,6 +663,17 @@ appdir: all gl lp
 	@# and its build: the driver beside rs_install.py, with the tools it reads as they are in the repository (KIT)
 	install -m 644 install/lp_build_linux.py $(APPSHARE)/
 	$(PYTHON) -I install/lp_build_linux.py kit $(APPSHARE)
+ifeq ($(ARCH),aarch64)
+	@# the Mac game's setup on arm64 (install/rs_mac.py, which says where the AppImage has no Mac game's part); with
+	@# MAC_GAME=1 the part, and the build driver with the tools it reads (its KIT)
+	install -m 644 install/rs_mac.py install/mac_driver.py $(APPSHARE)/
+	if [ "$(MAC_GAME)" = 1 ]; then mkdir -p $(APPLIB)/mac-game && \
+	    strip --strip-debug -o $(APPLIB)/mac-game/mac-host.o $(MACDIR)/mac-host.o && \
+	    install -m 755 $(MACDIR)/mac-link.sh $(APPLIB)/mac-game/ && \
+	    install -m 644 $(MACDIR)/libz.a $(MACDIR)/modules.txt $(MACDIR)/protos.json $(APPLIB)/mac-game/ && \
+	    install -m 644 install/mac_build_linux.py $(APPSHARE)/ && \
+	    $(PYTHON) -I install/mac_build_linux.py kit $(APPSHARE); fi
+endif
 	@# and its setup (install/rs_lp.py): the Mac's steps and their tools, laid out as in the repository (lp_build.py,
 	@# rebase_pe.py and the target's files are the kit's), with the unpacker's seed when the build is given one
 	@# (RS_LP_SEED=FILE, as tools/release/package.sh names it: a release's, never in git; without it the setup says it

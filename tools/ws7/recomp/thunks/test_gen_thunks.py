@@ -178,6 +178,9 @@ def clang_ok(flags):
     return None
 
 
+CXX_IMPORT = "__ZNKSt9basic_iosIcSt11char_traitsIcEE5widenEc"
+
+
 class Layer(unittest.TestCase):
     """load_protos_linux on a made-up layer: each symbol its own function's prototype, file by file."""
 
@@ -191,6 +194,8 @@ class Layer(unittest.TestCase):
         for name, text in (("a.c", LAYER_A), ("b.c", LAYER_B)):
             with open(os.path.join(layer, name), "w") as f:
                 f.write(text)
+        with open(os.path.join(self.tmp.name, "linux", "darwin-imports.tsv"), "w") as f:
+            f.write("# library, symbol, kind, class, how\nlibstdc++\t%s\tcall\tsame\tx\n" % CXX_IMPORT)
         self.g = G.Gen(None, root=self.tmp.name, host="linux", clang_flags=["--target=aarch64-linux-gnu"])
         self.g.load_protos()  # (hdr_linux.c's and protos_extra.c's errors, with no sysroot, are not fatal)
 
@@ -225,6 +230,41 @@ class Layer(unittest.TestCase):
     def test_static_per_file(self):
         self.assertEqual(self.kinds("a_size")[0], dict(kind="int", bits=64, signed=True))
         self.assertEqual(self.kinds("b_size"), (dict(kind="f64"), [dict(kind="f64")]))
+
+    def from_file(self):
+        """A Gen with the prototypes of the file this one writes (--write-protos, then --protos)."""
+        if not shutil.which("c++filt"):
+            self.skipTest("no c++filt")
+        path = os.path.join(self.tmp.name, "protos.json")
+        self.g.save_protos(path)
+        g = G.Gen(None, root=self.tmp.name, host="linux", clang_flags=["--no-such-flag"])
+        g.P.clang = ["no-such-clang"]  # (nothing is run: what the AST runs found is the file's)
+        self.assertEqual(g.load_protos_file(path), [])
+        return g
+
+    def test_file_same_plans(self):
+        g = self.from_file()
+        self.assertEqual((g.dw_found, g.dw_missing), (self.g.dw_found, self.g.dw_missing))
+        for sym in ("_vcosf", "_stat$INODE64", "_AudioObjectAddPropertyListener", "_CFStringGetBytes", "_a_size",
+                    "_b_size", "_printf", "_NSLog"):
+            self.assertEqual(g.plan(SLOT, sym, ""), self.g.plan(SLOT, sym, ""), sym)
+        self.assertEqual(g.aggs, self.g.aggs)
+
+    def test_file_demangles(self):
+        g = self.from_file()
+        here = self.g.demangle([CXX_IMPORT[1:]])  # (as this PC's c++filt has it: "> >" is binutils', ">>" the Mac's)
+        self.assertTrue(here[0].endswith("::widen(char) const"), here)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = self.tmp.name  # (no c++filt: the file's names)
+        try:
+            self.assertEqual(g.demangle([CXX_IMPORT[1:]]), here)
+        finally:
+            os.environ["PATH"] = old
+
+    def test_file_other_host(self):
+        g = self.from_file()
+        with self.assertRaises(SystemExit):
+            G.Gen(None, root=self.tmp.name, host="darwin").load_protos_file(os.path.join(self.tmp.name, "protos.json"))
 
 
 IMAGE = os.environ.get("RC_IMAGE")
@@ -282,6 +322,19 @@ class Image(unittest.TestCase):
     def test_layer(self):
         self.assertIn("[gen_thunks] the Darwin layer: ", self.log)
         self.assertNotIn(", none for", self.log)  # every DW_FUNCTION has a prototype
+
+    def test_protos_file(self):
+        # the prototypes written to a file (the AppImage's build) and read back (the player's PC): the same thunks
+        protos, c2 = os.path.join(self.tmp.name, "protos.json"), os.path.join(self.tmp.name, "thunks2.c")
+        flags = os.environ.get("RC_SIGS_FLAGS", "")
+        r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "gen_thunks.py"), "--host", "linux",
+                            "--clang-flags", flags, "--write-protos", protos], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "gen_thunks.py"), IMAGE, c2, "--host", "linux",
+                            "--protos", protos], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(c2) as f:
+            self.assertEqual(f.read(), self.text)
 
     def test_categories(self):
         by = {e["sym"]: e for e in self.rep["entries"]}

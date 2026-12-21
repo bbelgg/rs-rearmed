@@ -63,7 +63,7 @@ tuner, calibration and a song's note highway at 60 frames a second, and ends cle
 - **Built in two halves**, as Learn & Play's program is: `make -C linux mac` builds all but the game into one object
   (`mac-game/mac-host.o`, with `mac-link.sh` and `modules.txt` beside it), and `linux/install/mac_build_linux.py`
   translates the player's decrypted image with the Mac's choices, compiles it, makes the imports' thunks and links the
-  program. The setup does not run it yet.
+  program. An AppImage built with `MAC_GAME=1` runs it on the player's PC ([the setup](#the-setup-on-arm64)).
 - **The imports** are bound from x86-64's table (`darwin-imports.tsv`), in its order, through `rc_image_bind`. The
   image sits at its own address, so `rc_slide` is 0, as on x86-64.
 - **The built-in fixes** come as in the Mac's translated build: x86-64's override modules (zlib, crypto, online, audio,
@@ -177,6 +177,59 @@ Not done yet:
   by hand. The library needs no change. That project's work, once this program is offered.
 - Whether the initializers leave the same data as on x86-64 (only that none faulted), and the menus by mouse. How the
   checks run: [TESTING.md](TESTING.md#the-recompiler).
+
+### The setup on arm64
+
+Not released (2026-12-21). An AppImage built with `MAC_GAME=1` (`linux/install/container-build.sh aarch64`) carries
+the program's part (`usr/lib/rs-rearmed/mac-game/`: `mac-host.o`, `mac-link.sh`, `libz.a`, `modules.txt` and the
+thunks' prototypes, `protos.json`), and its setup builds the program on the player's PC from their own copy of the
+game. A release's AppImage leaves `MAC_GAME` off, so on arm64 it offers Learn & Play alone, as before.
+
+- **Offered** where the AppImage has the part (or `MAC_HOST_DIR` names one), or the home has the program built
+  (`rs_mac.offered`). An AppImage without the part, run on a home with the game built, starts that program, and
+  its Install Again says to use the test version that set it up.
+- **Before Steam** the setup checks that a compiler is there (`$RS_CC`, or clang, gcc or cc on the PATH) and that the
+  build folder's path has no space (the build's `build.ninja` and `mac-link.sh` take paths as one word), and says
+  the time and room the build takes (`tools/targets/mac-x64/target.toml`).
+- **The game's files** as on x86-64: Steam's download or `--game`, the copy and the decrypted image. No Bink library
+  (RAD's is x86-64 code) and no processor check.
+- **The build** (`linux/install/rs_mac.py`, through `mac_driver.py` to `mac_build_linux.py build`): a Python for the
+  translator with the pinned capstone wheel; the driver's lock and its copy of the tools (`WORK/kit`); the compiler
+  chosen once and kept (`$RS_CC`, else clang, else gcc or cc, each tried on the runtime's headers and a PIE link;
+  none is downloaded, and with none the setup says to install clang or gcc); the translation, the compile (a part
+  gcc fails on with an internal error is compiled again at `-O1`), the thunks from `protos.json` (the PC needs no
+  clang, headers or `nm` for them) and the link. Each stage has a key, so a stopped build goes on where it stopped.
+  At the end only what a relink needs is kept.
+- **The build folder** is `<home>/build/mac`, or `$RS_BUILD_DIR/mac-arm64/mac`. One given with `RS_BUILD_DIR` is
+  recorded in `<home>/build-dir`, so starts from the menu and the window's Install Again use it too (Learn & Play's in
+  `learn-play/build-dir`, by the same code); where its disk isn't connected, the setup
+  and the relink ask for it.
+- **Installed** into `<home>/image/`, beside the image: the program, the AppImage's libraries it loads, and `.linked`
+  (the SHA-256 of `mac-host.o` and of each library, and the version).
+- **At each start**: the program linked again when `mac-host.o` changed, its lines in `logs/relink.log`; only the
+  libraries copied again when they alone changed. A relink with nothing to link from, or an archive made against
+  another translator, tables, runtime headers, override modules or build options (exit 3 or 4), opens a window
+  saying to install again. Any failure starts the program built before.
+- **Mods** load from `<home>/mods` as on x86-64. The network guard and its filter are in `mac-host.o`.
+
+What was run (2026-12-21; nothing on an arm64 PC):
+
+- The installer's Python tests (318; the window's under xvfb), the build driver's and the thunks' tests, and x86-64's
+  `make -C linux check`.
+- The arm64 AppImage built with `MAC_GAME=1` on the x86-64 PC, with its checks under emulation: `mac-check` (40 game
+  functions in `mac-host.o`, 49 names a mod looks up exported), the installer's tests, glibc 2.34 at most.
+- A player's build run from that AppDir on the x86-64 PC with a cross clang at 8 jobs: 633 s, a 107 MB program, then a
+  relink; the program's 3,487 initializers ran under qemu-user (`mac-init-check`). gcc 11 compiled the three largest
+  parts under emulation, in 125 to 174 s and about 0.5 GB each. Clang 14 (the build container's) and clang 23 make
+  the same thunks, byte for byte.
+- The translation alone at 4 jobs peaked at about 150 MB in its largest process, so on a small PC the compile is what
+  needs memory; the jobs are set by the free memory.
+
+Left before it is a beta: the setup run on an arm64 PC (the M1 under Fedora Asahi Remix, a Raspberry Pi 5), with the
+build's time and peak memory measured there (`target.toml`'s 15 minutes is an estimate from the cross build); the
+route from Steam's download on arm64; a song played from a home the setup made; `MAC_GAME` on in a release's
+AppImage, with the player's pages; and rearmed-mods' settings app and installer, which take arm64 Linux for Learn &
+Play alone ([Not done yet](#where-the-mac-game-stands)).
 
 ## The machine
 

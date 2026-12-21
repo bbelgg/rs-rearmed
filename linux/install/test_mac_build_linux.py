@@ -10,10 +10,13 @@ import io
 import json
 import os
 import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -87,6 +90,7 @@ class FakeTools:
         elif name == "gen_image.py":
             self.skips.append(read(cmd[cmd.index("--skip") + 1]))
             self.envs["gen_image"] = kw["env"]
+            write(os.path.join(cmd[4], "build.ninja"), "# the parts\n")
             out.write("  no-return analysis: 1 of 9 functions, 0s\ngenerated 9 functions ({'ok': 9}) in 2 TUs (2 "
                       "rewritten), 1.0s\n")
         elif cmd[0] == "nm":
@@ -135,8 +139,9 @@ class Tmp(unittest.TestCase):
         self.said = []
 
     def build(self, tools, env=None, **kw):
+        # (NM: the stand-in's nm, whose output the tests give; without it the archive is read here: ElfNames)
         return mbl.Build(self.image, self.host, self.work, "/venv/python", jobs=3, say=self.said.append, run=tools,
-                         ninja=FakeNinja, env={"CC": CC} if env is None else env, **kw)
+                         ninja=FakeNinja, env={"CC": CC, "NM": "nm"} if env is None else env, **kw)
 
 
 class Pieces(Tmp):
@@ -214,7 +219,7 @@ class TheBuild(Tmp):
         th = next(c for c in tools.calls if "gen_thunks.py" in " ".join(c))
         self.assertEqual(th[3:9], [self.image, os.path.join(self.work, "thunks.c"), "--host", "linux", "--report",
                                    os.path.join(self.work, "thunks.json")])
-        self.assertEqual(th[th.index("--clang-flags") + 1], "--target=aarch64-linux-gnu --sysroot=/sr")
+        self.assertIn("--clang-flags=--target=aarch64-linux-gnu --sysroot=/sr", th)
         self.assertEqual(tools.envs["gen_thunks"]["RC_SIGS_CLANG"], "clang")
         cc = next(c for c in tools.calls if "-c" in c)
         self.assertEqual(cc[:5], ["clang", "--target=aarch64-linux-gnu", "--sysroot=/sr", "-fuse-ld=lld",
@@ -285,6 +290,370 @@ class TheBuild(Tmp):
             self.assertEqual(mbl.main(["build", "--image", self.image, "--host", self.top, "--work", self.work]), 1)
         self.assertIn("--image is needed", err.getvalue())
         self.assertIn("has no mac-host.o: make -C linux mac", out.getvalue())
+
+    def test_an_x86_64_host_is_refused_before_the_translation(self):
+        with open(os.path.join(self.host, "mac-host.o"), "wb") as f:
+            f.write(b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack("<HH", 1, 62))  # (ET_REL, EM_X86_64)
+        tools = FakeTools(self.work)
+        with self.assertRaisesRegex(mbl.BuildError, "is not arm64 code \\(ELF machine 62\\)"):
+            self.build(tools).build()
+        self.assertEqual(tools.calls, [])
+        with open(os.path.join(self.host, "mac-host.o"), "r+b") as f:
+            f.seek(18)
+            f.write(struct.pack("<H", mbl.EM_AARCH64))
+        self.assertEqual(mbl.elf_machine(os.path.join(self.host, "mac-host.o")), mbl.EM_AARCH64)
+
+
+def elf_object(undefined, defined=(), weak=()):
+    """A small ELF64 little-endian relocatable object: a symbol table with UNDEFINED (global, no section), DEFINED
+    (global, in section 1) and WEAK (undefined) names, and its string table."""
+    names = list(undefined) + list(defined)
+    strtab = b"\0" + b"".join(n.encode() + b"\0" for n in names)
+    syms = [b"\0" * 24]
+    pos = 1
+    for i, n in enumerate(names):
+        shndx = 0 if i < len(undefined) else 1
+        syms.append(struct.pack("<IBBHQQ", pos, 0x20 if n in weak else 0x10, 0, shndx, 0, 0))  # STB_WEAK, _GLOBAL
+        pos += len(n) + 1
+    syms.append(struct.pack("<IBBHQQ", 0, 0x00, 0, 0, 0, 0))  # (a local with no name: not one)
+    symtab = b"".join(syms)
+    body_off = 64
+    sym_off = body_off
+    str_off = sym_off + len(symtab)
+    sh_off = str_off + len(strtab)
+    sh_off += (-sh_off) % 8
+    hdr = bytearray(64)
+    hdr[:6] = b"\x7fELF\x02\x01"
+    struct.pack_into("<HHIQQQIHHHHHH", hdr, 16, 1, 183, 1, 0, 0, sh_off, 0, 64, 0, 0, 64, 4, 0)
+    shdrs = [b"\0" * 64,
+             struct.pack("<IIQQQQIIQQ", 0, 1, 6, 0, body_off, 0, 0, 0, 4, 0),  # .text, empty
+             struct.pack("<IIQQQQIIQQ", 0, 2, 0, 0, sym_off, len(symtab), 3, 1, 8, 24),  # .symtab, its strings in 3
+             struct.pack("<IIQQQQIIQQ", 0, 3, 0, 0, str_off, len(strtab), 0, 0, 1, 0)]
+    data = bytes(hdr) + symtab + strtab
+    return data + b"\0" * (sh_off - len(data)) + b"".join(shdrs)
+
+
+def ar_archive(members):
+    out = b"!<arch>\n"
+    for name, data in members:
+        out += ("%-16s%-12d%-6d%-6d%-8o%-10d`\n" % (name + "/", 0, 0, 0, 0o644, len(data))).encode() + data
+        if len(data) & 1:
+            out += b"\n"
+    return out
+
+
+class ElfNames(Tmp):
+    """The archive's undefined names read here (no nm): as nm -u gives them, for what referenced() reads."""
+
+    def test_undefined_names_of_each_member(self):
+        a = os.path.join(self.top, "libgame_rc.a")
+        with open(a, "wb") as f:
+            f.write(ar_archive([("/", b"symbol table\n"),  # (the archive's index: not an object)
+                                ("part_1.o", elf_object(["F_100e076d0", "rc_fail"], ["F_100001b00"])),
+                                ("table.o", elf_object(["F_100001b40"]))]))
+        text = mbl.archive_undefined(a)
+        self.assertEqual(mbl.referenced(text), {0x100e076d0, 0x100001b40})
+        self.assertNotIn("F_100001b00", text)  # (defined)
+        a2 = os.path.join(self.top, "weak.a")
+        with open(a2, "wb") as f:
+            f.write(ar_archive([("p.o", elf_object(["F_1"], weak=["F_1"]))]))
+        self.assertEqual(mbl.archive_undefined(a2).split(), ["w", "F_1"])  # (weak: not one the game calls)
+        with open(a, "wb") as f:
+            f.write(b"not an archive")
+        with self.assertRaisesRegex(mbl.BuildError, "is not an archive"):
+            mbl.archive_undefined(a)
+
+    @unittest.skipUnless(shutil.which("cc") and shutil.which("ar") and shutil.which("nm"), "no cc, ar, nm")
+    def test_as_nm_reads_a_real_archive(self):
+        c = write(os.path.join(self.top, "p.c"), "void F_100e076d0(void *); void F_1(void *c) { F_100e076d0(c); }\n"
+                  "extern void rc_fail(void); __attribute__((weak)) void F_2(void *); void g(void) { rc_fail(); "
+                  "F_2(0); }\n")
+        o, a = os.path.join(self.top, "p.o"), os.path.join(self.top, "lib.a")
+        if subprocess.run(["cc", "-c", c, "-o", o]).returncode or \
+                subprocess.run(["ar", "crs", a, o]).returncode:
+            self.skipTest("cc or ar failed")
+        with open(o, "rb") as f:
+            if f.read(6) != b"\x7fELF\x02\x01":
+                self.skipTest("not a 64-bit little-endian ELF here")
+        nm = subprocess.run(["nm", "-u", a], capture_output=True, text=True).stdout
+        self.assertEqual(mbl.referenced(mbl.archive_undefined(a)), mbl.referenced(nm))
+        self.assertEqual(mbl.referenced(nm), {0x100e076d0})
+
+
+class Resume(Tmp):
+    """The keys: what an earlier run made is not made again, and what changed is."""
+
+    def run_build(self, **kw):
+        tools = FakeTools(self.work, nm=(NM_PASS1, "", "", ""))
+        with redirect_stdout(io.StringIO()):
+            self.build(tools, **kw).build()
+        return tools
+
+    def made(self, tools):
+        return [n for n in ("gen_image.py", "gen_thunks.py") if any(n in " ".join(c) for c in tools.calls)]
+
+    def test_a_second_build_translates_and_compiles_nothing(self):
+        self.run_build()
+        FakeNinja.runs = []
+        tools = self.run_build()
+        self.assertEqual(self.made(tools), [])
+        self.assertEqual(FakeNinja.runs, [])
+        self.assertIn("image pass 1: translated and compiled already", self.said)
+        self.assertIn("  thunks: made already", self.said)
+        self.assertEqual(os.path.basename(tools.calls[-1][1]), "mac-link.sh")  # (the link, always)
+        # (the converged list: the second run's first pass is the first run's last)
+        conv = json.loads(read(os.path.join(self.work, "skip.converged.json")))
+        self.assertNotIn("100e076d0 drop", conv["lines"])
+
+    def test_a_stopped_compile_goes_on_without_translating(self):
+        self.run_build()
+        os.remove(os.path.join(self.work, "obj", "libgame_rc.a.key.json"))  # (as a compile stopped leaves it)
+        FakeNinja.runs = []
+        tools = self.run_build()
+        self.assertEqual(self.made(tools), [])
+        self.assertEqual(len(FakeNinja.runs), 1)
+        self.assertIn("image pass 1: translated already", self.said)
+
+    def test_a_new_translator_or_compiler_makes_it_again(self):
+        self.run_build()
+        lpb = mbl.lp_build_at(mbl.ROOT)
+        with mock.patch.object(lpb, "translator_hash", lambda: "another"):
+            tools = self.run_build()
+        self.assertEqual(self.made(tools), ["gen_image.py"])
+        tools = self.run_build(env={"CC": CC + " -O3", "NM": "nm"})
+        self.assertEqual(self.made(tools), ["gen_image.py", "gen_thunks.py"])
+
+    def test_new_prototypes_make_the_thunks_alone_again(self):
+        write(os.path.join(self.host, mbl.PROTOS), "{}")
+        self.run_build()
+        write(os.path.join(self.host, mbl.PROTOS), '{"format": 1}')
+        tools = self.run_build()
+        self.assertEqual(self.made(tools), ["gen_thunks.py"])
+        th = next(c for c in tools.calls if "gen_thunks.py" in " ".join(c))
+        self.assertEqual(th[th.index("--protos") + 1], os.path.join(self.host, mbl.PROTOS))
+        self.assertFalse([w for w in th if w.startswith("--clang-flags")])
+
+    def test_the_progress_goes_forward_through_the_steps(self):
+        seen = []
+        self.run_build(progress=lambda f, label: seen.append((f, label)))
+        labels = [l.split("…")[0] for _, l in seen]
+        for want in ("Translating the game to C", "Compiling the game", "Making the game's thunks",
+                     "Linking the game's program"):
+            self.assertIn(want, labels)
+        fractions = [f for f, _ in seen]
+        self.assertLessEqual(max(fractions), 1.0)
+        self.assertEqual(seen[-1][1], "Linking the game's program")
+        self.assertEqual(seen[-1][0], max(fractions))
+
+
+class Cleanup(Tmp):
+    def test_the_build_files_go_and_what_a_relink_needs_stays(self):
+        for f in ("gen/part_1.c", "gen/build.ninja", "obj/part_1.o", "obj/part_1.o.cmd", "obj/part_1.o.d",
+                  "obj/libgame_rc.a", "obj/libgame_rc.a.key.json", "obj/thunks.o", "obj/thunks.o.key.json",
+                  "out/rs-rearmed", "kit/VERSION", "skip.txt", "skip.converged.json", "thunks.c", "thunks.json",
+                  "compiler.json", "build.json", "logs/link.log"):
+            write(os.path.join(self.work, f), "x" * 100)
+        freed = mbl.clean(self.work)
+        left = sorted(os.path.relpath(os.path.join(d, f), self.work) for d, _, fs in os.walk(self.work) for f in fs)
+        self.assertEqual(left, ["build.json", "compiler.json", "kit/VERSION", "logs/link.log", "obj/libgame_rc.a",
+                                "obj/libgame_rc.a.key.json", "obj/thunks.o", "obj/thunks.o.key.json",
+                                "out/rs-rearmed", "skip.converged.json", "thunks.c"])
+        self.assertEqual(freed, 700)
+        self.assertEqual(mbl.clean(self.work, everything=True), 1100)
+        self.assertFalse(os.path.exists(self.work))
+        with self.assertRaisesRegex(mbl.BuildError, "does not look like"):
+            mbl.clean(self.top)
+
+
+def fake_compiler(kind="clang"):
+    return mbl.lbl.Compiler(kind, CC + " -fsigned-char", "ar")
+
+
+class SetupRun(Tmp):
+    """The setup's build (Run, build, relink): the lock, the kit, the compiler, the cleanup, the relink's exits."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools_dir = os.path.join(self.top, "tools")
+        p = mock.patch.object(mbl, "choose_compiler", lambda *a, **kw: fake_compiler())
+        p.start()
+        self.addCleanup(p.stop)
+        env = mock.patch.dict(os.environ, {"NM": "nm"})
+        env.start()
+        self.addCleanup(env.stop)
+        n = mock.patch.object(mbl, "Build", self.build_class())
+        n.start()
+        self.addCleanup(n.stop)
+
+    def build_class(self):
+        real = mbl.Build
+
+        class B(real):
+            def __init__(s, *a, **kw):
+                kw["ninja"] = FakeNinja
+                super().__init__(*a, **kw)
+        return B
+
+    def setup_build(self, tools=None, **kw):
+        tools = tools or FakeTools(self.work)
+        with redirect_stdout(io.StringIO()):
+            mbl.build(self.work, self.image, sys.executable, self.host, self.tools_dir, jobs=2, say=self.said.append,
+                      runner=tools, **kw)
+        return tools
+
+    def test_a_build_from_the_kit_records_and_cleans(self):
+        tools = self.setup_build()
+        kit = os.path.join(self.work, "kit")
+        gen = next(c for c in tools.calls if "gen_image.py" in " ".join(c))
+        self.assertEqual(gen[2], os.path.join(kit, "tools", "ws7", "recomp", "build", "gen_image.py"))
+        self.assertTrue(os.path.isfile(os.path.join(kit, "tools", "ws7", "recomp", "thunks", "gen_thunks.py")))
+        self.assertEqual(tools.envs["gen_image"]["CC"], CC + " -fsigned-char")
+        rec = json.loads(read(os.path.join(self.work, "build.json")))
+        self.assertEqual((rec["image"], rec["py"]), (self.image, sys.executable))
+        self.assertEqual(rec["abi"], mbl.abi_key(mbl.lp_build_at(kit), self.host))
+        self.assertFalse(os.path.exists(os.path.join(self.work, "gen")))  # (cleaned)
+        self.assertTrue(os.path.isfile(os.path.join(self.work, "obj", "libgame_rc.a")))
+        self.assertTrue(any(s.startswith("  build files deleted") for s in self.said), self.said)
+        with mock.patch.dict(os.environ, {"RS_KEEP_BUILD": "1"}):
+            os.remove(os.path.join(self.work, "obj", "libgame_rc.a.key.json"))
+            self.setup_build()
+        self.assertTrue(os.path.isdir(os.path.join(self.work, "gen")) or FakeNinja.runs)
+
+    def test_one_build_at_a_time(self):
+        run = mbl.Run(self.work, self.host, self.tools_dir)
+        try:
+            with self.assertRaisesRegex(mbl.BuildError, "another build of the Mac game is running"):
+                mbl.Run(self.work, self.host, self.tools_dir)
+        finally:
+            run.close()
+
+    def test_relink_nothing_to_link_from(self):
+        self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir), mbl.EXIT_NO_LINK)
+        self.setup_build()
+        os.remove(os.path.join(self.work, "obj", "libgame_rc.a"))
+        self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir), mbl.EXIT_NO_LINK)
+
+    def test_relink_links_alone_or_says_build_again(self):
+        self.setup_build()
+        tools = FakeTools(self.work)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=tools), 0)
+        self.assertEqual(self.called(tools), ["mac-link.sh"])
+        # the thunks made again (their generator's prototypes changed), the game not
+        write(os.path.join(self.host, mbl.PROTOS), "{}")
+        tools = FakeTools(self.work)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=tools), 0)
+        self.assertEqual(self.called(tools), ["gen_thunks.py", "mac-link.sh"])
+        # another override module in mac-host.o: the game is to be built again
+        write(os.path.join(self.host, "modules.txt"), "zlib mods hooks lua\n")
+        self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=FakeTools(self.work)),
+                         mbl.EXIT_REBUILD)
+        write(os.path.join(self.host, "modules.txt"), "zlib mods hooks\n")
+        # the thunks to be made and no Python to make them with
+        write(os.path.join(self.host, mbl.PROTOS), "{1}")
+        rec = json.loads(read(os.path.join(self.work, "build.json")))
+        mbl.lbl.write_json(os.path.join(self.work, "build.json"), dict(rec, py="/no/python"))
+        self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=FakeTools(self.work)),
+                         mbl.EXIT_REBUILD)
+
+    @staticmethod
+    def called(tools):
+        out = []
+        for c in tools.calls:
+            for n in ("gen_image.py", "gen_thunks.py", "mac-link.sh"):
+                if n in " ".join(c):
+                    out.append(n)
+        return out
+
+
+class Compilers(Tmp):
+    """The compiler, chosen as Learn & Play's build chooses its own, with the Mac game's variables and probe."""
+
+    def choose(self, have, env=None, ok=None):
+        tried = []
+
+        def probe(cc, ar, run=None, **kw):
+            tried.append((cc, kw.get("cflags"), kw.get("link"), kw.get("libs")))
+            return None if ok is None or ok(cc) else "it fails"
+        kit = os.path.join(self.top, "kit")
+        with mock.patch.object(mbl.lbl, "which", lambda n: "/usr/bin/" + n if n in have else None), \
+                mock.patch.object(mbl.lbl, "probe", probe), mock.patch.object(mbl.lbl, "CHAR_FLAG", " -fsigned-char"), \
+                mock.patch.dict(os.environ, env or {}, clear=False):
+            for k in ("RS_CC", "RS_AR", "LP_CC"):
+                if k not in (env or {}):
+                    os.environ.pop(k, None)
+            os.makedirs(self.work, exist_ok=True)
+            c = mbl.choose_compiler(self.work, os.path.join(self.top, "tools"), self.host, kit)
+        return c, tried
+
+    def test_clang_first_then_gcc(self):
+        c, tried = self.choose({"clang", "gcc", "ar"})
+        self.assertEqual((c.kind, c.cc), ("clang", "clang -fsigned-char"))
+        self.assertIn("-DRC_ABI_TRUST", tried[0][1])
+        self.assertIn("-I", tried[0][1])
+        self.assertEqual(tried[0][2], ["-pie", "-rdynamic"])
+        self.assertIn("-l:libGL.so.1", tried[0][3])
+        c, _ = self.choose({"clang", "gcc", "ar"}, ok=lambda cc: cc.startswith("gcc"))
+        self.assertEqual(c.kind, "gcc")
+        self.assertEqual(json.loads(read(os.path.join(self.work, "compiler.json")))["kind"], "gcc")
+
+    def test_rs_cc_wins_and_says_its_name(self):
+        c, _ = self.choose({"clang", "gcc", "ar"}, env={"RS_CC": "clang-19", "LP_CC": "nothing"})
+        self.assertEqual((c.kind, c.cc), ("own", "clang-19 -fsigned-char"))
+        self.assertIn("$RS_CC", c.describe())
+        with self.assertRaisesRegex(mbl.lbl.BuildError, "RS_CC \\(clang-19\\) does not build the Mac game's code"):
+            self.choose({"clang"}, env={"RS_CC": "clang-19"}, ok=lambda cc: False)
+
+    def test_a_path_with_a_space_is_refused(self):
+        with self.assertRaisesRegex(mbl.BuildError, "build folder has a space in its path"):
+            mbl.Run(os.path.join(self.top, "My Disk", "mac"), self.host, os.path.join(self.top, "tools"))
+        self.assertFalse(os.path.exists(os.path.join(self.top, "My Disk")))
+
+    def test_none_says_to_install_one(self):
+        with self.assertRaisesRegex(mbl.lbl.BuildError, "no compiler here builds the Mac game's code") as e:
+            self.choose(set())
+        self.assertIn("install clang or gcc from your distribution's packages", str(e.exception))
+        self.assertNotIn("download", str(e.exception))  # (the Mac game's build downloads none)
+        with self.assertRaisesRegex(mbl.lbl.BuildError, "install clang or gcc") as e:
+            self.choose({"clang"}, ok=lambda cc: False)
+        self.assertIn("clang -fsigned-char", str(e.exception))  # (and why it didn't do)
+
+    def test_gcc_counts_double(self):
+        self.assertEqual(mbl.compiler_kind(fake_compiler("gcc")), "gcc")
+        self.assertEqual(mbl.compiler_kind(fake_compiler("pinned")), "clang")
+        lpb = mbl.lp_build_at(mbl.ROOT)
+        self.assertEqual(lpb.default_jobs(cores=8, memory=8 << 30, compiler="gcc") * 2,
+                         lpb.default_jobs(cores=8, memory=8 << 30, compiler="clang"))
+
+
+class Kit(Tmp):
+    def test_the_kit_has_what_the_build_runs(self):
+        kit = os.path.join(self.top, "kit")
+        mbl.lbl.copy_kit(kit, mbl.ROOT, kit=mbl.KIT)
+        for f in ("win-x86/install/lp_build.py", "tools/ws7/recomp/build/gen_image.py",
+                  "tools/ws7/recomp/thunks/gen_thunks.py", "tools/ws7/recomp/runtime/rc_gen.h",
+                  "tools/ws7/vtables/macho.py", "tools/targets/mac-x64/symbols.map", "linux/darwin-imports.tsv"):
+            self.assertTrue(os.path.isfile(os.path.join(kit, f)), f)
+        # the target's tables made from the kit alone, and each tool's command line read
+        out = os.path.join(self.top, "t")
+        r = subprocess.run([sys.executable, "-I", os.path.join(kit, "tools", "targets", "targets.py"), "gen",
+                            "--target", "mac-x64", out], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for m in ("zlib", "crypto", "online", "audio", "mods", "hooks"):
+            self.assertTrue(os.path.isfile(os.path.join(out, "skip", m + ".skip")), m)
+        for tool in ("build/gen_image.py", "thunks/gen_thunks.py"):
+            r = subprocess.run([sys.executable, "-I", os.path.join(kit, "tools", "ws7", "recomp", tool), "--help"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, tool + ": " + r.stderr)
+        # the keys' pieces from the kit are the repository's
+        self.assertEqual(mbl.abi_key(mbl.lp_build_at(kit), self.host), mbl.abi_key(mbl.lp_build_at(mbl.ROOT),
+                                                                                    self.host))
+        # and the build's options are in it: an AppImage that changes them builds again, not a relink
+        before = mbl.abi_key(mbl.lp_build_at(kit), self.host)
+        for name, value in (("TSO_ALL", "100000000-120000000"), ("TRANSLATE_CFLAGS", "-w"), ("OPT", "-O1")):
+            with mock.patch.object(mbl, name, value):
+                self.assertNotEqual(mbl.abi_key(mbl.lp_build_at(kit), self.host), before, name)
 
 
 if __name__ == "__main__":

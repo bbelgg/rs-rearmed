@@ -28,3 +28,8 @@ RUN curl -fL --retry 3 -o /tmp/sdl.tar.gz https://github.com/libsdl-org/SDL/rele
     && cmake -S /tmp/SDL3-${SDL_VERSION} -B /tmp/sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
         -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_DOCS=OFF \
     && cmake --build /tmp/sdl-build && cmake --install /tmp/sdl-build && ldconfig && rm -rf /tmp/sdl.tar.gz /tmp/SDL3-* /tmp/sdl-build
+# arm64's alone: clang, whose reading of the Darwin layer's sources and the system's headers gives the Mac game's
+# thunks their prototypes (linux/mac/mac.mk: protos.json, which the AppImage carries), so that the game's build on a
+# player's PC needs neither clang nor those headers. The x86-64 image is left as it was.
+RUN if [ "$(uname -m)" = aarch64 ]; then apt-get update && apt-get install -y --no-install-recommends clang \
+        && rm -rf /var/lib/apt/lists/*; fi

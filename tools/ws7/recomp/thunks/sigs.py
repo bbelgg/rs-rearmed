@@ -32,8 +32,8 @@ INTS = {
 # char *)'), with no typedef of them in the AST; both LP64, as every target here is
 BUILTIN_TYPEDEFS = {"__size_t": "unsigned long", "__ptrdiff_t": "long"}
 # A va_list, canonical: Darwin's (a char *, a pointer anyway), and arm64 Linux's 32-byte struct, which AAPCS64 passes
-# by reference: a pointer too
-VA_LISTS = ("__builtin_va_list", "struct __va_list")
+# by reference: a pointer too (an older clang, 14 as Ubuntu 22.04 has it, names it as the ABI does: std::__va_list)
+VA_LISTS = ("__builtin_va_list", "struct __va_list", "struct std::__va_list")
 
 
 class Protos:
@@ -127,6 +127,21 @@ class Protos:
                              + [path], capture_output=True, text=True)
         self.add_ast(out.stdout.splitlines(), src)
         return out.stderr
+
+    # --- as a file: what the AST runs found, read back where there is no clang (gen_thunks.py --protos) -------------
+    def to_dict(self):
+        """What the AST runs found, as JSON's types (each tuple a list)."""
+        return {"funcs": self.funcs, "typedefs": self.typedefs, "enums": sorted(self.enums), "records": self.records}
+
+    def load_dict(self, d):
+        """to_dict's, added as the AST runs add theirs (a name had already stays as it is), its lists tuples again."""
+        for name, f in d.get("funcs", {}).items():
+            self.funcs.setdefault(name, dict(f, params=[tuple(p) for p in f.get("params", [])]))
+        for name, t in d.get("typedefs", {}).items():
+            self.typedefs.setdefault(name, t)
+        self.enums |= set(d.get("enums", []))
+        for name, r in d.get("records", {}).items():
+            self.records.setdefault(name, dict(r, fields=[tuple(x) for x in r.get("fields", [])]))
 
     # --- lookup ----------------------------------------------------------------
     def resolve(self, t, depth=0):

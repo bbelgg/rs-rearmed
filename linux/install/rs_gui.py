@@ -381,7 +381,9 @@ GUIDE_BUTTON = {"steam-missing": "Get Steam", "steam-starting": "Open Steam", "s
 # Learn & Play's setup's sections (rs_lp.py, as learn-play.sh's) by the Mac installer's titles of the same steps
 SECTION_STEPS = {"The Windows game": "Downloading the Windows game", "Your DLC": "Downloading your DLC",
                  "The app's own copy of the game files": "Copying the game files",
-                 "Microsoft libraries": "Getting Microsoft libraries"}
+                 "Microsoft libraries": "Getting Microsoft libraries",
+                 # (the Mac game's on arm64, rs_mac.py: its build, as Learn & Play's step is called)
+                 "Building the Mac game for this PC": "Building the game"}
 
 
 def section_step(line):
@@ -440,12 +442,13 @@ class Installer(Gtk.Window):
         line.pack_start(styled(label("Game:"), "rs-row-label"), False, False, 0)
         self.game = Gtk.ComboBoxText()
         games = GAMES if rs_lp.offered(self.home) else GAMES[:1]  # (Learn & Play where this build can set it up)
-        if not rs_install.mac_game_here():
-            games = GAMES[1:]  # (arm64 Linux: Learn & Play alone, whose setup says what this build lacks for it)
+        if not rs_install.mac_game_here(self.home):
+            games = GAMES[1:]  # (arm64 Linux without the Mac game's part: Learn & Play alone, whose setup says what
+            # this build lacks for it)
         for value, title in games:
             self.game.append(value, title)
-        lp_only = (rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.set_up(self.home)) or \
-            not rs_install.mac_game_here()
+        lp_only = (rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.files_set_up(self.home)) or \
+            not rs_install.mac_game_here(self.home)  # (files_set_up: on arm64, a Mac game setup begun is chosen)
         self.game.set_active_id("learnplay" if lp_only else "mac")
         self.game.connect("changed", lambda w: self.game_changed())
         line.pack_start(self.game, False, False, 0)
@@ -609,7 +612,7 @@ class Installer(Gtk.Window):
                 return ("Learn & Play is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought "
                         "since, and checks the copy of the game's files. Custom songs go in %s, as PC archives "
                         "(*_p.psarc).\n" % (self.edition_home(), os.path.join(self.edition_home(), "game", "dlc")))
-            slow = rs_install.MACHINE == "aarch64"
+            slow = not rs_install.runs_as_is()  # (arm64)
             return ("Click Install. Steam downloads the Windows game (5.5 GB), then the installer builds it for this PC. "
                     "The first build takes %s and needs about 2 GB free. The installer tells you, in a box above this "
                     "text, whenever it needs you.\n\nWhat you need: Steam on this computer, signed in with the account "
@@ -622,12 +625,29 @@ class Installer(Gtk.Window):
                     "and checks the copy of the game's files. Settings and switches change at the next start of the "
                     "game, with nothing to reinstall. Custom songs go in %s.\n"
                     % (self.home, os.path.join(self.home, "game", "dlc")))
+        if not rs_install.runs_as_is():
+            return self.mac_build_text()
         return ("Click Install. The installer does the rest and tells you, in a box above this text, whenever it needs "
                 "you: a few minutes with the game already downloaded, and as long as the 6.4 GB download takes "
                 "otherwise. You can use the computer meanwhile.\n\nWhat you need: Steam on this computer, signed in "
                 "with the account that owns Rocksmith 2014 Edition - Remastered (the game doesn't have to be installed "
                 "in Steam), and an internet connection. If anything is missing, the installer says what to do when it "
                 "gets there.\n")
+
+    def mac_build_text(self):
+        """What Install does for the Mac game on arm64, where the game is built on the PC (rs_mac.py)."""
+        import rs_mac  # (arm64's alone: the x86-64 AppImage has no rs_mac.py)
+        try:
+            cfg = rs_mac.config()
+            took = " %s It needs about %s free." % (rs_mac.build_time(cfg), rs_mac.human(cfg["build_disk_bytes"]))
+        except Exception:  # noqa: BLE001  (the figures not at hand: the text without them)
+            took = ""
+        return ("Click Install. Steam downloads the Mac game if needed (6.4 GB), then the installer copies its "
+                "files and builds the game for this PC.%s It tells you, in a box above this text, whenever it needs "
+                "you.\n\n"
+                "What you need: Steam on this computer, signed in with the account that owns Rocksmith 2014 Edition - "
+                "Remastered, an internet connection, and clang or gcc from your distribution's packages.\n\nThe Mac "
+                "game on arm64 is a test. It plays without its videos.\n" % took)
 
     def update_buttons(self):
         running = self.child is not None

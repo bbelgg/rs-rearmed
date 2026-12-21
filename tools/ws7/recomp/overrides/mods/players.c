@@ -228,19 +228,18 @@ static int list_inputs(listed_input *out, int max) {
   return n;
 }
 
-// The input a player's name stands for (list_inputs), as input_by_name gives one. Any other name is the
-// game's to look up: a device's own name is the first of that name (an input chosen before a second one of the name
-// came). 0: none.
+// The input a player's name stands for (list_inputs), as input_by_name gives one: by that name, or else the first
+// whose device has it, in any case, as the game's own lookup finds it (an input chosen before a second one of the name
+// came). The game's isn't asked: it takes each of the ten to be there, and a saved input is looked for from the first
+// frames on, when the game may have made none of them yet, or not all. 0: none.
 static uint64_t input_of(const char *name) {
   listed_input l[SLOTS];
   int n = list_inputs(l, SLOTS);
   for (int k = 0; k < n; k++)
     if (!strcmp(l[k].name, name)) return l[k].dev;
-  if (strlen(name) >= NAME) return 0;
-  static _Thread_local char *mem;  // what the game is handed has to be memory it can reach
-  if (!mem && !(mem = rc_guest_alloc(NAME))) return 0;
-  snprintf(mem, NAME, "%s", name);
-  return OV_GUEST(input_by_name, OV_GUESTV(input_manager, NULL, 0), (uint64_t)(uintptr_t)mem);
+  for (int k = 0; k < n; k++)
+    if (!strcasecmp(l[k].device, name)) return l[k].dev;
+  return 0;
 }
 
 const char *rs_players_input_device(const char *name, char *out) {

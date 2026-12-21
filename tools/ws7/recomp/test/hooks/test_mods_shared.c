@@ -1063,6 +1063,7 @@ uint64_t ov_vcall_n(uint64_t obj, int slot, const uint64_t *args, int nargs) {
     return args[0];
   }
   if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_cable_slot")) return 0xffffff00u | input_obj_cable;
+  if (as_host(obj) == (void *)input_obj && slot == (int)rc_off("input_name_slot")) return as_game(input_name);
   if ((uint8_t *)as_host(obj) >= in_dev[0] && (uint8_t *)as_host(obj) < in_dev[0] + sizeof in_dev) {
     const int k = (int)(((uint8_t *)as_host(obj) - in_dev[0]) / sizeof in_dev[0]);
     CHECK(as_host(obj) == (void *)in_dev[k] && nargs == 1);
@@ -2655,6 +2656,18 @@ static void player_inputs(void) {
   CHECK_EQ(det_inits, 0);
   setenv("RS_MODS_PLAYER3_PROFILE", "Ann", 1);
   rs_players_start();
+  // the game has made none of its ten inputs yet, then the first alone, another's: its own lookup, which takes all of
+  // them to be there, isn't asked, and the player waits
+  for (int k = 0; k < 10; k++) put_ptr(manager_obj + 0x20 + k * 0x20, NULL);
+  bind_at(0, 0, BOX, 4);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set() && !rs_players_is_cable(BOX));
+  bind_at(0, 0, "Another", 4);
+  put_ptr(manager_obj + 0x20, input_obj);
+  bind(P1_GUITAR);
+  CHECK(slots_as_set());
+  CHECK_EQ(by_name_calls + det_inits, 0);
+  rs_players_start();  // (what it said of the input is said again)
   // no input of that name
   bind_at(0, 0, "Another", 4);
   log_start();
@@ -2662,7 +2675,7 @@ static void player_inputs(void) {
   seen = 0;
   bind(P1_MIC);
   log_stop();
-  CHECK(!strcmp(by_name_seen, BOX));
+  CHECK_EQ(by_name_calls, 0);
   CHECK(slots_as_set());
   CHECK_EQ(logged_lines("[rs-mods] player 3 has no input: none is named \"Box channel 3\""), 1);  // said once
   CHECK_EQ(det_inits, 0);
@@ -2687,11 +2700,11 @@ static void player_inputs(void) {
   CHECK_EQ(orig_ran, 0);
   CHECK_EQ(call_lookup(6), as_game(det_made[0]));
   CHECK_EQ(orig_ran, 0);
-  int asked = by_name_calls;
+  int asked = manager_calls;
   seen = 0;
   bind(P1_MIC);
   log_stop();
-  CHECK_EQ(by_name_calls, asked);
+  CHECK_EQ(manager_calls, asked);
   CHECK_EQ(det_inits, 1);
   CHECK_EQ(binding[4], 6);
   CHECK_EQ(logged_lines("[rs-mods] player 3 on \"Box channel 3\" (slot 4, input 6)"), 1);
@@ -3457,6 +3470,7 @@ static void player_inputs(void) {
     CHECK(!strcmp(rs_players_input_device("Cable 2", dev), "Cable") && !strcmp(rs_players_input_device("C", dev), "C"));
     CHECK(!rs_players_can_mic("Cable 2") && !rs_players_can_mic("Cable") && rs_players_can_mic("C"));
     CHECK(rs_players_is_cable("Cable 1") && rs_players_is_cable("Cable") && !rs_players_is_cable("C") && !rs_players_is_cable("D"));
+    CHECK(rs_players_is_cable("cable") && rs_players_can_mic("c"));  // in any case, as the game's lookup compares
     for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P2_GUITAR : k == 2 ? P1_GUITAR : NONE;
     put_ptr(op_pslider[4 + 3] + 0x10, op_pdef[4 + 3]);
     ctx->r[6] = as_game(op_pslider[4 + 3]);

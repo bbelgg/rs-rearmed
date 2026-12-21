@@ -854,6 +854,8 @@ def main(argv=None):
     # entry's StartupWMClass: the desktop shows the entry's name and icon for it, not Python's
     GLib.set_prgname("rs-rearmed")
     Gdk.set_program_class("rs-rearmed")
+    if not a.screenshot:  # (KDE Plasma's title-bar icon comes from that entry alone; a test's picture writes nothing)
+        rs_install.window_entry(rs_install.home_folder(a.home))
     ok, _ = Gtk.init_check(sys.argv[:1])
     if not ok:
         sys.stderr.write("rs-rearmed: no display to open the installer's window on\n")

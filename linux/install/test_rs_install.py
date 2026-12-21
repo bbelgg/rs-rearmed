@@ -1575,9 +1575,22 @@ class Menu(Base):
         exe = '"%s" "%s" --home "%s"' % (sys.executable, os.path.join(HERE, "rs_install.py"), home)
         self.assertIn("\nExec=%s\n" % exe, text)
         self.assertIn("\nExec=%s installer\n" % exe, text)
-        self.assertIn("\nIcon=rs-rearmed\n", text)
+        icon = os.path.join(self.tmp, "data", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+        self.assertIn("\nIcon=%s\n" % icon, text)  # (by its path: Plasma's taskbar may have missed the name before)
         self.assertIn("\nStartupWMClass=rs-rearmed\n", text)
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "data", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")))
+        self.assertTrue(os.path.isfile(icon))
+
+    def test_the_icon_is_named_by_its_path_as_a_desktop_entry_string(self):
+        data = os.path.join(self.tmp, "a\\data")
+        os.environ["XDG_DATA_HOME"] = data
+        rs_install.menu_entry(self.home)
+        icon = os.path.join(self.tmp, "a\\\\data", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+        self.assertIn("\nIcon=%s\n" % icon, read(os.path.join(data, "applications", "rs-rearmed.desktop")))
+        # with no icon to put there, the theme's name
+        with mock.patch.object(rs_install, "menu_icon"):
+            os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data2")
+            rs_install.menu_entry(self.home)
+        self.assertIn("\nIcon=rs-rearmed\n", read(os.path.join(self.tmp, "data2", "applications", "rs-rearmed.desktop")))
 
     def test_an_appimage_is_kept_in_the_home_folder(self):
         os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
@@ -1590,6 +1603,83 @@ class Menu(Base):
         os.environ["APPIMAGE"] = keep  # started from the kept one: nothing to copy
         rs_install.menu_entry(self.home)
         self.assertEqual(read(keep), "the app")
+
+    def test_the_window_has_a_hidden_entry_for_its_icon(self):
+        """KDE Plasma takes a Wayland window's title-bar icon from the entry of its app id alone: with none, the
+        installer's window writes one in no menu (NoDisplay), with the icon, and copies nothing into app/."""
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        with mock.patch.object(rs_install, "menu_updated") as told:
+            entry = rs_install.window_entry(self.home)
+        self.assertEqual(entry, os.path.join(data, "applications", "rs-rearmed.desktop"))
+        text = read(entry)
+        self.assertIn('\nExec="%s" --home "%s" installer\n' % (os.environ["APPIMAGE"], self.home), text)
+        icon = os.path.join(data, "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+        for line in ("Type=Application", "Icon=" + icon, "NoDisplay=true", "StartupWMClass=rs-rearmed",
+                     "X-RS-Rearmed-Window-Icon=true"):
+            self.assertIn("\n%s\n" % line, text)
+        self.assertEqual(told.call_args[0][0], os.path.join(data, "applications"))
+        self.assertEqual(read(icon), read(os.path.join(HERE, "rs-rearmed.svg")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "app")))  # (the menu's setup keeps the copy)
+        # the copy kept in app/, when there is one, is what it starts: its own entry is written over
+        keep = write(os.path.join(self.home, "app", "RS_Re-ARMed.AppImage"), b"the app")
+        self.assertIn('\nExec="%s" --home "%s" installer\n' % (keep, self.home), read(rs_install.window_entry(self.home)))
+        # and as it is, it is left alone
+        with mock.patch.object(rs_install, "menu_updated") as told:
+            self.assertIsNone(rs_install.window_entry(self.home))
+        told.assert_not_called()
+
+    def test_its_own_entry_naming_the_icon_by_its_theme_name_is_written_over(self):
+        """An earlier version's hidden entry, Icon=rs-rearmed: Plasma's taskbar may have looked the name up before
+        the icon was there, and keeps the miss for the rest of the login."""
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        entry = write(os.path.join(data, "applications", "rs-rearmed.desktop"),
+                      "[Desktop Entry]\nType=Application\nName=RS Re-ARMed\nExec=rs installer\nIcon=rs-rearmed\n"
+                      "NoDisplay=true\nX-RS-Rearmed-Window-Icon=true\n")
+        self.assertEqual(rs_install.window_entry(self.home), entry)
+        self.assertIn("\nIcon=%s\n" % os.path.join(data, "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg"),
+                      read(entry))
+
+    def test_an_entry_that_is_there_is_left_as_it_is(self):
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        entry = write(os.path.join(data, "applications", "rs-rearmed.desktop"), "[Desktop Entry]\nName=Mine\n")
+        self.assertIsNone(rs_install.window_entry(self.home))
+        self.assertEqual(read(entry), "[Desktop Entry]\nName=Mine\n")
+        self.assertFalse(os.path.exists(os.path.join(data, "icons")))
+        # a link, whatever it points to, too
+        mine = write(os.path.join(self.tmp, "mine.desktop"), "[Desktop Entry]\nX-RS-Rearmed-Window-Icon=true\n")
+        os.unlink(entry)
+        os.symlink(mine, entry)
+        self.assertIsNone(rs_install.window_entry(self.home))
+        self.assertEqual(os.readlink(entry), mine)
+        os.unlink(entry)
+        # the setup's visible entry, which hasn't the mark, too
+        rs_install.menu_entry(self.home)
+        menu = read(entry)
+        self.assertIsNone(rs_install.window_entry(self.home))
+        self.assertEqual(read(entry), menu)
+        os.unlink(entry)
+        # the Mac game's setup writes its visible entry over the hidden one
+        rs_install.window_entry(self.home)
+        rs_install.menu_entry(self.home)
+        self.assertNotIn("NoDisplay", read(entry))
+
+    def test_an_icon_that_differs_is_replaced(self):
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        icon = write(os.path.join(data, "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg"), "<svg/>")
+        rs_install.window_entry(self.home)
+        self.assertEqual(read(icon), read(os.path.join(HERE, "rs-rearmed.svg")))
+
+    def test_a_hidden_entry_that_cannot_be_written_is_no_matter(self):
+        os.environ["XDG_DATA_HOME"] = write(os.path.join(self.tmp, "data"), "a file, not a folder")
+        self.assertIsNone(rs_install.window_entry(self.home))
+        with mock.patch.object(rs_install.shutil, "copyfile", side_effect=PermissionError(13, "Permission denied")):
+            os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data2")
+            self.assertIsNone(rs_install.window_entry(self.home))
 
     def test_a_download_opened_opens_the_installer_and_becomes_the_menus(self):
         os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")

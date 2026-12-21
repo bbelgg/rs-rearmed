@@ -328,7 +328,7 @@ or `--home` for another place), laid out as the Mac app's home is.
 
 | Where | What |
 |---|---|
-| `~/.local/share/applications/rs-rearmed.desktop` | the applications menu's entry, with its action Installer and Settings |
+| `~/.local/share/applications/rs-rearmed.desktop` | the applications menu's entry, with its action Installer and Settings (before the setup, a hidden one the installer's window writes for its icon) |
 | `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg` | its icon |
 | `…/app/RS_Re-ARMed.AppImage` | the copy of the AppImage the menu's entry starts |
 | `…/game/` | the game folder the game reads: RS Re-ARMed's own copy of the game files ([Game files](#game-files)) and its `Rocksmith.ini`, with the offline keys forced at every start |

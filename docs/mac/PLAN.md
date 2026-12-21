@@ -440,8 +440,9 @@ Being looked into, with no promise of if or when:
      second lacks stays in it; so such a profile is not written in that run (the log says so), and what the player
      changes after the switch is lost. Left: the entry made empty with the game's own defaults before each read, as
      the game does at a sign-in, which wants a game run to check.
+     A failed write in the second of an earlier good one is taken for written, as the file's time is in whole seconds.
   4. **The other editions.** **Linux**, paused on 2026-12-17 for the Mac's to be finished first: the code, the
-     tables, the setting and the overlay's making are there; never built or run
+     tables, the setting and the overlay's making are there; built and its checks passed on x86-64 Linux, no song run
      ([Linux plan](../linux/details/PLAN.md#next-work)). **Learn & Play**: all of it, from the same code and its own
      tables, run on test signals in Play a Song with four (to the song's end and its results) and with three, Calibrate
      and Nonstop Play with four, and the two views of highways side by side with four; their strings' colours by mid
@@ -455,12 +456,16 @@ Being looked into, with no promise of if or when:
   6. **From the review of the code** (2026-12-18), known and left:
      - The notice on the Multiplayer screen says to choose an input with INPUT also when the players' files could not
        be made and the options have no such row (`cache_overlay.py`'s `_notice_more`).
-     - Read in the code, with no fault seen in a run: `g_at_work` of `players_guitars.c` is one flag for every
-       thread; `players.txt` is passed over whole, and written anew at the next change, when a line in it is longer
+     - Read in the code, with no fault seen in a run: `players.txt` is passed over whole, and written anew
+       at the next change, when a line in it is longer
        than the reader's buffer (a file changed by hand); the copy `players_song.c` keeps of the session's last song
        for players 3 and 4 is made once a run and lives to its end.
      - Tests: `test_players_tuner.c` has four playing alone, and no test switches a profile mid-run with a write of
        the first between.
+     - An input asked for that isn't there, or is another player's, leaves the profile's mode as it was, and the tuner
+       counts the player as one to tune: their notes can count as missed.
+     - The optimized view gets to a far place a little late: worked out from its own numbers, up to 0.3 s for a jump
+       from the second fret to the seventeenth.
   Not to be done: a camera a player can change. Left as they are: the lyrics with three players, which touch the chords'
   names over Player 3's highway, and the text other mods draw where two players have it (rearmed-mods' Current Note,
   key and song timer), which is that project's.

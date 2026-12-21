@@ -34,8 +34,8 @@ notes and empties this file. -->
   earlier in the same run is written from the next start on. With two Real Tone Cables and more than two playing, the
   game's warning that it doesn't know which cable is used doesn't come. Players 1 and 2's INPUT there offers a Real
   Tone Cable as Real Tone Cable alone, not again as Direct Connect (in the Mac edition). Not yet played with guitars. In Learn & Play a
-  third or fourth player whose colour-blind setting is neither Player 1's nor Player 2's has Player 1's colours. The Linux edition has the setting and the Mac's code, never
-  built or run there. With Players at its default nothing of it runs. Before, the game was for two.
+  third or fourth player whose colour-blind setting is neither Player 1's nor Player 2's has Player 1's colours. The Linux edition has the setting and the Mac's code, built
+  and checked there with no song run. With Players at its default nothing of it runs. Before, the game was for two.
 - **For a mod's author: seven more hook points** (`cables_can_swap`, `mp_options_select`, `mp_main_select`,
   `mp_main_back`, `input_list`, `play_detect_input`, `detect_for_input`; Learn & Play has `mp_options_select`,
   `mp_main_select` and `mp_main_back` of them),

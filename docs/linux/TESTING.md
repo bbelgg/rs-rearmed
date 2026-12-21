@@ -497,10 +497,11 @@ play have not been measured on Linux.
   too small: a 1280x720 window with its title bar fits neither, and KWin keeps it on the first.
 - **Two players**, **the output device changed during a song**, **full screen on a second display** by hand: no run
   is recorded on Linux.
-- **Three and four players** (experimental, not released): never built or run on Linux, and paused
-  ([PLAN.md](details/PLAN.md#next-work)). Owed, in this order; the steps and
+- **Three and four players** (experimental, not released): built and checked on x86-64 Linux, no song run, and paused
+  ([PLAN.md](details/PLAN.md#next-work)). `make -C linux check` passes, `--init-only` with four players writes the edits,
+  and the AppImage builds. Owed, in this order; the steps and
   the log lines are the Mac's ([Mac testing](../mac/TESTING.md#by-hand-and-with-computer-use)), with `RS_MODS_LOG=1`:
-  1. `make -C linux check` with the new sources, then a start with Players at its default: no line with `players` in
+  1. A start with Players at its default: no line with `players` in
      `logs/last-run.log`, no `[rs-rearmed] edits four_players`, and a song for two as before.
   2. Players at 4 in Settings and switches, and a start: `[options] RS_MODS_PLAYERS=4`, `[menus] the menu overlay made
      again with players 3 and 4`, `[rc] edits four_players: on (N)` and, once the image is there, `[rs-rearmed] edits

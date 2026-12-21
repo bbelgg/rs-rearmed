@@ -865,7 +865,7 @@ What differs from the Mac:
 
 - **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; experimental, not released): the Mac's code, hook
   points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this edition's inputs, with the
-  Mac's overlay. Never built or run on Linux, and paused ([PLAN.md](details/PLAN.md#next-work)). Where an edit of
+  Mac's overlay. Built and checked on x86-64 Linux, no song run, and paused ([PLAN.md](details/PLAN.md#next-work)). Where an edit of
   the group `four_players` can't be written the group is off again, the game sets two profiles up, and the players'
   code leaves the tone system alone (`rc_edit_is_on`).
 

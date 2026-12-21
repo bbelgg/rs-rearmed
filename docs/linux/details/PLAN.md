@@ -229,14 +229,16 @@ To do before a release, and after it, with no promise of when:
   the same files of the Mac game. This edition has the settings (**Players** and **Highways side by side** in Settings and switches, `RS_MODS_PLAYERS` and `RS_MODS_PLAYERS_VIEW`),
   the AppImage has `bank_players.py`, the setup and a refresh make the overlay for the number of players set, and the first
   start after a change makes it again. Its edit group `four_players` is the first a built-in fix switches on, before
-  the image is there, so it is written with the hook points (`rsl_install_edits` in `src/patch.c`). Nothing of this has been
-  built or run on Linux: what a run has to show is in [TESTING.md](../TESTING.md#by-hand-and-with-computer-use). Open until
+  the image is there, so it is written with the hook points (`rsl_install_edits` in `src/patch.c`). It was
+  built on x86-64 Linux on 2026-12-19: `make -C linux all` and `check` pass, `--init-only` with four players writes the
+  `four_players` edits and runs every initializer, and the AppImage builds. No song has been run: what a run has to
+  show is in [TESTING.md](../TESTING.md#by-hand-and-with-computer-use). Open until
   then: what three and four highways cost on OpenGL here, a Steam Deck's graphics first; and how the sound systems give
   several players' channels, with one interface and with a Real Tone Cable each (an input's name is what this edition's
   audio layer lists). The Mac's code was read against this edition's build on 2026-12-18, and two things that would
   not have compiled here were put right (the numbering of inputs asked the Mac's system in the file this edition
-  compiles; `players_scene.c` lacked a header glibc needs); it is still not built, so `make -C linux check` comes
-  first. Where an edit of the group can't be written here the group is off again, and players 3 and 4 then have no
+  compiles; `players_scene.c` lacked a header glibc needs). Where an edit of the group can't be written here
+  the group is off again, and players 3 and 4 then have no
   tones, with a line in the log (`players_tones.c`). Also open: a test input for an unattended run, as this edition
   has neither the Mac's (`RS_AUDIO_FAKE_INPUT`) nor its test cables (`RS_AUDIO_FAKE_CABLES`).
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the

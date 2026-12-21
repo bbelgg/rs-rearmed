@@ -1,7 +1,7 @@
 # Performance of the Windows port (Learn & Play)
 
 Machine: an Apple M2 MacBook Air (4 performance + 4 efficiency cores, 16 GB, macOS 27, Apple clang 21), on its own 60 Hz
-Retina screen or a 75 Hz 2560x1440 external display. The Mac port's: [Mac performance](../mac/PERFORMANCE.md).
+Retina screen or a 75 Hz 2560x1440 external display. The Mac port's: [Mac performance](../../mac/PERFORMANCE.md).
 
 ## Summary
 
@@ -19,20 +19,20 @@ loaded.
   ([Toward the Mac edition](#toward-the-mac-edition)).
 - **Against 1.13.0's runs** (2026-11-10: 52.0-53.6%, 1.51-1.52 GB): the note detection 1.5 points lower since its
   spectrum loop was relaxed, and 0.13 GB less since the per-frame leak was fixed; the Mac reads about two points higher
-  than it did that day ([Mac](../mac/PERFORMANCE.md#measured-runs)).
+  than it did that day ([Mac](../../mac/details/PERFORMANCE.md#measured-runs)).
 - **Against the original Mac game under Rosetta** (2026-11-10): about the same CPU (the original 51.0% of a core), with a
-  better picture and half the audio buffer ([Mac](../mac/PERFORMANCE.md#against-rosetta)).
+  better picture and half the audio buffer ([Mac](../../mac/details/PERFORMANCE.md#against-rosetta)).
 - The memory order (a fence with each guest access) costs about 1 ms a frame ([Memory order](#memory-order)).
 - **The start**: the title is up in about 7 s, and the shaders are prepared at install in 16.5 s
   ([Shader preparation](#shader-preparation)).
 
 ## Method
 
-- **Measured runs**: `tools/perf/run.py` ([Reproducing](#reproducing), [TESTING.md](TESTING.md#measured-runs)), as the
-  [Mac edition's](../mac/PERFORMANCE.md#method): one script for both editions with the settings, profile, mods and song
+- **Measured runs**: `tools/perf/run.py` ([Reproducing](#reproducing), [TESTING.md](../TESTING.md#measured-runs)), as the
+  [Mac edition's](../../mac/details/PERFORMANCE.md#method): one script for both editions with the settings, profile, mods and song
   pinned.
 - **Figures from before that script** were taken by hand, each on the setup its text gives: `out/rs2014_lp` started
-  directly in a test home with the input script of [TESTING.md](TESTING.md#unattended-runs), frame times from
+  directly in a test home with the input script of [TESTING.md](../TESTING.md#unattended-runs), frame times from
   `RS_GL_FRAMETIMES` (one event per Present), CPU from `ps` and per thread from `LP_THREAD_CPU=10` (the guest's threads
   named by their start address), memory from `footprint`, GPU from `ioreg`. They compare within their section and not
   with the measured runs.
@@ -42,7 +42,7 @@ loaded.
 
 ## Measured runs
 
-The setup and the table of both editions are in the [Mac edition's](../mac/PERFORMANCE.md#measured-runs); this
+The setup and the table of both editions are in the [Mac edition's](../../mac/details/PERFORMANCE.md#measured-runs); this
 edition's figures are in the [Summary](#summary). Its frames are the steadier: p99 17.6-17.7 ms against the Mac
 edition's 17.7-19.6, and fewer over 20 ms (7 to 9 in a run, the Mac edition's 16 to 47); no frame went on the screen
 late in either. In `LP_THREAD_CPU`'s log the game thread is
@@ -55,7 +55,7 @@ the Mac edition only; Learn & Play draws through the same renderer. So was the r
 ## Where the CPU goes
 
 One trace of each edition: the table and the Mac edition's side are in
-[its file](../mac/PERFORMANCE.md#where-the-cpu-goes). This edition's:
+[its file](../../mac/details/PERFORMANCE.md#where-the-cpu-goes). This edition's:
 
 - **Note detection**, 6.0 points of a core against the Mac edition's 2.6: the spectrum loop `0x13f3690` was 34% of the
   thread, 2.0 points; the FFT (`0x13f23e0`, `0x13f2d50`, relaxed) 0.9; `pow` through the translated CRT 0.7.
@@ -69,7 +69,7 @@ One trace of each edition: the table and the Mac edition's side are in
 
 - **The spectrum loop is relaxed.** It copies its input with the CRT's `memcpy` and calls its `_CIpow`, which a relaxed
   function could not do in this front end. An entry of `relaxed.map` marked `+calls` now may, with the function's exit
-  fence before each such call and its entry fence after it ([the recompiler](../recompiler/README.md)). One measured
+  fence before each such call and its entry fence after it ([the recompiler](../../recompiler/README.md)). One measured
   run, the same setup: the thread at 4.4 points where four runs before had 5.8 to 6.3, the game at 50.4% of a core where
   they had 52.0 to 53.9. Played with a guitar since, four songs in Learn a Song.
 - **The stack check is done in place.** MSVC's `/GS` ends a function that has a buffer with a call of
@@ -92,31 +92,31 @@ reads.
 
 ### Against Rosetta
 
-The original Mac game under Rosetta is the Mac edition's comparison ([Mac](../mac/PERFORMANCE.md#against-rosetta)):
+The original Mac game under Rosetta is the Mac edition's comparison ([Mac](../../mac/details/PERFORMANCE.md#against-rosetta)):
 this edition takes about the CPU the original takes there (51.0% of a core), with a better picture and half the
 audio buffer. This game's own original runs on Windows and was not measured.
 
 ### Renderer
 
 Metal only: the D3D9 layer draws through libRSOpenGL's Metal backend, and there is no OpenGL build of this
-edition to compare ([Mac](../mac/PERFORMANCE.md#renderer) has the two renderers side by side).
+edition to compare ([Mac](../../mac/details/PERFORMANCE.md#renderer) has the two renderers side by side).
 
 ### Shader preparation
 
-The install compiles the game's Metal shaders, as the Mac's does ([DESIGN.md](DESIGN.md#shader-corpus) has how): the build
+The install compiles the game's Metal shaders, as the Mac's does ([DESIGN.md](../DESIGN.md#shader-corpus) has how): the build
 makes a corpus of 281 programs from the user's game files, and the app's `--warm-shaders` compiles it into the system's
 Metal cache, in 16.5 s on the M2 with that cache cold and in a second when it is warm. The Mac's corpus of 3880 takes
 270-390 s: every pair its shaders could form is in it, where Learn & Play's has the pairs the game was seen using.
 
 libRSOpenGL's Metal disk cache also warms what earlier runs used at the next start
-([the Mac edition's notes](../mac/METAL.md)). The installed app keeps it in
+([the Mac edition's notes](../../mac/METAL.md)). The installed app keeps it in
 `~/Library/Caches/rs-rearmed/learn-play/metal` (`RS_METAL_CACHE_DIR` overrides it), beside the Mac edition's
 `~/Library/Caches/rs-rearmed/metal`: with one shared cache each edition compiled the other's shaders at every start. A
 build run from `out/` has no disk cache, as a Mac build outside an app has none.
 
 The first play after an install, with and without the warm-up, against the second: the setup of the
 [Start-up and first play](#start-up-and-first-play), one run of each, the app started directly with a bundle identifier of its own
-([TESTING.md](TESTING.md#shaders-of-a-run)). Frames over 33 ms and the time they took:
+([TESTING.md](../TESTING.md#shaders-of-a-run)). Frames over 33 ms and the time they took:
 
 | | First, no warm-up | First, after the warm-up | Second |
 |---|---|---|---|
@@ -168,25 +168,25 @@ profile:
 ## Audio latency
 
 Not measured: Learn & Play's delay from the guitar's input to the game's sound has not been measured, by a cable loop
-or otherwise, nor set beside the Mac edition's ([Mac](../mac/PERFORMANCE.md#audio-latency)). What a player sets for
-it: [INSTALL.md](INSTALL.md#audio-latency); how its audio reaches CoreAudio: [DESIGN.md](DESIGN.md#audio).
+or otherwise, nor set beside the Mac edition's ([Mac](../../mac/details/PERFORMANCE.md#audio-latency)). What a player sets for
+it: [INSTALL.md](INSTALL.md#audio-latency); how its audio reaches CoreAudio: [DESIGN.md](../DESIGN.md#audio).
 
 ## Start-up and first play
 
 The apps the installer built from 1.4.0's code, on the 75 Hz display at 2560x1440: the setup and the table of both
-editions' starts are in the [Mac edition's](../mac/PERFORMANCE.md#start-up-and-first-play). The
+editions' starts are in the [Mac edition's](../../mac/details/PERFORMANCE.md#start-up-and-first-play). The
 [measured runs](#measured-runs) have replaced its song figures but for the frame rate on that display: 74.9 fps,
 median 13.35-13.39 ms, p99 17.5-17.7 ms, worst 24.2 ms. This edition's start: the title up in 6.9 and 7.3 s and taking
 keys by 10.0-10.4 s, 75 archives mounted in 0.32 s, quit in 0.3-0.5 s. After 1.16.0, 150 archives
 are mounted in 0.44 s with their songs in the lists 0.18 s later, and a library of 2,250, most of it the Mac edition's
-through a mod, in 19 to 20 s where it took 42 ([TESTING.md](TESTING.md#unattended-runs)). In the 1280x720 window (`RS_FULLSCREEN=0`, one
+through a mod, in 19 to 20 s where it took 42 ([TESTING.md](../TESTING.md#unattended-runs)). In the 1280x720 window (`RS_FULLSCREEN=0`, one
 run) the CPU was what it was full screen, 63.4% of a core against 62.6-63.2 then, with the GPU at 35% against 56-57: the
 CPU does not follow the size of the picture. The first play without shaders prepared is in
 [Shader preparation](#shader-preparation).
 
 ## A long run
 
-Thirty minutes of Nonstop Play, unattended, as the Mac edition's ([Mac](../mac/PERFORMANCE.md#a-long-run) has the
+Thirty minutes of Nonstop Play, unattended, as the Mac edition's ([Mac](../../mac/details/PERFORMANCE.md#a-long-run) has the
 two side by side): bass arrangements here, a library of 2,250 archives of which 2,100 are the Mac edition's
 through a mod. Eight songs, one run.
 
@@ -207,7 +207,7 @@ Mac edition's takes 0.8 s ([PLAN.md](PLAN.md#open-issues)).
 ## Toward the Mac edition
 
 On the same song, screen and settings this edition takes 51.7-53.5% of a core where the Mac edition takes 44.4-45.9%,
-and 1.38-1.39 GB where it takes 1.26-1.28 GB ([measured runs](../mac/PERFORMANCE.md#measured-runs)): 7-8 points of a
+and 1.38-1.39 GB where it takes 1.26-1.28 GB ([measured runs](../../mac/details/PERFORMANCE.md#measured-runs)): 7-8 points of a
 core, 1.2 ms a frame, and 0.11 GB. By thread: the game thread about 5.5 points more, the note detection 2, the Wwise
 thread 1.5, the others about the same. Where it is, by what the profiles show
 (the shares are the earlier route's, below):
@@ -221,7 +221,7 @@ thread 1.5, the others about the same. Where it is, by what the profiles show
 
 How it came down, on an earlier route (2026-11-06, the 75 Hz display, before the renderer's MSAA and upscaling). One run
 each, `out/rs2014_lp` started directly in a test home, `RS_FULLSCREEN=0`, a warm Metal cache, no mods, the window in
-front, the route of [TESTING.md](TESTING.md#unattended-runs): Cherub Rock, Lead, a DIRECT CONNECT profile on a UR22mkII,
+front, the route of [TESTING.md](../TESTING.md#unattended-runs): Cherub Rock, Lead, a DIRECT CONNECT profile on a UR22mkII,
 no guitar, measured from 45 s after the tuner's skip, at nice 5. The frames were the same in every column: 74.9 fps,
 median 13.3 ms, p99 14.4-14.6 ms, none over 20 ms.
 
@@ -249,7 +249,7 @@ median 13.3 ms, p99 14.4-14.6 ms, none over 20 ms.
   functions in all with the spectrum loop.
 
 The binary is 122 MB, from 107: the inline lookups and `-mno-outline`. The Mac edition on this route took 6.1 ms a
-frame where the final column has 7.2 ([Learn & Play's route](../mac/PERFORMANCE.md#learn--plays-route)).
+frame where the final column has 7.2 ([Learn & Play's route](../../mac/details/PERFORMANCE.md#learn--plays-route)).
 
 ## Hook points
 
@@ -280,7 +280,7 @@ above, not run on one.
 
 - **`-O2 -mno-outline`** is what the installer compiles the generated C with (`win-x86/build/translate.sh`): the machine
   outliner's fragments were 15% of the game thread. `-O3` gives nothing measurable, and ThinLTO and PGO weren't tried: as
-  on the [Mac](../mac/PERFORMANCE.md#build-options), the compiler is not where the time is.
+  on the [Mac](../../mac/details/PERFORMANCE.md#build-options), the compiler is not where the time is.
 - **`RC_MO_TSO`**: the [memory order](#memory-order). A compiler flag: the translator does the same work with or without
   it. It adds about 10% to the binary.
 - **`RC_RELAXED`** (on by default): the functions of `tools/targets/win-x86/relaxed.map`, and those named in
@@ -318,8 +318,8 @@ performance cores), `ldapr`/`stlr`, relaxing more of the audio functions.
 
 ## Reproducing
 
-The commands are the [Mac edition's](../mac/PERFORMANCE.md#reproducing), with `OUT/lp-trace/game.trace` for the profile;
-what differs in a measured run here is in [TESTING.md](TESTING.md#measured-runs). By hand, a run of the scripted song
+The commands are the [Mac edition's](../../mac/details/PERFORMANCE.md#reproducing), with `OUT/lp-trace/game.trace` for the profile;
+what differs in a measured run here is in [TESTING.md](../TESTING.md#measured-runs). By hand, a run of the scripted song
 with frame times and the per-thread CPU log:
 
 ```sh

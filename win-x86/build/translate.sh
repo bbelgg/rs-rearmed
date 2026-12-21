@@ -56,7 +56,7 @@ wrappers=
 
 echo "=== Translating $img → $gen (jobs=$jobs) ==="
 # The options are the installer's (win-x86/install/lp_build.py, TRANSLATE_OPTS): -mno-outline keeps the
-# machine outliner from splitting the generated code into fragments (docs/windows/PERFORMANCE.md)
+# machine outliner from splitting the generated code into fragments (docs/windows/details/PERFORMANCE.md)
 "$py" -I "$recomp/build/gen_image_pe.py" "$img" "$gen" \
   --jobs "$jobs" \
   --obj-dir "$obj" \

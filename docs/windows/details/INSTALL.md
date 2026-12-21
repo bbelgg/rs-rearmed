@@ -1,7 +1,7 @@
 # Installing the Windows port (Learn & Play)
 
 Rocksmith 2014 **Learn & Play** is a purchased edition that Steam offers for Windows only: its license has no
-Mac download, so the [Mac edition](../mac/INSTALL.md) can't use it. RS Re-ARMed builds that Windows game into a
+Mac download, so the [Mac edition](../../mac/INSTALL.md) can't use it. RS Re-ARMed builds that Windows game into a
 native arm64 Mac app, on your Mac, from your own copy. Nothing it produces may be shared. Songs, scoring, the
 Guitarcade, Session Mode, Nonstop Play, lessons and the window modes work; what hasn't been tested is under
 [Known issues](#known-issues).
@@ -31,7 +31,7 @@ Guitarcade, Session Mode, Nonstop Play, lessons and the window modes work; what 
 ### What macOS will ask
 
 The windows that come from macOS, and what to answer, are in the
-[Mac edition's table](../mac/INSTALL.md#what-macos-will-ask). One differs: at the game's first start with its
+[Mac edition's table](../../mac/details/INSTALL.md#what-macos-will-ask). One differs: at the game's first start with its
 files on another disk, macOS asks once, for the game, as this edition has no launcher. An app macOS refused that is
 not in Files & Folders' list goes under Full Disk Access, as there.
 
@@ -41,13 +41,13 @@ The Windows game's code is encrypted on disk and only decrypted in memory while 
 carries a small seed (`seed.bin`, no game code) with which it unpacks your own exe on the Mac, so **nothing here
 applies to it**. A build from a clone of this repository has no seed: it needs one you supply (`LP_SEED`), or a
 capture of your own game's code, made once on a Windows PC in about 5 minutes. The install prepares the folder to
-take there and says what to do; the steps are in [CAPTURE.md](CAPTURE.md#path-a-harvest-the-image). The capture
+take there and says what to do; the steps are in [CAPTURE.md](../CAPTURE.md#path-a-harvest-the-image). The capture
 stays with you, and the image built from it is kept for later runs.
 
 ## Install with the installer
 
 Download and open **RS Re-ARMed Installer** as for the
-[Mac edition](../mac/INSTALL.md#install-with-the-installer): one installer builds both games, and macOS has to be
+[Mac edition](../../mac/details/INSTALL.md#install-with-the-installer): one installer builds both games, and macOS has to be
 told to open it the first time.
 
 Choose **Game: Learn & Play** (preselected when the Mac game is not installed) and click **Build & Install**. That
@@ -58,7 +58,7 @@ in the Mac edition.
 ### The steps
 
 1. **Checking Apple's tools**, then **Downloading source** and **Checking prerequisites**, as in the
-   [Mac edition](../mac/INSTALL.md#the-steps).
+   [Mac edition](../../mac/details/INSTALL.md#the-steps).
 2. **Downloading the Windows game.** The installer opens Steam if it isn't open and tells it to download the
    game, with your own account, into a folder of its own. Your Mac game and saves are never touched. Steam's
    window doesn't show this download; the progress is in the installer. What can come up:
@@ -74,7 +74,7 @@ in the Mac edition.
 
    If there isn't room on the startup disk, it asks for a folder on another disk (an external drive works; if
    macOS asks whether Steam may use it, click Allow), or free some space and click Check Again. What Steam already
-   downloaded moves along. The [Mac edition](../mac/INSTALL.md#the-steps) gets its game the same way when it
+   downloaded moves along. The [Mac edition](../../mac/details/INSTALL.md#the-steps) gets its game the same way when it
    isn't installed in Steam, into the same download folder: a folder chosen for one edition is the other's too.
 3. **Downloading your DLC.** Each DLC is a Steam download of its own. The installer reads which DLC your Steam
    account owns and has Steam fetch them one after another ("12 of 73"). If it is stopped, the next run
@@ -100,7 +100,7 @@ in the Mac edition.
 - **Refresh Game Files** (shown once the game is installed) has Steam fetch DLC you bought since, and syncs the
   app's copy of the game files with Steam's folders again ([Game files](#game-files)).
 - **Game files**, **Settings and switches…**, **Build folder**, quitting, the log and a newer release are as in the
-  [Mac edition](../mac/INSTALL.md#the-steps); for **Game files**, the game's drive is the one Steam's download
+  [Mac edition](../../mac/details/INSTALL.md#the-steps); for **Game files**, the game's drive is the one Steam's download
   is on. **Renderer** has no effect here ([Renderer](#renderer)).
 
 A run ends as in the Mac edition: the box above the log says how, and the log's last lines say where everything
@@ -153,7 +153,7 @@ account Steam last signed in). To choose it yourself, set `RS_STEAM_ID` (a Steam
 `Steam/userdata/<number>`) for a refresh.
 
 Where each of those comes from, for this game and for a Mac game from Steam's download, which is copied the same
-way: [the Mac edition's table](../mac/INSTALL.md#game-files). The language is English unless the Mac game's
+way: [the Mac edition's table](../../mac/details/INSTALL.md#game-files). The language is English unless the Mac game's
 appmanifest is in Steam's library or `RS_STEAM_LANGUAGE` is set.
 
 The **Direct Connect overlay** is made as in the Mac edition, from the copy's `cache.psarc` and `static.psarc`. The
@@ -165,7 +165,7 @@ unpacked: the first copy leaves your DLC's list and the overlay to the build ste
   Finder count the full size. Once it's made, Steam's download may be deleted, though that frees nothing if the
   copy is clones of it.
 - **Steam's download on another drive.** As for a Steam library on another drive in the
-  [Mac edition](../mac/INSTALL.md#game-files), the installer's **Game files** choice and `RS_GAME_COPY_DIR`
+  [Mac edition](../../mac/details/INSTALL.md#game-files), the installer's **Game files** choice and `RS_GAME_COPY_DIR`
   included. Here the copy on the drive is `RS Re-ARMed/learn-play/game` at its top, the link to it is
   `…/learn-play/game`, a real copy takes about 6 GB plus DLC, and `RS_GAME_COPY_DIR=DIR` puts a new copy in
   `DIR/learn-play/game`.
@@ -181,7 +181,7 @@ unpacked: the first copy leaves your DLC's list and the overlay to the build ste
 ### How the game finds DLC
 
 The game looks in one place only, the `dlc` folder of its own copy (`…/RS Re-ARMed/learn-play/game/dlc`), when
-it starts, as in the [Mac edition](../mac/INSTALL.md#how-the-game-finds-dlc). The same five points, with what
+it starts, as in the [Mac edition](../../mac/details/INSTALL.md#how-the-game-finds-dlc). The same five points, with what
 differs here:
 
 1. **What gets into `game/dlc`.** The Windows game is not installed by Steam here, so nothing installs its DLC:
@@ -197,7 +197,7 @@ differs here:
    by naming that folder (it is there even with no DLC), the game has them at its next start, whatever AppID
    they carry, and no refresh removes a song you put there. Songs in the Mac game's `dlc` folder in a Steam
    library work too: a copy or a refresh brings them over.
-4. **Songs of the first Rocksmith.** As in the [Mac edition](../mac/INSTALL.md#how-the-game-finds-dlc): the
+4. **Songs of the first Rocksmith.** As in the [Mac edition](../../mac/details/INSTALL.md#how-the-game-finds-dlc): the
    game shows the songs of the first Rocksmith's DLC you own, a copy or refresh finds those from Steam and its
    files and says in the installer's log what it found, and `game/.rearmed/rs1-dlc.txt` lists every DLC with
    its AppID, its songs and whether it counts. The account is the one Learn & Play plays as.
@@ -205,11 +205,11 @@ differs here:
    made from (and finds ones put straight into `game/dlc`) with no restart. DLC bought since, and changed or
    removed songs, need a refresh, which has Steam fetch the new DLC first.
 
-The design, with the game's own calls, is in [DESIGN.md](DESIGN.md#steam).
+The design, with the game's own calls, is in [DESIGN.md](../DESIGN.md#steam).
 
 ### The title logo
 
-As in the [Mac edition](../mac/INSTALL.md#the-title-logo), except that the build makes the logo, not the install:
+As in the [Mac edition](../../mac/details/INSTALL.md#the-title-logo), except that the build makes the logo, not the install:
 a refresh that brings a new `static.psarc` removes it, and the next build makes it again. The branding switch
 (`RS_REARMED=0`, or off in the installer's Settings and switches…) shows the game's own title (`Rocksmith 2014 Learn & Play`) as the logo and app name too, in
 the Dock, the menu and the window title; the window title changes at the next start, the Dock and menu names at
@@ -280,7 +280,7 @@ Either key in the game's own full screen gives a window of the screen's shape in
 when resized: the game stays in full-screen mode. Command-Q, the close button and the game's own Exit all quit
 through the game's shutdown. The display mode never changes.
 
-The game follows the shape itself, with no bars, as in the [Mac edition](../mac/INSTALL.md#window-modes). On
+The game follows the shape itself, with no bars, as in the [Mac edition](../../mac/details/INSTALL.md#window-modes). On
 Windows this game keeps a 16:9 picture with bars; `RS_WINDOW_ANY_SHAPE=0` does that here too, and a resized
 window then scales the picture with its shape kept.
 
@@ -290,7 +290,7 @@ Metal only, so there is no choice and no fallback ([Known issues](#known-issues)
 
 ### Audio latency
 
-The two steps of the [Mac edition](../mac/INSTALL.md#audio-latency) hold here. The setting is
+The two steps of the [Mac edition](../../mac/details/INSTALL.md#audio-latency) hold here. The setting is
 `[Audio] LatencyBuffer` in `userdata/game/Rocksmith.ini`, and only the game sets it: there is no
 `RS_LATENCY_BUFFER`. The output device's buffer is `RS_AUDIO_FRAMES` (default 256; 128 on an interface that also
 has inputs). The delay has not been measured against the Mac edition.
@@ -298,20 +298,20 @@ has inputs). The delay has not been measured against the Mac edition.
 ### Guitar input
 
 The same as in the Mac edition, from the same code and the same `guitar-input.ini`:
-[Guitar input](../mac/INSTALL.md#guitar-input). The list with each channel of an interface, the calibration that
+[Guitar input](../../mac/details/INSTALL.md#guitar-input). The list with each channel of an interface, the calibration that
 can boost, the per-device `Channel` and `GainDb` and the `RS_AUDIO_INPUT…` switches all hold here. Only a device
 named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable. On iPhone and iPad (experimental) the file is
-`guitar-input.ini` in the app's folder, the one the Files app shows ([ios/README.md](../../ios/README.md#playing)).
+`guitar-input.ini` in the app's folder, the one the Files app shows ([ios/README.md](../../../ios/README.md#playing)).
 
 ### Two players
 
-As in the Mac edition: [Two players](../mac/INSTALL.md#two-players). SWAP CABLE ASSIGNMENT on interfaces hasn't
+As in the Mac edition: [Two players](../../mac/details/INSTALL.md#two-players). SWAP CABLE ASSIGNMENT on interfaces hasn't
 been played in this edition yet.
 
 ## Settings and switches
 
 Every `RS_*` switch below is set in the installer (**Settings and switches…**), except `RS_MODS_PATH` (only
-with `launchctl setenv` or `open --env`) and the other diagnostics switches in [TESTING.md](TESTING.md#diagnostics).
+with `launchctl setenv` or `open --env`) and the other diagnostics switches in [TESTING.md](../TESTING.md#diagnostics).
 The installer writes the built-in mods to `settings.env` and every other switch to `options.env` in
 `~/Library/Application Support/RS Re-ARMed/learn-play/`, which the app reads at every start; without the files
 everything is the game's own setting. By hand they are lines of `KEY=0` or `KEY=1` for the built-in mods and
@@ -342,7 +342,7 @@ RS_AUDIO_FRAMES=128
 
 Every switch is an environment variable, and the app reads its own: there is no launcher between. Start the app
 with `open --env`, or set the switch for the login session with `launchctl setenv`, as for the
-[Mac edition](../mac/INSTALL.md#settings-and-switches), which then sees it too. Either wins over both files:
+[Mac edition](../../mac/details/INSTALL.md#settings-and-switches), which then sees it too. Either wins over both files:
 
 ```bash
 open -n --env RS_FULLSCREEN=0 "$HOME/Applications/RS Re-ARMed Learn & Play.app"
@@ -391,8 +391,8 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `RS_AUDIO_INPUT_TRIM=0` | on | stale guitar audio is not dropped |
 | `RS_AUDIO_SET_RATE=0` | on | a device is not switched to 48 kHz |
 | `RS_AUDIO_RS_NAMES=0` | on | keep CoreAudio's device names (by default only the cable is called "Rocksmith") |
-| `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](../mac/INSTALL.md#guitar-input) |
-| `RS_AUDIO_FAKE_INPUT=…`, `RS_AUDIO_FAKE_GAIN_DB=N` | none | for tests: an input device that isn't there, "RS Re-ARMed Test Input", whose channels play WAV files, tones or silence ([Mac testing](../mac/TESTING.md#unattended-runs)) |
+| `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | the guitar input's channel, gain, level and list: [Guitar input](../../mac/details/INSTALL.md#guitar-input) |
+| `RS_AUDIO_FAKE_INPUT=…`, `RS_AUDIO_FAKE_GAIN_DB=N` | none | for tests: an input device that isn't there, "RS Re-ARMed Test Input", whose channels play WAV files, tones or silence ([Mac testing](../../mac/TESTING.md#unattended-runs)) |
 | `RS_AUDIO_LOG=1` | off | log the audio setup to `logs/last-run.log` |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log` |
 | `RS_LOAD_MODS=0`, `RS_MODS_PATH=PATH` | every `.dylib` in `mods/` | no mods; another folder of mods, or one library (`launchctl setenv` or `open --env` only) |
@@ -400,13 +400,13 @@ Each row is a switch set away from its default, and what that does. Everything i
 | `LP_GAME_DIR=DIR` | the folder in `game-dir` | another game folder (any folder with the game; the copy check is skipped) |
 
 Without a switch: the offline Steam layer and the Uplay sign-in prompt skipped, as in the Mac edition, and the
-game's own network calls refused. Diagnostics switches: [TESTING.md](TESTING.md#diagnostics).
+game's own network calls refused. Diagnostics switches: [TESTING.md](../TESTING.md#diagnostics).
 
 Mods: every `.dylib` in `~/Library/Application Support/RS Re-ARMed/learn-play/mods/` is loaded at startup and
-survives a reinstall. A mod has to be built with `rc_mod.h` ([how](../mac/INSTALL.md#settings-and-switches)); the
+survives a reinstall. A mod has to be built with `rc_mod.h` ([how](../../mac/details/INSTALL.md#settings-and-switches)); the
 same dylib then runs in the Mac edition, and one built without it is left out, with a line in the log. Mods load
 only with the network guard in the process, which logs to `logs/netguard.log`. How mods hook the game:
-[DESIGN.md](DESIGN.md#built-in-fixes-and-mods); what a mod can't do here yet: [Known issues](#known-issues).
+[DESIGN.md](../DESIGN.md#built-in-fixes-and-mods); what a mod can't do here yet: [Known issues](#known-issues).
 
 ## iPhone and iPad
 
@@ -414,9 +414,9 @@ Experimental, not released, built from a clone: the same game, seam and renderer
 with your own Apple account and put on your own device from this Mac, with the game files, saves and settings copied
 from this install. Played by touch, with the Real Tone Cable or a USB audio interface. It was run on an iPhone 15 Plus
 by the iOS branch's author, before the app became shared with the Mac edition; it has not been run since on a device
-here. The steps and the details: [ios/README.md](../../ios/README.md). Custom songs AirDropped to the device (they
+here. The steps and the details: [ios/README.md](../../../ios/README.md). Custom songs AirDropped to the device (they
 land in the Files app's Downloads) are copied in from a song folder the app is given once, or by opening them with
-the app. The Mac edition has the same section: [its](../mac/INSTALL.md#iphone-and-ipad).
+the app. The Mac edition has the same section: [its](../../mac/details/INSTALL.md#iphone-and-ipad).
 
 ### What it takes
 
@@ -428,7 +428,7 @@ the app. The Mac edition has the same section: [its](../mac/INSTALL.md#iphone-an
 
 ### Songs
 
-As the [Mac edition's](../mac/INSTALL.md#songs), with the PC version of the songs (`*_p.psarc`): the deploy leaves out
+As the [Mac edition's](../../mac/details/INSTALL.md#songs), with the PC version of the songs (`*_p.psarc`): the deploy leaves out
 `dlc/`; songs go straight into `game/dlc` with Finder or the Files app (On My iPhone > Learn & Play > game > dlc, read
 in place), or come from the song folder in the key bar's MORE or by AirDrop and "Open with" (copied into
 `game/dlc/ios-import`; don't choose a folder inside the app's own). Then **ENUMERATE** in the main menu. A later
@@ -445,13 +445,13 @@ free space; the device's can't be read from the Mac. Not yet run with Learn & Pl
 
 ### Saves
 
-As the [Mac edition's](../mac/INSTALL.md#saves): the device's progress is its own and doesn't sync with the Mac's.
+As the [Mac edition's](../../mac/details/INSTALL.md#saves): the device's progress is its own and doesn't sync with the Mac's.
 The deploy copies `steam/` and `userdata/` only to an app that has none, never over it, and `ios/deploy_lp.sh device
 pull` brings the device's back beside the Mac's (not yet run with Learn & Play).
 
 ### Built by each owner, never shared
 
-As the [Mac edition's](../mac/INSTALL.md#built-by-each-owner-never-shared): the build carries the game, so there is no
+As the [Mac edition's](../../mac/details/INSTALL.md#built-by-each-owner-never-shared): the build carries the game, so there is no
 IPA, TestFlight or sideloading source; each owner builds for their own device.
 
 ### More than one device
@@ -462,7 +462,7 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 ## Update and uninstall
 
 - **Update**: open the installer. It offers a newer release at its start, and **Update Now** replaces the
-  installer with that release's, as in the [Mac edition](../mac/INSTALL.md#update-and-uninstall) (one installer
+  installer with that release's, as in the [Mac edition](../../mac/details/INSTALL.md#update-and-uninstall) (one installer
   serves both games). Then choose Learn & Play and click **Build & Install**: the game stays as it is until you
   do. By hand, pull and run `learn-play.sh` again. The game image and the translated code are reused, and only
   what changed is rebuilt. Your saves are kept; the game files are refreshed.
@@ -478,13 +478,13 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 
 ## Known issues
 
-- As in the [Mac edition](../mac/INSTALL.md#known-issues): no online features, progress is not copied back to
+- As in the [Mac edition](../../mac/details/INSTALL.md#known-issues): no online features, progress is not copied back to
   your Steam saves, the game lists 10 inputs at most, a calibration stopped partway still counts as run, and in
   Multiplayer each player chooses their input through their own profile.
-- As in the [Mac edition](../mac/INSTALL.md#known-issues), two custom songs that share an arrangement ID or a song key
+- As in the [Mac edition](../../mac/details/INSTALL.md#known-issues), two custom songs that share an arrangement ID or a song key
   can't both be listed (seen with the Mac game; not checked in Learn & Play).
 - Only the one pinned build of the Windows game is supported.
-- The iPhone and iPad app (experimental, see [ios/README.md](../../ios/README.md)) loads no mods.
+- The iPhone and iPad app (experimental, see [ios/README.md](../../../ios/README.md)) loads no mods.
 - It has had far less testing than the Mac edition. Not tested yet: the Workshop beyond the tone designer, the
   DLC preview ([PLAN.md](PLAN.md#status)).
 - Two crashes have been seen once each and not reproduced yet.
@@ -528,7 +528,7 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 Logs: `~/Library/Application Support/RS Re-ARMed/learn-play/logs/` (`last-run.log`, `previous-run.log`, and
 `netguard.log` with mods); the installer's in `~/Library/Logs/RS Re-ARMed Installer/`. `RS_MODS_LOG=1` and
 `RS_AUDIO_LOG=1` add what the built-in fixes and the audio setup do, and `open -n --env LP_LOG=1 …` the game's
-Windows calls ([TESTING.md](TESTING.md#diagnostics)). A line `lp: online: offline RSConnect layer` means the
+Windows calls ([TESTING.md](../TESTING.md#diagnostics)). A line `lp: online: offline RSConnect layer` means the
 offline layer is in place. If a Ubisoft login screen still shows, press Esc (Cancel); never type an email or
 password there.
 
@@ -550,7 +550,7 @@ letting it read the files) say what to do themselves. The others:
 | a path with spaces refused | Use a build folder and a clone whose paths have no spaces. |
 | The game starts in the wrong mode or size | `RS_FULLSCREEN=0`, or fix `[Renderer.Win32]` in `userdata/game/Rocksmith.ini`. |
 
-The rest is the same as in the [Mac edition's table](../mac/INSTALL.md#troubleshooting): Apple's command line
+The rest is the same as in the [Mac edition's table](../../mac/details/INSTALL.md#troubleshooting): Apple's command line
 tools that don't run, `not enough free space for the game files`, Rocksmith 1 DLC songs that are missing, songs or
 profiles missing after switching Steam accounts, no guitar sound, and a crash. Where it says
 `install.sh --refresh-game`, use `learn-play.sh --refresh`; the account a refresh records is the one whose license

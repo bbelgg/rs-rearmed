@@ -311,7 +311,7 @@ JOB_MEMORY = 600 << 20   # a translation worker peaks at 0.37 GB, a compile at 0
 
 def default_jobs(cores=None, memory=None):
     """One job per core, as many as fit in half the memory: an 8 GB Mac gets 6, with the system and whatever else
-    is open. Measured on the game: docs/windows/PERFORMANCE.md."""
+    is open. Measured on the game: docs/windows/details/PERFORMANCE.md."""
     if memory is None:
         r = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True)
         memory = int(r.stdout) if r.stdout.strip().isdigit() else 8 << 30

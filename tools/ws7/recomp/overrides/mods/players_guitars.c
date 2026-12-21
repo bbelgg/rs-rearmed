@@ -35,15 +35,15 @@
 static uint64_t g_game;                      // the game's keeper
 static uint64_t g_keeper[RS_PLAYERS_MORE];   // theirs
 static int g_wanted;                         // how many play the song the guitars were last asked for
-static int g_at_work;                        // the player whose keeper is at work, 0: none of ours
+static _Thread_local int g_at_work;          // the player whose keeper is at work on this thread, 0: none of ours
 
 static void ask_four(int n);
 static void empty_ours(void);
 
 // For a mod (rearmed-mods' Seven-String, which builds each player's guitar with its own count, found with dlsym): the
-// player, from 0, whose guitar a keeper is asked for, loads or lets go of now: 2 or 3 while a third or fourth player's
-// is, -1 otherwise (the game's own two: the number the game passes is theirs). On the Mac theirs is asked of a copy of
-// the game's keeper as its second player, so what the game passes is 1 then.
+// player, from 0, whose guitar a keeper is asked for, loads or lets go of now, on the thread that asks: 2 or 3 while a
+// third or fourth player's is, -1 otherwise (the game's own two: the number the game passes is theirs). On the Mac
+// theirs is asked of a copy of the game's keeper as its second player, so what the game passes is 1 then.
 int rs_players_guitar_for(void) { return g_at_work ? g_at_work : -1; }
 
 static int ours(uint32_t player) { return player >= RS_PLAYERS_GAME && player < RS_PLAYERS_MAX; }

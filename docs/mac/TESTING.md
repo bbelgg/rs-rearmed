@@ -707,6 +707,20 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   left-handed without the options page, put `LeftHandGuitar=1` under the profile's `[NAME]` in `players.txt` before
   the start: the log then has `player 4 options, as last time: LeftHandGuitar 1`, and the line goes from the file
   once the profile is written.
+  For the camera check on Metal, set `RS_MODS_PLAYERS=4` and use the four-player overlay in the test copy.
+  From CONTINUE, Up eight times to Player 2's PROFILE, Right, wait for sign-in, Down eight times, Return.
+  Use Bass, Lead, Rhythm and Bass in that order, all at maximum difficulty. With the last two Disconnected,
+  Return on their CONTINUE, Return on PLAY A SONG, `/`, type `bodom`, Down, Return, wait for the arrangements,
+  Return, then forward delete and Return at the one tuner. Check the log for `a song for 4` and four optimized
+  views. Compare pictures a second apart in the opening minute, especially Player 3's jumps between the first
+  few frets and 21–24. The strings should stay level, the view open for both positions, and the fret numbers keep
+  their proportions as the view closes again. The hook tests play jumps both ways at 30, 60 and 120 fps.
+  A second check with the same four paths uses Ghost's Marks of the Evil One (`marks` in the search). Check the
+  first-fret E♭5 chord label on Lead and Rhythm and the quick trip to fret 12 and back in the first minute.
+  To switch songs, Esc and Down to EXIT (four times from RESUME with Bass first, five with Lead first),
+  Return, then Esc on the song's page. In these runs the search was clear, so `/` and the next search term
+  were enough. With the first two paths swapped, check the third player's E♭5 and B♭5 names at fret 3
+  on the repeated slide in the opening minute of Are You Dead Yet?
   Played to its end, the song comes to the results of players 1 and 2 (`LearnASong_SongReview`), which go on by
   themselves after some 20 seconds or at Return, then to those of 3 and 4 (`LearnASong_SongReview34`), with
   `[rs-mods] player 3 results: mastery …` in the log. `players.txt` then has a line for the arrangement under each of

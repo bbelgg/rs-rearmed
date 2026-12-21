@@ -526,15 +526,16 @@ What each does:
   of its neck get narrower up the neck, so places are counted along the neck in the world and not in frets, and a
   piece has more frets in it up there. From that list a place on the neck is chosen that does for as many of the
   coming anchors as fit together, and the view stays there, with nothing moving, while what is played is near it.
-  Then it goes to the next place in one even move, with the frets still played kept in the picture until those the
-  place is for are due (`rs_players_place_for`). What lies a little outside and is soon over needs no move, and by the
+  For a jump the view opens to include the hand still playing and the first new position together, then closes
+  on the new place once it is played. The centre and width ease together from the size already on screen
+  (`rs_players_place_for`, `rs_players_follow`). What lies a little outside and is soon over needs no move, and by the
   nut the picture ends a little before the nut, with room for a chord's name there, so one place does for the first
   eight frets. A hand that goes to and fro, or far and straight back, is not followed: it has a larger piece with all
-  of it in, still, for as long as the part goes on so and 15 seconds after; a larger piece is narrower before it is
-  lower, so the strings stay as far apart. A place is chosen for a stretch of the song, and not asked about again for
+  of it in, still, until one place will do for the next six seconds. Widening changes the proportions by at most
+  5% from the close view. The extra height is shared above and below the highway. A place is chosen once for
   that stretch. The game's camera is told of that place in place of its range, so it stays as close as it gets, and
-  for each frame it is put straight in front of the place: the game moves it there over many seconds, and a picture
-  taken from the side on the way has the highway slanting across it. With four, the lower two quarters have no bar
+  each frame puts it straight in front of the place with its right axis along the strings, keeping the pitch
+  of the game's camera. With four, the lower two quarters have no bar
   of the song's phrases over them, only the lyrics at the left, so their piece is smaller, 0.87 of the upper two's
   (`rs_players_scale`), and their highways reach up to under the lyrics; a place and its moves are chosen as the upper
   two's are, and only what the piece has whole to either side is less. That goes by where the quarter is, so a bass,

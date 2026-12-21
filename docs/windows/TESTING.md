@@ -560,7 +560,8 @@ runtime library next to it).
   fret …` for each player; with `RS_MODS_PLAYERS_VIEW=normal` the game's own view, smaller and the upper part of each
   quarter empty, and at the start `players: highways side by side have the game's own view`. The three mods loaded in
   both. Run again since the lower two have a closer piece: their highways up to under the lyrics, `8.3 frets by the
-  nut across` in the lines of players 3 and 4, as on the Mac.
+  nut across` in the lines of players 3 and 4, as on the Mac. Repeat after the change to how the shared camera
+  follows jumps, checking both ends of a jump and the shape of the notes as in the Mac run.
 
   The keys: the main menu here has nine entries (TONE DESIGNER and EXIT GAME after MULTIPLAYER) and goes round
   from the top to the bottom, and in its first seconds it drops keys, so nine Ups don't always reach LEARN A SONG

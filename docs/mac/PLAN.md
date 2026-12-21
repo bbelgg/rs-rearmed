@@ -387,7 +387,9 @@ Being looked into, with no promise of if or when:
     switches, `RS_MODS_PLAYERS_VIEW`). *Optimized*, the default: a piece of the neck 9.5 frets wide by the nut, which
     fills the quarter, stays in one place on the neck until the hand leaves it, and has the camera straight in front of
     it. A part that goes to and fro along the neck is shown whole in a larger piece, not followed. *Normal*: the game's
-    own view, whole and smaller. A replay of the optimized view's choices on the 1,168 charts of the test library, with
+    own view, whole and smaller. The optimized camera now keeps the strings level and opens out for both ends
+    of a jump, with up to 5% extra stretch (not released). The following measurements predate that change.
+    A replay of the optimized view's choices on the 1,168 charts of the test library, with
     the neck's fret places as the game has them: 1.91 moves a minute (half the charts under 1.75), still 94% of the
     time, a larger piece 11% of the time, the frets played not whole in the picture 0.2% of the time, and a played fret
     118 pixels wide on average in a quarter of a 2560-pixel screen, 135 by the nut. With four, the lower two quarters
@@ -465,8 +467,6 @@ Being looked into, with no promise of if or when:
        the first between.
      - An input asked for that isn't there, or is another player's, leaves the profile's mode as it was, and the tuner
        counts the player as one to tune: their notes can count as missed.
-     - The optimized view gets to a far place a little late: worked out from its own numbers, up to 0.3 s for a jump
-       from the second fret to the seventeenth.
   Not to be done: a camera a player can change. Left as they are: the lyrics with three players, which touch the chords'
   names over Player 3's highway, and the text other mods draw where two players have it (rearmed-mods' Current Note,
   key and song timer), which is that project's.

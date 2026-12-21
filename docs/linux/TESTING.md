@@ -511,6 +511,8 @@ play have not been measured on Linux.
   3. With four inputs, an interface's channels or made-up devices of the sound server (this edition has no test
      input: `RS_AUDIO_FAKE_INPUT` and `RS_AUDIO_FAKE_CABLES` are the Mac's): the Multiplayer options' second page, a
      profile and an input for each, and a song with four highways and with three, to its end and out of it.
+     On Are You Dead Yet? check the jumps in both rows as in the Mac run, with level strings and both positions
+     visible at the change.
   4. By hand: two channels or more of an interface, and a Real Tone Cable each; the frame rate and the audio's late buffers
      with four, on a Steam Deck too.
 - **The Steam Deck's own screen, recorded** (Game Mode, 2026-12-10): gamescope shows only a window Steam has marked as

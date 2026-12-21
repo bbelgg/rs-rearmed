@@ -28,8 +28,9 @@ notes and empties this file. -->
   highway, an input, a tone and a note detection of their own. MULTIPLAYER opens the options, where Player 2's
   profile is a row, and a second page has Player 3 and 4's profiles and inputs, which are kept for the next time. The
   song's page has a choice of arrangement for each, the tuner and the results come twice, and the mixer has their
-  volumes. Highways that are side by side show the frets being played closer, fill their part of the screen and move as
-  little as they can; **Highways side by side** in Settings and switches has Normal for the game's own view of each. What they change in their profiles (the rows, the volumes, the calibration) is written to them, in the
+  volumes. Highways side by side keep the strings level and show the frets being played close up. For a big jump
+  the view widens to show both positions with little change in the shape of the notes, then closes in again.
+  **Highways side by side** in Settings and switches has Normal for the game's own view of each. What they change in their profiles (the rows, the volumes, the calibration) is written to them, in the
   app's copy of the saves, when the game saves its two players; a profile chosen for a player who had another one
   earlier in the same run is written from the next start on. With two Real Tone Cables and more than two playing, the
   game's warning that it doesn't know which cable is used doesn't come. Players 1 and 2's INPUT there offers a Real

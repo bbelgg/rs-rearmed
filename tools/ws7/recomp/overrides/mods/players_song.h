@@ -148,6 +148,7 @@ typedef struct {
   float time;    // the song's when it was last asked about
   float from, to;  // and when the first and the last of what the place was chosen for begin
   float goal;    // where the view goes now: the place, or as near it as the frets still played let it
+  float reach;   // how much to either side the moving view needs, including a jump between two places
   float least, most;  // the caller's: the places nearest the ends of the neck that a usual piece has (both 0: any)
   float seen;    // and how much to either side the usual piece has whole (0: SEEN, the upper quarters')
 } rs_players_place;

@@ -2340,13 +2340,13 @@ static void players_layout(void) {
   CHECK(rs_players_fret_place(where, 1u << 4, 4, &there) && there == 25);
   CHECK(!rs_players_fret_place(where, 1u << 4, 5, &there) && !rs_players_fret_place(where, 0, 4, &there));
   CHECK(!rs_players_fret_place(where, said, -1, &there) && !rs_players_fret_place(where, said, RS_PLAYERS_FRETS, &there));
-  // the piece of the neck it shows: one size for a hand's place, and a larger one is narrower before it is lower
+  // the piece of the neck it shows: one size for a hand's place, and a larger one keeps nearly the same proportions
   float piece[2], larger[2], largest[2];
   rs_players_piece(0, 1, piece);
   rs_players_piece(5.5f, 1, larger);
   rs_players_piece(7.5f, 1, largest);
   CHECK(piece[0] > 8 && piece[0] < 11 && piece[1] > 0);
-  CHECK(larger[0] == 13 && larger[1] == piece[1]);
+  CHECK(larger[0] == 13 && larger[1] > piece[1]);
   CHECK(largest[0] == 17 && largest[1] > piece[1] && largest[1] / largest[0] < piece[1] / piece[0]);
   rs_players_piece(1, 1, larger);
   CHECK(larger[0] == piece[0] && larger[1] == piece[1]);
@@ -2366,7 +2366,7 @@ static void players_layout(void) {
       rs_players_piece(0, scale[2], lower);
       CHECK(lower[0] < piece[0] && fabsf(lower[0] / lower[1] - piece[0] / piece[1]) < 1e-4f);
       rs_players_piece(5.5f, scale[2], lower);
-      CHECK(lower[0] == 13 && lower[1] > 0);
+      CHECK(lower[0] == 13 && lower[0] / lower[1] <= 1.051f * piece[0] / piece[1]);
     }
   }
   // Its view stays in one place for hands that are near each other
@@ -2380,7 +2380,39 @@ static void players_layout(void) {
   rs_players_place_for(NEAR_BY, 5, 5, &p);
   CHECK(p.middle == 10 && p.goal > 5 && p.goal < 8);
   rs_players_place_for(NEAR_BY, 5, 5.8f, &p);
+  CHECK(p.middle == 10 && p.goal == 6.5f && p.reach == 4.5f);
+  rs_players_place_for(NEAR_BY, 5, 6, &p);
   CHECK(p.middle == 10 && p.goal == 10 && p.half == 0);
+  // Play a jump in each direction through the actual spring, in both rows. At the change
+  // both sets of frets must be whole. The view then settles on the new hand without reversing.
+  for (int row = 0; row < 2; row++) {
+    rs_players_cell cell;
+    CHECK(rs_players_layout(4, row * 2, &cell));
+    const float scale = rs_players_scale(&cell);
+    for (int reverse = 0; reverse < 2; reverse++) {
+      const float first = reverse ? 14 : 2, next = reverse ? 2 : 14;
+      const rs_players_span jump[] = {{first, first + 3, 0}, {next, next + 3, 4}};
+      for (int fps = 30; fps <= 120; fps *= 2) {
+        rs_players_place view = {.seen = 4.05f - 4.75f * (1 - scale)};
+        float centre = first + 1.5f, reach = 0, pan = 0, zoom = 0;
+        for (int frame = 0; frame <= 6 * fps; frame++) {
+          rs_players_place_for(jump, 2, (float)frame / fps, &view);
+          if (!frame) reach = view.reach;
+          const float previous = centre;
+          rs_players_follow(view.goal, 1.f / fps, &centre, &pan);
+          rs_players_follow(view.reach, 1.f / fps, &reach, &zoom);
+          CHECK((centre - previous) * (next - first) >= -1e-4f);
+          float size[2];
+          rs_players_piece(reach, scale, size);
+          CHECK(size[0] / size[1] <= 1.051f * piece[0] / piece[1]);
+          const float hand = frame < 4 * fps ? first : next;
+          CHECK(centre - size[0] / 2 <= hand - .5f && centre + size[0] / 2 >= hand + 3.5f);
+          if (frame == 4 * fps) CHECK(centre - size[0] / 2 <= 1.5f && centre + size[0] / 2 >= 17.5f);
+        }
+        CHECK(fabsf(centre - next - 1.5f) < .01f);
+      }
+    }
+  }
   // to the side of it but in the picture: no move for what is soon over, one for what stays
   static const rs_players_span ASIDE[] = {{2, 5, 0}, {4.5f, 7.5f, 10}, {2, 5, 11}, {4.5f, 7.5f, 20}};
   p = (rs_players_place){0};
@@ -2429,6 +2461,17 @@ static void players_layout(void) {
   }
   rs_players_place_for(FRO, 6, 17, &p);
   CHECK(p.middle == 3.5f && p.half == 0);
+  // A later return should not keep an entire phrase small. The passing note on the way
+  // to the new place must not change the framing of the jump either.
+  static const rs_players_span PHRASE[] = {{11, 14, 0}, {12, 12, 9.5f}, {2, 5, 10}, {11, 14, 19}};
+  p = (rs_players_place){0};
+  rs_players_place_for(PHRASE, 4, 0, &p);
+  rs_players_place_for(PHRASE, 4, 9, &p);
+  CHECK(p.goal == 8 && p.reach == 6);
+  rs_players_place_for(PHRASE, 4, 9.6f, &p);
+  CHECK(p.goal == 8 && p.reach == 6);
+  rs_players_place_for(PHRASE, 4, 10, &p);
+  CHECK(p.goal == 3.5f && p.half == 0);
   // frets for a moment before others, as a song begins: one choice, and not one after the other each frame
   static const rs_players_span FIRST[] = {{9, 12, 10}, {2, 5, 10.5f}, {2, 5, 60}};
   p = (rs_players_place){0};

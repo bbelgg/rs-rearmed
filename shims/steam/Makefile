@@ -67,8 +67,8 @@ test: build/test_shim build/test_vtables build/test_enumerate build/test_auto bu
 	$(TEST_ENV) $(NO_STEAM) RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=all arch -arm64 build/test_shim
 	$(TEST_ENV) $(NO_STEAM) arch -arm64 build/test_shim
 	@# The account chosen by hand, as a SteamID64 and as Steam/userdata's account id: the same ID either way
-	$(TEST_ENV) $(NO_STEAM) RS_STEAM_ID=76561197999883165 RS_TEST_STEAM_ID64=76561197999883165 arch -arm64 build/test_shim
-	$(TEST_ENV) $(NO_STEAM) RS_STEAM_ID=39617437 RS_TEST_STEAM_ID64=76561197999883165 arch -arm64 build/test_shim
+	$(TEST_ENV) $(NO_STEAM) RS_STEAM_ID=76561197972611406 RS_TEST_STEAM_ID64=76561197972611406 arch -arm64 build/test_shim
+	$(TEST_ENV) $(NO_STEAM) RS_STEAM_ID=12345678 RS_TEST_STEAM_ID64=76561197972611406 arch -arm64 build/test_shim
 	@# Started as a non-Steam shortcut (a Steam Deck's Game Mode does): Steam's number for it is passed over.
 	$(TEST_ENV) $(NO_STEAM) SteamAppId=3688439090 RS_STEAM_DLC=248750,258341 RS_STEAM_OWNED=206166,222041 arch -arm64 build/test_shim
 	@# Mode "auto" with a library whose Init fails: the listeners registered before it are the stub's.

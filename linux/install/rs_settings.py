@@ -173,7 +173,7 @@ OPTIONS = (
            "the copy finds the DLC you own.", text(None, "AppIDs"), SONGS, True, "yes"),
     Option("RS_STEAM_LANGUAGE", "Language", "As in german. Empty: the copy's.", text(None, "english"), SONGS, True, "yes"),
     Option("RS_STEAM_ID", "Steam account", "The account whose saves and profiles play. Empty: the copy's.",
-           text(full_match(r"[0-9]+"), "SteamID64"), SONGS, True, "yes"),
+           text(full_match(r"[0-9]+"), "Folder number or SteamID64"), SONGS, True, "yes"),
     Option("RS_STEAM_PERSONA", "Player name", "Empty: the name of the account Steam last logged in, else Player.",
            text(None, "Player"), SONGS, True, "yes"),
     Option("RS_MODS_PLAYERS", "Players",

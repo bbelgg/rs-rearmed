@@ -657,7 +657,12 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   `[rs-mods] player 4 on "NAME" (slot N, input 8)` in the log (`RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`
   gives four channels to choose from), and Right on PROFILE
   takes the next saved profile, with `[rs-mods] player 4 profile: "NAME" (read)` and
-  `[rs-mods] players: 4 playing` in the log; Left to "-" takes the player out, and Player 4 with Player 3). What is chosen
+  `[rs-mods] players: 4 playing` in the log; Left to "-" takes the player out, and Player 4 with Player 3), and their input is
+  free for the others: with four on the test input's channels 1 to 4, Left on Player 4's PROFILE (once, as the names the others
+  have are passed over) until the log has `player 4 profile: none` and `players: 3 playing`; Right on Player 3's INPUT gives
+  `player 3 on "… channel 4" (slot 3, input 6)`; Right on Player 4's PROFILE brings them back with
+  `player 4 has no input: "… channel 4" is another player's (input 6)`, and Left on their INPUT takes channel 3. With a
+  chord on channels 1 and 4 alone, the song's notes are then hit by players 1 and 3 (run 2026-12-21). What is chosen
   there is back in the next run: who plays on which input from `players.txt` in the home, the rows from the profile,
   which is written at CONTINUE (`[rs-mods] player 4 profile: "NAME" written (the game saved its players)`, with
   `[rs-mods] players: ID_PRFLDB kept as ID_PRFLDB.before-players before it is written` before the first of a run, the
@@ -732,6 +737,11 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   Nonstop Play is the Multiplayer menu's second entry: START is at the top of `NonStopPlay_Main`, `NonStopPlay_Hub`
   counts 7 seconds down, `NonStopPlay_PreSongTunerMP` takes Skip Tuner and Return on its warning, then
   `NonStopPlay_Game`; Escape there has SKIP, RESUME, RESTART, TUNER, MIXER, CHORDS and EXIT, which returns to `MP_Main`.
+  Escape from `MP_Main` is the second options page again (`MP_Options34`). For a path changed between two sessions:
+  PLAY ORDER, five Down from START, one Right from SHUFFLE is TITLE, an order that starts with the same song each time and
+  is kept for the next session; the log has `players: Nonstop Play's song, N arrangements; player 3's …, player 4's …`
+  as each song is chosen, and with Player 3 from Lead to Bass between the two, the second session's first song has
+  another arrangement for them and the same one for Player 4 (run 2026-12-21).
   After a song, also a skipped one, `NonStopPlay_Hub` has the played song at the left with the players' numbers in
   turn, some two seconds each with four: a picture a second shows them all, and the log has
   `[rs-mods] player N between songs: mastery …` for each.

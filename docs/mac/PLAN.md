@@ -450,7 +450,8 @@ Being looked into, with no promise of if or when:
   5. **Nonstop Play's arrangement for players 3 and 4** (not released): until 2026-12-19 Player 2's, on a neck of
      their own path, so a bass player's highway had a guitar's notes, those of the fifth and sixth strings drawn off its
      four as long lines. Now the first of the song's arrangements of their path; run with four, a bass among them, three
-     songs in each edition. Left: the game's own two get a favourite of theirs before the first (0x100039580), and keep
+     songs in each edition. A path changed between two sessions counts for a second one that starts with the same song
+     (run on the Mac 2026-12-21: Player 3 from Lead to Bass). Left: the game's own two get a favourite of theirs before the first (0x100039580), and keep
      to Nonstop Play's tuning filter (0x100039710); ours get neither, and a song with no arrangement of a player's path
      leaves them on Player 2's.
   6. **From the review of the code** (2026-12-18), known and left:

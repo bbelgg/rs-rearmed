@@ -857,9 +857,9 @@ What each does:
   has:
   - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points
     are listed in `tools/targets/names/hooks.list`: 28 that are there for mods (Learn & Play has 23 of them) and, not
-    released, 162 for three and four players, free to change: this game has 149 of them, and the other 13 are Learn &
+    released, 164 for three and four players, free to change: this game has 151 of them, and the other 13 are Learn &
     Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value), which
-    the same `players*.c` hook there; Learn & Play has 123 of the 162.
+    the same `players*.c` hook there; Learn & Play has 125 of the 164.
     `rc_hook_add` with a game address keeps working; `rc_target()` returns `mac-x64`.
   - **Edits and mid points** (`rc_mid.h`), for a change inside a function. The tables (`tools/targets/mac-x64/edits.map`
     and `mids.map`) are for rearmed-mods: its Seven-String Guitar has the group `seven_string` (620 edits: the game's

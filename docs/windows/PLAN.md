@@ -119,8 +119,8 @@ edition" is described there. What has not been tested is under [Open issues](#op
   game has them, is the latest released (new in 1.18.0): the Mac game's CoreAudio input function has no counterpart, so the
   capture stream runs the hooks. Not here: `input_mode_is_cable`, inlined into a function `win32_overrides.c`
   replaces, and four of the seven new with the Mac's work on inputs and players (not released; `mp_options_select`,
-  `mp_main_select` and `mp_main_back` are here), which this game has in place or which are not found yet. The 162 for a
-  third and a fourth player are not released, and 123 of them have an address here; the other 39 are functions of the Mac's
+  `mp_main_select` and `mp_main_back` are here), which this game has in place or which are not found yet. The 164 for a
+  third and a fourth player are not released, and 125 of them have an address here; the other 39 are functions of the Mac's
   that this game has inlined or in another shape, and their work is done here by names of that shape, edits or mid
   points (`string_colour_at`'s by the mid points `colours_player1` to `19`). The overlay API,
   the render API, the `mods/` folder and one mod ABI with the Mac ([DESIGN.md](DESIGN.md#built-in-fixes-and-mods)):
@@ -159,6 +159,9 @@ edition" is described there. What has not been tested is under [Open issues](#op
   player's PC, with this installer's steps and tools: the same Win32 layer, the D3D9 layer drawing through the
   renderer's OpenGL path, and this audio layer on the Linux edition's sound. Where it stands:
   [the Linux plan](../linux/details/PLAN.md#status).
+- **arm64 Linux**, a beta (not released): the Linux edition's arm64 AppImage sets up this game or the Mac one.
+  This one is tested on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix
+  ([the Linux plan](../linux/details/PLAN.md#status)).
 
 ## Open issues
 
@@ -317,7 +320,7 @@ Being looked into, with no promise of if or when:
     players 3 and 4's profiles written back by the game's save code, and what they choose kept in `players.txt` in this
     edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
   - **In the tables** (`tools/targets/win-x86`), found by matching this game's functions with the Mac's, the evidence
-    with each name: 123 of the 162 hook points of a song have an address. 13 of those are this game's own shapes of a
+    with each name: 125 of the 164 hook points of a song have an address. 13 of those are this game's own shapes of a
     Mac function (an entity's id where the Mac passes its address, a string by value, a value last on the stack:
     `scene_add_id`, `song_camera_id`, `notification_show_by_value`, `tone_knob_moved` and the like), which the Mac's
     table has `unsupported`. The other 39 are `unsupported` here, inlined or in another shape, and their work is done
@@ -344,9 +347,10 @@ Being looked into, with no promise of if or when:
   2. **The rest of a game run.** Run so far: the overlay, the options' two pages, the tuner twice and a song for four
      to its end and the results, each player's notes scored, and for three to its pause menu, with players 3 and 4's
      profiles written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out. Not
-     yet: a second run with what was chosen ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)), and, on a Mac,
-     three or four players with the game's resolution below the screen's, where each player's part is now cut from the
-     game's picture instead of the whole back buffer (`before_clip_lp` in `players_view.c`; seen on Linux with
+     yet: on a Mac, a microphone chosen by its name ("Mic: NAME", the Mac's code; run on Linux on 2026-12-22), a
+     second run with what was chosen ([TESTING.md](TESTING.md#by-hand-and-with-computer-use)), and, on a Mac, three or
+     four players with the game's resolution below the screen's, where each player's part is now cut from the game's
+     picture instead of the whole back buffer (`before_clip_lp` in `players_view.c`; seen on Linux with
      `RS_METAL_SCALE=150`).
   3. **More players' word**, as on the Mac, and what three and four highways cost here
      ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
@@ -415,10 +419,10 @@ Being looked into, with no promise of if or when:
   that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11).
   `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
   Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
-- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux in the Linux edition (new in 1.23.0)
-  ([docs/linux](../linux/README.md)), and this game plays there too (not released, [Status](#status)). arm64 is
-  investigated only: there this game would be the smaller port, as on the iPhone
-  ([its plan](../linux/details/PLAN.md#6-learn--play)).
+- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux in the Linux edition (new in 1.23.0,
+  [docs/linux](../linux/README.md)). This game plays there too (not released), and on arm64 Linux as a beta
+  ([Status](#status)). Left on arm64: speed on a Raspberry Pi 5 (about 19 frames a second at 1920x1080), Steam on
+  Fedora Asahi Remix, and mods, which need an arm64 build ([its plan](../linux/details/PLAN.md#6-learn--play)).
 - **One code base for both games**: what is shared and what is still written twice is in the
   [Mac plan](../mac/PLAN.md#next-work).
 

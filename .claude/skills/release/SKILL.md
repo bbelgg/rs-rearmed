@@ -29,12 +29,13 @@ Start `tools/release/check.py` in the background, then:
 - The Known issues of `README.md` and each edition's `INSTALL.md`: remove what this release fixes, add what it opens.
   The notes have no Known issues section; what this release left untested goes in the commit's "Checked" paragraph.
 - `README.md`'s "Mac, Windows and Linux compared" and the Status sections of the editions' `PLAN.md` files, if what
-  an edition supports changed. Unreleased entries carry `(not released)`; `bump.py` turns them into `(new in X.Y.Z)`.
+  an edition supports changed. Unreleased entries carry `(not released)`; `bump.py` turns them into `(new in X.Y.Z)`,
+  takes them out of the pages a player reads, and lists the other places that say "not released": go through them.
 
 ## 3. Checks
 
 - `check.py` must end with no FAIL. Read the log of a failure before anything else; a skip is reported, not fixed.
-  Its `owed` lines are Linux's build and run, and arm64 Linux's build, which it can't make on a Mac: its `linux` suite
+  Its `owed` lines are Linux's build and run, and arm64 Linux's, which it can't make on a Mac: its `linux` suite
   passing is not them.
 - Game runs, only for the editions `scope.py` names under "Game runs": `tools/release/smoke.sh --lp` and
   `--mac`, one after the other, never during a build. They need a current test build of that edition; build it
@@ -42,10 +43,11 @@ Start `tools/release/check.py` in the background, then:
   build is older than the change. Look at the last snapshot yourself.
 - Linux, where `scope.py` names it: its build is `make check` in the release's Linux job (`linux.sh`, step 5), and
   its run an unattended run on an x86-64 Linux PC (`docs/linux/TESTING.md`, Unattended runs) in a copy of a set-up
-  home. Without such a PC, say in the commit that Linux's run was not made.
-- arm64 Linux, where `scope.py` names its build: the arm64 AppImage's build (`linux.sh aarch64`, step 5) runs its
-  `make check`; `mac-check` and a build of the game are by hand on arm64 Linux, or under qemu-user with a cross
-  compiler (`docs/linux/TESTING.md`, The recompiler); or say in the commit that they were not made.
+  home, of each game the change reaches. On a PC with a graphics driver also `make -C linux check-gl check-d3d9
+  lp-check`, which draw and so are not in `make check`. Without such a PC, say in the commit what was not made.
+- arm64 Linux, where `scope.py` names its build or run: the arm64 AppImage's build (`linux.sh aarch64`, step 5) runs its
+  `make check`, `mac-check` in it; a build of the game and its run are by hand on arm64 Linux, or under qemu-user with a
+  cross compiler (`docs/linux/TESTING.md`, The recompiler); or say in the commit that they were not made.
 - If a run can't be made here (no test build, no route command, no game files), don't work around it: ask
   whether the maintainer plays it by hand or the release goes out saying so, and record the answer in the commit.
 

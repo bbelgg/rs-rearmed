@@ -6,6 +6,9 @@ native arm64 Mac app, on your Mac, from your own copy. Nothing it produces may b
 Guitarcade, Session Mode, Nonstop Play, lessons and the window modes work; what hasn't been tested is under
 [Known issues](#known-issues).
 
+On Linux, the Linux edition's installer sets it up the same way: on x86-64 PCs, and on arm64 PCs as a beta (not
+released: [Learn & Play on Linux](../linux/INSTALL.md#learn--play)).
+
 ## Requirements
 
 - A Mac with Apple Silicon (M1 or later), macOS 12 Monterey or later.
@@ -292,8 +295,8 @@ Metal only, so there is no choice and no fallback ([Known issues](#known-issues)
 
 The two steps of the [Mac edition](../mac/INSTALL.md#audio-latency) hold here. The setting is
 `[Audio] LatencyBuffer` in `userdata/game/Rocksmith.ini`, and only the game sets it: there is no
-`RS_LATENCY_BUFFER`. The output device's buffer is `RS_AUDIO_FRAMES` (default 256; 128 on an interface that also
-has inputs). The delay has not been measured against the Mac edition.
+`RS_LATENCY_BUFFER` (on Linux there is). The output device's buffer is `RS_AUDIO_FRAMES` (default 256; 128 on an
+interface that also has inputs). The delay has not been measured against the Mac edition.
 
 ### Guitar input
 
@@ -350,7 +353,9 @@ LATENCY at once, and PERFORMANCE OVERLAY in a game started with it). A switch se
 (`launchctl setenv`) still wins over it, so its row shows the session's value, greyed, with SET FOR THIS SESSION; LOW
 LATENCY is greyed at a fixed FRAME RATE, unless `RS_METAL_DRAWABLES` has a value it has no choice for (3), which the row
 can then take out, and METALFX UPSCALING with nothing upscaled. The list scrolls with the focus, and its scroll bar can
-be dragged. They come with the menu overlay, so not with `RS_MODS_OVERLAY=0`.
+be dragged. They come with the menu overlay, so not with `RS_MODS_OVERLAY=0`. On Linux (not released) the list is
+the Linux edition's, in its words
+([Linux's settings](../linux/details/INSTALL.md#settings-and-switches)).
 
 ```
 RS_MODS_INTRO=0
@@ -490,8 +495,9 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - **Update**: open the installer. It offers a newer release at its start, and **Update Now** replaces the
   installer with that release's, as in the [Mac edition](../mac/INSTALL.md#update-and-uninstall) (one installer
   serves both games). Then choose Learn & Play and click **Build & Install**: the game stays as it is until you
-  do. By hand, pull and run `learn-play.sh` again. The game image and the translated code are reused, and only
-  what changed is rebuilt. Your saves are kept; the game files are refreshed.
+  do. By hand, pull and run `learn-play.sh` again. The game image is reused, and the translated code when the new
+  version can use it; otherwise the build takes as long as the first (the release notes say so). Your saves are kept;
+  the game files are refreshed.
 - **New DLC**: a [refresh](#game-files).
 - **Uninstall**: delete the app and `~/Library/Application Support/RS Re-ARMed/learn-play` (back up
   `steam/` first to keep your progress); that removes the copy of the game files too, unless the game is on
@@ -505,8 +511,7 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 ## Known issues
 
 - As in the [Mac edition](../mac/INSTALL.md#known-issues): no online features, progress is not copied back to
-  your Steam saves, the game lists 10 inputs at most, a calibration stopped partway still counts as run, and in
-  Multiplayer each player chooses their input through their own profile.
+  your Steam saves, the game lists 10 inputs at most, and a calibration stopped partway still counts as run.
 - As in the [Mac edition](../mac/INSTALL.md#known-issues), two custom songs that share an arrangement ID or a song key
   can't both be listed (seen with the Mac game; not checked in Learn & Play).
 - Only the one pinned build of the Windows game is supported.
@@ -520,9 +525,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
 - [Three and four players](#three-and-four-players) are a beta, with the Mac's [known
   issues](../mac/INSTALL.md#known-issues); [turning it off](#turning-it-off). Here a third or fourth player
   whose colour-blind setting differs from both Player 1's and Player 2's has the strings in Player 1's colours.
-- With rearmed-mods 0.22.0 or earlier and [Players](#three-and-four-players) on, the mods Custom Tunings and Default Tones
-  take the pages of players 3 and 4 away: they replace the menus made for them. Use a later rearmed-mods, or
-  [turn Players off](#turning-it-off).
+- rearmed-mods 0.22.0 and older don't know three and four players: with Custom Tunings or Default Tones on, players 3
+  and 4 miss their menus. Update rearmed-mods, or [turn it off](#turning-it-off).
 - Song archives: the Windows game reads the PC files, `*_p.psarc`, not the Mac `*_m.psarc`. Custom songs
   need the `_p.psarc` (PC) version; a Mac-only collection does not load. Official DLC has both in each DLC's
   Steam depot, and only the `_p` one goes into the copy.
@@ -535,7 +539,8 @@ IPA, TestFlight or sideloading source; each owner builds for their own device.
   for the tests).
 - Mods: mods built without `rc_mod.h` are left out, with a line in the log. While a mod hooks `input_sink` or
   `set_app_focus`, input reaches the game a frame later. 23 of the Mac's 28 hook points for mods (not
-  `input_mode_is_cable`, nor four that are new and not released), the overlay API and `OV_VCALL` are there. A mod can't yet: use what else the
+  `input_mode_is_cable`, `cables_can_swap`, `input_list`, `play_detect_input` or `detect_for_input`), the overlay API
+  and `OV_VCALL` are there. A mod can't yet: use what else the
   Mac app exports beyond `rc_mod.h`, such as `ov_fn` (the mod then fails to load, with the reason in the log);
   change an event's arguments in `input_sink` (it can keep the event from the game); pass floating point
   arguments to `rc_call_guest` (`rc_call_name_f` can; `rc_call_name_regs` calls a function that takes its own

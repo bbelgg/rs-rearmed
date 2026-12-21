@@ -1,15 +1,14 @@
 # Linux: the Mac game on x86-64 Linux
 
 Runs the Steam macOS build of Rocksmith 2014 Remastered on x86-64 Linux without translating it: the Mac game's own
-x86-64 code, loaded at its own address by a loader of the project's, its macOS imports answered by a Darwin layer,
-the C library and the project's shims built for Linux, in an SDL 3 window drawn with OpenGL through EGL. The packaged
-form is an AppImage that sets the game up from the player's own Steam copy. On arm64 Linux the Mac game is translated
-and reaches its main menu under emulation and a song's note highway on an Apple M1, and Learn & Play's program builds
-(not released: [ARM64.md](../docs/linux/ARM64.md#where-the-mac-game-stands)). The
-docs are in [docs/linux](../docs/linux/README.md): install and play ([INSTALL.md](../docs/linux/INSTALL.md)), how it
+x86-64 code, loaded at its own address by a loader of the project's, its macOS imports answered by a Darwin layer, the C
+library and the project's shims built for Linux, in an SDL 3 window drawn with OpenGL through EGL. The packaged form is
+an AppImage that sets the game up from the player's own Steam copy. On arm64 Linux the Mac game is translated on the
+player's PC, as Learn & Play is (a beta, not released: [ARM64.md](../docs/linux/ARM64.md#where-the-mac-game-stands)).
+The docs are in [docs/linux](../docs/linux/README.md): install and play ([INSTALL.md](../docs/linux/INSTALL.md)), how it
 works ([DESIGN.md](../docs/linux/DESIGN.md)), status and open work ([PLAN.md](../docs/linux/PLAN.md)), tests and
-diagnostics ([TESTING.md](../docs/linux/TESTING.md)), measurements ([PERFORMANCE.md](../docs/linux/PERFORMANCE.md)),
-and arm64 ([ARM64.md](../docs/linux/ARM64.md)).
+diagnostics ([TESTING.md](../docs/linux/TESTING.md)), measurements ([PERFORMANCE.md](../docs/linux/PERFORMANCE.md)), and
+arm64 ([ARM64.md](../docs/linux/ARM64.md)).
 
 ## Architecture
 

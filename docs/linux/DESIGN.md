@@ -1,13 +1,12 @@
 # How the Linux port works
 
-The Linux port runs the x86-64 Steam build of Rocksmith 2014 for macOS on an x86-64 Linux PC. The Mac edition
-translates that code to C for arm64; here the CPU is the one the code was built for, so it runs as it is, untranslated,
-under a loader and a Darwin layer of the project's (`linux/`). The parts of the game that tie it to macOS, Steam,
-Ubisoft's services and the Mac's system libraries are answered as the Mac app answers them, mostly from the Mac app's
-own sources. On an arm64 Linux machine the game is translated as the Mac edition does it, in the same program with
-`src/translated.c` in the loader's place (not released); [ARM64.md](ARM64.md) has that analysis and where it stands.
-User side: [INSTALL.md](INSTALL.md). Status: [PLAN.md](PLAN.md). Builder's notes:
-[linux/README.md](../../linux/README.md).
+The Linux port runs the x86-64 Steam build of Rocksmith 2014 for macOS on an x86-64 Linux PC. The Mac edition translates
+that code to C for arm64; here the CPU is the one the code was built for, so it runs as it is, untranslated, under a
+loader and a Darwin layer of the project's (`linux/`). The parts of the game that tie it to macOS, Steam, Ubisoft's
+services and the Mac's system libraries are answered as the Mac app answers them, mostly from the Mac app's own sources.
+On an arm64 Linux machine the game is translated as the Mac edition does it, in the same program with `src/translated.c`
+in the loader's place (a beta, not released); [ARM64.md](ARM64.md) has that analysis and where it stands. User side:
+[INSTALL.md](INSTALL.md). Status: [PLAN.md](PLAN.md). Builder's notes: [linux/README.md](../../linux/README.md).
 
 ## Overview
 
@@ -946,9 +945,12 @@ What differs from the Mac:
   inputs, with the Mac's overlay. A start whose copy has no files of theirs (`game/Update/game_split.psarc`) is for two
   (`prepare` in `rs_install.py`, as the Mac's launcher). Built, checked and played on x86-64 Linux
   ([PLAN.md](details/PLAN.md#next-work)). Where an edit of the group `four_players` can't be written the group is off
-  again, the game sets two profiles up, and the players' code leaves the tone system alone (`rc_edit_is_on`). Learn &
-  Play (not released) has them too: every `players*.c` is in `lp-host.o`, its start (`rs_lp.py`) makes the overlay for
-  the number of players set, and its program starts for two where the copy has no files of theirs (`lp_main.c`).
+  again, the game sets two profiles up, and the players' code leaves the tone system alone (`rc_edit_is_on`). INPUT
+  lists what this edition's audio layer does, for all four players, each input as Direct Connect and again as a
+  microphone, "Mic: NAME", and passes over one another player has. The longer row needs its overlay made again, which
+  the first start of a new AppImage does for both games (`menu_overlay` in `rs_install.py`). Learn & Play (not
+  released) has them too: every `players*.c` is in `lp-host.o`, its start (`rs_lp.py`) makes the overlay for the
+  number of players set, and its program starts for two where the copy has no files of theirs (`lp_main.c`).
 
 **Mods** (`tools/ws7/recomp/runtime/rc_mods.c`, the Mac app's loader): every `.so` in `<home>/mods/`, in name order, is
 loaded at startup with `dlopen` (`RS_MODS_PATH` names another folder or one library, `RS_LOAD_MODS=0` loads none), each

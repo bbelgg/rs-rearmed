@@ -9,8 +9,8 @@ services. It builds from either of two games:
 - **The Mac game**: the Steam macOS version of Rocksmith 2014 Remastered. [Docs](docs/mac/README.md).
 - **Learn & Play**: a purchased edition that Steam offers for Windows only. [Docs](docs/windows/README.md).
 
-A third edition, for Linux, runs the Mac game's own x86-64 code, untranslated, on an x86-64 PC
-with Linux, under a loader and a Darwin layer of the project's, packaged as an AppImage. [Docs](docs/linux/README.md).
+There is a Linux edition too, for either game. On an x86-64 PC it runs the Mac game as it is and builds Learn & Play. On
+an arm64 PC it builds both (beta). [Docs](docs/linux/README.md).
 
 This project contains no game code or assets, so you need your own copy of the game. Not affiliated with or
 endorsed by Ubisoft. Rocksmith is a trademark of Ubisoft.
@@ -49,9 +49,9 @@ be switched off, and the switches are set in the installer (**Settings and switc
   Rosetta and no Windows PC needed.
 - A Real Tone cable or another audio input.
 
-The Linux edition needs an x86-64 PC with Linux (glibc 2.35 or newer), Steam for Linux with an account that owns the
-game, OpenGL through EGL (Mesa's or NVIDIA's; other drivers not checked), Python 3 and `openssl`:
-[its requirements](docs/linux/INSTALL.md#requirements).
+The Linux edition needs an x86-64 PC with a recent Linux (glibc 2.35 or newer) and Steam, with an account that owns the
+game: [its requirements](docs/linux/INSTALL.md#requirements). An arm64 PC works too, as a beta:
+[arm64 (beta)](docs/linux/INSTALL.md#arm64-beta).
 
 ## Install
 
@@ -69,22 +69,23 @@ To build by hand: [Mac](docs/mac/INSTALL.md#build-by-hand), [Learn & Play](docs/
 On Linux, download `RS_Re-ARMed-<version>-x86_64.AppImage` from
 [Releases](https://github.com/bbelgg/rs-rearmed/releases), make it executable and open it ([the Linux install
 guide](docs/linux/INSTALL.md)), or build it from git ([From git, in one
-step](docs/linux/details/INSTALL.md#from-git-in-one-step)).
+step](docs/linux/details/INSTALL.md#from-git-in-one-step)). On an arm64 PC (beta), download the `aarch64` AppImage
+instead.
 
 ## Mac, Windows and Linux compared
 
 The Mac and Learn & Play editions are released and play. Learn & Play has had far less testing than the Mac edition.
-The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been tried on
-([status](docs/linux/PLAN.md#status)).
+The Linux edition plays the Mac game on the PCs it has been tried on ([status](docs/linux/PLAN.md#status)), and
+Learn & Play. arm64 is a beta.
 
-✅ works (tested) · ⚠️ present, not tested · ❌ not implemented
+✅ works (tested) · ⚠️ present, not or hardly tested · ❌ not implemented
 
 | Feature | Mac | Windows (Learn & Play) | Linux |
 |---|---|---|---|
 | Songs, Score Attack, Guitarcade, Session Mode, Nonstop Play, lessons with video | ✅ | ✅ | ✅ songs, Session Mode, lessons with video, Guitarcade; ⚠️ Score Attack, Nonstop Play |
 | Rocksmith Workshop, tone designer | ⚠️ | ✅ the tone designer; ⚠️ the Workshop's other screens | ✅ the tone designer; ⚠️ the Workshop's other screens |
 | Multiplayer (local), each player on their own input | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces | ✅ two channels of one interface; ⚠️ a cable with an interface, two interfaces, SWAP CABLE ASSIGNMENT | ⚠️ the Mac's code |
-| Three or four players on one screen (beta, on by default; **Players** in Settings and switches at 2 turns it off) | ⚠️ beta: Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, Play a Song and Nonstop Play | ⚠️ beta: the Mac's code |
+| Three or four players on one screen (beta, on by default; **Players** in Settings and switches at 2 turns it off) | ⚠️ beta: Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, Play a Song and Nonstop Play | ⚠️ beta: the Mac's code, played in test builds of both games |
 | DLC and custom songs | ✅ | ✅ ¹ | ✅ ¹ |
 | Mods (`mods/` folder), hook points, the overlay API and the render API | ✅ | ✅ the same dylib, built with `rc_mod.h`; 23 of the Mac's 28 hook points for mods | ✅ a mod built for Linux (`.so`), with the Mac's hook points; the render API on OpenGL |
 | Files a mod serves to the game (`rc_file.h`) | ✅ | ✅ | ✅ |
@@ -118,10 +119,12 @@ The Linux edition, new in 1.23.0, plays the Mac game on the PCs it has been trie
 | Frame rate follows the display | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ✅ 60 and 75 Hz; ⚠️ 120 Hz | ⚠️ one frame a refresh of the display; not measured |
 | Metal renderer, shaders prepared at install | ✅ | ✅ | ❌ OpenGL only |
 | OpenGL renderer and automatic fallback | ✅ | ❌ none planned | ✅ the only renderer, on Mesa or NVIDIA's driver through EGL; no fallback |
-| Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; a newer release is told, not installed by it |
+| Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; it tells you about a new release but doesn't install it |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the app was shared; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |
-| The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ the Mac game, by Steam for Linux |
-| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every PC it's been tested on, from a gaming PC to an Intel desktop of 2014 on its integrated graphics, and on a Steam Deck; frame times, CPU and memory not measured yet ([details](docs/linux/PERFORMANCE.md)) |
+| Learn & Play on Linux, built on your PC by the Linux installer (not released) | not applicable | ✅ on x86-64; ✅ on arm64 as a beta, tested on a Raspberry Pi 5 and an M1 MacBook Air: [how](docs/linux/INSTALL.md#learn--play) | ✅ its installer sets it up |
+| The Mac game on arm64 Linux (not released) | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ not tried on a Raspberry Pi: [how](docs/linux/INSTALL.md#arm64-beta) |
+| The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ either game, by Steam for Linux |
+| Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every x86-64 PC it's been tested on, from a gaming PC to an Intel desktop of 2014, and on a Steam Deck; on arm64 (beta) the Mac game is smooth on an M1, and Learn & Play is slow on a Raspberry Pi 5 at 1920x1080; not measured in detail yet ([details](docs/linux/PERFORMANCE.md)) |
 
 ¹ Learn & Play reads the PC song archives (`*_p.psarc`), the Mac game the Mac ones (`*_m.psarc`), on the Mac and on
 Linux. Official DLC has both, and the installer has Steam fetch what your account owns; custom songs often exist for
@@ -135,9 +138,9 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
 
 - Three and four players are a beta, on by default. To turn it off, set **Players** to **2 (off)** in **Settings and
   switches** ([how](docs/mac/INSTALL.md#turning-it-off)).
-- With rearmed-mods 0.22.0 or earlier and Players on, Custom Tunings and Default Tones do nothing on the Mac and Linux,
-  and in Learn & Play they take the pages of players 3 and 4 away. Use a later rearmed-mods, or set Players to
-  **2 (off)**.
+- rearmed-mods 0.22.0 and older don't work well with three and four players. In the Mac game, Custom Tunings and Default
+  Tones stop working. In Learn & Play, players 3 and 4 miss their menus while either is on. Update rearmed-mods, or set
+  **Players** to **2 (off)**.
 - No online features.
 - Progress is kept separately and isn't copied back to your Steam saves.
 - Each edition supports one Steam build of its game.
@@ -145,17 +148,17 @@ Status in detail: [Mac](docs/mac/PLAN.md#status), [Learn & Play](docs/windows/PL
   the game's own behaviour).
 - With Metal, the first play of a song, venue or mode can stutter briefly in its first half-minute.
 - Mods that draw with OpenGL themselves show nothing on Metal: use the overlay API or the OpenGL renderer.
-- The Linux edition is new: it has been played on six machines. It reads only the Mac song archives
-  (`*_m.psarc`), as the Mac game does: the PC ones (`*_p.psarc`) of a Windows or Proton setup are not read.
-- On Linux through PulseAudio itself (not PipeWire), the guitar can lag by up to about 15 ms more in some starts, as
-  when the desktop's Sound settings window records from the guitar's input: close it, or use exclusive mode, which
-  bypasses PulseAudio.
-- On Linux in exclusive mode, an interface whose inputs the sound server makes one per channel (Behringer UMC, MOTU M)
-  may hear its channels averaged (found in the code): play it through PipeWire or PulseAudio.
-- On Linux, a sound server restarted while the game runs leaves the game without sound until the game is started
-  again (found in the code).
-- Mods on Linux are Linux builds (`.so`): rearmed-mods has one from 0.22.0, without ToneHost, whose helper is a Mac
-  program, and Song Stems, a Mac feature for now; RS Companion has none.
+- The Linux edition is new: it has been played on [eight PCs](docs/linux/PLAN.md#tested-on), two of them arm64. The
+  Mac game loads only Mac custom songs (`*_m.psarc`), and Learn & Play only PC ones (`*_p.psarc`).
+- On Linux with PulseAudio itself (not PipeWire), the guitar can lag in some runs. Close the desktop's Sound settings
+  window while you play, or turn on **Exclusive mode**.
+- On Linux in exclusive mode, some interfaces (Behringer UMC, MOTU M) may be read wrong. Play them through PipeWire or
+  PulseAudio instead.
+- On Linux, if the sound server restarts while the game runs, start the game again to get its sound back.
+- Mods on Linux need a Linux build (`.so`). For x86-64, rearmed-mods has one from 0.22.0, without ToneHost and Song
+  Stems. For arm64 none is released yet. RS Companion has no Linux build.
+- arm64 Linux (beta): the Mac game has been tried on an M1 MacBook Air only. On a Raspberry Pi 5, choose a lower
+  resolution: at 1920x1080 Learn & Play runs at about 19 frames a second.
 - The iPhone and iPad app (experimental, [ios/README.md](ios/README.md)) loads no mods.
 
 More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTALL.md#known-issues),
@@ -165,9 +168,8 @@ More: [Mac](docs/mac/INSTALL.md#known-issues), [Learn & Play](docs/windows/INSTA
 ## FAQ
 
 **Is this an emulator?**
-No. The game's x86 code is translated to C once, at build time, and compiled into an arm64 app. The Linux edition
-translates nothing: the Mac game's x86-64 code runs as it is on an x86-64 PC, with a layer of the project's in place
-of macOS.
+No. The game's code is translated once, when you install it, and then runs as a native app. On an x86-64 Linux PC the
+Mac game needs no translation: it runs as it is.
 
 **Does it need Steam, or change my Steam install?**
 Steam is needed only to install, and isn't used while you play. Your installed game and your Steam saves are
@@ -181,16 +183,23 @@ Play's are in the same places under `learn-play/`, and the Linux edition's under
 
 **How do I add songs?**
 Put custom songs in the app's own `dlc` folder, `~/Library/Application Support/RS Re-ARMed/game/dlc`
-(`…/RS Re-ARMed/learn-play/game/dlc` for Learn & Play, `~/.local/share/rs-rearmed/game/dlc` on Linux): Mac archives
-(`*_m.psarc`) for the Mac game, PC archives (`*_p.psarc`) for Learn & Play. The game has them at its next start, or at
+(`…/RS Re-ARMed/learn-play/game/dlc` for Learn & Play). On Linux it is `~/.local/share/rs-rearmed/game/dlc`, and
+`~/.local/share/rs-rearmed/learn-play/game/dlc` for Learn & Play. The Mac game takes Mac archives (`*_m.psarc`),
+Learn & Play PC archives (`*_p.psarc`). The game has them at its next start, or at
 once with **ENUMERATE** in the main menu. For DLC bought since the install, click **Refresh Game Files** in the
 installer.
 
-**How do I update or uninstall?**
-To update, open the installer: it offers a newer release and replaces itself with it, and Build & Install then updates the game; your saves are kept. To uninstall, delete the app and the folder above, after
-backing up `steam/` if you want your progress: [Mac](docs/mac/INSTALL.md#update-and-uninstall),
-[Learn & Play](docs/windows/INSTALL.md#update-and-uninstall). The Linux installer tells of a newer release, with a link
-to its page, and the new AppImage, opened once, updates it ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
+**How do I update?**
+- Mac and Learn & Play: open the installer. It offers the new release and replaces itself; then click
+  **Build & Install**. Your saves are kept.
+- Linux: download the new AppImage, make it executable and open it once. Your saves are kept. Sometimes a game that
+  was built on your PC has to be built again, and a message says so
+  ([Linux](docs/linux/INSTALL.md#update-and-uninstall)).
+
+**How do I uninstall?**
+Delete the app and the folder above, after backing up `steam/` if you want your progress:
+[Mac](docs/mac/INSTALL.md#update-and-uninstall), [Learn & Play](docs/windows/INSTALL.md#update-and-uninstall),
+[Linux](docs/linux/INSTALL.md#update-and-uninstall).
 
 **How do I get the lowest guitar delay?**
 Set the game's audio engine setting to 1 and restart it (2 if the sound crackles), and listen through headphones or

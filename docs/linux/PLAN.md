@@ -12,10 +12,10 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **The game** | Played: menus, official and custom songs from a library of about 2,000, the tuner, calibration, note detection, lessons with their videos, full screen. |
 | **Sound** | PipeWire, JACK or PulseAudio, or the sound cards through ALSA, with an exclusive mode. About 21 ms from the string to the game's sound ([Performance](PERFORMANCE.md)). |
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver: render scale, sharpening, MSAA, anisotropic filtering, the performance overlay (MangoHud's). |
-| **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but Tone Host and Song Stems. |
+| **Fixes and mods** | The built-in fixes all run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but ToneHost and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
-| **Learn & Play** | Plays, not released yet: the Windows game, built on your PC by the installer, as on the Mac ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
-| **arm64** | Not released. Under emulation Learn & Play reaches its title screen. The Mac game, translated, reaches its main menu under emulation, and on an Apple M1 with Fedora Asahi Remix, on its GPU, a song's note highway at 60 frames a second, through the tuner and calibration with a made-up cable; in a window there, the Real Tone Cable works ([ARM64.md](ARM64.md#where-the-mac-game-stands)). |
+| **Learn & Play** | Plays (not released): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
+| **arm64** | Beta (not released): the arm64 AppImage sets up either game, built on your PC ([INSTALL.md](INSTALL.md#arm64-beta)). Learn & Play plays on the two arm64 PCs below. The Mac game plays smoothly on the M1, with a Real Tone Cable and the lessons' videos ([ARM64.md](ARM64.md#where-the-mac-game-stands)); not tried on the Raspberry Pi. |
 
 The edition was asked for in the project's issue 18, by a player on Bazzite. It was first played on 2026-11-28.
 
@@ -29,6 +29,8 @@ The edition was asked for in the project's issue 18, by a player on Bazzite. It 
 | An Ubuntu 24.04 PC | Intel Core i7-4790S with its HD Graphics 4600 | Ubuntu's default | Canonical's snap |
 | An Ubuntu 26.04.1 PC | Intel Core i7-7700 with its HD Graphics 630 | Ubuntu's default | Canonical's snap |
 | The Linux Mint PC (Linux Mint 21.3) | Intel Core i7-4790S with its HD Graphics 4600 | PulseAudio | Ubuntu's package |
+| A Raspberry Pi 5 (64-bit Raspberry Pi OS), arm64 beta: Learn & Play | its own, with V3D 7.1 graphics | PipeWire | Canonical's snap, run by FEX |
+| An M1 MacBook Air (Fedora Asahi Remix), arm64 beta: both games | Apple M1 | PipeWire | not recorded |
 
 Songs have been played on each. Details: [Status](details/PLAN.md#status).
 
@@ -43,13 +45,12 @@ Songs have been played on each. Details: [Status](details/PLAN.md#status).
 | A cable pulled out and put back while the game runs wasn't heard again | Fixed for PulseAudio and exclusive mode; still to try through PipeWire. Rarer cases found by reading the code. |
 | A sound server restarted while the game runs | Found by reading the code: no sound until the game is restarted. |
 | One player sees their DLC's songs but not the game's own (issue 18) | Not seen here; waiting for their answer. |
-| No renderer choice, no COLOR option, no Tone Host | These need macOS or the Metal renderer. |
-| Learn & Play (not released): every run crashes as the game quits | Not looked into yet. |
-| Learn & Play (not released): no anti-aliasing | The renderer's MSAA doesn't take its Direct3D 9 targets yet. |
+| No renderer choice, no COLOR option, no ToneHost | These need macOS or the Metal renderer. |
+| arm64 (not released): on a Raspberry Pi 5, about 19 frames a second at 1920x1080 | The Pi's GPU is the limit. A lower resolution is faster. |
 
 Not tried yet: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on GNOME,
-two players, the mouse pointer with **Full resolution** on a real scaled desktop, the main menu's ENUMERATE, and the
-AppImage on a desktop without FUSE. Every issue in full: [Open issues](details/PLAN.md#open-issues).
+two players with **Players** at 2, the mouse pointer with **Full resolution** on a real scaled desktop, the main menu's
+ENUMERATE, and the AppImage on a desktop without FUSE. Every issue in full: [Open issues](details/PLAN.md#open-issues).
 
 ## Next work
 
@@ -65,8 +66,7 @@ With no promise of when:
 - Steady latency for USB audio on by default, once more interfaces have been tried.
 - Buffers of 32 frames, and one PipeWire loop for all the game's inputs.
 - One case-insensitive file lookup shared with the iPhone and iPad app.
-- Learn & Play in a release: the crash at quit fixed, and the Mac game's Latency buffer, PipeWire minimum buffer and
-  Wi-Fi switches added.
+- arm64: the Mac game on a Raspberry Pi 5, its setup with Steam's own download, and the sound of its lessons' videos.
 - The review's smaller points: the guard's list of link openers, the program checking the image itself, and
   edge cases in exclusive mode and the real-time limits.
 
@@ -75,7 +75,8 @@ Every item in full: [Next work](details/PLAN.md#next-work).
 ## Decisions
 
 - **The Mac game first.** Its 64-bit code runs as it is on an x86-64 Linux PC, and the Mac edition's fixes, hook
-  points and names fit it. Learn & Play follows, translated and built on your PC as on the Mac (not released).
+  points and names fit it. Learn & Play follows, translated and built on your PC as on the Mac (not released). So is the
+  Mac game on arm64, whose processor can't run the game's own code.
 - **Run the code, don't translate it**, behind the same interface the Mac edition's translated code has, so the fixes
   and mods stay one source.
 - **A Darwin layer of our own**, not an existing macOS layer for Linux: the game needs a few hundred functions, most of

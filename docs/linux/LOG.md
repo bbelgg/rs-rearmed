@@ -1682,3 +1682,10 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   sends its quit event. `make -C linux lp-check` ends an X server under the window's test. Thirteen quits on the Linux
   Mint PC: the window closed four times (9 to 75 s in), SIGTERM three times, EXIT GAME three times and the X server ended
   three times, each with `w32: ExitProcess(0)` in the log and exit status 0.
+- **2026-12-22, the Mac game on arm64: set up on an M1, and its videos** (not released). The arm64 AppImage's setup ran
+  twice on an M1 MacBook Air (8 GB, Fedora Asahi Remix, gcc 16) from a copy of the game's folder: 33 minutes each at one
+  job, 0.7 GB of memory at the most, the second time with the game's video library. On that program 34 of 34 videos
+  decode as on x86-64, and a lesson was played, its video looked at in the run's pictures. Its player has played the game
+  there with the Real Tone Cable, and it runs smoothly. With the two gcc jobs the setup gives that Mac since, it took 19
+  and a half minutes and 1.2 GB. The arm64 AppImage has both games from now on, as a beta. Not tried: Steam's own
+  download of the Mac game there, a Raspberry Pi, and the videos' sound ([ARM64.md](ARM64.md#the-setup-on-arm64)).

@@ -100,14 +100,20 @@ What the edition does today. What has not been tested or done is under [Open iss
   - **Without the game**, on x86-64 Linux with gcc and clang: the Win32 layer, the Steam face, the online layer, the
     32-bit runtime, the recompiler's tests and the D3D9 layer pass their tests, and `make -C linux lp-check` checks the
     program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
-  - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows but
-    ANTI-ALIASING ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
-- **arm64, the Mac game** (not released): translated, compiled and linked for arm64 Linux on the x86-64 PC, and run
-  there under qemu-user: its imports bound as on x86-64, and its 3,487 initializers run, translated
-  ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run),
-  [ARM64.md](../ARM64.md#where-the-mac-game-stands)), and on an Apple M1 with Fedora Asahi Remix to a song's note
-  highway at 60 frames a second. An AppImage built with `MAC_GAME=1` sets it up on an arm64 PC, building the program
-  there ([step 4](#4-install-and-play-from-a-clean-machine)); that setup has not run on an arm64 PC yet.
+  - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows
+    ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
+- **arm64, Learn & Play**, a beta (not released): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on
+  the player's PC as on x86-64. Tested on a Raspberry Pi 5, with Steam as the snap (its x86-64
+  client run by FEX), and on an M1 MacBook Air with Fedora Asahi Remix. On the Pi 5 (V3D 7.1, Mesa 24.2.8) a song
+  plays at about 19 frames a second at 1920x1080, with the dynamic buffers' uploads unsynchronized
+  ([DESIGN.md](../../windows/DESIGN.md#direct3d-9)); the GPU is the limit ([step 6](#6-learn--play)).
+- **arm64, the Mac game**, a beta (not released): translated, compiled and linked for arm64 Linux on the x86-64 PC, and
+  run there under qemu-user: its imports bound as on x86-64, and its 3,487 initializers run, translated ([step
+  1](#1-the-tree-builds-on-linux-and-the-games-initializers-run)). On an M1 MacBook Air with Fedora Asahi Remix it
+  reaches a song's note highway at 60 frames a second, and it has been played there with the Real Tone Cable, smoothly
+  ([ARM64.md](../ARM64.md#where-the-mac-game-stands)). The arm64 AppImage sets it up, building the program on the PC
+  ([step 4](#4-install-and-play-from-a-clean-machine)), which took about 20 minutes on the M1 (33 at one gcc
+  job). The lessons' videos play there. Not tried on a Raspberry Pi.
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
   builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
   [the Mac's plan](../../mac/PLAN.md#status), [Learn & Play's](../../windows/PLAN.md#status).
@@ -173,11 +179,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   texture unit, so a hidden texture left bound to a unit the draw's program doesn't sample hides that draw too.
 
 - **Learn & Play** (not released):
-  - Every run ends with signal 11 as the game quits. Not looked into.
   - Steam's window comes to the front for each DLC the setup has it download (each is a console command; `-silent`
     doesn't stop it). Steam's own behaviour.
-  - No anti-aliasing: `picture_gl.c`'s MSAA takes a target whose depth is a texture, and the Direct3D 9 layer's
-    targets have a renderbuffer's. Its settings page and Adv Display Settings leave it out.
   - `learn-play/game-dir` names the game folder by its whole path, so a copy of the home reads the first home's game
     until that file is changed ([TESTING.md](../TESTING.md#unattended-runs)).
 
@@ -187,8 +190,9 @@ What the edition does today. What has not been tested or done is under [Open iss
   checked one by one: the three window modes and their Resets, a change of the default output while it plays,
   calibration with the cable's control, JACK, Texture filtering, and the swap on each desktop (X11, Xwayland, KWin,
   Mutter).
-- **arm64**: Learn & Play builds and reaches its title screen under qemu-user (not released, [step 6](#6-learn--play));
-  the Mac game investigated only ([the steps](#arm64-the-steps)).
+- **arm64**: Learn & Play is a beta (not released) on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix,
+  not tried on other arm64 PCs; Steam under muvm on Fedora Asahi Remix not checked ([step 6](#6-learn--play)). The
+  Mac game is a beta there too, set up and run on the M1 alone ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.
 - **A cable plugged in and pulled out by hand** while the game runs: on the Linux Mint PC the cable put back never came
@@ -272,7 +276,8 @@ To do before a release, and after it, with no promise of when:
   Cables too, with no log kept: what a run has to show is in [TESTING.md](../TESTING.md#by-hand-and-with-computer-use). Open:
   what three and four highways cost on OpenGL here, a Steam Deck's graphics first; and how the sound systems give
   several players' channels, with one interface and with a Real Tone Cable each (an input's name is what this edition's
-  audio layer lists). The Mac's code was read against this edition's build on 2026-12-18, and two things that would
+  audio layer lists). A microphone chosen by its name ("Mic: NAME") was run in both games on 2026-12-22 with made-up inputs
+  ([TESTING.md](../TESTING.md#by-hand-and-with-computer-use)); no notes have been played to a real one here. The Mac's code was read against this edition's build on 2026-12-18, and two things that would
   not have compiled here were put right (the numbering of inputs asked the Mac's system in the file this edition
   compiles; `players_scene.c` lacked a header glibc needs). Where an edit of the group can't be written here
   the group is off again, and players 3 and 4 then have no
@@ -372,16 +377,8 @@ To do before a release, and after it, with no promise of when:
     FFmpeg's.
 - **Left from X1**: the test programs built as x86-64 Mach-O, and `shims/libstdcxx`'s ABI test against the system's
   library ([X1](../LOG.md#x1-the-games-initializers-run)).
-- **Learn & Play on x86-64 Linux** (not released), before its release; on arm64, [step 6](#6-learn--play):
-  - **The crash at quit** ([Open issues](#open-issues)).
-  - **Its start**: what the Mac game's start does around its program, PipeWire's minimum buffer and Wi-Fi's power
-    saving for the run, and the latency buffer (written into the Mac game's `Rocksmith.ini`). Its settings page leaves
-    them out until the start has them.
-  - **Anti-aliasing**: `picture_gl.c`'s MSAA for a target whose depth is a renderbuffer, then ANTI-ALIASING in its
-    list.
+- **Learn & Play on x86-64 Linux**, still to do; on arm64, [step 6](#6-learn--play):
   - **`learn-play/game-dir`** relative to the home.
-  - **The release**: the release tools naming `check-gl`, `check-d3d9` and `lp-check` for Linux's build: they name the AppImage's
-    `make check`, which has none of them (Learn & Play's setup and driver tests are in the `linux` suite).
   - **The sysroot's notices**, if a release ever sets `LP_SYSROOT=1` (it doesn't, so a PC with no compiler is told to
     install clang or gcc): `THIRD_PARTY_NOTICES.md` naming Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
@@ -389,7 +386,7 @@ To do before a release, and after it, with no promise of when:
 - **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done, under emulation and on the Asahi
   machine; step 2 has a song's note highway on the machine's GPU, and the game in a window, and step 3 the tuner and
   calibration hearing a made-up cable, and the Real Tone Cable working; step 4 has the setup building the program
-  on the PC, in an AppImage built with `MAC_GAME=1`, not yet run on an arm64 PC.
+  on the PC, run on the M1. Both games are a beta in the arm64 AppImage (not released); Learn & Play is step 6.
 
 ## Risks
 
@@ -672,19 +669,23 @@ matched, sound heard, latency ([ARM64.md](../ARM64.md#where-the-mac-game-stands)
   linked into the program).
 - **Mods**: the `.so` loader. The mods players have need Linux builds from their own projects
   ([for the maintainer](#for-the-maintainer)).
-- **The player's pages** ([README.md](../README.md), [INSTALL.md](../INSTALL.md), written for x86-64) take in arm64:
-  requirements, build, where things are, playing.
+- **The player's pages** ([README.md](../README.md), [INSTALL.md](../INSTALL.md)) take in arm64: requirements, build,
+  where things are, playing. They have it for both games ([arm64 (beta)](../INSTALL.md#arm64-beta)).
 
 Done when: the documented commands take a fresh Fedora Asahi Remix from a clone to a song.
 
-**Where it stands** (not released, 2026-12-21): an AppImage built with `MAC_GAME=1` sets the Mac game up on an arm64
-PC. It gets the game's files as on x86-64, builds the program there with the PC's clang or gcc, installs it beside
-the image, and links it again at a start after an update ([the setup](../ARM64.md#the-setup-on-arm64)). Run on the
-x86-64 PC only: the installer's tests, the arm64 AppImage's build and checks under emulation, and a player's build
-from its AppDir with a cross clang (633 s), whose program ran the game's initializers under qemu-user. Left: the
-setup on an arm64 PC (the M1 under Fedora Asahi Remix, a Raspberry Pi 5), with the build's time and memory measured
-there; the route from Steam's download on arm64; a song from a home the setup made; `MAC_GAME` on in a release's
-AppImage, with the player's pages; and rearmed-mods' tools for the Mac game on arm64.
+**The videos** (not released, 2026-12-21): the game's own Bink library is translated with the game and plays them
+([Video](../ARM64.md#video-bink)). All 394 of the game's videos decode as RAD's own code decodes them, frame by frame,
+under qemu-user. On the M1, 34 of 34 are the same as x86-64's, and a lesson's video was looked at in a run's pictures
+(2026-12-22). Left: its sound heard, its frame rate on a Raspberry Pi 5, and mods loaded beside it.
+
+**Where it stands** (a beta, not released, 2026-12-22): the arm64 AppImage sets the Mac game up. It gets the game's
+files as on x86-64, builds the program there with the PC's clang or gcc, installs it beside the image, and links it
+again at a start after an update ([the setup](../ARM64.md#the-setup-on-arm64)). Run on the M1 under Fedora Asahi Remix,
+from a copy of the game's folder: 33 minutes at one gcc job, 0.7 GB at its peak; 19 and a half at the two jobs an 8 GB
+PC gets now, 1.2 GB at its peak. On the x86-64 PC: the installer's tests, the AppImage's build and checks under
+emulation, and a player's build from its AppDir with a cross clang (633 s).
+Left: a Raspberry Pi 5; the route from Steam's download on arm64; and a song from a home the setup made.
 
 ### 5. Parity and performance
 
@@ -693,7 +694,7 @@ through MangoHud; done on x86-64); measured runs (`tools/perf` reads macOS's pro
 build (ThinLTO and PGO with lld); the tests' rules in `tools/release/scope.py` and both `TESTING.md` pages; the
 editions' comparison table.
 
-- **Asahi's per-process hardware memory order** (not released): Apple silicon can run in x86's memory order, and
+- **Asahi's per-process hardware memory order**, an idea: Apple silicon can run in x86's memory order, and
   Asahi's kernel offers it to a process (`PR_SET_MEM_MODEL`, which FEX uses; to check). Step 1's build fences the
   whole image, as the Mac's must. A probe for that mode at the start, and a build of the game without the fences
   where it is on, would drop them ([ARM64.md](../ARM64.md#translation)).
@@ -702,13 +703,14 @@ editions' comparison table.
 
 Its window on the shell, its audio engine on the audio layer, Direct3D 9 with a window on the OpenGL path, and
 about 50 lines of small replacements ([Learn & Play](../ARM64.md#learn--play)). These came with Learn & Play on x86-64
-Linux, and its program builds for arm64 (not released): cross-built, translated and linked, its checks run and the
-game started to its title screen under qemu-user (2026-12-19), and an arm64 AppImage made by
-`container-build.sh aarch64`. Left: a run on an arm64 PC (Fedora Asahi Remix on an Apple silicon Mac for 16 KB pages
-and the Apple GPU; a Raspberry Pi 5, whose kernel comes with 4 KB or 16 KB pages; an ARM laptop) for the filter and
-mods, Mesa and Wayland, sound, speed, Steam under FEX and muvm and the AppImage's FUSE runtime; an arm64 job in the
-Tests workflow (GitHub's arm64 runners, a real kernel, so the filter's check runs); and the AppImage among a
-release's files.
+Linux, and its program builds for arm64: cross-built, translated and linked, its checks run and the game started to
+its title screen under qemu-user (2026-12-19), and an arm64 AppImage made by `container-build.sh aarch64`, which a
+release builds as a beta (not released). On a Raspberry Pi 5 (64-bit Raspberry Pi OS, V3D 7.1, Mesa 24.2.8) that
+AppImage set the game up with the Steam snap, run by FEX, and a song plays at about 19 frames a second at 1920x1080,
+the menus at about 31: the GPU is the limit. On an M1 MacBook Air with Fedora Asahi Remix (16 KB pages) the setup and
+the game work, with the Real Tone Cable. Left: the Pi 5's speed; Steam under muvm on Fedora Asahi Remix; a song
+with mods on arm64; and other arm64 PCs, such as an ARM laptop. The Tests workflow
+has an arm64 job (GitHub's arm64 runners, a real kernel, so the filter's check runs), not run yet.
 
 ## Open questions
 

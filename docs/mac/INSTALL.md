@@ -786,9 +786,8 @@ install. `RS_IOS_DEVICE=<name or identifier>` chooses.
   favourites and its tuning filter for them; what a player changes in a profile chosen after another one in the same run
   isn't kept. [Turning it off](#turning-it-off) gives the game's own Multiplayer for two, where each player chooses
   their input through their own profile.
-- With rearmed-mods 0.22.0 or earlier and [Players](#three-and-four-players) on, the mods Custom Tunings and Default Tones
-  do nothing: they don't know the menus made for players 3 and 4. Use a later rearmed-mods, or
-  [turn Players off](#turning-it-off).
+- rearmed-mods 0.22.0 and older don't know three and four players: Custom Tunings and Default Tones stop working while
+  **Players** is above 2. Update rearmed-mods, or [turn it off](#turning-it-off).
 - 7-string charts (rearmed-mods' Seven-String Guitar) need a Mac song archive (`_m.psarc`); one published for Windows
   doesn't load here, and RS Re-ARMed has no converter.
 - iPhone and iPad ([experimental, built from a clone](#iphone-and-ipad)): an app built with a free Apple account

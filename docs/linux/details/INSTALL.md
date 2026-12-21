@@ -12,8 +12,8 @@ a PulseAudio daemon. It has been installed and played on two Ubuntu PCs with Ste
 Intel Core i7-4790S with its HD Graphics 4600) and Ubuntu 26.04.1 (an Intel Core i7-7700 with its HD Graphics 630); and
 on a Linux Mint 21.3 PC (an Intel Core i7-4790S with its HD Graphics 4600, on Ubuntu 22.04's base) with Ubuntu's own
 Steam package and a PulseAudio daemon. What hasn't been tested is under [Known issues](../INSTALL.md#known-issues).
-arm64 Linux is not released: under emulation Learn & Play reaches its title screen, and the Mac game its main menu;
-on an Apple M1's GPU the Mac game reaches a song's note highway ([ARM64.md](../ARM64.md)).
+On arm64 Linux (beta, not released) the AppImage sets up either game, built on the PC ([arm64 (beta)](#arm64-beta)). The
+Mac game has been set up and run there on an M1 MacBook Air ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 Rocksmith 2014 Edition - Remastered is one app on Steam with a Windows and a Mac edition, and the setup has Steam
 download the Mac one. Whether every account that bought the game for Windows can download the Mac edition is for
@@ -78,8 +78,8 @@ step](#from-git-in-one-step)). Make it executable and open it from the file mana
 switches…**, **Install** with its progress, what Steam needs from you in a box of its own, and the log.
 
 Leave **Mac game folder** empty and click **Install**. Whenever the setup needs you, the box above the log says what
-to do, with a button for it, and the setup goes on by itself when that is done. **Stop** in the box ends the run;
-what is done is kept, and the next run goes on from there.
+to do, with a button for it, and the setup goes on by itself when that is done. **Stop** in the box ends the run; with
+no box, **Close** and then **Stop and Close** do. What is done is kept, and the next run goes on from there.
 
 From a terminal (`./RS_Re-ARMed-<version>-x86_64.AppImage`) with nothing set up, the AppImage runs the setup in the
 terminal instead, then starts the game. Started from the desktop without GTK for Python, it shows the setup's progress
@@ -123,7 +123,8 @@ is set up in your own home folder, with your own Steam, and it says so and stops
 5. **The applications menu**: an entry for RS Re-ARMed, when **Add the game to the applications menu** is on.
 
 - **Mac game folder** stays empty for Steam's download; choose a folder (**Browse…**) only for a game that is
-  somewhere else, such as a copy from a Mac.
+  somewhere else, such as a copy from a Mac. The installer remembers it for the next **Install Again**, for each game.
+  With a folder chosen, no DLC is downloaded.
 - **Settings and switches…** sets the game's switches ([Settings and switches](#settings-and-switches)). A change
   takes effect the next time the game starts, with nothing to reinstall.
 - **Download my DLC with Steam** is on by default; off, the setup leaves the DLC, and a refresh with it on fetches
@@ -158,14 +159,14 @@ up), **Install** takes the steps of the Mac installer's Learn & Play build
 3. **The game's code**: your exe, unpacked with the seed the AppImage carries.
 4. **The build**: the code translated to C, compiled with the PC's clang, else its gcc, and linked with the
    AppImage's part of the program. The first build takes the longest (about 40 minutes with gcc on a 6-core PC)
-   and needs about 2 GB, of which about 300 MB is kept for later builds and relinks. **Stop** ends it; the next
-   Install goes on from there.
+   and needs about 2 GB, of which about 900 MB stays: the program, and what later builds and relinks use. **Close**,
+   then **Stop and Close**, ends it; the next Install goes on from there.
 5. **The install**: the program in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu.
 
 From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`--game DIR` for a folder), then
 `run --learn-play`.
 
-- **No compiler**: the setup says to install clang or gcc. An AppImage built with `LP_SYSROOT=1` downloads a pinned
+- **No compiler**: the setup says to install clang or gcc, before Steam is asked for the game. An AppImage built with `LP_SYSROOT=1` downloads a pinned
   clang 23 once instead (1.9 GB, 0.6 GB of it kept in `learn-play/tools`).
 - **The profile**: the copy records the account whose license has Learn & Play, and every account's saves are copied
   at the first start. To play another account's profile, set **Steam account** (`RS_STEAM_ID`: a SteamID64 or the
@@ -175,6 +176,38 @@ From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`
 - **Its logs** are in `learn-play/logs/`.
 - **Settings and switches**: [its page](#learn--plays-settings-and-switches).
 - **After an update**: [Update and uninstall](#update-and-uninstall).
+
+#### arm64 (beta)
+
+Not released. The arm64 AppImage, `RS_Re-ARMed-<version>-aarch64.AppImage` (`linux/install/container-build.sh
+aarch64`, glibc 2.34 or newer), sets up either game. The steps are the ones above, and the Mac game's program is
+built on the PC too, as Learn & Play's is. (An AppImage built with `MAC_GAME=0` has Learn & Play alone and no **Game**
+row.)
+
+- **Tested on**: Learn & Play on a Raspberry Pi 5 with the 64-bit Raspberry Pi OS (V3D 7.1, OpenGL 3.1, Mesa 24.2.8),
+  and both games on an M1 MacBook Air with Fedora Asahi Remix (16 KB pages, Mesa's Apple GPU driver).
+- **The Mac game**: its program goes into `image/` in the home, beside the game's code, and the build into `build/`
+  (`$RS_BUILD_DIR/mac-arm64` when set). It needs about 1.5 GB free and keeps about 0.4 GB. The whole setup took 19
+  and a half minutes on the M1 from a copy of the game's folder, with gcc at two jobs (2026-12-22); a Raspberry Pi 5
+  may take hours, which is an estimate: the Mac game hasn't been tried there. At a start after an update the program is
+  linked again, in a few seconds; when the game has to be built again, a window says so ([the setup](../ARM64.md#the-setup-on-arm64)).
+- **Steam**: its client is x86-64. On the Pi, the Steam snap (Canonical's, from its stable channel, with Raspberry Pi
+  OS's own `snapd` package) runs it with FEX, and the setup finds it by the program
+  each process was started as. Fedora's package on Fedora Asahi Remix runs it with FEX in a small virtual machine
+  (muvm); whether the setup's download reaches Steam there has not been checked. **Windows game folder** takes a
+  copy of the game from another PC instead, with no Steam and so no saves or DLC; not yet tried on arm64. The Mac
+  game's setups on the M1 took such a copy (**Mac game folder**).
+- **The build**: the PC's clang or gcc, as on x86-64 (a release's AppImage carries no compiler). On a Raspberry Pi 5
+  Learn & Play's whole setup took about 4 hours, the download included (2026-12-19). Raspberry Pi OS's default kernel
+  for the Pi 5 has 16 KB pages; the Steam snap's emulator needs 4 KB, so the Pi ran `kernel=kernel8.img` (in
+  `/boot/firmware/config.txt`).
+- **Speed**: on the Pi 5 a song in Learn & Play plays at about 19 frames a second at 1920x1080 and the menus at about
+  31; the GPU is the limit ([the plan](PLAN.md#status)). A lower resolution is faster.
+- **Sound**: on the Pi 5, **Exclusive mode** couldn't open the output (card 0), and the game played through PipeWire.
+- **The Mac game's videos** (the lessons' and the calibration's) are played by the game's own library, built with it. On
+  the M1, 34 of 34 videos decode as on x86-64, and a lesson's was seen; its sound hasn't been listened to yet
+  ([Video](../ARM64.md#video-bink)).
+- **Mods**: an arm64 `.so` in `mods/`, or `learn-play/mods/` for Learn & Play. None is released yet.
 
 ## Build by hand
 
@@ -780,21 +813,23 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../../mac/IN
   set up it opens the installer's window, and the applications menu's copy in `app/` becomes that version (from a
   terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage menu`). Its first start makes the copy's menu overlay again where
   the tool for it changed ([Game files](#game-files)). Your saves and the game files are kept. A build from git has
-  the version of the last release, and the window names a newer one when there is one. Nothing is downloaded or built
-  again for the Mac game: its code runs as it is.
+  the version of the last release, and the window names a newer one when there is one. On
+  x86-64 nothing is downloaded or built again for the Mac game: its code runs as it is.
 - **Learn & Play** (not released): the first start after an update links its program again with the new AppImage's
   part, in seconds, from what the last build kept. When the new version changed the translator, the hook tables, the
   runtime's headers or the list of built-in fixes, the link is refused: a window says so, the program linked before
-  starts instead, and **Install Again** with **Game: Learn & Play** builds it anew, with the game files kept. A build
-  folder on another disk, given to `setup --learn-play` with `RS_BUILD_DIR`, is kept for later starts and installs
-  (`learn-play/build-dir`).
+  starts instead, with the menus it had, and **Install Again** with **Game: Learn & Play** builds it anew, with the
+  game files kept. A build folder on another disk, given to `setup --learn-play` with `RS_BUILD_DIR`, is kept for later
+  starts and installs (`learn-play/build-dir`): with its disk not connected, both ask for it. If you no longer have the
+  disk, delete `learn-play/build-dir`, and the next install builds in RS Re-ARMed's own folder.
 - **New DLC or custom songs**: a [refresh](#game-files).
 - **Uninstall**: where **Steady latency for USB audio** is on, switch it off first in Settings and switches, which
   takes away its rule for WirePlumber (or delete `~/.config/wireplumber/wireplumber.conf.d/51-rs-rearmed-usb-audio.conf`
   and run `systemctl --user restart wireplumber`): it applies to every USB audio device, not only while the game runs.
   Then delete `~/.local/share/rs-rearmed` (back up `steam/` first to keep your progress),
   `~/.local/share/applications/rs-rearmed.desktop` and `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`
-  (with Learn & Play, `rs-rearmed-learn-play.desktop` too, not released).
+  (with Learn & Play, `rs-rearmed-learn-play.desktop` too, not released). Learn & Play alone goes with
+  `~/.local/share/rs-rearmed/learn-play` and that entry.
   Steam's download of the Mac game stays in Steam's download folder (`steamapps/content/app_221680`, under the folder
   Steam's client runs in), with the DLC downloads beside it (a `depot_<number>` folder each, in `app_221680` or in
   an `app_<number>` folder of its own); delete them there if you want the space back. Where the copy is clones of

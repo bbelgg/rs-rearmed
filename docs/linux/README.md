@@ -1,13 +1,11 @@
 # Linux port
 
-RS Re-ARMed for Linux runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with Linux, a Steam
-Deck included, without Wine or Proton: the Mac game's own x86-64 code runs as it is, under RS Re-ARMed's loader. Steam
-used to sell the game as one app with a Windows and a Mac version, and the installer has Steam download the Mac one
-with your own account; the AppImage itself contains none of the game. First released in 1.23.0
-([status](PLAN.md#status)).
+RS Re-ARMed for Linux runs the Mac version of Rocksmith 2014 Remastered on an x86-64 PC or a Steam Deck, without Wine or
+Proton. The installer has Steam download the game with your own account; the AppImage contains none of it. First
+released in 1.23.0 ([status](PLAN.md#status)).
 
-It can also set up **Learn & Play**, the Windows-only edition, built on your PC as on the Mac (not released:
-[how](INSTALL.md#learn--play)).
+It can also set up **Learn & Play**, the Windows-only edition (not released: [how](INSTALL.md#learn--play)). On an arm64
+PC it sets up either game, as a beta ([arm64](INSTALL.md#arm64-beta)).
 
 ## Start here
 
@@ -82,8 +80,9 @@ Where the two differ for a player:
 | | This edition | The Windows game under Proton |
 |---|---|---|
 | Learn & Play | built on your PC from the Windows game (not released) | runs |
-| Custom songs | the Mac versions (`*_m.psarc`) | the PC versions (`*_p.psarc`) |
+| Custom songs | the Mac versions (`*_m.psarc`); for Learn & Play, the PC versions | the PC versions (`*_p.psarc`) |
 | Your progress | a copy of your Steam saves, made at the first start; not copied back | Steam's own saves |
+| arm64 PCs | both games, built on your PC, as a beta (not released) | not compared |
 | Disk space | Steam's download of the Mac game (6.4 GB and your DLC), and RS Re-ARMed's copy of it (none extra on btrfs or XFS, with Steam's folder on the same file system) | the Windows game, as Steam installs it |
 
 ## For developers
@@ -93,7 +92,7 @@ Where the two differ for a player:
 | [DESIGN.md](DESIGN.md) | how the port works: the game image, the loader and the patches, the Darwin layer, the window, the renderer, audio, Steam, mods and the network guard, the installer |
 | [TESTING.md](TESTING.md) | the tests, game runs, diagnostics, offline checks and release checks |
 | [LOG.md](LOG.md) | what was done and when: the steps that brought the game up (X0 to X5), then a dated log |
-| [ARM64.md](ARM64.md) | what the arm64 Linux port needs and where it stands, the game translated as on the Mac |
+| [ARM64.md](ARM64.md) | the arm64 Linux port: what it needs, and where Learn & Play and the Mac game stand there |
 | [CAPTURE.md](CAPTURE.md) | why the Linux edition needs no capture |
 
 The code: [linux/README.md](../../linux/README.md). The renderer is the Mac port's ([METAL.md](../mac/METAL.md) has

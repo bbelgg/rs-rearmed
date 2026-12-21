@@ -7,8 +7,8 @@ assignees: ""
 ---
 
 **Edition**
-<!-- Mac (Rocksmith 2014 for Mac), Windows (Learn & Play), or Linux (the Mac game on Linux). Fill in the fields for
-your system below, and leave out the others. -->
+<!-- Mac (Rocksmith 2014 for Mac), Windows (Learn & Play), or Linux (say which game: the Mac game
+or Learn & Play). Fill in the fields for your system below, and leave out the others. -->
 
 **RS Re-ARMed version**
 <!-- e.g. 1.23.0. Finder's Get Info on the app shows it; on Linux, the AppImage's name or the first line of
@@ -36,7 +36,7 @@ non-Steam game) -->
 and any mods (a modified cache.psarc in your install, anything in the app's mods folder) -->
 
 **Renderer**
-<!-- Mac: Metal (the default) or OpenGL. Learn & Play is Metal only, Linux OpenGL only. -->
+<!-- Mac: Metal (the default) or OpenGL. Learn & Play on a Mac is Metal only; Linux is OpenGL only. -->
 
 **Guitar input**
 <!-- Real Tone cable, microphone, or an audio interface through DIRECT CONNECT (which one). For a sound problem,
@@ -61,5 +61,6 @@ another build of the game. -->
 ~/Library/Application Support/RS Re-ARMed/logs/
 (Learn & Play: ~/Library/Application Support/RS Re-ARMed/learn-play/logs/)
 For a problem with the installer, attach the newest install-*.log from ~/Library/Logs/RS Re-ARMed Installer/
-Linux: the same logs from ~/.local/share/rs-rearmed/logs/, and installer.log for a problem with the setup
+Linux: the same logs from ~/.local/share/rs-rearmed/logs/ (Learn & Play: ~/.local/share/rs-rearmed/learn-play/logs/),
+and installer.log for a problem with the setup
 Do not attach game files. -->

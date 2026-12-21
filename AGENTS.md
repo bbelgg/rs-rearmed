@@ -5,25 +5,29 @@ Guidance for coding agents (and people) working in this repository. The player-f
 
 ## Three editions, one project
 
-RS Re-ARMed builds a native arm64 Mac app from either of two games, and runs the Mac game on x86-64 Linux:
+RS Re-ARMed builds a native arm64 Mac app from either of two games, and runs both on Linux:
 
 | | Mac | Windows (Learn & Play) | Linux |
 |---|---|---|---|
-| Game | Steam macOS Rocksmith 2014 Remastered, x86-64 | Learn & Play, 32-bit Windows (Windows-only on Steam) | the Mac game, its x86-64 code run as it is |
-| Runs on | an Apple Silicon Mac | an Apple Silicon Mac | an x86-64 PC with Linux (glibc 2.35 and up) |
+| Game | Steam macOS Rocksmith 2014 Remastered, x86-64 | Learn & Play, 32-bit Windows (Windows-only on Steam) | the Mac game, its x86-64 code run as it is (translated on arm64); and Learn & Play, translated on the player's PC (not released) |
+| Runs on | an Apple Silicon Mac | an Apple Silicon Mac | an x86-64 PC with Linux (glibc 2.35 and up); an arm64 one as a beta (not released) |
 | Status | released (see `VERSION`) | released (see `VERSION`) | released from 1.23.0 (see `VERSION`; [its status](docs/linux/PLAN.md#status)) |
 | Code | `shims/`, `tools/ws7`, `tools/play-native`, root `CMakeLists.txt` | `win-x86/` (on top of the shared pieces) | `linux/`, with its own `Makefile` (on top of the shared pieces) |
 | Docs | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) | [docs/linux](docs/linux/README.md) |
-| Installs as | `RS Re-ARMed.app` | `RS Re-ARMed Learn & Play.app` | `RS_Re-ARMed-<version>-x86_64.AppImage`, copied into the home's `app/`, with an applications menu entry |
-| On iPhone and iPad | `ios/` (experimental, not released; built by its owner for their own device) | `ios/`, the same one | not applicable: `ios/` builds the other two editions' arm64 code, and this edition runs x86-64 code as it is |
+| Installs as | `RS Re-ARMed.app` | `RS Re-ARMed Learn & Play.app` | `RS_Re-ARMed-<version>-x86_64.AppImage`, or `-aarch64.AppImage` on arm64, copied into the home's `app/`, with an applications menu entry |
+| On iPhone and iPad | `ios/` (experimental, not released; built by its owner for their own device) | `ios/`, the same one | not applicable: `ios/` builds the other two editions' arm64 code |
 
-The Linux edition translates nothing: the Mac game's x86-64 code runs as it is, under a loader (`linux/src`) and a
-Darwin layer (`linux/darwin`, with what it does about each of the game's imports in `linux/darwin-imports.tsv`), in an
-SDL 3 window drawn with OpenGL through EGL, packaged as an AppImage built on Ubuntu 22.04. Its program compiles the
-recompiler's runtime but not the recompiler: the hook points, mid points, the files a mod serves and the mod loader
-are the Mac edition's. It runs the Mac game, so it keeps to the Mac edition's names, switches, folders and messages,
-as the Mac and Learn & Play editions keep to each other's. Its program builds, and its C tests run, on x86-64 Linux
-alone; its Python tests run anywhere.
+On x86-64 the Linux edition translates nothing of the Mac game: its x86-64 code runs as it is, under a loader
+(`linux/src`) and a Darwin layer (`linux/darwin`, with what it does about each of the game's imports in
+`linux/darwin-imports.tsv`), in an SDL 3 window drawn with OpenGL through EGL, packaged as an AppImage built on Ubuntu
+22.04. Its program compiles the recompiler's runtime but not the recompiler: the hook points, mid points, the files a
+mod serves and the mod loader are the Mac edition's. It runs the Mac game, so it keeps to the Mac edition's names,
+switches, folders and messages, as the Mac and Learn & Play editions keep to each other's. Its programs build, and their
+C tests run, on Linux alone (x86-64 or arm64); its Python tests run anywhere. Learn & Play on Linux (not released) is
+the exception: the setup translates the Windows game with the recompiler and builds it on the player's PC (`linux/lp`,
+`linux/install/rs_lp.py`, `lp_build_linux.py`). So is arm64 Linux (a beta, not released), where the Mac game is
+translated on the player's PC too (`linux/mac`, `linux/src/translated.c`, `linux/install/rs_mac.py`,
+`mac_build_linux.py`).
 
 iPhone and iPad have no edition of their own: `ios/` builds the Mac and Learn & Play editions for them, each
 edition's translation and runtime and the shared renderer compiled for iOS, in one app shell (experimental, not
@@ -40,8 +44,8 @@ compile); the mod loader and its ABI (`tools/ws7/recomp/runtime/rc_mods.c`, `rc_
 do the same way (`tools/ws7/recomp/overrides/mods/mods_shared.c`, `framerate.c`; Linux compiles every built-in fix of
 the Mac's); the installer app (`tools/installer`, the Mac and Learn & Play's; Linux has `linux/install`); the
 iPhone and iPad app (`ios/`: one app shell and one build and deploy for either game, the Mac and Learn & Play's); the
-game-file copy (`tools/play-native/gamefiles.py`, all three) and the per-game tables (`tools/targets`; Linux uses
-`mac-x64`).
+game-file copy (`tools/play-native/gamefiles.py`, all three) and the per-game tables (`tools/targets`, all
+three).
 
 The network guard is the same rule in three forms: the Mac edition loads `tools/ws8/netguard` into the game on
 every launch; Learn & Play has no host socket to guard (no `socket`, `connect` or name lookup is linked into
@@ -153,8 +157,16 @@ and no test of this repository builds or runs them: a change here can break one 
   Volume, and SDL 3's `SDL_GetModState` for the Control and Shift keys; and with PulseAudio and ALSA (exclusive mode
   too) an input's buffer passes `si_io` on the output's thread, not the input's, as the layer hands the input over as
   the output asks (rearmed-mods' Pitch Shifter hooks it). A change to any of these is a change to what rearmed-mods'
-  Linux build rests on; `make -C linux check` holds the program to the names it looks up
+  Linux build rests on; `make -C linux check` holds the program to the names it looks up and is linked to
   (`linux/test/mod_names.list`).
+- **Learn & Play on Linux** (not released; [what a mod finds](docs/linux/DESIGN.md#built-in-fixes-and-mods)), with the
+  headers, names and `rc_ctx` layout of the Mac's Learn & Play: the home is `<home>/learn-play/`; a mod is a `.so` file
+  in `<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS`), loaded only with the system-call filter in force; the
+  process is `rs2014_lp`; `rc_target()` is `win-x86` and `rc_slide` the base of the 4 GB guest window, as on the Mac;
+  the game runs in the folder `learn-play/game-dir` names (`LP_GAME_DIR` wins; else `learn-play/game/`), where a mod
+  keeps its settings; `rs_picture_grade`, `rs_window_screen`, the six `dw_` calls and `SDL_GetModState` are found in
+  the process as in the Mac game's program; the render API is `libRSOpenGL.so`'s, with Learn & Play's hashes.
+  `make -C linux check` holds it to `linux/lp/test/lp_mod_names.list`.
 
 ### When a change touches any of that
 
@@ -268,10 +280,11 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
 - Other projects' mods: none of the suites above builds or runs them. A change to what they use gets the checks of
   [Projects that build on this one](#projects-that-build-on-this-one).
 - Tests that need game files skip when the files aren't there; say so when reporting results.
-- On GitHub: the Tests workflow (`.github/workflows/tests.yml`) runs on every push and pull request, with no game
-  file: `tools/release/check.py --all` on GitHub's Mac (check `Mac`), and where the commit has the Linux edition its
-  build and tests (check `Linux`) ([docs/mac/TESTING.md](docs/mac/TESTING.md#on-github)). It runs no game, and
-  GitHub's Mac has no OpenGL: a test that draws with it gets the CTest label `needs-opengl`, which that run leaves out.
+- On GitHub: the Tests workflow (`.github/workflows/tests.yml`) runs on every push and pull request, with no game file:
+  `tools/release/check.py --all` on GitHub's Mac (check `Mac`), and where the commit has the Linux edition its build and
+  tests (check `Linux`; `Linux (arm64)` for the arm64 AppImage) ([docs/mac/TESTING.md](docs/mac/TESTING.md#on-github)).
+  It runs no game, and GitHub's Mac has no OpenGL: a test that draws with it gets the CTest label `needs-opengl`, which
+  that run leaves out.
 - Before treating something as a port bug, check that the original game doesn't do the same (under
   Rosetta for Mac, on Windows for Learn & Play; for Linux, the Mac edition or the original under Rosetta).
 - When you drive the game's UI (scripted input or computer use), write down how you got through each

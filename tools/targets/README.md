@@ -85,7 +85,7 @@ Play's `input_sink` and `set_app_focus`, `win-x86/shims/win32_input.c`, and `si_
 `win-x86/shims/audio/wa_engine.c`). So Learn & Play has 23 of the 28 hook points for mods, 20 in its table and these three;
 it lacks `input_mode_is_cable` and `cables_can_swap`, inlined into their callers, `input_list`, not found in it yet,
 and the two lookups of a note detector, `play_detect_input` and `detect_for_input`, which it has in place wherever one
-is asked for. Of the 162 for a third and a fourth player (not released) the Mac game has 149 and Learn & Play 123: 13
+is asked for. Of the 164 for a third and a fourth player (not released) the Mac game has 151 and Learn & Play 125: 13
 are Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value,
 `scene_add_id`, `notification_show_by_value` and the like), `unsupported` in the Mac's table, and Learn & Play's other
 39 are the Mac's functions it has inlined or in another shape, each saying which name, edit or mid point does its work

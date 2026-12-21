@@ -17,7 +17,10 @@ opens or closes. A change that has Learn & Play on Linux built again (its transl
 list of built-in fixes) says so in its entry: the player's relink refuses it, and the start says so in a window.
 
 In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), mark an entry that isn't out yet with
-`(not released)` or `(after 1.12.0, not released)`; the release turns it into `(new in 1.13.0)`. [install.md](install.md) is the notes' "Install" section.
+`(not released)` or `(after 1.12.0, not released)`; the release turns it into `(new in 1.13.0)`. In the pages a player
+reads (`README.md`, [EDITIONS.md](../EDITIONS.md), each edition's README, INSTALL, CAPTURE and PERFORMANCE) the release
+takes the mark out, and `Not released yet: ` before a sentence too. `bump.py` lists every other "not released" in the
+documentation, for whoever makes the release to go through. [install.md](install.md) is the notes' "Install" section.
 
 ## The steps
 
@@ -26,7 +29,7 @@ In each edition's `PLAN.md`, and in the Linux plan's log (`docs/linux/LOG.md`), 
 | 1. What to check | `tools/release/scope.py` | maps the files changed since the last tag to editions, game builds, suites and game runs |
 | 2. Suites | `tools/release/check.py` | runs those suites, several at a time; a line each and `checks.json`, with Linux's build and run as owed where step 1 names them |
 | 3. Game runs | `tools/release/smoke.sh --mac`, `--lp`; on x86-64 Linux an unattended run | one run to the note highway, for the editions step 1 names |
-| 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the plans' marks, `next.md` emptied; the notes and a commit message draft |
+| 4. The edits | `tools/release/bump.py 1.13.0` | `VERSION`, the issue template, the "not released" marks, `next.md` emptied; the notes and a commit message draft |
 | 5. The commit | by hand | `Release 1.13.0: …`, finished from the draft |
 | 6. The installer | `RS_LP_SEED=… RS_UPDATE_KEY=… tools/release/package.sh` | the installer with the seed, zipped, with its SHA-256 and its signature |
 | 6, Linux | `RS_LP_SEED=… tools/release/linux.sh`, on x86-64 Linux | the Linux edition's AppImage, built in a container of Ubuntu 22.04, and its SHA-256 |
@@ -50,20 +53,22 @@ counts as everything and is listed, so give a new directory its rule in the same
 release you want checked whole.
 
 The Linux edition is the third: a change under `linux/` reaches it alone, and so do the Mac's sources its program
-compiles as they are (`linux/Makefile`: the runtime's hook points, mid points, files and mods, the built-in fixes,
-the input queue, the shell's C half, the renderer's OpenGL backend, Cg, the Steam layer, the guard's rules, the
-AES), which reach it beside the Mac edition. Its build is the AppImage's `make check` and its run an unattended one
-([Linux testing](../linux/TESTING.md#unattended-runs)), both on x86-64 Linux: `scope.py` names them under
-"Linux's build" and "Linux's run", and `check.py`, which runs on the Mac, says they are owed rather than run, in its
-output and in `checks.json`. Its `linux` suite is the edition's Python tests, which build nothing off Linux. The
-release's Linux job (`linux.sh`) runs `make check` in its container, and so does the Tests workflow's Linux job for
-the last commit of each push ([Linux testing](../linux/TESTING.md#on-github)); a Linux run on the release's code is
-made on a Linux PC, or the release says it wasn't. Files only the arm64 build uses (the 64-bit runtime for the Mac
-game on arm64, not released: [Linux ARM64](../linux/ARM64.md)) call for the arm64 build. `scope.py` lists them under
-"arm64 Linux build", and `check.py` says the build is owed. `linux.sh aarch64` runs its `make check`; `mac-check` and
-a build of the game are made by hand. The test of the release tools holds the rules to `linux/Makefile`: a file of
-the other editions it names without a rule that calls for Linux's build (or arm64's, for what it names only for
-arm64) fails it.
+compiles as they are (`linux/Makefile`: the runtime's hook points, mid points, files and mods, the built-in fixes, the
+input queue, the shell's C half, the renderer's OpenGL backend, Cg, the Steam layer, the guard's rules, the AES), which
+reach it beside the Mac edition. So does what it takes of Learn & Play: its Win32, D3D9, audio and Steam layers, its
+app and its setup, the 32-bit runtime and the translator. Its build is the AppImage's `make check` and its run an unattended one ([Linux
+testing](../linux/TESTING.md#unattended-runs)), both on x86-64 Linux: `scope.py` names them under "Linux's build" and
+"Linux's run", and `check.py`, which runs on the Mac, says they are owed rather than run, in its output and in
+`checks.json`. Its `linux` suite is the edition's Python tests, which build nothing off Linux. The release's Linux job
+(`linux.sh`) runs `make check` in its container, and so does the Tests workflow's Linux job for the last commit of each
+push ([Linux testing](../linux/TESTING.md#on-github)); a Linux run on the release's code is made on a Linux PC, or the
+release says it wasn't. What calls for Linux's build and run calls for arm64 Linux's too, all but the x86-64
+loader; files only the arm64 build uses (the Mac game's program there and the 64-bit runtime in it:
+[Linux ARM64](../linux/ARM64.md)) call for arm64's alone. `scope.py` lists them under "arm64 Linux
+build" and "arm64 Linux run", and `check.py` says they are owed. `linux.sh aarch64` runs its `make check`, `mac-check`
+in it; a build of the game and the run are made by hand. The test of the release tools holds the rules to
+`linux/Makefile` and the two it includes: a file of the other editions it names without a rule that calls for Linux's build (or arm64's, for
+what it names only for arm64) fails it.
 
 What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 
@@ -96,9 +101,10 @@ files from the Release workflow's Linux job ([On GitHub](#on-github)), or from a
 copied into `build/release`. `publish.sh` refuses a release without them, or with files other than the ones
 `linux.txt` lists. The AppImage is not signed and doesn't update itself: a player downloads the new one.
 
-The arm64 AppImage is a beta:
+The arm64 AppImage is a beta. It sets up both games:
 
-- **Build**: `tools/release/linux.sh aarch64`, with the same seed. It lists the files in `linux-aarch64.txt`.
+- **Build**: `tools/release/linux.sh aarch64`, with the same seed. It refuses an AppImage without the Mac game's part;
+  `MAC_GAME=0` makes one without it, on purpose. It lists the files in `linux-aarch64.txt`.
 - **Where**: on an arm64 Linux PC it runs natively. On an x86-64 PC it is emulated, which needs qemu-user registered
   for arm64 (Fedora: `qemu-user-static`). There it took 18.5 minutes on a 6-core PC once the container's image was
   made (2026-12-21); making the image the first time takes some hours.

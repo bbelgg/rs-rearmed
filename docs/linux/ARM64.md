@@ -8,10 +8,10 @@ install) has been built there since. The headings follow [how the Mac port works
 read side by side; the steps that come out of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
 The Mac game has been translated and linked for arm64 Linux on an x86-64 PC, and its initializers run, under emulation
-there and on an Apple M1 with Fedora Asahi Remix, where it reaches a song's note highway on the M1's GPU, as x86-64 does
-(not released, [where it stands](#where-the-mac-game-stands)); Learn & Play's program has been built for it and started
-under emulation ([Learn & Play](#learn--play)). What was measured, and how, is [at the end](#how-this-was-found); a
-statement that rests on general knowledge of Linux and not on this tree says "to check".
+there and on an Apple M1 with Fedora Asahi Remix, where the setup builds it and it plays, with the Real Tone Cable and
+the lessons' videos (not released, [where it stands](#where-the-mac-game-stands)); Learn & Play is built for it too and
+plays on that M1 and on a Raspberry Pi 5 ([Learn & Play](#learn--play)). What was measured, and how, is [at the
+end](#how-this-was-found); a statement that rests on general knowledge of Linux and not on this tree says "to check".
 
 ## Overview
 
@@ -63,14 +63,14 @@ tuner, calibration and a song's note highway at 60 frames a second, and ends cle
 - **Built in two halves**, as Learn & Play's program is: `make -C linux mac` builds all but the game into one object
   (`mac-game/mac-host.o`, with `mac-link.sh` and `modules.txt` beside it), and `linux/install/mac_build_linux.py`
   translates the player's decrypted image with the Mac's choices, compiles it, makes the imports' thunks and links the
-  program. An AppImage built with `MAC_GAME=1` runs it on the player's PC ([the setup](#the-setup-on-arm64)).
+  program. The arm64 AppImage's setup runs it on the player's PC ([the setup](#the-setup-on-arm64)).
 - **The imports** are bound from x86-64's table (`darwin-imports.tsv`), in its order, through `rc_image_bind`. The
   image sits at its own address, so `rc_slide` is 0, as on x86-64.
 - **The built-in fixes** come as in the Mac's translated build: x86-64's override modules (zlib, crypto, online, audio,
   mods, hooks) linked natively and left out of the translation, and the edits and mid points written into the
   translation. The Mac's other modules (lua, png, jpeg, efd, efd_qi, dsp) are for speed and stay translated for now.
 - **The videos** are played by the game's own Bink library, RAD's, translated beside the game and loaded from the same
-  file as on x86-64 ([Video](#video-bink)). Not yet run on an arm64 PC.
+  file as on x86-64 ([Video](#video-bink)), checked on the M1 too.
 
 Measured: the build on the x86-64 PC (12 cores), cross-compiled with clang 23 at `-j8`; the runs under qemu-user there
 and on the M1:
@@ -164,31 +164,28 @@ for bit. The test's tone feed made the difference: a pipe holds 256 KB on the M1
 1,260 to 1,280 frames to tune.
 
 **With the Real Tone Cable** (2026-12-20): the program, started in a window on the M1's KDE Plasma desktop, with
-the real cable plugged in. The cable is found and works, by the player who ran it; nothing more of that run is
-recorded here.
+the real cable plugged in. The cable is found and works, and the game was played with it and runs smoothly, by the
+player who ran it. Nothing more was recorded: no log, no frame times, no score.
 
 Not done yet:
 
-- **A song played**: its notes matched from the input, with a guitar on the real cable or tones from its arrangement,
-  its sound heard, and its score, written up. The tuner said the cable was unplugged until the input was set to the
+- **A song's run written up**: its notes matched from the input, with a guitar on the real cable or tones from its
+  arrangement, its sound and its score. The tuner said the cable was unplugged until the input was set to the
   cable: these saves' profile had DIRECT CONNECT with no input. The mods' parts that need a song (the mid points at its
   load, `seven_pp1` and `plain_pp_sngd`, and the highway's mods) haven't run here: the song runs loaded no mods.
-- **rearmed-mods' own tools**: its settings app and `build.sh --install` take arm64 Linux for Learn & Play alone, so
-  they neither install the library into the Mac game's `mods/` nor show its `RSMods.ini`; the runs above had it copied
-  by hand. The library needs no change. That project's work, once this program is offered.
 - Whether the initializers leave the same data as on x86-64 (only that none faulted), and the menus by mouse. How the
   checks run: [TESTING.md](TESTING.md#the-recompiler).
 
 ### The setup on arm64
 
-Not released (2026-12-21). An AppImage built with `MAC_GAME=1` (`linux/install/container-build.sh aarch64`) carries
-the program's part (`usr/lib/rs-rearmed/mac-game/`: `mac-host.o`, `mac-link.sh`, `libz.a`, `modules.txt` and the
-thunks' prototypes, `protos.json`), and its setup builds the program on the player's PC from their own copy of the
-game. A release's AppImage leaves `MAC_GAME` off, so on arm64 it offers Learn & Play alone, as before.
+A beta (not released). The arm64 AppImage (`linux/install/container-build.sh aarch64`) carries the program's part
+(`usr/lib/rs-rearmed/mac-game/`: `mac-host.o`, `mac-link.sh`, `libz.a`, `modules.txt` and the thunks' prototypes,
+`protos.json`), and its setup builds the program on the player's PC from their own copy of the game. `MAC_GAME=0` makes
+an AppImage without the part, which offers Learn & Play alone.
 
 - **Offered** where the AppImage has the part (or `MAC_HOST_DIR` names one), or the home has the program built
   (`rs_mac.offered`). An AppImage without the part, run on a home with the game built, starts that program, and
-  its Install Again says to use the test version that set it up.
+  its Install Again says to use a release's AppImage.
 - **Before Steam** the setup checks that a compiler is there (`$RS_CC`, or clang, gcc or cc on the PATH) and that the
   build folder's path has no space (the build's `build.ninja` and `mac-link.sh` take paths as one word), and says
   the time and room the build takes (`tools/targets/mac-x64/target.toml`).
@@ -204,9 +201,8 @@ game. A release's AppImage leaves `MAC_GAME` off, so on arm64 it offers Learn & 
 - **The videos' library** is a stage of its own, after the game's compile: the copy of `libBink2Macx64.dylib` in
   `image/` is translated and compiled, with its own key. A game folder without the file, or with one that isn't the
   library as Steam has it, gives a program without videos. That program closes when it opens one, as a lesson does.
-  The build says so, and the program says so at each start. A home that an earlier test version built is told to
-  install again at its next start. That build keeps the translated game, so it is only the library, the thunks and the
-  link.
+  The build says so, and the program says so at each start. Once the file is there, Install Again builds only the
+  library, the thunks and the link, as the translated game is kept.
 - **The build folder** is `<home>/build/mac`, or `$RS_BUILD_DIR/mac-arm64/mac`. One given with `RS_BUILD_DIR` is
   recorded in `<home>/build-dir`, so starts from the menu and the window's Install Again use it too (Learn & Play's in
   `learn-play/build-dir`, by the same code); where its disk isn't connected, the setup
@@ -219,11 +215,16 @@ game. A release's AppImage leaves `MAC_GAME` off, so on arm64 it offers Learn & 
   saying to install again. Any failure starts the program built before.
 - **Mods** load from `<home>/mods` as on x86-64. The network guard and its filter are in `mac-host.o`.
 
-What was run (2026-12-21; nothing on an arm64 PC):
+What was run (2026-12-21 and 22):
 
+- **The setup on an arm64 PC**: the AppImage on the M1 (8 GB, Fedora Asahi Remix, gcc 16), given a copy of the game's
+  folder and no DLC, twice in the same test home: before the videos' library was built, and with it. Each took 33
+  minutes at one job, with a peak of 723 and 685 MB for all of the build's processes, and left a 103 MB program that
+  starts and runs offscreen. A gcc job counted 1.2 GB then; it counts 0.8 GB now, so that PC gets two or three jobs.
+- **A lesson from that home**: its video played, looked at in the run's pictures ([Video](#video-bink)).
 - The installer's Python tests (318; the window's under xvfb), the build driver's and the thunks' tests, and x86-64's
   `make -C linux check`.
-- The arm64 AppImage built with `MAC_GAME=1` on the x86-64 PC, with its checks under emulation: `mac-check` (40 game
+- The arm64 AppImage built on the x86-64 PC, with its checks under emulation: `mac-check` (40 game
   functions in `mac-host.o`, 49 names a mod looks up exported), the installer's tests, glibc 2.34 at most.
 - A player's build run from that AppDir on the x86-64 PC with a cross clang at 8 jobs: 633 s, a 107 MB program, then a
   relink; the program's 3,487 initializers ran under qemu-user (`mac-init-check`). gcc 11 compiled the three largest
@@ -232,11 +233,8 @@ What was run (2026-12-21; nothing on an arm64 PC):
 - The translation alone at 4 jobs peaked at about 150 MB in its largest process, so on a small PC the compile is what
   needs memory; the jobs are set by the free memory.
 
-Left before it is a beta: the setup run on an arm64 PC (the M1 under Fedora Asahi Remix, a Raspberry Pi 5), with the
-build's time and peak memory measured there (`target.toml`'s 15 minutes is an estimate from the cross build); the
-route from Steam's download on arm64; a song played from a home the setup made; `MAC_GAME` on in a release's
-AppImage, with the player's pages; and rearmed-mods' settings app and installer, which take arm64 Linux for Learn &
-Play alone ([Not done yet](#where-the-mac-game-stands)).
+Left: the setup and the game on a Raspberry Pi 5, where the build may take hours (an estimate); the build's time at more
+than one job; the route from Steam's download on arm64; and a song played from a home the setup made.
 
 ## The machine
 
@@ -680,20 +678,21 @@ The game's own Bink library plays the videos, as on x86-64 ([DESIGN.md](DESIGN.m
   that can't be translated whole is refused with the function and the reason (`gen_library.py --any-file`, a
   developer's, takes any file and does the same).
 
-**What was checked** (2026-12-21, all on x86-64 PCs, the arm64 program under qemu-user;
-[how](TESTING.md#the-games-videos-on-arm64)):
+**What was checked** (2026-12-21 and 22, on x86-64 PCs with the arm64 program under qemu-user, but for the two rows of
+the M1; [how](TESTING.md#the-games-videos-on-arm64)):
 
 | | |
 |---|---|
 | Every video of the game, read whole first | 394 of 394 the same as RAD's own code: 301,688 frames and 2,412 MB of sound |
 | A sample as the game streams them | every 8th video, 50 of 50 the same: 36,879 frames and 295 MB of sound |
+| On the M1, with the program its setup built (gcc 16) | 34 of 34 videos the same as x86-64's |
+| A lesson on the M1, from the home its setup made | its video looked at in the run's pictures, drawn on the M1's GPU. The game took about 28% of one core over the run and 600 MB. Offscreen, with silent sound |
 | The library compiled with gcc 13 for arm64 | 11 of 11 videos of one lesson the same, 5,979 frames |
 | A lesson played by the game | Attaching Your Strap, with the drawing switched off for speed: 1,360 luma and 2,719 chroma pictures the game gave to OpenGL, the same as x86-64's and in the same order. It covers the game's own reader and upload |
 | The import report | x86-64's, with the library: 16 Bink's, and the library's own 49 |
 | The game's own translation | not touched: the same C, the same keys |
 
-Not seen yet: a video on the screen on arm64, and its sound heard. Not run: mods beside it, as qemu-user can't set the
-system-call filter that they need.
+Not done yet: a video's sound heard on arm64, and one played with mods loaded.
 
 **What it costs**
 
@@ -703,7 +702,8 @@ system-call filter that they need.
 | A home built before, Install Again | 14 s on that PC, as the game's part is kept |
 | Room | 7 MB while it builds, 0.9 MB kept; the program is 0.5 MB larger |
 
-**Speed on a real arm64 PC: not measured.** An estimate, for the 1024x576 videos, which need 24 or 25 frames a second:
+**Decoding speed on a real arm64 PC: not measured.** An estimate, for the 1024x576 videos, which need 24 or 25 frames a
+second:
 
 - Compiled for x86-64, the translation decodes 400 to 800 frames a second on one core of the PC, with about 20 million
   instructions a frame. RAD's own code decodes 1,100 to 2,200. Under qemu-user the translation decodes about 50.
@@ -837,22 +837,25 @@ builds it too, and on arm64 builds Learn & Play's part alone. What arm64 needed:
   network guard's filter had its arm64 branch already (`netguard_linux.c`); the runtime's fences and the FPCR
   mapping are the Mac's code.
 
-The game was translated and compiled for arm64 on an x86-64 PC (clang `--target=aarch64-linux-gnu`, the same
-translation as x86-64's, 22 minutes), and started under qemu-user in an arm64 Ubuntu 22.04 container with Xvfb and
-Mesa's llvmpipe, by the setup's own `run`: it reaches the title screen in about three minutes at 640x360. So did a
-program linked by the setup's driver with the AppImage's route: the host part built by gcc 11 in that container and
-the game linked with the AppImage's sysroot by the pinned clang, which the driver downloaded, checked and unpacked
-itself. The checks that are Learn & Play's pass there (`make check`, `lp-check`, `check-d3d9`, `check-gl`), but
-for what `EMULATED=1` leaves out: the system-call filter, which qemu-user has not got (so no mods load under
-emulation), and the setup's test of a stopped build, whose signal qemu-user loses. `container-build.sh aarch64` makes
-an arm64 AppImage of it (6 MB, glibc 2.34 at most), Learn & Play alone, whose setup offers Learn & Play alone, takes
-PyPI's arm64 wheels for the translator, and builds with the system's compiler or the pinned clang.
+The game was translated and compiled for arm64 on an x86-64 PC (clang `--target=aarch64-linux-gnu`, the same translation
+as x86-64's, 22 minutes), and started under qemu-user in an arm64 Ubuntu 22.04 container with Xvfb and Mesa's llvmpipe,
+by the setup's own `run`: it reaches the title screen in about three minutes at 640x360. So did a program linked by the
+setup's driver with the AppImage's route: the host part built by gcc 11 in that container and the game linked with the
+AppImage's sysroot by the pinned clang, which the driver downloaded, checked and unpacked itself. The checks that are
+Learn & Play's pass there (`make check`, `lp-check`, `check-d3d9`, `check-gl`), but for what `EMULATED=1` leaves out:
+the system-call filter, which qemu-user has not got (so no mods load under emulation), and the setup's test of a stopped
+build, whose signal qemu-user loses. `container-build.sh aarch64` makes an arm64 AppImage of it (6 MB, glibc 2.34 at
+most), with the Mac game's part too since. Learn & Play's setup takes PyPI's arm64 wheels for the translator, and builds
+with the system's compiler or the pinned clang.
 
-Not yet known, as it needs a run on the machine: 16 KB pages (qemu-user has the host's 4 KB), the filter and mods, the
-picture on the Apple GPU (whose Mesa has what the OpenGL path takes: [The machine](#the-machine)) and the window on
-Wayland, sound and the guitar, the game's speed, Steam under FEX and muvm (whether the
-setup's depot download reaches it; a game folder copied from elsewhere, `--game`, needs no Steam), and the AppImage's
-FUSE runtime there.
+On arm64 PCs (2026-12-19 and 20), with the program the AppImage builds: on the Asahi machine (16 KB pages, the Apple
+GPU) the setup and the game work, with the Real Tone Cable. On a Raspberry Pi 5 (64-bit Raspberry Pi OS, V3D 7.1 with
+OpenGL 3.1, Mesa 24.2.8) the AppImage set the game up with the Steam snap, which runs Steam's x86-64 client with FEX,
+once the setup counted a process by the program it was started as; a song plays at about 19 frames a second at
+1920x1080 and the menus at about 31, the GPU the limit, and exclusive mode couldn't open the output (card 0), so the
+game played through PipeWire. A release builds the AppImage as a beta (not released). Still to see: Steam under FEX
+and muvm on the Asahi machine (whether the setup's depot download reaches it; a game folder copied from elsewhere,
+`--game`, needs no Steam), mods on arm64, and other arm64 PCs.
 
 ## Tests
 

@@ -134,8 +134,8 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 **Mods**
 
-- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28; of the 162 more for three and four players, not
-  released, 149 have an address in this game, and the other 13 are Learn & Play's own shapes of a Mac function). A mod
+- **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28; of the 164 more for three and four players, not
+  released, 151 have an address in this game, and the other 13 are Learn & Play's own shapes of a Mac function). A mod
   built with `rc_mod.h` is one dylib for this app and Learn & Play, as `rearmed-mods.dylib` is.
 - **Files a mod serves**: a mod's file provider answers for the files the game opens, their sizes and folder listings
   (`rc_file.h`, [DESIGN.md](DESIGN.md#built-in-fixes-and-mods)), the same interface in both editions.
@@ -530,7 +530,12 @@ Being looked into, with no promise of if or when:
   ([docs/linux](../linux/README.md)): the game's own code runs untranslated, with a Darwin layer for the 681 symbols it
   imports from macOS's libraries, a shell on SDL 3, the renderer's OpenGL path on Mesa, sound through PipeWire,
   PulseAudio, JACK or ALSA, the built-in fixes and mods, and an AppImage whose setup takes the game from the player's
-  Steam. arm64 is investigated only: the translated game compiles for it as it is ([its plan](../linux/PLAN.md)).
+  Steam. On arm64 the setup builds the game on the player's PC, as this edition's does, and Learn & Play too: a beta
+  ([its plan](../linux/PLAN.md)).
+- **The videos by the game's own library**: arm64 Linux translates RAD's `libBink2Macx64.dylib` from the player's game
+  ([Linux](../linux/ARM64.md#video-bink)), as Learn & Play does `bink2w32.dll`. The same module could take the place of
+  FFmpeg and its Bink 2 patch here and on iPhone and iPad: no FFmpeg to build, and none of its source beside a release.
+  Its loading is under `__linux__` in `rc_image.c` today. Not started; its speed against FFmpeg's is not measured.
 - **One code base for both games**: shared today are the recompiler with its two front ends, the renderer, CoreAudio,
   the offline Steam behaviour, the mod loader with its hook points and ABI, the per-game tables, the built-in fixes
   that need nothing of one game alone, the installer app, the game-file copy and Steam download, the measured runs and

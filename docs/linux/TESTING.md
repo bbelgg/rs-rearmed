@@ -17,8 +17,9 @@ The usual commands, from the repository's root:
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
 | build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
 | build an AppImage that sets Learn & Play up (not released; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
-| build an arm64 AppImage of Learn & Play, for a test (not released) | `linux/install/container-build.sh aarch64` | x86-64 Linux with qemu-user in binfmt_misc ([ARM64.md](ARM64.md#learn--play)) |
+| build the arm64 AppImage, a beta with both games (not released) | `linux/install/container-build.sh aarch64` (`MAC_GAME=0` leaves the Mac game out) | arm64 Linux, or x86-64 Linux with qemu-user in binfmt_misc ([ARM64.md](ARM64.md#the-setup-on-arm64)) |
 | build the Mac game's program for arm64, and run its initializers (not released) | `linux/install/mac_build_linux.py build`, then `make -C linux mac-init-check MAC_BUILD=WORK` | arm64 Linux, or x86-64 Linux with a cross compiler and qemu-user ([The recompiler](#the-recompiler)) |
+| compare the game's videos on arm64 with x86-64's (not released) | `make -C linux mac-video-check`, or `python3 linux/video_test.py` | the same, with the game ([The game's videos on arm64](#the-games-videos-on-arm64)) |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
@@ -40,6 +41,7 @@ make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's Ope
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (not released)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (not released; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
+make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
 
@@ -58,6 +60,7 @@ tables hold addresses and counts, none of the game's bytes.
 | The layer's vector maths | `make -C linux check` (`linux/test/vector_test.c`), on x86-64 and on arm64 (there under qemu-user too) | simd's 4x4 identity and inverse (exact for a scale with a translation, the identity times a full one, none for a matrix that has none); vDSP's FFT (PFFFT's at the game's 1,024, 4,096 and 8,192 points and its smallest, 16, and the radix-2 one at 8, against a DFT in doubles, forward and inverse, with a stride of 2 and the output over the input); vForce's `vcosf` and `vpowf` within 4 units in the last place of double precision, each lane its own. x86-64's are SSE's and libmvec's, arm64's NEON's and the C library's, held to the same references |
 | The 64-bit runtime (arm64, not released) | `make -C linux check` on arm64 (`linux/test/rt64_test.c`), under qemu-user too | the recompiler's runtime that the Mac game's translation runs on, with no game: calls each way between native code and functions of the test's own, a guest longjmp over native frames and a native one over a guest call, a new thread's FPCR, id and stack, the main thread on the big stack, a guest's `printf` and `sscanf` into glibc's (a `long double` too), and native code calling a guest variadic function. Given the image, it binds it as `rc_image.c` does on Linux: 681 imports (597 called), 3,487 initializers, slide 0, the lazy pointers holding their answers |
 | The Mac game's program (arm64, not released) | `make -C linux check` on arm64: `mac-check`, and `mac-init-check MAC_BUILD=WORK` (`linux/mac/mac.mk`) | `mac-check`: the program linked with a stand-in for the game (`mac/test/nogame.py`): what it asks of the translation and of the libraries, one function for each the override modules stand in for, the names a mod looks up; given the image, `--bind-only`'s import report exactly x86-64's (`mac/test/imports.expected`). `mac-init-check`: the program `mac_build_linux.py` made in WORK, its names, and `--init-only` on the image: the same report, and every initializer run. Without the image or a build, each says what it did not run |
+| The videos' library (arm64, not released) | `make -C linux check` on arm64: `mac-library-check` (`tools/ws7/recomp/library/test_library.py`, also on x86-64 by itself), and `mac-video-check` (`linux/video_test.py`) | `mac-library-check`: a made-up library translated beside a made-up image and run ([the recompiler's tests](../recompiler/README.md#tests)). `mac-video-check`: [the game's videos](#the-games-videos-on-arm64) |
 | Calls into the game | `make -C linux check` (`linux/test/call_test.c`) | the calls native code makes into the game's code (`linux/src/direct.c`): integer arguments in the six registers and on the stack, SSE ones, the four results, a 16-byte aligned stack at the callee, a virtual call; on functions of the test's own |
 | Patches | `make -C linux check` (`linux/test/patch_test.c`) | what `linux/src/patch.c` writes into code, on code of the test's own: an edit group's four forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, a mid point by a jump, by a breakpoint and at an instruction an edit moved, and once the start's writes are done the stubs read and run only and a write refused; and the mods (`rsl_load_mods`) loaded only with the network guard's system-call filter in force, none without it and a line that says so |
 | Names a mod looks up | `make -C linux check` (`linux/test/mod_names.list`) | every name rearmed-mods' Linux build finds in the program at run time, among its dynamic symbols: the runtime's files, edits, mid points and call by name, the overlay's and the render API's, the program's own `rs_picture_grade` and `rs_window_screen`, and the Darwin layer's Core Audio calls; and SDL 3 one of its libraries, for `SDL_GetModState`. A name renamed or made static would break that mod with nothing else failing |
@@ -67,7 +70,8 @@ tables hold addresses and counts, none of the game's bytes.
 | The game's initializers | `make -C linux check`, with the image | `rs-rearmed --init-only` in a home of its own (`build/linux/check-home`) with no mods (`RS_LOAD_MODS=0`): the image mapped and bound, the game's functions replaced, every initializer run. Without the image its line says they were not run |
 | zlib and AES | `make -C linux check`, with the image; `RS_GAME_DIR=` the game's folder adds its archives and songs | `linux/test/crypto_test.c`: the image loaded as the program loads it, nothing replaced, and what the program puts in the place of the game's zlib (zlib-ng) and AES (AES-NI) run against the game's own on the same inputs. The shared crypto cases (`shims/game/test/crypto_cases.h`) that reach the AES, each run on the game's functions and on the Linux build's mix and the transcripts compared: rijndael, ctr, cfb and preview, and with the game's folder every archive's table and the songs' files; every compressed block of the game's own archives and of one DLC archive in fifty, and made-up streams, inflated by both (an error the same error), with `crc32`; and the time each side took. On the Bazzite PC: 140,848 checks, 1,980 archives, 349 songs' files |
 | Renderer | `make -C linux check-gl` | `shims/opengl`'s offscreen test with every call checked for an OpenGL error (`RS_GL_CHECK=1`), and `shims/cg`'s render test on its `arb` and `glsl` backends, built for Linux over `libRSSystemGL.so`. They draw: a GPU or Mesa's software renderer, and no display. The offscreen test's render API cases run here on OpenGL (`linux/gl/render_gl.c`): a texture replaced, hidden and given back, on another unit, from a mipmapped texture, and a compressed one, with the game's binding, active unit and pixel-store state (an unpack buffer bound) found as they were. Off the Mac, a draw that samples the texture it draws into (the tuner's pattern, in a core profile and the legacy one) has its texture barrier, counted, and draws that leave that texture bound to a unit they don't sample (a GLSL program's, an ARB fragment program's, fixed function's) have none |
-| Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | the layer's host test (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend with every call checked for an OpenGL error; its 1,818 checks pass. It draws as `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display |
+| Learn & Play's window (not released) | `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`) | `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, the context handed between threads; and with an X server of its own (`Xvfb`), which the test ends while the window is drawn: the game is asked to quit, once, and Xlib doesn't end the program |
+| Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | the layer's host test (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the runtime it links, on the renderer's OpenGL backend with every call checked for an OpenGL error, and again with anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It draws as `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display |
 | Learn & Play's audio layer (not released) | `make -C linux check-lp-audio` (also in `check`) | the layer's test (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`): with no sound system (the output on the layer's clock, a 44.1 kHz render refused), then twice on a made-up one (`linux/lp/test/made_up_backend.c`: the cable, a four-channel interface, a microphone and a virtual input), its inputs as they come and handed over on the output's thread: the shared test's endpoints, render, capture, waveIn and `si_io`, then the list's order and game names, the tone through each input, the settings' gain once, the cable's control and another input's level with calibration's mark, 1024-frame input pieces with none dropped, the output's frames a call, starts and stops, 3 x 256 and 1024 frames asked at once with no underrun (and many with `RS_AUDIO_ONE_CALLBACK=0`), the graph running for an input alone, and the cable pulled out and put back while its stream runs. `test_audio --system` runs the shared test on the desktop's sound system (it plays a tone; `--system --list` lists the devices alone) |
 | Adv Display Settings' rows | `make -C linux check-lp-menu` (also in `check` and `lp-check`) | the native half's list of RS Re-ARMed's rows on Linux (`menu_options_common.c`, as the built-in fix is compiled for Learn & Play's program; `linux/lp/test/lp_menu_list.c`), Learn & Play's (not released) and the Mac game's, each the same rows in the same order as the overlay's (`cache_overlay.py`: `LP_LINUX_MENU_OPTIONS`, `LINUX_MENU_OPTIONS`) |
 | Import table | `python3 linux/test_import_census.py` (ctest `linux.imports`) | the census on a made-up Mach-O, the table's form, and with the image that `linux/darwin-imports.tsv` names exactly its imports (`python3 linux/import_census.py --check` does that last part by itself); and that what [DESIGN.md](DESIGN.md)'s Overview (its drawing of the process included) and Per-game tables, and `linux/README.md`, say of the imports, the patch sites, the edits and the overrides is the tables' own: the imports by class and library, the hook points, mid points, breakpoints and edits of `patch-sites.tsv` and `patch-edits.tsv`, the overrides the Makefile takes from `tools/targets/names`, and the built-in fixes' mid points (not the image's 3,487 initializers, nor the 49 imports of RAD's Bink library) |
@@ -109,18 +113,20 @@ the Bazzite PC (2026-12-18): 8.0 ms with PipeWire (5.3 ms with `--cable`), 21.3 
 
 Not applicable on x86-64 to the Mac game: nothing of it is translated, its own code runs. The recompiler's tests are in
 [its README](../recompiler/README.md#tests). On arm64 Linux the Mac game is translated as the Mac does it (not
-released, [ARM64.md](ARM64.md#where-the-mac-game-stands)), and its checks are run by hand: the Tests workflow's Linux
-job is x86-64's ([On GitHub](#on-github)). On an arm64 PC, or on an x86-64 one with a cross compiler (clang
+released, [ARM64.md](ARM64.md#where-the-mac-game-stands)). The arm64 AppImage's build runs the checks that need no game,
+and so does the Tests workflow's job `Linux (arm64)` ([On GitHub](#on-github)); those with the game are run by hand. On
+an arm64 PC, or on an x86-64 one with a cross compiler (clang
 `--target=aarch64-linux-gnu` with an Ubuntu 22.04 arm64 sysroot, the sysroot's SDL 3) and qemu-user in binfmt_misc
 (`QEMU_LD_PREFIX=` the sysroot), with `EMULATED=1` there:
 
 ```sh
 make -C linux all gl mac check IMAGE=IMG   # the runtime (rt64_test), the program with no game (mac-check), and more
-"$PY" -I linux/install/mac_build_linux.py build --image IMG --host build/linux/mac-game --work WORK --py "$PY"
+"$PY" -I linux/install/mac_build_linux.py build --image IMG --bink LIB --host build/linux/mac-game --work WORK --py "$PY"
 make -C linux mac-init-check MAC_BUILD=WORK IMAGE=IMG   # the game's program: its imports and initializers
 ```
 
-IMG and WORK are absolute paths: `make -C linux` reads a relative one from `linux/`, the driver from where it runs.
+LIB is the game's `libBink2Macx64.dylib` (a home's `image/` has it, beside IMG); without `--bink` the program has no
+videos. IMG and WORK are absolute paths: `make -C linux` reads a relative one from `linux/`, the driver from where it runs.
 `$CC` is the compiler for arm64 (`-fsigned-char` is added), `$NM` an `nm` for its objects, and `$PY` a Python with
 capstone; the thunks' prototypes need a clang. WORK holds the generated C and all made from it, the player's own game:
 keep it out of the tree. The build took 636 s at `-j8` on the x86-64 PC
@@ -139,6 +145,48 @@ beside it, SDL 3's too) and the image; the test programs `make check` built in `
 library from `WORK/out`). Each runs as the Makefile runs it, the programs in a home of their own
 (`RS_NATIVE_HOME=DIR RS_LOAD_MODS=0`), and the report's lines are compared with `linux/mac/test/imports.expected`. So
 they ran on an Apple M1 with Fedora Asahi Remix, with the filter set ([ARM64.md](ARM64.md#where-the-mac-game-stands)).
+
+#### The game's videos on arm64
+
+`rs-rearmed --video FILE` decodes one of the game's Bink videos and prints a hash of each frame and of its sound. On
+x86-64 that is RAD's own code, on arm64 its translation. `linux/video_test.py` runs both and compares every line:
+
+```sh
+python3 linux/video_test.py --image IMG --game GAME --native build/linux/rs-rearmed --translated WORK/out/rs-rearmed
+```
+
+- GAME is the player's game folder or its copy: `video.psarc` and `etudes.psarc` have 394 videos. Each is extracted to a
+  temporary folder and deleted after. Without the game, the image, the library or a program, it says which is missing
+  and skips.
+- It decodes all of them, each read whole first. `--every N` takes each Nth, `--match TEXT` those with TEXT in their
+  names, `--jobs N` runs N at a time.
+- `--stream` plays them as the game plays most: a thread of the library's reads ahead, and the frames come at the
+  video's pace. RAD's own code then loses a frame's data now and then on a loaded PC, so a video that differs is run
+  once more on both sides, and the output says so.
+- An arm64 PC can't run RAD's code. Run it once on the x86-64 PC with `--lines DIR` and no `--translated`. Copy DIR,
+  and give `--lines DIR` in the place of `--native` there. DIR has numbers only.
+- `make -C linux mac-video-check MAC_BUILD=WORK IMAGE=IMG RS_GAME_DIR=GAME NATIVE=PROGRAM` runs it on every 80th
+  (`VIDEO_EVERY`, `VIDEO_MATCH`; `VIDEO_LINES=DIR` in the place of `NATIVE`).
+
+**A lesson's video in the game itself, under qemu-user** (2026-12-21). It checks the game's own reader and its upload of
+the frames. The two programs' texture logs are compared, not pictures:
+
+- `RS_GL_TEX_LOG=FILE` writes a line with a hash for each new texture. The video's are 1024x576 and 512x288, format
+  0x1903.
+- `GALLIUM_NOOP=1` (Mesa's) leaves out the drawing, so the game runs at 30 frames a second or more under qemu-user. The
+  uploads are still made; the pictures are black. Drawn with llvmpipe it took 2 to 6 seconds a frame.
+- On an 8-thread Haswell PC, Ubuntu 24.04's qemu 8.2 stood still for minutes in llvmpipe. qemu 11.1 with
+  `-cpu cortex-a76` was used instead.
+- No mods, a profile in the saves, `--size 800x600`. x86-64's keys: `--keys
+  1300:return,1800:return,2200:down,2260:down,2320:down,2380:down,2500:return,2900:down,3100:return,3500:return` (the
+  title, the profile, LESSONS, Attaching Your Strap, its page, the video from about 3700).
+- arm64's, as its loading takes longer: `--keys
+  1500:return,2100:return,2700:down,2760:down,2820:down,2880:down,3000:return,3500:down,3700:return,4100:return`.
+- The hashes of the two sizes, in order, are the same in both logs, as far as the shorter run went.
+
+What it gave: [ARM64.md](ARM64.md#video-bink).
+
+#### The game itself
 
 The game runs there as an [unattended run](#unattended-runs) does, with a copy of the game folder and saves in the home,
 and `--picture` given a whole path (a relative one is not saved). On the M1 (2026-12-20, a profile in the saves, no
@@ -254,11 +302,15 @@ job `Linux`, on GitHub's Ubuntu 24.04, where the commit has `linux/Makefile`:
   the renderer's and Cg's libraries, `check`'s C tests and its Python tests on that system's Python 3.10, and the
   AppImage;
 - runs the `linux` suite of `tools/release/check.py` on the runner's own system, its Python and C compiler with no
-  SDL 3: `test_loader.py` builds the program into a folder of its own with no warning and runs `check`'s programs,
+  SDL 3 and, for the installer's window (`test_rs_gui.py`), its GTK 3 under `xvfb-run`: `test_loader.py` builds the program into a folder of its own with no warning and runs `check`'s programs,
   built there with `_FORTIFY_SOURCE=3`, which Ubuntu 24.04's gcc sets unasked (glibc's checks of buffer sizes, which
   the container's gcc makes at a lower level);
 - checks that the AppImage's program and libraries ask for no newer C library than Ubuntu 22.04's, glibc 2.35;
 - keeps the AppImage for a week as the artifact `linux-appimage`, for trying the change.
+
+The job `Linux (arm64)` does the same for the arm64 AppImage (`container-build.sh aarch64`, the artifact
+`linux-appimage-aarch64`) on GitHub's arm64 Ubuntu 24.04, without the `linux` suite. arm64's `make check` has
+Learn & Play's checks and, of the Mac game's, those that need no game ([The recompiler](#the-recompiler)).
 
 That is Linux's build of [Release checks](#release-checks) for the commit, which `check.py` on a Mac names as owed.
 Where the commit has no Linux edition, the job says so and passes. Its job `Mac` runs `check.py --all` on GitHub's
@@ -268,8 +320,8 @@ Mac, this edition's `linux` suite among them, where what needs x86-64 Linux skip
 What it leaves out: the game. No image and no game folder are there, so `check` says the game's initializers and the
 zlib and AES against the game's were not run, and `test_loader.py`'s cases with the image or the game skip. Nor are
 `check_patch_sites.py` (no suite runs it), `check-gl`, which draws, the AppImage's start, or Linux's run of a release,
-an [unattended run](#unattended-runs) on a Linux PC. Nor anything of arm64: the job builds x86-64's, and arm64's
-checks, Learn & Play's and the Mac game's, are run by hand ([The recompiler](#the-recompiler)).
+an [unattended run](#unattended-runs) on a Linux PC. On arm64 the same goes for a build of the game and the checks of
+it.
 
 Which checks a pull request has to pass before it can be merged is a setting of the repository, which its owner
 turns on: a ruleset (or branch protection) on `main` that requires the status checks `Mac` and `Linux`
@@ -284,6 +336,7 @@ real Steam for anything, and they run on any machine. From `linux/install`:
 ```sh
 cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp_build_linux test_rs_lp test_mac_build_linux \
     test_rs_mac
+GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: needs GTK 3 for Python
 ```
 
 - **`test_rs_install.py`** (ctest `linux.install`): where Steam's downloads are, the Mac's install tools with Linux's
@@ -315,7 +368,8 @@ cd linux/install && python3 -m unittest test_rs_install test_rs_settings test_lp
   their ELF names until none is (and a list that never settles stopping the build), `-fsigned-char` and the AST's
   target given to the compiler, a compiler for another machine refused, a failed step named with its log, `--from
   link`, an x86-64 `mac-host.o` and a build folder with a space refused, the build's options in the relink's key, no
-  compiler said with what to install, and the command line.
+  compiler said with what to install, and the command line. And the videos' library: its stages and keys, a home
+  without videos that gets them with the game's archive kept, a missing or refused library, and the relink with it.
 - **`test_rs_mac.py`** (not released): the Mac game's setup and start on arm64, on a made-up game with the build
   driver stood in for (`mac_driver.py`): the program and its libraries installed beside the image, what the setup
   says, no compiler or a build folder with a space said before Steam is asked, no room, a failed or stopped build, a
@@ -360,7 +414,8 @@ python3 linux/install/rs_install.py installer --home DIR --run install --screens
 ```
 
 `--page advanced` is the settings page with Advanced open, `--page info` with the first option's information bubble
-open, and `--run refresh` is Refresh Game Files. The window asks GitHub for the newest release when it opens; a
+open, and `--run refresh` is Refresh Game Files. The **Game** row is there with `LP_HOST_DIR` naming a folder with a
+`lp-host.o` in it and `LP_SEED` any file: the window only looks whether they exist. The window asks GitHub for the newest release when it opens; a
 picture (`--screenshot`) asks only `RS_UPDATE_URL`'s answer, a test's (`RS_UPDATE_URL=file:///…/latest.json`, a
 release's JSON as GitHub's API gives it, with a newer `tag_name` and its `html_url`, shows the title row's
 **Version … is available**). The window needs
@@ -725,7 +780,15 @@ play have not been measured on Linux.
      profile and an input for each, and a song with four highways and with three, to its end and out of it.
      On Are You Dead Yet? check the jumps in both rows as in the Mac run, with level strings and both positions
      visible at the change.
-  4. By hand: two channels or more of an interface, and a Real Tone Cable each; the frame rate and the audio's late buffers
+  4. Each player's INPUT from one end to the other, as in the Mac's run of it (**The players' INPUT, end to end**): every
+     input as Direct Connect, then each again as a microphone, `player 2 input: Microphone, NAME` in the log, none that
+     another player has, and the saved profile on that microphone. Run 2026-12-22 on the Bazzite PC in both games on
+     x86-64, offscreen, with three made-up PipeWire sources, two of one name: every choice of players 1 and 2 as above in the
+     Mac game, and in both games players 1 to 3 each on a microphone, back on it in the next run. The Mac game's keys: `1300:return,1800:return`, six Downs
+     from 2400 (every 40 frames), `2800:return,3000:return`, then from 3250 Up 14 times to Player 1's INPUT (30 frames
+     apart; SWAP CABLE ASSIGNMENT counts as one, lit or not) or 8 times to Player 2's PROFILE. Not run: notes played to a
+     microphone, and Real Tone Cables all taken.
+  5. By hand: two channels or more of an interface, and a Real Tone Cable each; the frame rate and the audio's late buffers
      with four, on a Steam Deck too.
 - **The Steam Deck's own screen, recorded** (Game Mode, 2026-12-10): gamescope shows only a window Steam has marked as
   a game's, so a start over SSH (`DISPLAY=:0`) draws nothing on the screen until its X window is given Steam's
@@ -782,6 +845,7 @@ environment alone. All off unless set.
 | `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](details/INSTALL.md#settings-and-switches) |
 | `--count` | each import's calls counted, and listed at the end |
 | `--survey` | with `--boot` or `--run`: a function with no answer is noted and returns 0, and the run goes on, to list what a stage asks for; what follows such a call proves nothing |
+| `--video FILE` | one of the game's videos (a `.bk2` file) decoded through its Bink library, with a hash of each frame and its sound; `--video-preload` reads it whole first ([The game's videos on arm64](#the-games-videos-on-arm64)) |
 | `--bind-only`, `--init-only`, `--boot DIR` | who answers each of the image's imports, then stop; and the initializers run; and the game's `GameBootstrap` with `--frames N` calls of its frame |
 | `--no-overrides` | every game function left as it is, the online services too, and no hook point, mid point or mod (Enter on the title then opens the Uplay sign-in dialog; the network imports are refused all the same) |
 | `--picture`, `--picture-every`, `--picture-frame`, `--keys`, `--frames`, `--size` | [Unattended runs](#unattended-runs) |
@@ -835,20 +899,24 @@ knows Linux as an edition: a change under `linux/`, or to a file of the other ed
 reads as it is (the runtime's hook points, mid points, files and mods, the built-in fixes, the input queue, the shell's
 C half and the seam, the renderer's OpenGL backend, Cg, the Steam layer and its tests, the guard's rules, the game
 libraries' AES and online stub, the Mac target's tables), calls for Linux's build and a Linux game run, under "Linux's
-build" and "Linux's run". Learn & Play's D3D9 layer, and what of the Win32 layer and the runtime its test links, call
-for Linux's build alone (`check-d3d9`). The setup (`linux/install/`) and
+build" and "Linux's run". So does Learn & Play's code there: its Win32, D3D9, audio and Steam layers, its online layer
+and its app, the 32-bit runtime, and the translator, which the player's PC runs. The setup (`linux/install/`) and
 the machine report (`linux/first_run.py`), Python the AppImage carries, call for a run alone, the C tests
-(`linux/test/`) for the build alone. The `linux` suite is the Python tests (`test_import_census.py`,
+(`linux/test/`) for the build alone. A run is of each game the change reaches. The `linux` suite is the Python tests (`test_import_census.py`,
 `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`), which `tools/release/check.py`
 runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so `check.py` lists
 Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
-build is `make -C linux check` and `check-gl` here (and `check-d3d9` and `lp-check` for Learn & Play, which the
-AppImage's `make check`, the build `scope.py` names, doesn't run), the release's Linux job, or the Tests
-workflow's for a pushed commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy
-of a set-up home. What arm64 Linux alone builds (the Mac game's program there and the 64-bit runtime it links:
-`linux/mac/`, `src/translated.c`, `mac_build_linux.py`, `rt64_test.c`; not released) calls for arm64's build instead,
-under "arm64 Linux build": `make -C linux check` on arm64 or under qemu-user ([The recompiler](#the-recompiler)),
-which no workflow makes. The release tools' test holds the rules to `linux/Makefile`.
+build is `make -C linux check` here, the release's Linux job, or the Tests workflow's for a pushed commit
+([On GitHub](#on-github)); it links both games' programs. `check-gl`, `check-d3d9` and `lp-check` draw, so they are
+by hand, on a PC with a graphics driver. The run is an [unattended run](#unattended-runs) in a copy of a set-up home.
+
+The arm64 AppImage is made of the same files, so what calls for Linux's build and run calls for arm64's too, under
+"arm64 Linux build" and "arm64 Linux run"; all but the x86-64 loader and its patches. What arm64 alone builds (the Mac
+game's program there and the 64-bit runtime it links: `linux/mac/`, `src/translated.c`, `mac_build_linux.py`,
+`rt64_test.c`, `tools/ws7/recomp/library/`) calls for arm64's alone. That build is the arm64 AppImage's `make check`,
+which the release's arm64 job and the Tests workflow's make, and by hand a build of the game and its run
+([The recompiler](#the-recompiler)). The release tools' test holds the rules to `linux/Makefile`, `lp.mk` and
+`mac.mk`, and to the lists of what the AppImage carries for the games' builds.
 
 The AppImage to hand out is built in a container of an old system, so that it runs there and on everything newer:
 

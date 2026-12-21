@@ -1,22 +1,18 @@
 # The next release: what's new
 
 <!-- One entry for each change a player or a mod's author will notice, added in the same piece of work as the
-change, in the words the release notes will use: the bold lead says what is now true, the rest says what it was
-like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
-notes and empties this file. -->
+change, in the words the release notes will use. Each entry is a list item: a bold first line saying what changed
+for the player, then one to three plain sentences. Say which edition when it isn't every one. Causes and how a fix
+works go in the edition's docs, not here. tools/release/bump.py moves these entries into the release notes and
+empties this file. -->
 
-**Signing in to a new profile no longer ends the game on a slower PC** (Linux). The first sign-in of a profile just
-made keeps the game's audio engine busy for a moment, and on a Steam Deck or an older PC that was long enough for Linux
-to end the game, as it ends a real-time thread that runs too long without a pause: the window closed after a short
-freeze, with nothing in the log. Now the audio's threads step down from real-time for a few seconds instead, and the log
-says so.
-
-**The Steam account chosen by hand takes its number from Steam's userdata folder too.** `RS_STEAM_ID` (Steam account
-in the settings) set to the number of `Steam/userdata/<number>` now plays as that account, as the guides say it does;
-before, only the long SteamID64 did, and with the short number the game showed no profile.
-- **Learn & Play's DLC is downloaded for an account that has only Learn & Play.** The installer read which DLC you own
-  from an entry Steam writes when it starts the game, which it can't do with Learn & Play on a Mac. It then said Steam
-  hadn't saved the list yet, at each refresh too, and Learn a Song had one song. It now reads the licenses Steam keeps
-  as well, which list the Bachsmith packs, the Classic Melody pack and the exercises that come with the game. If yours
-  are missing, click **Refresh Game Files** in the new installer. The Mac edition does the same for a game that isn't
-  installed in Steam and that Steam hasn't started on this Mac.
+- **Signing in to a new profile no longer closes the game on a slower PC** (Linux). On a Steam Deck or an older PC,
+  the game could freeze for a moment and then close, with nothing in the log. Now it keeps running, and the log says
+  what happened.
+- **The Steam account setting takes the short account number.** **Steam account** in the settings (`RS_STEAM_ID`)
+  now takes the number in `Steam/userdata/<number>`, as the guides say, and the game plays as that account. Before,
+  only the long SteamID64 worked, and with the short number the game showed no profile.
+- **Learn & Play now downloads your DLC when your account has only Learn & Play.** Before, Learn a Song had one song,
+  and at each refresh the installer said Steam hadn't saved your DLC list yet. If any DLC is missing, click **Refresh
+  Game Files** in the new installer: it now also finds the Bachsmith packs, the Classic Melody pack and the bundled
+  exercises. The Mac edition gets the same fix for a game that Steam hasn't installed or started on this Mac.

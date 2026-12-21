@@ -63,10 +63,23 @@ differential test is in [Windows testing](../windows/TESTING.md#the-recompiler).
   the 64-bit front end's edits and mid points (`xlat/inner.py`, `rc_mid.h`) on a made-up x86-64 Mach-O: edited
   code against Unicorn with the switches off and on, mid point hooks against answers, bad tables refused. It
   skips without Capstone and Unicorn. Learn & Play's counterpart is `test/x86/innercases.py`.
+- **The Mach-O's tables** (`python3 tools/ws7/vtables/test_macho.py`, with `RC_IMAGE` set to the decrypted image
+  for its part on the game): the reader the translator uses off the Mac, held line for line to Xcode's `objdump
+  --macho` and `nm -U` ([the recompiler's tests](../recompiler/README.md#tests)). Until it has passed here with the
+  image, the Mac's build keeps asking Xcode's tools.
 - **App build**: `tools/ws7/recomp/app/build-m4.sh` starts the new app once with `--init-only` (maps the image,
   binds the shims, then exits) and fails if that does not print its `init-only:` line.
   `tools/ws7/recomp/build/build.sh` links a smoke test of the translated image and checks zlib's
   `adler32`/`crc32` against the system's (`RC_SMOKE=0` skips it; the default with `RC_LTO`).
+- **Thunk prototypes** (`python3 -I tools/ws7/recomp/thunks/test_sigs.py`): what `sigs.py` reads of clang's AST
+  for the import thunks, as Apple's clang prints it and as a newer clang does for arm64 Linux (`__size_t`, a
+  record's linkage, a typedef of an unnamed struct, the `struct __va_list`), and the Darwin layer's 4-float vector
+  as a vector in and out. Its cases that run clang skip without one.
+- **Thunks for each host** (`python3 -I tools/ws7/recomp/thunks/test_gen_thunks.py`): the Mac's thunks and arm64
+  Linux's (`gen_thunks.py --host linux`): the file functions, the decorated names, the printf family, NSLog and the
+  struct-returning send, and a callback's trampoline, on each; the Darwin layer's prototypes read from its sources
+  (with clang). With `RC_IMAGE`, capstone and `RC_SIGS_FLAGS` for arm64 Linux, the game's thunks are made and
+  compiled, and what their object needs from outside is checked; otherwise those cases skip.
 - **Seam unit test**: `tools/ws7/recomp/app/test/build.sh OUTDIR` (or `RC_UNIT_TEST=1` for `app/build.sh`): the
   engine seam without the game.
 - **Translation**: the generated C of the whole image is the same across runs and scheduling (`--jobs`,

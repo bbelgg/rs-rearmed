@@ -3,8 +3,9 @@
 Runs the Steam macOS build of Rocksmith 2014 Remastered on x86-64 Linux without translating it: the Mac game's own
 x86-64 code, loaded at its own address by a loader of the project's, its macOS imports answered by a Darwin layer,
 the C library and the project's shims built for Linux, in an SDL 3 window drawn with OpenGL through EGL. The packaged
-form is an AppImage that sets the game up from the player's own Steam copy. On arm64 Linux the Mac game is
-investigated only, and Learn & Play's program builds (not released: [ARM64.md](../docs/linux/ARM64.md#learn--play)). The
+form is an AppImage that sets the game up from the player's own Steam copy. On arm64 Linux the Mac game is translated
+and reaches its main menu under emulation and a song's note highway on an Apple M1, and Learn & Play's program builds
+(not released: [ARM64.md](../docs/linux/ARM64.md#where-the-mac-game-stands)). The
 docs are in [docs/linux](../docs/linux/README.md): install and play ([INSTALL.md](../docs/linux/INSTALL.md)), how it
 works ([DESIGN.md](../docs/linux/DESIGN.md)), status and open work ([PLAN.md](../docs/linux/PLAN.md)), tests and
 diagnostics ([TESTING.md](../docs/linux/TESTING.md)), measurements ([PERFORMANCE.md](../docs/linux/PERFORMANCE.md)),
@@ -42,7 +43,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
 - `Makefile` — the build, for x86-64 Linux: `all` (`rs-rearmed`, `libsteam_api.so`, the audio modules), `gl`
   (`libRSSystemGL.so`, `libRSOpenGL.so`, `libCg.so`), `check`, `check-steam`, `check-gl`, `appdir`, `appimage`,
   `clean`; nothing for the videos, which the game's own Bink library plays. For arm64 (the compiler's architecture: a
-  cross compiler's too) Learn & Play's part alone, and `check` what of it is Learn & Play's
+  cross compiler's too) Learn & Play's part and the Mac game's program without the game (`mac`), and `check` what of
+  them is arm64's
 - `src/` — the program: `main.c` (its flags, the home folder, the order of the start), `loader.c` (the image mapped,
   bound and its initializers run), `imports.c` (who answers each import), `patch.c` (native code at game functions),
   `direct.c` (the recompiler runtime's functions where nothing is translated, and calls into the game), `shell.c`
@@ -50,7 +52,9 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   low-latency presentation) with `gl_pass.c` (what those passes share), `picture_grade.c` (a colour grade for
   mods), `audio_select.c` (which sound system), `audio_pipewire.c`, `audio_jack.c`, `audio_pulse.c` (each a module
   beside the program), `audio_exclusive.c` and `audio_alsa.c` (ALSA, and exclusive mode), `audio_common.c`,
-  `audio_glue.c` (the game's side for the `audio` override module); `rsl.h`, `rsl_audio.h`, `macho.h`
+  `audio_glue.c` (the game's side for the `audio` override module), `translated.c` (on arm64, in the place of
+  `loader.c`, `patch.c` and `direct.c`: the game's translation loaded and bound by the recompiler's runtime);
+  `rsl.h`, `rsl_audio.h`, `macho.h`
 - `darwin/` — the Darwin layer: `dw_libc.c`, `dw_file.c`, `dw_errno.c`, `dw_pthread.c` (Darwin's names, numbers and
   layouts over glibc's), `dw_mach.c` (Mach and libkern's atomics), `dw_cf.c` (a small CoreFoundation),
   `dw_accelerate.c` and `dw_simd.c` (what the game uses of vDSP and simd), `dw_rune.c` (the C locale's table),
@@ -77,9 +81,13 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   an `LP_SYSROOT=1` build); its tests in `lp/test/`. The setup is `install/rs_lp.py`, with `install/lp_build_linux.py`
   (the build driver: the translation, compile and link) and `install/lp_driver.py` (what
   the two agree on)
+- `mac/` — the Mac game's program on arm64 (not released), built without the game as one object (`mac-host.o`) that
+  `install/mac_build_linux.py` links with the game translated on the PC that has it (`mac-link.sh`): `mac.mk` (`make
+  mac`, `mac-check`, `mac-init-check`); the stand-in for the game and the expected import report in `mac/test/`
 - `test/` — `layer_test.c` (the Darwin layer), `call_test.c` (calls into the game), `patch_test.c` (edits and mid
   points), `netguard_host.c` (the network guard, with the Mac's self-test loaded as a mod is), `crypto_test.c` (the
-  zlib and AES put in the game's place, against the game's own), `mods/test_mod.c` (a small mod, with its build line)
+  zlib and AES put in the game's place, against the game's own), `rt64_test.c` (the recompiler's 64-bit runtime on
+  arm64, with no game), `mods/test_mod.c` (a small mod, with its build line)
 - `first_run.py` — the game's initializers in a Python process, with nothing built: the first thing to run on an
   x86-64 Linux machine (and, under Rosetta, on a Mac for reference)
 - `import_census.py`, `darwin-imports.tsv` — every import of the image, with what the Linux build does about it;
@@ -138,7 +146,7 @@ python3 linux/test_import_census.py       # its test (ctest: linux.imports)
 
 It reads the Mach-O itself, with no Apple tool, so it runs on Linux and on a Mac. The image is the one
 `tools/steamless/decrypt.py` makes (`build/steamless/Rocksmith2014_x64_decrypted`, or `RC_IMAGE`); without one it
-counts the table alone. Of the 681 imports, from 19 libraries: 244 are the system's own (glibc, libm, libgcc, GNU
-libstdc++), 146 the project's libraries' (OpenGL, Cg, Steam), 16 RAD's Bink library's, 11 the runtime's, 45 adapted
+counts the table alone. Of the 681 imports, from 19 libraries: 243 are the system's own (glibc, libm, libgcc, GNU
+libstdc++), 146 the project's libraries' (OpenGL, Cg, Steam), 16 RAD's Bink library's, 11 the runtime's, 46 adapted
 (Darwin's prototype over the system's function), 75 emulated (a Darwin-only facility written anew), 31 part of a
 stand-in for a macOS service, 15 refused (the network) and 98 stubs, for what nothing the program runs calls.

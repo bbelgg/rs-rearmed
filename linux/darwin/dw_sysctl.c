@@ -1,6 +1,8 @@
 // sysctl and sysctlbyname, for the fourteen names in the image and the one numbered question it asks (the
 // engine's description of the machine, and Wwise's). Each is answered as a Mac with this machine's CPU answers:
-// an Intel Mac's answers on x86-64, which are what the game's code was written against.
+// an Intel Mac's answers on x86-64, which are what the game's code was written against; on arm64, where the game's
+// code is translated, an Apple silicon Mac's to native code, as the Mac edition's translated build is answered by
+// macOS (hw.machine arm64, and no hw.optional names of x86's, which the game only records).
 #define _GNU_SOURCE
 #include <errno.h>
 #include <stdio.h>
@@ -96,7 +98,10 @@ static int by_name(const char *name, void *old, size_t *oldlen) {
   for (size_t i = 0; i < sizeof k_features / sizeof *k_features; i++)
     if (!strcmp(name, k_features[i][0])) {
       int32_t v = has_cpu(k_features[i][1]);
-      if (v < 0) break;
+      if (v < 0) {  // known, and not this CPU's: the answer the game gets on the Mac too, not a gap to log
+        errno = ENOENT;
+        return -1;
+      }
       return give(old, oldlen, &v, 4);
     }
   // The game is the Mac game on every host: it is told Darwin, of a release that ran it.

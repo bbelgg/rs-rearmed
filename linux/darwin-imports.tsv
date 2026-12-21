@@ -438,7 +438,7 @@ libSystem	_pthread_attr_setinheritsched	call	adapt	the constants
 libSystem	_pthread_attr_setschedparam	call	same	
 libSystem	_pthread_attr_setschedpolicy	call	adapt	SCHED_OTHER is 1 and SCHED_FIFO 4 on Darwin
 libSystem	_pthread_attr_setscope	call	adapt	the constants
-libSystem	_pthread_attr_setstacksize	call	same	
+libSystem	_pthread_attr_setstacksize	call	adapt	Darwin takes 8 KB and up in whole pages; glibc's least is 128 KB on arm64, so a smaller size is raised to it
 libSystem	_pthread_cond_broadcast	call	adapt	see pthread_cond_wait
 libSystem	_pthread_cond_destroy	call	same	
 libSystem	_pthread_cond_init	call	same	48 bytes in both
@@ -448,11 +448,11 @@ libSystem	_pthread_cond_wait	call	adapt	a condition with Darwin's static initial
 libSystem	_pthread_condattr_destroy	call	same	
 libSystem	_pthread_condattr_init	call	same	
 libSystem	_pthread_create	call	adapt	the error numbers; a stack of at least 1 MB, as the host's libraries and glibc's thread-local storage use the game's stacks too
-libSystem	_pthread_detach	call	adapt	a handle of zero is no such thread (ESRCH), where glibc would read it
+libSystem	_pthread_detach	call	adapt	a handle that is not a thread made here still to be joined (zero, one joined or detached already) is no such thread (ESRCH), as macOS answers, where glibc would read it
 libSystem	_pthread_exit	call	same	
 libSystem	_pthread_getschedparam	call	adapt	the policy numbers and the priority range
 libSystem	_pthread_getspecific	call	same	
-libSystem	_pthread_join	call	adapt	a handle of zero is no such thread (ESRCH), where glibc would read it
+libSystem	_pthread_join	call	adapt	a handle that is not a thread made here still to be joined (zero, one joined or detached already) is no such thread (ESRCH), as macOS answers, where glibc would read it
 libSystem	_pthread_key_create	call	adapt	pthread_key_t is 8 bytes on Darwin, 4 here: the game's 8 are all written
 libSystem	_pthread_key_delete	call	same	
 libSystem	_pthread_mach_thread_np	call	emulate	the thread's id as a port number

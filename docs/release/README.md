@@ -57,8 +57,11 @@ AES), which reach it beside the Mac edition. Its build is the AppImage's `make c
 output and in `checks.json`. Its `linux` suite is the edition's Python tests, which build nothing off Linux. The
 release's Linux job (`linux.sh`) runs `make check` in its container, and so does the Tests workflow's Linux job for
 the last commit of each push ([Linux testing](../linux/TESTING.md#on-github)); a Linux run on the release's code is
-made on a Linux PC, or the release says it wasn't. The test of the release tools holds the rules to `linux/Makefile`:
-a file of the other editions it names without a rule that calls for Linux's build fails it.
+made on a Linux PC, or the release says it wasn't. What only arm64 Linux builds (the 64-bit runtime the Mac game's
+translation runs on there, not released: [Linux ARM64](../linux/ARM64.md)) calls for arm64's build instead, which no
+workflow makes: `scope.py` names it under "arm64 Linux build", and `check.py` says it is owed. The test of the release
+tools holds the rules to `linux/Makefile`: a file of the other editions it names without a rule that calls for Linux's
+build (or arm64's, for what it names only for arm64) fails it.
 
 What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 

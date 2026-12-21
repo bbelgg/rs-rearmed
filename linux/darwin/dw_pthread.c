@@ -2,6 +2,7 @@
 // 48, attributes 56 in 64), so the image's own storage holds them and most calls are the host's (`same`). Here
 // are the ones where a number, a size or a first use differs. Every returned error number is Darwin's.
 #define _GNU_SOURCE
+#include <stdint.h>
 #include <stdlib.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -17,6 +18,11 @@
 // PTHREAD_MUTEX_INITIALIZER on Darwin is a signature in the first 8 bytes, which glibc would read as a mutex held
 // by someone. glibc's own objects never begin with these values, so the signature tells an object that was never
 // initialized by a call, and it is made then, once, under one lock of ours.
+//
+// The check outside that lock reads the first 8 bytes with acquire, and the object is made beside it and put in place
+// with those 8 bytes last, with release: a thread that sees the signature gone sees the whole object. On x86-64 both
+// are plain moves; on arm64 another thread could otherwise see the first word cleared before the mutex's kind (the
+// recursive one locked as a normal one).
 #define SIG_MUTEX 0x32AAABA7ull
 #define SIG_MUTEX_ERRORCHECK 0x32AAABA1ull
 #define SIG_MUTEX_RECURSIVE 0x32AAABA2ull
@@ -24,26 +30,45 @@
 
 static pthread_mutex_t g_first_use = PTHREAD_MUTEX_INITIALIZER;
 
+static uint64_t first_word(const void *o) { return __atomic_load_n((const uint64_t *)o, __ATOMIC_ACQUIRE); }
+
+// the object made in made (n bytes) to o, its first 8 bytes last
+static void put_made(void *o, const void *made, size_t n) {
+  memcpy((char *)o + 8, (const char *)made + 8, n - 8);
+  uint64_t w;
+  memcpy(&w, made, 8);
+  __atomic_store_n((uint64_t *)o, w, __ATOMIC_RELEASE);
+}
+
+static int mutex_sig(uint64_t sig) {
+  return sig == SIG_MUTEX || sig == SIG_MUTEX_ERRORCHECK || sig == SIG_MUTEX_RECURSIVE;
+}
+
 static void make_mutex(pthread_mutex_t *m) {
-  uint64_t sig = *(const uint64_t *)m;
-  if (sig != SIG_MUTEX && sig != SIG_MUTEX_ERRORCHECK && sig != SIG_MUTEX_RECURSIVE) return;
+  if (!mutex_sig(first_word(m))) return;
   pthread_mutex_lock(&g_first_use);
-  sig = *(const uint64_t *)m;
-  if (sig == SIG_MUTEX || sig == SIG_MUTEX_ERRORCHECK || sig == SIG_MUTEX_RECURSIVE) {
+  uint64_t sig = first_word(m);
+  if (mutex_sig(sig)) {
     pthread_mutexattr_t attr;
     pthread_mutexattr_init(&attr);
     pthread_mutexattr_settype(&attr, sig == SIG_MUTEX_RECURSIVE ? PTHREAD_MUTEX_RECURSIVE
                                      : sig == SIG_MUTEX_ERRORCHECK ? PTHREAD_MUTEX_ERRORCHECK : PTHREAD_MUTEX_NORMAL);
-    pthread_mutex_init(m, &attr);
+    pthread_mutex_t made;
+    pthread_mutex_init(&made, &attr);
     pthread_mutexattr_destroy(&attr);
+    put_made(m, &made, sizeof made);
   }
   pthread_mutex_unlock(&g_first_use);
 }
 
 static void make_cond(pthread_cond_t *c) {
-  if (*(const uint64_t *)c != SIG_COND) return;
+  if (first_word(c) != SIG_COND) return;
   pthread_mutex_lock(&g_first_use);
-  if (*(const uint64_t *)c == SIG_COND) pthread_cond_init(c, NULL);
+  if (first_word(c) == SIG_COND) {
+    pthread_cond_t made;
+    pthread_cond_init(&made, NULL);
+    put_made(c, &made, sizeof made);
+  }
   pthread_mutex_unlock(&g_first_use);
 }
 
@@ -138,6 +163,18 @@ int dw_pthread_attr_setdetachstate(pthread_attr_t *attr, int state) {
 }
 DW_FUNCTION("_pthread_attr_setdetachstate", dw_pthread_attr_setdetachstate);
 
+// Darwin takes a stack size that is a whole number of its 4 KB pages and at least its PTHREAD_STACK_MIN, 8 KB.
+// glibc's least is its own PTHREAD_STACK_MIN: 16 KB on x86-64, 128 KB on arm64. There the 64 KB the game asks for a
+// thread it starts on a change of tone (from tone_change, as the Real Tone Cable is chosen in Path/Input) was refused,
+// the game gave the thread up and went on to lock its mutex at a null pointer. A size Darwin takes is made at least the
+// host's least (dw_pthread_create makes it 1 MB anyway).
+int dw_pthread_attr_setstacksize(pthread_attr_t *attr, size_t size) {
+  if (size % 4096 || size < 8192) return 22;
+  size_t least = (size_t)PTHREAD_STACK_MIN;  // a call to sysconf in glibc from 2.34, with _GNU_SOURCE
+  return DW_ERR(pthread_attr_setstacksize(attr, size < least ? least : size));
+}
+DW_FUNCTION("_pthread_attr_setstacksize", dw_pthread_attr_setstacksize);
+
 // --- scheduling ---
 // The game asks for a policy and a priority between 15 and 47 for its threads (macOS's range, see
 // dw_sched_get_priority_min). Linux gives an ordinary thread one policy with one priority, 0, and refuses the
@@ -229,9 +266,41 @@ static void *begin_special(void *p) {
   return b.start(b.arg);
 }
 
+// The threads made here that can still be joined, by handle. A handle is the address of glibc's record of the
+// thread, at the top of its stack, and once the thread is joined, or has ended detached, glibc frees that stack: the
+// memory may be unmapped, or another thread's. The game joins a thread again that its object has already joined, and
+// detaches it after joining it (its thread object's destructor, after the object was stopped), which macOS answers
+// with ESRCH, as it looks a handle up among its threads first. glibc would read the handle: with a stack of 1 MB it
+// is still in glibc's cache of stacks (40 MB) and nothing seems wrong, but the translated build's are 64 MB
+// (rc_thread_min_stack), never cached, and the read is a fault. So a handle is looked up here first, as on macOS.
+// (A joinable thread that ends stays here until it is joined or detached, as glibc keeps its stack until then.)
+static pthread_mutex_t g_threads_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t *g_threads;
+static size_t g_nthreads, g_threads_cap;
+
+static void threads_add(pthread_t t) {  // under g_threads_lock
+  if (g_nthreads == g_threads_cap) {
+    size_t cap = g_threads_cap ? 2 * g_threads_cap : 64;
+    pthread_t *more = realloc(g_threads, cap * sizeof *more);
+    if (!more) return;  // not kept: joining it is then no such thread, and it is left to end on its own
+    g_threads = more, g_threads_cap = cap;
+  }
+  g_threads[g_nthreads++] = t;
+}
+
+static int threads_take(pthread_t t) {  // under g_threads_lock: 1 if it was there
+  for (size_t i = 0; i < g_nthreads; i++)
+    if (pthread_equal(g_threads[i], t)) {
+      g_threads[i] = g_threads[--g_nthreads];
+      return 1;
+    }
+  return 0;
+}
+
 int dw_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *), void *arg) {
   size_t size = 0;
-  int r;
+  int detached = 0, r;
+  if (attr) pthread_attr_getdetachstate(attr, &detached);
   if (dw_thread_special && dw_thread_special(start)) {  // a thread with something to do as it starts (dw.h)
     struct begun *b = malloc(sizeof *b);
     if (b) {
@@ -239,6 +308,8 @@ int dw_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*sta
       start = begin_special, arg = b;
     }
   }
+  // held until the thread is kept: one that detaches itself as it starts finds itself here
+  pthread_mutex_lock(&g_threads_lock);
   if (attr && !pthread_attr_getstacksize(attr, &size) && size < DW_MIN_STACK) {
     pthread_attr_t larger = *attr;  // the game's own is left as it set it
     pthread_attr_setstacksize(&larger, DW_MIN_STACK);
@@ -246,22 +317,43 @@ int dw_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*sta
   } else {
     r = pthread_create(thread, attr, start, arg);
   }
+  if (!r && detached != PTHREAD_CREATE_DETACHED) threads_add(*thread);
+  pthread_mutex_unlock(&g_threads_lock);
   if (r) dw_log("pthread_create failed: %d (a stack of %zu bytes asked for)", r, size);
   return DW_ERR(r);
 }
 DW_FUNCTION("_pthread_create", dw_pthread_create);
 
-// A thread that was never made (a handle of zero) cannot be waited for: no such thread, as macOS answers, where
-// glibc would read the handle.
+// A handle that is not one of the threads above (zero, a thread already joined or detached) is no such thread, as
+// macOS answers, where glibc would read the handle. The first few are logged.
+static int stale(const char *what, pthread_t thread) {
+  static int logged;
+  if (thread && __atomic_fetch_add(&logged, 1, __ATOMIC_RELAXED) < 4)
+    dw_log("pthread_%s: %#lx is no thread to %s (joined or detached already): no such thread", what,
+           (unsigned long)thread, what);
+  return 3;  // ESRCH
+}
+
 int dw_pthread_join(pthread_t thread, void **result) {
-  if (!thread) return 3;  // ESRCH
-  return DW_ERR(pthread_join(thread, result));
+  pthread_mutex_lock(&g_threads_lock);
+  int known = threads_take(thread);
+  pthread_mutex_unlock(&g_threads_lock);
+  if (!known) return stale("join", thread);
+  int r = pthread_join(thread, result);
+  if (r) {  // not joined (the thread itself, EDEADLK): it can still be
+    pthread_mutex_lock(&g_threads_lock);
+    threads_add(thread);
+    pthread_mutex_unlock(&g_threads_lock);
+  }
+  return DW_ERR(r);
 }
 DW_FUNCTION("_pthread_join", dw_pthread_join);
 
 int dw_pthread_detach(pthread_t thread) {
-  if (!thread) return 3;
-  return DW_ERR(pthread_detach(thread));
+  pthread_mutex_lock(&g_threads_lock);
+  int known = threads_take(thread), r = known ? pthread_detach(thread) : 0;
+  pthread_mutex_unlock(&g_threads_lock);
+  return known ? DW_ERR(r) : stale("detach", thread);
 }
 DW_FUNCTION("_pthread_detach", dw_pthread_detach);
 

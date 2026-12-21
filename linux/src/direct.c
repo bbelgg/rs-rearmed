@@ -1,4 +1,6 @@
-// The recompiler runtime's functions where nothing is translated (docs/linux/DESIGN.md).
+// The recompiler runtime's functions where nothing is translated (docs/linux/DESIGN.md): x86-64's alone. On arm64 the
+// game's code is translated, and the runtime itself is linked (linux/mac/mac.mk); what the native code needs of the
+// program there as here is in native_common.c.
 //
 // The app's native code that touches the game (the seam, the override modules, later the fixes) is written against
 // the runtime's headers: tools/ws7/recomp/runtime's rc.h, rc_abi.h, rc_rt.h, and overrides/rc_ov.h. Those compile
@@ -18,30 +20,12 @@ uint64_t rc_img_lo, rc_img_hi;  // the mapped image (rc_rt.h: rc_in_image)
 
 void rsl_direct_image(uint64_t lo, uint64_t hi) { rc_img_lo = lo, rc_img_hi = hi; }
 
-// The game's allocator, which the fixes use for objects the game frees: the C++ library's operator new and
-// delete. The Mac's sources name them as Mach-O writes them, with one more underscore than ELF has.
-void *_Znwm(size_t size);
-void _ZdlPv(void *p);
-void *__Znwm(size_t size) { return _Znwm(size); }
-void __ZdlPv(void *p) { _ZdlPv(p); }
-
 // The .sng signature check as the game has it, for the fixes' override of it (overrides/mods/mods.c: sng_verify),
 // which lets an unsigned custom song through for the song loader alone and runs the check itself for every other
 // caller. On the Mac that is the crypto module's native verifier; here it is the game's own function, run from
 // the context through its moved first instructions (patch.c).
 void (*rsl_sng_verify_original)(rc_ctx *);
 void rs_crypto_dsa_verify(rc_ctx *c) { rsl_sng_verify_original(c); }
-
-// The Mac shell's answer to whether the renderer was chosen by the environment (rsp_renderer.h): here it always
-// is, as there is one, and the fixes' settings menu shows its renderer row locked.
-int rsp_renderer_env_given(void) { return 1; }
-
-// The Mac shell's way to hand a changed switch on as the game runs (rsp_present.h, Adv Display Settings): 1 when it
-// takes effect at once. The shell's (upscale.c: rsl_live_switch, which Learn & Play's window calls too); none in a
-// build without it, nor in a test of this file.
-__attribute__((weak)) int rsl_live_switch(const char *name, const char *value);
-
-int rsp_live_switch(const char *name, const char *value) { return rsl_live_switch ? rsl_live_switch(name, value) : 0; }
 
 // The calling thread's context (rc.h). Where the game's code is translated it holds the thread's registers between
 // calls; here the registers are the CPU's and nothing reads it. The fixes name it where they set a register for a
@@ -153,3 +137,5 @@ void ov_native_vtable(void *obj) { (void)obj; }
 void *ov_fn(uint64_t p) { return (void *)(uintptr_t)p; }
 void ov_alias_add(uint64_t vmaddr, void *native) { (void)vmaddr, (void)native; }
 void rc_native_register_sret(const void *fn) { (void)fn; }
+// A native function the game is handed is the function: no trampoline stands in front of it (rc_rt.h)
+uint64_t rc_tramp_unwrap(uint64_t h) { return h; }

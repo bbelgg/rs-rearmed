@@ -77,7 +77,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 - **Asked for** (2026-11-27, the project's issue 18): a Linux build, by a player on Bazzite with KDE, as an
   AppImage.
 - **The machines in mind**: for x86-64 a PC with Bazzite, the image-based Fedora the request came from, and a
-  Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix, not yet at hand.
+  Steam Deck; for arm64 an Apple silicon Mac with Fedora Asahi Remix. One, an Apple M1 with Asahi Linux, is at hand
+  since 2026-12-19: its page size and its Mesa have been read there, and the Mac game's step 1 runs there.
 - **In the tree** (new in 1.23.0): in `docs/linux`, the edition's pages, the arm64 findings ([ARM64.md](../ARM64.md)),
   this plan and its log ([LOG.md](../LOG.md)); in `linux/`, the table of the Mac game's 681 imports with what the Linux
   build does about each (`darwin-imports.tsv`, checked against the image by `import_census.py`), the first run
@@ -101,6 +102,11 @@ What the edition does today. What has not been tested or done is under [Open iss
     program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
   - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows but
     ANTI-ALIASING ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
+- **arm64, the Mac game** (not released): translated, compiled and linked for arm64 Linux on the x86-64 PC, and run
+  there under qemu-user: its imports bound as on x86-64, and its 3,487 initializers run, translated
+  ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run),
+  [ARM64.md](../ARM64.md#where-the-mac-game-stands)), and on an Apple M1 with Fedora Asahi Remix to a song's note
+  highway at 60 frames a second. The setup doesn't build it yet.
 - **iPhone and iPad**: not applicable. The iPhone and iPad app (experimental, [ios/README.md](../../../ios/README.md))
   builds the Mac and Learn & Play editions' arm64 code; this edition runs x86-64 code as it is. Their status:
   [the Mac's plan](../../mac/PLAN.md#status), [Learn & Play's](../../windows/PLAN.md#status).
@@ -273,8 +279,9 @@ To do before a release, and after it, with no promise of when:
   has neither the Mac's (`RS_AUDIO_FAKE_INPUT`) nor its test cables (`RS_AUDIO_FAKE_CABLES`).
   Learn & Play here has it too (not released), on x86-64 and arm64: its program is built with the same files
   (`linux/lp/lp.mk`), its page offers both settings, and its start makes the overlay (`rs_lp.py`). Three and four
-  highways were seen in a song on x86-64 in a test build (2026-12-21). On arm64 its program builds; no run with three
-  or four players is recorded there.
+  highways were seen in a song on x86-64 in a test build (2026-12-21). On arm64 its program builds, and so does the Mac game's,
+  where the edit group is a switch in the translation (`rsl_install_edits` in `src/translated.c`); neither has a run
+  with three or four players recorded there.
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
   this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job
@@ -378,12 +385,15 @@ To do before a release, and after it, with no promise of when:
     install clang or gcc): `THIRD_PARTY_NOTICES.md` naming Ubuntu 22.04's glibc, gcc 12's runtime and libstdc++, and
     alsa-lib, with their licences (LGPL-2.1, GPL-3.0 with the runtime exception) and where their source is.
   - **rearmed-mods**: its changes for Learn & Play on Linux are its own release's.
-- **arm64**: [the steps](#arm64-the-steps), from step 0 on the Mac; the Asahi machine is not at hand.
+- **arm64**: [the steps](#arm64-the-steps). Step 0 needs a Mac; step 1 is done, under emulation and on the Asahi
+  machine; step 2 has a song's note highway on the machine's GPU, and the game in a window, and step 3 the tuner and
+  calibration hearing a made-up cable, and the Real Tone Cable working.
 
 ## Risks
 
-1. **The OpenGL driver** on arm64 (question 1). The Cg shim's `glsl` mode already covers a driver without ARB
-   programs; a driver without a compatibility profile is the expensive case. Not a question on a desktop GPU.
+1. **The OpenGL driver** on arm64 (question 1). Answered for the Apple GPU: Mesa there has the compatibility profile
+   and the ARB programs. What is left is the run itself (a tile-based GPU, Mesa's GLSL compiler: [the
+   renderer](../ARM64.md#renderer)).
 2. **Audio latency**: a desktop sound server where the Mac app talks to the device. Measured in step 3; ALSA is the
    way out.
 3. **A stub that is reached** through a pointer the call graph did not show. It names itself in the log and stops,
@@ -391,7 +401,8 @@ To do before a release, and after it, with no promise of when:
 4. **Differences no prototype shows**: glibc's locale, `printf` and `strtod` corners, another `rand` sequence, the
    order `qsort` leaves equal items in. The check is the same session on the Mac app and the Linux one.
 5. **Tile-based GPU and draws that sample their own target** (the tuner's glow), undefined in OpenGL: the Metal
-   core needed a copy for it.
+   core needed a copy for it. Met on the M1 (Mesa's asahi driver): on OpenGL a texture barrier before such a draw
+   (not released, `linux/gl/picture_gl.c`).
 6. **An external display on a MacBook Air** needs DisplayPort over USB-C, which Asahi lists as in progress.
 7. **Memory**: the build and the game on an 8 GB machine. The game takes about 1.2 GB on the Mac; ThinLTO's link is
    the peak of the build.
@@ -542,8 +553,8 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
   pointers. The shared sources have no platform conditional today; the port adds them in as few files as it can.
 - **The runtime**: its dozen Darwin calls, the two assembly files, the `va_list`, the `jmp_buf` size, the main
   thread's stack, `.so` mods ([the table](../ARM64.md#runtime)). About 150 lines in 10 files.
-- **Thunks without the macOS SDK**: the Darwin layer's own header as `sigs.py`'s source of prototypes, and
-  `import_census.py`'s reader in the place of `xcrun objdump`.
+- **Thunks without the macOS SDK**: the Darwin layer's own code as `sigs.py`'s source of prototypes, and
+  the recompiler's own reader of the Mach-O (`macho.py`, not released) in the place of `xcrun objdump` and `nm`.
 - **The Darwin layer, first cut**: the table from `darwin-imports.tsv`; the `same` rows; the `adapt` and `emulate`
   rows the initializers and the boot reach (memory, threads and their static initializers, `errno`, the rune table,
   files, time); every other row a function that logs its name and stops. About 1,500 lines with its tests.
@@ -553,20 +564,46 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
   to run; `recomp.hooks` in both runtimes; a test of each adapter against Darwin's layout and numbers.
 - **From Learn & Play's arm64 build** (step 6): the Makefile's architecture switch, `-fsigned-char` and the cross
   build (clang `--target=aarch64-linux-gnu` with an Ubuntu 22.04 arm64 sysroot, run under qemu-user) carry over;
-  the Darwin layer builds for arm64 but `dw_simd.c` and `dw_accelerate.c` (SSE: NEON or plain C to write; PFFFT has
-  NEON); a new thread inherits its maker's FPCR on Linux, so the 64-bit runtime's threads (`rc_thread.c`) need the
-  default set as `rc32_teb.c` now does.
+  the Darwin layer builds for arm64, `dw_simd.c` and `dw_accelerate.c` too (not released: PFFFT's NEON form, and
+  `vcosf` and `vpowf` four calls of `cosf` and `powf`; `linux/test/vector_test.c` holds both architectures to the
+  same references); a new thread inherits its maker's FPCR on Linux, so the 64-bit runtime's threads (`rc_thread.c`)
+  need the default set as `rc32_teb.c` now does.
 
 Done when: `--bind-only` binds all 681 imports with none unresolved, and `--init-only` runs the game's 3,487
 initializers.
+
+**Where it stands** (not released, 2026-12-19): done, under emulation and on the Asahi machine.
+
+- **What was built**: on the x86-64 PC, with clang 23 for arm64 Linux and an Ubuntu 22.04 arm64 sysroot. The program
+  is the x86-64 edition's, with the translation in its loader's place (`src/translated.c`). `make -C linux mac` builds
+  all but the game (`mac-game/mac-host.o`), and `install/mac_build_linux.py` translates the image, compiles it, makes
+  the thunks and links `rs-rearmed`. Off the Mac the image's tables are read in Python (`macho.py`), and the thunks'
+  prototypes come from the Darwin layer's code (`gen_thunks.py --host linux`).
+- **Measured** (12 cores, `-j8`): 636 s in all. Translation 142 s, compile 491 s (249 objects), thunks 2.5 s, link
+  0.2 s. `libgame_rc.a` is 138 MB, the program 108 MB.
+- **Run under qemu-user**: `--bind-only` gives the x86-64 program's report on the same image, `imports: 681 (597
+  called)`, with 98 stubs and none unresolved; `--init-only` runs 3,487 of 3,487 initializers in 2.2 s. `make -C linux
+  check` on arm64 holds both to that ([TESTING.md](../TESTING.md#the-recompiler)).
+- **Run on the Asahi machine** (an Apple M1 with Fedora Asahi Remix: 16 KB pages, glibc 2.44), the program and its
+  libraries copied there with the image: the same report, with the code read only in 1,272 pages of 16 KB; the 3,487
+  initializers in 2-5 ms; the system-call filter set, so a test mod loads with its hook
+  points; arm64's `make check` tests and `check-gl`'s pass. Nothing had to change for the pages or the C library;
+  `layer_test`, which held the Darwin layer to x86-64's sysctl answers, is now arm64's too
+  ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
+- **Not done of the list above**: the three native overrides for the engine's Objective-C (no build has them; x86-64
+  stubs those imports too), and `shims/libstdcxx`'s ABI test on Linux.
+- **Left**: the initializers' results held to x86-64's, not only run; the setup to run the build (it needs an `nm`,
+  which Learn & Play's pinned clang has not got, and clang for the thunks' prototypes where the PC's compiler is gcc);
+  one skip-list fixpoint for this driver and the Mac's `build-m4.sh`.
 
 ### 2. A picture
 
 Needs a GPU with an OpenGL compatibility context: the Asahi machine (Mesa's software renderer in a virtual machine
 would do for correctness).
 
-- **First, an hour on the machine**: what Mesa offers there (`eglinfo`, `glxinfo`): a compatibility profile, the ARB
-  programs, S3TC. The renderer's route depends on it.
+- **First, an hour on the machine**: what Mesa offers there: a compatibility profile, the ARB programs, S3TC. Done
+  (2026-12-19): Mesa 26.3.2 on an Apple M1 has all three ([question 1](#open-questions)), so the renderer's route is
+  the OpenGL path x86-64 has.
 - **libRSOpenGL's OpenGL path on EGL**: the context (a window's and a surfaceless one), the loader, the CGL names,
   Apple's legacy identity reported, OpenGL as the default ([Renderer](../ARM64.md#renderer)). 500-800 lines. Its
   offscreen test and the 44 GL sequences then run on Mesa.
@@ -578,6 +615,24 @@ would do for correctness).
   that Wwise runs.
 
 Done when: the title screen, the menus by keyboard and mouse, and a song's note highway, without sound.
+
+**Where it stands** (not released, 2026-12-20): the pieces above are x86-64's, in the program step 1 builds. That
+program, with nothing added for the picture, runs under qemu-user on the x86-64 PC (offscreen, no sound, Mesa's
+llvmpipe, at 1280x720): the title screen by frame 100, about 3 minutes in, then with Enter at frames 200 and 400 the
+profiles and the main menu by frame 500; the 600 frames end cleanly. Two things stopped it first: the game joins and
+detaches its threads again after joining them, which the Darwin layer now answers as macOS does, and a scripted run's
+window asked for below 800x600, now made that size. On the Asahi machine (2026-12-20), offscreen on the M1's GPU (Mesa's
+asahi driver): the title, the profiles, the main menu, the song list, a song's page and the tuner, as on x86-64 with the
+same keys, in 1280x720 frames at 60 frames a second, 653 MB resident. A third fix got it there: the game copies a path
+over itself with `strncpy`, which glibc's arm64 one cut short, and until the layer answered it the game's boot never
+finished (a dark room, 33 frames a second, no tuner). A fourth drew the tuner's target string red on the M1's GPU, as
+llvmpipe and x86-64 do: the game blurs its glow with draws that sample the texture they draw into, and the asahi driver
+gave them the texture as the pass before left it, until Linux's OpenGL library put a texture barrier before such a draw.
+Then a song's note highway (2026-12-20): Walk This Way's notes scrolling at 60 frames a second, by the keys and the
+made-up cable of [TESTING.md](../TESTING.md#into-a-song-on-the-m1), once a fifth fix let the game take the Real Tone
+Cable as its input (glibc's arm64 refused the 64 KB stack it asks for a thread there, and the game crashed). The game
+has since run in a window on the machine's desktop. Done but for the menus by mouse
+([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 3. Sound and the guitar
 
@@ -592,6 +647,18 @@ Needs the machine, and an interface or the cable.
   ([Mac install](../../mac/INSTALL.md#audio-latency)).
 
 Done when: the tuner hears a string, calibration finishes, and a song is played with a guitar.
+
+**Where it stands** (not released, 2026-12-20): the layer is x86-64's. On the Asahi machine, offscreen with a private
+PipeWire and the made-up cable, tones played into it: the cable found (128 frames, 2.7 ms, each way), calibration
+finished, the tuner read the script's tones (swept a few cents around each string) and took all six, and the song
+started.
+The sound engine's renders kept up (0.15 ms each on average, 10 in 210 s over half the 2.7 ms period; x86-64 0.09 ms and
+1), with no empty read of the input; started over SSH, the run was refused a real-time thread by RTKit (x86-64's,
+started on the desktop, had one; [TESTING.md](../TESTING.md#unattended-runs)). With the same samples at the cable's
+input, the game's pitch detection reads the same on the M1 as on x86-64, bit for bit: its slower tuning there was the
+test's tone feed. In a window on the machine's desktop (2026-12-20), with the Real Tone Cable plugged in, the cable is
+found and works, by the player who ran it. Not done, or not written up: a song played with a guitar and its notes
+matched, sound heard, latency ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
 ### 4. Install and play, from a clean machine
 
@@ -612,8 +679,13 @@ Done when: the documented commands take a fresh Fedora Asahi Remix from a clone 
 
 Each on its own, as wanted: the picture's extras on OpenGL (render scale, MSAA, anisotropic filtering, the overlay
 through MangoHud; done on x86-64); measured runs (`tools/perf` reads macOS's process tables today); the optimised
-build (ThinLTO and PGO with lld); the fences against the kernel's x86 memory order on Apple silicon; the tests'
-rules in `tools/release/scope.py` and both `TESTING.md` pages; the editions' comparison table.
+build (ThinLTO and PGO with lld); the tests' rules in `tools/release/scope.py` and both `TESTING.md` pages; the
+editions' comparison table.
+
+- **Asahi's per-process hardware memory order** (not released): Apple silicon can run in x86's memory order, and
+  Asahi's kernel offers it to a process (`PR_SET_MEM_MODEL`, which FEX uses; to check). Step 1's build fences the
+  whole image, as the Mac's must. A probe for that mode at the start, and a build of the game without the fences
+  where it is on, would drop them ([ARM64.md](../ARM64.md#translation)).
 
 ### 6. Learn & Play
 
@@ -633,7 +705,9 @@ To find out:
 
 - **1.** **Mesa on the Apple GPU**: is there a compatibility profile, and with the ARB programs? Without a compatibility
   profile the stream would need its alpha test and legacy calls rewritten for a core context, a much larger step 2
-  (or Zink under it).
+  (or Zink under it). (Answered on an Apple M1, 2026-12-19: Mesa 26.3.2 gives OpenGL 4.6 in both the core and the
+  compatibility profile, OpenGL ES 3.2, `ARB_vertex_program`, `ARB_fragment_program` and
+  `EXT_texture_compression_s3tc`; the page size is 16 KB.)
 - **2.** **The Mac game's files on Asahi**: does `download_depot` work in the Steam that runs there, and where do its
   files land on the host? Else which other route.
 - **3.** **128 frames through PipeWire** with a USB interface: clean, or is a direct ALSA device needed? (On x86-64:

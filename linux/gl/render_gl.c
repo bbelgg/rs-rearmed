@@ -15,7 +15,7 @@
 // without mip levels (a filter between mipmaps is taken as the same filter on the one level). A draw with no rule's
 // texture bound costs one test, as does an upload with no rule made. Where the Metal core knows the units a draw's
 // program samples, every unit counts here: a hidden texture left bound to a unit the program doesn't sample hides
-// the draw too.
+// the draw too. (picture_gl.c keeps the units a draw samples, for its texture barrier; the rules don't ask them.)
 //
 // A mod gives pixels from any thread. They wait for the next draw that binds the texture, which makes ours of them on
 // the thread that draws, with the client's pixel-store state pushed and popped around the upload (the game's context
@@ -59,6 +59,9 @@ void *rs_system_gl_group(void);
 // picture_gl.c's: the active unit, and the texture bound to each unit's GL_TEXTURE_2D, as the game set them
 extern GLenum g_active;
 extern GLuint g_bound_2d[32];
+// picture_gl.c's: the units that hold the bound framebuffer's colour texture, and what a draw then needs first
+extern uint32_t g_own_units;
+void rs_picture_gl_own_target(void);
 
 #define UNITS 32
 #define MAX_RULES 64
@@ -599,15 +602,17 @@ static void draw_end(void) {
   g_swapped = 0, g_moved = 0;
 }
 
-// A draw: as it is with no rule's texture bound (one test); else skipped when hidden, or drawn with ours in place
-#define DRAW(call)           \
-  do {                       \
-    if (!g_rule_units) {     \
-      call;                  \
-      return;                \
-    }                        \
-    if (!draw_begin()) call; \
-    draw_end();              \
+// A draw: as it is with no rule's texture bound (one test); else skipped when hidden, or drawn with ours in place.
+// One that samples the target it draws into has a texture barrier first (picture_gl.c).
+#define DRAW(call)                                \
+  do {                                            \
+    if (g_own_units) rs_picture_gl_own_target();  \
+    if (!g_rule_units) {                          \
+      call;                                       \
+      return;                                     \
+    }                                             \
+    if (!draw_begin()) call;                      \
+    draw_end();                                   \
   } while (0)
 
 EXPORT void glDrawArrays(GLenum mode, GLint first, GLsizei count) {

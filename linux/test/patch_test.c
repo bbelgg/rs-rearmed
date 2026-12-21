@@ -2,10 +2,11 @@
 // forms (bytes changed inside a range, new instructions that fit, longer ones behind a jump with the instructions
 // after the range moved, and behind a breakpoint), a group that cannot be written whole taken back, and a mid point
 // by a jump, by a breakpoint, and at an instruction an edit moved, and nothing written once the start's writes are
-// done (the stubs read and run only). And the mods: loaded only with the network guard's system-call filter in force.
-// `make -C linux check` runs it.
+// done (the stubs read and run only). And the mods (linux/src/mods.c): loaded only with the network guard's system-call
+// filter in force. `make -C linux check` runs it.
 #define RSL_PATCH_TEST
 #include "../src/patch.c"
+#include "../src/mods.c"
 
 #include <stdlib.h>
 

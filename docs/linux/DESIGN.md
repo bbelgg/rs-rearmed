@@ -4,9 +4,10 @@ The Linux port runs the x86-64 Steam build of Rocksmith 2014 for macOS on an x86
 translates that code to C for arm64; here the CPU is the one the code was built for, so it runs as it is, untranslated,
 under a loader and a Darwin layer of the project's (`linux/`). The parts of the game that tie it to macOS, Steam,
 Ubisoft's services and the Mac's system libraries are answered as the Mac app answers them, mostly from the Mac app's
-own sources. On an arm64 Linux machine the game would be translated as the Mac edition does it; [ARM64.md](ARM64.md)
-has that analysis. User side: [INSTALL.md](INSTALL.md).
-Status: [PLAN.md](PLAN.md). Builder's notes: [linux/README.md](../../linux/README.md).
+own sources. On an arm64 Linux machine the game is translated as the Mac edition does it, in the same program with
+`src/translated.c` in the loader's place (not released); [ARM64.md](ARM64.md) has that analysis and where it stands.
+User side: [INSTALL.md](INSTALL.md). Status: [PLAN.md](PLAN.md). Builder's notes:
+[linux/README.md](../../linux/README.md).
 
 ## Overview
 
@@ -39,7 +40,7 @@ flowchart TB
 ```
 
 Then `rs-rearmed` is one Linux process. Each of the image's imports is drawn once, in the box that answers it:
-244 + 177 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
+243 + 178 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
 
 ```mermaid
 ---
@@ -56,8 +57,8 @@ flowchart LR
       stubs["Patch stubs, past the image<br>37 overrides, 179 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
-    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>244 imports"]
-    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>177 imports"]
+    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
+    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>178 imports"]
     gl["The renderer: libRSOpenGL.so<br>over libRSSystemGL.so<br>105 imports"]
     cg["The Cg shim: libCg.so<br>29 imports"]
     steam["Offline Steam:<br>libsteam_api.so<br>12 imports"]
@@ -274,8 +275,8 @@ What the recompiler gives besides translation does not come with it, so this edi
 The game could be translated on x86-64 too: the generated C of a 1.20.0 build passed a compile check for x86-64 Linux
 with no diagnostic (243 parts, [LOG.md](LOG.md), 2026-11-26). The original's code was chosen instead, behind the same
 `rc_*` interface, so the overrides, the fixes and the mods stay one source, and a fault can only be the layer's or the
-shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game would be translated as on the Mac:
-[ARM64.md](ARM64.md#translation).
+shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game is translated as on the Mac (not
+released): [ARM64.md](ARM64.md#translation).
 
 ## Per-game tables
 
@@ -294,12 +295,12 @@ The classes of `darwin-imports.tsv`:
 
 | Class | Imports | What answers | From |
 |---|---|---|---|
-| `same` | 244 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 154, libstdc++ 90 |
+| `same` | 243 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 153, libstdc++ 90 |
 | `shim` | 146 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg) | OpenGL 105, Cg 29, libsteam_api 12 |
 | `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run | libobjc 42, AppKit 14, CoreFoundation 8, ApplicationServices 7, CoreVideo 7, Foundation 6, libSystem 5, IOKit 4, Carbon 2, OpenGL 2, CoreServices 1 |
 | `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 36, CoreFoundation 29, Accelerate 5, IOKit 5 |
-| `adapt` | 45 | a function of the layer's with Darwin's prototype over the host's | libSystem 42, libstdc++ 3 |
+| `adapt` | 46 | a function of the layer's with Darwin's prototype over the host's | libSystem 43, libstdc++ 3 |
 | `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph | AudioToolbox 11, CoreAudio 10, ApplicationServices 6, AudioUnit 4 |
 | `refuse` | 15 | the network, answered as with no network at all | libSystem 15 |
 | `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's | libSystem 11 |
@@ -426,7 +427,8 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   it. Of two names in one folder that differ only in case, the first in byte order is found (`Song_p.psarc` before
   `song_p.psarc`), whatever order the folder lists them in.
 - **Threads** (`dw_pthread.c`): Darwin's static initializers made on first use, Darwin's error numbers, scheduling
-  accepted and not applied, a stack of 1 MB at the least, and joining or detaching a handle of 0 answered `ESRCH`, as
+  accepted and not applied, a stack size taken as Darwin takes it (8 KB and up, which glibc's arm64 refuses below
+  128 KB) and a stack of 1 MB at the least, and joining or detaching a handle of 0 answered `ESRCH`, as
   on macOS.
 - **Mach and the machine** (`dw_mach.c`, `dw_sysctl.c`): `mach_absolute_time` in nanoseconds with a timebase of 1/1,
   semaphores, the port type, the `OSAtomic` calls; `sysctl` for the fourteen names and the one numbered question the
@@ -438,7 +440,8 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   note detection and the tuner run, done by PFFFT (`linux/third_party/pffft`, unchanged: SSE, one setup a size for
   the run, the split-complex data copied in and out through a buffer of the thread's; a radix-2 transform of the
   layer's own below PFFFT's 16 points); `vcosf` and `vpowf`, by glibc's vector functions (libmvec); and simd's 4 x 4
-  identity and inverse (`__invert_f4`).
+  identity and inverse (`__invert_f4`). The same files build for arm64 (not released): PFFFT's NEON form, and
+  `vcosf` and `vpowf` four calls of `cosf` and `powf`, as arm64's glibc has libmvec's from 2.38 alone.
 - **The network** (`dw_net.c`): the game's fifteen socket and name imports, refused as on a machine with no network,
   without calling the host's ([Online services](#online-services)).
 - **The audio devices and graph** (`dw_audio.c`): [Audio](#audio).
@@ -483,9 +486,9 @@ once a second.
 - **The window and context.** SDL is made to use EGL on X11 and Wayland alike (`SDL_HINT_VIDEO_FORCE_EGL`), with the
   application id `rs-rearmed`. The context is a compatibility one (the game's stream has the alpha test and fixed
   function calls), RGBA 8 bits, depth 24, stencil 8. The window is "Rocksmith 2014 (RS Re-ARMed)", 1280 x 720 unless
-  `--size` says otherwise, resizable, at least 800 x 600. A line in the log names the graphics card, the driver,
-  its OpenGL version and the window system. The display's modes (each size once, from 800 x 600) are the
-  renderer's list of resolutions (`dw_display_set_modes`).
+  `--size` says otherwise, resizable, and at least 800 x 600, a smaller size asked for made that one. A line in the log
+  names the graphics card, the driver, its OpenGL version and the window system. The display's modes (each size once,
+  from 800 x 600) are the renderer's list of resolutions (`dw_display_set_modes`).
 - **One thread** makes the context, starts the game and runs its frames; the Mac has a render thread of its own.
 - **Full screen.** The window follows the engine's own setting, which it reads from `Rocksmith.ini`; F11 and
   Alt+Enter turn it over and are not passed to the game; the desktop's own way into and out of full screen is told to
@@ -563,6 +566,14 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   MSAA on the game's 3D picture (`RS_METAL_MSAA`: 2, 4 or 8 through a multisampled twin of each framebuffer, resolved
   into the game's own textures; 1, off, is the default here, where the Mac's is 4, for the cost on a GPU in the
   processor). Supersampling's framebuffer 0 is here too. `RS_GL_FBO_LOG=1` logs the framebuffers the game makes.
+  A draw that samples the texture it draws into (the tuner blurs its peg's glow in place that way, twice a frame)
+  has a texture barrier before it, where the Metal core samples a copy: OpenGL leaves such a draw undefined, and a
+  driver that keeps a pass in tile memory (Mesa's asahi on an Apple M1) gives it the texture as the pass before left
+  it. The bound framebuffer's colour texture counts, attached whole, on the `GL_TEXTURE_2D` of a unit the draw
+  samples, as the Metal core counts only the units its program samples: a GLSL program's samplers, an ARB fragment
+  program's `texture[N]`, or fixed function's units with `GL_TEXTURE_2D` on (every unit, where that isn't known). A
+  target merely left bound on another unit, as Learn & Play leaves one, is no such draw: a barrier before each of
+  those took its menus on a Raspberry Pi 5 from about 31 frames a second to 5.
 - **The Cg shim** (`shims/cg`, built as `libCg.so`) runs on its `arb` backend, the default on OpenGL: the game's ARB
   programs go to the driver's own (`RS_CG_BACKEND=glsl` translates them to GLSL instead). `main.c` turns the Cg
   library's pair cache off (`RS_CG_PAIR_CACHE=0`), as its default is in the Mac's `~/Library`. The program loads it
@@ -586,7 +597,7 @@ Mac's alone. The layers and what the game needs from GL are [METAL.md](../mac/ME
   library is loaded to itself here (`linux/src/imports.c`). The texture log is the Metal core's
   (`RS_GL_TEX_LOG`, `RS_GL_TEX_DUMP`, `RS_GL_TEX_MARK`), with the seconds since the start in its lines where the Mac's
   have the frame, and without its kinds of draw (`<file>.draws`).
-- Not here: the Metal core's copy for draws that sample their own target, and Metal's shader preparation.
+- Not here: Metal's shader preparation.
 
 ### Shader corpus
 

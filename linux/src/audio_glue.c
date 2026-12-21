@@ -56,7 +56,11 @@ static void started(uint32_t frames) {
 // on here while the output plays on without its block, a dropout as the game's own thread has, where a render in the
 // callback itself held up the sound server's whole cycle, the input with it. The log (RS_AUDIO_LOG=1) has each five
 // seconds' renders, their time, the worst, and those the output went on without.
-static int engine_thread(void *(*start)(void *)) { return (uint64_t)(uintptr_t)start == RC_ADDR(ak_lengine_thread); }
+// (Where the game is translated, on arm64, the thread's start is a trampoline to the translated function: the runtime
+// says which; on x86-64 it is the function, direct.c's rc_tramp_unwrap.)
+static int engine_thread(void *(*start)(void *)) {
+  return rc_tramp_unwrap((uint64_t)(uintptr_t)start) == RC_GA(ak_lengine_thread);
+}
 static void engine_thread_begins(void *(*start)(void *)) {
   (void)start;
   pthread_setname_np(pthread_self(), "rs-wwise");  // its name in the log's lines of real-time threads (audio_common.c)

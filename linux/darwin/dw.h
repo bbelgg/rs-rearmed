@@ -35,6 +35,11 @@ const dw_entry *dw_functions(size_t *n);
 const dw_entry *dw_objects(size_t *n);
 void dw_init(void);  // once, before the image is bound: the objects that are made at start
 
+// Four floats in one 16-byte vector, as Apple's vFloat and simd_float4 are: in one vector register at a call, as
+// SSE's __m128 on x86-64 and NEON's float32x4_t on arm64 (dw_accelerate.c, dw_simd.c). Spelled with vector_size,
+// which the recompiler's thunk prototypes read as that vector (tools/ws7/recomp/thunks/sigs.py, classify).
+typedef float dw_v4f __attribute__((vector_size(16)));
+
 // A line on stderr, `[darwin] ...`: what the layer refused or did not know. RS_DARWIN_LOG=0 turns them off.
 void dw_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 

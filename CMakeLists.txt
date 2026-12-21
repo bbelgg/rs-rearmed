@@ -133,4 +133,8 @@ if(Python3_FOUND)
   # Learn & Play's setup and start on Linux (linux/install/rs_lp.py, over win-x86/install): a made-up Windows game and
   # Microsoft's packages, stand-ins for the seed's unpacking and the build driver.
   add_test(NAME linux.lp-setup COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_rs_lp.py)
+  # The Mac game's build on arm64 Linux (linux/install/mac_build_linux.py; not released): the skip list of the host
+  # part's modules, the dropped functions put back in by their ELF names, the compiler, and each step's command, with
+  # no game and no compile.
+  add_test(NAME linux.mac_build COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/install/test_mac_build_linux.py)
 endif()

@@ -15,6 +15,11 @@
 //     run and names it.
 //
 // Nothing is translated and nothing in the image is changed: with no slide there is nothing to rebase.
+//
+// That is x86-64's program (loader.c, patch.c, direct.c). On arm64 the game's code can't run as it is, and the same
+// functions below have its translation run in its place (translated.c, docs/linux/ARM64.md): the recompiler's runtime
+// maps the image and asks rsl_answer for each import, from the same table; the override modules, the hook points and
+// the built-in fixes are in the translation; RAD's library is not loaded. The rest of the program is the same.
 #ifndef RSL_H
 #define RSL_H
 
@@ -107,7 +112,8 @@ void *rsl_shim_function(const char *library, const char *name);
 
 // --- sound: rsl_audio.h (the backends, and the choice of one: rsl_audio_choose) ---
 
-// --- native functions in the place of game functions (patch.c) ---
+// --- native functions in the place of game functions (patch.c; translated.c on arm64, where the translation has them,
+// and these say how many) ---
 struct rc_ctx;
 // The game function at ADDRESS becomes a jump to NATIVE, an override as rc_ov.h has them. 0, or -1.
 int rsl_override(uint64_t address, void (*native)(struct rc_ctx *), const char *name);
@@ -126,7 +132,7 @@ int rsl_install_edits(void);
 int rsl_install_mids(void);
 int rsl_mid_breakpoints(void);
 // The mods of HOME/mods (or RS_MODS_PATH), loaded from the game's folder GAME (NULL: where the program is):
-// between the hook points and the mid points (direct.c, with the runtime's rc_mods.c), and only when GUARDED, the
+// between the hook points and the mid points (mods.c, with the runtime's rc_mods.c), and only when GUARDED, the
 // network guard's system-call filter in force (else a line says they were not loaded). How many there were to try.
 int rsl_load_mods(const char *home, const char *game, int guarded);
 // The network guard (tools/ws8/netguard/netguard_linux.c), in the program from its start: its log file (RS_NETGUARD_LOG
@@ -144,8 +150,12 @@ int rsl_protect_code(void);
 void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for where the image is (direct.c)
 
 // --- the imports (imports.c) ---
+// With COUNT_CALLS a counting stub in front of each called import's answer: on x86-64 alone (elsewhere a line says so)
 void rsl_imports_begin(int count_calls);
 rsl_import *rsl_answer(int who, const char *library, const char *symbol, int lazy);  // who: RSL_BY_GAME or _BINK
+// The table's name of a library the image links (a dylib's path): `OpenGL` of .../OpenGL.framework/Versions/A/OpenGL,
+// `libSystem` of /usr/lib/libSystem.B.dylib. Allocated, kept for the run.
+const char *rsl_library_name(const char *path);
 void *rsl_bink_symbol(const char *name);         // a function RAD's library exports (loader.c), or NULL
 void rsl_imports_end(void);                      // the counting stubs become executable
 const rsl_import *rsl_import_at(uint64_t addr);  // the unanswered import whose no-access address this is, or NULL

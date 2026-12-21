@@ -111,6 +111,9 @@ static int window_mode_forced(void) {
   return e && !strcmp(e, "0") ? 0 : e && !strcmp(e, "1") ? 1 : -1;
 }
 
+// The least size of the window, the engine's own floor (rsp_game_bootstrap)
+enum { MIN_WINDOW_W = 800, MIN_WINDOW_H = 600 };
+
 int rsl_shell_run(const rsl_shell_options *opt) {
   // RS_GL_MTENGINE=1 (Adv Display Settings' Multithreaded GL Engine): Mesa's own, its OpenGL calls made on a
   // thread of the driver's. Mesa reads the switch when the context is made.
@@ -126,6 +129,15 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   }
   rsl_gl_attributes();
   int w = opt->width > 0 ? opt->width : 1280, h = opt->height > 0 ? opt->height : 720;
+  // Never below the least size the window is held to (the engine's floor, 800x600): SDL would enlarge a smaller one at
+  // once, and the game is told the enlarged size, but SDL's offscreen driver keeps the surface at the size asked for,
+  // so the game would draw into a corner of a scripted run's pictures.
+  if (w < MIN_WINDOW_W || h < MIN_WINDOW_H) {
+    int aw = w, ah = h;
+    w = w < MIN_WINDOW_W ? MIN_WINDOW_W : w, h = h < MIN_WINDOW_H ? MIN_WINDOW_H : h;
+    fprintf(stderr, "[rs-rearmed] the window: %dx%d asked for, below its least size (%dx%d): %dx%d\n", aw, ah,
+            MIN_WINDOW_W, MIN_WINDOW_H, w, h);
+  }
   // The title says which Rocksmith this is, beside the game's own title logo.
   SDL_Window *window = SDL_CreateWindow("Rocksmith 2014 (RS Re-ARMed)", w, h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
                                         (rsl_full_resolution() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
@@ -136,7 +148,7 @@ int rsl_shell_run(const rsl_shell_options *opt) {
   }
   rsl_log_graphics();
   rsl_place_window(window);
-  SDL_SetWindowMinimumSize(window, 800, 600);
+  SDL_SetWindowMinimumSize(window, MIN_WINDOW_W, MIN_WINDOW_H);
   // (the size the game is told is the surface's pixels: the window's points times its pixel density)
   SDL_GetWindowSizeInPixels(window, &w, &h);
   float density = SDL_GetWindowPixelDensity(window);

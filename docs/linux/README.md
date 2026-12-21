@@ -42,7 +42,7 @@ flowchart TB
     wine["Wine<br>the Windows API and its drivers"]
   end
   linux["Linux<br>its C and C++ libraries,<br>graphics drivers and sound servers"]
-  mac -->|"244 of its 681 imports, directly"| linux
+  mac -->|"243 of its 681 imports, directly"| linux
   mac --> layer --> linux
   win --> dx --> wine
   win --> wine --> linux
@@ -56,7 +56,7 @@ flowchart TB
 
 - **Many of the game's calls go straight to Linux.** Wine doesn't translate code either, but it has to provide every
   Windows function the Windows game calls. macOS and Linux are both Unix-like: on x86-64 they share the calling
-  convention and the sizes of C's types, and the Mac game uses GNU's C++ library, as Linux does. So 244 of the 681
+  convention and the sizes of C's types, and the Mac game uses GNU's C++ library, as Linux does. So 243 of the 681
   functions and objects the Mac game imports, its maths, string, memory and C++ library calls among them, are bound
   straight to Linux's own libraries. RS Re-ARMed's Darwin layer handles what macOS does differently, such as its file
   flags, error numbers and thread locks, and stands in for its services, such as Core Audio.
@@ -93,7 +93,7 @@ Where the two differ for a player:
 | [DESIGN.md](DESIGN.md) | how the port works: the game image, the loader and the patches, the Darwin layer, the window, the renderer, audio, Steam, mods and the network guard, the installer |
 | [TESTING.md](TESTING.md) | the tests, game runs, diagnostics, offline checks and release checks |
 | [LOG.md](LOG.md) | what was done and when: the steps that brought the game up (X0 to X5), then a dated log |
-| [ARM64.md](ARM64.md) | what an arm64 Linux port would need, the game translated as on the Mac |
+| [ARM64.md](ARM64.md) | what the arm64 Linux port needs and where it stands, the game translated as on the Mac |
 | [CAPTURE.md](CAPTURE.md) | why the Linux edition needs no capture |
 
 The code: [linux/README.md](../../linux/README.md). The renderer is the Mac port's ([METAL.md](../mac/METAL.md) has

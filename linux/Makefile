@@ -5,14 +5,27 @@
 #                           the Python tests of the setup, the import table and the first run
 #
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
+#
+# On arm64 Linux (aarch64) it builds Learn & Play's part alone (lp/lp.mk), whose game is translated C: the Mac game's
+# x86-64 code can't run there (docs/linux/ARM64.md). The architecture is the compiler's, so a cross compiler
+# (CC='clang --target=aarch64-linux-gnu --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
 # (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default)
 CFLAGS ?= -O2 -g -fPIE
 IMAGE ?= $(or $(RC_IMAGE),../build/steamless/Rocksmith2014_x64_decrypted)
 
-ifneq ($(shell uname -sm),Linux x86_64)
-$(error This builds for x86-64 Linux alone, where the game's code runs as it is: see linux/README.md)
+ifneq ($(shell uname -s),Linux)
+$(error This builds on Linux, for x86-64 (where the game's code runs as it is) or arm64 (Learn & Play): see linux/README.md)
+endif
+ARCH := $(shell $(CC) -dumpmachine 2>/dev/null | cut -d- -f1)
+ifeq ($(ARCH),aarch64)
+# Plain char is signed on x86-64 and on the Mac's arm64, which the shared sources are written for, and unsigned on
+# arm64 Linux: the compilers are told it is signed (every rule here and in lp/lp.mk compiles with $(CC) or $(CXX))
+override CC += -fsigned-char
+override CXX += -fsigned-char
+else ifneq ($(ARCH),x86_64)
+$(error This builds for x86-64 Linux or arm64 Linux, not $(ARCH) (the compiler's: $(CC) -dumpmachine): see linux/README.md)
 endif
 
 # -fno-strict-aliasing: the layer reads and writes the game's objects through its own types.
@@ -21,6 +34,10 @@ ALL_CFLAGS = -std=gnu11 -Wall -Wextra -fno-strict-aliasing -pthread $(CFLAGS) $(
 LIBS = -ldl -lmvec -lm -pthread -lstdc++
 
 LAYER = $(sort $(wildcard darwin/*.c))
+ifeq ($(ARCH),aarch64)
+# (the Mac game's vector maths, x86's SSE: not Learn & Play's, which takes of the layer its Core Audio alone)
+LAYER := $(filter-out darwin/dw_simd.c darwin/dw_accelerate.c,$(LAYER))
+endif
 SRC = src/main.c src/loader.c src/imports.c $(LAYER)
 OBJ = $(SRC:%.c=$(OUT)/%.o)
 
@@ -97,7 +114,7 @@ $(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list Makefile
 # check and the key unpacker are the game's own here: native already, with nothing faster to put in their place.
 ZLIBNG = $(OUT)/zlib-ng
 $(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
-	CC=$(CC) zlib/build-zlib-ng.sh $(ZLIBNG)
+	CC="$(CC)" zlib/build-zlib-ng.sh $(ZLIBNG)
 ZLIB_OBJ = $(OUT)/native/zlib.o
 CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/crypto_aes.o $(OUT)/native/crypto_bn.o \
     $(OUT)/native/crypto_dsa.o $(OUT)/native/crypto_game.o
@@ -250,7 +267,11 @@ $(OUT)/shell/rsp_%.o: $(PLATFORM)/src/rsp_%.c $(wildcard $(PLATFORM)/include/*.h
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 endif
 
+ifeq ($(ARCH),x86_64)
 all: $(OUT)/rs-rearmed $(OUT)/libsteam_api.so $(AUDIO_MODULES)
+else
+all: lp $(AUDIO_MODULES)
+endif
 
 # The renderer's libraries need OpenGL's and EGL's headers (on Bazzite: in a distrobox): `make -C linux gl`.
 gl: $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so
@@ -501,12 +522,18 @@ $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
+# (EMULATED=1: a build in an emulated system, as container-build.sh makes one for another machine's architecture:
+# the tests are told so (RS_EMULATED=1), and leave out what qemu-user can't do, saying so: the network guard's test
+# the system-call filter, which qemu-user has not got, and the setup's a stopped build's end, whose signal it loses)
+EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
+NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+ifeq ($(ARCH),x86_64)
 check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
     $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
-	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+	$(NETGUARD_TEST)
 	$(OUT)/rt_test
 	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
@@ -521,9 +548,17 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test 
 	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib and AES against the game's"; fi
 	@# (the setup's Python the AppImage carries, under the build system's Python: Ubuntu 22.04's 3.10 in the container;
 	@# test_loader.py is not here: it builds and runs the tests above itself)
-	$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_import_census.py
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
+else
+# arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
+# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), and the setup's Python tests
+check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
+	$(NETGUARD_TEST)
+	$(OUT)/rt_test
+	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+endif
 
 # Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk
 include lp/lp.mk
@@ -545,13 +580,16 @@ APP_VERSION := $(shell cat ../VERSION)
 # passes it, as the build container has no git; a build from a checkout finds it itself.
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
 APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
+ifeq ($(ARCH),aarch64)
+APP_PROGRAMS := $(filter-out rs-rearmed libsteam_api.so,$(APP_PROGRAMS))  # (Learn & Play's alone)
+endif
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
 appdir: all gl lp
 	rm -rf $(APPDIR)
 	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/linux $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
 	for f in $(APP_PROGRAMS); do strip --strip-debug -o $(APPLIB)/$$f $(OUT)/$$f || exit 1; done
-	chmod 755 $(APPLIB)/rs-rearmed
+	if [ -f $(APPLIB)/rs-rearmed ]; then chmod 755 $(APPLIB)/rs-rearmed; fi
 	cp -L $(SDL_SO) $(APPLIB)/
 	@# Learn & Play's program but the game, which its setup links with the translated game (lp/lp.mk; not released)
 	mkdir -p $(APPLIB)/learn-play
@@ -596,7 +634,7 @@ appdir: all gl lp
 	ln -s usr/bin/rs-rearmed $(APPDIR)/AppRun
 
 appimage: appdir
-	sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-x86_64.AppImage $(OUT)/appimagetool
+	$(EMULATED_ENV)sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-$(ARCH).AppImage $(OUT)/appimagetool $(ARCH)
 
 clean:
 	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \

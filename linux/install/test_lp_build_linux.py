@@ -2,7 +2,7 @@
 """linux/install/lp_build_linux.py: Learn & Play's build on Linux, without the game and without compiling: the copy of
 the build's tools, the choice of the compiler and the download of the pinned one (from a small archive made here),
 the link's command, the install in a scratch home, the update's decision and the cleaning. Runs anywhere; the probe
-of a real compiler only on x86-64 Linux.
+of a real compiler only on x86-64 and arm64 Linux.
 
     python3 linux/install/test_lp_build_linux.py
 """
@@ -97,6 +97,9 @@ class TheCompiler(Tmp):
         self.tools = os.path.join(self.top, "home", "learn-play", "tools")
         self.host = fake_host(os.path.join(self.top, "program"))
         self.tried = []
+        flag = mock.patch.object(lbl, "CHAR_FLAG", "")  # (an x86-64 PC's; an arm64 one's: test_on_arm64_...)
+        flag.start()
+        self.addCleanup(flag.stop)
 
     def choose(self, have, works, **kw):
         def probe(cc, ar, run=None):
@@ -133,6 +136,25 @@ class TheCompiler(Tmp):
         self.assertEqual((c.kind, c.cc, c.ar), ("own", "my-cc -O1", "my-ar"))
         with self.assertRaises(lbl.BuildError):
             self.choose({"clang"}, {"clang"})
+
+    def test_on_arm64_each_compiler_is_told_char_is_signed(self):
+        with mock.patch.object(lbl, "CHAR_FLAG", " -fsigned-char"):
+            self.assertEqual(self.choose({"clang", "gcc", "ar"}, {"clang"}).cc, "clang -fsigned-char")
+            self.assertEqual(self.choose({"gcc", "ar"}, {"gcc"}).cc, "gcc -fsigned-char")
+            os.environ["LP_CC"] = "my-cc"
+            self.assertEqual(self.choose(set(), {"my-cc"}).cc, "my-cc -fsigned-char")
+            del os.environ["LP_CC"]
+            c = self.choose(set(), {"llvm-"}, fetch=True, fetcher=self.fetched)
+            self.assertEqual(c.kind, "pinned")
+            self.assertTrue(c.cc.endswith(" -fuse-ld=lld -fsigned-char"))
+
+    def test_the_pinned_compiler_for_each_architecture(self):
+        x86, arm = lbl.PINNED_CLANGS["x86_64"], lbl.PINNED_CLANGS["aarch64"]
+        self.assertIn("Linux-X64", x86["url"])
+        self.assertIn("Linux-ARM64", arm["url"])
+        for k in ("version", "files", "dirs", "links"):
+            self.assertEqual(x86[k], arm[k])
+        self.assertIs(lbl.PINNED_CLANG, lbl.PINNED_CLANGS["aarch64" if platform.machine() == "aarch64" else "x86_64"])
 
     def test_none_without_the_download_says_so(self):
         with self.assertRaises(lbl.BuildError) as e:
@@ -191,11 +213,13 @@ class TheCompiler(Tmp):
         lbl.stage_sysroot(src, dest)
         self.assertTrue(os.path.isfile(os.path.join(dest, "usr", "include", "math.h")))
 
-    @unittest.skipUnless(sys.platform.startswith("linux") and platform.machine() == "x86_64", "x86-64 Linux")
+    @unittest.skipUnless(sys.platform.startswith("linux") and platform.machine() in ("x86_64", "aarch64"),
+                         "x86-64 or arm64 Linux")
     def test_the_systems_compiler_builds_the_probe(self):
         cc = shutil.which("clang") or shutil.which("gcc") or shutil.which("cc")
         if not cc:
             self.skipTest("no compiler on this system")
+        cc += lbl.CHAR_FLAG
         self.assertIsNone(lbl.probe(cc, lbl.ar_for(cc)))
         self.assertIsNotNone(lbl.probe(cc + " -no-such-option", lbl.ar_for(cc)))
 
@@ -476,6 +500,8 @@ class TheStop(Tmp):
         self.assertEqual(sent, [(50002, lbl.signal.SIGTERM), (50001, lbl.signal.SIGTERM)] * 2)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux's /proc and PR_SET_PDEATHSIG")
+    @unittest.skipIf(os.environ.get("RS_EMULATED"), "an emulated system (make check EMULATED=1): under qemu-user the "
+                     "driver's child never ends on its SIGTERM in a test run, alone it does; the real machine's check")
     def test_a_stopped_build_stops_its_compiles(self):
         # the driver's handler, in a child of its own, with a long "compile" of its own
         code = ("import sys, subprocess, time; sys.path.insert(0, %r); import lp_build_linux as l, signal; "

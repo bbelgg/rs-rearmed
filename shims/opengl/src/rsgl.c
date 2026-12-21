@@ -805,7 +805,7 @@ __attribute__((constructor)) static void rs_gl_init(void) {
 
     if (rs_verbose || rs_log_path)
         fprintf(stderr, "[rs-gl] %s loaded (%s), %d functions, backend %s, check=%d\n", RS_MODE,
-#if defined(__arm64__)
+#if defined(__arm64__) || defined(__aarch64__)
                 "arm64",
 #else
                 "x86_64",

@@ -3,7 +3,8 @@
 Runs the Steam macOS build of Rocksmith 2014 Remastered on x86-64 Linux without translating it: the Mac game's own
 x86-64 code, loaded at its own address by a loader of the project's, its macOS imports answered by a Darwin layer,
 the C library and the project's shims built for Linux, in an SDL 3 window drawn with OpenGL through EGL. The packaged
-form is an AppImage that sets the game up from the player's own Steam copy. arm64 Linux is investigated only. The
+form is an AppImage that sets the game up from the player's own Steam copy. On arm64 Linux the Mac game is
+investigated only, and Learn & Play's program builds (not released: [ARM64.md](../docs/linux/ARM64.md#learn--play)). The
 docs are in [docs/linux](../docs/linux/README.md): install and play ([INSTALL.md](../docs/linux/INSTALL.md)), how it
 works ([DESIGN.md](../docs/linux/DESIGN.md)), status and open work ([PLAN.md](../docs/linux/PLAN.md)), tests and
 diagnostics ([TESTING.md](../docs/linux/TESTING.md)), measurements ([PERFORMANCE.md](../docs/linux/PERFORMANCE.md)),
@@ -38,9 +39,10 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
 
 ## Components
 
-- `Makefile` — the build, for x86-64 Linux alone: `all` (`rs-rearmed`, `libsteam_api.so`, the audio modules), `gl`
+- `Makefile` — the build, for x86-64 Linux: `all` (`rs-rearmed`, `libsteam_api.so`, the audio modules), `gl`
   (`libRSSystemGL.so`, `libRSOpenGL.so`, `libCg.so`), `check`, `check-steam`, `check-gl`, `appdir`, `appimage`,
-  `clean`; nothing for the videos, which the game's own Bink library plays
+  `clean`; nothing for the videos, which the game's own Bink library plays. For arm64 (the compiler's architecture: a
+  cross compiler's too) Learn & Play's part alone, and `check` what of it is Learn & Play's
 - `src/` — the program: `main.c` (its flags, the home folder, the order of the start), `loader.c` (the image mapped,
   bound and its initializers run), `imports.c` (who answers each import), `patch.c` (native code at game functions),
   `direct.c` (the recompiler runtime's functions where nothing is translated, and calls into the game), `shell.c`

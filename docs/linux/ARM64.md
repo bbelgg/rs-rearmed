@@ -7,7 +7,8 @@ proposes for the ring around the game (the Darwin layer, the shell, the renderer
 install) has been built there since. The headings follow [how the Mac port works](../mac/DESIGN.md), so the two can be
 read side by side; the steps that come out of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
-Nothing in this file has run on arm64 Linux. What was measured, and how, is [at the end](#how-this-was-found); a
+Of the Mac game nothing in this file has run on arm64 Linux; Learn & Play's program has been built for it and started
+under emulation ([Learn & Play](#learn--play)). What was measured, and how, is [at the end](#how-this-was-found); a
 statement that rests on general knowledge of Linux and not on this tree says "to check".
 
 ## Overview
@@ -547,8 +548,36 @@ Mac. What has to stay out of the low 4 GB is the program's own memory: a mod's c
 for a guest's word, not a pointer (`rc32_hook.c`, `guest_word`), so the program and its translated code have to be
 position-independent (on x86-64 Linux `build.ninja` and the tests build them so: [the plan](details/PLAN.md#status)). It
 needs its game image too, which comes from a release's seed as on the Mac. On x86-64 Linux, Learn & Play's window
-(`linux/lp/lp_window.c`), sound (`linux/lp/lp_audio.c`) and setup exist and play (not released); an arm64 build would
-start from them ([the plan](details/PLAN.md#status)).
+(`linux/lp/lp_window.c`), sound (`linux/lp/lp_audio.c`) and setup exist and play (not released).
+
+**Built, and started under emulation (not released).** Learn & Play's Linux program, written for x86-64, builds for
+arm64 from the same tree (2026-12-19): `make -C linux` takes the architecture from the compiler, so a cross compiler
+builds it too, and on arm64 builds Learn & Play's part alone. What arm64 needed:
+
+- **Plain char**, unsigned on arm64 Linux and signed where the shared sources are written: everything is compiled
+  with `-fsigned-char` (the Makefile's compilers, and each compiler the setup chooses for the game).
+- **The registers** of the crash report (`lp_host.c`), the setup's sysroot (`lp-sysroot.sh`: arm64's dynamic linker,
+  no libmvec), the setup's probe (NEON), its pinned clang (LLVM's arm64 release) and the translator's wheels.
+- **A new thread's FPCR**, which a Linux thread inherits from the one that made it (seen under qemu-user), set to
+  the default as a Windows thread's MXCSR is (`rc32_teb.c`); the stack guard a page at least.
+- **The Darwin layer's** two SSE files are the Mac game's and are left out. The network guard's filter had its
+  arm64 branch already (`netguard_linux.c`); the runtime's fences and the FPCR mapping are the Mac's code.
+
+The game was translated and compiled for arm64 on an x86-64 PC (clang `--target=aarch64-linux-gnu`, the same
+translation as x86-64's, 22 minutes), and started under qemu-user in an arm64 Ubuntu 22.04 container with Xvfb and
+Mesa's llvmpipe, by the setup's own `run`: it reaches the title screen in about three minutes at 640x360. So did a
+program linked by the setup's driver with the AppImage's route: the host part built by gcc 11 in that container and
+the game linked with the AppImage's sysroot by the pinned clang, which the driver downloaded, checked and unpacked
+itself. The checks that are Learn & Play's pass there (`make check`, `lp-check`, `check-d3d9`, `check-gl`), but
+for what `EMULATED=1` leaves out: the system-call filter, which qemu-user has not got (so no mods load under
+emulation), and the setup's test of a stopped build, whose signal qemu-user loses. `container-build.sh aarch64` makes
+an arm64 AppImage of it (6 MB, glibc 2.34 at most), Learn & Play alone, whose setup offers Learn & Play alone, takes
+PyPI's arm64 wheels for the translator, and builds with the system's compiler or the pinned clang.
+
+Not yet known, as it needs the machine: 16 KB pages (qemu-user has the host's 4 KB), the filter and mods, Mesa on the
+Apple GPU and the window on Wayland, sound and the guitar, the game's speed, Steam under FEX and muvm (whether the
+setup's depot download reaches it; a game folder copied from elsewhere, `--game`, needs no Steam), and the AppImage's
+FUSE runtime there.
 
 ## Tests
 

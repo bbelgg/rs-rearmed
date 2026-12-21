@@ -265,7 +265,7 @@ int main() {
 
     SteamAPI_Shutdown();
     printf("%s: %s\n",
-#if defined(__arm64__)
+#if defined(__arm64__) || defined(__aarch64__)
            "arm64",
 #else
            "x86_64",

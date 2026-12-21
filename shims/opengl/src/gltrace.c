@@ -1067,7 +1067,7 @@ static void trace_open(unsigned long frame) {
     tr_frame = frame;
     tr_t0us = now_us();
     fprintf(tr_fp, "# rs-gltrace v1 frame=%lu arch=%s\n", frame,
-#if defined(__arm64__)
+#if defined(__arm64__) || defined(__aarch64__)
             "arm64"
 #else
             "x86_64"

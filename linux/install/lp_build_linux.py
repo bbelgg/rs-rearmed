@@ -31,11 +31,13 @@ they agree on, and installs what it makes.
 
 The compiler, chosen once and kept while it works (WORK/compiler.json): $LP_CC (and $LP_AR) when set; else the
 system's clang, preferred, as a compile job takes about half gcc's memory; else its gcc; else clang PINNED_CLANG from
-LLVM's own release, downloaded once into --tools (about 1.9 GB, checked by its SHA-256; 0.6 GB of it is kept), with a
-copy of the AppImage's sysroot (linux/lp/lp-sysroot.sh: the C library's headers and start files a PC with no
-compiler lacks). Each is tried first: a file with the translated C's headers compiled as build.ninja compiles them,
-put in an archive, linked as lp-link.sh links and run. The jobs are as many as fit in the free memory
-(lp_build.default_jobs; gcc's count double).
+LLVM's own release for this PC's architecture (x86-64 or arm64), downloaded once into --tools (about 1.9 GB, checked
+by its SHA-256; 0.6 GB of it is kept), with a copy of the AppImage's sysroot (linux/lp/lp-sysroot.sh: the C
+library's headers and start files a PC with no compiler lacks). On an arm64 PC each is told that plain char is signed
+(CHAR_FLAG), as it is on x86-64 and the Mac, which the shared sources are written for; an $LP_CC that cross-compiles
+for arm64 elsewhere says so itself. Each is tried first: a file with the translated C's headers compiled as
+build.ninja compiles them, put in an archive, linked as lp-link.sh links and run. The jobs are as many as fit in the
+free memory (lp_build.default_jobs; gcc's count double).
 
 The build runs from a copy of its tools (WORK/kit): the AppImage is mounted at another path each time it runs, and
 the build's keys and commands name the tools' paths.
@@ -61,6 +63,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import platform
 import time
 import urllib.request
 
@@ -80,23 +83,42 @@ KIT = ["VERSION", "win-x86/install/lp_build.py", "win-x86/d3dx/rebase_pe.py", "t
        "tools/targets/mac-x64/*"]
 EXIT_NO_LINK = 3
 EXIT_REBUILD = 4
-# The clang a PC with no compiler gets: LLVM's release for x86-64 Linux (glibc 2.34 and up), the files of it the build
-# runs (compiler, linker, archiver: about 0.6 GB) and clang's own headers
-PINNED_CLANG = {
-    "version": "23.1.8",
-    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.8/LLVM-23.1.8-Linux-X64.tar.xz",
-    "sha256": "086f7f95f2273575072ad9adaabb5336eaa81ea3a9636543c08ef956de4e3d9e",
-    "size": 2015234364,
-    "files": ["bin/clang-23", "bin/lld", "bin/llvm-ar"],
-    "dirs": ["lib/clang/23/include/"],
-    "links": {"bin/clang": "clang-23", "bin/ld.lld": "lld"},
+# The clang a PC with no compiler gets: LLVM's release for x86-64 Linux, or for arm64 Linux on an arm64 PC (each glibc
+# 2.34 and up), the files of it the build runs (compiler, linker, archiver: about 0.6 GB) and clang's own headers
+PINNED_CLANGS = {
+    "x86_64": {
+        "version": "23.1.8",
+        "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.8/LLVM-23.1.8-Linux-X64.tar.xz",
+        "sha256": "086f7f95f2273575072ad9adaabb5336eaa81ea3a9636543c08ef956de4e3d9e",
+        "size": 2015234364,
+        "files": ["bin/clang-23", "bin/lld", "bin/llvm-ar"],
+        "dirs": ["lib/clang/23/include/"],
+        "links": {"bin/clang": "clang-23", "bin/ld.lld": "lld"},
+    },
+    "aarch64": {
+        "version": "23.1.8",
+        "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.8/LLVM-23.1.8-Linux-ARM64.tar.xz",
+        "sha256": "958455419baa6365f0cf410432cc909787a39a23ad36a94b1feef65fef7f5b2b",
+        "size": 1828407308,
+        "files": ["bin/clang-23", "bin/lld", "bin/llvm-ar"],
+        "dirs": ["lib/clang/23/include/"],
+        "links": {"bin/clang": "clang-23", "bin/ld.lld": "lld"},
+    },
 }
+MACHINE = platform.machine()
+PINNED_CLANG = PINNED_CLANGS.get(MACHINE, PINNED_CLANGS["x86_64"])
+# Plain char is unsigned on arm64 Linux, signed on x86-64 and on the Mac's arm64: each compiler is told it is signed
+CHAR_FLAG = " -fsigned-char" if MACHINE == "aarch64" else ""
 PINNED_KEEP = 650 << 20
 # What a compiler is tried with: the headers the translated C includes (rc.h, rc32_x87.h, rc_sse.h), compiled as
 # build.ninja compiles it, and a program linked with it as lp-link.sh links one, with the libraries it names
-PROBE_C = ('#include <string.h>\n#include <stdint.h>\n#include <math.h>\n#include <emmintrin.h>\n'
+# (on arm64 rc_sse.h's NEON in emmintrin.h's place)
+PROBE_C = ('#include <string.h>\n#include <stdint.h>\n#include <math.h>\n'
+           '#if defined(__aarch64__)\n#include <arm_neon.h>\n'
+           'int lp_probe(double x) { float64x2_t v = vdupq_n_f64(x); return (int)sqrt(vgetq_lane_f64(v, 0)) + '
+           '(int)strlen("x"); }\n#else\n#include <emmintrin.h>\n'
            'int lp_probe(double x) { __m128d v = _mm_set1_pd(x); return (int)sqrt(_mm_cvtsd_f64(v)) + '
-           '(int)strlen("x"); }\n')
+           '(int)strlen("x"); }\n#endif\n')
 PROBE_MAIN = 'int lp_probe(double);\nint main(void) { return lp_probe(4.0) != 3; }\n'
 PROBE_LIBS = ["-l:libstdc++.so.6", "-l:libasound.so.2", "-ldl", "-lm", "-pthread"]
 
@@ -282,7 +304,7 @@ def pinned_compiler(tools, host):
     sysroot = stage_sysroot(os.path.join(host, "sysroot"), os.path.join(tools, "sysroot"))
     if not sysroot:
         return None
-    return Compiler("pinned", "%s --sysroot=%s -fuse-ld=lld" % (os.path.join(d, "bin", "clang"), sysroot),
+    return Compiler("pinned", "%s --sysroot=%s -fuse-ld=lld%s" % (os.path.join(d, "bin", "clang"), sysroot, CHAR_FLAG),
                     os.path.join(d, "bin", "llvm-ar"))
 
 
@@ -322,14 +344,15 @@ def choose_compiler(work, tools, host, fetch=False, progress=None, say=say_nothi
     rec = read_json(os.path.join(work, "compiler.json"))
     tried = []
     if os.environ.get("LP_CC"):
-        cands = [Compiler("own", os.environ["LP_CC"], os.environ.get("LP_AR") or ar_for(os.environ["LP_CC"]))]
+        own = os.environ["LP_CC"]
+        cands = [Compiler("own", own + CHAR_FLAG, os.environ.get("LP_AR") or ar_for(own))]
     else:
         cands = []
         if which("clang"):
-            cands.append(Compiler("clang", "clang", ar_for("clang")))
+            cands.append(Compiler("clang", "clang" + CHAR_FLAG, ar_for("clang")))
         for g in ("gcc", "cc"):
             if which(g):
-                cands.append(Compiler("gcc", g, "ar"))
+                cands.append(Compiler("gcc", g + CHAR_FLAG, "ar"))
                 break
         p = pinned_compiler(tools, host)
         if p:

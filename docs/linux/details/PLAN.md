@@ -180,7 +180,8 @@ What the edition does today. What has not been tested or done is under [Open iss
   checked one by one: the three window modes and their Resets, a change of the default output while it plays,
   calibration with the cable's control, JACK, Texture filtering, and the swap on each desktop (X11, Xwayland, KWin,
   Mutter).
-- **arm64**: investigated only ([the steps](#arm64-the-steps)).
+- **arm64**: Learn & Play builds and reaches its title screen under qemu-user (not released, [step 6](#6-learn--play));
+  the Mac game investigated only ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd): PipeWire's JACK library ran the game with sound and inputs; a jackd server has
   not been run, and JACK's latency has not been measured.
 - **A cable plugged in and pulled out by hand** while the game runs: on the Linux Mint PC the cable put back never came
@@ -270,9 +271,10 @@ To do before a release, and after it, with no promise of when:
   the group is off again, and players 3 and 4 then have no
   tones, with a line in the log (`players_tones.c`). Also open: a test input for an unattended run, as this edition
   has neither the Mac's (`RS_AUDIO_FAKE_INPUT`) nor its test cables (`RS_AUDIO_FAKE_CABLES`).
-  Learn & Play here has it too (not released): its program is built with the same files
+  Learn & Play here has it too (not released), on x86-64 and arm64: its program is built with the same files
   (`linux/lp/lp.mk`), its page offers both settings, and its start makes the overlay (`rs_lp.py`). Three and four
-  highways were seen in a song on x86-64 in a test build (2026-12-21).
+  highways were seen in a song on x86-64 in a test build (2026-12-21). On arm64 its program builds; no run with three
+  or four players is recorded there.
 - **The first release's AppImage, played**: `tools/release/linux.sh` and the Release workflow's Linux job build the
   AppImage for a release, `publish.sh` uploads it with the installer and checks it by download, and `bump.py` marks
   this plan's and its log's entries as released too. `linux.sh` has run on the Bazzite PC with podman, and the job
@@ -549,6 +551,11 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
   listing, in a list of their own so that the Mac build is as it was.
 - **Tests on Linux**: `shims/libstdcxx`'s ABI test and its 93 names against the system's library, the first thing
   to run; `recomp.hooks` in both runtimes; a test of each adapter against Darwin's layout and numbers.
+- **From Learn & Play's arm64 build** (step 6): the Makefile's architecture switch, `-fsigned-char` and the cross
+  build (clang `--target=aarch64-linux-gnu` with an Ubuntu 22.04 arm64 sysroot, run under qemu-user) carry over;
+  the Darwin layer builds for arm64 but `dw_simd.c` and `dw_accelerate.c` (SSE: NEON or plain C to write; PFFFT has
+  NEON); a new thread inherits its maker's FPCR on Linux, so the 64-bit runtime's threads (`rc_thread.c`) need the
+  default set as `rc32_teb.c` now does.
 
 Done when: `--bind-only` binds all 681 imports with none unresolved, and `--init-only` runs the game's 3,487
 initializers.
@@ -611,7 +618,14 @@ rules in `tools/release/scope.py` and both `TESTING.md` pages; the editions' com
 ### 6. Learn & Play
 
 Its window on the shell, its audio engine on the audio layer, Direct3D 9 with a window on the OpenGL path, and
-about 50 lines of small replacements ([Learn & Play](../ARM64.md#learn--play)). Written and built, not run here.
+about 50 lines of small replacements ([Learn & Play](../ARM64.md#learn--play)). These came with Learn & Play on x86-64
+Linux, and its program builds for arm64 (not released): cross-built, translated and linked, its checks run and the
+game started to its title screen under qemu-user (2026-12-19), and an arm64 AppImage made by
+`container-build.sh aarch64`. Left: a run on an arm64 PC (Fedora Asahi Remix on an Apple silicon Mac for 16 KB pages
+and the Apple GPU; a Raspberry Pi 5, whose kernel comes with 4 KB or 16 KB pages; an ARM laptop) for the filter and
+mods, Mesa and Wayland, sound, speed, Steam under FEX and muvm and the AppImage's FUSE runtime; an arm64 job in the
+Tests workflow (GitHub's arm64 runners, a real kernel, so the filter's check runs); and the AppImage among a
+release's files.
 
 ## Open questions
 

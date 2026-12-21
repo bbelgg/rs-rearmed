@@ -440,9 +440,12 @@ class Installer(Gtk.Window):
         line.pack_start(styled(label("Game:"), "rs-row-label"), False, False, 0)
         self.game = Gtk.ComboBoxText()
         games = GAMES if rs_lp.offered(self.home) else GAMES[:1]  # (Learn & Play where this build can set it up)
+        if not rs_install.mac_game_here():
+            games = GAMES[1:]  # (arm64 Linux: Learn & Play alone, whose setup says what this build lacks for it)
         for value, title in games:
             self.game.append(value, title)
-        lp_only = rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.set_up(self.home)
+        lp_only = (rs_lp.installed(rs_lp.home_of(self.home)) and not rs_install.set_up(self.home)) or \
+            not rs_install.mac_game_here()
         self.game.set_active_id("learnplay" if lp_only else "mac")
         self.game.connect("changed", lambda w: self.game_changed())
         line.pack_start(self.game, False, False, 0)
@@ -606,11 +609,14 @@ class Installer(Gtk.Window):
                 return ("Learn & Play is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought "
                         "since, and checks the copy of the game's files. Custom songs go in %s, as PC archives "
                         "(*_p.psarc).\n" % (self.edition_home(), os.path.join(self.edition_home(), "game", "dlc")))
+            slow = rs_install.MACHINE == "aarch64"
             return ("Click Install. Steam downloads the Windows game (5.5 GB), then the installer builds it for this PC. "
-                    "The first build takes about 40 minutes on a 6-core PC and needs about 2 GB free. The installer "
-                    "tells you, in a box above this text, whenever it needs you.\n\nWhat you need: Steam on this computer, signed in with the account "
+                    "The first build takes %s and needs about 2 GB free. The installer tells you, in a box above this "
+                    "text, whenever it needs you.\n\nWhat you need: Steam on this computer, signed in with the account "
                     "that owns Rocksmith 2014 Learn & Play, an internet connection, and clang or gcc from your "
-                    "distribution's packages.\n")
+                    "distribution's packages.\n%s"
+                    % (("a few hours on a Raspberry Pi", "\nLearn & Play on arm64 is a beta.\n") if slow else
+                       ("about 40 minutes on a 6-core PC", "")))
         if self.is_set_up():
             return ("RS Re-ARMed is set up in %s.\n\nPlay starts the game. Refresh Game Files brings DLC bought since, "
                     "and checks the copy of the game's files. Settings and switches change at the next start of the "

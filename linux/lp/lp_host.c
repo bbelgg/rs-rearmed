@@ -177,11 +177,19 @@ void lp_host_fault(int sig, siginfo_t *si, void *uc, const uint8_t *mem) {
   alarm(5);
   const ucontext_t *u = uc;
   if (!u) return;
-  const greg_t *g = u->uc_mcontext.gregs;
   Dl_info self = {0};
   dladdr((const void *)lp_host_fault, &self);  // the program's load address: the addresses below are offsets in it
   uint64_t base = (uint64_t)(uintptr_t)self.dli_fbase;
 #define OFF(x) ((unsigned long long)((uint64_t)(x) >= base ? (uint64_t)(x) - base : (uint64_t)(x)))
+#if defined(__aarch64__)
+  // arm64: the pc and the link register, as the Mac's report has them (win-x86/app/lp_main.c), then the chain from x29,
+  // whose frame record is laid out as x86-64's: [fp] the caller's frame, [fp + 8] the return address
+  n = snprintf(m, sizeof m, "lp: stack (addr2line -f -e rs2014_lp, offsets from %p): %llx %llx", self.dli_fbase,
+               OFF(u->uc_mcontext.pc), OFF(u->uc_mcontext.regs[30]));
+  if (write(2, m, (size_t)n) < 0) return;
+  const uint64_t *fp = (const uint64_t *)(uintptr_t)u->uc_mcontext.regs[29];
+#else
+  const greg_t *g = u->uc_mcontext.gregs;
   const uint64_t *sp = (const uint64_t *)(uintptr_t)g[REG_RSP];
   n = snprintf(m, sizeof m, "lp: stack (addr2line -f -e rs2014_lp, offsets from %p): %llx %llx", self.dli_fbase,
                OFF(g[REG_RIP]), sp && !((uintptr_t)sp & 7) ? OFF(sp[0]) : 0ull);
@@ -189,6 +197,7 @@ void lp_host_fault(int sig, siginfo_t *si, void *uc, const uint8_t *mem) {
   // [rbp] the caller's frame, [rbp + 8] the return address (the translated code keeps frame pointers): a caller's frame
   // is above its callee's, so a chain that doesn't go up is not one, and reading on would fault here
   const uint64_t *fp = (const uint64_t *)(uintptr_t)g[REG_RBP];
+#endif
   for (int k = 0; k < 48 && fp && !((uintptr_t)fp & 7) && fp[1]; k++) {
     n = snprintf(m, sizeof m, " %llx", OFF(fp[1]));
     if (write(2, m, (size_t)n) < 0) return;

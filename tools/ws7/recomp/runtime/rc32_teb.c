@@ -6,7 +6,7 @@
 
 #include "rc32.h"
 #include "rc32_x87.h"
-#ifdef __x86_64__
+#if defined(__x86_64__) || (defined(__aarch64__) && defined(__linux__))
 #include "rc_int.h"  // rc_ldmxcsr
 #endif
 
@@ -70,12 +70,15 @@ rc_ctx *rc32_thread_ctx(void) {
     // an ended thread's: its stack is fresh pages already, the TEB and the TLS blocks are cleared here
     memset(rc_mem + teb, 0, RC32_TEB_SIZE);
   } else {
-    uint32_t page = (uint32_t)getpagesize(), blk = rc32_alloc(size + STACK_GUARD + page);
+    // (the guard a page at least: with pages larger than it, 64 KB on some arm64 systems, mprotect would take the
+    // stack's first page with it)
+    uint32_t page = (uint32_t)getpagesize(), gsize = page > STACK_GUARD ? page : STACK_GUARD;
+    uint32_t blk = rc32_alloc(size + gsize + page);
     teb = rc32_alloc(RC32_TEB_SIZE);
     if (!blk || !teb) rc_fail("rc32: no room for a thread in the guest window", 0);
     uint32_t guard = (blk + page - 1) & ~(page - 1);
-    stk = guard + STACK_GUARD;
-    rc32_mem_guard(guard, STACK_GUARD);
+    stk = guard + gsize;
+    rc32_mem_guard(guard, gsize);
     m = (thread_mem){stk, size, teb, 0, 0};
   }
   if (!peb) peb = rc32_alloc(0x1000);
@@ -83,8 +86,9 @@ rc_ctx *rc32_thread_ctx(void) {
   c->r[4] = stk + size - 64;
   c->fs = teb;
   // A Windows thread starts with MXCSR 0x1f80, as a new thread on the Mac starts with the default FPCR. A new Linux
-  // thread has the MXCSR of the thread that made it, a guest's ldmxcsr included, so on x86-64 the host's is set too.
-#ifdef __x86_64__
+  // thread has the MXCSR (on arm64 the FPCR) of the thread that made it, a guest's ldmxcsr included, so on Linux the
+  // host's is set too.
+#if defined(__x86_64__) || (defined(__aarch64__) && defined(__linux__))
   rc_ldmxcsr(c, 0x1f80);
 #else
   c->mxcsr = 0x1f80;

@@ -25,6 +25,9 @@
         --learn-play                 Learn & Play's (rs2014_lp), linked again first after the AppImage changed
     rs_install.py status             what is set up
 
+On arm64 Linux, where the Mac game's x86-64 code can't run, the game is Learn & Play alone: setup, refresh, run and
+the app's start are its, without --learn-play (mac_game_here).
+
 The game is the Mac game, from your own Steam account: Steam for Linux installs the Windows one, and downloads the
 Mac one when its console is asked to (download_depot), which setup does. Nothing of the game is in this program.
 
@@ -58,6 +61,7 @@ import filecmp
 import glob
 import json
 import os
+import platform
 import re
 import select
 import shutil
@@ -297,17 +301,23 @@ def flatpak_installed():
     return any(os.path.isdir(os.path.join(p, "app", STEAM_FLATPAK)) for p in places)
 
 
-def process_running(name):
-    """A process of that name runs (its comm, as pgrep -x reads it)."""
+def process_running(name, proc="/proc"):
+    """A process of that name runs: its comm, as pgrep -x reads it, or the name its program was started by (the
+    last part of its first argument). The second is for an x86-64 program on an arm64 PC, run by an emulator (the
+    Steam snap's FEX), whose processes all have the comm "exe"."""
     try:
-        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+        pids = [p for p in os.listdir(proc) if p.isdigit()]
     except OSError:
         return False
     for pid in pids:
         try:
-            with open("/proc/%s/comm" % pid) as f:
+            with open(os.path.join(proc, pid, "comm")) as f:
                 if f.read().strip() == name:
                     return True
+            with open(os.path.join(proc, pid, "cmdline"), "rb") as f:
+                first = f.read().split(b"\0", 1)[0]
+            if first and os.path.basename(first.decode("utf-8", "replace")) == name:
+                return True
         except OSError:
             pass
     return False
@@ -988,7 +998,10 @@ def title_logo(game, env):
 
 def processor_check(cpuinfo="/proc/cpuinfo"):
     """Failure when the processor lacks what the game's code uses (SSE3 and SSSE3: the Mac build's, run as it is);
-    the program checks too (main.c), where its output is a log."""
+    the program checks too (main.c), where its output is a log. An x86-64 processor's alone: on arm64 Linux the game
+    is Learn & Play's, translated and built for the PC it runs on (mac_game_here)."""
+    if not mac_game_here():
+        return
     try:
         with open(cpuinfo, errors="replace") as f:
             flags = next((line.split(":", 1)[1].split() for line in f if line.startswith("flags")), None)
@@ -1005,6 +1018,17 @@ def openssl_check():
     if not shutil.which("openssl"):
         raise Failure("The setup needs the openssl program, which isn't on this system. Install the openssl package "
                       "with your distribution's package manager, then try again.")
+
+
+# The machine: the Mac game's x86-64 code runs as it is, so not on arm64 Linux ("aarch64": Linux's name for it; the
+# Mac's is "arm64", where the setup's tests run as on x86-64), whose AppImage has Learn & Play alone
+MACHINE = platform.machine()
+
+
+def mac_game_here():
+    """The Mac game can be set up and played here. Where it can't, setup, refresh and run are Learn & Play's, the
+    installer's window offers it alone, and the app's start is its (start_learn_play)."""
+    return MACHINE != "aarch64"
 
 
 def program():
@@ -1570,12 +1594,15 @@ def status(args, out=sys.stdout):
     home = home_folder(args.home)
     steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
     out.write("home: %s\n" % home)
-    mac_status(home, out)
+    mac = mac_game_here()  # (an arm64 AppImage with Learn & Play alone has nothing to say of it)
+    if mac:
+        mac_status(home, out)
     for line in describe_steams(steam, why):
         out.write(line + "\n")
-    found = [d for d in (os.path.join(c, "app_%d" % APP, "depot_221682") for c in content_folders(steam))
-             if os.path.isfile(os.path.join(d, GAME_BINARY))]
-    out.write("Steam's download of the Mac game: %s\n" % (found[0] if found else "not there"))
+    if mac:
+        found = [d for d in (os.path.join(c, "app_%d" % APP, "depot_221682") for c in content_folders(steam))
+                 if os.path.isfile(os.path.join(d, GAME_BINARY))]
+        out.write("Steam's download of the Mac game: %s\n" % (found[0] if found else "not there"))
     import rs_lp
     rs_lp.status(home, out)
     return 0
@@ -1968,6 +1995,24 @@ def start(args):
     return run(args)
 
 
+def start_learn_play(args):
+    """start() where the Mac game can't be played (mac_game_here): the installer's window while Learn & Play is not
+    set up or the AppImage was opened as downloaded, else Learn & Play (rs_lp.run, which says how to set it up when it
+    isn't and there is no window to do it in). A download opened with Learn & Play set up makes the applications
+    menu's copy this version, as start() does."""
+    import rs_lp
+    home = home_folder(args.home)
+    installed = rs_lp.installed(rs_lp.home_of(home))
+    if have_window() and (not installed or opened_download(home)):
+        if installed:
+            try:
+                rs_lp.menu_entry(home)
+            except OSError as e:  # (the window opens all the same: its Play starts the download)
+                sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
+        return installer(args)
+    return rs_lp.run(args)
+
+
 def machine_report():
     """What this machine has of what the game needs (first_run.py --machine: beside this file in a packaged build,
     else the repository's linux/), on stdout. It reads only."""
@@ -2031,6 +2076,8 @@ def main(argv=None):
         if as_root() and a.cmd not in ("status", "machine"):
             raise Failure("RS Re-ARMed doesn't run as root or with sudo: it sets up the game in your own home folder, "
                           "with your own Steam. Start it again as yourself.")
+        if a.cmd in ("setup", "refresh", "run") and not mac_game_here():
+            a.learn_play = True  # (Learn & Play's alone: the Mac game's code can't run on this machine)
         if a.cmd in ("setup", "refresh") and a.learn_play:
             import rs_lp
             step = rs_lp.setup if a.cmd == "setup" else rs_lp.refresh
@@ -2051,7 +2098,8 @@ def main(argv=None):
             return installer(a)
         if a.cmd == "menu":
             import rs_lp
-            print(menu_entry(home_folder(a.home)))
+            if mac_game_here():
+                print(menu_entry(home_folder(a.home)))
             if rs_lp.installed(rs_lp.home_of(home_folder(a.home))):
                 print(rs_lp.menu_entry(home_folder(a.home)))
             return 0
@@ -2060,6 +2108,8 @@ def main(argv=None):
         if a.cmd == "run" and a.learn_play:
             import rs_lp
             return rs_lp.run(a)
+        if not mac_game_here():
+            return start_learn_play(a)
         return run(a) if a.cmd == "run" else start(a)
     except Failure as e:
         tell(str(e))

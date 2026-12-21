@@ -6,6 +6,7 @@ runs on any machine: what only Linux has (clones by FICLONE, /proc) is checked f
     python3 linux/install/test_rs_install.py
 """
 import argparse
+import contextlib
 import io
 import json
 import os
@@ -69,6 +70,10 @@ class Base(unittest.TestCase):
         root = mock.patch.object(rs_install, "as_root", lambda: False)  # (a container's tests run as its root)
         root.start()
         self.addCleanup(root.stop)
+        # an x86-64 PC's, where the Mac game is played (the tests of arm64 Linux's Learn & Play alone say otherwise)
+        machine = mock.patch.object(rs_install, "MACHINE", "x86_64")
+        machine.start()
+        self.addCleanup(machine.stop)
 
     def game(self, top):
         """A made-up Mac game in TOP."""
@@ -193,6 +198,21 @@ class Processes(Base):
         self.assertFalse(rs_install.process_running("rs-rearmed-no-such-name"))
         if os.path.exists("/proc/self/comm"):
             self.assertTrue(rs_install.process_running(read("/proc/self/comm").strip()))
+
+    def test_a_process_under_an_emulator_by_its_program(self):
+        # (FEX, as the Steam snap runs it on arm64: every process's comm is "exe", its first argument the program)
+        proc = os.path.join(self.tmp, "proc")
+        for pid, comm, argv in (("7", "exe", [b"/bin/bash", b"/snap/steam/290/bin/desktop-launch"]),
+                                ("8", "exe", [b"///home/u/snap/steam/common/.local/share/Steam/steamrt64/steam",
+                                              b"-steam-lifetime-fd=3"]),
+                                ("9", "steamwebhelper", [b"./steamwebhelper", b"-steampid=8"])):
+            write(os.path.join(proc, pid, "comm"), comm.encode() + b"\n")
+            write(os.path.join(proc, pid, "cmdline"), b"\0".join(argv) + b"\0")
+        write(os.path.join(proc, "self", "comm"), b"python3\n")  # (not a number: not a process of its own)
+        self.assertTrue(rs_install.process_running("steam", proc))
+        self.assertTrue(rs_install.process_running("steamwebhelper", proc))
+        self.assertFalse(rs_install.process_running("desktop-launch", proc))  # (a script's: its interpreter is first)
+        self.assertFalse(rs_install.process_running("rs2014_lp", proc))
 
     def setUp(self):
         super().setUp()
@@ -1445,6 +1465,8 @@ class Start(Base):
         os.chmod(exe, 0o755)
         return exe, said
 
+    @unittest.skipIf(rs_install.MACHINE == "aarch64", "the Mac game's start: its own program's, as on x86-64 (the "
+                     "program the test starts is the setup, on arm64 Learn & Play's)")
     def test_the_start_runs_the_program_with_the_image_and_the_copy(self):
         game = self.made()
         exe, said = self.program()
@@ -1557,6 +1579,70 @@ class Processor(Base):
     def test_a_processor_with_it_and_a_system_without_the_file_go_on(self):
         rs_install.processor_check(self.cpuinfo("fpu sse sse2 pni ssse3 sse4_1"))
         rs_install.processor_check(os.path.join(self.tmp, "no-cpuinfo"))
+
+    def test_an_arm64_processor_is_not_checked(self):
+        """arm64 Linux: Learn & Play's code is built for the PC; x86's flags are no question there."""
+        path = write(os.path.join(self.tmp, "cpuinfo"), "processor\t: 0\nFeatures\t: fp asimd flags\n")
+        with mock.patch.object(rs_install, "MACHINE", "aarch64"):
+            rs_install.processor_check(path)
+            rs_install.processor_check(self.cpuinfo("fpu sse sse2 pni"))
+
+
+class Arm64(Base):
+    """arm64 Linux: the Mac game can't run there, and the setup's commands are Learn & Play's."""
+
+    def setUp(self):
+        super().setUp()
+        machine = mock.patch.object(rs_install, "MACHINE", "aarch64")
+        machine.start()
+        self.addCleanup(machine.stop)
+
+    def test_setup_refresh_and_run_are_learn_plays(self):
+        import rs_lp
+        seen = []
+        with mock.patch.object(rs_lp, "setup", lambda a: seen.append(("setup", a.learn_play)) or 0), \
+                mock.patch.object(rs_lp, "refresh", lambda a: seen.append(("refresh", a.learn_play)) or 0), \
+                mock.patch.object(rs_lp, "run", lambda a: seen.append(("run", a.learn_play)) or 0):
+            for cmd in ("setup", "refresh", "run"):
+                self.assertEqual(rs_install.main(["--home", self.home, cmd, "--progress-lines"]
+                                                 if cmd != "run" else ["--home", self.home, cmd]), 0)
+        self.assertEqual(seen, [("setup", True), ("refresh", True), ("run", True)])
+
+    def test_the_start_is_learn_plays(self):
+        import rs_lp
+        with mock.patch.object(rs_lp, "run", lambda a: 7), mock.patch.object(rs_install, "have_window", lambda: False):
+            self.assertEqual(rs_install.main(["--home", self.home]), 7)
+        with mock.patch.object(rs_install, "installer", lambda a: 8), \
+                mock.patch.object(rs_install, "have_window", lambda: True):
+            self.assertEqual(rs_install.main(["--home", self.home]), 8)  # not set up: the window, to install it
+
+    def test_a_download_opened_makes_the_menus_copy_this_version(self):
+        """As start() does for the Mac game: else the menu would go on starting the old copy, which relinks the game
+        with its own lp-host.o, and the two would take turns."""
+        import rs_lp
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        args = argparse.Namespace(home=self.home, steam=None)
+        for written in (None, PermissionError(13, "Permission denied")):
+            with mock.patch.object(rs_lp, "installed", return_value=True), \
+                    mock.patch.object(rs_install, "have_window", return_value=True), \
+                    mock.patch.object(rs_lp, "menu_entry", side_effect=written) as entry, \
+                    mock.patch.object(rs_install, "installer", return_value=0) as window, \
+                    mock.patch("sys.stderr", io.StringIO()) as err:
+                self.assertEqual(rs_install.start_learn_play(args), 0)
+            self.assertEqual((entry.call_count, window.call_count), (1, 1))
+            self.assertEqual("menu entry could not be written" in err.getvalue(), written is not None)
+        with mock.patch.object(rs_lp, "installed", return_value=False), \
+                mock.patch.object(rs_install, "have_window", return_value=True), \
+                mock.patch.object(rs_lp, "menu_entry") as entry, \
+                mock.patch.object(rs_install, "installer", return_value=0):
+            rs_install.start_learn_play(args)  # not set up: the window's Install writes it
+        self.assertEqual(entry.call_count, 0)
+
+    def test_the_menu_has_no_mac_game(self):
+        out = io.StringIO()
+        with mock.patch.object(rs_install, "menu_entry", lambda home: self.fail("the Mac game's entry")), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(rs_install.main(["--home", self.home, "menu"]), 0)
 
 
 class Openssl(Base):

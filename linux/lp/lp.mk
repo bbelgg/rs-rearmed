@@ -1,11 +1,12 @@
-# Learn & Play's program on x86-64 Linux, included by linux/Makefile: everything of it but the game, built here
-# without the game, as one relocatable object the setup links with the translated game (stage 3).
+# Learn & Play's program on Linux (x86-64 and arm64), included by linux/Makefile: everything of it but the game,
+# built here without the game, as one relocatable object the setup links with the translated game (stage 3).
 #
 #   make -C linux lp        build/linux/learn-play/lp-host.o and lp-link.sh beside it
-#   make -C linux lp-check  its window test, and the program linked with no game (lp/test/lp_nogame.c): its start, the
-#                           network guard and its filter first; the names a mod looks up in it; and Adv Display
-#                           Settings' rows, the native half's against the overlay's (check-lp-menu, which make check
-#                           runs too)
+#   make -C linux check-lp-program  the program linked with no game (lp/test/lp_nogame.c): its start, the network guard
+#                           and its filter first; and the names a mod looks up in it. make check runs it
+#   make -C linux check-lp-menu     Adv Display Settings' rows, the native half's against the overlay's. make check runs
+#                           it too
+#   make -C linux lp-check  those two and the window's test, which needs a graphics driver
 #
 # lp-host.o is one `ld -r` of the app (win-x86/app: lp_main.c, lp_screen.c, lp_settings.c; lp/: its window, its start
 # and the D3D9 context's hand-over), the SDL and OpenGL code it shares with the Mac game's shell (src/: the keys, the
@@ -137,8 +138,8 @@ check-lp-menu: $(LPO)/lp_menu_list
 check: check-lp-menu
 
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
-lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test check-lp-menu lp/test/lp_mod_names.list
-	cc -Wall -I$(LP)/app $(LP)/test/lp_screen_test.c $(LP)/app/lp_screen.c -o $(LPO)/lp_screen_test -lm && $(LPO)/lp_screen_test
+lp-check: $(LPO)/lp_window_test check-lp-program check-lp-menu
+	$(CC) -Wall -I$(LP)/app $(LP)/test/lp_screen_test.c $(LP)/app/lp_screen.c -o $(LPO)/lp_screen_test -lm && $(LPO)/lp_screen_test
 	@# (its log, a line a frame, in lp_window_test.log, shown when it fails)
 	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(LPO)/lp_window_test 2>$(LPO)/lp_window_test.log \
 	  || { cat $(LPO)/lp_window_test.log; exit 1; }
@@ -148,6 +149,19 @@ lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test check-lp-menu lp/test/lp_mod_na
 	     xvfb-run -a -s '-screen 0 1920x1080x24' sh -c '"$$0" pictures 2>"$$1"' $(LPO)/lp_window_test $(LPO)/lp_window_test.log \
 	     || { cat $(LPO)/lp_window_test.log; exit 1; }; \
 	 else echo "no xvfb-run: the window's pictures not checked"; fi
+	@# (an X server of the test's own, which it ends: the display's number is the server's choice)
+	@if command -v Xvfb >/dev/null; then \
+	   echo "SDL_VIDEODRIVER=x11 $(LPO)/lp_window_test lost: the X server ends while the game runs"; \
+	   rm -f $(LPO)/lost.display; Xvfb -displayfd 3 -screen 0 1920x1080x24 3>$(LPO)/lost.display >/dev/null 2>&1 & x=$$!; \
+	   for k in 1 2 3 4 5 6 7 8 9 10; do [ -s $(LPO)/lost.display ] && break; sleep 0.5; done; \
+	   env -u RS_GL_BACKEND -u WAYLAND_DISPLAY DISPLAY=:$$(cat $(LPO)/lost.display) SDL_VIDEODRIVER=x11 \
+	     $(LPO)/lp_window_test lost $$x 2>$(LPO)/lp_window_test.log; rc=$$?; kill $$x 2>/dev/null; \
+	   [ $$rc = 0 ] || { cat $(LPO)/lp_window_test.log; echo "exit $$rc"; exit 1; }; \
+	 else echo "no Xvfb: the X server's end not checked"; fi
+
+# (in make check, so that the AppImage's build and the Tests workflow's link it: a player's PC links the same objects
+# with the translated game, at the end of a long build)
+check-lp-program: $(LPO)/rs2014_lp lp/test/lp_mod_names.list
 	@# The start, with no display and no game: the guard and its filter first, its log, the sound after them (a sound
 	@# server, else ALSA; else none), then no image to map. Without RS_AUDIO, as RS_AUDIO=silent chooses no sound and
 	@# says nothing of it; choosing plays nothing, and there is no game to play anything
@@ -190,5 +204,7 @@ lp-check: $(LPO)/rs2014_lp $(LPO)/lp_window_test check-lp-menu lp/test/lp_mod_na
 	 readelf -d $(LPO)/rs2014_lp | grep -q 'NEEDED.*libSDL3\.so' || { echo "rs2014_lp does not load SDL 3"; bad=1; }; \
 	 [ $$bad = 0 ] && echo "the names a mod looks up in Learn & Play's: $$(grep -vc '^#' lp/test/lp_mod_names.list) exported, and what the sound modules ($(words $(AUDIO_MODULES))) need; SDL 3 among its libraries"
 
-.PHONY: lp lp-check check-lp-menu
+check: check-lp-program
+
+.PHONY: lp lp-check check-lp-menu check-lp-program
 endif

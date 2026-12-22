@@ -88,6 +88,19 @@ enum {
   ENC_UTF32LE = 0x1c000100
 };
 
+// A character as ASCII has it, or nearly: a Latin letter without its accent, else a question mark. The game reads the
+// names of its inputs in the system's encoding, Mac Roman, and takes the bytes for UTF-8, which only that encoding's
+// ASCII half is.
+static uint8_t plain(uint32_t c) {
+  static const char letters[] =  // U+00C0 to U+017F
+      "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty"
+      "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlL"
+      "lLlNnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";
+  if (c < 0x80) return (uint8_t)c;
+  if (c >= 0xc0 && c < 0x180) return (uint8_t)letters[c - 0xc0];
+  return c == 0xa0 ? ' ' : c == 0x2018 || c == 0x2019 ? '\'' : c == 0x2013 || c == 0x2014 ? '-' : '?';
+}
+
 // One code point in an encoding, into OUT (room for 4 bytes): the bytes written, or 0 when it cannot be written.
 static int put_point(uint32_t c, uint32_t encoding, uint8_t *out) {
   switch (encoding) {
@@ -114,7 +127,9 @@ static int put_point(uint32_t c, uint32_t encoding, uint8_t *out) {
       return out[3] = (uint8_t)c, out[2] = (uint8_t)(c >> 8), out[1] = (uint8_t)(c >> 16), out[0] = (uint8_t)(c >> 24), 4;
     case ENC_LATIN1:
       return c < 0x100 ? (out[0] = (uint8_t)c, 1) : 0;
-    default:  // ASCII, and Mac Roman, of which only its ASCII half is kept
+    case ENC_MACROMAN:  // (its ASCII half alone, with stand-ins for the rest: a name cut there would be another's)
+      return out[0] = plain(c), 1;
+    default:  // ASCII
       return c < 0x80 ? (out[0] = (uint8_t)c, 1) : 0;
   }
 }

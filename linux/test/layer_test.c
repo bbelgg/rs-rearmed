@@ -568,6 +568,13 @@ static void test_cf(void) {
   CHECK(compare(&hello, same, 0) == -1 && compare(&hello, same, 1) == 0 && compare(same, &hello_wide, 1) == -1);
   release(made);
   release(same);
+  // an input's name, which the game reads in the system's encoding (Mac Roman): whole, in ASCII, letters without accents
+  static const char microphone[] = "R\xc3\x98" "DE \xc5\x81\xc3\xb3" "d\xc5\xba, Zo\xc3\xab\xe2\x80\x99s \xe9\xba\xa6 \xf0\x9f\x8e\xb8";
+  made = FN(void *(*)(void *, const void *, long, uint32_t, unsigned char), "_CFStringCreateWithBytes")(NULL, microphone, sizeof microphone - 1, 0x08000100, 0);
+  const uint32_t system_encoding = FN(uint32_t (*)(void), "_CFStringGetSystemEncoding")();
+  CHECK(cstring(made, buf, sizeof buf, system_encoding) && !strcmp(buf, "RODE Lodz, Zoe's ? ?"));
+  CHECK(!cstring(made, buf, sizeof buf, 0x600));
+  release(made);
 
   void *uuid = FN(void *(*)(void *, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t,
                             uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t), "_CFUUIDCreateWithBytes")(

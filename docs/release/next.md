@@ -46,6 +46,8 @@ notes and empties this file. -->
   "NAME 2". Before, the game always used the first. On Linux this also happens with one device: a laptop with two
   microphones, or an interface that the system splits into several inputs. If you use one of two inputs with the same
   name on Linux, check your choice once.
+- **An input's name is no longer cut short at an accented letter** (the Mac game on Linux). "Café Mic" was only "Caf" in
+  the game; now it is "Cafe Mic". If you used such an input, choose it again once.
 - **A Real Tone Cable is listed only as Real Tone Cable** (the Mac game). It no longer shows up under Microphone or
   Direct Connect, where it didn't work properly.
 - **The guitar no longer stays silent on some interfaces** (Learn & Play on the Mac). It could happen after the game had

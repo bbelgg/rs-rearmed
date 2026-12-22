@@ -1706,3 +1706,9 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   have there (`input_numbers` in `dw_audio.c`), and never a cable. Run in both games on x86-64 with two made-up PipeWire
   sources of one name: a player on "Mic: Twin Mic 2" is on it again in the next run. Which of the two keeps the plain
   name goes by the server's own name for them, so someone who used one of them may have to choose it again.
+- **2026-12-22, an input's name cut at its first accent** (not released). The Mac game asks for its inputs' names in the
+  system's encoding, Mac Roman, of which the layer has the ASCII half: it stopped at any other character, so "Café Mic"
+  was "Caf", a name wholly in another script was no input at all, and two names could become one. The layer now writes a
+  Latin letter without its accent and "?" for the rest (`plain` in `dw_cf.c`), as the game takes the bytes for UTF-8 on its
+  menus. Learn & Play reads the names whole and shows a blank for the letter, as its game does. An input chosen under its
+  cut name has to be chosen again.

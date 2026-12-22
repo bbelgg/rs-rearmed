@@ -614,10 +614,10 @@ class Picture(unittest.TestCase):
         out, err = r.stdout.decode(), r.stderr.decode()
         self.assertEqual(r.returncode, 0, out + err)
         # nine functions of the online services, three of the audio module, zlib's eight, AES's four and the
-        # thirteen of the built-in fixes are replaced; every hook point is in, and the twenty-five mid points the fixes
-        # have hooks on
+        # thirteen of the built-in fixes are replaced; every hook point is in, and the thirty-eight mid points the fixes
+        # have hooks on, with four players on, as they are by default
         self.assertIn("replaced: 37 game functions with native ones", out)
-        self.assertIn("hook points: 21; mid points with a hook: 25", out)
+        self.assertIn("hook points: 179; mid points with a hook: 38", out)
         self.assertNotIn("left as it is", err)
 
         def light(frame):

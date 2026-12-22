@@ -260,8 +260,12 @@ static __attribute__((noinline)) void run_noted(rc_ctx *c, const char *name, rc_
 // Each call: the function itself when nothing is noted. The game's menus make millions of calls a frame (a lock's
 // EnterCriticalSection, GetCurrentThreadId and LeaveCriticalSection for each item of a list), so what is done for
 // each one beside the function is a part of the pause. (No seen: a GetProcAddress cell's, which has no first call.)
-static inline void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
+// Its second call (the first is logged) also tells the thunk to come here no more (rc32_import_direct: m, 0 for the main
+// image, and k; -1: a cell's).
+void rc32_import_direct(const rc32_module *m, int k, rc_fn f);  // rc32_image.c
+static inline void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen, const rc32_module *m, int k) {
   if (__builtin_expect((!seen || *seen) && !(w32_log > 1 || prof || LP_FRAME_CALLS()) && f != audio_marker, 1)) {
+    if (k >= 0) rc32_import_direct(m, k, f);
     f(c);
     return;
   }
@@ -283,7 +287,7 @@ void rc32_import_call(rc_ctx *c, int k) {
     if (!f) missing(rc32_imports[k].name, rc32_imports[k].slot);
     if (k < 4096) __atomic_store_n(&cache[k], f, __ATOMIC_RELEASE);
   }
-  run(c, rc32_imports[k].name, f, k < 4096 ? &seen[k] : 0);
+  run(c, rc32_imports[k].name, f, k < 4096 ? &seen[k] : 0, 0, k);
 }
 
 // a --module image (msvcr100, d3dx9_42, ...): its imports no other image exports
@@ -311,7 +315,7 @@ static void host_import(rc_ctx *c, const rc32_module *m, int k) {
     if (!f) missing(m->imports[k].name, m->imports[k].slot);
     __atomic_store_n(&mods[i].fns[k], f, __ATOMIC_RELEASE);
   }
-  run(c, m->imports[k].name, f, &mods[i].seen[k]);
+  run(c, m->imports[k].name, f, &mods[i].seen[k], m, k);
 }
 
 // --- GetProcAddress cells ------------------------------------------------------------------------
@@ -327,7 +331,7 @@ static int pcell_call(rc_ctx *c, uint32_t g) {
   if (!pcell_area || g < pcell_area || k >= n || (g & 3)) return 0;
   memcpy(&c->ret_to, RC32_H((uint32_t)c->r[4]), 4);
   c->r[4] = (uint32_t)(c->r[4] + 4);
-  run(c, pcell[k].name, pcell[k].fn, 0);
+  run(c, pcell[k].name, pcell[k].fn, 0, 0, -1);
   return 1;
 }
 

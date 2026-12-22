@@ -22,6 +22,7 @@ struct rc32_image {
   uint32_t imp_area, imp_count;
   rc_fn *fwd;            // per import: the translated export it is bound to (a direct call)
   uint8_t *bound;        // per import: bound to another image's export
+  rc_fn *direct;         // per import: the host's function, once its dispatcher has nothing to do beside the call
   int novr;              // overrides of its exports (rc32_override_add) bound at its addresses
 };
 
@@ -275,7 +276,8 @@ int rc32_images_bind(void) {
       im->imp_area = rc32_alloc(4 * (n ? n : 1));
       im->fwd = calloc(n ? n : 1, sizeof *im->fwd);
       im->bound = calloc(n ? n : 1, 1);
-      if (!im->imp_area || !im->fwd || !im->bound) return -1;
+      im->direct = calloc(n ? n : 1, sizeof *im->direct);
+      if (!im->imp_area || !im->fwd || !im->bound || !im->direct) return -1;
       memset(rc_mem + im->imp_area, 0xc3, 4 * n);  // `ret` bytes: never run
       if (!im->mod->name[0]) rc32_imp_area = im->imp_area;
     }
@@ -293,8 +295,26 @@ int rc32_images_bind(void) {
   return 0;
 }
 
+// The host's dispatcher (win-x86/shims/win32_dispatch.c) gives the function of an import it has nothing to log or time
+// for: from then on the thunk calls it, not the dispatcher. (A lock and a thread's id are asked for a million times a
+// menu.) m 0: the main image. Not declared in rc32.h, whose text the translated code is built from: only the dispatcher
+// calls it.
+void rc32_import_direct(const rc32_module *m, int k, rc_fn f);
+void rc32_import_direct(const rc32_module *m, int k, rc_fn f) {
+  rc32_image *im = m ? m->image : 0;
+  for (int i = 0; !m && !im && i < nimages; i++)
+    if (!images[i].mod->name[0]) im = &images[i];
+  if (im && im->direct && (uint32_t)k < im->imp_count && !im->bound[k])
+    __atomic_store_n(&im->direct[k], f, __ATOMIC_RELEASE);
+}
+
 void rc32_import_thunk(rc_ctx *c, rc32_module *m, int k) {
   rc32_image *im = m->image;
+  rc_fn d = im && im->direct ? __atomic_load_n(&im->direct[k], __ATOMIC_ACQUIRE) : 0;
+  if (d) {
+    d(c);
+    return;
+  }
   rc_fn f = im && im->fwd ? __atomic_load_n(&im->fwd[k], __ATOMIC_ACQUIRE) : 0;
   if (f) {
     // as the guest's `call [slot]` would: a return address (the thunk has none), the callee's

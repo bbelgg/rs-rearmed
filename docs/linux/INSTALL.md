@@ -310,13 +310,12 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
   - Downloading the Mac game through Steam hasn't been tried on arm64.
 - **Mods need a Linux build** (`.so`). A Mac `.dylib` doesn't load. Put them in `~/.local/share/rs-rearmed/mods/`; for
   Learn & Play, in `learn-play/mods/` in the same place.
-  - For x86-64, rearmed-mods has one from 0.22.0, without ToneHost and Song Stems.
-  - For arm64 none is released yet.
+  - rearmed-mods has one for x86-64 from 0.22.0, and for arm64 (beta) from 0.23.0, without ToneHost and Song Stems.
   - RS Companion has no Linux build.
 - **rearmed-mods 0.22.0 and older with three and four players.** In the Mac game, Custom Tunings and Default Tones stop
   working. In Learn & Play, players 3 and 4 miss their menus while either is on. Update rearmed-mods, or set **Players**
   to **2 (off)**.
-- **rearmed-mods' settings app** doesn't work with Learn & Play on Linux.
+- **rearmed-mods' settings app** works with Learn & Play on Linux from 0.23.0.
 
 ## Troubleshooting
 

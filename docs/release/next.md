@@ -13,7 +13,8 @@ empties this file. -->
     skips an input another player has. Use one microphone at most and headphones for everyone: a microphone also hears
     the other guitars and the speakers.
   - To turn it off, set **Players** to **2 (off)** in the installer's **Settings and switches…** and start the game
-    again. Do this if you use rearmed-mods 0.22.0 or older: some of its mods don't work with it on.
+    again.
+  - If you use rearmed-mods, update it to 0.23.0. Some mods in 0.22.0 and older don't work with this on.
   - Few people have tried it yet, so please report what goes wrong. Thanks to CaludeZ33, who contributed to it.
 
   [How it works](https://github.com/bbelgg/rs-rearmed/blob/main/docs/mac/INSTALL.md#three-and-four-players).
@@ -40,7 +41,7 @@ empties this file. -->
 - **Learn & Play no longer closes at start in Exclusive Fullscreen** (Learn & Play). It closed when the saved resolution
   was no longer in the game's list, for example after you lowered the render scale. Now it uses your screen's size.
 - **Learn & Play's menus open faster** (Learn & Play). With about 2,000 songs on one Linux PC, Learn a Song and Lessons
-  open in about 0.1 s instead of 0.5 s, and going back to the main menu takes 0.06 s instead of 0.3 s. Not tried
+  open in about 0.1 s instead of 0.5 s, and going back to the main menu takes 0.06 s instead of 0.3 s. Not measured
   on a Mac yet.
 - **Two players can calibrate at the same time.** The first calibration of two players at once kept asking for more and
   never finished. Now it sets both levels.

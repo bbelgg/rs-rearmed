@@ -246,7 +246,8 @@ no **Game** row.)
 - **The Mac game's videos** (the lessons' and the calibration's) are played by the game's own library, built with it.
   On the M1, 34 of 34 videos decode as on x86-64, and a lesson's was seen. Its sound hasn't been listened to yet
   ([Video](../ARM64.md#video-bink)).
-- **Mods**: an arm64 `.so` in `mods/`, or in `learn-play/mods/` for Learn & Play. None is released yet.
+- **Mods**: an arm64 `.so` in `mods/`, or in `learn-play/mods/` for Learn & Play. rearmed-mods has one
+  from its 0.23.0.
 
 ## Build by hand
 
@@ -994,8 +995,8 @@ else to know. The work still to do on them is in the [plan](../PLAN.md#open-issu
 - **No network, even to this PC.** The game, and any program it or a mod starts, can open only local sockets. So a
   sound server or display reached over the network doesn't work with the game: `PULSE_SERVER=tcp:…`, or
   `DISPLAY=localhost:10.0` from `ssh -X`. The usual local ones do.
-- **Mods.** rearmed-mods has a Linux build for x86-64 from its 0.22.0, with every mod but two. ToneHost's helper is a
-  Mac program. Song Stems is a Mac feature for now. RS Companion has no Linux build. The rest is in the
+- **Mods.** rearmed-mods has a Linux build for x86-64 from its 0.22.0 and for arm64 from its 0.23.0, with every mod but
+  two. ToneHost's helper is a Mac program. Song Stems is a Mac feature for now. RS Companion has no Linux build. The rest is in the
   [short list](../INSTALL.md#known-issues).
 
 ## Troubleshooting

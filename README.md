@@ -196,8 +196,8 @@ On Linux:
 - In exclusive mode, some interfaces (Behringer UMC, MOTU M) may be read wrong. Play them through PipeWire or PulseAudio
   instead.
 - If the sound server restarts while the game runs, start the game again to get its sound back.
-- Mods need a Linux build (`.so`). For x86-64, rearmed-mods has one from 0.22.0, without ToneHost and Song Stems. For
-  arm64 none is released yet. RS Companion has no Linux build.
+- Mods need a Linux build (`.so`). rearmed-mods has one for the Mac game on x86-64 from 0.22.0, and for Learn & Play and
+  arm64 (beta) from 0.23.0. ToneHost and Song Stems are Mac-only. RS Companion has no Linux build.
 - arm64 (beta): the Mac game has been tried on an M1 MacBook Air only. On a Raspberry Pi 5, choose a lower resolution:
   at 1920x1080 Learn & Play runs at about 19 frames a second.
 

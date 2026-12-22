@@ -659,6 +659,13 @@ signin_save_name_slot              0x29        # +0x148 (0x10023babe): 0x100a02c
 signin_cloud_slot                  0x3d        # +0x1e8 (0x100168a09, save_file_write): 0x100a055b0, the storage wrapper's (+0x190) +0x80
 two_cables_notice_due              0x1f3       # read and cleared at 0x1000e11a0 (two_cables_notice_ret), the screen in r13
 # --- A third and a fourth player in a song: end
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+json_node_members_slot           unsupported  not looked for: the native JSON is Learn & Play's
+json_object_members              unsupported  not looked for: the native JSON is Learn & Play's
+json_bool_value                  unsupported  not looked for: the native JSON is Learn & Play's
+profile_members                  unsupported  not looked for: the native JSON is Learn & Play's
+json_list_array                  unsupported  not looked for: the native JSON is Learn & Play's
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        unsupported  not looked for: the native allocator is Learn & Play's
 efd_pool_size                    unsupported  not looked for: the native allocator is Learn & Play's

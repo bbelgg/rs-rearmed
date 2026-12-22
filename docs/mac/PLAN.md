@@ -536,6 +536,11 @@ Being looked into, with no promise of if or when:
   ([Linux](../linux/ARM64.md#video-bink)), as Learn & Play does `bink2w32.dll`. The same module could take the place of
   FFmpeg and its Bink 2 patch here and on iPhone and iPad: no FFmpeg to build, and none of its source beside a release.
   Its loading is under `__linux__` in `rc_image.c` today. Not started; its speed against FFmpeg's is not measured.
+- **The menus' pauses with a large library**: Learn & Play's opened Learn a Song and Lessons in 0.5 s with about 2,000
+  songs on a Linux PC, most of it the game's own JSON code, which it now reads natively
+  ([Windows design](../windows/DESIGN.md#libraries)). This game has the same JSON classes. Its menus' pauses are not
+  measured, here or on Linux; if they are long too, the same fix would need its own offsets and names
+  (`tools/targets/mac-x64`, `unsupported` today).
 - **One code base for both games**: shared today are the recompiler with its two front ends, the renderer, CoreAudio,
   the offline Steam behaviour, the mod loader with its hook points and ABI, the per-game tables, the built-in fixes
   that need nothing of one game alone, the installer app, the game-file copy and Steam download, the measured runs and

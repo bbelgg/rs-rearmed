@@ -697,7 +697,8 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_MEM=0` | the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated instead of the host's |
 | `LP_NATIVE_FMT=0` | the CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated instead of the host's |
 | `LP_NATIVE_ZLIB=0` | the game's `compress2`, which the profile save calls, translated instead of the host's zlib |
-| `LP_NATIVE_ALLOC=0`, `=check` | the game's allocator and small string translated; `check`: the allocator both ways, compared, with counts in the log |
+| `LP_NATIVE_JSON=0`, `=check` | the game's JSON translated instead of read natively; `check`: both, compared, with counts in the log (`lp: native JSON: ... different`) |
+| `LP_NATIVE_ALLOC=0`, `=check` | the game's allocator and small string the same way; `check` compares the allocator |
 | `LP_QOS=0` | the default QoS for the game's threads |
 | `LP_WAKE_ALL=1` | every wait woken on every change |
 | `LP_D3D9_EAGER=1` | dynamic buffers uploaded at `Unlock` instead of at the draw |

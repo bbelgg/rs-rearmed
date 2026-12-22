@@ -56,6 +56,23 @@ menu_ads_press wrap
 menu_ads_input wrap
 menu_edit_build wrap
 menu_edit_input wrap
+# The game's JSON (win32_json.c), read in place: a member by name (an object's two slots for it), a printf into a game
+# string, a lesson's song by its key, a tuning's name, the profile as the text its save writes, the interned keys, a
+# text by name, a text among an array's, and a player's record of a song.
+# Most of the pause when a menu opens or the profile is saved was in these. The original for what the native one
+# doesn't know, and for LP_NATIVE_JSON=0.
+json_object_find wrap
+json_object_member wrap
+string_format wrap
+record_by_etude wrap
+tuning_name wrap
+profile_text wrap
+json_key_intern wrap
+json_key_of wrap
+json_key_free wrap
+json_get_text wrap
+json_list_has wrap
+song_stats_of wrap
 # The game's allocator (win32_efd.c), its blocks of up to 512 bytes, on the game's own lists and under its own locks, and
 # its small string made and assigned: hundreds of thousands of them a menu. The original for the rest, and for
 # LP_NATIVE_ALLOC=0.

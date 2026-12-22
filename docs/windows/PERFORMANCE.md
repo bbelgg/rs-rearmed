@@ -295,6 +295,8 @@ above, not run on one.
 - **`LP_NATIVE_FMT=0`** (at run time): the CRT's string formatting (`_vsnprintf`, `sprintf` and the like) runs
   translated. Native formatting takes about a third off the pause of a profile save.
 - **`LP_NATIVE_ZLIB=0`** (at run time): the game's `compress2` runs translated.
+- **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the game's JSON, and its allocator and small string, run
+  translated. The menus' pauses are two to five times as long ([DESIGN.md](DESIGN.md#libraries)).
 - **`LP_QOS=0`** (at run time): the default QoS for the game's threads. User-interactive QoS on the game thread keeps the
   frames on a loaded machine: with eight busy loops 45% of a core and no frame over 33 ms, against 72% and 5 without.
 

@@ -311,6 +311,24 @@ level 9 does, in half the time. Another zlib may make it somewhat larger: the cl
 23%), in a quarter of level 9's time or less. The Mac's isn't measured. The game's inflate reads them all.
 `LP_NATIVE_ZLIB=0` turns it off.
 
+**Native JSON** (`win-x86/shims/win32_json.c`, not released): the songs' manifests, the profile and the menus' data are JSON
+values in the game's memory, and most of what was left of the menus' pauses was the translated code that reads them. These
+of the game's functions now read the same values in place:
+
+| Function | What it did for each call |
+|---|---|
+| a member by name | made an interned key (an allocation, a lock, a hash table), searched with it and freed it |
+| a song by a lesson's key | listed all the songs, with a reference to each, and copied each one's key |
+| a tuning's name | listed the tuning definitions and formatted "string0", "string1" and so on, for every song |
+| a player's record of a song | built the song's id as text and looked up three names |
+| the profile as text | copied the whole tree, printed the copy token by token and destroyed it |
+| the interned keys, a text by name, a text in a list, a printf into a string | the same in many more steps |
+
+A native one that meets something it doesn't know (a path, another kind of value) hands the untouched call to the game's
+own function. So does the tuning's name while a mod has a hook on a mid point inside it (Seven-String Guitar has two). A
+hook point the original called (`profile_of_player`) is still called. `LP_NATIVE_JSON=0` turns them off; `LP_NATIVE_JSON=check` runs both and logs any
+difference.
+
 **Native allocator** (`win-x86/shims/win32_efd.c`, not released): blocks of up to 512 bytes come from the game's own pools,
 through the game's own lists for each thread and under its own locks, so a block made by either side can be freed by the
 other; larger ones, and a list to refill or hand back, stay the game's. Making and assigning the game's small string is

@@ -130,6 +130,10 @@ int w32_crtmem_register(void);   // memcpy, memmove, memset, memcpy_s; LP_NATIVE
 // what they leave to the CRT; LP_NATIVE_FMT=0 leaves them out
 int w32_crtfmt_register(const rc32_module *msvcr100);
 rc_fn w32_crtmath_fn(const char *name);
+// The same texts for the built-in fixes that make them natively (win32_json.c): each -1 when the CRT is to make it
+int w32_crt_plain(void);  // 1: the formatting is native, in the "C" locale
+int w32_crt_format(char *t, size_t n, uint32_t fmt, uint32_t ap);  // no terminating 0; its length, up to n
+int w32_crt_fixed6(double x, char *t);                             // "%f", up to 1001 characters
 
 // Debug output (LP_LOG): 0 quiet, 1 first call of each import, 2 every call
 extern int w32_log;

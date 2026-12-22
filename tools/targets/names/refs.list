@@ -632,6 +632,23 @@ profile_set_float         # (int player, const char *key, float value): sets a n
 two_cables_dialog_ret    # return address of too_many_inputs's call before the dialog "TooManyGuitarInputs" of the two cables' screen
 two_cables_notice_ret    # return address of too_many_inputs's call before that screen's notice 34872 ("Two Rocksmith Real Tone Cables have been detected")
 # --- A third and a fourth player in a song: end
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+json_answer_none          # what a value's vtable has in the slot of a kind it is not: 0
+json_answer_self          # and in the slot of the kind it is: the value itself
+json_object_list          # (object, list): its values, what a reference is for in its place, each counted
+json_array_list           # (array, list): the same of an array
+json_object_vtable        # the vtables of the values, by kind (a number's is json_number_vtable)
+json_array_vtable
+json_string_vtable
+json_bool_vtable
+json_null_vtable
+manifest_songs            # (manifests, &out, bool headers): the songs of the manifests, their "Headers" (or "Entries"), counted
+manifest_document         # (&out, manifests): the manifests' document, counted
+text_custom_tuning        # "$[36576]CUSTOM TUNING"
+json_keys                 # data: the table of the interned keys and texts
+json_key_lock             # data: the place of its lock, a critical section with cs_lock_owner and cs_lock_depth
+json_keys_shared          # data: a byte, set once the counts and the table are more threads' than one
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pool_refill           # (pool, thread's list): eight blocks more in the list
 efd_heap                  # data: the allocator's place

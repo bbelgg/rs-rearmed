@@ -427,6 +427,32 @@ static void x_wsetlocale(rc_ctx *c) {
   to_crt(c, X_WSETLOCALE);
 }
 
+// --- the same texts for the game's own functions (win32_json.c) --------------------------------------
+// 1 while a text made here is the one msvcr100 would make: the formatting is native, in the "C" locale
+int w32_crt_plain(void) { return crt_mod && !__atomic_load_n(&fmt_off, __ATOMIC_RELAXED); }
+// The output of fmt with the arguments at ap, without a terminating 0, into t: its length, or -1 when the CRT is to
+// make it or it is longer than n
+int w32_crt_format(char *t, size_t n, uint32_t fmt, uint32_t ap) {
+  if (!w32_crt_plain()) return -1;
+  out o;
+  o.p = o.small;
+  o.n = 0;
+  o.cap = sizeof o.small;
+  int r = format(&o, fmt, ap);
+  if (!r && o.n <= n) memcpy(t, o.p, o.n);
+  else r = -1;
+  if (o.p != o.small) free(o.p);
+  return r ? -1 : (int)o.n;
+}
+// "%f" of x into t (up to 1001 characters): its length, or -1
+int w32_crt_fixed6(double x, char *t) {
+  if (x != x || x - x != 0) return -1;
+  int neg = 1 / x < 0, n = f_text(x, 6, t + neg);
+  if (n < 0) return -1;
+  if (neg) t[0] = '-';
+  return n + neg;
+}
+
 int w32_crtfmt_register(const rc32_module *msvcr100) {
   const char *off = getenv("LP_NATIVE_FMT");
   if (off && off[0] == '0') {

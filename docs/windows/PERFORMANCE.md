@@ -289,6 +289,12 @@ above, not run on one.
 - **`RC_RELAXED`** (on by default): the functions of `tools/targets/win-x86/relaxed.map`, and those named in
   `tools/targets/names/relaxed.list` that `symbols.map` has here, fence at entry and exit instead of at each access.
   `RC_RELAXED=0` at the build fences them too.
+- **`RC_SPILLS`, `RC_INLINE_INSNS`** (at the build, for comparisons): a call stores only the registers that `rc_ctx`
+  hasn't already, and a call of a function of 16 instructions or fewer runs in place
+  ([recompiler](../recompiler/README.md#decode-and-memory)). `RC_SPILLS=whole` turns both off, `RC_INLINE_INSNS=0` the
+  second. Alone they made the menus' pauses 13 to 21% shorter, and the game's compiled code 89 MB instead of 157. Not
+  measured on a Mac yet. A build doesn't notice that these two or `RC_RELAXED` have changed: they count only for a game
+  that is translated again.
 - **`LP_NATIVE_MATH=0`** (at run time): the CRT's math runs translated, `div` and `ldiv` too. Native math saves 30% of
   the note detection thread.
 - **`LP_NATIVE_MEM=0`** (at run time): the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` run translated.
@@ -296,7 +302,7 @@ above, not run on one.
   translated. Native formatting takes about a third off the pause of a profile save.
 - **`LP_NATIVE_ZLIB=0`** (at run time): the game's `compress2` runs translated.
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the game's JSON, and its allocator and small string, run
-  translated. The menus' pauses are two to five times as long ([DESIGN.md](DESIGN.md#libraries)).
+  translated. The menus' pauses are three to five times as long ([DESIGN.md](DESIGN.md#libraries)).
 - **`LP_QOS=0`** (at run time): the default QoS for the game's threads. User-interactive QoS on the game thread keeps the
   frames on a loaded machine: with eight busy loops 45% of a core and no frame over 33 ms, against 72% and 5 without.
 

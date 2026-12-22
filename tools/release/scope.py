@@ -66,6 +66,8 @@ SUITES = {
                       "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.innercases --out {out}"),
     "hand32":        ("the 32-bit front end's hand cases", "cmd",
                       "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.handcases --out {out}"),
+    "spill32":       ("what rc_ctx holds at the 32-bit front end's calls", "cmd",
+                      "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.spillcases --out {out}"),
     "macho":         ("the Mach-O reader, with no objdump or nm", "cmd", "{py} tools/ws7/vtables/test_macho.py"),
     "netguard":      ("the network guard", "cmd", "tools/ws8/netguard/build.sh --test"),
     "steam":         ("the Mac Steam layer", "cmd", "make -C shims/steam check && make -C shims/steam test"),
@@ -103,7 +105,7 @@ SUITES = {
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
-RECOMP = ("hooks", "inner64", "inner32", "hand32")
+RECOMP = ("hooks", "inner64", "inner32", "hand32", "spill32")
 
 # How the Linux edition's build and game run are made: on x86-64 Linux, where neither scope.py nor check.py goes.
 LINUX_BUILD = ("the AppImage's make check, which links both games' programs, on x86-64 Linux (tools/release/linux.sh, "

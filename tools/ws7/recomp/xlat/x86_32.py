@@ -48,7 +48,7 @@ import sys
 import capstone
 from capstone import x86
 
-from . import core
+from . import core, spills
 from .common import COND, CTYPE, MASK, NOPS, REGS, STYPE, Unsupported  # noqa: F401
 from .emit_x87 import X87Mixin, x87_runs
 from .pe import SCN_WRITE, Image
@@ -65,9 +65,14 @@ NORETURN32 = {"kernel32.dll!ExitProcess", "kernel32.dll!ExitThread", "kernel32.d
               "msvcrt.dll!_CxxThrowException", "msvcr100.dll!_invalid_parameter_noinfo_noreturn"}
 STRING = {"movs", "stos", "lods", "scas", "cmps"}
 AES = {"aesenc", "aesenclast", "aesdec", "aesdeclast", "aesimc", "aeskeygenassist"}
+FLAGS_STACK = {"pushfd", "pushf", "popfd", "popf"}   # EFLAGS as a whole (df and the bits the flags' locals leave out)
 SETJMP = {d + "!" + n for d in ("msvcr100.dll", "msvcrt.dll") for n in ("_setjmp3", "_setjmp", "setjmp")}
 EH_MAGIC = (0x19930520, 0x19930521, 0x19930522)   # FuncInfo: the versions MSVC writes for 32-bit code
 PADDING = {0xcc, 0x90}
+# A call of a function this small is translated in place (inline_body): 2% of the call sites, and a fifth of the calls a
+# menu makes. In place, its registers are the caller's locals: no trip through rc_ctx and back.
+INLINE_INSNS = int(os.environ.get("RC_INLINE_INSNS", "16"))
+INLINE = re.compile(r"^  (.*)RC32_INLINE\(0x([0-9a-f]+), 0x([0-9a-f]+)\);")
 DCACHE = 50000   # decoded instructions a translator keeps: 2-3 KB each with Capstone's detail
 # instructions compiled 32-bit code does not contain: a gap piece that decodes to one is data
 JUNK = {"daa", "das", "aaa", "aas", "aam", "aad", "lds", "les", "lfs", "lgs", "lss", "lgdt", "lidt",
@@ -212,6 +217,7 @@ class Translator32(X87Mixin, core.Translator):
     # section table of an image rebuilt from a memory dump (the unpacked Learn & Play exe) does
     # not say where its code is.
     code_in_data = True
+    in_edit = inlining = False
 
     def __init__(self, image_path, functions=None, wrappers=None):
         self.img = Image(image_path)
@@ -241,6 +247,7 @@ class Translator32(X87Mixin, core.Translator):
         self.inline_interlocked = False  # the game's: the difftest stops at imports (gen_image_pe.py --target)
         self.keep_calls = set()          # functions always called, never inlined at a call site: the hook points
         self._stack_checks = {}
+        self._inline = {}                # function -> its body for a call site, or None (inline_body)
         self.set_wrappers(wrappers or ())
         if functions is None:
             functions = self.find_functions()
@@ -786,6 +793,9 @@ class Translator32(X87Mixin, core.Translator):
                                "else { RC_STS(uint32_t, RC_M((uint32_t)(rsp - 4)), 0x%xu); }"
                                % ("RC_LDR" if self.relaxed else "RC_LD", cookie, self.push4("0x%xu" % ret), self.call_internal(t), self.ret_other(ret), ret))
                     return True
+                if not flags and not self.in_edit and not self.relaxed and self.inline_body(t):
+                    out.append("%s RC32_INLINE(0x%x, 0x%x);" % (self.push4("0x%xu" % ret), t, ret))   # function() puts it in
+                    return True
                 out.append("%s%s %s %s%s" % ("RC32_FLAGS_OUT(); " if flags else "", self.push4("0x%xu" % ret), self.call_internal(t),
                                              self.ret_other(ret), " RC32_FLAGS_IN();" if flags else ""))
                 return True
@@ -806,6 +816,79 @@ class Translator32(X87Mixin, core.Translator):
                        % (self.rd(i, op, 4), self.push4("0x%xu" % ret), self.ret_other(ret)))
             return True
         return False
+
+    def edit_block(self, a, labels):
+        self.in_edit = True       # its two variants are compared as text, and one of them may be another call
+        try:
+            return core.Translator.edit_block(self, a, labels)
+        finally:
+            self.in_edit = False
+
+    def inline_body(self, t):
+        """What a call site has in place of a call of the function at t: (its generated body, its instructions, the
+        functions and the imports it jumps to), or None when it is called. A leaf of at most INLINE_INSNS instructions
+        (a jump to a function or an import may end it), with nothing of the tables' in it. The code is the function's
+        own, statement by statement, with its own flags; a call it ends in has a spill before it as any call, so rc_ctx
+        is complete wherever something looks at it. Not in a relaxed function, whose calls have fences around them
+        (call_internal)."""
+        if t in self._inline:
+            return self._inline[t]
+        if self.inlining:         # one level: such a body has no call
+            return None
+        self._inline[t] = None
+        if (not INLINE_INSNS or spills.MODE == "whole" or t in self.keep_calls or t in self.flag_callees
+                or t in self.resume or t in core.RELAXED or t not in self.fset):
+            return None
+        keep = {k: self.__dict__.get(k) for k in ("entry", "callees", "cur_seen", "rbp_frame", "relaxed", "inner_done",
+                                                  "tables", "noret", "resume_ips", "has_resume", "cur",
+                                                  "imports_used")}
+        try:
+            self.inlining = True
+            seen, _ = core.Translator.discover(self, t)
+            if len(seen) <= INLINE_INSNS and not self.noret and not any(
+                    a in self.mids or a in self.edits or i.mnemonic == "call" or i.mnemonic in FLAGS_STACK
+                    or isinstance(i, _Wrap) and i.slot is None for a, i in seen.items()):
+                self.entry, self.imports_used = t, set()
+                lines = core.Translator.function(self, t)
+                if not self.has_resume and not self.relaxed:
+                    k = next(n for n, x in enumerate(lines) if x.startswith("  (void)zf;"))
+                    body = self.enter_at(t, lines[k + 1:-2])
+                    self._inline[t] = body, len(seen), self.callees, self.imports_used
+        except Unsupported:
+            pass
+        finally:
+            self.inlining = False
+            self.__dict__.update(keep)
+        return self._inline[t]
+
+    def inline_calls(self, lines):
+        """lines of a function with each RC32_INLINE(function, return address) the body of that function."""
+        out, here = [], collections.Counter()
+        for s in lines:
+            m = INLINE.match(s)
+            if not m:
+                out.append(s)
+                continue
+            t, ret = int(m.group(2), 16), int(m.group(3), 16)
+            body, n, callees, imports = self.inline_body(t)
+            here[ret] += 1                # (an edit's range is translated twice, and so may be a call after it)
+            tag = "_%x" % ret + ("_%d" % here[ret] if here[ret] > 1 else "")
+            self.callees |= callees
+            self.imports_used |= imports
+            out.append("  %s%s, in place: 0x%x, %d instructions" % (m.group(1).rstrip(), s[m.end():], t, n))
+            out.append("  { RC32_OWN_FLAGS();" + (" RC32_ENTERS_HERE(0x%xu);" % t if core.TRACE else ""))
+            for b in body:
+                code, sep, note = b.partition("  // ")
+                code = re.sub(r"\bL_([0-9a-f]+)\b", r"L_\1" + tag, code)
+                code = code.replace("SPILL(); RC32_ICALL(c, tgt); return;", "SPILL_CALL(); RC32_ICALL(c, tgt); FILL_CALL(); goto L_ret%s;" % tag)
+                code = re.sub(r"\bSPILL_CALL\(\); (F_[0-9a-f]+\(c\);) return;", r"SPILL_CALL(); \1 FILL_CALL(); goto L_ret%s;" % tag, code)
+                code = code.replace("SPILL_RET(); return;", ("RC32_LEAVES_HERE(0x%xu); " % t if core.TRACE else "") + "goto L_ret%s;" % tag)
+                if re.search(r"\breturn;", code):
+                    raise ValueError("0x%x in place: %s" % (t, code))
+                out.append(code + sep + note)
+            # back in the caller. If the function returned somewhere else, so does the caller, with rc_ctx complete
+            out += ["L_ret%s:" % tag, "  ; }", "  if (RC32_RET_OTHER(0x%xu)) { SPILL(); %sreturn; }" % (ret, self.leave_fn())]
+        return out
 
     def call_internal(self, t, tail=False):
         self.callees.add(t)
@@ -1087,12 +1170,19 @@ class Translator32(X87Mixin, core.Translator):
             lines.insert(len(lines) - 2, "#undef RC32_LEAVE")
             lines.insert(len(lines) - 2, "#undef RC32_RESUME_ARM")
         lines[k + 1:k + 1] = extra
-        # the body is in address order: code below the entry (a loop head a backward jump
-        # reaches) would otherwise run first
+        lines = self.inline_calls(self.enter_at(entry, lines))
+        if core.TRACE:
+            lines = [s.replace("SPILL_RET(); return;", "SPILL_RET(); RC32_LEAVES(0x%xu); return;" % entry) for s in lines]
+        return spills.narrow(x87_runs(lines))
+
+    @staticmethod
+    def enter_at(entry, lines):
+        """The body is in address order: code below the entry (a loop head a backward jump
+        reaches) would otherwise run first."""
         first = next((n for n, s in enumerate(lines) if s.startswith("L_")), None)
         if first is not None and lines[first] != "L_%x:" % entry:
             lines.insert(first, "  goto L_%x;" % entry)
-        return x87_runs(lines)
+        return lines
 
     # --- function discovery ------------------------------------------------------
     @staticmethod

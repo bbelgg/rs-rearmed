@@ -580,11 +580,13 @@ def runtime_sources(out, cc, flags):
     return [o if os.path.basename(f) == "rc_mid.c" else f for f in files] + [compat]
 
 
-def build(image, out, jobs, cflags, trace=False, wrappers=None, extra=()):
+def build(image, out, jobs, cflags, trace=False, wrappers=None, extra=(), spills=None):
+    """spills: RC_SPILLS for the translation (xlat/spills.py), else the environment's, else `check`: a register left out
+    of a spill that rc_ctx has another value of ends the case, and is a mismatch."""
     cflags = "-DRC32_KEEP_LOADS " + cflags
     gen = os.path.join(out, "gen-trace" if trace else "gen")
     py = sys.executable
-    env = dict(os.environ, RC_EMIT_TRACE="1" if trace else "0")
+    env = dict(os.environ, RC_EMIT_TRACE="1" if trace else "0", RC_SPILLS=os.environ.get("RC_SPILLS", "check") if spills is None else spills)
     subprocess.check_call([py, "-I", os.path.join(RECOMP, "build", "gen_image_pe.py"), image, gen,
                            "--jobs", str(jobs), "--opt=-O1", "--cflags=-w " + cflags + (" -DRC_TRACE" if trace else "")] +
                           (["--wrappers", wrappers] if wrappers else []) + list(extra),

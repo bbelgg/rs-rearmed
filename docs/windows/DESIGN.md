@@ -111,7 +111,8 @@ The 32-bit runtime (`tools/ws7/recomp/runtime/rc32_*`,
   ([recompiler](../recompiler/README.md#memory-ordering)).
 - `win-x86/app/lp_main.c` registers the native overrides, binds the images, installs the online layer and
   calls `WinMainCRTStartup` on a thread with a large host stack. An import no image exports goes to the
-  Win32 seam by name (`win-x86/shims/win32_dispatch.c`).
+  Win32 seam by name (`win-x86/shims/win32_dispatch.c`): its first call is logged, and from the second on its thunk
+  calls the host's function itself (`rc32_import_direct`).
 
 ## Platform
 
@@ -300,9 +301,8 @@ about 270,000 calls of `vsprintf` and `_vsnprintf` each time it saves, and build
 and a quarter of the one into Learn a Song. `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and
 `_scprintf` now run on the host for what the game asks of them (narrow strings and characters, integers, `%f`), with
 msvcr100's rules, not C's: `%f` rounds as the CRT does, from 17 digits, half up (made in whole numbers for everyday
-sizes, `test_digits`). Anything else, and every call once the
-game sets a locale other than "C", goes to the translated export. `crt_probe` checks them against it. `LP_NATIVE_FMT=0`
-turns them off.
+sizes, `test_digits`). Anything else, and every call once the game sets a locale other than "C", goes to the translated
+export. `crt_probe` checks them against it. `LP_NATIVE_FMT=0` turns them off.
 
 **Native zlib** (`win-x86/shims/win32_zlib.c`, not released): the profile save compresses the JSON with the game's own
 `compress2`, at level 9: deflate's match search was about 40% of that pause, translated. A built-in fix gives it to
@@ -311,9 +311,9 @@ level 9 does, in half the time. Another zlib may make it somewhat larger: the cl
 23%), in a quarter of level 9's time or less. The Mac's isn't measured. The game's inflate reads them all.
 `LP_NATIVE_ZLIB=0` turns it off.
 
-**Native JSON** (`win-x86/shims/win32_json.c`, not released): the songs' manifests, the profile and the menus' data are JSON
-values in the game's memory, and most of what was left of the menus' pauses was the translated code that reads them. These
-of the game's functions now read the same values in place:
+**Native JSON** (`win-x86/shims/win32_json.c`, not released): the songs' manifests, the profile and the menus' data are
+JSON values in the game's memory, and most of what was left of the menus' pauses was the translated code that reads them.
+These of the game's functions now read the same values in place:
 
 | Function | What it did for each call |
 |---|---|
@@ -326,8 +326,8 @@ of the game's functions now read the same values in place:
 
 A native one that meets something it doesn't know (a path, another kind of value) hands the untouched call to the game's
 own function. So does the tuning's name while a mod has a hook on a mid point inside it (Seven-String Guitar has two). A
-hook point the original called (`profile_of_player`) is still called. `LP_NATIVE_JSON=0` turns them off; `LP_NATIVE_JSON=check` runs both and logs any
-difference.
+hook point the original called (`profile_of_player`) is still called. `LP_NATIVE_JSON=0` turns them off;
+`LP_NATIVE_JSON=check` runs both and logs any difference.
 
 **Native allocator** (`win-x86/shims/win32_efd.c`, not released): blocks of up to 512 bytes come from the game's own pools,
 through the game's own lists for each thread and under its own locks, so a block made by either side can be freed by the

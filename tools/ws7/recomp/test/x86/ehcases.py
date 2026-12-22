@@ -292,6 +292,50 @@ CASES = [
         ret
     """),
     thunk("ehh_deep", "fi_deep"),
+    # ebx, esi and edi as setjmp found them, changed since the last call before it (with a small function, which is
+    # translated in place, between), and changed again before the longjmp from below
+    ("sj_regs", """
+        push ebp
+        mov ebp, esp
+        push ebx
+        push esi
+        push edi
+        sub esp, 80
+        mov ebx, 0x100
+        mov esi, 0x20
+        mov edi, 3
+        call sj_small
+        push 0
+        lea eax, [ebp-84]
+        push eax
+        call dword ptr [iat__setjmp3]
+        add esp, 8
+        test eax, eax
+        jne 1f
+        call sj_small
+        mov edi, 0x7000
+        push dword ptr [ebp+8]
+        push 9
+        lea eax, [ebp-84]
+        push eax
+        call sj_deep
+        int3
+    1:
+""" + mark(0, "ebx") + mark(1, "esi") + mark(2, "edi") + """
+        lea eax, [ebx+esi]
+        add eax, edi
+        lea esp, [ebp-12]
+        pop edi
+        pop esi
+        pop ebx
+        pop ebp
+        ret
+    """),
+    ("sj_small", """
+        add ebx, 0x1000
+        inc edi
+        ret
+    """),
     # setjmp through a `jmp [slot]` thunk (the game's form), and a longjmp from an inner function
     # with a setjmp of its own back to the outer one
     ("sj_thunked", """
@@ -419,7 +463,7 @@ def check(path, labels):
         assert c in resume_of(f), "continuation 0x%x is not a resume point of 0x%x" % (c, f)
     assert L["seh_block"] in resume_of(L["seh_outer"])
     assert L["not_funclet_target"] in tr.fset, "a pointer returned by a plain function was taken for a continuation"
-    for f, n in (("sj_basic", 1), ("sj_thunked", 1), ("sj_inner", 1)):
+    for f, n in (("sj_basic", 1), ("sj_regs", 1), ("sj_thunked", 1), ("sj_inner", 1)):
         assert len(resume_of(L[f])) == n, "the setjmp of %s is not a resume point" % f
     text = "\n".join(tr.function(L["sj_thunked"]))
     assert "RC32_ICALL(c, tgt)" in text and "F_%x(c)" % L["sj_thunk"] not in text, "a setjmp call through the import thunk"

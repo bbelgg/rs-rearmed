@@ -48,8 +48,31 @@ void rc32_import_call(rc_ctx *c, int k) {
 }
 uint64_t rc32_rdtsc(void) { return 0x12345678; }
 
-// RC_TRACE builds (difftest.py --debug): every function entry
-void rc_trace_enter(uint64_t addr) { fprintf(stderr, "enter %llx\n", (unsigned long long)addr); }
+// RC_TRACE builds: every function entry in the log (difftest.py --debug); with RC32_RUNNER_CTX=FILE, every entry and
+// return with the registers in rc_ctx, a record each, after one with what 0xffffffff at each case's start
+// (test/x86/spillcases.py)
+typedef struct { uint32_t what, addr, r[8]; uint64_t high, xmm[16], fpu; } ctx_rec;
+static FILE *ctx_out;
+static int ctx_left;
+static void ctx_write(const rc_ctx *c, uint32_t what, uint32_t addr) {
+  ctx_rec e = {.what = what, .addr = addr};
+  for (int k = 0; k < 8; k++) {
+    e.r[k] = (uint32_t)c->r[k];
+    e.high |= c->r[k] >> 32;
+  }
+  memcpy(e.xmm, c->x, sizeof e.xmm);
+  const uint8_t *f = (const uint8_t *)&c->fpu;
+  e.fpu = 0xcbf29ce484222325ull;
+  for (size_t k = 0; k < sizeof c->fpu; k++) e.fpu = (e.fpu ^ f[k]) * 0x100000001b3ull;
+  fwrite(&e, sizeof e, 1, ctx_out);
+}
+void rc32_trace(rc_ctx *c, int what, uint32_t addr) {  // what: rc32_gen.h, RC32_TRACE_ENTER ...
+  if (ctx_out) {
+    if (ctx_left > 0 && ctx_left--) ctx_write(c, (uint32_t)what, addr);
+  } else if (what == 0 || what == 2) {
+    fprintf(stderr, "enter %x\n", addr);
+  }
+}
 
 static void on_signal(int sig, siginfo_t *si, void *uc) {
   (void)uc;
@@ -69,6 +92,7 @@ typedef struct { double st[8]; uint64_t mm[8]; uint16_t cw, sw; uint8_t top, tag
 
 int main(int argc, char **argv) {
   verbose = getenv("RC32_RUNNER_VERBOSE") != 0;
+  if (getenv("RC32_RUNNER_CTX")) ctx_out = fopen(getenv("RC32_RUNNER_CTX"), "wb");
   if (argc < 2 || rc32_mem_init() || rc32_image_load(argv[1])) return 1;
   // test/x86/innercases.py: the edits' side of the image (rc_mid.h)
   if (getenv("RC32_RUNNER_EDITS")) memset(rc_edit_on, 1, sizeof rc_edit_on);
@@ -138,6 +162,8 @@ int main(int argc, char **argv) {
     rc32_resume_reset();
     rc_fn fn = rc32_lookup(func);
     info = 0;
+    ctx_left = 4000;
+    if (ctx_out) ctx_write(&c, 0xffffffffu, func);
     struct itimerval it = {{0, 0}, {2, 0}};
     int st = sigsetjmp(env, 1);
     if (st == 0) {
@@ -162,6 +188,7 @@ int main(int argc, char **argv) {
     wr(c.x, 8 * 16);
     wr(&c.mxcsr, 4);
     for (uint32_t k = 0; k < nd; k++) wr(rc_mem + da[k], dn[k]);
+    if (ctx_out) fflush(ctx_out);
     fflush(stdout);
   }
 }

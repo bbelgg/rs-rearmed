@@ -563,6 +563,7 @@ static void probe_eh(void) {
       {"eh_incatch", 0x3456, {1, 2, 3, 4, 5}},      // a try inside a catch
       {"seh_outer", 0x4567, {1, 0, 6, 1}},          // __except, an inner frame on the chain
       {"sj_basic", 4, {0, 1, 2, 3, 0, 0, 0, 3}},    // setjmp, longjmp three times, unwinding a frame
+      {"sj_regs", 0x1124, {0x1100, 0x20, 4, 0, 0, 0, 0, 1}},  // ebx, esi and edi from before the setjmp
       {"sj_thunked", 11, {8, 1, 11}},               // through a thunk; an inner setjmp, then the outer
   };
   uint32_t base = rc32_image_base("hand.dll"), out = gbuf(64), seh = w32_rd32(C->fs + RC32_TEB_SEH);

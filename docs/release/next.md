@@ -38,9 +38,8 @@ notes and empties this file. -->
   and Play Song did nothing. This was mostly on processors made before 2013 (Intel) or 2015 (AMD).
 - **Learn & Play no longer closes at start in Exclusive Fullscreen** (Learn & Play). It closed when the saved resolution
   was no longer in the game's list, for example after you lowered the render scale. Now it uses your screen's size.
-- **Learn & Play's menus open faster** (Learn & Play). With about 2,000 songs on one Linux PC, Learn a Song opens in
-  0.15 s instead of 0.6 s, Lessons in 0.12 s instead of 0.5 s, and going back to the main menu takes 0.05 s instead of
-  0.58 s.
+- **Learn & Play's menus open faster** (Learn & Play). With about 2,000 songs on one Linux PC, Learn a Song and Lessons
+  open in about 0.1 s instead of 0.5 s, and going back to the main menu takes 0.06 s instead of 0.3 s.
 - **Two players can calibrate at the same time.** The first calibration of two players at once kept asking for more and
   never finished. Now it sets both levels.
 - **Two inputs of the same name can both be used** (Mac and Learn & Play on the Mac). With two identical interfaces,

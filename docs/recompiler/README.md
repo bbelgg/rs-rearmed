@@ -219,6 +219,20 @@ also an override is `N_<addr>` in the override module, and the hooks run around 
   cookie; the return address still goes below `esp`, as the call would have left it. The game calls it
   from 11,054 places. A hook point, a function an override module defines or wraps, and one the tables edit
   or put a mid point in are never translated this way (`Translator32.keep_calls`, `stack_check`).
+- **Registers around a call** (`xlat/spills.py`). Registers are C locals inside a function and fields of
+  `rc_ctx` between functions. A call or a return stores the registers the function may have written since the
+  last store or load on any path to it. The others already are in `rc_ctx`, which so holds the same at every call,
+  hook point, mid point, import, exception and return as if all sixteen were stored. After a call the function
+  loads the registers it names. Nothing is assumed about the function called. Most of the game's functions name
+  no xmm register, and storing and loading all eight took a tenth of the main thread's time in the menus' pauses.
+- **Small functions in place** (`Translator32.inline_calls`). A direct call of a function of at most 16
+  instructions with no call in it is translated as the function's own statements, on the caller's locals: a
+  getter, or a jump to an import. The return address still goes on the guest's stack and is compared, the flags
+  are the function's own, and a jump out of it stores and loads as a call does. That is 18,000 of the game's
+  380,000 calls and about a fifth of the ones a menu makes. A hook point, an override, an edited function, one
+  with a mid point or a resume point and a relaxed one are always called. `RC_INLINE_INSNS=0` at the translation
+  turns it off. (Like `RC_SPILLS` and `RC_RELAXED` it isn't in the translation's key, so a finished build has to be
+  translated again for it.)
 - The direction flag, `pushad`/`popad`, `pushfd`/`popfd` (bits outside the modelled ones are carried, so
   the CPUID-availability toggle works; `popfd` with TF raises a single-step exception), `enter`/`leave`,
   the `loop` family, `rdtsc`, `xlat`, segment-register reads as flat selectors.
@@ -342,10 +356,19 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   a case that ran a transcendental, and Unicorn's own results for partial `fprem`, out-of-domain
   `fsqrt`/`fyl2x`, `f2xm1` of a small number and `ret imm16` from `0x8000` up. Unicorn is also told that
   `in` and `out` fault at user level, and that a compare clears C1.
+- **What `rc_ctx` holds** (`test/x86/spillcases.py`): the analysis on small functions with the answers beside them;
+  then snippets, and the DLLs given, translated twice, once with every register stored and loaded at every call and no
+  function in place (`RC_SPILLS=whole`). The two run the same cases, and every register in `rc_ctx` is compared at
+  every function's entry and return. `test/x86/spillrun.c` does the same where the host or another function reads and
+  changes registers: imports and the functions they call back, a wrapped function (as a hook point is), an exception
+  whose handler changes registers and continues, `setjmp` and `longjmp`, and six threads at once. The other tests run with
+  `RC_SPILLS=check`: a register that a store leaves out is compared with `rc_ctx` there, and a difference ends the case
+  as a mismatch.
 - **Exceptions** need the CRT, so the difftest does not reach them. `test/x86/ehcases.py` builds a small PE
   of hand-written exception code, the frames and tables MSVC writes (a catch only its continuation leaves,
   a throw from below a frame with a destructor, a `try` inside a catch, `__except` around an inner frame,
-  `setjmp` and `longjmp` through the IAT and through a thunk, with a frame to unwind, an inner `setjmp`).
+  `setjmp` and `longjmp` through the IAT and through a thunk, with a frame to unwind, an inner `setjmp`, and `ebx`,
+  `esi` and `edi` back as the `setjmp` found them).
   `handcases` checks what the discovery finds in it; `crt_probe -eh` (`win-x86/crt/tests`) runs it on the
   real, translated msvcr100.
 - **Hook points, mods and served files**, without a game (`test/hooks`, ctest `recomp.hooks`): one mod

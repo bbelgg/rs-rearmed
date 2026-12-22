@@ -388,10 +388,11 @@ Being looked into, with no promise of if or when:
 
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen**, as in the [Mac plan](../mac/PLAN.md#next-work).
-- **The rest of the menus' pauses** (not released): with about 2,000 songs on a Linux PC, Learn a Song opened in 0.5 s,
-  Lessons in 0.47 s, and a save took 0.28 s. With the JSON, the allocator and zlib native ([DESIGN.md](DESIGN.md#libraries))
-  that is 0.15 s, 0.08 s and 0.06 s. What is left is spread thinly over the game's own list code. The Mac and iOS build
-  the same fixes; no run there yet.
+- **The rest of the menus' pauses** (not released): with about 2,000 songs on a Linux PC (i7-7700), Learn a Song opened
+  in 0.49 s, Lessons in 0.49 s, and a profile save took 0.28 s. With the JSON, the allocator and zlib native
+  ([DESIGN.md](DESIGN.md#libraries)) and fewer registers stored at calls
+  ([recompiler](../recompiler/README.md#decode-and-memory)) that is 0.12 s, 0.07 s and 0.06 s. What is left is spread
+  thinly over the game's own list code. The Mac's and iOS's builds have the same; neither has been run with it yet.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them ([Mac
   plan](../mac/PLAN.md#status)): here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period, with no switch to

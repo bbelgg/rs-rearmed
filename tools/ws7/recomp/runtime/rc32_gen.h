@@ -14,11 +14,20 @@
 #pragma clang diagnostic ignored "-Wunused-but-set-variable"
 #pragma clang diagnostic ignored "-Wparentheses-equality"
 
+// RC_EMIT_TRACE=1 at the translation: each function's entry and return, with the registers in rc_ctx; and those of a
+// function translated in place of its call, whose registers are its caller's locals then
 #ifdef RC_TRACE
-void rc_trace_enter(uint64_t addr);
-#define RC_ENTER(a) rc_trace_enter(a)
+enum { RC32_TRACE_ENTER, RC32_TRACE_LEAVE, RC32_TRACE_ENTER_HERE, RC32_TRACE_LEAVE_HERE };
+void rc32_trace(rc_ctx *c, int what, uint32_t addr);
+#define RC_ENTER(a) rc32_trace(c, RC32_TRACE_ENTER, (uint32_t)(a))
+#define RC32_LEAVES(a) rc32_trace(c, RC32_TRACE_LEAVE, a)
+#define RC32_ENTERS_HERE(a) rc32_trace(c, RC32_TRACE_ENTER_HERE, a)
+#define RC32_LEAVES_HERE(a) rc32_trace(c, RC32_TRACE_LEAVE_HERE, a)
 #else
 #define RC_ENTER(a) ((void)0)
+#define RC32_LEAVES(a) ((void)0)
+#define RC32_ENTERS_HERE(a) ((void)0)
+#define RC32_LEAVES_HERE(a) ((void)0)
 #endif
 
 int _setjmp(void *) __attribute__((returns_twice));
@@ -47,25 +56,10 @@ int _setjmp(void *) __attribute__((returns_twice));
 // host address of guest address g
 #define RC_M(g) (M_ + (uint64_t)(uint32_t)(g))
 
-#define XFILL_DECL() rc_v128 x0 = c->x[0], x1 = c->x[1], x2 = c->x[2], x3 = c->x[3], x4 = c->x[4], \
-  x5 = c->x[5], x6 = c->x[6], x7 = c->x[7]
-#define XFILL() do { x0 = c->x[0]; x1 = c->x[1]; x2 = c->x[2]; x3 = c->x[3]; x4 = c->x[4]; \
-  x5 = c->x[5]; x6 = c->x[6]; x7 = c->x[7]; } while (0)
-#define XSPILL() do { c->x[0] = x0; c->x[1] = x1; c->x[2] = x2; c->x[3] = x3; c->x[4] = x4; \
-  c->x[5] = x5; c->x[6] = x6; c->x[7] = x7; } while (0)
-#define FILL_DECL() XFILL_DECL(); const uint64_t M_ = (uint64_t)(uintptr_t)rc_mem; \
-  uint64_t rax = c->r[0], rcx = c->r[1], rdx = c->r[2], rbx = c->r[3], rsp = c->r[4], \
-  rbp = c->r[5], rsi = c->r[6], rdi = c->r[7]
-#define FILL() do { rax = c->r[0]; rcx = c->r[1]; rdx = c->r[2]; rbx = c->r[3]; rsp = c->r[4]; \
-  rbp = c->r[5]; rsi = c->r[6]; rdi = c->r[7]; XFILL(); } while (0)
-#define SPILL() do { c->r[0] = rax; c->r[1] = rcx; c->r[2] = rdx; c->r[3] = rbx; c->r[4] = rsp; \
-  c->r[5] = rbp; c->r[6] = rsi; c->r[7] = rdi; XSPILL(); } while (0)
-
-// Calls: every register goes through rc_ctx (32-bit MSVC code with whole-program optimisation
-// may use custom conventions between its own functions, so nothing is assumed).
-#define SPILL_CALL() SPILL()
-#define FILL_CALL() FILL()
-#define SPILL_RET() SPILL()
+// The guest's registers are locals of a generated function, and rc_ctx's between functions: a function loads the ones
+// it names at its entry and after a call, and stores the ones it wrote before a call and at its end (xlat/spills.py).
+// Every register goes through rc_ctx: 32-bit MSVC code with whole-program optimisation may use custom conventions
+// between its own functions, so nothing is assumed of a call.
 
 // Returns: every `ret` records the address it pops (c->ret_to), and every call site compares it
 // with its own return address. A C return always goes back to the C caller, whatever the guest
@@ -79,6 +73,9 @@ int _setjmp(void *) __attribute__((returns_twice));
 #define RC32_FLAGS_OUT() (c->ret_flags = (uint32_t)rc_flags_pack(cf, pf, zf, sf, of))
 #define RC32_FLAGS_IN() do { uint32_t f_ = c->ret_flags; cf = f_ & 1; pf = (f_ >> 2) & 1; zf = (f_ >> 6) & 1; \
   sf = (f_ >> 7) & 1; of = (f_ >> 11) & 1; } while (0)
+// A function translated in place of its call (Translator32.inline_calls): its flags are its own, as in a function
+#define RC32_OWN_FLAGS() uint8_t zf = 0, sf = 0, cf = 0, of = 0, pf = 0, df = 0; uint32_t eflags_other = 0; \
+  (void)zf; (void)sf; (void)cf; (void)of; (void)pf; (void)df; (void)eflags_other
 #define RC32_RET_OTHER(a) __builtin_expect(c->ret_to != (a), 0)
 
 #endif

@@ -58,6 +58,7 @@ the root `requirements.txt` has no Unicorn.
 cd tools/ws7/recomp
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR                    # no DLL needed (release suite hand32)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR                   # edits and mid points, no DLL (inner32)
+UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.spillcases [IMAGE.dll] --out DIR      # what rc_ctx holds at calls (spill32)
 "$PY" -m test.x64.innercases --out DIR                                        # the same for the Mac's front end (ctest recomp.inner64)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 8
 ```
@@ -80,7 +81,7 @@ The app build's checks, the seam unit test and the translation's determinism are
 ### On GitHub
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request, on
-GitHub's Mac: `tools/release/check.py --all`, which has this page's suites (`lp.*`, `hand32`, `inner32`) beside
+GitHub's Mac: `tools/release/check.py --all`, which has this page's suites (`lp.*`, `hand32`, `inner32`, `spill32`) beside
 the Mac edition's and the shared ones, with a venv that has Unicorn and pefile, so none of them skips for want of
 them ([Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its checks are made required).
 

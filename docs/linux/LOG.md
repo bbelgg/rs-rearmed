@@ -1689,3 +1689,14 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   there with the Real Tone Cable, and it runs smoothly. With the two gcc jobs the setup gives that Mac since, it took 19
   and a half minutes and 1.2 GB. The arm64 AppImage has both games from now on, as a beta. Not tried: Steam's own
   download of the Mac game there, a Raspberry Pi, and the videos' sound ([ARM64.md](ARM64.md#the-setup-on-arm64)).
+- **2026-12-22, Learn & Play's menus open in a quarter of the time** (not released). The menus' pauses were mostly
+  translated code: the game's JSON, its allocator, its zlib, and the sixteen registers each call stored and loaded.
+  The first three are native now, and a call stores only the registers that changed ([Windows
+  design](../windows/DESIGN.md#libraries), [recompiler](../recompiler/README.md#decode-and-memory)). On an i7-7700 with
+  Ubuntu 26.04 and about 2,000 songs, medians of three runs, before and after: Learn a Song 490 and 123 ms, a profile's
+  save 280 and 57, Lessons 494 and 74. A second set of three runs gave 494 and 122, 285 and 57, 471 and 76. A song for
+  four players keeps its 60 frames a second and takes 68% of a core for the game's thread instead of 75%. The setup's
+  build is about two minutes shorter with clang. The registers in `rc_ctx` were compared with the old translation's
+  (`test/x86/spillcases.py`) and with the real instructions' on random programs (Unicorn), and what each call stores was
+  checked over the whole game's C: no difference that is the translator's. Learn & Play has to be built again. Not run
+  on arm64 hardware or a Mac.

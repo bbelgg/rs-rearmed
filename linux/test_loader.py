@@ -20,6 +20,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -250,6 +251,23 @@ class Loader(unittest.TestCase):
         self.assertNotIn("the Bink library's imports", out)
         self.assertIn("1 of 1 initializers ran", out)
         self.assertRegex(out, r"imports called: 1\n +1  libSystem +_getpid +same +the host's own")
+
+    def test_the_steam_layer_is_found_by_its_names(self):
+        """With dlsym(RTLD_DEFAULT, ...), as the built-in fixes find it to write players 3 and 4's profiles."""
+        source, library = (os.path.join(self.tmp.name, "finds." + e) for e in ("c", "so"))
+        with open(source, "w") as f:
+            f.write("#define _GNU_SOURCE\n#include <dlfcn.h>\n#include <stdio.h>\n"
+                    "__attribute__((destructor)) static void finds(void) {\n"
+                    "  fprintf(stderr, \"steam: %s\\n\", dlsym(RTLD_DEFAULT, \"SteamInternal_CreateInterface\") ? \"found\" : \"none\");\n}\n")
+        subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-o", library, source, "-ldl"], check=True)
+        for name, says in (("_SteamAPI_Init", "found"), ("_getpid", "none")):  # (loaded once the game asks for one)
+            path = os.path.join(self.tmp.name, "steam-image")
+            with open(path, "wb") as f:
+                f.write(made_up.image(2, name, "@loader_path/libsteam_api.dylib"))
+            with unittest.mock.patch.dict(os.environ, LD_PRELOAD=library):
+                code, out, err = self.run_loader(path, "--bind-only")
+            self.assertEqual(code, 0, out + err)
+            self.assertIn("steam: " + says, err)
 
     def bink_run(self, code, *args, library=True):
         """The made-up image, calling _BinkOpen from its initializer, with a made-up Bink library beside it."""

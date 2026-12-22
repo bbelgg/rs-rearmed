@@ -1712,3 +1712,8 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   Latin letter without its accent and "?" for the rest (`plain` in `dw_cf.c`), as the game takes the bytes for UTF-8 on its
   menus. Learn & Play reads the names whole and shows a blank for the letter, as its game does. An input chosen under its
   cut name has to be chosen again.
+- **2026-12-22, players 3 and 4's profiles were not written in the Mac game** (not released). The code that writes them
+  looks the Steam layer up by its name in the whole process, as on the Mac; here the layer was loaded to itself, so the log
+  said `player 3 profile: "NAME" not written (the saves are not the app's own)` and what the two changed was gone at the
+  next start. The layer's names are now the process's (`g_shims` in `imports.c`), and the run after has the line `written
+  (the game saved its players)` and the copy kept beside the file. Learn & Play had its own way and wrote them.

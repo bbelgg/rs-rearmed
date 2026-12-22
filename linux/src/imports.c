@@ -40,12 +40,14 @@ static const char *const k_libs[] = {"libm.so.6", "libstdc++.so.6", "libgcc_s.so
 // that library by name: loaded with its own libraries first (RTLD_DEEPBIND), or they would find the system's libGL,
 // which the program has for the overlay, and pass the renderer by (its record of what is bound, the render API's
 // swap, its call checks). Of what the Cg library asks for, only those names are found in both places.
+// The Steam layer's names are for the whole process, as every library's are on the Mac: the built-in fixes find it there
+// with dlsym(RTLD_DEFAULT, ...), to write the profiles of players 3 and 4 (players.c's storage()).
 static struct {
   const char *library, *file;
   int flags;
   void *handle;
   int tried;
-} g_shims[] = {{"libsteam_api", "libsteam_api.so", 0, NULL, 0},
+} g_shims[] = {{"libsteam_api", "libsteam_api.so", RTLD_GLOBAL, NULL, 0},
               {"OpenGL", "libRSOpenGL.so", 0, NULL, 0},
               {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0}};
 

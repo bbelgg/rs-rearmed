@@ -92,20 +92,63 @@ static int pad(out *o, char ch, int n) {
 }
 
 // --- %f, as msvcr100's _cftof makes it -------------------------------------------------------------
-// The text of |x| with ndec decimals into t (no sign; up to 1000 characters): its 17 significant digits ($I10_OUTPUT's,
-// rounded on what follows them), rounded half up at the precision (_fptostr), with zeros past the 17th, laid out as
-// _cftof2_l lays them out. The 17 digits are taken from 25 of the host's, correctly rounded. Returns the length, or -1
-// when the CRT is to do it.
-static int f_text(double x, int ndec, char *t) {
-  char e[48], man[19], dig[1024];
+// The 17 significant digits of |x|, x not 0, and its decimal point: |x| = 0.<man> * 10^decpt. Two ways, and each 0 when
+// it can't say: this one for an everyday size (1e-5 to 1e17), in whole numbers alone, ten times faster (a profile has
+// tens of thousands of them). x is m / 2^s, and m * 10^k fits 128 bits, so what is left under the 17th digit is exact.
+static int digits17(double x, char *man, int *decpt) {
+  static const uint64_t p10[] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000,
+                                 10000000000, 100000000000, 1000000000000, 10000000000000, 100000000000000,
+                                 1000000000000000, 10000000000000000, 100000000000000000, 1000000000000000000};
+  uint64_t bits, d;
+  memcpy(&bits, &x, 8);
+  int e = (int)(bits >> 52 & 0x7ff) - 1075;
+  uint64_t m = (bits & 0xfffffffffffffull) | 1ull << 52;
+  x = x < 0 ? -x : x;
+  if (!(x >= 1e-5 && x < 1e17)) return 0;
+  int dp = -4;  // x < 10^dp
+  for (double p = 1e-4; x >= p; p *= 10) dp++;  // (a power that is not exact may be off by one: looked at below)
+  for (int again = 0; again < 3; again++) {
+    int k = 17 - dp;  // x * 10^k has 17 digits before the point
+    if (k < 0 || k > 22) return 0;
+    unsigned __int128 v = (unsigned __int128)m * p10[k > 18 ? 18 : k];
+    if (k > 18) v *= p10[k - 18];  // m < 2^53, 10^22 < 2^74: 127 bits
+    if (e >= 0) {
+      v <<= e;  // x < 1e17 is under 2^57, so e < 5, and k is 1 at most there
+      d = (uint64_t)v;
+    } else {
+      int s = -e;
+      if (s > 100) return 0;
+      unsigned __int128 rest = v & (((unsigned __int128)1 << s) - 1), half = (unsigned __int128)1 << (s - 1);
+      unsigned __int128 off = rest > half ? rest - half : half - rest;
+      if (v >> s >= p10[17]) { dp++; continue; }
+      if (s > 26 ? off <= half >> 25 : !off) return 0;  // within 1.5e-8 of half
+      d = (uint64_t)(v >> s) + (rest > half);
+    }
+    if (d < p10[16]) { dp--; continue; }
+    if (d >= p10[17]) {
+      if (d != p10[17]) { dp++; continue; }
+      d = p10[16];
+      dp++;
+    }
+    for (int i = 16; i >= 0; i--) man[i] = (char)('0' + d % 10), d /= 10;
+    man[17] = 0;
+    *decpt = dp;
+    return 1;
+  }
+  return 0;
+}
+
+// Of any size, from 25 of the host's digits, correctly rounded
+static int digits17_any(double x, char *man, int *decpt) {
+  char e[48];
   snprintf(e, sizeof e, "%.24e", x < 0 ? -x : x);  // d.<24 digits>e+XX
-  int decpt = atoi(e + 27) + 1;  // x = 0.d1d2... * 10^decpt
+  *decpt = atoi(e + 27) + 1;  // x = 0.d1d2... * 10^decpt
   man[0] = e[0];
   memcpy(man + 1, e + 2, 16);
   man[17] = 0;
   // what follows the 17 digits within about 1e-8 of half, an exact tie among them: the CRT's own rounding decides
   // (above). (1122.69984235617584999999962... is a 5 and zeros in the 25.)
-  if (!memcmp(e + 18, "50000000", 8) || !memcmp(e + 18, "49999999", 8)) return -1;
+  if (!memcmp(e + 18, "50000000", 8) || !memcmp(e + 18, "49999999", 8)) return 0;
   if (e[18] >= '5') {  // the 18th digit and the rest: more than half
     int k = 16;
     while (k >= 0 && man[k] == '9') man[k--] = '0';
@@ -115,17 +158,28 @@ static int f_text(double x, int ndec, char *t) {
       memmove(man + 1, man, 17);
       man[0] = '1';
       man[17] = 0;
-      decpt++;
+      (*decpt)++;
     }
   }
-  if (x == 0) decpt = 0, man[0] = 0;  // $I10_OUTPUT's zero: no digits
-  int digits = ndec + decpt;
-  if (digits > (int)sizeof dig - 2 || (decpt > 0 ? decpt : 1) + ndec + 2 > 1000) return -1;
+  return 1;
+}
+
+// The text of |x| with ndec decimals into t (no sign; up to 1000 characters): its 17 significant digits ($I10_OUTPUT's,
+// rounded on what follows them), rounded half up at the precision (_fptostr), with zeros past the 17th, laid out as
+// _cftof2_l lays them out. The 17 digits are taken from 25 of the host's, correctly rounded. Returns the length, or -1
+// when the CRT is to do it.
+static int f_text(double x, int ndec, char *t) {
+  char man[19], dig[1024];
+  int decpt = 0;
+  man[0] = 0;  // $I10_OUTPUT's zero: no digits
+  if (x != 0 && !digits17(x, man, &decpt) && !digits17_any(x, man, &decpt)) return -1;
+  int places = ndec + decpt;
+  if (places > (int)sizeof dig - 2 || (decpt > 0 ? decpt : 1) + ndec + 2 > 1000) return -1;
   // _fptostr: an overflow digit, the digits (zeros past the mantissa), half up on the next one
   int n = 0, m = 0;
   dig[n++] = '0';
-  for (int k = 0; k < digits; k++) dig[n++] = man[m] ? man[m++] : '0';
-  if (digits >= 0 && man[m] >= '5') {
+  for (int k = 0; k < places; k++) dig[n++] = man[m] ? man[m++] : '0';
+  if (places >= 0 && man[m] >= '5') {
     int k = n - 1;
     while (dig[k] == '9') dig[k--] = '0';
     dig[k]++;

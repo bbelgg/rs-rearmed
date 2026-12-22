@@ -299,7 +299,8 @@ about 270,000 calls of `vsprintf` and `_vsnprintf` each time it saves, and build
 `_vscprintf` and `vsprintf`. Translated, those calls made about a third of the pause on the way back to the main menu
 and a quarter of the one into Learn a Song. `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and
 `_scprintf` now run on the host for what the game asks of them (narrow strings and characters, integers, `%f`), with
-msvcr100's rules, not C's: `%f` rounds as the CRT does, from 17 digits, half up. Anything else, and every call once the
+msvcr100's rules, not C's: `%f` rounds as the CRT does, from 17 digits, half up (made in whole numbers for everyday
+sizes, `test_digits`). Anything else, and every call once the
 game sets a locale other than "C", goes to the translated export. `crt_probe` checks them against it. `LP_NATIVE_FMT=0`
 turns them off.
 

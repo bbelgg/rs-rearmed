@@ -3,7 +3,7 @@
 #                tests/test_nofile (the open-file limit) and tests/test_close (CloseHandle against the
 #                other handle calls, under the address sanitizer), tests/test_kfile (paths and finds),
 #                tests/test_input (input_sink and set_app_focus, the hook points of the input layer, and
-#                si_io handed on to the audio layer)
+#                si_io handed on to the audio layer), tests/test_digits ("%f"'s digits, win32_crtfmt.c)
 #
 # On the Mac with clang for arm64; on x86-64 Linux with the host's compiler (CC=gcc or CC=clang) and the Linux
 # edition's Darwin names (linux/compat: rs_linux.h first in every file, compat.c linked in).
@@ -41,6 +41,8 @@ $(OUT)/test_input: test_input.c ../win32_input.c ../win32_shims.h $(RT:%=$(OUT)/
 	$(CC) $(CFLAGS) -w test_input.c ../win32_input.c $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -o $@
 $(OUT)/test_nofile: test_nofile.c $(runtime)/rc_nofile.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) $< $(COMPAT) -o $@
+$(OUT)/test_digits: test_digits.c ../win32_crtfmt.c ../win32_shims.h $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
+	$(CC) $(CFLAGS) $< $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -lm -o $@
 ifneq ($(COMPAT),)
 $(OUT)/compat.o: $(compat)/compat.c $(wildcard $(compat)/*.h $(compat)/*/*.h) | $(OUT)
 	$(CC) -O2 -Wall -Wextra -I$(compat) -c $< -o $@
@@ -48,13 +50,14 @@ endif
 $(OUT):
 	mkdir -p $@
 
-test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input
+test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits
 	$(OUT)/test_ksync
 	$(OUT)/test_ksync herd
 	$(OUT)/test_nofile
 	$(OUT)/test_close
 	$(OUT)/test_kfile
 	$(OUT)/test_input
+	$(OUT)/test_digits
 
 clean:
 	rm -rf $(OUT)

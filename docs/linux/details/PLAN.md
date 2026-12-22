@@ -255,14 +255,6 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
-- **Two inputs of one name** (not released on the Mac and Learn & Play): those editions number a later device of
-  the same name ("NAME 2", by its UID; never a cable), as the game finds an input by its name alone. Their numbers
-  come from the system's list of devices (`rs_audio_dev_number` in `rs_audio_host.c`, which this edition does not
-  compile); the rule itself (`rs_audio_name_number`, `rs_audio_number_name`) is in `rs_audio_input.c`, which it does.
-  `dw_audio.c` names its entries from its own list, so it needs the same rule there, by the device's stable id.
-  Until then two interfaces of one name are one to the game, and with **Players** at its default the players' INPUT
-  row, which tells inputs of one name apart by their place among the game's ("NAME 1", "NAME 2"), is the only
-  place that shows two.
 - **A third and a fourth player** (not released), a beta, on by default since 2026-12-21 ([the Mac's
   plan](../../mac/PLAN.md#next-work) says what there is). All of it is the Mac's: the code
   (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points, mid

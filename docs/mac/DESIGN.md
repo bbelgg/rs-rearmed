@@ -154,7 +154,7 @@ The game's Wwise engine has a CoreAudio sink and its own guitar input. The audio
   skipped (`audio_devs.c`). Two inputs of one name (two identical interfaces) are told apart, as the game finds an
   input by its name alone: the first by its UID keeps the name, a later one is "NAME 2", "NAME 3", before a channel
   is put after it (`rs_audio_dev_number` in `rs_audio_host.c`, Learn & Play's too; the rule, `rs_audio_name_number`,
-  is in `rs_audio_input.c`). The number is a device's place among the connected ones of its name, so with the first
+  is in `rs_audio_input.c`, and Linux names its inputs by it in `dw_audio.c`). The number is a device's place among the connected ones of its name, so with the first
   unplugged the second has the plain name at the next start. The game asks for a name many times a second, so the
   numbers are worked out when the system's list of devices changes and kept until then. A Real Tone Cable is never
   numbered; the players' code tells two cables apart. There is no switch for it, nor for the list without cables

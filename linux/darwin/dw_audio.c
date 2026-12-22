@@ -97,7 +97,8 @@ _Static_assert(DW_AUDIO_OUTPUT == DEVICE_OUT && DW_AUDIO_INPUT_FIRST == DEVICE_I
 typedef struct pace pace;  // what an input has captured, kept for the hand-over (below)
 typedef struct {
   dw_audio_input info;  // the device it is of
-  char name[176], uid[208];  // the entry's own: "<name> channel 5", "<uid>#5"
+  // the entry's own: "<name> channel 5" ("<name> 2 channel 5" for a second device of the name), "<uid>#5"
+  char name[176], uid[208];
   int channel;          // the channel it is (from 0), or -1: the device as it is
   int take;             // the channel the game hears of it, alone (from 0), or -1: every channel, as captured
   int shown;            // the channels the game is told it has
@@ -193,8 +194,8 @@ void rs_audio_dev_name(AudioObjectID dev, char *buf, size_t n) {
   }
 }
 // Two inputs of one name (rs_audio_input.h): the Mac numbers a later device of the name from the system's list
-// (rs_audio_host.c). Here the devices are this layer's entries, named by refresh_inputs, which numbers none yet, so a
-// device's number is 0 and its name the entry's, for Learn & Play's audio layer as for the Mac game.
+// (rs_audio_host.c). Here the devices are this layer's entries, whose names have the number already (refresh_inputs),
+// so there is none to add, for Learn & Play's audio layer as for the Mac game.
 int rs_audio_dev_number(AudioObjectID dev) {
   (void)dev;
   return 0;
@@ -295,6 +296,20 @@ static int rank_of(const dw_audio_input *in) {
   return in->outputs ? RS_AUDIO_RANK_INTERFACE : RS_AUDIO_RANK_OTHER;
 }
 
+// Inputs of one name told apart by the Mac's rule (rs_audio_name_number, rs_audio_input.h), as the game finds one by
+// its name alone: the first by its uid keeps the name, a later one is "NAME 2"; never a cable. Not two identical
+// interfaces alone: the inputs of one card have its name (a laptop's two microphones), and so have those the server
+// makes of an interface's channels.
+static void input_numbers(const dw_audio_input *list, int n, int *number) {
+  const char *names[MAX_INPUTS], *uids[MAX_INPUTS];
+  int at[MAX_INPUTS], m = 0;
+  for (int i = 0; i < n; i++) {
+    number[i] = 0;
+    if (m < MAX_INPUTS && !cable_named(&list[i])) names[m] = list[i].name, uids[m] = list[i].uid, at[m++] = i;
+  }
+  for (int k = 0; k < m; k++) number[at[k]] = rs_audio_name_number(names, uids, m, k);
+}
+
 // One listing at a time: the game asks for its devices while the watch below lists them after a change, and a
 // backend's listing is not made for two at once (PipeWire's keeps its state in one place: a second listing over it
 // crashed in PipeWire). The captures of devices gone stop after it, outside it.
@@ -317,6 +332,8 @@ static void refresh_inputs(void) {
   // The entries: (device, channel or -1), in the order the game is to list them.
   struct { int dev, channel; } entry[MAX_INPUTS];
   rs_audio_input settings[MAX_DEVICES];
+  int number[MAX_DEVICES];
+  input_numbers(list, n, number);
   int count = 0, budget = rs_audio_entries_budget();
   for (int i = 0; i < n; i++) rs_audio_input_for(list[i].name, &settings[i]);
   if (budget > 0) {
@@ -355,8 +372,11 @@ static void refresh_inputs(void) {
     d->info = *in;
     snprintf(d->uid, sizeof d->uid, "%s", uid);
     d->channel = entry[k].channel;
-    if (d->channel < 0) snprintf(d->name, sizeof d->name, "%s", in->name);
-    else snprintf(d->name, sizeof d->name, "%.150s channel %d", in->name, d->channel + 1);
+    char name[sizeof in->name + 12];
+    snprintf(name, sizeof name, "%s", in->name);
+    rs_audio_number_name(name, sizeof name, number[entry[k].dev]);
+    if (d->channel < 0) snprintf(d->name, sizeof d->name, "%s", name);
+    else snprintf(d->name, sizeof d->name, "%.150s channel %d", name, d->channel + 1);
     // What the game hears of it: the entry's channel; else the one the settings name, of a device it then takes
     // as of one channel; else the device as it is, of which the game reads the first (or the second: its
     // MonoToStereoChannel).

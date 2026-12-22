@@ -1270,6 +1270,49 @@ static int replug_heard(int handed) {  // the cable's capture running, and (as c
   capture(__atomic_load_n(&g_cable_ctx, __ATOMIC_RELAXED), samples, 64);
   return g_io_calls == 1 && g_io_last == 63.0f / 64.0f;
 }
+
+// Inputs of one name, told apart as on the Mac (rs_audio_name_number): the inputs a server makes of one card, all
+// by the card's name, and two identical interfaces; never the Real Tone Cables, which the players' code tells apart.
+static int g_first_out;  // the first of the interfaces pulled out
+static int twin_inputs(dw_audio_input *list, int max) {
+  static const struct { const char *name, *uid; int channels, outputs; } k[] = {
+      {"Rocksmith USB Guitar Adapter", "twin.cable-2", 1, 0}, {"Rocksmith USB Guitar Adapter", "twin.cable-1", 1, 0},
+      {"Twin", "twin.interface-b", 2, 1}, {"Twin", "twin.interface-a", 2, 1},  // (the later one by its uid listed first)
+      {"Laptop\xc3\xa9", "twin.mic-1", 1, 0}, {"Laptop\xc3\xa9", "twin.mic-2", 1, 0}};
+  int n = 0;
+  for (int i = 0; i < 6 && n < max; i++) {
+    if (i == 3 && g_first_out) continue;
+    memset(&list[n], 0, sizeof list[n]);
+    strcpy(list[n].name, k[i].name), strcpy(list[n].uid, k[i].uid);
+    list[n].channels = k[i].channels, list[n].usb = 1, list[n].card = 5 + i, list[n].outputs = k[i].outputs;
+    n++;
+  }
+  return n;
+}
+static void test_audio_names(void) {
+  static const dw_audio_backend backend = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = twin_inputs};
+  static const char *const want[][9] = {
+      {"Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter", "Twin 2 channel 1", "Twin 2 channel 2",
+       "Twin channel 1", "Twin channel 2", "Laptop\xc3\xa9", "Laptop\xc3\xa9 2", NULL},
+      {"Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter", "Twin channel 1", "Twin channel 2",  // (moved up)
+       "Laptop\xc3\xa9", "Laptop\xc3\xa9 2", NULL}};
+  const struct { uint32_t selector, scope, element; } devices = {0x64657623 /* 'dev#' */, 0x676c6f62 /* 'glob' */, 0};
+  dw_audio_set_backend(&backend);
+  for (g_first_out = 0; g_first_out < 2; g_first_out++) {
+    uint32_t list[16], size = sizeof list, n = 0;
+    CHECK(FN(int (*)(uint32_t, const void *, uint32_t, const void *, uint32_t *, void *), "_AudioObjectGetPropertyData")(1, &devices, 0, NULL, &size, list) == 0);
+    for (; want[g_first_out][n]; n++) {
+      char text[64] = "";
+      CHECK((n + 2) * 4 <= size);  // (the output is the last)
+      rs_audio_dev_name(list[n], text, sizeof text);
+      CHECK(!strcmp(text, want[g_first_out][n]));
+      CHECK(rs_audio_dev_number(list[n]) == 0);  // the name has it: Learn & Play's layer adds none
+    }
+    CHECK(size == (n + 1) * 4);
+  }
+  g_first_out = 0;
+  dw_audio_set_backend(NULL);
+}
 static void test_audio_replug(int handed) {
   static const dw_audio_backend direct = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = replug_inputs,
       .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .level_get = replug_level_get,
@@ -1483,6 +1526,7 @@ int main(void) {
   test_audio();
   test_audio_input();
   test_audio_handed();
+  test_audio_names();
   test_audio_replug(0);
   test_audio_replug(1);
   test_tables();

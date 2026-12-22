@@ -79,7 +79,7 @@ int rs_audio_is_cable(AudioObjectID dev);
 // rs_audio_name_number: of n names with their UIDs, the number names[i] gets, 0 when it is the only one of its name
 // or the first. rs_audio_dev_number: that of a device, among the capture devices (kept for a list of devices, as
 // asking each for its name is slow; in rs_audio_host.c, for the Mac and Learn & Play there. On Linux the Darwin
-// layer's, dw_audio.c, whose list of inputs numbers none yet: 0). rs_audio_number_name: " N" put after a name (`name`
+// layer's, dw_audio.c, whose names have the number already: 0). rs_audio_number_name: " N" put after a name (`name`
 // holds n bytes; trailing spaces dropped first), nothing for 0.
 int rs_audio_name_number(const char *const *names, const char *const *uids, int n, int i);
 int rs_audio_dev_number(AudioObjectID dev);

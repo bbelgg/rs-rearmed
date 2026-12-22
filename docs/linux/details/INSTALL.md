@@ -560,9 +560,10 @@ What differs on Linux:
 - The level the game sets: the cable's is its own capture control, as on the Mac; any other input's is a gain of
   RS Re-ARMed's, which counts once calibration has run (`input-level-calibrated` in the home folder).
 - With PipeWire, an input that comes or goes while the game runs is told to the game.
-- Not released yet: the list of Microphone and Direct Connect leaves the Real Tone cable out, as on the Mac. Two
-  devices of the same name are not told apart here yet (the Mac and Learn & Play list the later one as "NAME 2";
-  [PLAN.md](PLAN.md#next-work)).
+- Not released yet: in the Mac game, the list of Microphone and Direct Connect leaves the Real Tone cable out, as on the
+  Mac. In both games the second input of a name is listed as "NAME 2", also as on the Mac. On Linux that isn't only two
+  identical interfaces: a laptop's two microphones share one name, and so do the inputs some interfaces are split into.
+  A section of `guitar-input.ini` has the name without that number, and counts for every device of the name.
 
 Played with a Real Tone cable and with a 12-channel USB mixer, which the game lists as "Blender channel 1" to
 "channel 10".

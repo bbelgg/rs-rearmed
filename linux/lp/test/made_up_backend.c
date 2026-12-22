@@ -8,6 +8,8 @@
 //   a built-in microphone
 //   a virtual input       "Rocksmith Game (OBS)", as Loopback's is on a Mac
 //
+// and, for one look at the list, a second microphone of the first one's name.
+//
 // The shared test runs on it first (its endpoints, render, capture, waveIn, si_io). lp_audio_test_more then checks
 // what is the Linux host's own: the list's order and names, the tone through each input, the settings' gain once,
 // the levels, large pieces of input, the output's buffer, starts and stops, the output's waits for the game's sound
@@ -63,10 +65,16 @@ static void describe(int i, dw_audio_input *in) {
   in->channels = channels[i], in->usb = usb[i], in->card = card[i], in->outputs = i == INTERFACE;
 }
 
+static _Atomic int g_second_mic;
 static int mu_inputs(dw_audio_input *list, int max) {
   int n = 0;
   for (int i = 0; i < NDEV && n < max; i++)
     if (i != CABLE || !atomic_load(&g_pulled)) describe(i, &list[n++]);
+  if (atomic_load(&g_second_mic) && n < max) {
+    describe(MIC, &list[n]);
+    snprintf(list[n].uid, sizeof list[n].uid, "made-up.input.%d", NDEV);
+    n++;
+  }
   return n;
 }
 static unsigned mu_changes(void) { return atomic_load(&g_changes); }
@@ -351,6 +359,15 @@ void lp_audio_test_more(void) {
   }
   CHECK(eps[0].vid == 0x12ba && eps[0].pid == 0x00ff && eps[1].vid == 0x1234 && eps[5].vid == 0 && eps[6].vid == 0);
   printf("made-up: the list in order, the cable as VID_12BA&PID_00FF, ids found again\n");
+
+  // a second input of one name: numbered once, in the layer's names, as the Mac's are
+  atomic_store(&g_second_mic, 1);
+  wa_endpoint two[64];
+  CHECK(wa_endpoints(WA_CAPTURE, two, 64) == 8);
+  CHECK(!strcmp(two[5].name, "Built-in Microphone") && !strcmp(two[6].name, "Built-in Microphone 2"));
+  atomic_store(&g_second_mic, 0);
+  CHECK(wa_endpoints(WA_CAPTURE, two, 64) == 7);
+  printf("made-up: two microphones of one name are \"%s\" and \"%s 2\"\n", two[5].name, two[5].name);
 
   // the tone through each input, on its first channel alone
   for (int i = 0; i < n; i++) {

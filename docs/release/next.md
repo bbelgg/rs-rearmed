@@ -42,8 +42,10 @@ notes and empties this file. -->
   open in about 0.1 s instead of 0.5 s, and going back to the main menu takes 0.06 s instead of 0.3 s.
 - **Two players can calibrate at the same time.** The first calibration of two players at once kept asking for more and
   never finished. Now it sets both levels.
-- **Two inputs of the same name can both be used** (Mac and Learn & Play on the Mac). With two identical interfaces,
-  the second is now listed as "NAME 2". Before, the game always used the first. Linux doesn't do this yet.
+- **Two inputs of the same name can both be used.** With two identical interfaces, the second is now listed as
+  "NAME 2". Before, the game always used the first. On Linux this also happens with one device: a laptop with two
+  microphones, or an interface that the system splits into several inputs. If you use one of two inputs with the same
+  name on Linux, check your choice once.
 - **A Real Tone Cable is listed only as Real Tone Cable** (the Mac game). It no longer shows up under Microphone or
   Direct Connect, where it didn't work properly.
 - **The guitar no longer stays silent on some interfaces** (Learn & Play on the Mac). It could happen after the game had

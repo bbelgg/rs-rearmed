@@ -1700,3 +1700,9 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   (`test/x86/spillcases.py`) and with the real instructions' on random programs (Unicorn), and what each call stores was
   checked over the whole game's C: no difference that is the translator's. Learn & Play has to be built again. Not run
   on arm64 hardware or a Mac.
+- **2026-12-22, the second input of a name** (not released). The players' INPUT and the profile keep an input by its name,
+  and here two inputs often have one name: an input is called after its card, so a laptop's two microphones and the inputs
+  some interfaces are split into were one to the game. A later one is now "NAME 2", by the rule the Mac and Learn & Play
+  have there (`input_numbers` in `dw_audio.c`), and never a cable. Run in both games on x86-64 with two made-up PipeWire
+  sources of one name: a player on "Mic: Twin Mic 2" is on it again in the next run. Which of the two keeps the plain
+  name goes by the server's own name for them, so someone who used one of them may have to choose it again.

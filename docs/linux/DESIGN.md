@@ -723,12 +723,13 @@ Mac's alone are compiled as they are:
   whose input stops on its own leaves the list until its reader has stopped, and the card goes back to the server (one
   that stops within 2 s of its opening is opened again after 2 s, then less often); an input is read from its own
   device of its card (a laptop's two microphones are two devices), one reader for all the entries of that device, and
-  one of a card the game holds never goes through the server, which has none of it. Inputs the server makes of a part
-  of one device's channels (some interfaces' default profile splits theirs into one input each) are not told apart
-  yet ([PLAN.md](PLAN.md)), and neither are two devices of one name, which the Mac and Learn & Play number
-  ("NAME 2"). PipeWire's
-  capture streams ask not to be linked to another device when theirs isn't there (`node.dont-fallback`, which
-  WirePlumber 0.5 otherwise does).
+  one of a card the game holds never goes through the server, which has none of it. In exclusive mode, inputs the
+  server makes of a part of one device's channels (some interfaces' default profile splits theirs into one input each)
+  are not told apart yet ([PLAN.md](PLAN.md)). Inputs of one name are listed as on the Mac: the first by its uid keeps
+  the name, a later one is "NAME 2", never a cable (`input_numbers` in `dw_audio.c`; the rule, `rs_audio_name_number`,
+  is the shared one). They are common here, as an input has its card's name: a laptop's two microphones, and the inputs
+  that profile makes of one interface. PipeWire's capture streams ask not to be linked to another device when theirs
+  isn't there (`node.dont-fallback`, which WirePlumber 0.5 otherwise does).
 - **Not here**: the Mac's test input (`RS_AUDIO_FAKE_INPUT`) and its test cables (`RS_AUDIO_FAKE_CABLES`).
 
 `RS_AUDIO_LOG=1` logs the setup and every question the game asks once. Measured on the Bazzite PC at audio engine

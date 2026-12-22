@@ -311,6 +311,11 @@ zlib-ng, as the Mac game's Linux program has it, at the game's level; the game's
 no new translation, as a built-in fix would (`win32.list` and `symbols.map` are part of what a translation is keyed
 by). The Mac's linker has no `--wrap`, so there it waits for a built-in fix. `LP_NATIVE_ZLIB=0` turns it off.
 
+**Native allocator** (`win-x86/shims/win32_efd.c`, not released): blocks of up to 512 bytes come from the game's own pools,
+through the game's own lists for each thread and under its own locks, so a block made by either side can be freed by the
+other; larger ones, and a list to refill or hand back, stay the game's. Making and assigning the game's small string is
+native with it. `LP_NATIVE_ALLOC=0` turns them off, `=check` compares.
+
 ## Audio
 
 The game reaches its audio devices through PortAudio (linked into the exe) on WASAPI, and winmm. Wwise's

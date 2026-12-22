@@ -151,6 +151,10 @@ uint64_t lp_frame_now(void);
 #define LP_FRAME_ON() (lp_frame_on != 0)
 #define LP_FRAME_CALLS() (lp_frame_calls != 0)
 
+// EnterCriticalSection and LeaveCriticalSection of the guest's section at cs
+void w32_cs_enter(rc_ctx *c, uint32_t cs);
+void w32_cs_leave(uint32_t cs);
+
 // Events from host code (win32_kernel32.c), for host threads that stand in for a Windows driver
 // (the CoreAudio I/O thread of the WASAPI face, win-x86/shims/audio): SetEvent / ResetEvent /
 // PulseEvent on a guest event HANDLE from any thread, without a guest context. 1 when handle is an

@@ -413,6 +413,8 @@ RULES = {
     "win-x86/shims/win32_d3d9.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["lp.d3d9"]),
     # (the built-in fixes name the game through the tables, and tools/targets/check.py reads them)
     "win-x86/shims/win32_overrides.c": rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims"]),
+    **{"win-x86/shims/" + f: rule(LP_GAME, build=LP_GAME, run=LP_GAME, suites=["targets", "lp.shims", "linux"])
+       for f in ("win32_efd.c", "win32_efd.h")},
     "win-x86/shims/tests/": rule(suites=["lp.shims"]),
     # (the handle table, the guest objects and the frame: every shim suite of Learn & Play compiles them; all but
     # win32_ksync.c go into the D3D9 layer's test on Linux too, make -C linux check-d3d9, and the guest objects and

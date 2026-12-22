@@ -1578,3 +1578,15 @@ profile_set_float          0x1001c1bd0  sysv  void(int player, const char *key, 
 two_cables_dialog_ret                                            0x1000e16ca  code  -  # in 0x1000e11a0 (the two cables' screen, a frame of it): yes calls 0x1001d0d70, the dialog
 two_cables_notice_ret                                            0x1000e18ca  code  -  # in 0x1000e11a0: no, with the byte two_cables_notice_due set, shows the notice $[34872] (0x10143925c) by 0x1005bd930; yes names the dialog "TooManyGuitarInputs"
 # --- A third and a fourth player in a song: end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+efd_heap_alloc             unsupported  not looked for: the native allocator is Learn & Play's
+efd_heap_free              unsupported  not looked for: the native allocator is Learn & Play's
+efd_pool_refill            unsupported  not looked for: the native allocator is Learn & Play's
+efd_heap                   unsupported  not looked for: the native allocator is Learn & Play's
+efd_heap_set               unsupported  not looked for: the native allocator is Learn & Play's
+efd_pool_lists_on          unsupported  not looked for: the native allocator is Learn & Play's
+efd_pool_tls_index         unsupported  not looked for: the native allocator is Learn & Play's
+string_make                unsupported  not looked for: the native allocator is Learn & Play's
+string_assign              unsupported  not looked for: the native allocator is Learn & Play's
+string_append              unsupported  not looked for: the native allocator is Learn & Play's
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end

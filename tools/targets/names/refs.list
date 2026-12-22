@@ -632,3 +632,12 @@ profile_set_float         # (int player, const char *key, float value): sets a n
 two_cables_dialog_ret    # return address of too_many_inputs's call before the dialog "TooManyGuitarInputs" of the two cables' screen
 two_cables_notice_ret    # return address of too_many_inputs's call before that screen's notice 34872 ("Two Rocksmith Real Tone Cables have been detected")
 # --- A third and a fourth player in a song: end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+efd_pool_refill           # (pool, thread's list): eight blocks more in the list
+efd_heap                  # data: the allocator's place
+efd_heap_set              # data: a byte, set once that is the game's own (before, one made by the first call)
+efd_pool_lists_on         # data: a byte, set once threads have lists of blocks of their own
+efd_pool_tls_index        # data: the TLS index of a thread's lists
+string_assign             # (string, const char *begin, const char *end): the game's small string is that text
+string_append             # (string, const char *begin, const char *end): and has it added
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end

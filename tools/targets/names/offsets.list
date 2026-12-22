@@ -676,3 +676,10 @@ signin_save_name_slot    # the profile service: (&string out, service, player, "
 signin_cloud_slot        # the profile service: () -> bool, whether a save file is written to the Steam storage (else by its name, with fopen)
 two_cables_notice_due    # the two cables' screen: a byte, set when the notice 34872 is due, cleared once it is shown
 # --- A third and a fourth player in a song: end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+efd_pools                                # the allocator: its pools, one after another by size
+efd_pool_size                            # a pool's size
+efd_pool_used                            # pool: the bytes handed out
+efd_pool_block                           # pool: the size of its blocks
+efd_pool_lock                            # pool: its critical section
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end

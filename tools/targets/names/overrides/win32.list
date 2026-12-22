@@ -56,3 +56,12 @@ menu_ads_press wrap
 menu_ads_input wrap
 menu_edit_build wrap
 menu_edit_input wrap
+# The game's allocator (win32_efd.c), its blocks of up to 512 bytes, on the game's own lists and under its own locks, and
+# its small string made and assigned: hundreds of thousands of them a menu. The original for the rest, and for
+# LP_NATIVE_ALLOC=0.
+efd_heap_alloc wrap
+efd_heap_free wrap
+efd_malloc wrap
+efd_alloc wrap
+string_assign wrap
+string_make wrap

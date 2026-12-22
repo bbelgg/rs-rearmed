@@ -27,6 +27,7 @@
 #include "rc_hook.h"
 #include "mods_shared.h"
 #include "players.h"
+#include "win32_shims.h"
 
 // `ret` (ret 0): the return address into c->ret_to, esp past it. For a function with no stack
 // arguments (a register `this`, or none); the same record a translated `ret` makes (rc32_gen.h),
@@ -425,8 +426,6 @@ void RC_FN(dlc_update)(rc_ctx *c) {
 #define PATH_OBJ_REFS RC_OFF(path_obj_refs)
 #define PATH_SLOTS 1024  // direct-mapped
 void RC_WFN(path_intern)(rc_ctx *c);
-void w32_cs_enter(rc_ctx *c, uint32_t cs);
-void w32_cs_leave(uint32_t cs);
 
 static struct {
   char *s;

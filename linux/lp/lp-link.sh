@@ -18,13 +18,12 @@
 # -lGL: every gl* name of the program is libRSOpenGL's, the game's OpenGL, and the window's passes reach the driver
 # through SDL_GL_GetProcAddress. -rdynamic: mods find the runtime's names, the overlay and render APIs,
 # rs_window_screen and rs_picture_grade in the program, each sound server's module (libRSAudio*.so, beside the
-# program) the sound's, and the network guard's names come before the C library's. --wrap: a game function the
-# program puts in the translated one's place without a new translation (lp_zlib.c), the translated one its __real_.
+# program) the sound's, and the network guard's names come before the C library's.
 set -eu
 [ $# -ge 2 ] || { echo "usage: lp-link.sh OUTPUT lp-host.o GAME-OBJECTS-OR-ARCHIVES..." >&2; exit 2; }
 out=$1
 host=$2
 shift 2
 libs=${LP_LIBS:-$(cd "$(dirname "$0")" && pwd)}
-${CC:-cc} -pie -rdynamic -Wl,--wrap=F_19b0840 -o "$out" "$host" -Wl,--start-group "$@" -Wl,--end-group -L"$libs" -lRSOpenGL \
+${CC:-cc} -pie -rdynamic -o "$out" "$host" -Wl,--start-group "$@" -Wl,--end-group -L"$libs" -lRSOpenGL \
   -l:libSDL3.so.0 ${LP_SOUND_LIBS--l:libasound.so.2} -l:libstdc++.so.6 -ldl -lm -pthread -Wl,-rpath,'$ORIGIN'

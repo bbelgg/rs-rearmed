@@ -540,8 +540,8 @@ keeps its output in `learn-play/logs/last-run.log` as the Mac game's start does,
 the app keeps its own, and only where it has no terminal.
 `linux/lp/lp.mk` builds all of it but the game into one object, `lp-host.o`, which the AppImage carries for the setup
 to link with the translated game (`lp-link.sh`, with ALSA's library; the sound servers' modules are found beside the
-program, as this program's are). The link also puts zlib-ng in place of the game's `compress2` (`lp_zlib.c`, [Learn &
-Play design](../windows/DESIGN.md#libraries)).
+program, as this program's are). zlib-ng is in it too, for the game's `compress2` ([Learn & Play
+design](../windows/DESIGN.md#libraries)).
 
 ## Renderer
 

@@ -304,12 +304,12 @@ sizes, `test_digits`). Anything else, and every call once the
 game sets a locale other than "C", goes to the translated export. `crt_probe` checks them against it. `LP_NATIVE_FMT=0`
 turns them off.
 
-**Native zlib on Linux** (`linux/lp/lp_zlib.c`, not released): the profile save compresses the JSON with the game's own
-zlib, which the game calls directly, at level 9: deflate's match search was about 40% of that pause, translated. On
-Linux the program's link takes the game's `compress2` (`--wrap=F_19b0840` in `linux/lp/lp-link.sh`) and gives it to
-zlib-ng, as the Mac game's Linux program has it, at the game's level; the game's inflate reads what it makes. It needs
-no new translation, as a built-in fix would (`win32.list` and `symbols.map` are part of what a translation is keyed
-by). The Mac's linker has no `--wrap`, so there it waits for a built-in fix. `LP_NATIVE_ZLIB=0` turns it off.
+**Native zlib** (`win-x86/shims/win32_zlib.c`, not released): the profile save compresses the JSON with the game's own
+`compress2`, at level 9: deflate's match search was about 40% of that pause, translated. A built-in fix gives it to
+the host's zlib (zlib-ng on Linux, the system's on the Mac), at level 5. On Linux that makes a profile the same size as
+level 9 does, in half the time. Another zlib may make it somewhat larger: the classic one did with made-up text (3 to
+23%), in a quarter of level 9's time or less. The Mac's isn't measured. The game's inflate reads them all.
+`LP_NATIVE_ZLIB=0` turns it off.
 
 **Native allocator** (`win-x86/shims/win32_efd.c`, not released): blocks of up to 512 bytes come from the game's own pools,
 through the game's own lists for each thread and under its own locks, so a block made by either side can be freed by the

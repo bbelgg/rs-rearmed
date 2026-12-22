@@ -65,3 +65,6 @@ efd_malloc wrap
 efd_alloc wrap
 string_assign wrap
 string_make wrap
+# The profile save's compression (win32_zlib.c): the game's own zlib at level 9, translated, was two fifths of its pause.
+# The original for LP_NATIVE_ZLIB=0.
+compress2 wrap

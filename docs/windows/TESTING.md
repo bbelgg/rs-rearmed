@@ -696,7 +696,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_MATH=0` | the CRT's math translated instead of libm, and its `div` and `ldiv` |
 | `LP_NATIVE_MEM=0` | the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated instead of the host's |
 | `LP_NATIVE_FMT=0` | the CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated instead of the host's |
-| `LP_NATIVE_ZLIB=0` | (Linux) the game's `compress2`, which the profile save calls, translated instead of zlib-ng's |
+| `LP_NATIVE_ZLIB=0` | the game's `compress2`, which the profile save calls, translated instead of the host's zlib |
 | `LP_NATIVE_ALLOC=0`, `=check` | the game's allocator and small string translated; `check`: the allocator both ways, compared, with counts in the log |
 | `LP_QOS=0` | the default QoS for the game's threads |
 | `LP_WAKE_ALL=1` | every wait woken on every change |

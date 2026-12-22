@@ -30,7 +30,7 @@ LP_CFLAGS = -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-unused-pa
 APP_VERSION ?= $(shell cat ../VERSION)
 
 LP_APP_SRC = $(LP)/app/lp_main.c $(LP)/app/lp_screen.c $(LP)/app/lp_settings.c lp/lp_window.c lp/lp_host.c \
-    lp/d3d9_ctx_egl.c lp/lp_zlib.c
+    lp/d3d9_ctx_egl.c
 LP_SHARED_SRC = src/sdl_keys.c src/sdl_screen.c src/gl_pass.c src/upscale.c src/picture_grade.c \
     $(PLATFORM)/src/rsp_overlay.c $(PLATFORM)/src/rsp_logic.c
 LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/online/online32.c
@@ -77,9 +77,9 @@ $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o &
     $(wildcard $(LP)/shims/steam/*.c $(LP)/shims/steam/*.cpp $(LP)/shims/steam/*.h $(STEAM)/*.cpp $(STEAM)/*.h)
 	$(MAKE) -s -C $(LP)/shims/steam OUT=$(abspath $(LPO))/steam CC="$(CC) -fPIE" CXX="$(CXX) -fPIE" $(abspath $(LPO))/steam/libsteam32.a
 
-# (the game's compress2 is zlib-ng's, lp_zlib.c: the members of its library that it takes, its names all rs_z_*)
-$(LPO)/lp_zlib.o: LP_CFLAGS += -I$(ZLIBNG)/include
-$(LPO)/lp_zlib.o: $(ZLIBNG)/lib/libz.a
+# (the game's compress2 is zlib-ng's, win32_zlib.c: the members of its library that it takes, its names all rs_z_*)
+$(LPO)/win32_zlib.o: LP_CFLAGS += -I$(ZLIBNG)/include
+$(LPO)/win32_zlib.o: $(ZLIBNG)/lib/libz.a
 $(LPDIR)/lp-host.o: $(LP_OBJ) $(or $(LP_SOUND_OBJ),$(LPO)/lp_nosound.o) $(ZLIBNG)/lib/libz.a
 	@mkdir -p $(LPDIR)
 	$(LD) -r -o $@ $^
@@ -94,10 +94,10 @@ lp: $(LPDIR)/lp-host.o $(LPDIR)/lp-link.sh $(LPDIR)/sysroot/.made
 
 # --- lp-check -----------------------------------------------------------------------------------------------------
 # The program linked as lp-link.sh links it, with no game: lp_nogame.c's empty modules in the game's place, a stand-in
-# for each of the game's functions lp-host.o calls by name (its W_ names, and the F_ name of each __real_ one: they
-# abort). Beside the sound servers' modules, as the program is in the AppImage's folder.
+# for each of the game's functions lp-host.o calls by name (its W_ names: they abort). Beside the sound servers'
+# modules, as the program is in the AppImage's folder.
 $(LPO)/nogame_calls.c: $(LPDIR)/lp-host.o
-	nm -u $< | sed 's/^ *U __real_/ U /' | awk 'BEGIN {print "void lp_nogame_call(const char *name);"} \
+	nm -u $< | awk 'BEGIN {print "void lp_nogame_call(const char *name);"} \
 	  $$2 ~ /^[WF]_[0-9a-f]+$$/ {print "void " $$2 "(void *c) { (void)c; lp_nogame_call(\"" $$2 "\"); }"}' > $@
 LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o
 $(LPO)/test_%.o: lp/test/%.c $(LP_H)

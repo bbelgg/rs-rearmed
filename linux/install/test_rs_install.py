@@ -1672,7 +1672,10 @@ class Arm64(Base):
         """As start() does for the Mac game: else the menu would go on starting the old copy, which relinks the game
         with its own lp-host.o, and the two would take turns."""
         import rs_lp
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
         os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        write(rs_install.kept_app(self.home), b"the old app")
+        write(os.path.join(self.tmp, "data", "applications", "rs-rearmed-learn-play.desktop"), "[Desktop Entry]\n")
         args = argparse.Namespace(home=self.home, steam=None)
         for written in (None, PermissionError(13, "Permission denied")):
             with mock.patch.object(rs_lp, "installed", return_value=True), \
@@ -1870,8 +1873,75 @@ class Menu(Base):
         os.chmod(appimage, 0o755)
         self.assertEqual(rs_install.play_argv(self.home), [appimage, "--home", self.home, "run"])
 
-    def test_a_menu_entry_that_cannot_be_written_still_opens_the_window(self):
+    def test_a_download_opened_adds_nothing_to_the_menu(self):
+        """An install with the window's box for the menu off left no entry and no copy: the download, opened again to
+        play, brings neither. Each game's entry that is there is renewed, also where Learn & Play is set up alone on
+        x86-64, whose menu went on starting the old copy."""
+        import rs_lp
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the new app")
+        args = argparse.Namespace(home=self.home, steam=None)
+        apps = os.path.join(self.tmp, "data", "applications")
+        mac, lp = (os.path.join(apps, n + ".desktop") for n in ("rs-rearmed", "rs-rearmed-learn-play"))
+        keep = rs_install.kept_app(self.home)
+        for games in ((True, False), (False, True)):
+            for start in (rs_install.start, rs_install.start_learn_play):
+                with mock.patch.object(rs_install, "set_up", return_value=games[0]), \
+                        mock.patch.object(rs_lp, "installed", return_value=games[1]), \
+                        mock.patch.object(rs_install, "have_window", return_value=True), \
+                        mock.patch.object(rs_install, "installer", return_value=0) as window:
+                    self.assertEqual(start(args), 0)
+                    self.assertEqual(window.call_count, 1)
+                    self.assertFalse(os.path.exists(apps) or os.path.exists(keep))
+                    if games[1]:
+                        write(keep, b"the old app")
+                        write(lp, "[Desktop Entry]\n")
+                        write(mac, "[Desktop Entry]\n%s\n" % rs_install.WINDOW_ENTRY_MARK)  # (the window's own)
+                        self.assertEqual(start(args), 0)
+                        self.assertEqual(read(keep), "the new app")
+                        self.assertIn("run --learn-play\n", read(lp))
+                        self.assertIn(rs_install.WINDOW_ENTRY_MARK, read(mac))
+                        shutil.rmtree(apps)
+                        os.unlink(keep)
+
+    def test_a_download_opened_puts_back_a_deleted_copy_that_an_entry_starts(self):
+        """app/ deleted (to free room, say) leaves entries that start nothing: the download, opened, puts the copy
+        back, once for both games' entries. An entry that starts something else is left as it is."""
+        import rs_lp
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
         os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        keep = rs_install.kept_app(self.home)
+        entries = [os.path.join(self.tmp, "data", "applications", n + ".desktop")
+                   for n in ("rs-rearmed", "rs-rearmed-learn-play")]
+        for writer in (rs_install.menu_entry, rs_lp.menu_entry):
+            writer(self.home)
+        copied, copyfile = [], shutil.copyfile
+        for there in (entries, entries[:1], entries[1:]):
+            shutil.rmtree(os.path.dirname(keep))
+            for path in set(entries) - set(there):
+                os.unlink(path)
+            with mock.patch.object(rs_install.shutil, "copyfile",
+                                   side_effect=lambda a, b: copied.append(b) or copyfile(a, b)):
+                rs_install.renew_menu(self.home)
+            self.assertEqual(read(keep), "the app")
+            self.assertTrue(os.access(keep, os.X_OK))
+            self.assertEqual(copied, [keep + ".new"])
+            self.assertEqual([p for p in entries if os.path.exists(p)], there)
+            copied.clear()
+            for writer in (rs_install.menu_entry, rs_lp.menu_entry):
+                writer(self.home)
+        shutil.rmtree(os.path.dirname(keep))
+        for path in entries:
+            write(path, "[Desktop Entry]\nExec=/opt/mine\n")
+        rs_install.renew_menu(self.home)
+        self.assertFalse(os.path.exists(keep))
+        self.assertEqual({read(p) for p in entries}, {"[Desktop Entry]\nExec=/opt/mine\n"})
+
+    def test_a_menu_entry_that_cannot_be_written_still_opens_the_window(self):
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        write(rs_install.kept_app(self.home), b"the old app")
+        write(os.path.join(self.tmp, "data", "applications", "rs-rearmed.desktop"), "[Desktop Entry]\n")
         args = argparse.Namespace(home=self.home, steam=None)
         with mock.patch.object(rs_install, "set_up", return_value=True), \
                 mock.patch.object(rs_install, "have_window", return_value=True), \

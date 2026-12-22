@@ -1117,8 +1117,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
 - **The applications menu** (`rs_install.py menu`): a desktop entry (`rs-rearmed.desktop`) and the icon in XDG's data
   folder, with an action that opens the installer's window, and on a laptop with two GPUs the dedicated one asked for
   (`PrefersNonDefaultGPU`). Started from an AppImage it keeps a copy at `<home>/app/RS_Re-ARMed.AppImage`, which the
-  entry starts; an AppImage opened as downloaded, with the game set up, opens the installer's window and becomes that
-  copy. With no `rs-rearmed.desktop` yet (before the Mac game's setup, or with Learn & Play's alone), the installer's
+  entry starts; an AppImage opened as downloaded, with a game set up, opens the installer's window and becomes that
+  copy, where there is one or an entry starts it (`renew_menu`: it adds nothing after an install with the menu's box off). With no `rs-rearmed.desktop` yet (before the Mac game's setup, or with Learn & Play's alone), the installer's
   window writes a hidden one (`NoDisplay`) and the icon as it opens (`window_entry`): KDE Plasma takes a Wayland
   window's title-bar icon from the entry named after its app id and from nothing else. An entry that is there is left
   as it is unless it is the window's own (marked `X-RS-Rearmed-Window-Icon`), rewritten when it differs, and the

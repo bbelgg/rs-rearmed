@@ -1844,9 +1844,9 @@ def menu_command(home):
     data = data_folder()
     appimage = os.environ.get("APPIMAGE")
     if appimage and os.path.isfile(appimage):
-        keep = os.path.join(home, "app", "RS_Re-ARMed.AppImage")
+        keep = kept_app(home)
         os.makedirs(os.path.dirname(keep), exist_ok=True)
-        if not (os.path.exists(keep) and os.path.samefile(appimage, keep)):
+        if not (os.path.exists(keep) and filecmp.cmp(appimage, keep, shallow=False)):  # (both games' entries: once)
             shutil.copyfile(appimage, keep + ".new")
             os.chmod(keep + ".new", 0o755)
             os.replace(keep + ".new", keep)
@@ -1858,6 +1858,32 @@ def menu_command(home):
     menu_icon(data)
     os.makedirs(os.path.join(data, "applications"), exist_ok=True)
     return command, data
+
+
+def kept_app(home):
+    """Where the AppImage's copy that the applications menu starts is kept."""
+    return os.path.join(home, "app", "RS_Re-ARMed.AppImage")
+
+
+def renew_menu(home):
+    """A download opened with a game set up: the copy the applications menu starts made this version, else the menu
+    would go on starting the old one, and the games' entries that are there written again; a copy that was deleted
+    is put back where an entry starts it. Nothing else is added: an install with the menu's box off left neither."""
+    import rs_lp
+    keep, writers = kept_app(home), []
+    try:
+        for name, writer in (("rs-rearmed", menu_entry), (rs_lp.APP_ID, rs_lp.menu_entry)):
+            path = os.path.join(data_folder(), "applications", name + ".desktop")
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    there = f.read()
+                # (not window_entry's own, which the window renews)
+                if "\n%s\n" % WINDOW_ENTRY_MARK not in there and (os.path.exists(keep) or desktop_quote(keep) in there):
+                    writers.append(writer)
+        for writer in writers or ([menu_command] if os.path.exists(keep) else []):
+            writer(home)
+    except OSError as e:  # (the window opens all the same: its Play starts the download)
+        sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
 
 
 def data_folder():
@@ -1948,7 +1974,7 @@ def window_entry(home):
             if "\n%s\n" % WINDOW_ENTRY_MARK not in there:
                 return None
         menu_icon(data)
-        keep = os.path.join(home, "app", "RS_Re-ARMed.AppImage")
+        keep = kept_app(home)
         appimage = os.environ.get("APPIMAGE")
         if os.path.isfile(keep):
             command = desktop_quote(keep)
@@ -2125,7 +2151,7 @@ def opened_download(home):
     appimage = os.environ.get("APPIMAGE")
     if not appimage or not os.path.isfile(appimage):
         return None
-    keep = os.path.join(home, "app", "RS_Re-ARMed.AppImage")
+    keep = kept_app(home)
     return None if os.path.exists(keep) and os.path.samefile(appimage, keep) else appimage
 
 
@@ -2150,14 +2176,12 @@ def play_argv(home, steam=None):
 
 def start(args):
     """What the app does: the game, after a setup when there has been none. An AppImage opened as downloaded, with
-    the game set up, opens the installer's window (Play, Refresh Game Files, Settings and switches), and makes the
-    applications menu's copy this version."""
+    a game set up, opens the installer's window (Play, Refresh Game Files, Settings and switches), and makes the
+    applications menu's copy, where the menu has the game, this version (renew_menu)."""
     home = home_folder(args.home)
-    if set_up(home) and opened_download(home) and have_window():
-        try:
-            menu_entry(home)
-        except OSError as e:  # (the window opens all the same: its Play starts the download)
-            sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
+    import rs_lp
+    if (set_up(home) or rs_lp.installed(rs_lp.home_of(home))) and opened_download(home) and have_window():
+        renew_menu(home)
         return installer(args)
     if not set_up(home):
         argv = (["--home", home] if args.home else []) + (["--steam", args.steam] if args.steam else [])
@@ -2216,10 +2240,7 @@ def start_learn_play(args):
     installed = rs_lp.installed(rs_lp.home_of(home))
     if have_window() and (not installed or opened_download(home)):
         if installed:
-            try:
-                rs_lp.menu_entry(home)
-            except OSError as e:  # (the window opens all the same: its Play starts the download)
-                sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
+            renew_menu(home)
         return installer(args)
     return rs_lp.run(args)
 

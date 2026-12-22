@@ -61,6 +61,8 @@ notes and empties this file. -->
 - **The installer's lists and icon look right on KDE Plasma** (Linux). A list could open with its first and last entries
   cut off, and the taskbar could show the Wayland logo. On any desktop, the mouse wheel over a list no longer changes
   it.
+- **The game stays out of the applications menu if you want it so** (Linux). With **Add the game to the applications
+  menu** off, opening the AppImage a second time added it anyway.
 - **The installer remembers the game folder you chose** (Linux). When you open it again, the folder is filled in for
   **Install Again**. It also no longer opens a second window when an install fails.
 - **For mod authors: seven more hook points**: `cables_can_swap`, `mp_options_select`, `mp_main_select`,

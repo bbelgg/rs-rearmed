@@ -14,8 +14,8 @@ editions' plans: [Mac](../mac/PLAN.md), [Windows](../windows/PLAN.md).
 | **Picture** | OpenGL through EGL, on Mesa or NVIDIA's driver. Render scale, sharpening, MSAA, anisotropic filtering, low-latency presentation, and MangoHud as the performance overlay. |
 | **Fixes and mods** | All the built-in fixes run. Mods load as `.so` files, behind the network guard. rearmed-mods has a Linux build from its 0.22.0, with every mod but ToneHost and Song Stems. |
 | **Install** | The installer sets the game up from your own Steam, in a window like the Mac installer's. The program is an AppImage for glibc 2.35 and up. |
-| **Learn & Play** | Plays (not released): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
-| **arm64** | Beta (not released): the arm64 AppImage sets up either game, built on your PC ([INSTALL.md](INSTALL.md#arm64-beta)). Learn & Play plays on the two arm64 PCs below. The Mac game plays smoothly on the M1, with a Real Tone Cable and the lessons' videos ([ARM64.md](ARM64.md#where-the-mac-game-stands)). It hasn't been tried on the Raspberry Pi. |
+| **Learn & Play** | Plays (new in 1.24.0): the Windows game, built on your PC by the installer ([INSTALL.md](INSTALL.md#learn--play), [details](details/PLAN.md#status)). |
+| **arm64** | Beta (new in 1.24.0): the arm64 AppImage sets up either game, built on your PC ([INSTALL.md](INSTALL.md#arm64-beta)). Learn & Play plays on the two arm64 PCs below. The Mac game plays smoothly on the M1, with a Real Tone Cable and the lessons' videos ([ARM64.md](ARM64.md#where-the-mac-game-stands)). It hasn't been tried on the Raspberry Pi. |
 
 ### Tested on
 
@@ -44,7 +44,7 @@ Songs have been played on each. Details: [Status](details/PLAN.md#status).
 | A sound server restarted while the game runs. | Predicted from the code: no sound until the game is restarted. |
 | One player sees their DLC's songs but not the game's own (issue 18). | Not seen here. Waiting for their answer. |
 | No renderer choice, no COLOR option, no ToneHost. | These need macOS or the Metal renderer. |
-| arm64 (not released): on a Raspberry Pi 5, about 19 frames a second at 1920x1080. | The Pi's GPU is the limit. A lower resolution is faster. |
+| arm64 (new in 1.24.0): on a Raspberry Pi 5, about 19 frames a second at 1920x1080. | The Pi's GPU is the limit. A lower resolution is faster. |
 
 Not tried yet: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on GNOME, two
 players with **Players** at 2, the mouse pointer with **Full resolution** on a real scaled desktop, the main menu's
@@ -55,7 +55,7 @@ ENUMERATE, and the AppImage on a desktop without FUSE. Every issue in full: [Ope
 With no promise of when:
 
 - Play the 1.23.0 AppImage as downloaded from the release page.
-- A third and a fourth player (not released): a beta, on by default, from the Mac's code, and played on Linux. What it
+- A third and a fourth player (new in 1.24.0): a beta, on by default, from the Mac's code, and played on Linux. What it
   costs a Steam Deck's graphics is still to be measured.
 - Song Stems on Linux. Its helper is on branches of rearmed-mods' fork, with work left.
 - Try Steam as a Flatpak, and Debian's own package.
@@ -70,7 +70,7 @@ Every item in full: [Next work](details/PLAN.md#next-work).
 ## Decisions
 
 - **The Mac game first.** It is 64-bit and runs on an x86-64 Linux PC as it is. Learn & Play follows, translated and
-  built on your PC as on the Mac (not released). So is the Mac game on arm64, whose processor can't run the game's own
+  built on your PC as on the Mac (new in 1.24.0). So is the Mac game on arm64, whose processor can't run the game's own
   code.
 - **On x86-64 the game's code runs as it is**, not translated, so fixes and mods stay one source with the Mac's.
 - **A Darwin layer of our own**, not an existing macOS layer for Linux. The game needs a few hundred functions.

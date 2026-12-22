@@ -5,8 +5,7 @@ into a native Mac app, on your Mac, from your own copy. RS Re-ARMed itself conta
 builds is yours alone: don't share it. Every detail, from each setting to building it yourself, is in [the full
 install guide](details/INSTALL.md).
 
-On Linux, the Linux edition's installer sets up the same game (not released:
-[Learn & Play on Linux](../linux/INSTALL.md#learn--play)).
+On Linux, the Linux edition's installer sets up the same game ([Learn & Play on Linux](../linux/INSTALL.md#learn--play)).
 
 ## Requirements
 

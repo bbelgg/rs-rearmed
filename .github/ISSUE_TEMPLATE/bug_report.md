@@ -11,7 +11,7 @@ assignees: ""
 Fill in the fields for your system below, and leave out the others. -->
 
 **RS Re-ARMed version**
-<!-- e.g. 1.23.0. Finder's Get Info on the app shows it. On Linux: the AppImage's name, or the first line of
+<!-- e.g. 1.24.0. Finder's Get Info on the app shows it. On Linux: the AppImage's name, or the first line of
 last-run.log. -->
 
 **macOS version** (Mac and Learn & Play)

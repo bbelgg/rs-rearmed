@@ -213,7 +213,7 @@ a render scale below 100%, MSAA, anisotropic filtering, low-latency presentation
 switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
 
 - **MSAA** (`RS_METAL_MSAA`) is off by default on Linux, where the Mac's default is 4x. A GPU in a PC's processor pays
-  for it, and Apple's doesn't (`linux/gl/picture_gl.c`). In Learn & Play (not released) at 1280x720 on the Linux Mint
+  for it, and Apple's doesn't (`linux/gl/picture_gl.c`). In Learn & Play at 1280x720 on the Linux Mint
   PC (HD Graphics 4600), 4x takes a four-player song from about 53 frames a second to 36.
 - **Anisotropic filtering** (`RS_METAL_ANISO`) is 16x by default, as on the Mac. It is the least a texture gets that
   the game filters between mipmaps (`linux/gl/picture_gl.c`).
@@ -250,7 +250,7 @@ Not applicable: there is no shader corpus and no warm-up at install.
 
 ### Against the Windows port
 
-Not measured: Learn & Play on Linux (not released) hasn't been compared with this edition yet
+Not measured: Learn & Play on Linux hasn't been compared with this edition yet
 ([Learn & Play's route](#learn--plays-route)). The Windows game under Proton is under
 [Against the Windows game under Proton](#against-the-windows-game-under-proton).
 
@@ -876,7 +876,7 @@ Not measured yet. `tools/perf/soak.py`, the other editions' thirty-minute run
 
 ## Learn & Play's route
 
-Learn & Play on Linux (not released) plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
+Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](PLAN.md#status)).
 
 - Its first build took about 40 minutes with gcc on the Bazzite PC.
 - Its frame times, CPU, memory and guitar delay in a game are not measured.

@@ -6,7 +6,7 @@ The Linux edition runs the Steam Mac version of Rocksmith 2014 Remastered on an 
 x86-64 code runs untranslated, under RS Re-ARMed's loader and Darwin layer. It draws in an SDL 3 window, with OpenGL on
 Mesa or NVIDIA's driver.
 
-It can also set up the Windows-only edition, [Learn & Play](#learn--play) (not released).
+It can also set up the Windows-only edition, [Learn & Play](#learn--play).
 
 The program is an AppImage that holds nothing of the game. Its setup gets the game from your own Steam account and
 makes RS Re-ARMed's copy of it in your home folder. What the setup makes from your copy may not be shared.
@@ -15,7 +15,7 @@ It is played on the Bazzite PC and has been checked on five more x86-64 PCs, a S
 ([Tested on](../PLAN.md#tested-on); [On a Steam Deck](#on-a-steam-deck)). What hasn't been tried yet is in the
 plan's [Open issues](PLAN.md#open-issues).
 
-On arm64 Linux (beta, not released) the AppImage sets up either game, built on the PC ([arm64 (beta)](#arm64-beta)).
+On arm64 Linux (beta) the AppImage sets up either game, built on the PC ([arm64 (beta)](#arm64-beta)).
 The Mac game has been set up and run there on an M1 MacBook Air
 ([ARM64.md](../ARM64.md#where-the-mac-game-stands)).
 
@@ -24,7 +24,7 @@ download the Mac one. Whether every account that bought the game for Windows can
 Steam to say. The setup tells you when Steam refuses it ([The steps](#the-steps)).
 
 Steam sells Rocksmith 2014 **Learn & Play** for Windows only, with no Mac download. The setup builds the Windows game
-instead (not released, [Learn & Play](#learn--play)).
+instead ([Learn & Play](#learn--play)).
 
 ## Requirements
 
@@ -128,7 +128,7 @@ as root, it says so and stops.
    | **Install Steam** | Click Get Steam (Steam's website opens). Install Steam (your distribution has it too), open it and sign in. On an arm64 PC the button opens [the install guide](../INSTALL.md#arm64-beta) instead. |
    | **Steam is starting** | Wait: Steam may update itself first. If it asks you to sign in, use the account that owns the game. |
    | **Sign in to Steam** | Sign in, in Steam's window, with the account that owns the game. In Offline Mode, open the Steam menu and choose Go Online…. |
-   | **This Steam account doesn't have the Mac game** | Steam says the signed-in account can't download the Mac edition. If another account owns the game, open the Steam menu, choose Change Account…, and sign in with it. Steam restarts, and the setup goes on by itself. If the account has Learn & Play, click Stop and set that up instead ([Learn & Play](#learn--play), not released). |
+   | **This Steam account doesn't have the Mac game** | Steam says the signed-in account can't download the Mac edition. If another account owns the game, open the Steam menu, choose Change Account…, and sign in with it. Steam restarts, and the setup goes on by itself. If the account has Learn & Play, click Stop and set that up instead ([Learn & Play](#learn--play)). |
    | **This Steam account doesn't have the game** | Open the Steam menu, choose Change Account…, and sign in with the account that owns it. |
    | **Steam is downloading the game**, **Steam is downloading your DLC** | Nothing: leave Steam open. If the setup is stopped, the next one continues from where it was. |
    | **Steam lost its connection**, **The download has stopped moving**, **Steam couldn't download the game** | Check the PC's internet connection, and that Steam is open and signed in. It goes on by itself. For the last two, Try Again starts the download again at once. |
@@ -181,7 +181,7 @@ opens the installer's window each time, as a newly downloaded AppImage does. Use
 
 ### Learn & Play
 
-Not released. Choose **Game: Learn & Play**. The choice is there when the AppImage carries the seed, or when Learn &
+Choose **Game: Learn & Play**. The choice is there when the AppImage carries the seed, or when Learn &
 Play is set up. **Install** then takes the steps of the Mac installer's Learn & Play build
 ([Windows install](../../windows/details/INSTALL.md#the-steps)) with Linux's tools, into
 `~/.local/share/rs-rearmed/learn-play/`:
@@ -214,7 +214,7 @@ From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`
 
 ### arm64 (beta)
 
-Not released. The arm64 AppImage, `RS_Re-ARMed-<version>-aarch64.AppImage`, sets up either game. It is built with
+The arm64 AppImage, `RS_Re-ARMed-<version>-aarch64.AppImage`, sets up either game. It is built with
 `linux/install/container-build.sh aarch64` and needs glibc 2.34 or newer. The steps are the ones above. The Mac game's
 program is built on the PC too, as Learn & Play's is. (An AppImage built with `MAC_GAME=0` has Learn & Play alone and
 no **Game** row.)
@@ -627,7 +627,7 @@ switches. What differs on Linux:
 - The level the game sets: for the cable, it is the cable's own capture control, as on the Mac. For any other input it
   is a gain of RS Re-ARMed's. That gain counts once calibration has run (`input-level-calibrated` in the home folder).
 - With PipeWire, the game is told when an input comes or goes while it runs.
-- Not released yet: in the Mac game, the list of Microphone and Direct Connect leaves the Real Tone cable out, as on
+- In the Mac game, the list of Microphone and Direct Connect leaves the Real Tone cable out, as on
   the Mac. In both games the second input of a name is listed as "NAME 2", also as on the Mac.
   - On Linux that isn't only two identical interfaces. A laptop's two microphones share one name, and so do the inputs
     some interfaces are split into.
@@ -647,7 +647,7 @@ code. It is a beta, on by default. It has been played on Linux too, with Real To
 
 - A microphone is chosen as there ([A microphone](../../mac/details/INSTALL.md#a-microphone)). No microphone has been
   played here.
-- Learn & Play (not released) has the beta as well, with its own **Players** on its settings page.
+- Learn & Play has the beta as well, with its own **Players** on its settings page.
 - What is left is in the plan's [Next work](PLAN.md#next-work).
 
 #### Turning it off
@@ -778,7 +778,7 @@ COLOR, two of them under Linux's names.
   SESSION.
 - LOW LATENCY is greyed at a fixed FRAME RATE. SHARPER UPSCALING is greyed with the render scale at 100% or more.
 - The rows come with the menu overlay, so not with `RS_MODS_OVERLAY=0`.
-- Learn & Play (not released) lists the same rows in the same words. Its PERFORMANCE OVERLAY is MangoHud too.
+- Learn & Play lists the same rows in the same words. Its PERFORMANCE OVERLAY is MangoHud too.
 
 Each row below is a switch set away from its default, and what that does on Linux.
 
@@ -869,7 +869,7 @@ network calls refused; the network guard in the program; the Uplay sign-in promp
 
 ### Learn & Play's settings and switches
 
-Not released. With **Game: Learn & Play** chosen, **Settings and switches…** opens Learn & Play's own page, laid out
+With **Game: Learn & Play** chosen, **Settings and switches…** opens Learn & Play's own page, laid out
 as this one. It writes `settings.env` and `options.env` in `learn-play/`. Its program reads them at every start, as the
 Mac's Learn & Play app does (the `[settings]` and `[options]` lines of `learn-play/logs/last-run.log`). The Mac game's
 files are not touched.
@@ -926,7 +926,7 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
 - A build from git has the version of the last release. The window names a newer one when there is one.
 - On x86-64 nothing is downloaded or built again for the Mac game: its code runs as it is.
 
-**Learn & Play** (not released):
+**Learn & Play**:
 
 - The first start after an update links its program again with the new AppImage's part. That takes seconds, from what
   the last build kept.
@@ -949,7 +949,7 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
    `systemctl --user restart wireplumber`.
 2. Back up `~/.local/share/rs-rearmed/steam/` to keep your progress.
 3. Delete `~/.local/share/rs-rearmed`, `~/.local/share/applications/rs-rearmed.desktop` and
-   `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`. With Learn & Play (not released), delete
+   `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`. With Learn & Play, delete
    `rs-rearmed-learn-play.desktop` beside the first entry too. To remove Learn & Play alone, delete
    `~/.local/share/rs-rearmed/learn-play` and that entry.
 4. To get the space back, delete Steam's download of the Mac game too. It stays in Steam's download folder:

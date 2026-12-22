@@ -9,7 +9,7 @@ Session Mode, Nonstop Play, lessons and the window modes work. What hasn't been 
 [Known issues](#known-issues).
 
 On Linux, the Linux edition's installer sets this game up the same way: on x86-64 PCs, and on arm64 PCs as a beta
-(not released: [Learn & Play on Linux](../../linux/INSTALL.md#learn--play)).
+([Learn & Play on Linux](../../linux/INSTALL.md#learn--play)).
 
 ## Requirements
 
@@ -355,7 +355,7 @@ The same as in the Mac edition, from the same code and the same `guitar-input.in
 
 Only a device named "Rocksmith USB Guitar Adapter" counts as the Real Tone cable.
 
-Not released yet: two devices of the same name are told apart as on the Mac ("NAME 2"). Unlike on the Mac, the list of
+Two devices of the same name are told apart as on the Mac ("NAME 2"). Unlike on the Mac, the list of
 Microphone and Direct Connect still has the Real Tone cable here.
 
 On iPhone and iPad (experimental) the file is `guitar-input.ini` in the app's folder, the one the Files app shows
@@ -431,7 +431,7 @@ MULTITHREADED GL ENGINE.
   choice for (3); the row can then take it out. METALFX UPSCALING is greyed with nothing upscaled.
 - The list scrolls with the focus, and its scroll bar can be dragged.
 - The rows come with the menu overlay, so not with `RS_MODS_OVERLAY=0`.
-- On Linux (not released) the list is the Linux edition's, in its words
+- On Linux the list is the Linux edition's, in its words
   ([Linux's settings](../../linux/details/INSTALL.md#settings-and-switches)).
 
 Every switch is an environment variable, and the app reads its own: there is no launcher in between. Start the app

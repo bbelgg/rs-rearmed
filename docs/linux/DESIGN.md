@@ -7,7 +7,7 @@ macOS, Steam, Ubisoft's services and the Mac's system libraries get the answers 
 app's own sources.
 
 On an arm64 Linux machine the game is translated as the Mac edition does it, in the same program, with
-`src/translated.c` in the loader's place (a beta, not released). [ARM64.md](ARM64.md) has that analysis, and where it
+`src/translated.c` in the loader's place (a beta, new in 1.24.0). [ARM64.md](ARM64.md) has that analysis, and where it
 stands.
 
 - For players: [INSTALL.md](INSTALL.md)
@@ -259,7 +259,7 @@ One source serves both editions for:
 - the title logo's tag (`tools/loadscreen/tag.png`). The Mac's install and the Linux setup each put it on the logo with
   a tool of their own.
 
-Learn & Play (not released) is a second program, `rs2014_lp`. It is the Windows game, translated as on the Mac and
+Learn & Play (new in 1.24.0) is a second program, `rs2014_lp`. It is the Windows game, translated as on the Mac and
 built on the player's PC, in an SDL 3 window ([Screen and window](#screen-and-window)). Its sound is on this edition's
 ([Audio](#audio)), and its setup is beside this one's ([Installer and build](#installer-and-build)). When Steam says the
 signed-in account can't download the Mac game, the setup names `setup --learn-play`. Where it stands:
@@ -313,7 +313,7 @@ The game could be translated on x86-64 too. The generated C of a 1.20.0 build pa
 with no diagnostic (243 parts, [LOG.md](LOG.md), 2026-11-26). The original's code was chosen instead, behind the same
 `rc_*` interface. That keeps the overrides, the fixes and the mods one source. And a fault can only be the layer's or
 the shell's, not a translation's ([PLAN.md](PLAN.md#decisions)). On arm64 Linux the game is translated as on the
-Mac (not released): [ARM64.md](ARM64.md#translation).
+Mac (new in 1.24.0): [ARM64.md](ARM64.md#translation).
 
 ## Per-game tables
 
@@ -515,7 +515,7 @@ gathers them. `[darwin]` lines on standard error say what it refused or didn't k
   - `vcosf` and `vpowf`, by glibc's vector functions (libmvec)
   - simd's 4 x 4 identity and inverse (`__invert_f4`)
 
-  The same files build for arm64 (not released). PFFFT has a NEON form. `vcosf` and `vpowf` are four calls of `cosf` and
+  The same files build for arm64 (new in 1.24.0). PFFFT has a NEON form. `vcosf` and `vpowf` are four calls of `cosf` and
   `powf` there, as arm64's glibc has libmvec's from 2.38 alone.
 - **The network** (`dw_net.c`): the game's fifteen socket and name imports, refused as on a machine with no network,
   without calling the host's ([Online services](#online-services)).
@@ -617,7 +617,7 @@ picture hitch once a second.
 - **The screen saver.** The shell sets nothing for it, and leaves it to SDL. Whether the screen saver and display sleep
   stay off while the game is open isn't checked.
 
-**Learn & Play's window** (not released) is SDL 3's too (`linux/lp/lp_window.c`). It is the counterpart of the Mac's
+**Learn & Play's window** (new in 1.24.0) is SDL 3's too (`linux/lp/lp_window.c`). It is the counterpart of the Mac's
 `lp_window.m`, with its switches, modes and log lines.
 
 - **Drawing.** The game's own thread draws and presents. The Direct3D 9 layer draws into a framebuffer whose colour is a
@@ -670,7 +670,7 @@ Metal is the Mac's alone. The layers, and what the game needs from GL, are in [M
     on a GPU in the processor.
   - supersampling's framebuffer 0
 
-  These are Learn & Play's too (not released). Its Direct3D 9 layer has one framebuffer, whose attachments it changes
+  These are Learn & Play's too (new in 1.24.0). Its Direct3D 9 layer has one framebuffer, whose attachments it changes
   for each target, and a depth that is a renderbuffer. So a pass there begins at `glCheckFramebufferStatus`, once they
   are in place, and the render size is its back buffer's (`rs_system_gl_back_buffer`).
 
@@ -907,7 +907,7 @@ setting 1, with PipeWire at 128 frames ([LOG.md](LOG.md), 2026-11-28):
 
 The rest is in [PERFORMANCE.md](PERFORMANCE.md).
 
-**Learn & Play's sound** (not released). Its audio layer (`win-x86/shims/audio`: WASAPI's and winmm's faces on a shared
+**Learn & Play's sound** (new in 1.24.0). Its audio layer (`win-x86/shims/audio`: WASAPI's and winmm's faces on a shared
 core) is the Mac's, as it is. Its host is on this edition's sound, in place of the Mac's Core Audio units
 (`linux/lp/lp_audio.c`, behind the seam `wa_host.h`). The Darwin layer's Core Audio is the hardware: its entries are the
 game's inputs, and its output the one render endpoint, with whichever backend the edition chose behind them. So the
@@ -957,7 +957,7 @@ The report at the start has a line of its own for them:
 has gone), the game's calls of it answer 0. The game then runs as far as its first video, a lesson's say. There its
 alert says that it "cannot run without a video texture", and it ends. The setup and the start say so beforehand.
 
-On arm64 (not released) the library is translated with the game and loaded from the same file, by the recompiler's
+On arm64 (new in 1.24.0) the library is translated with the game and loaded from the same file, by the recompiler's
 runtime instead of `loader.c`: [ARM64.md](ARM64.md#video-bink). `rs-rearmed --video FILE` (`src/video.c`) decodes one
 video through the library on either CPU, and prints a hash of each frame, to compare the two
 ([TESTING.md](TESTING.md#the-games-videos-on-arm64)).
@@ -1162,10 +1162,10 @@ What differs from the Mac:
   `#ifdef __linux__`, and `cache_overlay.py`'s `LINUX_MENU_OPTIONS`). They are: frame rate, any window shape, the
   multithreaded GL engine, low latency, sharper upscaling, full resolution, render scale, sharpening, anti-aliasing
   (off by default here), texture filtering, and the performance overlay. Left out are the renderer's choice, and the
-  Metal renderer's options that have no OpenGL form (COLOR). Learn & Play's (not released) is the same list in the same
+  Metal renderer's options that have no OpenGL form (COLOR). Learn & Play's (new in 1.24.0) is the same list in the same
   words (`LP_LINUX_MENU_OPTIONS`). `make -C linux check-lp-menu` (in `check` and `lp-check`) holds both games' native
   rows to the overlay's.
-- **The menu overlay** is made at setup and refresh. The start, Learn & Play's too (not released), remakes it:
+- **The menu overlay** is made at setup and refresh. The start, Learn & Play's too (new in 1.24.0), remakes it:
   - when `cache_overlay.py` or `bank_players.py` has changed (`.rearmed/overlay-tool` records the ones that made it)
   - when a third and a fourth player were switched on or off since (`.rearmed/overlay-players`, which the Mac's launcher
     goes by too)
@@ -1174,7 +1174,7 @@ What differs from the Mac:
   when they are switched off.
 - **The title logo** is made at setup and refresh by `tools/loadscreen/logo.py`, with Python's standard library and
   `openssl` alone. It puts the tag (`tools/loadscreen/tag.png`) on the logo textures of `static.psarc.rearmed`.
-- **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; not released; a beta, on by default). This is the
+- **A third and a fourth player** (`players*.c`, `RS_MODS_PLAYERS`; new in 1.24.0; a beta, on by default). This is the
   Mac's code, hook points, mid points and edits ([Mac design](../mac/DESIGN.md#built-in-fixes-and-mods)), over this
   edition's inputs, with the Mac's overlay. Built, checked and played on x86-64 Linux
   ([PLAN.md](details/PLAN.md#next-work)).
@@ -1185,7 +1185,7 @@ What differs from the Mac:
   - INPUT lists what this edition's audio layer does, for all four players. Each input is there as Direct Connect, and
     again as a microphone, "Mic: NAME". It passes over one another player has. The longer row needs its overlay made
     again, which the first start of a new AppImage does for both games (`menu_overlay` in `rs_install.py`).
-  - Learn & Play (not released) has them too. Every `players*.c` is in `lp-host.o`. Its start (`rs_lp.py`) makes the
+  - Learn & Play (new in 1.24.0) has them too. Every `players*.c` is in `lp-host.o`. Its start (`rs_lp.py`) makes the
     overlay for the number of players set. Its program starts for two where the copy has no files of theirs
     (`lp_main.c`).
 
@@ -1251,7 +1251,7 @@ What a mod has:
 | The modifier keys | AppKit's | SDL 3's `SDL_GetModState`, in the process (rearmed-mods' Control and Shift keys) |
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
-**What a mod finds in Learn & Play** (not released) is what it finds in the Mac's Learn & Play, with this edition's
+**What a mod finds in Learn & Play** (new in 1.24.0) is what it finds in the Mac's Learn & Play, with this edition's
 home, `.so` files and network guard (the table above).
 
 - **Loading.** Its program, `rs2014_lp`, loads every `.so` in `<home>/learn-play/mods/` (`RS_MODS_PATH` and
@@ -1432,7 +1432,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - Nothing is downloaded or replaced. The Mac installer's self-update replaces a signed app, which has no Linux form.
   - The game asks nothing, and its network guard isn't involved.
   - `RS_UPDATE_URL` names a test's answer, a `file:` address too.
-- **Learn & Play** (not released; [the plan](details/PLAN.md#status)). It is `setup --learn-play`, or Learn & Play
+- **Learn & Play** (new in 1.24.0; [the plan](details/PLAN.md#status)). It is `setup --learn-play`, or Learn & Play
   chosen in the window. The window offers it when the AppImage has its program's part and the seed, or it is set up.
   - **The setup** takes the Mac's steps with its tools (`linux/install/rs_lp.py` over `win-x86/install/lp_install.py`,
     [Windows design](../windows/DESIGN.md#installer-and-build)), in this order:
@@ -1455,7 +1455,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - **A build folder** given with `RS_BUILD_DIR` is recorded in `learn-play/build-dir`, for the starts and setups after
     it.
   - The start and the build folder are one code with the Mac game's on arm64 (`rs_lp.py`, `rs_mac.py`).
-- **Learn & Play's Settings and switches page** (`SettingsPage` with `lp`; not released) writes
+- **Learn & Play's Settings and switches page** (`SettingsPage` with `lp`; new in 1.24.0) writes
   `learn-play/settings.env` and `options.env`. It has the built-in mods, and the options its program reads on Linux
   (`rs_settings.LP_OFFERED`, each with the source that reads it, which a test checks).
   - **Six are Linux's sound options**, which `lp_settings.c` takes from `options.env` on Linux alone

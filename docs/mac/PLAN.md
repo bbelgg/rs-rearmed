@@ -15,8 +15,8 @@ The Mac edition is released.
 | Speed | A song holds 60 fps at under half of one core, about a sixth less CPU than the original under Rosetta. |
 | Rocksmith 1 songs | Songs from the first Rocksmith play, both the disc's and its DLC. A DLC song shows only if your account owns it. |
 | Two players | Each player plays on their own input. |
-| Three and four players | A beta (not released), on by default: Play a Song and Nonstop Play for up to four on one screen. |
-| Inputs of the same name | Two identical interfaces can both be used: the second is listed as "NAME 2" (not released). |
+| Three and four players | A beta (new in 1.24.0), on by default: Play a Song and Nonstop Play for up to four on one screen. |
+| Inputs of the same name | Two identical interfaces can both be used: the second is listed as "NAME 2" (new in 1.24.0). |
 | Guitar input | The Real Tone cable, the microphone and audio interfaces, every channel listed. Per-device channel and gain, and a calibration that can boost a quiet input. **Lower guitar latency** is a setting. |
 | Sound output | Follows the system's default output. |
 | Scrolling | Lists scroll with the trackpad and the mouse wheel. |
@@ -64,14 +64,14 @@ The full list, with the tuner's red peg and other details: [Open issues](details
 
 Being looked into, with no promise of when:
 
-- **Three and four players** (not released): what players report from the beta, such as which mixes of interfaces,
+- **Three and four players** (new in 1.24.0): what players report from the beta, such as which mixes of interfaces,
   cables and microphones work. Also Nonstop Play's favourites and tuning filter for players 3 and 4.
 - **iPhone and iPad**: the iPhone, the iPad mini, a trackpad or mouse, and an audio interface plugged in while the
   game runs. Whether iOS becomes part of the releases is the maintainer's call.
 - **More of RSMods' features** in RS Re-ARMed.
 - **7-string charts**: the tuner on the low B, and a seven-row chord diagram.
 - **An INPUT row for two players on the Multiplayer screen when Players is set to 2 (off)**. With Players at its
-  default, the row is there (not released).
+  default, the row is there (new in 1.24.0).
 - **Playing the videos with the game's own video code**, as the arm64 Linux edition does, so the install has no FFmpeg
   to build.
 - **Faster menus with a large song library**, as in Learn & Play. The Mac game's pauses aren't measured yet.

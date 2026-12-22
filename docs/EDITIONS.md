@@ -5,7 +5,7 @@ own one, build that one. If you own both, this page helps you choose. What each 
 [the README's comparison](../README.md#mac-windows-and-linux-compared).
 
 On Linux you can set up either game too. An x86-64 PC runs the Mac game as it is, and Learn & Play is built on your PC
-(not released: [how](linux/INSTALL.md#learn--play)). An arm64 PC builds both, as a beta
+([how](linux/INSTALL.md#learn--play)). An arm64 PC builds both, as a beta
 ([how](linux/INSTALL.md#arm64-beta)). The comparison below is of the two Mac apps.
 
 ## In short

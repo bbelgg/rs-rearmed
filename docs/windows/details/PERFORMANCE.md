@@ -290,7 +290,7 @@ test, a point without hooks costs 0.01 ns a call more than the function, and a m
 calls `ak_set_rtpc_name` 9 times a frame, and `camera_set_frustum` 6.4 times.
 
 These figures are from the table of that time. The hook points added since are not measured, with or without a mod
-(three for mods, and the 125 of a third and a fourth player's that have an address here, not released). Neither is
+(three for mods, and the 125 of a third and a fourth player's that have an address here). Neither is
 what three and four players cost in a song here. The Mac edition's figures:
 [its plan](../../mac/details/PLAN.md#next-work).
 

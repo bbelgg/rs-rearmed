@@ -73,7 +73,7 @@ Radeon graphics, at 1920x1080 and 60 fps in the Tone Designer:
 Sharpening at High (100%) took about 6 percentage points more on the same graphics.
 
 Anti-aliasing (MSAA) is off by default. Its cost in the Mac game hasn't been measured, so turn it on only if your
-graphics card has room. In Learn & Play (not released), 4x took a four-player song on the Linux Mint PC from about 53
+graphics card has room. In Learn & Play, 4x took a four-player song on the Linux Mint PC from about 53
 frames a second to 36, at 1280x720.
 [More](details/PERFORMANCE.md#renderer).
 

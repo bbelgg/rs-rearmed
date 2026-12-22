@@ -151,8 +151,6 @@ Each setting, and its switch for a terminal: [Settings and switches](details/INS
 
 ## Learn & Play
 
-*Not released yet.*
-
 The installer can also set up **Rocksmith 2014 Learn & Play**, the Windows-only edition. It builds the game on your
 PC. You need the same PC, Python, `openssl`, GTK and audio input as [above](#requirements), but not Rocksmith 2014
 Remastered. Instead:
@@ -184,8 +182,6 @@ Then:
 Every detail: [Learn & Play](details/INSTALL.md#learn--play).
 
 ## arm64 (beta)
-
-*Not released yet.*
 
 On an arm64 PC, RS Re-ARMed can set up either game. It builds the game on your PC. This is a beta:
 
@@ -239,7 +235,7 @@ detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).
 from the [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable
 ([step 2](#2-open-it)) and open it once. Your saves, settings and game files are kept.
 
-For Learn & Play, and the Mac game on arm64 (not released), the first start after an update takes a few seconds longer.
+For Learn & Play, and the Mac game on arm64, the first start after an update takes a few seconds longer.
 If a message says the game has to be built again, open the installer, choose the game under **Game**, and click
 **Install Again**. Until then the version you had still starts.
 
@@ -302,7 +298,7 @@ Why each happens, and what else to know: [Known issues](details/INSTALL.md#known
 - **No network, even to this PC.** The game, and any program it or a mod starts, can't open a network connection. So a
   sound server or display reached over the network (`PULSE_SERVER=tcp:…`, `ssh -X`) doesn't work. The usual local ones
   do.
-- **Learn & Play** (not released):
+- **Learn & Play**:
   - During setup, Steam's window comes to the front once for each DLC.
   - It hasn't been tried on a Steam Deck.
 - **arm64 (beta)**:

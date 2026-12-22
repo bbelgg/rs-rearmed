@@ -43,7 +43,7 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   - With the game's `cache.psarc` (`RS_TEST_CACHE`, or the installs' copies), the real files too. Without one, this
     part skips.
 - **Players 3 and 4 in the sound banks**: `play-native.bank_players` (`tools/play-native/test_bank_players.py`). Shared
-  (not released). It uses made-up banks with two players' buses, effects, parameters, input sounds and events.
+  (new in 1.24.0). It uses made-up banks with two players' buses, effects, parameters, input sounds and events.
   - What is one player's own. The copies' numbers (the name's hash where the game names it). Every reference inside a
     copy is changed and nothing else, and parents come before children.
   - A second run changes nothing. The tone manager's two new entries.
@@ -1014,7 +1014,7 @@ leaves the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shader
 
 #### Three and four players: the options
 
-Not released. How it works: [DESIGN.md](DESIGN.md#a-third-and-a-fourth-player). For four channels to choose from:
+New in 1.24.0. How it works: [DESIGN.md](DESIGN.md#a-third-and-a-fourth-player). For four channels to choose from:
 `RS_AUDIO_FAKE_INPUT=tone:40,tone:45,tone:50,tone:55`.
 
 **The start.** With Players at its default, 4, and `RS_MODS_LOG=1`, the log has:
@@ -1094,7 +1094,7 @@ them), and notes played to a microphone.
 
 #### Three and four players in a song
 
-Not released. It needs:
+New in 1.24.0. It needs:
 
 - the overlay made with the switch. It writes `Update/game_split.psarc` too. Without that file the log has
   `songs are for two`.

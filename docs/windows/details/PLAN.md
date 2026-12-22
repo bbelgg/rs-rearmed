@@ -125,10 +125,10 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   the Mac ([DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)): `rearmed-mods.dylib` runs as the same file. No mod code
   runs without the network guard.
   - **The five not here**: `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces. The other
-    four are among the seven new with the Mac's work on inputs and players (not released). This game has them in place,
+    four are among the seven new with the Mac's work on inputs and players (new in 1.24.0). This game has them in place,
     or they are not found yet. The other three of the seven, `mp_options_select`, `mp_main_select` and `mp_main_back`,
     are here.
-  - **For a third and a fourth player** (not released) there are 164 more, and 125 of them have an address here. The
+  - **For a third and a fourth player** (new in 1.24.0) there are 164 more, and 125 of them have an address here. The
     other 39 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
     names of that shape, edits or mid points (`string_colour_at`'s by the mid points `colours_player1` to `19`).
 - **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
@@ -156,17 +156,17 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   guitar input from the Real Tone Cable or an interface. It was run on an iPhone 15 Plus with a free Apple account,
   built without the two entitlements (`LP_IOS_BASIC=1`), before the app became shared with the Mac edition. Since
   then it is compiled (`ios/check.sh`) and not run on a device. The deploy leaves `dlc/` out unless asked
-  (`LP_IOS_DLC=1`; not released). Songs go into `game/dlc` with the Files app or come from the song folder, as in the
+  (`LP_IOS_DLC=1`; new in 1.24.0). Songs go into `game/dlc` with the Files app or come from the song folder, as in the
   Mac edition; not yet tried with this game on a device. The Mac edition's counterpart, run on an iPad Air:
   [its plan](../../mac/details/PLAN.md#status).
 
 **Linux**
 
-- **x86-64 Linux** (not released): plays. The Linux edition's installer sets this game up and builds it on the
+- **x86-64 Linux** (new in 1.24.0): plays. The Linux edition's installer sets this game up and builds it on the
   player's PC, with this installer's steps and tools. It has the same Win32 layer. The D3D9 layer draws through the
   renderer's OpenGL path, and this audio layer runs on the Linux edition's sound. Where it stands:
   [the Linux plan](../../linux/details/PLAN.md#status).
-- **arm64 Linux**, a beta (not released): the Linux edition's arm64 AppImage sets up this game or the Mac one. This one
+- **arm64 Linux**, a beta (new in 1.24.0): the Linux edition's arm64 AppImage sets up this game or the Mac one. This one
   is tested on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix
   ([the Linux plan](../../linux/details/PLAN.md#status)).
 
@@ -301,7 +301,7 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 - **Rocksmith 1 DLC found as owned** (new in 1.17.1): as in the [Mac edition](../../mac/details/PLAN.md#open-issues).
   No account that owns one has been at hand. In the game the DLC was named by hand. `test_steam32` covers the face's
   answers, and `test_settings.py` the AppIDs set by hand.
-- **The DLC of an account with only Learn & Play** (not released): with no ownership ticket, the list comes from
+- **The DLC of an account with only Learn & Play** (new in 1.24.0): with no ownership ticket, the list comes from
   Steam's caches ([Mac design](../../mac/DESIGN.md#installer-and-build)). Checked against the caches of a Steam whose
   ticket names the same 73. The fetch itself has not yet run with an account that has no ticket.
 - **Game Mode**: that macOS leaves it off for this app.
@@ -315,13 +315,13 @@ the Mac edition" is described there. What has not been tested is under [Open iss
 Being looked into, with no promise of if or when:
 
 - **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
-  already (not released). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
+  already (new in 1.24.0). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
   inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not
   found yet; it is likely near `input_bind`, 0x1344640. The same fix takes the cables out here too, once these are
   known:
   - the function's address;
   - its entry's layout: `input_list_entry`, `_index`, `_cable`, and the 32-bit string's.
-- **A third and a fourth player** (not released): a beta, on by default since 2026-12-21. The setting is **Players** in
+- **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how
   far it has been run there. What differs here is in
@@ -362,7 +362,7 @@ Being looked into, with no promise of if or when:
     - This edition's FrontEnd_OpenFile (`win32_overrides.c`) asks `rs_mods_players_name` first, as the Mac's hook does.
     - The installer offers the setting for both editions. iPhone and iPad refuse it (`players_here` in
       `mods_shared.c`).
-    - On Linux (not released) the start makes the overlay before the program runs (`linux/install/rs_lp.py`,
+    - On Linux (new in 1.24.0) the start makes the overlay before the program runs (`linux/install/rs_lp.py`,
       [Linux's plan](../../linux/details/PLAN.md#next-work)).
   - **The strings' colours**: the Mac game asks `string_colour_at` for a string's colour. This game works it out in
     place, in 16 functions. Each checks the player against its two first, so a third or a fourth player's strings were
@@ -429,7 +429,7 @@ Being looked into, with no promise of if or when:
 - **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
 - **Choosing both players' inputs on the Multiplayer screen** with **Players** at 2, as in the
   [Mac plan](../../mac/details/PLAN.md#next-work). With Players at its default, every player has an INPUT row there.
-- **The rest of the menus' pauses** (not released). Measured with about 2,000 songs on a Linux PC (i7-7700):
+- **The rest of the menus' pauses** (new in 1.24.0). Measured with about 2,000 songs on a Linux PC (i7-7700):
 
   | | Before | With the changes |
   |---|---|---|
@@ -467,7 +467,7 @@ Being looked into, with no promise of if or when:
   `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system. The
   Mac app's handler has the same open ([Mac plan](../../mac/details/PLAN.md#next-work)). Never seen; not looked into.
 - **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux in the Linux edition (new in 1.23.0,
-  [docs/linux](../../linux/README.md)). This game plays there too (not released), and on arm64 Linux as a beta
+  [docs/linux](../../linux/README.md)). This game plays there too (new in 1.24.0), and on arm64 Linux as a beta
   ([Status](#status)). Left on arm64 ([its plan](../../linux/details/PLAN.md#6-learn--play)): speed on a Raspberry Pi 5
   (about 19 frames a second at 1920x1080), Steam on Fedora Asahi Remix, and mods, which need an arm64 build.
 - **One code base for both games**: what is shared, and what is still written twice, is in the

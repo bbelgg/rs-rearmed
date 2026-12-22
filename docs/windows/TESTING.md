@@ -16,7 +16,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Shader corpus sources | `python3 -m unittest discover -s win-x86/shaders -p 'test_*.py'` (also ctest `win-x86.shaders`) | `lp_shaders` on hand-assembled bytecode at odd offsets: a pair is made for its pixel shader, and a shader that isn't there is only counted. `record_programs.py` drops the run's per-shader numbers and merges the pairs into the list. The warm-up itself is `platform.warm.metal` of the [Mac tests](../mac/TESTING.md#tests-in-the-repository). |
 | Game files | `python3 tools/play-native/test_gamefiles.py` (also ctest `play-native.gamefiles`) | Shared with the Mac edition. The app's own copy of the game files, for both editions, on made-up game folders. The first Rocksmith's DLC found as owned. |
 | Menu overlay | `python3 tools/play-native/test_cache_overlay.py` (also ctest `play-native.cache_overlay`) | Shared with the Mac edition. The menu edits, the psarc and 7z readers and writers, and the overlay made from a cache, or left out when the cache has the entries. With a real `cache.psarc` (`RS_TEST_CACHE=<depot folder>/cache.psarc`, or the installs' copies), also the real files. |
-| Players 3 and 4 in the sound banks | `python3 tools/play-native/test_bank_players.py` (also ctest `play-native.bank_players`) | Shared with the Mac edition (not released). What is one player's own in made-up banks, and the copies made of it. `bank_players.py` reads this game's banks (`audio/windows` of its `audio.psarc`) unchanged, and `RS_TEST_BANKS` takes a folder of them as it takes the Mac's. `play-native.cache_overlay` has this edition's overlay made with the players' banks from `audio/windows`. |
+| Players 3 and 4 in the sound banks | `python3 tools/play-native/test_bank_players.py` (also ctest `play-native.bank_players`) | Shared with the Mac edition (new in 1.24.0). What is one player's own in made-up banks, and the copies made of it. `bank_players.py` reads this game's banks (`audio/windows` of its `audio.psarc`) unchanged, and `RS_TEST_BANKS` takes a folder of them as it takes the Mac's. `play-native.cache_overlay` has this edition's overlay made with the players' banks from `audio/windows`. |
 | Built-in mod settings | `python3 tools/play-native/test_settings.py` (also ctest `play-native.settings`) | Shared with the Mac edition: `settings.env`, `options.env` and the copy's `steam.env`. This app's reader (`win-x86/app/lp_settings.c`, compiled by the test) and the Mac launchers' readers read the same made-up files, and must set and log the same. The keys must be the same in both and in the installer. |
 | Measuring tools | `python3 tools/perf/test_perf.py` (also ctest `perf.tools`) | Shared with the Mac edition. Frame-time statistics, the settings file's pins, and the report ([Measured runs](#measured-runs)). |
 | Installer update | `tools/installer/test_update.sh` (also ctest `installer.update`) | Shared with the Mac edition. The installer app replacing itself with a signed newer release, and what it refuses ([Mac testing](../mac/TESTING.md#tests-in-the-repository)). |
@@ -93,7 +93,7 @@ The rows marked "below" check this:
   - The audio check wants a peak over 64 in the frames it decodes. So a video that opens quietly fails it with
     `-n 60`: use another video, or more frames.
 
-**On x86-64 Linux**, for Learn & Play on Linux (not released):
+**On x86-64 Linux**, for Learn & Play on Linux (new in 1.24.0):
 
 - The kernel32 and input tests, the Steam face's, the online layer's and the hook tests build with gcc or clang (`CC=`,
   `CXX=`) and the names of macOS from `linux/compat`, and pass. `test_fftsetup` is the Mac's alone.
@@ -135,7 +135,7 @@ UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 -
 - Every math export an image imports is a native override (`win32_crtmath.c`), so the translated ones don't run in
   the game either way.
 
-On x86-64 Linux (not released) the same commands pass with `CC=gcc` or `CC=clang`. Run on Wine's 32-bit DLLs,
+On x86-64 Linux (new in 1.24.0) the same commands pass with `CC=gcc` or `CC=clang`. Run on Wine's 32-bit DLLs,
 `ucrtbase.dll` shows 9 mismatches that are Unicorn's, the same on the Mac
 ([Linux testing](../linux/TESTING.md#the-recompiler) lists them).
 
@@ -686,7 +686,7 @@ library next to it.
 
 #### Three and four players in a song
 
-Not released. It is the Mac's run ([its page](../mac/TESTING.md#by-hand-and-with-computer-use)) with this game's app,
+New in 1.24.0. It is the Mac's run ([its page](../mac/TESTING.md#by-hand-and-with-computer-use)) with this game's app,
 `rs2014_lp`. The Mac's page has the Multiplayer options' keys, the song, the tuner and Calibrate, the results, and a
 second run. `test_shared32` of the hooks suite holds that the switch is taken here.
 
@@ -894,7 +894,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
 | `LP_D3D9_EAGER=1` | Dynamic buffers uploaded at `Unlock`, instead of at the draw. |
-| `LP_D3D9_UNSYNC=0\|1` | On Linux (not released), how those uploads at the draw are made. 0: always with `glBufferSubData`, which can wait for the GPU. 1: written without waiting where Mesa runs its own thread too ([DESIGN.md](DESIGN.md#direct3d-9)). The device's release logs how many went each way, and how many event queries waited for the GPU. |
+| `LP_D3D9_UNSYNC=0\|1` | On Linux (new in 1.24.0), how those uploads at the draw are made. 0: always with `glBufferSubData`, which can wait for the GPU. 1: written without waiting where Mesa runs its own thread too ([DESIGN.md](DESIGN.md#direct3d-9)). The device's release logs how many went each way, and how many event queries waited for the GPU. |
 | `LP_INPUT_SCRIPT`, `LP_INPUT_WAIT`, `LP_WINDOW_SCRIPT`, `LP_OFFSCREEN=1` | [Unattended runs](#unattended-runs). |
 | `LP_GAME_DIR`, `LP_USER_DIR`, `LP_HOME`, `LP_IMAGE`, `LP_DLL_DIR`, `LP_ARGS`, `RS_STEAM_DATA_DIR` | Folders, images and the command line (`win-x86/app/lp_main.c`). |
 

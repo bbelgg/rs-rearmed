@@ -124,8 +124,8 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | **Install and offline** | | | |
 | Installer app and install script | ✅ | ✅ | ✅ a GTK window and `rs_install.py`, in the AppImage; it tells you about a new release but doesn't install it |
 | The game and your DLC downloaded by Steam, with nothing installed in Steam | ⚠️ when the game isn't installed in Steam; ✅ an installed game is used as it is | ✅ | ✅ either game, by Steam for Linux |
-| Learn & Play on Linux, built on your PC by the Linux installer (not released) | not applicable | not applicable | ✅ on x86-64; ✅ on arm64 as a beta, tested on a Raspberry Pi 5 and an M1 MacBook Air: [how](docs/linux/INSTALL.md#learn--play) |
-| The Mac game on arm64 Linux (not released) | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ not tried on a Raspberry Pi: [how](docs/linux/INSTALL.md#arm64-beta) |
+| Learn & Play on Linux, built on your PC by the Linux installer | not applicable | not applicable | ✅ on x86-64; ✅ on arm64 as a beta, tested on a Raspberry Pi 5 and an M1 MacBook Air: [how](docs/linux/INSTALL.md#learn--play) |
+| The Mac game on arm64 Linux | not applicable | not applicable | ✅ as a beta, built on your PC and played on an M1 MacBook Air; ⚠️ not tried on a Raspberry Pi: [how](docs/linux/INSTALL.md#arm64-beta) |
 | Switches set in the installer (Settings and switches…) | ✅ | ✅ | ✅ |
 | Offline, no Ubisoft sign-in, your Steam profiles copied in once | ✅ | ✅ | ✅ the network guard built into the program |
 | iPhone and iPad (experimental, built from a clone with your own Apple account: [ios/README.md](ios/README.md)) | ⚠️ run on an iPad Air with the Real Tone Cable, played by touch; not yet tried on an iPhone | ⚠️ run on an iPhone 15 Plus before the two editions shared one app; not run on a device since | not applicable: the iPhone and iPad app is the Mac and Learn & Play editions' arm64 code |

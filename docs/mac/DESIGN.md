@@ -499,7 +499,7 @@ The menu overlay rewords the notice MULTIPLAYER INPUT SUPPORT, which said Player
 
 ### A third and a fourth player
 
-Not released; a beta. `RS_MODS_PLAYERS` is 4 by default, or 3. At 2, or any other value, nothing of this is read or
+New in 1.24.0; a beta. `RS_MODS_PLAYERS` is 4 by default, or 3. At 2, or any other value, nothing of this is read or
 run. What is there and what is left: [the plan](details/PLAN.md#next-work).
 
 #### The switch and the files
@@ -1264,7 +1264,7 @@ What a mod has:
 - **Hook points.** `rc_hook_add_name("game_frame", pre, post, user)` hooks a game function by name. The hook points are
   listed in `tools/targets/names/hooks.list`:
   - 28 are there for mods. Learn & Play has 23 of them.
-  - 164 are for three and four players, not released and free to change. This game has 151 of them. The other 13 are
+  - 164 are for three and four players, a beta, and free to change. This game has 151 of them. The other 13 are
     Learn & Play's own shapes of a Mac function (an entity's id where the Mac passes its address, a string by value),
     which the same `players*.c` hook there. Learn & Play has 125 of the 164.
 

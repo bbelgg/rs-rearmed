@@ -170,7 +170,7 @@ then rebuild the `bink2` target.
 
 Learn & Play doesn't use FFmpeg: that edition translates the game's own `bink2w32.dll`. The Linux edition doesn't use
 it either. It loads the game's own Bink library, RAD Game Tools' `libBink2Macx64.dylib`, from the player's copy of the
-game. On arm64 (not released) the build on the player's PC translates that library, as it translates the game. Neither
+game. On arm64 (new in 1.24.0) the build on the player's PC translates that library, as it translates the game. Neither
 the AppImage nor this repository has FFmpeg or RAD's library in it.
 
 ## rs-mac-fixes

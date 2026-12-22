@@ -244,7 +244,7 @@ in an offscreen run (`LP_OFFSCREEN=1`).
   one. Without it, what the Metal backend autoreleases on the thread during a frame (render encoders, a buffer's old
   storage) would stay for the whole run.
 
-**On x86-64 Linux** (not released) the window is SDL 3's, `linux/lp/lp_window.c`, with this one's switches, modes and
+**On x86-64 Linux** (new in 1.24.0) the window is SDL 3's, `linux/lp/lp_window.c`, with this one's switches, modes and
 log lines. The game's thread presents there too, through OpenGL rather than a Metal layer. The one EGL context passes
 between the threads that call the device ([Linux design](../linux/DESIGN.md#screen-and-window)).
 
@@ -276,7 +276,7 @@ The D3D9 tests use it, on both backends.
 - **Dynamic buffers.** An `Unlock` of a dynamic buffer only marks the range. A draw uploads the part it reads
   (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about 2,900 times a
   second.
-- **Dynamic buffers on Linux** (not released):
+- **Dynamic buffers on Linux** (new in 1.24.0):
   - The upload is written without waiting for the GPU, through an unsynchronized map, while every lock since the
     buffer's last `DISCARD` had `NOOVERWRITE`. That is the game's promise that it writes nothing a draw already made
     reads. After any other lock the upload is `glBufferSubData`.
@@ -383,7 +383,7 @@ the one into Learn a Song.
 - Anything else goes to the translated export. So does every call once the game sets a locale other than "C".
 - `crt_probe` checks them against the translated export. `LP_NATIVE_FMT=0` turns them off.
 
-**Native zlib** (`win-x86/shims/win32_zlib.c`, not released). The profile save compresses the JSON with the game's own
+**Native zlib** (`win-x86/shims/win32_zlib.c`, new in 1.24.0). The profile save compresses the JSON with the game's own
 `compress2`, at level 9. Translated, deflate's match search was about 40% of that pause. A built-in fix gives it to the
 host's zlib (zlib-ng on Linux, the system's on the Mac), at level 5.
 
@@ -392,7 +392,7 @@ host's zlib (zlib-ng on Linux, the system's on the Mac), at level 5.
   time or less. The Mac's isn't measured.
 - The game's inflate reads them all. `LP_NATIVE_ZLIB=0` turns the fix off.
 
-**Native JSON** (`win-x86/shims/win32_json.c`, not released). The songs' manifests, the profile and the menus' data are
+**Native JSON** (`win-x86/shims/win32_json.c`, new in 1.24.0). The songs' manifests, the profile and the menus' data are
 JSON values in the game's memory. Most of what was left of the menus' pauses was the translated code that reads them.
 These of the game's functions now read the same values in place:
 
@@ -411,7 +411,7 @@ These of the game's functions now read the same values in place:
 - A hook point the original called (`profile_of_player`) is still called.
 - `LP_NATIVE_JSON=0` turns them off. `LP_NATIVE_JSON=check` runs both and logs any difference.
 
-**Native allocator** (`win-x86/shims/win32_efd.c`, not released).
+**Native allocator** (`win-x86/shims/win32_efd.c`, new in 1.24.0).
 
 - Blocks of up to 512 bytes come from the game's own pools, through the game's own lists for each thread and under its
   own locks. So a block made by either side can be freed by the other.
@@ -445,7 +445,7 @@ A unit is told the most frames it is given at a time (8192). Left alone, it take
 was before the stream set its own. So a stream after one with a smaller buffer on the same device was refused every
 buffer, and ran with no sound. An example is waveIn's 32 frames, then the guitar input's 128.
 
-On Linux (not released) the same core has a host of its own on that edition's sound (`linux/lp/lp_audio.c`,
+On Linux (new in 1.24.0) the same core has a host of its own on that edition's sound (`linux/lp/lp_audio.c`,
 [Linux design](../linux/DESIGN.md#audio)).
 
 The policy is the Mac edition's, from the same code (`shims/coreaudio/rs_audio_host.c`, `rs_audio_input.c`). The
@@ -675,7 +675,7 @@ What differs, fix by fix:
 
   Player 2's saved input is the shared hook. As on the Mac, it refuses a Real Tone Cable saved for Direct Connect or the
   microphone (`input_cable_slot`).
-- **A third and a fourth player** (not released; a beta): the Mac's code, in this game's shapes
+- **A third and a fourth player** (new in 1.24.0; a beta): the Mac's code, in this game's shapes
   ([below](#a-third-and-a-fourth-player-in-this-edition)).
 - **The same at any frame rate**: the shared source, with this game's eight mid points in
   `tools/targets/win-x86/mids.map`. The Windows code has the same counts and the same buffers. Its frame time is whole
@@ -730,7 +730,7 @@ What differs, fix by fix:
     is one word, and the game's string is 24 bytes. `json_get_number`, `json_get_bool`, `menu_screens` and
     `get_resolution` are inlined here, so they are made from the same pieces the game's own code uses.
   - A change is written to `options.env` in `LP_HOME`.
-  - On Linux (not released) the list is the Linux edition's, in its words (`LP_LINUX_MENU_OPTIONS`,
+  - On Linux (new in 1.24.0) the list is the Linux edition's, in its words (`LP_LINUX_MENU_OPTIONS`,
     [Linux design](../linux/DESIGN.md#built-in-fixes-and-mods)). PERFORMANCE OVERLAY is MangoHud there, which the start
     puts the game in.
 - **Song ownership during a mount**: the shared hook. This edition's mounting loop tells it when its steps run.
@@ -788,7 +788,7 @@ changes, "Enumerating downloadable content..." stayed for 42 s. A song list open
 
 ### A third and a fourth player in this edition
 
-Not released; a beta. `RS_MODS_PLAYERS` is 4 by default, or 3. At 2 or any other value, nothing of it is read or run.
+New in 1.24.0; a beta. `RS_MODS_PLAYERS` is 4 by default, or 3. At 2 or any other value, nothing of it is read or run.
 [PLAN.md](details/PLAN.md#next-work) has what is there and what is left.
 
 It is the Mac's code, and the [Mac design](../mac/DESIGN.md#a-third-and-a-fourth-player) says how each part works. Every
@@ -873,7 +873,7 @@ The other five are `unsupported`. A hook on one gives -1 and a log line.
 - `cables_can_swap`, `input_list`, `play_detect_input` and `detect_for_input` came with the Mac's work on inputs and
   players. They are in place in this game, or not found.
 
-The list has 164 more, for a third and a fourth player (not released). 125 of them have an address here
+The list has 164 more, for a third and a fourth player (new in 1.24.0). 125 of them have an address here
 ([the others](#a-third-and-a-fourth-player-in-this-edition)).
 
 **What differs, with the call the same:**
@@ -978,7 +978,7 @@ The installer's Refresh Game Files button runs the installed `gamefiles.py refre
 Settings and switches… sheet writes `learn-play/settings.env` and `learn-play/options.env`, as it writes the Mac
 edition's ([Mac design](../mac/DESIGN.md#installer-and-build)).
 
-**On x86-64 Linux** (not released) the Linux edition's setup takes the same steps with the same tools
+**On x86-64 Linux** (new in 1.24.0) the Linux edition's setup takes the same steps with the same tools
 ([Linux design](../linux/DESIGN.md#installer-and-build)). What differs:
 
 - `cab.py` reads the cabinets, as GNU tar can't.

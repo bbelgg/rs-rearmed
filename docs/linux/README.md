@@ -4,7 +4,7 @@ RS Re-ARMed for Linux plays the Mac version of Rocksmith 2014 Remastered on an x
 Wine or Proton. The installer has Steam download the game with your own account. The AppImage contains none of it.
 First released in 1.23.0 ([status](PLAN.md#status)).
 
-It can also set up **Learn & Play**, the Windows-only edition (not released: [how](INSTALL.md#learn--play)). On an arm64
+It can also set up **Learn & Play**, the Windows-only edition ([how](INSTALL.md#learn--play)). On an arm64
 PC it sets up either game, as a beta ([arm64](INSTALL.md#arm64-beta)).
 
 ## Start here
@@ -26,10 +26,10 @@ What differs for a player:
 
 | | This edition | The Windows game under Proton |
 |---|---|---|
-| Learn & Play | built on your PC from the Windows game (not released) | runs |
+| Learn & Play | built on your PC from the Windows game | runs |
 | Custom songs | the Mac versions (`*_m.psarc`); for Learn & Play, the PC versions | the PC versions (`*_p.psarc`) |
 | Your progress | a copy of your Steam saves, made at the first start; not copied back | Steam's own saves |
-| arm64 PCs | both games, built on your PC, as a beta (not released) | not compared |
+| arm64 PCs | both games, built on your PC, as a beta | not compared |
 | Disk space | Steam's download of the Mac game (6.4 GB and your DLC), and RS Re-ARMed's copy of it (none extra on btrfs or XFS, with Steam's folder on the same file system) | the Windows game, as Steam installs it |
 | Setting up | one installer; custom songs work with no other tool, and the low-delay options are switches in its window | RS_ASIO and an ASIO driver such as PipeASIO, set up by hand for low delay |
 

@@ -10,16 +10,16 @@ The usual commands, from the repository's root:
 |---|---|---|
 | build the program and run its tests | `make -C linux all check` | x86-64 Linux |
 | build and test the renderer and Cg | `make -C linux gl check-gl` | x86-64 Linux |
-| build and test Learn & Play's D3D9 layer (not released) | `make -C linux check-d3d9` | x86-64 Linux |
-| build Learn & Play's program without the game, and test its window and its start, with its sound (not released) | `make -C linux lp-check` | x86-64 Linux, with `xvfb-run` for the pictures |
-| measure Learn & Play's audio layer's delay (not released) | `python3 linux/lp_audio_test.py` | x86-64 Linux with PipeWire |
+| build and test Learn & Play's D3D9 layer (new in 1.24.0) | `make -C linux check-d3d9` | x86-64 Linux |
+| build Learn & Play's program without the game, and test its window and its start, with its sound (new in 1.24.0) | `make -C linux lp-check` | x86-64 Linux, with `xvfb-run` for the pictures |
+| measure Learn & Play's audio layer's delay (new in 1.24.0) | `python3 linux/lp_audio_test.py` | x86-64 Linux with PipeWire |
 | run the installer's tests | `python3 -m unittest discover -s linux/install` | anywhere |
 | run the Linux Python tests from the Mac's build | `ctest --test-dir build -R '^linux\.'` | a Mac |
 | build the AppImage as a release does | `linux/install/container-build.sh` | x86-64 Linux, podman or docker |
-| build an AppImage that sets Learn & Play up (not released; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
-| build the arm64 AppImage, a beta with both games (not released) | `linux/install/container-build.sh aarch64` (`MAC_GAME=0` leaves the Mac game out) | arm64 Linux, or x86-64 Linux with qemu-user in binfmt_misc ([ARM64.md](ARM64.md#the-setup-on-arm64)) |
-| build the Mac game's program for arm64, and run its initializers (not released) | `linux/install/mac_build_linux.py build`, then `make -C linux mac-init-check MAC_BUILD=WORK` | arm64 Linux, or x86-64 Linux with a cross compiler and qemu-user ([The recompiler](#the-recompiler)) |
-| compare the game's videos on arm64 with x86-64's (not released) | `make -C linux mac-video-check`, or `python3 linux/video_test.py` | the same, with the game ([The game's videos on arm64](#the-games-videos-on-arm64)) |
+| build an AppImage that sets Learn & Play up (new in 1.24.0; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
+| build the arm64 AppImage, a beta with both games (new in 1.24.0) | `linux/install/container-build.sh aarch64` (`MAC_GAME=0` leaves the Mac game out) | arm64 Linux, or x86-64 Linux with qemu-user in binfmt_misc ([ARM64.md](ARM64.md#the-setup-on-arm64)) |
+| build the Mac game's program for arm64, and run its initializers (new in 1.24.0) | `linux/install/mac_build_linux.py build`, then `make -C linux mac-init-check MAC_BUILD=WORK` | arm64 Linux, or x86-64 Linux with a cross compiler and qemu-user ([The recompiler](#the-recompiler)) |
+| compare the game's videos on arm64 with x86-64's (new in 1.24.0) | `make -C linux mac-video-check`, or `python3 linux/video_test.py` | the same, with the game ([The game's videos on arm64](#the-games-videos-on-arm64)) |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
@@ -41,9 +41,9 @@ The Python tests run with `python3` on any machine. The root CMake build on a Ma
 make -C linux check            # the Darwin layer, calls into the game, the patches, the network guard, Steam, the initializers,
                                # and the Python tests of the setup, the import table and the first run
 make -C linux check-gl         # the renderer and Cg, where OpenGL's and EGL's headers are
-make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (not released)
-make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (not released)
-make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (not released; also in check)
+make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's OpenGL backend (new in 1.24.0)
+make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
+make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
@@ -81,7 +81,7 @@ What each test checks:
   - vDSP's FFT, against a DFT in doubles: PFFFT's at the game's 1,024, 4,096 and 8,192 points and its smallest, 16, and
     the radix-2 one at 8. Forward and inverse, with a stride of 2 and the output over the input.
   - vForce's `vcosf` and `vpowf`, within 4 units in the last place of double precision, each lane its own
-- **The 64-bit runtime** (arm64, not released): `make -C linux check` on arm64 (`linux/test/rt64_test.c`), under
+- **The 64-bit runtime** (arm64, new in 1.24.0): `make -C linux check` on arm64 (`linux/test/rt64_test.c`), under
   qemu-user too. This is the recompiler's runtime that the Mac game's translation runs on, with no game:
   - calls each way between native code and functions of the test's own
   - a guest longjmp over native frames, and a native one over a guest call
@@ -91,14 +91,14 @@ What each test checks:
 
   Given the image, it binds it as `rc_image.c` does on Linux: 681 imports (597 called), 3,487 initializers, slide 0, the
   lazy pointers holding their answers.
-- **The Mac game's program** (arm64, not released): `make -C linux check` on arm64 (`linux/mac/mac.mk`). Without the
+- **The Mac game's program** (arm64, new in 1.24.0): `make -C linux check` on arm64 (`linux/mac/mac.mk`). Without the
   image or a build, each part says what it did not run.
   - `mac-check` links the program with a stand-in for the game (`mac/test/nogame.py`). It checks what the program asks
     of the translation and of the libraries, one function for each the override modules stand in for, and the names a
     mod looks up. Given the image, `--bind-only`'s import report must be exactly x86-64's (`mac/test/imports.expected`).
   - `mac-init-check MAC_BUILD=WORK` checks the program `mac_build_linux.py` made in WORK: its names, and `--init-only`
     on the image, with the same report and every initializer run.
-- **The videos' library** (arm64, not released): `make -C linux check` on arm64.
+- **The videos' library** (arm64, new in 1.24.0): `make -C linux check` on arm64.
   - `mac-library-check` (`tools/ws7/recomp/library/test_library.py`, also on x86-64 by itself): a made-up library
     translated beside a made-up image and run ([the recompiler's tests](../recompiler/README.md#tests)).
   - `mac-video-check` (`linux/video_test.py`): [the game's videos](#the-games-videos-on-arm64).
@@ -166,17 +166,17 @@ What each test checks:
   Off the Mac, a draw that samples the texture it draws into must have its texture barrier, which is counted. The case
   is the tuner's pattern, in a core profile and the legacy one. Draws that leave that texture bound to a unit they don't
   sample must have none (a GLSL program's, an ARB fragment program's, fixed function's).
-- **Learn & Play's window** (not released): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
+- **Learn & Play's window** (new in 1.24.0): `make -C linux lp-check` (`linux/lp/test/lp_window_test.c`). It runs
   `lp_window.c` with no game: the keys, the window's modes, the pictures under `xvfb-run`, and the context handed
   between threads. It also has an X server of its own (`Xvfb`), which the test ends while the window is drawn. The game
   must be asked to quit, once, and Xlib must not end the program.
-- **Learn & Play's D3D9 layer** (not released): `make -C linux check-d3d9`. It is the layer's host test
+- **Learn & Play's D3D9 layer** (new in 1.24.0): `make -C linux check-d3d9`. It is the layer's host test
   (`win-x86/test/d3d9_test.c`), as `lp.d3d9` runs it on the Mac
   ([Windows testing](../windows/TESTING.md#tests-in-the-repository)), built with the pieces of the Win32 layer and the
   runtime it links. It runs on the renderer's OpenGL backend with every call checked for an OpenGL error, and again with
   anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It draws as
   `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display.
-- **Learn & Play's audio layer** (not released): `make -C linux check-lp-audio`, also in `check`. It is the layer's test
+- **Learn & Play's audio layer** (new in 1.24.0): `make -C linux check-lp-audio`, also in `check`. It is the layer's test
   (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`).
   - It runs first with no sound system: the output on the layer's clock, and a 44.1 kHz render refused.
   - Then it runs twice on a made-up one (`linux/lp/test/made_up_backend.c`: the cable, a four-channel interface, a
@@ -192,7 +192,7 @@ What each test checks:
   devices alone.
 - **Adv Display Settings' rows**: `make -C linux check-lp-menu`, also in `check` and `lp-check`. It takes the native
   half's list of RS Re-ARMed's rows on Linux (`menu_options_common.c`, as the built-in fix is compiled for
-  Learn & Play's program; `linux/lp/test/lp_menu_list.c`), for Learn & Play (not released) and the Mac game. Each must
+  Learn & Play's program; `linux/lp/test/lp_menu_list.c`), for Learn & Play (new in 1.24.0) and the Mac game. Each must
   be the same rows in the same order as the overlay's (`cache_overlay.py`: `LP_LINUX_MENU_OPTIONS`,
   `LINUX_MENU_OPTIONS`).
 - **Import table**: `python3 linux/test_import_census.py` (ctest `linux.imports`). It checks:
@@ -226,9 +226,9 @@ What each test checks:
   [Installer tests](#installer-tests).
 - **Installer's settings**: `python3 linux/install/test_rs_settings.py` (ctest `linux.settings`). See
   [Installer tests](#installer-tests).
-- **Learn & Play's build driver** (not released): `python3 linux/install/test_lp_build_linux.py` (ctest
+- **Learn & Play's build driver** (new in 1.24.0): `python3 linux/install/test_lp_build_linux.py` (ctest
   `linux.lp_build`). See [Installer tests](#installer-tests).
-- **The Mac game's arm64 build driver** (not released): `python3 linux/install/test_mac_build_linux.py` (ctest
+- **The Mac game's arm64 build driver** (new in 1.24.0): `python3 linux/install/test_mac_build_linux.py` (ctest
   `linux.mac_build`). See [Installer tests](#installer-tests).
 - **Title logo**: `python3 tools/loadscreen/test_logo.py` (ctest `loadscreen.logo`). It puts the tag on a made-up
   texture with the standard library alone, as the Linux setup does. Where Pillow, numpy and the Mac's font are, it
@@ -248,7 +248,7 @@ Two of the shared tests in the Mac's CTest run have Linux cases:
   rows that the Linux build has.
 - `play-native.gamefiles` has the account Steam last signed in, as Steam for Linux keeps no ticket.
 
-**Learn & Play's other tests** that need no game build pass on x86-64 Linux too (not released), with `CC=gcc` or
+**Learn & Play's other tests** that need no game build pass on x86-64 Linux too (new in 1.24.0), with `CC=gcc` or
 `CC=clang` (and `CXX=` for the Steam face). They are the Win32 layer's kernel32 and input tests, the Steam face's and
 the online layer's ([Windows testing](../windows/TESTING.md#tests-in-the-repository) says what each checks), and the
 recompiler's ([below](#learn--plays-recompiler-tests)):
@@ -273,7 +273,7 @@ Not applicable on x86-64 to the Mac game: nothing of it is translated, and its o
 in [its README](../recompiler/README.md#tests).
 
 On arm64 Linux the Mac game is translated as the Mac does it
-(not released, [ARM64.md](ARM64.md#where-the-mac-game-stands)). The arm64 AppImage's build runs the checks that need no
+(new in 1.24.0, [ARM64.md](ARM64.md#where-the-mac-game-stands)). The arm64 AppImage's build runs the checks that need no
 game, and so does the Tests workflow's job `Linux (arm64)` ([On GitHub](#on-github)). Those with the game are run by
 hand, in one of two places:
 
@@ -448,7 +448,7 @@ What the runs gave: [ARM64.md](ARM64.md#where-the-mac-game-stands).
 
 #### Learn & Play's recompiler tests
 
-Learn & Play on Linux (not released) is translated. The recompiler's tests that need no game pass on x86-64 Linux with
+Learn & Play on Linux (new in 1.24.0) is translated. The recompiler's tests that need no game pass on x86-64 Linux with
 gcc or clang (`CC`) and a Python with Capstone and Unicorn (`$PY`), as on the Mac
 ([Windows testing](../windows/TESTING.md#the-recompiler)). The Mac game's tables, which the recompiler reads with no
 `objdump` off the Mac, have their own test, with any Python (`RC_IMAGE` for its part on the image):
@@ -573,7 +573,7 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   It takes `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_DATA_HOME` and every `RS_` and `LP_` variable out of its environment. So
   when it is started without a terminal (by `systemd-run`, or from an editor), it opens no zenity dialog and no
   installer window. The tests that want a window have a stand-in for zenity.
-- **`test_rs_lp.py`** (ctest `linux.lp-setup`) runs Learn & Play's setup and start (not released) on a made-up Windows
+- **`test_rs_lp.py`** (ctest `linux.lp-setup`) runs Learn & Play's setup and start (new in 1.24.0) on a made-up Windows
   game and made-up Microsoft packages. The seed's unpacking and the build driver are stood in for (`lp_driver.py`). It
   checks:
   - the install in `learn-play/`, and the menu entry
@@ -589,7 +589,7 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
     isn't there, as in a packaged build.
   - the values an option takes
   - `settings.env` and `options.env`, read and written as the launchers have them
-- **`test_lp_build_linux.py`** (ctest `linux.lp_build`; not released) checks Learn & Play's build driver, with no game
+- **`test_lp_build_linux.py`** (ctest `linux.lp_build`; new in 1.24.0) checks Learn & Play's build driver, with no game
   and no compile:
   - the copy of the build's tools
   - the compiler's choice: `$LP_CC`, clang, gcc, the recorded one, and the pinned clang with the sysroot. Without a
@@ -601,7 +601,7 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - a stopped build stopping what it started
 
   On x86-64 Linux the system's compiler is tried on the probe.
-- **`test_mac_build_linux.py`** (ctest `linux.mac_build`; not released) checks the Mac game's arm64 build driver, with
+- **`test_mac_build_linux.py`** (ctest `linux.mac_build`; new in 1.24.0) checks the Mac game's arm64 build driver, with
   stand-ins for its tools:
   - the skip list, in the override modules' order
   - the dropped functions still called, read by their ELF names until none is. A list that never settles stops the
@@ -613,7 +613,7 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - no compiler, said with what to install, and the command line
   - the videos' library: its stages and keys, a home without videos that gets them with the game's archive kept, a
     missing or refused library, and the relink with it
-- **`test_rs_mac.py`** (not released) runs the Mac game's setup and start on arm64, on a made-up game with the build
+- **`test_rs_mac.py`** (new in 1.24.0) runs the Mac game's setup and start on arm64, on a made-up game with the build
   driver stood in for (`mac_driver.py`). It checks:
   - the program and its libraries installed beside the image, and what the setup says
   - no compiler, or a build folder with a space, said before Steam is asked
@@ -922,7 +922,7 @@ list's layout isn't in this repository. On the Mac, the same mod or the search's
 the other side. Compare the keys, not the counts alone. Use copies of the same profile: one of the game's own songs
 showed with one copy and not with another ([LOG.md](LOG.md), 2026-12-08).
 
-**Learn & Play's runs (not released).** Its program plays `LP_INPUT_SCRIPT` and takes pictures with `RS_GL_SNAPSHOT_DIR`
+**Learn & Play's runs (new in 1.24.0).** Its program plays `LP_INPUT_SCRIPT` and takes pictures with `RS_GL_SNAPSHOT_DIR`
 (PPM here, every `RS_GL_SNAPSHOT_SECS`), as on the Mac ([Windows testing](../windows/TESTING.md#unattended-runs)).
 
 - **How it was run**: in a container of Ubuntu 22.04 (`linux/install/Containerfile`) under `xvfb-run` (Mesa's llvmpipe:
@@ -1146,7 +1146,7 @@ play haven't been measured on Linux.
     first.
 - **Two players**, **the output device changed during a song**, and **full screen on a second display**, by hand: no
   run is recorded on Linux.
-- **Three and four players** (not released; a beta, on by default): built, checked and played on x86-64 Linux, with Real
+- **Three and four players** (new in 1.24.0; a beta, on by default): built, checked and played on x86-64 Linux, with Real
   Tone Cables too ([PLAN.md](details/PLAN.md#next-work)). No log of a run is kept here. `make -C linux check` passes,
   `--init-only` with four players writes the edits, and the AppImage builds.
 

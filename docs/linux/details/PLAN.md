@@ -111,7 +111,7 @@ What the edition does today. What has not been tested or done is under [Open iss
       shell, the OpenGL libraries);
     - the install (`install/`);
     - the latency tools (`latency_test.py`, with `tools/latency/loop_test.py` beside it).
-- **Learn & Play** (not released): plays. The Windows game is translated to C as on the Mac and built on the player's
+- **Learn & Play** (new in 1.24.0): plays. The Windows game is translated to C as on the Mac and built on the player's
   PC. It has the same Win32 layer (`win-x86/shims`), a Direct3D 9 layer that draws through the renderer's OpenGL path,
   an SDL 3 window, and an audio layer on this edition's sound ([DESIGN.md](../DESIGN.md#screen-and-window)).
   - **The setup** (`setup --learn-play`, or **Game: Learn & Play** in the installer's window) has Steam download the
@@ -129,14 +129,14 @@ What the edition does today. What has not been tested or done is under [Open iss
     the program's window, start and sound ([TESTING.md](../TESTING.md#tests-in-the-repository)).
   - **Its settings**: a Settings and switches page of its own, and Adv Display Settings with this edition's rows
     ([INSTALL](INSTALL.md#learn--plays-settings-and-switches)).
-- **arm64, Learn & Play**, a beta (not released): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on
+- **arm64, Learn & Play**, a beta (new in 1.24.0): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on
   the player's PC as on x86-64.
   - Tested on a Raspberry Pi 5, with Steam as the snap (its x86-64 client run by FEX), and on an M1 MacBook Air with
     Fedora Asahi Remix.
   - On the Pi 5 (V3D 7.1, Mesa 24.2.8) a song plays at about 19 frames a second at 1920x1080, with the dynamic
     buffers' uploads unsynchronized ([DESIGN.md](../../windows/DESIGN.md#direct3d-9)). The GPU is the limit
     ([step 6](#6-learn--play)).
-- **arm64, the Mac game**, a beta (not released): translated, compiled and linked for arm64 Linux on the x86-64 PC, and
+- **arm64, the Mac game**, a beta (new in 1.24.0): translated, compiled and linked for arm64 Linux on the x86-64 PC, and
   run there under qemu-user. Its imports are bound as on x86-64, and its 3,487 initializers run, translated
   ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run)).
   - On an M1 MacBook Air with Fedora Asahi Remix it reaches a song's note highway at 60 frames a second. It has been
@@ -217,7 +217,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   is here, on OpenGL ([DESIGN.md](../DESIGN.md#renderer)). Unlike the Metal core's, it counts every texture unit. So a
   hidden texture left bound to a unit the draw's program doesn't sample hides that draw too.
 
-- **Learn & Play** (not released):
+- **Learn & Play** (new in 1.24.0):
   - Steam's window comes to the front for each DLC the setup has it download. Each is a console command, and `-silent`
     doesn't stop it. Steam's own behaviour.
   - `learn-play/game-dir` names the game folder by its whole path. So a copy of the home reads the first home's game
@@ -225,7 +225,7 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Not tested or not done yet**
 
-- **Learn & Play** (not released): played with ALSA's exclusive mode and a USB interface, and with MangoHud. Not yet
+- **Learn & Play** (new in 1.24.0): played with ALSA's exclusive mode and a USB interface, and with MangoHud. Not yet
   checked one by one:
   - the three window modes and their Resets;
   - a change of the default output while it plays;
@@ -233,7 +233,7 @@ What the edition does today. What has not been tested or done is under [Open iss
   - JACK;
   - Texture filtering;
   - the swap on each desktop (X11, Xwayland, KWin, Mutter).
-- **arm64**: Learn & Play is a beta (not released) on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix,
+- **arm64**: Learn & Play is a beta (new in 1.24.0) on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix,
   not tried on other arm64 PCs. Steam under muvm on Fedora Asahi Remix is not checked ([step 6](#6-learn--play)). The
   Mac game is a beta there too, set up and run on the M1 alone ([the steps](#arm64-the-steps)).
 - **A JACK server of its own** (jackd). PipeWire's JACK library ran the game with sound and inputs. A jackd server has
@@ -309,7 +309,7 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
-- **A third and a fourth player** (not released), a beta, on by default since 2026-12-21.
+- **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21.
   [The Mac's plan](../../mac/details/PLAN.md#next-work) says what there is.
   - **All of it is the Mac's**: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points,
     mid points and edits (every jump can be written, `patch-sites.tsv`), and the overlay's pages, sound banks and
@@ -329,7 +329,7 @@ To do before a release, and after it, with no promise of when:
     [TESTING.md](../TESTING.md#by-hand-and-with-computer-use).
   - **A microphone** chosen by its name ("Mic: NAME") was run in both games on 2026-12-22 with made-up inputs
     ([TESTING.md](../TESTING.md#by-hand-and-with-computer-use)). No notes have been played to a real one here.
-  - **Learn & Play** here has it too (not released), on x86-64 and arm64. Its program is built with the same files
+  - **Learn & Play** here has it too (new in 1.24.0), on x86-64 and arm64. Its program is built with the same files
     (`linux/lp/lp.mk`), its page offers both settings, and its start makes the overlay (`rs_lp.py`). Three and four
     highways were seen in a song on x86-64 in a test build (2026-12-21).
   - **On arm64** its program builds, and so does the Mac game's, where the edit group is a switch in the translation
@@ -459,7 +459,7 @@ To do before a release, and after it, with no promise of when:
   - Step 2 has a song's note highway on the machine's GPU, and the game in a window.
   - Step 3 has the tuner and calibration hearing a made-up cable, and the Real Tone Cable working.
   - Step 4 has the setup building the program on the PC, run on the M1.
-  - Step 6 is Learn & Play. Both games are a beta in the arm64 AppImage (not released).
+  - Step 6 is Learn & Play. Both games are a beta in the arm64 AppImage (new in 1.24.0).
 
 ## Risks
 
@@ -474,7 +474,7 @@ To do before a release, and after it, with no promise of when:
    order `qsort` leaves equal items in. The check is the same session on the Mac app and the Linux one.
 5. **Tile-based GPU and draws that sample their own target** (the tuner's glow), undefined in OpenGL. The Metal core
    needed a copy for it. Met on the M1 (Mesa's asahi driver): on OpenGL a texture barrier goes before such a draw
-   (not released, `linux/gl/picture_gl.c`).
+   (new in 1.24.0, `linux/gl/picture_gl.c`).
 6. **An external display on a MacBook Air** needs DisplayPort over USB-C, which Asahi lists as in progress.
 7. **Memory**: the build and the game on an 8 GB machine. The game takes about 1.2 GB on the Mac. ThinLTO's link is
    the peak of the build.
@@ -502,7 +502,7 @@ reach.
   - Learn & Play is the smaller port, and the iPhone and iPad app (`ios/`) began with it for that reason. This one
     begins with the game it can run. The shell, the renderer's window, the audio layer and the install are written for
     both.
-  - Learn & Play follows on x86-64 (not released). It is translated as on the Mac, so that it has the same built-in
+  - Learn & Play follows on x86-64 (new in 1.24.0). It is translated as on the Mac, so that it has the same built-in
     fixes, switches and folders. It is built on the player's PC, as what it makes holds the game's code.
 - **A Darwin layer of our own**: a table made from `darwin-imports.tsv`, not an existing macOS layer for Linux. The
   game needs a few hundred functions, most of them libc's, linked into an ELF program.
@@ -596,7 +596,7 @@ reach.
   - A change to any of it reaches Linux too. `tools/release/scope.py` says which suites.
   - What of the input queue was played on the Mac, and what was not reached there, is in
     [its plan](../../mac/PLAN.md#open-issues).
-- **Learn & Play on Linux** (not released). Its changes outside `linux/` and `docs/` are compiled out on the Mac, or
+- **Learn & Play on Linux** (new in 1.24.0). Its changes outside `linux/` and `docs/` are compiled out on the Mac, or
   leave the Mac's objects as they were (compared byte for byte for stage 1), but for two that are meant:
   - `LP_THREAD_CPU`'s reading of the threads (`win-x86/shims/win32_frame.c`), whose line reads the same on the Mac;
   - the 32-bit differential test's runner, which sets each case's rounding and flushing on the Mac too.
@@ -637,7 +637,7 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
 - **The runtime**: its dozen Darwin calls, the two assembly files, the `va_list`, the `jmp_buf` size, the main thread's
   stack, and `.so` mods ([the table](../ARM64.md#runtime)). About 150 lines in 10 files.
 - **Thunks without the macOS SDK**: the Darwin layer's own code as `sigs.py`'s source of prototypes. The recompiler's
-  own reader of the Mach-O (`macho.py`, not released) takes the place of `xcrun objdump` and `nm`.
+  own reader of the Mach-O (`macho.py`, new in 1.24.0) takes the place of `xcrun objdump` and `nm`.
 - **The Darwin layer, first cut**: the table from `darwin-imports.tsv`; the `same` rows; and the `adapt` and `emulate`
   rows the initializers and the boot reach (memory, threads and their static initializers, `errno`, the rune table,
   files, time). Every other row is a function that logs its name and stops. About 1,500 lines with its tests.
@@ -648,7 +648,7 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
 - **From Learn & Play's arm64 build** (step 6):
   - The Makefile's architecture switch, `-fsigned-char` and the cross build carry over (clang
     `--target=aarch64-linux-gnu` with an Ubuntu 22.04 arm64 sysroot, run under qemu-user).
-  - The Darwin layer builds for arm64, `dw_simd.c` and `dw_accelerate.c` too (not released). It has PFFFT's NEON form,
+  - The Darwin layer builds for arm64, `dw_simd.c` and `dw_accelerate.c` too (new in 1.24.0). It has PFFFT's NEON form,
     and `vcosf` and `vpowf` are four calls of `cosf` and `powf`. `linux/test/vector_test.c` holds both architectures to
     the same references.
   - A new thread inherits its maker's FPCR on Linux. So the 64-bit runtime's threads (`rc_thread.c`) need the default
@@ -657,7 +657,7 @@ No window and no sound: any arm64 Linux does, a virtual machine on the Mac inclu
 Done when: `--bind-only` binds all 681 imports with none unresolved, and `--init-only` runs the game's 3,487
 initializers.
 
-**Where it stands** (not released, 2026-12-19): done, under emulation and on the Asahi machine.
+**Where it stands** (new in 1.24.0; 2026-12-19): done, under emulation and on the Asahi machine.
 
 - **What was built**: on the x86-64 PC, with clang 23 for arm64 Linux and an Ubuntu 22.04 arm64 sysroot. The program
   is the x86-64 edition's, with the translation in its loader's place (`src/translated.c`).
@@ -705,7 +705,7 @@ would do for correctness.
 
 Done when: the title screen, the menus by keyboard and mouse, and a song's note highway work, without sound.
 
-**Where it stands** (not released, 2026-12-20): done but for the menus by mouse. The pieces above are x86-64's, in the
+**Where it stands** (new in 1.24.0; 2026-12-20): done but for the menus by mouse. The pieces above are x86-64's, in the
 program step 1 builds.
 
 - **Under qemu-user on the x86-64 PC** (offscreen, no sound, Mesa's llvmpipe, at 1280x720), that program runs with
@@ -744,7 +744,7 @@ Needs the machine, and an interface or the cable.
 
 Done when: the tuner hears a string, calibration finishes, and a song is played with a guitar.
 
-**Where it stands** (not released, 2026-12-20): the layer is x86-64's.
+**Where it stands** (new in 1.24.0; 2026-12-20): the layer is x86-64's.
 
 - **On the Asahi machine, offscreen** with a private PipeWire and the made-up cable, tones played into it. The cable
   was found (128 frames, 2.7 ms, each way), and calibration finished. The tuner read the script's tones (swept a few
@@ -774,12 +774,12 @@ Done when: the tuner hears a string, calibration finishes, and a song is played 
 
 Done when: the documented commands take a fresh Fedora Asahi Remix from a clone to a song.
 
-**The videos** (not released, 2026-12-21): the game's own Bink library is translated with the game and plays them
+**The videos** (new in 1.24.0; 2026-12-21): the game's own Bink library is translated with the game and plays them
 ([Video](../ARM64.md#video-bink)). Under qemu-user, all 394 of the game's videos decode as RAD's own code decodes them,
 frame by frame. On the M1, 34 of 34 are the same as x86-64's, and a lesson's video was looked at in a run's pictures
 (2026-12-22). Left: its sound heard, its frame rate on a Raspberry Pi 5, and mods loaded beside it.
 
-**Where it stands** (a beta, not released, 2026-12-22): the arm64 AppImage sets the Mac game up. It gets the game's
+**Where it stands** (a beta, new in 1.24.0; 2026-12-22): the arm64 AppImage sets the Mac game up. It gets the game's
 files as on x86-64, builds the program there with the PC's clang or gcc, and installs it beside the image. At a start
 after an update it links it again ([the setup](../ARM64.md#the-setup-on-arm64)).
 
@@ -811,7 +811,7 @@ Its window on the shell, its audio engine on the audio layer, Direct3D 9 with a 
 and its program builds for arm64.
 
 - **Under qemu-user** (2026-12-19): cross-built, translated and linked, its checks run and the game started to its title
-  screen. `container-build.sh aarch64` makes an arm64 AppImage, which a release builds as a beta (not released).
+  screen. `container-build.sh aarch64` makes an arm64 AppImage, which a release builds as a beta (new in 1.24.0).
 - **On a Raspberry Pi 5** (64-bit Raspberry Pi OS, V3D 7.1, Mesa 24.2.8): that AppImage set the game up with the Steam
   snap, run by FEX. A song plays at about 19 frames a second at 1920x1080, the menus at about 31. The GPU is the limit.
 - **On an M1 MacBook Air** with Fedora Asahi Remix (16 KB pages): the setup and the game work, with the Real Tone Cable.
@@ -842,7 +842,7 @@ To find out:
 - **14.** **Who can download the Mac depot.** The game on Steam is one app with a Windows and a Mac depot. An account
   that has it for the Mac has both. Whether every account that bought it for Windows does is for the console to say
   (`missing license for depot`). Learn & Play's license has no Mac download
-  ([Windows install](../../windows/INSTALL.md)). Its owners have its own setup (not released, [Status](#status)).
+  ([Windows install](../../windows/INSTALL.md)). Its owners have its own setup (new in 1.24.0, [Status](#status)).
 - **15.** **A throw through the game's code** on Linux. The unwind tables are registered, and 212 of the 3,487
   initializers have no frame description there. Apple's linker keeps a compact form of its own beside DWARF. Whether
   any function that an exception passes has none is for the first throwing path to show. The game's file reading

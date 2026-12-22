@@ -99,7 +99,7 @@ these three. It lacks:
 - `play_detect_input` and `detect_for_input`, the two lookups of a note detector. Learn & Play has them in place
   wherever a detector is asked for.
 
-There are 164 more hook points for a third and a fourth player (not released). The Mac game has 151 of them and Learn &
+There are 164 more hook points for a third and a fourth player (new in 1.24.0). The Mac game has 151 of them and Learn &
 Play 125.
 
 - 13 are Learn & Play's own shapes of a Mac function, and `unsupported` in the Mac's table. Examples are an entity's id

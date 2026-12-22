@@ -486,7 +486,7 @@ The game stops at 10 inputs and the list doesn't scroll, so they go in this orde
 the built-in microphone, others such as a webcam, then virtual devices. Every interface keeps at least one entry,
 and with too many channels they share the room.
 
-Not released yet: the list of Microphone and Direct Connect leaves the Real Tone cable out, as REAL TONE CABLE is the
+The list of Microphone and Direct Connect leaves the Real Tone cable out, as REAL TONE CABLE is the
 mode that runs it. With two devices of the same name (two identical interfaces), the later one is listed as "NAME 2",
 so each can be chosen. If you unplug the first, the other has the plain name at the next start. Neither has a switch.
 

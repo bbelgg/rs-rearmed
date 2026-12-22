@@ -9,8 +9,8 @@ RS Re-ARMed builds a native arm64 Mac app from either of two games, and runs bot
 
 | | Mac | Windows (Learn & Play) | Linux |
 |---|---|---|---|
-| Game | Steam macOS Rocksmith 2014 Remastered, x86-64 | Learn & Play, 32-bit Windows (Windows-only on Steam) | the Mac game, its x86-64 code run as it is (translated on arm64); and Learn & Play, translated on the player's PC (not released) |
-| Runs on | an Apple Silicon Mac | an Apple Silicon Mac | an x86-64 PC with Linux (glibc 2.35 and up); an arm64 one as a beta (not released) |
+| Game | Steam macOS Rocksmith 2014 Remastered, x86-64 | Learn & Play, 32-bit Windows (Windows-only on Steam) | the Mac game, its x86-64 code run as it is (translated on arm64); and Learn & Play, translated on the player's PC (from 1.24.0) |
+| Runs on | an Apple Silicon Mac | an Apple Silicon Mac | an x86-64 PC with Linux (glibc 2.35 and up); an arm64 one as a beta (from 1.24.0) |
 | Status | released (see `VERSION`) | released (see `VERSION`) | released from 1.23.0 (see `VERSION`; [its status](docs/linux/PLAN.md#status)) |
 | Code | `shims/`, `tools/ws7`, `tools/play-native`, root `CMakeLists.txt` | `win-x86/` (on top of the shared pieces) | `linux/`, with its own `Makefile` (on top of the shared pieces) |
 | Docs | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) | [docs/linux](docs/linux/README.md) |
@@ -23,9 +23,9 @@ On x86-64 the Linux edition translates nothing of the Mac game: its x86-64 code 
 22.04. Its program compiles the recompiler's runtime but not the recompiler: the hook points, mid points, the files a
 mod serves and the mod loader are the Mac edition's. It runs the Mac game, so it keeps to the Mac edition's names,
 switches, folders and messages, as the Mac and Learn & Play editions keep to each other's. Its programs build, and their
-C tests run, on Linux alone (x86-64 or arm64); its Python tests run anywhere. Learn & Play on Linux (not released) is
+C tests run, on Linux alone (x86-64 or arm64); its Python tests run anywhere. Learn & Play on Linux (new in 1.24.0) is
 the exception: the setup translates the Windows game with the recompiler and builds it on the player's PC (`linux/lp`,
-`linux/install/rs_lp.py`, `lp_build_linux.py`). So is arm64 Linux (a beta, not released), where the Mac game is
+`linux/install/rs_lp.py`, `lp_build_linux.py`). So is arm64 Linux (a beta, new in 1.24.0), where the Mac game is
 translated on the player's PC too (`linux/mac`, `linux/src/translated.c`, `linux/install/rs_mac.py`,
 `mac_build_linux.py`).
 
@@ -185,7 +185,7 @@ and no test of this repository builds or runs them: a change here can break one 
   the output asks (rearmed-mods' Pitch Shifter hooks it). A change to any of these is a change to what rearmed-mods'
   Linux build rests on; `make -C linux check` holds the program to the names it looks up and is linked to
   (`linux/test/mod_names.list`).
-- **Learn & Play on Linux** (not released; [what a mod finds](docs/linux/DESIGN.md#built-in-fixes-and-mods)), with the
+- **Learn & Play on Linux** (new in 1.24.0; [what a mod finds](docs/linux/DESIGN.md#built-in-fixes-and-mods)), with the
   headers, names and `rc_ctx` layout of the Mac's Learn & Play: the home is `<home>/learn-play/`; a mod is a `.so` file
   in `<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS`), loaded only with the system-call filter in force; the
   process is `rs2014_lp`; `rc_target()` is `win-x86` and `rc_slide` the base of the 4 GB guest window, as on the Mac;

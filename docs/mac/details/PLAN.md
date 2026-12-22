@@ -156,14 +156,14 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - Such an install is in English, as there is no appmanifest.
   - DLC a family member shares is not fetched: the ownership ticket lists only the account's own, as for Learn &
     Play.
-  - Without a ticket, the list is Steam's caches' (not released). See [Learn & Play's
+  - Without a ticket, the list is Steam's caches' (new in 1.24.0). See [Learn & Play's
     plan](../../windows/PLAN.md#open-issues).
 
 **Mods**
 
 - **Loading and hook points**: mods are loaded at startup from `mods/`, with name-keyed hook points (all 28). A mod
   built with `rc_mod.h` is one dylib for this app and Learn & Play, as `rearmed-mods.dylib` is.
-  - 164 more are for three and four players (not released). 151 of them have an address in this game. The other 13 are
+  - 164 more are for three and four players (new in 1.24.0). 151 of them have an address in this game. The other 13 are
     Learn & Play's own shapes of a Mac function.
 - **Files a mod serves**: a mod's file provider answers for the files the game opens, their sizes and folder listings
   (`rc_file.h`, [DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)). The interface is the same in both editions.
@@ -395,7 +395,7 @@ What the edition does today. What has not been tested is under [Open issues](#op
 
 Being looked into, with no promise of if or when:
 
-- **A third and a fourth player** (not released), a beta, on by default since 2026-12-21. The switch is **Players** in
+- **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21. The switch is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. The game is made
   for two players. The aim: three or four on one screen, each on an input of their own, in Play a Song and Nonstop
   Play, at 60 frames a second. How each built part works: [DESIGN.md](../DESIGN.md#a-third-and-a-fourth-player). How
@@ -437,7 +437,7 @@ Being looked into, with no promise of if or when:
 - **RSMods**: more of [RSMods](https://github.com/Lovrom8/RSMods)' features on RS Re-ARMed.
 - **7-string charts**: left are the tuner on the low B and a seven-row diagram, each looked at on its own.
 - **Choosing both players' inputs on the Multiplayer screen**: with **Players** at its default (above), every player
-  has an INPUT row on the Multiplayer options (not released). With Players at 2, each player picks through their own
+  has an INPUT row on the Multiplayer options (new in 1.24.0). With Players at 2, each player picks through their own
   profile. Whether the row is there for the game's two with the setting off is open.
 - **Performance**: what the profile found to work on, with `dsp_fft` and the two Vorbis functions still fenced first
   ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)).
@@ -521,7 +521,7 @@ Each part has run in this game. The runs were on the test input unless it says o
   channels, both had slots and detectors, and the sound engine read their queues.
 - **Profiles.** The game sets four profiles up, not two (the edit group `four_players`), so its lookups answer for
   players 3 and 4. A saved profile is read into one. It is written back to its file by the game's own save code when
-  the game saves players 1 and 2 (not released).
+  the game saves players 1 and 2 (new in 1.24.0).
 - **The Multiplayer options** (`players_menu.c`, with the overlay's pages). A second page for players 3 and 4 comes
   after the game's.
   - Every player has INPUT and OVERRIDE TO MAX beside the game's rows. Players 3 and 4 have PROFILE.
@@ -561,14 +561,14 @@ Each part has run in this game. The runs were on the test input unless it says o
   - The input meters of players 3 and 4 show their own inputs, and a long input name keeps clear of them.
 - **The tuner** (`players_tuner.c`) is shown twice before a song, for players 1 and 2 and then for 3 and 4, with their
   names, inputs and own necks. It comes in the same pairs from the pause menu, both pairs' headstocks whole there and,
-  with three, the fourth's half empty (not released). The switch for a bass works for each pair.
+  with three, the fourth's half empty (new in 1.24.0). The switch for a bass works for each pair.
   - Each turn has the lines of its own pair's tunings at its right (the overlay's edit of the tuner's movie,
     `edit_tuner`). Seen with four: the second turn's lines changed to players 3 and 4's. With three, the second turn's
     line of the fourth is emptied. That one is not seen yet: the run of three since the last part of the change (the
     stage told to show its data again) was not made.
   - Calibrate in their turn opens the calibration page for players 3 and 4 (with three, Player 3 alone), with their
     names and inputs. It writes its result into their profiles in memory. Back at the tuner, it is their turn again
-    (not released).
+    (new in 1.24.0).
   - Run on the test input's calibration signal with four: the page, its names, both inputs' levels set together, the
     page closing by itself, and the way back to their turn and the song. A level that is right for a guitar needs a
     guitar.
@@ -586,7 +586,7 @@ Each part has run in this game. The runs were on the test input unless it says o
     along the neck is shown whole in a larger piece, not followed.
   - *Normal*: the game's own view, whole and smaller.
   - The optimized camera now keeps the strings level and opens out for both ends of a jump, with up to 5% extra stretch
-    (not released). The measurements below are from before that change.
+    (new in 1.24.0). The measurements below are from before that change.
   - A replay of the optimized view's choices on the 1,168 charts of the test library, with the neck's fret places as the
     game has them. The lower two quarters are those of a song for four.
 
@@ -644,7 +644,7 @@ Each part has run in this game. The runs were on the test input unless it says o
    - Their profiles are written now (3), so whatever the game puts there for players 3 and 4 is kept.
    - Read in the game's code only. No run has looked at whether it writes them for a player past two, or whether a
      second song starts higher.
-3. **Their profiles written** (not released). What players 3 and 4 change (the options' rows, the mixer's volumes, their
+3. **Their profiles written** (new in 1.24.0). What players 3 and 4 change (the options' rows, the mixer's volumes, their
    calibration) is in their profile in memory. It goes to the profile's own file in the app's copy of the saves by the
    game's code, after each save of the game's for players 1 and 2 (`players.c`).
    - `players.txt` keeps the choices of profile and input. It also keeps the songs' statistics, which the game keeps
@@ -666,7 +666,7 @@ Each part has run in this game. The runs were on the test input unless it says o
      and its results) and with three, Calibrate and Nonstop Play with four, and the two views of highways side by side
      with four. Their strings' colours come by mid points, where that game works them out in place.
    - iPhone and iPad refuse the setting.
-5. **Nonstop Play's arrangement for players 3 and 4** (not released). Until 2026-12-19 it was Player 2's, on a neck of
+5. **Nonstop Play's arrangement for players 3 and 4** (new in 1.24.0). Until 2026-12-19 it was Player 2's, on a neck of
    their own path. So a bass player's highway had a guitar's notes, those of the fifth and sixth strings drawn off its
    four as long lines.
    - Now it is the first of the song's arrangements of their path. Run with four, a bass among them, three songs in each

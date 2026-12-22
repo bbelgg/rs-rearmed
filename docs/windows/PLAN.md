@@ -13,15 +13,15 @@ other editions' plans: [Mac](../mac/PLAN.md), [Linux](../linux/PLAN.md). Earlier
 | **The game** | Played offline: songs to the end, Score Attack, the Guitarcade, Session Mode, Nonstop Play, the video lessons and the Tone Designer's Edit Tone. Custom songs and DLC load. The Uplay screens are skipped. |
 | **Songs of the first Rocksmith** | Shown for the packs your account owns, as in the Mac edition. |
 | **Two players** | Each player on their own input. |
-| **Three and four players** | A beta (not released), on by default: Play a Song and Nonstop Play for up to four on one screen. |
-| **Sound and input** | The Real Tone cable, the microphone and audio interfaces through Direct Connect, with each channel of an interface listed. Two identical interfaces can both be used: the second is listed as "NAME 2" (not released). The sound goes to the system's output. |
+| **Three and four players** | A beta (new in 1.24.0), on by default: Play a Song and Nonstop Play for up to four on one screen. |
+| **Sound and input** | The Real Tone cable, the microphone and audio interfaces through Direct Connect, with each channel of an interface listed. Two identical interfaces can both be used: the second is listed as "NAME 2" (new in 1.24.0). The sound goes to the system's output. |
 | **Picture** | Metal only. A window or full screen, at any shape, on a Retina screen, with render scale, colour and sharpening as in the Mac edition. The game's ADV DISPLAY SETTINGS has eleven picture settings. |
 | **Performance** | A song holds the display's rate. It uses more CPU and memory than the Mac edition. The title is up in about 7 s ([Performance](PERFORMANCE.md)). |
 | **Built-in fixes** | The Mac edition's, with the same switches: custom songs, faster loading of large libraries, the intro and Auto Save skips, the frame rate fixes, Skip Tuner in the Guitarcade and the song lists' scroll bars. |
 | **Install** | The Mac edition's installer. It has Steam download the Windows game and your DLC, and updates itself. |
 | **Mods** | Mods go in `learn-play/mods/`. The Mac's rearmed-mods file works here as it is. |
 | **iPhone and iPad** | Experimental and not released. Each owner builds it ([ios/README.md](../../ios/README.md)). It was played on an iPhone 15 Plus. |
-| **Linux** | This game plays on x86-64 Linux, and as a beta on arm64 Linux (not released). The Linux edition's installer builds it on your PC ([how](../linux/INSTALL.md#learn--play)). |
+| **Linux** | This game plays on x86-64 Linux, and as a beta on arm64 Linux (new in 1.24.0). The Linux edition's installer builds it on your PC ([how](../linux/INSTALL.md#learn--play)). |
 
 ### Tested on
 
@@ -46,7 +46,7 @@ Each item in full: [Status](details/PLAN.md#status).
 | The fixes for the white loading screen and for Learn a Song's long songs | Built from the Mac edition's code; not run in this game yet. |
 | Sharpening, Low latency and the performance overlay | Built from the Mac edition's code; not run in this game yet. |
 | Only the PC song archives (`*_p.psarc`) load | RS Re-ARMed has no converter. |
-| The DLC of an account that has only Learn & Play (not released) | Checked against Steam's caches. Not yet tried with such an account. |
+| The DLC of an account that has only Learn & Play (new in 1.24.0) | Checked against Steam's caches. Not yet tried with such an account. |
 | If Steam gets a new build of the Windows game | The installer keeps downloading the supported build. A newer build needs a new RS Re-ARMed release. |
 
 Not tried yet:
@@ -66,17 +66,17 @@ Every issue in full: [Open issues](details/PLAN.md#open-issues).
 
 With no promise of when:
 
-- Three and four players (not released): play it with what was chosen in an earlier run. Measure what three and four
+- Three and four players (new in 1.24.0): play it with what was chosen in an earlier run. Measure what three and four
   highways cost, and hear from more players.
-- Try the faster menus (not released) on a Mac. On a Linux PC with about 2,000 songs, Learn a Song opens in 0.12 s
+- Try the faster menus (new in 1.24.0) on a Mac. On a Linux PC with about 2,000 songs, Learn a Song opens in 0.12 s
   instead of 0.49, and Lessons in 0.07 s instead of 0.49.
 - Leave the Real Tone Cable out of the device list of Microphone and Direct Connect. The Mac game does this already
-  (not released).
+  (new in 1.24.0).
 - iPhone and iPad: finish the touch layout, play a song to the end, and restore the sound after a call. Then test the
   shared app on a device.
 - The checks the Mac edition has had: long sessions, and the guitar's delay measured.
 - An INPUT row for two players on the Multiplayer screen when **Players** is set to **2 (off)**. With Players at its
-  default, the row is there (not released).
+  default, the row is there (new in 1.24.0).
 - Linux: more speed on a Raspberry Pi 5, Steam on Fedora Asahi Remix, and mods for arm64.
 - Less guitar delay: the Mac edition's Lower guitar latency switch, and a change Linux already has.
 - LOW LATENCY and PERFORMANCE OVERLAY taking effect at once in the game's menu.

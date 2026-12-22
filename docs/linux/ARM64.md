@@ -9,7 +9,7 @@ been built there since: the Darwin layer, the shell, the renderer on EGL, the so
 headings follow [how the Mac port works](../mac/DESIGN.md), so the two can be read side by side. The steps that come out
 of it are in [the plan in full](details/PLAN.md#arm64-the-steps).
 
-Where it stands (not released):
+Where it stands (new in 1.24.0):
 
 - **The Mac game** was translated and linked for arm64 Linux on an x86-64 PC, and its initializers ran there under
   emulation. On an Apple M1 with Fedora Asahi Remix, the setup builds it and it plays, with the Real Tone Cable and the
@@ -55,7 +55,7 @@ macOS, that ring is mostly macOS itself.
 
 ## Where the Mac game stands
 
-[Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done (not released, 2026-12-19).
+[Step 1](details/PLAN.md#1-the-tree-builds-on-linux-and-the-games-initializers-run) is done (new in 1.24.0; 2026-12-19).
 The game was translated, compiled and linked for arm64 Linux on an x86-64 PC. It was run there under qemu-user, and on
 an Apple M1 with Fedora Asahi Remix ([The machine](#the-machine)).
 
@@ -215,7 +215,7 @@ How the checks run: [TESTING.md](TESTING.md#the-recompiler).
 
 ### The setup on arm64
 
-A beta (not released). The arm64 AppImage (`linux/install/container-build.sh aarch64`) carries the program's part in
+A beta (new in 1.24.0). The arm64 AppImage (`linux/install/container-build.sh aarch64`) carries the program's part in
 `usr/lib/rs-rearmed/mac-game/`: `mac-host.o`, `mac-link.sh`, `libz.a`, `modules.txt` and the thunks' prototypes,
 `protos.json`. Its setup builds the program on the player's PC from their own copy of the game. `MAC_GAME=0` makes an
 AppImage without the part, which offers Learn & Play alone.
@@ -336,7 +336,7 @@ gets a third column.
 ## Runtime
 
 `tools/ws7/recomp/runtime` is plain C, but for these. The last column is what the Linux builds do. Step 1's part of it
-(not released) is under `__linux__` or off `__APPLE__`, so the Mac and iOS builds do as before:
+(new in 1.24.0) is under `__linux__` or off `__APPLE__`, so the Mac and iOS builds do as before:
 
 | Where | What is Darwin's | On Linux |
 |---|---|---|
@@ -942,7 +942,7 @@ lines of C on POSIX). Its C and C++ libraries are Microsoft's own, translated. W
 
 So once the shell, the renderer's window on OpenGL and the audio layer exist for the Mac game, Learn & Play is mostly
 a build. On x86-64 Linux, its window (`linux/lp/lp_window.c`), sound (`linux/lp/lp_audio.c`) and setup exist and play
-(not released). Its game image comes from a release's seed, as on the Mac.
+(new in 1.24.0). Its game image comes from a release's seed, as on the Mac.
 
 - **The guest window.** Its 4 GB guest window needs no particular place. The runtime reserves it wherever the system
   puts 4 GB (`rc32_mem.c`, an `mmap` with no address asked for). It reads every guest address as an offset from its
@@ -951,7 +951,7 @@ a build. On x86-64 Linux, its window (`linux/lp/lp_window.c`), sound (`linux/lp/
   guest's word, not a pointer (`rc32_hook.c`, `guest_word`). So the program and its translated code have to be
   position-independent. On x86-64 Linux `build.ninja` and the tests build them so ([the plan](details/PLAN.md#status)).
 
-**Built, and started under emulation (not released).** Learn & Play's Linux program, written for x86-64, builds for
+**Built, and started under emulation (new in 1.24.0).** Learn & Play's Linux program, written for x86-64, builds for
 arm64 from the same tree (2026-12-19). `make -C linux` takes the architecture from the compiler, so a cross compiler
 builds it too. For arm64 it built Learn & Play's part alone then; the Mac game's (`mac`) has come since. What arm64
 needed:
@@ -963,7 +963,7 @@ needed:
 - **A new thread's FPCR.** A Linux thread inherits it from the one that made it (seen under qemu-user). It is set to the
   default, as a Windows thread's MXCSR is (`rc32_teb.c`). The stack guard is a page at least.
 - **The Darwin layer's** two SSE files are the Mac game's, and Learn & Play's program takes nothing of them. They build
-  for arm64 now too (not released): PFFFT's NEON form, and `vcosf` and `vpowf` as four calls of `cosf` and `powf`.
+  for arm64 now too (new in 1.24.0): PFFFT's NEON form, and `vcosf` and `vpowf` as four calls of `cosf` and `powf`.
 - **Already there**: the network guard's filter had its arm64 branch (`netguard_linux.c`). The runtime's fences and the
   FPCR mapping are the Mac's code.
 
@@ -984,7 +984,7 @@ The runs under emulation:
   pinned clang.
 
 On arm64 PCs (2026-12-19 and 20), with the program the AppImage builds. A release builds the AppImage as a beta
-(not released):
+(new in 1.24.0):
 
 - **On the Asahi machine** (16 KB pages, the Apple GPU) the setup and the game work, with the Real Tone Cable.
 - **On a Raspberry Pi 5** (64-bit Raspberry Pi OS, V3D 7.1 with OpenGL 3.1, Mesa 24.2.8) the AppImage set the game up
@@ -1008,7 +1008,7 @@ Still to see:
 | After the renderer's EGL path | `opengl.gfx.offscreen.gl`, the 44 `metal_core_test` sequences, the Cg render tests, `lp.d3d9` on OpenGL |
 | The Mac's alone | everything Metal, `opengl.system.*`, `shim.*.macho`, `libstdcxx.*`, `installer.update`, the measured runs |
 | Need Rosetta | `game.difftest.x86_64`, `platform.difftest.x86_64`, every `*.x86_64` variant |
-| On arm64 Linux now, the Mac game's (not released; by hand, under qemu-user and on the Asahi machine) | `make -C linux check`'s `rt64_test` (the 64-bit runtime with no game, and with the image its binds), `layer_test`, `vector_test`, `mac-check` (the program with no game) and `mac-init-check` (the game's program, given a build); `linux.mac_build` anywhere ([TESTING.md](TESTING.md#the-recompiler)) |
+| On arm64 Linux now, the Mac game's (new in 1.24.0; by hand, under qemu-user and on the Asahi machine) | `make -C linux check`'s `rt64_test` (the 64-bit runtime with no game, and with the image its binds), `layer_test`, `vector_test`, `mac-check` (the program with no game) and `mac-init-check` (the game's program, given a build); `linux.mac_build` anywhere ([TESTING.md](TESTING.md#the-recompiler)) |
 
 The differential harness (`shims/game/harness`) starts an x86-64 program that maps the game image and runs original
 functions against the rewrites. macOS runs it under Rosetta. Linux has no such thing for a Mach-O. The rewrites don't

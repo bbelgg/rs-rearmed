@@ -5,7 +5,7 @@ game's own x86-64 code runs at its own address, mapped by RS Re-ARMed's own load
 Darwin layer, by Linux's own C library, and by the project's shims, built for Linux. The game draws in an SDL 3 window,
 with OpenGL through EGL. Players get an AppImage that sets the game up from their own Steam copy.
 
-On arm64 Linux the Mac game is translated on the player's PC, as Learn & Play is (a beta, not released:
+On arm64 Linux the Mac game is translated on the player's PC, as Learn & Play is (a beta, new in 1.24.0:
 [ARM64.md](../docs/linux/ARM64.md#where-the-mac-game-stands)).
 
 The docs are in [docs/linux](../docs/linux/README.md):
@@ -114,7 +114,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `container-build.sh`, `Containerfile`: build the AppImage on Ubuntu 22.04
   - `build-from-git.sh`: gets the source with git and builds the AppImage in a container
   - `test_rs_install.py`: the setup's tests
-- `lp/`: Learn & Play's program (not released). It is built without the game, as one object (`lp-host.o`). The setup
+- `lp/`: Learn & Play's program (new in 1.24.0). It is built without the game, as one object (`lp-host.o`). The setup
   links that with the translated game (`lp-link.sh`).
   - `lp.mk`: `make lp` and `lp-check`
   - `lp_host.c`: its home and start
@@ -126,7 +126,7 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
 
   The setup is `install/rs_lp.py`. `install/lp_build_linux.py` is the build driver: the translation, compile and link.
   `install/lp_driver.py` holds what the two agree on.
-- `mac/`: the Mac game's program on arm64 (not released). It is built without the game, as one object (`mac-host.o`).
+- `mac/`: the Mac game's program on arm64 (new in 1.24.0). It is built without the game, as one object (`mac-host.o`).
   `install/mac_build_linux.py` links that with the game, translated on the PC that has it (`mac-link.sh`).
   - `mac.mk`: `make mac`, `mac-check`, `mac-library-check`, `mac-init-check` and `mac-video-check`
   - `test/`: the stand-in for the game, and the expected import reports

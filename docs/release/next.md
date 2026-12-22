@@ -1,9 +1,10 @@
 # The next release: what's new
 
 <!-- One entry for each change a player or a mod's author will notice, added in the same piece of work as the
-change, in the words the release notes will use: the bold lead says what is now true, the rest says what it was
-like before. Say which edition when it isn't every one. tools/release/bump.py moves these entries into the release
-notes and empties this file. -->
+change, in the words the release notes will use. Each entry is a list item: a bold first line saying what changed
+for the player, then one to three plain sentences. Say which edition when it isn't every one. Causes and how a fix
+works go in the edition's docs, not here. tools/release/bump.py moves these entries into the release notes and
+empties this file. -->
 
 - **Up to four players on one screen, a beta** (every edition, on by default). Play a Song and Nonstop Play in
   Multiplayer now take a third and a fourth player, each with their own highway, input, tone and results. Save a profile
@@ -29,7 +30,7 @@ notes and empties this file. -->
 
   [How to set it up](https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#arm64-beta).
 - **Learn & Play has to be built again this time** (Learn & Play). On the Mac, click **Build & Install** as usual and
-  allow about 25 minutes. If you set up Learn & Play, or the Mac game on arm64, with a test build on Linux, click
+  allow about 25 minutes. On Linux, if you set up Learn & Play, or the Mac game on arm64, with a test build, click
   **Install Again**. Your saves are kept.
 - **Your DLC is found when you own only Learn & Play** (Learn & Play). The installer could say that Steam hadn't saved
   the list of your DLC yet, and Learn a Song had one song. If songs are missing, click **Refresh Game Files** in the new
@@ -39,13 +40,14 @@ notes and empties this file. -->
 - **Learn & Play no longer closes at start in Exclusive Fullscreen** (Learn & Play). It closed when the saved resolution
   was no longer in the game's list, for example after you lowered the render scale. Now it uses your screen's size.
 - **Learn & Play's menus open faster** (Learn & Play). With about 2,000 songs on one Linux PC, Learn a Song and Lessons
-  open in about 0.1 s instead of 0.5 s, and going back to the main menu takes 0.06 s instead of 0.3 s.
+  open in about 0.1 s instead of 0.5 s, and going back to the main menu takes 0.06 s instead of 0.3 s. Not tried
+  on a Mac yet.
 - **Two players can calibrate at the same time.** The first calibration of two players at once kept asking for more and
   never finished. Now it sets both levels.
 - **Two inputs of the same name can both be used.** With two identical interfaces, the second is now listed as
-  "NAME 2". Before, the game always used the first. On Linux this also happens with one device: a laptop with two
-  microphones, or an interface that the system splits into several inputs. If you use one of two inputs with the same
-  name on Linux, check your choice once.
+  "NAME 2". Before, the game always used the first. On Linux one device can also show up as two inputs of the same
+  name, such as a laptop's two microphones or an interface that the system splits. If you use such an input there, check
+  your choice once.
 - **An input's name is no longer cut short at an accented letter** (the Mac game on Linux). "Café Mic" was only "Caf" in
   the game; now it is "Cafe Mic". If you used such an input, choose it again once.
 - **A Real Tone Cable is listed only as Real Tone Cable** (the Mac game). It no longer shows up under Microphone or

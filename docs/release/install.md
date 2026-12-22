@@ -8,16 +8,18 @@ anywhere.
 
 ### Mac: the Mac game or Learn & Play
 
-You need an Apple Silicon Mac with macOS 12 or later, and Steam with Rocksmith 2014 Remastered (the Mac game) or
-Rocksmith 2014 Learn & Play on your account. Apple's command line tools are the only other requirement, and the
-installer starts their installation if they are missing.
+You need:
+
+- An Apple Silicon Mac with macOS 12 or later.
+- Steam, with Rocksmith 2014 Remastered (the Mac game) or Rocksmith 2014 Learn & Play on your account.
+- Apple's command line tools. If they are missing, the installer starts their installation.
 
 1. Download `RS.Re-ARMed.Installer.app.zip` below, unzip it and open **RS Re-ARMed Installer**.
-2. The installer is not notarized by Apple, so the first time macOS refuses to open it. Open **System Settings →
-   Privacy & Security** and click **Open Anyway** next to the RS Re-ARMed Installer message.
+2. The first time, macOS refuses to open it, as Apple hasn't notarized it. Open **System Settings → Privacy &
+   Security** and click **Open Anyway** next to the RS Re-ARMed Installer message.
 3. Choose your game (Rocksmith 2014 for Mac, or Learn & Play) and click **Build & Install**. Whenever it needs you, a
-   box above the log says what to do. It takes about 15 minutes for the Mac game, plus a few for Preparing shaders, and
-   about 25 for Learn & Play, plus the download.
+   box above the log says what to do. It takes about 20 minutes for the Mac game and about 25 for Learn & Play,
+   plus the download.
 4. When it's done, start the game from the window the installer shows. Later, start it from `~/Applications`,
    Launchpad or Spotlight.
 
@@ -29,8 +31,8 @@ again afterwards.
 
 You need:
 
-- an x86-64 PC with a Linux desktop: Ubuntu 22.04 or newer, or another distribution as recent (glibc 2.35);
-- Steam for Linux, signed in with an account that owns Rocksmith 2014 Edition - Remastered or Learn & Play;
+- An x86-64 PC with a Linux desktop: Ubuntu 22.04 or newer, or another distribution as recent (glibc 2.35).
+- Steam for Linux, signed in with an account that owns Rocksmith 2014 Edition - Remastered or Learn & Play.
 - Python 3, `openssl`, and GTK 3 for Python. Most desktops have them.
 
 The game doesn't have to be installed in Steam.
@@ -54,7 +56,7 @@ Learn & Play's setup takes about 4 hours, and the Mac game hasn't been tried. St
 **Updating:** download the new AppImage, make it executable and open it once. Your saves and game files are kept. If a
 message says the game has to be built again, click **Install Again** in the installer.
 
-See the install guides for [the Mac game](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/mac/INSTALL.md),
+More: the install guides for [the Mac game](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/mac/INSTALL.md),
 [Learn & Play](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/windows/INSTALL.md) and
 [Linux](https://github.com/bbelgg/rs-rearmed/blob/v{version}/docs/linux/INSTALL.md), and the
 [README](https://github.com/bbelgg/rs-rearmed/blob/v{version}/README.md) for features and known issues.

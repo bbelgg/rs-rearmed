@@ -221,9 +221,9 @@ LP_GAME_DIR=<game folder> LP_USER_DIR=<test user folder> RS_STEAM_DATA_DIR=<test
   wait ended (not after the step before). Key codes are hex: Return `24`, Esc `35`, forward delete `75`, Shift
   `38`, Ctrl `3b`, Down `7d`, Up `7e`, Right `7c`; letters as on a Mac keyboard (`02,00,2d,08` is `danc`,
   `00,2e,1f,0f` `amor`).
-- `@text` waits until `text` appears in the log (at most `LP_INPUT_WAIT` seconds, default 120). `@callback 1101`
-  (the Steam stats callback, logged with `RS_STEAM_LOG=1`) means the title screen takes keys; `@DLC:` (with
-  `RS_MODS_LOG=1`, the `[rs-mods] DLC: N archives mounted in F frames, T s` line) is the end of the DLC mounting,
+- `@text` waits until `text` appears in the log, from the press of the last key on (at most `LP_INPUT_WAIT` seconds,
+  default 120). `@callback 1101` (the Steam stats callback, logged with `RS_STEAM_LOG=1`) means the title screen takes
+  keys; `@DLC:` (with `RS_MODS_LOG=1`, the `[rs-mods] DLC: N archives mounted in F frames, T s` line) is the end of the DLC mounting,
   after the profile has loaded: every archive is mounted and every song is in the lists by then. Another `DLC:`
   line can come first when something went wrong (a wait given up, archives not mounted, a file question answered
   wrong): `@archives mounted in` waits for the end's own line.

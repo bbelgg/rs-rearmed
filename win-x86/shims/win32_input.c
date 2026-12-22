@@ -361,8 +361,9 @@ void w32_input_cursor(int32_t *x, int32_t *y) {
 // Steps separated by commas:
 //   SECONDS:KEY  press KEY (a macOS key code in hex: 24 Return, 35 Escape, 75 forward delete,
 //                7e Up, ...) for 100 ms, SECONDS after the window appeared or the last wait ended
-//   @TEXT        wait until TEXT appears in the process's log (stderr) from then on, at most
-//                LP_INPUT_WAIT seconds (default 120); the clock of the next steps starts there
+//   @TEXT        wait until TEXT appears in the process's log (stderr), from the press of the last key on (a menu it
+//                opens may be there before the key is up), or from the end of the last wait, at most LP_INPUT_WAIT
+//                seconds (default 120); the clock of the next steps starts there
 // The log is read through a pipe the script puts in front of stderr; what it reads goes on to
 // the original stderr unchanged.
 static pthread_mutex_t log_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -400,13 +401,18 @@ static void *log_pump(void *arg) {
   return 0;
 }
 
-// wait for text in what the log gets from now on; 0 on timeout
-static int log_wait(const char *text, double secs) {
+static uint64_t log_now(void) {
+  pthread_mutex_lock(&log_mu);
+  uint64_t n = log_total;
+  pthread_mutex_unlock(&log_mu);
+  return n;
+}
+// wait for text in what the log gets from its byte start on; 0 on timeout
+static int log_wait(const char *text, double secs, uint64_t start) {
   struct timespec end;
   clock_gettime(CLOCK_REALTIME, &end);
   end.tv_sec += (time_t)secs;
   pthread_mutex_lock(&log_mu);
-  uint64_t start = log_total;
   int found = 0;
   for (;;) {
     size_t len = strlen(log_tail), since = (size_t)(log_total - start);
@@ -437,14 +443,16 @@ static void *script(void *arg) {
   }
   char *s = arg;
   const char *w = getenv("LP_INPUT_WAIT");
+  uint64_t from = log_now();  // where the next wait looks from
   double t0 = 0, wait_max = w && atof(w) > 0 ? atof(w) : 120;
   char *save = 0;
   for (char *p = strtok_r(s, ",", &save); p; p = strtok_r(0, ",", &save)) {
     double at;
     unsigned key;
     if (*p == '@') {
-      int ok = log_wait(p + 1, wait_max);
+      int ok = log_wait(p + 1, wait_max, from);
       fprintf(stderr, "w32: input script: [%.1f] %s \"%s\"\n", script_now(), ok ? "saw" : "gave up waiting for", p + 1);
+      from = log_now();
       t0 = 0;
       continue;
     }
@@ -452,6 +460,7 @@ static void *script(void *arg) {
     if (at > t0) usleep((useconds_t)((at - t0) * 1e6));
     t0 = at;
     fprintf(stderr, "w32: input script: [%.1f] key 0x%x at %.1f s\n", script_now(), key, at);
+    from = log_now();
     w32_input_key((int)key, 1, key == 0x24 ? '\r' : 0);
     usleep(100000);
     w32_input_key((int)key, 0, 0);

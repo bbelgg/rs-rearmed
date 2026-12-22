@@ -308,11 +308,25 @@ class Setup(Base):
     def test_no_room_for_the_build(self):
         self.windows_game(self.depot)
         self.fx.install_steam_redist()
-        self.cfg["build_disk_bytes"] = 1 << 60
-        with self.assertRaises(rs_install.Failure) as e:
-            self.setup()
-        self.assertEqual(e.exception.code, 4)
+        rooms = [1 << 60, 1 << 20]  # (enough before the download, which took it)
+        with mock.patch.object(rs_lp, "free_bytes", lambda path: rooms.pop(0)), \
+                mock.patch.dict(self.cfg, build_disk_bytes=1 << 30):
+            with self.assertRaises(rs_install.Failure) as e:
+                self.setup()
+            self.assertEqual((e.exception.code, rooms), (4, []))
+            rooms.append(1 << 20)
+            with mock.patch.object(rs_lp, "lp_game") as steam, self.assertRaises(rs_install.Failure) as e:
+                self.setup()
+        self.assertIn("isn't enough free space for the build", str(e.exception))
+        steam.assert_not_called()  # (said before it is asked, where it is known by then)
         self.assertFalse(self.built)
+
+    def test_no_openssl_is_said_first(self):
+        with mock.patch.object(rs_install.shutil, "which", lambda name, *a, **k: None), \
+                mock.patch.object(rs_lp, "lp_game", side_effect=AssertionError("asked Steam")):
+            for step in (self.setup, lambda: rs_lp.refresh(self.args())):
+                with self.assertRaisesRegex(rs_install.Failure, "needs the openssl program"):
+                    step()
 
     def test_a_build_folder_given_once_is_kept(self):
         """RS_BUILD_DIR, given to one setup, is where the starts from the menu and the window's Install Again, which have

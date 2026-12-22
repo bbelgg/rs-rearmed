@@ -150,7 +150,9 @@ class Setup(Base):
 
     def test_no_room_for_the_build(self):
         self.tools()
-        with mock.patch.object(rs_lp, "free_bytes", lambda path: 1 << 20), mock.patch.object(rs_install, "tell") as t:
+        with mock.patch.object(rs_lp, "free_bytes", lambda path: 1 << 20), \
+                mock.patch.object(rs_install, "setup_steam", side_effect=AssertionError("Steam asked")), \
+                mock.patch.object(rs_install, "tell") as t:
             self.assertEqual(self.setup("--game", self.game(os.path.join(self.tmp, "game")), "--no-download"), 4)
         self.assertIn("isn't enough free space for the build", t.call_args[0][0])
         self.assertEqual(self.built, [])

@@ -515,7 +515,8 @@ def free_bytes(path):
 
 
 def build_room(lpi, cfg, work):
-    """The room the build wants where WORK is; a Failure saying so when it isn't there."""
+    """The room the build wants where WORK is; a Failure saying so when it isn't there: before Steam is asked for the
+    game, and again before the build, as the game can take it."""
     have = lpi.lp_build.du(work) if os.path.isdir(work) else 0
     need = max(cfg["build_disk_bytes"] - have, 0)
     free = free_bytes(work)
@@ -543,6 +544,7 @@ def setup(args, run_child=None):
     for the Mac game: the window's, where its box is on, or main's in a terminal."""
     r = rsi()
     r.processor_check()
+    r.openssl_check()
     home = r.home_folder(args.home)
     lp = home_of(home)
     os.environ["LP_HOME"] = lp  # (lp_build.default_home: the copy, the download's note)
@@ -562,6 +564,7 @@ def setup(args, run_child=None):
     made = os.path.isfile(img) and not lpi.image_problem(cfg, img)
     if not made and not lpi.seed_file():  # (said before Steam is asked for the game, not after its download)
         raise Failure(NO_SEED, 2)
+    build_room(lpi, cfg, work)
     compiler_check(lp, host, say)
     say("RS Re-ARMed for the Windows game (Learn & Play).")
     say("On this PC the setup builds Learn & Play from the game's own code. %s The build needs about %s "
@@ -641,6 +644,7 @@ def refresh(args):
     """refresh --learn-play: the account's new DLC, and the copy synced with the folders it was made from, as the Mac's
     learn-play.sh --refresh; the title logo made again when a new static.psarc took it."""
     r = rsi()
+    r.openssl_check()
     home = r.home_folder(args.home)
     lp = home_of(home)
     os.environ["LP_HOME"] = lp

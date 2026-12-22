@@ -129,7 +129,8 @@ def du(top):
 
 
 def build_room(cfg, work):
-    """The room the build wants where WORK is; a Failure saying so when it isn't there."""
+    """The room the build wants where WORK is; a Failure saying so when it isn't there: before Steam is asked for the
+    game, and again before the build, as the game can take it."""
     have = du(work) if os.path.isdir(work) else 0
     need = max(cfg["build_disk_bytes"] - have, 0)
     free = rs_lp.free_bytes(work)
@@ -158,6 +159,7 @@ def intro(home, say):
         raise Failure("Building the Mac game needs a C compiler, and this PC has none. Install clang or gcc from your "
                       "distribution's packages, then install again.", 2)
     cfg = config()
+    build_room(cfg, work_dir(home))
     say("On this PC the setup builds the Mac game from the game's own code. %s It needs about %s free, and keeps "
         "about %s." % (build_time(cfg), human(cfg["build_disk_bytes"]),
                        human(cfg["app_disk_bytes"] + cfg["cache_disk_bytes"])))

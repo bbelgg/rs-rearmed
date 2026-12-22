@@ -224,6 +224,38 @@ class Setup(Base):
         self.assertEqual((str(e.exception), e.exception.code), (self.no_compiler, 2))
         steam.assert_not_called()
 
+    def test_a_build_folder_with_a_space_is_refused_before_steam_is_asked(self):
+        """... from the home (--home, $XDG_DATA_HOME) or $RS_BUILD_DIR, with what to do. A home with a space is fine
+        where the build has a folder of its own, now or since an earlier setup."""
+        spaced = os.path.join(self.tmp, "My Games", "rs-rearmed")
+        build = os.path.join(self.tmp, "build-here")
+
+        def refused(**kw):
+            with mock.patch.object(rs_lp, "lp_game", side_effect=AssertionError("asked Steam")), \
+                    self.assertRaises(rs_install.Failure) as e:
+                self.setup(**kw)
+            self.assertEqual(e.exception.code, 2)
+            self.assertIn("Learn & Play can't be built in a folder with a space in its path (%s" % self.tmp,
+                          str(e.exception))
+            return str(e.exception)
+        os.environ["APPIMAGE"] = "/downloads/RS_Re-ARMed.AppImage"
+        self.assertIn("\n\nRS_BUILD_DIR=%s/rs-rearmed-build /downloads/RS_Re-ARMed.AppImage --home '%s' installer"
+                      % (self.user, spaced), refused(home=spaced))
+        os.environ.pop("APPIMAGE")
+        os.environ.pop("RS_NATIVE_HOME", None)
+        with mock.patch.dict(os.environ, {"XDG_DATA_HOME": os.path.dirname(spaced)}):
+            refused(home=None)
+        os.environ["RS_BUILD_DIR"] = os.path.join(self.tmp, "My Disk")
+        self.assertIn("Set RS_BUILD_DIR to a folder without spaces", refused())
+        self.assertFalse(self.built)
+        self.windows_game(self.depot)
+        self.fx.install_steam_redist()
+        os.environ["RS_BUILD_DIR"] = build
+        self.assertEqual(self.setup(home=spaced), 0)
+        os.environ.pop("RS_BUILD_DIR")
+        self.assertEqual(self.setup(home=spaced), 0)
+        self.assertEqual([a[4] for a in self.built], 2 * [os.path.join(build, "win-x86", "lp")])
+
     def test_no_seed_with_an_image_made_before(self):
         self.windows_game(self.depot)
         self.fx.install_steam_redist()

@@ -821,7 +821,8 @@ the Mac game's x86-64 code on a PC. See [the Mac edition's section](../../mac/IN
   runtime's headers or the list of built-in fixes, the link is refused: a window says so, the program linked before
   starts instead, with the menus it had, and **Install Again** with **Game: Learn & Play** builds it anew, with the
   game files kept. A build folder on another disk, given to `setup --learn-play` with `RS_BUILD_DIR`, is kept for later
-  starts and installs (`learn-play/build-dir`): with its disk not connected, both ask for it. If you no longer have the
+  starts and installs (`learn-play/build-dir`): with its disk not connected, both ask for it. The build folder's path can't have a space in
+  it; where RS Re-ARMed's own folder has one, the setup says how to give the build another. If you no longer have the
   disk, delete `learn-play/build-dir`, and the next install builds in RS Re-ARMed's own folder.
 - **New DLC or custom songs**: a [refresh](#game-files).
 - **Uninstall**: where **Steady latency for USB audio** is on, switch it off first in Settings and switches, which

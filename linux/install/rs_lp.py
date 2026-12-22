@@ -139,6 +139,23 @@ def build_away(home):
     return kept if kept and not os.path.isdir(kept) else None
 
 
+def build_path_check(work, what, home):
+    """A Failure where WORK, the folder WHAT is built in, has a space in its path: the build's own files take it as one
+    word, and lp_build.py (mac_build_linux.py, for the Mac game on arm64) refuses it, but only after the download. What
+    to do where the space is the home's (HOME, $XDG_DATA_HOME): a folder for the build alone, kept for the setups and
+    starts after this one (keep_build_dir). The rest can have spaces."""
+    if not any(ch.isspace() for ch in work):
+        return
+    said = "%s can't be built in a folder with a space in its path (%s). " % (what, work)
+    if os.environ.get("RS_BUILD_DIR"):
+        raise Failure(said + "Set RS_BUILD_DIR to a folder without spaces, then install again.", 2)
+    folder = os.path.expanduser("~/rs-rearmed-build")
+    if any(ch.isspace() for ch in folder):
+        folder = "/folder/without/spaces"
+    raise Failure(said + "Give the build another folder: open the installer from a terminal with this line, then "
+                  "install again.\n\nRS_BUILD_DIR=%s %s" % (folder, rsi().installer_command(home)), 2)
+
+
 CONNECT = ("This version of RS Re-ARMed needs the files the game was built with, and %s isn't there now. Connect its "
            "disk, then start the game again. If you no longer have it, open the installer and click Install Again")
 
@@ -540,6 +557,7 @@ def setup(args, run_child=None):
     build_dir_there(lp)
     build = build_dir(lp)
     work = os.path.join(build, "lp")
+    build_path_check(work, "Learn & Play", home)
     img = os.path.join(build, "image", "Rocksmith2014.exe")
     made = os.path.isfile(img) and not lpi.image_problem(cfg, img)
     if not made and not lpi.seed_file():  # (said before Steam is asked for the game, not after its download)

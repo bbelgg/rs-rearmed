@@ -391,7 +391,7 @@ def elf_machine(path):
 
 
 def no_spaces(**paths):
-    """gen_image.py's build.ninja and mac-link.sh take these paths as single words: one with a space breaks the
+    """gen_image.py's build.ninja takes these paths as single words: one with a space breaks the
     build late, after the translation, so it is refused first, as Learn & Play's build does (lp_build.py)."""
     for what, path in paths.items():
         if any(ch.isspace() for ch in path):
@@ -813,7 +813,7 @@ class Build:
         if start not in STEPS:
             raise BuildError("--from takes %s, not %s" % (", ".join(STEPS), start))
         t0 = time.time()
-        no_spaces(**{"build folder": self.work, "program's part (--host)": self.host})
+        no_spaces(**{"build folder": self.work})
         self.check_host()
         machine = self.check_compiler()
         if start != "link" and not (self.image and os.path.isfile(self.image)):
@@ -914,7 +914,7 @@ class Run:
         self.progress = progress or (lambda f, label: None)
         self.say = say
         self.runner = runner
-        no_spaces(**{"build folder": self.work, "program's part (--host)": self.host})
+        no_spaces(**{"build folder": self.work})
         for f in HOST_FILES:
             if not os.path.isfile(os.path.join(self.host, f)):
                 raise BuildError("no %s in %s (make -C linux mac)" % (f, self.host))

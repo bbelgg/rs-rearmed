@@ -68,6 +68,7 @@ import os
 import platform
 import re
 import select
+import shlex
 import shutil
 import signal
 import stat
@@ -2126,6 +2127,13 @@ def opened_download(home):
         return None
     keep = os.path.join(home, "app", "RS_Re-ARMed.AppImage")
     return None if os.path.exists(keep) and os.path.samefile(appimage, keep) else appimage
+
+
+def installer_command(home):
+    """What opens the installer's window on HOME, for a player to enter in a terminal."""
+    appimage = os.environ.get("APPIMAGE")
+    return " ".join(shlex.quote(a) for a in ([appimage] if appimage else ["python3", os.path.abspath(__file__)]) +
+                    ["--home", home, "installer"])
 
 
 def play_argv(home, steam=None):

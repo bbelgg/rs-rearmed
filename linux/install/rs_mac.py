@@ -145,12 +145,8 @@ def compiler_here():
 
 
 def build_path_check(home):
-    """The build's folder has no space in its path: the build's own files take it as one word, and would fail after
-    the translation."""
-    work = work_dir(home)
-    if any(ch.isspace() for ch in work):
-        raise Failure("The Mac game can't be built in a folder whose path has a space in it (%s). Use a folder "
-                      "without spaces, then install again." % work, 2)
+    """The build's folder has no space in its path, as Learn & Play's (rs_lp.build_path_check)."""
+    rs_lp.build_path_check(work_dir(home), "The Mac game", home)
 
 
 def intro(home, say):

@@ -718,6 +718,13 @@ class Compilers(Tmp):
             mbl.Run(os.path.join(self.top, "My Disk", "mac"), self.host, os.path.join(self.top, "tools"))
         self.assertFalse(os.path.exists(os.path.join(self.top, "My Disk")))
 
+    def test_the_appimages_mount_can_have_a_space(self):
+        """(its name starts with the AppImage's file's: "RS Re-ARMed.AppImage")"""
+        host = os.path.join(self.top, ".mount_RS Re-x", "mac-game")
+        shutil.copytree(self.host, host)
+        with mock.patch.object(mbl, "choose_compiler", return_value=mbl.lbl.Compiler("gcc", "gcc", "ar")):
+            mbl.Run(os.path.join(self.top, "w"), host, os.path.join(self.top, "tools")).close()
+
     def test_none_says_to_install_one(self):
         with self.assertRaisesRegex(mbl.lbl.BuildError, "no compiler here builds the Mac game's code") as e:
             self.choose(set())

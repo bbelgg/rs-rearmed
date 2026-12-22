@@ -200,7 +200,7 @@ class Setup(Base):
         with mock.patch.object(rs_install, "setup_steam", side_effect=AssertionError("Steam asked")), \
                 mock.patch.object(rs_install, "tell") as t:
             self.assertEqual(self.setup("--game", self.game(os.path.join(self.tmp, "game")), "--no-download"), 2)
-        self.assertIn("has a space in it", t.call_args[0][0])
+        self.assertIn("The Mac game can't be built in a folder with a space in its path", t.call_args[0][0])
         self.assertEqual(self.built, [])
 
     def test_again_keeps_the_players_things(self):

@@ -271,6 +271,7 @@ def before_start(home, notes, run_child=None):
     gamefiles, _ = r.the_tools()
     path = os.path.join(home, "logs", RELINK_LOG)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    r.starting(r.game_name())
     with open(path, "w", encoding="utf-8") as log:  # (before last-run.log is opened: a start from the menu has no
         # terminal, and the driver's lines would go nowhere)
         try:

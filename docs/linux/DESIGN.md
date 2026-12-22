@@ -470,7 +470,7 @@ The start (`rs_install.py`'s `prepare` and `run`, the Mac launcher's work in Pyt
 `static.psarc` to the title logo or the original, keeps the game's `Rocksmith.ini` offline
 ([Online services](#online-services)), reads `settings.env` and `options.env` (a value in the environment wins), passes
 the copy's `steam.env`, seeds the offline Steam saves once, removes any stored credentials (`crd`) from them, remakes
-the menu overlay when its tool or the number of players has changed, holds one game at a time (a lock on `logs/running.lock` the game's process
+the menu overlay when its tool or the number of players has changed, holds one game at a time (a lock on `logs/running.lock`, taken before all this, which the game's process
 keeps), writes the game's output to `logs/last-run.log` (the run before's kept as `previous-run.log`), and then
 replaces itself with `rs-rearmed --image <home>/image/Rocksmith2014_x64_decrypted --run <home>/game`. With
 `RS_METAL_HUD=1` it starts the game under MangoHud (`mangohud --dlsym`) where MangoHud is installed; with NVIDIA's
@@ -1144,7 +1144,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   compiles with `$LP_CC`, else the system's clang, else gcc (jobs by the free memory), else clang 23.1.8 downloaded
   into `learn-play/tools` with the sysroot an `LP_SYSROOT=1` AppImage carries, and links with the AppImage's
   `lp-host.o`. The install is `learn-play/image` (`rs2014_lp`, `lp_game.exe`, the DLLs, and the AppImage's libraries
-  and sound modules beside them) with a menu entry of its own. `run --learn-play` relinks the program, the link alone,
+  and sound modules beside them) with a menu entry of its own. `run --learn-play` takes `learn-play/logs/running.lock`, as
+  the Mac game's start does its own, then relinks the program, the link alone,
   when the AppImage's `lp-host.o` changed; if it can't, the program linked before starts with the menus it had. When only the AppImage's
   libraries changed (`.linked` has each one's SHA-256), it puts them beside the program. A build folder given with
   `RS_BUILD_DIR` is recorded in `learn-play/build-dir` for the starts and setups after it. Both are one code with the

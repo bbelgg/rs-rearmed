@@ -922,6 +922,12 @@ class Installer(Gtk.Window):
             alert(self, "%s is already running" % (rs_lp.NAME if lp else "RS Re-ARMed"), "Quit the game first.",
                   Gtk.MessageType.INFO)
             return
+        try:  # (a start under way, which has no process of the game's name yet)
+            with rs_install.one_game(self.edition_home(), "learn-play" if lp else None):
+                pass
+        except rs_install.Failure as e:
+            alert(self, str(e), "", Gtk.MessageType.INFO)
+            return
         rs_install.spawn(rs_install.play_argv(self.home, self.steam) + (["--learn-play"] if lp else []))
 
     def settings_page(self):

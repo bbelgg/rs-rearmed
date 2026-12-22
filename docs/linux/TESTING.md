@@ -455,8 +455,8 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   beside it: `make -C linux all gl` builds what a run needs. The videos' library is the game's own, beside the image
   (the setup's, or a start's, copy; for the program alone, copy `libBink2Macx64.dylib` from the Mac game's
   `Rocksmith2014.app/Contents/MacOS/` into the image's folder).
-- **One game at a time**: `run` holds `logs/running.lock` of its home while the game runs, and a second start in that
-  home is refused ("RS Re-ARMed is already running.").
+- **One game at a time**: `run` holds `logs/running.lock` of its home (Learn & Play's: of `learn-play/`) from its first
+  step until the game ends, and a second start in that home is refused ("… is already running, or still starting.").
 
 ### Unattended runs
 

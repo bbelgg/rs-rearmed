@@ -1446,6 +1446,37 @@ class Start(Base):
         for name in ("gamefiles.py", "cache_overlay.py", "bank_players.py", "psarc_key.py"):
             self.assertIn("../tools/play-native/%s " % name, read(makefile))
 
+    def test_a_second_start_does_nothing_of_a_starts_work(self):
+        """The first start after an update makes the menus' overlay again before the game is there."""
+        self.made()
+        args = argparse.Namespace(home=self.home, steam=self.steam, rest=[])
+        with rs_install.one_game(self.home), mock.patch.object(rs_install, "prepare") as prepare:
+            with self.assertRaisesRegex(rs_install.Failure, "already running, or still starting"):
+                rs_install.run(args)
+            for step in (rs_install.setup, rs_install.refresh):
+                with mock.patch.object(rs_install, "openssl_check"), \
+                        self.assertRaisesRegex(rs_install.Failure, "still starting: quit the game first"):
+                    step(argparse.Namespace(home=self.home, steam=self.steam, progress_lines=False))
+        prepare.assert_not_called()
+
+    def test_the_first_start_after_an_update_says_it_takes_longer(self):
+        """... once, in a notification, where there is no terminal: nothing is seen while it works."""
+        gamefiles, told = self.tools(), []
+        game = self.made()
+        self.addCleanup(setattr, rs_install.starting, "said", False)
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install.shutil, "which", lambda name, *a, **k: "/usr/bin/" + name), \
+                mock.patch.object(rs_install, "spawn", told.append), \
+                mock.patch.object(gamefiles.cache_overlay, "make", lambda g, e, p: ["a"]):
+            rs_install.prepare(self.home, self.steam, {})
+            self.assertEqual(told, [])  # (this version's already)
+            write(os.path.join(game, ".rearmed", "overlay-tool"), "an older program's\n")
+            rs_install.prepare(self.home, self.steam, {})
+            rs_install.starting("RS Re-ARMed")
+        self.assertEqual(told, [["notify-send", "RS Re-ARMed",
+                                 "RS Re-ARMed is starting. After an update this takes a little longer."]])
+
     def test_no_copy_no_start(self):
         with self.assertRaises(rs_install.Failure) as e:
             rs_install.prepare(self.home, self.steam, {})

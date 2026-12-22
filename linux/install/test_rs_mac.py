@@ -390,6 +390,19 @@ class Start(Base):
             with self.assertRaisesRegex(rs_install.Failure, "already running"):
                 self.run_()
 
+    def test_a_second_start_while_the_program_is_linked_again(self):
+        self.installed()
+        write(os.path.join(self.host, "mac-host.o"), b"host 2")
+        link = self.driver
+
+        def linking(argv, progress):
+            with self.assertRaisesRegex(rs_install.Failure, "still starting"):
+                rs_install.run(type("A", (), {"home": self.home, "steam": self.steam, "rest": []})())
+            return link(argv, progress)
+        with mock.patch.object(rs_lp, "lines_through", linking):
+            path, _, _ = self.run_()
+        self.assertEqual((len(self.calls), read(path)), (1, "program linked with host 2"))
+
     def test_the_process_name_is_the_x86_64_ones(self):
         names = []
         os.environ.pop("RS_GAME_PROCESS")

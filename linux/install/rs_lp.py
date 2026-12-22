@@ -535,8 +535,7 @@ def setup(args, run_child=None):
     lines = args.progress_lines
     progress = gamefiles.Progress(lines)
     say = progress.say
-    if r.game_running("learn-play"):
-        raise Failure("RS Re-ARMed Learn & Play is running: quit the game first.")
+    r.no_game(lp, "learn-play")
     host = host_dir()
     build_dir_there(lp)
     build = build_dir(lp)
@@ -642,6 +641,7 @@ def refresh(args):
     if not os.path.isdir(os.path.join(dest, gamefiles.META)):
         raise Failure("There is no copy of Learn & Play's files in %s yet: install it first (setup --learn-play)."
                       % lp, 3)
+    r.no_game(lp, "learn-play")
     info = gamefiles.read_json(os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)) or {}
     steam = info.get("steam")
     if steam and not args.no_dlc and os.environ.get("RS_DLC_FETCH", "1") != "0":
@@ -691,8 +691,13 @@ def run(args, execve=os.execve, run_child=None):
         raise Failure("RS Re-ARMed Learn & Play is not set up in %s yet: open the installer%s and click Install "
                       "(or run setup --learn-play)."
                       % (lp, ", choose Game: Learn & Play" if r.mac_game_here(home) else ""), 3)
-    if r.game_running("learn-play"):
-        raise Failure("RS Re-ARMed Learn & Play is already running.")
+    with r.one_game(lp, "learn-play", by_name=True):
+        start_game(args, home, lp, execve, run_child)
+
+
+def start_game(args, home, lp, execve, run_child):
+    """run(), once no other start or game is there: this process becomes the game."""
+    r = rsi()
     steam, why = r.steam_choice(getattr(args, "steam", None), r.recorded_steam(lp))
     host = None
     try:
@@ -705,6 +710,7 @@ def run(args, execve=os.execve, run_child=None):
     if host and relink_needed(lp, host):
         gamefiles, _ = r.the_tools()
         older = True
+        r.starting(NAME)
         try:
             relink(lp, host, gamefiles.Progress(False), version, run_child)
             older = False

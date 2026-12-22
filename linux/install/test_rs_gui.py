@@ -229,6 +229,18 @@ class Window(unittest.TestCase):
         self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_FRAMES": "128"})
         self.assertFalse(os.path.exists(self.lp))
 
+    def test_play_clicked_again_while_the_game_starts(self):
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            self.choose(game)
+            with mock.patch.object(rs_gui.rs_install, "game_running", return_value=False), \
+                    mock.patch.object(rs_gui.rs_install, "spawn") as spawn, mock.patch.object(rs_gui, "alert") as alert:
+                with rs_gui.rs_install.one_game(home):  # (the start's)
+                    self.win.start_game()
+                self.assertIn("still starting", alert.call_args[0][1])
+                spawn.assert_not_called()
+                self.win.start_game()
+                spawn.assert_called_once()
+
     def test_the_step_line_follows_the_setups_sections(self):
         self.win.said = []
         self.win.line("progress 0.42 Copying the game files… 2.1 GB of 5.8 GB")

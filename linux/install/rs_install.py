@@ -58,6 +58,7 @@ Steam that runs, else the one the copy was made with, else the installed one use
 program, and the game's Steam layer is given its folder (RS_STEAM_DIR).
 """
 import argparse
+import contextlib
 import errno
 import fcntl
 import filecmp
@@ -346,6 +347,10 @@ def game_running(edition=None):
     """The game of EDITION runs: the Mac game's rs-rearmed, or Learn & Play's rs2014_lp (gamefiles.PROCESS's names,
     as on the Mac)."""
     return process_running(os.environ.get("RS_GAME_PROCESS") or (LP_PROCESS if edition == "learn-play" else PROGRAM))
+
+
+def game_name(edition=None):
+    return "RS Re-ARMed Learn & Play" if edition == "learn-play" else "RS Re-ARMed"
 
 
 def spawn(argv):
@@ -718,6 +723,8 @@ def menu_overlay(home, made=False, edition="mac", players=False, older=False):
             marked = overlay is not None and overlay.players_marked(game)
             if overlay is None or (same and marked == players) or (older and not (marked and not players)):
                 return None
+            if not same:
+                starting(game_name(edition))
             names = overlay.make(game, edition, players)
             note = ("[menus] the menu overlay made again %s (%d files)"
                     % ("by this version" if not same else "%s players 3 and 4" % ("with" if players else "without"),
@@ -794,8 +801,7 @@ def setup(args, run_child=None):
     os.environ["RS_NATIVE_HOME"] = home  # (gamefiles.mac_home)
     for d in ("image", "steam", "logs"):
         os.makedirs(os.path.join(home, d), exist_ok=True)
-    if game_running():
-        raise Failure("RS Re-ARMed is running: quit the game first.")
+    no_game(home)
     if not runs_as_is():  # (arm64: the program is built here, by this build's part of it; said before Steam is asked)
         import rs_mac
         rs_mac.host_dir()
@@ -859,6 +865,7 @@ def refresh(args):
     if not os.path.isdir(os.path.join(dest, ".rearmed")):
         raise Failure("There is no copy of the game's files in %s yet: install it first (Install in the installer's "
                       "window, or setup)." % home, 3)
+    no_game(home)
     path = os.path.join(dest, gamefiles.META, gamefiles.SOURCE_INFO)
     info = gamefiles.read_json(path) or {}
     if info.get("steam"):
@@ -1544,8 +1551,8 @@ def bink_source(home):
         return None
 
 
-def prepare(home, steam, base=None):
-    """Everything a start does before the game's program is run; the environment for it."""
+def must_be_set_up(home):
+    """A Failure that says what is missing where the game can't be started from HOME yet."""
     game = os.path.join(home, "game")
     if not set_up(home):
         if files_set_up(home):  # (arm64: the copy made, the program not built)
@@ -1556,6 +1563,12 @@ def prepare(home, steam, base=None):
                           "again (Install in the installer's window, or setup): what is copied is kept.", 3)
         raise Failure("RS Re-ARMed has no copy of the game's files in %s yet: install it first (Install in the "
                       "installer's window, or setup)." % home, 3)
+
+
+def prepare(home, steam, base=None):
+    """Everything a start does before the game's program is run; the environment for it."""
+    must_be_set_up(home)
+    game = os.path.join(home, "game")
     env = dict(os.environ if base is None else base)
     # settings.env and options.env (rs_settings.py), then what the copy recorded (the DLC the account owns, the
     # language, the account; steam_facts): each for a key the environment does not have already, but the first
@@ -1633,9 +1646,69 @@ def run_log(logs, name="RS Re-ARMed"):
             keep_output(last, shown)
 
 
+RUNNING_LOCK = "running.lock"  # in logs/: the start's, then the game's (one_game)
+
+
+def running_lock(home):
+    """HOME's logs/running.lock, taken: its file descriptor; None where nothing can be (a file system without locks, a
+    folder that can't be written). BlockingIOError when a start or a game has it."""
+    logs = os.path.join(home, "logs")
+    try:
+        os.makedirs(logs, exist_ok=True)
+        lock = os.open(os.path.join(logs, RUNNING_LOCK), os.O_RDWR | os.O_CREAT, 0o644)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return lock
+    except OSError as e:
+        os.close(lock)
+        if e.errno in (errno.EWOULDBLOCK, errno.EACCES):  # (EACCES: some network file systems)
+            raise BlockingIOError(e.errno, e.strerror)
+        return None
+
+
+@contextlib.contextmanager
+def one_game(home, edition=None, by_name=False, setup=False):
+    """One game at a time in HOME (Learn & Play's: its learn-play/), from the first thing its start does: a start holds
+    running_lock while this block runs, before it links the program again or makes the menus' overlay, and the game it
+    becomes there keeps it (execve does; nothing else a start runs gets it, as subprocess closes what it isn't given).
+    It goes when they end, however they end. A Failure when another start or game has it, or, with BY_NAME or where
+    there are no locks, when a game of EDITION runs (game_running: a version without the lock, another home's). SETUP:
+    no_game's."""
+    name = game_name(edition)
+    try:
+        lock = running_lock(home)
+    except BlockingIOError:
+        raise Failure("%s is running, or still starting: quit the game first." % name if setup else
+                      "%s is already running, or still starting. Give it a moment." % name)
+    try:
+        if (by_name or lock is None) and game_running(edition):
+            raise Failure("%s is running: quit the game first." % name if setup else "%s is already running." % name)
+        if lock is not None:
+            os.set_inheritable(lock, True)
+        yield
+    finally:
+        if lock is not None:
+            os.close(lock)
+
+
+def no_game(home, edition=None):
+    """A Failure for a setup or a refresh while a start or a game is there (one_game)."""
+    with one_game(home, edition, by_name=True, setup=True):
+        pass
+
+
 def run(args):
     processor_check()
     home = home_folder(args.home)
+    must_be_set_up(home)
+    with one_game(home):
+        start_game(args, home)
+
+
+def start_game(args, home):
+    """run(), once no other start or game is there: this process becomes the game."""
     steam, why = steam_choice(getattr(args, "steam", None), recorded_steam(home))
     game, image = os.path.join(home, "game"), os.path.join(home, "image", IMAGE_NAME)
     exe = program() if runs_as_is() else None
@@ -1644,13 +1717,6 @@ def run(args):
         import rs_mac
         exe = rs_mac.program(home)
     notes.insert(0, "[steam] Steam's folder: %s (%s; %s)" % (tilde(steam), STEAM_NAMES[steam_kind(steam)], why))
-    # One game at a time: the lock is the game's from here, and goes when it ends.
-    lock = os.open(os.path.join(home, "logs", "running.lock"), os.O_RDWR | os.O_CREAT, 0o644)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        raise Failure("RS Re-ARMed is already running.")
-    os.set_inheritable(lock, True)
     run_log(os.path.join(home, "logs"))
     argv = with_hud([exe, "--image", image, "--run", game] + list(args.rest), env, notes)
     lower_quantum(game, env, notes)
@@ -1968,6 +2034,20 @@ def tell(text, error=True, window=True):
                 return
             except OSError:
                 pass
+
+
+def starting(name):
+    """The first start of another version links the game's program again (where it was built on this PC) and makes the
+    menus' overlay, some seconds with nothing to see: said once, where there is no terminal, in one of the desktop's
+    notifications, which goes by itself. Not waited for."""
+    if starting.said or on_terminal() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        return
+    starting.said = True
+    if shutil.which("notify-send"):
+        spawn(["notify-send", "RS Re-ARMed", "%s is starting. After an update this takes a little longer." % name])
+
+
+starting.said = False
 
 
 def zenity_text(text):

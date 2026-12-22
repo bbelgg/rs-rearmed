@@ -7,6 +7,7 @@ machine.
     python3 linux/install/test_rs_lp.py
 """
 import contextlib
+import errno
 import hashlib
 import io
 import json
@@ -542,6 +543,77 @@ class Start(Base):
         self.assertEqual(read(os.path.join(image, "rs2014_lp")), "program linked with host 2")
         self.assertEqual(read(os.path.join(image, "libRSAudioPipewire.so")), "new module")
         self.assertFalse(rs_lp.relink_needed(self.lp, self.host))
+
+    def test_a_second_start_while_the_program_is_linked_again(self):
+        """The first start after an update links the program again before there is a game to be found by its name: a
+        second one then (Play clicked twice) starts nothing, and nor does a setup or a refresh."""
+        self.installed()
+        write(os.path.join(self.host, "lp-host.o"), b"host 2")
+        started, refused = [], []
+
+        def execve(path, argv, env):
+            started.append(read(path))
+
+        def linking(argv, progress):
+            for step in (lambda: rs_lp.run(self.args(), execve=execve, run_child=lambda a, p: 1), self.setup,
+                         lambda: rs_lp.refresh(self.args())):
+                with self.assertRaises(rs_install.Failure) as e:
+                    step()
+                refused.append(str(e.exception))
+            return self.driver(argv, progress)
+        with self.stderr():
+            rs_lp.run(self.args(), execve=execve, run_child=linking)
+        self.assertEqual(started, ["program linked with host 2"])
+        self.assertEqual(refused, [
+            "RS Re-ARMed Learn & Play is already running, or still starting. Give it a moment."] + 2 * [
+            "RS Re-ARMed Learn & Play is running, or still starting: quit the game first."])
+        self.assertEqual([a[3] for a in self.built], ["relink"])
+        self.run_()  # (and with that over, the next one starts)
+
+    def test_the_game_keeps_the_lock_and_it_goes_when_the_game_does(self):
+        """... also when the game is killed, and whatever helper of the start's is still there."""
+        self.installed()
+        program, said = os.path.join(self.lp, "image", "rs2014_lp"), os.path.join(self.tmp, "started")
+        write(program, "#!/bin/sh\necho $$ > \"%s\"\nexec sleep 60\n" % said)
+        os.chmod(program, 0o755)
+        argv = [sys.executable, "-I", os.path.join(HERE, "rs_install.py"), "--home", self.home, "--steam", self.steam,
+                "run", "--learn-play"]
+        env = dict(os.environ, RS_ALLOW_ROOT="1")  # (a container's root)
+        for _ in range(2):
+            game = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.addCleanup(game.stdout.close)
+            self.addCleanup(game.kill)
+            for _ in range(200):
+                if os.path.exists(said) and read(said):
+                    break
+                time.sleep(0.05)
+            self.assertEqual(read(said), "%d\n" % game.pid)  # (the start itself became the game)
+            second = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=20)
+            self.assertEqual(second.returncode, 1)
+            self.assertIn("already running, or still starting", second.stderr)
+            game.kill()
+            game.wait(timeout=20)
+            os.unlink(said)
+        helpers, popen = [], subprocess.Popen
+        with rs_install.one_game(self.lp, "learn-play"), mock.patch.object(
+                rs_install.subprocess, "Popen", lambda *a, **k: helpers.append(popen(*a, **k)) or helpers[-1]):
+            self.assertTrue(rs_install.keep_quantum(-1, -1))
+        self.addCleanup(helpers[0].wait)
+        self.addCleanup(helpers[0].kill)
+        self.assertIsNone(helpers[0].poll())
+        rs_install.no_game(self.lp, "learn-play")
+
+    def test_a_game_found_by_its_name_or_a_file_system_without_locks(self):
+        self.installed()
+        with mock.patch.object(rs_install, "game_running", lambda edition=None: edition == "learn-play"):
+            with self.assertRaisesRegex(rs_install.Failure, "Learn & Play is already running[.]$"):
+                self.run_()  # (another home's, or a version's without the lock)
+        with mock.patch.object(rs_install.fcntl, "flock", side_effect=OSError(errno.ENOLCK, "No locks available")):
+            self.run_()
+            with mock.patch.object(rs_install, "game_running", lambda edition=None: True), \
+                    self.assertRaisesRegex(rs_install.Failure, "^RS Re-ARMed is already running[.]$"):
+                with rs_install.one_game(self.home):
+                    self.fail("two games")
 
     def test_new_libraries_with_the_same_host_are_put_beside_the_program(self):
         self.installed()

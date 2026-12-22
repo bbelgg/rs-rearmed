@@ -1,5 +1,5 @@
 // RS Re-ARMed Installer — a native macOS app that builds and installs the game
-// following the steps in docs/mac/INSTALL.md, with a progress bar and live log.
+// following the steps in docs/mac/details/INSTALL.md, with a progress bar and live log.
 //
 // Build:  tools/installer/build.sh
 // Requires macOS 12+, Apple Silicon.

@@ -119,7 +119,7 @@ static int renderer_named(const char *s) {
 static int renderer_file(const option *o) {  // the renderer's choice in its file
   char path[1024], v[32] = "";
   if (!home()) return o->dflt;
-  snprintf(path, sizeof path, "%s/renderer", home());  // the renderer's file (docs/mac/INSTALL.md, Renderer)
+  snprintf(path, sizeof path, "%s/renderer", home());  // the renderer's file (docs/mac/details/INSTALL.md, Renderer)
   FILE *f = fopen(path, "r");
   if (f) {
     if (fscanf(f, "%31s", v) != 1) v[0] = 0;

@@ -2,8 +2,8 @@
 # runners: no game, no game file, no secret, nothing signed, tagged or published.
 #
 #   Mac    tools/release/check.py --all: every suite of tools/release/scope.py, after the root CMake build of
-#          docs/mac/INSTALL.md (Build by hand, steps 2 and 4), with the Xcode the releases are built with. A suite
-#          that needs a game file skips, as on a Mac without the game; GitHub's Mac is a virtual one, with no OpenGL,
+#          docs/mac/details/INSTALL.md (Build by hand, steps 2 and 4), with the Xcode the releases are built with. A
+#          suite that needs a game file skips, as on a Mac without the game; GitHub's Mac is virtual, with no OpenGL,
 #          and the tests that need it are left out (RS_VIRTUAL_MAC). The table of the suites is in the run's
 #          summary, and check.py's logs and checks.json are kept as an artifact.
 #   Linux  where the commit has the Linux edition (linux/Makefile): its build in a container of Ubuntu 22.04 with
@@ -79,8 +79,8 @@ jobs:
 
       - name: Python environment
         run: |
-          # The build's venv as the installer makes it (docs/mac/INSTALL.md, Build by hand, step 2), with macOS's own
-          # Python. Learn & Play's list adds Unicorn and pefile, so that the recompiler's cases (inner64, inner32,
+          # The build's venv as the installer makes it (docs/mac/details/INSTALL.md, Build by hand, step 2), with macOS's
+          # own Python. Learn & Play's list adds Unicorn and pefile, so that the recompiler's cases (inner64, inner32,
           # hand32) and Learn & Play's installer tests run instead of skipping.
           /usr/bin/python3 -m venv build/venv
           build/venv/bin/pip install --disable-pip-version-check -r requirements.txt -r win-x86/install/requirements.txt

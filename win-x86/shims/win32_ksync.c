@@ -29,7 +29,7 @@ pthread_cond_t w32_hwake = PTHREAD_COND_INITIALIZER;
 // and a change of an object wakes only the threads waiting for it (w32_hwake_obj). With one
 // condition for every wait, each SetEvent woke every waiting thread of the game, a dozen of them,
 // most in a wait that would not end for minutes, to re-check and sleep again: in a song the
-// process used 69% of a core with it and 52% without (docs/windows/PERFORMANCE.md). w32_hwake stays for the
+// process used 69% of a core with it and 52% without (docs/windows/details/PERFORMANCE.md). w32_hwake stays for the
 // thread start-up handshakes. LP_WAKE_ALL=1 wakes every waiting thread on every change again (for
 // telling a missed wake-up from other hangs; it costs more than the old broadcast did).
 typedef struct waiter {

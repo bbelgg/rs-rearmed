@@ -56,7 +56,7 @@ wrappers=
 
 echo "=== Translating $img → $gen (jobs=$jobs) ==="
 # The options are the installer's (win-x86/install/lp_build.py, TRANSLATE_OPTS): -mno-outline keeps the
-# machine outliner from splitting the generated code into fragments (docs/windows/PERFORMANCE.md). It is for
+# machine outliner from splitting the generated code into fragments (docs/windows/details/PERFORMANCE.md). It is for
 # clang on arm64, the Mac's; gcc doesn't take it, so Linux leaves it out.
 opt=-O2
 [ "$(uname -s)" != Darwin ] || opt="-O2 -mno-outline"

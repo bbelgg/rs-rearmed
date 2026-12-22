@@ -345,11 +345,11 @@ def available_memory(meminfo="/proc/meminfo"):
 
 def default_jobs(cores=None, memory=None, compiler=None):
     """One job per core, as many as fit in half the memory: an 8 GB Mac gets 6, with the system and whatever else
-    is open. Measured on the game: docs/windows/PERFORMANCE.md. gcc, the cc of most Linux systems, takes about twice
-    clang's memory on the same C (measured on x86-64 Linux, on a 10 MB part of a translated DLL: 1.3 GB against
-    0.65), so with it a job counts double. COMPILER is what the compiler says to --version; on the Mac it is clang.
-    On Linux the memory counted is what is free (available_memory), not all of it: the build runs from the setup,
-    with the desktop and whatever else is open."""
+    is open. Measured on the game: docs/windows/details/PERFORMANCE.md. gcc, the cc of most Linux systems, takes
+    about twice clang's memory on the same C (measured on x86-64 Linux, on a 10 MB part of a translated DLL: 1.3 GB
+    against 0.65), so with it a job counts double. COMPILER is what the compiler says to --version; on the Mac it is
+    clang. On Linux the memory counted is what is free (available_memory), not all of it: the build runs from the
+    setup, with the desktop and whatever else is open."""
     if memory is None:
         if sys.platform == "darwin":
             r = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True)

@@ -65,8 +65,9 @@ d3dcompiler_42_rebased_sha256 = "f7b8ea7f447d8cfe279d021a4febba5389a792ca3ee9bba
 # --- The build (win-x86/install/lp_build.py), measured on an M2 (8 cores) with the pinned build: what the
 # installer says up front and checks before it starts.
 build_minutes = 25
-# Peak memory of the build, measured (docs/windows/PERFORMANCE.md): what a Mac doesn't have of it goes to swap, on the
-# startup disk, wherever the build folder is. Every Mac has this much, since the translator's peak went from 23 GB.
+# Peak memory of the build, measured (docs/windows/details/PERFORMANCE.md): what a Mac doesn't have of it goes to swap,
+# on the startup disk, wherever the build folder is. Every Mac has this much, since the translator's peak went from
+# 23 GB.
 build_peak_memory_bytes = 3221225472
 # Left free on the startup disk at the end, for macOS.
 startup_margin_bytes = 2147483648

@@ -1,0 +1,508 @@
+# Windows port: status and plan, in full
+
+The short version: [PLAN.md](../PLAN.md).
+
+The Mac port's plan: [Mac plan](../../mac/PLAN.md). How things are checked: [TESTING.md](../TESTING.md). The
+measurements: [PERFORMANCE.md](PERFORMANCE.md). Earlier releases are in git and on the
+[Releases](https://github.com/bbelgg/rs-rearmed/releases) page.
+
+## Status
+
+What the edition does today, in the order of the [Mac plan](../../mac/details/PLAN.md#status). An item that says "as
+the Mac edition" is described there. What has not been tested is under [Open issues](#open-issues).
+
+**The game**
+
+- **Released**: `VERSION` says which release this is. An item marked as not released is on `main` only.
+- **Checked on**: one Mac (M2), with a 75 Hz external display and the built-in Retina screen.
+- **Works**: the game offline, with the Uplay screens skipped. Songs to the end, Score Attack, the Guitarcade, Session
+  Mode, Nonstop Play, the video lessons and the Tone Designer's Edit Tone. Custom songs and DLC. Enumerate, EXIT GAME
+  and Refresh Game Files. Command-Q and the close button, in 0.3-0.5 s. The built-in fixes, with no intro screens or
+  Auto Save warning.
+- **Performance**: a song holds the display's rate: 60 fps on a 60 Hz display, 74.9 on 75 Hz. It takes 51.7-53.5% of
+  a core and 1.38-1.39 GB. That is about the CPU of the original under Rosetta. The Mac edition takes 44.4-45.9% and
+  1.26-1.28 GB ([PERFORMANCE.md](PERFORMANCE.md#toward-the-mac-edition)). The title is up in about 7 s. Guest memory
+  doesn't grow over songs in a row.
+- **Rocksmith 1 songs**: by the Mac edition's rule and code. The DLC pack's songs show for the DLC that count as owned
+  (new in 1.17.1). A copy or refresh finds those from Steam and its files. One was found by a search and played to the
+  note highway with its DLC counted as owned. Without that, it wasn't listed. In 1.17.0, all of them showed while the
+  CDLC skip was on.
+- **Two players**: a song with each player on their own input, as the Mac edition.
+
+**Sound and input**
+
+- **Guitar input**: a Real Tone cable device (a virtual one named like the cable), the microphone, and other
+  interfaces through Direct Connect. Every channel is in the input list. Input channel and gain, and calibration that
+  can boost.
+- **Output**: follows the system's default.
+- **Game Mode**: the app's category is music, as the Mac edition.
+- **Trackpad scrolling**: lists scroll with a trackpad, and always have. The pixels add up into steps
+  (`rsp_scroll_steps`, shared with the Mac shell), so both editions move the same number of rows for the same swipe.
+
+**Picture**
+
+- **Renderer**: Metal only, through the Mac edition's renderer. A window, full screen, Retina.
+- **Screen shape**: the game draws at its screen's or window's own shape, with no bars, as the Mac edition. The
+  original fits a 16:9 picture into the screen ([DESIGN.md](../DESIGN.md#screen-and-window)). A window resized in
+  Windowed mode becomes the game's resolution. `RS_WINDOW_ANY_SHAPE=0` keeps the original.
+- **Retina, colour and a sharper picture**: as the Mac edition. The renderer is shared.
+- **Sharpening** (new in 1.21.0): `RS_METAL_SHARPEN`, as the Mac edition. Compiled, not run yet.
+- **Performance overlay and low latency** (new in 1.20.0): `RS_METAL_HUD` and `RS_METAL_DRAWABLES`, as the Mac
+  edition, from the same header (`shims/platform/include/rsp_layer.h`). Compiled, not run yet.
+- **The tuner's red peg** (new in 1.18.0): as the Mac edition, from the renderer's rule for a draw that samples its own
+  target ([DESIGN.md](../DESIGN.md#direct3d-9)). Before the rule, the tuner also turned purple with a back buffer of
+  1102x717 or 1104x718, in 9 of 10 runs at those sizes. With the rule, five runs at 1102x717 and one at 1470x956 show
+  the tuner as it should be.
+- **Render scale** (new in 1.18.0; above 100% new in 1.22.0): `RS_METAL_SCALE=N`, as the Mac edition, from the same
+  header. The desktop the game sees, and a resized window, are at N%. 50% (a 735x478 frame) was played full screen on a
+  1470x956 Retina screen to a song's note highway, and is fine. Above 100 (more pixels, scaled down to the screen's when
+  there are more than it has) has not been run in this game.
+- **In the game's menu** (new in 1.20.0; SHARPENING and the rows that take effect at once new in 1.21.0): OPTIONS →
+  ADV DISPLAY SETTINGS lists eleven of the picture switches after the game's own rows. They are the Mac edition's
+  thirteen without RENDERER and MULTITHREADED GL ENGINE, as this edition has Metal only. A change is saved to
+  `options.env` ([INSTALL.md](INSTALL.md#settings-and-switches)). SHARPENING, ANTI-ALIASING, TEXTURE FILTERING and
+  COLOR take effect at once (not yet run here); the others at the next start. Played on a test build: the rows, their
+  values, FRAME RATE's slider, ANY WINDOW SHAPE's checkbox, LOW LATENCY greyed at a fixed frame rate, and a change saved
+  and set back. Not tried: dragging the list's scroll bar with the mouse, a switch set for the session, and the
+  installed app's next start with a changed row.
+
+**Built-in fixes** (the Mac edition's, on this game's own functions and with the same switches:
+[DESIGN.md](../DESIGN.md#built-in-fixes-and-mods))
+
+- **Switched off in the installer**: as the Mac edition. `lp_settings.c` reads `learn-play/settings.env` and
+  `learn-play/options.env` (new in 1.17.0) before anything reads a switch. It logs what it used at the top of
+  `last-run.log`, as the Mac launcher does.
+- **Memory in a long session** (new in 1.17.0): the game no longer grows by about 5 MB a minute while a song plays.
+  Present empties an autorelease pool of the game thread's each frame. Before, the Metal backend's render encoders and
+  replaced buffers stayed for the whole run ([PERFORMANCE.md](PERFORMANCE.md#a-long-run)).
+- **Batched DLC mounting**: the loop waits for each mount to finish, so every archive of a large library is mounted.
+  "Enumerating downloadable content..." stays until every song is in the lists. A large library mounts in half the
+  time (new in 1.17.0), as in the Mac edition and from its source:
+  - the asset loader thread doesn't pause 10 ms between files while archives are mounted;
+  - the flag is held for manifests still to come;
+  - a step no longer asks every mounted archive for the shader cache's files.
+
+  With 2,250 archives, 2,100 of them the Mac edition's through a mod, the text used to show for 42 s, and a search
+  right after it found 1,494 of 1,977 matches. Now the text and the last song end together after 20 s. 150 archives
+  take 0.6 s.
+- **Calibration and the tuner at any frame rate** (new in 1.16.0): as the Mac edition, from the same source, with this
+  game's eight points.
+- **Skip Tuner in the Guitarcade** (new in 1.16.0): as the Mac edition, from the same source, with this game's point.
+- **The white loading screen and Learn a Song's long songs** (new in 1.21.0): as the Mac edition, from the same
+  source, with this game's points. Not run in the game yet.
+- **Learn a Song's scroll bar** (new in 1.18.0): as the Mac edition, by the same overlay. This game's song list is the
+  same file. The other lists, and a bar for those that had none (new in 1.18.0): as the Mac edition, by the same rule.
+- **A fixed frame rate** (new in 1.16.0): `RS_FPS=N`, the installer's Frame rate, with the Mac edition's rule and clock
+  (`shims/platform/include/rsp_fps.h`). Vsync is off, and a frame comes every 1/N s, whatever the display's rate.
+- **Shared with the Mac edition** (new in 1.16.0): these are the Mac's source (`overrides/mods/mods_shared.c`,
+  `framerate.c`): the switches, the log (its lines start `[rs-mods] `, as the Mac's), the start, the intro skip, the
+  song ownership during a mount, Player 2's saved input and the frame rate fixes. So is what the batched DLC mounting
+  does around its steps (new in 1.17.0). DESIGN.md says what stays this port's own, and why. For Player 2's saved
+  input, this game's `input_bind` is a hook point: the Mac's call, with its second argument folded away. The shared
+  hook frees the name's text, which this port's own version left behind, as the Mac's did.
+- **By name** (new in 1.16.0): `win32_overrides.c` names every function, global and field of the game through
+  `tools/targets/win-x86`, as the Mac's overrides do through `mac-x64` ([DESIGN.md](../DESIGN.md#per-game-tables)).
+  The list of functions it replaces is a table too (`names/overrides/win32.list`), and the translation's skip file is
+  made from it.
+
+**Installer and game files**
+
+- **Installer**: the Mac edition's GUI installer. It has Steam download the pinned Windows build and the account's
+  DLC.
+- **The installer updates itself** (new in 1.17.0): as the Mac edition. It is the same app.
+- **Where the game files are kept**: as the Mac edition, by the same code.
+- **The download code is shared with the Mac edition**: the Steam steps, the room check, the link to another disk,
+  Steam's log and the wait are in `tools/play-native/gamefiles.py`. The Mac game uses them when it isn't installed in
+  Steam. `lp_install.py` keeps this game's figures.
+- **The game image**: unpacked on the Mac from the user's own exe with the release's seed, or made from a capture for
+  a build without one ([win-x86/unpack](../../../win-x86/unpack/README.md)).
+
+**Mods**
+
+- **Loading and hook points**: 23 of the Mac's 28 hook points for mods. The latest released is `si_io`, a guitar
+  input's buffers before the game has them (new in 1.18.0). The Mac game's CoreAudio input function has no counterpart
+  here, so the capture stream runs the hooks. The overlay API, the render API, the `mods/` folder and one mod ABI with
+  the Mac ([DESIGN.md](../DESIGN.md#built-in-fixes-and-mods)): `rearmed-mods.dylib` runs as the same file. No mod code
+  runs without the network guard.
+  - **The five not here**: `input_mode_is_cable` is inlined into a function `win32_overrides.c` replaces. The other
+    four are among the seven new with the Mac's work on inputs and players (not released). This game has them in place,
+    or they are not found yet. The other three of the seven, `mp_options_select`, `mp_main_select` and `mp_main_back`,
+    are here.
+  - **For a third and a fourth player** (not released) there are 164 more, and 125 of them have an address here. The
+    other 39 are functions of the Mac's that this game has inlined or in another shape. Their work is done here by
+    names of that shape, edits or mid points (`string_colour_at`'s by the mid points `colours_player1` to `19`).
+- **Files a mod serves**: as the Mac edition, through the Win32 seam's file calls.
+- **Edits and mid points, and 7-string charts**: as the Mac edition, with this game's tables
+  (`tools/targets/win-x86/edits.map`, `mids.map`). The points that are the Mac's own are `none` here. Also as the Mac
+  edition, new in 1.21.0: native charts, eight-string guitars, extended basses and local co-op. Two groups are this
+  game's own: `seven_glow` and `seven_barre`.
+- **What the game names for mods**: as the Mac edition, with these differences:
+  - The palette textures are BGRA here, so their hashes differ from the Mac's.
+  - The note the game hears and the note counts are reached as RSMods reaches them on this game: the counts from the
+    UI manager, and in Score Attack by its own names.
+  - The Mac's names for its game's own route, `game_root_state` to `component_type`, are unsupported here (new in
+    1.19.0).
+  - The hooks on the tone change and on the song lists' names are wrapped at the functions RSMods patches.
+- **Your own plug-in** (rearmed-mods' ToneHost add-on): played with Helix Native at 64 frames, as on the Mac. Its open
+  work is kept with it.
+- **The tables** (`tools/targets/win-x86`): every name has an entry, and `check.py` covers both targets. Most symbols
+  and offsets are read from the Windows code. The map says why for the rest: inlined, folded or specialised by LTCG,
+  or no counterpart. 205 names have `custom` conventions (LTCG register arguments), which their overrides read by hand.
+
+**iPhone and iPad**
+
+- **iPhone and iPad** (experimental, not released, built from a clone: [ios/README.md](../../../ios/README.md)): the
+  game, seam and renderer compiled for iOS. It is played by touch, with a key bar that hides in a song, and takes
+  guitar input from the Real Tone Cable or an interface. It was run on an iPhone 15 Plus with a free Apple account,
+  built without the two entitlements (`LP_IOS_BASIC=1`), before the app became shared with the Mac edition. Since
+  then it is compiled (`ios/check.sh`) and not run on a device. The deploy leaves `dlc/` out unless asked
+  (`LP_IOS_DLC=1`; not released). Songs go into `game/dlc` with the Files app or come from the song folder, as in the
+  Mac edition; not yet tried with this game on a device. The Mac edition's counterpart, run on an iPad Air:
+  [its plan](../../mac/details/PLAN.md#status).
+
+**Linux**
+
+- **x86-64 Linux** (not released): plays. The Linux edition's installer sets this game up and builds it on the
+  player's PC, with this installer's steps and tools. It has the same Win32 layer. The D3D9 layer draws through the
+  renderer's OpenGL path, and this audio layer runs on the Linux edition's sound. Where it stands:
+  [the Linux plan](../../linux/details/PLAN.md#status).
+- **arm64 Linux**, a beta (not released): the Linux edition's arm64 AppImage sets up this game or the Mac one. This one
+  is tested on a Raspberry Pi 5 and an M1 MacBook Air with Fedora Asahi Remix
+  ([the Linux plan](../../linux/details/PLAN.md#status)).
+
+## Open issues
+
+**Faults and limits**
+
+- winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
+- **A large library's mounting time**: 2,250 archives take 19 to 20 s here, 8.6 ms each. The Mac edition takes 2.3 to
+  3.3 ms an archive. Three things differ, none of them measured apart:
+  - 2,100 of these archives are the Mac edition's, which a mod serves in this game's form as they are opened.
+  - This loop waits for each archive's file to be closed, by a thread of the game's. The Mac's waits on the game's own
+    queue of packages (`dlc_package` and `dlc_package_queue`, not matched here).
+  - A frame of the mounting took 87 ms, 50 of them the loop's budget.
+- **What started the purple tuner** was not found. The loop it grew in is gone: the glow's blur no longer reads its own
+  last frame. But what first put purple into the glow's texture, at its right edge, is not known. It happened at a
+  1102x717 and a 1104x718 back buffer, not at 1280x720 or 1470x956, and nothing the game drew there explains it. The
+  red peg has not been compared with the game on Windows.
+- **The white loading screen and Learn a Song's long songs** have fixes that have not been run in this game: the menu
+  movie's request asked for again (`RS_MODS_MENU_RETRY`), and four alternate arrangements on the page
+  (`RS_MODS_ARRANGEMENTS`). The page shows four alternates at a time, and the arrow keys and the wheel scroll the rest;
+  Page Up and Down don't ([the Mac plan](../../mac/details/PLAN.md#open-issues)).
+- **Two crashes seen once each**: one on the stage at the tuner skip (`lp: signal 10: guest address 0x0`), and a fault
+  at guest address 0x168 before it. Neither has come back.
+- **A song ending a few seconds in**: with the machine heavily loaded by other builds, a song went back to its page
+  soon after it started, in most runs. The profile was saved as at a song's end, and there was no game exception
+  (`RC32_LOG_RAISE`). Not looked into further.
+- **Two COM object tables**: the D3D9, audio and Steam faces share the seam's thunk cells, vtables and guest memory
+  (`win32_guestobj.c`). But the audio and D3D9 faces still each keep their own table of objects and their own
+  `IUnknown`. D3D9's also has internal references and forwarded counts.
+- **CPU and memory**: more than the Mac edition on the same route
+  ([PERFORMANCE.md](PERFORMANCE.md#toward-the-mac-edition)). The memory order costs about 1 ms a frame at the
+  display's rate ([PERFORMANCE.md](PERFORMANCE.md#memory-order)).
+- **Shaders the list doesn't have**: the corpus has the programs seen in runs. The Guitarcade's games wait for a guitar
+  at calibration, so it has only their effects, and it has one venue of Venue Mode. Run them with `LP_SHADER_LOG` and
+  add them ([TESTING.md](../TESTING.md#shaders-of-a-run)). A program not in it stalls about 0.25 s the first time.
+- **After a macOS update** the first play compiles again unless the warm-up is run again. The Mac edition does it at
+  its next start when safe load is on. Here it would be `rs_gfx_prepare` at context creation, with a line on the black
+  window.
+- **One DLC archive differs between depots**: one name (`notegew2_p.psarc`) has two versions, 2 bytes apart. The copy
+  keeps one. What the bytes do has not been read.
+- **Song archives per platform**: this game reads the PC archives (`*_p.psarc`), and RS Re-ARMed has no converter
+  ([Mac plan](../../mac/details/PLAN.md#open-issues)).
+- **A new exe build** needs a loaded copy of the game for its relocation sites. Nothing reads them out of the capture
+  VM yet.
+- Fixed function not implemented (logged once): vertex blending, sphere maps, bump mapping, user clip planes, point
+  sprites.
+
+**Not tested or not done yet**
+
+- **Seven-String's frame edits against their functions' ends**:
+  - The Mac table's WC1 grew a function's frame without giving it back at its end. That crashed the Linux edition
+    mid-song. WC1b mends it for the Mac game (new in 1.23.0).
+  - This game's four frame edits (NGP `0x01365243`, PUBNL `0x01067b03`, RQ1 `0x01339533`, WC1 `0x013f60b3`) haven't
+    been read against their functions' epilogues.
+  - One that ends with `mov esp, ebp` needs nothing more. One that ends with `add esp` needs its partner.
+- **The published installer**: recent releases' installer hasn't been run, nor a full install from the tag. The
+  install scripts and test installs were.
+- **The installer's update of itself** (new in 1.17.0): as the Mac edition
+  ([Mac plan](../../mac/details/PLAN.md#open-issues)).
+- **Game files**: the Game files choice and the move of the copy, by hand on this edition. A download from the real
+  Steam since the download code moved into `gamefiles.py`.
+- **Batched DLC mounting**, not run with the new code:
+  - a library of thousands of this game's own archives (the large one here is mostly the Mac edition's, through a
+    mod);
+  - Enumerate with new archives to mount;
+  - an enumeration started while the flag is held for manifests (in the shared source's test only);
+  - `RS_MODS_BUDGET_MS=0`;
+  - an archive in `dlc/` that brings a shader's hash file (the step's question then goes to the whole file system;
+    none exists to try);
+  - a mount that is not finished (the steps then go on after 1 s, with a line in the log);
+  - a manifest that does not come (the mounting then goes on after 5 s, with a line in the log). The shared source's
+    test has that case; no game run has either.
+- **A mount that takes more than a second**: this loop then takes its steps without waiting.
+  - A step taken before a mount is finished drops its archive, as the loop before 1.14.1 did for every one. The log
+    then has `DLC: N archives were not mounted`, after the line that says the wait was given up.
+  - The loop waits on the count of open song archives, not on the step's own file. So an archive another part of the
+    game closes meanwhile ends the wait early.
+  - Neither was seen with 2,250 archives. The Mac's rule (5 s, on what the game has left to load) needs this game's
+    `dlc_package` matched.
+- **Auto Save**: the skip with a Real Tone cable or a Microphone profile. The title screen's own call of the dialog is
+  read from the code, not seen in a run. The title's tick can show the warning for 4 s when a flag is set. What sets
+  the flag isn't known, so neither is whether a player can reach it. If one can, the skip needs the tick wrapped too,
+  to clear its timer.
+- **Guitar input**: as in the [Mac plan](../../mac/details/PLAN.md#open-issues). Guitar latency against the Mac edition
+  has not been measured.
+- **A mod on the guitar input** (`si_io`, new in 1.18.0): the game heard what a test mod and rearmed-mods' Drop Pedal
+  wrote, with the Mac's microphone as the input ([TESTING.md](../TESTING.md#unattended-runs)). Not played: a guitar, a
+  cable or an interface, two players, the waveIn path, and a device that can't run at 48 kHz. The audio layer's test
+  has the hooks on a stream at another rate than its device, without the game.
+- **Two players**: a cable with an interface, two interfaces, and SWAP CABLE ASSIGNMENT on interfaces. Two inputs have
+  not been played since Player 2's saved input became the shared hook. A single player's way to the note highway never
+  calls `input_bind`. So in the game only the hook's place in the table is checked, and the unit tests stand for what
+  it does.
+- **Calibration and the tuner at any frame rate**: with a guitar above 60 Hz, alone and with two players. One route to
+  the note highway ran at `RS_FPS=120` with the hooks on (119-120 fps in the menus). What they do to calibration and
+  the tuner there has not been played. `RS_FPS` itself has not been run on a 60 Hz or a 120 Hz screen, in a window, or
+  above 120.
+- **The fixes from the code review of 2026-11-09**: a thread that ends gives its stack, TEB and TLS blocks to the next;
+  a guest path that starts with `/` is a host path only inside the game's own folders; and `HeapAlloc` clears a block
+  it uses again. Four songs were played with a guitar since, in Learn a Song, with no fault. No long session yet, where
+  the reused blocks matter. What the shared code got from the same review is in the
+  [Mac plan](../../mac/details/PLAN.md#open-issues).
+- **A long run** (thirty minutes of Nonstop Play, as the [Mac plan](../../mac/details/PLAN.md#open-issues)'s;
+  [PERFORMANCE.md](PERFORMANCE.md#a-long-run)): it found the leak every release so far had, 5 MB a minute in a song.
+  The leak is fixed (new in 1.17.0), checked for ten minutes, not yet for thirty. Left:
+  - a song's start stops the picture for 2.2 s, where the Mac edition's takes 0.8 s. Most of this library is served by
+    a mod as it is opened; that was not measured apart.
+  - four frames over 50 ms inside songs in half an hour, the longest 657 ms, in the first song. The Mac edition had
+    none.
+  - the guest window's memory rose 22 MB in 29 minutes over eight songs. That is the game's own heap, and was not
+    looked into.
+  - rearmed-mods logs 40 `game note` lines a second here: 2.7 MB of log in half an hour.
+- **The code review of 2026-11-17** (new in 1.17.0): as in the [Mac plan](../../mac/details/PLAN.md#open-issues),
+  which lists what it left for both editions. Its fixes passed the suites. This game was relinked on them and run once
+  to the note highway with the three mod libraries loaded: `150 archives mounted in 8 frames, 0.47 s, their songs in
+  the lists 0.21 s later`, with 1,490 of the 1,500 file questions alone, as before them. Not played with a guitar. The
+  changed translator makes the same code for this game, file for file. This edition's own fixes:
+  - a provider's close now runs outside the handle table's lock;
+  - a provider is not asked about a file opened for writing;
+  - Learn & Play's audio suite links again. It had not since 1.14.0, and no release's checks selected it.
+  - the translation is made again when the edits or mid points change. A build by hand with `LP_TRANSLATE=0` still
+    takes `game/obj` as it is, whatever changed in the tables.
+- **Mods**: a file provider that changes what an archive holds; the note the game hears and the song lists' names,
+  both played on the Mac only; a mod's hook on the tone change (the game ran on the wrapped function with rearmed-mods
+  loaded); Song Stems with its own helper (it was played with a stand-in for it); the colors in other modes (they were
+  checked in one song).
+- **Screen shape**: an ultrawide screen, a drag of the window by hand, macOS full screen from a window, and full screen
+  on a second display.
+- **Retina, colour and a sharper picture**: run once, full screen on a built-in Retina screen. The upscaled picture
+  itself wasn't looked at (snapshots are the back buffer), and nothing was compared with them off.
+- **Rocksmith 1 DLC found as owned** (new in 1.17.1): as in the [Mac edition](../../mac/details/PLAN.md#open-issues).
+  No account that owns one has been at hand. In the game the DLC was named by hand. `test_steam32` covers the face's
+  answers, and `test_settings.py` the AppIDs set by hand.
+- **The DLC of an account with only Learn & Play** (not released): with no ownership ticket, the list comes from
+  Steam's caches ([Mac design](../../mac/DESIGN.md#installer-and-build)). Checked against the caches of a Steam whose
+  ticket names the same 73. The fetch itself has not yet run with an account that has no ticket.
+- **Game Mode**: that macOS leaves it off for this app.
+- **Present but not tested**: the Workshop's other screens, the DLC preview, and the prebuilt harvester
+  (`win-x86/harvest/rsharvest2.exe`).
+- D3DX paths not exercised yet: `D3DXCreateEffectCompiler`, `D3DXCreateTextureFromFileExA`, the cube and volume
+  loaders, `D3DXSaveSurfaceToFileInMemory`, effects with textures.
+
+## Next work
+
+Being looked into, with no promise of if or when:
+
+- **Leave the Real Tone Cable out of the device list of Microphone and Direct Connect.** The Mac game does this
+  already (not released). Its built-in fix hooks `input_list` (the Mac's 0x10044a480). That function puts the ten
+  inputs into a vector of name, index and cable flag, which the list dialog alone reads. This game's function is not
+  found yet; it is likely near `input_bind`, 0x1344640. The same fix takes the cables out here too, once these are
+  known:
+  - the function's address;
+  - its entry's layout: `input_list_entry`, `_index`, `_cable`, and the 32-bit string's.
+- **A third and a fourth player** (not released): a beta, on by default since 2026-12-21. The setting is **Players** in
+  Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
+  edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how
+  far it has been run there. What differs here is in
+  [DESIGN.md](../DESIGN.md#a-third-and-a-fourth-player-in-this-edition), and
+  [TESTING.md](../TESTING.md#three-and-four-players-in-a-song) says how to run it and what the runs showed.
+  - **Run on test signals**: on 2026-12-19, Play a Song with four to the song's end and its results, and with three to
+    the pause menu. On 2026-12-20, the two views of highways side by side with four.
+  - **The code**: every `players*.c` file is written for both games. What differs is in `players_game.h`: a pointer's
+    width, the order of a result's place, a string by value, a call that takes its arguments in registers.
+    `rc_call_name` reaches a `custom` function whose prototype names its registers
+    ([recompiler](../../recompiler/README.md#overrides-and-hook-points)).
+  - **Here as on the Mac**:
+    - a song for four and for three, in Play a Song and Nonstop Play: the split game; the highways' views, clicks and
+      cameras; the optimized view of highways side by side, and its setting;
+    - the guitars: this game's keeper is given four places by edits, where the Mac has a keeper a player;
+    - the tones and the mixer;
+    - the Multiplayer options, with Player 2's profile as a row and a second page for players 3 and 4;
+    - the tuner shown twice, with Calibrate for players 3 and 4, and the pause menu's small tuners and names;
+    - the song's page with a button for each, the results shown twice, and Nonstop Play's numbers between songs;
+    - the title, lyrics and skyline;
+    - players 3 and 4's profiles written back by the game's save code. What they choose is kept in `players.txt` in
+      this edition's home (`LP_HOME`, where the Mac's is `RS_NATIVE_HOME`; `players_saved.c`).
+  - **In the tables** (`tools/targets/win-x86`): the functions were found by matching them with the Mac's, and the
+    evidence is with each name. 125 of the 164 hook points of a song have an address.
+    - 13 of those are this game's own shapes of a Mac function: an entity's id where the Mac passes its address, a
+      string by value, a value last on the stack. Among them are `scene_add_id`, `song_camera_id`,
+      `notification_show_by_value` and `tone_knob_moved`. The Mac's table has them `unsupported`.
+    - The other 39 are `unsupported` here, inlined or in another shape. Those names, the edits or mid points do their
+      work, and each entry says how.
+    - The edit group `four_players` has 228 edits here, 73 in the Mac's. They change the loops over two players, the
+      size of the detection service and every place that looks a player's detector up, the parts' groups, the guitar
+      keeper's four places, and the places that know a player's input.
+  - **The overlay** (`tools/play-native/cache_overlay.py players GAME_DIR learn-play`): its players' files are made from
+    this game's banks (`audio/windows/init.bnk`, `core.bnk`) and its `cache.psarc`. `bank_players.py` reads the banks
+    unchanged.
+    - The start makes it again when the setting has changed since it was made (`players_overlay` in `lp_main.c`, with
+      the Mac's `[menus]` lines).
+    - This edition's FrontEnd_OpenFile (`win32_overrides.c`) asks `rs_mods_players_name` first, as the Mac's hook does.
+    - The installer offers the setting for both editions. iPhone and iPad refuse it (`players_here` in
+      `mods_shared.c`).
+    - On Linux (not released) the start makes the overlay before the program runs (`linux/install/rs_lp.py`,
+      [Linux's plan](../../linux/details/PLAN.md#next-work)).
+  - **The strings' colours**: the Mac game asks `string_colour_at` for a string's colour. This game works it out in
+    place, in 16 functions. Each checks the player against its two first, so a third or a fourth player's strings were
+    white. Nineteen mid points (`colours_player1` to `19`), where each function has the player before its check, give
+    players 3 and 4 the game's player with the same set. Seen in a run with four: every highway coloured.
+  - **Left**:
+    1. **A colour set none of the game's two has.** This is players 1 and 2 on the usual colours and Player 3 or 4 on
+       the colour-blind ones, or the other way round. The Mac answers from the colour manager's table. Here that player
+       gets Player 1's colours, with a line in the log (`player N: the strings in Player 1's colours …`). Not run.
+    2. **The rest of a game run.**
+       - Run so far: the overlay, the options' two pages and the tuner twice; a song for four to its end and the
+         results, each player's notes scored; a song for three to its pause menu, with players 3 and 4's profiles
+         written; Calibrate for players 3 and 4, to its end; Nonstop Play with four, three songs and out.
+       - Not yet: a second run with what was chosen ([TESTING.md](../TESTING.md#three-and-four-players-in-a-song)).
+       - Not yet on a Mac: a microphone chosen by its name ("Mic: NAME", the Mac's code), which was run on Linux on
+         2026-12-22.
+       - Not yet on a Mac: three or four players with the game's resolution below the screen's. Each player's part is
+         now cut from the game's picture instead of the whole back buffer (`before_clip_lp` in `players_view.c`). It
+         was seen on Linux with `RS_METAL_SCALE=150`.
+    3. **More players' word**, as on the Mac, and what three and four highways cost here
+       ([PERFORMANCE.md](PERFORMANCE.md#hook-points)).
+    4. **What the Mac's plan has left** holds here too: the difficulty players 3 and 4 reach, Nonstop Play's favourites
+       and tuning filter for them, and what the review of the code found.
+- **iPhone and iPad** ([ios/README.md](../../../ios/README.md), not released).
+  - **Where it is**: built and run on an iPhone 15 Plus with a free Apple account. The game starts, draws through Metal
+    and reaches its menus. BC textures are decoded on the CPU there, and there is no MSAA or MetalFX by default.
+  - **Touch** (new in 1.23.0): one finger is the mouse, two fingers the wheel and Escape. A key bar has the keys the
+    menus name, and hides while a song is played (the game's current menu, `lp_current_menu`). Tried on the iPhone
+    from the title through the menus, the tuner and a song, its pause menu and Riff Repeater.
+  - **Guitar input** (new in 1.23.0), played on the device at a 128-frame I/O buffer, each calibrated and heard in a
+    song: an HX Stomp, listed per channel, its DI on channel 5 by `guitar-input.ini` in the app's folder, with the
+    game's sound out of the Stomp; and the Real Tone Cable.
+  - **Left of the touch layout**: Session Mode's and the Guitarcade's playing screens hiding the bar (their menu names
+    are a guess until a run logs them), the Tone Designer and the Multiplayer screens by touch, the bar's place on an
+    iPad, and a game controller.
+  - **Left besides**: a song played to the end; memory over a long session; mods built into the app; an input plugged
+    in while the game runs. The session takes such an input, but the game lists its inputs only at its start; the Mac
+    edition's game looks again by itself.
+  - **The picture's shape**: the Mac edition found its game's 2D layer laid out 16:9 and stretched to the screen's
+    shape, and is 16:9 with bars on iOS by default. Learn & Play's game probably does the same. If a look on a device
+    confirms it, its default may have to follow (`RS_WINDOW_ANY_SHAPE=0`).
+  - **Saves**: the deploy copies the saves (`steam/`, `userdata/`) only to an app that has none, as the Mac edition's
+    does. `ios/deploy_lp.sh pull` brings them back (new in 1.23.0; not yet run with Learn & Play).
+  - **Left from the Mac edition's iOS work**:
+    - Holding a loading thread's GPU work in the background (`rs_gl_background`, which only the Mac edition's face
+      calls). Learn & Play's game thread goes on presenting slowly there, which the iPhone allowed. To try on a device.
+    - Starting the sound and the guitar input again after a call, Siri or a reset of iOS's media services. The Mac
+      edition's restarts its units after Siri, a call or the background (`ios/compat/rs_hal_ios.m`), but not yet after
+      a reset. Learn & Play's RemoteIO units are not restarted yet.
+  - **A USB input**: the session takes it over the built-in microphone, when it is set up and when it is plugged in
+    later, for both editions (new in 1.23.0; not yet run with Learn & Play). What this game does when the input under
+    its open stream changes is to be looked at on a device before a release.
+  - **The microphone with a cable plugged in**: the choice is open for both editions
+    ([the Mac plan](../../mac/details/PLAN.md#next-work)).
+  - **Open for this edition on iOS, in one place**:
+    - the 16:9 bars. They are the Mac edition's default. They aren't applied here, as the stretch of the 2D layer is
+      not yet looked at on this game;
+    - the interruption restart;
+    - the background GPU gate;
+    - a run of the shared app on a device of its own.
+  - **The song folder** could be read in place (local, iCloud-downloaded, USB) instead of copied into
+    `dlc/ios-import`. A network share may still want the copy. Deferred, for both editions.
+
+- **Parity**: the checks the Mac port has had that are left here: long sessions, and guitar latency against it.
+- **Choosing both players' inputs on the Multiplayer screen** with **Players** at 2, as in the
+  [Mac plan](../../mac/details/PLAN.md#next-work). With Players at its default, every player has an INPUT row there.
+- **The rest of the menus' pauses** (not released). Measured with about 2,000 songs on a Linux PC (i7-7700):
+
+  | | Before | With the changes |
+  |---|---|---|
+  | Learn a Song opens | 0.49 s | 0.12 s |
+  | Lessons opens | 0.49 s | 0.07 s |
+  | A profile save | 0.28 s | 0.06 s |
+
+  The changes are the JSON, the allocator and zlib made native ([DESIGN.md](../DESIGN.md#libraries)), and fewer
+  registers stored at calls ([recompiler](../../recompiler/README.md#decode-and-memory)). What is left is spread thinly
+  over the game's own list code. The Mac's and iOS's builds have the same changes; neither has been run with them yet.
+- **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
+  ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
+  `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no
+  switch to keep less. The installer offers Lower guitar latency to the Mac edition only. `lp_settings.c` already reads
+  its switch, `RS_AUDIO_INPUT_LEAN`.
+- **The sound engine's render in the output's callback**, as Linux's `RS_AUDIO_ONE_CALLBACK=1` does it. There it saved
+  2.7 ms on made-up devices and 2.6 through an interface, with the render asked of the engine's thread with a deadline
+  of three quarters of a period. The [Mac plan](../../mac/details/PLAN.md#next-work) has it too. Here the Windows
+  game's Wwise renders on its own thread into WASAPI's buffer (`win-x86/shims/audio`). Not looked into.
+- **LOW LATENCY and PERFORMANCE OVERLAY at once in ADV DISPLAY SETTINGS**, as the Mac edition takes them. Their rows
+  take effect at the next start here, since `lp_window.m` sets its layer's drawables and HUD once, as the game starts.
+  It would need what the Mac's presenter does (`rsp_live_switch`): the layer set again by the next present after a
+  change, and the HUD only in a game started with it.
+- **Performance** ([PERFORMANCE.md](PERFORMANCE.md#opportunities-by-expected-payoff)), by expected payoff:
+  - the note detection and the Wwise thread, where relaxing more functions gave nothing, and what is left is the
+    threads' own work or not safe to relax;
+  - the D3D9 layer's bookkeeping;
+  - zero-copy dynamic buffers;
+  - the index-range scan of the draw-time upload;
+  - memory: the guest copies of D3D9 buffers.
+- **Measured runs**: what is left of `tools/perf` is in the [Mac plan](../../mac/details/PLAN.md#next-work), for both
+  editions.
+- **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports. So a report
+  that waits on a lock another thread holds still ends the process ([Linux log](../../linux/LOG.md), 2026-12-11).
+  `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system. The
+  Mac app's handler has the same open ([Mac plan](../../mac/details/PLAN.md#next-work)). Never seen; not looked into.
+- **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux in the Linux edition (new in 1.23.0,
+  [docs/linux](../../linux/README.md)). This game plays there too (not released), and on arm64 Linux as a beta
+  ([Status](#status)). Left on arm64 ([its plan](../../linux/details/PLAN.md#6-learn--play)): speed on a Raspberry Pi 5
+  (about 19 frames a second at 1920x1080), Steam on Fedora Asahi Remix, and mods, which need an arm64 build.
+- **One code base for both games**: what is shared, and what is still written twice, is in the
+  [Mac plan](../../mac/details/PLAN.md#next-work).
+
+## Risks
+
+1. **Renderer fidelity**: D3D9 semantics through GL to Metal. The menus, the stages and the note highway render.
+   Scenes not played yet may show gaps.
+2. **Steam updating the Windows build**: the pinned manifest keeps installs working. A new build means a new seed, new
+   import tables and a new `target.toml`.
+3. **The seed**: the release's installer carries it. A new exe build needs a new one, from a loaded copy of the game
+   ([Open issues](#open-issues)). Without a seed, a user needs a Windows PC once.
+
+## Decisions
+
+- **Two targets, one source tree.** Per-game data is in per-target tables, and native code names the game through them
+  (`tools/targets`), the built-in fixes included. The import sites, and the vtables the online layer patches, have
+  tables of their own (`win-x86/imports`, `win-x86/online`).
+- **A built-in fix that needs nothing of one game alone is the Mac's source**
+  ([Mac plan](../../mac/details/PLAN.md#decisions)). One that does is written here, for a function left out of
+  translation or wrapped (`names/overrides/win32.list`).
+- **Offline by design, as the Mac edition**: the offline Steam layer and the offline online layer. No host socket is
+  linked in. The Win32 seam refuses the game's own network calls (`win-x86/shims/win32_net.c`), and mods load only with
+  the network guard in the process.
+- **A 32-bit guest in a reserved 4 GB window.**
+- **Microsoft's DLLs translated, not rewritten.** Native overrides only for functions with plain contracts: the
+  CRT's math, its memory functions and `strchr`, and its string formatting ([DESIGN.md](../DESIGN.md#libraries)).
+- **Direct3D 9 implemented on `libRSOpenGL`**, so the Metal core and its caches are shared.
+- **Metal only**: every Mac this edition runs on has Metal, so no OpenGL renderer or fallback is planned here.
+- **One pinned Windows build** (depot 221683, manifest 8918188356915973501), downloaded by the Mac Steam client. No
+  steamcmd.
+- **No Rosetta, no Homebrew, no .NET in the install**: native arm64 and the tools macOS ships. The Microsoft DLLs are
+  the user's own, from Steam's Common Redistributables or Microsoft's redistributables, checked by SHA-256.
+- **The game image from the user's own exe**, unpacked on the Mac with a seed that holds no game code. A build without
+  a seed uses a one-time capture of the user's own game, with the harvester prebuilt beside its source.
+- **The user's installed game and saves are only read**, and Steam's download folder is used as in the
+  [Mac plan](../../mac/details/PLAN.md#decisions).

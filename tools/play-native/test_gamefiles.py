@@ -16,6 +16,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -1444,6 +1445,33 @@ class ExternalDrive(Base):
         self.assertFalse(os.path.islink(self.dest))
 
 
+HDIUTIL = "/usr/bin/hdiutil"
+# What hdiutil says when the disk system is busy for a moment (another image coming or going, a scan of a new
+# image): worth another try, where any other failure is not.
+HDIUTIL_BUSY = ("resource busy", "resource temporarily unavailable")
+
+
+def hdiutil(*args, deadline=60):
+    """Runs hdiutil ARGS, again while it fails as busy, for up to DEADLINE seconds: (exit status, its stderr)."""
+    end = time.monotonic() + deadline
+    while True:
+        r = subprocess.run((HDIUTIL,) + args, capture_output=True)
+        err = r.stderr.decode(errors="replace").strip()
+        if not r.returncode or time.monotonic() >= end or not any(b in err.lower() for b in HDIUTIL_BUSY):
+            return r.returncode, err
+        time.sleep(1)
+
+
+def mounted(path, deadline=60):
+    """Whether PATH is a mount point within DEADLINE seconds."""
+    end = time.monotonic() + deadline
+    while not os.path.ismount(path):
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.1)
+    return True
+
+
 class DiskImage(Base):
     """The same with a real APFS volume: a small sparse disk image attached under the scratch folder (no
     privileges needed; skipped where hdiutil cannot). HFS+ (no clones): a real copy at home."""
@@ -1451,23 +1479,33 @@ class DiskImage(Base):
 
     def setUp(self):
         super().setUp()
-        if sys.platform != "darwin" or not os.path.exists("/usr/bin/hdiutil"):
+        if sys.platform != "darwin" or not os.path.exists(HDIUTIL):
             self.skipTest("no hdiutil")
         img = os.path.join(self.tmp, "ext.sparseimage")
         self.mnt = os.path.join(self.tmp, "mnt")
         os.makedirs(self.mnt)
-        r = subprocess.run(["/usr/bin/hdiutil", "create", "-quiet", "-size", "64m", "-fs", self.FS, "-type",
-                            "SPARSE", "-volname", "RSReARMedTest", img], capture_output=True)
-        if r.returncode:
-            self.skipTest("hdiutil create: %s" % r.stderr.decode(errors="replace").strip())
-        r = subprocess.run(["/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-noautoopen", "-owners", "on",
-                            "-mountpoint", self.mnt, img], capture_output=True)
-        if r.returncode:
-            self.skipTest("hdiutil attach: %s" % r.stderr.decode(errors="replace").strip())
-        self.addCleanup(subprocess.run, ["/usr/bin/hdiutil", "detach", "-quiet", "-force", self.mnt],
-                        capture_output=True)
+        code, err = hdiutil("create", "-quiet", "-ov", "-size", "64m", "-fs", self.FS, "-type", "SPARSE",
+                            "-volname", "RSReARMedTest", img)
+        if code:
+            self.skipTest("hdiutil create: %s" % err)
+        code, err = hdiutil("attach", "-quiet", "-nobrowse", "-noautoopen", "-owners", "on", "-mountpoint",
+                            self.mnt, img)
+        if code:
+            self.skipTest("hdiutil attach: %s" % err)
+        self.addCleanup(hdiutil, "detach", "-quiet", "-force", self.mnt)
+        # hdiutil can be done before the volume is on the mount point: a file written meanwhile goes into the
+        # folder under it, and is hidden once the volume is there.
+        if not mounted(self.mnt):
+            self.fail("hdiutil attach: the volume did not arrive at %s" % self.mnt)
+        self.dev = os.stat(self.mnt).st_dev
         self.lib = os.path.join(self.mnt, "SteamLibrary", "steamapps")
         self.src = os.path.join(self.lib, "common", "Rocksmith2014")
+
+    def mac_game(self):
+        super().mac_game()
+        for m in gamefiles.MARKERS["mac"]:  # on the image, under a mount that stayed
+            self.assertEqual(os.stat(os.path.join(self.src, m)).st_dev, self.dev, m)
+        self.assertEqual(os.stat(self.mnt).st_dev, self.dev)
 
     def test_copy_on_the_image(self):
         self.mac_game()
@@ -1523,6 +1561,44 @@ class DiskImageHFS(DiskImage):
         self.copier().run()
         self.assertFalse(os.path.islink(self.dest))
         self.assertTrue(gamefiles.check(self.dest)[0])
+
+
+class DiskImageSetUp(unittest.TestCase):
+    """The disk image tests' hdiutil and mount wait, with neither run (anywhere)."""
+
+    def run_hdiutil(self, results, clock=None):
+        runs = [subprocess.CompletedProcess([], code, b"", err.encode()) for code, err in results]
+        with mock.patch.object(subprocess, "run", side_effect=runs) as run, \
+                mock.patch.object(time, "sleep"), \
+                mock.patch.object(time, "monotonic", side_effect=clock or (lambda: 0)):
+            got = hdiutil("detach", "x")
+        return got, run.call_count
+
+    def test_busy_is_tried_again(self):
+        got = self.run_hdiutil([(16, "hdiutil: detach failed - Resource busy"),
+                                (1, "hdiutil: attach failed - Resource temporarily unavailable"), (0, "")])
+        self.assertEqual(got, ((0, ""), 3))
+
+    def test_another_failure_is_not(self):
+        got = self.run_hdiutil([(1, "hdiutil: attach failed - no mountable file systems"), (0, "")])
+        self.assertEqual(got, ((1, "hdiutil: attach failed - no mountable file systems"), 1))
+
+    def test_busy_until_the_deadline(self):
+        t = iter([0, 30, 61])
+        got = self.run_hdiutil([(16, "Resource busy")] * 3, clock=lambda: next(t))
+        self.assertEqual(got, ((16, "Resource busy"), 2))
+
+    def test_the_mount_is_waited_for(self):
+        with mock.patch.object(os.path, "ismount", side_effect=[False, False, True]) as m, \
+                mock.patch.object(time, "sleep"):
+            self.assertTrue(mounted("/x"))
+        self.assertEqual(m.call_count, 3)
+
+    def test_a_mount_that_never_comes(self):
+        t = iter([0, 1, 59, 61])
+        with mock.patch.object(os.path, "ismount", return_value=False), mock.patch.object(time, "sleep"), \
+                mock.patch.object(time, "monotonic", side_effect=lambda: next(t)):
+            self.assertFalse(mounted("/x"))
 
 
 class Review(Base):

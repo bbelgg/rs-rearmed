@@ -44,6 +44,9 @@ static inline void rc_cpuid(uint32_t leaf, uint32_t sub, uint32_t *a, uint32_t *
 // take the context and touch it directly). Mapped to the host: FTZ (bit 15)
 // and DAZ (bit 6) -> FPCR.FZ (bit 24, arm64 flushes inputs and outputs
 // together); rounding control (bits 13-14) -> FPCR.RMode (bits 22-23).
+// On an x86-64 host the same three fields go to its own MXCSR, FTZ and DAZ
+// each as itself; the host keeps its exception masks and flags, so a guest
+// that unmasks an exception does not make the host trap.
 static inline uint32_t rc_stmxcsr(const rc_ctx *c) { return c->mxcsr ? c->mxcsr : 0x1f80; }
 static inline void rc_ldmxcsr(rc_ctx *c, uint32_t v) {
   c->mxcsr = v;
@@ -55,6 +58,12 @@ static inline void rc_ldmxcsr(rc_ctx *c, uint32_t v) {
   if (v & ((1u << 15) | (1u << 6))) fpcr |= 1ull << 24;
   fpcr |= (uint64_t)rmode[(v >> 13) & 3] << 22;
   __asm__ volatile("msr fpcr, %0" : : "r"(fpcr));
+#elif defined(__x86_64__)
+  const uint32_t keep = (1u << 15) | (3u << 13) | (1u << 6);  // FTZ, rounding control, DAZ
+  uint32_t m;
+  __asm__ volatile("stmxcsr %0" : "=m"(m));
+  m = (m & ~keep) | (v & keep);
+  __asm__ volatile("ldmxcsr %0" : : "m"(m));
 #endif
 }
 

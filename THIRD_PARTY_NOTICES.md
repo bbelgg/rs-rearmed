@@ -22,11 +22,11 @@ included.
 
 Copyright (C) 1994-2008 Lua.org, PUC-Rio. MIT licence; full text in
 `shims/game/third_party/lua-5.1.4-lnum/COPYRIGHT`. The LNUM patch (integer number mode, by Asko
-Kauppi) is included as `lua514-lnum-20090417.patch` and applied to the sources; it is distributed
+Kauppi) is included as `lua514-lnum-20090417.patch` and applied to the sources. It is distributed
 under the same MIT terms as Lua. Only the library sources are included (no `lua.c`/`luac.c`/`print.c`).
 
 Our changes are marked `RS:` in the source (`luaconf.h`, `luaconf_internal.h`, `llex.c`, `lstrlib.c`,
-`ltable.c`): the game's buffer and identifier sizes, x86 conversion semantics for out-of-range doubles,
+`ltable.c`). They are the game's buffer and identifier sizes, x86 conversion semantics for out-of-range doubles,
 and a bounds fix for large negative 64-bit table keys.
 
 ## libpng 1.5.13
@@ -35,7 +35,7 @@ Copyright (c) 1998-2012 Glenn Randers-Pehrson, (c) 1996-1997 Andreas Dilger, (c)
 Schalnat, Group 42, Inc. libpng licence; full text in `shims/game/third_party/libpng-1.5.13/LICENSE`
 and `png.h`.
 
-**This is an altered version**, not the original libpng distribution: it contains only the library
+**This is an altered version**, not the original libpng distribution. It contains only the library
 sources, uses `scripts/pnglibconf.h.prebuilt` as `pnglibconf.h`, and is built with `-include math.h`
 for macOS.
 
@@ -49,21 +49,21 @@ and `jconfig.txt` as `jconfig.h`.
 
 ## SDL 3 (the Linux package)
 
-Copyright (C) Sam Lantinga. zlib licence (https://www.libsdl.org/license.php). SDL is not stored in this repo
-and its source is not altered: the Linux build links the build system's SDL 3 dynamically (`linux/src/shell.c`:
-the window, the keyboard and the mouse), and the packaged build (`make -C linux appdir`, the AppImage) carries a
-copy of that library beside the program for systems that have none. The Mac and Learn & Play builds do not use
+Copyright (C) Sam Lantinga. zlib licence (https://www.libsdl.org/license.php). SDL is not stored in this repo,
+and its source is not altered. The Linux build links the build system's SDL 3 dynamically, for the window, the
+keyboard and the mouse (`linux/src/shell.c`). The packaged build (`make -C linux appdir`, the AppImage) carries a
+copy of that library beside the program, for systems that have none. The Mac and Learn & Play builds do not use
 it.
 
 ## AppImage runtime (the Linux AppImage)
 
 Copyright (c) 2004-23 probonopd. MIT licence (https://github.com/AppImage/type2-runtime/blob/main/LICENSE; that
-project lists the libraries its build includes). It is not stored in this repo and is not altered:
-`linux/install/appimage.sh` downloads a fixed release, checked against its SHA-256, and appimagetool puts it in
-front of the AppImage, the part that mounts the image and starts the program. appimagetool itself is used only to
-make the AppImage and is not part of it.
+project lists the libraries its build includes). It is not stored in this repo, and is not altered.
+`linux/install/appimage.sh` downloads a fixed release, checked against its SHA-256. appimagetool puts it in front of
+the AppImage, as the part that mounts the image and starts the program. appimagetool itself is used only to make the
+AppImage, and is not part of it.
 
-The runtime is one static program with code from these in it, each under its own licence:
+The runtime is one static program, with code from these in it, each under its own licence:
 
 | Part | Version | Licence |
 |---|---|---|
@@ -75,8 +75,8 @@ The runtime is one static program with code from these in it, each under its own
 | mimalloc | Alpine Linux's, as the runtime's build has it | MIT (https://github.com/microsoft/mimalloc/blob/main/LICENSE) |
 
 The runtime's release tag (https://github.com/AppImage/type2-runtime/tree/20251108) has its source and the build that
-makes it: `scripts/common/install-dependencies.sh` downloads libfuse and squashfuse, each checked against its SHA-256,
-and applies `patches/libfuse/mount.c.diff`; the rest are Alpine Linux's packages.
+makes it. Its `scripts/common/install-dependencies.sh` downloads libfuse and squashfuse, each checked against its
+SHA-256, and applies `patches/libfuse/mount.c.diff`. The rest are Alpine Linux's packages.
 `RS_Re-ARMed-<version>-x86_64.AppImage --appimage-help` prints the runtime's own list of them, which leaves out
 mimalloc.
 
@@ -84,8 +84,8 @@ mimalloc.
 
 Copyright (c) 2013 Julien Pommier, based on FFTPACKv4 by Paul Swarztrauber (NCAR, 1985). `pffft.c` and `pffft.h`
 are in `linux/third_party/pffft`, unchanged. The Linux build compiles them into its program, where the Darwin layer
-does vDSP's FFT with them (`linux/darwin/dw_accelerate.c`), and the AppImage carries this file. The Mac and Learn &
-Play builds do not use it. Its licence, as the source gives it:
+does vDSP's FFT with them (`linux/darwin/dw_accelerate.c`). The AppImage carries this file. The Mac and Learn & Play
+builds do not use it. Its licence, as the source gives it:
 
 ```
 Copyright (c) 2004 the University Corporation for Atmospheric
@@ -125,10 +125,10 @@ SOFTWARE.
 ## zlib-ng (the Linux build)
 
 zlib-ng 2.3.3, (C) 1995-2024 Jean-loup Gailly and Mark Adler, and the zlib-ng contributors. zlib licence. It is not
-stored in this repo and is not altered: `linux/zlib/build-zlib-ng.sh` downloads its release, checked against its
-SHA-256, and builds it as a static library (zlib's interface, its names prefixed `rs_z_` by its own configure
-option) that the Linux program links: the game's zlib functions are answered by it. The Mac and Learn & Play builds
-do not use it. Its licence:
+stored in this repo, and is not altered. `linux/zlib/build-zlib-ng.sh` downloads its release, checked against its
+SHA-256, and builds it as a static library that the Linux program links. The library has zlib's interface, with its
+names prefixed `rs_z_` by zlib-ng's own configure option. It answers the game's zlib functions. The Mac and Learn &
+Play builds do not use it. Its licence:
 
 ```
 (C) 1995-2024 Jean-loup Gailly and Mark Adler
@@ -155,8 +155,8 @@ freely, subject to the following restrictions:
 ## FFmpeg 7.1.2 + Bink 2 decoder
 
 FFmpeg is not stored in this repo. `shims/bink/build-ffmpeg.sh` downloads the 7.1.2 release tarball
-(SHA-256 pinned in the script), applies `shims/bink/third_party/ffmpeg-bink2.patch` and builds a
-minimal static FFmpeg (Bink demuxer and Bink/Bink 2 decoders only; no GPL or non-free parts enabled).
+(SHA-256 pinned in the script) and applies `shims/bink/third_party/ffmpeg-bink2.patch`. It then builds a
+minimal static FFmpeg: the Bink demuxer and the Bink and Bink 2 decoders only, with no GPL or non-free parts enabled.
 The patch is the unmerged ffmpeg-devel Bink 2 decoder (Copyright (c) 2014 Konstantin Shishkov,
 (c) 2019 Paul B Mahol), in the revision pinned by https://github.com/procrastinine/maclauncher for
 FFmpeg 7.1.2.
@@ -164,49 +164,54 @@ FFmpeg 7.1.2.
 Licence: GNU Lesser General Public License, version 2.1 or later,
 https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
 
-FFmpeg is linked only into the Bink shim, `libBink2Macx64.dylib`, a separate dynamic library. You
-can rebuild it against a modified FFmpeg (edit `build-ffmpeg.sh` or the patch, then rebuild the
-`bink2` target) and replace the dylib; nothing else links FFmpeg. Learn & Play doesn't use it: that edition
-translates the game's own `bink2w32.dll`.
+FFmpeg is linked only into the Bink shim, `libBink2Macx64.dylib`, a separate dynamic library. Nothing else links
+FFmpeg. You can rebuild the shim against a modified FFmpeg and replace the dylib: edit `build-ffmpeg.sh` or the patch,
+then rebuild the `bink2` target.
 
-The Linux edition doesn't use it either: it loads the game's own Bink library, `libBink2Macx64.dylib` (RAD Game
-Tools'), from the player's copy of the game, as Learn & Play does `bink2w32.dll`. Neither the AppImage nor this
-repository has FFmpeg or RAD's library in it.
+Learn & Play doesn't use FFmpeg: that edition translates the game's own `bink2w32.dll`. The Linux edition doesn't use
+it either. It loads the game's own Bink library, RAD Game Tools' `libBink2Macx64.dylib`, from the player's copy of the
+game. On arm64 (not released) the build on the player's PC translates that library, as it translates the game. Neither
+the AppImage nor this repository has FFmpeg or RAD's library in it.
 
 ## rs-mac-fixes
 
 https://github.com/glebb/rs-mac-fixes (MIT, commit `2a05c31`). Its fixes are reimplemented as native
-overrides in `tools/ws7/recomp/overrides/mods/mods.c`, and for Learn & Play in
-`win-x86/shims/win32_overrides.c`, with what both share in `mods_shared.c` beside the first; no upstream code is
-included. Credit for the original goes to its
-authors.
+overrides in `tools/ws7/recomp/overrides/mods/mods.c`, and for Learn & Play in `win-x86/shims/win32_overrides.c`.
+What both share is in `mods_shared.c`, beside the first. No upstream code is included. Credit for the original goes to
+its authors.
 
 ## RSBypass
 
 The RSBypass parts of `tools/ws7/recomp/overrides/mods/mods.c` and `win-x86/shims/win32_overrides.c` are an
 independent reimplementation of the behaviour of RSBypass by aik002 (https://github.com/aik002/RSBypass), which
-lets custom songs load.
-Credit for the original goes to aik002. Upstream has no licence file, and no upstream code is
+lets custom songs load. Credit for the original goes to aik002. Upstream has no licence file, and no upstream code is
 included. It is on by default (`RS_MODS_BYPASS=0` turns it off).
 
 ## Not bundled
 
-Installed from PyPI into the build's own virtualenv, and not part of what is built: Capstone (the recompiler), CMake
-and Ninja (the Mac build), Pillow, numpy and etcpak (`tools/loadscreen`), Unicorn and pefile (Learn & Play's offline
-unpacker).
+Installed from PyPI into the build's own virtualenv, and not part of what is built:
 
-Read from the user's own files at build time, and never stored here: Microsoft's DLLs (Learn & Play) and the game's
-`bink2w32.dll`.
+- Capstone (the recompiler);
+- CMake and Ninja (the Mac build);
+- Pillow, numpy and etcpak (`tools/loadscreen`);
+- Unicorn and pefile (Learn & Play's offline unpacker).
+
+Read from the user's own files at build time, and never stored here: Microsoft's DLLs (Learn & Play), the game's
+`bink2w32.dll`, and on arm64 Linux the Mac game's `libBink2Macx64.dylib`.
 
 Read at run time from the player's own copy of the game, and never stored here or in the AppImage: the game's
-`libBink2Macx64.dylib` (RAD Game Tools' Bink 2), with which the Linux edition plays the videos, as Learn & Play uses
-the game's `bink2w32.dll`.
+`libBink2Macx64.dylib` (RAD Game Tools' Bink 2). The Linux edition plays the videos with it, as Learn & Play uses the
+game's `bink2w32.dll`.
 
-The system's own, which the Linux edition uses and does not carry: Python 3, with PyGObject and GTK 3 for the
-installer's window; EGL and OpenGL (`libEGL`, `libGL`, from Mesa or NVIDIA's driver); PipeWire's, PulseAudio's,
-JACK's and ALSA's libraries, and D-Bus's; the C++ library (libstdc++) and glibc's vector maths (libmvec); the
-`openssl` program; FUSE, with which the AppImage mounts itself; and, where they are installed, MangoHud and `zenity`
-(or `kdialog`).
+The system's own, which the Linux edition uses and does not carry:
+
+- Python 3, with PyGObject and GTK 3 for the installer's window;
+- EGL and OpenGL (`libEGL`, `libGL`, from Mesa or NVIDIA's driver);
+- PipeWire's, PulseAudio's, JACK's and ALSA's libraries, and D-Bus's;
+- the C++ library (libstdc++) and glibc's vector maths (libmvec);
+- the `openssl` program;
+- FUSE, with which the AppImage mounts itself;
+- where they are installed, MangoHud and `zenity` (or `kdialog`).
 
 ## Trademarks
 

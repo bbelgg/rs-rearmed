@@ -6,7 +6,16 @@
 //   * arm64 pages are 16 KB and the image's __DATA (0x1017e7000) is only
 //     4 KB aligned, so the whole image is one RW allocation at any address;
 //   * the slide is whatever the kernel gives us; translated code adds rc_slide.
+// On arm64 Linux (the Mac game's translation there) the image goes at its own address when that is free, so the
+// slide is 0, as the x86-64 Linux build has it (mods read the game's memory by it), and the program answers every
+// import (rc_image_bind below). <mach-o/loader.h> is then linux/compat's. There a library of the game's own, RAD's
+// Bink, can be translated beside the image (../library): its file goes into the same mapping, after the image, and its
+// functions into the same tables below, so an address says by itself whose it is and one rc_slide serves both.
+#ifdef __APPLE__
 #include <TargetConditionals.h>
+#else
+#define TARGET_OS_IPHONE 0
+#endif
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -19,16 +28,35 @@
 #include <unistd.h>
 
 #include "rc_rt.h"
+#ifdef __linux__
+#include "../library/rc_library.h"
+#endif
 
 uint64_t rc_slide;
 rc_image_stats rc_stats;
 
+#ifdef __linux__
+typedef rc_library_entry rc_entry;
+#else
 typedef struct {
   uint64_t vmaddr;
   rc_fn fn;
 } rc_entry;
+#endif
 extern const rc_entry rc_table[];
 extern const int rc_table_len;
+
+// The functions by address: the image's, then those of a library translated beside it.
+#ifdef __linux__
+static inline int has_library(void) { return &rc_library_bink != NULL; }
+static inline int nentries(void) { return rc_table_len + (has_library() ? rc_library_bink.nentries : 0); }
+static inline const rc_entry *entry(int i) {
+  return i < rc_table_len ? &rc_table[i] : &rc_library_bink.entries[i - rc_table_len];
+}
+#else
+static inline int nentries(void) { return rc_table_len; }
+static inline const rc_entry *entry(int i) { return &rc_table[i]; }
+#endif
 
 // Optional hook run before rc_fail aborts (e.g. a tracer dumping its entry ring).
 void (*rc_fail_hook)(const char *why);
@@ -61,14 +89,14 @@ static inline uint64_t ht_hash(uint64_t a) { return (a * 0x9E3779B97F4A7C15ull) 
 
 static void ht_build(void) {
   uint64_t n = 1;
-  while (n < 2ull * (uint64_t)rc_table_len) n <<= 1;
+  while (n < 2ull * (uint64_t)nentries()) n <<= 1;
   struct ht_ent *t = calloc(n, sizeof *t);
   if (!t) rc_fail("out of memory", 0);
-  for (int i = 0; i < rc_table_len; i++) {
-    uint64_t h = ht_hash(rc_table[i].vmaddr) & (n - 1);
+  for (int i = 0; i < nentries(); i++) {
+    uint64_t h = ht_hash(entry(i)->vmaddr) & (n - 1);
     while (t[h].fn) h = (h + 1) & (n - 1);
-    t[h].vmaddr = rc_table[i].vmaddr;
-    t[h].fn = rc_table[i].fn;
+    t[h].vmaddr = entry(i)->vmaddr;
+    t[h].fn = entry(i)->fn;
   }
   ht_mask = n - 1;
   __atomic_store_n(&ht, t, __ATOMIC_RELEASE);  // other threads read ht_mask and the entries after seeing ht
@@ -91,20 +119,21 @@ rc_fn rc_lookup(uint64_t host) {
   return f ? f : ht_lookup(host - rc_slide);
 }
 
-// After rc_slide is known. rc_table is sorted by address.
+// After rc_slide is known. The entries are sorted by address (a library is after the image).
 static void rc_dispatch_init(void) {
   pthread_once(&ht_once, ht_build);
-  if (rc_table_len <= 0) return;
-  uint64_t lo = rc_table[0].vmaddr & ~15ull, hi = rc_table[rc_table_len - 1].vmaddr;
+  int total = nentries();
+  if (total <= 0) return;
+  uint64_t lo = entry(0)->vmaddr & ~15ull, hi = entry(total - 1)->vmaddr;
   uint64_t n = ((hi - lo) >> 4) + 1, fbase = ~0ull;
-  for (int i = 0; i < rc_table_len; i++)
-    if ((uint64_t)rc_table[i].fn < fbase) fbase = (uint64_t)rc_table[i].fn;
+  for (int i = 0; i < total; i++)
+    if ((uint64_t)entry(i)->fn < fbase) fbase = (uint64_t)entry(i)->fn;
   uint32_t *tab = calloc(n, sizeof *tab);
   if (!tab) rc_fail("out of memory", 0);
-  for (int i = 0; i < rc_table_len; i++) {
-    uint64_t a = rc_table[i].vmaddr, off = (uint64_t)rc_table[i].fn - fbase, k = (a - lo) >> 4;
-    int dup = (i > 0 && (rc_table[i - 1].vmaddr - lo) >> 4 == k) ||
-              (i + 1 < rc_table_len && (rc_table[i + 1].vmaddr - lo) >> 4 == k);
+  for (int i = 0; i < total; i++) {
+    uint64_t a = entry(i)->vmaddr, off = (uint64_t)entry(i)->fn - fbase, k = (a - lo) >> 4;
+    int dup = (i > 0 && (entry(i - 1)->vmaddr - lo) >> 4 == k) ||
+              (i + 1 < total && (entry(i + 1)->vmaddr - lo) >> 4 == k);
     if (dup || (off & 3) || (off >> 2) >= (1u << 27)) continue;  // left to the hash
     tab[k] = (uint32_t)(16 | (a & 15)) << 27 | (uint32_t)(off >> 2);
   }
@@ -168,7 +197,9 @@ static const uint8_t *exp_trie;
 static size_t exp_size;
 static uint64_t text_vmaddr;
 static const char *dylibs[64];  // dylibs[ordinal - 1]: load command path
+#ifndef __linux__
 static void *dl_handle[64];
+#endif
 static int ndylibs;
 
 // Export trie lookup; returns the offset from the mach header, or -1.
@@ -218,6 +249,7 @@ static void note_unresolved(const char *name, int64_t ord, int mode) {
             name, (long long)ord, ord > 0 && ord <= ndylibs ? dylibs[ord - 1] : ord == 0 ? "self" : ord == -1 ? "main executable" : "flat lookup");
 }
 
+#ifndef __linux__
 static void *handle_for(int64_t ord) {
   if (ord < 1 || ord > ndylibs) return RTLD_DEFAULT;
   if (!dl_handle[ord - 1]) {
@@ -241,10 +273,32 @@ static void *handle_for(int64_t ord) {
   }
   return dl_handle[ord - 1];
 }
+#endif
 
 #if TARGET_OS_IPHONE
 // The Mac edition on iOS: what the image imports from libraries iOS lacks and reaches (ios/mac/rc_ios_bind.c)
 void *rc_ios_bind(const char *name);
+#endif
+
+#ifdef __linux__
+// The Mac game on arm64 Linux: the program answers each import (linux/src/translated.c), by the library's load
+// command path (NULL: the bind names none) and the symbol's Mach-O name as the image spells it ("_stat$INODE64"), from
+// the import table the x86-64 build binds the same image with (linux/darwin-imports.tsv: the Darwin layer, the host's
+// own, the project's libraries, a trap for the rest). Never the host's libraries by name, as the Mac's dlsym below:
+// a Darwin name found in glibc is glibc's function with glibc's layouts. `lazy`: the slot is a lazy pointer, a call's
+// (in an S_LAZY_SYMBOL_POINTERS section, as the x86-64 loader decides it, whichever table binds it). NULL: no answer.
+void *rc_image_bind(const char *dylib, const char *name, int lazy);
+static uint64_t lazy_lo[4], lazy_hi[4];  // host ranges of the lazy pointer sections
+static int nlazy;
+static uint64_t bind_at;  // the slot being bound
+static int lazy_slot(uint64_t a) {
+  for (int i = 0; i < nlazy; i++)
+    if (a >= lazy_lo[i] && a < lazy_hi[i]) return 1;
+  return 0;
+}
+#define BIND_AT(a) (bind_at = (a))
+#else
+#define BIND_AT(a)
 #endif
 
 // mode: 0 regular, 1 lazy, 2 weak. Returns 1 and sets *v if resolved.
@@ -257,6 +311,12 @@ static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
       return 1;
     }
   }
+#ifdef __linux__
+  // A weak bind takes the image's own definition or keeps the slot: what the regular bind put there (the operators
+  // new and delete), as on x86-64 Linux, where nothing but the image's own answers a weak bind.
+  if (mode == 2) return 0;
+  void *p = rc_image_bind(ord > 0 && ord <= ndylibs ? dylibs[ord - 1] : NULL, name, lazy_slot(bind_at));
+#else
   const char *sym = name[0] == '_' ? name + 1 : name;
   void *p = 0;
 #if TARGET_OS_IPHONE
@@ -273,6 +333,7 @@ static int resolve(const char *name, int64_t ord, int mode, uint64_t *v) {
     *strchr(plain, '$') = 0;
     p = dlsym(RTLD_DEFAULT, plain);
   }
+#endif
   if (p) {
     *v = (uint64_t)p;
     rc_stats.bound_dl++;
@@ -289,8 +350,9 @@ static void binds(const uint8_t *p, const uint8_t *end, const uint64_t *segs, in
   int64_t addend = 0, ord = 0;
   uint64_t *cnt = mode == 2 ? &rc_stats.weak_binds : mode == 1 ? &rc_stats.lazy_binds : &rc_stats.binds;
   // weak binds that find nothing keep the (rebased) address already in the slot
-#define DOBIND(a) do { uint64_t v_; if (resolve(name, ord, mode, &v_)) *(uint64_t *)(a) = v_ + addend; \
-    else if (mode != 2) *(uint64_t *)(a) = 0; (*cnt)++; } while (0)
+#define DOBIND(a) do { uint64_t v_; BIND_AT(a); if (resolve(name, ord, mode, &v_)) *(uint64_t *)(a) = v_ + addend; \
+    else if (mode != 2) *(uint64_t *)(a) = 0; \
+    (*cnt)++; } while (0)
   while (p < end) {
     uint8_t op = *p & BIND_OPCODE_MASK, imm = *p & BIND_IMMEDIATE_MASK;
     p++;
@@ -317,7 +379,7 @@ static void binds(const uint8_t *p, const uint8_t *end, const uint64_t *segs, in
 #undef DOBIND
 }
 
-static void rebases(const uint8_t *p, const uint8_t *end, const uint64_t *segs) {
+static void rebases(const uint8_t *p, const uint8_t *end, const uint64_t *segs, uint64_t by) {
   uint64_t addr = 0;
   while (p < end) {
     uint8_t op = *p & REBASE_OPCODE_MASK, imm = *p & REBASE_IMMEDIATE_MASK;
@@ -328,15 +390,15 @@ static void rebases(const uint8_t *p, const uint8_t *end, const uint64_t *segs) 
       case REBASE_OPCODE_ADD_ADDR_ULEB: addr += uleb(&p); break;
       case REBASE_OPCODE_ADD_ADDR_IMM_SCALED: addr += imm * 8ull; break;
       case REBASE_OPCODE_DO_REBASE_IMM_TIMES:
-        for (int i = 0; i < imm; i++, addr += 8) *(uint64_t *)addr += rc_slide;
+        for (int i = 0; i < imm; i++, addr += 8) *(uint64_t *)addr += by;
         break;
       case REBASE_OPCODE_DO_REBASE_ULEB_TIMES:
-        for (uint64_t i = 0, n = uleb(&p); i < n; i++, addr += 8) *(uint64_t *)addr += rc_slide;
+        for (uint64_t i = 0, n = uleb(&p); i < n; i++, addr += 8) *(uint64_t *)addr += by;
         break;
-      case REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB: *(uint64_t *)addr += rc_slide; addr += 8 + uleb(&p); break;
+      case REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB: *(uint64_t *)addr += by; addr += 8 + uleb(&p); break;
       case REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB: {
         uint64_t n = uleb(&p), skip = uleb(&p);
-        for (uint64_t i = 0; i < n; i++, addr += 8 + skip) *(uint64_t *)addr += rc_slide;
+        for (uint64_t i = 0; i < n; i++, addr += 8 + skip) *(uint64_t *)addr += by;
         break;
       }
       default: break;
@@ -367,6 +429,9 @@ static void fixup_section(const struct section_64 *sc) {
     // each entry points at the selector's C string (SEL is a pointer to a uniqued string)
     typedef const void *(*regfn)(const char *);
     regfn reg = (regfn)dlsym(RTLD_DEFAULT, "sel_registerName");
+#ifdef __linux__
+    if (!reg) return;  // no Objective-C runtime: a selector stays its C string (the Darwin layer's objc_msgSend is a trap)
+#endif
     if (!reg) rc_fail("sel_registerName not found (libobjc not loaded)", 0);
     for (size_t i = 0; i < n; i++, rc_stats.selrefs++) e[i] = (uint64_t)reg((const char *)e[i]);
   } else if (SECT_IS(sc, "__objc_classrefs") || SECT_IS(sc, "__objc_superrefs")) {
@@ -386,6 +451,93 @@ static void fixup_section(const struct section_64 *sc) {
       if (e[i]) rc_stats.cfstring_isa_bound++;
   }
 }
+
+#ifdef __linux__
+// --- a library translated beside the image (../library/rc_library.h) -----------------------------------------
+const char *rc_library_path;
+int rc_library_state, rc_library_binding;
+
+static uint64_t file_hash(const uint8_t *p, size_t n) {  // FNV-1a, as gen_library.py's
+  uint64_t h = 0xcbf29ce484222325ull;
+  for (size_t i = 0; i < n; i++) h = (h ^ p[i]) * 0x100000001b3ull;
+  return h;
+}
+
+uint64_t rc_library_symbol(const char *name) {
+  if (rc_library_state != RC_LIBRARY_LOADED) return 0;
+  for (int i = 0; i < rc_library_bink.nexports; i++)
+    if (!strcmp(rc_library_bink.exports[i].name, name)) return RC_A(rc_library_bink.exports[i].vmaddr);
+  return 0;
+}
+
+// Its file, once the image's mapping is made with room for it (rc_slide is known): its segments, its pointers moved
+// from 0, where it is linked, and its imports asked for as the image's are. The file is the one it was translated from
+// or it is left alone, so what gen_library.py found it to be (no initializers, no weak binds) is not looked at again.
+static void library_load(void) {
+  int fd = rc_library_path ? open(rc_library_path, O_RDONLY) : -1;
+  rc_library_state = RC_LIBRARY_NO_FILE;
+  if (fd < 0) return;
+  rc_library_state = RC_LIBRARY_OTHER_FILE;
+  struct stat st;
+  const uint8_t *file = MAP_FAILED;
+  if (!fstat(fd, &st) && (uint64_t)st.st_size == rc_library_bink.file_size)
+    file = mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+  close(fd);
+  if (file == MAP_FAILED) return;
+  if (file_hash(file, st.st_size) != rc_library_bink.file_hash) {
+    munmap((void *)file, st.st_size);
+    return;
+  }
+  // (what the binds are read with is the image's, filled in already: put by, and put back)
+  const char *image_dylibs[64];
+  int image_ndylibs = ndylibs;
+  memcpy(image_dylibs, dylibs, sizeof dylibs);
+  ndylibs = nlazy = 0;
+  uint64_t by = rc_slide + rc_library_bink.base, segs[16] = {0};
+  int nsegs = 0;
+  const struct dyld_info_command *dyld = 0;
+  const struct mach_header_64 *mh = (const void *)file;
+  const uint8_t *lc = file + sizeof *mh;
+  for (uint32_t i = 0; i < mh->ncmds; i++, lc += ((const struct load_command *)lc)->cmdsize) {
+    const struct load_command *c = (const void *)lc;
+    if (c->cmd == LC_DYLD_INFO_ONLY || c->cmd == LC_DYLD_INFO) dyld = (const void *)c;
+    if ((c->cmd == LC_LOAD_DYLIB || c->cmd == LC_LOAD_WEAK_DYLIB || c->cmd == LC_REEXPORT_DYLIB ||
+         c->cmd == LC_LOAD_UPWARD_DYLIB) && ndylibs < 64)
+      dylibs[ndylibs++] = strdup((const char *)c + ((const struct dylib_command *)c)->dylib.name.offset);
+    if (c->cmd != LC_SEGMENT_64) continue;
+    const struct segment_command_64 *sg = (const void *)c;
+    if (nsegs < 16) segs[nsegs++] = sg->vmaddr + by;
+    memcpy((void *)(sg->vmaddr + by), file + sg->fileoff, sg->filesize);
+    const struct section_64 *sc = (const void *)(sg + 1);
+    for (uint32_t k = 0; k < sg->nsects; k++)
+      if ((sc[k].flags & SECTION_TYPE) == S_LAZY_SYMBOL_POINTERS && nlazy < 4)
+        lazy_lo[nlazy] = sc[k].addr + by, lazy_hi[nlazy++] = sc[k].addr + by + sc[k].size;
+  }
+  rc_library_binding = 1;
+  rebases(file + dyld->rebase_off, file + dyld->rebase_off + dyld->rebase_size, segs, by);
+  binds(file + dyld->bind_off, file + dyld->bind_off + dyld->bind_size, segs, 0);
+  binds(file + dyld->lazy_bind_off, file + dyld->lazy_bind_off + dyld->lazy_bind_size, segs, 1);
+  rc_library_binding = 0;
+  memcpy(dylibs, image_dylibs, sizeof dylibs);
+  ndylibs = image_ndylibs, nlazy = 0;
+  munmap((void *)file, st.st_size);
+  rc_library_state = RC_LIBRARY_LOADED;
+}
+
+// As a call through a pointer, with the return address a call pushes and the callee's ret pops: a thunk is reached
+// without one. Without the library the slot holds a native function (the program's no_video).
+void rc_native_generic(rc_ctx *c, uint64_t fn, unsigned stack_off);
+void rc_slot_call(rc_ctx *c, uint64_t slot) {
+  uint64_t at = RC_LD(uint64_t, RC_A(slot));
+  if (!rc_in_image(at)) {
+    rc_native_generic(c, at, 0);
+    return;
+  }
+  c->r[4] -= 8;
+  RC_STS(uint64_t, c->r[4], 0);
+  rc_icall(c, at);
+}
+#endif
 
 int rc_image_load(const char *path) {
   const char *lg = getenv("RC_LOG_UNRESOLVED");
@@ -416,11 +568,28 @@ int rc_image_load(const char *path) {
     if (sg->vmaddr + sg->vmsize > hi) hi = sg->vmaddr + sg->vmsize;
   }
   if (!dyld) return -1;
+#ifdef __linux__
+  int library = has_library() && rc_library_bink.base >= hi;
+  if (library) hi = rc_library_bink.base + rc_library_bink.size;
+  // at its own address, so that rc_slide is 0; anywhere else if something is there already
+  uint8_t *base = mmap((void *)(uintptr_t)lo, hi - lo, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE | MAP_FIXED_NOREPLACE, -1, 0);
+  if (base != MAP_FAILED && base != (uint8_t *)(uintptr_t)lo) munmap(base, hi - lo), base = MAP_FAILED;  // a kernel before 4.17
+  if (base == MAP_FAILED) {
+    base = mmap(0, hi - lo, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+    if (base != MAP_FAILED)
+      fprintf(stderr, "[rc] the image's own address, 0x%llx, is taken: it is at 0x%llx\n", (unsigned long long)lo,
+              (unsigned long long)(uintptr_t)base);
+  }
+#else
   uint8_t *base = mmap(0, hi - lo, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+#endif
   if (base == MAP_FAILED) return -1;
   rc_slide = (uint64_t)base - lo;
   rc_img_lo = (uint64_t)base;
   rc_img_hi = (uint64_t)base + (hi - lo);
+#ifdef __linux__
+  if (library) library_load();
+#endif
   uint64_t segs[16] = {0};
   int nsegs = 0;
   lc = file + sizeof *mh;
@@ -432,6 +601,12 @@ int rc_image_load(const char *path) {
     if (!sg->vmsize || !strcmp(sg->segname, SEG_PAGEZERO)) continue;
     if (sg->fileoff == 0 && sg->filesize) text_vmaddr = sg->vmaddr;
     memcpy((void *)(sg->vmaddr + rc_slide), file + sg->fileoff, sg->filesize);
+#ifdef __linux__
+    const struct section_64 *sc = (const void *)(sg + 1);
+    for (uint32_t k = 0; k < sg->nsects; k++)
+      if ((sc[k].flags & SECTION_TYPE) == S_LAZY_SYMBOL_POINTERS && nlazy < 4)
+        lazy_lo[nlazy] = sc[k].addr + rc_slide, lazy_hi[nlazy++] = sc[k].addr + rc_slide + sc[k].size;
+#endif
   }
   // keep the export trie (needed for self/weak binds) beyond the unmap
   if (dyld->export_size) {
@@ -442,7 +617,7 @@ int rc_image_load(const char *path) {
   }
   // dylib names point into the file mapping: copy them
   for (int i = 0; i < ndylibs; i++) dylibs[i] = strdup(dylibs[i]);
-  rebases(file + dyld->rebase_off, file + dyld->rebase_off + dyld->rebase_size, segs);
+  rebases(file + dyld->rebase_off, file + dyld->rebase_off + dyld->rebase_size, segs, rc_slide);
   binds(file + dyld->bind_off, file + dyld->bind_off + dyld->bind_size, segs, 0);
   binds(file + dyld->lazy_bind_off, file + dyld->lazy_bind_off + dyld->lazy_bind_size, segs, 1);
   if (dyld->weak_bind_size)

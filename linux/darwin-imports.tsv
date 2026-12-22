@@ -306,7 +306,7 @@ libSystem	___exp10	call	emulate	glibc's exp10
 libSystem	___exp10f	call	emulate	glibc's exp10f
 libSystem	___invert_f4	call	emulate	a 4x4 float inverse (the thunk is the runtime's own, rc_simd_invert_f4)
 libSystem	___maskrune	call	emulate	the C locale's rune table in Darwin's layout
-libSystem	___memcpy_chk	call	same	
+libSystem	___memcpy_chk	call	adapt	as __memmove_chk, as macOS's: safe over overlapping buffers
 libSystem	___memmove_chk	call	same	
 libSystem	___memset_chk	call	same	
 libSystem	___sincosf_stret	call	emulate	sinf and cosf, returned as Darwin's pair
@@ -416,7 +416,7 @@ libSystem	_matrix_identity_float4x4	data	emulate	a constant
 libSystem	_mbtowc	call	same	
 libSystem	_memchr	call	same	
 libSystem	_memcmp	call	same	
-libSystem	_memcpy	call	same	
+libSystem	_memcpy	call	adapt	as memmove, as macOS's: the game copies a wide string over itself with it
 libSystem	_memmove	call	same	
 libSystem	_memset	call	same	
 libSystem	_memset_pattern16	call	emulate	
@@ -438,7 +438,7 @@ libSystem	_pthread_attr_setinheritsched	call	adapt	the constants
 libSystem	_pthread_attr_setschedparam	call	same	
 libSystem	_pthread_attr_setschedpolicy	call	adapt	SCHED_OTHER is 1 and SCHED_FIFO 4 on Darwin
 libSystem	_pthread_attr_setscope	call	adapt	the constants
-libSystem	_pthread_attr_setstacksize	call	same	
+libSystem	_pthread_attr_setstacksize	call	adapt	Darwin takes 8 KB and up in whole pages; glibc's least is 128 KB on arm64, so a smaller size is raised to it
 libSystem	_pthread_cond_broadcast	call	adapt	see pthread_cond_wait
 libSystem	_pthread_cond_destroy	call	same	
 libSystem	_pthread_cond_init	call	same	48 bytes in both
@@ -448,11 +448,11 @@ libSystem	_pthread_cond_wait	call	adapt	a condition with Darwin's static initial
 libSystem	_pthread_condattr_destroy	call	same	
 libSystem	_pthread_condattr_init	call	same	
 libSystem	_pthread_create	call	adapt	the error numbers; a stack of at least 1 MB, as the host's libraries and glibc's thread-local storage use the game's stacks too
-libSystem	_pthread_detach	call	adapt	a handle of zero is no such thread (ESRCH), where glibc would read it
+libSystem	_pthread_detach	call	adapt	a handle that is not a thread made here still to be joined (zero, one joined or detached already) is no such thread (ESRCH), as macOS answers, where glibc would read it
 libSystem	_pthread_exit	call	same	
 libSystem	_pthread_getschedparam	call	adapt	the policy numbers and the priority range
 libSystem	_pthread_getspecific	call	same	
-libSystem	_pthread_join	call	adapt	a handle of zero is no such thread (ESRCH), where glibc would read it
+libSystem	_pthread_join	call	adapt	a handle that is not a thread made here still to be joined (zero, one joined or detached already) is no such thread (ESRCH), as macOS answers, where glibc would read it
 libSystem	_pthread_key_create	call	adapt	pthread_key_t is 8 bytes on Darwin, 4 here: the game's 8 are all written
 libSystem	_pthread_key_delete	call	same	
 libSystem	_pthread_mach_thread_np	call	emulate	the thread's id as a port number
@@ -522,7 +522,7 @@ libSystem	_strlen	call	same
 libSystem	_strncasecmp	call	same	
 libSystem	_strncat	call	same	
 libSystem	_strncmp	call	same	
-libSystem	_strncpy	call	same	
+libSystem	_strncpy	call	adapt	copied first, then padded, as macOS's: the game copies a path over itself with it
 libSystem	_strpbrk	call	same	
 libSystem	_strrchr	call	same	
 libSystem	_strspn	call	same	

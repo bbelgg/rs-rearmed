@@ -2156,18 +2156,21 @@ static void case_pbo_bounds(void) {
     GLenum e5 = glGetError();
     glCompressedTexSubImage2D(GL_TEXTURE_2D, 0, 12, 12, 8, 8, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, 32, blocks);
     GLenum e6 = glGetError();
-    glCompressedTexSubImage2D(GL_TEXTURE_2D, -1, 0, 0, 4, 4, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, 8, blocks);
-    GLenum e7 = glGetError();
+    // A negative level: Metal only, like the transfers above, so not made on GL at all. Apple's GL
+    // rejects it only some of the time (seen 7 of 20 runs without an error), and when it doesn't, it
+    // goes on to write a level -1 the texture hasn't got: out of range, as with those transfers.
+    if (metal) {
+        glCompressedTexSubImage2D(GL_TEXTURE_2D, -1, 0, 0, 4, 4, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, 8, blocks);
+        check(glGetError() != 0, "compressed sub-image at a negative level fails");
+    }
     glCompressedTexSubImage2D(GL_TEXTURE_2D, 0, 4, 4, 8, 8, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, 32, blocks);
     GLenum e8 = glGetError();
-    // A negative level: Apple's GL reports an error only some of the time (seen 7 of 20 runs
-    // without), so it is checked on Metal only and left out of the compared dump.
-    if (metal)
-        check(e7 != 0, "compressed sub-image at a negative level fails");
     int r[] = {e0 == 0, e4 == 0, e5 == 0, e6 != 0, e8 == 0};
     for (unsigned i = 0; i < sizeof r / sizeof r[0]; i++)
         dump_int(r[i]);
-    printf("INFO errors 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x\n", e0, e4, e5, e6, e7, e8);
+    printf("INFO errors: image from the buffer 0x%x, sub-image in range 0x%x, compressed image 0x%x, "
+           "compressed sub-image past the level 0x%x, in it 0x%x\n",
+           e0, e4, e5, e6, e8);
     int ok = 1;
     for (unsigned i = 0; i < sizeof r / sizeof r[0]; i++)
         ok &= r[i];

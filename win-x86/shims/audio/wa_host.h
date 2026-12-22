@@ -1,0 +1,107 @@
+// The audio layer's seam between its shared core (wa_engine.c: formats, endpoints, the rings, the hook point si_io,
+// the guest side) and the host that moves a stream's frames to and from a device: Core Audio's units on the Mac and
+// on iPhone and iPad (wa_coreaudio.c), the Linux edition's sound on Linux (linux/lp/lp_audio.c). Private to the
+// layer and its hosts.
+//
+// wa_stream_open makes a stream in this order: its sizes and its ring, the device's rate (RS_AUDIO_SET_RATE),
+// wa_host_open, the device's I/O buffer (rs_audio_set_device_buffer), a capture's state (the device's channels, the
+// input's settings, its buffers, si_io's self, the rate's step), wa_host_attach, then the latencies and the log.
+// A host's I/O thread calls wa_stream_render_io with the room it has for a render stream's frames, and
+// wa_stream_capture_io with what a capture stream's device gave.
+#ifndef WA_HOST_H
+#define WA_HOST_H
+
+#include <stdatomic.h>
+#include <stdint.h>
+
+#include "rs_audio_input.h"
+#include "wa_engine.h"
+
+#ifdef __APPLE__
+#include <AudioToolbox/AudioToolbox.h>
+#endif
+
+#define MAX_DEVS 64
+#define MAX_CH 8
+#define MAX_DEV_CH 32  // a device's channels read, of which the game gets at most MAX_CH
+#define UNIT_MAX_FRAMES 8192  // the most frames a stream's device gives or takes at a time, whatever its buffer
+#define WA_RATE 48000u  // the rate the game opens every stream at (sink and guitar input)
+
+struct wa_stream {
+  wa_endpoint ep;
+  wa_fmt fmt;
+  int event_mode;
+  uint32_t buffer_frames, period_frames, ring_frames, io_frames, latency_frames;
+  double dev_rate;
+  // ring: interleaved float, fmt.channels wide; w by the producer, r by the consumer
+  float *ring;
+  _Atomic uint64_t w, r;
+  _Atomic uint32_t event;
+  void (*notify)(void *);
+  void *notify_arg;
+  _Atomic int running, fed;
+  _Atomic float gain;
+  _Atomic uint64_t played;
+  _Atomic uint32_t underruns, overruns;
+  // capture: the device's channels at its rate, the stream's channels of them (what si_io's hooks see), and
+  // the resampler's state
+  uint16_t dev_ch;
+  float *in_buf, *in_game;
+  uint32_t in_max;
+  double step, phase;
+  float last[MAX_CH];
+  void *si_self;  // the input as si_io's hooks know it
+  // the guitar input's settings (rs_audio_input.h): in_ch -1 = the game's channels as they are
+  int in_ch;
+  float in_gain;
+  rs_audio_input_stats in_stats;
+  char in_name[128];
+  float *conv;  // guest-format conversions on the guest side (ring_frames x channels)
+  // a capture's frames waiting that the stale-input trim leaves (the host's largest pieces); 0: two periods
+  _Atomic uint32_t trim_floor;
+  void (*written)(wa_stream *s);  // the host told of each of the guest's writes to a render stream (NULL: not)
+  // the host's own
+#ifdef __APPLE__
+  AudioUnit unit;
+  AudioDeviceIOProcID fake_io;  // the test input's I/O function (rs_audio_fake.h), in place of the unit
+#else
+  int host_slot;    // a render stream's bus of the output, or a capture's place among its entry's streams, from 1;
+                    // 0: none (a stream is made zeroed)
+  int host_entry;   // a capture's entry (its place in the host's list of them), from 1; 0: none
+  float *host_buf;  // a render stream's frames before they are made the output's two channels
+#endif
+};
+
+// --- the host's (wa_coreaudio.c, lp_audio.c) ---
+// Before the device's buffer is set: the device's unit made (a capture's input side on). 0, or -1 on failure.
+int wa_host_open(wa_stream *s);
+// After it and a capture's state: the stream joined to its device, in the stream's format, with the host's I/O
+// function on it. 0, or -1 on failure.
+int wa_host_attach(wa_stream *s);
+int wa_host_start(wa_stream *s);  // 0, or the host's error
+void wa_host_stop(wa_stream *s);
+void wa_host_close(wa_stream *s);  // what open and attach made, as far as they got
+// The most entries the list of inputs has (rs_audio_input.h), when the core makes them of the devices; 0 when the
+// host's devices are the entries already
+int wa_host_entries_budget(void);
+// 1 when what the host hands a capture has the input's settings (its channel, its gain) in it already
+int wa_host_applies_input(void);
+// The frames a capture's ring holds at least beyond a period: room for the host's largest pieces (0: none beyond
+// the stream's own buffer)
+uint32_t wa_host_capture_room(void);
+
+// --- the core's, for the host's I/O thread (wa_engine.c) ---
+// A render stream's next FRAMES frames into OUT (interleaved, fmt.channels wide), silence past what the ring has:
+// the frames the ring gave. The guest is signalled when a period's room is there.
+uint32_t wa_stream_render_io(wa_stream *s, float *out, uint32_t frames);
+// What a capture stream's device gave: FRAMES frames of its dev_ch channels, at its rate, interleaved (at most
+// in_max). Through the input's settings and si_io's hooks into the ring; the guest is signalled when a period is there.
+void wa_stream_capture_io(wa_stream *s, const float *in, uint32_t frames);
+// A render stream's frames queued and not yet played
+uint32_t wa_render_queued(wa_stream *s);
+// The guest told: its event signalled, or its callback (waveIn's) called
+void wa_stream_signal(wa_stream *s);
+// DEV as an endpoint of FLOW: 0 when it has no channels that way
+int wa_fill_endpoint(AudioObjectID dev, int flow, wa_endpoint *ep);
+
+#endif

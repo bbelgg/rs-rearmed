@@ -13,9 +13,9 @@
 
 #include "imports_table.inc"  // rsl_rows[], rsl_classes[]: linux/darwin-imports.tsv, through gen_import_table.py
 
-#if !defined(__x86_64__)
-#error "the game's own code runs on x86-64 alone: other CPUs get the translated build"
-#endif
+// The answers are the same on every CPU: on x86-64 the game's own code calls them, on arm64 its translation's thunks
+// (through the slots the runtime fills with them). Counting the calls (--count) puts a stub of x86-64 code in front
+// of each answer, so it is x86-64's alone.
 
 #define MAX_IMPORTS 2048
 #define TRAP_STRIDE 0x2000  // a read a little past an object's start still names that object
@@ -23,7 +23,9 @@
 
 static rsl_import g_imports[MAX_IMPORTS];
 static int g_nimports;
+#if defined(__x86_64__)
 static int g_count;
+#endif
 static uint8_t *g_traps;    // no access: an unanswered import's address is in here
 static uint8_t *g_stubs;    // with counting on
 static uint64_t *g_counts;
@@ -38,17 +40,20 @@ static const char *const k_libs[] = {"libm.so.6", "libstdc++.so.6", "libgcc_s.so
 // that library by name: loaded with its own libraries first (RTLD_DEEPBIND), or they would find the system's libGL,
 // which the program has for the overlay, and pass the renderer by (its record of what is bound, the render API's
 // swap, its call checks). Of what the Cg library asks for, only those names are found in both places.
+// The Steam layer's names are for the whole process, as every library's are on the Mac: the built-in fixes find it there
+// with dlsym(RTLD_DEFAULT, ...), to write the profiles of players 3 and 4 (players.c's storage()).
 static struct {
   const char *library, *file;
   int flags;
   void *handle;
   int tried;
-} g_shims[] = {{"libsteam_api", "libsteam_api.so", 0, NULL, 0},
+} g_shims[] = {{"libsteam_api", "libsteam_api.so", RTLD_GLOBAL, NULL, 0},
               {"OpenGL", "libRSOpenGL.so", 0, NULL, 0},
               {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0}};
 
-// What the game's calls of its Bink library get when the library is not beside the image: 0. BinkOpen's NULL is a
-// video that could not be opened, which the game goes on without, and nothing else is called without one.
+// What the game's calls of its Bink library get when the library is not beside the image: 0. Nothing is
+// called before BinkOpen, and its NULL is a video that could not be opened: the game says that it "cannot run without a
+// video texture", in an alert this layer has none of, and ends (exit status 3).
 static long no_video(void) { return 0; }
 
 static void *shim_symbol(const char *library, const char *symbol) {
@@ -106,7 +111,12 @@ uint64_t rs_render_hash(const void *data, size_t bytes) {
 }
 
 void rsl_imports_begin(int count_calls) {
+#if defined(__x86_64__)
   g_count = count_calls;
+#else
+  if (count_calls) fprintf(stderr, "[rs-rearmed] --count: this build does not count calls (x86-64's alone does)\n");
+  count_calls = 0;
+#endif
   g_traps = mmap(NULL, (size_t)MAX_IMPORTS * TRAP_STRIDE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
   if (g_traps == MAP_FAILED) {
     perror("[rs-rearmed] mmap");
@@ -129,6 +139,19 @@ void rsl_imports_end(void) {
   if (g_stubs) mprotect(g_stubs, MAX_IMPORTS * STUB, PROT_READ | PROT_EXEC);
 }
 
+// `OpenGL` of .../OpenGL.framework/Versions/A/OpenGL, `libSystem` of /usr/lib/libSystem.B.dylib: the table's names.
+const char *rsl_library_name(const char *path) {
+  const char *base = strrchr(path, '/');
+  char *name = strdup(base ? base + 1 : path);
+  size_t n = strlen(name);
+  if (n > 6 && !strcmp(name + n - 6, ".dylib")) {
+    name[n - 6] = 0;
+    char *dot = strrchr(name, '.');  // libstdc++.6, libSystem.B, libobjc.A
+    if (dot && dot != name && dot[1] && (!dot[2] || strspn(dot + 1, "0123456789") == strlen(dot + 1))) *dot = 0;
+  }
+  return name;
+}
+
 static const struct rsl_row *row_of(const char *library, const char *symbol) {
   size_t lo = 0, hi = RSL_NROWS;
   while (lo < hi) {
@@ -142,6 +165,7 @@ static const struct rsl_row *row_of(const char *library, const char *symbol) {
   return NULL;
 }
 
+#if defined(__x86_64__)
 // lock inc [the import's counter]; jmp the answer. r11 is no argument's register and no callee's to keep.
 static uint64_t counting_stub(const rsl_import *im) {
   size_t i = (size_t)(im - g_imports);
@@ -155,6 +179,7 @@ static uint64_t counting_stub(const rsl_import *im) {
   s[24] = 0x41, s[25] = 0xff, s[26] = 0xe3;  // jmp r11
   return (uint64_t)s;
 }
+#endif
 
 rsl_import *rsl_answer(int who, const char *library, const char *symbol, int lazy) {
   rsl_import *im = NULL;
@@ -193,7 +218,9 @@ rsl_import *rsl_answer(int who, const char *library, const char *symbol, int laz
   }
   im->who |= who;
   if (lazy && !(im->called & who)) {
+#if defined(__x86_64__)
     if (!im->called && g_count && im->how != RSL_NONE) im->stub = counting_stub(im);
+#endif
     im->called |= who;
   }
   return im;

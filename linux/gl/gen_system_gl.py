@@ -18,7 +18,11 @@ OWN = {"glGetString", "glGetIntegerv", "glBindVertexArrayAPPLE", "glGenVertexArr
        "glTexParameteri", "glTexParameterf", "glFramebufferTexture2D", "glFramebufferRenderbuffer",
        "glBindFramebuffer", "glClear", "glReadPixels", "glGetFramebufferAttachmentParameteriv", "glDeleteFramebuffers",
        "glDeleteTextures", "glTexImage2D", "glActiveTexture", "glBindTexture", "glEnable", "glDisable", "glColorMask",
-       "glDepthMask", "glStencilMask",
+       "glDepthMask", "glStencilMask", "glScissor", "glCheckFramebufferStatus", "glRenderbufferStorage",
+       "glDeleteRenderbuffers",
+       # picture_gl.c's too: what a draw samples (GLSL programs and their sampler units, ARB fragment programs)
+       "glUseProgram", "glLinkProgram", "glProgramBinary", "glDeleteProgram", "glUniform1i", "glUniform1iv",
+       "glBindProgramARB", "glProgramStringARB", "glDeleteProgramsARB",
        # render_gl.c's: the render API for mods (uploads find a texture's rule, draws take the mod's pixels)
        "glCompressedTexImage2D", "glTexSubImage2D", "glDrawArrays", "glDrawArraysInstancedARB", "glDrawElements",
        "glDrawElementsInstanced", "glDrawElementsInstancedARB"}

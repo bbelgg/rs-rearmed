@@ -5,22 +5,38 @@
 #                           the Python tests of the setup, the import table and the first run
 #
 # It needs a C compiler, make and Python, and of the system the C library's headers alone.
+#
+# On arm64 Linux (aarch64) the Mac game's x86-64 code can't run (docs/linux/ARM64.md), so it builds the parts of the
+# games that are translated C: Learn & Play's (lp/lp.mk), and the Mac game's translated program's (`make -C linux
+# mac`, mac/mac.mk), whose translation install/mac_build_linux.py makes from the game's decrypted image. The architecture is the compiler's, so a cross compiler (CC='clang --target=aarch64-linux-gnu
+# --sysroot=...', with LD=ld.lld) builds for arm64 too.
 OUT ?= ../build/linux
 PYTHON ?= python3
-CFLAGS ?= -O2 -g
+# (-fPIE: what goes into a position-independent program, as Learn & Play's is, whatever the compiler's default)
+CFLAGS ?= -O2 -g -fPIE
 IMAGE ?= $(or $(RC_IMAGE),../build/steamless/Rocksmith2014_x64_decrypted)
 
-ifneq ($(shell uname -sm),Linux x86_64)
-$(error This builds for x86-64 Linux alone, where the game's code runs as it is: see linux/README.md)
+ifneq ($(shell uname -s),Linux)
+$(error This builds on Linux, for x86-64 (where the game's code runs as it is) or arm64 (the games translated): see linux/README.md)
+endif
+ARCH := $(shell $(CC) -dumpmachine 2>/dev/null | cut -d- -f1)
+ifeq ($(ARCH),aarch64)
+# Plain char is signed on x86-64 and on the Mac's arm64, which the shared sources are written for, and unsigned on
+# arm64 Linux: the compilers are told it is signed (every rule here and in lp/lp.mk compiles with $(CC) or $(CXX))
+override CC += -fsigned-char
+override CXX += -fsigned-char
+else ifneq ($(ARCH),x86_64)
+$(error This builds for x86-64 Linux or arm64 Linux, not $(ARCH) (the compiler's: $(CC) -dumpmachine): see linux/README.md)
 endif
 
 # -fno-strict-aliasing: the layer reads and writes the game's objects through its own types.
 ALL_CFLAGS = -std=gnu11 -Wall -Wextra -fno-strict-aliasing -pthread $(CFLAGS) $(ALL_CFLAGS_EXTRA) -Isrc -Idarwin -I$(OUT) -I$(OUT)/target
-# libmvec: glibc's vector maths (vForce's vcosf and vpowf, darwin/dw_accelerate.c), a part of glibc on x86-64
-LIBS = -ldl -lmvec -lm -pthread -lstdc++
+# libmvec: glibc's vector maths (vForce's vcosf and vpowf, darwin/dw_accelerate.c), a part of glibc on x86-64 (on
+# arm64 from glibc 2.38 alone, after Ubuntu 22.04's: the layer calls cosf and powf there)
+LIBS = -ldl $(if $(filter x86_64,$(ARCH)),-lmvec) -lm -pthread -lstdc++
 
 LAYER = $(sort $(wildcard darwin/*.c))
-SRC = src/main.c src/loader.c src/imports.c $(LAYER)
+SRC = src/main.c src/loader.c src/imports.c src/video.c $(LAYER)
 OBJ = $(SRC:%.c=$(OUT)/%.o)
 
 TARGET = ../tools/targets
@@ -38,8 +54,8 @@ NATIVE_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-funct
 NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_glue.o $(OUT)/native/online.o \
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
-    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(ZLIB_OBJ) $(CRYPTO_OBJ) \
-    $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
+    $(CRYPTO_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -55,10 +71,11 @@ $(OUT)/native/rc_hook.o: $(RUNTIME)/rc_hook.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -O0 -c -o $@ $<
 # (rc_edit_enable there is the translated build's, where an edit group is a switch the translated code reads. The
-# program has its own, src/patch.c, which asks that one whether the group may go on and then writes the edits.)
+# x86-64 program has its own, src/patch.c, which asks that one whether the group may go on and then writes the edits;
+# arm64's runs the translation, and takes it as it is: linux/mac/mac.mk.)
 $(OUT)/native/rc_mid.o: $(RUNTIME)/rc_mid.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CC) $(NATIVE_CFLAGS) -O0 -Drc_edit_enable=rc_edit_enable_translated -c -o $@ $<
+	$(CC) $(NATIVE_CFLAGS) -O0 $(if $(filter x86_64,$(ARCH)),-Drc_edit_enable=rc_edit_enable_translated) -c -o $@ $<
 $(OUT)/native/rc_file.o: $(RUNTIME)/rc_file.c $(RUNTIME)/rc_file.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -96,7 +113,7 @@ $(OUT)/target/overrides_audio.inc: $(TARGET)/names/overrides/audio.list Makefile
 # check and the key unpacker are the game's own here: native already, with nothing faster to put in their place.
 ZLIBNG = $(OUT)/zlib-ng
 $(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
-	CC=$(CC) zlib/build-zlib-ng.sh $(ZLIBNG)
+	CC="$(CC)" zlib/build-zlib-ng.sh $(ZLIBNG)
 ZLIB_OBJ = $(OUT)/native/zlib.o
 CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/crypto_aes.o $(OUT)/native/crypto_bn.o \
     $(OUT)/native/crypto_dsa.o $(OUT)/native/crypto_game.o
@@ -110,10 +127,12 @@ $(OUT)/native/zlib.o: $(OVERRIDES)/gen/zlib.c $(OVERRIDES)/src/zlib_glue.h $(ZLI
 	@mkdir -p $(OUT)/native
 	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -I$(OVERRIDES)/src -c -o $@ $<
 # (The DSA check's adapter under another name, as the Mac's fixes build has it: its address is the fixes' sng_verify,
-# which here runs the game's own check, src/direct.c. Nothing calls this one.)
+# which on x86-64 runs the game's own check, src/direct.c, and nothing calls this one; on arm64, as on the Mac, the
+# fixes' sng_verify calls it by that name, rs_crypto_dsa_verify: mac/mac.mk.)
 $(OUT)/native/crypto.o: $(OVERRIDES)/gen/crypto.c $(GAME)/include/rs_crypto.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CC) $(NATIVE_CFLAGS) -DRC_FN_rsg_cryptopp_dsa_sha1_verify=rsl_crypto_dsa_rewrite -c -o $@ $<
+	$(CC) $(NATIVE_CFLAGS) -DRC_FN_rsg_cryptopp_dsa_sha1_verify=$(if $(filter x86_64,$(ARCH)),rsl_crypto_dsa_rewrite,rs_crypto_dsa_verify) \
+	    -c -o $@ $<
 $(OUT)/native/crypto_glue.o: $(OVERRIDES)/src/crypto_glue.c $(GAME)/include/rs_crypto.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
@@ -133,7 +152,29 @@ NETGUARD = ../tools/ws8/netguard
 $(OUT)/native/netguard.o: $(NETGUARD)/netguard_linux.c $(NETGUARD)/netguard_rules.h
 	@mkdir -p $(OUT)/native
 	$(CC) -std=gnu11 -Wall -Wextra -pthread $(CFLAGS) -c -o $@ $<
+ifeq ($(ARCH),aarch64)
+# The recompiler's 64-bit runtime (tools/ws7/recomp/runtime), for the Mac game translated on arm64 Linux, where its
+# code can't run as it is: the image mapped and bound, the threads' guest contexts, the calls each way between
+# native and translated code, setjmp, and variadic calls. On x86-64 src/direct.c stands in for it. `make -C linux
+# rt64`. (-fno-omit-frame-pointer: rc_thread.c follows the frame chain; the assembly without rs_linux.h, C's.)
+RT64 = rc_image rc_thread rc_tramp rc_native rc_setjmp rc_va
+RT64_OBJ = $(RT64:%=$(OUT)/rt64/%.o) $(OUT)/rt64/rc_tramp_arm64.o $(OUT)/rt64/rc_native_arm64.o
+RT64_H = $(RUNTIME)/rc.h $(RUNTIME)/rc_rt.h $(RUNTIME)/rc_call.h $(RUNTIME)/rc_cc.h $(RUNTIME)/rc_int.h compat/mach-o/loader.h \
+    ../tools/ws7/recomp/library/rc_library.h
+$(RT64:%=$(OUT)/rt64/%.o): $(OUT)/rt64/%.o: $(RUNTIME)/%.c $(RT64_H) $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/rt64
+	$(CC) $(NATIVE_CFLAGS) -fno-omit-frame-pointer -c -o $@ $<
+$(OUT)/rt64/%_arm64.o: $(RUNTIME)/%_arm64.S
+	@mkdir -p $(OUT)/rt64
+	$(CC) $(CFLAGS) -c -o $@ $<
+rt64: $(RT64_OBJ)
+endif
 $(OUT)/native/direct.o: src/direct.c $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
+# (on either CPU: the mods folder's loading, and what the native code needs of the program; linux/mac/mac.mk has them
+# in arm64's program too)
+$(OUT)/native/mods.o $(OUT)/native/native_common.o: $(OUT)/native/%.o: src/%.c src/rsl.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
 $(OUT)/native/patch.o: src/patch.c src/rsl.h $(OUT)/target/rc_target_names.h $(OUT)/target/overrides_online.inc $(OUT)/target/hooks.inc \
@@ -147,9 +188,11 @@ $(OUT)/native/online_glue.o: $(OVERRIDES)/src/online_glue.c $(OUT)/target/rc_tar
 $(OUT)/native/online.o: $(OVERRIDES)/gen/online.c $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
 	$(CC) $(NATIVE_CFLAGS) -c -o $@ $<
+# (-fPIE on arm64, where the Mac game's program is position independent, mac/mac-link.sh, and a cross compiler's
+# default may not be: its vtables are then no such program's)
 $(OUT)/native/online_stub.o: $(GAME)/src/online_stub.cpp $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/native
-	$(CXX) -std=c++17 -O2 -g -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
+	$(CXX) -std=c++17 -O2 -g $(if $(filter x86_64,$(ARCH)),,-fPIE) -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter -Icompat -include compat/rs_linux.h \
 	    -I$(OUT)/target -I$(RUNTIME) -I$(GAME)/include -I../shims/include -c -o $@ $<
 LAYER_OBJ = $(LAYER:%.c=$(OUT)/%.o)
 
@@ -165,7 +208,8 @@ $(OUT)/darwin/dw_audio.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 OBJ += $(POLICY_OBJ)
 LAYER_OBJ += $(POLICY_OBJ)
 
-# PFFFT (third_party/pffft, as it is): the FFT under vDSP's (darwin/dw_accelerate.c), built with its own flags.
+# PFFFT (third_party/pffft, as it is): the FFT under vDSP's (darwin/dw_accelerate.c), built with its own flags (SSE's
+# form on x86-64, NEON's on arm64: it chooses by the compiler's architecture).
 PFFFT = third_party/pffft
 PFFFT_OBJ = $(OUT)/darwin/pffft.o
 $(PFFFT_OBJ): $(PFFFT)/pffft.c $(PFFFT)/pffft.h
@@ -188,7 +232,7 @@ SHELL_CFLAGS = -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-comment -Wno-
     -DRSL_HAVE_SHELL -Isrc -Idarwin -Icompat -include compat/rs_linux.h -I$(OUT)/target -I$(RUNTIME) -I$(PLATFORM)/include -I$(PLATFORM)/src -I$(APP)
 SHELL_OBJ = $(OUT)/shell/shell.o $(OUT)/shell/seam_platform.o $(OUT)/shell/rsp_engine.o $(OUT)/shell/rsp_logic.o \
     $(OUT)/shell/rsp_paths.o $(OUT)/shell/rsp_config.o $(OUT)/shell/rsp_overlay.o $(OUT)/shell/picture_grade.o \
-    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o
+    $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o $(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o
 # (rsp_overlay.c, the overlay API for mods, makes its own OpenGL calls in the window's context: the system's library,
 # libGL.so.1, which every desktop with OpenGL has, and not libOpenGL.so.0, which Ubuntu 26.04's desktop has not.)
 SDL_LIBS += -lGL
@@ -229,10 +273,14 @@ $(OUT)/libRSAudioJack.so: src/audio_jack.c src/rsl_audio.h darwin/dw.h
 	$(AUDIO_MODULE) $(shell pkg-config --cflags jack) -o $@ $< $(JACK_LIBS)
 endif
 endif
-$(OUT)/shell/shell.o: src/shell.c src/rsl.h $(OUT)/target/rc_target_names.h
+$(OUT)/shell/shell.o: src/shell.c src/rsl.h src/rsl_sdl.h $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 $(OUT)/shell/picture_grade.o $(OUT)/shell/gl_pass.o $(OUT)/shell/upscale.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/gl_pass.h
+	@mkdir -p $(OUT)/shell
+	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
+# (the keys and the window's screen, which Learn & Play's window shares: linux/lp/lp.mk)
+$(OUT)/shell/sdl_keys.o $(OUT)/shell/sdl_screen.o: $(OUT)/shell/%.o: src/%.c src/rsl.h src/rsl_sdl.h
 	@mkdir -p $(OUT)/shell
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 $(OUT)/shell/seam_platform.o: $(APP)/seam_platform.c $(OUT)/target/rc_target_names.h
@@ -245,7 +293,11 @@ $(OUT)/shell/rsp_%.o: $(PLATFORM)/src/rsp_%.c $(wildcard $(PLATFORM)/include/*.h
 	$(CC) $(SHELL_CFLAGS) -c -o $@ $<
 endif
 
+ifeq ($(ARCH),x86_64)
 all: $(OUT)/rs-rearmed $(OUT)/libsteam_api.so $(AUDIO_MODULES)
+else
+all: lp $(AUDIO_MODULES)
+endif
 
 # The renderer's libraries need OpenGL's and EGL's headers (on Bazzite: in a distrobox): `make -C linux gl`.
 gl: $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so
@@ -289,11 +341,12 @@ GL_CFLAGS = -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter
 $(GLDIR)/system_gl_table.c: $(GLDIR)/gl_api.inc gl/gen_system_gl.py
 	$(PYTHON) gl/gen_system_gl.py $(GLDIR)/gl_api.inc $@
 
-# (render_gl.c, the render API for mods: the shared texture hash, rs_hash.h, and the API's header, rs_render.h)
+# (render_gl.c, the render API for mods: the shared texture hash, rs_hash.h, and the API's header, rs_render.h; -lm for
+# picture_gl.c's lround, which gcc on x86-64 and clang on arm64 both call: not every system's libGL brings libm in)
 $(OUT)/libRSSystemGL.so: gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c $(COMPAT_H) \
     $(PLATFORM)/include/rsp_scale.h $(OGL)/src/rs_hash.h ../shims/include/rs_render.h
 	$(CC) -O2 -g -fPIC -fvisibility=hidden -Wall -Wextra -Icompat -I$(PLATFORM)/include -I$(OGL)/src -I../shims/include -shared -o $@ \
-	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c -lGL -lEGL -ldl -pthread
+	    gl/system_gl.c gl/picture_gl.c gl/render_gl.c $(GLDIR)/system_gl_table.c -lGL -lEGL -lm -ldl -pthread
 
 # The wrapper table and the enum names, by the Mac build's own generators, from Khronos's headers.
 $(GLDIR)/headers/gl.h: gl/khronos_headers.py $(wildcard compat/OpenGL/*.h)
@@ -360,13 +413,97 @@ GL_TEST_FLAGS = -std=gnu11 -O1 -g -Wno-deprecated-declarations -Icompat -include
 check-gl: gl
 	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_offscreen_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_offscreen_test \
 	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	@# (the context over a window's own, rs_gfx_create_current, on SDL's window without a display: Learn & Play's)
+	$(CC) $(GL_TEST_FLAGS) $(OGL)/test/gfx_current_test.c $(OUT)/shims/compat.o -o $(GLDIR)/gfx_current_test \
+	    $(shell pkg-config --cflags --libs sdl3) -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	$(CC) $(GL_TEST_FLAGS) -I$(CGS) ../shims/cg/tests/render_test.c $(OUT)/shims/compat.o -o $(GLDIR)/cg_render_test \
 	    -L$(OUT) -lCg -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
 	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/gfx_offscreen_test
+	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(GLDIR)/gfx_current_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=arb $(GLDIR)/cg_render_test
 	RS_GL_BACKEND=gl RS_CG_BACKEND=glsl RS_CG_PAIR_CACHE=0 $(GLDIR)/cg_render_test
 
+# Learn & Play's D3D9 layer (win-x86/shims/d3d9, with the pieces of its Win32 layer and runtime it is linked with)
+# and its host test, as win-x86/test/d3d9_test.sh runs them on the Mac: no game and no guest code, the layer's draws
+# read back pixel by pixel, here on the renderer's OpenGL backend with every call checked for an OpenGL error. The
+# layer takes Darwin's clock from compat/, as the renderer does. With the context's hand-over between threads
+# (lp/d3d9_ctx_egl.c), which the test runs on two.
+LP = ../win-x86
+D3D9_TEST_SRC = $(LP)/test/d3d9_test.c $(sort $(wildcard $(LP)/shims/d3d9/*.c)) $(LP)/shims/win32_d3d9.c \
+    $(LP)/shims/win32_frame.c $(LP)/shims/win32_guestobj.c $(RUNTIME)/rc32_mem.c lp/d3d9_ctx_egl.c
+check-d3d9: gl
+	$(CC) -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
+	    -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims -I$(LP)/shims/d3d9 -I$(OGL)/src \
+	    -I$(PLATFORM)/include $(D3D9_TEST_SRC) $(OUT)/shims/compat.o -o $(GLDIR)/d3d9_test \
+	    -L$(OUT) -lRSOpenGL -Wl,-rpath,'$$ORIGIN/..' -ldl -lm -pthread
+	RS_GL_BACKEND=gl RS_GL_CHECK=1 $(GLDIR)/d3d9_test
+	RS_GL_BACKEND=gl RS_GL_CHECK=1 RS_METAL_MSAA=4 $(GLDIR)/d3d9_test
+
+# Learn & Play's audio layer (win-x86/shims/audio: its shared core and its WASAPI and winmm faces, as they are, with
+# linux/compat's Darwin names) on the Linux edition's sound: its host (lp/lp_audio.c) on the Darwin layer's Core Audio
+# and the backends, as the Mac game's program has them. Where the program has its sound (SDL 3 and ALSA to build with).
+# `make -C linux check-lp-audio` (run by check): the layer's test, test_audio, with no sound system, and on a made-up
+# one (lp/test/made_up_backend.c) with its inputs as they come and handed over.
+ifneq ($(AUDIO_CFLAGS),)
+LPA = $(LP)/shims/audio
+LPOUT = $(OUT)/lp
+# (its objects in a folder of their own, with flags of their own: lp/lp.mk builds the program's beside it)
+LPA_OUT = $(LPOUT)/audio
+LPA_CFLAGS = -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-format-truncation \
+    -fno-strict-aliasing -pthread $(CFLAGS) -DRC_GUEST32 -Icompat -include compat/rs_linux.h -I$(RUNTIME) -I$(LP)/shims \
+    -I$(LPA) -I$(POLICY) -Isrc -Idarwin -Ilp
+LP_AUDIO_OBJ = $(LPA_OUT)/wa_engine.o $(LPA_OUT)/wa_com.o $(LPA_OUT)/wa_winmm.o
+$(LP_AUDIO_OBJ): $(LPA_OUT)/%.o: $(LPA)/%.c $(wildcard $(LPA)/*.h) $(COMPAT_H)
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -c -o $@ $<
+$(LPA_OUT)/libwinaudio.a: $(LP_AUDIO_OBJ)
+	rm -f $@ && ar rcs $@ $^
+$(LPA_OUT)/lp_audio.o: lp/lp_audio.c lp/lp_audio.h $(wildcard $(LPA)/*.h) darwin/dw_audio.h darwin/dw.h src/rsl.h src/rsl_audio.h $(COMPAT_H)
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -c -o $@ $<
+# What Learn & Play's program links for its sound (in lp/lp.mk's lp-host.o): the layer, its host, the backends'
+# common code, ALSA's and the choice, and of the Darwin layer what they use (its Core Audio, and what that needs: an
+# archive of the layer, of which the linker takes those). Each sound server's backend is a module beside the program,
+# which finds the program's functions in it (-rdynamic).
+$(LPA_OUT)/libdarwin.a: $(LAYER_OBJ)
+	@mkdir -p $(LPA_OUT)
+	rm -f $@ && ar rcs $@ $^
+LP_SOUND_OBJ = $(LPA_OUT)/lp_audio.o $(OUT)/shell/audio_common.o $(OUT)/shell/audio_alsa.o $(OUT)/shell/audio_exclusive.o \
+    $(OUT)/shell/audio_select.o $(LPA_OUT)/libwinaudio.a $(LPA_OUT)/libdarwin.a
+LP_SOUND_LIBS = $(AUDIO_LIBS) -lm -pthread
+# The test: the layer through its guest objects, as on the Mac (with the Win32 layer's events and the 32-bit runtime)
+LPA_RT = rc32_mem rc32_teb rc32_image rc32_seh rc_file
+$(LPA_OUT)/rt_%.o: $(RUNTIME)/%.c
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -w -c -o $@ $<
+$(LPA_OUT)/win32_guestobj.o $(LPA_OUT)/win32_ksync.o: $(LPA_OUT)/%.o: $(LP)/shims/%.c
+	@mkdir -p $(LPA_OUT)
+	$(CC) $(LPA_CFLAGS) -w -c -o $@ $<
+LP_TEST_SRC = $(LPA)/tests/test_audio.c lp/test/audio_setup.c lp/test/made_up_backend.c
+$(LPOUT)/test_audio: $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPA_OUT)/win32_guestobj.o $(LPA_OUT)/win32_ksync.o \
+    $(LPA_RT:%=$(LPA_OUT)/rt_%.o) $(OUT)/shims/compat.o
+	$(CC) $(LPA_CFLAGS) $(LDFLAGS) -rdynamic -o $@ $(LP_TEST_SRC) $(LP_SOUND_OBJ) $(LPA_OUT)/win32_guestobj.o \
+	    $(LPA_OUT)/win32_ksync.o $(LPA_RT:%=$(LPA_OUT)/rt_%.o) $(OUT)/shims/compat.o $(LP_SOUND_LIBS)
+# (the sound servers' modules beside it, as the program's are: --system finds them there)
+LP_TEST_MODULES = $(AUDIO_MODULES:$(OUT)/%=$(LPOUT)/%)
+$(LP_TEST_MODULES): $(LPOUT)/%: $(OUT)/%
+	@mkdir -p $(LPOUT)
+	ln -sf ../$* $@
+check-lp-audio: $(LPOUT)/test_audio $(LP_TEST_MODULES)
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up
+	RS_AUDIO_LOG=1 $(LPOUT)/test_audio --made-up hand
+LP_AUDIO_CHECK = check-lp-audio
+endif
+
+# (the shared audio policy's header, with compat's Core Audio names: the layer answers its calls)
+$(OUT)/test/layer_test.o: ALL_CFLAGS += -Icompat -I$(POLICY)
 $(OUT)/layer_test: $(OUT)/test/layer_test.o $(LAYER_OBJ)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+# The layer's vector maths (darwin/dw_simd.c, dw_accelerate.c with PFFFT) on either architecture, against references
+# in doubles: SSE's and libmvec's on x86-64, NEON's and the C library's on arm64.
+$(OUT)/vector_test: $(OUT)/test/vector_test.o $(LAYER_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 # The zlib and AES the program puts in the game's place, against the game's own on the same inputs (the image
@@ -397,8 +534,22 @@ $(OUT)/rt_test: test/rt_test.c src/audio_common.c src/rsl_audio.h src/rsl.h darw
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -fno-strict-aliasing -O2 -g -pthread -Isrc -Idarwin \
 	    -o $@ test/rt_test.c src/audio_common.c -ldl
 
+ifeq ($(ARCH),aarch64)
+# The 64-bit runtime (RT64 above) with no game: calls each way between native code and functions of the test's own
+# in translated code's place, setjmp and longjmp, threads, the big native stack of the app's seam, variadic calls by
+# AAPCS64. Given the image (rt64_test IMAGE), the image bound as rc_image.c binds it here, held to x86-64's report.
+# (the seam's calls into the shell are the test's own stand-ins: its big stack makes none)
+RT64_APP = ../tools/ws7/recomp/app
+$(OUT)/rt64/seam_platform.o: $(RT64_APP)/seam_platform.c $(RT64_APP)/seam.h $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/rt64
+	$(CC) $(NATIVE_CFLAGS) -fno-omit-frame-pointer -I../shims/platform/include -I$(RT64_APP) -c -o $@ $<
+$(OUT)/rt64_test: test/rt64_test.c $(RT64_OBJ) $(OUT)/rt64/seam_platform.o $(OUT)/native/compat.o
+	$(CC) $(NATIVE_CFLAGS) -fno-omit-frame-pointer $(LDFLAGS) -rdynamic -o $@ test/rt64_test.c $(RT64_OBJ) \
+	    $(OUT)/rt64/seam_platform.o $(OUT)/native/compat.o -ldl -lm -pthread
+endif
+
 # What the program writes into the game's code (src/patch.c: edits, mid points), on code of the test's own.
-$(OUT)/patch_test: test/patch_test.c src/patch.c src/rsl.h
+$(OUT)/patch_test: test/patch_test.c src/patch.c src/mods.c src/rsl.h
 	$(CC) $(NATIVE_CFLAGS) -o $@ $<
 
 $(OUT)/imports_table.inc: darwin-imports.tsv bink-imports.tsv gen_import_table.py import_census.py
@@ -418,12 +569,19 @@ $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ALL_CFLAGS) -MMD -MP -c -o $@ $<
 
-check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test \
-    $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam
+# (EMULATED=1: a build in an emulated system, as container-build.sh makes one for another machine's architecture:
+# the tests are told so (RS_EMULATED=1), and leave out what qemu-user can't do, saying so: the network guard's test
+# the system-call filter, which qemu-user has not got, and the setup's a stopped build's end, whose signal it loses)
+EMULATED_ENV = $(if $(filter 1,$(EMULATED)),RS_EMULATED=1 )
+NETGUARD_TEST = $(EMULATED_ENV)$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+ifeq ($(ARCH),x86_64)
+check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test \
+    $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/crypto_test $(OUT)/rt_test check-steam $(LP_AUDIO_CHECK)
 	$(OUT)/layer_test
+	$(OUT)/vector_test
 	$(OUT)/call_test
 	$(OUT)/patch_test
-	$(OUT)/netguard_test $(OUT)/test/netguard_test.so
+	$(NETGUARD_TEST)
 	$(OUT)/rt_test
 	@# the names a mod looks up in the program (test/mod_names.list): among its dynamic symbols, and SDL 3 its library
 	@names=$$(nm -D --defined-only $(OUT)/rs-rearmed | awk '{print $$NF}'); bad=0; \
@@ -438,9 +596,30 @@ check: $(OUT)/rs-rearmed test/mod_names.list $(OUT)/layer_test $(OUT)/call_test 
 	 else echo "no image at $(IMAGE): the game's initializers not run, nor the zlib and AES against the game's"; fi
 	@# (the setup's Python the AppImage carries, under the build system's Python: Ubuntu 22.04's 3.10 in the container;
 	@# test_loader.py is not here: it builds and runs the tests above itself)
-	$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_import_census.py
 	RC_IMAGE="$(abspath $(IMAGE))" $(PYTHON) test_first_run.py
+else
+# arm64: what of the checks is Learn & Play's (the guard, the sound's real-time threads and the sound layer, the Steam
+# library its Steam face is built on, Adv Display Settings' rows: lp/lp.mk), the Darwin layer (its own test and its
+# vector maths) and the recompiler's 64-bit runtime (the Mac game's, for its arm64 build), and the setup's Python
+# tests; and the Mac game's translated program, with no game and as its build made it (mac/mac.mk: mac-check,
+# mac-init-check)
+check: $(OUT)/netguard_test $(OUT)/test/netguard_test.so $(OUT)/rt_test $(OUT)/layer_test $(OUT)/vector_test \
+    $(OUT)/rt64_test check-steam $(LP_AUDIO_CHECK)
+	$(NETGUARD_TEST)
+	$(OUT)/layer_test
+	$(OUT)/vector_test
+	$(OUT)/rt_test
+	@if [ -f "$(IMAGE)" ]; then echo $(OUT)/rt64_test "$(IMAGE)"; $(OUT)/rt64_test "$(IMAGE)"; \
+	 else echo $(OUT)/rt64_test; $(OUT)/rt64_test && echo "no image at $(IMAGE): not bound"; fi
+	$(EMULATED_ENV)$(PYTHON) -m unittest discover -s install -p 'test_*.py'
+endif
+
+# Learn & Play's program (its host part, without the game) and its checks: lp/lp.mk
+include lp/lp.mk
+# The Mac game's on arm64, translated (its host part, without the game) and its check: mac/mac.mk
+include mac/mac.mk
 
 # --- the packaged build -------------------------------------------------------------------------------------
 #
@@ -459,16 +638,60 @@ APP_VERSION := $(shell cat ../VERSION)
 # passes it, as the build container has no git; a build from a checkout finds it itself.
 APP_BUILD ?= $(shell git -C .. describe --always --dirty 2>/dev/null)
 APP_PROGRAMS = rs-rearmed libsteam_api.so libRSSystemGL.so libRSOpenGL.so libCg.so $(notdir $(AUDIO_MODULES))
+# On arm64 the AppImage carries, in the program's place, the Mac game's part (mac.mk's mac-game/: mac-host.o,
+# mac-link.sh, libz.a, modules.txt, protos.json) and its build (install/mac_build_linux.py, install/rs_mac.py): its setup
+# builds the Mac game's program on the PC, as Learn & Play's is built. MAC_GAME=0 (or empty) leaves them out, and the
+# AppImage is Learn & Play's alone.
+ifeq ($(ARCH),aarch64)
+MAC_GAME ?= 1
+APP_PROGRAMS := $(filter-out rs-rearmed $(if $(filter 1,$(MAC_GAME)),,libsteam_api.so),$(APP_PROGRAMS))
+APP_MAC = $(if $(filter 1,$(MAC_GAME)),mac $(OUT)/libsteam_api.so)
+endif
 SDL_SO := $(shell pkg-config --variable=libdir sdl3 2>/dev/null)/libSDL3.so.0
-appdir: all gl
+appdir: all gl lp $(APP_MAC)
 	rm -rf $(APPDIR)
 	mkdir -p $(APPLIB) $(APPDIR)/usr/bin $(APPSHARE)/linux $(APPSHARE)/tools/play-native $(APPSHARE)/tools/steamless \
 	    $(APPSHARE)/tools/targets/mac-x64 $(APPSHARE)/tools/loadscreen $(APPDIR)/usr/share/applications $(APPDIR)/usr/share/icons/hicolor/scalable/apps
 	for f in $(APP_PROGRAMS); do strip --strip-debug -o $(APPLIB)/$$f $(OUT)/$$f || exit 1; done
-	chmod 755 $(APPLIB)/rs-rearmed
+	if [ -f $(APPLIB)/rs-rearmed ]; then chmod 755 $(APPLIB)/rs-rearmed; fi
 	cp -L $(SDL_SO) $(APPLIB)/
+	@# Learn & Play's program but the game, which its setup links with the translated game (lp/lp.mk)
+	mkdir -p $(APPLIB)/learn-play
+	strip --strip-debug -o $(APPLIB)/learn-play/lp-host.o $(LPDIR)/lp-host.o
+	install -m 755 lp/lp-link.sh $(APPLIB)/learn-play/
+	@# with the sysroot for the compiler the setup downloads where the PC has none, only when asked (LP_SYSROOT=1): it
+	@# is Ubuntu's C library, gcc's runtime and ALSA's library, which THIRD_PARTY_NOTICES.md doesn't list yet, so a
+	@# release leaves it out (docs/linux/details/PLAN.md)
+	if [ "$(LP_SYSROOT)" = 1 ]; then cp -a $(LPDIR)/sysroot $(APPLIB)/learn-play/ && \
+	    rm $(APPLIB)/learn-play/sysroot/.made; fi
+	@# and its build: the driver beside rs_install.py, with the tools it reads as they are in the repository (KIT)
+	install -m 644 install/lp_build_linux.py $(APPSHARE)/
+	$(PYTHON) -I install/lp_build_linux.py kit $(APPSHARE)
+ifeq ($(ARCH),aarch64)
+	@# the Mac game's setup on arm64 (install/rs_mac.py, which also says where the AppImage has no Mac game's part), the
+	@# part, and the build driver with the tools it reads (its KIT)
+	install -m 644 install/rs_mac.py install/mac_driver.py $(APPSHARE)/
+	if [ "$(MAC_GAME)" = 1 ]; then mkdir -p $(APPLIB)/mac-game && \
+	    strip --strip-debug -o $(APPLIB)/mac-game/mac-host.o $(MACDIR)/mac-host.o && \
+	    install -m 755 $(MACDIR)/mac-link.sh $(APPLIB)/mac-game/ && \
+	    install -m 644 $(MACDIR)/libz.a $(MACDIR)/modules.txt $(MACDIR)/protos.json $(APPLIB)/mac-game/ && \
+	    install -m 644 install/mac_build_linux.py $(APPSHARE)/ && \
+	    $(PYTHON) -I install/mac_build_linux.py kit $(APPSHARE); fi
+endif
+	@# and its setup (install/rs_lp.py): the Mac's steps and their tools, laid out as in the repository (lp_build.py,
+	@# rebase_pe.py and the target's files are the kit's), with the unpacker's seed when the build is given one
+	@# (RS_LP_SEED=FILE, as tools/release/package.sh names it: a release's, never in git; without it the setup says it
+	@# can't make the code image)
+	mkdir -p $(APPSHARE)/win-x86/install $(APPSHARE)/win-x86/unpack $(APPSHARE)/win-x86/image $(APPSHARE)/win-x86/imports
+	install -m 644 ../win-x86/install/lp_install.py ../win-x86/install/cab.py $(APPSHARE)/win-x86/install/
+	install -m 644 ../win-x86/unpack/lp_unpack.py $(APPSHARE)/win-x86/unpack/
+	install -m 644 ../win-x86/image/lp_image.py $(APPSHARE)/win-x86/image/
+	install -m 644 ../win-x86/imports/lp_harvest.py ../win-x86/imports/*.tsv $(APPSHARE)/win-x86/imports/
+	if [ -n "$(RS_LP_SEED)" ]; then install -m 644 "$(RS_LP_SEED)" $(APPSHARE)/win-x86/unpack/seed.bin; fi
 	install -m 755 install/launch.sh $(APPDIR)/usr/bin/rs-rearmed
-	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py ../VERSION ../LICENSE \
+	install -m 644 install/rs_install.py install/rs_settings.py install/rs_gui.py install/rs_dropdown.py install/rs_lp.py \
+	    install/lp_driver.py \
+	    ../VERSION ../LICENSE \
 	    ../THIRD_PARTY_NOTICES.md $(APPSHARE)/
 	if [ -n "$(APP_BUILD)" ]; then echo "$(APP_BUILD)" > $(APPSHARE)/BUILD; fi
 	install -m 644 ../tools/play-native/gamefiles.py ../tools/play-native/cache_overlay.py \
@@ -487,12 +710,12 @@ appdir: all gl
 	ln -s usr/bin/rs-rearmed $(APPDIR)/AppRun
 
 appimage: appdir
-	sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-x86_64.AppImage $(OUT)/appimagetool
+	$(EMULATED_ENV)sh install/appimage.sh $(APPDIR) $(OUT)/RS_Re-ARMed-$(APP_VERSION)-$(ARCH).AppImage $(OUT)/appimagetool $(ARCH)
 
 clean:
-	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/shims $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
-	    $(OUT)/layer_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
-	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR)
+	rm -rf $(OUT)/src $(OUT)/darwin $(OUT)/test $(OUT)/target $(OUT)/shell $(OUT)/native $(OUT)/rt64 $(OUT)/shims $(OUT)/lp $(OUT)/imports_table.inc $(OUT)/rs-rearmed \
+	    $(OUT)/layer_test $(OUT)/vector_test $(OUT)/call_test $(OUT)/patch_test $(OUT)/netguard_test $(OUT)/rt_test $(OUT)/rt64_test $(OUT)/libsteam_api.so $(GLDIR) $(OUT)/libRSSystemGL.so $(OUT)/libRSOpenGL.so $(OUT)/libCg.so \
+	    $(OUT)/libRSAudio*.so $(OUT)/check-home $(APPDIR) $(OUT)/lp $(OUT)/learn-play $(OUT)/mac $(OUT)/mac-game
 
-.PHONY: all gl check check-steam check-gl appdir appimage clean
--include $(OBJ:.o=.d) $(OUT)/test/layer_test.d
+.PHONY: all gl check check-steam check-gl check-d3d9 check-lp-audio rt64 appdir appimage clean
+-include $(OBJ:.o=.d) $(OUT)/test/layer_test.d $(OUT)/test/vector_test.d

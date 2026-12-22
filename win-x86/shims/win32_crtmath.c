@@ -236,6 +236,17 @@ static void c_ldexp(rc_ctx *c) {
 // int results in eax
 static void c_isnan(rc_ctx *c) { double x = carg_d(c, 0); c->r[0] = x != x; crt_ret(c); }
 static void c_finite(rc_ctx *c) { double x = carg_d(c, 0); c->r[0] = isfinite(x) != 0; crt_ret(c); }
+// div and ldiv (int and long are both 32 bits): the quotient, rounded toward zero, in eax and the remainder in edx
+// (div_t, 8 bytes, comes back in edx:eax). The menus' list code calls div about half a million times as Learn a Song
+// opens. A quotient that does not fit (a divisor of 0, INT_MIN / -1) is the translated export's idiv fault (#DE),
+// which ends the run.
+static void c_div(rc_ctx *c) {
+  int32_t n = (int32_t)carg_u(c, 0), d = (int32_t)carg_u(c, 4);
+  if (!d || (d == -1 && n == INT32_MIN)) rc_fail("#DE in msvcr100's div", (uint64_t)(uint32_t)n);
+  c->r[0] = (uint32_t)(n / d);
+  c->r[2] = (uint32_t)(n % d);
+  crt_ret(c);
+}
 
 static const struct { const char *name; rc_fn fn; } overrides[] = {
     {"_CIsqrt", ci_sqrt}, {"_CIlog", ci_log}, {"_CIlog10", ci_log10}, {"_CIexp", ci_exp},
@@ -243,7 +254,7 @@ static const struct { const char *name; rc_fn fn; } overrides[] = {
     {"_CIacos", ci_acos}, {"_CIatan", ci_atan}, {"_CIsinh", ci_sinh}, {"_CIcosh", ci_cosh},
     {"_CItanh", ci_tanh}, {"_CIatan2", ci_atan2}, {"_CIpow", ci_pow}, {"_CIfmod", ci_fmod},
     {"log", c_log}, {"ceil", c_ceil}, {"floor", c_floor}, {"modf", c_modf}, {"frexp", c_frexp},
-    {"ldexp", c_ldexp}, {"_isnan", c_isnan}, {"_finite", c_finite},
+    {"ldexp", c_ldexp}, {"_isnan", c_isnan}, {"_finite", c_finite}, {"div", c_div}, {"ldiv", c_div},
 };
 
 // --- memory -------------------------------------------------------------------------------------
@@ -251,8 +262,15 @@ static const struct { const char *name; rc_fn fn; } overrides[] = {
 // for each access, and the game copies through memcpy_s all the time. Fenced once around the call, as a
 // `rep movs` is (rc32_gen.h): each RC_LD is followed by a load fence and each RC_ST preceded by a store fence,
 // so the two ends need only the other half. The CRT's memcpy copes with overlap, as memmove does.
+// (The fences as rc.h has them: arm64's instructions; on another host the C11 fences, which on x86-64 order only
+// the compiler, the host's own memory order being the guest's.)
+#if defined(__aarch64__)
 static inline void mem_fence_in(void) { __asm__ volatile("dmb ishst" ::: "memory"); }
 static inline void mem_fence_out(void) { __asm__ volatile("dmb ishld" ::: "memory"); }
+#else
+static inline void mem_fence_in(void) { __atomic_thread_fence(__ATOMIC_RELEASE); }
+static inline void mem_fence_out(void) { __atomic_thread_fence(__ATOMIC_ACQUIRE); }
+#endif
 
 static void c_memmove(rc_ctx *c) {
   uint32_t d = carg_u(c, 0), s = carg_u(c, 4), n = carg_u(c, 8);
@@ -290,8 +308,20 @@ static void c_memcpy_s(rc_ctx *c) {
   crt_ret(c);
 }
 
+// strchr: the first c (as a char) in s, its terminating 0 for a c of 0, else a null pointer; the menus' list code calls
+// it about half a million times as Lessons opens. A null s faults as the CRT's does: the guest's first page is not
+// mapped. (Only reading: the load fence after it, as an RC_LD has.)
+static void c_strchr(rc_ctx *c) {
+  uint32_t s = carg_u(c, 0);
+  const char *p = strchr((const char *)RC32_H(s), (char)carg_u(c, 4));
+  mem_fence_out();
+  c->r[0] = p ? s + (uint32_t)(p - (const char *)RC32_H(s)) : 0;
+  crt_ret(c);
+}
+
 static const struct { const char *name; rc_fn fn; } mem_overrides[] = {
     {"memcpy", c_memmove}, {"memmove", c_memmove}, {"memset", c_memset}, {"memcpy_s", c_memcpy_s},
+    {"strchr", c_strchr},
 };
 
 int w32_crtmem_register(void) {

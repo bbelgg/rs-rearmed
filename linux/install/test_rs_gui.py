@@ -1,0 +1,575 @@
+#!/usr/bin/env python3
+"""linux/install/rs_gui.py: the installer's window and its Settings and switches page, built for real with GTK 3 in a
+made-up home: the page of each game, what it writes and where, the button with Learn & Play chosen, and the step line
+as a setup's output comes. Needs PyGObject and a display with a screen (xvfb-run on a machine with none); skips
+without them.
+
+    GDK_BACKEND=x11 xvfb-run -a python3 linux/install/test_rs_gui.py
+
+(GDK_BACKEND: GTK 3 draws on the Wayland session of a logged-in user before xvfb-run's X, and a session whose screen is
+off has no monitor, where a list gets no size.)
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+    GTK = Gtk.init_check(sys.argv[:1])[0] and Gdk.Display.get_default().get_n_monitors() > 0
+except (ImportError, ValueError):
+    GTK = False
+
+if GTK:
+    import rs_dropdown
+    import rs_gui
+import rs_lp  # noqa: E402
+import rs_mac  # noqa: E402
+import rs_settings  # noqa: E402
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Arm64(unittest.TestCase):
+    """The Game list on arm64 Linux: both games where the AppImage has the Mac game's part (a release's has), Learn &
+    Play alone where it hasn't (MAC_GAME=0); the Mac game's text says it is built here."""
+
+    def window(self, mac_part):
+        home = tempfile.mkdtemp(prefix="rs-gui-test-")
+        self.addCleanup(shutil.rmtree, home, True)
+        for patch in (mock.patch.object(rs_lp, "offered", return_value=True),
+                      mock.patch.object(rs_settings, "usb_rule_suggested", return_value=[]),
+                      mock.patch.object(rs_gui.rs_install, "MACHINE", "aarch64"),
+                      mock.patch.object(rs_mac, "find_host", lambda: "/host" if mac_part else None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        win = rs_gui.Installer(home)
+        self.addCleanup(win.destroy)
+        return win
+
+    def test_with_the_mac_games_part(self):
+        win = self.window(True)
+        ids = [r[1] for r in win.game.get_model()]
+        self.assertEqual(ids, ["mac", "learnplay"])
+        self.assertEqual(win.game.get_active_id(), "mac")
+        text = win.what_happens()
+        self.assertIn("builds the game for this PC", text)
+        self.assertIn("clang or gcc", text)
+        self.assertIn("about 20 minutes on an M1 MacBook Air", text)
+        self.assertIn("arm64 is a beta", text)
+        self.assertIn("6.4 GB", text)
+
+    def test_without_it_learn_and_play_alone(self):
+        win = self.window(False)
+        self.assertEqual([r[1] for r in win.game.get_model()], ["learnplay"])
+        self.assertEqual(win.game.get_active_id(), "learnplay")
+        text = win.what_happens()
+        self.assertIn("On a Raspberry Pi 5 the whole setup takes about 4 hours", text)
+        self.assertIn("arm64 is a beta", text)
+
+
+    def test_steam_missing_opens_the_install_guide(self):
+        # (Steam's website has nothing for arm64)
+        win = self.window(True)
+        win.line("guide\tsteam-missing\t%s\t%s" % rs_gui.rs_install.GUIDE_ARM64["steam-missing"])
+        self.assertEqual(win.guide_action.get_label(), "Open the Guide")
+        with mock.patch.object(win, "child", mock.Mock()), mock.patch.object(win, "open_uri") as opened:
+            win.guide_clicked(None)
+        opened.assert_called_once_with("https://github.com/bbelgg/rs-rearmed/blob/main/docs/linux/INSTALL.md#arm64-beta")
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Window(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="rs-gui-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.lp = rs_lp.home_of(self.home)
+        # (Learn & Play offered, as by an AppImage with its part; no WirePlumber rule asked about)
+        for patch in (mock.patch.object(rs_lp, "offered", return_value=True),
+                      mock.patch.object(rs_settings, "usb_rule_suggested", return_value=[])):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.win = rs_gui.Installer(self.home)
+        self.addCleanup(self.win.destroy)
+
+    def choose(self, game):
+        self.win.game.set_active_id(game)
+        self.assertEqual(self.win.learn_play(), game == "learnplay")
+
+    def save(self, page, before=None):
+        """PAGE run as a person would, BEFORE(page) done to it, then Save; whether it saved."""
+        def press():
+            if before:
+                before(page)
+            page.response(Gtk.ResponseType.OK)
+            return False
+        GLib.idle_add(press)
+        try:
+            return page.run_page()
+        finally:
+            page.destroy()
+
+    def test_the_button_is_there_for_either_game(self):
+        for game in ("mac", "learnplay", "mac"):
+            self.choose(game)
+            self.assertTrue(self.win.settings.get_sensitive(), game)
+        self.choose("learnplay")
+        self.win.child = object()  # (a run: nothing to change while it goes)
+        self.win.update_buttons()
+        self.assertFalse(self.win.settings.get_sensitive())
+        self.win.child = None
+        self.win.update_buttons()
+        self.assertTrue(self.win.settings.get_sensitive())
+
+    def test_what_learn_and_play_needs(self):
+        self.choose("learnplay")
+        text = self.win.what_happens()
+        for words in ("5.5 GB", "2 GB free", "about 40 minutes", "clang or gcc"):
+            self.assertIn(words, text)
+        self.assertNotIn("not released", text)
+        self.assertNotIn("beta", text)
+
+    def test_learn_and_plays_page_has_what_its_program_reads(self):
+        self.choose("learnplay")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertTrue(page.lp)
+        self.assertEqual(page.home, self.lp)
+        self.assertEqual(set(page.controls), set(rs_settings.LP_OFFERED))
+        self.assertEqual(list(page.mods), list(rs_settings.MOD_KEYS))
+        self.assertTrue(all(c.is_sensitive() for c in page.controls.values()))  # (none greyed: all work there)
+        for key in ("RS_AUDIO_USB_STEADY", "RS_AUDIO_INPUT_LEAN"):
+            self.assertNotIn(key, page.controls)
+        self.assertIn(self.lp, page.mods["RS_MODS_INTRO"].get_tooltip_text())
+
+    def test_the_mac_games_page_is_as_it_was(self):
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.lp)
+        self.assertEqual(page.home, self.home)
+        self.assertEqual(set(page.controls), {o.key for o in rs_settings.shown()})
+
+    def test_learn_and_plays_page_writes_its_own_files_and_leaves_the_usb_rule(self):
+        os.makedirs(self.lp)
+        with open(os.path.join(self.lp, "options.env"), "w") as f:
+            f.write("RS_METAL_HUD=1\nRS_FPS=30\n")  # (the game's own menu writes the overlay's line: it is kept)
+
+        def change(page):
+            page.mods["RS_MODS_INTRO"].set_active(False)
+            page.controls["RS_AUDIO_BACKEND"].set_active_id("pulse")
+            page.controls["RS_D3D9_DISPLAY"].set_text("1280x720")
+            page.controls["RS_FPS"].set_text("")
+        self.choose("learnplay")
+        with mock.patch.object(rs_settings, "apply_usb_rule") as rule:
+            self.assertTrue(self.save(self.win.settings_page(), change))
+        rule.assert_not_called()
+        self.assertEqual(rs_settings.read_mods_off(self.lp), {"RS_MODS_INTRO"})
+        self.assertEqual(rs_settings.read_options(self.lp), {"RS_METAL_HUD": "1", "RS_D3D9_DISPLAY": "1280x720",
+                                                             "RS_AUDIO_BACKEND": "pulse"})
+        self.assertFalse(os.path.exists(rs_settings.settings_file(self.home)))
+        self.assertFalse(os.path.exists(rs_settings.options_file(self.home)))
+        page = self.win.settings_page()  # (opened again: where it was left)
+        self.addCleanup(page.destroy)
+        self.assertFalse(page.mods["RS_MODS_INTRO"].get_active())
+        self.assertEqual(page.controls["RS_AUDIO_BACKEND"].get_active_id(), "pulse")
+        self.assertEqual(page.controls["RS_D3D9_DISPLAY"].get_text(), "1280x720")
+
+    def test_learn_and_plays_exclusive_mode_is_written_off(self):
+        """Its default is the game's Rocksmith.ini's ExclusiveMode, on as the game comes: Off is a line of its own."""
+        self.choose("learnplay")
+        page = self.win.settings_page()
+        self.addCleanup(page.destroy)
+        control = page.controls["RS_AUDIO_EXCLUSIVE"]
+        self.assertIsInstance(control, Gtk.ComboBoxText)
+        self.assertEqual(control.get_active_id(), "default")
+        self.assertTrue(self.save(self.win.settings_page(),
+                                  lambda page: page.controls["RS_AUDIO_EXCLUSIVE"].set_active_id("0")))
+        self.assertEqual(rs_settings.read_options(self.lp), {"RS_AUDIO_EXCLUSIVE": "0"})
+        again = self.win.settings_page()
+        self.addCleanup(again.destroy)
+        self.assertEqual(again.controls["RS_AUDIO_EXCLUSIVE"].get_active_id(), "0")
+        again.reset()
+        self.assertEqual(again.controls["RS_AUDIO_EXCLUSIVE"].get_active_id(), "default")
+        # the Mac game's page: the check box it was
+        self.choose("mac")
+        mac = self.win.settings_page()
+        self.addCleanup(mac.destroy)
+        self.assertIsInstance(mac.controls["RS_AUDIO_EXCLUSIVE"], Gtk.CheckButton)
+
+    def test_the_usb_suggestion_names_the_page_with_the_switch(self):
+        with mock.patch.object(rs_settings, "usb_rule_suggested", return_value=["An Interface"]), \
+                mock.patch.object(self.win, "is_set_up", return_value=True), \
+                mock.patch.object(self.win, "show_guide") as guide:
+            for game in ("mac", "learnplay"):
+                self.choose(game)
+                self.assertTrue(self.win.suggest_usb_steady())
+                words = guide.call_args[0][1]
+                self.assertIn("Settings and switches can change it later", words, game)
+                self.assertEqual("The Mac game's Settings and switches" in words, game == "learnplay", game)
+
+    def test_the_mac_games_page_still_writes_the_usb_rule(self):
+        with mock.patch.object(rs_settings, "apply_usb_rule", return_value=(False, None)) as rule:
+            self.assertTrue(self.save(self.win.settings_page(),
+                                      lambda page: page.controls["RS_AUDIO_FRAMES"].set_text("128")))
+        rule.assert_called_once_with(False)
+        self.assertEqual(rs_settings.read_options(self.home), {"RS_AUDIO_FRAMES": "128"})
+        self.assertFalse(os.path.exists(self.lp))
+
+    def test_play_clicked_again_while_the_game_starts(self):
+        for game, home in (("mac", self.home), ("learnplay", self.lp)):
+            self.choose(game)
+            with mock.patch.object(rs_gui.rs_install, "game_running", return_value=False), \
+                    mock.patch.object(rs_gui.rs_install, "spawn") as spawn, mock.patch.object(rs_gui, "alert") as alert:
+                with rs_gui.rs_install.one_game(home):  # (the start's)
+                    self.win.start_game()
+                self.assertIn("still starting", alert.call_args[0][1])
+                spawn.assert_not_called()
+                self.win.start_game()
+                spawn.assert_called_once()
+
+    def test_the_step_line_follows_the_setups_sections(self):
+        self.win.said = []
+        self.win.line("progress 0.42 Copying the game files… 2.1 GB of 5.8 GB")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Copying the game files…",
+                                                                                   "2.1 GB of 5.8 GB"))
+        self.win.line("== Building the game (translating it the first time takes most of the time; a stopped run "
+                      "continues)")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Building the game…", ""))
+        self.win.line("msvcr100: translating")
+        self.assertEqual(self.win.step.get_text(), "Building the game…")
+        self.win.line("progress 0.10 Building the game… 1 of 6")
+        self.assertEqual((self.win.step.get_text(), self.win.detail.get_text()), ("Building the game…", "1 of 6"))
+        self.win.line("== Installing")
+        self.assertEqual(self.win.step.get_text(), "Installing…")
+        log = self.win.log.get_buffer()
+        text = log.get_text(log.get_start_iter(), log.get_end_iter(), False)
+        self.assertIn("== Building the game (translating", text)  # (the log keeps the whole line)
+
+    def test_the_menus_box_is_each_games(self):
+        """The entry is written by the window alone, where the box is on: the setup it ran writes none."""
+        for game, module in (("mac", rs_gui.rs_install), ("learnplay", rs_lp)):
+            self.choose(game)
+            self.assertIn("--progress-lines", self.win.command("install"))
+            for on in (False, True):
+                self.win.what, self.win.said = "install", []
+                self.win.menu.set_active(on)
+                with mock.patch.object(module, "menu_entry", return_value="It is in the menu.") as entry:
+                    self.win.finished(0, "")
+                self.assertEqual([c[0] for c in entry.call_args_list], [(self.home,)] if on else [], game)
+                self.assertEqual("It is in the menu." in self.win.guide_text.get_text(), on, game)
+
+    def test_another_game_is_not_shown_how_the_last_ones_run_ended(self):
+        for end in (0, 1):
+            self.win.what, self.win.said = "install", []
+            self.win.menu.set_active(False)
+            self.win.finished(end, "no room")
+            self.assertTrue(self.win.guide.get_visible())
+            self.choose("learnplay")
+            self.assertFalse(self.win.guide.get_visible())
+            self.assertIsNone(self.win.result_action)
+            self.assertEqual((self.win.step.get_text(), self.win.bar.get_fraction()), ("Ready", 0.0))
+            self.choose("mac")
+
+    def copy_from(self, home, source):
+        meta = os.path.join(home, "game", ".rearmed")
+        os.makedirs(meta, exist_ok=True)
+        with open(os.path.join(meta, "source.json"), "w", encoding="utf-8") as f:
+            json.dump({"source": source}, f)
+
+    def test_each_games_folder_is_its_own_and_the_one_used_before(self):
+        mac, win = (os.path.join(self.home, d) for d in ("mac-game", "win-game"))
+        os.makedirs(mac)
+        os.makedirs(win)
+        self.win.game_dir.set_text("/typed")
+        self.choose("learnplay")
+        self.assertEqual(self.win.game_dir.get_text(), "")
+        self.choose("mac")
+        self.assertEqual(self.win.game_dir.get_text(), "/typed")
+        self.copy_from(self.home, mac)
+        self.copy_from(self.lp, win)
+        again = rs_gui.Installer(self.home)
+        self.addCleanup(again.destroy)
+        self.assertEqual(again.game_dir.get_text(), mac)
+        again.game.set_active_id("learnplay")
+        self.assertEqual(again.game_dir.get_text(), win)
+        argv = again.command("install")
+        self.assertEqual(argv[argv.index("--game") + 1], win)
+        self.assertNotIn("--game", again.command("refresh"))
+
+    def test_the_dlc_box_is_for_a_game_from_steam(self):
+        self.assertTrue(self.win.dlc.get_sensitive())
+        self.win.game_dir.set_text("/a/folder")
+        self.assertFalse(self.win.dlc.get_sensitive())
+        self.assertIn("downloads no DLC", self.win.dlc.get_tooltip_text())
+        self.choose("learnplay")
+        self.assertTrue(self.win.dlc.get_sensitive())
+
+    def test_the_mac_games_build_is_a_step_too(self):
+        # (rs_mac.py's section, on arm64: the step line as Learn & Play's build has it)
+        self.assertEqual(rs_gui.section_step("== Building the Mac game for this PC (this can take hours on a small "
+                                             "PC)"), "Building the game…")
+
+    def test_section_step(self):
+        # (the Mac installer's titles of the same steps)
+        self.assertEqual(rs_gui.section_step("== The Windows game (Learn & Play)"), "Downloading the Windows game…")
+        self.assertEqual(rs_gui.section_step("== Microsoft libraries"), "Getting Microsoft libraries…")
+        self.assertEqual(rs_gui.section_step("== The app's own copy of the game files"), "Copying the game files…")
+        self.assertEqual(rs_gui.section_step("== Code image"), "Code image…")
+        self.assertIsNone(rs_gui.section_step("game: /somewhere"))
+        self.assertIsNone(rs_gui.section_step("=="))
+        self.assertIsNone(rs_gui.section_step("progress 0.5 Copying… 1 of 2"))
+
+    def test_each_section_is_a_step_of_the_mac_installers(self):
+        swift = os.path.join(HERE, "..", "..", "tools", "installer", "RSReARMedInstaller.swift")
+        if not os.path.exists(swift):
+            self.skipTest("the Mac installer's source is not here (a packaged build)")
+        lp_steps = re.search(r'game == "learnplay" \{(.*?)\]', read(swift), re.S).group(1)
+        titles = re.findall(r'\("([^"]+)",\s+Steps\.windows', lp_steps)
+        sections = re.findall(r'say\("(== [^"]*)"\)', read(os.path.join(HERE, "rs_lp.py")))
+        self.assertEqual(len(sections), 7)
+        for line in sections:
+            self.assertIn(rs_gui.section_step(line)[:-1], titles, line)
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class Lists(unittest.TestCase):
+    """rs_dropdown.py: a list opens whole, under its button or above it, with no menu of GTK's (whose scroll arrows
+    covered a list of two under KDE Plasma's theme), and the keys work in it."""
+
+    def setUp(self):
+        self.win = Gtk.Window()
+        self.addCleanup(self.win.destroy)
+        self.win.set_default_size(400, 420)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.win.add(box)
+        self.top, self.long, self.low = self.make(2), self.make(60, 30), self.make(5, 2)
+        box.pack_start(self.top, False, False, 0)
+        box.pack_start(self.long, False, False, 0)
+        box.pack_end(self.low, False, False, 0)
+        self.win.show_all()
+        self.settle()
+
+    def make(self, n, active=0):
+        c = rs_dropdown.Dropdown()
+        for i in range(n):
+            c.append("id%d" % i, "%s (%d)" % ("Learn & Play" if i % 2 else "Rocksmith", i))
+        c.set_active(active)
+        c.set_tooltip_text("a tip")
+        c.changes = []
+        c.connect("changed", lambda w: w.changes.append(w.get_active_id()))
+        return c
+
+    def settle(self, seconds=0.4):
+        end = GLib.get_monotonic_time() + int(seconds * 1e6)
+        while GLib.get_monotonic_time() < end:
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            GLib.usleep(5000)
+
+    def click(self, c, where=0.5):
+        """A press and a release on C's button, as GDK hands them to it."""
+        for kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+            e = Gdk.Event.new(kind)
+            e.button.window, e.button.button = c.button.get_event_window(), 1
+            e.button.x, e.button.y = c.button.get_allocated_width() * where, c.button.get_allocated_height() / 2
+            pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+            _, e.button.x_root, e.button.y_root = pointer.get_position()  # (the real one's, which may be over the list)
+            e.set_device(pointer)
+            c.button.event(e)
+        self.settle()
+
+    def key(self, c, *names):
+        for name in names:
+            e = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+            e.key.window, e.key.keyval, e.key.send_event = self.win.get_window(), Gdk.keyval_from_name(name), True
+            c.rows.event(e)
+
+    def seen(self, c):
+        """(the texts of the rows wholly in sight, the current one's)."""
+        bar, out = c.scroll.get_vadjustment(), []
+        for row in c.rows.get_children():
+            a = row.get_allocation()
+            if a.y >= bar.get_value() and a.y + a.height <= bar.get_value() + bar.get_page_size():
+                out.append(row.get_child().get_children()[0].get_text())
+        marked = [r.get_index() for r in c.rows.get_children() if r.get_child().get_children()[1].get_opacity() == 1]
+        return out, marked
+
+    def test_a_short_list_opens_whole_under_its_button(self):
+        self.click(self.top)
+        self.assertTrue(self.top.popover.get_mapped())
+        self.assertEqual(self.seen(self.top), (["Rocksmith (0)", "Learn & Play (1)"], [0]))
+        self.assertEqual(self.top.popover.get_position(), Gtk.PositionType.BOTTOM)
+        self.assertFalse(self.top.scroll.get_vscrollbar().get_mapped())
+        self.assertGreaterEqual(self.top.scroll.get_allocated_width(), self.top.get_allocated_width())
+        self.assertTrue(self.top.button.get_active())
+        self.assertFalse(self.top.get_has_tooltip())  # (it would cover the list)
+        self.assertFalse(self.top.get_property("popup-shown"))  # GTK's own menu stayed shut
+
+    def test_one_near_the_foot_opens_above(self):
+        self.click(self.low)
+        self.assertEqual(self.low.popover.get_position(), Gtk.PositionType.TOP)
+        self.assertEqual(len(self.seen(self.low)[0]), 5)
+        self.assertEqual(self.seen(self.low)[1], [2])
+
+    def test_a_long_one_scrolls_and_opens_at_its_current_entry(self):
+        self.click(self.long)
+        texts, marked = self.seen(self.long)
+        self.assertEqual(marked, [30])
+        self.assertIn("Rocksmith (30)", texts)
+        self.assertGreater(len(texts), 4)
+        self.assertLess(len(texts), 60)
+        self.assertTrue(self.long.scroll.get_vscrollbar().get_mapped())
+        self.assertLess(self.long.popover.get_allocated_height(), self.win.get_allocated_height())
+
+    def test_an_entry_chosen(self):
+        self.click(self.top)
+        self.top.rows.get_row_at_index(1).activate()
+        self.settle()
+        self.assertIsNone(self.top.popover)
+        self.assertEqual((self.top.get_active_id(), self.top.changes), ("id1", ["id1"]))
+        self.assertFalse(self.top.button.get_active())
+        self.assertTrue(self.top.get_has_tooltip())
+        self.click(self.top)
+        self.top.rows.get_row_at_index(1).activate()  # the one it has: no change
+        self.settle()
+        self.assertEqual(self.top.changes, ["id1"])
+
+    def test_the_keys(self):
+        self.top.popup()  # (what Space, Return and Alt+Down on the button, and a screen reader's press, come to)
+        self.settle()
+        self.key(self.top, "l", "e", "a", "r", "n", "space")
+        self.settle()
+        self.assertIsNotNone(self.top.popover)  # a space the entry has, "learn "
+        self.top.typed_at -= 10
+        self.key(self.top, "l", "space")        # and one it hasn't: Space chooses
+        self.settle()
+        self.assertEqual((self.top.popover, self.top.changes), (None, ["id1"]))
+        self.long.popup()
+        self.settle()
+        self.key(self.long, "r", "o", "c", "k")
+        self.assertEqual(self.long.rows.get_selected_row().get_index(), 32)  # the next after the current one, 30
+        self.long.typed_at -= 10
+        self.key(self.long, "r", "r")
+        self.assertEqual(self.long.rows.get_selected_row().get_index(), 36)  # a letter again: the next, and the next
+        self.long.typed_at -= 10
+        self.key(self.long, "5", "7")
+        self.assertEqual(self.long.rows.get_selected_row().get_index(), 57)
+        self.long.close()
+        self.settle()
+        self.assertEqual((self.long.popover, self.long.changes), (None, []))
+
+    def current(self, c):
+        """(the index of the row with the highlight, whether all of it is in sight)."""
+        a, bar = c.rows.get_selected_row().get_allocation(), c.scroll.get_vadjustment()
+        return (c.rows.get_selected_row().get_index(),
+                a.y >= bar.get_value() and a.y + a.height <= bar.get_value() + bar.get_page_size())
+
+    def test_the_keys_row_stays_in_sight(self):
+        self.long.set_active(0)
+        self.click(self.long)
+        page = len(self.seen(self.long)[0])
+        for keys, at in ((["Page_Down"], page), (["Page_Down"], 2 * page), (["Page_Up"], page), (["KP_Next"], 2 * page),
+                         (["Up"] * page, page), (["End"], 59), (["Page_Down"], 59), (["Page_Up"], 59 - page),
+                         (["Home"], 0), (["Up"], 0), (["Down"] * page, page)):
+            self.key(self.long, *keys)
+            self.settle(0.3)
+            self.assertEqual(self.current(self.long), (at, True), keys)
+        self.long.close()
+        self.settle()
+
+    def test_tab_closes_the_list_and_changes_nothing(self):
+        for name in ("Tab", "ISO_Left_Tab"):
+            self.click(self.top)
+            self.key(self.top, "Down", name)
+            self.settle()
+            self.assertEqual((self.top.popover, self.top.changes), (None, []))
+
+    def point(self, c, index, x=20, kind=Gdk.EventType.MOTION_NOTIFY if GTK else None):
+        """The pointer on the entry at INDEX, as GDK tells the list."""
+        a, e = c.rows.get_row_at_index(index).get_allocation(), Gdk.Event.new(kind)
+        part = e.motion if kind == Gdk.EventType.MOTION_NOTIFY else e.crossing
+        part.window, part.x, part.y, part.x_root, part.y_root = c.rows.get_window(), x, a.y + a.height / 2, x, a.y + 200
+        e.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
+        c.rows.event(e)
+
+    def highlighted(self, c):
+        """The rows a theme draws as current or as under the pointer."""
+        flags = Gtk.StateFlags.SELECTED | Gtk.StateFlags.PRELIGHT
+        return [r.get_index() for r in c.rows.get_children() if r.get_state_flags() & flags]
+
+    def test_one_highlight_which_goes_with_the_pointer(self):
+        """The entry under the pointer was marked beside the current one, both alike in KDE Plasma's theme."""
+        self.click(self.top)
+        self.assertEqual(self.highlighted(self.top), [0])
+        self.point(self.top, 1)
+        self.assertEqual((self.highlighted(self.top), self.seen(self.top)[1]), ([1], [0]))  # (the tick stays)
+        self.key(self.top, "Up")
+        self.assertEqual(self.highlighted(self.top), [0])
+        self.point(self.top, 1, kind=Gdk.EventType.ENTER_NOTIFY)  # the pointer where it was: the list moved, by the key
+        self.assertEqual(self.highlighted(self.top), [0])
+        self.point(self.top, 1, x=21)
+        self.assertEqual(self.highlighted(self.top), [1])
+        self.assertEqual(self.top.changes, [])
+        self.key(self.top, "Return")
+        self.settle()
+        self.assertEqual(self.top.changes, ["id1"])
+
+    def test_the_window_made_smaller_closes_the_list(self):
+        self.click(self.long)
+        self.win.resize(300, 300)
+        self.settle(0.8)
+        self.assertIsNone(self.long.popover)
+        self.click(self.long)
+        self.assertTrue(self.long.popover.get_mapped())
+        self.assertLess(self.long.popover.get_allocated_height(), self.win.get_allocated_height())
+
+    def test_a_press_dragged_off_opens_nothing_and_the_wheel_changes_nothing(self):
+        e = Gdk.Event.new(Gdk.EventType.BUTTON_PRESS)
+        e.button.window, e.button.button = self.top.button.get_event_window(), 1
+        self.top.button.event(e)
+        e = Gdk.Event.new(Gdk.EventType.BUTTON_RELEASE)
+        e.button.window, e.button.button, e.button.y = self.top.button.get_event_window(), 1, 500
+        self.top.button.event(e)
+        self.assertIsNone(self.top.popover)
+        e = Gdk.Event.new(Gdk.EventType.SCROLL)
+        e.scroll.window, e.scroll.direction = self.top.button.get_event_window(), Gdk.ScrollDirection.DOWN
+        self.assertFalse(self.top.event(e))  # (left to the page under it)
+        self.assertEqual(self.top.changes, [])
+
+    def test_a_list_taken_away_while_it_is_open(self):
+        """As a page made again by a change made elsewhere."""
+        self.click(self.top)
+        self.top.destroy()
+        self.settle()
+        self.click(self.low)
+        self.assertTrue(self.low.popover.get_mapped())
+
+    def test_the_windows_lists_are_all_of_this_kind(self):
+        with mock.patch.object(rs_lp, "offered", return_value=True), \
+                mock.patch.object(rs_settings, "usb_rule_suggested", return_value=[]):
+            win = rs_gui.Installer(tempfile.gettempdir() + "/rs-gui-test-none")
+            self.addCleanup(win.destroy)
+            page = win.settings_page()
+            self.addCleanup(page.destroy)
+        lists = [win.game] + [c for c in page.controls.values() if isinstance(c, Gtk.ComboBox)]
+        self.assertGreater(len(lists), 5)
+        for c in lists:
+            self.assertIsInstance(c, rs_dropdown.Dropdown)
+
+
+if __name__ == "__main__":
+    unittest.main()

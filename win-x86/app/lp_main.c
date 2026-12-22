@@ -46,7 +46,7 @@
 //   options.env every other switch the installer's sheet offers
 //   userdata/    LP_USER_DIR: Rocksmith.ini and the game's other writes
 //   steam/       RS_STEAM_DATA_DIR: the offline Steam layer's saves (profiles, progress)
-//   logs/        last-run.log and previous-run.log (stderr; LP_LOG_TO overrides it)
+//   logs/        last-run.log and previous-run.log (stderr; LP_LOG_TO overrides it; on Linux the start's, rs_lp.py)
 //   mods/        every .dylib here is loaded at the start, as on the Mac (mods_guard, rc_mods.c)
 // Nothing there is in the bundle, so a reinstall keeps it, and the bundle's signature stays whole.
 //
@@ -56,15 +56,27 @@
 // (ios/app) runs lp_main on a thread of its own, and UIKit has the main thread.
 // The Metal disk cache is the app's own too (RS_METAL_CACHE_DIR, default
 // ~/Library/Caches/rs-rearmed/learn-play/metal), beside the Mac edition's .../rs-rearmed/metal.
+//
+// Linux (its __linux__ branches, with linux/lp/lp_host.c): the home is learn-play/ in the Linux
+// edition's (~/.local/share/rs-rearmed/learn-play; LP_HOME, RS_NATIVE_HOME and XDG_DATA_HOME as there), laid out as
+// above; the installed program is in its image/, beside the game's image and the DLLs. The network guard is linked
+// into the program and starts first, with its system-call filter, and mods (.so files) load only with the filter in
+// force. The window is SDL 3's (linux/lp/lp_window.c). No Metal: no cache, no --warm-shaders, no QoS.
+#ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #include <TargetConditionals.h>
+#endif
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <limits.h>
+#ifdef __APPLE__
 #include <mach-o/dyld.h>
+#endif
 #include <pthread.h>
+#ifdef __APPLE__
 #include <pthread/qos.h>
+#endif
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -80,6 +92,11 @@
 #include "rc_hook.h"
 #include "rsp_layer.h"
 #include "win32_shims.h"
+#ifdef __linux__
+#include "lp_audio.h"
+#include "lp_host.h"
+#define TARGET_OS_IPHONE 0
+#endif
 
 // The 64-bit runtime pieces linked here (rc_tramp, rc_setjmp, rc_thread) look functions up by
 // address; for this process that is the 32-bit table.
@@ -131,6 +148,8 @@ static void fail_alert(const char *msg) {
   fprintf(stderr, "lp: %s\n", msg);
   lp_ios_fail(msg);
 }
+#elif defined(__linux__)
+static void fail_alert(const char *msg) { lp_host_fail(msg); }
 #else
 static void fail_alert(const char *msg) {
   fprintf(stderr, "lp: %s\n", msg);
@@ -145,10 +164,16 @@ static void fail_alert(const char *msg) {
 #endif
 
 // A game on another drive: the copy is on that drive too and game/ is a link to it (gamefiles.py). 1 with
-// MSG when the link leads nowhere: that drive not connected, or the copy on it gone.
+// MSG when the link leads nowhere: that drive not connected, or the copy on it gone. (A drive is in /Volumes on the
+// Mac; on Linux in /media, /run/media or /mnt.)
 static int game_copy_missing(const char *game, char *msg, size_t n) {
+#ifdef __linux__
+  struct stat st;
+  char t[PATH_MAX], target[PATH_MAX], vol[PATH_MAX] = "";
+#else
   struct stat st, vs;
   char t[PATH_MAX], target[PATH_MAX], vol[PATH_MAX] = "", vp[PATH_MAX];
+#endif
   if (lstat(game, &st) != 0 || !S_ISLNK(st.st_mode) || stat(game, &st) == 0) return 0;
   ssize_t len = readlink(game, t, sizeof t - 1);
   if (len <= 0) return 0;
@@ -159,11 +184,15 @@ static int game_copy_missing(const char *game, char *msg, size_t n) {
     const char *slash = strrchr(game, '/');
     snprintf(target, sizeof target, "%.*s%s", slash ? (int)(slash - game + 1) : 0, game, t);
   }
+#ifdef __linux__
+  if (lp_host_drive_missing(target, vol, sizeof vol))
+#else
   if (!strncmp(target, "/Volumes/", 9) && target[9] && target[9] != '/')
     snprintf(vol, sizeof vol, "%.*s", (int)strcspn(target + 9, "/"), target + 9);
   // mounted: a folder in /Volumes on a volume of its own (not one left there)
   snprintf(vp, sizeof vp, "/Volumes/%s", vol);
   if (*vol && !(stat(vp, &st) == 0 && S_ISDIR(st.st_mode) && stat("/Volumes", &vs) == 0 && st.st_dev != vs.st_dev))
+#endif
     snprintf(msg, n, "The drive with the game files (%s) isn't connected. Connect it and start RS Re-ARMed "
              "Learn & Play again.", vol);
   else
@@ -195,11 +224,13 @@ static void title_logo(const char *game) {
     fprintf(stderr, "lp: static.psarc not linked to %s: %s\n", want, strerror(errno));
 }
 
-#if !TARGET_OS_IPHONE
+#if !TARGET_OS_IPHONE && !defined(__linux__)
 // Players (RS_MODS_PLAYERS: 4 when not set, 3, or 2 for the game's own), as the Mac launcher does it (launch.sh): the
 // menu overlay has a third and a fourth player only when it is made for them. When the setting has changed since it was
 // made (the copy has a note of that, .rearmed/overlay-players), cache_overlay.py in LP_HOME makes it again, some
 // seconds' work, and its lines are logged. Where their files could not be made the game is started for its two.
+// On Linux the start does it before the program runs (linux/install/rs_lp.py, as for the Mac game there), with the
+// AppImage's cache_overlay.py: LP_HOME has none.
 static void players_follow(const char *game, int want) {
   extern char **environ;
   const char *home = getenv("LP_HOME");
@@ -237,7 +268,9 @@ static void players_overlay(const char *game) {
   const int want = !strcmp(p, "3") || !strcmp(p, "4");
   char split[PATH_MAX];
   snprintf(split, sizeof split, "%s/Update/game_split.psarc", game);
+#ifndef __linux__
   players_follow(game, want);
+#endif
   if (!want || access(split, R_OK) == 0) return;
   fprintf(stderr, "[menus] no files of players 3 and 4 in the copy: the game is for two players\n");
   setenv("RS_MODS_PLAYERS", "2", 1);
@@ -252,7 +285,11 @@ static void steam_account_default(const char *home_dir) {
   const char *id = getenv("RS_STEAM_ID");
   if ((id && *id) || !home_dir) return;
   char p[PATH_MAX];
+#ifdef __linux__
+  lp_host_loginusers(p, sizeof p);  // (Steam's folder: RS_STEAM_DIR, which the start sets, else the usual places)
+#else
   snprintf(p, sizeof p, "%s/Library/Application Support/Steam/config/loginusers.vdf", home_dir);
+#endif
   if (access(p, F_OK) == 0) return;
   const char *data = getenv("RS_STEAM_DATA_DIR");
   DIR *d = data ? opendir(data) : 0;
@@ -279,12 +316,23 @@ static void steam_account_default(const char *home_dir) {
 
 // The installed app's Metal disk cache, the game's and the warm-up's.
 static void metal_cache_default(void) {
+#ifndef __linux__  // (no Metal there)
   char caches[PATH_MAX];
   snprintf(caches, sizeof caches, "%s/Library/Caches/rs-rearmed/learn-play", getenv("HOME") ? getenv("HOME") : "/tmp");
   dflt_env_in("RS_METAL_CACHE_DIR", caches, "metal");
+#endif
 }
 
+#ifdef __linux__
+static void user_home(char *home, size_t n);
+#endif
+
 static int in_bundle(void) {
+#ifdef __linux__
+  char home[PATH_MAX];  // (installed: the program in <home>/image)
+  user_home(home, sizeof home);
+  return lp_host_installed(exe_dir, home);
+#endif
   size_t n = strlen(exe_dir);
 #if TARGET_OS_IPHONE
   static const char tail[] = ".app";
@@ -298,10 +346,15 @@ static void user_home(char *home, size_t n) {
   const char *h = getenv("LP_HOME");
   if (h && *h)
     snprintf(home, n, "%s", h);
+#ifdef __linux__
+  else
+    lp_host_home(home, n);
+#else
   else if (TARGET_OS_IPHONE)
     snprintf(home, n, "%s/Documents", getenv("HOME") ? getenv("HOME") : "/tmp");
   else
     snprintf(home, n, "%s/Library/Application Support/RS Re-ARMed/learn-play", getenv("HOME") ? getenv("HOME") : "/tmp");
+#endif
 }
 
 // What to load from the mods folder, and the network guard before it. The game itself has no way to the
@@ -311,6 +364,26 @@ static void user_home(char *home, size_t n) {
 // for the log (mods_message).
 static const char *mods_folder, *mods_message;
 
+#ifdef __linux__
+// On Linux the guard is linked into the program and started first (lp_host_guard): mods load from <home>/mods (or
+// RS_MODS_PATH) only with its system-call filter in force, as in the Mac game's Linux program (linux/src/patch.c).
+static int guard_filter = -1;
+
+static void mods_guard(char **argv) {
+  static char dflt[PATH_MAX];
+  char home[PATH_MAX];
+  (void)argv;
+  user_home(home, sizeof home);
+  snprintf(dflt, sizeof dflt, "%s/mods", home);
+  const char *where = rc_mods_where(dflt);
+  if (!where || !rc_mods_count(where)) return;
+  if (guard_filter) {
+    mods_message = "[rc] mods not loaded: the network guard's system-call filter could not be set";
+    return;
+  }
+  mods_folder = where;
+}
+#else
 static int netguard_loaded(void) {
   char path[PATH_MAX], want[PATH_MAX], got[PATH_MAX];
   snprintf(path, sizeof path, "%s/libnetguard.dylib", exe_dir);
@@ -366,6 +439,7 @@ static void mods_guard(char **argv) {
   if (!_NSGetExecutablePath(self, &sz)) execv(self, argv);
   mods_message = "[rc] mods not loaded: the app could not start again with the network guard";
 }
+#endif
 
 // An installed app: the defaults from LP_HOME (see the top of this file). 0 when this executable
 // is not in an app bundle (a build's out/ directory: the defaults beside it).
@@ -373,8 +447,13 @@ static int installed_defaults(void) {
   if (!in_bundle()) return 0;
   size_t n = strlen(exe_dir);
   char res[PATH_MAX], home[PATH_MAX];
+#ifdef __linux__
+  (void)n;
+  snprintf(res, sizeof res, "%s", exe_dir);  // the image and the DLLs beside the program, in <home>/image
+#else
   snprintf(res, sizeof res, "%.*s/Resources", (int)(n - strlen("/MacOS")), exe_dir);
   if (TARGET_OS_IPHONE) snprintf(res, sizeof res, "%s", exe_dir);  // a flat bundle
+#endif
   dflt_env_in("LP_IMAGE", res, "lp_game.exe");
   dflt_env_in("LP_DLL_DIR", res, "dlls");
   user_home(home, sizeof home);
@@ -397,6 +476,7 @@ static int installed_defaults(void) {
     if (game_copy_missing(getenv("LP_GAME_DIR"), why, sizeof why)) fail_alert(why);
     snprintf(meta, sizeof meta, "%s/.rearmed", getenv("LP_GAME_DIR"));
     snprintf(m, sizeof m, "%s/manifest.json", meta);
+#ifndef __linux__
     // macOS's privacy answer for a folder or a drive reads as "not permitted", not as a missing file. Files &
     // Folders lists only the apps macOS has asked; one it never asked is added under Full Disk Access.
     if (access(m, F_OK) != 0 && (errno == EPERM || errno == EACCES))
@@ -407,6 +487,16 @@ static int installed_defaults(void) {
     if (access(m, F_OK) != 0 && TARGET_OS_IPHONE)
       fail_alert("RS Re-ARMed Learn & Play has no copy of the game files. Copy them from a Mac with ios/deploy_lp.sh "
                  "(or into the app's folder in the Finder or the Files app: game/, with game/.rearmed/manifest.json).");
+#endif
+#ifdef __linux__  // (the Linux edition's setup: rs_install.py, linux/install/rs_lp.py)
+    if (access(m, F_OK) != 0)
+      fail_alert(access(meta, F_OK) == 0
+                     ? "The copy of the game files is incomplete (a copy or refresh was stopped). Open the RS "
+                       "Re-ARMed Installer, choose Learn & Play and click Refresh Game Files (or run rs-rearmed "
+                       "refresh --learn-play)."
+                     : "RS Re-ARMed Learn & Play has no copy of the game files. Install it again in the RS Re-ARMed "
+                       "Installer, with Learn & Play chosen (or run rs-rearmed setup --learn-play).");
+#else
     if (access(m, F_OK) != 0)
       fail_alert(access(meta, F_OK) == 0
                      ? "The copy of the game files is incomplete (a copy or refresh was stopped). Open the RS "
@@ -414,6 +504,7 @@ static int installed_defaults(void) {
                        "--refresh)."
                      : "RS Re-ARMed Learn & Play has no copy of the game files. Run the RS Re-ARMed Installer "
                        "(or tools/play-native/learn-play.sh) again.");
+#endif
   }
   dflt_env_in("LP_USER_DIR", home, "userdata");
   dflt_env_in("RS_STEAM_DATA_DIR", home, "steam");
@@ -424,6 +515,11 @@ static int installed_defaults(void) {
   snprintf(steam_env, sizeof steam_env, "%s/.rearmed/steam.env", getenv("LP_GAME_DIR"));
   lp_steam_env_apply(steam_env);
   steam_account_default(getenv("HOME"));
+#ifdef __linux__
+  // logs/last-run.log is the start's (linux/install/rs_lp.py, as the Mac game's), on a terminal as well: the output
+  // is left where it goes, a line at a time where that is the log or the start's copy of it to a terminal
+  setvbuf(stdout, 0, _IOLBF, 0);
+#else
   // stderr to logs/last-run.log (the previous run's kept), unless it goes elsewhere already: an
   // app started from the Finder has no terminal
   const char *log_to = getenv("LP_LOG_TO");
@@ -436,6 +532,7 @@ static int installed_defaults(void) {
     if (rename(last, prev) && errno != ENOENT) unlink(last);
     if (freopen(last, "w", stderr)) setvbuf(stderr, 0, _IOLBF, 0);
   }
+#endif
   return 1;
 }
 
@@ -443,6 +540,10 @@ static int installed_defaults(void) {
 // link register, then the frame-pointer chain (the translated functions are F_<guest address>: `atos -o rs2014_lp
 // -l LOAD PC...` names them)
 static void on_fault(int sig, siginfo_t *si, void *uc) {
+#ifdef __linux__
+  lp_host_fault(sig, si, uc, rc_mem);  // (the pc, the word at the stack pointer, the frame-pointer chain: addr2line)
+  signal(sig, SIG_DFL);
+#else
   uint8_t *a = si->si_addr;
   char m[160];
   int n;
@@ -471,12 +572,17 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
     write(2, "\n", 1);
   }
   signal(sig, SIG_DFL);
+#endif
 }
 
 typedef struct { uint32_t entry; int rc; } run_arg;
 static void *run_game(void *p) {
   run_arg *r = p;
+#ifdef __linux__
+  pthread_setname_np(pthread_self(), "w32 game");  // for top, perf and LP_THREAD_CPU
+#else
   pthread_setname_np("w32 game");  // for sample, Instruments and LP_THREAD_CPU
+#endif
   rc_ctx *c = rc32_thread_ctx();
   fprintf(stderr, "lp: starting the DLLs (DllMain PROCESS_ATTACH)\n");
   if (rc32_images_init(c)) {
@@ -492,8 +598,10 @@ static void *run_game(void *p) {
 }
 
 void lp_window_loop(void);  // lp_window.m
-void lp_mods_init(void);    // win32_overrides.c
+void lp_mods_init(void);     // win32_overrides.c
+void lp_display_init(void);  // win32_overrides.c
 
+#ifndef __linux__  // (Linux: lp_host_warm_shaders)
 int rs_gfx_warm_only(double max_seconds, double interval, FILE *out);  // libRSOpenGL
 
 // --warm-shaders: the install's shader warm-up (tools/play-native/warm-shaders.sh), as the Mac app's:
@@ -506,6 +614,7 @@ static int warm_shaders(void) {
   setvbuf(stdout, 0, _IOLBF, 0);
   return rs_gfx_warm_only(max_s > 0 ? max_s : 3600, 0.5, stdout);
 }
+#endif
 
 // iOS: the app's main (ios/app) runs this on a thread of its own; non-zero is a start that failed, which the app
 // says before it quits.
@@ -514,6 +623,16 @@ int lp_main(int argc, char **argv) {
 #else
 int main(int argc, char **argv) {
 #endif
+#ifdef __linux__
+  lp_host_exe_dir(exe_dir, sizeof exe_dir);
+  for (int i = 1; i < argc; i++)
+    if (!strcmp(argv[i], "--warm-shaders")) return lp_host_warm_shaders();
+  {  // the network guard and its filter, before anything else
+    char home[PATH_MAX];
+    user_home(home, sizeof home);
+    guard_filter = lp_host_guard(home);
+  }
+#else
   char self[PATH_MAX];
   uint32_t sz = sizeof self;
   if (_NSGetExecutablePath(self, &sz) || !realpath(self, exe_dir)) snprintf(exe_dir, sizeof exe_dir, ".");
@@ -521,6 +640,7 @@ int main(int argc, char **argv) {
   if (sl) *sl = 0;
   for (int i = 1; i < argc; i++)
     if (!strcmp(argv[i], "--warm-shaders")) return warm_shaders();
+#endif
   // An installed app's settings.env and options.env, before anything reads a switch (RS_LOAD_MODS in
   // mods_guard, RS_REARMED, the mods' own); logged once the log is set up.
   static char settings[PATH_MAX], options[PATH_MAX];
@@ -532,7 +652,9 @@ int main(int argc, char **argv) {
     snprintf(options, sizeof options, "%s/options.env", home);
     lp_options_apply(options);
   }
+#ifndef __linux__
   rsp_layer_env(0);  // (before anything starts Metal: RS_METAL_HUD; Learn & Play has no OpenGL renderer)
+#endif
   mods_guard(argv);  // may start this process again: before the log is turned over
   int installed = installed_defaults();
   const char *image = dflt_env("LP_IMAGE", "lp_game.exe");
@@ -549,6 +671,12 @@ int main(int argc, char **argv) {
   title_logo(getenv("LP_GAME_DIR"));
   if (installed) players_overlay(getenv("LP_GAME_DIR"));
   lp_mods_init();
+  lp_display_init();  // a saved Exclusive Fullscreen resolution that isn't a display mode here
+#ifdef __linux__
+  // the sound (linux/lp/lp_audio.c): its system chosen with the guard's filter in force and before the image, as
+  // the Mac game's program on Linux does it
+  lp_audio_init(getenv("LP_USER_DIR"), getenv("LP_GAME_DIR"));
+#endif
 
   struct sigaction sa;
   memset(&sa, 0, sizeof sa);
@@ -590,6 +718,7 @@ int main(int argc, char **argv) {
   // native libm for msvcr100's _CIpow & co. (docs/windows/DESIGN.md "Libraries"), before the binding
   fprintf(stderr, "lp: %d native msvcr100 math overrides\n", w32_crtmath_register());
   fprintf(stderr, "lp: %d native msvcr100 memory overrides\n", w32_crtmem_register());
+  fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
   if (rc32_images_bind()) {
     fprintf(stderr, "lp: cannot bind the imports\n");
     return 1;
@@ -620,8 +749,13 @@ int main(int argc, char **argv) {
   // the game's thread runs the frame: the scheduler should not leave it waiting behind other
   // work on a busy machine (frames of 100 ms and more with it at the default QoS)
   // (LP_QOS=0: the default QoS everywhere, as before)
+#ifndef __linux__  // (Linux has no QoS classes: LP_QOS means nothing there)
   const char *qos = getenv("LP_QOS");
   if (!qos || *qos != '0') pthread_attr_set_qos_class_np(&at, QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
+#ifdef __linux__
+  lp_window_init();  // SDL's start, on the main thread before the game's (linux/lp/lp_window.c)
+#endif
   pthread_t t;
   if (pthread_create(&t, &at, run_game, &r)) {
     fprintf(stderr, "lp: cannot start the game thread\n");

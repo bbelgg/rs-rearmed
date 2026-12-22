@@ -102,7 +102,7 @@ int main(void) {
   CHECK(rc_file_provide(&prov) == 0);
 
   // a descriptor
-  CHECK(!rc_file_stat(served, &st) && st.st_size == SIZE && S_ISREG(st.st_mode) && st.st_mtimespec.tv_sec == 1234567890);
+  CHECK(!rc_file_stat(served, &st) && st.st_size == SIZE && S_ISREG(st.st_mode) && st.st_mtime == 1234567890);
   CHECK(opens == 0);  // stat answered
   ino_t by_path = st.st_ino;
   int fd = rc_file_open(served, O_RDONLY);
@@ -164,7 +164,12 @@ int main(void) {
   CHECK(!fseek(f, 250000, SEEK_SET) && fread(buf, 1, 4096, f) == 4096 && ok_pat(buf, 4096, 250000) && ftell(f) == 254096);
   max_ask = 0;
   CHECK(!fseek(f, -96, SEEK_CUR) && fgetc(f) == pat(254000));
+#ifdef __linux__
+  // glibc's buffer of a stream over functions is BUFSIZ, 8 KB: setvbuf's size counts only with a buffer given
+  CHECK(max_ask && max_ask <= 8192);
+#else
   CHECK(max_ask && max_ask <= 4096);  // a seek and a byte: a file's buffer, not the placeholder's 64 KB
+#endif
   CHECK(!fclose(f) && closes == 2);
   CHECK(rc_file_fopen(served, "wb") != 0 && opens == 2);  // writing: the system's (it makes the file)
   CHECK(!unlink(served));

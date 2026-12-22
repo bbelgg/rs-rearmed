@@ -1019,7 +1019,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   merged (no Known issues in the notes, `publish.sh` as the owner), `next.md` and the Mac and Learn & Play plans given
   the changes that reach them, and the Mac app built from the merged branch in a worktree of its own, with warnings as
   errors. `check.py --since upstream/main`: 24 suites passed. In the game on the Mac, from the installer's new Lower
-  guitar latency row: the queue as in [For the maintainer](PLAN.md#for-the-maintainer); rearmed-mods 0.19.0 loaded, with its
+  guitar latency row: the queue as in [For the maintainer](details/PLAN.md#for-the-maintainer); rearmed-mods 0.19.0 loaded, with its
   highway colours and Rainbow Notes on (the render API's rules by `rs_hash`), the profile found, the network guard
   blocking; and a start on the OpenGL renderer.
 - **2026-12-10, two of the review's shoulds in the sound** (new in 1.23.0). The audio graph's buffers for the game's
@@ -1049,8 +1049,9 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   imports: 49 (48 called), 39 of them the image's too`, and Attaching Your Strap's video played whole, 960 frames, its
   sound in the null sink's recording (-35 dB against the menu's -70). The intro's logos turned out not to be Bink: the
   same pictures with the library and without, and no Bink call. Without the library the game's calls of it answer 0
-  and it goes on without its videos. `make check`, the loader's tests (with a made-up library: a rebase, an export,
-  its own import, a fault placed in it), the census's and the setup's passed there.
+  and it goes on without its videos, until it opens one: it then ends (seen 2026-12-21). `make check`, the loader's
+  tests (with a made-up library: a rebase, an export, its own import, a fault placed in it), the census's and the
+  setup's passed there.
 - **2026-12-10, the calls that change a folder find names in any case** (new in 1.23.0). `mkdir`, `rename`, `unlink`,
   `remove` and `chdir` were `same` rows, the C library's own, while `open`, `fopen`, `stat` and `opendir` went through
   the layer's case lookup: a path the game wrote in another case than the one on disk would have made a second folder
@@ -1266,7 +1267,7 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   (`overrides/src/audio_in.c`) at the least frames the launcher takes, in a build of this branch (38884d0, with the
   wait for a late slot by the clock) on a MacBook Air, two sessions of songs with Lower guitar latency on and
   `RS_AUDIO_LOG=1`: 2.0 slots waited when the engine read, with 6 trims and 6 empty reads in the first session and 2
-  trims and none in the second. Nothing amiss was heard ([For the maintainer](PLAN.md#for-the-maintainer)).
+  trims and none in the second. Nothing amiss was heard ([For the maintainer](details/PLAN.md#for-the-maintainer)).
 - **2026-12-10, Song Stems left for later** (rearmed-mods' fork). Song Stems is not in the first Linux release: it is
   the Mac's for now, as the Mac's Neural Engine separates a song as it plays, and the Mac edition keeps something of
   its own for a while ([Decisions](PLAN.md#decisions)). rearmed-mods' Linux build for rearmed-mods itself has all its
@@ -1615,6 +1616,40 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   window from opening, the two settings files name this edition's page for their switches, and the texts on the
   system-call filter say what it doesn't cover: a service outside it, asked over a local socket, can still go online.
   The points left for later are in [Next work](PLAN.md#next-work).
+- **2026-12-14, Learn & Play on Linux: stage 1** (not released). On a branch of its own, Learn & Play's parts that need
+  no window, no sound and no game were made to build on x86-64 Linux. That was on the Bazzite PC, in a container with
+  gcc 16 and clang 23. Three pieces were each reviewed and tested alone, then together:
+  - **The Win32 layer.** The names of macOS it uses were added to `linux/compat`. A guest thread's ID is the kernel's, a
+    file's times come from `st_mtim`, and the CRT's fences are C11's off arm64.
+  - **The recompiler**: `build.ninja`'s compiler and archiver, the differential test's runners, a guest's `ldmxcsr` on
+    an x86-64 host, the translation's scripts, the mod loader on ELF libraries, and the hook tests.
+  - **The Direct3D 9 layer**: its test's texture formats, `LP_THREAD_CPU` from `/proc`, a line when a second thread
+    calls the device, and the target `check-d3d9`.
+
+  With each compiler, these pass: `check-d3d9`'s 1,818 checks, the seam's, the Steam face's, the online layer's and the
+  hook tests, the 696 hand cases and the inner cases. So do `make check` and `check-gl`, as before. The differential
+  test took Wine's 32-bit DLLs from Proton for inputs, as no Microsoft DLL was at hand. `kernelbase.dll` (1,500
+  functions sampled) and `msvcrt.dll` match. `ucrtbase.dll` has 9 mismatches in 7 functions, the same on the Mac and
+  before this work, each a case where Unicorn isn't the hardware
+  ([TESTING.md](TESTING.md#learn--plays-recompiler-tests)). `win-x86/install`'s tests fail 11 of their cabinet cases on
+  Linux, where `tar` is GNU tar, as they did before. The Mac's objects were compared byte for byte. What changed there
+  is meant ([For the maintainer](details/PLAN.md#for-the-maintainer)).
+
+  Designs for stage 2, the sound and the window with the program's start, were written and judged. Nothing of them is
+  built. Next: stage 2 ([Next work](details/PLAN.md#next-work)).
+- **2026-12-18, Learn & Play on Linux: stage 2** (not released). Its window and start, and its sound, were written on
+  branches of their own from the two designs. Each was reviewed and fixed, then they were joined.
+  - The window is SDL 3's, presented from whichever thread presents. The one EGL context is handed between threads, and
+    let go of when a thread ends.
+  - The start puts the home, the network guard and its filter first, then the sound.
+  - The sound is Learn & Play's audio layer, with a host of its own on this edition's (`linux/lp/lp_audio.c`). The Mac's
+    Core Audio units moved as they were to `wa_coreaudio.c`.
+  - `lp-host.o`, everything but the game, links both, and the AppImage carries it.
+
+  On the Bazzite PC `make check` (with `check-lp-audio`), `check-gl`, `check-d3d9` and `lp-check` pass, and the AppImage
+  builds in its Ubuntu 22.04 container with them. On the Mac, the seam's, the audio layer's, the Steam face's, the
+  online layer's and the D3D9 layer's tests pass as before. Nothing of it has run with the game, which nobody working on
+  it owns. Next: what needs the game, and stage 3 ([Next work](details/PLAN.md#next-work)).
 - **2026-12-18, a new profile's first sign-in ended the game** (not released). On an Arch PC and a Steam Deck, signing
   in to a profile just made, after another had been signed in, ended the game after a short freeze: the shell said
   `Killed`, the log had nothing, and there was no core dump. The kernel, with `kernel.print-fatal-signals=1`, said why:
@@ -1626,3 +1661,95 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   on, then real-time again. `linux/test/rt_test.c` runs a real-time thread 400 ms without a pause: the old code was
   ended (`Killed`, 137), this one goes on. On the Arch PC, with the thread real-time again, a new profile's first
   sign-in had the freeze and then the game's questions for a new player.
+- **2026-12-19, Learn & Play on Linux: set up and played** (not released). The setup and the build driver ran together
+  with the game:
+  - the Windows game, from Steam's download of its depot or from a folder
+  - the exe unpacked with the seed the AppImage carries
+  - Microsoft's DLLs downloaded
+  - the game translated, compiled and linked
+  - the install in `learn-play/` with its menu entry
+
+  It was built on the Arch desktop with clang and on the Bazzite PC with gcc (about 40 minutes). It was played with the
+  player's own profile (`RS_STEAM_ID`, the SteamID64) and rearmed-mods loaded. The installer's window has Game: Learn &
+  Play and a settings page for it. Adv Display Settings lists this edition's rows but ANTI-ALIASING (the ten rows first
+  seen in a run under `xvfb-run`).
+
+  Found: every run ends with signal 11 at quit. Steam's window comes to the front for each DLC's download command, which
+  `-silent` doesn't stop. The game plays as the account whose license has it. What is left:
+  [Next work](details/PLAN.md#next-work).
+- **2026-12-20, Play Song did nothing on glibc 2.35 without AVX2** (not released). The game takes each `/./` out of a
+  path with `strncpy(p, p + 2, strlen(p + 2) + 1)`, over the same buffer, and the import was glibc's own. macOS's
+  `strncpy` copies the bytes and then pads. glibc's x86-64 one copies in blocks, and can write over source it has yet to
+  read. It was found on arm64 first, whose `strncpy` cut each animated model's path short.
+  - With glibc 2.35 (Ubuntu 22.04, Linux Mint 21) and AVX2 masked off (`GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX2`), the
+    game's call garbles the tuner's `target_icon.nif` path at 52 of 64 alignments, and the loft's main model's at 48.
+    With AVX2, at none.
+  - 1.23.0 run that way, in an Ubuntu 22.04 container on the Bazzite PC, garbled 91 paths (`/tart_icon.nifif` for
+    `/target_icon.nif`). Those models never loaded, and the boot never finished. The game kept the boot's 30 ms frame
+    time (about 34 frames a second), and Play Song did nothing however often it was pressed.
+  - Masking the processor's fast unaligned loads and copies as well gave the same. A single garbled path was enough.
+
+  Now the Darwin layer answers `strncpy` as macOS's does, and the same runs give 60 frames a second and the tuner. Not
+  tried on a processor that lacks AVX2.
+- **2026-12-21, Learn & Play's crash at quit** (not released). The crash was the display's end, not the game's. The runs
+  that had ended with signal 11 were ones under `xvfb-run`, whose X server goes when the run is stopped.
+  - Xlib then calls `exit(1)` on the main thread. The DLLs' detach that runs at exit (`rc32_images_fini`) took the C
+    runtime's locks from under the game's thread: `critical section 0x780b1598 used before InitializeCriticalSection`,
+    then a read through null. A desktop session that ends on X11 while the game runs would do the same.
+  - Now the program takes that error itself and asks the game to quit, as the close button does, so it ends with
+    `ExitProcess(0)`. On Wayland SDL sends its quit event. `make -C linux lp-check` ends an X server under the window's
+    test.
+  - Thirteen quits on the Linux Mint PC: the window closed four times (9 to 75 s in), SIGTERM three times, EXIT GAME
+    three times and the X server ended three times. Each had `w32: ExitProcess(0)` in the log and exit status 0.
+- **2026-12-22, the Mac game on arm64: set up on an M1, and its videos** (not released). The arm64 AppImage's setup ran
+  twice on an M1 MacBook Air (8 GB, Fedora Asahi Remix, gcc 16) from a copy of the game's folder. Each took 33 minutes
+  at one job, with 0.7 GB of memory at the most, the second time with the game's video library.
+  - On that program 34 of 34 videos decode as on x86-64. A lesson was played, and its video looked at in the run's
+    pictures.
+  - Its player has played the game there with the Real Tone Cable, and it runs smoothly.
+  - With the two gcc jobs the setup gives that Mac since, it took 19 and a half minutes and 1.2 GB.
+
+  The arm64 AppImage has both games from now on, as a beta. Not tried: Steam's own download of the Mac game there, a
+  Raspberry Pi, and the videos' sound ([ARM64.md](ARM64.md#the-setup-on-arm64)).
+- **2026-12-22, Learn & Play's menus open in a quarter of the time** (not released). The menus' pauses were mostly
+  translated code: the game's JSON, its allocator, its zlib, and the sixteen registers each call stored and loaded. The
+  first three are native now, and a call stores only the registers that changed
+  ([Windows design](../windows/DESIGN.md#libraries), [recompiler](../recompiler/README.md#decode-and-memory)). On an
+  i7-7700 with Ubuntu 26.04 and about 2,000 songs, medians of three runs, in ms:
+
+  | | Before | After | A second set of three, before | After |
+  |---|---|---|---|---|
+  | Learn a Song | 490 | 123 | 494 | 122 |
+  | A profile's save | 280 | 57 | 285 | 57 |
+  | Lessons | 494 | 74 | 471 | 76 |
+
+  - A song for four players keeps its 60 frames a second, and takes 68% of a core for the game's thread instead of 75%.
+    The setup's build is about two minutes shorter with clang.
+  - The registers in `rc_ctx` were compared with the old translation's (`test/x86/spillcases.py`), and with the real
+    instructions' on random programs (Unicorn). What each call stores was checked over the whole game's C. There is no
+    difference that is the translator's.
+  - Learn & Play has to be built again. Not run on arm64 hardware or a Mac.
+- **2026-12-22, the second input of a name** (not released). The players' INPUT and the profile keep an input by its
+  name. Here two inputs often have one name, as an input is called after its card. So a laptop's two microphones, and
+  the inputs some interfaces are split into, were one to the game.
+  - A later one is now "NAME 2", by the rule the Mac and Learn & Play have there (`input_numbers` in `dw_audio.c`), and
+    never a cable.
+  - Run in both games on x86-64 with two made-up PipeWire sources of one name: a player on "Mic: Twin Mic 2" is on it
+    again in the next run.
+  - Which of the two keeps the plain name goes by the server's own name for them. So someone who used one of them may
+    have to choose it again.
+- **2026-12-22, an input's name cut at its first accent** (not released). The Mac game asks for its inputs' names in the
+  system's encoding, Mac Roman, of which the layer has the ASCII half. It stopped at any other character. So "Café Mic"
+  was "Caf", a name wholly in another script was no input at all, and two names could become one.
+  - The layer now writes a Latin letter without its accent and "?" for the rest (`plain` in `dw_cf.c`), as the game
+    takes the bytes for UTF-8 on its menus.
+  - Learn & Play reads the names whole and shows a blank for the letter, as its game does.
+  - An input chosen under its cut name has to be chosen again.
+- **2026-12-22, players 3 and 4's profiles were not written in the Mac game** (not released). The code that writes them
+  looks the Steam layer up by its name in the whole process, as on the Mac. Here the layer was loaded to itself. So the
+  log said `player 3 profile: "NAME" not written (the saves are not the app's own)`, and what the two changed was gone
+  at the next start.
+
+  The layer's names are now the process's (`g_shims` in `imports.c`). The run after has the line
+  `written (the game saved its players)`, and the copy kept beside the file. Learn & Play had its own way and wrote
+  them.

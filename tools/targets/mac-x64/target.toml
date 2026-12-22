@@ -11,6 +11,9 @@ text = [0x100001b00, 0x1013e4300]   # __TEXT,__text
 image_sha256 = "3716171942ad3b920853a6e7c330d839d2cacd876058989ece5dfa9f466a3c9d"
 # Of its __text alone: a Steam copy with a mod's load commands has this one and another image_sha256.
 text_sha256 = "1176e91ace6ab79297f0d7c7d7fdb648f5f834f8c4fb7d9328bdc8c77a3a1d34"
+# Of the game's own video library, RAD's libBink2Macx64.dylib beside its program in the depot: the one translated for
+# arm64 Linux and tried there (tools/ws7/recomp/library/gen_library.py refuses another).
+bink_sha256 = "c5383944ca8f9aa273572e9df8640da1244404422593c2e775bcc11be0eab425"
 
 # --- The game, when it is not installed in Steam: downloaded with the Steam client's console
 # (`download_depot APP DEPOT [MANIFEST]`), as Learn & Play's is (tools/targets/win-x86/target.toml). Read by
@@ -34,3 +37,15 @@ dlc_average_bytes = 16777216
 exe_name = "Rocksmith2014.app/Contents/MacOS/Rocksmith2014"
 exe_size = 54856856
 exe_sha256 = "22d9ddc072bf8dcbeb910b5f4e8b204b907bbbb182bbc6a27ae2b35e73be4e90"
+
+# --- The build of its program on arm64 Linux (linux/install/mac_build_linux.py), what the setup says
+# up front and checks before it starts. Measured on an M1 MacBook Air (8 GB, Fedora Asahi Remix, gcc 16) at the two jobs
+# the setup gives it, the videos' library included. (At one job: 33. A 6-core x86-64 PC with a cross clang at 8: 11.)
+build_minutes = 20
+# Peak space in the build folder: the generated C (0.63 GB), the objects (0.27 GB), the program and its libraries
+# (0.11 GB), the translator's Python; 1.1 GB measured, with room to spare.
+build_disk_bytes = 1610612736
+# What stays afterwards: the program and its libraries beside the image, and the build's cache (the game's archive,
+# the thunks, the program linked last), which makes a rerun and a relink quick.
+app_disk_bytes = 125829120
+cache_disk_bytes = 283115520

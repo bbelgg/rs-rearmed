@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <unistd.h>
 
 #include "rc.h"
 #include "rc_abi.h"
@@ -33,7 +34,8 @@
 // target's symbols.map / offsets.map).
 
 // ---------------------------------------------------------------------------
-// Large native stack for non-main threads.
+// Large native stack for non-main threads (on Linux for the main thread too: the Mac app links its main thread's
+// 256 MB, and Linux's main thread has the stack limit's, often 8 MB, set before the program starts).
 
 static _Thread_local char *tl_stack_top;
 static _Thread_local int tl_on_big;
@@ -60,7 +62,11 @@ static void call_on_stack(void *top, void (*fn)(void *), void *arg) {
       : "+r"(x0_), "+r"(x1_), "+r"(x2_)
       :
       : "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16",
-        "x17", "x19", "x30", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17",
+        "x17",
+#if !defined(__APPLE__)
+        "x18",  // Apple keeps x18 for itself; elsewhere a callee may use it as any other temporary
+#endif
+        "x19", "x30", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17",
         "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
         "v31", "memory", "cc");
 }
@@ -69,9 +75,13 @@ static void call_on_stack(void *top, void (*fn)(void *), void *arg) {
 void rcapp_on_big_stack(void (*fn)(void *), void *arg) {
   size_t sz = stack_bytes();
 #if defined(__aarch64__)
+#if defined(__APPLE__)
   if (sz && !tl_on_big && !pthread_main_np()) {
+#else
+  if (sz && !tl_on_big) {
+#endif
     if (!tl_stack_top) {
-      size_t pg = 16384;
+      size_t pg = (size_t)getpagesize();  // 16 KB on Apple's arm64; a Linux kernel's 4, 16 or 64
       char *m = mmap(0, sz + pg, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE | MAP_NORESERVE, -1, 0);
       if (m != MAP_FAILED) {
         mprotect(m, pg, PROT_NONE);  // guard page
@@ -80,7 +90,17 @@ void rcapp_on_big_stack(void (*fn)(void *), void *arg) {
     }
     if (tl_stack_top) {
       tl_on_big = 1;
+#if !defined(__APPLE__)
+      // the runtime's native frames are on this stack now (rc_thread.c follows them after a native longjmp), as the
+      // Mac's main thread's are on its own
+      rc_thread *t = rc_thread_self();
+      uint64_t nlo = t->nstack_lo, nhi = t->nstack_hi;
+      t->nstack_lo = (uint64_t)(uintptr_t)(tl_stack_top - sz), t->nstack_hi = (uint64_t)(uintptr_t)tl_stack_top;
+#endif
       call_on_stack(tl_stack_top, fn, arg);
+#if !defined(__APPLE__)
+      t->nstack_lo = nlo, t->nstack_hi = nhi;
+#endif
       tl_on_big = 0;
       return;
     }

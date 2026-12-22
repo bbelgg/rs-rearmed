@@ -40,3 +40,8 @@ int lp_follow_size(double cw, double ch, double scale, int bw, int bh, int *w, i
 // or a back buffer larger than the screen): scaled down. 0 when the back buffer has the pixels already, *ow x *oh the
 // back buffer's own then.
 int lp_output_size(int w, int h, double backing, double game_scale, double sw, double sh, int *ow, int *oh);
+
+// A w x h back buffer shown aspect-fit (letterboxed) in a window of ww x wh pixels: the rectangle it fills, r = x, y
+// (from the bottom left, as OpenGL has them), width, height, centred with whole pixels; the bars are the rest.
+// The same shape fills the window; nothing to show (a size of 0) gives the whole window.
+void lp_letterbox(int w, int h, int ww, int wh, int r[4]);

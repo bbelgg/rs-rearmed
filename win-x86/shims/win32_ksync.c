@@ -29,7 +29,7 @@ pthread_cond_t w32_hwake = PTHREAD_COND_INITIALIZER;
 // and a change of an object wakes only the threads waiting for it (w32_hwake_obj). With one
 // condition for every wait, each SetEvent woke every waiting thread of the game, a dozen of them,
 // most in a wait that would not end for minutes, to re-check and sleep again: in a song the
-// process used 69% of a core with it and 52% without (docs/windows/PERFORMANCE.md). w32_hwake stays for the
+// process used 69% of a core with it and 52% without (docs/windows/details/PERFORMANCE.md). w32_hwake stays for the
 // thread start-up handshakes. LP_WAKE_ALL=1 wakes every waiting thread on every change again (for
 // telling a missed wake-up from other hangs; it costs more than the old broadcast did).
 typedef struct waiter {
@@ -543,6 +543,11 @@ static uint32_t try_wait(w32_obj *const *o, int n, int all, uint32_t tid, uint64
 }
 
 // the wait of thread tid; *err: the error of a WAIT_FAILED
+#ifdef __linux__
+__attribute__((weak)) void w32_ctx_park(int how) { (void)how; }  // (the D3D9 layer's: linux/lp/d3d9_ctx_egl.c)
+#define PARK_AFTER_NS 2000000ull  // a wait still blocking after this lets the OpenGL context go (w32_ctx_park)
+#endif
+
 static uint32_t wait_tid(uint32_t tid, int n, const uint32_t *hs, int all, uint32_t ms, uint32_t *err) {
   w32_obj *o[64];
   if (n <= 0 || n > 64) {
@@ -590,12 +595,27 @@ static uint32_t wait_tid(uint32_t tid, int n, const uint32_t *hs, int all, uint3
   w->next = waiters;
   if (waiters) waiters->prev = w;
   waiters = w;
+#ifdef __linux__
+  int parked = 0;
+#endif
   for (;;) {
     uint64_t now = now_ns(), wake = end;
     r = w->r != WAIT_TIMEOUT ? w->r : try_wait(o, n, all, tid, now);
     if (r != WAIT_TIMEOUT || now >= end) break;
     for (int k = 0; k < n; k++)
       if (o[k] && o[k]->type == H_TIMER && o[k]->u.tm.armed && o[k]->u.tm.due_ns < wake) wake = o[k]->u.tm.due_ns;
+#ifdef __linux__
+    // a first 2 ms with the OpenGL context kept, then without it (outside the handles' lock: the wait stays listed,
+    // and what ends it meanwhile is in w->r)
+    if (!parked && now - t0 >= PARK_AFTER_NS) {
+      parked = 1;
+      pthread_mutex_unlock(&w32_hlock);
+      w32_ctx_park(W32_PARK_BLOCK);
+      pthread_mutex_lock(&w32_hlock);
+      continue;
+    }
+    if (!parked && wake > t0 + PARK_AFTER_NS) wake = t0 + PARK_AFTER_NS;
+#endif
     if (wake == UINT64_MAX) {
       pthread_cond_wait(&w->cv, &w32_hlock);
     } else {
@@ -715,6 +735,9 @@ static void k_SignalObjectAndWait(rc_ctx *c) {
 }
 
 static void sleep_ms(uint32_t ms) {
+#ifdef __linux__
+  w32_ctx_park(ms ? W32_PARK_BLOCK : W32_PARK_YIELD);
+#endif
   if (!ms) {
     sched_yield();
     return;
@@ -724,7 +747,11 @@ static void sleep_ms(uint32_t ms) {
 }
 static void k_Sleep(rc_ctx *c) { sleep_ms(w32_arg(c, 0)); w32_ret(c, 0, 1); }
 static void k_SleepEx(rc_ctx *c) { sleep_ms(w32_arg(c, 0)); w32_ret(c, 0, 2); }
+#ifdef __linux__
+static void k_SwitchToThread(rc_ctx *c) { w32_ctx_park(W32_PARK_YIELD); sched_yield(); w32_ret(c, 1, 0); }
+#else
 static void k_SwitchToThread(rc_ctx *c) { sched_yield(); w32_ret(c, 1, 0); }
+#endif
 
 // --- threads -----------------------------------------------------------------------------------
 typedef struct {
@@ -742,8 +769,13 @@ static void *thread_main(void *p) {
   free(p);
   {
     char name[32];  // the guest's start address: for sample, Instruments and LP_THREAD_CPU
+#ifdef __linux__
+    snprintf(name, sizeof name, "w32 %x", a.start);  // (Linux keeps 15 characters of a thread's name)
+    pthread_setname_np(pthread_self(), name);
+#else
     snprintf(name, sizeof name, "w32 thread %x", a.start);
     pthread_setname_np(name);
+#endif
   }
   rc32_thread_stack(a.stack);
   rc_ctx *c = rc32_thread_ctx();
@@ -999,7 +1031,22 @@ static void k_InitializeCriticalSectionEx(rc_ctx *c) { cs_init(w32_arg(c, 0)); w
 static void k_SetCriticalSectionSpinCount(rc_ctx *c) { w32_ret(c, 0, 2); }
 static void k_DeleteCriticalSection(rc_ctx *c) { cs_delete(w32_arg(c, 0)); w32_ret(c, 0, 1); }
 void w32_cs_enter(rc_ctx *c, uint32_t cs) {
+#ifdef __linux__
+  // contended: a first 2 ms with the OpenGL context kept, then without it (w32_ctx_park)
+  pthread_mutex_t *m = cs_mutex(cs);
+  if (pthread_mutex_trylock(m)) {
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_nsec += (long)PARK_AFTER_NS;
+    if (ts.tv_nsec >= 1000000000) ts.tv_sec++, ts.tv_nsec -= 1000000000;
+    if (pthread_mutex_timedlock(m, &ts)) {
+      w32_ctx_park(W32_PARK_BLOCK);
+      pthread_mutex_lock(m);
+    }
+  }
+#else
   pthread_mutex_lock(cs_mutex(cs));
+#endif
   w32_wr32(cs + 8, w32_rd32(cs + 8) + 1);
   w32_wr32(cs + 12, me(c));
 }

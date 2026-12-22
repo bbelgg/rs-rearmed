@@ -43,7 +43,8 @@
 // an archive Metal rejects: deleted). Disk use: the directories of other formats, conventions, OS
 // versions and GPUs are deleted at start (only our own files in them); the manifest stops growing
 // at RSM_MAX_MANIFEST bytes, the archives at RSM_MAX_ARCHIVE (over it at start: deleted), and more
-// than RSM_MAX_ARCHIVE_FILES archive files are compacted into one during warming.
+// than RSM_MAX_ARCHIVE_FILES archive files are compacted into one during warming (the old files go unless the
+// new one is seen to lack most of what was put in it; then it goes instead).
 //
 // Environment:
 //   RS_METAL_CACHE=0          no disk cache (and no warming); 1: on with the default directory
@@ -69,6 +70,8 @@
 //   RS_MTL_TEST_FAIL=<text>   tests only: MSL containing <text> gets an #error (compile failure path)
 //   RS_MTL_TEST_FAIL_WARM=pipeline|fragment  tests only: those builds fail while warming, as with a busy
 //                             compiler service; the game's own use builds them again
+//   RS_MTL_TEST_FAIL_COMPACT=all|<n>  tests only: the compacted archive is taken to lack all its pipelines (it
+//                             is deleted, the old files stay) or n of them (it replaces them all the same)
 //   RS_METAL_CACHE_KEEP_RUNS=<n>  tests only: RSM_KEEP_RUNS
 //   RS_METAL_CORPUS_MIN_MANIFEST=<n>  tests only: RSM_CORPUS_MIN_MANIFEST
 #include "mtl_internal.h"
@@ -136,7 +139,7 @@ static struct {
     _Atomic int pipe_hits, pipe_misses, pipe_built, pipe_warmed, pipe_reused, pipe_waited;
     _Atomic int wait_boosted;  // waits of the game's threads that raised the builder's QoS (rsm_claim)
     _Atomic uint64_t lib_ns, pipe_ns, wait_ns, warm_ns, serialize_ns;
-    _Atomic int serialized, discarded, compacted;
+    _Atomic int serialized, discarded, compacted, compact_rejected;
     // Compile pool: peak of jobs running at once and the highest QoS class a job ran at, both
     // since the throttle started (rs_gfx_prepare); time spent in rs_gfx_prepare.
     int pool_peak, pool_qos;
@@ -192,6 +195,7 @@ static uint64_t rsm_now_ns(void) {
     uint64_t archive_bytes;
     bool compact;                  // too many files: compact during warming
     _Atomic bool compacting;
+    NSMutableArray<MTLRenderPipelineDescriptor *> *compact_added;  // on c->io: what compaction put in fresh
     dispatch_queue_t io;           // archive adds/serialisation, manifest appends
     int manifest_fd;
     uint64_t manifest_bytes;
@@ -591,7 +595,11 @@ static void rsm_manifest_open(RSMShaderCache *c, warm_list *wl) {
 // drops pipelines ("expecting 'fragment' stage in pipeline no. N"). So each archive object is
 // written exactly once: archive-<seq>.bin files are read-only, new pipelines go to a fresh archive
 // that becomes the next file. Too many files at start: warming adds everything it builds to the
-// fresh archive, which then replaces them all (compaction).
+// fresh archive, which then replaces them all (compaction). Its file is looked at first: the old files
+// are the only other copy, and a compacted file that opened but held nothing the next run could find
+// has been seen (GitHub's virtual Mac). One that lacks most of its pipelines is deleted and the old
+// files stay, so a refusal adds nothing to the disk; one that lacks a few replaces them all the same,
+// as before, and the next run builds those few again.
 static int rsm_archive_seq(const char *name) {
     int seq = -1, n = 0;
     if (sscanf(name, "archive-%d.bin%n", &seq, &n) == 1 && name[n] == 0 && seq >= 0)
@@ -667,6 +675,7 @@ static void rsm_archive_open(RSMShaderCache *c) {
     }
     c->archive_bytes = total;
     c->compact = c->files.count > RSM_MAX_ARCHIVE_FILES;
+    c->compact_added = c->compact ? [NSMutableArray new] : nil;
     c->fresh = rsm_new_archive(c);
     rsm_set_lookup(c);
 }
@@ -709,24 +718,76 @@ static void rsm_archive_save(RSMShaderCache *c) {
     st.serialize_ns += rsm_now_ns() - t0;
 }
 
-// On c->io, after warming in compaction mode: the fresh archive holds everything; drop the old files.
+// On c->io: how many of the pipelines of ds the archive file at path lacks, each looked up there alone as a
+// draw looks it up (all of them when the file does not open).
+static int rsm_archive_lacks(RSMShaderCache *c, NSString *path, NSArray<MTLRenderPipelineDescriptor *> *ds) {
+    const char *tf = getenv("RS_MTL_TEST_FAIL_COMPACT");
+    if (tf && *tf)
+        return !strcmp(tf, "all") || atoi(tf) > (int)ds.count ? (int)ds.count : atoi(tf) > 0 ? atoi(tf) : 0;
+    MTLBinaryArchiveDescriptor *ad = [MTLBinaryArchiveDescriptor new];
+    ad.url = [NSURL fileURLWithPath:path];
+    NSError *e = nil;
+    id<MTLBinaryArchive> a = [c->dev newBinaryArchiveWithDescriptor:ad error:&e];
+    if (!a)
+        return (int)ds.count;
+    int lacks = 0;
+    for (MTLRenderPipelineDescriptor *d in ds) {
+        @autoreleasepool {
+            d.binaryArchives = @[a];
+            id<MTLRenderPipelineState> ps = [c->dev newRenderPipelineStateWithDescriptor:d
+                                                                                 options:MTLPipelineOptionFailOnBinaryArchiveMiss
+                                                                              reflection:nil error:&e];
+            d.binaryArchives = nil;
+            lacks += ps == nil;
+        }
+    }
+    return lacks;
+}
+
+// On c->io, after warming in compaction mode: the fresh archive holds everything; drop the old files, unless
+// the file written from it is seen to lack more than half of what was added. Then that file goes and the old
+// ones stay: the next start compacts again, and a refusal, however often, leaves the disk as it was. A file
+// that lacks a few is kept, as before the check: the next run builds those few again and adds them to a
+// fresh archive. Refusing that one would cost the old files' worth of disk, and on a device where it keeps
+// happening, a compaction every start.
+// The lookups are this process's, on the device that wrote the file. GitHub's virtual device builds some
+// pipelines that no archive holds even under MTLPipelineOptionFailOnBinaryArchiveMiss, so there it may find a
+// file whole that the next process finds nothing in; the sizes logged here are for telling those apart.
 static void rsm_archive_compact(RSMShaderCache *c, NSArray<NSString *> *old) {
+    NSArray<MTLRenderPipelineDescriptor *> *added = c->compact_added;
+    c->compact_added = nil;
     NSUInteger before = c->files.count;
     rsm_archive_save(c);
     if (c->files.count == before)
         return;  // nothing written: keep the old files
     NSString *keep = c->files.lastObject;
-    uint64_t freed = 0;
-    for (NSString *p in old) {
-        struct stat sb;
+    uint64_t old_bytes = 0;
+    struct stat sb;
+    for (NSString *p in old)
         if (!stat(p.fileSystemRepresentation, &sb))
-            freed += (uint64_t)sb.st_size;
-        unlink(p.fileSystemRepresentation);  // still mapped by the archives using them
+            old_bytes += (uint64_t)sb.st_size;
+    uint64_t bytes = stat(keep.fileSystemRepresentation, &sb) ? 0 : (uint64_t)sb.st_size;
+    int lacks = rsm_archive_lacks(c, keep, added), n = (int)added.count;
+    if (lacks * 2 > n) {
+        rsm_log("cache: the compacted archive (%llu KB) lacks %d of its %d pipelines: deleted, the %d files it was "
+                "to replace (%llu KB) stay", (unsigned long long)bytes >> 10, lacks, n, (int)old.count,
+                (unsigned long long)old_bytes >> 10);
+        unlink(keep.fileSystemRepresentation);  // the archive object stays for this run's lookups, as after any save
+        c->archive_bytes = c->archive_bytes > bytes ? c->archive_bytes - bytes : 0;
+        [c->files removeLastObject];
+        st.compact_rejected++;
+        return;
     }
-    c->archive_bytes = c->archive_bytes > freed ? c->archive_bytes - freed : 0;
+    for (NSString *p in old)
+        unlink(p.fileSystemRepresentation);  // still mapped by the archives using them
+    c->archive_bytes = c->archive_bytes > old_bytes ? c->archive_bytes - old_bytes : 0;
     [c->files removeAllObjects];
     [c->files addObject:keep];
     st.compacted++;
+    rsm_log("cache: compacted %d files (%llu KB) into one of %d pipelines (%llu KB)", (int)old.count,
+            (unsigned long long)old_bytes >> 10, n, (unsigned long long)bytes >> 10);
+    if (lacks)
+        rsm_log("cache: the compacted archive lacks %d of its %d pipelines: the next run builds them again", lacks, n);
 }
 
 // On c->io: a pipeline was built on a miss (d != nil: add it to the archive) or found; note it in the manifest.
@@ -734,6 +795,8 @@ static void rsm_note_pipeline(RSMShaderCache *c, RSMLibEntry *e, const rsm_pkey 
     if (d && c->fresh) {
         NSError *err = nil;
         if ([c->fresh addRenderPipelineFunctionsWithDescriptor:d error:&err]) {
+            if (c->compacting && c->compact_added)
+                [c->compact_added addObject:d];
             // Compaction: one file at the end of warming, not a file per RSM_SERIALIZE_EVERY.
             if (++c->unsaved >= RSM_SERIALIZE_EVERY && !c->compacting) {
                 rsm_archive_save(c);
@@ -1687,12 +1750,12 @@ static void rsm_print_stats(const char *when) {
             "[rs-mtl] cache stats (%s): lib_compiled=%d lib_ms=%.1f lib_async=%d lib_stolen=%d lib_reused=%d "
             "lib_waited=%d lib_warmed=%d lib_failed=%d pipe_built=%d pipe_ms=%.1f pipe_reused=%d pipe_waited=%d pipe_warmed=%d "
             "archive_hits=%d archive_misses=%d wait_ms=%.1f wait_boosted=%d warm_ms=%.1f archive_writes=%d write_ms=%.1f "
-            "discarded=%d compacted=%d pool_threads=%d pool_limit=%d pool_peak=%d pool_qos=%s prepare_ms=%.1f "
+            "discarded=%d compacted=%d compact_rejected=%d pool_threads=%d pool_limit=%d pool_peak=%d pool_qos=%s prepare_ms=%.1f "
             "corpus_warmed=%d corpus_failed=%d corpus_ms=%.1f\n",
             when, st.lib_compiled, st.lib_ns / 1e6, st.lib_async, st.lib_stolen, st.lib_reused, st.lib_waited, st.lib_warmed, st.lib_failed,
             st.pipe_built, st.pipe_ns / 1e6, st.pipe_reused, st.pipe_waited, st.pipe_warmed, st.pipe_hits,
             st.pipe_misses, st.wait_ns / 1e6, (int)st.wait_boosted, st.warm_ns / 1e6, st.serialized, st.serialize_ns / 1e6, st.discarded,
-            st.compacted, g_pool_threads, g_throttled ? g_pool_limit : rsm_pool_max(), st.pool_peak,
+            st.compacted, st.compact_rejected, g_pool_threads, g_throttled ? g_pool_limit : rsm_pool_max(), st.pool_peak,
             rsm_qos_name(st.pool_qos), st.prepare_ns / 1e6, (int)st.corpus_warmed, (int)st.corpus_failed,
             st.corpus_ns / 1e6);
 }

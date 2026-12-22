@@ -1,22 +1,22 @@
 # Steamless tools
 
-`decrypt.py` makes the decrypted Rocksmith 2014 binary every Mac build starts from.
+`decrypt.py` makes the decrypted Rocksmith 2014 binary that every Mac build starts from.
 
-## The DRM Scheme
+## The DRM scheme
 
-Rocksmith 2014's macOS binary uses **Valve SteamStub DRM** (macOS variant). In its x86-64 slice:
+Rocksmith 2014's macOS binary uses **Valve SteamStub DRM**, in its macOS form. In the x86-64 slice:
 
-- `__text` is the code XORed with a repeating 8-byte key, the same key from the first byte to the last. In the clear
-  it starts with the C runtime's start, and no Mach-O bundle is embedded in it.
-- The last 288 bytes of the slice, the end of `__LINKEDIT`, are a block with the magic `eojx{` and the names of what
-  a loader needs (`_NSCreateObjectFileImageFromMemory`, `_NSLinkModule`, `_NSLookupSymbolInModule`, `_ptrace`,
-  `_vm_allocate` and others).
-- The rest of the file is as it is. So the file can be decrypted without running anything.
+- `__text` is the code XORed with a repeating 8-byte key. The same key runs from the first byte to the last. Once
+  decrypted, `__text` begins with the C runtime's start-up code. No Mach-O bundle is embedded in it.
+- The last 288 bytes of the slice, at the end of `__LINKEDIT`, are a block with the magic `eojx{`. It holds the names
+  a loader needs: `_NSCreateObjectFileImageFromMemory`, `_NSLinkModule`, `_NSLookupSymbolInModule`, `_ptrace`,
+  `_vm_allocate` and others.
+- The rest of the file is unchanged, so it can be decrypted without running anything.
 
 ### Key addresses (x86_64 slice)
 
-None are kept here. `decrypt.py` finds the slice and `__text` from the file's own headers, and the supported
-build's layout and hashes (`image_base`, `text`, `image_sha256`, `text_sha256`) are pinned in
+`decrypt.py` reads the slice's and `__text`'s addresses from the file's own headers, so none are kept here. The
+supported build's layout and hashes (`image_base`, `text`, `image_sha256`, `text_sha256`) are pinned in
 `tools/targets/mac-x64/target.toml`.
 
 ## `decrypt.py`
@@ -26,13 +26,15 @@ python3 tools/steamless/decrypt.py [--game DIR] [--output FILE]
 python3 tools/steamless/test_decrypt.py     # its tests, on a made-up Mach-O
 ```
 
-Writes `build/steamless/Rocksmith2014_x64_decrypted`, which git ignores: the x86-64 slice with `__text` in the
-clear. `--game` is the game folder or the binary (default `$RS_GAME_DIR`, else Steam's default library). No game
-launch, no Rosetta, no Steam account: your Steam copy is only read.
+It writes the x86-64 slice, with `__text` decrypted, to `build/steamless/Rocksmith2014_x64_decrypted` (git ignores
+it). `--game` names the game folder or the binary. The default is `$RS_GAME_DIR`, else Steam's default
+library. It needs no game launch, no Rosetta and no Steam account. Your Steam copy is only read.
 
-It finds the key in your own binary, nothing ships: the key that turns the top of `__text` into the C runtime's
-start must also turn its most common aligned block into the compilers' 8-byte NOP. It never prints the key. The
-result is checked against the pins in `target.toml`: a binary that isn't the game (exit status 1), or another
-build of it (2), is refused in plain words and nothing is written. A Steam copy with a mod's extra load commands
-has the pinned `__text` and another header: it is used, and says so. The output for the clean depot binary
-matches `image_sha256` byte for byte.
+The key comes from your own binary; the repository holds none of it. Two known patterns give it: the C runtime's
+start-up code at the top of `__text`, and the compilers' 8-byte NOP as `__text`'s most common aligned block. The two
+must agree. The key is never printed.
+
+The result is checked against the pins in `target.toml`. A binary that isn't the game (exit status 1), or another
+build of it (exit status 2), is refused in plain words, and nothing is written. A Steam copy with a mod's extra load
+commands has the pinned `__text` and a different header. It is used, and the tool says so. For the clean depot
+binary, the output matches `image_sha256` byte for byte.

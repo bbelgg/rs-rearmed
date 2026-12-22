@@ -18,60 +18,94 @@ root     := ../../../../..
 recomp   := ../..
 runtime  := $(recomp)/runtime
 PY       ?= python3
-CC       := clang -arch arm64
 CFLAGS   := -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -I$(runtime) -I$(recomp)/overrides -I$(root)/shims/include
-MOD      := $(CC) -dynamiclib -undefined dynamic_lookup $(CFLAGS)
 builtin  := $(recomp)/overrides/mods
 SHARED   := $(OUT)/mods_shared.o $(OUT)/framerate.o $(OUT)/players.o $(OUT)/players_menu.o $(OUT)/players_signin.o \
             $(OUT)/players_song.o $(OUT)/players_view.o $(OUT)/players_tones.o $(OUT)/players_guitars.o $(OUT)/players_scene.o \
             $(OUT)/players_camera.o $(OUT)/players_mixer.o $(OUT)/players_tuner.o $(OUT)/players_results.o $(OUT)/players_nonstop.o $(OUT)/players_arrangement.o $(OUT)/players_saved.o $(OUT)/players_colours.o $(OUT)/players_skyline.o $(OUT)/players_pause.o $(OUT)/players_names.o $(OUT)/players_text.o
+.DEFAULT_GOAL := all
+ifeq ($(shell uname -s),Darwin)
+CC       := clang -arch arm64
+MOD      := $(CC) -dynamiclib -undefined dynamic_lookup $(CFLAGS)
+SO       := dylib
+FFT      := $(OUT)/test_fftsetup
+HOOK64   := $(runtime)/rc_hook.c
+MID64    := $(runtime)/rc_mid.c
+HOOK32   := $(runtime)/rc_hook.c
+MID32    := $(runtime)/rc_mid.c
+else
+# Linux (Learn & Play on x86-64): the host's compiler, $(CC), gcc or clang, and the macOS names the shared sources use
+# from linux/compat, as linux/Makefile builds them. A test is position-independent, as every program is on the Mac,
+# so none of its memory is below 4 GB, where the 32-bit runtime takes a value for a word and not a pointer
+# (rc32_hook.c: guest_word); some compilers make a fixed-address one unless asked. A mod is a .so, and finds the runtime
+# in the test that loads it (-rdynamic). rc_hook.c and rc_mid.c are objects at -O0, as linux/Makefile builds them
+# too: their weak defaults of the tables are arrays of one element, and gcc optimizing takes a test's own table for
+# that one element. test_fftsetup is left out: the setups it checks are Accelerate's, the Mac's.
+compat   := $(root)/linux/compat
+CFLAGS   += -fPIE -I$(compat) -include $(compat)/rs_linux.h
+MOD      := $(CC) $(CFLAGS) -shared -fPIC
+SO       := so
+FFT      :=
+COMPAT   := $(OUT)/compat.o
+LDLIBS   := $(COMPAT) -pie -rdynamic -ldl -lm -pthread
+$(OUT)/compat.o: $(compat)/compat.c $(wildcard $(compat)/*.h $(compat)/*/*.h) | $(OUT)
+	$(CC) -O2 -Wall -Wextra -fPIE -I$(compat) -c $< -o $@
+HOOK64   := $(OUT)/rt64/rc_hook.o
+MID64    := $(OUT)/rt64/rc_mid.o
+HOOK32   := $(OUT)/rt32/rc_hook.o
+MID32    := $(OUT)/rt32/rc_mid.o
+$(OUT)/rt64/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	mkdir -p $(OUT)/rt64 && $(CC) $(CFLAGS) -O0 -c $< -o $@
+$(OUT)/rt32/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc*.h) | $(OUT)
+	mkdir -p $(OUT)/rt32 && $(CC) $(CFLAGS) -O0 -DRC_GUEST32 -c $< -o $@
+endif
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(OUT)/test_fftsetup $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.dylib $(OUT)/mods/hooks_mod.dylib $(OUT)/plain/plain_mod.dylib $(OUT)/probe_mod.dylib
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/probe_mod.$(SO)
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
 $(OUT)/target64/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/mac-x64/symbols.map $(root)/tools/targets/mac-x64/offsets.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target mac-x64 $(OUT)/target64 > /dev/null
-$(OUT)/mods/hooks_mod.dylib: hooks_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+$(OUT)/mods/hooks_mod.$(SO): hooks_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	mkdir -p $(OUT)/mods && $(MOD) $< -o $@
-$(OUT)/plain/plain_mod.dylib: plain_mod.c | $(OUT)
+$(OUT)/plain/plain_mod.$(SO): plain_mod.c | $(OUT)
 	mkdir -p $(OUT)/plain && $(MOD) $< -o $@
-$(OUT)/probe_mod.dylib: probe_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+$(OUT)/probe_mod.$(SO): probe_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
-$(OUT)/files_mod.dylib: files_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+$(OUT)/files_mod.$(SO): files_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
-$(OUT)/test_hooks64: test_hooks.c $(runtime)/rc_hook.c $(runtime)/rc_mods.c $(runtime)/rc_mid.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
-	$(CC) $(CFLAGS) test_hooks.c $(runtime)/rc_hook.c $(runtime)/rc_mods.c $(runtime)/rc_mid.c -o $@
-$(OUT)/test_hooks32: test_hooks.c $(OUT)/target/rc_target_names.h $(wildcard $(runtime)/*.c) $(wildcard $(runtime)/rc*.h) | $(OUT)
-	$(CC) $(CFLAGS) -DRC_GUEST32 -I$(OUT)/target test_hooks.c $(runtime)/rc_hook.c $(runtime)/rc_mods.c $(runtime)/rc_mid.c $(runtime)/rc32_hook.c \
-	    $(runtime)/rc32_mem.c $(runtime)/rc32_teb.c -o $@
-$(OUT)/test_files: test_files.c $(runtime)/rc_file.c $(runtime)/rc_file.h | $(OUT)
-	$(CC) $(CFLAGS) test_files.c $(runtime)/rc_file.c -o $@
-$(OUT)/test_framerate: test_framerate.c $(recomp)/overrides/mods/framerate.h | $(OUT)
-	$(CC) $(CFLAGS) test_framerate.c -o $@
+$(OUT)/test_hooks64: test_hooks.c $(HOOK64) $(MID64) $(COMPAT) $(runtime)/rc_hook.c $(runtime)/rc_mods.c $(runtime)/rc_mid.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	$(CC) $(CFLAGS) test_hooks.c $(HOOK64) $(runtime)/rc_mods.c $(MID64) -o $@ $(LDLIBS)
+$(OUT)/test_hooks32: test_hooks.c $(HOOK32) $(MID32) $(COMPAT) $(OUT)/target/rc_target_names.h $(wildcard $(runtime)/*.c) $(wildcard $(runtime)/rc*.h) | $(OUT)
+	$(CC) $(CFLAGS) -DRC_GUEST32 -I$(OUT)/target test_hooks.c $(HOOK32) $(runtime)/rc_mods.c $(MID32) $(runtime)/rc32_hook.c \
+	    $(runtime)/rc32_mem.c $(runtime)/rc32_teb.c -o $@ $(LDLIBS)
+$(OUT)/test_files: test_files.c $(runtime)/rc_file.c $(runtime)/rc_file.h $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) test_files.c $(runtime)/rc_file.c -o $@ $(LDLIBS)
+$(OUT)/test_framerate: test_framerate.c $(recomp)/overrides/mods/framerate.h $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) test_framerate.c -o $@ $(LDLIBS)
 $(OUT)/test_fftsetup: test_fftsetup.c $(builtin)/fftsetup.c $(builtin)/mods_shared.h | $(OUT)
 	$(CC) $(CFLAGS) -I$(builtin) test_fftsetup.c $(builtin)/fftsetup.c -o $@
-$(OUT)/test_quit_tables: test_quit_tables.c $(builtin)/quit_tables.c | $(OUT)
-	$(CC) $(CFLAGS) test_quit_tables.c $(builtin)/quit_tables.c -o $@
-$(OUT)/test_players_saved: test_players_saved.c $(OUT)/players_saved.o $(wildcard $(builtin)/*.h) | $(OUT)
-	$(CC) $(CFLAGS) -I$(builtin) test_players_saved.c $(OUT)/players_saved.o -o $@
-$(OUT)/test_players_mixer: test_players_mixer.c $(OUT)/players_mixer.o $(wildcard $(builtin)/*.h) | $(OUT)
-	$(CC) $(CFLAGS) -I$(builtin) test_players_mixer.c $(OUT)/players_mixer.o -o $@
-$(OUT)/test_players_tuner: test_players_tuner.c $(OUT)/players_tuner.o $(wildcard $(builtin)/*.h) | $(OUT)
-	$(CC) $(CFLAGS) -I$(builtin) test_players_tuner.c $(OUT)/players_tuner.o -o $@
-$(OUT)/test_players_song: test_players_song.c $(builtin)/players_song.c $(OUT)/players_guitars.o $(wildcard $(builtin)/*.h) | $(OUT)
-	$(CC) $(CFLAGS) -I$(builtin) test_players_song.c $(OUT)/players_guitars.o -o $@
-$(OUT)/test_audio_in: test_audio_in.c $(recomp)/overrides/src/audio_in.c $(recomp)/overrides/src/audio.h $(OUT)/target64/rc_target_names.h | $(OUT)
-	$(CC) $(CFLAGS) -I$(OUT)/target64 -I$(recomp)/overrides/src -I$(root)/shims/coreaudio test_audio_in.c -o $@
+$(OUT)/test_quit_tables: test_quit_tables.c $(builtin)/quit_tables.c $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) test_quit_tables.c $(builtin)/quit_tables.c -o $@ $(LDLIBS)
+$(OUT)/test_players_saved: test_players_saved.c $(OUT)/players_saved.o $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_players_saved.c $(OUT)/players_saved.o -o $@ $(LDLIBS)
+$(OUT)/test_players_mixer: test_players_mixer.c $(OUT)/players_mixer.o $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_players_mixer.c $(OUT)/players_mixer.o -o $@ $(LDLIBS)
+$(OUT)/test_players_tuner: test_players_tuner.c $(OUT)/players_tuner.o $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_players_tuner.c $(OUT)/players_tuner.o -o $@ $(LDLIBS)
+$(OUT)/test_players_song: test_players_song.c $(builtin)/players_song.c $(OUT)/players_guitars.o $(wildcard $(builtin)/*.h) $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -I$(builtin) test_players_song.c $(OUT)/players_guitars.o -o $@ $(LDLIBS)
+$(OUT)/test_audio_in: test_audio_in.c $(recomp)/overrides/src/audio_in.c $(recomp)/overrides/src/audio.h $(OUT)/target64/rc_target_names.h $(COMPAT) | $(OUT)
+	$(CC) $(CFLAGS) -I$(OUT)/target64 -I$(recomp)/overrides/src -I$(root)/shims/coreaudio test_audio_in.c -o $@ $(LDLIBS)
 # the shared fixes as both apps build them: one object for either runtime (no RC_GUEST32), names at run time
 $(OUT)/%.o: $(builtin)/%.c $(wildcard $(builtin)/*.h) $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(OUT)/test_shared64: test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c $(runtime)/rc_file.c
-	$(CC) $(CFLAGS) -I$(builtin) test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c \
-	    $(runtime)/rc_file.c -o $@
-$(OUT)/test_shared32: test_mods_shared.c $(SHARED) $(wildcard $(runtime)/*.c) $(wildcard $(runtime)/rc*.h)
-	$(CC) $(CFLAGS) -DRC_GUEST32 -I$(builtin) test_mods_shared.c $(SHARED) $(runtime)/rc_hook.c $(runtime)/rc_mid.c \
-	    $(runtime)/rc_file.c $(runtime)/rc32_hook.c $(runtime)/rc32_mem.c $(runtime)/rc32_teb.c -o $@
+$(OUT)/test_shared64: test_mods_shared.c $(SHARED) $(HOOK64) $(MID64) $(COMPAT) $(runtime)/rc_hook.c $(runtime)/rc_mid.c \
+    $(runtime)/rc_file.c
+	$(CC) $(CFLAGS) -I$(builtin) test_mods_shared.c $(SHARED) $(HOOK64) $(MID64) $(runtime)/rc_file.c -o $@ $(LDLIBS)
+$(OUT)/test_shared32: test_mods_shared.c $(SHARED) $(HOOK32) $(MID32) $(COMPAT) $(wildcard $(runtime)/*.c) $(wildcard $(runtime)/rc*.h)
+	$(CC) $(CFLAGS) -DRC_GUEST32 -I$(builtin) test_mods_shared.c $(SHARED) $(HOOK32) $(MID32) \
+	    $(runtime)/rc_file.c $(runtime)/rc32_hook.c $(runtime)/rc32_mem.c $(runtime)/rc32_teb.c -o $@ $(LDLIBS)
 $(OUT):
 	mkdir -p $@
 
@@ -80,7 +114,7 @@ test: all
 	$(OUT)/test_hooks32 $(OUT)
 	$(OUT)/test_files
 	$(OUT)/test_framerate
-	$(OUT)/test_fftsetup
+	$(FFT)
 	$(OUT)/test_quit_tables
 	$(OUT)/test_players_saved $(OUT)
 	$(OUT)/test_players_mixer

@@ -1,14 +1,19 @@
-// rs-rearmed for x86-64 Linux: the Mac game's image loaded and run as it is. See rsl.h and docs/linux/DESIGN.md.
+// rs-rearmed for Linux: the Mac game's image loaded and run as it is on x86-64 (loader.c, patch.c), and on arm64 its
+// translation run in its place (translated.c, docs/linux/ARM64.md), with the same options and the same lines. See rsl.h
+// and docs/linux/DESIGN.md.
 //
 //   rs-rearmed [--image FILE] --bind-only    map and bind, say who answers the imports
 //   rs-rearmed [--image FILE] --init-only    and run the static initializers
 //   rs-rearmed [--image FILE] --boot DIR     and call the game's GameBootstrap, with DIR as the game's folder
 //   --frames N                               with --boot: then N calls of the game's GameFrame
 //   rs-rearmed [--image FILE] --run DIR      the game in a window, DIR being the game's folder (needs SDL 3)
-//       --frames N    stop after N frames         --size WxH        the window's size (1280x720)
+//       --frames N    stop after N frames         --size WxH        the window's size (1280x720; 800x600 at least)
 //       --picture FILE --picture-frame N          save frame N as a PPM file
 //       --picture FILE --picture-every N          or every Nth frame, as FILE.<frame>.ppm
 //       --keys 600:return,900:down                keys typed by a script, each at its frame
+//   rs-rearmed [--image FILE] --video FILE   one of the game's videos (a .bk2 file) decoded through the game's Bink
+//                                            library, with a hash of each frame's picture and sound (video.c)
+//       --video-preload                      read whole first, with no thread reading ahead, and not paced
 //   --count                                  count each import's calls, and list them
 //   --no-overrides                           leave every game function as it is (the online services too)
 //   --survey                                 with --boot: a function with no answer is noted and returns 0, and
@@ -30,6 +35,17 @@
 #include "rsl.h"
 #ifdef RSL_HAVE_AUDIO
 #include "rsl_audio.h"
+#endif
+
+#if defined(__x86_64__)
+// A game function by its address, called as it is, and a word of the game's at its own address
+#define GAME_AT(name) ((uintptr_t)RC_ADDR_##name)
+#else
+// A call into the translated game, on the big native stack (tools/ws7/recomp/app/seam_platform.c, the shell's seam),
+// and the game's words where the runtime mapped its image (rc_slide: 0 when at its own address)
+uint64_t rcapp_gcall(uint64_t vmaddr, int nargs, const uint64_t *args);
+extern uint64_t rc_slide;
+#define GAME_AT(name) ((uintptr_t)(rc_slide + RC_ADDR_##name))
 #endif
 
 // FOLDER and the folders it is in, as mkdir -p makes them: 0, or -1 with errno.
@@ -61,19 +77,22 @@ int main(int argc, char **argv, char **envp) {
   // A line at a time where the output is a file or a pipe (logs/last-run.log, the installer's copy of it to a
   // terminal), as on a terminal: what the game said last before it ended is there.
   setvbuf(stdout, NULL, _IOLBF, 0);
+#if defined(__x86_64__)
   // The game's code is the Mac build's, run as it is: it uses SSE3 and SSSE3 (no SSE4 or AVX), which every
   // x86-64 processor has but AMD's before 2011 (Phenom, Athlon II) and Intel's before the Core 2 (Pentium 4, D).
+  // (On arm64 its translation runs, which asks nothing of the processor's.)
   __builtin_cpu_init();
   if (!__builtin_cpu_supports("sse3") || !__builtin_cpu_supports("ssse3")) {
     fprintf(stderr, "rs-rearmed: this computer's processor lacks SSSE3, which the game's code uses: Intel's have it "
                     "from the Core 2 on, AMD's from the FX and the 2012 A-series on\n");
     return 1;
   }
+#endif
   const char *path = getenv("RC_IMAGE");
-  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL;
+  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL, *video = NULL;
   int width = 0, height = 0;
   long picture_frame = 1, picture_every = 0;
-  int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0;
+  int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0, preload = 0;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--image") && i + 1 < argc) path = argv[++i];
     else if (!strcmp(argv[i], "--bind-only")) bind_only = 1;
@@ -81,6 +100,8 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--count")) count = 1;
     else if (!strcmp(argv[i], "--survey")) survey = 1;
     else if (!strcmp(argv[i], "--no-overrides")) no_overrides = 1;
+    else if (!strcmp(argv[i], "--video") && i + 1 < argc) video = argv[++i];
+    else if (!strcmp(argv[i], "--video-preload")) preload = 1;
     else if (!strcmp(argv[i], "--boot") && i + 1 < argc) boot = argv[++i];
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--run") && i + 1 < argc) run = argv[++i];
@@ -90,7 +111,8 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--keys") && i + 1 < argc) keys = argv[++i];
     else if (!strcmp(argv[i], "--size") && i + 1 < argc && sscanf(argv[i + 1], "%dx%d", &width, &height) == 2) i++;
     else {
-      fprintf(stderr, "usage: %s [--image FILE] [--count] --bind-only | --init-only | --boot DIR [--survey] | --run DIR\n", argv[0]);
+      fprintf(stderr, "usage: %s [--image FILE] [--count] --bind-only | --init-only | --boot DIR [--survey] | --run DIR | "
+                      "--video FILE\n", argv[0]);
       return 2;
     }
   }
@@ -172,11 +194,21 @@ int main(int argc, char **argv, char **envp) {
   }
   // The start's writes are done (rc_edit_enable and rc_mid_add_name refuse from here): the game's code is read and
   // run only for the rest of the run, as the Mac's is, and nothing else of its image is run.
+  // (On arm64 none of the image is run: its translation is, and its code is read only.)
   int code_pages = rsl_protect_code();
   if (code_pages < 0) printf("the game's code: still writable (the reason is above)\n");
+#if defined(__x86_64__)
   else printf("the game's code: %d pages, read and run only; the rest of its image not run\n", code_pages);
+#else
+  else printf("the game's code: %d pages, read only; none of its image run (its translation is)\n", code_pages);
+#endif
   rsl_report_binding(stdout);
   if (bind_only) return 0;
+  if (video) {
+    int status = rsl_video(video, preload);
+    fflush(NULL);
+    _exit(status);  // (as below: not exit)
+  }
   if (!init_only && !boot && !run) {
     fprintf(stderr, "rs-rearmed: nothing to run: --run GAME starts the game (--boot GAME, --init-only, --bind-only)\n");
     return 2;
@@ -211,13 +243,21 @@ int main(int argc, char **argv, char **envp) {
     printf("GameBootstrap, with the game in %s\n", boot);
     fflush(stdout);
     rsl_survey(survey);
-    ((void (*)(const char *, const char *))(uintptr_t)RC_ADDR_game_bootstrap)(boot, boot);
+#if defined(__x86_64__)
+    ((void (*)(const char *, const char *))GAME_AT(game_bootstrap))(boot, boot);
+#else
+    const uint64_t paths[2] = {(uint64_t)(uintptr_t)boot, (uint64_t)(uintptr_t)boot};
+    rcapp_gcall(RC_ADDR_game_bootstrap, 2, paths);
+#endif
     printf("GameBootstrap returned: the Lua owner %s, the main service %s\n",
-           *(void **)(uintptr_t)RC_ADDR_lua_owner ? "made" : "not made",
-           *(void **)(uintptr_t)RC_ADDR_main_service ? "made" : "not made");
+           *(void **)GAME_AT(lua_owner) ? "made" : "not made", *(void **)GAME_AT(main_service) ? "made" : "not made");
     fflush(stdout);
     int quit = 0, f = 0;
-    for (; f < frames && !quit; f++) quit = ((int (*)(void))(uintptr_t)RC_ADDR_game_frame)() & 0xff;
+#if defined(__x86_64__)
+    for (; f < frames && !quit; f++) quit = ((int (*)(void))GAME_AT(game_frame))() & 0xff;
+#else
+    for (; f < frames && !quit; f++) quit = (int)rcapp_gcall(RC_ADDR_game_frame, 0, NULL) & 0xff;
+#endif
     if (frames) printf("GameFrame: %d calls%s\n", f, quit ? ", the last said the engine has shut down" : "");
     rsl_survey(0);
     if (survey) rsl_report_survey(stdout);

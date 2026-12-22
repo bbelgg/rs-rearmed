@@ -1,33 +1,78 @@
 #!/bin/bash
-# The Linux edition's file of a release: the AppImage, built in a container of Ubuntu 22.04
+# The Linux edition's files of a release: an AppImage for each architecture, built in a container of Ubuntu 22.04
 # (linux/install/container-build.sh) so that it runs there and on every newer system. (It plays the videos with the
 # game's own Bink library, from the player's copy of the game: no FFmpeg in it, and no source to go beside it.)
 #   tools/release/linux.sh        on an x86-64 Linux PC with podman or docker; the Release workflow's Linux job runs it
+#   tools/release/linux.sh aarch64    the arm64 AppImage (a beta): on arm64 Linux, or on x86-64 Linux with qemu-user
+#                                 registered for arm64 (emulated, which takes much longer); the Release workflow's
+#                                 aarch64 job runs it on an arm64 runner. It sets up both games; MAC_GAME=0 makes
+#                                 it without the Mac game (linux/install/container-build.sh)
+#   RS_LP_SEED=/path/to/seed.bin tools/release/linux.sh    the unpacker's seed, which a release's AppImage carries for
+#                                 Learn & Play's setup, as the installer does (package.sh); never in git. Both
+#                                 architectures take the same seed.
 # Output, in OUT ($RS_RELEASE_OUT, else build/release under $RS_BUILD_DIR or the repository):
-#   RS_Re-ARMed-<version>-x86_64.AppImage
-#   linux.txt     the version, the commit, and the file's name, size and SHA-256, which publish.sh checks it against
+#   RS_Re-ARMed-<version>-x86_64.AppImage, or -aarch64.AppImage
+#   linux.txt, or linux-aarch64.txt    the version, the commit, and the file's name, size and SHA-256, which
+#                                 publish.sh checks it against
 # Run it at the release commit: the AppImage has VERSION and the commit built in.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
-[[ "$(uname -s) $(uname -m)" == "Linux x86_64" ]] || rel_die "the AppImage is built on x86-64 Linux, not $(uname -s) $(uname -m)"
+arch=${1:-x86_64}
+machine="$(uname -s) $(uname -m)"
+case $arch in
+x86_64)
+    [[ $machine == "Linux x86_64" ]] || rel_die "the AppImage is built on x86-64 Linux, not $machine"
+    built=$rel_root/build/linux-release
+    ;;
+aarch64)
+    # (on x86-64 the container is emulated: qemu-user, registered with binfmt_misc for arm64's programs)
+    case $machine in
+    "Linux aarch64") ;;
+    "Linux x86_64")
+        grep -qs '^enabled' /proc/sys/fs/binfmt_misc/qemu-aarch64 \
+            || rel_die "no qemu-user for arm64 here (binfmt_misc's qemu-aarch64; on Fedora the package qemu-user-static)"
+        ;;
+    *) rel_die "the arm64 AppImage is built on Linux, not $machine" ;;
+    esac
+    built=$rel_root/build/linux-release-aarch64
+    ;;
+*) rel_die "usage: linux.sh [x86_64|aarch64]" ;;
+esac
 rel_no_game_run
+[[ -n ${RS_LP_SEED:-} && -s $RS_LP_SEED ]] || rel_die "RS_LP_SEED does not name the seed: a release's AppImage carries it"
 version=$(rel_version)
-built=$rel_root/build/linux-release
-"$rel_root/linux/install/container-build.sh"
-files=("$built/RS_Re-ARMed-$version-x86_64.AppImage")
+if [[ $arch == x86_64 ]]; then
+    "$rel_root/linux/install/container-build.sh"
+else
+    "$rel_root/linux/install/container-build.sh" "$arch"
+fi
+files=("$built/RS_Re-ARMed-$version-$arch.AppImage")
 for f in "${files[@]}"; do [[ -s $f ]] || rel_die "the build made no $f"; done
+seed=$built/AppDir/usr/share/rs-rearmed/win-x86/unpack/seed.bin
+cmp -s "$RS_LP_SEED" "$seed" || rel_die "the AppImage's seed.bin is not $RS_LP_SEED"
+echo "the AppImage carries the seed (Learn & Play's setup)"
+if [[ $arch == aarch64 ]]; then
+    part=$built/AppDir/usr/lib/rs-rearmed/mac-game/mac-host.o
+    if [[ ${MAC_GAME-1} == 1 ]]; then
+        [[ -s $part ]] || rel_die "the AppImage has no part of the Mac game ($part)"
+        echo "the AppImage carries the Mac game's part (its setup)"
+    else
+        echo "WITHOUT the Mac game (MAC_GAME=${MAC_GAME-}): this AppImage sets up Learn & Play alone"
+    fi
+fi
 
 mkdir -p "$rel_out"
+list=$(rel_linux_list_of "$arch")
+rm -f "$rel_out"/RS_Re-ARMed-*-"$arch".AppImage "$rel_out/$list"
 # (and the FFmpeg source an older build left there, from before the videos were the game's own Bink library's)
-rm -f "$rel_out"/RS_Re-ARMed-*-x86_64.AppImage "$rel_out"/ffmpeg-*.tar.xz "$rel_out/ffmpeg-bink2.patch" "$rel_out/$rel_linux_list"
+[[ $arch != x86_64 ]] || rm -f "$rel_out"/ffmpeg-*.tar.xz "$rel_out/ffmpeg-bink2.patch"
 commit=$(git -C "$rel_root" rev-parse HEAD)
 [[ -z $(git -C "$rel_root" status --porcelain) ]] || commit="$commit+uncommitted"
-{
-    printf 'version %s\ncommit %s\n' "$version" "$commit"
-    for f in "${files[@]}"; do
-        cp "$f" "$rel_out/"
-        printf 'file %s %s %s\n' "$(basename "$f")" "$(stat -c %s "$f")" "$(sha256sum "$f" | cut -d' ' -f1)"
-    done
-} > "$rel_out/$rel_linux_list"
-cat "$rel_out/$rel_linux_list"
+copied=()
+for f in "${files[@]}"; do
+    cp "$f" "$rel_out/"
+    copied+=("$rel_out/$(basename "$f")")
+done
+rel_linux_list_write "$version" "$commit" "$arch" "${copied[@]}"
+cat "$rel_out/$list"

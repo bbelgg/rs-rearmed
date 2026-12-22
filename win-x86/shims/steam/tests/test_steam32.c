@@ -152,7 +152,7 @@ int main(void) {
   CHECK(vcall(apps, 6, 1, (uint32_t[]){206166}) == 1);
   CHECK(vcall(apps, 6, 1, (uint32_t[]){206167}) == (all || owned_all));
   CHECK(vcall(apps, 6, 1, (uint32_t[]){205190}) == (all || owned_all));  // the first Rocksmith itself
-  CHECK(vcall(apps, 7, 1, (uint32_t[]){206166}) == all);
+  CHECK(vcall(apps, 7, 1, (uint32_t[]){206166}) == (uint64_t)all);
   CHECK(vcall(apps, 7, 1, (uint32_t[]){221680}) == 0);  // BIsDlcInstalled: not the base app
   uint32_t out = w32_galloc(16);
   if (!all) {

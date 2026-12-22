@@ -6,6 +6,7 @@ runs on any machine: what only Linux has (clones by FICLONE, /proc) is checked f
     python3 linux/install/test_rs_install.py
 """
 import argparse
+import contextlib
 import io
 import json
 import os
@@ -53,7 +54,8 @@ class Base(unittest.TestCase):
         self.addCleanup(env.stop)
         # no desktop either: run without a terminal (systemd-run, an IDE), a test would otherwise open real zenity
         # dialogs or the installer's window and wait for a click; the tests that want a window stand in for it
-        for k in [k for k in os.environ if k.startswith(("RS_", "LP_"))] + ["XDG_DATA_HOME", "DISPLAY", "WAYLAND_DISPLAY"]:
+        for k in [k for k in os.environ if k.startswith(("RS_", "LP_"))] + ["XDG_DATA_HOME", "DISPLAY", "WAYLAND_DISPLAY",
+                                                                             "MAC_HOST_DIR"]:
             os.environ.pop(k, None)
         os.environ["RS_GAME_PROCESS"] = "rs-rearmed-test-none"  # a game that runs on this machine is not this test's
         os.environ["RS_DLC_FETCH"] = "0"
@@ -69,6 +71,10 @@ class Base(unittest.TestCase):
         root = mock.patch.object(rs_install, "as_root", lambda: False)  # (a container's tests run as its root)
         root.start()
         self.addCleanup(root.stop)
+        # an x86-64 PC's, where the Mac game is played (the tests of arm64 Linux's Learn & Play alone say otherwise)
+        machine = mock.patch.object(rs_install, "MACHINE", "x86_64")
+        machine.start()
+        self.addCleanup(machine.stop)
 
     def game(self, top):
         """A made-up Mac game in TOP."""
@@ -106,7 +112,7 @@ class Root(Base):
     def test_root_is_told_to_start_it_as_the_player(self):
         told = []
         with mock.patch.object(rs_install, "as_root", lambda: True), \
-                mock.patch.object(rs_install, "tell", lambda text, error=True: told.append(text)):
+                mock.patch.object(rs_install, "tell", lambda text, **kw: told.append(text)):
             for argv in (["setup", "--home", self.home], [], ["menu"], ["run", "--home", self.home]):
                 self.assertEqual(rs_install.main(argv), 1)
         self.assertEqual(len(told), 4)
@@ -193,6 +199,21 @@ class Processes(Base):
         self.assertFalse(rs_install.process_running("rs-rearmed-no-such-name"))
         if os.path.exists("/proc/self/comm"):
             self.assertTrue(rs_install.process_running(read("/proc/self/comm").strip()))
+
+    def test_a_process_under_an_emulator_by_its_program(self):
+        # (FEX, as the Steam snap runs it on arm64: every process's comm is "exe", its first argument the program)
+        proc = os.path.join(self.tmp, "proc")
+        for pid, comm, argv in (("7", "exe", [b"/bin/bash", b"/snap/steam/290/bin/desktop-launch"]),
+                                ("8", "exe", [b"///home/u/snap/steam/common/.local/share/Steam/steamrt64/steam",
+                                              b"-steam-lifetime-fd=3"]),
+                                ("9", "steamwebhelper", [b"./steamwebhelper", b"-steampid=8"])):
+            write(os.path.join(proc, pid, "comm"), comm.encode() + b"\n")
+            write(os.path.join(proc, pid, "cmdline"), b"\0".join(argv) + b"\0")
+        write(os.path.join(proc, "self", "comm"), b"python3\n")  # (not a number: not a process of its own)
+        self.assertTrue(rs_install.process_running("steam", proc))
+        self.assertTrue(rs_install.process_running("steamwebhelper", proc))
+        self.assertFalse(rs_install.process_running("desktop-launch", proc))  # (a script's: its interpreter is first)
+        self.assertFalse(rs_install.process_running("rs2014_lp", proc))
 
     def setUp(self):
         super().setUp()
@@ -585,6 +606,13 @@ class Tools(Base):
             for word in ("this Mac", "⌘", "Click", "click Stop", "Try Again", "installer", "Applications"):
                 self.assertNotIn(word, title + " " + text, code)
 
+    def test_where_steam_comes_from_on_arm64_is_the_install_guide(self):
+        def text(machine):
+            with mock.patch.object(rs_install, "MACHINE", machine):
+                return rs_install.guide_words()["steam-missing"][1]
+        self.assertIn("The install guide says how to get it on an arm64 PC", text("aarch64"))
+        self.assertIn("Steam's website", text("x86_64"))
+
     def test_an_account_without_the_mac_game_is_told_what_learn_and_play_can_do(self):
         title, text = self.tools().GUIDE["wrong-account-mac"]
         self.assertIn("Learn & Play", text)
@@ -640,7 +668,7 @@ class Setup(Base):
         os.remove(os.path.join(src, os.path.dirname(rs_install.GAME_BINARY), rs_install.BINK_LIBRARY))
         self.assertEqual(self.setup("--game", src, "--no-download"), 0)
         self.assertFalse(os.path.exists(os.path.join(self.home, "image", rs_install.BINK_LIBRARY)))
-        self.assertIn("runs without its videos", sys.stdout.getvalue())
+        self.assertIn("will close when it opens a video", sys.stdout.getvalue())
 
     def test_the_title_logo_is_made_in_the_copy_and_never_fails_a_setup(self):
         self.tools()
@@ -687,6 +715,7 @@ class Setup(Base):
         self.assertTrue(log.startswith("RS Re-ARMed Installer v%s on Linux — setup, " % rs_install.version()), log)
         self.assertIn("The Mac game: %s" % src, log)
         self.assertIn("not the Mac game's folder", read(os.path.join(logs, "previous-installer.log")))
+        self.assertIn(rs_install.FOLDER_NO_DLC, log)
         self.assertIn("The Mac game: %s" % src, sys.stdout.getvalue())  # what it said is where it went as well
 
     def test_a_terminals_status_line_is_not_the_logs(self):
@@ -1146,6 +1175,24 @@ class Overlay(unittest.TestCase):
         self.assertIn("without the GPU's readings", self.settings(env)[0])
         self.assertEqual(env, {"MANGOHUD_CONFIG": "read_cfg,gpu_stats=0"})
 
+    def test_the_game_in_mangohud_when_it_is_on(self):
+        bin_ = os.path.join(os.path.dirname(self.nvidia), "bin")
+        hud = os.path.join(bin_, "mangohud")
+        write(hud, "#!/bin/sh\n")
+        os.chmod(hud, 0o755)
+        notes = []
+        self.assertEqual(rs_install.with_hud(["game", "-x"], {"PATH": bin_}, notes), ["game", "-x"])  # (off)
+        self.assertEqual(notes, [])
+        self.assertEqual(rs_install.with_hud(["game"], {"PATH": bin_, "RS_METAL_HUD": "1"}, notes),
+                         [hud, "--dlsym", "game"])
+        self.assertIn("the performance overlay: MangoHud (RS_METAL_HUD=1)", notes)
+        self.assertEqual(rs_install.with_hud(["game"], {"PATH": bin_}, [], on=True), [hud, "--dlsym", "game"])
+        notes = []
+        self.assertEqual(rs_install.with_hud(["game"], {"PATH": os.path.dirname(self.nvidia)}, notes, on=True),
+                         ["game"])
+        self.assertEqual(notes, ["the performance overlay (RS_METAL_HUD=1) needs MangoHud, which is not installed "
+                                 "here"])
+
 
 class Start(Base):
     def made(self):
@@ -1246,7 +1293,7 @@ class Start(Base):
         shutil.rmtree(os.path.join(self.tmp, "game"))
         _, notes = rs_install.prepare(self.home, self.steam, {})
         self.assertFalse(os.path.exists(bink))
-        self.assertTrue([n for n in notes if n.startswith("[videos]") and "without its videos" in n], notes)
+        self.assertTrue([n for n in notes if n.startswith("[videos]") and "closes when it opens a video" in n], notes)
 
     def test_steady_usb_audio_turns_the_render_in_the_callback_on_with_its_rule(self):
         self.made()
@@ -1399,6 +1446,37 @@ class Start(Base):
         for name in ("gamefiles.py", "cache_overlay.py", "bank_players.py", "psarc_key.py"):
             self.assertIn("../tools/play-native/%s " % name, read(makefile))
 
+    def test_a_second_start_does_nothing_of_a_starts_work(self):
+        """The first start after an update makes the menus' overlay again before the game is there."""
+        self.made()
+        args = argparse.Namespace(home=self.home, steam=self.steam, rest=[])
+        with rs_install.one_game(self.home), mock.patch.object(rs_install, "prepare") as prepare:
+            with self.assertRaisesRegex(rs_install.Failure, "already running, or still starting"):
+                rs_install.run(args)
+            for step in (rs_install.setup, rs_install.refresh):
+                with mock.patch.object(rs_install, "openssl_check"), \
+                        self.assertRaisesRegex(rs_install.Failure, "still starting: quit the game first"):
+                    step(argparse.Namespace(home=self.home, steam=self.steam, progress_lines=False))
+        prepare.assert_not_called()
+
+    def test_the_first_start_after_an_update_says_it_takes_longer(self):
+        """... once, in a notification, where there is no terminal: nothing is seen while it works."""
+        gamefiles, told = self.tools(), []
+        game = self.made()
+        self.addCleanup(setattr, rs_install.starting, "said", False)
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install.shutil, "which", lambda name, *a, **k: "/usr/bin/" + name), \
+                mock.patch.object(rs_install, "spawn", told.append), \
+                mock.patch.object(gamefiles.cache_overlay, "make", lambda g, e, p: ["a"]):
+            rs_install.prepare(self.home, self.steam, {})
+            self.assertEqual(told, [])  # (this version's already)
+            write(os.path.join(game, ".rearmed", "overlay-tool"), "an older program's\n")
+            rs_install.prepare(self.home, self.steam, {})
+            rs_install.starting("RS Re-ARMed")
+        self.assertEqual(told, [["notify-send", "RS Re-ARMed",
+                                 "RS Re-ARMed is starting. After an update this takes a little longer."]])
+
     def test_no_copy_no_start(self):
         with self.assertRaises(rs_install.Failure) as e:
             rs_install.prepare(self.home, self.steam, {})
@@ -1427,6 +1505,8 @@ class Start(Base):
         os.chmod(exe, 0o755)
         return exe, said
 
+    @unittest.skipIf(rs_install.MACHINE == "aarch64", "the Mac game's start: its own program's, as on x86-64 (the "
+                     "program the test starts is the setup, on arm64 Learn & Play's)")
     def test_the_start_runs_the_program_with_the_image_and_the_copy(self):
         game = self.made()
         exe, said = self.program()
@@ -1540,6 +1620,85 @@ class Processor(Base):
         rs_install.processor_check(self.cpuinfo("fpu sse sse2 pni ssse3 sse4_1"))
         rs_install.processor_check(os.path.join(self.tmp, "no-cpuinfo"))
 
+    def test_an_arm64_processor_is_not_checked(self):
+        """arm64 Linux: Learn & Play's code is built for the PC; x86's flags are no question there."""
+        path = write(os.path.join(self.tmp, "cpuinfo"), "processor\t: 0\nFeatures\t: fp asimd flags\n")
+        with mock.patch.object(rs_install, "MACHINE", "aarch64"):
+            rs_install.processor_check(path)
+            rs_install.processor_check(self.cpuinfo("fpu sse sse2 pni"))
+
+
+class Arm64(Base):
+    """arm64 Linux with an AppImage that has no part of the Mac game's program (a build without it: the release's
+    today): the Mac game's code can't run there, and the setup's commands are Learn & Play's. With that part:
+    test_rs_mac.py."""
+
+    def setUp(self):
+        super().setUp()
+        machine = mock.patch.object(rs_install, "MACHINE", "aarch64")
+        machine.start()
+        self.addCleanup(machine.stop)
+        import rs_mac
+        nohost = mock.patch.object(rs_mac, "find_host", lambda: None)
+        nohost.start()
+        self.addCleanup(nohost.stop)
+
+    def test_the_mac_game_is_not_offered_and_no_processor_is_checked(self):
+        self.assertFalse(rs_install.mac_game_here(self.home))
+        self.assertFalse(rs_install.runs_as_is())
+        cpu = write(os.path.join(self.tmp, "cpuinfo"), "processor\t: 0\nflags\t\t: fpu sse2\n")
+        self.assertIsNone(rs_install.processor_check(cpu))  # (x86-64's check: Processor's)
+
+    def test_setup_refresh_and_run_are_learn_plays(self):
+        import rs_lp
+        seen = []
+        with mock.patch.object(rs_lp, "setup", lambda a: seen.append(("setup", a.learn_play)) or 0), \
+                mock.patch.object(rs_lp, "refresh", lambda a: seen.append(("refresh", a.learn_play)) or 0), \
+                mock.patch.object(rs_lp, "run", lambda a: seen.append(("run", a.learn_play)) or 0):
+            for cmd in ("setup", "refresh", "run"):
+                self.assertEqual(rs_install.main(["--home", self.home, cmd, "--progress-lines"]
+                                                 if cmd != "run" else ["--home", self.home, cmd]), 0)
+        self.assertEqual(seen, [("setup", True), ("refresh", True), ("run", True)])
+
+    def test_the_start_is_learn_plays(self):
+        import rs_lp
+        with mock.patch.object(rs_lp, "run", lambda a: 7), mock.patch.object(rs_install, "have_window", lambda: False):
+            self.assertEqual(rs_install.main(["--home", self.home]), 7)
+        with mock.patch.object(rs_install, "installer", lambda a: 8), \
+                mock.patch.object(rs_install, "have_window", lambda: True):
+            self.assertEqual(rs_install.main(["--home", self.home]), 8)  # not set up: the window, to install it
+
+    def test_a_download_opened_makes_the_menus_copy_this_version(self):
+        """As start() does for the Mac game: else the menu would go on starting the old copy, which relinks the game
+        with its own lp-host.o, and the two would take turns."""
+        import rs_lp
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        write(rs_install.kept_app(self.home), b"the old app")
+        write(os.path.join(self.tmp, "data", "applications", "rs-rearmed-learn-play.desktop"), "[Desktop Entry]\n")
+        args = argparse.Namespace(home=self.home, steam=None)
+        for written in (None, PermissionError(13, "Permission denied")):
+            with mock.patch.object(rs_lp, "installed", return_value=True), \
+                    mock.patch.object(rs_install, "have_window", return_value=True), \
+                    mock.patch.object(rs_lp, "menu_entry", side_effect=written) as entry, \
+                    mock.patch.object(rs_install, "installer", return_value=0) as window, \
+                    mock.patch("sys.stderr", io.StringIO()) as err:
+                self.assertEqual(rs_install.start_learn_play(args), 0)
+            self.assertEqual((entry.call_count, window.call_count), (1, 1))
+            self.assertEqual("menu entry could not be written" in err.getvalue(), written is not None)
+        with mock.patch.object(rs_lp, "installed", return_value=False), \
+                mock.patch.object(rs_install, "have_window", return_value=True), \
+                mock.patch.object(rs_lp, "menu_entry") as entry, \
+                mock.patch.object(rs_install, "installer", return_value=0):
+            rs_install.start_learn_play(args)  # not set up: the window's Install writes it
+        self.assertEqual(entry.call_count, 0)
+
+    def test_the_menu_has_no_mac_game(self):
+        out = io.StringIO()
+        with mock.patch.object(rs_install, "menu_entry", lambda home: self.fail("the Mac game's entry")), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(rs_install.main(["--home", self.home, "menu"]), 0)
+
 
 class Openssl(Base):
     def test_a_system_without_openssl_is_told_before_a_setup_or_refresh(self):
@@ -1575,9 +1734,22 @@ class Menu(Base):
         exe = '"%s" "%s" --home "%s"' % (sys.executable, os.path.join(HERE, "rs_install.py"), home)
         self.assertIn("\nExec=%s\n" % exe, text)
         self.assertIn("\nExec=%s installer\n" % exe, text)
-        self.assertIn("\nIcon=rs-rearmed\n", text)
+        icon = os.path.join(self.tmp, "data", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+        self.assertIn("\nIcon=%s\n" % icon, text)  # (by its path: Plasma's taskbar may have missed the name before)
         self.assertIn("\nStartupWMClass=rs-rearmed\n", text)
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "data", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")))
+        self.assertTrue(os.path.isfile(icon))
+
+    def test_the_icon_is_named_by_its_path_as_a_desktop_entry_string(self):
+        data = os.path.join(self.tmp, "a\\data")
+        os.environ["XDG_DATA_HOME"] = data
+        rs_install.menu_entry(self.home)
+        icon = os.path.join(self.tmp, "a\\\\data", "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+        self.assertIn("\nIcon=%s\n" % icon, read(os.path.join(data, "applications", "rs-rearmed.desktop")))
+        # with no icon to put there, the theme's name
+        with mock.patch.object(rs_install, "menu_icon"):
+            os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data2")
+            rs_install.menu_entry(self.home)
+        self.assertIn("\nIcon=rs-rearmed\n", read(os.path.join(self.tmp, "data2", "applications", "rs-rearmed.desktop")))
 
     def test_an_appimage_is_kept_in_the_home_folder(self):
         os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
@@ -1590,6 +1762,83 @@ class Menu(Base):
         os.environ["APPIMAGE"] = keep  # started from the kept one: nothing to copy
         rs_install.menu_entry(self.home)
         self.assertEqual(read(keep), "the app")
+
+    def test_the_window_has_a_hidden_entry_for_its_icon(self):
+        """KDE Plasma takes a Wayland window's title-bar icon from the entry of its app id alone: with none, the
+        installer's window writes one in no menu (NoDisplay), with the icon, and copies nothing into app/."""
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        with mock.patch.object(rs_install, "menu_updated") as told:
+            entry = rs_install.window_entry(self.home)
+        self.assertEqual(entry, os.path.join(data, "applications", "rs-rearmed.desktop"))
+        text = read(entry)
+        self.assertIn('\nExec="%s" --home "%s" installer\n' % (os.environ["APPIMAGE"], self.home), text)
+        icon = os.path.join(data, "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg")
+        for line in ("Type=Application", "Icon=" + icon, "NoDisplay=true", "StartupWMClass=rs-rearmed",
+                     "X-RS-Rearmed-Window-Icon=true"):
+            self.assertIn("\n%s\n" % line, text)
+        self.assertEqual(told.call_args[0][0], os.path.join(data, "applications"))
+        self.assertEqual(read(icon), read(os.path.join(HERE, "rs-rearmed.svg")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "app")))  # (the menu's setup keeps the copy)
+        # the copy kept in app/, when there is one, is what it starts: its own entry is written over
+        keep = write(os.path.join(self.home, "app", "RS_Re-ARMed.AppImage"), b"the app")
+        self.assertIn('\nExec="%s" --home "%s" installer\n' % (keep, self.home), read(rs_install.window_entry(self.home)))
+        # and as it is, it is left alone
+        with mock.patch.object(rs_install, "menu_updated") as told:
+            self.assertIsNone(rs_install.window_entry(self.home))
+        told.assert_not_called()
+
+    def test_its_own_entry_naming_the_icon_by_its_theme_name_is_written_over(self):
+        """An earlier version's hidden entry, Icon=rs-rearmed: Plasma's taskbar may have looked the name up before
+        the icon was there, and keeps the miss for the rest of the login."""
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        entry = write(os.path.join(data, "applications", "rs-rearmed.desktop"),
+                      "[Desktop Entry]\nType=Application\nName=RS Re-ARMed\nExec=rs installer\nIcon=rs-rearmed\n"
+                      "NoDisplay=true\nX-RS-Rearmed-Window-Icon=true\n")
+        self.assertEqual(rs_install.window_entry(self.home), entry)
+        self.assertIn("\nIcon=%s\n" % os.path.join(data, "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg"),
+                      read(entry))
+
+    def test_an_entry_that_is_there_is_left_as_it_is(self):
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        entry = write(os.path.join(data, "applications", "rs-rearmed.desktop"), "[Desktop Entry]\nName=Mine\n")
+        self.assertIsNone(rs_install.window_entry(self.home))
+        self.assertEqual(read(entry), "[Desktop Entry]\nName=Mine\n")
+        self.assertFalse(os.path.exists(os.path.join(data, "icons")))
+        # a link, whatever it points to, too
+        mine = write(os.path.join(self.tmp, "mine.desktop"), "[Desktop Entry]\nX-RS-Rearmed-Window-Icon=true\n")
+        os.unlink(entry)
+        os.symlink(mine, entry)
+        self.assertIsNone(rs_install.window_entry(self.home))
+        self.assertEqual(os.readlink(entry), mine)
+        os.unlink(entry)
+        # the setup's visible entry, which hasn't the mark, too
+        rs_install.menu_entry(self.home)
+        menu = read(entry)
+        self.assertIsNone(rs_install.window_entry(self.home))
+        self.assertEqual(read(entry), menu)
+        os.unlink(entry)
+        # the Mac game's setup writes its visible entry over the hidden one
+        rs_install.window_entry(self.home)
+        rs_install.menu_entry(self.home)
+        self.assertNotIn("NoDisplay", read(entry))
+
+    def test_an_icon_that_differs_is_replaced(self):
+        data = os.path.join(self.tmp, "data")
+        os.environ["XDG_DATA_HOME"] = data
+        icon = write(os.path.join(data, "icons", "hicolor", "scalable", "apps", "rs-rearmed.svg"), "<svg/>")
+        rs_install.window_entry(self.home)
+        self.assertEqual(read(icon), read(os.path.join(HERE, "rs-rearmed.svg")))
+
+    def test_a_hidden_entry_that_cannot_be_written_is_no_matter(self):
+        os.environ["XDG_DATA_HOME"] = write(os.path.join(self.tmp, "data"), "a file, not a folder")
+        self.assertIsNone(rs_install.window_entry(self.home))
+        with mock.patch.object(rs_install.shutil, "copyfile", side_effect=PermissionError(13, "Permission denied")):
+            os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data2")
+            self.assertIsNone(rs_install.window_entry(self.home))
 
     def test_a_download_opened_opens_the_installer_and_becomes_the_menus(self):
         os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
@@ -1624,8 +1873,75 @@ class Menu(Base):
         os.chmod(appimage, 0o755)
         self.assertEqual(rs_install.play_argv(self.home), [appimage, "--home", self.home, "run"])
 
-    def test_a_menu_entry_that_cannot_be_written_still_opens_the_window(self):
+    def test_a_download_opened_adds_nothing_to_the_menu(self):
+        """An install with the window's box for the menu off left no entry and no copy: the download, opened again to
+        play, brings neither. Each game's entry that is there is renewed, also where Learn & Play is set up alone on
+        x86-64, whose menu went on starting the old copy."""
+        import rs_lp
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the new app")
+        args = argparse.Namespace(home=self.home, steam=None)
+        apps = os.path.join(self.tmp, "data", "applications")
+        mac, lp = (os.path.join(apps, n + ".desktop") for n in ("rs-rearmed", "rs-rearmed-learn-play"))
+        keep = rs_install.kept_app(self.home)
+        for games in ((True, False), (False, True)):
+            for start in (rs_install.start, rs_install.start_learn_play):
+                with mock.patch.object(rs_install, "set_up", return_value=games[0]), \
+                        mock.patch.object(rs_lp, "installed", return_value=games[1]), \
+                        mock.patch.object(rs_install, "have_window", return_value=True), \
+                        mock.patch.object(rs_install, "installer", return_value=0) as window:
+                    self.assertEqual(start(args), 0)
+                    self.assertEqual(window.call_count, 1)
+                    self.assertFalse(os.path.exists(apps) or os.path.exists(keep))
+                    if games[1]:
+                        write(keep, b"the old app")
+                        write(lp, "[Desktop Entry]\n")
+                        write(mac, "[Desktop Entry]\n%s\n" % rs_install.WINDOW_ENTRY_MARK)  # (the window's own)
+                        self.assertEqual(start(args), 0)
+                        self.assertEqual(read(keep), "the new app")
+                        self.assertIn("run --learn-play\n", read(lp))
+                        self.assertIn(rs_install.WINDOW_ENTRY_MARK, read(mac))
+                        shutil.rmtree(apps)
+                        os.unlink(keep)
+
+    def test_a_download_opened_puts_back_a_deleted_copy_that_an_entry_starts(self):
+        """app/ deleted (to free room, say) leaves entries that start nothing: the download, opened, puts the copy
+        back, once for both games' entries. An entry that starts something else is left as it is."""
+        import rs_lp
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
         os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        keep = rs_install.kept_app(self.home)
+        entries = [os.path.join(self.tmp, "data", "applications", n + ".desktop")
+                   for n in ("rs-rearmed", "rs-rearmed-learn-play")]
+        for writer in (rs_install.menu_entry, rs_lp.menu_entry):
+            writer(self.home)
+        copied, copyfile = [], shutil.copyfile
+        for there in (entries, entries[:1], entries[1:]):
+            shutil.rmtree(os.path.dirname(keep))
+            for path in set(entries) - set(there):
+                os.unlink(path)
+            with mock.patch.object(rs_install.shutil, "copyfile",
+                                   side_effect=lambda a, b: copied.append(b) or copyfile(a, b)):
+                rs_install.renew_menu(self.home)
+            self.assertEqual(read(keep), "the app")
+            self.assertTrue(os.access(keep, os.X_OK))
+            self.assertEqual(copied, [keep + ".new"])
+            self.assertEqual([p for p in entries if os.path.exists(p)], there)
+            copied.clear()
+            for writer in (rs_install.menu_entry, rs_lp.menu_entry):
+                writer(self.home)
+        shutil.rmtree(os.path.dirname(keep))
+        for path in entries:
+            write(path, "[Desktop Entry]\nExec=/opt/mine\n")
+        rs_install.renew_menu(self.home)
+        self.assertFalse(os.path.exists(keep))
+        self.assertEqual({read(p) for p in entries}, {"[Desktop Entry]\nExec=/opt/mine\n"})
+
+    def test_a_menu_entry_that_cannot_be_written_still_opens_the_window(self):
+        os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        write(rs_install.kept_app(self.home), b"the old app")
+        write(os.path.join(self.tmp, "data", "applications", "rs-rearmed.desktop"), "[Desktop Entry]\n")
         args = argparse.Namespace(home=self.home, steam=None)
         with mock.patch.object(rs_install, "set_up", return_value=True), \
                 mock.patch.object(rs_install, "have_window", return_value=True), \
@@ -1638,7 +1954,11 @@ class Menu(Base):
 
     def test_a_setup_without_the_window_adds_the_entry_too(self):
         """In a terminal, or in zenity's window without GTK, the setup that a start runs adds the menu's entry, as the
-        installer's window does with its box on."""
+        installer's window does with its box on. It names a home that isn't the usual one, which the setup made
+        RS_NATIVE_HOME."""
+        def setup_(a):
+            os.environ["RS_NATIVE_HOME"] = a.home
+            return 0
         os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
         os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
         args = argparse.Namespace(home=self.home, steam=None)
@@ -1647,7 +1967,7 @@ class Menu(Base):
                     mock.patch.object(rs_install, "on_terminal", return_value=terminal), \
                     mock.patch.object(rs_install, "have_window", return_value=False), \
                     mock.patch.object(rs_install.shutil, "which", return_value="/usr/bin/zenity"), \
-                    mock.patch.object(rs_install, "setup", return_value=0) as setup, \
+                    mock.patch.object(rs_install, "setup", side_effect=setup_) as setup, \
                     mock.patch.object(rs_install, "setup_in_window", return_value=(0, "")) as zenity, \
                     mock.patch.object(rs_install, "run", return_value=0), \
                     mock.patch("sys.stdout", io.StringIO()) as out:
@@ -1698,6 +2018,54 @@ class Menu(Base):
                 mock.patch("sys.stderr", io.StringIO()):
             rs_install.tell("what went wrong")
         self.assertEqual(shown, [["notify-send", "--urgency", "critical", "RS Re-ARMed", "what went wrong"]])
+
+    def test_a_message_that_names_learn_and_play_is_markup_zenity_can_read(self):
+        """(zenity shows "An error has occurred." in place of a text with an & as it is)"""
+        shown = []
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install.shutil, "which", lambda name, *a, **k: "/usr/bin/" + name), \
+                mock.patch.object(rs_install.subprocess, "run", lambda argv, **k: shown.append(argv)), \
+                mock.patch("sys.stderr", io.StringIO()) as err:
+            rs_install.tell("Learn & Play is <here>.")
+        self.assertEqual((shown[0][0], shown[0][-1]), ("zenity", "Learn &amp; Play is &lt;here&gt;."))
+        self.assertEqual(err.getvalue(), "rs-rearmed: Learn & Play is <here>.\n")
+
+    def test_a_windows_setup_says_its_error_without_a_box_of_its_own(self):
+        os.environ["RS_NATIVE_HOME"] = self.home
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install, "setup", side_effect=rs_install.Failure("no room", 4)), \
+                mock.patch.object(rs_install, "mac_game_here", return_value=True), \
+                mock.patch.object(rs_install.shutil, "which", lambda name, *a, **k: "/usr/bin/" + name), \
+                mock.patch.object(rs_install.subprocess, "run") as run, \
+                mock.patch("sys.stderr", io.StringIO()) as err:
+            self.assertEqual(rs_install.main(["--home", self.home, "setup", "--progress-lines"]), 4)
+            self.assertEqual((run.call_count, err.getvalue()), (0, "rs-rearmed: no room\n"))
+            self.assertEqual(rs_install.main(["--home", self.home, "setup"]), 4)
+            self.assertEqual(run.call_count, 1)
+
+    def test_the_last_words_of_a_setup_are_its_error(self):
+        steam = ["Flathub's Steam: no folder", "the Steam snap: no folder"]
+        self.assertEqual(rs_install.last_words(steam + ["rs-rearmed: not the Mac game's folder", "    a command"]),
+                         "not the Mac game's folder\n    a command")
+        self.assertEqual(rs_install.last_words(["a", "b", "ld: no space left", "rs-rearmed: It did not finish (see above)."]),
+                         "b\nld: no space left\nIt did not finish (see above).")
+        self.assertEqual(rs_install.last_words(["a", "b", "c", "d"]), "b\nc\nd")
+        self.assertEqual(rs_install.last_words([]), "")
+
+    def test_the_folder_chosen_before(self):
+        source = os.path.join(self.home, "game", ".rearmed", "source.json")
+        self.assertIsNone(rs_install.chosen_folder(self.home))
+        for path, kept in (("mac-copy", True), ("steamapps/common/Rocksmith2014", False),
+                           ("steamapps/content/app_221680/depot_221682", False)):
+            path = os.path.join(self.tmp, path)
+            write(source, json.dumps({"source": path}))
+            self.assertIsNone(rs_install.chosen_folder(self.home))  # (gone: Steam's, as with none chosen)
+            os.makedirs(path)
+            self.assertEqual(rs_install.chosen_folder(self.home), path if kept else None)
+        write(source, "{")
+        self.assertIsNone(rs_install.chosen_folder(self.home))
 
     def sysfs(self, gpus, supplies):
         """A made-up /sys: GPUS PCI devices with a card each (and a connector), SUPPLIES (type, scope) power supplies."""

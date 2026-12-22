@@ -34,6 +34,75 @@ WRAPPERS = os.path.join(HERE, "wrappers.tsv")
 # the PE's import table: dll, then the names, whose IAT is the label iat_<name> (DATA_CASES)
 IMPORTS = ("kernel32.dll", ["GetTickCount", "GetVersion", "Sleep"])
 
+# MXCSR as a guest's ldmxcsr sets it (runtime/rc_int.h: rounding control, flush to zero and denormals as zero, into
+# the host's own register). In one rounding mode, sums, quotients, products, square roots and conversions that
+# round; with FTZ and DAZ, float and double sums and products of denormals, which are zero; then MXCSR as it was. Each
+# operand is loaded after the ldmxcsr and each result stored before the one that restores it, so in the tests' build
+# (volatile loads, fenced stores) the compiler keeps the arithmetic between the two. The translation doesn't order
+# arithmetic on registers against an ldmxcsr: the compiler may move it across, or fold it when its operands are
+# constants. Unicorn doesn't flush an SSE result to zero (its MXCSR.FTZ goes to the x87 state), so what flushes here
+# is the operands.
+MXCSR_ROUND = """
+        sub esp, 8
+        stmxcsr dword ptr [esp]
+        mov eax, dword ptr [esp]
+        and eax, 0xffff9fff
+        or eax, %#x
+        mov dword ptr [esp+4], eax
+        ldmxcsr dword ptr [esp+4]
+        movsd xmm0, qword ptr [ecx]
+        addsd xmm0, qword ptr [ecx+8]
+        movsd qword ptr [edx+16], xmm0
+        movsd xmm1, qword ptr [ecx+16]
+        divsd xmm1, qword ptr [ecx+24]
+        movsd qword ptr [edx+24], xmm1
+        movups xmm2, [ecx+32]
+        mulps xmm2, [ecx+48]
+        movups [edx+32], xmm2
+        sqrtsd xmm3, qword ptr [ecx+64]
+        movsd qword ptr [edx+48], xmm3
+        cvtsd2ss xmm4, qword ptr [ecx+16]
+        movss dword ptr [edx+56], xmm4
+        cvtsi2ss xmm5, dword ptr [ecx+72]
+        movss dword ptr [edx+60], xmm5
+        cvtps2dq xmm6, [ecx+32]
+        movups [edx+64], xmm6
+        cvtsd2si eax, qword ptr [ecx+16]
+        mov dword ptr [edx+80], eax
+        ldmxcsr dword ptr [esp]
+        add esp, 8
+        ret
+"""
+MXCSR_FLUSH = """
+        sub esp, 8
+        stmxcsr dword ptr [esp]
+        mov eax, dword ptr [esp]
+        or eax, 0x8040
+        mov dword ptr [esp+4], eax
+        mov dword ptr [edx], 0x00080000
+        mov dword ptr [edx+4], 0x3f800000
+        mov dword ptr [edx+8], 0
+        mov dword ptr [edx+12], 0x00080000
+        mov dword ptr [edx+16], 0
+        mov dword ptr [edx+20], 0x3ff00000
+        ldmxcsr dword ptr [esp+4]
+        movss xmm0, dword ptr [edx]
+        addss xmm0, dword ptr [edx]
+        movss dword ptr [edx+24], xmm0
+        movss xmm1, dword ptr [edx+4]
+        mulss xmm1, dword ptr [edx]
+        movss dword ptr [edx+28], xmm1
+        movsd xmm2, qword ptr [edx+8]
+        addsd xmm2, qword ptr [edx+8]
+        movsd qword ptr [edx+32], xmm2
+        movsd xmm3, qword ptr [edx+16]
+        mulsd xmm3, qword ptr [edx+8]
+        movsd qword ptr [edx+40], xmm3
+        ldmxcsr dword ptr [esp]
+        add esp, 8
+        ret
+"""
+
 # Each entry: name, body. A `ret N` (or `ret`) ends it. ecx/edx hold the first case's scratch
 # pointers (see difftest.make_case: regs come from the seed), so thiscall/fastcall bodies can
 # use them; memory operands address the scratch and stack the harness sets up.
@@ -323,6 +392,10 @@ CASES = [
         cvttss2si eax, xmm0
         ret
     """),
+    ("sse_mxcsr_down", MXCSR_ROUND % 0x2000),
+    ("sse_mxcsr_up", MXCSR_ROUND % 0x4000),
+    ("sse_mxcsr_zero", MXCSR_ROUND % 0x6000),
+    ("sse_mxcsr_flush", MXCSR_FLUSH),
     # --- loop / jecxz ---
     ("loop_sum", """
         xor eax, eax

@@ -5,25 +5,29 @@ Guidance for coding agents (and people) working in this repository. The player-f
 
 ## Three editions, one project
 
-RS Re-ARMed builds a native arm64 Mac app from either of two games, and runs the Mac game on x86-64 Linux:
+RS Re-ARMed builds a native arm64 Mac app from either of two games, and runs both on Linux:
 
 | | Mac | Windows (Learn & Play) | Linux |
 |---|---|---|---|
-| Game | Steam macOS Rocksmith 2014 Remastered, x86-64 | Learn & Play, 32-bit Windows (Windows-only on Steam) | the Mac game, its x86-64 code run as it is |
-| Runs on | an Apple Silicon Mac | an Apple Silicon Mac | an x86-64 PC with Linux (glibc 2.35 and up) |
+| Game | Steam macOS Rocksmith 2014 Remastered, x86-64 | Learn & Play, 32-bit Windows (Windows-only on Steam) | the Mac game, its x86-64 code run as it is (translated on arm64); and Learn & Play, translated on the player's PC (not released) |
+| Runs on | an Apple Silicon Mac | an Apple Silicon Mac | an x86-64 PC with Linux (glibc 2.35 and up); an arm64 one as a beta (not released) |
 | Status | released (see `VERSION`) | released (see `VERSION`) | released from 1.23.0 (see `VERSION`; [its status](docs/linux/PLAN.md#status)) |
 | Code | `shims/`, `tools/ws7`, `tools/play-native`, root `CMakeLists.txt` | `win-x86/` (on top of the shared pieces) | `linux/`, with its own `Makefile` (on top of the shared pieces) |
 | Docs | [docs/mac](docs/mac/README.md) | [docs/windows](docs/windows/README.md) | [docs/linux](docs/linux/README.md) |
-| Installs as | `RS Re-ARMed.app` | `RS Re-ARMed Learn & Play.app` | `RS_Re-ARMed-<version>-x86_64.AppImage`, copied into the home's `app/`, with an applications menu entry |
-| On iPhone and iPad | `ios/` (experimental, not released; built by its owner for their own device) | `ios/`, the same one | not applicable: `ios/` builds the other two editions' arm64 code, and this edition runs x86-64 code as it is |
+| Installs as | `RS Re-ARMed.app` | `RS Re-ARMed Learn & Play.app` | `RS_Re-ARMed-<version>-x86_64.AppImage`, or `-aarch64.AppImage` on arm64, copied into the home's `app/`, with an applications menu entry |
+| On iPhone and iPad | `ios/` (experimental, not released; built by its owner for their own device) | `ios/`, the same one | not applicable: `ios/` builds the other two editions' arm64 code |
 
-The Linux edition translates nothing: the Mac game's x86-64 code runs as it is, under a loader (`linux/src`) and a
-Darwin layer (`linux/darwin`, with what it does about each of the game's imports in `linux/darwin-imports.tsv`), in an
-SDL 3 window drawn with OpenGL through EGL, packaged as an AppImage built on Ubuntu 22.04. Its program compiles the
-recompiler's runtime but not the recompiler: the hook points, mid points, the files a mod serves and the mod loader
-are the Mac edition's. It runs the Mac game, so it keeps to the Mac edition's names, switches, folders and messages,
-as the Mac and Learn & Play editions keep to each other's. Its program builds, and its C tests run, on x86-64 Linux
-alone; its Python tests run anywhere.
+On x86-64 the Linux edition translates nothing of the Mac game: its x86-64 code runs as it is, under a loader
+(`linux/src`) and a Darwin layer (`linux/darwin`, with what it does about each of the game's imports in
+`linux/darwin-imports.tsv`), in an SDL 3 window drawn with OpenGL through EGL, packaged as an AppImage built on Ubuntu
+22.04. Its program compiles the recompiler's runtime but not the recompiler: the hook points, mid points, the files a
+mod serves and the mod loader are the Mac edition's. It runs the Mac game, so it keeps to the Mac edition's names,
+switches, folders and messages, as the Mac and Learn & Play editions keep to each other's. Its programs build, and their
+C tests run, on Linux alone (x86-64 or arm64); its Python tests run anywhere. Learn & Play on Linux (not released) is
+the exception: the setup translates the Windows game with the recompiler and builds it on the player's PC (`linux/lp`,
+`linux/install/rs_lp.py`, `lp_build_linux.py`). So is arm64 Linux (a beta, not released), where the Mac game is
+translated on the player's PC too (`linux/mac`, `linux/src/translated.c`, `linux/install/rs_mac.py`,
+`mac_build_linux.py`).
 
 iPhone and iPad have no edition of their own: `ios/` builds the Mac and Learn & Play editions for them, each
 edition's translation and runtime and the shared renderer compiled for iOS, in one app shell (experimental, not
@@ -40,8 +44,8 @@ compile); the mod loader and its ABI (`tools/ws7/recomp/runtime/rc_mods.c`, `rc_
 do the same way (`tools/ws7/recomp/overrides/mods/mods_shared.c`, `framerate.c`; Linux compiles every built-in fix of
 the Mac's); the installer app (`tools/installer`, the Mac and Learn & Play's; Linux has `linux/install`); the
 iPhone and iPad app (`ios/`: one app shell and one build and deploy for either game, the Mac and Learn & Play's); the
-game-file copy (`tools/play-native/gamefiles.py`, all three) and the per-game tables (`tools/targets`; Linux uses
-`mac-x64`).
+game-file copy (`tools/play-native/gamefiles.py`, all three) and the per-game tables (`tools/targets`, all
+three).
 
 The network guard is the same rule in three forms: the Mac edition loads `tools/ws8/netguard` into the game on
 every launch; Learn & Play has no host socket to guard (no `socket`, `connect` or name lookup is linked into
@@ -85,14 +89,40 @@ structure in each part of the code and docs. So every change has to consider the
 
 ### Docs mirror each other
 
-`docs/mac`, `docs/windows` and `docs/linux` have the same set of files (README, INSTALL, CAPTURE, DESIGN,
-PERFORMANCE, PLAN, TESTING; Mac also has METAL, Linux ARM64 (the arm64 findings) and LOG (its plan's dated log))
-with **the same headings where the topics match**, so they can be read side by side. Linux's INSTALL, PERFORMANCE and
-PLAN are short pages for readers, and each one's full text, with the headings that match the other editions', is
-the page of the same name in `docs/linux/details`. When you add or change a section in
-one, add or adjust the matching section in the others, even if it only says "not yet" or "not applicable". Recompiler
-material goes in `docs/recompiler`, not in an edition's docs. What a release needs (the notes' entries, the known
-issues, the steps) goes in `docs/release`, once for all.
+`docs/mac`, `docs/windows` and `docs/linux` have the same set of files: README, INSTALL, CAPTURE, DESIGN,
+PERFORMANCE, PLAN and TESTING. Mac also has METAL. Linux also has ARM64 (the arm64 findings) and LOG (its plan's
+dated log). INSTALL, PERFORMANCE and PLAN are short pages for players. Each one's full text is the page of the same
+name in the edition's `details/` folder. The short pages share one set of headings across the editions, and so do
+the details pages, wherever the topics match, so they can be read side by side. When you add or change a section in
+one, add or adjust the matching section in the others, even if it only says "not yet" or "not applicable". A fact
+goes once on the details page; the short page says what the player does and links there. Keep an anchor that
+other files link to, and update the links when a section moves. Recompiler material goes in `docs/recompiler`, not
+in an edition's docs. What a release needs (the notes' entries, the known issues, the steps) goes in
+`docs/release`, once for all.
+
+### Writing for players
+
+Pages players read (README.md, each edition's README and INSTALL, the short PLAN and PERFORMANCE pages,
+`docs/release/next.md`, the Known issues) and text in the installer and settings are for someone who wants to
+install and play.
+
+- Start with what the player needs to do or know. Causes, internals and edge cases go on a details page
+  (DESIGN.md, TESTING.md, an edition's `details/` pages), linked.
+- Short sentences in everyday words. Most are under 25 words.
+- Say each thing once. Don't restate the heading or repeat a point in other words.
+- No function names, file names or explanations of how a fix works, unless the player types, picks or sees them.
+- No hedging, padding or sales tone.
+- Numbers only when they help a player decide: how long a build takes, how much space it needs.
+- A release-note entry: a bold first line saying what changed for the player, then one to three plain sentences.
+  Bullets only for a large feature, and only a few.
+- Installer and settings text: short labels ("Automatic", "HDMI 0 (disconnected)"), and one or two plain sentences
+  for a description.
+
+Developer pages (DESIGN, TESTING, `docs/recompiler`, the READMEs beside the code) keep their full detail, with the
+same short sentences, and each thing said once. This file is the exception: it is for agents and stays detailed.
+
+Before player-facing text is committed, someone who didn't write it reads it as a player in a hurry would: another
+person, or an agent that didn't write it. They flag anything long, vague, repeated or technical.
 
 ## Rules that hold for all
 
@@ -153,8 +183,16 @@ and no test of this repository builds or runs them: a change here can break one 
   Volume, and SDL 3's `SDL_GetModState` for the Control and Shift keys; and with PulseAudio and ALSA (exclusive mode
   too) an input's buffer passes `si_io` on the output's thread, not the input's, as the layer hands the input over as
   the output asks (rearmed-mods' Pitch Shifter hooks it). A change to any of these is a change to what rearmed-mods'
-  Linux build rests on; `make -C linux check` holds the program to the names it looks up
+  Linux build rests on; `make -C linux check` holds the program to the names it looks up and is linked to
   (`linux/test/mod_names.list`).
+- **Learn & Play on Linux** (not released; [what a mod finds](docs/linux/DESIGN.md#built-in-fixes-and-mods)), with the
+  headers, names and `rc_ctx` layout of the Mac's Learn & Play: the home is `<home>/learn-play/`; a mod is a `.so` file
+  in `<home>/learn-play/mods/` (`RS_MODS_PATH`, `RS_LOAD_MODS`), loaded only with the system-call filter in force; the
+  process is `rs2014_lp`; `rc_target()` is `win-x86` and `rc_slide` the base of the 4 GB guest window, as on the Mac;
+  the game runs in the folder `learn-play/game-dir` names (`LP_GAME_DIR` wins; else `learn-play/game/`), where a mod
+  keeps its settings; `rs_picture_grade`, `rs_window_screen`, the six `dw_` calls and `SDL_GetModState` are found in
+  the process as in the Mac game's program; the render API is `libRSOpenGL.so`'s, with Learn & Play's hashes.
+  `make -C linux check` holds it to `linux/lp/test/lp_mod_names.list`.
 
 ### When a change touches any of that
 
@@ -211,9 +249,10 @@ is that repository's own work, with its own commit and release.
 
 ## Releasing
 
-One release covers every edition: the installer for the Mac and Learn & Play, and the Linux edition's AppImage, built
-on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/release`) are in
-[docs/release/README.md](docs/release/README.md), and Claude Code's `/release` follows them.
+One release covers every edition: the installer for the Mac and Learn & Play, and the Linux edition's two AppImages,
+x86-64 and arm64 (a beta), built on Linux (`tools/release/linux.sh` and `linux.sh aarch64`, or the Release workflow).
+The steps and their scripts (`tools/release`) are in [docs/release/README.md](docs/release/README.md), and Claude
+Code's `/release` follows them.
 
 - As work lands: a change a player or a mod's author will notice gets its entry in `docs/release/next.md`, and an
   issue opened or closed changes the Known issues of `README.md` and the edition's `INSTALL.md`, in the same piece of
@@ -235,10 +274,13 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
   no Homebrew), or the installer (`tools/installer`, `tools/play-native/install.sh`).
 - Learn & Play: `tools/play-native/learn-play.sh`, or by hand per [win-x86/README.md](win-x86/README.md).
   Translating the game takes 15-25 minutes; run long builds in the background.
-- Linux, on x86-64 Linux alone: [docs/linux/INSTALL.md](docs/linux/details/INSTALL.md#build-by-hand). `make -C linux all`
-  builds the program into `build/linux`, `make -C linux gl` the renderer's and Cg's libraries (the videos' is the
-  game's own); `linux/install/container-build.sh` builds the AppImage in a container of Ubuntu 22.04, and
-  `linux/install/build-from-git.sh` does the whole of it from git. Nothing of the game is compiled or translated.
+- Linux, on Linux alone (x86-64 or arm64): [docs/linux/INSTALL.md](docs/linux/details/INSTALL.md#build-by-hand).
+  `make -C linux all` builds the program into `build/linux`, `make -C linux gl` the renderer's and Cg's libraries (the
+  videos' is the game's own); `linux/install/container-build.sh` (`container-build.sh aarch64` for arm64) builds the
+  AppImage in a container of Ubuntu 22.04, and `linux/install/build-from-git.sh` does the whole of it from git. None of
+  these builds has anything of a game in it. On x86-64 the Mac game is not translated: its code runs as it is. Learn &
+  Play, and the Mac game on arm64, are translated and compiled on the player's PC by the installer's setup
+  (`linux/install/rs_lp.py`, `rs_mac.py`).
 - iPhone and iPad (the Mac and Learn & Play editions): `ios/build_mac.sh` and `ios/build_lp.sh` (`device` or
   `simulator`), then `ios/deploy_mac.sh` and `ios/deploy_lp.sh` to put the app, the game files and the saves on it,
   per [ios/README.md](ios/README.md).
@@ -268,10 +310,11 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
 - Other projects' mods: none of the suites above builds or runs them. A change to what they use gets the checks of
   [Projects that build on this one](#projects-that-build-on-this-one).
 - Tests that need game files skip when the files aren't there; say so when reporting results.
-- On GitHub: the Tests workflow (`.github/workflows/tests.yml`) runs on every push and pull request, with no game
-  file: `tools/release/check.py --all` on GitHub's Mac (check `Mac`), and where the commit has the Linux edition its
-  build and tests (check `Linux`) ([docs/mac/TESTING.md](docs/mac/TESTING.md#on-github)). It runs no game, and
-  GitHub's Mac has no OpenGL: a test that draws with it gets the CTest label `needs-opengl`, which that run leaves out.
+- On GitHub: the Tests workflow (`.github/workflows/tests.yml`) runs on every push and pull request, with no game file:
+  `tools/release/check.py --all` on GitHub's Mac (check `Mac`), and where the commit has the Linux edition its build and
+  tests (check `Linux`; `Linux (arm64)` for the arm64 AppImage) ([docs/mac/TESTING.md](docs/mac/TESTING.md#on-github)).
+  It runs no game, and GitHub's Mac has no OpenGL: a test that draws with it gets the CTest label `needs-opengl`, which
+  that run leaves out.
 - Before treating something as a port bug, check that the original game doesn't do the same (under
   Rosetta for Mac, on Windows for Learn & Play; for Linux, the Mac edition or the original under Rosetta).
 - When you drive the game's UI (scripted input or computer use), write down how you got through each

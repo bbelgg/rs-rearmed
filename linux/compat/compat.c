@@ -156,6 +156,8 @@ int sysctl(int *name, unsigned namelen, void *old, size_t *oldlen, void *new_val
 }
 
 // kern.maxfilesperproc: the hard limit of open files, which is what a process may raise its own to.
+// hw.ncpu and hw.memsize: the processors online and the bytes of memory, as the Darwin layer answers the Mac game
+// (darwin/dw_sysctl.c), for the Learn & Play edition's GetSystemInfo and GlobalMemoryStatus.
 #include <sys/resource.h>
 int sysctlbyname(const char *name, void *old, size_t *oldlen, void *new_value, size_t newlen) {
   (void)new_value, (void)newlen;
@@ -165,6 +167,21 @@ int sysctlbyname(const char *name, void *old, size_t *oldlen, void *new_value, s
     int most = r.rlim_max > 0x7fffffff ? 0x7fffffff : (int)r.rlim_max;
     memcpy(old, &most, sizeof most);
     *oldlen = sizeof most;
+    return 0;
+  }
+  if (name && !strcmp(name, "hw.ncpu") && old && oldlen && *oldlen >= sizeof(int)) {
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    int cpus = n < 1 ? 1 : n > 0x7fffffff ? 0x7fffffff : (int)n;
+    memcpy(old, &cpus, sizeof cpus);
+    *oldlen = sizeof cpus;
+    return 0;
+  }
+  if (name && !strcmp(name, "hw.memsize") && old && oldlen && *oldlen >= sizeof(int64_t)) {
+    long pages = sysconf(_SC_PHYS_PAGES), size = sysconf(_SC_PAGESIZE);
+    if (pages < 1 || size < 1) return -1;
+    int64_t bytes = (int64_t)pages * size;
+    memcpy(old, &bytes, sizeof bytes);
+    *oldlen = sizeof bytes;
     return 0;
   }
   errno = ENOENT;

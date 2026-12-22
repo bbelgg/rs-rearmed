@@ -3,7 +3,8 @@
 // auto-reset event hands each SetEvent to one wait, wait-any reports the object that ended it,
 // wait-all waits for all, a timeout times out, a wait keeps the objects it waits for when their
 // handles are closed, PulseEvent ends the waits there are and no later one. `test_ksync herd` runs with LP_WAKE_ALL=1 and expects the other threads to be
-// woken (the old behaviour, kept as a switch).
+// woken (the old behaviour, kept as a switch). On Linux, a wait that still blocks after 2 ms lets the D3D9 layer's
+// OpenGL context go (w32_ctx_park), and a shorter one doesn't.
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -118,6 +119,14 @@ static void pulse_waits(uint32_t h, struct one *w, int n, uint32_t ms) {
   CHECK(w32_event_pulse(h));
   for (int k = 0; k < n; k++) pthread_join(t[k], 0);
 }
+
+#ifdef __linux__
+// the D3D9 layer's (linux/lp/d3d9_ctx_egl.c), counted here: the waits that would let the OpenGL context go
+static atomic_int parks;
+void w32_ctx_park(int how) {
+  if (how == W32_PARK_BLOCK) atomic_fetch_add(&parks, 1);
+}
+#endif
 
 int main(int argc, char **argv) {
   int herd = argc > 1 && !strcmp(argv[1], "herd");
@@ -275,6 +284,16 @@ int main(int argc, char **argv) {
   CHECK(rc32_arena_used() == used);
   CHECK(atomic_load(&ender_dirty) == 0);
   CHECK(atomic_load(&ender_tebs) == 1);
+#ifdef __linux__
+  // 14. a wait that blocks lets the OpenGL context go once, after its first 2 ms; a poll and a short wait don't
+  uint32_t parked = event(0);
+  atomic_store(&parks, 0);
+  CHECK(w32_wait_multiple(1, &parked, 0, 0) == TIMEOUT);
+  CHECK(w32_wait_multiple(1, &parked, 0, 1) == TIMEOUT);
+  CHECK(atomic_load(&parks) == 0);
+  CHECK(w32_wait_multiple(1, &parked, 0, 30) == TIMEOUT);
+  CHECK(atomic_load(&parks) == 1);
+#endif
   printf("ok%s\n", herd ? " (LP_WAKE_ALL=1)" : "");
   return 0;
 }

@@ -7,6 +7,9 @@
 #
 # env: PY  a Python with capstone (default: python3)
 #
+# On the Mac with clang for arm64; on x86-64 Linux with the host's clang and the Linux edition's Darwin names
+# (linux/compat: rs_linux.h first in every file, compat.c linked in), as win-x86/shims/tests builds.
+#
 # The DLLs and everything generated from them stay in <out dir>: build inputs, never committed.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -17,6 +20,8 @@ crt=$1
 if [ $# -ge 3 ]; then cpp=$2; out=$3; else cpp=; out=$2; fi
 py=${PY:-python3}
 mkdir -p "$out/obj"
+# the translated trees with clang too (gen_image.py takes $CC; gcc stopped with an internal error on msvcr100's)
+[ "$(uname -s)" = Darwin ] || export CC=clang
 
 libs=
 defs=
@@ -39,13 +44,27 @@ if [ -f "$out/eh.dll" ]; then
   defs="$defs -DWITH_EH"
 fi
 
-CC="clang -arch arm64 -O1 -g -DRC_GUEST32 -I$rt -I$root/win-x86/shims"
+if [ "$(uname -s)" = Darwin ]; then
+  CC="clang -arch arm64 -O1 -g -DRC_GUEST32 -I$rt -I$root/win-x86/shims"
+  LINK="clang -arch arm64"
+  whole="-Wl,-all_load $libs"
+else
+  compat=$root/linux/compat
+  CC="clang -O1 -g -pthread -DRC_GUEST32 -I$rt -I$root/win-x86/shims -I$compat -include $compat/rs_linux.h"
+  LINK="clang -pthread"
+  clang -O2 -I"$compat" -c "$compat/compat.c" -o "$out/obj/compat.o"
+  whole="-Wl,--whole-archive $libs -Wl,--no-whole-archive -lm -ldl"
+fi
 # the registry runtime without rc32_main.c: no main image in this process
 for f in rc32_mem rc32_image rc32_teb rc32_seh rc32_wrappers; do $CC -w -c "$rt/$f.c" -o "$out/obj/$f.o"; done
 $CC -Wall -c "$root/win-x86/shims/win32_guestobj.c" -o "$out/obj/win32_guestobj.o"
 $CC -Wall -O2 -c "$root/win-x86/shims/win32_crtmath.c" -o "$out/obj/win32_crtmath.o"
+$CC -Wall -O2 -c "$root/win-x86/shims/win32_crtfmt.c" -o "$out/obj/win32_crtfmt.o"
 $CC -Wall $defs -c "$here/crt_probe.c" -o "$out/obj/crt_probe.o"
 $CC -Wall -c "$here/math_probe.c" -o "$out/obj/math_probe.o"
-# -all_load: the trees reach each other only through the registry, not by symbol
-clang -arch arm64 "$out"/obj/*.o -Wl,-all_load $libs -o "$out/crt_probe"
+$CC -Wall -c "$here/fmt_probe.c" -o "$out/obj/fmt_probe.o"
+$CC -Wall -c "$here/lib_probe.c" -o "$out/obj/lib_probe.o"
+# every member of the archives (-all_load, --whole-archive): the trees reach each other only through the registry,
+# not by symbol
+$LINK "$out"/obj/*.o $whole -o "$out/crt_probe"
 echo "built $out/crt_probe"

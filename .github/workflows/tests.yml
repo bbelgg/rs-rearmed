@@ -2,15 +2,16 @@
 # runners: no game, no game file, no secret, nothing signed, tagged or published.
 #
 #   Mac    tools/release/check.py --all: every suite of tools/release/scope.py, after the root CMake build of
-#          docs/mac/INSTALL.md (Build by hand, steps 2 and 4), with the Xcode the releases are built with. A suite
-#          that needs a game file skips, as on a Mac without the game; GitHub's Mac is a virtual one, with no OpenGL,
+#          docs/mac/details/INSTALL.md (Build by hand, steps 2 and 4), with the Xcode the releases are built with. A
+#          suite that needs a game file skips, as on a Mac without the game; GitHub's Mac is virtual, with no OpenGL,
 #          and the tests that need it are left out (RS_VIRTUAL_MAC). The table of the suites is in the run's
 #          summary, and check.py's logs and checks.json are kept as an artifact.
 #   Linux  where the commit has the Linux edition (linux/Makefile): its build in a container of Ubuntu 22.04 with
 #          make check and the AppImage (linux/install/container-build.sh), its Python suite, and the check that the
 #          AppImage's programs ask for no newer C library than Ubuntu 22.04's. The AppImage is kept for a week, for
 #          trying the change. Where there is no Linux edition the job says so and passes, so that "Linux" can be a
-#          required check on every branch.
+#          required check on every branch. "Linux (arm64)" is the same for the arm64 AppImage, a beta, on an arm64
+#          runner, without the Python suite.
 #
 # The same file on main and on the Linux edition's branch. The checks to require on pull requests are the jobs'
 # names, "Mac" and "Linux": a setting of the repository (a branch ruleset or branch protection on main), which its
@@ -78,8 +79,8 @@ jobs:
 
       - name: Python environment
         run: |
-          # The build's venv as the installer makes it (docs/mac/INSTALL.md, Build by hand, step 2), with macOS's own
-          # Python. Learn & Play's list adds Unicorn and pefile, so that the recompiler's cases (inner64, inner32,
+          # The build's venv as the installer makes it (docs/mac/details/INSTALL.md, Build by hand, step 2), with macOS's
+          # own Python. Learn & Play's list adds Unicorn and pefile, so that the recompiler's cases (inner64, inner32,
           # hand32) and Learn & Play's installer tests run instead of skipping.
           /usr/bin/python3 -m venv build/venv
           build/venv/bin/pip install --disable-pip-version-check -r requirements.txt -r win-x86/install/requirements.txt
@@ -116,11 +117,12 @@ jobs:
               out.write("| `%s` | %s | %s | %.1f | %s |\n" % (r["suite"], r["what"], mark, r["seconds"], r.get("note", "")))
           if c.get("owed"):
               out.write("\nOwed, as check.py names them (no suite on a Mac makes them): %s. Where the commit has the"
-                        " Linux edition, this run's Linux job makes its build.\n" % "; ".join(c["owed"]))
+                        " Linux edition, this run's Linux jobs make its builds.\n" % "; ".join(c["owed"]))
           if os.environ.get("RS_VIRTUAL_MAC") == "1":
               out.write("\nThis Mac is a virtual one, with no OpenGL: the tests that need it were left out (each"
-                        " suite's note says how many), and lp.d3d9 and lp.audio left out their checks of pace. A Mac"
-                        " runs them: tools/release/check.py.\n")
+                        " suite's note says how many), lp.d3d9, lp.audio and ct.platform left out their checks of"
+                        " pace, and ct.audio's audio.fake.live let its ring run dry after a hold-up. A Mac runs them:"
+                        " tools/release/check.py.\n")
           out.write("\nNo game was run, and no game file was here. Logs: the artifact mac-checks.\n")
           # The end of each failed suite's log, in this step's log: once a log (the suites the CMake build stopped
           # share its log)
@@ -134,6 +136,16 @@ jobs:
               print("::endgroup::")
           EOF
 
+      # A test that crashed leaves macOS's crash report of it, with the stack, which its suite's log has not: into
+      # the artifact with the logs (this job's only: the runner is new for each job)
+      - name: Crash reports
+        if: ${{ failure() }}
+        run: |
+          mkdir -p build/release/crash-reports
+          find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -type f \
+              \( -name '*.ips' -o -name '*.crash' \) -mmin -180 -exec cp {} build/release/crash-reports/ \; 2>/dev/null || true
+          ls build/release/crash-reports
+
       # (check.py's folder: a log for each suite, checks.json, and the suites' scratch folders, a few MB)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ !cancelled() }}
@@ -145,16 +157,25 @@ jobs:
           overwrite: true   # (a job run again)
 
   linux:
-    name: Linux
+    name: ${{ matrix.name }}
     # Built in a container of Ubuntu 22.04 (linux/install/container-build.sh), whose C library, glibc 2.35, is the
-    # oldest the AppImage runs with, as release.yml's Linux job builds it.
-    runs-on: ubuntu-24.04
+    # oldest the AppImage runs with, as release.yml's Linux jobs build it: x86-64's, and arm64's (a beta: Learn & Play's
+    # and the Mac game's part, make check with mac-check) on an arm64 runner, so that nothing is emulated.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Linux, runner: ubuntu-24.04, arch: x86_64, out: build/linux-release, artifact: linux-appimage}
+          - {name: Linux (arm64), runner: ubuntu-24.04-arm, arch: aarch64, out: build/linux-release-aarch64, artifact: linux-appimage-aarch64}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: read
     env:
       TZ: UTC
       CONTAINER_ENGINE: docker
+      ARCH: ${{ matrix.arch }}
+      OUT: ${{ matrix.out }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -174,16 +195,19 @@ jobs:
 
       - name: Build, make check and the AppImage
         if: ${{ steps.edition.outputs.here == 'true' }}
-        run: linux/install/container-build.sh
+        run: linux/install/container-build.sh "$ARCH"
 
       - name: The Linux suite
-        if: ${{ steps.edition.outputs.here == 'true' }}
-        # (on the runner's own system, Ubuntu 24.04's Python and C compiler: the Python tests, and test_loader.py's
-        # build of the program without SDL 3, which this system has no package of)
+        if: ${{ steps.edition.outputs.here == 'true' && matrix.arch == 'x86_64' }}
+        # (on the runner's own system, Ubuntu 24.04's Python and C compiler: the Python tests, the installer's window
+        # among them, with the system's GTK 3 on an X server of its own; and test_loader.py's build of the program
+        # without SDL 3, which this system has no package of)
         run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 xvfb xauth
           out=$RUNNER_TEMP/linux-checks
           rc=0
-          RS_RELEASE_OUT=$out tools/release/check.py linux || rc=$?
+          GDK_BACKEND=x11 RS_RELEASE_OUT=$out xvfb-run -a tools/release/check.py linux || rc=$?
           echo "::group::linux.log"; cat "$out/linux.log" || true; echo "::endgroup::"
           exit $rc
 
@@ -192,13 +216,13 @@ jobs:
         env:
           VERSION: ${{ steps.edition.outputs.version }}
         run: |
-          app=build/linux-release/RS_Re-ARMed-$VERSION-x86_64.AppImage
+          app=$OUT/RS_Re-ARMed-$VERSION-$ARCH.AppImage
           [[ -s $app ]] || { echo "::error::the build made no $app"; exit 1; }
           # The program and the libraries beside it ask for no newer glibc than Ubuntu 22.04's, 2.35, the oldest the
           # edition is for.
-          need=$(for f in build/linux-release/AppDir/usr/lib/rs-rearmed/*; do objdump -T "$f" 2>/dev/null || true; done \
+          need=$(for f in "$OUT"/AppDir/usr/lib/rs-rearmed/*; do objdump -T "$f" 2>/dev/null || true; done \
             | grep -o 'GLIBC_[0-9][0-9.]*' | sort -uV | tail -1)
-          [[ -n $need ]] || { echo "::error::no glibc version found in build/linux-release/AppDir/usr/lib/rs-rearmed"; exit 1; }
+          [[ -n $need ]] || { echo "::error::no glibc version found in $OUT/AppDir/usr/lib/rs-rearmed"; exit 1; }
           [[ $(printf '%s\n' "$need" GLIBC_2.35 | sort -V | tail -1) == GLIBC_2.35 ]] \
             || { echo "::error::the AppImage's programs ask for $need, newer than Ubuntu 22.04's GLIBC_2.35"; exit 1; }
           {
@@ -213,8 +237,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ steps.edition.outputs.here == 'true' }}
         with:
-          name: linux-appimage
-          path: build/linux-release/RS_Re-ARMed-${{ steps.edition.outputs.version }}-x86_64.AppImage
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.out }}/RS_Re-ARMed-${{ steps.edition.outputs.version }}-${{ matrix.arch }}.AppImage
           if-no-files-found: error
           retention-days: 7
           overwrite: true

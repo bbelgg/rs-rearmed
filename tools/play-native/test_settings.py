@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -509,6 +510,76 @@ def launch_ini_snippet():
                   read(LAUNCH), re.M | re.S)
     assert m, "launch.sh has no Rocksmith.ini forcing"
     return m.group(0) + "\n"
+
+
+class LinuxOwn(unittest.TestCase):
+    """Learn & Play's program on Linux also takes the Linux edition's own sound switches from options.env
+    (lp_linux_options_keys; linux/install/rs_settings.py offers them on its Learn & Play page), as the shared ones;
+    elsewhere they are lines it ignores. Compiled for each here (the file is plain C)."""
+    HARNESS = r"""
+#include <stdio.h>
+#include <stdlib.h>
+#include "lp_settings.h"
+int main(int argc, char **argv) {
+  lp_options_apply(argv[1]);
+  for (int i = 0; lp_linux_options_keys[i]; i++) {
+    const char *v = getenv(lp_linux_options_keys[i]);
+    if (v && *v) printf("%s=%s\n", lp_linux_options_keys[i], v);
+  }
+  lp_options_log(argv[1], stdout);
+  return 0;
+}
+"""
+    OPTIONS = ("RS_AUDIO_BACKEND=pipewire\nRS_AUDIO_EXCLUSIVE=yes\nRS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3\n"
+               "RS_AUDIO_ONE_CALLBACK=0\nRS_AUDIO_FRAMES=128\nRS_AUDIO_USB_STEADY=1\n")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="rs-settings-test-")
+        cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
+        with open(os.path.join(cls.tmp, "harness.c"), "w") as f:
+            f.write(cls.HARNESS)
+        with open(os.path.join(cls.tmp, "options.env"), "w") as f:
+            f.write(cls.OPTIONS)
+
+    def run_built(self, *flags):
+        cc = shutil.which("cc") or shutil.which("clang")
+        if not cc:
+            self.skipTest("no C compiler")
+        exe = os.path.join(self.tmp, "lp_linux_test" + "".join(flags).replace("-", "_"))
+        r = subprocess.run([cc, "-Wall", "-Werror"] + list(flags) + ["-I", LP_DIR, os.path.join(self.tmp, "harness.c"),
+                            os.path.join(LP_DIR, "lp_settings.c"), "-o", exe], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.tmp, "RS_AUDIO_ONE_CALLBACK": "1"}
+        r = subprocess.run([exe, os.path.join(self.tmp, "options.env")], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.splitlines()
+
+    def test_on_linux_the_sound_switches_are_taken(self):
+        self.assertEqual(self.run_built("-D__linux__"), [
+            "RS_AUDIO_BACKEND=pipewire", "RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "RS_AUDIO_ONE_CALLBACK=1",
+            "[options] RS_AUDIO_BACKEND=pipewire",
+            "[options] ignored: RS_AUDIO_EXCLUSIVE=yes",  # (a toggle: 0 or 1)
+            "[options] RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3",
+            "[options] RS_AUDIO_ONE_CALLBACK=0 not used: the environment has RS_AUDIO_ONE_CALLBACK=1",
+            "[options] RS_AUDIO_FRAMES=128",
+            "[options] ignored: RS_AUDIO_USB_STEADY=1"])  # (the installer's and the Mac game's start's, not the program's)
+
+    def test_elsewhere_they_are_ignored(self):
+        if sys.platform.startswith("linux"):
+            self.skipTest("built on Linux, the program is Linux's")
+        self.assertEqual(self.run_built(), [
+            "[options] ignored: RS_AUDIO_BACKEND=pipewire", "[options] ignored: RS_AUDIO_EXCLUSIVE=yes",
+            "[options] ignored: RS_AUDIO_EXCLUSIVE_OUTPUT=NVidia,3", "[options] ignored: RS_AUDIO_ONE_CALLBACK=0",
+            "[options] RS_AUDIO_FRAMES=128", "[options] ignored: RS_AUDIO_USB_STEADY=1"])
+
+    def test_not_in_the_shared_list(self):
+        src = read(os.path.join(LP_DIR, "lp_settings.c"))
+        body = re.search(r"#ifdef __linux__\n.*?lp_linux_options_keys\[\] = \{(.*?)\};", src, re.S).group(1)
+        own = re.findall(r'"([A-Z0-9_]+)"', body)
+        self.assertEqual(own, ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
+                               "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF"])
+        self.assertEqual(set(own) & set(lp_options()), set())
 
 
 class IniForcing(unittest.TestCase):

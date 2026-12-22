@@ -15,6 +15,12 @@
 //     run and names it.
 //
 // Nothing is translated and nothing in the image is changed: with no slide there is nothing to rebase.
+//
+// That is x86-64's program (loader.c, patch.c, direct.c). On arm64 the game's code can't run as it is, and the same
+// functions below have its translation run in its place (translated.c, docs/linux/ARM64.md): the recompiler's runtime
+// maps the image and asks rsl_answer for each import, from the same table; the override modules, the hook points and
+// the built-in fixes are in the translation; RAD's library is translated and loaded as the image is, where the build had
+// it. The rest of the program is the same.
 #ifndef RSL_H
 #define RSL_H
 
@@ -44,6 +50,9 @@ typedef struct {
   int bink_exports;           // the functions it exports
 } rsl_info;
 
+// The end of the line at a start without RAD's library (imports.c's no_video): what a player will see, and the way out
+#define NO_VIDEOS ": the game closes when it opens one, as a lesson does. Install the game again\n"
+
 // 0, or -1 with the reason on stderr. With COUNT_CALLS every call of an import is counted (rsl_import_calls).
 int rsl_load(const char *path, int count_calls, rsl_info *info);
 
@@ -58,6 +67,9 @@ int rsl_initializers_with_unwind(void);
 void rsl_survey(int on);
 void rsl_report_survey(FILE *out);
 int rsl_survey_note(const rsl_import *im);  // 1 the first time
+
+// One of the game's videos decoded through RAD's library, a line for each frame (video.c); an exit status.
+int rsl_video(const char *file, int preload);
 
 // --- the shell (shell.c, where SDL 3 is there to build with) ---
 typedef struct {
@@ -87,18 +99,28 @@ void rsl_upscale_run(int width, int height);
 void rsl_supersample_begin(int width, int height);  // before the game's frame: its 0 at the render size (above 100%)
 void rsl_supersample_end(int width, int height);    // after it: scaled down to the window
 void rsl_sharpen_run(int width, int height);        // RS_METAL_SHARPEN, after any scaling, before the overlay
+// A texture of BW x BH (TEX) drawn into the rectangle R (x and y from the bottom left, w, h) of the window's W x H
+// framebuffer 0, with the render scale's filters: up, down or pixel for pixel (Learn & Play's back buffer)
+void rsl_fit_run(unsigned tex, int bw, int bh, const int r[4], int width, int height);
+// A switch of Adv Display Settings changed as the game runs, the ones the shell's passes and libRSSystemGL take at
+// once (RS_METAL_DRAWABLES, RS_METAL_SHARPEN, RS_METAL_MSAA, RS_METAL_ANISO): 1 when taken
+int rsl_live_switch(const char *name, const char *value);
 void rsl_set_sharpen(const char *value);            // Adv Display Settings' SHARPENING, as the game runs
 void rsl_after_swap(int vsync);
 void rsl_set_low_latency(int on);  // Adv Display Settings' LOW LATENCY, as the game runs
 // Exclusive mode (audio_exclusive.c): whether it is asked for (RS_AUDIO_EXCLUSIVE, or Rocksmith.ini's ExclusiveMode)
 int rsl_audio_exclusive_wanted(void);
+// The Rocksmith.ini it reads ExclusiveMode from, from now on: PATH (NULL or empty: the home's game/Rocksmith.ini, the
+// Mac game's). Learn & Play's program names its own, as its settings are its own.
+void rsl_audio_exclusive_ini(const char *path);
 int rsl_gl_set_switch(const char *name, const char *value);  // its ANTI-ALIASING and TEXTURE FILTERING (picture_gl.c)
 // A function of one of the project's libraries, by the Mac library's name ("OpenGL") and the function's.
 void *rsl_shim_function(const char *library, const char *name);
 
 // --- sound: rsl_audio.h (the backends, and the choice of one: rsl_audio_choose) ---
 
-// --- native functions in the place of game functions (patch.c) ---
+// --- native functions in the place of game functions (patch.c; translated.c on arm64, where the translation has them,
+// and these say how many) ---
 struct rc_ctx;
 // The game function at ADDRESS becomes a jump to NATIVE, an override as rc_ov.h has them. 0, or -1.
 int rsl_override(uint64_t address, void (*native)(struct rc_ctx *), const char *name);
@@ -117,7 +139,7 @@ int rsl_install_edits(void);
 int rsl_install_mids(void);
 int rsl_mid_breakpoints(void);
 // The mods of HOME/mods (or RS_MODS_PATH), loaded from the game's folder GAME (NULL: where the program is):
-// between the hook points and the mid points (direct.c, with the runtime's rc_mods.c), and only when GUARDED, the
+// between the hook points and the mid points (mods.c, with the runtime's rc_mods.c), and only when GUARDED, the
 // network guard's system-call filter in force (else a line says they were not loaded). How many there were to try.
 int rsl_load_mods(const char *home, const char *game, int guarded);
 // The network guard (tools/ws8/netguard/netguard_linux.c), in the program from its start: its log file (RS_NETGUARD_LOG
@@ -135,8 +157,12 @@ int rsl_protect_code(void);
 void rsl_direct_image(uint64_t lo, uint64_t hi);  // the runtime's variables for where the image is (direct.c)
 
 // --- the imports (imports.c) ---
+// With COUNT_CALLS a counting stub in front of each called import's answer: on x86-64 alone (elsewhere a line says so)
 void rsl_imports_begin(int count_calls);
 rsl_import *rsl_answer(int who, const char *library, const char *symbol, int lazy);  // who: RSL_BY_GAME or _BINK
+// The table's name of a library the image links (a dylib's path): `OpenGL` of .../OpenGL.framework/Versions/A/OpenGL,
+// `libSystem` of /usr/lib/libSystem.B.dylib. Allocated, kept for the run.
+const char *rsl_library_name(const char *path);
 void *rsl_bink_symbol(const char *name);         // a function RAD's library exports (loader.c), or NULL
 void rsl_imports_end(void);                      // the counting stubs become executable
 const rsl_import *rsl_import_at(uint64_t addr);  // the unanswered import whose no-access address this is, or NULL

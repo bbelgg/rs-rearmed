@@ -1621,3 +1621,40 @@ profile_set_float          0x013e2570  cdecl  void(int player, const char *key, 
 two_cables_dialog_ret      0x01341b34  code  -  # in 0x1341670 (the two cables' screen, a frame of it; the Mac's 0x1000e11a0): yes calls 0x13e7450, the dialog
 two_cables_notice_ret      0x01341a34  code  -  # in 0x1341670: no, with the byte two_cables_notice_due set, shows the notice $[34872] (0x1d51670) by 0x12d2f80; yes names the dialog "TooManyGuitarInputs"
 # --- A third and a fourth player in a song: end
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+json_answer_none           0x013f2340  thiscall  void *(void *value)  # xor eax, eax; every kind of value has it
+json_answer_self           0x01814c90  thiscall  void *(void *value)  # mov eax, ecx
+json_object_list           0x01402670  thiscall  void(void *object, void *list)  # slot 0x1d of 0x1d5a1c0; ret 4
+json_array_list            0x013f89f0  thiscall  void(void *array, void *list)  # slot 0x1d of 0x1d59b80; ret 4
+json_object_vtable         0x1d5a1c0   data      void *[]  # 0x1400a50
+json_array_vtable          0x1d59b80   data      void *[]  # 0x13f7efd
+json_string_vtable         0x1d5a298   data      void *[]  # json_set_text
+json_bool_vtable           0x1d59cb8   data      void *[]  # the two singletons json_set_bool sets; prints "true" or "false" (0x13fbac0)
+json_null_vtable           0x1d5a0c0   data      void *[]  # its copy 0x13ffdb0; prints "null" (0x13ffe50)
+manifest_songs             0x01415010  stdcall   void *(void *manifests, void **out, bool headers)  # "Songs", then "Headers" or "Entries" (made where there is none); ret 0xc; record_by_etude asks with 1
+manifest_document          0x01414260  custom    void *(void **out, void *manifests@eax)  # ret 4; tone_context has the manifests ([+0x20]+8)
+text_custom_tuning         0x1d2ab88   data      const char []  # 0x10ee6e4
+json_object_find           0x01401270  thiscall  void *(void *object, const char *name)  # slot 5 of 0x1d5a1c0; a name with a dot is a path; ret 4
+json_object_member         0x014011b0  thiscall  void *(void *object, const char *name)  # slot 6: the same
+string_format              0x0147d150  custom    int(void *out, void *args, const char *format@ecx)  # _vscprintf, room, vsprintf, string_assign; the length; ret 8; 0x147d110 is the one with ...
+record_by_etude            0x0119a9d0  stdcall   void **(void **out, void *lesson)  # the "Attributes" of the song whose "SongKey" is the lesson's "EtudeKey", counted; the lesson let go; 0x1197640 asks for each lesson
+tuning_name                0x010ee100  custom    void(void *out@ecx, void *again@edx, void *tuning, int cents)  # plain ret; "TuningDefinitions", "Strings" / "string%d", "UIName"; the tuning let go
+json_keys                  0x1ed872c   data      void *  # 0x13fc8ff; a stdext::hash_map: +4 its list's end, +0x10 the buckets, +0x20 mask, +0x24 how many
+json_key_lock              0x1ed9150   data      void *  # 0x13fc8e1, 0x13fcaea
+json_keys_shared           0x1e625fb   data      uint8_t  # 0x13fc8d0: 0, and no lock is taken and nothing counted atomically
+json_key_of                0x013fc890  custom    void *(void *text@edi)  # plain ret: its interned key, counted; json_key_intern is this after a string of the text
+json_list_has              0x00fb0f20  stdcall   bool(void *owner, const void *text)  # ret 8; the array at owner+0xc, each text made a string and compared (0x1408f40); the song list 0x10f52b0
+song_stats_of              0x010ff820  custom    void **(bool make@ecx, const void *id@edx, void **out, int player)  # ret 8; "Stats" (0x10ffa80), "Songs", the id by "%02X" (0xfa22e0); song_stat_get
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8
+efd_heap_free              0x01309fc0  thiscall  void(void *heap, void *block, int hint, size_t size)  # slot 2; ret 0xc; a size of -1 is read before the block; 0x1309f50, 0x149e210
+efd_pool_refill            0x0149e4d0  custom    void(void *pool@esi, void *list)  # ret 4; 0x149e1b2, under the pool's lock
+efd_heap                   0x1ee196c   data      void **  # 0x147aa99
+efd_heap_set               0x1ee1927   data      uint8_t  # 0x147aa90
+efd_pool_lists_on          0x1f0c1fa   data      uint8_t  # 0x1309e35; set at 0x130a2f0
+efd_pool_tls_index         0x1f0f680   data      uint32_t  # 0x1309e42
+string_make                0x00f87920  custom    void(void *s@eax, const char *begin, const char *end)  # ret 8; a new string of the text, its two ends set to its own room by the caller
+string_assign              0x00f87790  custom    void *(void *s@eax, const char *begin, const char *end)  # ret 8
+string_append              0x00f87660  custom    void *(void *s@esi, const char *begin, const char *end)  # ret 8; more room: what it had, twice that or the text, and one (0xf876cc)
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end

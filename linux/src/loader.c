@@ -98,19 +98,6 @@ static int64_t sleb(const uint8_t **p) {
   return r;
 }
 
-// `OpenGL` of .../OpenGL.framework/Versions/A/OpenGL, `libSystem` of /usr/lib/libSystem.B.dylib: the table's names.
-static const char *library_name(const char *path) {
-  const char *base = strrchr(path, '/');
-  char *name = strdup(base ? base + 1 : path);
-  size_t n = strlen(name);
-  if (n > 6 && !strcmp(name + n - 6, ".dylib")) {
-    name[n - 6] = 0;
-    char *dot = strrchr(name, '.');  // libstdc++.6, libSystem.B, libobjc.A
-    if (dot && dot != name && dot[1] && (!dot[2] || strspn(dot + 1, "0123456789") == strlen(dot + 1))) *dot = 0;
-  }
-  return name;
-}
-
 static int bind_one(const macho *m, uint64_t addr, int ordinal, const char *name, int64_t addend) {
   if (!name || addr < m->lo || addr + 8 > m->hi) {
     fprintf(stderr, "[rs-rearmed] %s: a bind of %s at 0x%llx, outside it\n", m->path, name ? name : "no symbol",
@@ -484,7 +471,7 @@ static int read_macho(macho *m) {
     if (c->cmd == LC_SYMTAB) m->symtab = (const void *)c;
     if (c->cmd == LC_LOAD_DYLIB || c->cmd == LC_LOAD_WEAK_DYLIB || c->cmd == LC_REEXPORT_DYLIB ||
         c->cmd == LC_LAZY_LOAD_DYLIB || c->cmd == LC_LOAD_UPWARD_DYLIB) {
-      if (m->nlibs < MAX_LIBS) m->libs[m->nlibs++] = library_name((const char *)lc + ((const struct dylib_command *)c)->name);
+      if (m->nlibs < MAX_LIBS) m->libs[m->nlibs++] = rsl_library_name((const char *)lc + ((const struct dylib_command *)c)->name);
     }
     if (c->cmd != LC_SEGMENT_64) continue;
     const struct segment_command_64 *sg = (const void *)c;
@@ -560,7 +547,7 @@ static int load_bink(const char *image) {
   int dir = slash ? (int)(slash - image) + 1 : 0;
   if (snprintf(path, sizeof path, "%.*slibBink2Macx64.dylib", dir, image) >= (int)sizeof path) return 0;
   if (access(path, F_OK)) {
-    printf("the game's Bink library: not beside the image (%s), so no videos\n", path);
+    printf("the game's Bink library: not beside the image (%s), so no videos" NO_VIDEOS, path);
     return 0;
   }
   m.path = strdup(path), m.who = RSL_BY_BINK;

@@ -35,6 +35,11 @@ const dw_entry *dw_functions(size_t *n);
 const dw_entry *dw_objects(size_t *n);
 void dw_init(void);  // once, before the image is bound: the objects that are made at start
 
+// Four floats in one 16-byte vector, as Apple's vFloat and simd_float4 are: in one vector register at a call, as
+// SSE's __m128 on x86-64 and NEON's float32x4_t on arm64 (dw_accelerate.c, dw_simd.c). Spelled with vector_size,
+// which the recompiler's thunk prototypes read as that vector (tools/ws7/recomp/thunks/sigs.py, classify).
+typedef float dw_v4f __attribute__((vector_size(16)));
+
 // A line on stderr, `[darwin] ...`: what the layer refused or did not know. RS_DARWIN_LOG=0 turns them off.
 void dw_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
@@ -96,6 +101,9 @@ void dw_audio_set_backend(const dw_audio_backend *backend);
 // The calling thread real-time through the backend (dw_audio_backend.realtime): 0 when it is.
 int dw_audio_thread_realtime(void);
 int dw_audio_render_when_asked(void);  // the chosen backend's render_when_asked
+// 1 when the inputs are handed to their procedures on the output's thread, as the output asks (the backend's
+// hand_input, unless RS_AUDIO_INPUT_HAND_OVER=0): then nothing comes of an input while the output does not run
+int dw_audio_hands_input(void);
 // A thread of the game that wants something done as it starts (dw_pthread.c): SPECIAL says which, by its start
 // routine, and BEGINS is then called in the new thread before that routine. The audio module's engine thread
 // (linux/src/audio_glue.c).

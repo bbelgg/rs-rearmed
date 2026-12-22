@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import zlib
 from unittest import mock
 
@@ -246,6 +247,47 @@ class TestRedist(Base):
         with self.assertRaises(Failure) as e:
             self.redist(allow_download=False)
         self.assertIn("msvcr100.dll", str(e.exception))
+
+    def test_a_pc_without_curl(self):
+        """Linux: Python downloads, as a new Ubuntu has no curl."""
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(lp_install, "CURL", "/none/curl"):
+            write(os.path.join(self.out, ".cache", "directx_Jun2010_redist.exe.part"), self.fx.dx_exe[:5000])
+            self.redist()
+            self.fx.expect_out(self, self.out)
+            shutil.rmtree(self.out)
+            self.fx.no_web()
+            with mock.patch.object(lp_install.time, "sleep"), self.assertRaises(Failure) as e:
+                self.redist()
+        self.assertIn("could not download file://", str(e.exception))
+
+    def test_python_fetch_goes_on_from_a_partial_download(self):
+        """A connection that ends early is asked for the rest; a complete file's 416 is no failure; a server that
+        sends it all again starts the file again."""
+        whole, asked = bytes(range(256)) * 40, []
+        part = os.path.join(self.top, "file.part")
+
+        def server(ranges=True, short=0):
+            def urlopen(req, timeout):
+                at = int((req.get_header("Range") or "bytes=0-")[6:-1])
+                asked.append(at)
+                if ranges and at >= len(whole):
+                    raise urllib.error.HTTPError(req.full_url, 416, "Range Not Satisfiable", {}, None)
+                body = whole[at if ranges else 0:]
+                r = io.BytesIO(body[:short] if short and not at else body)
+                r.status, r.headers = 206 if at and ranges else 200, {"Content-Length": str(len(body))}
+                return r
+            return urlopen
+
+        def fetch(**kw):
+            asked.clear()
+            return lp_install.python_fetch("https://x/file", part, lambda have, total: None, wait=0, urlopen=server(**kw))
+        self.assertIsNone(fetch(short=1000))
+        self.assertEqual((asked, read(part)), ([0, 1000], whole))
+        self.assertIsNone(fetch())
+        self.assertEqual((asked, read(part)), ([len(whole)], whole))
+        write(part, b"old")
+        self.assertIsNone(fetch(ranges=False))
+        self.assertEqual((asked, read(part)), ([3], whole))
 
     def test_earlier_download_is_used(self):
         write(os.path.join(self.out, ".cache", "vcredist_x86.exe"), self.fx.vc_exe)
@@ -1134,11 +1176,35 @@ class FakeRun:
 
 class Jobs(unittest.TestCase):
     def test_jobs_follow_cores_and_memory(self):
-        self.assertEqual(lp_build.default_jobs(8, 8 << 30), 6)
-        self.assertEqual(lp_build.default_jobs(8, 16 << 30), 8)
-        self.assertEqual(lp_build.default_jobs(10, 24 << 30), 10)
-        self.assertEqual(lp_build.default_jobs(8, 1 << 30), 1)
+        clang = "Apple clang version 17.0.0"
+        self.assertEqual(lp_build.default_jobs(8, 8 << 30, clang), 6)
+        self.assertEqual(lp_build.default_jobs(8, 16 << 30, clang), 8)
+        self.assertEqual(lp_build.default_jobs(10, 24 << 30, clang), 10)
+        self.assertEqual(lp_build.default_jobs(8, 1 << 30, clang), 1)
         self.assertGreaterEqual(lp_build.default_jobs(), 1)
+
+    def test_gcc_jobs_take_twice_the_memory(self):
+        self.assertEqual(lp_build.default_jobs(8, 16 << 30, "clang version 18.1.3"), 8)
+        self.assertEqual(lp_build.default_jobs(8, 16 << 30, "gcc (GCC) 16.2.1"), 6)
+        self.assertEqual(lp_build.default_jobs(8, 8 << 30, "cc (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0"), 3)
+        self.assertEqual(lp_build.default_jobs(8, 1 << 30, "gcc"), 1)
+
+
+class TranslateKey(unittest.TestCase):
+    def test_linux_key_names_the_compiler(self):
+        # build.ninja names the compiler: on Linux another $CC is another translation; the Mac's is always clang
+        d = tempfile.mkdtemp(prefix="lp-key-test-")
+        self.addCleanup(shutil.rmtree, d)
+        src = os.path.join(d, "a.dll")
+        write(src, b"MZ")
+        u = lp_build.Unit("a", src, "a", os.path.join(d, "gen"), os.path.join(d, "obj"))
+
+        def key(platform, cc):
+            with mock.patch.object(lp_build.sys, "platform", platform), mock.patch.dict(os.environ, CC=cc):
+                return u.translate_key()
+        self.assertNotEqual(key("linux", "gcc"), key("linux", "clang"))
+        self.assertEqual(key("linux", "gcc"), key("linux", "gcc"))
+        self.assertEqual(key("darwin", "gcc"), key("darwin", "clang"))
 
 
 class BuildBase(unittest.TestCase):

@@ -3,7 +3,9 @@
 // thiscall one, one with a register argument of its own (`custom`), cdecl ones with a string and with a float,
 // a fastcall one. It tries every hook point and counts the calls of each. It changes nothing. `[probe]` lines in the
 // log show what it saw: the first few of each, then powers of two.
+#ifdef __APPLE__
 #include <CommonCrypto/CommonDigest.h>
+#endif
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -14,8 +16,10 @@
 #include "rc_mod.h"
 #include "rs_overlay.h"
 
-// The SHA-256 of this library's file, in the log: which build ran is then a fact of the run
+// The SHA-256 of this library's file, in the log: which build ran is then a fact of the run. With CommonCrypto's
+// SHA-256, the Mac's: on Linux the line is left out.
 static void say_hash(void) {
+#ifdef __APPLE__
   Dl_info info;
   struct stat st;
   int fd = dladdr((void *)say_hash, &info) ? open(info.dli_fname, O_RDONLY) : -1;
@@ -30,6 +34,7 @@ static void say_hash(void) {
     munmap(m, (size_t)st.st_size);
   }
   close(fd);
+#endif
 }
 
 static int often(unsigned long *n) {

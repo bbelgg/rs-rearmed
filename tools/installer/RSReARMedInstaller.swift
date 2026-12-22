@@ -1,5 +1,5 @@
 // RS Re-ARMed Installer — a native macOS app that builds and installs the game
-// following the steps in docs/mac/INSTALL.md, with a progress bar and live log.
+// following the steps in docs/mac/details/INSTALL.md, with a progress bar and live log.
 //
 // Build:  tools/installer/build.sh
 // Requires macOS 12+, Apple Silicon.
@@ -2529,7 +2529,7 @@ let optionSpecs: [OptionSpec] = [
     OptionSpec(key: "RS_STEAM_LANGUAGE", title: "Language", detail: "As in german. Empty: the copy's.",
                kind: .text(check: nil, hint: "english"), editions: "both", group: "Songs and Steam account", advanced: true),
     OptionSpec(key: "RS_STEAM_ID", title: "Steam account", detail: "The account whose saves and profiles play. Empty: the copy's.",
-               kind: .text(check: fullMatch("^[0-9]+$"), hint: "SteamID64"), editions: "both", group: "Songs and Steam account", advanced: true),
+               kind: .text(check: fullMatch("^[0-9]+$"), hint: "Folder number or SteamID64"), editions: "both", group: "Songs and Steam account", advanced: true),
     OptionSpec(key: "RS_STEAM_PERSONA", title: "Player name", detail: "Empty: the name of the account Steam last logged in, else Player.",
                kind: .text(check: nil, hint: "Player"), editions: "both", group: "Songs and Steam account", advanced: true),
     OptionSpec(key: "RS_MODS_PLAYERS", title: "Players", detail: "Beta: up to four players on one screen, each with an input and a saved profile of their own. Choose 2 to turn it off, for the game's own two-player menus. Needs Menu additions and Two players on any input. The first start after a change takes some seconds longer.",

@@ -1,5 +1,5 @@
 // Accelerate, as much of it as the game uses: vDSP's complex FFT, which its note detection and tuner run on the
-// guitar's signal, and two of vForce's four-at-once functions (by libmvec, at the end).
+// guitar's signal, and two of vForce's four-at-once functions (at the end).
 //
 // vDSP_fft_zop is the out-of-place complex transform on split-complex data (the real parts in one array, the
 // imaginary in another, each with a stride), of 2^log2n points, with vDSP's scaling: none in either direction, so
@@ -7,16 +7,15 @@
 // made for. The game's one call is forward, with strides of 1, at 1,024, 4,096 or 8,192 points, on a setup of 8,192
 // (its note detector), each input block.
 //
-// The transform is PFFFT's (third_party/pffft), SSE's four lanes at once: 5 to 6 times as fast as a plain radix-2
-// one at those sizes (8,192 points in 23 us on the Bazzite PC, 42 us on the Steam Deck, against 137 and 238), with
-// the same result to a float's rounding. PFFFT takes interleaved complex numbers, so each call copies the data into
+// The transform is PFFFT's (third_party/pffft), four lanes at once (SSE's on x86-64, NEON's on arm64): on x86-64 5
+// to 6 times as fast as a plain radix-2 one at those sizes (8,192 points in 23 us on the Bazzite PC, 42 us on the
+// Steam Deck, against 137 and 238), with the same result to a float's rounding. PFFFT takes interleaved complex numbers, so each call copies the data into
 // a buffer of its thread's and back; below 16 points, which PFFFT doesn't do, a radix-2 transform does it.
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <xmmintrin.h>
 
 #include "dw.h"
 #include "pffft.h"
@@ -153,15 +152,24 @@ void dw_vDSP_fft_zop(const fft_setup *s, const split_complex *in, long in_stride
 }
 DW_FUNCTION("_vDSP_fft_zop", dw_vDSP_fft_zop);
 
-// vForce's vcosf and vpowf: four floats at once, by glibc's vector functions (libmvec: SSE's four lanes, within 4
-// units in the last place, as vForce is not exact either). The game calls them often (about 140,000 and 36,000
-// times a second at the tuner): libmvec's are 4 to 5 times as fast as four calls of cosf, and half again as fast as
-// four of powf (on the Steam Deck 8.6 and 31.5 ns a call, against 34.8 and 46.1).
-__m128 _ZGVbN4v_cosf(__m128 x);
-__m128 _ZGVbN4vv_powf(__m128 x, __m128 y);
+// vForce's vcosf and vpowf: four floats at once, in one vector register (dw_v4f). The game calls them often (about
+// 140,000 and 36,000 times a second at the tuner).
+//
+// On x86-64, by glibc's vector functions (libmvec: SSE's four lanes, within 4 units in the last place, as vForce is
+// not exact either): 4 to 5 times as fast as four calls of cosf, and half again as fast as four of powf (on the Steam
+// Deck 8.6 and 31.5 ns a call, against 34.8 and 46.1).
+//
+// On arm64, by four calls of cosf and of powf (glibc's, within a unit in the last place): its libmvec has them from
+// glibc 2.38, after the edition's oldest, Ubuntu 22.04's 2.35.
+#if defined(__x86_64__)
+dw_v4f _ZGVbN4v_cosf(dw_v4f x);
+dw_v4f _ZGVbN4vv_powf(dw_v4f x, dw_v4f y);
 
-__m128 dw_vcosf(__m128 x) { return _ZGVbN4v_cosf(x); }
+dw_v4f dw_vcosf(dw_v4f x) { return _ZGVbN4v_cosf(x); }
+dw_v4f dw_vpowf(dw_v4f x, dw_v4f y) { return _ZGVbN4vv_powf(x, y); }
+#else
+dw_v4f dw_vcosf(dw_v4f x) { return (dw_v4f){cosf(x[0]), cosf(x[1]), cosf(x[2]), cosf(x[3])}; }
+dw_v4f dw_vpowf(dw_v4f x, dw_v4f y) { return (dw_v4f){powf(x[0], y[0]), powf(x[1], y[1]), powf(x[2], y[2]), powf(x[3], y[3])}; }
+#endif
 DW_FUNCTION("_vcosf", dw_vcosf);
-
-__m128 dw_vpowf(__m128 x, __m128 y) { return _ZGVbN4vv_powf(x, y); }
 DW_FUNCTION("_vpowf", dw_vpowf);

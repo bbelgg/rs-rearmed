@@ -1,0 +1,4 @@
+imports: 681 (597 called): 243 the host's own, 178 the Darwin layer's, 146 the project's libraries', 16 the game's Bink library's, 98 with no answer yet
+  no answer yet, by class: stub 98
+the Bink library's imports: 49 (48 called), 39 of them the image's too: 11 the host's own, 30 the Darwin layer's, 8 with no answer yet
+  no answer yet, by class: stub 8

@@ -3,7 +3,7 @@
 Darwin layer's own test, a made-up image (test_first_run.py's: a dozen bytes of code that call one import), and the
 real image's initializers when it is at $RC_IMAGE or build/steamless. No game bytes here.
 
-It needs x86-64 Linux with make and a C compiler, and skips its builds anywhere else. The table the build makes
+It needs x86-64 Linux with make, a C and a C++ compiler, and skips its builds anywhere else. The table the build makes
 from darwin-imports.tsv is checked everywhere.
 
     python3 linux/test_loader.py
@@ -20,6 +20,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -31,7 +32,8 @@ import import_census as census  # noqa: E402
 import test_first_run as made_up  # noqa: E402
 
 BUILDS = (sys.platform.startswith("linux") and platform.machine() == "x86_64"
-          and shutil.which("make") and (shutil.which("cc") or shutil.which("gcc")))
+          and shutil.which("make") and (shutil.which("cc") or shutil.which("gcc"))
+          and shutil.which(os.environ.get("CXX") or "g++"))
 REAL = os.environ.get("RC_IMAGE") or census.DEFAULT_IMAGE
 GAME = os.environ.get("RS_GAME_DIR")  # the game's folder (the Mac depot): with it, the game's start is run too
 
@@ -188,7 +190,7 @@ class Table(unittest.TestCase):
             self.assertIn(rows[sym], ("adapt", "emulate", "runtime", "layer", "refuse"), sym)
 
 
-@unittest.skipUnless(BUILDS, "the loader builds on x86-64 Linux with make and a C compiler")
+@unittest.skipUnless(BUILDS, "the loader builds on x86-64 Linux with make, a C and a C++ compiler")
 class Loader(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -250,6 +252,23 @@ class Loader(unittest.TestCase):
         self.assertIn("1 of 1 initializers ran", out)
         self.assertRegex(out, r"imports called: 1\n +1  libSystem +_getpid +same +the host's own")
 
+    def test_the_steam_layer_is_found_by_its_names(self):
+        """With dlsym(RTLD_DEFAULT, ...), as the built-in fixes find it to write players 3 and 4's profiles."""
+        source, library = (os.path.join(self.tmp.name, "finds." + e) for e in ("c", "so"))
+        with open(source, "w") as f:
+            f.write("#define _GNU_SOURCE\n#include <dlfcn.h>\n#include <stdio.h>\n"
+                    "__attribute__((destructor)) static void finds(void) {\n"
+                    "  fprintf(stderr, \"steam: %s\\n\", dlsym(RTLD_DEFAULT, \"SteamInternal_CreateInterface\") ? \"found\" : \"none\");\n}\n")
+        subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-o", library, source, "-ldl"], check=True)
+        for name, says in (("_SteamAPI_Init", "found"), ("_getpid", "none")):  # (loaded once the game asks for one)
+            path = os.path.join(self.tmp.name, "steam-image")
+            with open(path, "wb") as f:
+                f.write(made_up.image(2, name, "@loader_path/libsteam_api.dylib"))
+            with unittest.mock.patch.dict(os.environ, LD_PRELOAD=library):
+                code, out, err = self.run_loader(path, "--bind-only")
+            self.assertEqual(code, 0, out + err)
+            self.assertIn("steam: " + says, err)
+
     def bink_run(self, code, *args, library=True):
         """The made-up image, calling _BinkOpen from its initializer, with a made-up Bink library beside it."""
         folder = tempfile.mkdtemp(dir=self.tmp.name)
@@ -277,7 +296,7 @@ class Loader(unittest.TestCase):
     def test_without_the_bink_library_no_videos(self):
         code, out, err = self.bink_run(BINK_OPEN, library=False)
         self.assertEqual(code, 0, out + err)
-        self.assertIn("not beside the image", out)
+        self.assertRegex(out, r"not beside the image \(.*\), so no videos: the game closes when it opens one")
         self.assertIn("0 the host's own, 2 the Darwin layer's, 0 the project's libraries', 0 the game's Bink library's", out)
 
     def test_a_fault_in_the_bink_library_is_placed_in_it(self):
@@ -595,10 +614,10 @@ class Picture(unittest.TestCase):
         out, err = r.stdout.decode(), r.stderr.decode()
         self.assertEqual(r.returncode, 0, out + err)
         # nine functions of the online services, three of the audio module, zlib's eight, AES's four and the
-        # thirteen of the built-in fixes are replaced; every hook point is in, and the twenty-five mid points the fixes
-        # have hooks on
+        # thirteen of the built-in fixes are replaced; every hook point is in, and the thirty-eight mid points the fixes
+        # have hooks on, with four players on, as they are by default
         self.assertIn("replaced: 37 game functions with native ones", out)
-        self.assertIn("hook points: 21; mid points with a hook: 25", out)
+        self.assertIn("hook points: 179; mid points with a hook: 38", out)
         self.assertNotIn("left as it is", err)
 
         def light(frame):

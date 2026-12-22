@@ -6,7 +6,8 @@
 // switches... writes, so the two never differ; the default takes its line out. It takes effect when the game next
 // starts. A switch set for the session (launchctl setenv; for the renderer RS_GL_BACKEND) wins over the file at
 // every start, as it does over the installer's page, so its row shows the session's value, locked ("SET FOR THIS
-// SESSION": session_set). Learn & Play has Metal only: its list leaves out the renderer and the OpenGL engine.
+// SESSION": session_set). Learn & Play has Metal only: its list leaves out the renderer and the OpenGL engine. On
+// Linux each game's list is that system's (LINUX_LIST).
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,8 +62,10 @@ static int linux_has(const option *o) {
   return 0;
 }
 
+// Learn & Play on Linux has the same list, Mesa's OpenGL engine included (cache_overlay.py LP_LINUX_MENU_OPTIONS)
 int rs_menu_opt_here(const option *o) {
   if (LINUX_LIST && ((o->only == METAL && !linux_has(o)) || !o->env)) return 0;
+  if (LINUX_LIST) return 1;
   return !(g_lp && o->mac_only);
 }
 
@@ -116,7 +119,7 @@ static int renderer_named(const char *s) {
 static int renderer_file(const option *o) {  // the renderer's choice in its file
   char path[1024], v[32] = "";
   if (!home()) return o->dflt;
-  snprintf(path, sizeof path, "%s/renderer", home());  // the renderer's file (docs/mac/INSTALL.md, Renderer)
+  snprintf(path, sizeof path, "%s/renderer", home());  // the renderer's file (docs/mac/details/INSTALL.md, Renderer)
   FILE *f = fopen(path, "r");
   if (f) {
     if (fscanf(f, "%31s", v) != 1) v[0] = 0;

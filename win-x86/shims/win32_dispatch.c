@@ -235,13 +235,15 @@ static void prof_note(rc_ctx *c, const char *name) {
 }
 
 // --- calls --------------------------------------------------------------------------------------
-static void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
-  uint64_t t0 = LP_FRAME_ON() ? lp_frame_now() : 0;
+// An import's call with what the logs and the profile want around it: its first call, and every call while LP_LOG=2,
+// LP_PROF_IMPORTS or the frame log's LP_FRAME_CALLS=1 is on.
+static __attribute__((noinline)) void run_noted(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
   int first = seen && !*seen;
-  if (w32_log > 1 || (w32_log && seen && !*seen)) {
-    if (seen) *seen = 1;
+  // (an import's first call is timed whenever the frame log is on; every call with LP_FRAME_CALLS=1)
+  uint64_t t0 = LP_FRAME_CALLS() || (first && LP_FRAME_ON()) ? lp_frame_now() : 0;
+  if (w32_log > 1 || (w32_log && first))
     fprintf(stderr, "w32: %s%s (esp 0x%x)\n", w32_log > 1 ? "" : "first call: ", name, (uint32_t)c->r[4]);
-  }
+  if (first) *seen = 1;
   if (f == audio_marker) {
     if (!audio_dispatch(c, name)) rc_fail("w32: audio_dispatch refused an import it named", 0);
   } else {
@@ -253,6 +255,21 @@ static void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen) {
     lp_frame_call(name, dt);
     if (first) lp_frame_event(LPF_IMPORT, dt, 0);
   }
+}
+
+// Each call: the function itself when nothing is noted. The game's menus make millions of calls a frame (a lock's
+// EnterCriticalSection, GetCurrentThreadId and LeaveCriticalSection for each item of a list), so what is done for
+// each one beside the function is a part of the pause. (No seen: a GetProcAddress cell's, which has no first call.)
+// Its second call (the first is logged) also tells the thunk to come here no more (rc32_import_direct: m, 0 for the main
+// image, and k; -1: a cell's).
+void rc32_import_direct(const rc32_module *m, int k, rc_fn f);  // rc32_image.c
+static inline void run(rc_ctx *c, const char *name, rc_fn f, uint8_t *seen, const rc32_module *m, int k) {
+  if (__builtin_expect((!seen || *seen) && !(w32_log > 1 || prof || LP_FRAME_CALLS()) && f != audio_marker, 1)) {
+    if (k >= 0) rc32_import_direct(m, k, f);
+    f(c);
+    return;
+  }
+  run_noted(c, name, f, seen);
 }
 
 static _Noreturn void missing(const char *name, uint32_t slot) {
@@ -270,7 +287,7 @@ void rc32_import_call(rc_ctx *c, int k) {
     if (!f) missing(rc32_imports[k].name, rc32_imports[k].slot);
     if (k < 4096) __atomic_store_n(&cache[k], f, __ATOMIC_RELEASE);
   }
-  run(c, rc32_imports[k].name, f, k < 4096 ? &seen[k] : 0);
+  run(c, rc32_imports[k].name, f, k < 4096 ? &seen[k] : 0, 0, k);
 }
 
 // a --module image (msvcr100, d3dx9_42, ...): its imports no other image exports
@@ -298,7 +315,7 @@ static void host_import(rc_ctx *c, const rc32_module *m, int k) {
     if (!f) missing(m->imports[k].name, m->imports[k].slot);
     __atomic_store_n(&mods[i].fns[k], f, __ATOMIC_RELEASE);
   }
-  run(c, m->imports[k].name, f, &mods[i].seen[k]);
+  run(c, m->imports[k].name, f, &mods[i].seen[k], m, k);
 }
 
 // --- GetProcAddress cells ------------------------------------------------------------------------
@@ -314,7 +331,7 @@ static int pcell_call(rc_ctx *c, uint32_t g) {
   if (!pcell_area || g < pcell_area || k >= n || (g & 3)) return 0;
   memcpy(&c->ret_to, RC32_H((uint32_t)c->r[4]), 4);
   c->r[4] = (uint32_t)(c->r[4] + 4);
-  run(c, pcell[k].name, pcell[k].fn, 0);
+  run(c, pcell[k].name, pcell[k].fn, 0, 0, -1);
   return 1;
 }
 

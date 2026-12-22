@@ -13,6 +13,9 @@
 #include <unistd.h>
 
 #include "rc_rt.h"
+#if defined(__linux__) && defined(__aarch64__)
+#include "rc_int.h"  // rc_ldmxcsr
+#endif
 
 static _Thread_local rc_thread *tls_thread;
 static pthread_key_t thread_key;
@@ -54,12 +57,28 @@ rc_thread *rc_thread_self(void) {
   t->ctx.r[4] = ((uint64_t)m + sz + pg) & ~15ull;
   t->ctx.mxcsr = 0x1f80;
   t->ctx.cg_fp = ~0ull;
+#ifdef __linux__
+  t->tid = (uint64_t)gettid();
+  pthread_attr_t at;
+  void *slo;
+  size_t ssz;
+  if (!pthread_getattr_np(pthread_self(), &at)) {
+    if (!pthread_attr_getstack(&at, &slo, &ssz)) t->nstack_lo = (uint64_t)slo, t->nstack_hi = (uint64_t)slo + ssz;
+    pthread_attr_destroy(&at);
+  }
+#if defined(__aarch64__)
+  // A new thread on the Mac starts with the default FPCR; a new Linux thread has the FPCR of the thread that made it,
+  // a guest's ldmxcsr included (as rc32_teb.c does for Learn & Play's threads)
+  rc_ldmxcsr(&t->ctx, 0x1f80);
+#endif
+#else
   uint64_t id;
   pthread_threadid_np(0, &id);
   t->tid = id;
   pthread_t self = pthread_self();
   t->nstack_hi = (uint64_t)pthread_get_stackaddr_np(self);
   t->nstack_lo = t->nstack_hi - pthread_get_stacksize_np(self);
+#endif
   tls_thread = t;
   pthread_setspecific(thread_key, t);
   return t;

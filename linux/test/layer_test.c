@@ -13,9 +13,10 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#include <xmmintrin.h>
 
 #include "dw.h"
+#include "rs_audio_host.h"   // the shared audio policy's calls, which the layer answers
+#include "rs_audio_input.h"
 
 static int g_failed;
 
@@ -146,6 +147,36 @@ static void test_static_initializers(void) {
   CHECK(FN(int (*)(pthread_cond_t *), "_pthread_cond_broadcast")(&c2.host) == 0 && c2.darwin[0] != 0x3CB0B1BB);
 }
 
+// Darwin's recursive initializer, made on first use by several threads at once: each locks it twice, which a mutex
+// seen before its kind (a normal one) would never return from. (x86-64 and qemu-user order memory strongly, so this
+// runs the path concurrently rather than proving arm64's ordering.)
+typedef union { pthread_mutex_t host; uint64_t darwin[8]; } darwin_mutex;
+static darwin_mutex g_race;
+static pthread_barrier_t g_race_start;
+static void *race_body(void *arg) {
+  int (*lock)(pthread_mutex_t *) = FN(int (*)(pthread_mutex_t *), "_pthread_mutex_lock");
+  int (*unlock)(pthread_mutex_t *) = FN(int (*)(pthread_mutex_t *), "_pthread_mutex_unlock");
+  pthread_barrier_wait(&g_race_start);
+  int ok = lock(&g_race.host) == 0 && lock(&g_race.host) == 0 && unlock(&g_race.host) == 0 && unlock(&g_race.host) == 0;
+  *(int *)arg = ok;
+  return NULL;
+}
+
+static void test_static_initializer_race(void) {
+  enum { THREADS = 6, ROUNDS = 100 };
+  int all = 1;
+  for (int round = 0; round < ROUNDS && all; round++) {
+    g_race = (darwin_mutex){.darwin = {0x32AAABA2}};
+    pthread_barrier_init(&g_race_start, NULL, THREADS);
+    pthread_t t[THREADS];
+    int ok[THREADS];
+    for (int k = 0; k < THREADS; k++) pthread_create(&t[k], NULL, race_body, &ok[k]);
+    for (int k = 0; k < THREADS; k++) pthread_join(t[k], NULL), all &= ok[k];
+    pthread_barrier_destroy(&g_race_start);
+  }
+  CHECK(all);
+}
+
 static void *thread_body(void *arg) {
   *(unsigned *)arg = FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")(pthread_self());
   FN(int (*)(const char *), "_pthread_setname_np")("a name longer than fifteen characters");
@@ -166,12 +197,33 @@ static void test_threads(void) {
   pthread_attr_setstacksize(&attr.host, 32768);  // and with a stack too small for this host: it gets a larger one
   // a thread asked for with a real-time policy starts all the same
   CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
-  CHECK(pthread_join(t, &result) == 0 && result == &id && id != 0);
-  CHECK(FN(int (*)(pthread_t, void **), "_pthread_join")((pthread_t)0, NULL) == 3);  // no such thread: ESRCH, not a fault
-  CHECK(FN(int (*)(pthread_t), "_pthread_detach")((pthread_t)0) == 3);
+  int (*join)(pthread_t, void **) = FN(int (*)(pthread_t, void **), "_pthread_join");
+  int (*detach)(pthread_t) = FN(int (*)(pthread_t), "_pthread_detach");
+  CHECK(join(t, &result) == 0 && result == &id && id != 0);
+  CHECK(join((pthread_t)0, NULL) == 3);  // no such thread: ESRCH, not a fault
+  CHECK(detach((pthread_t)0) == 3);
+  // A thread joined, then joined again and detached, as the game's thread objects do: no such thread, as macOS
+  // answers, not a read of the handle. With a stack beyond glibc's cache of stacks (40 MB; the translated build's are
+  // 64 MB) it is unmapped by the first join, and the second would fault.
+  pthread_attr_setstacksize(&attr.host, 64u << 20);
+  CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
+  CHECK(join(t, NULL) == 0);
+  CHECK(join(t, NULL) == 3 && detach(t) == 3);
+  // and one detached while it runs can't be joined after
+  CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
+  CHECK(detach(t) == 0 && join(t, NULL) == 3 && detach(t) == 3);
   CHECK(id != FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")(pthread_self()));
   CHECK(FN(unsigned (*)(pthread_t), "_pthread_mach_thread_np")((pthread_t)0) == 0);  // no thread, no port
   CHECK(FN(int (*)(pthread_attr_t *, int), "_pthread_attr_setdetachstate")(&attr.host, 7) == 22);
+  // a stack size as Darwin takes it: 64 KB, as the game asks for a thread when a tone changes, below glibc's least on
+  // arm64 (128 KB), taken and made that least; not a whole number of pages, or below Darwin's 8 KB, refused
+  int (*setstack)(pthread_attr_t *, size_t) = FN(int (*)(pthread_attr_t *, size_t), "_pthread_attr_setstacksize");
+  size_t stack = 0;
+  CHECK(setstack(&attr.host, 0x10000) == 0);
+  CHECK(!pthread_attr_getstacksize(&attr.host, &stack) && stack >= 0x10000 && stack >= (size_t)PTHREAD_STACK_MIN);
+  CHECK(setstack(&attr.host, 8192) == 0 && setstack(&attr.host, 4096) == 22 && setstack(&attr.host, 0x10001) == 22);
+  CHECK(FN(int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *), "_pthread_create")(&t, &attr.host, thread_body, &id) == 0);
+  CHECK(join(t, NULL) == 0);
   pthread_attr_destroy(&attr.host);
   int policy = 0, priority[2] = {0, 0}, want[2] = {40, 0};
   CHECK(FN(int (*)(pthread_t, int, const int *), "_pthread_setschedparam")(pthread_self(), 2, want) == 0);
@@ -220,14 +272,28 @@ static void test_sysctl(void) {
   n = sizeof cpus;
   CHECK(byname("hw.logicalcpu", &cpus, &n, NULL, 0) == 0 && n == 4 && cpus >= 1);
   n = sizeof sse2;
+#if defined(__x86_64__)
   CHECK(byname("hw.optional.sse2", &sse2, &n, NULL, 0) == 0 && sse2 == 1);
+#else
+  // On arm64 the answers are an Apple silicon Mac's to native code (hw.machine arm64, no hw.optional.sse2), as the Mac
+  // edition's translated build gets them, from macOS's own sysctl: what the game is told is the same as the Mac's arm64
+  // app is told. Its code only records them (the engine's description of the machine has three flags for MMX, SSE and
+  // SSE2, set on an answer of 1; Wwise asks for SSE3 and SSSE3), and its translation runs any x86-64 code either way.
+  errno = 0;
+  CHECK(byname("hw.optional.sse2", &sse2, &n, NULL, 0) == -1 && errno == ENOENT);
+#endif
   n = sizeof os;
   CHECK(byname("kern.ostype", os, &n, NULL, 0) == 0 && n == 7 && !strcmp(os, "Darwin"));
+#if defined(__x86_64__)
+  const char *arch = "x86_64";
+#else
+  const char *arch = "arm64";
+#endif
   n = 0;
-  CHECK(byname("hw.machine", NULL, &n, NULL, 0) == 0 && n == 7);  // the size alone
+  CHECK(byname("hw.machine", NULL, &n, NULL, 0) == 0 && n == strlen(arch) + 1);  // the size alone
   n = sizeof machine;
   errno = 0;
-  CHECK(byname("hw.machine", machine, &n, NULL, 0) == -1 && errno == ENOMEM && !memcmp(machine, "x8", 2));
+  CHECK(byname("hw.machine", machine, &n, NULL, 0) == -1 && errno == ENOMEM && !memcmp(machine, arch, 2));
   errno = 0;
   CHECK(byname("hw.no.such.name", &mem, &n, NULL, 0) == -1 && errno == ENOENT);
   int mib[2] = {6, 15};  // CTL_HW, HW_CPU_FREQ: asked by the engine into four bytes
@@ -295,6 +361,27 @@ static void test_libc(void) {
   memset(buf, 'x', sizeof buf);
   FN(void (*)(void *, const void *, size_t), "_memset_pattern16")(buf, "0123456789abcdef", 20);
   CHECK(!memcmp(buf, "0123456789abcdef0123x", 21));
+  // strncpy over itself, as the game's path tidying takes a "/./" out: copied first, then padded
+  char *(*game_strncpy)(char *, const char *, size_t) = FN(char *(*)(char *, const char *, size_t), "_strncpy");
+  char path[64] = "data/./assets/gameplay/tuner/target_icon.nif", *at = strstr(path, "/./");
+  CHECK(game_strncpy(at, at + 2, strlen(at + 2) + 1) == at);
+  CHECK(!strcmp(path, "data/assets/gameplay/tuner/target_icon.nif"));  // whole: glibc's own garbled such paths
+  memset(buf, 'x', sizeof buf);
+  game_strncpy(buf, "abc", 6);
+  CHECK(!memcmp(buf, "abc\0\0\0x", 7));  // padded to n, and no further
+  game_strncpy(buf, "abcdefgh", 4);
+  CHECK(!memcmp(buf, "abcd\0\0x", 7));   // no NUL where the source is longer
+  // memcpy over itself, as the game's wide string assign makes it: 452 bytes moved 448 bytes forward, as by memmove
+  static unsigned char wide[904], want[904];
+  for (int chk = 0; chk < 2; chk++) {
+    for (int i = 0; i < 904; i++) wide[i] = (unsigned char)(i * 7 + 1);
+    memcpy(want, wide, sizeof want);
+    memmove(want + 448, want, 452);
+    void *to = chk ? FN(void *(*)(void *, const void *, size_t, size_t), "___memcpy_chk")(wide + 448, wide, 452, 456)
+                   : FN(void *(*)(void *, const void *, size_t), "_memcpy")(wide + 448, wide, 452);
+    CHECK(to == wide + 448);
+    CHECK(!memcmp(wide, want, sizeof want));  // the last 4 bytes too: glibc's arm64 memcpy writes the first 4 there
+  }
   struct float2 { float sin, cos; };
   typedef struct float2 (*sincos_fn)(float);
   struct float2 sc = FN(sincos_fn, "___sincosf_stret")(0.0f);
@@ -481,6 +568,13 @@ static void test_cf(void) {
   CHECK(compare(&hello, same, 0) == -1 && compare(&hello, same, 1) == 0 && compare(same, &hello_wide, 1) == -1);
   release(made);
   release(same);
+  // an input's name, which the game reads in the system's encoding (Mac Roman): whole, in ASCII, letters without accents
+  static const char microphone[] = "R\xc3\x98" "DE \xc5\x81\xc3\xb3" "d\xc5\xba, Zo\xc3\xab\xe2\x80\x99s \xe9\xba\xa6 \xf0\x9f\x8e\xb8";
+  made = FN(void *(*)(void *, const void *, long, uint32_t, unsigned char), "_CFStringCreateWithBytes")(NULL, microphone, sizeof microphone - 1, 0x08000100, 0);
+  const uint32_t system_encoding = FN(uint32_t (*)(void), "_CFStringGetSystemEncoding")();
+  CHECK(cstring(made, buf, sizeof buf, system_encoding) && !strcmp(buf, "RODE Lodz, Zoe's ? ?"));
+  CHECK(!cstring(made, buf, sizeof buf, 0x600));
+  release(made);
 
   void *uuid = FN(void *(*)(void *, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t,
                             uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t), "_CFUUIDCreateWithBytes")(
@@ -519,18 +613,6 @@ static void test_display(void) {
   void *matching = FN(void *(*)(const char *), "_IOServiceMatching")("IOEthernetInterface");
   CHECK(matching && FN(int (*)(unsigned, void *, unsigned *), "_IOServiceGetMatchingServices")(0, matching, &iterator) == 0);
   CHECK(iterator == 0 && FN(unsigned (*)(unsigned), "_IOIteratorNext")(iterator) == 0);
-}
-
-// The 4x4 inverse, called as the game calls it: the matrix by value in memory, the result through a pointer.
-static void test_simd(void) {
-  typedef struct { float m[16]; } __attribute__((aligned(16))) mat4;
-  const mat4 *identity = dw_data("_matrix_identity_float4x4");
-  CHECK(identity->m[0] == 1 && identity->m[5] == 1 && identity->m[10] == 1 && identity->m[15] == 1 && identity->m[1] == 0);
-  mat4 a = {{2, 0, 0, 0, 0, 4, 0, 0, 0, 0, 8, 0, 1, 2, 3, 1}};  // a scale with a translation in the last column
-  mat4 r = FN(mat4 (*)(mat4), "___invert_f4")(a);
-  CHECK(r.m[0] == 0.5f && r.m[5] == 0.25f && r.m[10] == 0.125f && r.m[12] == -0.5f && r.m[13] == -0.5f && r.m[14] == -0.375f && r.m[15] == 1);
-  mat4 back = FN(mat4 (*)(mat4), "___invert_f4")(r);
-  CHECK(!memcmp(&back, &a, sizeof a));
 }
 
 // The audio devices and the graph, silent: the game's callback is called on the clock with buffers in its format.
@@ -714,6 +796,39 @@ static void test_audio_input(void) {
   CHECK(get(cable, &level, 0, NULL, &size, &read_back) == 0 && read_back == 1.0f);
   CHECK(set(cable, &level, 0, NULL, 4, &volume) == 0 && g_hardware_level == 0.375f);
   CHECK(get(cable, &level, 0, NULL, &size, &read_back) == 0 && read_back == 0.375f);
+
+  // the shared audio policy's calls (rs_audio_host.h), as the Learn & Play edition's audio layer makes them: the same
+  // devices, answered by the layer
+  char dev_name[128];
+  rs_audio_dev_name(cable, dev_name, sizeof dev_name);
+  CHECK(strstr(dev_name, "Rocksmith USB Guitar Adapter") != NULL);
+  rs_audio_dev_name(0x999, dev_name, sizeof dev_name);
+  CHECK(!strcmp(dev_name, "?"));
+  CHECK(rs_audio_is_cable(cable) && !rs_audio_is_cable(list[9]) && !rs_audio_is_cable(list[10]));
+  CHECK(rs_audio_has_input(cable) && !rs_audio_has_output(cable) && !rs_audio_has_input(list[10]) && rs_audio_has_output(list[10]));
+  CHECK(rs_audio_channels(cable, kAudioObjectPropertyScopeInput) == 1 && rs_audio_channels(cable, CC('o', 'u', 't', 'p')) == 0);
+  CHECK(rs_audio_channels(list[1], kAudioObjectPropertyScopeInput) == 1);  // a channel of the interface: one
+  CHECK(rs_audio_channels(list[10], CC('o', 'u', 't', 'p')) == 2 && rs_audio_channels(list[10], kAudioObjectPropertyScopeInput) == 0);
+  double nominal = 0;
+  CHECK(rs_audio_dev_get(cable, CC('n', 's', 'r', 't'), &nominal, sizeof nominal) && nominal == 48000.0);
+  CHECK(!rs_audio_dev_get(cable, CC('n', 's', 'r', 't'), &nominal, 4));  // not of that size
+  // a device's buffer as the Mac's policy sets it: an input's at most 128 frames, the output's at most the cap
+  CHECK(rs_audio_set_device_buffer(cable, 256, "test") == 128);
+  CHECK(rs_audio_set_device_buffer(cable, 64, "test") == 64);  // (the 64 frames the capture below is to start with)
+  CHECK(rs_audio_set_device_buffer(list[10], 512, "test") == 256);
+  CHECK(rs_audio_set_device_buffer(list[10], 64, "test") == 64);
+  setenv("RS_AUDIO_FRAMES", "8", 1);
+  CHECK(rs_audio_set_device_buffer(list[10], 512, "test") == 32);  // 32 frames at least
+  setenv("RS_AUDIO_FRAMES", "1024", 1);
+  CHECK(rs_audio_set_device_buffer(list[10], 256, "test") == 256);  // (the output keeps to its cap)
+  unsetenv("RS_AUDIO_FRAMES");
+  CHECK(rs_audio_frames_wanted(77) == 77);
+  CHECK(rs_audio_set_device_buffer(list[10], 4096, "test") == 256);  // (the layer's own again)
+  rs_audio_make_realtime(128, 48000, "test");  // (no way, with this backend: said in the log)
+  rs_audio_workgroup wg = {.joined = 1};
+  rs_audio_wg_join(&wg, cable, "test");
+  CHECK(!wg.joined);
+  rs_audio_wg_leave(&wg);
 
   // the guitar's input: a procedure made on the device, started, and called with what the backend captures
   void *proc_id = NULL;
@@ -1162,6 +1277,49 @@ static int replug_heard(int handed) {  // the cable's capture running, and (as c
   capture(__atomic_load_n(&g_cable_ctx, __ATOMIC_RELAXED), samples, 64);
   return g_io_calls == 1 && g_io_last == 63.0f / 64.0f;
 }
+
+// Inputs of one name, told apart as on the Mac (rs_audio_name_number): the inputs a server makes of one card, all
+// by the card's name, and two identical interfaces; never the Real Tone Cables, which the players' code tells apart.
+static int g_first_out;  // the first of the interfaces pulled out
+static int twin_inputs(dw_audio_input *list, int max) {
+  static const struct { const char *name, *uid; int channels, outputs; } k[] = {
+      {"Rocksmith USB Guitar Adapter", "twin.cable-2", 1, 0}, {"Rocksmith USB Guitar Adapter", "twin.cable-1", 1, 0},
+      {"Twin", "twin.interface-b", 2, 1}, {"Twin", "twin.interface-a", 2, 1},  // (the later one by its uid listed first)
+      {"Laptop\xc3\xa9", "twin.mic-1", 1, 0}, {"Laptop\xc3\xa9", "twin.mic-2", 1, 0}};
+  int n = 0;
+  for (int i = 0; i < 6 && n < max; i++) {
+    if (i == 3 && g_first_out) continue;
+    memset(&list[n], 0, sizeof list[n]);
+    strcpy(list[n].name, k[i].name), strcpy(list[n].uid, k[i].uid);
+    list[n].channels = k[i].channels, list[n].usb = 1, list[n].card = 5 + i, list[n].outputs = k[i].outputs;
+    n++;
+  }
+  return n;
+}
+static void test_audio_names(void) {
+  static const dw_audio_backend backend = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = twin_inputs};
+  static const char *const want[][9] = {
+      {"Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter", "Twin 2 channel 1", "Twin 2 channel 2",
+       "Twin channel 1", "Twin channel 2", "Laptop\xc3\xa9", "Laptop\xc3\xa9 2", NULL},
+      {"Rocksmith USB Guitar Adapter", "Rocksmith USB Guitar Adapter", "Twin channel 1", "Twin channel 2",  // (moved up)
+       "Laptop\xc3\xa9", "Laptop\xc3\xa9 2", NULL}};
+  const struct { uint32_t selector, scope, element; } devices = {0x64657623 /* 'dev#' */, 0x676c6f62 /* 'glob' */, 0};
+  dw_audio_set_backend(&backend);
+  for (g_first_out = 0; g_first_out < 2; g_first_out++) {
+    uint32_t list[16], size = sizeof list, n = 0;
+    CHECK(FN(int (*)(uint32_t, const void *, uint32_t, const void *, uint32_t *, void *), "_AudioObjectGetPropertyData")(1, &devices, 0, NULL, &size, list) == 0);
+    for (; want[g_first_out][n]; n++) {
+      char text[64] = "";
+      CHECK((n + 2) * 4 <= size);  // (the output is the last)
+      rs_audio_dev_name(list[n], text, sizeof text);
+      CHECK(!strcmp(text, want[g_first_out][n]));
+      CHECK(rs_audio_dev_number(list[n]) == 0);  // the name has it: Learn & Play's layer adds none
+    }
+    CHECK(size == (n + 1) * 4);
+  }
+  g_first_out = 0;
+  dw_audio_set_backend(NULL);
+}
 static void test_audio_replug(int handed) {
   static const dw_audio_backend direct = {.name = "test", .start = backend_start, .stop = backend_stop, .inputs = replug_inputs,
       .capture_start = replug_capture_start, .capture_stop = replug_capture_stop, .level_get = replug_level_get,
@@ -1358,98 +1516,11 @@ static void test_audio(void) {
 #undef CC
 }
 
-// vDSP's FFT as the game calls it: split-complex arrays, no scaling either way.
-static void test_accelerate(void) {
-  struct split { float *real, *imag; };
-  void *(*create)(unsigned long, int) = FN(void *(*)(unsigned long, int), "_vDSP_create_fftsetup");
-  void (*fft)(const void *, const struct split *, long, const struct split *, long, unsigned long, int) =
-      FN(void (*)(const void *, const struct split *, long, const struct split *, long, unsigned long, int), "_vDSP_fft_zop");
-  void *setup = create(10, 0);  // up to 1,024 points
-  CHECK(setup != NULL && create(10, 1) == NULL);
-  enum { N = 256 };
-  static float xr[N], xi[N], yr[N], yi[N], zr[N], zi[N];
-  for (int i = 0; i < N; i++) xr[i] = cosf(2.0f * 3.14159265f * 5.0f * (float)i / N), xi[i] = 0;  // five cycles
-  struct split x = {xr, xi}, y = {yr, yi}, z = {zr, zi};
-  fft(setup, &x, 1, &y, 1, 8, 1);  // forward, on a setup made for a larger size
-  int peaks = 0;
-  for (int k = 0; k < N; k++) {
-    float mag = sqrtf(yr[k] * yr[k] + yi[k] * yi[k]);
-    if (k == 5 || k == N - 5) peaks += fabsf(mag - N / 2.0f) < 0.05f;  // half the points in each of the two bins
-    else CHECK(mag < 0.05f);
-  }
-  CHECK(peaks == 2);
-  fft(setup, &y, 1, &z, 1, 8, -1);  // and back: the input times the number of points
-  float worst = 0;
-  for (int i = 0; i < N; i++) {
-    float d = fabsf(zr[i] / N - xr[i]);
-    if (d > worst) worst = d;
-    if (fabsf(zi[i] / N) > worst) worst = fabsf(zi[i] / N);
-  }
-  CHECK(worst < 1e-4f);
-  // an impulse at point one: a turning phase, e^(-2 pi i k / N) forward
-  for (int i = 0; i < N; i++) xr[i] = i == 1, xi[i] = 0;
-  fft(setup, &x, 1, &y, 1, 8, 1);
-  CHECK(fabsf(yr[0] - 1) < 1e-5f && fabsf(yi[N / 4] + 1) < 1e-4f && fabsf(yr[N / 2] + 1) < 1e-4f);
-  FN(void (*)(void *), "_vDSP_destroy_fftsetup")(setup);
-
-  // Against a plain DFT in doubles: the game's size (8,192, PFFFT's path), forward and inverse, with a stride of 2
-  // and the output over the input; and 8 points (below PFFFT's 16: the radix-2 path).
-  setup = create(13, 0);
-  CHECK(setup != NULL);
-  static const unsigned sizes[] = {13, 3};
-  for (unsigned t = 0; t < 2; t++)
-    for (int dir = 1; dir >= -1; dir -= 2) {
-      unsigned log2n = sizes[t];
-      long n = 1L << log2n;
-      float *re = malloc(2 * n * sizeof(float)), *im = malloc(2 * n * sizeof(float));
-      double *wr = malloc(n * sizeof(double)), *wi = malloc(n * sizeof(double));
-      for (long i = 0; i < n; i++) {
-        wr[i] = sin(0.37 * (double)i) + 0.25 * cos(1.9 * (double)i), wi[i] = 0.5 * sin(0.011 * (double)(i * i));
-        re[2 * i] = (float)wr[i], im[2 * i] = (float)wi[i];
-      }
-      struct split io = {re, im};
-      fft(setup, &io, 2, &io, 2, log2n, dir);
-      double worst = 0, big = 0;
-      for (long k = 0; k < n; k += (n > 64 ? 97 : 1)) {  // every point of the small one, a spread of the large
-        double sr = 0, si = 0;
-        for (long i = 0; i < n; i++) {
-          double a = -dir * 2.0 * M_PI * (double)((i * k) % n) / (double)n;
-          sr += wr[i] * cos(a) - wi[i] * sin(a), si += wr[i] * sin(a) + wi[i] * cos(a);
-        }
-        worst = fmax(worst, fmax(fabs(re[2 * k] - sr), fabs(im[2 * k] - si)));
-        big = fmax(big, fmax(fabs(sr), fabs(si)));
-      }
-      CHECK(worst < 1e-5 * (big + 1) * log2n);
-      free(re), free(im), free(wr), free(wi);
-    }
-  FN(void (*)(void *), "_vDSP_destroy_fftsetup")(setup);
-
-  float four[4] = {0.0f, 1.0f, 2.0f, 3.0f}, two[4] = {2.0f, 2.0f, 2.0f, 2.0f}, out[4];
-  _mm_storeu_ps(out, FN(__m128 (*)(__m128, __m128), "_vpowf")(_mm_loadu_ps(four), _mm_loadu_ps(two)));
-  CHECK(out[0] == 0.0f && out[1] == 1.0f && out[2] == 4.0f && out[3] == 9.0f);
-  _mm_storeu_ps(out, FN(__m128 (*)(__m128), "_vcosf")(_mm_loadu_ps(four)));
-  CHECK(out[0] == 1.0f && fabsf(out[1] - cosf(1.0f)) < 1e-6f);
-  // libmvec's, against double precision: within 4 units in the last place (vForce's bound), over a wide range
-  double worst_cos = 0, worst_pow = 0;
-  for (int i = 0; i < 4000; i += 4) {
-    float x[4], y[4], c[4], p[4];
-    for (int k = 0; k < 4; k++) x[k] = (float)(i + k - 2000) * 0.37f, y[k] = (float)((i + k) % 97) / 24.0f - 1.0f;
-    _mm_storeu_ps(c, FN(__m128 (*)(__m128), "_vcosf")(_mm_loadu_ps(x)));
-    for (int k = 0; k < 4; k++) x[k] = fabsf(x[k]) + 0.01f;
-    _mm_storeu_ps(p, FN(__m128 (*)(__m128, __m128), "_vpowf")(_mm_loadu_ps(x), _mm_loadu_ps(y)));
-    for (int k = 0; k < 4; k++) {
-      double rc = cos((double)((float)(i + k - 2000) * 0.37f)), rp = pow((double)x[k], (double)y[k]);
-      worst_cos = fmax(worst_cos, fabs(c[k] - rc) / fabs((double)nextafterf((float)rc, INFINITY) - (float)rc));
-      worst_pow = fmax(worst_pow, fabs(p[k] - rp) / fabs((double)nextafterf((float)rp, INFINITY) - (float)rp));
-    }
-  }
-  CHECK(worst_cos <= 4 && worst_pow <= 4);
-}
-
 int main(void) {
   setenv("RS_DARWIN_LOG", "0", 1);  // what the layer refuses below is refused on purpose
   dw_init();
   test_static_initializers();
+  test_static_initializer_race();
   test_threads();
   test_mach();
   test_sysctl();
@@ -1459,13 +1530,12 @@ int main(void) {
   test_files();
   test_cf();
   test_display();
-  test_simd();
   test_audio();
   test_audio_input();
   test_audio_handed();
+  test_audio_names();
   test_audio_replug(0);
   test_audio_replug(1);
-  test_accelerate();
   test_tables();
   test_errno();
   test_pthread();

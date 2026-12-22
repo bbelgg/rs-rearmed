@@ -19,8 +19,9 @@ recompiler's cases skip without Unicorn.
 
 RS_VIRTUAL_MAC=1 says the Mac is a virtual one, as GitHub's are: Metal, through a virtual device, no OpenGL, and no
 real time under load. The CTest tests labelled needs-opengl are left out, and each suite's note says how many; lp.d3d9
-runs on Metal alone, opengl.metal.cache leaves out its checks of archive misses, and lp.d3d9 and lp.audio their checks
-of pace (docs/mac/TESTING.md, On GitHub).
+runs on Metal alone, opengl.metal.cache leaves out its checks of archive misses, lp.d3d9, lp.audio and
+platform.present.metal (in ct.platform) their checks of pace, and audio.fake.live (in ct.audio) lets its ring run dry
+only after a hold-up (docs/mac/TESTING.md, On GitHub).
 
 Nothing here needs the game, and nothing here runs it: don't start this during a game run, as it builds. Nor does it
 build or run the Linux edition, which needs x86-64 Linux: where the changes call for Linux's build or game run
@@ -62,7 +63,7 @@ def python():
 
 
 def tool(name):
-    """cmake and ctest from the build's venv when it has them (docs/mac/INSTALL.md, no Homebrew)."""
+    """cmake and ctest from the build's venv when it has them (docs/mac/details/INSTALL.md, no Homebrew)."""
     venv = os.path.join(build_dir(), "venv", "bin", name)
     return venv if os.access(venv, os.X_OK) else name
 
@@ -180,7 +181,8 @@ def main():
     need_cmake = [n for n in names if scope.SUITES[n][1] == "ctest" or "{cmake}" in scope.SUITES[n][2]]
     if need_cmake:
         if not os.path.exists(os.path.join(cmake_dir(), "build.ninja")):
-            print("no CMake build at %s (docs/mac/INSTALL.md, build by hand): its suites are left out" % cmake_dir())
+            print("no CMake build at %s (docs/mac/details/INSTALL.md, build by hand): its suites are left out"
+                  % cmake_dir())
             for n in need_cmake:
                 results.append({"suite": n, "what": scope.SUITES[n][0], "status": "skip", "seconds": 0.0,
                                 "note": "no CMake build"})

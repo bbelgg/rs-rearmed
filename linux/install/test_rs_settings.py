@@ -212,6 +212,148 @@ class Files(unittest.TestCase):
         self.assertEqual(notes, ["[settings] RS_MODS_MULTIPLAYER=0", "[options] RS_AUDIO_FRAMES=128"])
 
 
+class LearnAndPlay(unittest.TestCase):
+    """Learn & Play's page: what its program on Linux reads, of the Mac installer's Learn & Play sheet and of Linux's
+    own, in the same files of its own folder."""
+    ROOT = os.path.join(HERE, "..", "..")
+    # Left out, each for a reason rs_settings.py's LP_OFFERED says: the Mac game's audio, Apple's, and the one rule of
+    # WirePlumber's, which the Mac game's page has
+    LEFT_OUT = ("RS_AUDIO_INPUT_LEAN", "RS_AUDIO_STABLE_UIDS", "RS_AUDIO_SET_RATE", "RS_AUDIO_INPUTS_FIRST",
+                "RS_METAL_COLORS", "RS_AUDIO_USB_STEADY")
+
+    def lp_settings_c(self):
+        path = os.path.join(self.ROOT, "win-x86", "app", "lp_settings.c")
+        if not os.path.exists(path):
+            self.skipTest("Learn & Play's source is not here (a packaged build)")
+        return read(path)
+
+    def test_every_option_offered_is_read_where_it_says(self):
+        for key, source in rs_settings.LP_OFFERED.items():
+            path = os.path.join(self.ROOT, source)
+            if not os.path.exists(path):
+                self.skipTest("the sources are not here (a packaged build)")
+            self.assertIn('"%s"' % key, read(path), key)
+
+    def test_every_option_offered_is_one_the_programs_reader_takes(self):
+        src = self.lp_settings_c()
+        shared = re.findall(r'"([A-Z0-9_]+)"', re.search(r"lp_options_keys\[\] = \{(.*?)\};", src, re.S).group(1))
+        own = re.findall(r'"([A-Z0-9_]+)"', re.search(r"#ifdef __linux__\n.*?lp_linux_options_keys\[\] = \{(.*?)\};",
+                                                      src, re.S).group(1))
+        linux = {o.key for o in rs_settings.LINUX_ONLY}
+        for o in rs_settings.lp_options():
+            self.assertIn(o.key, own if o.key in linux else shared, o.key)
+        self.assertEqual(set(own), {o.key for o in rs_settings.lp_options()} & linux)
+        mods = re.findall(r'"([A-Z0-9_]+)"', re.search(r"lp_settings_keys\[\] = \{(.*?)\};", src, re.S).group(1))
+        self.assertEqual(list(rs_settings.MOD_KEYS), mods)  # (the page's mods: the same list)
+
+    def test_what_is_offered_and_left_out(self):
+        offered = [o.key for o in rs_settings.lp_options()]
+        self.assertEqual(set(offered), set(rs_settings.LP_OFFERED))
+        self.assertEqual(len(offered), len(set(offered)))
+        for key in self.LEFT_OUT:
+            self.assertIn(key, rs_settings.OPTION, key)
+            self.assertNotIn(key, offered, key)
+        self.assertEqual(set(offered) | set(self.LEFT_OUT), set(rs_settings.OPTION))  # (every option is one or other)
+        for key in ("RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_FULLSCREEN", "RS_D3D9_DISPLAY", "RS_AUDIO_RS_NAMES"):
+            self.assertIn(key, offered)
+        # the Mac game's page as it was
+        self.assertNotIn("RS_D3D9_DISPLAY", [o.key for o in rs_settings.shown()])
+        self.assertIn("RS_AUDIO_USB_STEADY", [o.key for o in rs_settings.shown()])
+        self.assertIn("RS_LATENCY_BUFFER", [o.key for o in rs_settings.shown()])
+
+    def test_the_macs_learn_and_play_sheet(self):
+        """What the Mac installer's sheet has for Learn & Play is here but for what its program on Linux does not read,
+        and what it has for the Mac game alone is not, but Mesa's own thread, which Learn & Play's window here has, and
+        the latency buffer, which its start here writes."""
+        if not os.path.exists(SWIFT):
+            self.skipTest("the Mac installer's source is not here (a packaged build)")
+        swift = read(SWIFT)
+        editions = dict(re.findall(r'OptionSpec\(key: "(\w+)".*?editions: "(\w+)"', swift, re.S))
+        offered = set(rs_settings.LP_OFFERED)
+        for key, e in editions.items():
+            if e == "mac":
+                self.assertEqual(key in offered, key in ("RS_GL_MTENGINE", "RS_LATENCY_BUFFER"), key)
+            else:
+                self.assertEqual(key in offered, key not in self.LEFT_OUT, key)
+        lp_details = dict(re.findall(r'BuiltInMod\(key: "(\w+)"(?:(?!BuiltInMod\().)*?lpDetail: "([^"]+)"', swift, re.S))
+        self.assertEqual(rs_settings.detail(rs_settings.MODS[1], True), lp_details["RS_MODS_FIXES"])
+
+    def test_the_lines_and_words(self):
+        for o in rs_settings.lp_options() + list(rs_settings.MODS):
+            self.assertLessEqual(len(rs_settings.brief(o, True)), rs_settings.BRIEF_MAX, o.key)
+            for word in ("Metal", "launchctl", "CoreAudio", "Retina", "Apple", "Dock", "LatencyBuffer"):
+                self.assertNotIn(word, rs_settings.detail(o, True), o.key)
+                self.assertNotIn(word, rs_settings.brief(o, True), o.key)
+                self.assertNotIn(word, rs_settings.title(o), o.key)
+            if o.key in rs_settings.OPTION:  # (none greyed: all of them work there)
+                self.assertTrue(rs_settings.available(o, True), o.key)
+        for key in rs_settings.LP_BRIEF:
+            self.assertIn(key, rs_settings.LP_DETAIL)
+        o = rs_settings.OPTION["RS_AUDIO_MIN_QUANTUM"]  # (no effect in exclusive mode, on by default there: said)
+        for words in (rs_settings.brief(o, True), rs_settings.detail(o, True)):
+            self.assertIn("with Exclusive mode", words)
+        self.assertNotIn("Exclusive mode", rs_settings.detail(o))
+        # the Mac game's page keeps its own words
+        o = rs_settings.OPTION["RS_AUDIO_FRAMES"]
+        self.assertEqual(rs_settings.detail(o), rs_settings.LINUX_DETAIL["RS_AUDIO_FRAMES"])
+        self.assertEqual(rs_settings.brief(o), rs_settings.LINUX_BRIEF["RS_AUDIO_FRAMES"])
+        self.assertEqual(rs_settings.detail(rs_settings.MODS[1]), rs_settings.MODS[1].detail)
+
+    def test_exclusive_mode_can_be_switched_off(self):
+        """Without the switch its program follows ExclusiveMode in Learn & Play's Rocksmith.ini (lp_audio.c), on as the
+        Windows game comes: its page offers the default, on and off, and off is written; the Mac game's, a toggle."""
+        o = rs_settings.OPTION["RS_AUDIO_EXCLUSIVE"]
+        self.assertEqual(rs_settings.kind(o), o.kind)
+        self.assertEqual(o.kind, ("toggle", False))
+        kind = rs_settings.kind(o, True)
+        self.assertEqual(kind[0], "choice")
+        self.assertEqual([v for _, v in kind[1]], ["", "1", "0"])
+        self.assertEqual(rs_settings.choices(o, lp=True), kind[1])
+        for value in ("", "0", "1"):
+            self.assertTrue(rs_settings.valid(o, value, True), value)
+        self.assertFalse(rs_settings.valid(o, "2", True))
+        self.assertIn("ExclusiveMode", rs_settings.detail(o, True))
+        self.assertNotIn("ExclusiveMode", rs_settings.detail(o))
+        for key in rs_settings.LP_CHOICES:
+            self.assertIn(key, rs_settings.LP_OFFERED)
+            self.assertIn(key, rs_settings.LP_DETAIL)  # (what its default is, in its words)
+        lp_audio = os.path.join(self.ROOT, "linux", "lp", "lp_audio.c")
+        if os.path.exists(lp_audio):
+            self.assertIn("rsl_audio_exclusive_ini(", read(lp_audio))
+        home = tempfile.mkdtemp(prefix="rs-settings-test-")
+        self.addCleanup(shutil.rmtree, home, True)
+        rs_settings.save_options(home, {"RS_AUDIO_EXCLUSIVE": "0"})
+        self.assertEqual(rs_settings.read_options(home), {"RS_AUDIO_EXCLUSIVE": "0"})
+
+    def test_every_option_once_in_its_group_or_under_advanced(self):
+        rows = [o.key for g in rs_settings.GROUPS for a in (False, True) for o in rs_settings.in_group(g, a, True)]
+        self.assertEqual(sorted(rows), sorted(rs_settings.LP_OFFERED))
+        groups = {g: [o.key for o in rs_settings.in_group(g, lp=True)] for g in rs_settings.GROUPS}
+        self.assertEqual(groups[rs_settings.AUDIO][:4], ["RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE",
+                                                         "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_FRAMES"])
+        self.assertEqual(groups[rs_settings.PICTURE][0], "RS_FULLSCREEN")
+        self.assertIn("RS_D3D9_DISPLAY", [o.key for o in rs_settings.in_group(rs_settings.PICTURE, True, True)])
+
+    def test_its_files_are_in_its_own_folder(self):
+        """Saved and read in learn-play/, as its program reads them (lp_main.c: settings.env and options.env in its
+        home), the Mac game's files as they were."""
+        import rs_lp
+        home = tempfile.mkdtemp(prefix="rs-settings-test-")
+        self.addCleanup(shutil.rmtree, home, True)
+        lp = rs_lp.home_of(home)
+        rs_settings.save_mods_off(home, {"RS_MODS_INTRO"})
+        rs_settings.save_mods_off(lp, {"RS_REARMED"})
+        rs_settings.save_options(lp, {"RS_AUDIO_BACKEND": "pulse", "RS_D3D9_DISPLAY": "1280x720", "RS_FPS": "60"})
+        self.assertEqual(read(os.path.join(lp, "settings.env")).splitlines()[-1], "RS_REARMED=0")
+        self.assertEqual(read(os.path.join(lp, "options.env")).splitlines()[-3:],
+                         ["RS_FPS=60", "RS_D3D9_DISPLAY=1280x720", "RS_AUDIO_BACKEND=pulse"])
+        self.assertEqual(rs_settings.read_mods_off(lp), {"RS_REARMED"})
+        self.assertEqual(rs_settings.read_options(lp), {"RS_AUDIO_BACKEND": "pulse", "RS_D3D9_DISPLAY": "1280x720",
+                                                        "RS_FPS": "60"})
+        self.assertEqual(rs_settings.read_mods_off(home), {"RS_MODS_INTRO"})
+        self.assertFalse(os.path.exists(rs_settings.options_file(home)))
+
+
 class UsbRule(unittest.TestCase):
     """Steady latency for USB audio: WirePlumber's rule, written and removed with a stand-in for the commands."""
     def setUp(self):

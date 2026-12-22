@@ -6,7 +6,7 @@
 #   LP_IMAGE     the game image, built by win-x86/image/lp_image.py (required)
 #   GEN_DIR      output directory         (default $LP_BUILD/game/gen)
 #   OBJ_DIR      object directory         (default $LP_BUILD/game/obj)
-#   LP_JOBS      parallelism              (default: hw.ncpu)
+#   LP_JOBS      parallelism              (default: the cores, hw.ncpu on the Mac)
 #   LP_PY        python with capstone     (default: python3 from venv or system)
 #   RS_NINJA     ninja                    (default: the one next to the python, else ninja on PATH)
 #   LP_WRAPPERS  wrapper table at the image base (default: IMAGE without .exe + .wrappers.tsv)
@@ -23,7 +23,7 @@ recomp=$root/tools/ws7/recomp
 img=${LP_IMAGE:?set LP_IMAGE to the game image built by win-x86/image/lp_image.py}
 gen=${GEN_DIR:-${LP_BUILD:?set LP_BUILD or GEN_DIR}/game/gen}
 obj=${OBJ_DIR:-$LP_BUILD/game/obj}
-jobs=${LP_JOBS:-$(sysctl -n hw.ncpu)}
+jobs=${LP_JOBS:-$(if [ "$(uname -s)" = Darwin ]; then sysctl -n hw.ncpu; else getconf _NPROCESSORS_ONLN; fi)}
 
 # Find python with capstone
 if [ -n "${LP_PY:-}" ]; then
@@ -56,12 +56,15 @@ wrappers=
 
 echo "=== Translating $img → $gen (jobs=$jobs) ==="
 # The options are the installer's (win-x86/install/lp_build.py, TRANSLATE_OPTS): -mno-outline keeps the
-# machine outliner from splitting the generated code into fragments (docs/windows/PERFORMANCE.md)
+# machine outliner from splitting the generated code into fragments (docs/windows/details/PERFORMANCE.md). It is for
+# clang on arm64, the Mac's; gcc doesn't take it, so Linux leaves it out.
+opt=-O2
+[ "$(uname -s)" != Darwin ] || opt="-O2 -mno-outline"
 "$py" -I "$recomp/build/gen_image_pe.py" "$img" "$gen" \
   --jobs "$jobs" \
   --obj-dir "$obj" \
   --cflags="-w ${LP_CFLAGS:-}" \
-  --opt="-O2 -mno-outline" \
+  --opt="$opt" \
   --target win-x86 \
   $skip $wrappers
 

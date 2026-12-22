@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "dw.h"
+#include "dw_audio.h"  // the types of the calls below, and the calls
 #include "dw_cf.h"
 #include "rs_audio_host.h"   // the Mac app's audio policy (shims/coreaudio), compiled as it is: its switches and log
 #include "rs_audio_input.h"  // the guitar input's settings, the list's entries and the level
@@ -40,35 +41,6 @@ enum {
 };
 enum { SYSTEM = 1, DEVICE_OUT = 0x101, STREAM_OUT = 0x201 };
 enum { SCOPE_GLOBAL = FOURCC('g', 'l', 'o', 'b'), SCOPE_INPUT = FOURCC('i', 'n', 'p', 't'), SCOPE_OUTPUT = FOURCC('o', 'u', 't', 'p') };
-
-typedef struct {
-  uint32_t selector, scope, element;
-} prop_address;
-
-typedef struct {  // AudioStreamBasicDescription, 40 bytes
-  double rate;
-  uint32_t format, flags, bytes_per_packet, frames_per_packet, bytes_per_frame, channels, bits, reserved;
-} stream_format;
-
-typedef struct {  // AudioBuffer
-  uint32_t channels, bytes;
-  void *data;
-} audio_buffer;
-
-typedef struct {  // AudioBufferList with room for 8 buffers
-  uint32_t count;
-  audio_buffer buffers[8];
-} buffer_list;
-
-typedef struct {  // AudioTimeStamp, 64 bytes
-  double sample_time;
-  uint64_t host_time;
-  double rate_scalar;
-  uint64_t word_clock;
-  uint8_t smpte[24];
-  uint32_t flags, reserved;
-} time_stamp;
-_Static_assert(sizeof(stream_format) == 40 && sizeof(time_stamp) == 64 && sizeof(audio_buffer) == 16, "CoreAudio's layouts");
 
 static double g_rate = 48000.0;
 static uint32_t g_frames = 256;  // the device's buffer: the Mac's default
@@ -121,12 +93,12 @@ static uint32_t out_frames(void) {
 #define MAX_INPUTS 32  // the entries there have been in a run (the game opens ten at most)
 #define DEVICE_IN(i) (0x110 + (uint32_t)(i))
 #define STREAM_IN(i) (0x210 + (uint32_t)(i))
-typedef int (*io_proc)(uint32_t device, const void *now, const void *input, const void *input_time, void *output,
-                       const void *output_time, void *client);
+_Static_assert(DW_AUDIO_OUTPUT == DEVICE_OUT && DW_AUDIO_INPUT_FIRST == DEVICE_IN(0) && DW_AUDIO_INPUTS == MAX_INPUTS, "dw_audio.h's numbers");
 typedef struct pace pace;  // what an input has captured, kept for the hand-over (below)
 typedef struct {
   dw_audio_input info;  // the device it is of
-  char name[176], uid[208];  // the entry's own: "<name> channel 5", "<uid>#5"
+  // the entry's own: "<name> channel 5" ("<name> 2 channel 5" for a second device of the name), "<uid>#5"
+  char name[176], uid[208];
   int channel;          // the channel it is (from 0), or -1: the device as it is
   int take;             // the channel the game hears of it, alone (from 0), or -1: every channel, as captured
   int shown;            // the channels the game is told it has
@@ -158,8 +130,7 @@ static int g_ninputs;
 static const dw_audio_backend *g_backend;
 static pthread_mutex_t g_inputs_lock = PTHREAD_MUTEX_INITIALIZER;
 
-// What the shared policy asks of its host (rs_audio_host.h): the switches' reading and the log. The calls it has
-// for a device are for its own list of CoreAudio devices, which Linux does not use: no device answers them.
+// What the shared policy asks of its host (rs_audio_host.h): the switches' reading and the log.
 int rs_audio_env_on(const char *name, int dflt) {
   const char *e = getenv(name);
   return !e || !*e ? dflt : !strchr("0nNfF", e[0]);
@@ -176,16 +147,140 @@ void rs_audio_log(const char *fmt, ...) {
   funlockfile(stderr);
   va_end(ap);
 }
+// The calls it has for a device, and the Learn & Play edition's audio layer with it (win-x86/shims/audio, whose
+// shared core asks the hardware through these: linux/lp/lp_audio.c), answered by the devices below as the game sees
+// them: the inputs' entries, then the output. The Mac game's program calls none of them.
+OSStatus rs_audio_hal_get(AudioObjectID obj, const AudioObjectPropertyAddress *a, UInt32 qsize, const void *qdata,
+                          UInt32 *size, void *data) {
+  return dw_AudioObjectGetPropertyData(obj, (const prop_address *)a, qsize, qdata, size, data);
+}
+OSStatus rs_audio_hal_get_size(AudioObjectID obj, const AudioObjectPropertyAddress *a, UInt32 qsize,
+                               const void *qdata, UInt32 *size) {
+  return dw_AudioObjectGetPropertyDataSize(obj, (const prop_address *)a, qsize, qdata, size);
+}
+OSStatus rs_audio_hal_set(AudioObjectID obj, const AudioObjectPropertyAddress *a, UInt32 qsize, const void *qdata,
+                          UInt32 size, const void *data) {
+  return dw_AudioObjectSetPropertyData(obj, (const prop_address *)a, qsize, qdata, size, data);
+}
+Boolean rs_audio_hal_has(AudioObjectID obj, const AudioObjectPropertyAddress *a) {
+  return dw_AudioObjectHasProperty(obj, (const prop_address *)a);
+}
+OSStatus rs_audio_hal_listen(AudioObjectID obj, const AudioObjectPropertyAddress *a,
+                             AudioObjectPropertyListenerProc fn, void *client, int add) {
+  return add ? dw_AudioObjectAddPropertyListener(obj, (const prop_address *)a, (listener_proc)fn, client)
+             : dw_AudioObjectRemovePropertyListener(obj, (const prop_address *)a, (listener_proc)fn, client);
+}
+OSStatus rs_audio_hal_io_create(AudioObjectID dev, AudioDeviceIOProc proc, void *client, AudioDeviceIOProcID *out) {
+  io_proc id = NULL;
+  OSStatus r = dw_AudioDeviceCreateIOProcID(dev, (io_proc)proc, client, &id);
+  if (out) *out = (AudioDeviceIOProcID)id;
+  return r;
+}
+OSStatus rs_audio_hal_io_destroy(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceDestroyIOProcID(dev, (io_proc)id); }
+OSStatus rs_audio_hal_start(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceStart(dev, (io_proc)id); }
+OSStatus rs_audio_hal_stop(AudioObjectID dev, AudioDeviceIOProcID id) { return dw_AudioDeviceStop(dev, (io_proc)id); }
+
 int rs_audio_dev_get(AudioObjectID dev, AudioObjectPropertySelector sel, void *out, UInt32 size) {
-  (void)dev, (void)sel, (void)out, (void)size;
-  return 0;
+  prop_address a = {sel, SCOPE_GLOBAL, 0};
+  uint32_t sz = size;
+  return dw_AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, out) == noErr && sz == size;
 }
 void rs_audio_dev_name(AudioObjectID dev, char *buf, size_t n) {
-  (void)dev;
+  void *s = NULL;
   snprintf(buf, n, "?");
+  if (rs_audio_dev_get(dev, FOURCC('l', 'n', 'a', 'm'), &s, sizeof s) && s) {
+    dw_CFStringGetCString(s, buf, (long)n, kCFStringEncodingUTF8);
+    dw_CFRelease(s);
+  }
 }
-int rs_audio_has_output(AudioObjectID dev) { return (void)dev, 0; }
-int rs_audio_channels(AudioObjectID dev, AudioObjectPropertyScope scope) { return (void)dev, (void)scope, 0; }
+// Two inputs of one name (rs_audio_input.h): the Mac numbers a later device of the name from the system's list
+// (rs_audio_host.c). Here the devices are this layer's entries, whose names have the number already (refresh_inputs),
+// so there is none to add, for Learn & Play's audio layer as for the Mac game.
+int rs_audio_dev_number(AudioObjectID dev) {
+  (void)dev;
+  return 0;
+}
+static int has_streams(AudioObjectID dev, uint32_t scope) {
+  prop_address a = {FOURCC('s', 't', 'm', '#'), scope, 0};
+  uint32_t size = 0;
+  return dw_AudioObjectGetPropertyDataSize(dev, &a, 0, NULL, &size) == noErr && size > 0;
+}
+int rs_audio_has_input(AudioObjectID dev) { return has_streams(dev, SCOPE_INPUT); }
+int rs_audio_has_output(AudioObjectID dev) { return has_streams(dev, SCOPE_OUTPUT); }
+// The channels in a scope: its list of buffers ('slay'), one buffer here
+int rs_audio_channels(AudioObjectID dev, AudioObjectPropertyScope scope) {
+  prop_address a = {FOURCC('s', 'l', 'a', 'y'), scope, 0};
+  struct { uint32_t count; audio_buffer buffer; } list = {0, {0, 0, NULL}};
+  uint32_t size = sizeof list;
+  if (dw_AudioObjectGetPropertyData(dev, &a, 0, NULL, &size, &list) != noErr || size < sizeof list) return 0;
+  return list.count ? (int)list.buffer.channels : 0;
+}
+
+// RS_AUDIO_FRAMES, as the Mac's policy reads it (rs_audio_host.c): unset or empty = DFLT, 0 = leave the device alone
+uint32_t rs_audio_frames_wanted(uint32_t dflt) {
+  const char *v = getenv("RS_AUDIO_FRAMES");
+  if (!v || !*v) return dflt;
+  char *end;
+  unsigned long n = strtoul(v, &end, 10);
+  if (end == v || n > 8192) return dflt;
+  return (uint32_t)n;
+}
+
+// A device's buffer ('fsiz'), as the Mac's policy sets one (rs_audio_host.c): RS_AUDIO_FRAMES (default min(256, CAP)),
+// kept within CAP, the device's range and 32 frames, and at most 128 on a device that has inputs; what the device
+// then says it has. The output's is the output's own (out_frames); an input's, the buffer its capture is started
+// with.
+uint32_t rs_audio_set_device_buffer(AudioObjectID dev, uint32_t cap, const char *who) {
+  if (dev == 0) return 0;
+  if (cap > RS_AUDIO_INPUT_FRAMES && rs_audio_has_input(dev)) cap = RS_AUDIO_INPUT_FRAMES;
+  uint32_t want = rs_audio_frames_wanted(RS_AUDIO_DEFAULT_FRAMES < cap ? RS_AUDIO_DEFAULT_FRAMES : cap), n = want;
+  char name[128];
+  rs_audio_dev_name(dev, name, sizeof name);
+  struct { double lo, hi; } r = {0, 0};
+  int have_range = rs_audio_dev_get(dev, FOURCC('f', 's', 'z', '#'), &r, sizeof r);
+  if (want) {
+    if (n > cap) {
+      rs_audio_log("warning: RS_AUDIO_FRAMES %u is more than %s can take per callback (%u); using %u", want, who,
+                   cap, cap);
+      n = cap;
+    }
+    if (have_range) {
+      if (n < (uint32_t)r.lo) n = (uint32_t)r.lo;
+      if (n > (uint32_t)r.hi) n = (uint32_t)r.hi;
+    }
+    if (n < RS_AUDIO_MIN_FRAMES) n = RS_AUDIO_MIN_FRAMES;
+    prop_address a = {FOURCC('f', 's', 'i', 'z'), SCOPE_GLOBAL, 0};
+    uint32_t v = n;
+    int st = dw_AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof v, &v);
+    if (st != noErr) rs_audio_log("%s: device %u: setting the buffer to %u frames failed (%d)", who, dev, n, st);
+  }
+  uint32_t applied = 0;
+  rs_audio_dev_get(dev, FOURCC('f', 's', 'i', 'z'), &applied, sizeof applied);
+  // the output keeps to its cap when it starts (out_frames), which may not be known yet (Learn & Play's host has it
+  // once the stream is attached): what it reads back here is then RS_AUDIO_FRAMES as it was asked for
+  if (dev == DEVICE_OUT && want && applied > cap) applied = cap;
+  rs_audio_log("%s: device %u \"%s\": buffer %u frames (requested %u%s, range %.0f-%.0f, at most %u)", who, dev, name,
+               applied, want, want ? "" : " = keep", r.lo, r.hi, cap);
+  if (applied > cap)
+    rs_audio_log("warning: %s: the device buffer (%u) is larger than %u: expect dropouts", who, applied, cap);
+  return applied;
+}
+
+// The calling thread real-time through the backend, as its own audio threads are (rsl_audio_realtime: SCHED_RR, the
+// portal, RTKit), for a thread that feeds a device: a period of FRAMES at RATE is not a setting here
+void rs_audio_make_realtime(uint32_t frames, double rate, const char *who) {
+  if (!frames || rate <= 0) return;
+  if (dw_audio_thread_realtime() == 0) rs_audio_log("%s: real-time", who);
+  else rs_audio_log("%s: not made real-time", who);
+}
+// Linux has no audio workgroups: a thread joins none
+void rs_audio_wg_join(rs_audio_workgroup *s, AudioObjectID dev, const char *who) {
+  (void)dev, (void)who;
+  if (s) s->joined = 0;
+}
+void rs_audio_wg_leave(rs_audio_workgroup *s) {
+  if (s) s->joined = 0;
+}
 
 static int cable_named(const dw_audio_input *in) {
   const char *vid = strcasestr(in->model, ":12BA:");  // "<product>:<VID>:<PID>": 12BA makes other game hardware too
@@ -199,6 +294,20 @@ static int rank_of(const dw_audio_input *in) {
   if (cable_named(in)) return RS_AUDIO_RANK_CABLE;
   if (!in->usb) return in->card < 0 ? RS_AUDIO_RANK_VIRTUAL : RS_AUDIO_RANK_BUILT_IN;
   return in->outputs ? RS_AUDIO_RANK_INTERFACE : RS_AUDIO_RANK_OTHER;
+}
+
+// Inputs of one name told apart by the Mac's rule (rs_audio_name_number, rs_audio_input.h), as the game finds one by
+// its name alone: the first by its uid keeps the name, a later one is "NAME 2"; never a cable. Not two identical
+// interfaces alone: the inputs of one card have its name (a laptop's two microphones), and so have those the server
+// makes of an interface's channels.
+static void input_numbers(const dw_audio_input *list, int n, int *number) {
+  const char *names[MAX_INPUTS], *uids[MAX_INPUTS];
+  int at[MAX_INPUTS], m = 0;
+  for (int i = 0; i < n; i++) {
+    number[i] = 0;
+    if (m < MAX_INPUTS && !cable_named(&list[i])) names[m] = list[i].name, uids[m] = list[i].uid, at[m++] = i;
+  }
+  for (int k = 0; k < m; k++) number[at[k]] = rs_audio_name_number(names, uids, m, k);
 }
 
 // One listing at a time: the game asks for its devices while the watch below lists them after a change, and a
@@ -223,6 +332,8 @@ static void refresh_inputs(void) {
   // The entries: (device, channel or -1), in the order the game is to list them.
   struct { int dev, channel; } entry[MAX_INPUTS];
   rs_audio_input settings[MAX_DEVICES];
+  int number[MAX_DEVICES];
+  input_numbers(list, n, number);
   int count = 0, budget = rs_audio_entries_budget();
   for (int i = 0; i < n; i++) rs_audio_input_for(list[i].name, &settings[i]);
   if (budget > 0) {
@@ -261,8 +372,11 @@ static void refresh_inputs(void) {
     d->info = *in;
     snprintf(d->uid, sizeof d->uid, "%s", uid);
     d->channel = entry[k].channel;
-    if (d->channel < 0) snprintf(d->name, sizeof d->name, "%s", in->name);
-    else snprintf(d->name, sizeof d->name, "%.150s channel %d", in->name, d->channel + 1);
+    char name[sizeof in->name + 12];
+    snprintf(name, sizeof name, "%s", in->name);
+    rs_audio_number_name(name, sizeof name, number[entry[k].dev]);
+    if (d->channel < 0) snprintf(d->name, sizeof d->name, "%s", name);
+    else snprintf(d->name, sizeof d->name, "%.150s channel %d", name, d->channel + 1);
     // What the game hears of it: the entry's channel; else the one the settings name, of a device it then takes
     // as of one channel; else the device as it is, of which the game reads the first (or the second: its
     // MonoToStereoChannel).
@@ -659,7 +773,6 @@ DW_FUNCTION("_AudioObjectSetPropertyData", dw_AudioObjectSetPropertyData);
 // such a listener on a thread of its own; so does this, from a watcher that asks the backend a few times a second
 // whether an input may have come or gone, counts the entries again when it says so, and calls the listeners when
 // the list is another. Other listeners are taken and kept: nothing else changes here that they would hear of.
-typedef int (*listener_proc)(uint32_t object, uint32_t count, const prop_address *addresses, void *client);
 #define MAX_LISTENERS 8
 static struct {
   listener_proc proc;
@@ -723,13 +836,13 @@ static void *watch_devices(void *arg) {
   return NULL;
 }
 
-int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, void *proc, void *client) {
+int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, listener_proc proc, void *client) {
   note("listen for", obj, a, 1);
   if (obj != SYSTEM || a->selector != FOURCC('d', 'e', 'v', '#') || !proc) return noErr;
   pthread_mutex_lock(&g_listeners_lock);
   for (int i = 0; i < MAX_LISTENERS; i++)
     if (!g_listeners[i].proc) {
-      g_listeners[i].proc = (listener_proc)proc, g_listeners[i].client = client;
+      g_listeners[i].proc = proc, g_listeners[i].client = client;
       break;
     }
   pthread_mutex_unlock(&g_listeners_lock);
@@ -750,11 +863,11 @@ int dw_AudioObjectAddPropertyListener(uint32_t obj, const prop_address *a, void 
 }
 DW_FUNCTION("_AudioObjectAddPropertyListener", dw_AudioObjectAddPropertyListener);
 
-int dw_AudioObjectRemovePropertyListener(uint32_t obj, const prop_address *a, void *proc, void *client) {
+int dw_AudioObjectRemovePropertyListener(uint32_t obj, const prop_address *a, listener_proc proc, void *client) {
   if (obj == SYSTEM && a->selector == FOURCC('d', 'e', 'v', '#')) {
     pthread_mutex_lock(&g_listeners_lock);
     for (int i = 0; i < MAX_LISTENERS; i++)
-      if (g_listeners[i].proc == (listener_proc)proc && g_listeners[i].client == client) g_listeners[i].proc = NULL;
+      if (g_listeners[i].proc == proc && g_listeners[i].client == client) g_listeners[i].proc = NULL;
     pthread_mutex_unlock(&g_listeners_lock);
   }
   return noErr;
@@ -1246,12 +1359,12 @@ static void keep_started(void) {
   }
 }
 
-int dw_AudioDeviceCreateIOProcID(uint32_t device, void *proc, void *client, void **id) {
+int dw_AudioDeviceCreateIOProcID(uint32_t device, io_proc proc, void *client, io_proc *id) {
   input_device *d = input_of(device);
   if (!d && device != DEVICE_OUT) return not_there("AudioDeviceCreateIOProcID", device, 0);
   if (d) {
     pthread_mutex_lock(&g_inputs_lock);
-    d->proc = (io_proc)proc, d->client = client;
+    d->proc = proc, d->client = client;
     pthread_mutex_unlock(&g_inputs_lock);
   }
   if (audio_log()) fprintf(stderr, "[audio] an I/O procedure on device 0x%x%s\n", device, d ? "" : ": taken, never called");
@@ -1260,9 +1373,7 @@ int dw_AudioDeviceCreateIOProcID(uint32_t device, void *proc, void *client, void
 }
 DW_FUNCTION("_AudioDeviceCreateIOProcID", dw_AudioDeviceCreateIOProcID);
 
-int dw_AudioDeviceStop(uint32_t device, void *id);
-
-int dw_AudioDeviceDestroyIOProcID(uint32_t device, void *id) {
+int dw_AudioDeviceDestroyIOProcID(uint32_t device, io_proc id) {
   input_device *d = input_of(device);
   if (!d && device != DEVICE_OUT) {
     // (its procedure forgotten once its capture has stopped; its client, the game's SoundInput, made once, is left)
@@ -1287,7 +1398,7 @@ DW_FUNCTION("_AudioDeviceDestroyIOProcID", dw_AudioDeviceDestroyIOProcID);
 // A failed start would leave the game's SoundInput half open in a free slot of its list (InputOn, 0x10133b610, closes
 // nothing on a failed start), where no device opens again. Nor one on an input gone since the game opened it: it is
 // started once it is back, or the game, told it has gone, stops it.
-int dw_AudioDeviceStart(uint32_t device, void *id) {
+int dw_AudioDeviceStart(uint32_t device, io_proc id) {
   (void)id;
   uint32_t i = device - DEVICE_IN(0);
   if (device == DEVICE_OUT) return noErr;
@@ -1310,7 +1421,7 @@ int dw_AudioDeviceStart(uint32_t device, void *id) {
 }
 DW_FUNCTION("_AudioDeviceStart", dw_AudioDeviceStart);
 
-int dw_AudioDeviceStop(uint32_t device, void *id) {
+int dw_AudioDeviceStop(uint32_t device, io_proc id) {
   (void)id;
   input_device *d = input_of(device);
   if (!d) return device == DEVICE_OUT ? noErr : not_there("AudioDeviceStop", device, 1);
@@ -1332,21 +1443,15 @@ DW_FUNCTION("_AudioDeviceStop", dw_AudioDeviceStop);
 // callbacks there are and in what format each wants its buffers.
 #define MAX_NODES 8
 #define MAX_BUSES 8
-typedef int (*render_proc)(void *ref, uint32_t *flags, const time_stamp *when, uint32_t bus, uint32_t frames, buffer_list *data);
-
-typedef struct {
-  uint32_t type, subtype, manufacturer, flags, mask;  // AudioComponentDescription
-} component;
-
-typedef struct unit {
+struct unit {
   component desc;
   struct graph *graph;
   stream_format in[MAX_BUSES], out;
   render_proc proc[MAX_BUSES];
   void *ref[MAX_BUSES];
-} unit;
+};
 
-typedef struct graph {
+struct graph {
   unit nodes[MAX_NODES];
   int count;
   pthread_t thread;
@@ -1357,7 +1462,7 @@ typedef struct graph {
   float peak;
   uint32_t peak_frames;
   float (*scratch)[4096 * 2];  // the callbacks' buffers, one a bus (graph_scratch)
-} graph;
+};
 
 // The callbacks' buffers, made when the graph first starts and kept until it goes: off the output's thread, which
 // is the only one that renders. Not thread-local: glibc gives every thread of the process its own copy of that (the
@@ -1460,14 +1565,13 @@ static void *graph_thread(void *arg) {
 void dw_audio_set_backend(const dw_audio_backend *backend) { g_backend = backend; }
 int dw_audio_thread_realtime(void) { return g_backend && g_backend->realtime ? g_backend->realtime() : -1; }
 int dw_audio_render_when_asked(void) { return g_backend && g_backend->render_when_asked; }
+int dw_audio_hands_input(void) { return g_backend && g_backend->hand_input && rs_audio_env_on("RS_AUDIO_INPUT_HAND_OVER", 1); }
 
 int dw_NewAUGraph(graph **out) {
   *out = calloc(1, sizeof(graph));
   return *out ? noErr : -108;  // memFullErr
 }
 DW_FUNCTION("_NewAUGraph", dw_NewAUGraph);
-
-int dw_AUGraphStop(graph *g);
 
 int dw_DisposeAUGraph(graph *g) {
   if (!g) return -50;  // paramErr
@@ -1516,11 +1620,6 @@ int dw_AUGraphConnectNodeInput(graph *g, int32_t from, uint32_t output, int32_t 
   return noErr;
 }
 DW_FUNCTION("_AUGraphConnectNodeInput", dw_AUGraphConnectNodeInput);
-
-typedef struct {
-  render_proc proc;
-  void *ref;
-} render_callback;
 
 int dw_AUGraphSetNodeInputCallback(graph *g, int32_t node, uint32_t input, const render_callback *cb) {
   unit *u = node_of(g, node);

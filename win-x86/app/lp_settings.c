@@ -1,5 +1,5 @@
 // settings.env: the built-in mods switched off in the installer (lp_settings.h).
-// options.env: every other switch the installer's sheet offers (lp_options_keys).
+// options.env: every other switch the installer's sheet offers (lp_options_keys; on Linux also lp_linux_options_keys).
 // The copy's steam.env: the Steam facts the copy recorded (lp_steam_env_apply).
 #include "lp_settings.h"
 
@@ -25,8 +25,26 @@ const char *const lp_options_keys[] = {
     "RS_STEAM_PERSONA", "RS_MODS_PLAYERS", "RS_MODS_PLAYERS_VIEW", "RS_MODS_BUDGET_MS", "RS_MODS_LOG", "RS_LOAD_MODS",
     "RS_AUDIO_LOG", "RS_STEAM_LOG", "RS_FILE_LOG", NULL,
 };
+#ifdef __linux__
+// The Linux edition's own sound switches, which its installer's page offers for Learn & Play too
+// (linux/install/rs_settings.py, LP_OFFERED) and the program's sound reads there (linux/src/audio_select.c,
+// audio_exclusive.c, linux/lp/lp_audio.c): read from options.env as the others, after them. The last two are the
+// start's (linux/install/rs_lp.py), and are here for the log.
+const char *const lp_linux_options_keys[] = {
+    "RS_AUDIO_BACKEND", "RS_AUDIO_EXCLUSIVE", "RS_AUDIO_EXCLUSIVE_OUTPUT", "RS_AUDIO_ONE_CALLBACK",
+    "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", NULL,
+};
+static const char *const linux_toggles[] = {"RS_AUDIO_EXCLUSIVE", "RS_AUDIO_MIN_QUANTUM", "RS_WIFI_POWER_SAVE_OFF", NULL};
+#else
+const char *const lp_linux_options_keys[] = {NULL};
+static const char *const linux_toggles[] = {NULL};
+#endif
 enum { NKEYS = sizeof lp_settings_keys / sizeof lp_settings_keys[0] - 1 };
-enum { NOKEYS = sizeof lp_options_keys / sizeof lp_options_keys[0] - 1 };
+enum { NMKEYS = sizeof lp_options_keys / sizeof lp_options_keys[0] - 1 };
+enum { NOKEYS = NMKEYS + sizeof lp_linux_options_keys / sizeof lp_linux_options_keys[0] - 1 };
+
+// An options key by its number: the shared list's, then Linux's own.
+static const char *option_key(int i) { return i < NMKEYS ? lp_options_keys[i] : lp_linux_options_keys[i - NMKEYS]; }
 
 // Toggles: only 0 or 1 counts, as in settings.env. Every other options key takes any non-empty value.
 // The key is line's first klen bytes (its ends already trimmed by the caller).
@@ -39,6 +57,8 @@ static int is_toggle(const char *line, size_t klen) {
   };
   for (int i = 0; toggles[i]; i++)
     if (strlen(toggles[i]) == klen && !memcmp(line, toggles[i], klen)) return 1;
+  for (int i = 0; linux_toggles[i]; i++)
+    if (strlen(linux_toggles[i]) == klen && !memcmp(line, linux_toggles[i], klen)) return 1;
   return 0;
 }
 
@@ -93,7 +113,7 @@ static kind parse_opt(char *line, int seen[NOKEYS], size_t *klen, const char **v
   while (len > 0 && isspace((unsigned char)line[len - 1])) len--;
   int i = -1;
   for (int j = 0; j < NOKEYS; j++)
-    if (strlen(lp_options_keys[j]) == len && !memcmp(line, lp_options_keys[j], len)) i = j;
+    if (strlen(option_key(j)) == len && !memcmp(line, option_key(j), len)) i = j;
   kind what = SKIP;
   if (i < 0 || !*ve)
     what = IGNORED;

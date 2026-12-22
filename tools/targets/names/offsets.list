@@ -611,6 +611,13 @@ camera_port                         # where its picture goes, four floats
 frustum_size                        # the frustum: thirteen floats
 frustum_offset                      # how far the picture is moved up, a float
 frustum_rect                        # the part of the screen that is seen, four floats
+renderer_target                     # the renderer: the target group it draws in now
+renderer_target_main                # its own, the back buffer's
+renderer_width                      # the size of its whole picture in that one, the game's resolution (0: the buffer's)
+renderer_height                     # and the height
+target_colour_slot                  # a target group's vtable: () -> whether it has a colour buffer
+target_width_slot                   # (buffer) -> its width
+target_height_slot                  # (buffer) -> its height
 camera_range_part                   # a song camera's range: the part of the song (a Learn a Song game) it is for
 camera_range_spans                  # its anchors' spans of time, a list
 camera_range_spans_end              # its end
@@ -669,3 +676,17 @@ signin_save_name_slot    # the profile service: (&string out, service, player, "
 signin_cloud_slot        # the profile service: () -> bool, whether a save file is written to the Steam storage (else by its name, with fopen)
 two_cables_notice_due    # the two cables' screen: a byte, set when the notice 34872 is due, cleared once it is shown
 # --- A third and a fourth player in a song: end
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): begin
+json_node_members_slot                   # JSON value vtable: (value, list): what json_object_list and json_array_list are
+json_object_members                      # JSON object: its members, a deque of {key, value} sorted by the key's hash and text
+json_bool_value                          # JSON bool: the byte
+profile_members                          # the database: the vector of the names of what a profile's save writes
+json_list_array                          # what json_list_has is asked of: its array
+# --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
+efd_pools                                # the allocator: its pools, one after another by size
+efd_pool_size                            # a pool's size
+efd_pool_used                            # pool: the bytes handed out
+efd_pool_block                           # pool: the size of its blocks
+efd_pool_lock                            # pool: its critical section
+# --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): end

@@ -221,7 +221,7 @@ done
 # Stored Ubisoft credentials never reach the game (the shim leaves them out too; this is a second guard).
 find "$HOME_DIR/steam" -name crd -type f -delete 2>/dev/null
 
-# Renderer (docs/mac/INSTALL.md "Renderer"): $HOME_DIR/renderer says metal (the default) or opengl. The
+# Renderer (docs/mac/details/INSTALL.md "Renderer"): $HOME_DIR/renderer says metal (the default) or opengl. The
 # game reads it itself (direct starts too) and falls back to OpenGL when Metal cannot start or ended
 # abnormally twice in a row, so for metal nothing is passed (an RS_GL_BACKEND=metal would force Metal
 # past that fallback). For opengl the launcher sets RS_GL_BACKEND=gl, which spares the game a

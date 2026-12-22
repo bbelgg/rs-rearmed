@@ -16,7 +16,8 @@
 //     epilogue flips y (d3d9_shader.h), so textures, render-to-texture and readbacks need no
 //     flipping; only Present flips, drawing the back buffer onto the window's framebuffer 0.
 //   - The device's GL context is made current on whatever thread calls in, under the device
-//     lock (D3DCREATE_MULTITHREADED behaviour for every device).
+//     lock (D3DCREATE_MULTITHREADED behaviour for every device). On Linux, where EGL has a context
+//     current on one thread at a time, the context passes between the threads (linux/lp/d3d9_ctx_egl.c).
 //   - D3D state is recorded on the host and applied to GL at draw / clear time (dirty bits),
 //     so the layer's own draws (Present, StretchRect) can clobber GL freely.
 #ifndef D3D9_INTERNAL_H
@@ -87,12 +88,27 @@ typedef struct {
     uint32_t pend_lo, pend_hi;
     uint32_t clean_lo[8], clean_hi[8];
     int nclean;
+#ifdef __linux__
+    // that upload is written without waiting for the GPU (d3d9_resource.c, LP_D3D9_UNSYNC) unless waits: set at the
+    // Unlock of a lock that wrote with neither NOOVERWRITE nor DISCARD (plain), cleared by a DISCARD's new storage
+    int plain, waits;
+#endif
 } d3d9_buffer;
 
 // A draw is about to read bytes [lo, hi) of b: upload what of them the guest wrote since (under
 // the device lock; dynamic buffers only, a no-op for the others and with LP_D3D9_EAGER=1).
 void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi);
 static inline int d3d9_buffer_pending(const d3d9_buffer *b) { return b && b->pend_hi > b->pend_lo; }
+#ifdef __linux__
+// Those uploads so far, by kind: [0] written without waiting for the GPU, [1] with glBufferSubData; count and bytes.
+// The tests read them; the device's release logs them. d3d9_buffer_unsync (the tests'): whether they may be [0],
+// decided at the first with the context made. d3d9_events: event queries that waited for the GPU, [0] issued, [1]
+// GetData's answers of not yet.
+extern uint64_t d3d9_buffer_uploads[2][2];
+extern uint64_t d3d9_events[2];
+void d3d9_buffer_log_uploads(void);
+int d3d9_buffer_unsync(void);
+#endif
 
 // Fixed-function state indices: D3DTS_VIEW, _PROJECTION, _TEXTURE0..7, _WORLD.._WORLD3.
 enum { D3D9_XF_VIEW, D3D9_XF_PROJ, D3D9_XF_TEX0, D3D9_XF_WORLD = D3D9_XF_TEX0 + 8, D3D9_XF_COUNT = D3D9_XF_WORLD + 4 };
@@ -125,6 +141,9 @@ typedef struct {
     d3d9_device *dev;
     uint32_t type;
     int issued;
+#ifdef __linux__
+    void *fence;  // an event's GLsync while the GPU may not have reached it (d3d9_resource.c, q_issue)
+#endif
 } d3d9_query;
 
 // Everything a state block can capture.
@@ -234,6 +253,14 @@ int d3d9_format_is_block(uint32_t fmt);
 uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, uint32_t *out);
 void d3d9_dev_lock(d3d9_device *d);    // takes the lock and makes the context current
 void d3d9_dev_unlock(d3d9_device *d);
+#ifdef __linux__
+// The context passed between threads, current on one at a time (linux/lp/d3d9_ctx_egl.c): taken at the outermost
+// lock, let go at the outermost unlock unless this thread presents (the owner) and no other wants it
+void d3d9_ctx_take(d3d9_device *d);
+void d3d9_ctx_leave(d3d9_device *d);
+void d3d9_ctx_owner(d3d9_device *d);  // this thread presents: it keeps the context between its calls
+void d3d9_ctx_hold(void *cgl);        // a device about to be made over context CGL (rs_gfx_cgl) holds it here
+#endif
 void d3d9_set_hidden_period(uint64_t ns);  // the window can't be seen: at most a Present per ns; 0 when it can
 void d3d9_set_fixed_period(uint64_t ns);   // RS_FPS: a Present per ns, shown or hidden; 0 without it
 void d3d9_dev_unbind(d3d9_device *d, d3d9_obj *o);  // drop every binding of a resource

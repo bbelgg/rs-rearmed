@@ -1,7 +1,10 @@
-// CoreAudio side of the Learn & Play audio faces (wa_engine.h).
+// The shared core of the Learn & Play audio faces (wa_engine.h), whose host (wa_host.h) moves the frames: Core
+// Audio's units on the Mac (wa_coreaudio.c), the Linux edition's sound on Linux (linux/lp/lp_audio.c).
 #include "wa_engine.h"
 
-#include <AudioToolbox/AudioToolbox.h>
+#ifdef __linux__
+#include <CoreAudio/AudioHardware.h>  // (linux/compat: the hardware's names, a part of CoreAudio.h on the Mac)
+#endif
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -10,16 +13,10 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "rs_audio_fake.h"
 #include "rs_audio_host.h"
 #include "rs_audio_input.h"
+#include "wa_host.h"
 #include "win32_shims.h"
-
-#define MAX_DEVS 64
-#define MAX_CH 8
-#define MAX_DEV_CH 32  // a device's channels read, of which the game gets at most MAX_CH
-#define UNIT_MAX_FRAMES 8192  // the most frames a HAL unit is given at a time, whatever its device's buffer
-#define WA_RATE 48000u  // the rate the game opens every stream at (sink and guitar input)
 
 // ------------------------------------------------------------------------------------------------
 // Formats
@@ -195,7 +192,7 @@ void wa_game_name(char *name, size_t n, uint16_t vid, uint16_t pid) {
   }
 }
 
-static int fill_endpoint(AudioObjectID dev, int flow, wa_endpoint *ep) {
+int wa_fill_endpoint(AudioObjectID dev, int flow, wa_endpoint *ep) {
   int ch = rs_audio_channels(dev, flow == WA_CAPTURE ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput);
   if (ch <= 0) return 0;
   memset(ep, 0, sizeof *ep);
@@ -227,7 +224,7 @@ static int capture_entries(const AudioObjectID *devs, int n, int budget, wa_endp
   rs_audio_entry es[MAX_DEVS * 2];
   int m = rs_audio_input_entries(devs, n, budget, es, MAX_DEVS * 2), k = 0;
   for (int i = 0; i < m && k < max; i++) {
-    if (!fill_endpoint(es[i].dev, WA_CAPTURE, &out[k])) continue;
+    if (!wa_fill_endpoint(es[i].dev, WA_CAPTURE, &out[k])) continue;
     if (es[i].channel >= 0) {
       wa_endpoint *ep = &out[k];
       char name[sizeof ep->name], uid[sizeof ep->uid];
@@ -248,7 +245,7 @@ static int capture_entries(const AudioObjectID *devs, int n, int budget, wa_endp
 static int endpoints(int flow, wa_endpoint *out, int max, int expand) {
   AudioObjectID devs[MAX_DEVS];
   int n = device_list(devs, MAX_DEVS), k = 0;
-  int budget = expand ? rs_audio_entries_budget() : 0;
+  int budget = expand ? wa_host_entries_budget() : 0;
   for (int pass = WA_CAPTURE; pass >= WA_RENDER; pass--) {
     if (flow != WA_ALL && flow != pass) continue;
     if (pass == WA_CAPTURE && budget > 0) {
@@ -256,38 +253,12 @@ static int endpoints(int flow, wa_endpoint *out, int max, int expand) {
       continue;
     }
     for (int i = 0; i < n && k < max; i++)
-      if (fill_endpoint(devs[i], pass, &out[k])) k++;
+      if (wa_fill_endpoint(devs[i], pass, &out[k])) k++;
   }
   return k;
 }
 
 int wa_endpoints(int flow, wa_endpoint *out, int max) { return endpoints(flow, out, max, 1); }
-
-int wa_default_endpoint(int flow, wa_endpoint *out) {
-  AudioObjectPropertyAddress a = {flow == WA_CAPTURE ? kAudioHardwarePropertyDefaultInputDevice
-                                                     : kAudioHardwarePropertyDefaultOutputDevice,
-                                  kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
-  AudioObjectID dev = kAudioObjectUnknown;
-  UInt32 sz = sizeof dev;
-  if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &a, 0, NULL, &sz, &dev) != noErr ||
-      dev == kAudioObjectUnknown)
-    return 0;
-  return fill_endpoint(dev, flow == WA_CAPTURE ? WA_CAPTURE : WA_RENDER, out);
-}
-
-static void (*g_default_fn)(void);
-static OSStatus default_changed(AudioObjectID obj, UInt32 n, const AudioObjectPropertyAddress *a, void *arg) {
-  (void)obj; (void)n; (void)a; (void)arg;
-  g_default_fn();
-  return noErr;
-}
-void wa_watch_default_output(void (*fn)(void)) {
-  if (g_default_fn) return;
-  g_default_fn = fn;
-  AudioObjectPropertyAddress a = {kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal,
-                                  kAudioObjectPropertyElementMain};
-  AudioObjectAddPropertyListener(kAudioObjectSystemObject, &a, default_changed, NULL);
-}
 
 void wa_endpoint_id(const wa_endpoint *ep, char *buf, size_t n) {
   snprintf(buf, n, "{0.0.%d.00000000}.{%s}", ep->flow == WA_CAPTURE ? 1 : 0, ep->uid);
@@ -313,39 +284,6 @@ int wa_endpoint_by_id(const char *id, wa_endpoint *out) {
 // ------------------------------------------------------------------------------------------------
 // Streams
 // ------------------------------------------------------------------------------------------------
-struct wa_stream {
-  wa_endpoint ep;
-  wa_fmt fmt;
-  AudioUnit unit;
-  int event_mode;
-  uint32_t buffer_frames, period_frames, ring_frames, io_frames, latency_frames;
-  double dev_rate;
-  // ring: interleaved float, fmt.channels wide; w by the producer, r by the consumer
-  float *ring;
-  _Atomic uint64_t w, r;
-  _Atomic uint32_t event;
-  void (*notify)(void *);
-  void *notify_arg;
-  _Atomic int running, fed;
-  _Atomic float gain;
-  _Atomic uint64_t played;
-  _Atomic uint32_t underruns, overruns;
-  // capture: the device's channels at its rate, the stream's channels of them (what si_io's hooks see), and
-  // the resampler's state
-  uint16_t dev_ch;
-  float *in_buf, *in_game;
-  uint32_t in_max;
-  double step, phase;
-  float last[MAX_CH];
-  void *si_self;  // the input as si_io's hooks know it
-  // the guitar input's settings (rs_audio_input.h): in_ch -1 = the game's channels as they are
-  int in_ch;
-  float in_gain;
-  rs_audio_input_stats in_stats;
-  char in_name[128];
-  float *conv;  // guest-format conversions on the guest side (ring_frames x channels)
-  AudioDeviceIOProcID fake_io;  // the test input's I/O function (rs_audio_fake.h), in place of the unit
-};
 
 static void ring_read(wa_stream *s, uint64_t pos, float *dst, uint32_t frames) {
   uint32_t ch = s->fmt.channels, at = (uint32_t)(pos % s->ring_frames);
@@ -366,17 +304,21 @@ static void ring_write(wa_stream *s, uint64_t pos, const float *src, uint32_t fr
   }
 }
 
-static void signal_guest(wa_stream *s) {
+void wa_stream_signal(wa_stream *s) {
   uint32_t h = atomic_load_explicit(&s->event, memory_order_relaxed);
   if (h) w32_event_signal(h);
   if (s->notify) s->notify(s->notify_arg);
 }
 
-static OSStatus render_cb(void *ref, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus,
-                          UInt32 frames, AudioBufferList *io) {
-  (void)ts; (void)bus;
-  wa_stream *s = ref;
-  float *out = io->mBuffers[0].mData;
+
+uint32_t wa_render_queued(wa_stream *s) {
+  uint64_t w = atomic_load_explicit(&s->w, memory_order_acquire);
+  uint64_t r = atomic_load_explicit(&s->r, memory_order_relaxed);
+  return (uint32_t)(w - r);
+}
+
+// The device's next frames: what the ring has, then silence (an underrun, once the guest has written)
+uint32_t wa_stream_render_io(wa_stream *s, float *out, uint32_t frames) {
   uint64_t r = atomic_load_explicit(&s->r, memory_order_relaxed);
   uint64_t w = atomic_load_explicit(&s->w, memory_order_acquire);
   uint32_t avail = (uint32_t)(w - r), n = avail < frames ? avail : frames;
@@ -385,13 +327,12 @@ static OSStatus render_cb(void *ref, AudioUnitRenderActionFlags *flags, const Au
     memset(out + (size_t)n * s->fmt.channels, 0, (size_t)(frames - n) * s->fmt.channels * sizeof(float));
     if (atomic_load_explicit(&s->fed, memory_order_relaxed))
       atomic_fetch_add_explicit(&s->underruns, 1, memory_order_relaxed);
-    if (!n) *flags |= kAudioUnitRenderAction_OutputIsSilence;
   }
   // a CAS: the guest side moves r itself when it overfills the ring (wa_render_write)
   atomic_compare_exchange_strong_explicit(&s->r, &r, r + n, memory_order_release, memory_order_relaxed);
   atomic_fetch_add_explicit(&s->played, frames, memory_order_relaxed);
-  if (s->ring_frames - (uint32_t)(w - r - n) >= s->period_frames) signal_guest(s);
-  return noErr;
+  if (s->ring_frames - (uint32_t)(w - r - n) >= s->period_frames) wa_stream_signal(s);
+  return n;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -490,7 +431,7 @@ static int si_io_pre(wa_stream *s, rc_ctx *c, uint64_t *frame, AudioBufferList *
 
 // Capture: the device's frames, its channels at its rate, to the stream's channels with the input's settings,
 // past si_io's hooks, then at the stream's rate (linear interpolation when the rates differ) into the ring.
-static void capture_frames(wa_stream *s, const float *in, uint32_t frames) {
+void wa_stream_capture_io(wa_stream *s, const float *in, uint32_t frames) {
   uint32_t ch = s->fmt.channels, dch = s->dev_ch;
   float *x = s->in_game, peak = 0, gain = s->in_gain * atomic_load_explicit(&s->gain, memory_order_relaxed);
   uint32_t pushed = 0, dropped = 0, clips = 0;
@@ -530,38 +471,12 @@ static void capture_frames(wa_stream *s, const float *in, uint32_t frames) {
   }
   atomic_store_explicit(&s->w, w + pushed, memory_order_release);
   if (dropped) atomic_fetch_add_explicit(&s->overruns, dropped, memory_order_relaxed);
-  if ((uint32_t)(w + pushed - r) >= s->period_frames) signal_guest(s);
+  if ((uint32_t)(w + pushed - r) >= s->period_frames) wa_stream_signal(s);
   if (hooked) {
     view.r[0] = 1;  // the Mac function's answer: the buffer was this input's
     int n = atomic_load_explicit(&g_si.npost, memory_order_acquire);
     for (int i = 0; i < n; i++) g_si.post[i](&view, g_si.post_user[i]);
   }
-}
-
-static OSStatus input_cb(void *ref, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus,
-                         UInt32 frames, AudioBufferList *unused) {
-  (void)unused;
-  wa_stream *s = ref;
-  if (frames > s->in_max) frames = s->in_max;
-  AudioBufferList abl;
-  abl.mNumberBuffers = 1;
-  abl.mBuffers[0].mNumberChannels = s->dev_ch;
-  abl.mBuffers[0].mDataByteSize = frames * s->dev_ch * sizeof(float);
-  abl.mBuffers[0].mData = s->in_buf;
-  if (AudioUnitRender(s->unit, flags, ts, bus, frames, &abl) == noErr) capture_frames(s, s->in_buf, frames);
-  return noErr;
-}
-
-// The test input's I/O function: its one buffer, its channels interleaved, as the unit renders a device's.
-static OSStatus fake_input_cb(AudioObjectID dev, const AudioTimeStamp *now, const AudioBufferList *in,
-                              const AudioTimeStamp *in_time, AudioBufferList *out, const AudioTimeStamp *out_time,
-                              void *ref) {
-  wa_stream *s = ref;
-  if (!in || !in->mNumberBuffers || !in->mBuffers[0].mData || in->mBuffers[0].mNumberChannels != s->dev_ch)
-    return noErr;
-  uint32_t frames = in->mBuffers[0].mDataByteSize / (s->dev_ch * (uint32_t)sizeof(float));
-  capture_frames(s, in->mBuffers[0].mData, frames > s->in_max ? s->in_max : frames);
-  return noErr;
 }
 
 // The Mac game switches the devices it opens to 48 kHz (its Wwise sink and SoundInput do); so
@@ -609,6 +524,9 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   s->period_frames = period_frames ? period_frames : s->buffer_frames;
   // event mode double-buffers (the guest fills one period while the device plays the other)
   s->ring_frames = s->buffer_frames + (event_mode ? s->period_frames : 0);
+  // a capture: room for the host's largest pieces too, beyond a period
+  uint32_t room = ep->flow == WA_CAPTURE ? wa_host_capture_room() : 0;
+  if (room && s->ring_frames < room + s->period_frames) s->ring_frames = room + s->period_frames;
   atomic_store(&s->gain, 1.f);
   int capture = ep->flow == WA_CAPTURE;
   const char *who = capture ? "WASAPI capture" : "WASAPI render";
@@ -619,24 +537,7 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   s->dev_rate = use_rate(ep->dev, fmt->rate);
   if (s->dev_rate <= 0) s->dev_rate = fmt->rate;
 
-  // The test input and its cables have no unit: an I/O function, as the HAL would call one, does the input callback's
-  // work.
-  int fake = rs_audio_fake_ours(ep->dev);
-  if (fake && !capture) goto fail;
-#if TARGET_OS_IPHONE
-  // iOS: the session's route is the device (ios/compat/rs_hal_ios.m), which RemoteIO plays and records
-  AudioComponentDescription d = {kAudioUnitType_Output, kAudioUnitSubType_RemoteIO, kAudioUnitManufacturer_Apple, 0, 0};
-#else
-  AudioComponentDescription d = {kAudioUnitType_Output, kAudioUnitSubType_HALOutput, kAudioUnitManufacturer_Apple, 0,
-                                 0};
-#endif
-  AudioComponent comp = fake ? NULL : AudioComponentFindNext(NULL, &d);
-  if (!fake && (!comp || AudioComponentInstanceNew(comp, &s->unit) != noErr)) goto fail;
-  UInt32 one = 1, zero = 0;
-  if (capture && !fake) {
-    AudioUnitSetProperty(s->unit, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input, 1, &one, sizeof one);
-    AudioUnitSetProperty(s->unit, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Output, 0, &zero, sizeof zero);
-  }
+  if (wa_host_open(s)) goto fail;
   // The device's I/O buffer, before the unit takes the device (the Mac build sets it at the same
   // point): at most half the ring; the guitar input at most a period and 128 frames, the buffer
   // the Mac game gives the cable.
@@ -644,40 +545,22 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
   if (capture && cap > s->period_frames) cap = s->period_frames;
   if (capture && cap > 128) cap = 128;
   s->io_frames = rs_audio_set_device_buffer(ep->dev, cap, who);
-#if !TARGET_OS_IPHONE
-  AudioObjectID dev = ep->dev;
-  if (!fake && AudioUnitSetProperty(s->unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &dev,
-                                    sizeof dev) != noErr)
-    goto fail;
-  // The unit takes the most frames it handles at a time from the device's buffer as it has it, which is still the
-  // size from before the change above: after a stream with a smaller buffer (waveIn's 32 frames, then the guitar
-  // input's 128) every buffer was refused (kAudioUnitErr_TooManyFramesToProcess), and the stream ran with no sound.
-  UInt32 most = UNIT_MAX_FRAMES;
-  if (!fake) AudioUnitSetProperty(s->unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most,
-                                  sizeof most);
-#endif
-  AudioStreamBasicDescription c = {0};
-  c.mFormatID = kAudioFormatLinearPCM;
-  c.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
-  c.mFramesPerPacket = 1;
-  c.mBitsPerChannel = 32;
   if (capture) {
     s->dev_ch = (uint16_t)rs_audio_channels(ep->dev, kAudioObjectPropertyScopeInput);
     if (!s->dev_ch) goto fail;
     if (s->dev_ch > MAX_DEV_CH) s->dev_ch = MAX_DEV_CH;
     // By the device's name in the system: ep->name is the one the game sees.
-    rs_audio_input in;
     rs_audio_dev_name(ep->dev, s->in_name, sizeof s->in_name);
-    rs_audio_input_for(s->in_name, &in);
-    s->in_ch = rs_audio_input_channel(&in, s->dev_ch, s->in_name);
-    if (ep->in_ch >= 0 && ep->in_ch < s->dev_ch) s->in_ch = ep->in_ch;
-    s->in_gain = in.gain;
-    c.mSampleRate = s->dev_rate;  // the input side of a HAL unit does not convert rates
-    c.mChannelsPerFrame = s->dev_ch;
-    c.mBytesPerFrame = c.mBytesPerPacket = 4u * s->dev_ch;
-    if (!fake &&
-        AudioUnitSetProperty(s->unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1, &c, sizeof c) != noErr)
-      goto fail;
+    if (wa_host_applies_input()) {  // the host's frames have the input's channel and gain in them already
+      s->in_ch = -1;
+      s->in_gain = 1.0f;
+    } else {
+      rs_audio_input in;
+      rs_audio_input_for(s->in_name, &in);
+      s->in_ch = rs_audio_input_channel(&in, s->dev_ch, s->in_name);
+      if (ep->in_ch >= 0 && ep->in_ch < s->dev_ch) s->in_ch = ep->in_ch;
+      s->in_gain = in.gain;
+    }
     s->in_max = UNIT_MAX_FRAMES;
     s->in_buf = calloc((size_t)s->in_max * s->dev_ch, sizeof(float));
     s->in_game = calloc((size_t)s->in_max * fmt->channels, sizeof(float));
@@ -686,26 +569,8 @@ wa_stream *wa_stream_open(const wa_endpoint *ep, const wa_fmt *fmt, uint32_t buf
     if (!s->si_self) s->si_self = s;  // more inputs open at a time than the game has
     s->step = s->dev_rate / fmt->rate;
     s->phase = 0.0;  // at the device's rate too: from 1.0 the stream's second frame was passed over
-    AURenderCallbackStruct cb = {input_cb, s};
-    if (fake) {
-      if (rs_audio_hal_io_create(ep->dev, fake_input_cb, s, &s->fake_io) != noErr) goto fail;
-    } else if (AudioUnitSetProperty(s->unit, kAudioOutputUnitProperty_SetInputCallback, kAudioUnitScope_Global, 0, &cb,
-                                    sizeof cb) != noErr) {
-      goto fail;
-    }
-  } else {
-    c.mSampleRate = fmt->rate;
-    c.mChannelsPerFrame = fmt->channels;
-    c.mBytesPerFrame = c.mBytesPerPacket = 4u * fmt->channels;
-    if (AudioUnitSetProperty(s->unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &c, sizeof c) !=
-        noErr)
-      goto fail;
-    AURenderCallbackStruct cb = {render_cb, s};
-    if (AudioUnitSetProperty(s->unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &cb,
-                             sizeof cb) != noErr)
-      goto fail;
   }
-  if (!fake && AudioUnitInitialize(s->unit) != noErr) goto fail;
+  if (wa_host_attach(s)) goto fail;
   rs_audio_dev_get(ep->dev, kAudioDevicePropertyBufferFrameSize, &s->io_frames, sizeof s->io_frames);
   AudioObjectPropertyScope sc = capture ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput;
   s->latency_frames = scope_u32(ep->dev, kAudioDevicePropertyLatency, sc) +
@@ -724,15 +589,7 @@ fail:
 
 void wa_stream_close(wa_stream *s) {
   if (!s) return;
-  if (s->fake_io) {
-    rs_audio_hal_stop(s->ep.dev, s->fake_io);
-    rs_audio_hal_io_destroy(s->ep.dev, s->fake_io);
-  }
-  if (s->unit) {
-    AudioOutputUnitStop(s->unit);
-    AudioUnitUninitialize(s->unit);
-    AudioComponentInstanceDispose(s->unit);
-  }
+  wa_host_close(s);
   free(s->ring);
   free(s->conv);
   free(s->in_buf);
@@ -761,8 +618,8 @@ int wa_stream_running(wa_stream *s) { return atomic_load(&s->running); }
 
 int wa_stream_start(wa_stream *s) {
   if (atomic_load(&s->running)) return 0;
-  OSStatus st = s->fake_io ? rs_audio_hal_start(s->ep.dev, s->fake_io) : AudioOutputUnitStart(s->unit);
-  if (st != noErr) {
+  int st = wa_host_start(s);
+  if (st != 0) {
     rs_audio_log("starting \"%s\" failed (%d)", s->ep.name, (int)st);
     return -1;
   }
@@ -772,8 +629,7 @@ int wa_stream_start(wa_stream *s) {
 
 int wa_stream_stop(wa_stream *s) {
   if (!atomic_load(&s->running)) return 0;
-  if (s->fake_io) rs_audio_hal_stop(s->ep.dev, s->fake_io);
-  else AudioOutputUnitStop(s->unit);
+  wa_host_stop(s);
   atomic_store(&s->running, 0);
   return 0;
 }
@@ -811,6 +667,7 @@ void wa_render_write(wa_stream *s, const void *src, uint32_t frames) {
   }
   atomic_store_explicit(&s->w, w + frames, memory_order_release);
   atomic_store_explicit(&s->fed, 1, memory_order_relaxed);
+  if (s->written) s->written(s);
 }
 
 uint64_t wa_render_played(wa_stream *s) { return atomic_load(&s->r); }
@@ -819,13 +676,16 @@ uint32_t wa_render_underruns(wa_stream *s) { return atomic_load(&s->underruns); 
 // The stale-input trim, as the Mac build's RS_AUDIO_INPUT_TRIM (audio_in.c): the guest reads a
 // period per wake-up; when more than two periods wait (start-up phase, clock drift between the
 // cable and the output device), the oldest are dropped down to one so the guitar is never heard
-// late for the rest of the session.
+// late for the rest of the session. A host whose pieces are larger than two periods keeps a floor of its own
+// (trim_floor: a piece and a period), so that what one piece brought is not taken for stale input.
 uint32_t wa_capture_available(wa_stream *s, int trim) {
   rs_audio_input_report(&s->in_stats, 5 * s->fmt.rate, s->in_name);
   uint64_t r = atomic_load_explicit(&s->r, memory_order_relaxed);
   uint64_t w = atomic_load_explicit(&s->w, memory_order_acquire);
-  uint32_t avail = (uint32_t)(w - r);
-  if (trim && avail > 2 * s->period_frames) {
+  uint32_t avail = (uint32_t)(w - r), most = 2 * s->period_frames;
+  uint32_t floor = atomic_load_explicit(&s->trim_floor, memory_order_relaxed);
+  if (most < floor) most = floor;
+  if (trim && avail > most) {
     uint32_t drop = avail - s->period_frames;
     atomic_store_explicit(&s->r, r + drop, memory_order_release);
     unsigned long t = atomic_fetch_add_explicit(&s->overruns, drop, memory_order_relaxed);

@@ -4,7 +4,7 @@
     lp_install.py redist OUTDIR [--from DIR]... [--no-download]
         msvcr100.dll, msvcp100.dll, d3dx9_42.dll and D3DCompiler_42.dll (rebased) into OUTDIR, from Steam's
         Common Redistributables on this Mac, else from Microsoft's redistributables (downloaded, SHA-256
-        pinned), extracted with /usr/bin/tar; every DLL's SHA-256 is checked.
+        pinned), extracted with /usr/bin/tar (on Linux, cab.py); every DLL's SHA-256 is checked.
     lp_install.py game-locate [DIR] [--path-only]
         find Rocksmith2014.exe (in DIR, default Steam's depot download folders) and check it is the build the
         win-x86 tables are made for.
@@ -79,20 +79,25 @@ Every command can run again: what is already in place is checked and kept, a par
 Exit status: 0 done, 1 not there yet or failed, 2 a different build of the game, 3 timed out, 4 no room for
 the download, 64 usage.
 
-Standard library only (any Python 3.9+), and only tools macOS ships (/usr/bin/tar, /usr/bin/curl): no
-Rosetta, no Homebrew, no steamcmd. The only network access is Microsoft's two redistributables, only when
+Standard library only (any Python 3.9+), and only tools macOS ships (/usr/bin/tar, /usr/bin/curl; on Linux, where a PC
+may have no curl, Python does their work): no Rosetta, no Homebrew, no steamcmd. The only network access is Microsoft's two redistributables, only when
 Steam's copy is missing, and the Python packages of the build (pip); nothing about the user is sent anywhere.
 """
 import argparse
 import hashlib
+import http.client
 import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -102,6 +107,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "play-native"))
 sys.path.insert(0, HERE)  # lp_build (python3 -I leaves the script's folder out of the path)
 from targets import parse_toml  # noqa: E402
 from rebase_pe import rebase  # noqa: E402
+import cab  # noqa: E402
 import gamefiles  # noqa: E402
 import lp_build  # noqa: E402
 
@@ -208,7 +214,14 @@ def find_files(top, names, depth=6):
 
 def untar(archive, dest, names):
     """Extract the members of archive whose base names are names (case-insensitive) with /usr/bin/tar,
-    which reads cabinets and self-extracting cabinet exes. {lower name: extracted path} of those found."""
+    which reads cabinets and self-extracting cabinet exes. {lower name: extracted path} of those found. Off the
+    Mac, with no bsdtar there (GNU tar reads no cabinet), cab.py reads them in Python; an archive it can't read
+    gives nothing, as one tar can't read does."""
+    if sys.platform != "darwin":
+        try:
+            return cab.extract(archive, dest, names)
+        except (cab.CabError, OSError, ValueError, IndexError, struct.error, zlib.error):
+            return {}
     r = subprocess.run([TAR, "-tf", archive], capture_output=True, text=True, errors="replace")
     want = {n.lower() for n in names}
     members = [m for m in r.stdout.splitlines() if os.path.basename(m).lower() in want]
@@ -230,23 +243,63 @@ def content_length(url):
     return int(lengths[-1]) if lengths else 0
 
 
+def curl_fetch(url, part, show):
+    """url into the file part, going on from what is there, with /usr/bin/curl; what went wrong, or None. show(have,
+    total) is called as it grows."""
+    total = content_length(url)
+    p = subprocess.Popen([CURL, "-fL", "-sS", "--retry", "3", "--retry-all-errors", "-C", "-", "-o", part, url])
+    while p.poll() is None:
+        show(os.path.getsize(part) if os.path.exists(part) else 0, total)
+        time.sleep(0.5)
+    # 33: the server cannot continue from where the file ends, which is what a complete file gets
+    return None if p.returncode in (0, 33) and os.path.exists(part) else "curl exit %d" % p.returncode
+
+
+def python_fetch(url, part, show, tries=4, wait=2.0, urlopen=urllib.request.urlopen):
+    """curl_fetch in Python: a new Ubuntu has no curl."""
+    why = None
+    for n in range(tries):
+        if n:
+            time.sleep(wait)
+        have = os.path.getsize(part) if os.path.exists(part) else 0
+        req = urllib.request.Request(url, headers={"Range": "bytes=%d-" % have} if have else {})
+        try:
+            with urlopen(req, timeout=60) as r:
+                if getattr(r, "status", None) != 206:
+                    have = 0  # (the server sends it all)
+                left = int(r.headers.get("Content-Length") or 0)
+                total = have + left if left else 0
+                with open(part, "ab" if have else "wb") as f:
+                    for b in iter(lambda: r.read(1 << 18), b""):
+                        f.write(b)
+                        have += len(b)
+                        show(have, total)
+            if have >= total:
+                return None
+            why = "the connection ended early"
+        except urllib.error.HTTPError as e:
+            if e.code == 416:  # nothing after where the file ends: it is complete (its SHA-256 is checked next)
+                return None
+            why = str(e)
+        except (OSError, http.client.HTTPException) as e:
+            why = str(getattr(e, "reason", None) or e)
+    return why
+
+
 def download(url, sha, dest, progress, label):
-    """url to dest with /usr/bin/curl, continuing a partial download, checked against sha."""
+    """url to dest, continuing a partial download, checked against sha."""
     if has_sha(dest, sha):
         return dest
     part = dest + ".part"
     name = os.path.basename(dest)
     progress.say("Downloading %s from Microsoft (%s)" % (name, url))
-    total = content_length(url)
-    p = subprocess.Popen([CURL, "-fL", "-sS", "--retry", "3", "--retry-all-errors", "-C", "-", "-o", part, url])
-    while p.poll() is None:
-        have = os.path.getsize(part) if os.path.exists(part) else 0
+
+    def show(have, total):
         if total:
             progress(have / total, "%s… %s %s of %s" % (label, name, human(have), human(total)))
-        time.sleep(0.5)
-    # 33: the server cannot continue from where the file ends, which is what a complete file gets
-    if p.returncode not in (0, 33) or not os.path.exists(part):
-        raise Failure("could not download %s (curl exit %d); check the network and run again" % (url, p.returncode))
+    why = (curl_fetch if sys.platform == "darwin" else python_fetch)(url, part, show)
+    if why:
+        raise Failure("could not download %s (%s); check the network and run again" % (url, why))
     if sha256(part) != sha:
         os.remove(part)  # a broken or different file: start again next time
         raise Failure("%s does not have the expected SHA-256; deleted, run again to download it again" % name)

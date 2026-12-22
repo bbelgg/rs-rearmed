@@ -1,43 +1,43 @@
 # Installing the Linux port
 
-The Linux edition runs the Steam macOS version of Rocksmith 2014 Remastered on an x86-64 PC with
-Linux. Its installer gets the game from your own Steam account and sets it up in your home folder; RS Re-ARMed itself
-contains none of the game. This page takes you through the install. Every detail (each setting, the game files,
-building it yourself, the machines it has been played on) is in [the install guide in full](details/INSTALL.md).
+RS Re-ARMed plays Rocksmith 2014 on Linux: the Mac version of Rocksmith 2014 Remastered, or
+[Learn & Play](#learn--play). The installer gets the game from your own Steam account. RS Re-ARMed itself contains none
+of it. Every detail, from each setting to building it yourself, is in [the full install guide](details/INSTALL.md).
 
 ## Requirements
 
-- An x86-64 PC with a Linux desktop (Wayland or X11): Ubuntu 22.04 or newer, or another distribution with glibc 2.35
-  or newer.
-- **Steam**, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. Steam used to sell it as one
-  app with a Windows and a Mac version: the installer has Steam download the Mac one and your DLC, so the game doesn't
-  have to be installed in Steam.
+- An x86-64 PC with a Linux desktop (Wayland or X11). An arm64 PC works too, as a beta: [arm64 (beta)](#arm64-beta).
+- Ubuntu 22.04 or newer, or another distribution with glibc 2.35 or newer.
+- **Steam**, signed in with an account that owns **Rocksmith 2014 Edition - Remastered**. On Steam it is one game with a
+  Windows and a Mac version. The installer has Steam download the Mac version and your DLC, so the game doesn't need to
+  be installed in Steam.
 - A Real Tone cable or an audio interface.
-- Python 3, `openssl`, and GTK 3 for Python for the installer's window. Most desktops have all three; the installer
-  says what to install if one is missing.
-- Room for Steam's download (6.4 GB and your DLC) and for RS Re-ARMed's copy of the game (about as much again;
-  none extra on btrfs or XFS when Steam's folder is on the same file system as your home folder).
+- A Mesa or NVIDIA graphics driver.
+- A processor with SSSE3: any Intel since 2006, or an AMD since about 2012. The installer tells you if yours is too old.
+- Python 3, `openssl` and GTK 3 for Python. Most desktops have them. If one is missing, the installer tells you
+  what to install.
+- Free space: 6.4 GB for Steam's download, plus your DLC. RS Re-ARMed's own copy takes as much again. On btrfs or XFS
+  it takes nothing extra, if Steam is on the same disk as your home folder.
 
-Rocksmith 2014 **Learn & Play** has no Mac version, so the Linux edition can't play it yet. More on each requirement:
+Learn & Play needs a little more: [Learn & Play](#learn--play). More on each requirement:
 [Requirements](details/INSTALL.md#requirements).
 
 ## Install with the installer
+
+Five steps.
 
 ### 1. Get the installer
 
 Download `RS_Re-ARMed-<version>-x86_64.AppImage` from the
 [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest).
 
-Or build the AppImage from git:
-[From git, in one step](details/INSTALL.md#from-git-in-one-step).
-
 ### 2. Open it
 
-Make the AppImage executable, then double-click it in your file manager. To make it executable, right-click it, open
-**Properties** and allow it to run as a program, or run this in a terminal:
+Make the AppImage executable, then double-click it. To make it executable, right-click it, open **Properties** and
+allow it to run as a program. Or run this in a terminal:
 
 ```sh
-chmod +x RS_Re-ARMed-*-x86_64.AppImage
+chmod +x RS_Re-ARMed-*.AppImage
 ```
 
 The **RS Re-ARMed Installer** window opens. Run it as yourself, not as root or with `sudo`.
@@ -46,152 +46,306 @@ The **RS Re-ARMed Installer** window opens. Run it as yourself, not as root or w
 
 ### 3. Click Install
 
-Leave **Mac game folder** empty and click **Install**. The installer then:
+Leave **Game** at **Rocksmith 2014 for Mac** and **Mac game folder** empty, then click **Install**. For Learn & Play,
+see [Learn & Play](#learn--play). The installer:
 
 1. has Steam download the Mac game. Steam's own window doesn't show this download; the installer does.
 2. has Steam download each DLC your account owns.
 3. makes RS Re-ARMed's copy of the game.
 4. adds RS Re-ARMed to your applications menu.
 
-With the game already downloaded this takes a few minutes; otherwise, as long as the download takes. You can use the
-computer meanwhile. If the install is stopped, the next one carries on from where it was.
+If the game is already downloaded, this takes a few minutes. Otherwise it takes as long as the download. If the
+install is stopped, the next one carries on from where it was.
+
+To use a copy of the Mac game you already have, choose its folder under **Mac game folder**. Your DLC isn't downloaded
+then.
 
 ### 4. When it needs you
 
-Whenever the installer needs something from you, a box above the log says what, with a button for it. Do what it
-says and the installer carries on by itself.
+When the installer needs something from you, a box above the log says what, with a button for it. Do what it says,
+and the installer carries on by itself.
 
 ![The installer asking you to sign in to Steam](../images/linux-installer-steam.png)
 
 | The box says | What to do |
 |---|---|
 | **Install Steam** | Click **Get Steam**, install Steam, open it and sign in. |
+| **Steam is starting** | Wait. Steam may update itself first. |
 | **Sign in to Steam** | Sign in with the account that owns the game. If Steam is in Offline Mode, open the Steam menu and choose **Go Online…**. |
-| **This Steam account doesn't have the game** (or **the Mac game**) | Open the Steam menu, choose **Change Account…**, and sign in with the account that owns it. |
+| **This Steam account doesn't have the game** (or **the Mac game**) | Open the Steam menu, choose **Change Account…**, and sign in with the account that owns it. If the account has Learn & Play, see [Learn & Play](#learn--play). |
 | **Steam is downloading the game**, **…your DLC** | Nothing: leave Steam open. |
+| **Steam lost its connection** | Check your internet connection. The installer goes on by itself. |
 | **The download has stopped moving**, **Steam couldn't download the game** | Check your internet connection and that Steam is signed in, then click **Try Again**. |
-| **One step in Steam, please** | Rare: Steam didn't start the download by itself. In Steam's console, which the installer opens, click in the box at the bottom, paste or type the command the installer's box shows, and press Enter. |
+| **One step in Steam, please** | Rare. The installer opens Steam's console. Paste or type the command the installer's box shows into the box at the bottom of the console, and press Enter. |
 
 Every box, and what each step does: [The steps](details/INSTALL.md#the-steps).
 
 ### 5. Play
 
-When the install is done, the box says **RS Re-ARMed is installed**: click **Play**. From then on, start
-**RS Re-ARMed** from your applications menu. The menu entry starts its own copy of the AppImage, so you can delete
-the one you downloaded. Use this entry rather than one an AppImage manager (Gear Lever, AppImageLauncher) makes,
-which opens the installer each time.
+When the box says **RS Re-ARMed is installed**, click **Play**. From then on, start **RS Re-ARMed** from your
+applications menu. The menu entry starts its own copy of the AppImage, so you can delete the one you downloaded.
 
-At its first start the game copies in your Steam saves, if Steam has them, and plays on that copy: RS Re-ARMed never
+Use this menu entry, not one an AppImage manager (Gear Lever, AppImageLauncher) makes. Theirs opens the installer
+each time.
+
+At its first start the game copies in your Steam saves, if Steam has them, and plays on that copy. RS Re-ARMed never
 writes Steam's saves, and progress made here isn't copied back.
-
-## Settings and switches
-
-**Settings and switches…** in the installer sets the game's options: the built-in mods (custom songs, skipping the
-intro screens and more), the sound and the picture. A change takes effect the next time the game starts, with
-nothing to reinstall. To open the installer again, right-click **RS Re-ARMed** in the applications menu and choose
-**Installer and Settings**.
-
-![The Settings and switches window, at its built-in mods; the sound and picture settings are further down](../images/linux-installer-settings.png)
-
-Each setting, and its switch for a terminal: [Settings and switches](details/INSTALL.md#settings-and-switches).
 
 ## Playing
 
 The game runs offline: no Steam, no Ubisoft login, no network.
 
-- **An audio interface**: in the game, open Path/Input (Ctrl at the main menu), choose DIRECT CONNECT, then
-  Available Inputs, and pick the input whose bar moves as you play.
+- **An audio interface**: in the game, open Path/Input (Ctrl at the main menu) and choose DIRECT CONNECT. Then open
+  Available Inputs and pick the input whose bar moves as you play.
 - **Custom songs**: put their Mac versions (`*_m.psarc`) in `~/.local/share/rs-rearmed/game/dlc`. PC versions
-  (`*_p.psarc`) don't load.
-- **New DLC**: open the installer and click **Refresh Game Files**. Custom songs you put in `game/dlc` need no
-  refresh: the game finds them at its next start.
+  (`*_p.psarc`) don't load. The game finds new songs at its next start.
+- **New DLC**: open the installer and click **Refresh Game Files**.
 - **Full screen**: F11 or Alt+Enter ([Window modes](details/INSTALL.md#window-modes)).
 - **Keys**: where the game says DELETE (for example to skip the tuner), press **Delete**, not Backspace
   ([Keys](details/INSTALL.md#keys)).
-- **Less guitar delay**: in the game's Audio settings, set the audio engine setting to 1 and restart the game (2 if
-  the sound crackles; the game's default is 4). On PipeWire, put an audio interface on its **Pro Audio** profile in
-  the desktop's sound settings, and in Settings and switches turn on **Lower guitar latency** and, with a USB
-  interface or the Real Tone cable, **Steady latency for USB audio**. Every step:
-  [Audio latency](details/INSTALL.md#audio-latency).
-- **On a Steam Deck**: its settings are under [On a Steam Deck](details/INSTALL.md#on-a-steam-deck). To play from
-  Game Mode, add RS Re-ARMed to Steam as a non-Steam game.
+- **Less guitar delay**:
+  1. In the game's Audio settings, set the audio engine setting to 1 and restart the game. Use 2 if the sound
+     crackles. The game's default is 4.
+  2. On PipeWire, put an audio interface on its **Pro Audio** profile in the desktop's sound settings.
+  3. In Settings and switches, turn on **Lower guitar latency**.
+  4. With a USB interface or the Real Tone cable, also turn on **Steady latency for USB audio**.
+
+  Every step: [Audio latency](details/INSTALL.md#audio-latency).
+- **Two players**: open MULTIPLAYER. Choose Player 2's profile under PROFILE, and each player's input under INPUT. On
+  the next page, leave players 3 and 4 at "-" ([Two players](details/INSTALL.md#two-players)).
+- **On a Steam Deck**: see [its settings](details/INSTALL.md#on-a-steam-deck). To play from Game Mode, add RS Re-ARMed
+  to Steam as a non-Steam game.
+
+### Three and four players
+
+Up to four players can play on one screen, in MULTIPLAYER's Play a Song and Nonstop Play. Each has their own highway,
+input and tone. This is a beta and on by default. Few people have tried it yet, so please
+[report](https://github.com/bbelgg/rs-rearmed/issues) what goes wrong.
+
+1. Save a profile for each player first.
+2. Open MULTIPLAYER. Choose Player 2's profile under PROFILE, and an input for players 1 and 2 under INPUT.
+3. Press CONTINUE. On the second page, choose a profile and an input for players 3 and 4. "-" means nobody plays.
+4. Choose Play a Song or Nonstop Play. The other modes are for two players. The tuner comes twice: for players 1 and 2,
+   then for 3 and 4.
+
+INPUT lists every input by name, and again as a microphone ("Mic: NAME"). It skips an input another player has. Use one
+microphone at most, and headphones for everyone: a microphone also hears the other guitars and the speakers.
+
+**To turn it off**, open **Settings and switches…** in the installer, set **Players** to **2 (off)**, click Save and
+start the game again. MULTIPLAYER is then the game's own, and each player's input is the one in their profile.
+
+More: [Three and four players](details/INSTALL.md#three-and-four-players).
+
+## Settings and switches
+
+**Settings and switches…** in the installer sets the game's options: the built-in mods (custom songs, skipping the
+intro screens and more), the number of players, the sound and the picture. A change applies the next time the game
+starts. You don't need to install again.
+
+To open the installer again, right-click **RS Re-ARMed** in the applications menu and choose **Installer and
+Settings**.
+
+![The Settings and switches window, at its built-in mods; the sound and picture settings are further down](../images/linux-installer-settings.png)
+
+Each setting, and its switch for a terminal: [Settings and switches](details/INSTALL.md#settings-and-switches).
+
+## Learn & Play
+
+*Not released yet.*
+
+The installer can also set up **Rocksmith 2014 Learn & Play**, the Windows-only edition. It builds the game on your
+PC. You need the same PC, Python, `openssl`, GTK and audio input as [above](#requirements), but not Rocksmith 2014
+Remastered. Instead:
+
+- Steam signed in with an account that owns **Learn & Play**.
+- **clang** or **gcc**. Install one first. On Ubuntu or Linux Mint: `sudo apt install build-essential`. clang needs
+  less memory.
+- Free space: 5.5 GB for Steam's download plus your DLC, as much again for the copy ([as above](#requirements)), and
+  2 GB for the build.
+- Time: the first build takes about 40 minutes on a 6-core PC with gcc.
+
+To install it:
+
+1. In the installer, set **Game** to **Learn & Play**.
+2. Click **Install**. Steam downloads the game and your DLC, and the installer builds it. When it needs you, a box
+   says so, as in [step 4](#4-when-it-needs-you).
+3. Start **RS Re-ARMed Learn & Play** from your applications menu.
+
+Then:
+
+- **Settings**: choose **Game: Learn & Play**, then **Settings and switches…**.
+- **Sound**: Learn & Play takes the sound card for itself, so other programs are silent while it runs. To change that,
+  set **Exclusive mode** to **Off** in its settings. Do this too if you have a Behringer UMC or MOTU M interface:
+  exclusive mode may read it wrong.
+- **Custom songs**: put their PC versions (`*_p.psarc`) in `~/.local/share/rs-rearmed/learn-play/game/dlc`.
+- **Your profile**: Learn & Play plays as the Steam account that owns it. If your profile is on another account, open
+  **Advanced** in its settings. Set **Steam account** to that account's folder number in `Steam/userdata/`.
+
+Every detail: [Learn & Play](details/INSTALL.md#learn--play).
+
+## arm64 (beta)
+
+*Not released yet.*
+
+On an arm64 PC, RS Re-ARMed can set up either game. It builds the game on your PC. This is a beta:
+
+| | M1 MacBook Air, Fedora Asahi Remix | Raspberry Pi 5 |
+|---|---|---|
+| **Rocksmith 2014 for Mac** | Plays smoothly. The build takes about 20 minutes. | Not tried. Expect the build to take hours. |
+| **Learn & Play** | Plays. | Plays, at a lower resolution. The setup takes about 4 hours. |
+
+You need:
+
+- A Steam account that owns the game you want.
+- A 64-bit Linux with glibc 2.34 or newer. On a Raspberry Pi: the 64-bit Raspberry Pi OS, version 12 (Bookworm) or
+  newer.
+- The Python, `openssl`, GTK and audio input of [Requirements](#requirements).
+- clang or gcc. On Raspberry Pi OS: `sudo apt install build-essential`. On Fedora: `sudo dnf install gcc`.
+- Free space:
+  - the Mac game: 6.4 GB for the download plus your DLC, as much again for RS Re-ARMed's copy, and 1.5 GB for the
+    build;
+  - Learn & Play: 5.5 GB plus your DLC, as much again, and 2 GB.
+- Steam. Install it first, as below.
+
+**First, install Steam.** On Raspberry Pi OS, install Steam's snap:
+
+1. On a Raspberry Pi 5, run `sudo nano /boot/firmware/config.txt`, add the line `kernel=kernel8.img` at the end, and
+   save. Steam doesn't run there without it.
+2. Run `sudo apt install snapd` and restart.
+3. Run `sudo snap install steam`, open Steam and sign in.
+
+On Fedora Asahi Remix, downloading through Steam hasn't been tried. If it doesn't work, copy the game's folder from
+another computer: from a Mac for the Mac game, from a Windows PC for Learn & Play. Choose it under **Mac game folder**
+or **Windows game folder**. Your DLC isn't downloaded then.
+
+**Then install the game**:
+
+1. Download `RS_Re-ARMed-<version>-aarch64.AppImage` from the
+   [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable and open it, as in
+   [step 2](#2-open-it).
+2. Set **Game** to **Rocksmith 2014 for Mac** or **Learn & Play**, whichever you own, and click **Install**. To
+   stop the build, click **Close**, then **Stop and Close**. The next install goes on from there.
+3. Start **RS Re-ARMed** or **RS Re-ARMed Learn & Play** from your applications menu.
+
+On a Raspberry Pi 5, choose a lower resolution in the game's Visual Settings. At 1920x1080 a song in Learn & Play plays
+at about 19 frames a second.
+
+If something goes wrong, see [Troubleshooting](#troubleshooting), and say in your issue which arm64 PC you have. Every
+detail: [arm64 (beta)](details/INSTALL.md#arm64-beta).
 
 ## Update and uninstall
 
-- **Update**: when a newer version is out, the installer shows **Version … is available**. Download the new AppImage
-  and open it once: the applications menu then starts that version. Your saves and the game files are kept.
-- **Uninstall**:
-  1. If **Steady latency for USB audio** is on, turn it off in Settings and switches: its rule applies to every USB
-     audio device, even with the game gone.
-  2. To keep your progress, back up `~/.local/share/rs-rearmed/steam/`.
-  3. Delete `~/.local/share/rs-rearmed`, `~/.local/share/applications/rs-rearmed.desktop` and
-     `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`.
+**Update**: when a newer version is out, the installer shows **Version … is available**. Download the new AppImage
+from the [latest release](https://github.com/bbelgg/rs-rearmed/releases/latest), make it executable
+([step 2](#2-open-it)) and open it once. Your saves, settings and game files are kept.
 
-  Steam's download of the Mac game stays in Steam's own folder: [where it is](details/INSTALL.md#update-and-uninstall).
+For Learn & Play, and the Mac game on arm64 (not released), the first start after an update takes a few seconds longer.
+If a message says the game has to be built again, open the installer, choose the game under **Game**, and click
+**Install Again**. Until then the version you had still starts.
+
+**Uninstall**:
+
+1. If **Steady latency for USB audio** is on, turn it off in Settings and switches. Its rule applies to every USB
+   audio device, even with the game gone.
+2. To keep your progress, back up `~/.local/share/rs-rearmed/steam/`. Learn & Play's is `learn-play/steam/` in the
+   `rs-rearmed` folder.
+3. Delete RS Re-ARMed's folder and its menu entries. In a terminal:
+
+   ```sh
+   rm -rf ~/.local/share/rs-rearmed ~/.local/share/applications/rs-rearmed.desktop \
+     ~/.local/share/applications/rs-rearmed-learn-play.desktop \
+     ~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg
+   ```
+
+To remove only Learn & Play, delete `~/.local/share/rs-rearmed/learn-play` and its menu entry,
+`~/.local/share/applications/rs-rearmed-learn-play.desktop`.
+
+Steam's download of the game stays in Steam's own folder. To get that space back:
+[Update and uninstall](details/INSTALL.md#update-and-uninstall).
 
 ## Known issues
 
-- As in the [Mac edition](../mac/INSTALL.md#known-issues):
-  - no online features;
-  - progress made in RS Re-ARMed is not copied back to your Steam saves;
-  - only the one Steam macOS build of the game is supported;
-  - the game lists 10 inputs at most;
-  - a calibration stopped partway still counts as done;
-  - of two custom songs that share an arrangement ID or a song key, one may not be listed (on Linux, which one can
-    differ from the Mac, as it follows the order of the files in `game/dlc`, which depends on the file system);
-  - [three and four players](details/INSTALL.md#three-and-four-players) are a beta, on by default; set **Players** to
-    **2 (off)** in **Settings and switches** to turn it off;
-  - with rearmed-mods 0.22.0 or earlier and Players on, the mods Custom Tunings and Default Tones do nothing: use a later
-    rearmed-mods, or set Players to **2 (off)**.
-- The Linux edition is new: it has been played on [six machines](PLAN.md#tested-on).
-- Only Mac song archives (`*_m.psarc`) load, 7-string charts included. Official DLC comes in its Mac version; custom
-  songs in their PC versions (`*_p.psarc`) don't load, and RS Re-ARMed has no converter
-  ([How the game finds DLC](details/INSTALL.md#how-the-game-finds-dlc)).
-- The Steam Deck's PipeWire daemon crashed once while the game ran; not understood yet.
-- On a desktop that runs PulseAudio itself (not PipeWire's PulseAudio service), the guitar can lag: in some runs its
-  sound waits 12 to 21 ms before the game reads it, instead of 3 to 9, until the game is restarted. Close the
-  desktop's Sound settings window while you play (its level meter records from the guitar's input, and PulseAudio
-  then resamples it), and turn off a Wi-Fi card that is on but not connected ([Troubleshooting](#troubleshooting)).
-  If the guitar still lags or crackles, use **Exclusive mode**, which bypasses PulseAudio. In full:
-  [Open issues](details/PLAN.md#open-issues).
-- In exclusive mode, an interface that the sound server splits into one input per channel (the default profile of
-  Behringer's UMC202HD, 204HD and 404HD, MOTU's M2 and M4, and others) is read wrong: a mono input hears the device's
-  channels averaged, and a stereo pair of that device is refused. Play it through PipeWire or PulseAudio instead.
-  Found by reading the code; not yet seen ([PLAN.md](PLAN.md#open-issues)).
-- A sound server restarted while the game runs leaves the game without sound until the game is started again. Found
-  by reading the code; not yet seen.
-- Some setups haven't been tried yet, such as Steam as a Flatpak and a standalone JACK server:
+Why each happens, and what else to know: [Known issues](details/INSTALL.md#known-issues).
+
+- **The same as on the Mac** ([Mac known issues](../mac/INSTALL.md#known-issues)):
+  - No online features.
+  - Progress made in RS Re-ARMed is not copied back to your Steam saves.
+  - Only one Steam version of each game is supported.
+  - The game lists 10 inputs at most.
+  - A calibration stopped partway still counts as done.
+  - Of two custom songs that share an arrangement ID or a song key, one may not be listed.
+- **[Three and four players](#three-and-four-players)** are a beta, on by default. To turn it off, set **Players** to
+  **2 (off)** in **Settings and switches**.
+  - Nonstop Play ignores the favourites and the tuning filter of players 3 and 4.
+  - If you give player 3 or 4 another profile, start the game again before you change anything in that profile, or the
+    changes are lost.
+  - In Learn & Play, player 3 or 4 can see Player 1's string colours, if their colour-blind setting differs from both
+    players 1 and 2.
+- **Tested on eight PCs so far**, two of them arm64 ([the list](PLAN.md#tested-on)). Tell us how it runs on yours.
+- **Each game loads its own kind of custom song.** The Mac game loads only Mac ones (`*_m.psarc`), 7-string charts
+  included. Learn & Play loads only PC ones (`*_p.psarc`). RS Re-ARMed has no converter.
+- **Guitar lag on PulseAudio.** If your desktop runs PulseAudio instead of PipeWire, the guitar sometimes lags until
+  you restart the game. Close the desktop's Sound settings window while you play. Turn off a Wi-Fi card that is on but
+  not connected. If it still lags or crackles, use **Exclusive mode**. The `machine` command under
+  [Troubleshooting](#troubleshooting) names your sound system.
+- **Exclusive mode and some interfaces.** Some interfaces may be read wrong in exclusive mode: Behringer's UMC202HD,
+  204HD and 404HD, MOTU's M2 and M4, and others. Turn **Exclusive mode** off for them. Learn & Play has it on by
+  default. Predicted from the code; no one has hit it yet.
+- **Sound server restarts.** If the sound server restarts while the game runs, the game has no sound until you
+  restart it. Predicted from the code; no one has hit it yet.
+- **Steam Deck.** Its PipeWire crashed once while the game ran. The cause isn't known yet. Tell us if it happens to
+  you.
+- **Setups not tried yet**, such as playing to a microphone, Steam as a Flatpak and a standalone JACK server:
   [the list](PLAN.md#open-issues).
-- RS Re-ARMed keeps its copy of the game in its own folder: keeping the copy on the game's drive, as the Mac's
-  **Game files** choice does, isn't available yet ([Game files](details/INSTALL.md#game-files)).
-- The Mac's colour choice (COLOR in Adv Display Settings) belongs to its Metal renderer, which Linux doesn't have.
-- The game, and any program it or a mod starts, can open no network connection, even to this PC: only local
-  sockets. A sound server or display reached over the network (`PULSE_SERVER=tcp:…`, or `DISPLAY=localhost:10.0`
-  from `ssh -X`) doesn't work with the game; the usual local ones do.
-- Mods need a Linux build (`.so`); a Mac `.dylib` doesn't load. rearmed-mods has one from its 0.22.0, with
-  every mod but Tone Host, whose helper is a Mac program, and Song Stems, a Mac feature for now.
-  RS Companion has no Linux build.
+- **The game copy is always in your home folder.** You can't move it to another drive yet.
+- **No COLOR choice** in Adv Display Settings. It is Mac-only.
+- **No network, even to this PC.** The game, and any program it or a mod starts, can't open a network connection. So a
+  sound server or display reached over the network (`PULSE_SERVER=tcp:…`, `ssh -X`) doesn't work. The usual local ones
+  do.
+- **Learn & Play** (not released):
+  - During setup, Steam's window comes to the front once for each DLC.
+  - It hasn't been tried on a Steam Deck.
+- **arm64 (beta)**:
+  - The only arm64 PCs tried are an M1 MacBook Air (both games) and a Raspberry Pi 5 (Learn & Play).
+  - Downloading the Mac game through Steam hasn't been tried on arm64.
+- **Mods need a Linux build** (`.so`). A Mac `.dylib` doesn't load. Put them in `~/.local/share/rs-rearmed/mods/`; for
+  Learn & Play, in `learn-play/mods/` in the same place.
+  - For x86-64, rearmed-mods has one from 0.22.0, without ToneHost and Song Stems.
+  - For arm64 none is released yet.
+  - RS Companion has no Linux build.
+- **rearmed-mods 0.22.0 and older with three and four players.** In the Mac game, Custom Tunings and Default Tones stop
+  working. In Learn & Play, players 3 and 4 miss their menus while either is on. Update rearmed-mods, or set **Players**
+  to **2 (off)**.
+- **rearmed-mods' settings app** doesn't work with Learn & Play on Linux.
 
 ## Troubleshooting
 
 The logs are in `~/.local/share/rs-rearmed/logs/`: `installer.log` from the installer and `last-run.log` from the
-game. The installer's **Show Log File** opens the folder.
+game. Learn & Play's are in `learn-play/logs/` in the `rs-rearmed` folder. The installer's **Show Log File** opens the
+folder.
 
 | Problem | What to do |
 |---|---|
-| Nothing happens when you open the AppImage | Make it executable ([step 2](#2-open-it)). If it still doesn't open, run it from a terminal to see why; for a message about FUSE, see [What the desktop will ask](details/INSTALL.md#what-the-desktop-will-ask). |
+| Nothing happens when you open the AppImage | Make it executable ([step 2](#2-open-it)). If it still doesn't open, run it from a terminal to see why. For a message about FUSE, see [What the desktop will ask](details/INSTALL.md#what-the-desktop-will-ask). |
 | A message that Python 3, GTK or `openssl` is missing | Install what it names with your distribution's package manager. |
 | No guitar sound | In the game's settings, check INPUT: Real Tone cable, or DIRECT CONNECT for an audio interface. |
-| The guitar crackles or lags | Crackles: turn off, one at a time, the switches you turned on for less delay, or set the game's audio engine setting one higher. Lags: see **Less guitar delay** under [Playing](#playing). Keep **Real-time audio thread** on (the default). Through PulseAudio itself, see [Known issues](#known-issues). |
-| Other programs have no sound while the game runs | **Exclusive mode** has the sound card: turn it off. |
-| The sound stops for about 0.4 s, at most once every two minutes | A Wi-Fi card that is on but not connected: turn the Wi-Fi off, or connect it. |
+| The guitar crackles | Turn off, one at a time, the switches you turned on for less delay. Or set the game's audio engine setting one higher. Keep **Real-time audio thread** on (the default). |
+| The guitar lags | See **Less guitar delay** under [Playing](#playing). On PulseAudio, see [Known issues](#known-issues). |
+| Other programs have no sound while the game runs | **Exclusive mode** has the sound card: turn it off. Learn & Play has it on by default. |
+| The sound stops for about 0.4 s, at most once every two minutes | A Wi-Fi card that is on but not connected causes this. Turn the Wi-Fi off, or connect it. |
 | Anything else | Look up the message in [the full list](details/INSTALL.md#troubleshooting), or open an issue. |
 
-When you [open an issue](https://github.com/bbelgg/rs-rearmed/issues), attach `installer.log` and `last-run.log`, and
-the output of this command, which lists your system, graphics driver, sound system and Steam's folders. It changes
-nothing and names no Steam account.
+When you [open an issue](https://github.com/bbelgg/rs-rearmed/issues), attach `installer.log` and `last-run.log`.
+Also attach the output of this command. It lists your system, graphics driver, sound system and Steam's folders. It
+changes nothing and names no Steam account.
 
 ```sh
-./RS_Re-ARMed-*-x86_64.AppImage machine                      # the AppImage you downloaded, from its folder
+./RS_Re-ARMed-*.AppImage machine                             # the AppImage you downloaded, from its folder
 ~/.local/share/rs-rearmed/app/RS_Re-ARMed.AppImage machine   # or, once installed, RS Re-ARMed's own copy
 ```
+
+## Build by hand
+
+You can build the AppImage from git yourself, on x86-64 Linux. One script does it all:
+[From git, in one step](details/INSTALL.md#from-git-in-one-step). Every build step:
+[Build by hand](details/INSTALL.md#build-by-hand).

@@ -161,7 +161,8 @@ up), **Install** takes the steps of the Mac installer's Learn & Play build
    AppImage's part of the program. The first build takes the longest (about 40 minutes with gcc on a 6-core PC)
    and needs about 2 GB, of which about 900 MB stays: the program, and what later builds and relinks use. **Close**,
    then **Stop and Close**, ends it; the next Install goes on from there.
-5. **The install**: the program in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu.
+5. **The install**: the program in `learn-play/image`, and **RS Re-ARMed Learn & Play** in the applications menu, when
+   **Add the game to the applications menu** is on.
 
 From a terminal: `./RS_Re-ARMed-<version>-x86_64.AppImage setup --learn-play` (`--game DIR` for a folder), then
 `run --learn-play`.

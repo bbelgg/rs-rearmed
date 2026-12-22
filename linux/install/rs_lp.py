@@ -9,7 +9,7 @@ their PC, as tools/play-native/learn-play.sh does it on the Mac, step for step a
                                             by cab.py)
                                          3. the code image: the exe unpacked with the seed the AppImage carries
                                          4. the build (lp_driver.py: translated, compiled and linked on this PC)
-                                         5. the install: learn-play/image, the home as the Mac's, the menu entry
+                                         5. the install: learn-play/image, the home as the Mac's
     rs_install.py run --learn-play       the game (linked again first when the AppImage's lp-host.o is another, and the
                                          libraries beside it replaced when the AppImage's are others)
 
@@ -539,12 +539,12 @@ def build_time():
 
 
 def setup(args, run_child=None):
-    """setup --learn-play: learn-play.sh's steps, on Linux."""
+    """setup --learn-play: learn-play.sh's steps, on Linux. The applications menu's entry is the caller's to write, as
+    for the Mac game: the window's, where its box is on, or main's in a terminal."""
     r = rsi()
     r.processor_check()
     home = r.home_folder(args.home)
     lp = home_of(home)
-    given_home = os.environ.get("RS_NATIVE_HOME")
     os.environ["LP_HOME"] = lp  # (lp_build.default_home: the copy, the download's note)
     os.environ["RS_NATIVE_HOME"] = home
     gamefiles, lpi = tools()
@@ -632,14 +632,6 @@ def setup(args, run_child=None):
     say("== Installing")
     version = r.version()
     install(lp, work, host, game, version)
-    if given_home is None:  # (the menu's entry names a home other than the usual one: not the one set above)
-        os.environ.pop("RS_NATIVE_HOME", None)
-    else:
-        os.environ["RS_NATIVE_HOME"] = given_home
-    try:
-        say(menu_entry(home))
-    except OSError as e:
-        say("note: the applications menu entry could not be written: %s" % e)
     say("Learn & Play is set up in %s. Custom songs go in %s, as PC archives (*_p.psarc)."
         % (lp, os.path.join(game, "dlc")))
     return 0

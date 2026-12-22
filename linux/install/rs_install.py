@@ -2172,7 +2172,7 @@ def start(args):
                           "or open RS Re-ARMed from a terminal.", 2)
         if on_terminal() or not shutil.which("zenity"):
             args.game, args.no_download, args.no_dlc, args.progress_lines = None, False, False, False
-            with Logged(home, "setup"):
+            with Logged(home, "setup"), home_variable():
                 setup(args)
         else:
             code, said = setup_in_window(argv, home=home)
@@ -2180,11 +2180,30 @@ def start(args):
                 return code
             if code:
                 raise Failure(said or "the setup did not finish", code)
-        try:  # as the window's Install does, with its box for the menu on
-            print(menu_entry(home))
-        except OSError as e:
-            sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
+        add_entry(menu_entry, home)  # as the window's Install does, with its box for the menu on
     return run(args)
+
+
+@contextlib.contextmanager
+def home_variable():
+    """RS_NATIVE_HOME as it was, after a setup, which sets it to its home for the Mac's tools: an entry written after it
+    names a home other than the usual one (menu_command), and that is not the usual one."""
+    was = os.environ.get("RS_NATIVE_HOME")
+    try:
+        yield
+    finally:
+        if was is None:
+            os.environ.pop("RS_NATIVE_HOME", None)
+        else:
+            os.environ["RS_NATIVE_HOME"] = was
+
+
+def add_entry(entry, home):
+    """A game's ENTRY in the applications menu (menu_entry, rs_lp.menu_entry) written and said, or why it couldn't be."""
+    try:
+        print(entry(home))
+    except OSError as e:
+        sys.stderr.write("rs-rearmed: the applications menu entry could not be written: %s\n" % e)
 
 
 def start_learn_play(args):
@@ -2276,7 +2295,11 @@ def main(argv=None):
             if a.progress_lines:
                 return step(a)
             with Logged(rs_lp.home_of(home_folder(a.home)), a.cmd):
-                return step(a)
+                with home_variable():
+                    code = step(a)
+                if a.cmd == "setup":  # (the window writes it itself, where its box for the menu is on)
+                    add_entry(rs_lp.menu_entry, home_folder(a.home))
+                return code
         if a.cmd in ("setup", "refresh"):
             if a.progress_lines:  # a window's run: the window keeps the log
                 return (setup if a.cmd == "setup" else refresh)(a)

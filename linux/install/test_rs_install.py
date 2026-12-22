@@ -1884,7 +1884,11 @@ class Menu(Base):
 
     def test_a_setup_without_the_window_adds_the_entry_too(self):
         """In a terminal, or in zenity's window without GTK, the setup that a start runs adds the menu's entry, as the
-        installer's window does with its box on."""
+        installer's window does with its box on. It names a home that isn't the usual one, which the setup made
+        RS_NATIVE_HOME."""
+        def setup_(a):
+            os.environ["RS_NATIVE_HOME"] = a.home
+            return 0
         os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "data")
         os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
         args = argparse.Namespace(home=self.home, steam=None)
@@ -1893,7 +1897,7 @@ class Menu(Base):
                     mock.patch.object(rs_install, "on_terminal", return_value=terminal), \
                     mock.patch.object(rs_install, "have_window", return_value=False), \
                     mock.patch.object(rs_install.shutil, "which", return_value="/usr/bin/zenity"), \
-                    mock.patch.object(rs_install, "setup", return_value=0) as setup, \
+                    mock.patch.object(rs_install, "setup", side_effect=setup_) as setup, \
                     mock.patch.object(rs_install, "setup_in_window", return_value=(0, "")) as zenity, \
                     mock.patch.object(rs_install, "run", return_value=0), \
                     mock.patch("sys.stdout", io.StringIO()) as out:

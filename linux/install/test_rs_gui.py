@@ -259,6 +259,19 @@ class Window(unittest.TestCase):
         text = log.get_text(log.get_start_iter(), log.get_end_iter(), False)
         self.assertIn("== Building the game (translating", text)  # (the log keeps the whole line)
 
+    def test_the_menus_box_is_each_games(self):
+        """The entry is written by the window alone, where the box is on: the setup it ran writes none."""
+        for game, module in (("mac", rs_gui.rs_install), ("learnplay", rs_lp)):
+            self.choose(game)
+            self.assertIn("--progress-lines", self.win.command("install"))
+            for on in (False, True):
+                self.win.what, self.win.said = "install", []
+                self.win.menu.set_active(on)
+                with mock.patch.object(module, "menu_entry", return_value="It is in the menu.") as entry:
+                    self.win.finished(0, "")
+                self.assertEqual([c[0] for c in entry.call_args_list], [(self.home,)] if on else [], game)
+                self.assertEqual("It is in the menu." in self.win.guide_text.get_text(), on, game)
+
     def test_another_game_is_not_shown_how_the_last_ones_run_ended(self):
         for end in (0, 1):
             self.win.what, self.win.said = "install", []

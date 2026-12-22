@@ -159,7 +159,25 @@ class Setup(Base):
         self.assertEqual(argv[argv.index("--host") + 1], self.host)
         self.assertEqual(argv[argv.index("--game") + 1], os.path.join(self.lp, "game"))
         self.assertEqual(argv[argv.index("--tools") + 1], os.path.join(self.lp, "tools"))
-        # the menu: Learn & Play's own entry beside RS Re-ARMed's
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "data")))  # (the menu's entry: its callers')
+
+    def test_the_menus_entry_is_the_callers(self):
+        """A terminal's setup adds Learn & Play's own entry and the AppImage's copy it starts; the window's leaves both
+        to the window, which has a box for them (test_rs_gui.py)."""
+        self.windows_game(self.depot)
+        self.fx.install_steam_redist()
+        os.environ["APPIMAGE"] = write(os.path.join(self.tmp, "Downloads", "RS.AppImage"), b"the app")
+        argv = ["--home", self.home, "--steam", self.steam, "setup", "--learn-play", "--no-dlc"]
+        with mock.patch.object(rs_lp, "lines_through", self.driver):
+            self.assertEqual(rs_install.main(argv + ["--progress-lines"]), 0)
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, "data")))
+            self.assertFalse(os.path.exists(os.path.join(self.home, "app")))
+            os.environ.pop("RS_NATIVE_HOME")  # (that setup's own, in a process of its own)
+            self.assertEqual(rs_install.main(argv), 0)
+        self.assertTrue(sys.stdout.getvalue().endswith("applications menu (%s).\n" % os.path.join(
+            self.tmp, "data", "applications", "rs-rearmed-learn-play.desktop")))
+        self.assertIn("in the applications menu", read(os.path.join(self.lp, "logs", "installer.log")))
+        self.assertEqual(read(os.path.join(self.home, "app", "RS_Re-ARMed.AppImage")), "the app")
         entry = read(os.path.join(self.tmp, "data", "applications", "rs-rearmed-learn-play.desktop"))
         self.assertIn("Name=RS Re-ARMed Learn & Play\n", entry)
         self.assertIn(" --home \"%s\" run --learn-play\n" % self.home, entry)  # (not the usual home: named)

@@ -4,11 +4,13 @@ translator's package, and installs what the driver made; the driver chooses the 
 links. Neither reaches into the other: this is all they share.
 
     python3 -I mac_build_linux.py build WORK --image IMAGE --py PYTHON --host DIR --tools DIR [--jobs N]
-                                      [--progress-lines]
+                                      [--bink FILE] [--progress-lines]
         the decrypted image IMAGE (the setup's image/Rocksmith2014_x64_decrypted) translated, compiled with the
         player's clang, else gcc, and linked with --host's mac-host.o by its mac-link.sh. --py: a Python with capstone
-        (the setup's). Resumable; the translated game is kept by its key. Makes WORK/out/rs-rearmed (the program) with
-        the libraries it loads beside it, and keeps in WORK what a relink needs.
+        (the setup's). --bink: the game's own video library (the setup's image/libBink2Macx64.dylib), translated too;
+        without it, or with one that can't be, the program has no videos. Resumable; the translated game is kept by
+        its key, and so is the library. Makes WORK/out/rs-rearmed (the program) with the libraries it loads beside
+        it, and keeps in WORK what a relink needs.
     python3 -I mac_build_linux.py relink WORK --host DIR --tools DIR [--progress-lines]
         WORK/out/rs-rearmed linked again from what the build kept, with --host's mac-host.o: an AppImage of another
         version has another one. It runs as the game starts, so it links (and makes the thunks again where they have
@@ -37,10 +39,10 @@ def script():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), SCRIPT)
 
 
-def build_argv(work, image, py, host, tools, jobs=None, lines=False):
+def build_argv(work, image, py, host, tools, jobs=None, lines=False, bink=None):
     argv = [sys.executable, "-I", script(), "build", work, "--image", image, "--py", py, "--host", host,
             "--tools", tools]
-    return argv + (["--jobs", str(jobs)] if jobs else []) + (["--progress-lines"] if lines else [])
+    return argv + (["--bink", bink] if bink else []) + (["--jobs", str(jobs)] if jobs else []) + (["--progress-lines"] if lines else [])
 
 
 def relink_argv(work, host, tools, lines=False):

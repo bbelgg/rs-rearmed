@@ -3,9 +3,9 @@ player's PC from their own copy of the game, as Learn & Play's is built (rs_lp.p
 folders. rs_install.py's setup does steps 1 to 3 as on x86-64, and these after them:
 
     rs_install.py setup     1-3. as on x86-64: the Mac game, its code decrypted into image/, the DLC, the copy, the
-                                 title logo and the menus' overlay (not RAD's Bink library: it is x86-64 code)
-                            4. the build (mac_driver.py: translated, compiled and linked on this PC), with a Python of
-                               its own for the translator (capstone)
+                                 title logo and the menus' overlay, and RAD's Bink library into image/
+                            4. the build (mac_driver.py: translated, compiled and linked on this PC, with RAD's
+                               library, for the videos), with a Python of its own for the translator (capstone)
                             5. the install: the program and the libraries it loads into image/, beside the image
     rs_install.py run       the game (linked again first when the AppImage's mac-host.o is another, and the
                             libraries beside it replaced when the AppImage's are others)
@@ -187,8 +187,9 @@ def build(home, image, args, progress, run_child=None):
     rs_lp.keep_build_dir(home, build)
     py = rs_lp.python_env(build, progress, wheels=wheels())
     os.makedirs(work, exist_ok=True)
+    bink = os.path.join(home, "image", rsi().BINK_LIBRARY)  # (the game's videos: built without it, there are none)
     argv = mac_driver.build_argv(work, image, py, host, os.path.join(home, "tools"), getattr(args, "jobs", None),
-                                 args.progress_lines)
+                                 args.progress_lines, bink if os.path.isfile(bink) else None)
     code = (run_child or rs_lp.lines_through)(argv, progress)
     if code:
         raise Failure("The build did not finish (see above). Install again to go on from where it stopped.", code)

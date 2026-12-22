@@ -36,7 +36,7 @@ ALL_CFLAGS = -std=gnu11 -Wall -Wextra -fno-strict-aliasing -pthread $(CFLAGS) $(
 LIBS = -ldl $(if $(filter x86_64,$(ARCH)),-lmvec) -lm -pthread -lstdc++
 
 LAYER = $(sort $(wildcard darwin/*.c))
-SRC = src/main.c src/loader.c src/imports.c $(LAYER)
+SRC = src/main.c src/loader.c src/imports.c src/video.c $(LAYER)
 OBJ = $(SRC:%.c=$(OUT)/%.o)
 
 TARGET = ../tools/targets
@@ -159,7 +159,8 @@ ifeq ($(ARCH),aarch64)
 # rt64`. (-fno-omit-frame-pointer: rc_thread.c follows the frame chain; the assembly without rs_linux.h, C's.)
 RT64 = rc_image rc_thread rc_tramp rc_native rc_setjmp rc_va
 RT64_OBJ = $(RT64:%=$(OUT)/rt64/%.o) $(OUT)/rt64/rc_tramp_arm64.o $(OUT)/rt64/rc_native_arm64.o
-RT64_H = $(RUNTIME)/rc.h $(RUNTIME)/rc_rt.h $(RUNTIME)/rc_call.h $(RUNTIME)/rc_cc.h $(RUNTIME)/rc_int.h compat/mach-o/loader.h
+RT64_H = $(RUNTIME)/rc.h $(RUNTIME)/rc_rt.h $(RUNTIME)/rc_call.h $(RUNTIME)/rc_cc.h $(RUNTIME)/rc_int.h compat/mach-o/loader.h \
+    ../tools/ws7/recomp/library/rc_library.h
 $(RT64:%=$(OUT)/rt64/%.o): $(OUT)/rt64/%.o: $(RUNTIME)/%.c $(RT64_H) $(OUT)/target/rc_target_names.h
 	@mkdir -p $(OUT)/rt64
 	$(CC) $(NATIVE_CFLAGS) -fno-omit-frame-pointer -c -o $@ $<

@@ -775,7 +775,13 @@ and AudioQueue's seven, RAD's own sound output, which have no answer: the game t
 (`BinkSetSoundTrack`, `BinkOpenTrack`, `BinkGetTrackData`) into its own mixer, and reads the files through its own
 I/O (`BinkSetIO`). The report at the start has a line of its own for them: `the Bink library's imports: 49 (48
 called), 39 of them the image's too`. Without the library (a home whose game folder has gone) the game's calls of it
-answer 0: `BinkOpen` finds no video, and the game goes on without one.
+answer 0. It runs as far as its first video, a lesson's say: there its alert is that it "cannot run without a video
+texture", and it ends. The setup and the start say so beforehand.
+
+On arm64 (not released) the library is translated with the game and loaded from the same file, by the recompiler's
+runtime instead of `loader.c`: [ARM64.md](ARM64.md#video-bink). `rs-rearmed --video FILE` (`src/video.c`) decodes one
+video through the library on either CPU and prints a hash of each frame, to compare the two
+([TESTING.md](TESTING.md#the-games-videos-on-arm64)).
 
 ## Steam
 

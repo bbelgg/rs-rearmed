@@ -82,6 +82,9 @@ if(Python3_FOUND)
   add_test(NAME recomp.inner64 COMMAND ${Python3_EXECUTABLE} -m test.x64.innercases --out ${CMAKE_BINARY_DIR}/recomp-inner64
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tools/ws7/recomp)
   set_tests_properties(recomp.inner64 PROPERTIES SKIP_RETURN_CODE 77)
+  # A library translated beside the Mac game's image, on a made-up one (tools/ws7/recomp/library): the generator; what
+  # the runtime does with it is Linux's alone, and skips here
+  add_test(NAME recomp.library COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/ws7/recomp/library/test_library.py)
   # The Learn & Play install steps (win-x86/install): fixture cabinets, no Steam, no network.
   add_test(NAME win-x86.install COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/win-x86/install/test_lp_install.py)
   # Its cabinets read in Python where there is no bsdtar (win-x86/install/cab.py): LZX streams written by the test.

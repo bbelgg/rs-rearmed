@@ -5,7 +5,8 @@ game's x86-64 code translated to C by the recompiler's 64-bit route, as the Mac'
 the game (linux/mac/mac.mk), as Learn & Play's program is (lp_build_linux.py). The setup (rs_mac.py) runs it through
 mac_driver.py, which has the commands they agree on, and installs what it makes.
 
-    mac_build_linux.py build WORK --image IMAGE --py PYTHON --host DIR --tools DIR [--jobs N] [--progress-lines]
+    mac_build_linux.py build WORK --image IMAGE --py PYTHON --host DIR --tools DIR [--bink FILE] [--jobs N]
+                             [--progress-lines]
         the setup's build, as Learn & Play's: the lock (WORK/.lock), the tools copied into WORK/kit and run from
         there, the compiler chosen and kept (WORK/compiler.json), stopped with the setup, and the build's files
         deleted at the end but what a relink and a rerun need (RS_KEEP_BUILD=1 keeps everything)
@@ -22,7 +23,7 @@ mac_driver.py, which has the commands they agree on, and installs what it makes.
     mac_build_linux.py kit DEST
         (the AppImage's build: linux/Makefile) the files of this repository the build reads, into DEST
     mac_build_linux.py build --image IMAGE --host DIR --work WORK --py PYTHON [--jobs N] [--clang-flags FLAGS]
-                             [--from translation|thunks|link]
+                             [--bink FILE] [--from translation|thunks|link]
         a developer's build, from the repository as it is, with $CC: no lock, no copy of the tools, nothing deleted
 
 Each build does:
@@ -36,15 +37,19 @@ Each build does:
         4. each dropped function the translation still calls put back in, and 3 done again, until none is: at most 8
            passes, as build-m4.sh ("image pass N: K dropped addresses still referenced"), here by the ELF names
            (F_<address>; the Mac's are _F_<address>), read from the archive by this file (or $NM);
-        5. the imports' thunks (gen_thunks.py --host linux: the Darwin layer's prototypes, from --host's protos.json
-           where it has one, else from clang's AST) into WORK/obj/thunks.o;
-        6. mac-link.sh: mac-host.o, the thunks and libgame_rc.a into WORK/out/rs-rearmed, with the project's libraries
+        5. with --bink, the game's own video library (its libBink2Macx64.dylib, RAD's) translated beside the image
+           (tools/ws7/recomp/library/gen_library.py) into WORK/bink and compiled into WORK/obj/libbink_rc.a, with
+           its own key; without the file, or with one that can't be translated whole, the program is built without
+           videos, and says so;
+        6. the imports' thunks (gen_thunks.py --host linux: the Darwin layer's prototypes, from --host's protos.json
+           where it has one, else from clang's AST) into WORK/obj/thunks.o, and the library's into thunks_bink.o;
+        7. mac-link.sh: mac-host.o, the thunks and the archives into WORK/out/rs-rearmed, with the project's libraries
            beside it, from --host's parent folder, where they are when the program runs.
         Resumable: the translation is keyed (WORK/gen/.mac-key: the image, the translator, its Python, the options,
         the skip list, the hook tables, the compiler), and so are the archive (obj/libgame_rc.a.key: and the compiler)
         and the thunks (obj/thunks.o.key); what matches is not made again, and a stopped compile goes on where it
         stopped. The skip list the passes arrive at is kept (WORK/skip.converged.json), so a rerun's first pass is
-        its last. --from thunks and --from link (a developer's) start at 5 and 6, from what an earlier build left.
+        its last. --from thunks and --from link (a developer's) start at 6 and 7, from what an earlier build left.
 
 --host: the folder with mac-host.o, mac-link.sh, libz.a, modules.txt and protos.json (make -C linux mac:
 build/linux/mac-game; the AppImage's usr/lib/rs-rearmed/mac-game), whose parent has the libraries the program links
@@ -114,10 +119,13 @@ GAME_NAME = re.compile(r"^F_([0-9a-f]+)$")
 # tables, lp_build.py's Ninja); the AppImage carries them (kit), and the setup's build runs from a copy in WORK/kit
 KIT = ["VERSION", "win-x86/install/lp_build.py", "tools/ws7/recomp/xlat/*.py", "tools/ws7/recomp/build/gen_image.py",
        "tools/ws7/recomp/build/gen_image_pe.py",  # (not run: in the translator's key, lp_build.translator_hash)
+       "tools/ws7/recomp/library/gen_library.py", "tools/ws7/recomp/library/*.h",
        "tools/ws7/recomp/thunks/__init__.py", "tools/ws7/recomp/thunks/gen_thunks.py",
        "tools/ws7/recomp/thunks/sigs.py", "tools/ws7/recomp/thunks/imports.py", "tools/ws7/recomp/runtime/*.h",
        "tools/ws7/vtables/macho.py", "tools/targets/targets.py", "tools/targets/names/*.list",
        "tools/targets/names/*/*.list", "tools/targets/mac-x64/*", "linux/darwin-imports.tsv"]
+EXIT_REFUSED = 5  # gen_library.py's: a library it can't translate whole
+LIBRARY = "rc_library_bink"  # what the library's archive has for the runtime, which asks for it weakly (rc_library.h)
 EXIT_NO_LINK = 3
 EXIT_REBUILD = 4
 # The weights of the steps in the progress, from the build measured (docs/linux/ARM64.md): the translation (of it
@@ -346,10 +354,18 @@ def abi_key(lpb, host):
     (the generated C's calls into the runtime), the tables (the hook points, edits and mid points by their places,
     the modules' skip lists), the runtime's headers (rc_ctx and the rest) and the override modules mac-host.o has
     (which functions the translation leaves out for them), and this file's options for the translation and its compile
-    (the TSO range, -DRC_ABI_TRUST, the optimization). Not the compiler or the Python: those make the same code."""
+    (the TSO range, -DRC_ABI_TRUST, the optimization); and the translator of the video library beside it. Not the
+    compiler or the Python: those make the same code."""
     return digest({"translator": lpb.translator_hash(), "tables": tables_hash(lpb),
                    "runtime": lpb.tree_hash(lpb.files_in(os.path.join(lpb.RECOMP, "runtime"), (".h",))),
-                   "modules": modules(host), "opts": [TSO_ALL, TRANSLATE_CFLAGS, OPT]})
+                   "modules": modules(host), "opts": [TSO_ALL, TRANSLATE_CFLAGS, OPT], "library": library_hash(lpb)})
+
+
+def library_hash(lpb):
+    """The video library's translator beside the game's own, and its header, which mac-host.o is compiled with too."""
+    library = os.path.join(lpb.RECOMP, "library")
+    return lpb.tree_hash([os.path.join(library, "gen_library.py"), *lpb.files_in(library, (".h",)),
+                          os.path.join(lpb.ROOT, "tools", "ws7", "vtables", "macho.py")])
 
 
 # --- the build -------------------------------------------------------------------------------------------------
@@ -380,8 +396,9 @@ def no_spaces(**paths):
 
 class Build:
     def __init__(self, image, host, work, py, jobs=None, clang_flags=None, say=say_line, run=subprocess.run,
-                 ninja=None, env=None, root=ROOT, progress=None, protos=None):
+                 ninja=None, env=None, root=ROOT, progress=None, protos=None, bink=None):
         self.image = os.path.abspath(image) if image else None
+        self.bink = os.path.abspath(bink) if bink else None
         self.host = os.path.abspath(host)
         self.work = os.path.abspath(work)
         self.py = py
@@ -413,12 +430,19 @@ class Build:
         self.archive = os.path.join(self.obj, "libgame_rc.a")
         self.thunks_c = os.path.join(self.work, "thunks.c")
         self.thunks_o = os.path.join(self.obj, "thunks.o")
+        # the video library's: its translation, and in obj/ its archive, its file moved to its place in the image's
+        # numbering (what its thunks are made from) and its thunks
+        self.bink_gen = os.path.join(self.work, "bink")
+        self.bink_archive = os.path.join(self.obj, "libbink_rc.a")
+        self.bink_moved = os.path.join(self.obj, "libbink.macho")
+        self.bink_thunks_c = os.path.join(self.work, "thunks_bink.c")
+        self.bink_thunks_o = os.path.join(self.obj, "thunks_bink.o")
         self.converged = os.path.join(self.work, "skip.converged.json")
         self.record = {"steps": [], "passes": []}
         self.passes_done = 0
 
     # (subprocess.run, its output into a log of WORK/logs, where a failure is said with the log's end; or captured)
-    def run(self, cmd, log=None, what=None, **kw):
+    def run(self, cmd, log=None, what=None, ok=(0,), **kw):
         kw.setdefault("env", self.env)
         if log:
             os.makedirs(self.logs, exist_ok=True)
@@ -427,7 +451,7 @@ class Build:
                 f.write(" ".join(shlex.quote(c) for c in cmd) + "\n")
                 f.flush()
                 r = self.runner(cmd, stdout=f, stderr=subprocess.STDOUT, **kw)
-            if r.returncode:
+            if r.returncode not in ok:
                 raise BuildError("%s failed (exit %d); the log is %s:\n%s" % (what or cmd[0], r.returncode, path,
                                                                               tail(path)))
             return r
@@ -499,10 +523,22 @@ class Build:
         return digest({"translation": self.translation_key(lines), "compiler": self.compiler_id(),
                        "runtime": lpb.tree_hash(lpb.files_in(os.path.join(lpb.RECOMP, "runtime"), (".h",)))})
 
-    def thunks_key(self):
+    def library_translation_key(self):
+        lpb = self.lpb()
+        return digest({"library": sha256_file(self.bink), "image": sha256_file(self.image),  # (it goes after the image)
+                       "translator": [lpb.translator_hash(), library_hash(lpb)], "py": self.python_id(),
+                       "opts": [TRANSLATE_CFLAGS, OPT], "cc": self.env["CC"], "ar": self.env["AR"],
+                       "gen": self.bink_gen})
+
+    def library_key(self):
+        lpb = self.lpb()
+        return digest({"translation": self.library_translation_key(), "compiler": self.compiler_id(),
+                       "runtime": lpb.tree_hash(lpb.files_in(os.path.join(lpb.RECOMP, "runtime"), (".h",)))})
+
+    def thunks_key(self, image):
         lpb = self.lpb()
         th = os.path.join(self.recomp, "thunks")
-        return digest({"image": sha256_file(self.image),
+        return digest({"image": sha256_file(image),
                        "protos": sha256_file(self.protos) if self.protos else ["ast", self.clang, self.clang_flags],
                        "generator": lpb.tree_hash([os.path.join(th, f) for f in ("gen_thunks.py", "sigs.py",
                                                                                    "imports.py")]),
@@ -643,36 +679,100 @@ class Build:
         raise BuildError("the skip list did not converge in %d passes" % PASSES)
 
     # 5
+    def has_library(self):
+        """The program has the video library's translation (an earlier step's, or an earlier run's)."""
+        return all(os.path.isfile(f) for f in (self.bink_archive, self.bink_archive + ".key.json", self.bink_moved))
+
+    def no_library(self, why):
+        for f in (self.bink_archive, self.bink_archive + ".key.json", self.bink_moved, self.bink_thunks_o,
+                  self.bink_thunks_o + ".key.json"):
+            self.lpb().remove(f)
+        self.say("the game's videos: not in this build: " + why)
+        self.say("  without them the game closes when it opens one, as a lesson does")
+
+    def library(self):
+        """The game's own video library translated and compiled, or the build without it: everything but what has a
+        video plays."""
+        if not (self.bink and os.path.isfile(self.bink)):
+            return self.no_library("there is no %s" % (self.bink or "video library given (--bink)"))
+        key = self.library_key()
+        if self.has_library() and lbl.read_json(self.bink_archive + ".key.json") == {"key": key}:
+            self.say("the game's videos: their library translated and compiled already")
+            return None
+        self.lpb().remove(self.bink_archive + ".key.json")
+        label = "Making the game's video library"
+        base = W_TRANSLATE + W_COMPILE
+        self.progress(base, label + "…")
+        obj, tkey = os.path.join(self.bink_gen, "obj"), self.library_translation_key()
+        mark = os.path.join(self.bink_gen, ".key")
+        if not (self.lpb().read_key(mark) == tkey and os.path.isfile(os.path.join(self.bink_gen, "build.ninja"))):
+            self.lpb().remove(mark)
+            r = self.run([self.py, "-I", os.path.join(self.recomp, "library", "gen_library.py"), self.bink,
+                          self.bink_gen, "--image", self.image, "--obj-dir", obj, "--target", TARGET,
+                          "--cflags=" + TRANSLATE_CFLAGS, "--opt=" + OPT], log="bink.log",
+                         what="the video library's translation (gen_library.py)", ok=(0, EXIT_REFUSED))
+            if r.returncode == EXIT_REFUSED:
+                log = os.path.join(self.logs, "bink.log")
+                why = re.search(r": refused: (.*)", tail(log, 400))
+                return self.no_library("%s was refused: %s. Copy the Mac game's folder again (or delete Steam's "
+                                       "download of it) and install again; the log is %s"
+                                       % (self.bink, why.group(1).rstrip(":") if why else "see the log", log))
+            self.lpb().write_key(mark, tkey)
+        os.makedirs(obj, exist_ok=True)
+        with open(os.path.join(self.logs, "bink.compile.log"), "w") as log:
+            try:
+                self.ninja()(os.path.join(self.bink_gen, "build.ninja")).run(
+                    self.jobs, lambda done, total: self.progress(base + 0.005 * done / total, "%s… %d%%"
+                                                                 % (label, 100 * done // total)), log,
+                    retry=compile_retry)
+            except Exception as e:  # lp_build.BuildError, as in compile()
+                raise BuildError(str(e))
+        os.makedirs(self.obj, exist_ok=True)
+        shutil.copyfile(os.path.join(obj, os.path.basename(self.bink_archive)), self.bink_archive)
+        shutil.copyfile(os.path.join(self.bink_gen, "library.macho"), self.bink_moved)
+        lbl.write_json(self.bink_archive + ".key.json", {"key": key})
+        self.say("the game's videos: their library (%s) translated and compiled" % os.path.basename(self.bink))
+
+    # 6
     def thunks(self):
-        key = self.thunks_key()
-        if lbl.read_json(self.thunks_o + ".key.json") == {"key": key} and os.path.isfile(self.thunks_o):
-            self.say("  thunks: made already")
+        self.make_thunks("thunks", self.image, self.thunks_c, self.thunks_o)
+        if self.has_library():
+            self.make_thunks("thunks_bink", self.bink_moved, self.bink_thunks_c, self.bink_thunks_o, ["--library"])
+
+    def make_thunks(self, name, image, c, o, more=()):
+        key = self.thunks_key(image)
+        if lbl.read_json(o + ".key.json") == {"key": key} and os.path.isfile(o):
+            self.say("  %s: made already" % name)
             return
-        self.lpb().remove(self.thunks_o + ".key.json")
-        cmd = [self.py, "-I", os.path.join(self.recomp, "thunks", "gen_thunks.py"), self.image, self.thunks_c,
-               "--host", "linux", "--report", os.path.join(self.work, "thunks.json")]
+        self.lpb().remove(o + ".key.json")
+        cmd = [self.py, "-I", os.path.join(self.recomp, "thunks", "gen_thunks.py"), image, c,
+               "--host", "linux", "--report", os.path.join(self.work, name + ".json"), *more]
         env = self.env
         if self.protos:
             cmd += ["--protos", self.protos]
         else:
             cmd += ["--clang-flags=" + " ".join(shlex.quote(w) for w in self.clang_flags)]  # (=: a lone --target)
             env = dict(self.env, RC_SIGS_CLANG=" ".join(shlex.quote(w) for w in self.clang))
-        self.run(cmd, log="thunks.log", what="the thunks (gen_thunks.py)", env=env)
-        for ln in tail(os.path.join(self.logs, "thunks.log"), 400).splitlines():
+        self.run(cmd, log=name + ".log", what="the thunks (gen_thunks.py)", env=env)
+        for ln in tail(os.path.join(self.logs, name + ".log"), 400).splitlines():
             if ln.startswith("{") or ln.startswith("[gen_thunks] the Darwin layer"):
-                self.say("  thunks: " + ln)
+                self.say("  %s: %s" % (name, ln))
         os.makedirs(self.obj, exist_ok=True)
-        self.run(self.cc + THUNK_CFLAGS + ["-I", os.path.join(self.recomp, "runtime"), "-c", self.thunks_c, "-o",
-                                           self.thunks_o], log="thunks.cc.log", what="the thunks' compile")
-        lbl.write_json(self.thunks_o + ".key.json", {"key": key})
+        self.run(self.cc + THUNK_CFLAGS + ["-I", os.path.join(self.recomp, "runtime"), "-c", c, "-o", o],
+                 log=name + ".cc.log", what="the thunks' compile")
+        lbl.write_json(o + ".key.json", {"key": key})
 
     def thunks_current(self):
-        return lbl.read_json(self.thunks_o + ".key.json") == {"key": self.thunks_key()} and \
-            os.path.isfile(self.thunks_o)
+        made = [(self.image, self.thunks_o)] + ([(self.bink_moved, self.bink_thunks_o)] if self.has_library() else [])
+        return all(os.path.isfile(o) and lbl.read_json(o + ".key.json") == {"key": self.thunks_key(image)}
+                   for image, o in made)
 
-    # 6
+    # 7
     def link(self):
-        for f in (self.archive, self.thunks_o):
+        videos = self.has_library()
+        # (-u: the runtime's reference to the library is weak, and takes no member out of an archive)
+        bink = [self.bink_thunks_o, "-Wl,-u," + LIBRARY, self.bink_archive] if videos else []
+        for f in (self.archive, self.thunks_o) + ((self.bink_thunks_o,) if videos else ()):
             if not os.path.isfile(f):
                 raise BuildError("no %s: the build before this step has not been made (build without --from)" % f)
         libs = os.path.dirname(self.host)
@@ -683,8 +783,9 @@ class Build:
         # (the linker fails on a name nothing defines: none may be missing; a weak one, the HOOKS' optional
         # functions, stays 0)
         self.run(["/bin/sh", os.path.join(self.host, "mac-link.sh"), exe + ".new", os.path.join(self.host, "mac-host.o"),
-                  self.thunks_o, self.archive], log="link.log", what="the link (mac-link.sh)", env=env)
+                  self.thunks_o, *bink, self.archive], log="link.log", what="the link (mac-link.sh)", env=env)
         os.replace(exe + ".new", exe)
+        self.record["videos"] = videos
         copied, missing = [], []
         for name in LIBRARIES + sorted(os.path.basename(p) for p in glob.glob(os.path.join(libs, "libRSAudio*.so"))):
             src = os.path.join(libs, name)
@@ -699,6 +800,8 @@ class Build:
     def sizes(self):
         s = {"libgame_rc.a": size(self.archive), "thunks.o": size(self.thunks_o),
              EXE: size(os.path.join(self.out, EXE))}
+        if self.has_library():
+            s["libbink_rc.a"] = size(self.bink_archive)
         self.record["sizes"] = s
         return s
 
@@ -719,8 +822,9 @@ class Build:
             self.timed("target", self.target)
             lines = self.skip_list()
             self.timed("image", self.image_passes, lines)
+            self.timed("library", self.library)
         if start in ("translation", "thunks"):
-            self.progress(W_TRANSLATE + W_COMPILE if self.passes_done else 0.0, "Making the game's thunks")
+            self.progress(W_TRANSLATE + W_COMPILE + 0.005 if self.passes_done else 0.0, "Making the game's thunks")
             self.timed("thunks", self.thunks)
         self.timed("link", self.link)
         s = self.sizes()
@@ -821,12 +925,12 @@ class Run:
     def env(self):
         return dict(os.environ, CC=self.compiler.cc, AR=self.compiler.ar)
 
-    def builder(self, image, py, jobs=None):
+    def builder(self, image, py, jobs=None, bink=None):
         return Build(image, self.host, self.work, py, jobs=jobs, say=self.say, run=self.runner, env=self.env(),
-                     root=self.kit, progress=self.progress)
+                     root=self.kit, progress=self.progress, bink=bink)
 
-    def build(self, image, py, jobs=None):
-        b = self.builder(image, py, jobs)
+    def build(self, image, py, jobs=None, bink=None):
+        b = self.builder(image, py, jobs, bink)
         jobs = jobs or b.lpb().default_jobs(compiler=compiler_kind(self.compiler))
         b.jobs = jobs
         self.say("  %d jobs at a time" % jobs)
@@ -843,10 +947,10 @@ class Run:
         self.lock.close()
 
 
-def build(work, image, py, host, tools, jobs=None, progress=None, say=lbl.say_nothing, **kw):
+def build(work, image, py, host, tools, jobs=None, progress=None, say=lbl.say_nothing, bink=None, **kw):
     run = Run(work, host, tools, progress, say, **kw)
     try:
-        secs = run.build(image, py, jobs)
+        secs = run.build(image, py, jobs, bink)
     finally:
         run.close()
     say("Built %s in %d min" % (os.path.join(os.path.abspath(work), "out", EXE), round(secs / 60)))
@@ -857,8 +961,8 @@ def relink_inputs(work):
     rec = lbl.read_json(os.path.join(work, "build.json"))
     if not rec or not all(k in rec for k in ("image", "py", "abi")):
         return None
-    if not (os.path.isfile(os.path.join(work, "obj", "libgame_rc.a")) and
-            os.path.isfile(os.path.join(work, "obj", "libgame_rc.a.key.json"))):
+    kept = KEPT_VIDEOS if rec.get("videos") else ()
+    if not all(os.path.isfile(os.path.join(work, "obj", f)) for f in ("libgame_rc.a", "libgame_rc.a.key.json") + kept):
         return None
     return rec
 
@@ -891,12 +995,14 @@ def relink(work, host, tools, progress=None, say=lbl.say_nothing, **kw):
     return 0
 
 
-KEPT = ("libgame_rc.a", "libgame_rc.a.key.json", "thunks.o", "thunks.o.key.json")
+KEPT_VIDEOS = ("libbink_rc.a", "libbink_rc.a.key.json", "libbink.macho")
+KEPT = ("libgame_rc.a", "libgame_rc.a.key.json", "thunks.o", "thunks.o.key.json", "thunks_bink.o",
+        "thunks_bink.o.key.json") + KEPT_VIDEOS
 
 
 def clean(work, everything=False):
     """The build's files deleted (the generated C, the game's objects, the translator's lists); kept: WORK/out, the
-    game's archive and the thunks with their keys, the converged skip list, the tools' copy, the compiler's and the
+    game's and the video library's archives and the thunks with their keys, the converged skip list, the tools' copy, the compiler's and the
     build's records and the logs, which a relink and a rerun take. everything: WORK, all of it. Returns the bytes
     freed."""
     work = os.path.abspath(work)
@@ -909,13 +1015,14 @@ def clean(work, everything=False):
     if everything:
         shutil.rmtree(work)
         return before
-    shutil.rmtree(os.path.join(work, "gen"), ignore_errors=True)
+    for d in ("gen", "bink"):
+        shutil.rmtree(os.path.join(work, d), ignore_errors=True)
     obj = os.path.join(work, "obj")
     for f in os.listdir(obj) if os.path.isdir(obj) else ():
         if f not in KEPT:
             p = os.path.join(obj, f)
             shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
-    for f in ("thunks.json", "skip.txt", "tso-all.txt"):
+    for f in ("thunks.json", "thunks_bink.json", "skip.txt", "tso-all.txt"):
         lbl_remove(os.path.join(work, f))
     return before - lbl.du(work)
 
@@ -935,6 +1042,8 @@ def main(argv=None):
     b = sub.add_parser("build", help="translate, compile and link the Mac game's program for arm64 Linux")
     b.add_argument("workdir", nargs="?", help="the build's folder (the setup's build)")
     b.add_argument("--image", help="the decrypted game (Rocksmith2014_x64_decrypted)")
+    b.add_argument("--bink", metavar="FILE",
+                   help="the game's video library (libBink2Macx64.dylib), translated too; without it, no videos")
     b.add_argument("--host",
                    help="the folder with mac-host.o, mac-link.sh, libz.a, modules.txt and protos.json")
     b.add_argument("--work", help="the build's folder (a developer's build)")
@@ -1001,7 +1110,7 @@ def developer_build(a):
         print("mac_build_linux.py build: --host is needed", file=sys.stderr)
         return 64
     try:
-        Build(a.image, a.host, work, a.py, jobs=a.jobs,
+        Build(a.image, a.host, work, a.py, jobs=a.jobs, bink=a.bink,
               clang_flags=None if a.clang_flags is None else shlex.split(a.clang_flags)).build(a.start)
     except BuildError as e:
         print("mac_build_linux.py: %s" % e, flush=True)
@@ -1016,7 +1125,7 @@ def command(a, progress, say):
             if not (work and a.image and a.tools):
                 say("error: the setup's build takes WORK, --image and --tools")
                 return 64
-            build(work, a.image, a.py, a.host, a.tools, a.jobs, progress, say)
+            build(work, a.image, a.py, a.host, a.tools, a.jobs, progress, say, bink=a.bink)
         elif a.cmd == "relink":
             code = relink(a.workdir, a.host, a.tools, progress, say)
             if code == EXIT_NO_LINK:

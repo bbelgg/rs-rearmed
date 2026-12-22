@@ -52,6 +52,8 @@ SUITES = {
     "thunks":        ("the import thunks: their prototypes from clang's AST, and the Mac's and arm64 Linux's", "cmd",
                       "{py} -I tools/ws7/recomp/thunks/test_sigs.py"
                       " && {py} -I tools/ws7/recomp/thunks/test_gen_thunks.py"),
+    "library":       ("a library translated beside the Mac game's image: the generator, and on Linux the runtime's "
+                      "loading of it", "cmd", "{py} tools/ws7/recomp/library/test_library.py"),
     "targets":       ("the per-game tables", "cmd",
                       "{py} tools/targets/check.py && {py} tools/targets/test_targets.py"),
     "hooks":         ("hook points and mods, both runtimes", "cmd",
@@ -109,9 +111,9 @@ LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattende
 # the rest by hand
 LINUX_ARM64_BUILD = ("make -C linux check on arm64 Linux, or on x86-64 Linux with a cross compiler and qemu-user "
                      "(docs/linux/TESTING.md, The recompiler): rt64_test, which tools/release/linux.sh aarch64 runs "
-                     "without the image; by hand, mac-check, and mac-init-check on a build of the game "
-                     "(linux/install/mac_build_linux.py); or the arm64 AppImage's, with the Mac game "
-                     "(MAC_GAME=1 linux/install/container-build.sh aarch64)")
+                     "without the image; by hand, mac-check, mac-library-check, mac-init-check and "
+                     "mac-video-check on a build of the game (linux/install/mac_build_linux.py); or the arm64 AppImage's, with "
+                     "the Mac game (MAC_GAME=1 linux/install/container-build.sh aarch64)")
 
 
 def rule(editions=(), build=(), run=(), suites=(), installer=False):
@@ -183,7 +185,7 @@ RULES = {
     # (and the 64-bit runtime's, which arm64's make check alone builds)
     "linux/test/rt64_test.c": rule(build=[LINUX_ARM64]),
     **{"linux/" + f: rule(suites=["linux"])
-       for f in ("latency_test.py", "lp_audio_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
+       for f in ("latency_test.py", "lp_audio_test.py", "video_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
                  "install/test_rs_gui.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
@@ -258,9 +260,17 @@ RULES = {
     # (the 64-bit runtime that the Mac game's arm64 Linux build links, make -C linux rt64, and the header of it that
     # only it includes; arm64's make check runs it with no game, linux/test/rt64_test.c: arm64's build, by hand on
     # arm64 or under qemu-user, not the AppImage's, which compiles none of it)
+    "tools/ws7/recomp/runtime/rc_image.c": rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH,
+                                                suites=RECOMP + ("targets", "library")),
     **{"tools/ws7/recomp/runtime/" + f: rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH, suites=RECOMP + ("targets",))
-       for f in ("rc_image.c", "rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
+       for f in ("rc_thread.c", "rc_tramp.c", "rc_native.c", "rc_setjmp.c", "rc_va.c",
                  "rc_tramp_arm64.S", "rc_native_arm64.S", "rc_int.h")},
+    # (the game's Bink library translated beside the image, on arm64 Linux alone: its generator and header are in the
+    # game's build there, and in no other edition's)
+    "tools/ws7/recomp/library/": rule(build=[LINUX_ARM64], suites=["library", "thunks", "linux"]),
+    # (its test: arm64's make check runs it too, mac-library-check, where it runs what it translated)
+    **{"tools/ws7/recomp/library/" + f: rule(build=[LINUX_ARM64], suites=["library"])
+       for f in ("test_library.py", "library_run.c")},
     # (and the override modules' own runtime, the Mac's `rt` module, which it links too: linux/mac/mac.mk)
     "tools/ws7/recomp/overrides/src/rc_ov.c": rule(BOTH, build=BOTH + (LINUX_ARM64,), run=BOTH,
                                                   suites=RECOMP + ("targets",)),

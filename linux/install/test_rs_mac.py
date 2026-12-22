@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -84,7 +85,7 @@ class Setup(Base):
         for n in ("libsteam_api.so", "libRSOpenGL.so", "libSDL3.so.0", "libRSAudioPulse.so"):
             self.assertEqual(read(os.path.join(image, n)), n)
         self.assertTrue(os.path.isfile(os.path.join(image, rs_install.IMAGE_NAME)))  # (the image stays)
-        self.assertFalse(os.path.exists(os.path.join(image, rs_install.BINK_LIBRARY)))  # (x86-64 code)
+        self.assertTrue(os.path.isfile(os.path.join(image, rs_install.BINK_LIBRARY)))  # (translated, and loaded here)
         stamp = json.loads(read(os.path.join(image, rs_mac.LINKED)))
         self.assertEqual(stamp["version"], rs_install.version())
         self.assertFalse(rs_mac.relink_needed(self.home, self.host))
@@ -102,6 +103,7 @@ class Setup(Base):
         self.assertEqual(argv[argv.index("--host") + 1], self.host)
         self.assertEqual(argv[argv.index("--tools") + 1], os.path.join(self.home, "tools"))
         self.assertEqual(argv[argv.index("--jobs") + 1], "2")
+        self.assertEqual(argv[argv.index("--bink") + 1], os.path.join(self.home, "image", rs_install.BINK_LIBRARY))
         self.assertEqual([w[0] for w in self.pythons[0]["wheels"]], ["capstone"])  # (the translator's alone)
         os.environ["RS_BUILD_DIR"] = os.path.join(self.tmp, "builds")
         self.assertEqual(rs_mac.work_dir(self.home), os.path.join(self.tmp, "builds", "mac-arm64", "mac"))
@@ -115,6 +117,15 @@ class Setup(Base):
         self.assertIn("== Building the Mac game for this PC (this can take hours on a small PC)\n", said)
         self.assertIn("== Installing\n", said)
         self.assertNotIn("Bink", said)
+
+    def test_a_game_without_its_bink_library_is_built_without_videos(self):
+        self.tools()
+        src = self.game(os.path.join(self.tmp, "game"))
+        os.remove(os.path.join(src, os.path.dirname(rs_install.GAME_BINARY), rs_install.BINK_LIBRARY))
+        self.assertEqual(self.setup("--game", src, "--no-download"), 0)
+        self.assertIn("will close when it opens a video", sys.stdout.getvalue())
+        self.assertNotIn("--bink", self.built[0])
+        self.assertTrue(rs_install.set_up(self.home))
 
     def test_a_failed_build_installs_nothing_and_keeps_the_copy(self):
         self.tools()
@@ -282,7 +293,19 @@ class Start(Base):
                                 game, "--frames", "5"])
         self.assertEqual((env["RS_NATIVE_HOME"], env["RS_STEAM_DIR"]), (self.home, self.steam))
         self.assertEqual(self.built, [])  # (linked with this host already)
-        self.assertNotIn("[videos]", self.err)  # (no Bink library on arm64, and nothing to say of it)
+        self.assertNotIn("[videos]", self.err)
+
+    def test_a_home_without_the_bink_library_gets_it_or_says_so(self):
+        self.installed()
+        bink = os.path.join(self.home, "image", rs_install.BINK_LIBRARY)
+        os.remove(bink)  # a home a test version set up, before the videos were built here
+        self.run_()
+        self.assertTrue(os.path.isfile(bink))
+        self.assertNotIn("[videos]", self.err)
+        os.remove(bink)
+        shutil.rmtree(os.path.join(self.tmp, "game"))
+        _, notes = rs_install.prepare(self.home, self.steam)
+        self.assertTrue([n for n in notes if n.startswith("[videos]") and "closes when it opens a video" in n], notes)
 
     def test_rs_rearmed_bin_wins(self):
         self.installed()
@@ -437,6 +460,7 @@ class Driver(unittest.TestCase):
         argv = mac_driver.build_argv("W", "I", "P", "H", "T", jobs=3, lines=True)
         self.assertEqual(argv[1:], ["-I", mac_driver.script(), "build", "W", "--image", "I", "--py", "P", "--host",
                                     "H", "--tools", "T", "--jobs", "3", "--progress-lines"])
+        self.assertEqual(mac_driver.build_argv("W", "I", "P", "H", "T", bink="B")[-2:], ["--bink", "B"])
         self.assertEqual(mac_driver.relink_argv("W", "H", "T")[3:], ["relink", "W", "--host", "H", "--tools", "T"])
         self.assertEqual(os.path.basename(mac_driver.script()), "mac_build_linux.py")
 

@@ -69,8 +69,8 @@ table.o:
 class FakeTools:
     """subprocess.run's stand-in: each tool the build runs, by its command, doing what it would to WORK."""
 
-    def __init__(self, work, nm=(NM_PASS1, ""), machine="aarch64-unknown-linux-gnu\n", fail=None):
-        self.work, self.nm, self.machine, self.fail = work, list(nm), machine, fail
+    def __init__(self, work, nm=(NM_PASS1, ""), machine="aarch64-unknown-linux-gnu\n", fail=None, refuse=False):
+        self.work, self.nm, self.machine, self.fail, self.refuse = work, list(nm), machine, fail, refuse
         self.calls, self.skips, self.envs = [], [], {}
 
     def __call__(self, cmd, **kw):
@@ -93,6 +93,13 @@ class FakeTools:
             write(os.path.join(cmd[4], "build.ninja"), "# the parts\n")
             out.write("  no-return analysis: 1 of 9 functions, 0s\ngenerated 9 functions ({'ok': 9}) in 2 TUs (2 "
                       "rewritten), 1.0s\n")
+        elif name == "gen_library.py":
+            if self.refuse:
+                out.write("gen_library.py: %s: refused: 1 of its 9 functions can't be translated:\n"
+                          "  0x40: why\n" % cmd[3])
+                return Result(mbl.EXIT_REFUSED)
+            write(os.path.join(cmd[4], "build.ninja"), "# the library's parts\n")
+            write(os.path.join(cmd[4], "library.macho"), "moved " + read(cmd[3]))
         elif cmd[0] == "nm":
             return Result(0, self.nm.pop(0) if self.nm else "")
         elif name == "gen_thunks.py":
@@ -116,7 +123,11 @@ class FakeNinja:
 
     def run(self, jobs, progress=None, log=None, retry=None):
         FakeNinja.runs.append((self.path, jobs))
-        write(os.path.join(os.path.dirname(os.path.dirname(self.path)), "obj", "libgame_rc.a"), "!<arch>\n")
+        gen = os.path.dirname(self.path)
+        if os.path.basename(gen) == "bink":
+            write(os.path.join(gen, "obj", "libbink_rc.a"), "!<arch>\nbink")
+        else:
+            write(os.path.join(os.path.dirname(gen), "obj", "libgame_rc.a"), "!<arch>\n")
         if progress:
             progress(2, 2)
         return 2
@@ -238,7 +249,7 @@ class TheBuild(Tmp):
                             for s in self.said), self.said)
         rec = json.loads(read(os.path.join(self.work, "build.json")))
         self.assertEqual([p["undropped"] for p in rec["passes"]], [1, 0])
-        self.assertEqual([s["step"] for s in rec["steps"]], ["target", "image", "thunks", "link"])
+        self.assertEqual([s["step"] for s in rec["steps"]], ["target", "image", "library", "thunks", "link"])
         self.assertEqual(rec["sizes"]["rs-rearmed"], len("rs-rearmed"))
 
     def test_a_list_that_does_not_converge_stops_the_build(self):
@@ -446,20 +457,101 @@ class Resume(Tmp):
         self.assertEqual(seen[-1][0], max(fractions))
 
 
+class Videos(Tmp):
+    """--bink: the game's own video library translated beside it, with a key, thunks and a place in the link of its
+    own; and the build without it."""
+
+    def setUp(self):
+        super().setUp()
+        self.bink = write(os.path.join(self.top, "libBink2Macx64.dylib"), "RAD's")
+
+    def run_build(self, bink=True, **kw):
+        tools = FakeTools(self.work, nm=(NM_PASS1, "", "", ""), **kw)
+        self.said.clear()
+        FakeNinja.runs = []
+        with redirect_stdout(io.StringIO()):
+            self.build(tools, bink=self.bink if bink else None).build()
+        return tools
+
+    def made(self, tools):
+        return [n for c in tools.calls for n in ("gen_image.py", "gen_library.py", "gen_thunks.py")
+                if n in " ".join(c)]
+
+    def test_the_library_is_translated_compiled_and_linked(self):
+        tools = self.run_build()
+        self.assertEqual(self.made(tools), ["gen_image.py"] * 2 + ["gen_library.py", "gen_thunks.py", "gen_thunks.py"])
+        gen = next(c for c in tools.calls if "gen_library.py" in " ".join(c))
+        self.assertEqual(gen[3:9], [self.bink, os.path.join(self.work, "bink"), "--image", self.image, "--obj-dir",
+                                    os.path.join(self.work, "bink", "obj")])
+        self.assertIn("--cflags=-w -DRC_ABI_TRUST", gen)
+        obj = os.path.join(self.work, "obj")
+        th = [c for c in tools.calls if "gen_thunks.py" in " ".join(c)][1]
+        self.assertEqual(th[3], os.path.join(obj, "libbink.macho"))
+        self.assertIn("--library", th)
+        link = tools.calls[-1]
+        self.assertEqual(link[4:], [os.path.join(obj, "thunks.o"), os.path.join(obj, "thunks_bink.o"),
+                                    "-Wl,-u,rc_library_bink", os.path.join(obj, "libbink_rc.a"),
+                                    os.path.join(obj, "libgame_rc.a")])
+        self.assertTrue(json.loads(read(os.path.join(self.work, "build.json")))["videos"])
+        self.assertNotIn("--any-file", gen)  # (the game's own alone)
+        self.assertFalse([s for s in self.said if "without them the game closes" in s])
+
+    def test_a_rerun_makes_nothing_again_and_another_library_itself_alone(self):
+        self.run_build()
+        self.assertEqual(self.made(self.run_build()), [])
+        self.assertEqual(FakeNinja.runs, [])
+        write(self.bink, "RAD's, another")
+        self.assertEqual(self.made(self.run_build()), ["gen_library.py", "gen_thunks.py"])
+        # a compile stopped: it goes on, and nothing is translated again
+        os.remove(os.path.join(self.work, "obj", "libbink_rc.a.key.json"))
+        self.assertEqual(self.made(self.run_build()), [])
+        self.assertEqual(len(FakeNinja.runs), 1)
+
+    def test_a_home_built_without_videos_gets_them_and_keeps_the_game(self):
+        tools = self.run_build(bink=False)
+        self.assertFalse(json.loads(read(os.path.join(self.work, "build.json")))["videos"])
+        self.assertEqual(tools.calls[-1][4:], [os.path.join(self.work, "obj", f) for f in ("thunks.o", "libgame_rc.a")])
+        self.assertIn("the game's videos: not in this build: there is no video library given (--bink)", self.said)
+        self.assertEqual(self.made(self.run_build()), ["gen_library.py", "gen_thunks.py"])
+
+    def test_without_the_library_the_program_is_built_without_videos(self):
+        self.run_build()
+        os.remove(self.bink)
+        tools = self.run_build()
+        self.assertEqual(self.made(tools), [])
+        self.assertNotIn("libbink_rc.a", " ".join(tools.calls[-1]))
+        self.assertTrue(any("not in this build: there is no %s" % self.bink in s for s in self.said), self.said)
+        # one that is refused: said, with why and its log, and the game built all the same
+        write(self.bink, "another's")
+        tools = self.run_build(refuse=True)
+        self.assertNotIn("libbink_rc.a", " ".join(tools.calls[-1]))
+        self.assertTrue(any("%s was refused: 1 of its 9 functions can't be translated. Copy the Mac game's folder "
+                            "again" % self.bink in s for s in self.said), self.said)
+        self.assertIn("  without them the game closes when it opens one, as a lesson does", self.said)
+
+    def test_a_failure_of_its_own_stops_the_build(self):
+        with self.assertRaisesRegex(mbl.BuildError, "the video library's translation \\(gen_library.py\\) failed"):
+            self.run_build(fail="gen_library.py")
+
+
 class Cleanup(Tmp):
     def test_the_build_files_go_and_what_a_relink_needs_stays(self):
         for f in ("gen/part_1.c", "gen/build.ninja", "obj/part_1.o", "obj/part_1.o.cmd", "obj/part_1.o.d",
                   "obj/libgame_rc.a", "obj/libgame_rc.a.key.json", "obj/thunks.o", "obj/thunks.o.key.json",
+                  "bink/part_1.c", "bink/obj/libbink_rc.a", "obj/libbink_rc.a", "obj/libbink_rc.a.key.json",
+                  "obj/libbink.macho", "obj/thunks_bink.o", "obj/thunks_bink.o.key.json",
                   "out/rs-rearmed", "kit/VERSION", "skip.txt", "skip.converged.json", "thunks.c", "thunks.json",
                   "compiler.json", "build.json", "logs/link.log"):
             write(os.path.join(self.work, f), "x" * 100)
         freed = mbl.clean(self.work)
         left = sorted(os.path.relpath(os.path.join(d, f), self.work) for d, _, fs in os.walk(self.work) for f in fs)
-        self.assertEqual(left, ["build.json", "compiler.json", "kit/VERSION", "logs/link.log", "obj/libgame_rc.a",
+        self.assertEqual(left, ["build.json", "compiler.json", "kit/VERSION", "logs/link.log", "obj/libbink.macho",
+                                "obj/libbink_rc.a", "obj/libbink_rc.a.key.json", "obj/libgame_rc.a",
                                 "obj/libgame_rc.a.key.json", "obj/thunks.o", "obj/thunks.o.key.json",
+                                "obj/thunks_bink.o", "obj/thunks_bink.o.key.json",
                                 "out/rs-rearmed", "skip.converged.json", "thunks.c"])
-        self.assertEqual(freed, 700)
-        self.assertEqual(mbl.clean(self.work, everything=True), 1100)
+        self.assertEqual(freed, 900)
+        self.assertEqual(mbl.clean(self.work, everything=True), 1600)
         self.assertFalse(os.path.exists(self.work))
         with self.assertRaisesRegex(mbl.BuildError, "does not look like"):
             mbl.clean(self.top)
@@ -545,6 +637,10 @@ class SetupRun(Tmp):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=tools), 0)
         self.assertEqual(self.called(tools), ["gen_thunks.py", "mac-link.sh"])
+        # another translator of the video library: a build, which keeps the game's archive
+        with mock.patch.object(mbl, "library_hash", lambda lpb: "another"):
+            self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=FakeTools(self.work)),
+                             mbl.EXIT_REBUILD)
         # another override module in mac-host.o: the game is to be built again
         write(os.path.join(self.host, "modules.txt"), "zlib mods hooks lua\n")
         self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=FakeTools(self.work)),
@@ -556,6 +652,18 @@ class SetupRun(Tmp):
         mbl.lbl.write_json(os.path.join(self.work, "build.json"), dict(rec, py="/no/python"))
         self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=FakeTools(self.work)),
                          mbl.EXIT_REBUILD)
+
+    def test_relink_keeps_the_videos_or_says_build_again(self):
+        self.setup_build(bink=write(os.path.join(self.top, "libBink2Macx64.dylib"), "RAD's"))
+        os.remove(os.path.join(self.top, "libBink2Macx64.dylib"))  # (what a relink needs of it is in WORK)
+        write(os.path.join(self.host, mbl.PROTOS), "{}")
+        tools = FakeTools(self.work)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=tools), 0)
+        self.assertEqual(self.called(tools), ["gen_thunks.py", "gen_thunks.py", "mac-link.sh"])
+        self.assertIn("-Wl,-u,rc_library_bink", tools.calls[-1])
+        os.remove(os.path.join(self.work, "obj", "libbink_rc.a"))
+        self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir), mbl.EXIT_NO_LINK)
 
     @staticmethod
     def called(tools):
@@ -632,6 +740,7 @@ class Kit(Tmp):
         kit = os.path.join(self.top, "kit")
         mbl.lbl.copy_kit(kit, mbl.ROOT, kit=mbl.KIT)
         for f in ("win-x86/install/lp_build.py", "tools/ws7/recomp/build/gen_image.py",
+                  "tools/ws7/recomp/library/gen_library.py", "tools/ws7/recomp/library/rc_library.h",
                   "tools/ws7/recomp/thunks/gen_thunks.py", "tools/ws7/recomp/runtime/rc_gen.h",
                   "tools/ws7/vtables/macho.py", "tools/targets/mac-x64/symbols.map", "linux/darwin-imports.tsv"):
             self.assertTrue(os.path.isfile(os.path.join(kit, f)), f)
@@ -642,7 +751,7 @@ class Kit(Tmp):
         self.assertEqual(r.returncode, 0, r.stderr)
         for m in ("zlib", "crypto", "online", "audio", "mods", "hooks"):
             self.assertTrue(os.path.isfile(os.path.join(out, "skip", m + ".skip")), m)
-        for tool in ("build/gen_image.py", "thunks/gen_thunks.py"):
+        for tool in ("build/gen_image.py", "library/gen_library.py", "thunks/gen_thunks.py"):
             r = subprocess.run([sys.executable, "-I", os.path.join(kit, "tools", "ws7", "recomp", tool), "--help"],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, tool + ": " + r.stderr)

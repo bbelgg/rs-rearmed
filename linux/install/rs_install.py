@@ -41,7 +41,7 @@ laid out as the Mac app's home is:
                  update, an uninstall or a cleared download cannot break it. Custom songs go in game/dlc.
     image/       the game's decrypted code (tools/steamless/decrypt.py), which rs-rearmed loads, and beside it the
                  game's own Bink library (libBink2Macx64.dylib, RAD's), which it loads to play the videos; on arm64
-                 the program built on the PC and its libraries in that library's place (rs_mac.py)
+                 the program built on the PC and its libraries too (rs_mac.py)
     steam/       the saves (the offline Steam library's), started from Steam's own copy of them
     logs/        last-run.log, the game's output (on a terminal as well), and previous-run.log, the run before's;
                  installer.log and previous-installer.log, the setup's and refresh's; netguard.log, seed.log
@@ -797,8 +797,9 @@ def setup(args, run_child=None):
     code = decrypt.main(["--game", game, "--output", image])
     if code:
         raise Failure("the game's program in %s could not be used (see above)" % game, code)
-    if runs_as_is() and not copy_bink(game, home):  # (arm64: RAD's library is x86-64 code, of no use there)
-        say("The game's Bink library (%s) is not in %s: the game runs without its videos." % (BINK_LIBRARY, game))
+    if not copy_bink(game, home):  # (arm64: the build translates it with the game's code)
+        say("The game's video library (%s) is not in %s: that folder isn't whole. The game will close when it opens a "
+            "video, as a lesson does. Copy the folder again and install again." % (BINK_LIBRARY, game))
     # 3. the DLC, then the copy, which takes the Mac archives from Steam's downloads
     dlc = []
     if gamefiles.depot_source(game):
@@ -1548,8 +1549,8 @@ def prepare(home, steam, base=None):
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     no_credentials(home)
     # A home set up before the videos were RAD's library's has none beside the image yet: it comes from the Mac game
-    # the copy was made from. (Not on arm64, where RAD's library, x86-64 code, can't be loaded.)
-    if runs_as_is() and not os.path.isfile(os.path.join(home, "image", BINK_LIBRARY)):
+    # the copy was made from. (On arm64 the program is built with it, and says when it wasn't: rs_mac.py.)
+    if not os.path.isfile(os.path.join(home, "image", BINK_LIBRARY)):
         source = bink_source(home)
         try:
             there = bool(source) and copy_bink(source, home)
@@ -1557,7 +1558,8 @@ def prepare(home, steam, base=None):
             there = False
         if not there:
             notes.append("[videos] the game's Bink library (%s) is not in %s, nor in the Mac game's folder: the game "
-                         "runs without its videos. Run the setup again." % (BINK_LIBRARY, os.path.join(home, "image")))
+                         "closes when it opens a video, as a lesson does. Run the setup again."
+                         % (BINK_LIBRARY, os.path.join(home, "image")))
     players = env.get("RS_MODS_PLAYERS", "") in ("", "3", "4")  # (4 when not set, as mods_shared.h has it)
     older = False
     if not runs_as_is() and not os.environ.get("RS_REARMED_BIN"):

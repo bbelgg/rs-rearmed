@@ -1049,8 +1049,9 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   imports: 49 (48 called), 39 of them the image's too`, and Attaching Your Strap's video played whole, 960 frames, its
   sound in the null sink's recording (-35 dB against the menu's -70). The intro's logos turned out not to be Bink: the
   same pictures with the library and without, and no Bink call. Without the library the game's calls of it answer 0
-  and it goes on without its videos. `make check`, the loader's tests (with a made-up library: a rebase, an export,
-  its own import, a fault placed in it), the census's and the setup's passed there.
+  and it goes on without its videos (until it opens one: it then ends, seen 2026-12-21). `make check`, the loader's
+  tests (with a made-up library: a rebase, an export, its own import, a fault placed in it), the census's and the
+  setup's passed there.
 - **2026-12-10, the calls that change a folder find names in any case** (new in 1.23.0). `mkdir`, `rename`, `unlink`,
   `remove` and `chdir` were `same` rows, the C library's own, while `open`, `fopen`, `stat` and `opendir` went through
   the layer's case lookup: a path the game wrote in another case than the one on disk would have made a second folder

@@ -1,7 +1,7 @@
 # The Mac game on arm64 Linux, included by linux/Makefile: its x86-64 code can't run there, so its translation runs in
 # its place, by the recompiler's 64-bit route, as the Mac's arm64 app runs it (docs/linux/ARM64.md). Everything of the
 # program but the game is built here, without the game, as one relocatable object, which the game's translation is
-# linked with on the player's PC, as Learn & Play's lp-host.o is (lp/lp.mk). Not released.
+# linked with on the player's PC, as Learn & Play's lp-host.o is (lp/lp.mk).
 #
 #   make -C linux mac        build/linux/mac-game/mac-host.o, with mac-link.sh, modules.txt and protos.json beside it
 #   make -C linux mac-check  the program linked with no game (mac/test/nogame.py): what mac-host.o asks of the
@@ -10,7 +10,11 @@
 #   make -C linux mac-init-check MAC_BUILD=WORK
 #                            the program the game's build made (install/mac_build_linux.py, in WORK) on the image: its
 #                            names, its imports' report held as mac-check's, and the game's initializers run
-# arm64's make check runs both; each says what it could not run (no image, no build of the game).
+#   make -C linux mac-library-check   the video library's translation, on a made-up library (test_library.py)
+#   make -C linux mac-video-check MAC_BUILD=WORK RS_GAME_DIR=GAME NATIVE=PROGRAM
+#                            some of the game's own videos decoded by that program and by x86-64's (NATIVE, RAD's code
+#                            as it is, or VIDEO_LINES, a folder of its lines), frame by frame (video_test.py)
+# arm64's make check runs all four; each says what it could not run (no image, no build of the game, no videos).
 #
 # mac-host.o is one `ld -r` of x86-64's program with its loader swapped (src/main.c, src/imports.c, the Darwin layer,
 # the shell and its seam, the sound, the network guard, compat; src/translated.c in the place of loader.c, patch.c and
@@ -34,7 +38,7 @@ MAC_MODULES = zlib crypto online audio mods hooks
 MAC_OV_OBJ = $(ZLIB_OBJ) $(CRYPTO_OBJ) $(OUT)/native/online.o $(OUT)/native/online_glue.o $(OUT)/native/online_stub.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o \
     $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
-MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/native/mods.o \
+MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/src/video.o $(OUT)/native/mods.o \
     $(OUT)/native/native_common.o $(LAYER_OBJ) $(SHELL_OBJ) $(OUT)/native/netguard.o $(OUT)/native/compat.o $(RT64_OBJ) \
     $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_mods.o $(OUT)/native/rc_file.o \
     $(OUT)/native/rc_target.o $(OUT)/native/rc_ov.o $(MAC_OV_OBJ)
@@ -135,12 +139,13 @@ mac-check: $(MACO)/check/rs-rearmed $(MACO)/nogame.o $(MACDIR)/protos.json mac/t
 # The program as the build on the PC with the game made it (install/mac_build_linux.py: its work folder, MAC_BUILD),
 # on the image (IMAGE): the names a mod looks up exported, as mac-check holds the stand-in to them; and run as
 # x86-64's check runs its program (--init-only): the image mapped and bound, the report's lines on who answers the
-# imports exactly mac-check's (mac/test/imports.expected), and every one of the game's initializers run, translated,
+# imports exactly mac-check's (mac/test/imports.expected; with the game's Bink library in the program and beside the
+# image, x86-64's with it, mac/test/imports-videos.expected), and every one of the game's initializers run, translated,
 # on the runtime's big native stack. In a home of its own, with no mod. (Under qemu-user the filter's line says it
 # could not be set, as in mac-check.)
 MAC_EXE = $(MAC_BUILD)/out/rs-rearmed
 MAC_INIT_HOME = $(abspath $(MACO))/init-home
-mac-init-check: mac/test/imports.expected test/mod_names.list
+mac-init-check: mac/test/imports.expected mac/test/imports-videos.expected test/mod_names.list
 	@if [ -z "$(MAC_BUILD)" ] || [ ! -f "$(MAC_EXE)" ]; then \
 	   echo "no build of the game at MAC_BUILD=$(MAC_BUILD) (install/mac_build_linux.py build --work DIR): its program not run"; \
 	 elif [ ! -f "$(IMAGE)" ]; then echo "no image at $(IMAGE): the game's program ($(MAC_EXE)) not run"; \
@@ -151,10 +156,25 @@ mac-init-run:
 	 out=$$(RS_NATIVE_HOME=$(MAC_INIT_HOME) RS_LOAD_MODS=0 $(MAC_EXE) --image "$(IMAGE)" --init-only 2>&1); \
 	 rc=$$?; echo "$$out" | sed 's/^/  | /'; rm -rf $(MAC_INIT_HOME); \
 	 echo "$$out" | grep -E '^(imports:|  no answer yet|the Bink library)' > $(MACO)/imports.init.got; \
-	 diff -u mac/test/imports.expected $(MACO)/imports.init.got || { echo "the imports are not answered as on x86-64"; exit 1; }; \
+	 want=mac/test/imports-videos.expected; \
+	 if ! nm $(MAC_EXE) | grep -q ' rc_library_bink$$'; then want=mac/test/imports.expected; echo "the game's program was built without its videos"; \
+	 elif [ ! -f "$(dir $(IMAGE))libBink2Macx64.dylib" ]; then want=mac/test/imports.expected; echo "no libBink2Macx64.dylib beside the image: the videos' library not loaded"; fi; \
+	 diff -u $$want $(MACO)/imports.init.got || { echo "the imports are not answered as on x86-64"; exit 1; }; \
 	 [ $$rc = 0 ] || { echo "--init-only: exit $$rc, not 0"; exit 1; }; \
 	 echo "$$out" | grep -qE '^([0-9]+) of \1 initializers ran' || { echo "not every one of the initializers ran"; exit 1; }; \
 	 echo "the game's program: its imports answered as on x86-64; $$(echo "$$out" | grep -oE '^[0-9]+ of [0-9]+ initializers ran')"
+
+# --- mac-video-check ----------------------------------------------------------------------------------------------
+# The same program on the game's own videos: every VIDEO_EVERYth of them, or those with VIDEO_MATCH in their names.
+NATIVE ?=
+VIDEO_LINES ?=
+VIDEO_EVERY ?= 80
+VIDEO_MATCH ?=
+mac-video-check:
+	@if [ -z "$(MAC_BUILD)" ] || [ ! -f "$(MAC_EXE)" ]; then echo "no build of the game at MAC_BUILD=$(MAC_BUILD): its videos not decoded"; \
+	 elif [ -z "$(NATIVE)$(VIDEO_LINES)" ]; then echo "no x86-64 program (NATIVE) and no lines of it (VIDEO_LINES): the game's videos not compared"; \
+	 else $(PYTHON) -B video_test.py --image "$(IMAGE)" --game "$(RS_GAME_DIR)" --native "$(NATIVE)" --lines "$(VIDEO_LINES)" \
+	   --translated "$(MAC_EXE)" --every $(VIDEO_EVERY) --match "$(VIDEO_MATCH)"; fi
 
 # The names a mod looks up in the program $(1) (test/mod_names.list): among its dynamic symbols, and SDL 3 one of its
 # libraries, as x86-64's check holds its program to them
@@ -181,8 +201,14 @@ libm=$$(nm -D --defined-only $(1) | awk '{print $$NF}' | grep -xE '$(LIBM_NAMES)
 echo "the maths library: the system's, loaded, none of its functions the program's own"
 endef
 
-check: mac-check mac-init-check
+# --- mac-library-check --------------------------------------------------------------------------------------------
+# The video library's translation and the runtime's loading of it, on a made-up library, built with $(CC) (its Python
+# has to have capstone: PYTHON, or it says it skipped)
+mac-library-check:
+	CC="$(CC)" $(PYTHON) -B ../tools/ws7/recomp/library/test_library.py
 
-.PHONY: mac mac-check mac-init-check mac-init-run
+check: mac-check mac-library-check mac-init-check mac-video-check
+
+.PHONY: mac mac-check mac-init-check mac-init-run mac-library-check mac-video-check
 endif
 endif

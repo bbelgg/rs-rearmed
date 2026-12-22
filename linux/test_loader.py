@@ -278,7 +278,7 @@ class Loader(unittest.TestCase):
     def test_without_the_bink_library_no_videos(self):
         code, out, err = self.bink_run(BINK_OPEN, library=False)
         self.assertEqual(code, 0, out + err)
-        self.assertIn("not beside the image", out)
+        self.assertRegex(out, r"not beside the image \(.*\), so no videos: the game closes when it opens one")
         self.assertIn("0 the host's own, 2 the Darwin layer's, 0 the project's libraries', 0 the game's Bink library's", out)
 
     def test_a_fault_in_the_bink_library_is_placed_in_it(self):

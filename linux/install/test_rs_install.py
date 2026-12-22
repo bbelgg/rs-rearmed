@@ -661,7 +661,7 @@ class Setup(Base):
         os.remove(os.path.join(src, os.path.dirname(rs_install.GAME_BINARY), rs_install.BINK_LIBRARY))
         self.assertEqual(self.setup("--game", src, "--no-download"), 0)
         self.assertFalse(os.path.exists(os.path.join(self.home, "image", rs_install.BINK_LIBRARY)))
-        self.assertIn("runs without its videos", sys.stdout.getvalue())
+        self.assertIn("will close when it opens a video", sys.stdout.getvalue())
 
     def test_the_title_logo_is_made_in_the_copy_and_never_fails_a_setup(self):
         self.tools()
@@ -1285,7 +1285,7 @@ class Start(Base):
         shutil.rmtree(os.path.join(self.tmp, "game"))
         _, notes = rs_install.prepare(self.home, self.steam, {})
         self.assertFalse(os.path.exists(bink))
-        self.assertTrue([n for n in notes if n.startswith("[videos]") and "without its videos" in n], notes)
+        self.assertTrue([n for n in notes if n.startswith("[videos]") and "closes when it opens a video" in n], notes)
 
     def test_steady_usb_audio_turns_the_render_in_the_callback_on_with_its_rule(self):
         self.made()

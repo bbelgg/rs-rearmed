@@ -11,7 +11,9 @@
 //   - the override modules, the built-in fixes and the hook points are in the translation already (the skip lists the
 //     game's translation was made with, linux/mac/mac.mk's modules.txt), and the edits and mid points too: nothing is
 //     written into the game's code, which is never run, and is made read only once the start is done;
-//   - RAD's Bink library is x86-64 code too: its imports get the layer's no_video, as on x86-64 without the library;
+//   - RAD's Bink library, x86-64 code too, is translated beside the game (tools/ws7/recomp/library) and loaded by the
+//     runtime from the same file as on x86-64, libBink2Macx64.dylib beside the image; in a program built without it, or
+//     with no such file, the game's calls of it get the layer's no_video, as on x86-64 without the library;
 //   - a fault is reported with arm64's registers, and an import with no answer is named as on x86-64.
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE  // (compat/rs_linux.h defines it too)
@@ -33,6 +35,7 @@
 #include "rc.h"
 #include "rc_mid.h"
 #include "rc_rt.h"
+#include "../../tools/ws7/recomp/library/rc_library.h"
 #include "rsl.h"
 #include "mac_overrides.h"  // RSL_MAC_OVERRIDES: the game functions the program's override modules stand in for
 
@@ -66,8 +69,9 @@ static int fail(const char *path, const char *why) {
 
 // The runtime's question for each of the image's binds (rc_image.c): DYLIB is the load command's path of the library
 // the bind names, or NULL where it names none (the operators new and delete, weak); NAME the Mach-O name, as the table
-// writes it ("_stat$INODE64"); LAZY whether the slot is a lazy pointer, a call's. Always an answer: an import with
-// none gets a no-access address of its own, which its first call or read is named by (on_fault).
+// writes it ("_stat$INODE64"); LAZY whether the slot is a lazy pointer, a call's. RAD's library's binds are asked for
+// before the image's, the same way (rc_library_binding). Always an answer: an import with none gets a no-access address
+// of its own, which its first call or read is named by (on_fault).
 void *rc_image_bind(const char *dylib, const char *name, int lazy) {
   static struct {
     const char *path, *library;
@@ -83,12 +87,27 @@ void *rc_image_bind(const char *dylib, const char *name, int lazy) {
       if (nseen < 64) seen[nseen].path = dylib, seen[nseen++].library = library;
     }
   }
-  return (void *)(uintptr_t)rsl_answer(RSL_BY_GAME, library, name, lazy)->at;
+  return (void *)(uintptr_t)rsl_answer(rc_library_binding ? RSL_BY_BINK : RSL_BY_GAME, library, name, lazy)->at;
 }
 
-void *rsl_bink_symbol(const char *name) {
-  (void)name;  // RAD's library is x86-64 code, which nothing runs here
-  return NULL;
+void *rsl_bink_symbol(const char *name) { return (void *)(uintptr_t)rc_library_symbol(name); }  // (its guest address)
+
+// RAD's library, as the runtime left it: where it is, or a line on why the game has no videos.
+static void note_bink(const char *path) {
+  switch (rc_library_state) {
+    case RC_LIBRARY_LOADED:
+      g_info.bink_lo = RC_A(rc_library_bink.base), g_info.bink_hi = g_info.bink_lo + rc_library_bink.size;
+      g_info.bink_exports = rc_library_bink.nexports;
+      break;
+    case RC_LIBRARY_NO_FILE:
+      printf("the game's Bink library: not beside the image (%s), so no videos" NO_VIDEOS, path);
+      break;
+    case RC_LIBRARY_OTHER_FILE:
+      printf("the game's Bink library: %s is not the one this program was built with, so no videos" NO_VIDEOS, path);
+      break;
+    default:
+      printf("the game's Bink library: this program was built without it, so no videos" NO_VIDEOS);
+  }
 }
 
 int rsl_initializers_with_unwind(void) { return 0; }  // (no unwind tables are registered: the game's code isn't run)
@@ -126,12 +145,16 @@ static int peek(uint64_t at, uint64_t *v) {
   return ok;
 }
 
-// Where an address is: the game's image (a guest address, its translation's F_<address>), the program or a library
-// of the process (and the nearest name it exports: a translated function's F_ or thunk's I_ name), or none.
+// Where an address is: the game's image or its Bink library (a guest address, its translation's F_<address>), the
+// program or a library of the process (and the nearest name it exports: a translated function's F_ or thunk's I_
+// name), or none.
 static void say_where(const char *what, uint64_t a) {
   Dl_info w;
   if (a >= g_info.lo && a < g_info.hi)
     say("[rs-rearmed]   %s 0x%llx (the game's image)\n", what, (unsigned long long)(a - rc_slide));
+  else if (a >= g_info.bink_lo && a < g_info.bink_hi)
+    say("[rs-rearmed]   %s 0x%llx (libBink2Macx64.dylib at +0x%llx)\n", what, (unsigned long long)(a - rc_slide),
+        (unsigned long long)(a - g_info.bink_lo));
   else if (dladdr((void *)(uintptr_t)a, &w) && w.dli_fname) {
     const char *base = strrchr(w.dli_fname, '/');
     say("[rs-rearmed]   %s 0x%llx (%s at +0x%llx", what, (unsigned long long)a, base ? base + 1 : w.dli_fname,
@@ -278,9 +301,11 @@ static void note_code(void) {
   const struct mach_header_64 *mh = (const void *)(uintptr_t)g_info.lo;
   const uint8_t *lc = (const uint8_t *)(mh + 1);
   g_ncode = 0;
+  g_info.hi = g_info.lo;  // (the runtime's rc_img_hi is its Bink library's end, where there is one)
   for (uint32_t i = 0; i < mh->ncmds; i++, lc += ((const struct load_command *)lc)->cmdsize) {
     const struct segment_command_64 *sg = (const void *)lc;
     if (sg->cmd != LC_SEGMENT_64 || !sg->vmsize || !strcmp(sg->segname, SEG_PAGEZERO)) continue;
+    if (sg->vmaddr + sg->vmsize + rc_slide > g_info.hi) g_info.hi = sg->vmaddr + sg->vmsize + rc_slide;
     if (!strcmp(sg->segname, "__TEXT")) g_info.text_lo = sg->vmaddr + rc_slide, g_info.text_hi = sg->vmaddr + sg->vmsize + rc_slide;
     if (!(sg->initprot & 4)) continue;  // VM_PROT_EXECUTE
     const struct section_64 *sect = (const void *)(sg + 1);
@@ -306,6 +331,10 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
   close(fd);
   if (got != (ssize_t)sizeof mh || mh.magic != MH_MAGIC_64 || mh.cputype != CPU_TYPE_X86_64)
     return fail(path, "not an x86-64 Mach-O (the decrypted image is what tools/steamless/decrypt.py writes)");
+  static char bink[4096];
+  const char *slash = strrchr(path, '/');
+  int dir = slash ? (int)(slash - path) + 1 : 0;
+  if (snprintf(bink, sizeof bink, "%.*slibBink2Macx64.dylib", dir, path) < (int)sizeof bink) rc_library_path = bink;
   rsl_imports_begin(count_calls);
   if (rc_image_load(path)) return fail(path, "cannot be loaded");
   rsl_imports_end();
@@ -316,8 +345,9 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
             (unsigned long long)rc_stats.unresolved, (unsigned long long)rc_stats.unresolved_syms);
     return -1;
   }
-  g_info.lo = rc_img_lo, g_info.hi = rc_img_hi;
+  g_info.lo = rc_img_lo;
   note_code();
+  note_bink(bink);
   g_ninits = rc_image_inits(&g_inits);
   g_info.ninits = g_ninits;
   watch_faults();

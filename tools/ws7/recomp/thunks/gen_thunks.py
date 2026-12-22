@@ -4,6 +4,7 @@
     gen_thunks.py IMAGE OUT.c [--report OUT.json] [--host darwin|linux] [--clang-flags FLAGS]
     gen_thunks.py --host linux --write-protos FILE [--clang-flags FLAGS]
     gen_thunks.py IMAGE OUT.c --host linux --protos FILE [--report OUT.json]
+    gen_thunks.py LIBRARY OUT.c --host linux --library [--protos FILE] [--report OUT.json]
 
 For every __stubs slot that is a real import (not a weak instance defined by
 the image itself, which xlat/calls.py turns into a direct call) emit
@@ -17,7 +18,7 @@ project's shim headers and protos_extra.c, via clang's AST dump (sigs.py).
 Imports without a prototype get the universal thunk (rc_native_generic: six
 integer registers + two stack words, eight FP registers) and are listed in the
 report. Report categories: typed, callback (function-pointer parameters wrapped with rc_tramp_get),
-variadic, sret, special, cxx (libstdc++ members through the untyped bridge), universal, local.
+variadic, sret, special, cxx (libstdc++ members through the untyped bridge), universal, local, library.
 
 --host linux makes the thunks of the Mac game translated for arm64 Linux, whose
 imports are answered by the Linux edition's table (linux/darwin-imports.tsv): a
@@ -29,7 +30,13 @@ C library, OpenGL) and protos_extra.c. A file function and a decorated name
 there makes Darwin's flags and layouts the host's and calls the runtime's
 rc_file_* itself; the printf family's v-functions are referred to by their ELF
 names; what has no Linux function (NSLog, the struct-returning sends) gets the
-universal thunk, its slot being a stub trap. --clang-flags are given to every AST
+universal thunk, its slot being a stub trap; and the functions of RAD's Bink
+library, which is translated beside the image there (../library/gen_library.py),
+are called through rc_slot_call, as its slot holds one of the library's
+functions, or a native one where there is no library (the report's library).
+--library makes that library's own thunks, of the file gen_library.py moved to
+its place: the same, without the table of the image's imports by their address
+(rc_import_thunk), of which a program has one. --clang-flags are given to every AST
 run (sigs.py; else RC_SIGS_FLAGS), for that build: --target=aarch64-linux-gnu
 --sysroot=DIR on a PC of another CPU. darwin, the Mac's, is the default.
 
@@ -229,6 +236,8 @@ UNIVERSAL_OK = {"objc_msgSend", "objc_msgSendSuper2", "objc_msgSend_fpret", "obj
 # (linux/darwin-imports.tsv `stub`): the universal thunk calls it, and it says which import was reached. The
 # struct-returning sends (rc_objc.c is the Mac's alone) and NSLog (no NSLogv to format with).
 LINUX_UNIVERSAL = {"objc_msgSend_stret", "objc_msgSendSuper2_stret", "NSLog"}
+# On Linux too: the library translated beside the image (../library/gen_library.py), as slot_info names it
+LIBRARY = "libBink2Macx64"
 # The Darwin layer's registrations: DW_FUNCTION("_symbol", function) (linux/darwin/dw.h)
 DW_PAIR = re.compile(r'^\s*DW_FUNCTION\("([^"]+)",\s*(\w+)\)', re.M)
 
@@ -309,8 +318,9 @@ def dw_pairs(root=ROOT):
 
 
 class Gen:
-    def __init__(self, image, root=ROOT, host="darwin", clang_flags=None):
-        """IMAGE None: no image read (the tests', which plan single imports; no capstone needed)."""
+    def __init__(self, image, root=ROOT, host="darwin", clang_flags=None, library=False):
+        """IMAGE None: no image read (the tests', which plan single imports; no capstone needed). LIBRARY: it is one
+        translated beside the game's image."""
         sys.path.insert(0, os.path.join(HERE, ".."))
         self.tr, self.info = None, {}
         if image:
@@ -319,6 +329,7 @@ class Gen:
             self.info = slot_info(image)
         self.root = root
         self.host = host
+        self.library = library
         self.P = sigs.Protos(flags=clang_flags)
         self.aggs = {}       # definition text (insertion order = dependency order)
         self.agg_sizes = {}  # record name -> (size, align, 'struct'|'union')
@@ -610,6 +621,8 @@ class Gen:
             return "universal", "no Linux function: its slot is a stub trap", self.thunk_universal(slot, n)
         if n in SPECIAL_BODY:
             return "special", "", [SPECIAL_BODY[n]]
+        if self.host == "linux" and dylib == LIBRARY:
+            return "library", "a function of a library translated beside the image", ["rc_slot_call(c, 0x%xull);" % slot]
         if base in UNIVERSAL_OK:
             return "universal", "objc_msgSend family: untyped by design", self.thunk_universal(slot, n)
         if n.startswith("_Z"):
@@ -745,7 +758,7 @@ class Gen:
             if base in FILE_UNROUTED:
                 sys.stderr.write("[gen_thunks] warning: the image imports %s, which a mod's file provider "
                                  "(rc_file.h) does not answer\n" % sym)
-            if cat not in ("universal", "cxx", "local"):
+            if cat not in ("universal", "cxx", "local", "library"):
                 body = UNWIND_GUARD + body
             row.update(category=cat, reason=reason)
             self.entries.append(row)
@@ -764,6 +777,8 @@ class Gen:
         prefix = "" if self.host == "linux" else "_"  # (Mach-O's C names begin with an underscore, ELF's don't)
         for sym, ident in sorted(self.direct.items()):
             o.append('extern char %s __asm__("%s%s");' % (ident, prefix, sym))
+        if any("rc_slot_call(" in b for _, _, body in self.thunks for b in body):
+            o.append("void rc_slot_call(rc_ctx *c, uint64_t slot);  // rc_image.c (../library/rc_library.h)")
         o.append("")
         for slot, sym, body in self.thunks:
             o.append("// %s" % sym)
@@ -772,6 +787,10 @@ class Gen:
                 body = [b.replace("__attribute__((weak_import))", "__attribute__((weak))") for b in body]
             o += ["  " + b for b in body]
             o.append("}")
+        if self.library:
+            with open(path, "w") as f:
+                f.write("\n".join(o) + "\n")
+            return
         o += ["", "static const struct { uint64_t slot; rc_fn fn; } rc_imp_tab[] = {"]
         o += ["  {0x%xull, I_%x}," % (s, s) for s, _, _ in self.thunks]
         # rc_import_thunk (rc_icall_native, for every native call target): an open-addressing hash
@@ -815,7 +834,8 @@ class Gen:
                         "universal: six integer registers + two stack words and eight FP registers are passed through; "
                         "exact only for scalar/pointer arguments that fit",
                         "callback: function-pointer parameters are wrapped with rc_tramp_get",
-                        "local: weak instance defined by the image (xlat/calls.py calls it directly)"])
+                        "local: weak instance defined by the image (xlat/calls.py calls it directly)",
+                        "library: answered by the library translated beside the image (rc_slot_call)"])
 
 
 def main():
@@ -832,11 +852,15 @@ def main():
                     help="flags for every AST run, split as a shell would (default: $RC_SIGS_FLAGS)")
     ap.add_argument("--write-protos", metavar="FILE",
                     help="(--host linux) the prototypes the AST runs found, into FILE; with no IMAGE, that alone")
+    ap.add_argument("--library", action="store_true",
+                    help="(--host linux) IMAGE is a library translated beside the game's (library/gen_library.py)")
     ap.add_argument("--protos", metavar="FILE",
                     help="(--host linux) the prototypes from FILE (--write-protos'), with no clang and no headers")
     a = ap.parse_args()
     if (a.protos or a.write_protos) and a.host != "linux":
         ap.error("--protos and --write-protos are --host linux's")
+    if a.library and a.host != "linux":
+        ap.error("--library is --host linux's")
     if a.protos and (a.write_protos or a.header):
         ap.error("--protos takes no --write-protos or --header")
     if not (a.image and a.out) and not (a.write_protos and not a.image):
@@ -844,7 +868,8 @@ def main():
     for v in a.variadic:
         name, _, types = v.partition("=")
         EXTRA_VARIADIC[name] = [t for t in types.split(",") if t]
-    g = Gen(a.image, host=a.host, clang_flags=None if a.clang_flags is None else shlex.split(a.clang_flags))
+    g = Gen(a.image, host=a.host, clang_flags=None if a.clang_flags is None else shlex.split(a.clang_flags),
+            library=a.library)
     errs = g.load_protos_file(a.protos) if a.protos else g.load_protos(a.header)
     if a.host == "linux":
         sys.stderr.write("[gen_thunks] the Darwin layer: %d functions with a prototype%s\n" % (

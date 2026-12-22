@@ -172,6 +172,23 @@ list; `RC_RELAXED=0` fences them too).
 
 The build's scripts and switches: [tools/ws7/recomp/build/README.md](../../tools/ws7/recomp/build/README.md).
 
+### A library beside the image
+
+On arm64 Linux the game's own Bink library is translated too ([Linux](../linux/ARM64.md#video-bink)). The counterpart
+of the 32-bit front end's [several images](#pe-images-several-per-process), for one library:
+
+- `library/gen_library.py LIBRARY OUT --image IMAGE` moves the library, linked at 0, to the first free megabyte after
+  the image and translates it all. Its functions are fenced throughout. It writes the C, the library's file moved
+  (which its thunks are made from, `gen_thunks.py --library`), and a table named `rc_library_bink`.
+- What its code needs and the game's doesn't is added there (`LibraryTranslator`, `rc_library_gen.h`). Not in `xlat/`
+  or `runtime/`: those are in the build key of every translated game. A change made there for another reason can take
+  these in.
+- It takes the game's library as Steam has it (`bink_sha256` in the target's `target.toml`; any with `--any-file`), and
+  refuses another, one it can't translate whole, or one that needs more than its bytes, pointers and imports at load
+  (initializers, thread variables, weak binds).
+- `rc_image.c` loads it, on Linux alone (`library/rc_library.h`). The library goes in the image's own mapping, so
+  `rc_slide`, `rc_in_image` and the table of indirect calls serve both.
+
 ## The 32-bit front end (Windows)
 
 `gen_image_pe.py IMAGE OUT [--jobs N] [--wrappers TSV] [--module NAME] [--skip FILE] [--target ID] [--opt -O2]`.
@@ -353,6 +370,11 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   copy with the new bytes, or on a twin function written with the edited instructions where the length
   changes. Its runner is built with every register through `rc_ctx` at calls and with `RC_ABI_TRUST`, as
   the Mac build compiles.
+- **A library beside the image, 64-bit**: `library/test_library.py` (ctest `recomp.library`, release suite `library`)
+  builds a small Mach-O library, translates it and checks what is written, and what is refused. On Linux it also
+  compiles the result with `rc_image.c` and runs it (`library/library_run.c`), with `$CC`, on either CPU: calls
+  between the image and the library each way, `pmaddubsw`, the short switch, the image moved, and a missing or another
+  file. It needs Capstone.
 - **The Mach-O's tables, 64-bit**: `tools/ws7/vtables/test_macho.py` (release suite `macho`) builds a small x86-64
   Mach-O with every rebase and bind opcode, the three bind tables, function starts and symbols of each kind, and
   checks `macho.py`'s own reader of them (`Dyld`), which the translator and `thunks/imports.py` use off the Mac in

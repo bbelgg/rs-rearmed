@@ -170,7 +170,8 @@ can rebuild it against a modified FFmpeg (edit `build-ffmpeg.sh` or the patch, t
 translates the game's own `bink2w32.dll`.
 
 The Linux edition doesn't use it either: it loads the game's own Bink library, `libBink2Macx64.dylib` (RAD Game
-Tools'), from the player's copy of the game, as Learn & Play does `bink2w32.dll`. Neither the AppImage nor this
+Tools'), from the player's copy of the game, as Learn & Play does `bink2w32.dll`; on arm64 (not released) the build on
+the player's PC translates that library, as it translates the game. Neither the AppImage nor this
 repository has FFmpeg or RAD's library in it.
 
 ## rs-mac-fixes
@@ -195,8 +196,8 @@ Installed from PyPI into the build's own virtualenv, and not part of what is bui
 and Ninja (the Mac build), Pillow, numpy and etcpak (`tools/loadscreen`), Unicorn and pefile (Learn & Play's offline
 unpacker).
 
-Read from the user's own files at build time, and never stored here: Microsoft's DLLs (Learn & Play) and the game's
-`bink2w32.dll`.
+Read from the user's own files at build time, and never stored here: Microsoft's DLLs (Learn & Play), the game's
+`bink2w32.dll`, and on arm64 Linux the Mac game's `libBink2Macx64.dylib`.
 
 Read at run time from the player's own copy of the game, and never stored here or in the AppImage: the game's
 `libBink2Macx64.dylib` (RAD Game Tools' Bink 2), with which the Linux edition plays the videos, as Learn & Play uses

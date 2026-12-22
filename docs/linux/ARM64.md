@@ -69,7 +69,8 @@ tuner, calibration and a song's note highway at 60 frames a second, and ends cle
 - **The built-in fixes** come as in the Mac's translated build: x86-64's override modules (zlib, crypto, online, audio,
   mods, hooks) linked natively and left out of the translation, and the edits and mid points written into the
   translation. The Mac's other modules (lua, png, jpeg, efd, efd_qi, dsp) are for speed and stay translated for now.
-  RAD's Bink library is x86-64 code, so the videos get the no-video answer.
+- **The videos** are played by the game's own Bink library, RAD's, translated beside the game and loaded from the same
+  file as on x86-64 ([Video](#video-bink)). Not yet run on an arm64 PC.
 
 Measured: the build on the x86-64 PC (12 cores), cross-compiled with clang 23 at `-j8`; the runs under qemu-user there
 and on the M1:
@@ -80,7 +81,7 @@ and on the M1:
 | Compile | 491 s, 249 objects; `libgame_rc.a` 138 MB |
 | Thunks and link | 2.5 s and 0.2 s: 1,383 slots, 445 typed, 57 untyped (each a `stub` row) |
 | The program | 108 MB, with its host part's debug information; 145 MB on the M1 with its libraries and the image |
-| `--bind-only` | `imports: 681 (597 called)`: 243 the host's own, 194 the Darwin layer's (Bink's 16 as no video), 146 the project's libraries', 98 stubs. The same lines as x86-64's on the same image, under qemu-user and on the M1. 40 functions replaced, 21 hook points, 25 mid points with a hook |
+| `--bind-only` | `imports: 681 (597 called)`: 243 the host's own, 178 the Darwin layer's, 146 the project's libraries', 16 Bink's, 98 stubs, and Bink's own 49. (On the M1 a program built before the videos had Bink's 16 among the layer's 194, as no video.) The same lines as x86-64's on the same image, under qemu-user and on the M1. 40 functions replaced, 21 hook points, 25 mid points with a hook |
 | `--init-only` | 3,487 of 3,487 initializers ran, translated: in 2.2 s under qemu-user (the whole run 2.4 s), in 2-5 ms on the M1 (110 MB resident). x86-64's own code takes 2 ms on the PC |
 
 On the M1 (16 KB pages, Fedora's glibc 2.44), with the program's libraries beside it as the AppImage has them (the
@@ -191,8 +192,8 @@ game. A release's AppImage leaves `MAC_GAME` off, so on arm64 it offers Learn & 
 - **Before Steam** the setup checks that a compiler is there (`$RS_CC`, or clang, gcc or cc on the PATH) and that the
   build folder's path has no space (the build's `build.ninja` and `mac-link.sh` take paths as one word), and says
   the time and room the build takes (`tools/targets/mac-x64/target.toml`).
-- **The game's files** as on x86-64: Steam's download or `--game`, the copy and the decrypted image. No Bink library
-  (RAD's is x86-64 code) and no processor check.
+- **The game's files** as on x86-64: Steam's download or `--game`, the copy, the decrypted image and the game's Bink
+  library beside it. No processor check.
 - **The build** (`linux/install/rs_mac.py`, through `mac_driver.py` to `mac_build_linux.py build`): a Python for the
   translator with the pinned capstone wheel; the driver's lock and its copy of the tools (`WORK/kit`); the compiler
   chosen once and kept (`$RS_CC`, else clang, else gcc or cc, each tried on the runtime's headers and a PIE link;
@@ -200,6 +201,12 @@ game. A release's AppImage leaves `MAC_GAME` off, so on arm64 it offers Learn & 
   gcc fails on with an internal error is compiled again at `-O1`), the thunks from `protos.json` (the PC needs no
   clang, headers or `nm` for them) and the link. Each stage has a key, so a stopped build goes on where it stopped.
   At the end only what a relink needs is kept.
+- **The videos' library** is a stage of its own, after the game's compile: the copy of `libBink2Macx64.dylib` in
+  `image/` is translated and compiled, with its own key. A game folder without the file, or with one that isn't the
+  library as Steam has it, gives a program without videos. That program closes when it opens one, as a lesson does.
+  The build says so, and the program says so at each start. A home that an earlier test version built is told to
+  install again at its next start. That build keeps the translated game, so it is only the library, the thunks and the
+  link.
 - **The build folder** is `<home>/build/mac`, or `$RS_BUILD_DIR/mac-arm64/mac`. One given with `RS_BUILD_DIR` is
   recorded in `<home>/build-dir`, so starts from the menu and the window's Install Again use it too (Learn & Play's in
   `learn-play/build-dir`, by the same code); where its disk isn't connected, the setup
@@ -374,9 +381,9 @@ The counts are the table's today, as running the game on x86-64 Linux and on arm
 had 259 `same`, 30 `adapt` and Bink's 16 among the shims.
 
 The x86-64 edition answers all 681, and the arm64 program binds them from the same table in the same order: 243 the
-host's own, 194 the Darwin layer's, 146 the project's libraries', 98 stubs that stop the run and name themselves. On
-arm64 Bink's library is x86-64 code, so its 16 are among the layer's, answered as no video
-([Where the Mac game stands](#where-the-mac-game-stands)).
+host's own, 178 the Darwin layer's, 146 the project's libraries', 98 stubs that stop the run and name themselves. On
+arm64 the other 16 are Bink's too, answered by RAD's library translated ([Video](#video-bink)); in a program built
+without it they are the layer's (194), answered as no video.
 
 **What a stub rests on.** The Mac app replaces the game's own `main` and its Cocoa shell classes, and never starts
 the ARC support code linked into the game. The call sites in a build's generated C show which imports only those
@@ -647,12 +654,62 @@ Choices inside the layer, to settle with a guitar in hand:
 
 ## Video (Bink)
 
-`shims/bink` decodes with a static FFmpeg 7.1.2 it downloads, checks and builds with its Bink 2 patch (C, no
-assembly, no hardware decoding). The build script names `--target-os=darwin`, `-arch`, `shasum` and `lipo`, and
-the export list has underscore names; the code's one Mac call is `mach_absolute_time`. (The x86-64 build has none of
-this: it loads the game's own x86-64 Bink library beside the image, [DESIGN.md](DESIGN.md#video-bink). On arm64 that
-library is x86-64 code, so it would be `shims/bink`, or RAD's library translated, as Learn & Play translates
-`bink2w32.dll`.) After step 1 neither is there: the arm64 program answers Bink's 16 imports as no video.
+The game's own Bink library plays the videos, as on x86-64 ([DESIGN.md](DESIGN.md#video-bink)). It is x86-64 code,
+`libBink2Macx64.dylib` in the player's Mac game. So the build translates it beside the game, as Learn & Play translates
+`bink2w32.dll`. Nothing new is shipped or downloaded. (The Mac edition has FFmpeg with a Bink 2 patch instead,
+`shims/bink`. The Linux edition had it too, and dropped it.)
+
+**How it works**
+
+- `tools/ws7/recomp/library/gen_library.py` moves the library's addresses to 0x101c00000, just after the game's image,
+  and translates its 321 functions with the game's translator. One slide (`rc_slide`) serves both.
+- The library's code needs three things that the game's doesn't: `pmaddubsw`, `emms`, and a switch whose table is one
+  entry shorter than its mask says. They are in `library/`, not in `xlat/` or `runtime/`. Those two folders are in the
+  key of every translated game, and a change there builds each player's games again.
+- The result is one more archive, `libbink_rc.a`. The program finds it by one name, `rc_library_bink`.
+- At the start the runtime (`rc_image.c`) loads the player's file from beside the image: its segments, its pointers, its
+  imports. It takes only the file the program was built with (its length and a hash). Its functions go in the game's
+  table for indirect calls, so the library can call the game back, and the other way.
+- The game's 16 imports of Bink go through `rc_slot_call`. The slot holds the library's function, or `no_video` when
+  there is no library. Without it the game runs as far as its first video, a lesson's say, and ends there, as on
+  x86-64: its alert is that it "cannot run without a video texture".
+- The library's own imports are answered from x86-64's tables: 39 are the game's too, 10 are in `bink-imports.tsv`. Its
+  one thread, which reads ahead, is made as the game's threads are.
+- The build takes one file, the game's library as Steam has it (its SHA-256 in `tools/targets/mac-x64/target.toml`),
+  and refuses another: a damaged one often translates whole too, and would stop the game in the middle of a video. One
+  that can't be translated whole is refused with the function and the reason (`gen_library.py --any-file`, a
+  developer's, takes any file and does the same).
+
+**What was checked** (2026-12-21, all on x86-64 PCs, the arm64 program under qemu-user;
+[how](TESTING.md#the-games-videos-on-arm64)):
+
+| | |
+|---|---|
+| Every video of the game, read whole first | 394 of 394 the same as RAD's own code: 301,688 frames and 2,412 MB of sound |
+| A sample as the game streams them | every 8th video, 50 of 50 the same: 36,879 frames and 295 MB of sound |
+| The library compiled with gcc 13 for arm64 | 11 of 11 videos of one lesson the same, 5,979 frames |
+| A lesson played by the game | Attaching Your Strap, with the drawing switched off for speed: 1,360 luma and 2,719 chroma pictures the game gave to OpenGL, the same as x86-64's and in the same order. It covers the game's own reader and upload |
+| The import report | x86-64's, with the library: 16 Bink's, and the library's own 49 |
+| The game's own translation | not touched: the same C, the same keys |
+
+Not seen yet: a video on the screen on arm64, and its sound heard. Not run: mods beside it, as qemu-user can't set the
+system-call filter that they need.
+
+**What it costs**
+
+| | |
+|---|---|
+| Build | 5 s to translate, about 20 s of one core to compile; 7 s in all with 10 jobs on the x86-64 PC |
+| A home built before, Install Again | 14 s on that PC, as the game's part is kept |
+| Room | 7 MB while it builds, 0.9 MB kept; the program is 0.5 MB larger |
+
+**Speed on a real arm64 PC: not measured.** An estimate, for the 1024x576 videos, which need 24 or 25 frames a second:
+
+- Compiled for x86-64, the translation decodes 400 to 800 frames a second on one core of the PC, with about 20 million
+  instructions a frame. RAD's own code decodes 1,100 to 2,200. Under qemu-user the translation decodes about 50.
+- On arm64 the memory fences come on top: about 2 million of the game's loads and stores a frame.
+- A Raspberry Pi 5 may then do 50 to 120 frames a second, and an M1 150 to 400. The slowest frames take about twice the
+  average on the PC, which a Pi 5 would just make.
 
 ## Steam
 

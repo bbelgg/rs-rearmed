@@ -33,3 +33,12 @@ RUN curl -fL --retry 3 -o /tmp/sdl.tar.gz https://github.com/libsdl-org/SDL/rele
 # player's PC needs neither clang nor those headers. The x86-64 image is left as it was.
 RUN if [ "$(uname -m)" = aarch64 ]; then apt-get update && apt-get install -y --no-install-recommends clang \
         && rm -rf /var/lib/apt/lists/*; fi
+# And capstone, the translator's one package, as the setup gets it on the player's PC (the wheel of rs_lp.py's
+# WHEELS_FOR, checked against the same SHA-256): make check translates a small made-up library with it and runs it with
+# the runtime that plays the Mac game's videos (mac/mac.mk: mac-library-check). Without it those tests skip.
+ARG CAPSTONE_URL=https://files.pythonhosted.org/packages/45/d9/dbeadb9fcd461e608ce79b1cb647fed6baa812fa6e1c68b0ba5ef81291af/capstone-5.0.9-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl
+ARG CAPSTONE_SHA256=41772ad0c71aa5d3e97d541e802593c2e71fb94ac7e20d4202f97ce2a3eb8ed5
+RUN if [ "$(uname -m)" = aarch64 ]; then curl -fL --retry 3 -o /tmp/capstone.whl "$CAPSTONE_URL" \
+        && echo "${CAPSTONE_SHA256}  /tmp/capstone.whl" | sha256sum -c - \
+        && python3 -m zipfile -e /tmp/capstone.whl "$(python3 -c 'import site; print(site.getsitepackages()[0])')" \
+        && rm /tmp/capstone.whl && python3 -c 'import capstone'; fi

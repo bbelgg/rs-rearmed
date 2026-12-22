@@ -647,7 +647,7 @@ class Installer(Gtk.Window):
                 "you.\n\n"
                 "What you need: Steam on this computer, signed in with the account that owns Rocksmith 2014 Edition - "
                 "Remastered, an internet connection, and clang or gcc from your distribution's packages.\n\nThe Mac "
-                "game on arm64 is a test. It plays without its videos.\n" % took)
+                "game on arm64 is a test.\n" % took)
 
     def update_buttons(self):
         running = self.child is not None

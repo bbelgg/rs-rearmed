@@ -122,6 +122,27 @@ class Plan(unittest.TestCase):
             self.assertIn("rs_audio_listen(uint32_t, const void *, void *, void *, int) " + weak + ";", text, host)
         self.assertNotIn("weak_import", emitted(gen("linux"), ["_AudioObjectAddPropertyListener"]))
 
+    def test_the_library_beside_the_image(self):
+        # RAD's Bink: translated on Linux, so its slot holds a guest function or a native one; the shim's on the Mac
+        g = gen("linux")
+        self.assertEqual(g.plan(SLOT, "_BinkWait", "libBink2Macx64"),
+                         ("library", "a function of a library translated beside the image",
+                          ["rc_slot_call(c, 0x%xull);" % SLOT]))
+        self.assertNotEqual(gen("darwin").plan(SLOT, "_BinkWait", "libBink2Macx64")[0], "library")
+        self.assertNotIn("rc_slot_call", emitted(gen("linux"), ["_strlen"]))
+        g.thunks.append((SLOT, "_BinkWait", ["rc_slot_call(c, 0x%xull);" % SLOT]))
+        self.assertIn("void rc_slot_call(rc_ctx *c, uint64_t slot);", emitted(g, ["_strlen"]))
+
+    def test_the_librarys_own_thunks(self):
+        # the same thunks, without the table of the imports by address: the image's file has that
+        text = emitted(gen("linux"), ["_strlen"])
+        g = gen("linux")
+        g.library = True
+        own = emitted(g, ["_strlen"])
+        self.assertIn("rc_fn rc_import_thunk(uint64_t host)", text)
+        self.assertNotIn("rc_imp", own.replace("rc_imp(", ""))
+        self.assertTrue(text.startswith(own[:-1]))
+
     def test_same(self):
         # what neither host routes: the slot, and the same thunk
         for host in ("darwin", "linux"):

@@ -11,6 +11,9 @@
 //       --picture FILE --picture-frame N          save frame N as a PPM file
 //       --picture FILE --picture-every N          or every Nth frame, as FILE.<frame>.ppm
 //       --keys 600:return,900:down                keys typed by a script, each at its frame
+//   rs-rearmed [--image FILE] --video FILE   one of the game's videos (a .bk2 file) decoded through the game's Bink
+//                                            library, with a hash of each frame's picture and sound (video.c)
+//       --video-preload                      read whole first, with no thread reading ahead, and not paced
 //   --count                                  count each import's calls, and list them
 //   --no-overrides                           leave every game function as it is (the online services too)
 //   --survey                                 with --boot: a function with no answer is noted and returns 0, and
@@ -86,10 +89,10 @@ int main(int argc, char **argv, char **envp) {
   }
 #endif
   const char *path = getenv("RC_IMAGE");
-  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL;
+  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL, *video = NULL;
   int width = 0, height = 0;
   long picture_frame = 1, picture_every = 0;
-  int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0;
+  int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0, preload = 0;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--image") && i + 1 < argc) path = argv[++i];
     else if (!strcmp(argv[i], "--bind-only")) bind_only = 1;
@@ -97,6 +100,8 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--count")) count = 1;
     else if (!strcmp(argv[i], "--survey")) survey = 1;
     else if (!strcmp(argv[i], "--no-overrides")) no_overrides = 1;
+    else if (!strcmp(argv[i], "--video") && i + 1 < argc) video = argv[++i];
+    else if (!strcmp(argv[i], "--video-preload")) preload = 1;
     else if (!strcmp(argv[i], "--boot") && i + 1 < argc) boot = argv[++i];
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--run") && i + 1 < argc) run = argv[++i];
@@ -106,7 +111,8 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--keys") && i + 1 < argc) keys = argv[++i];
     else if (!strcmp(argv[i], "--size") && i + 1 < argc && sscanf(argv[i + 1], "%dx%d", &width, &height) == 2) i++;
     else {
-      fprintf(stderr, "usage: %s [--image FILE] [--count] --bind-only | --init-only | --boot DIR [--survey] | --run DIR\n", argv[0]);
+      fprintf(stderr, "usage: %s [--image FILE] [--count] --bind-only | --init-only | --boot DIR [--survey] | --run DIR | "
+                      "--video FILE\n", argv[0]);
       return 2;
     }
   }
@@ -198,6 +204,11 @@ int main(int argc, char **argv, char **envp) {
 #endif
   rsl_report_binding(stdout);
   if (bind_only) return 0;
+  if (video) {
+    int status = rsl_video(video, preload);
+    fflush(NULL);
+    _exit(status);  // (as below: not exit)
+  }
   if (!init_only && !boot && !run) {
     fprintf(stderr, "rs-rearmed: nothing to run: --run GAME starts the game (--boot GAME, --init-only, --bind-only)\n");
     return 2;

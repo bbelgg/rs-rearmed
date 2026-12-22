@@ -547,7 +547,7 @@ static int load_bink(const char *image) {
   int dir = slash ? (int)(slash - image) + 1 : 0;
   if (snprintf(path, sizeof path, "%.*slibBink2Macx64.dylib", dir, image) >= (int)sizeof path) return 0;
   if (access(path, F_OK)) {
-    printf("the game's Bink library: not beside the image (%s), so no videos\n", path);
+    printf("the game's Bink library: not beside the image (%s), so no videos" NO_VIDEOS, path);
     return 0;
   }
   m.path = strdup(path), m.who = RSL_BY_BINK;

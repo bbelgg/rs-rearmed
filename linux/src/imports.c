@@ -49,8 +49,9 @@ static struct {
               {"OpenGL", "libRSOpenGL.so", 0, NULL, 0},
               {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0}};
 
-// What the game's calls of its Bink library get when the library is not beside the image: 0. BinkOpen's NULL is a
-// video that could not be opened, which the game goes on without, and nothing else is called without one.
+// What the game's calls of its Bink library get when the library is not beside the image: 0. Nothing is
+// called before BinkOpen, and its NULL is a video that could not be opened: the game says that it "cannot run without a
+// video texture", in an alert this layer has none of, and ends (exit status 3).
 static long no_video(void) { return 0; }
 
 static void *shim_symbol(const char *library, const char *symbol) {

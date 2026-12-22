@@ -11,6 +11,9 @@ text = [0x100001b00, 0x1013e4300]   # __TEXT,__text
 image_sha256 = "3716171942ad3b920853a6e7c330d839d2cacd876058989ece5dfa9f466a3c9d"
 # Of its __text alone: a Steam copy with a mod's load commands has this one and another image_sha256.
 text_sha256 = "1176e91ace6ab79297f0d7c7d7fdb648f5f834f8c4fb7d9328bdc8c77a3a1d34"
+# Of the game's own video library, RAD's libBink2Macx64.dylib beside its program in the depot: the one translated for
+# arm64 Linux and tried there (tools/ws7/recomp/library/gen_library.py refuses another).
+bink_sha256 = "c5383944ca8f9aa273572e9df8640da1244404422593c2e775bcc11be0eab425"
 
 # --- The game, when it is not installed in Steam: downloaded with the Steam client's console
 # (`download_depot APP DEPOT [MANIFEST]`), as Learn & Play's is (tools/targets/win-x86/target.toml). Read by

@@ -53,7 +53,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   mods), `audio_select.c` (which sound system), `audio_pipewire.c`, `audio_jack.c`, `audio_pulse.c` (each a module
   beside the program), `audio_exclusive.c` and `audio_alsa.c` (ALSA, and exclusive mode), `audio_common.c`,
   `audio_glue.c` (the game's side for the `audio` override module), `translated.c` (on arm64, in the place of
-  `loader.c`, `patch.c` and `direct.c`: the game's translation loaded and bound by the recompiler's runtime);
+  `loader.c`, `patch.c` and `direct.c`: the game's translation loaded and bound by the recompiler's runtime),
+  `video.c` (`--video`: one of the game's videos decoded, with a hash of each frame);
   `rsl.h`, `rsl_audio.h`, `macho.h`
 - `darwin/` — the Darwin layer: `dw_libc.c`, `dw_file.c`, `dw_errno.c`, `dw_pthread.c` (Darwin's names, numbers and
   layouts over glibc's), `dw_mach.c` (Mach and libkern's atomics), `dw_cf.c` (a small CoreFoundation),
@@ -83,7 +84,8 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   the two agree on)
 - `mac/` — the Mac game's program on arm64 (not released), built without the game as one object (`mac-host.o`) that
   `install/mac_build_linux.py` links with the game translated on the PC that has it (`mac-link.sh`): `mac.mk` (`make
-  mac`, `mac-check`, `mac-init-check`); the stand-in for the game and the expected import report in `mac/test/`
+  mac`, `mac-check`, `mac-library-check`, `mac-init-check`, `mac-video-check`); the stand-in for the game and the
+  expected import reports in `mac/test/`
 - `test/` — `layer_test.c` (the Darwin layer), `call_test.c` (calls into the game), `patch_test.c` (edits and mid
   points), `netguard_host.c` (the network guard, with the Mac's self-test loaded as a mod is), `crypto_test.c` (the
   zlib and AES put in the game's place, against the game's own), `rt64_test.c` (the recompiler's 64-bit runtime on
@@ -97,6 +99,7 @@ and the AppImage's `AppRun` is `install/launch.sh`, which runs it.
   mid point and long edit; `gen_mids.py` and `gen_edits.py` make the build's tables from them
 - `latency_test.py` — the delay from the guitar input to the output, through a windowless copy of the game
   ([`tools/latency/loop_test.py`](../tools/latency/loop_test.py) measures a player's, through a cable loop)
+- `video_test.py` — the game's videos decoded by RAD's code on x86-64 and by its translation, frame by frame
 - `test_first_run.py`, `test_import_census.py`, `test_loader.py` — the Python tests
 
 From the shared tree the build compiles, as they are: the runtime's `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`
@@ -105,7 +108,7 @@ and the Mac target's tables (`tools/targets/mac-x64`), the built-in fixes (`tool
 module's input queue and ring, the guitar input's policy
 (`shims/coreaudio/rs_audio_input.c`), the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`), and
 `shims/steam`, `shims/opengl` and `shims/cg`. Not `shims/bink`: the Mac edition's FFmpeg in the place of RAD's
-library, which Linux runs as the game's own code is run.
+library, which Linux runs as the game's own code is run, and arm64 Linux translates with it.
 
 ## Build and run
 

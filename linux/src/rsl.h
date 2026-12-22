@@ -19,7 +19,8 @@
 // That is x86-64's program (loader.c, patch.c, direct.c). On arm64 the game's code can't run as it is, and the same
 // functions below have its translation run in its place (translated.c, docs/linux/ARM64.md): the recompiler's runtime
 // maps the image and asks rsl_answer for each import, from the same table; the override modules, the hook points and
-// the built-in fixes are in the translation; RAD's library is not loaded. The rest of the program is the same.
+// the built-in fixes are in the translation; RAD's library is translated and loaded as the image is, where the build had
+// it. The rest of the program is the same.
 #ifndef RSL_H
 #define RSL_H
 
@@ -49,6 +50,9 @@ typedef struct {
   int bink_exports;           // the functions it exports
 } rsl_info;
 
+// The end of the line at a start without RAD's library (imports.c's no_video): what a player will see, and the way out
+#define NO_VIDEOS ": the game closes when it opens one, as a lesson does. Install the game again\n"
+
 // 0, or -1 with the reason on stderr. With COUNT_CALLS every call of an import is counted (rsl_import_calls).
 int rsl_load(const char *path, int count_calls, rsl_info *info);
 
@@ -63,6 +67,9 @@ int rsl_initializers_with_unwind(void);
 void rsl_survey(int on);
 void rsl_report_survey(FILE *out);
 int rsl_survey_note(const rsl_import *im);  // 1 the first time
+
+// One of the game's videos decoded through RAD's library, a line for each frame (video.c); an exit status.
+int rsl_video(const char *file, int preload);
 
 // --- the shell (shell.c, where SDL 3 is there to build with) ---
 typedef struct {

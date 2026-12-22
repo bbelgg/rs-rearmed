@@ -49,7 +49,7 @@
 //   RS_MODS_LOG=1      log what is applied, to stderr (the edition's log)
 // The mounting's budget when RS_MODS_BUDGET_MS says none. Linux's is smaller: on a Steam Deck a frame of 50 ms of
 // mounting holds the start's room to 15 frames a second, one of 16 ms to 33, for a second more in all (1,987
-// archives: 8.0 s, 9.0 s; docs/linux/PERFORMANCE.md).
+// archives: 8.0 s, 9.0 s; docs/linux/details/PERFORMANCE.md).
 #ifdef __linux__
 #define RS_MODS_BUDGET_DEFAULT_S 0.016
 #else

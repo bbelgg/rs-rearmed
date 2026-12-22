@@ -1958,7 +1958,8 @@ def tell(text, error=True, window=True):
     sys.stderr.write(SAYS + "%s\n" % text)
     if not window or on_terminal() or not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         return
-    for argv in (["zenity", "--error" if error else "--info", "--title", "RS Re-ARMed", "--width", "480", "--text", text],
+    for argv in (["zenity", "--error" if error else "--info", "--title", "RS Re-ARMed", "--width", "480", "--text",
+                  zenity_text(text)],
                  ["kdialog", "--title", "RS Re-ARMed", "--error" if error else "--msgbox", text],
                  ["notify-send", "--urgency", "critical" if error else "normal", "RS Re-ARMed", text]):
         if shutil.which(argv[0]):
@@ -1967,6 +1968,11 @@ def tell(text, error=True, window=True):
                 return
             except OSError:
                 pass
+
+
+def zenity_text(text):
+    """TEXT as zenity's --text takes it, as markup: with an & as it is ("Learn & Play"), it shows none of the text."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def setup_in_window(argv, child=None, home=None):
@@ -1984,7 +1990,7 @@ def setup_in_window(argv, child=None, home=None):
 
     def show(percent=None):
         text = step + ("\n\n" + todo if todo else "")  # (zenity reads \n in a line as a line's end, and markup)
-        text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "\\n")
+        text = zenity_text(text).replace("\n", "\\n")
         try:
             if percent is not None:
                 bar.stdin.write("%d\n" % percent)

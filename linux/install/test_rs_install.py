@@ -1914,6 +1914,18 @@ class Menu(Base):
             rs_install.tell("what went wrong")
         self.assertEqual(shown, [["notify-send", "--urgency", "critical", "RS Re-ARMed", "what went wrong"]])
 
+    def test_a_message_that_names_learn_and_play_is_markup_zenity_can_read(self):
+        """(zenity shows "An error has occurred." in place of a text with an & as it is)"""
+        shown = []
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                mock.patch.object(rs_install, "on_terminal", return_value=False), \
+                mock.patch.object(rs_install.shutil, "which", lambda name, *a, **k: "/usr/bin/" + name), \
+                mock.patch.object(rs_install.subprocess, "run", lambda argv, **k: shown.append(argv)), \
+                mock.patch("sys.stderr", io.StringIO()) as err:
+            rs_install.tell("Learn & Play is <here>.")
+        self.assertEqual((shown[0][0], shown[0][-1]), ("zenity", "Learn &amp; Play is &lt;here&gt;."))
+        self.assertEqual(err.getvalue(), "rs-rearmed: Learn & Play is <here>.\n")
+
     def test_a_windows_setup_says_its_error_without_a_box_of_its_own(self):
         os.environ["RS_NATIVE_HOME"] = self.home
         with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), \

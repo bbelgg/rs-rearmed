@@ -2100,7 +2100,7 @@ PLAYERS_PROFILE = ("Profile", "PROFILE")  # and one after the name of a player o
 PLAYERS_PROFILES = 16  # its places after the first, a profile each (players_menu.c's PROFILES)
 PLAYERS_INPUT = ("Input", "INPUT")  # and one after that: the player's input
 PLAYERS_INPUTS = 10  # its places after the first, an input each (players_menu.c's INPUTS), and again as microphones
-PLAYERS_MODES = 3  # a player of the game's has that many places before the inputs (its GAME_MODES)
+PLAYERS_MODES = 2  # a player of the game's has that many places before the inputs (its GAME_MODES)
 PLAYERS_NO_WORDS = r'("ValueText"\s*:\s*)\[(?:\s*"[^"]*"\s*,?)*\s*\]', r'\g<1>[]'  # a row worded by that file
 
 
@@ -2148,7 +2148,7 @@ def edit_players_options(text):
     game's order, where the movie draws them), which the game shows and players_menu.c fills and reads; and a
     player of the next pages ProfileP<n> and InputP<n> after the name, sliders of no words with a place for each of
     PLAYERS_PROFILES profiles and PLAYERS_INPUTS inputs twice, the second time as microphones, which that file words;
-    players 1 and 2 have InputP<n> on the game's page, with PLAYERS_MODES places before the inputs, and Player 2
+    players 1 and 2 have InputP<n> on the game's page, with PLAYERS_MODES places before the same, and Player 2
     ProfileP2 (edit_players_main). None when the file is not the expected one, or has the pages."""
     stage = next(iter(_entries(text, "MP_Options")), None)
     if stage is None or '"MP_Options3"' in text:
@@ -2171,7 +2171,7 @@ def edit_players_options(text):
     for player in (2, 1):  # the game's page: its players' input, which is their profile's
         first = _players_row(first, nl, "NameP%d" % player, "%sP%d" % (PLAYERS_INPUT[0], player), PLAYERS_INPUT[1],
                              (PLAYERS_NO_WORDS, (r'("AcceptedRange"\s*:\s*)\[[^\]]*\]',
-                                                 r'\g<1>[0, %d]' % (PLAYERS_MODES - 1 + PLAYERS_INPUTS))))
+                                                 r'\g<1>[0, %d]' % (PLAYERS_MODES - 1 + 2 * PLAYERS_INPUTS))))
         profile = PLAYERS_PROFILE[:1] if player == 2 else ()  # Player 2's profile, which a screen before this asked for
         if first is not None and profile:
             first = _players_row(first, nl, "NameP2", "ProfileP2", PLAYERS_PROFILE[1],

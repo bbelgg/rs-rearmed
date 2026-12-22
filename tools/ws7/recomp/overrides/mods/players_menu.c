@@ -39,9 +39,11 @@
 // player's profile in memory, by which the game listens and sets the gain.
 //
 // Players 1 and 2 have INPUT on the game's page too, and theirs is their profile's, as the game's own Options
-// writes it: Real Tone Cable, Microphone (the one the profile has), Disconnected, and each of the game's inputs
-// as the profile's Direct Connect input. A choice is written to the profile (the mode, and the input's name) and
-// put to work with the game's own calls, which bind every input again; CONTINUE then saves it with the profile.
+// writes it: Real Tone Cable, Disconnected, each of the game's inputs as the profile's Direct Connect input, and each
+// once more as its microphone, "Mic: <name>". One another player has is passed over, a cable too when no other is
+// free. A choice is written to the profile (the mode, and the input's name) and put to work with the game's own calls,
+// which bind every input again; CONTINUE then saves it with the profile. The row says what the player plays on: where
+// another player has the input a profile names, the game has given its player the first free one.
 //
 // PROFILE is there for Player 2 too, who signs in with it (players_signin.c: the game's own sign-in, loading and
 // saving), so the screen that asks for Player 2's profile before this page is passed by, but where the row has
@@ -87,9 +89,9 @@
 #define PROFILES 16  // saved profiles it offers, at most: the row's reach in the overlay (PLAYERS_PROFILES)
 #define INPUT_ROW "Input"
 #define INPUTS 10
-#define CHOICES (2 * INPUTS)  // a player of ours has each again after them, as a microphone
+#define CHOICES (2 * INPUTS)  // each is there again after them, as a microphone
 #define INPUT_P2 2    // the game's input of Player 2's guitar (Player 1's is 0)
-#define GAME_MODES 3  // a player of the game's has these places before the inputs: the modes without an input
+#define GAME_MODES 2  // a player of the game's has these places before the inputs: the modes without one by name
 
 // the scratch block, in the game's memory
 enum { OUT = 0, KEY = 8, KEYTEXT = 24, TEXT = 56, PATH = 56 + 256 + 16, STRING = PATH + 32, SIZE = STRING + RS_MODS_TEXT };
@@ -351,56 +353,102 @@ static void fill_again(const uint8_t *page, int player, int tell) {
   }
 }
 
-// INPUT of a player of the game's. The place the profile has: its mode's, or its Direct Connect input's among
-// the game's inputs after those; -1 for a profile with no mode, or with an input that isn't there. `direct` gets
-// the name of that input.
+// INPUT of a player of the game's: Real Tone Cable, Disconnected, the game's inputs as Direct Connect, and each again
+// as a microphone, which is what players 3 and 4 choose from too (theirs has the cables by name).
 static int g_game_inputs, g_game_busy, g_game_shown[RS_PLAYERS_GAME] = {-1, -1};
 
 static const void *key(uint64_t word) { return rc_mod_ptr((const void *)(uintptr_t)word); }
 
-// The inputs a player of the game's can have as Direct Connect: all but the Real Tone Cables, whose mode is their
-// own (the first place). -1 when they can't be listed
-static int direct_inputs(char (*names)[NAME]) {
+// The modes of the places before the inputs
+static const uint8_t GAME_MODE[GAME_MODES] = {RS_MODS_MODE_CABLE, RS_MODS_MODE_DISCONNECTED};
+static const char *const GAME_MODE_WORD[GAME_MODES] = {"Real Tone Cable", "Disconnected"};
+
+// What a player of the game's chooses from after those, into `names`: the inputs but the Real Tone Cables, whose mode
+// is their own (as many as `direct` gets), then the same as microphones: how many in all
+static int game_choices(char (*names)[NAME], int *direct) {
   int n = rs_players_inputs(names, INPUTS), m = 0;
   for (int k = 0; k < n; k++)
-    if (!rs_players_is_cable(names[k])) memcpy(names[m++], names[k], NAME);
-  return n < 0 ? n : m;
+    if (!rs_players_is_cable(names[k])) memmove(names[m++], names[k], NAME);
+  *direct = m;
+  for (int k = 0; k < *direct; k++)
+    if (rs_players_can_mic(names[k])) memcpy(names[m++], names[k], NAME);
+  return m;
 }
 
-static int game_place(int player, char (*names)[NAME], int n, char *direct) {
-  uint8_t mode = (uint8_t)OV_GUEST(input_mode, (uint64_t)player);
-  const void *k = key(RC_GA(input_key_direct));
-  direct[0] = 0;
-  if (mode < GAME_MODES) return mode;
-  if (mode != RS_MODS_MODE_DIRECT || !k) return -1;
+// The input the profile names for its mode, Direct Connect or the microphone: which of the choices it is, -1 for one
+// that isn't there and with any other mode. `saved` gets the name, the device's.
+static int game_named(int player, uint8_t mode, char (*names)[NAME], int direct, int n, char *saved) {
+  const int mic = mode == RS_MODS_MODE_MIC;
+  const void *k = mic ? key(RC_GA(input_key_mic)) : mode == RS_MODS_MODE_DIRECT ? key(RC_GA(input_key_direct)) : NULL;
+  saved[0] = 0;
+  if (!k) return -1;
   rs_mods_text_begin(g_mem + STRING);
   OV_GUEST(input_profile_string, (uint64_t)player, (uint64_t)(uintptr_t)k, RC_GUEST(g_mem + STRING));
-  rs_mods_text_end(g_mem + STRING, direct, NAME);
-  for (int i = 0; i < n; i++)
-    if (!strcmp(names[i], direct)) return GAME_MODES + i;
-  char device[NAME];
-  for (int i = 0; i < n; i++)  // the first of two of a name, as the game finds it
-    if (!strcmp(rs_players_input_device(names[i], device), direct)) return GAME_MODES + i;
+  rs_mods_text_end(g_mem + STRING, saved, NAME);
+  const int from = mic ? direct : 0, to = mic ? n : direct;
+  char has[NAME], device[NAME];
+  int first = -1;
+  if (!rs_players_game_has(player, has)) has[0] = 0;
+  for (int i = from; i < to; i++) {
+    if (strcmp(names[i], saved) && strcmp(rs_players_input_device(names[i], device), saved)) continue;
+    if (!strcmp(names[i], has)) return i;  // of two of a name, the one the player has
+    if (first < 0) first = i;              // or else the first, as the game finds it
+  }
+  return first;
+}
+
+// The place of a player's input. An input the profile names that isn't there, or is another player's, is not what they
+// play on: the game has then given them the first that was free, and that one's place it is. -1 with none, and for a
+// profile with no mode; `saved` then has the name of an input that isn't there.
+static int game_place(int player, char (*names)[NAME], int direct, int n, char *saved) {
+  const uint8_t mode = (uint8_t)OV_GUEST(input_mode, (uint64_t)player);
+  for (int k = 0; k < GAME_MODES; k++)
+    if (mode == GAME_MODE[k]) return saved[0] = 0, k;
+  const int named = game_named(player, mode, names, direct, n, saved);
+  if (named >= 0 && !rs_players_game_taken(player, names[named])) return GAME_MODES + named;
+  char has[NAME];
+  if ((mode == RS_MODS_MODE_MIC || mode == RS_MODS_MODE_DIRECT) && rs_players_game_has(player, has))
+    for (int i = mode == RS_MODS_MODE_MIC ? direct : 0; i < (mode == RS_MODS_MODE_MIC ? n : direct); i++)
+      if (!strcmp(names[i], has)) return GAME_MODES + i;
+  if (named >= 0) saved[0] = 0;
   return -1;
 }
 
-static void game_word(uint64_t s, int place, const char *direct) {
-  static const char *const MODE[GAME_MODES] = {"Real Tone Cable", "Microphone", "Disconnected"};
-  char text[NAME];
-  slider_text(s, place >= 0 && place < GAME_MODES ? MODE[place] : *direct ? shown(direct, WIDE, text) : "-");
+// Worded as players 3 and 4's: a microphone as "Mic: <name>"
+static void game_word(uint64_t s, int player, int place, char (*names)[NAME], int direct, const char *saved) {
+  if (place >= 0 && place < GAME_MODES) {
+    slider_text(s, GAME_MODE_WORD[place]);
+    return;
+  }
+  const int mic = place >= 0 ? place - GAME_MODES >= direct
+                             : (uint8_t)OV_GUEST(input_mode, (uint64_t)player) == RS_MODS_MODE_MIC;
+  const char *name = place >= 0 ? names[place - GAME_MODES] : saved;
+  char text[NAME], word[NAME + 8];
+  snprintf(word, sizeof word, "%s%s", mic ? "Mic: " : "", shown(name, mic ? WIDE - 5 : WIDE, text));
+  slider_text(s, *name ? word : "-");
 }
 
 static void fill_game_input(const uint8_t *page, int player) {
   uint64_t s = g_game_inputs ? slider(page, INPUT_ROW, player) : 0;
   if (!s) return;
-  static char names[INPUTS][NAME], direct[NAME];
-  int n = direct_inputs(names);
-  int place = game_place(player, names, n < 0 ? 0 : n, direct);
-  g_game_shown[player] = place < 0 ? RS_MODS_MODE_DIRECT - 1 : place;  // (an input that isn't there: the slider at the modes' end)
+  static char names[CHOICES][NAME], saved[NAME];
+  int direct, n = game_choices(names, &direct);
+  int place = game_place(player, names, direct, n, saved);
+  g_game_shown[player] = place < 0 ? GAME_MODES - 1 : place;  // (none of the places: the slider at the modes' end)
   g_game_busy = 1;
   slide(s, (float)g_game_shown[player]);
   g_game_busy = 0;
-  game_word(s, place, direct);
+  game_word(s, player, place, names, direct, saved);
+}
+
+// Player 2 has signed in as another: the game leaves a guitar the slot it has while that fits the mode, so the input
+// this profile names is given to them here, where it is free, as a choice on the row does
+static void game_take_named(int player) {
+  static char names[CHOICES][NAME], saved[NAME];
+  if (!g_game_inputs) return;
+  int direct, n = game_choices(names, &direct);
+  const int named = game_named(player, (uint8_t)OV_GUEST(input_mode, (uint64_t)player), names, direct, n, saved);
+  if (named >= 0) rs_players_game_input(player, names[named]);
 }
 
 // What the game does when it has written a player's input mode: the tuning kept for the player goes, every input is
@@ -422,37 +470,48 @@ static void mode_changed(int player) {
   }
 }
 
+// Whether a place is the player's to have, and theirs from then on: an input no other player has, which the guitar
+// gets the slot of (the game keeps the slot a guitar has, so it is moved here, players.c); Real Tone Cable while there
+// is a cable no other player has, or none at all; and Disconnected
+static int game_can(int player, int place, char (*names)[NAME]) {
+  if (place >= GAME_MODES) return rs_players_game_input(player, names[place - GAME_MODES]);
+  return GAME_MODE[place] != RS_MODS_MODE_CABLE || rs_players_cable_free(player);
+}
+
 // It moved to a place: the guitar's slot is the input's, the profile gets the mode, and for an input its name as
-// the Direct Connect input, and the game puts the mode to work (it stops and starts the player's sound). Only a place other than
-// the one shown is written, so a slider that tells of itself again changes nothing. The page asks whether the cables
-// can be swapped as it fills a player's rows, so it fills them again: Swap Cable Assignment follows the change.
+// the Direct Connect input or the microphone, and the game puts the mode to work (it stops and starts the player's
+// sound). Only a place other than the one shown is written, so a slider that tells of itself again changes nothing.
+// The page asks whether the cables can be swapped as it fills a player's rows, so it fills them again: Swap Cable
+// Assignment follows the change.
 static void on_game_input(const uint8_t *page, uint64_t s, int player) {
-  static char names[INPUTS][NAME], direct[NAME];
+  static char names[CHOICES][NAME], saved[NAME];
   if (g_game_busy) return;
-  int n = direct_inputs(names);
-  if (n < 0) n = 0;
+  int direct, n = game_choices(names, &direct);
+  const int last = GAME_MODES - 1 + n;
   int to = (int)lrintf(RC_LD(float, (const uint8_t *)RC_HOST(s) + RC_OFF(ui_slider_value)));
-  int want = to < 0 ? 0 : to > GAME_MODES - 1 + n ? GAME_MODES - 1 + n : to;
-  const void *mode = key(RC_GA(input_key_mode)), *name = key(RC_GA(input_key_direct));
-  if (want != g_game_shown[player] && mode && name) {
-    // an input another player has is passed over, on to the next free one, as for a player of ours; with none
-    // that way the place stays. The game keeps the slot a guitar has, so it is moved here (players.c).
+  int want = to < 0 ? 0 : to > last ? last : to;
+  const void *mode = key(RC_GA(input_key_mode)), *name = key(RC_GA(input_key_direct)), *mic = key(RC_GA(input_key_mic));
+  if (!mode || !name || !mic) want = g_game_shown[player];
+  if (want != g_game_shown[player]) {
+    // one another player has is passed over, on to the next free one, as for a player of ours; with none that way the
+    // place stays
     const int step = want > g_game_shown[player] ? 1 : -1;
-    while (want >= GAME_MODES && want <= GAME_MODES - 1 + n && !rs_players_game_input(player, names[want - GAME_MODES]))
-      want += step;
-    if (want > GAME_MODES - 1 + n) want = g_game_shown[player];
+    while (want >= 0 && want <= last && !game_can(player, want, names)) want += step;
+    if (want < 0 || want > last) want = g_game_shown[player];
     else if (want < GAME_MODES) rs_players_game_input(player, NULL);
   }
-  if (want != g_game_shown[player] && mode && name) {
+  if (want != g_game_shown[player]) {
+    const char *input = want < GAME_MODES ? NULL : names[want - GAME_MODES];
+    const int is_mic = input && want - GAME_MODES >= direct;
     char device[NAME];  // the profile has the device's name, by which the game finds it
-    if (want >= GAME_MODES)
-      OV_GUEST(profile_set_string, (uint64_t)player, (uint64_t)(uintptr_t)name,
-               string(rs_players_input_device(names[want - GAME_MODES], device)));
+    if (input)
+      OV_GUEST(profile_set_string, (uint64_t)player, (uint64_t)(uintptr_t)(is_mic ? mic : name),
+               string(rs_players_input_device(input, device)));
     OV_GUEST(profile_set_u8, (uint64_t)player, (uint64_t)(uintptr_t)mode,
-             (uint64_t)(want < GAME_MODES ? want : RS_MODS_MODE_DIRECT));
+             (uint64_t)(!input ? GAME_MODE[want] : is_mic ? RS_MODS_MODE_MIC : RS_MODS_MODE_DIRECT));
     mode_changed(player);
-    rs_mods_logf("player %d input: %s%s", player + 1, want >= GAME_MODES ? "Direct Connect, " : "mode ",
-                 want >= GAME_MODES ? names[want - GAME_MODES] : want == 0 ? "0 (Real Tone Cable)" : want == 1 ? "1 (Microphone)" : "2 (Disconnected)");
+    if (input) rs_mods_logf("player %d input: %s, %s", player + 1, is_mic ? "Microphone" : "Direct Connect", input);
+    else rs_mods_logf("player %d input: mode %d (%s)", player + 1, GAME_MODE[want], GAME_MODE_WORD[want]);
     g_game_shown[player] = want;
     if (page) fill_again(page, player, 0);
   }
@@ -461,7 +520,7 @@ static void on_game_input(const uint8_t *page, uint64_t s, int player) {
     slide(s, (float)want);
     g_game_busy = 0;
   }
-  game_word(s, game_place(player, names, n, direct), direct);
+  game_word(s, player, game_place(player, names, direct, n, saved), names, direct, saved);
 }
 
 // The name of the profile a player of the game's has signed in with, in `name` (NAME bytes), as the page puts it
@@ -701,6 +760,7 @@ static void second_frame(uint8_t *page) {
   for (int k = 0; k < GAME_ROWS_N; k++) row_tells(&g_second_rows, k);
   if (came > 0) {
     game_profile(SECOND, g_second_last);
+    game_take_named(SECOND);
     mode_changed(SECOND);
   }
   fill_again(page, SECOND, came > 0);
@@ -1120,7 +1180,8 @@ void rs_players_menu_start(void) {
   g_profiles = g_rows && RC_ADDR(ui_slider_text) && RC_ADDR(mp_options_row_changed) && RC_HAS_OFF(ui_slider_changed);
   g_signed = g_profiles && rs_g_has_signin() && RC_HAS_OFF(signin_player_slot) && RC_HAS_OFF(signin_name_slot);
   g_game_inputs = g_profiles && RC_ADDR(input_mode) && RC_ADDR(input_profile_string) && RC_ADDR(profile_set_u8) &&
-                  RC_ADDR(profile_set_string) && has_mode_changed() && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct);
+                  RC_ADDR(profile_set_string) && has_mode_changed() && RC_ADDR(input_key_mode) && RC_ADDR(input_key_direct) &&
+                  RC_ADDR(input_key_mic);
   g_second_able = g_signed && g_game_inputs && RC_HAS_OFF(menu_page_focus) && RC_HAS_OFF(efd_str_size) &&
                   RC_HAS_OFF(efd_str_inline) && rs_players_sign_in_start() &&
                   !rc_hook_add_name("mp_options_select", before_options_select, NULL, NULL);

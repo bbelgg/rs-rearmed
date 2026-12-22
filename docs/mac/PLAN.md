@@ -344,7 +344,9 @@ Being looked into, with no promise of if or when:
     is in), so two, three or four play with no count asked (`rs_players_playing`). Players 1 and 2's INPUT is
     their profile's and the game saves it; a third and a fourth player's choices are kept in a file of ours. In runs each
     row was changed for each player, and no saved profile of players 3 and 4 was written. Player 2's profile is a row here
-    too (`players_signin.c`), and the screen that asked for it is passed by. A microphone can be any input.
+    too (`players_signin.c`), and the screen that asked for it is passed by. A microphone can be any input, chosen by
+    its name, for every player (run 2026-12-22 with the Mac's own microphone among the inputs, its sound on the meter;
+    no notes played to it).
   - **A song for four and for three** (`players_song.c`, `players_scene.c`, `players_view.c`, `players_guitars.c`,
     `players_tones.c`; Play a Song). Four highways, a quarter of the screen each, or with three Player 1 below at full width and
     the other two above, on black with no room and no headstocks, each with the arrangement of the player's PATH or the

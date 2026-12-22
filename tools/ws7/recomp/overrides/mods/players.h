@@ -71,6 +71,12 @@ int rs_players_is_mic(int player);
 // or with a null none, for the game to find one by the profile's mode: 1 when done, 0 with nothing changed when
 // the input is another player's or not there.
 int rs_players_game_input(int player, const char *name);
+// The input a player of the game's has, by the name it is listed under, into `name` (RS_PLAYERS_NAME bytes): 0 with
+// none. Whether the input of a name is another player's. And whether a Real Tone Cable is left for the player: one no
+// other has, or none is there at all, when the mode can be chosen as ever.
+int rs_players_game_has(int player, char *name);
+int rs_players_game_taken(int player, const char *name);
+int rs_players_cable_free(int player);
 
 // The Multiplayer options' page for players 3 and 4 (players_menu.c). Called by rs_players_start; does nothing
 // with RS_MODS_PLAYERS=2.

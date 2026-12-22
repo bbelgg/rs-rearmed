@@ -651,7 +651,7 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   SELECT A PROFILE (with a saved profile free for Player 2 and at most 16 saved; else that screen comes first). From the top, INPUT of Player 1, Down six times is Player 2's PROFILE, seven its INPUT, eight its PATH,
   each row in the order it is drawn; Right on PROFILE takes the next name, and after a rest of a second or two the log has
   `[rs-mods] player 2 profile: NAME, signing in` and then `[rs-mods] player 2 profile: NAME`, until which CONTINUE does
-  nothing. Return on CONTINUE of the Multiplayer options (a change of an input is in the log as `[rs-mods] player 2 input: Direct Connect, NAME` and is saved with the profile: a
+  nothing. Return on CONTINUE of the Multiplayer options (a change of an input is in the log as `[rs-mods] player 2 input: Direct Connect, NAME`, or `Microphone, NAME` for the places after those, and is saved with the profile: a
   run that changes a test profile's input has to put it back) shows PLAYER 3 and PLAYER 4 (the focus on CONTINUE again; Up twice is PLAYER 4's
   OVERRIDE TO MAX, six times its PATH, seven its INPUT, eight its PROFILE and nine Player 3's OVERRIDE TO MAX;
   Left and Right change a row, Right on INPUT takes the next input no other player has (a player's seven rows are seven presses apart), with
@@ -678,6 +678,15 @@ the user's alone, see [Learn & Play's notes](../windows/TESTING.md#shaders-of-a-
   Path/Input (Control on the main menu, then Escape), which saves it; entering it alone does not. With `RS_MODS_LOG=1` the log has `[rs-mods] player 2 on "NAME"` when the fix gives Player
   2's saved input its slot. Not played since that fix became one source with Learn & Play
   ([PLAN.md](PLAN.md#open-issues)).
+- **The players' INPUT, end to end** (not released): `RS_AUDIO_FAKE_INPUT` with four entries, players 1 to 4 on channels 1
+  to 4. On each player's INPUT, Left until the log has nothing new, then Right the same way: the log names every choice in
+  order (`player 2 input: …`, `player 3 on "…"`), each input as Direct Connect and then each again as a microphone, and
+  none that another player has. With Player 1 on Direct Connect and the others on a microphone, CONTINUE on both pages
+  writes `InputMode` and `MicrophoneDefaultInput` to the profiles of players 2 to 4. Then Player 4's PROFILE to "-", Escape,
+  and Player 2's PROFILE to the one Player 4 had: Player 2's INPUT is that profile's microphone at once. Run 2026-12-22,
+  with the Mac's own microphone for Player 4 (its sound on the meter) and a song with the four in between. Not run: Real
+  Tone Cables all taken, a saved input that is another player's or isn't there (the hook tests have them), and notes
+  played to a microphone.
 - **Three and four players in a song** (not released): the overlay made with the switch (it writes
   `Update/game_split.psarc` too; without that file the log has `songs are for two`), the Multiplayer options as
   above with a profile and an input for each, then Play a Song: the song's page has OTHER ARRANGEMENTS for each player, with the one each will get in its words (for players 3 and 4 its

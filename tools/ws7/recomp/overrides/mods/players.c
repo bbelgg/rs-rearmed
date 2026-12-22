@@ -160,6 +160,18 @@ int rs_players_is_mic(int player) {
   return i >= 0 && i < more() && g_p[i].want && g_p[i].mic;
 }
 
+// A microphone's name goes into the profile with its mode, as the game's Options write the two: the profile is saved
+// with the mode, and played alone would else be on the microphone it had before, or on none.
+static void set_mic(int i) {
+  static uint8_t *mem;
+  const void *key = rc_mod_ptr((const void *)(uintptr_t)RC_GA(input_key_mic));
+  if (!key || !RC_ADDR(profile_set_string) || (!mem && !(mem = rc_guest_alloc(RS_G_STRING + NAME)))) return;
+  char device[NAME];
+  snprintf((char *)mem + RS_G_STRING, NAME, "%s", rs_players_input_device(g_p[i].name, device));
+  rs_g_string_over(mem, (const char *)mem + RS_G_STRING, NAME);
+  OV_GUEST(profile_set_string, (uint64_t)(i + RS_PLAYERS_GAME), (uint64_t)(uintptr_t)key, RC_GUEST(mem));
+}
+
 // The mode of a player's input into their profile in memory, once they have both; and Disconnected once they have a
 // profile and no input asked for, as the game's two have it with none: a song's game asks the mode whether to listen
 // for their notes at all, and a mode left from an input they had (or from the profile's last run) counts each note
@@ -176,6 +188,7 @@ static void set_mode(int i) {
                    : g_p[i].mic                       ? RS_MODS_MODE_MIC
                                                       : RS_MODS_MODE_DIRECT;
   if (mode == RS_MODS_MODE_CABLE) g_p[i].mic = 0;
+  if (mode == RS_MODS_MODE_MIC) set_mic(i);
   if ((uint8_t)OV_GUEST(input_mode, player) == mode) return;
   OV_GUEST(profile_set_u8, player, (uint64_t)(uintptr_t)key, (uint64_t)mode);
   rs_mods_logf("player %d input mode: %s", (int)player + 1,
@@ -441,6 +454,50 @@ static int before_detect_for_input(rc_ctx *c, void *user) {
 static void after_detect_for_input(rc_ctx *c, void *user) {
   (void)user;
   c->r[0] = fed(c->r[0]);
+}
+
+// The slot of an input as list_inputs gives it, SLOTS for none
+static uint32_t slot_of(uint64_t device) {
+  return device ? RC_LD(uint32_t, (const uint8_t *)RC_HOST(device) + RC_OFF(input_slot)) : SLOTS;
+}
+
+int rs_players_game_has(int player, char *name) {
+  const int32_t *binding = (const int32_t *)(uintptr_t)RC_GA(input_binding);
+  listed_input l[SLOTS];
+  const int n = list_inputs(l, SLOTS);
+  for (int k = 0; k < n; k++) {
+    const uint32_t slot = slot_of(l[k].dev);
+    if (slot >= SLOTS || binding[slot] != 2 * player) continue;
+    snprintf(name, NAME, "%s", l[k].name);
+    return 1;
+  }
+  return 0;
+}
+
+// Whether what a slot serves is the guitar of a player other than this one, who is in
+static int is_others(int32_t held, int player) {
+  for (int p = 0; p < RS_PLAYERS_GAME; p++)
+    if (held == 2 * p) return p != player;
+  for (int i = 0; i < more(); i++)
+    if (held == rs_players_input(i + RS_PLAYERS_GAME)) return is_in(i);
+  return 0;
+}
+
+int rs_players_game_taken(int player, const char *name) {
+  const uint32_t slot = slot_of(input_of(name));
+  return slot < SLOTS && is_others(((const int32_t *)(uintptr_t)RC_GA(input_binding))[slot], player);
+}
+
+int rs_players_cable_free(int player) {
+  listed_input l[SLOTS];
+  const int n = list_inputs(l, SLOTS);
+  int cables = 0;
+  for (int k = 0; k < n; k++) {
+    if (!rs_players_is_cable(l[k].name)) continue;
+    cables++;
+    if (!rs_players_game_taken(player, l[k].name)) return 1;
+  }
+  return !cables;
 }
 
 static int before_post_event(rc_ctx *c, void *user) {

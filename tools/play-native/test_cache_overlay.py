@@ -1436,10 +1436,10 @@ class Players(TmpDir):
                                               (co.PLAYERS_INPUT, co.PLAYERS_INPUTS)):
                     if p == 1 and made == co.PLAYERS_PROFILE[0]:
                         continue
-                    if p <= 2 and made == co.PLAYERS_INPUT[0]:
-                        places += co.PLAYERS_MODES - 1
-                    elif made == co.PLAYERS_INPUT[0]:
+                    if made == co.PLAYERS_INPUT[0]:
                         places *= 2  # each input again, as a microphone
+                        if p <= 2:
+                            places += co.PLAYERS_MODES - 1
                     row = dict(rows["%sP%d" % (made, p)])
                     self.assertEqual((row["Label"], row["ValueText"], row["AcceptedRange"]), (label, [], [0, places]))
                     for key in ("ID", "SortOrder", "Label", "ValueText", "AcceptedRange"):

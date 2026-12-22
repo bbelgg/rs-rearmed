@@ -479,8 +479,8 @@ seconds the peak and the samples clipped.
 ### Two players
 
 With [up to four players](#three-and-four-players) on, as it is by default, MULTIPLAYER opens the options at once: Player
-2's profile is the row PROFILE there and each player's input is the row INPUT. Leave players 3 and 4 at "-" on the
-second page, and the song is for two.
+2's profile is the row PROFILE there and each player's input is the row INPUT ([a microphone](#a-microphone) is chosen by
+its name there too). Leave players 3 and 4 at "-" on the second page, and the song is for two.
 
 With it off, MULTIPLAYER asks for Player 2's profile first, and each player's input is in their own profile. Load the
 profile on its own, set Path/Input to DIRECT CONNECT or MICROPHONE, pick the input, and leave through the menus so it
@@ -530,6 +530,14 @@ choose the profiles first and change them after a new start. With two Real Tone 
 game's warning that it doesn't know which cable is whose doesn't come, as each player has chosen an input; with two
 playing it comes as ever. Nonstop Play's results between songs are players 1 and 2's. Three or four highways are more
 work for the graphics.
+
+#### A microphone
+
+INPUT has the same inputs for every player: each by its name as Direct Connect, and after those each again as a
+microphone, "Mic: NAME", for an instrument played to it. Right and Left pass over an input another player has. What is
+chosen is saved in the player's profile, the microphone's name with it. A microphone hears all that is in the room, the
+other guitars and the speakers too, so have one player at most on a microphone, the others plugged in, and everyone on
+headphones: notes of another guitar can count as the player's, and a microphone near the speakers can howl.
 
 #### Turning it off
 

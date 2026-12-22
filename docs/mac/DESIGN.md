@@ -477,8 +477,13 @@ What each does:
   goes out lets go of the slot, its sound stopped, and keeps the name for when they are in again. One who is out and
   chooses an input has its slot for the meter while the page is shown, unheard, and anyone else can take it. Players 1 and
   2 have INPUT on the game's page, and theirs is their profile's, as the game's own Options writes it: Real
-  Tone Cable, Microphone (the one the profile has), Disconnected, then each input but a Real Tone Cable (its place is
-  the first) as the profile's Direct Connect input. A choice is written to the profile (`profile_set_u8` with the mode's key, `profile_set_string`
+  Tone Cable, Disconnected, then each input but a Real Tone Cable (its place is the first) as the profile's Direct
+  Connect input, and each of those again as its microphone, "Mic: NAME", the list players 3 and 4 have. An input another
+  player has is passed over for them as well (`game_can`), and so is Real Tone Cable while every cable is another's. The
+  row shows what the player plays on: where the input the profile names is another player's, the game has given the guitar
+  the first free one, and that is shown (`rs_players_game_has`), with nothing written for it. When Player 2 signs in as
+  another, the guitar would keep the slot it has while that fits the mode, so it is given the input the new profile names
+  first (`game_take_named`). A choice is written to the profile (`profile_set_u8` with the mode's key, `profile_set_string`
   with the input's name) and put to work as the game does after it has written a mode (`input_mode_changed`,
   `input_mode_apply`: the player's sound stopped and started). The game keeps the slot a guitar once has
   whatever the profile then says (it binds an input that has none), so the fix moves the guitar's slot to the
@@ -687,7 +692,9 @@ What each does:
   game writes it for a player past two (not run).
   *A microphone* of player 3 or 4 is the input mode in their profile in memory, which the detector, the song and the gain
   read by the player's number. INPUT lists every input but a Real Tone Cable a second time as "Mic: NAME", and
-  `players.txt`, `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` name one as `mic:NAME`. With no input (INPUT on
+  `players.txt`, `RS_MODS_PLAYER3_INPUT` and `RS_MODS_PLAYER4_INPUT` name one as `mic:NAME`. The device's name goes into
+  the profile beside the mode (`set_mic`), as the game's Options write the two, so the profile played alone is on that
+  microphone; a Direct Connect input's name does not. With no input (INPUT on
   "Disconnected") the mode is Disconnected, as the game's two have it: a song's game asks it whether to listen for the
   player's notes, and a mode left from an input they had earlier counted every note missed.
   *The text and the look*: the lyrics are the game's object with its height set each frame, in the strip between the two

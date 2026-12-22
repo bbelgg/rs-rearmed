@@ -315,7 +315,8 @@ ASSIGNMENT on interfaces hasn't been played in this edition yet.
 As in the Mac edition ([Three and four players](../mac/INSTALL.md#three-and-four-players)), from the same code:
 a beta, on by default (with **Menu additions** and **Two players on any input** on, as they are by default). The menu
 overlay with the files of players 3 and 4 is made from this game's own files. The options, the song's page, the tuner,
-the results and the rest are the Mac edition's. What players 3 and 4 choose on the options is kept in `players.txt` in
+the results and the rest are the Mac edition's, [a microphone](../mac/INSTALL.md#a-microphone) for any player among them.
+What players 3 and 4 choose on the options is kept in `players.txt` in
 Learn & Play's home (`~/Library/Application Support/RS Re-ARMed/learn-play/`), and what they change in their profiles
 is written to them in the app's copy of the saves, as on the Mac.
 

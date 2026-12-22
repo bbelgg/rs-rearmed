@@ -507,7 +507,8 @@ As in the Mac edition ([Two players](../../mac/INSTALL.md#two-players)), from th
 ### Three and four players
 
 As in the Mac edition ([Three and four players](../../mac/INSTALL.md#three-and-four-players)), from the same code:
-a beta, on by default, and played on Linux too, with Real Tone Cables among the inputs. What is left is in
+a beta, on by default, and played on Linux too, with Real Tone Cables among the inputs. A microphone is chosen as there
+([A microphone](../../mac/INSTALL.md#a-microphone)); none has been played here. What is left is in
 [PLAN.md](PLAN.md#next-work).
 
 #### Turning it off

@@ -330,6 +330,7 @@ static int text_live, text_frees, destroy_calls;  // text_heap holds a text the 
 
 // input_mode(player) -> al, the rest of eax whatever it was
 static int more_mode[2], more_modes;  // players 3 and 4's, and how often one was set
+static char more_mic[2][64];  // and the microphone their profiles name
 static uint32_t game_mode(uint32_t player) {
   if (player == 2 || player == 3) return 0xffffff00u | (uint32_t)more_mode[player - 2];
   mode_calls++;
@@ -678,6 +679,7 @@ static uint8_t op_pslider[8][0x100], op_gslider[4][4][0x100];  // (the last four
 static char op_pdef[8][8], op_ptext[8][32];
 static int op_profile_row[8], op_quiet_fills, op_told, op_told_loud;
 static int gi_player, gi_modes, gi_names, gi_changed, gi_applied;
+static const void *gi_name_key;  // the key the last name was written under
 static char gi_direct[32];
 static uint8_t gi_holder[8];
 // The name of the profile each player of the game's has signed in with (null: none), as the game's service has it;
@@ -892,7 +894,13 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
       return 0;
     case ADDR(G_PSETSTR):
       CHECK_EQ(nint, 3);
-      if (ints[0] > 1 || as_host(ints[1]) != (void *)(data + D_TEXT_DIRECT)) return op_bad++, 0;
+      if (ints[0] > 1) {  // players 3 and 4's: the microphone alone, beside its mode
+        if (ints[0] > 3 || as_host(ints[1]) != (void *)(data + D_TEXT_MIC)) return op_bad++, 0;
+        snprintf(more_mic[ints[0] - 2], sizeof more_mic[0], "%s", op_string(as_host(ints[2])));
+        return 0;
+      }
+      gi_name_key = as_host(ints[1]);
+      if (gi_name_key != (void *)(data + D_TEXT_DIRECT) && gi_name_key != (void *)(data + D_TEXT_MIC)) return op_bad++, 0;
       snprintf(gi_direct, sizeof gi_direct, "%s", op_string(as_host(ints[2])));
       profile_text = gi_direct;
       gi_names++;
@@ -3413,6 +3421,7 @@ static void player_inputs(void) {
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(INPUT(2) == 5.0f && !strcmp(op_ptext[4 + 2], "Mic: C") && more_mode[0] == 1 && rs_players_is_mic(2));
     CHECK(binding[2] == 6 && !rs_players_is_mic(3) && !strcmp(rs_players_input_name(2), "C"));
+    CHECK(!strcmp(more_mic[0], "C") && !more_mic[1][0]);  // its name beside the mode, in the profile that is saved
     const int set = more_modes;
     INPUT(2) = unset;
     rc_mid_call(M_OPTIONS, ctx, &fl);  // the page's next visit
@@ -3420,6 +3429,9 @@ static void player_inputs(void) {
     more_mode[0] = 0;  // a profile read anew has the mode it was saved with
     CHECK(rs_players_choose(2, "Bo") || rs_players_choose(2, "Di"));
     CHECK(more_mode[0] == 1 && more_modes == set + 1);
+    // with the mode the same, a profile that names another microphone gets this one's name all the same
+    snprintf(more_mic[0], sizeof more_mic[0], "Old");
+    CHECK(rs_players_set_input(2, "C", 1) && !strcmp(more_mic[0], "C") && more_modes == set + 1);
     INPUT(2) = 2.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(INPUT(2) == two && !strcmp(op_ptext[4 + 2], "Cable") && more_mode[0] == 0 && !rs_players_is_mic(2));
@@ -3460,7 +3472,7 @@ static void player_inputs(void) {
     unsetenv("RS_MODS_PLAYER3_INPUT");
     for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
     // INPUT of players 1 and 2, on the game's page: the profile's. Player 2's has Direct Connect on B, and is
-    // shown there (three modes, then the inputs); a profile whose input isn't there, at the modes' end, by its name
+    // shown there (two modes, the inputs, then those as microphones); one that isn't there, at the modes' end, by its name
     op_has[0] = op_has[1] = 0;
     for (int i = 0; i < 2; i++) {
       put_ptr(op_pslider[4 + i] + 0x10, op_pdef[4 + i]);
@@ -3470,7 +3482,7 @@ static void player_inputs(void) {
     game_mode_is = 3;
     profile_text = "B";
     rc_mid_call(M_OPTIONS, ctx, &fl);
-    CHECK(INPUT(1) == 4.0f && !strcmp(op_ptext[4 + 1], "B") && INPUT(0) == unset);
+    CHECK(INPUT(1) == 3.0f && !strcmp(op_ptext[4 + 1], "B") && INPUT(0) == unset);
     CHECK_EQ(gi_modes + gi_names + gi_applied, 0);
     // the slider telling of the place it has: nothing is written, and the page is not filled again
     const int was_filled = op_filled[1], was_told = op_told, was_loud = op_fills - op_quiet_fills;
@@ -3480,31 +3492,54 @@ static void player_inputs(void) {
     CHECK_EQ(binding[1], P2_GUITAR);
     CHECK_EQ(op_filled[1], was_filled);
     // to A, Player 1's: passed over, down to Disconnected; the guitar's slot is given up and the mode written
-    INPUT(1) = 3.0f;
+    INPUT(1) = 2.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(INPUT(1) == 2.0f && !strcmp(op_ptext[4 + 1], "Disconnected"));
+    CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Disconnected"));
     CHECK(gi_modes == 1 && gi_names == 0 && gi_applied == 1 && gi_player == 1 && game_mode_is == 2);
     CHECK(binding[1] == NONE && binding[0] == P1_GUITAR);
-    // to the last place, and past it: C, as the Direct Connect input, and the guitar has its slot
-    INPUT(1) = 9.0f;
+    // to C, as the Direct Connect input, and the guitar has its slot
+    INPUT(1) = 4.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(INPUT(1) == 5.0f && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C"));
+    CHECK(INPUT(1) == 4.0f && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C"));
+    CHECK(gi_name_key == (void *)(data + D_TEXT_DIRECT));
     CHECK(gi_modes == 2 && gi_names == 1 && gi_applied == 2 && game_mode_is == 3);
     CHECK(binding[2] == P2_GUITAR && binding[1] == NONE);
-    // to the microphone's place: the mode alone
-    INPUT(1) = one;
+    // to A as a microphone, Player 1's input: passed over, on to B, whose name goes under the microphone's key
+    INPUT(1) = 5.0f;
     rc_mid_call(M_OPTROW, ctx, &fl);
-    CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Microphone") && game_mode_is == 1);
-    CHECK(gi_modes == 3 && gi_names == 1 && gi_applied == 3 && binding[2] == NONE);
+    CHECK(INPUT(1) == 6.0f && !strcmp(op_ptext[4 + 1], "Mic: B") && game_mode_is == 1 && !strcmp(gi_direct, "B"));
+    CHECK(gi_name_key == (void *)(data + D_TEXT_MIC));
+    CHECK(gi_modes == 3 && gi_names == 2 && gi_applied == 3 && binding[2] == NONE && binding[1] == P2_GUITAR);
+    CHECK(binding[0] == P1_GUITAR);
     // after each of the three the page has filled the player's rows again, which is where it asks about the cables,
     // with no row telling of itself and none told of; a row tells again as before
     CHECK(op_filled[1] == was_filled + 3 && op_told == was_told && op_fills - op_quiet_fills == was_loud);
     CHECK(!op_quiet(1));
+    // the page's next visit has it there; past the last place is the last, and Player 3 can have none of the two's
+    INPUT(1) = unset;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == 6.0f && !strcmp(op_ptext[4 + 1], "Mic: B") && gi_modes == 3);
+    CHECK(!rs_players_set_input(2, "B", 1) && !rs_players_set_input(2, "A", 1));
+    CHECK(rs_players_set_input(2, "C", 1));  // and one Player 3 has is passed over in turn: the place stays
+    INPUT(1) = 9.0f;
+    rc_mid_call(M_OPTROW, ctx, &fl);
+    CHECK(INPUT(1) == 6.0f && !strcmp(op_ptext[4 + 1], "Mic: B") && gi_modes == 3 && binding[2] == 6);
+    CHECK(rs_players_set_input(2, NULL, 0));
+    // the profile names Player 1's microphone: the game has given Player 2 the first that was free, which is shown
+    profile_text = "A";
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == 6.0f && !strcmp(op_ptext[4 + 1], "Mic: B"));
+    // with none left for them, nothing is: neither the other's name nor a microphone
+    binding[1] = NONE;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "-"));
     // an input that isn't among the game's: shown at the modes' end by its name, and not written from there
-    game_mode_is = 3;
     profile_text = "Gone";
     rc_mid_call(M_OPTIONS, ctx, &fl);
-    CHECK(INPUT(1) == 2.0f && !strcmp(op_ptext[4 + 1], "Gone"));
+    CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Mic: Gone"));
+    game_mode_is = 3;
+    rc_mid_call(M_OPTIONS, ctx, &fl);
+    CHECK(INPUT(1) == one && !strcmp(op_ptext[4 + 1], "Gone"));
     rc_mid_call(M_OPTROW, ctx, &fl);
     CHECK(gi_modes == 3 && gi_applied == 3 && !strcmp(op_ptext[4 + 1], "Gone"));
     op_profile_row[4 + 1] = 0;
@@ -3598,11 +3633,23 @@ static void player_inputs(void) {
       put_ptr(op_pslider[4 + 1] + 0x10, op_pdef[4 + 1]);
       ctx->r[6] = as_game(op_pslider[4 + 1]);
       game_mode_is = 2;
-      INPUT(1) = 2.0f;
+      INPUT(1) = one;
       rc_mid_call(M_OPTROW, ctx, &fl);
-      INPUT(1) = 4.0f;  // past the last: C, the first and only one
+      INPUT(1) = two;  // C, the first and only one
       rc_mid_call(M_OPTROW, ctx, &fl);
-      CHECK(INPUT(1) == 3.0f && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C") && game_mode_is == 3);
+      CHECK(INPUT(1) == two && !strcmp(op_ptext[4 + 1], "C") && !strcmp(gi_direct, "C") && game_mode_is == 3);
+      INPUT(1) = 9.0f;  // past the last: C again, as a microphone, and no cable as one
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(INPUT(1) == 3.0f && !strcmp(op_ptext[4 + 1], "Mic: C") && game_mode_is == 1 && binding[2] == P2_GUITAR);
+      // Real Tone Cable while one of the two is left; not with both another player's
+      binding[0] = P1_GUITAR, binding[1] = 8;
+      INPUT(1) = none;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(INPUT(1) == 3.0f && !strcmp(op_ptext[4 + 1], "Mic: C") && game_mode_is == 1 && binding[2] == P2_GUITAR);
+      binding[1] = NONE;
+      INPUT(1) = none;
+      rc_mid_call(M_OPTROW, ctx, &fl);
+      CHECK(INPUT(1) == none && !strcmp(op_ptext[4 + 1], "Real Tone Cable") && game_mode_is == 0 && binding[2] == NONE);
       CHECK(rs_players_game_input(1, NULL));
       memcpy(binding, was, sizeof was);
       game_mode_is = was_mode;
@@ -3707,9 +3754,19 @@ static void player_inputs(void) {
     CHECK(PROFILE2 == two && !press_runs("ready"));
     for (int k = 0; k < 2; k++) meters_frame();
     CHECK(si_as == 1 && si_starts == 6);
+    // the guitar still has the slot of the profile before, which the game would leave it: it gets the input this one
+    // names, its microphone; and not one that is another player's
+    in_list("A", "B", "C");
+    for (int k = 0; k < SLOTS; k++) binding[k] = k == 0 ? P1_GUITAR : k == 1 ? P2_GUITAR : NONE;
+    game_mode_is = 1;
+    profile_text = "C";
     rc_mid_call(M_SIGNED, ctx, &fl);
     for (int k = 0; k < 3; k++) meters_frame();
     CHECK(PROFILE2 == two && press_runs("ready"));
+    CHECK(binding[2] == P2_GUITAR && binding[1] == NONE && binding[0] == P1_GUITAR);
+    game_mode_is = 2;
+    profile_text = NULL;
+    in_list(NULL, NULL, NULL);
     // and back to the first place there is no way: the profile stays
     PROFILE2 = none;
     rc_mid_call(M_OPTROW, ctx, &fl);

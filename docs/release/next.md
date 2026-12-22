@@ -28,7 +28,9 @@ notes and empties this file. -->
   a profile for each player, then open MULTIPLAYER: it now opens the options at once, where Player 2's profile and each
   player's input are rows (with no saved profile free for Player 2, or more than 16 saved, the game's profile screen
   comes first, as before), and CONTINUE leads to a second page with players 3 and 4, who play when they have a profile
-  there. What they choose is kept for the next time, and they are heard only in Multiplayer. SWAP CABLE ASSIGNMENT is
+  there. Every player chooses from the same inputs, by name, as Direct Connect or as a microphone ("Mic: NAME"), and one
+  another player has is passed over; have one player at most on a microphone, and everyone on headphones, as it hears the
+  other guitars and the speakers. What they choose is kept for the next time, and they are heard only in Multiplayer. SWAP CABLE ASSIGNMENT is
   lit only with players 1 and 2 both on a Real Tone Cable, and two connected. The song's page has a choice of
   arrangement for each, the tuner and the results come twice, and the mixer has their volumes. Highways side by side
   keep the strings level and show the frets being played close up; for a big jump the view widens to show both

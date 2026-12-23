@@ -71,6 +71,15 @@ The tests by area. "Shared" means Learn & Play uses the same test.
     - an app in a folder that can't be written to.
   - The same version or an older one is no update.
   - It needs `swiftc`. It needs no game and no network.
+- **Third-party mods in the installer**: `installer.mods` (`tools/installer/test_mods.sh`). Shared. The installer is
+  built with a `mods.json` of made-up mods, whose pages are `file://` folders. It is run without its window
+  (`--mods-status`, `--mods-updates`, `--mods-install ID`), in homes made for each case.
+  - Installed: into both games; an update, over the app in `/Applications` too; into the one game that lacks it.
+  - Left alone: the latest version, a newer library or app, and an old release put in the newest one's place.
+  - Refused, with the mod and its app as they were: the game running or too old, a later macOS, another key's
+    signature, a changed `mod.json` or download, another mod's `mod.json`, no network, and the mod's app saying no.
+  - The `mods.json` that ships has its fields, GitHub pages and keys.
+  - It needs `swiftc`. It needs no game and no network.
 - **Release tools**: `release.tools` (`tools/release/test_release.py`). Shared. The rules that say what a change calls
   for (every file of the repository has one), and a release's edits and notes, on a made-up tree
   ([Release checks](#release-checks)).
@@ -367,7 +376,8 @@ preferences don't. The installer keeps its choices (game, build folder, renderer
   - `installed`: the box of a finished install (Start the Game, Show in Finder);
   - `failed`: the box of a failed step (Try Again, Show Log File);
   - `update`: the title row's button for a newer release. It has no installer to take, so its offer is the page;
-  - `updated`: the box of an installer that has just replaced an older one.
+  - `updated`: the box of an installer that has just replaced an older one;
+  - `mods`: the Third-party mods page, with this home's mods against a made-up version 99.0.0.
 
   After any run ends, a stopped one included, Close (Escape) is at the bottom right. Build Again is beside it, or Build
   & Install after a run that didn't finish. This was looked at in the three previews, not yet after a real run.
@@ -396,6 +406,16 @@ preferences don't. The installer keeps its choices (game, build folder, renderer
     Security. macOS may run it from a read-only place; the offer then says to move it. Or macOS may guard the app
     against being replaced; the update then stops with macOS's reason, and the installer stays as it was.
   - The download from GitHub itself, which needs a release that has a signature.
+- **Third-party mods, with the real releases.** In a home of its own (`CFFIXED_USER_HOME`), with an empty
+  `Library/Application Support/RS Re-ARMed/game` and `learn-play/game` in it:
+  1. Run the app's program with `--mods-status`, then `--mods-install rearmed-mods` and
+     `--mods-install rearmed-songbridge`. Check `/Applications` first: a mod's app there would be the one updated.
+  2. For the window, put a file with `songbridge-version:0.4.0` and a zero byte in `mods/songbridge.dylib`, and start
+     the app. It offers the update (`click button "Update" of window 1` in System Events). The page is `sheet 1 of
+     window 1`.
+
+  Run this way on 2026-12-23, with rearmed-mods 0.23.1 and songbridge 0.5.1. Not yet run: the game with mods
+  installed from this page.
 - **The standalone installer's check of its download.** `tools/installer/build.sh` prints `source digest:` and builds
   it in. The app logs `The source is the one this installer was made from` before it runs anything. An archive of
   another commit in `RS_SOURCE_URL` must stop it at Downloading source. Not yet tried through the app.

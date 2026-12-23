@@ -48,6 +48,7 @@ SUITES = {
     "bank_players":  ("players 3 and 4 in the sound banks", "cmd", "{py} tools/play-native/test_bank_players.py"),
     "settings":      ("settings.env", "cmd", "{py} tools/play-native/test_settings.py"),
     "update":        ("the installer replacing itself with a newer release", "cmd", "tools/installer/test_update.sh"),
+    "mods":          ("the installer's third-party mods page", "cmd", "tools/installer/test_mods.sh"),
     "logo":          ("the title logo without Pillow", "cmd", "{py} tools/loadscreen/test_logo.py"),
     "latency":       ("the cable's delay measure", "cmd", "{py} tools/latency/test_loop_test.py"),
     "decrypt":       ("the Mac image's decryption", "cmd", "{py} tools/steamless/test_decrypt.py"),
@@ -214,9 +215,9 @@ RULES = {
     # The installer and the install scripts.
     # (its Settings and switches sheet has the launchers' keys: test_settings.py reads all three)
     # (the Linux installer's Settings and switches page is held to this one's lists: linux/install/rs_settings.py)
-    "tools/installer/": rule(BOTH, suites=["settings", "update", "linux"], installer=True),
+    "tools/installer/": rule(BOTH, suites=["settings", "update", "mods", "linux"], installer=True),
     # (what signs a release's installer, and what an installed one checks it with)
-    "tools/release/sign.swift": rule(suites=["release", "update"]),
+    "tools/release/sign.swift": rule(suites=["release", "update", "mods"]),
     "tools/play-native/": rule(BOTH, suites=["gamefiles", "cache_overlay", "settings"], installer=True),
     # (Learn & Play's installer gets its game from Steam with gamefiles.py's code)
     # (the Linux setup runs it as it is, with Linux's answers set from outside: linux/install/rs_install.py; the

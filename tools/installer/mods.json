@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "mods": [
+    {
+      "id": "rearmed-mods",
+      "name": "Re-ARMed Mods",
+      "text": "Custom tunings, note and string colors, volume keys, song stems and more, as in RSMods. Most are off at first: open the app to turn on what you want.",
+      "text_linux": "Custom tunings, note and string colors, volume keys and more, as in RSMods. Song Stems and ToneHost are only in the Mac version. Most mods are off at first: open the app to turn on what you want.",
+      "page": "https://github.com/glebb/rearmed-mods",
+      "public_key": "9dkJldKM4aTf4g6Y8iQzjOgzoNjNDSKjbbjGJ7ncBE4=",
+      "library": "rearmed-mods",
+      "version_tag": "rearmed-mods-version:",
+      "app": "Re-ARMed Mods.app",
+      "bundle_id": "io.github.glebb.rearmed-mods"
+    },
+    {
+      "id": "rearmed-songbridge",
+      "name": "Re-ARMed Song Bridge",
+      "text": "Plays songs made for the other version of the game: PC songs in the Mac game, and Mac songs in Learn & Play.",
+      "page": "https://github.com/innuendo486/rearmed-songbridge",
+      "public_key": "OwzJga5OGH5atuZlZrFEygRXmVJTz5YtC7GG7tNnO5M=",
+      "library": "songbridge",
+      "version_tag": "songbridge-version:",
+      "app": "Re-ARMed Song Bridge.app",
+      "bundle_id": "io.github.innuendo486.rearmed-songbridge"
+    }
+  ]
+}

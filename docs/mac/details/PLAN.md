@@ -147,6 +147,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
 - **The installer updates itself** (new in 1.17.0): a newer release is offered at the installer's start. Update Now
   replaces the installer with that release's, once its signature checks out
   ([DESIGN.md](../DESIGN.md#installer-and-build)). The game is rebuilt only when the user clicks Build & Install.
+- **Third-party mods** (not released): the installer's Third-party mods… page installs and updates rearmed-mods and
+  songbridge from their signed releases, for this edition and Learn & Play
+  ([DESIGN.md](../DESIGN.md#installer-and-build)). The game hasn't been run yet with mods installed from it.
 - **Where the game files are kept**: for a game on another drive, the installer's Game files choice keeps the copy on
   that drive as clones, or on this Mac as a real copy. An install or a refresh moves a copy that is in the other
   place (`place()` in `gamefiles.py`, shared with Learn & Play).

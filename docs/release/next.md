@@ -5,3 +5,7 @@ change, in the words the release notes will use. Each entry is a list item: a bo
 for the player, then one to three plain sentences. Say which edition when it isn't every one. Causes and how a fix
 works go in the edition's docs, not here. tools/release/bump.py moves these entries into the release notes and
 empties this file. -->
+
+- **The Mac installer can install mods for you.** Click **Third-party mods…** to get Re-ARMed Mods or Re-ARMed Song
+  Bridge, for the Mac game and Learn & Play. They are optional extras from other projects, and nothing is installed
+  unless you ask. When a mod you have gets a new version, the installer offers it.

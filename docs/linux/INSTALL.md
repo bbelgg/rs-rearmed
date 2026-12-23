@@ -149,6 +149,13 @@ Settings**.
 
 Each setting, and its switch for a terminal: [Settings and switches](details/INSTALL.md#settings-and-switches).
 
+## Third-party mods
+
+Mods are optional extras from other projects. The game works without them. The Linux installer can't install them yet.
+Download the AppImage for your PC (`x86_64` for most, `aarch64` for arm64) from the mod's own page, make it executable
+and open it: [Re-ARMed Mods](https://github.com/glebb/rearmed-mods/releases/latest) or
+[Re-ARMed Song Bridge](https://github.com/innuendo486/rearmed-songbridge/releases/latest).
+
 ## Learn & Play
 
 The installer can also set up **Rocksmith 2014 Learn & Play**, the Windows-only edition. It builds the game on your

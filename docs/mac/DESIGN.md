@@ -1328,8 +1328,8 @@ choose the game ─┬─ Rocksmith 2014 for Mac → the game in Steam, else Ste
   - `build.sh` builds a digest of the source into the standalone installer. Before anything runs, the app works out
     the digest over the source it downloaded and unpacked. When the two differ, nothing of the download runs.
 - **The installer replaces itself, never the game.**
-  - At its start, the app asks GitHub for the newest release. That is the one network question it asks unbidden; the
-    game asks none.
+  - At its start, the app asks GitHub for the newest release. With a third-party mod installed it also asks for that
+    mod's. Those are the only network questions it asks unbidden; the game asks none.
   - Update Now downloads that release's zip and the zip's signature. The zip is unpacked only when the signature is
     the maintainer's (Ed25519, with the public key built in; `tools/release` signs).
   - The app in the zip has to be this app at the version the release names. So a signed installer of an earlier
@@ -1340,6 +1340,22 @@ choose the game ─┬─ Rocksmith 2014 for Mac → the game in Steam, else Ste
     clicks Build & Install in the new one.
   - A copy in a checkout, in a folder it can't write to, or run by macOS from a read-only place doesn't try. It offers
     the release's page instead.
+- **Third-party mods…** (`tools/installer/ThirdPartyMods.swift`): optional mods of other projects, from their own
+  releases. Nothing is installed unless the user clicks it, and Build & Install never does.
+  - `tools/installer/mods.json` is the list: each mod's name, text, page, public key and app. Another mod is one more
+    entry.
+  - A release is described by its `mod.json`, signed with the mod's own key (`mod.json.sig`, Ed25519). It is read from
+    the page's `releases/latest/download/`. Nothing of a release is used before the signature checks out.
+  - The version is the signed one. So an old release put in a new one's place is an old version, and no update.
+  - The download has to have the size and SHA-256 `mod.json` gives. The app in it has to have the list's bundle id and
+    the signed version, and be whole (`codesign --verify`).
+  - The app goes into `~/Applications`, or over the copy in `/Applications`. Then it installs its own library:
+    `APP --install --home <home>`. When that fails, the app that was there is put back.
+  - What is installed is read from the version text in each game's library. A newer library or app stays.
+  - A game older than the release needs (`needs` in `mod.json`) is told to update first, and one on a drive that isn't
+    connected to connect it. A running game, or the mod's own app open, stops the install before the download.
+  - What the start's checks offer waits while a page is open.
+  - What a mod's release has to hold to is in [AGENTS.md](../../AGENTS.md#what-the-installer-takes-of-a-mods-release).
 - **The game from Steam's console** (`tools/play-native/gamefiles.py`, shared with Learn & Play). Neither edition needs
   its game installed in Steam. `mac-game` takes the first of these that it finds:
   1. the folder the user names;

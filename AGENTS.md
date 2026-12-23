@@ -194,6 +194,26 @@ and no test of this repository builds or runs them: a change here can break one 
   the process as in the Mac game's program; the render API is `libRSOpenGL.so`'s, with Learn & Play's hashes.
   `make -C linux check` holds it to `linux/lp/test/lp_mod_names.list`.
 
+### What the installer takes of a mod's release
+
+The Mac installer's Third-party mods page (`tools/installer/ThirdPartyMods.swift`) installs and updates the mods listed
+in `tools/installer/mods.json`: rearmed-mods and songbridge (Linux: not yet). Here the dependency runs the other way:
+the installer rests on what those projects release, from rearmed-mods 0.23.1 and songbridge 0.5.1.
+
+- **`mod.json` and `mod.json.sig`** in each release, made and signed by the mod's own `release/mod_json.py`:
+  `format` 1, `mod`, `version`, and `files`, each with `system`, `machine`, `name`, `needs` (the oldest RS Re-ARMed, by
+  game: `mac`, `learn-play`), `size` and `sha256`; a Mac file also `app` and `macos`. A field may be added. One that is
+  removed or changes its meaning needs a new `format`, which the installers in use refuse.
+- **The key.** Each mod has its own. The public one is in the mod's `release/files.json` and in `mods.json`: keep them
+  the same. The private ones are the mods' (a secret of each repository on GitHub), never here. The installers in use
+  trust only the key they were built with, so a new key needs a release of this repository.
+- **The app**: its name and bundle id as in `mods.json`, and `--install --home DIR`, which exits with 0 when every
+  installed game has this version or a newer one, else says why on stderr.
+- **The library**: its file name, and the version text in it (`version_tag`).
+
+Installers in use can't be changed: whatever changes here has to keep working with both mods' newest releases, and
+whatever a mod changes has to keep working with the installers already out.
+
 ### When a change touches any of that
 
 1. **Prefer not to break.** Keep the old name, call or file working beside the new one.

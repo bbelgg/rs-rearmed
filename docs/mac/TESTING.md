@@ -633,9 +633,8 @@ runs showed. Wait for the `menu:` line, or look at a snapshot, rather than count
     to 680. A press there and a move drag the focus along it. A press on a row (x 250) opens it.
   - Esc while the button is held, then the release, then Return on ADV DISPLAY SETTINGS: the reopened list doesn't
     follow the pointer. That is the expected result, as the drag ends when the list is made again.
-- **Quitting**: EXIT GAME is the main menu's last entry: eight Downs from LEARN A SONG, half a second apart, then Return,
-  and Return on its question. That is a normal quit, which saves the profile. Esc on the main menu goes to the title
-  with no question ([Mac design](DESIGN.md#escape-on-the-main-menu)). Esc there and Return on EXIT GAME? quits too.
+- **Quitting**: Esc on the main menu, then Return on "Are you sure you want to quit?", goes to the title. Esc there
+  and Return on EXIT GAME? is a normal quit, which saves the profile.
 
 **Checks that have a route.** Learn & Play's counterparts are in
 [Windows testing](../windows/TESTING.md#unattended-runs). The `[rs-mods] ` lines are the built-in fixes'. They are
@@ -822,8 +821,7 @@ logged with `RS_MODS_LOG=1`.
        DISCONNECTED was needed.
     7. The song to its end with no keys (`front` every 30 s).
     8. The results, which went back to the song's page by themselves.
-    9. Esc twice to the main menu, then Esc to the title (with a Return on "Are you sure you want to quit?" then, which
-       is not asked now).
+    9. Esc twice to the main menu, then Esc and Return on "Are you sure you want to quit?".
     10. Esc and Return on EXIT GAME?.
   - Run on 2026-12-09, with You Sexy Thing (4:08). Both runs showed the same screens and quit normally.
     `netguard.log` had `mode=block` with nothing refused. The two logs were the same line for line, but for that

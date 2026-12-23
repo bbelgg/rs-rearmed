@@ -94,7 +94,7 @@ and a branch more than the function. The generators refuse more than 256 hook po
 
 The apps' own code hooks them too. The built-in fixes that are one source for both editions
 (`overrides/mods/mods_shared.c`) are pre hooks by name, built into both apps as a mod is built. They are the intro
-skip, the song ownership during a mount, Player 2's saved input, and Escape on the main menu.
+skip, the song ownership during a mount, and Player 2's saved input.
 
 ### What a hook sees
 

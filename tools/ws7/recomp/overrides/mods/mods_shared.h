@@ -113,11 +113,10 @@ int rs_mods_players_name(const char *path, char *alt, size_t n);
 // switches, raises the open-file limit, adds the hooks of the fixes that are here and of the frame rate fixes
 // (framerate.c), and logs what is on. The fixes that are here: no intro screens (RS_MODS_INTRO), an archive
 // of dlc/ owned while it is mounted (RS_MODS_BYPASS), the batched mounting's song manifests and file questions
-// (RS_MODS_FIXES), Player 2's saved input (RS_MODS_MULTIPLAYER), Escape on the main menu (always), Skip Tuner in a
-// Guitarcade game's tuner (RS_MODS_GUITARCADE_SKIP), the menu movie request asked again (RS_MODS_MENU_RETRY) and
-// Learn a Song's alternate arrangements, four at a time and scrolled (RS_MODS_ARRANGEMENTS).
+// (RS_MODS_FIXES), Player 2's saved input (RS_MODS_MULTIPLAYER), Skip Tuner in a Guitarcade game's tuner
+// (RS_MODS_GUITARCADE_SKIP), the menu movie request asked again (RS_MODS_MENU_RETRY) and Learn a Song's
+// alternate arrangements, four at a time and scrolled (RS_MODS_ARRANGEMENTS).
 void rs_mods_start(void);
-extern double rs_mods_back_again_s;  // how long after an Escape that left the main menu another does nothing
 // The window arithmetic of the scrollable "Other arrangements" list (the points of mods_shared.c use it). Learn a Song's
 // list has four slots: whether record `index` (not `selected`) is among the four alternates shown from `offset`; the offset
 // after a step (down only while alternates remain below the window, up while some are above); the tag of slot 1..4

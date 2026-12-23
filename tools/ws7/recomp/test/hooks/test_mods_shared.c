@@ -40,13 +40,13 @@ enum { INTRO, OWNED, BIND, FRAME, DETECT, POST, LOOKUP, NPOINTS, MODE = 8, PROFI
        G_ROWS, G_STEXT, G_KFREE, G_UIFIND, G_SSET, G_SREFRESH, G_PGET, G_PSET, G_STXT, G_TOLD,
        G_PSETU8, G_PSETSTR, G_MCHANGED, G_HOLDER, G_MAPPLY, G_SIGNIN, G_METER, G_LISTEN, G_DEAF, SWAP_AT, SELECT_AT, BACK_AT, PRESS_AT,
        G_PTEXT = PRESS_AT + 4, G_SAVEW, G_DONE, MANY_AT, MANY_DIALOG, MANY_NOTICE, LIST_AT, CABLE_AT,
-       ACCESS_AT, CHOSEN_AT, G_SBOOL };  // (PRESS_AT + 1, + 2: mid points')
-enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, ACCESS, CHOSEN, NALL };  // (the hook points of the menus, after the others)
+       ACCESS_AT, CHOSEN_AT, G_SBOOL, ESCAPE_AT, G_TITLE, G_CLEAR };  // (PRESS_AT + 1, + 2: mid points')
+enum { SWAP = NPOINTS, SELECT, BACK, PRESS, MANY, LIST, CABLE, ACCESS, CHOSEN, ESCAPE, NALL };  // (the hook points of the menus, after the others)
 #define ADDR(k) (0x401000u + 0x100u * (k))
 #define DATA 0x402000u
 enum { D_BINDING = 0x10, D_KEY_DIRECT = 0x40, D_KEY_MIC = 0x50, D_KEY_MODE = 0x60, D_TEXT_MODE = 0x68, D_TEXT_DIRECT = 0x80, D_TEXT_MIC = 0xa0,
        D_LAS_VTABLE = 0xc0, D_OTHER_VTABLE = 0xd0, D_NODE_VTABLE = 0xe0, D_COOP_VTABLE = 0xf0, D_TONE = 0x100,
-       D_SIZE = 0x110 };
+       D_HOLDER = 0x110, D_SIZE = 0x120 };
 #ifdef RC_GUEST32
 const rc_target_value rc_target_offsets[] = {{"asset_load_name", 0x10}, {"boot_intro_playing", 0x2d},
                                              {"boot_intro_state", 0x60}, {"boot_phase", 0x48},
@@ -65,10 +65,11 @@ const rc_hook_name rc_target_hooks[] = {
     {"steam_dlc_owned", ADDR(OWNED), 2, 0, RC_CC_THISCALL, 'b', 4, 2, {{'p', ~1}, {'i', 0}}},
     {"input_bind", ADDR(BIND), 3, 0, RC_CC_CUSTOM, 'v', -1, 2, {{'i', ~0}, {'c', 0, 0}}},
     {"game_frame", ADDR(FRAME), 4, 0, RC_CC_CDECL, 'b', 0, 0, {{0}}},  // (the real one hides its manager argument)
+    {"main_menu_back", ADDR(ESCAPE_AT), ESCAPE + 1, 0, RC_CC_THISCALL, 'v', 0, 1, {{'p', ~1}}},
     {0, 0, 0},
 };
 int rc_hook_code_pops(int index) {
-  static const short pops[NALL] = {4, 4, 0, 0};  // (the last nine points are the 64-bit game's alone)
+  static const short pops[NALL] = {4, 4, 0, 0};  // (from DETECT to CHOSEN the points are the 64-bit game's alone)
   return pops[index];
 }
 #define CC(cc) RC_CC_##cc
@@ -116,12 +117,15 @@ const rc_hook_name rc_target_hooks[] = {{"boot_intro_update", ADDR(INTRO), ADDR(
                                         {"input_list", ADDR(LIST_AT), ADDR(LIST_AT)},
                                         {"input_mode_is_cable", ADDR(CABLE_AT), ADDR(CABLE_AT)},
                                         {"main_menu_access", ADDR(ACCESS_AT), ADDR(ACCESS_AT)},
-                                        {"main_menu_select", ADDR(CHOSEN_AT), ADDR(CHOSEN_AT)}, {0, 0, 0}};
+                                        {"main_menu_select", ADDR(CHOSEN_AT), ADDR(CHOSEN_AT)},
+                                        {"main_menu_back", ADDR(ESCAPE_AT), ADDR(ESCAPE_AT)}, {0, 0, 0}};
 #define CC(cc) RC_CC_SYSV
 #endif
 const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
                                             
     {"efd_str_destroy", ADDR(DESTROY), CC(THISCALL)},
+    {"service_holder", DATA + D_HOLDER, -1},     {"return_to_title", ADDR(G_TITLE), CC(STDCALL)},
+    {"return_to_title_clear", ADDR(G_CLEAR), CC(CDECL)},
     {"input_binding", DATA + D_BINDING, -1},     {"input_by_name", ADDR(BYNAME), CC(STDCALL)},
     {"input_key_direct", DATA + D_KEY_DIRECT, -1}, {"input_key_mic", DATA + D_KEY_MIC, -1},
     {"input_manager", ADDR(MANAGER), CC(CDECL)}, {"input_mode", ADDR(MODE), CC(CDECL)},
@@ -179,7 +183,7 @@ const rc_target_value rc_target_symbols[] = {{"cables_can_swap", ADDR(SWAP_AT)},
     {0, 0, 0}};
 const uint64_t rc_hook_points[] = {ADDR(INTRO), ADDR(OWNED), ADDR(BIND), ADDR(FRAME), ADDR(DETECT), ADDR(POST), ADDR(LOOKUP),
                                    ADDR(SWAP_AT), ADDR(SELECT_AT), ADDR(BACK_AT), ADDR(PRESS_AT), ADDR(MANY_AT),
-                                   ADDR(LIST_AT), ADDR(CABLE_AT), ADDR(ACCESS_AT), ADDR(CHOSEN_AT), 0};
+                                   ADDR(LIST_AT), ADDR(CABLE_AT), ADDR(ACCESS_AT), ADDR(CHOSEN_AT), ADDR(ESCAPE_AT), 0};
 const int rc_hook_npoints = NALL;
 // The mid points the fixes here hook, with their values where each game has them. Skip Tuner's answer: the low
 // byte of a register, a local below the frame pointer. The batched mounting's four: registers on the Mac; in
@@ -482,6 +486,12 @@ static void g_dtor(uint8_t *record);
 static void g_ref(uint8_t *node, int add);
 
 // --- what the runtimes need of an image: the game's functions above, by each one's convention
+// Escape on the main menu: the service holder the return to the title was given, and the clearing after it
+static uint8_t *title_holder;
+static int title_calls, title_clears, title_bad;
+static void game_to_title(const void *holder) { title_calls++; title_bad += !holder || holder != title_holder; }
+static void game_title_clear(void) { title_clears++; title_bad += title_clears != title_calls; }
+
 #ifdef RC_GUEST32
 static uint32_t rd(uint32_t g) { uint32_t v; memcpy(&v, RC32_H(g), 4); return v; }
 static void wr(uint32_t g, uint32_t v) { memcpy(RC32_H(g), &v, 4); }
@@ -499,6 +509,8 @@ static void f_profile(rc_ctx *c) {
   game_profile_string(arg32(c, 0), as_host(arg32(c, 1)), as_host(arg32(c, 2)));
   ret32(c, 1, 0);
 }
+static void f_title(rc_ctx *c) { game_to_title(as_host(arg32(c, 0))); ret32(c, 0, 4); }  // stdcall
+static void f_clear(rc_ctx *c) { game_title_clear(); ret32(c, 0, 0); }
 static void f_manager(rc_ctx *c) {
   manager_calls++;
   ret32(c, (uint32_t)as_game(manager_obj), 0);
@@ -543,6 +555,8 @@ static void f_dtor(rc_ctx *c) { g_dtor(as_host((uint32_t)c->r[1])); ret32(c, 0, 
 static void f_addref(rc_ctx *c) { g_ref(as_host((uint32_t)c->r[1]), 1); ret32(c, 0, 0); }
 static void f_release(rc_ctx *c) { g_ref(as_host((uint32_t)c->r[1]), 0); ret32(c, 0, 0); }
 rc_fn rc32_lookup(uint32_t g) {
+  if (g == ADDR(G_TITLE)) return f_title;
+  if (g == ADDR(G_CLEAR)) return f_clear;
   if (g == ADDR(G_FIND)) return f_find;
   if (g == ADDR(G_REMOVE)) return f_remove;
   if (g == ADDR(G_MERGE)) return f_merge;
@@ -979,6 +993,8 @@ uint64_t rc_call_guest(uint64_t fn, const uint64_t *ints, int nint, const uint64
     // either one finds the detector by the input, so it has to have its slot still
     case ADDR(G_LISTEN): CHECK(detector_now((uint32_t)ints[0])); det_listens++; det_listened = (uint32_t)ints[0]; return 0;
     case ADDR(G_DEAF): CHECK(detector_now((uint32_t)ints[0])); det_deafs++; det_deafened = (uint32_t)ints[0]; return 0;
+    case ADDR(G_TITLE): CHECK_EQ(nint, 1); game_to_title(as_host(ints[0])); return 0;
+    case ADDR(G_CLEAR): CHECK_EQ(nint, 0); game_title_clear(); return 0;
     case ADDR(G_STORAGE): return as_game(sv[SV_STORAGE]);
     case ADDR(G_FARRAY):
       CHECK_EQ(nint, 2);
@@ -1274,6 +1290,23 @@ static uint64_t call_intro(void) {
   CHECK_EQ((uint32_t)ctx->r[4], sp + 8);  // the return address and the argument gone, whoever answered
   return ctx->r[0] & 0xff;
 }
+// thiscall (menu): plain `ret`; the original opens its question
+static void o_escape(rc_ctx *c) {
+  orig_ran++;
+  ret32(c, 0, 0);
+}
+static int call_escape(void) {
+  uint32_t sp = esp0 - 256;
+  ctx->r[4] = sp;
+  ctx->ret_to = 0;
+  ctx->r[1] = obj_guest;
+  wr(sp, RET);
+  orig_ran = 0;
+  rc_hook_call(ESCAPE, ctx, o_escape);
+  CHECK_EQ(ctx->ret_to, RET);
+  CHECK_EQ((uint32_t)ctx->r[4], sp + 4);
+  return orig_ran;
+}
 // thiscall (steam, app): `this` in ecx, the AppID on the stack, `ret 4`; al = owned
 static uint32_t orig_app;
 static int owned_answer;
@@ -1357,6 +1390,19 @@ static uint64_t call_intro(void) {
   rc_hook_call(INTRO, ctx, o_intro);
   CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
   return ctx->r[0] & 0xff;
+}
+static void o_escape(rc_ctx *c) {
+  orig_ran++;
+  c->r[4] += 8;
+}
+static int call_escape(void) {
+  ctx->r[4] = (uint64_t)(uintptr_t)&stack_[8];
+  stack_[8] = RET;
+  ctx->r[7] = (uint64_t)(uintptr_t)obj;
+  orig_ran = 0;
+  rc_hook_call(ESCAPE, ctx, o_escape);
+  CHECK_EQ(ctx->r[4], (uint64_t)(uintptr_t)&stack_[9]);
+  return orig_ran;
 }
 static uint32_t orig_app;
 static int owned_answer;
@@ -4930,6 +4976,29 @@ static void alt_window_edges(void) {
   CHECK_EQ(rs_mods_coop_focus_index("Buttons.arrangementX1.States"), -1);
 }
 
+// Escape on the main menu: the two calls of the question's Yes, in its order, and no question
+static void main_menu_escape(void) {
+  title_holder = game_alloc(16);
+  // before there is a holder, the game's own way
+  CHECK_EQ(call_escape(), 1);
+  CHECK_EQ(title_calls + title_clears, 0);
+  put_ptr(data + D_HOLDER, title_holder);
+  CHECK_EQ(call_escape(), 0);
+  CHECK_EQ(title_calls, 1);
+  CHECK_EQ(title_clears, 1);
+  // pressed again while the menu leaves: neither a second return nor the question
+  CHECK_EQ(call_escape(), 0);
+  CHECK_EQ(title_calls, 1);
+  // back on the menu later: as the first time
+  const double again = rs_mods_back_again_s;
+  rs_mods_back_again_s = 0;
+  CHECK_EQ(call_escape(), 0);
+  rs_mods_back_again_s = again;
+  CHECK_EQ(title_calls, 2);
+  CHECK_EQ(title_clears, 2);
+  CHECK_EQ(title_bad, 0);
+}
+
 int main(void) {
 #ifdef RC_GUEST32
   CHECK(!rc32_mem_init());
@@ -4972,6 +5041,7 @@ int main(void) {
   start();
   intro();
   ownership();
+  main_menu_escape();
   saved_input();
   skip_tuner();
   menu_retry();

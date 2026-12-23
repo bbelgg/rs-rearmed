@@ -225,6 +225,8 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 **Not tested or not done yet**
 
+- **Escape on the main menu** (not released): goes to the title with no question, the Mac's hook. Neither game has been
+  run on Linux with it.
 - **Learn & Play** (new in 1.24.0): played with ALSA's exclusive mode and a USB interface, and with MangoHud. Not yet
   checked one by one:
   - the three window modes and their Resets;

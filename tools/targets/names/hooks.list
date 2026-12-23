@@ -155,6 +155,7 @@ player_tuner_start        # (tuner, int mode, int): a new tuner begins, and the 
 pause_stage_load          # (stage, &definition) -> bool: the pause menu of a song is made, with its small tuners: one, and in multiplayer a second; players_pause.c
 main_menu_access          # (main menu) -> bool: what Player 1 may open is written to its buttons when that changed; Disconnected closes MULTIPLAYER and the Tone Designer; players_menu.c
 main_menu_select          # (main menu, ...): a button of it is pressed; MULTIPLAYER opens a message instead while the menu keeps it closed; players_menu.c
+main_menu_back            # (main menu): Escape on the main menu: the game asks whether to quit, and its Yes goes to the title screen; mods_shared.c goes there without the question
 session_tuning            # (&out, session, int player): what the session keeps of a player's tunings ("Tuning" in tuning.transient.json), counted
 profile_of_player         # (&out, database, int player): a player's entry of Persistent.Profiles, counted, or null
 tuning_save               # (int player, &tuning): the profile's current tuning, for the instrument the player has

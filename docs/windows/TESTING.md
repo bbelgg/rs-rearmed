@@ -456,8 +456,11 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
 - **Tools** (Space on the main menu): OPTIONS (Down 3), VISUAL SETTINGS (Down 2), VENUE MODE (Down 7), Return, then
   Return on On. From then on a song opens a portal to a venue about 30 s in, with or without a guitar. Esc four
   times goes back to the menu. The rooms of Session Mode are reverbs, not venues.
-- **Quitting.** Esc on the main menu, then Return on "Yes, quit", goes to the title, not out of the game. Esc there,
-  then Return on EXIT GAME, is the game's own Exit, which saves the profile. keyfifo's `quit` ends the run.
+- **Quitting.** EXIT GAME is the main menu's last entry: eight Downs from LEARN A SONG, half a second apart, then
+  Return, and Return on its question. That is the game's own Exit, which saves the profile. Esc on the main menu goes
+  to the title with no question. Esc there and Return on EXIT GAME quits too. An Esc in the menu's first seconds can
+  be lost, as any key there: `[rs-mods] main menu: Escape, to the title screen` in the log says one was taken.
+  keyfifo's `quit` ends the run.
 
 **Checks that have a route.** What is the same in both editions is said once, log lines included, in
 [Mac testing](../mac/TESTING.md#unattended-runs). This is what differs here.

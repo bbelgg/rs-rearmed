@@ -144,6 +144,7 @@ player_tuner_start	0x100526cf0	6	yes
 pause_stage_load	0x1007c2d20	6	yes	
 main_menu_access	0x100357380	6	yes	
 main_menu_select	0x10035d340	6	yes	
+main_menu_back	0x100360100	6	yes	
 session_tuning	0x10053a290	6	yes	
 profile_of_player	0x10009d390	6	yes	
 tuning_save	0x10053af30	6	yes	

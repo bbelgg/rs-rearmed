@@ -706,6 +706,8 @@ What differs, fix by fix:
   - `frontend_open_file` is a native function here, as the original's lower-casing of the path is behind a packer
     stub. For a `cacheN.7z` it opens `PatchUpdate/<name>` first, then does what the original does.
 - **Exit Game**: the same entry and the same edit as the Mac edition's. The game has the action.
+- **Escape on the main menu**: the shared hook. `main_menu_back` is at 0x11e25e0 here, and the menu's update
+  (0x11defa0) makes the same two calls at the question's Yes as the Mac's.
 - **Enumerate**: the same entry and the same code as the Mac edition's. These are the overlay's two edits, and
   `shims/steam/src/enumerate.h`, compiled in through `interfaces.cpp`. `steam32.c` answers `IsOverlayEnabled` and
   posts the `DlcInstalled_t`. The game folder is `LP_GAME_DIR`.

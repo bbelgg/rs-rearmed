@@ -112,6 +112,8 @@ rs_profile_service_ctor        # RSProfileService_MacOS constructor
 rs_connect_service             # the RSConnectService global
 rs_connect_game_interface      # the RSConnectGameInterface global
 service_manager_holder         # holder of the efd ServiceManager
+return_to_title                # (service holder): the game goes back to the title screen: what the Yes of the main menu's question on Escape does first
+return_to_title_clear          # (): and next: the lists of a global are emptied
 
 # efd_qi (overrides/gen/efd_qi.c)
 GRCamera_class_info                                    # class-info table

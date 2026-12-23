@@ -741,6 +741,34 @@ static void after_input_list(rc_ctx *c, void *user) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Escape on the main menu goes to the title screen, where a player picks a profile. In the original it asks "Are you
+// sure you want to quit?" first (RS2BackToTitleScreenConfirm), but its "Yes, quit." goes to the title and quits
+// nothing: EXIT GAME, with a question of its own, is what quits to the desktop. So the menu's way back
+// (main_menu_back) makes the two calls the menu's update makes at that Yes, and the question is not opened.
+//
+// The menu takes keys until the title has replaced it, and a second return would be queued behind the first: an
+// Escape soon after one that was taken does nothing. A game without the names keeps the question.
+// ------------------------------------------------------------------------------------------------
+double rs_mods_back_again_s = 3.0;  // (a variable for the test)
+static double g_back_at = -1;  // when an Escape last went to the title; -1: none yet
+
+static int before_main_menu_back(rc_ctx *c, void *user) {
+  (void)user;
+  const void *at = (const void *)(uintptr_t)RC_GA(service_holder);
+  const uint64_t holder = rc_guest_ptr_size == 8 ? RC_LD(uint64_t, at) : RC_LD(uint32_t, at);
+  if (!holder) return 0;
+  const double now = now_s();
+  if (g_back_at < 0 || now - g_back_at >= rs_mods_back_again_s) {
+    g_back_at = now;
+    rs_mods_logf("main menu: Escape, to the title screen");
+    OV_GUEST(return_to_title, holder);
+    OV_GUESTV(return_to_title_clear, NULL, 0);
+  }
+  ov_ret_void(c);
+  return 1;
+}
+
+// ------------------------------------------------------------------------------------------------
 // Skip Tuner in a Guitarcade game's tuner. Where the tuner menu sets its buttons up, it offers Skip Tuner (button
 // 0xac) unless it is the Tuner of the tools or a lesson's, a first encounter, or a tuner that goes on to a
 // Guitarcade game: it reads the stage its OnComplete names and leaves the button out for "Guitarcade_Game". That
@@ -1606,6 +1634,9 @@ void rs_mods_start(void) {
     rs_mods_logf("no hook point for Player 2's saved input");
   if (RC_HAS_OFF(input_list_cable) && rc_hook_add_name("input_list", NULL, after_input_list, NULL))
     rs_mods_logf("no hook point for the input list");
+  if (!rc_addr("service_holder") || !rc_addr("return_to_title") || !rc_addr("return_to_title_clear") ||
+      rc_hook_add_name("main_menu_back", before_main_menu_back, NULL, NULL))
+    rs_mods_logf("no hook point for Escape on the main menu");
   if (rs_mods_cfg.fixes) rs_mods_raise_nofile();
   rs_mods_logf("fixes %s, bypass %s, overlay %s, intro skip %s, autosave %s, budget %.0f ms",
                rs_mods_cfg.fixes ? "on" : "off", rs_mods_cfg.bypass ? "on" : "off", rs_mods_cfg.overlay ? "on" : "off",

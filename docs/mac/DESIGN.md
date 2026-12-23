@@ -1126,6 +1126,17 @@ The main menu's UPLAY can't work here. The same overlay makes it EXIT GAME (`ui_
 the game has in every language, and the `OnSelect`, `ExitGame`). The game asks with its own dialog, then quits as it
 does on Cmd+Q.
 
+### Escape on the main menu
+
+Always on (`mods_shared.c`, one source for every edition). Escape goes to the title screen, where Return brings the
+profile list. The original asks "Are you sure you want to quit?" first, and its Yes goes to the title too.
+
+- It is a pre hook on `main_menu_back`, which opens that question (`RS2BackToTitleScreenConfirm`). The hook makes the
+  two calls the menu's update makes at the Yes, `return_to_title` and `return_to_title_clear`, and skips the function.
+- The menu still takes keys while it leaves, and a second return would be queued behind the first. So an Escape within
+  three seconds of one that was taken does nothing.
+- The log says `[rs-mods] main menu: Escape, to the title screen`.
+
 ### Enumerate
 
 The same overlay makes the main menu's SHOP into ENUMERATE. It changes only the label and sort orders. Its `OnSelect`

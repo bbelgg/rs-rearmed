@@ -12,7 +12,8 @@ is not, rs_install.py keeps to the terminal, or to zenity's progress window. The
 commands, run as a child that writes progress lines (--progress-lines), as the Mac installer runs its scripts.
 
 For a test with no person at hand: --screenshot FILE draws the window, saves a picture of it and ends; with
---page settings it is the settings page's (advanced: with Advanced open; info: with the first option's information).
+--page settings it is the settings page's (advanced: with Advanced open; info: with the first option's information),
+with --page mods the third-party mods' (with nothing asked of the network).
 """
 import os
 import signal
@@ -29,6 +30,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 import rs_dropdown  # noqa: E402
 import rs_install  # noqa: E402
 import rs_lp  # noqa: E402
+import rs_mods  # noqa: E402
 import rs_settings  # noqa: E402
 
 TITLE = "RS Re-ARMed Installer"
@@ -64,6 +66,7 @@ CSS = """
 .rs-bar trough { border: none; background-color: alpha(@theme_fg_color, 0.12); }
 .rs-info { padding: 2px 4px; min-height: 0; min-width: 0; color: alpha(@theme_fg_color, 0.55); }
 .rs-info:hover, .rs-info:checked { color: @theme_fg_color; }
+.rs-warning { color: @warning_color; }
 .rs-newer { padding: 0 2px; min-height: 0; }
 .rs-info label { font-family: serif; font-weight: bold; font-size: 0.75em; border: 1.5px solid currentColor;
                  border-radius: 9999px; min-width: 13px; min-height: 13px; padding: 0; }
@@ -373,6 +376,177 @@ class SettingsPage(Gtk.Dialog):
             return True
 
 
+# --- Third-party mods -----------------------------------------------------------------------------------------
+
+class ModRow:
+    def __init__(self, mod):
+        self.mod = mod
+        self.release = self.problem = None
+        self.said, self.failed = "", False  # how the last install ended
+
+
+class ModsPage(Gtk.Dialog):
+    """The optional mods from other projects (rs_mods.py): what each does, what is installed, and its buttons. After the
+    Mac installer's page (ThirdPartyModsSheet). UPDATE: [(mod, release)] to update at once (the window's offer was
+    taken); with ASK off nothing is asked of the network (a test's picture)."""
+
+    def __init__(self, parent, home, update=(), ask=True):
+        super().__init__(title="Third-party mods", transient_for=parent, modal=True)
+        apply_style(self)
+        self.home, self.closed = home, False
+        self.queue, self.busy = [], None   # one install at a time
+        self.placing = self.stopping = False
+        self.set_default_size(600, -1)
+        self.set_resizable(False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        for side in ("start", "end", "top", "bottom"):
+            getattr(box, "set_margin_" + side)(20)
+        box.pack_start(styled(label("Third-party mods"), "rs-sheet-title"), False, False, 0)
+        box.pack_start(label("These are third-party mods, not part of RS Re-ARMed. The game works without them. Each has "
+                             "its own releases and support.", dim=True, wrap=True), False, False, 0)
+        self.rows = [ModRow(m) for m in rs_mods.mods()]
+        for row in self.rows:
+            line = Gtk.Separator()
+            line.set_margin_top(10)
+            line.set_margin_bottom(6)
+            box.pack_start(line, False, False, 0)
+            box.pack_start(label(row.mod["name"], bold=True), False, False, 0)
+            box.pack_start(label(rs_mods.text(row.mod), dim=True, wrap=True), False, False, 0)
+            row.status = styled(label("", wrap=True), "rs-step")
+            box.pack_start(row.status, False, False, 0)
+            buttons = Gtk.Box(spacing=8)
+            row.action, row.open, row.more, row.cancel = (
+                Gtk.Button(label=t) for t in ("Install", "Open", "Read more on GitHub", "Cancel"))
+            row.spinner = Gtk.Spinner()
+            for b, clicked in ((row.action, self.act), (row.open, self.open_app), (row.more, self.read_more),
+                               (row.cancel, self.cancel)):
+                b.connect("clicked", lambda _, clicked=clicked, row=row: clicked(row))
+                b.get_accessible().set_description(row.mod["name"])
+            row.more.set_tooltip_text(row.mod["page"])
+            for w in (row.action, row.open, row.more, row.cancel, row.spinner):
+                w.set_no_show_all(w is not row.more)
+                buttons.pack_start(w, False, False, 0)
+            box.pack_start(buttons, False, False, 0)
+        if not self.rows:
+            box.pack_start(label("The list of mods is missing from this copy of RS Re-ARMed."), False, False, 0)
+        self.get_content_area().pack_start(box, True, True, 0)
+        self.done = self.add_button("Done", Gtk.ResponseType.CLOSE)
+        self.done.get_parent().set_margin_end(20)
+        self.done.get_parent().set_margin_bottom(14)
+        self.connect("destroy", self.gone)
+        # (a mod's own app may have installed or removed something meanwhile)
+        self.connect("notify::is-active", lambda *_: self.is_active() and self.show_rows())
+        for row in self.rows:
+            row.release = next((r for m, r in update if m["id"] == row.mod["id"] and rs_mods.update_fits(m, home, r)), None)
+            if row.release:
+                self.queue.append(row)
+            elif ask:
+                threading.Thread(target=self.look_up, args=(row,), daemon=True).start()
+        self.show_all()
+        self.show_rows()
+        self.next()
+
+    def gone(self, _):
+        self.closed = True
+
+    def later(self, what, *args):
+        """WHAT done on the window's thread, unless the page has closed."""
+        GLib.idle_add(lambda: (None if self.closed else what(*args)) and False)
+
+    def look_up(self, row):
+        try:
+            found, problem = rs_mods.latest(row.mod), None
+        except rs_mods.Refused as e:
+            found, problem = None, str(e)
+        except Exception as e:  # noqa: BLE001  (whatever it is, the page must not go on looking)
+            found, problem = None, "Its newest version could not be looked up: %s." % e
+
+        def got():
+            row.release, row.problem = found, problem
+            self.show_row(row)
+        self.later(got)
+
+    def show_rows(self):
+        for row in self.rows:
+            self.show_row(row)
+
+    def show_row(self, row):
+        s = rs_mods.status(row.mod, self.home, row.release, row.problem)
+        busy = self.busy is row
+        if busy:
+            size = rs_mods.the_file(row.release)["size"]
+            row.status.set_text("Installing %s…" % row.release["version"] if self.placing else
+                                "Downloading %s (%s)…" % (row.release["version"], GLib.format_size(size)))
+        else:
+            row.status.set_text("\n".join(t for t in (s.text, row.said) if t))
+        style = row.status.get_style_context()
+        (style.add_class if not busy and (s.blocked or row.failed) else style.remove_class)("rs-warning")
+        row.action.set_label(s.action or "Install")
+        row.action.set_visible(bool(s.action))
+        row.action.set_sensitive(self.busy is None and not s.blocked)
+        row.open.set_visible(os.path.isfile(rs_mods.app(row.mod)))
+        row.open.set_sensitive(not busy)
+        row.cancel.set_visible(busy)
+        row.cancel.set_sensitive(not self.placing and not self.stopping)
+        row.spinner.set_visible(busy)
+        (row.spinner.start if busy else row.spinner.stop)()
+        self.done.set_sensitive(self.busy is None)
+
+    def next(self):
+        if self.busy is not None or not self.queue:
+            return
+        row = self.busy = self.queue.pop(0)
+        self.placing = self.stopping = False
+        row.said, row.failed = "", False
+        self.show_rows()
+        threading.Thread(target=self.install, args=(row,), daemon=True).start()
+
+    def install(self, row):
+        """(On a thread of its own.)"""
+        def placing():
+            self.placing = True
+            self.later(self.show_rows)
+        try:
+            rs_mods.install(row.mod, self.home, row.release, placing, lambda: self.stopping)
+            said, failed = "Done. Click Open to set it up.", False
+        except rs_mods.Cancelled:
+            said, failed = "", False
+        except rs_mods.Refused as e:
+            said, failed = str(e), True
+        except Exception as e:  # noqa: BLE001  (whatever it is, the page must not stay busy)
+            said, failed = "The mod could not be installed: %s" % e, True
+
+        def ended():
+            self.busy, self.placing = None, False
+            row.said, row.failed = said, failed
+            self.show_rows()
+            self.next()
+        self.later(ended)
+
+    def act(self, row):
+        self.queue.append(row)
+        self.next()
+
+    def cancel(self, _):
+        if self.placing:
+            return
+        self.queue, self.stopping = [], True
+        self.show_rows()
+
+    def open_app(self, row):
+        if not rs_mods.open_app(row.mod, self.home):
+            alert(self, "%s could not be opened" % row.mod["name"], "Get it again from its page on GitHub.")
+
+    def read_more(self, row):
+        self.get_transient_for().open_uri(row.mod["page"])
+
+    def run_page(self):
+        while True:
+            self.run()
+            if self.busy is None:  # (Escape or the title bar's close during an install: Cancel is there for it)
+                return
+
+
 # --- the window -----------------------------------------------------------------------------------------------
 
 GUIDE_BUTTON = {"steam-missing": "Get Steam", "steam-starting": "Open Steam", "sign-in": "Open Steam",
@@ -410,6 +584,8 @@ class Installer(Gtk.Window):
         self.what = ""           # "install" or "refresh"
         self.stopped = False
         self.guide_code = ""
+        self.mod_updates = []    # newer releases of the mods that are installed, until the player has answered
+        self.offering = False    # the box offers them
         self.result_action = None
         self.result_second = None  # the box's second button when nothing runs, if not Show Log File
         self.log_file = None
@@ -485,6 +661,17 @@ class Installer(Gtk.Window):
         self.settings = Gtk.Button(label="Settings and switches…")
         self.settings.connect("clicked", self.show_settings)
         line.pack_end(self.settings, False, False, 0)
+        box.pack_start(line, False, False, 0)
+
+        line = Gtk.Box(spacing=10)
+        line.set_margin_top(4)
+        line.pack_start(styled(label("Extras:"), "rs-row-label"), False, False, 0)
+        hint = styled(label("Optional mods from other projects", dim=True), "rs-hint")
+        hint.set_ellipsize(Pango.EllipsizeMode.END)
+        line.pack_start(hint, True, True, 0)
+        self.mods = Gtk.Button(label="Third-party mods…")
+        self.mods.connect("clicked", lambda w: self.show_mods())
+        line.pack_end(self.mods, False, False, 0)
         box.pack_start(line, False, False, 0)
 
         self.dlc = Gtk.CheckButton(label="Download my DLC with Steam")
@@ -592,6 +779,50 @@ class Installer(Gtk.Window):
         self.newer.set_tooltip_text("You are running v%s. The link opens the release's page." % version())
         self.newer.show()
 
+    # --- the third-party mods
+
+    def ask_mods(self):
+        """The newest releases of the mods that are installed, asked away from the window's thread; offered in the box."""
+        def ask():
+            found = rs_mods.updates(self.home)
+
+            def got():
+                self.mod_updates = found
+                self.offer_mods()
+            if found:
+                GLib.idle_add(lambda: got() and False)
+        threading.Thread(target=ask, daemon=True).start()
+
+    def offer_mods(self):
+        """The box offers them until the player answers, when nothing runs and it isn't saying something else."""
+        if not self.mod_updates or self.child is not None or (self.guide.get_visible() and not self.offering):
+            return
+        # (the page may have updated one meanwhile)
+        self.mod_updates = updates = [(m, r) for m, r in self.mod_updates if rs_mods.update_fits(m, self.home, r)]
+        if self.offering:
+            self.hide_guide()
+        if not updates:
+            return
+        one = len(updates) == 1
+        self.show_guide("%s %s available" % (" and ".join("%s %s" % (m["name"], r["version"]) for m, r in updates),
+                                             "is" if one else "are"),
+                        "%s you have installed. Quit the game before you update."
+                        % ("This is a third-party mod" if one else "These are third-party mods"), "Update", "Later")
+
+        def answered(update):
+            self.mod_updates = []
+            self.hide_guide()
+            if update:
+                self.show_mods(updates)
+        self.offering = True
+        self.result_action, self.result_second = lambda: answered(True), lambda: answered(False)
+
+    def show_mods(self, update=()):
+        page = ModsPage(self, self.home, update)
+        page.run_page()
+        page.destroy()
+        self.offer_mods()  # (what is offered may be installed now)
+
     # --- what is there, and the buttons that follow from it
 
     def learn_play(self):
@@ -616,6 +847,7 @@ class Installer(Gtk.Window):
             self.detail.set_text("")
             self.set_log(self.what_happens())
             self.suggest_usb_steady()
+            self.offer_mods()
         self.update_buttons()
 
     def update_dlc(self):
@@ -677,6 +909,7 @@ class Installer(Gtk.Window):
             w.set_sensitive(not running)
         self.update_dlc()
         self.settings.set_sensitive(not running)
+        self.mods.set_sensitive(not running)
         self.install.set_sensitive(not running)
         self.install.set_label("Install Again" if there else "Install")
         self.refresh.set_visible(there)
@@ -718,6 +951,7 @@ class Installer(Gtk.Window):
 
     def hide_guide(self):
         self.guide_code, self.result_action, self.result_second = "", None, None
+        self.offering = False
         self.guide.hide()
 
     def guide_clicked(self, _):
@@ -783,6 +1017,7 @@ class Installer(Gtk.Window):
             alert(self, rs_settings.title(rs_settings.OPTION[rs_settings.USB_RULE_KEY]), note, Gtk.MessageType.WARNING)
         if then:
             then()
+        self.offer_mods()
 
     # --- a run
 
@@ -906,7 +1141,9 @@ class Installer(Gtk.Window):
             def done():
                 self.show_guide("The game files are up to date" if self.what == "refresh" else
                                 "%s is installed" % (rs_lp.NAME if self.learn_play() else "RS Re-ARMed"),
-                                ("Custom songs go in %s." % os.path.join(self.edition_home(), "game", "dlc")) + note,
+                                ("Custom songs go in %s." % os.path.join(self.edition_home(), "game", "dlc")) + note
+                                + ("" if self.what == "refresh" or rs_mods.any_installed(self.home) else
+                                   "\nOptional extras from other projects are under Third-party mods…, above."),
                                 "Play",
                                 "Show Log File")
                 self.result_action = self.start_game
@@ -1005,6 +1242,8 @@ def main(argv=None):
     win = Installer(a.home, a.steam)
     if not a.screenshot or os.environ.get("RS_UPDATE_URL"):  # (a test's picture: only a test's answer)
         win.ask_release()
+    if not a.screenshot:
+        win.ask_mods()
     if a.page in ("settings", "advanced", "info"):
         page = win.settings_page()
         if a.page in ("advanced", "info"):
@@ -1013,6 +1252,11 @@ def main(argv=None):
             page.resize(680, 1500)
         if a.page == "info":  # (the first option's bubble, open)
             GLib.timeout_add(300, lambda: page.infos[0].set_active(True) and False)
+        if a.screenshot:
+            screenshot(page, a.screenshot)
+        GLib.idle_add(lambda: page.run_page() and False)
+    elif a.page == "mods":
+        page = ModsPage(win, win.home, ask=not a.screenshot)
         if a.screenshot:
             screenshot(page, a.screenshot)
         GLib.idle_add(lambda: page.run_page() and False)

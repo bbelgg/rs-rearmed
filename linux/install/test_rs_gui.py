@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """linux/install/rs_gui.py: the installer's window and its Settings and switches page, built for real with GTK 3 in a
-made-up home: the page of each game, what it writes and where, the button with Learn & Play chosen, and the step line
-as a setup's output comes. Needs PyGObject and a display with a screen (xvfb-run on a machine with none); skips
-without them.
+made-up home: the page of each game, what it writes and where, the button with Learn & Play chosen, the step line
+as a setup's output comes, and the third-party mods' page and offer. Needs PyGObject and a display with a screen
+(xvfb-run on a machine with none); skips without them.
 
     GDK_BACKEND=x11 xvfb-run -a python3 linux/install/test_rs_gui.py
 
@@ -15,6 +15,8 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -33,6 +35,7 @@ except (ImportError, ValueError):
 if GTK:
     import rs_dropdown
     import rs_gui
+    import rs_mods
 import rs_lp  # noqa: E402
 import rs_mac  # noqa: E402
 import rs_settings  # noqa: E402
@@ -569,6 +572,200 @@ class Lists(unittest.TestCase):
         self.assertGreater(len(lists), 5)
         for c in lists:
             self.assertIsInstance(c, rs_dropdown.Dropdown)
+
+
+@unittest.skipUnless(GTK, "no GTK 3 for Python, or no display")
+class ThirdPartyMods(unittest.TestCase):
+    """The page of the third-party mods and the box's offer, on made-up releases: rs_mods.py's own work is
+    test_rs_mods.py's."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="rs-gui-test-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.newest, self.installs, self.opened = {}, [], []
+        self.do = lambda placing, cancelled: placing()
+        self.first, self.second = (m["id"] for m in rs_mods.mods())
+        for patch in (mock.patch.object(rs_lp, "offered", return_value=True),
+                      mock.patch.object(rs_settings, "usb_rule_suggested", return_value=[]),
+                      mock.patch.object(rs_gui.rs_install, "MACHINE", "x86_64"),  # (which has both games to choose)
+                      mock.patch.object(rs_gui.rs_install, "version", lambda build=True: "1.24.0"),
+                      mock.patch.dict(os.environ, {"XDG_DATA_HOME": os.path.join(self.home, "data")}),
+                      mock.patch.object(rs_mods, "latest", self.latest),
+                      mock.patch.object(rs_mods, "install", self.install),
+                      mock.patch.object(rs_mods, "open_app", lambda mod, home: self.opened.append((mod["id"], home)) or True)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        os.makedirs(os.path.join(self.home, "game"))
+        self.win = rs_gui.Installer(self.home)
+        self.addCleanup(self.win.destroy)
+
+    def release(self, version):
+        return {"version": version, "files": [{"system": "linux", "machine": rs_gui.rs_install.MACHINE, "name": "x.AppImage",
+                                               "needs": {}, "size": 2000000, "sha256": ""}]}
+
+    def latest(self, mod):
+        if mod["id"] not in self.newest:
+            raise rs_mods.Refused("Not looked up.")
+        return self.release(self.newest[mod["id"]])
+
+    def library(self, mod, version):
+        os.makedirs(os.path.join(self.home, "mods"), exist_ok=True)
+        with open(os.path.join(self.home, "mods", mod["library"] + ".so"), "w") as f:
+            f.write("%s%s\0" % (mod["version_tag"], version))
+
+    def install(self, mod, home, release, placing, cancelled):
+        self.installs.append((mod["id"], release["version"]))
+        self.do(placing, cancelled)
+        self.library(mod, release["version"])
+        os.makedirs(os.path.dirname(rs_mods.app(mod)), exist_ok=True)
+        with open(rs_mods.app(mod), "w") as f:
+            f.write("#!/bin/sh\nmkdir squashfs-root; echo X-AppImage-Version=%s > squashfs-root/a.desktop\n" % release["version"])
+        os.chmod(rs_mods.app(mod), 0o755)
+
+    def until(self, what, seconds=10):
+        end = time.monotonic() + seconds
+        while not what():
+            self.assertLess(time.monotonic(), end, "waited too long")
+            if not GLib.MainContext.default().iteration(False):
+                time.sleep(0.005)
+
+    def page(self, **kw):
+        page = rs_gui.ModsPage(self.win, self.home, **kw)
+        self.addCleanup(page.destroy)
+        if kw.get("ask", True):
+            self.until(lambda: all(r.release or r.problem for r in page.rows))
+        return page
+
+    def test_what_it_shows_and_an_install(self):
+        self.newest = {self.first: "2.0.0"}
+        page = self.page()
+        one, two = page.rows
+        self.assertEqual(one.status.get_text(), "Not installed, 2.0.0 available.")
+        self.assertEqual((one.action.get_label(), one.action.get_visible(), one.open.get_visible()), ("Install", True, False))
+        self.assertEqual(two.status.get_text(), "Not installed. Not looked up.")
+        self.assertFalse(two.action.get_visible())
+        with mock.patch.object(self.win, "open_uri") as opened:
+            two.more.clicked()
+        opened.assert_called_once_with("https://github.com/innuendo486/rearmed-songbridge")
+        self.assertEqual(self.installs, [])  # (nothing without a click)
+        one.action.clicked()
+        self.until(lambda: page.busy is None)
+        self.assertEqual(self.installs, [(self.first, "2.0.0")])
+        self.assertEqual(one.status.get_text(), "2.0.0 installed, the latest version.\nDone. Click Open to set it up.")
+        self.assertFalse(one.action.get_visible())
+        one.open.clicked()
+        self.assertEqual(self.opened, [(self.first, self.home)])
+        with mock.patch.object(rs_mods, "open_app", return_value=False), mock.patch.object(rs_gui, "alert") as told:
+            one.open.clicked()
+        self.assertIn("could not be opened", told.call_args[0][1])
+
+    def test_an_unexpected_error_ends_the_looking(self):
+        with mock.patch.object(rs_mods, "latest", side_effect=OSError("no room")):
+            page = self.page()
+        self.assertEqual(page.rows[0].status.get_text(),
+                         "Not installed. Its newest version could not be looked up: no room.")
+
+    def test_cancel_and_what_waits_meanwhile(self):
+        self.newest = {self.first: "2.0.0", self.second: "3.0.0"}
+        page = self.page()
+        one, two = page.rows
+
+        def slow(placing, cancelled):
+            while not cancelled():
+                time.sleep(0.005)
+            raise rs_mods.Cancelled()
+        self.do = slow
+        one.action.clicked()
+        self.assertEqual(one.status.get_text(), "Downloading 2.0.0 (2.0\u00a0MB)…")
+        self.assertEqual((one.cancel.get_visible(), one.cancel.get_sensitive()), (True, True))
+        self.assertFalse(two.action.get_sensitive() or page.done.get_sensitive())
+        one.cancel.clicked()
+        self.until(lambda: page.busy is None)
+        self.assertEqual(one.status.get_text(), "Not installed, 2.0.0 available.")
+        self.assertTrue(two.action.get_sensitive() and page.done.get_sensitive() and one.action.get_sensitive())
+
+    def test_it_stays_open_during_an_install_and_says_what_failed(self):
+        self.newest = {self.first: "2.0.0"}
+        page = self.page()
+        go = threading.Event()
+
+        def fails(placing, cancelled):
+            placing()
+            go.wait(10)
+            raise rs_mods.Refused("The game is running.")
+        self.do = fails
+        page.rows[0].action.clicked()
+        self.until(lambda: page.rows[0].status.get_text() == "Installing 2.0.0…")
+        self.assertFalse(page.rows[0].cancel.get_sensitive())
+        GLib.idle_add(lambda: page.response(Gtk.ResponseType.DELETE_EVENT) and False)
+
+        def then():
+            self.assertIsNotNone(page.busy)
+            go.set()
+            self.until(lambda: page.busy is None)
+            page.response(Gtk.ResponseType.CLOSE)
+            return False
+        GLib.timeout_add(150, then)
+        page.run_page()
+        self.assertEqual(page.rows[0].status.get_text(), "Not installed, 2.0.0 available.\nThe game is running.")
+        self.assertTrue(page.rows[0].status.get_style_context().has_class("rs-warning"))
+
+    def test_the_offer_of_an_update(self):
+        mod = rs_mods.mods()[0]
+        self.library(mod, "1.0.0")
+        self.newest = {self.first: "2.0.0", self.second: "3.0.0"}
+        self.win.ask_mods()
+        self.until(lambda: self.win.guide.get_visible())
+        self.assertEqual(self.win.guide_title.get_text(), "Re-ARMed Mods 2.0.0 is available")
+        self.assertIn("third-party mod", self.win.guide_text.get_text())
+        self.assertEqual((self.win.guide_action.get_label(), self.win.guide_second.get_label()), ("Update", "Later"))
+
+        def shut():
+            page = next((w for w in Gtk.Window.list_toplevels() if isinstance(w, rs_gui.ModsPage) and w.get_visible()), None)
+            if page is None or page.busy is not None:
+                return True
+            page.response(Gtk.ResponseType.CLOSE)
+            return False
+        GLib.timeout_add(20, shut)
+        self.win.guide_action.clicked()  # (the page opens and updates; it returns when the page is closed)
+        self.assertEqual(self.installs, [(self.first, "2.0.0")])
+        self.assertFalse(self.win.guide.get_visible())
+
+    def test_the_offer_waits_for_the_box_and_later_ends_it(self):
+        mod = rs_mods.mods()[0]
+        self.library(mod, "1.0.0")
+        self.win.show_guide("Something else", "of the user's", "", "OK")
+        self.win.mod_updates = [(mod, self.release("2.0.0"))]
+        self.win.offer_mods()
+        self.assertEqual(self.win.guide_title.get_text(), "Something else")
+        self.win.game.set_active_id("learnplay")  # (which clears the box)
+        self.assertEqual(self.win.guide_title.get_text(), "Re-ARMed Mods 2.0.0 is available")
+        self.win.game.set_active_id("mac")  # (and it is still there with the other game)
+        self.assertTrue(self.win.guide.get_visible())
+        self.assertEqual(self.win.guide_title.get_text(), "Re-ARMed Mods 2.0.0 is available")
+        self.win.guide_second.clicked()
+        self.assertFalse(self.win.guide.get_visible())
+        self.win.offer_mods()
+        self.assertFalse(self.win.guide.get_visible())
+
+    def test_the_offer_goes_when_the_page_has_updated_the_mod(self):
+        mod = rs_mods.mods()[0]
+        self.library(mod, "1.0.0")
+        self.win.mod_updates = [(mod, self.release("2.0.0"))]
+        self.win.offer_mods()
+        self.assertTrue(self.win.guide.get_visible())
+        with mock.patch.object(rs_gui.ModsPage, "run_page", lambda page: self.library(mod, "2.0.0")):
+            self.win.show_mods()
+        self.assertFalse(self.win.guide.get_visible())
+        self.assertEqual(self.win.mod_updates, [])
+
+    def test_the_button_rests_while_a_setup_runs(self):
+        self.win.child = mock.Mock()
+        self.win.update_buttons()
+        self.assertFalse(self.win.mods.get_sensitive())
+        self.win.child = None
+        self.win.update_buttons()
+        self.assertTrue(self.win.mods.get_sensitive())
 
 
 if __name__ == "__main__":

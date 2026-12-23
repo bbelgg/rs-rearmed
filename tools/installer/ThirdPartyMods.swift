@@ -168,6 +168,7 @@ func modStatus(_ games: [ModdedGame], app: String?, release: ModRelease?, proble
         : oldApp != nil ? .update : .none
     var text = installed
     if !old.isEmpty || !lack.isEmpty { text += ", \(new) available" }
+    else if app == nil { text += ", but its app is missing" }
     else if newer { text += ", newer than the latest release (\(new))" }
     else if let oldApp = oldApp { text += ", but its app is version \(oldApp)" }
     else { text += ", the latest version" }

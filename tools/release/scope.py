@@ -100,6 +100,7 @@ SUITES = {
                       "Learn & Play's setup and build driver, the Mac game's arm64 setup and build driver", "cmd",
                       "{py} linux/test_import_census.py && {py} linux/test_first_run.py && {py} linux/test_loader.py"
                       " && {py} linux/install/test_rs_install.py && {py} linux/install/test_rs_settings.py"
+                      " && {py} linux/install/test_rs_mods.py"
                       " && {py} linux/install/test_lp_build_linux.py && {py} linux/install/test_rs_lp.py"
                       " && {py} linux/install/test_rs_gui.py && {py} linux/install/test_mac_build_linux.py"
                       " && {py} linux/install/test_rs_mac.py"),
@@ -205,7 +206,7 @@ RULES = {
     **{"linux/" + f: rule(suites=["linux"])
        for f in ("latency_test.py", "lp_audio_test.py", "video_test.py", "test_first_run.py", "test_import_census.py", "test_loader.py",
                  "install/test_rs_install.py", "install/test_rs_settings.py", "install/test_rs_lp.py",
-                 "install/test_lp_build_linux.py", "install/test_rs_gui.py")},
+                 "install/test_lp_build_linux.py", "install/test_rs_gui.py", "install/test_rs_mods.py")},
     # (the machine report, Python the AppImage carries as it is, which the setup's machine command runs: a run, no
     # build)
     "linux/first_run.py": rule([LINUX], run=[LINUX], suites=["linux"]),
@@ -216,6 +217,8 @@ RULES = {
     # (its Settings and switches sheet has the launchers' keys: test_settings.py reads all three)
     # (the Linux installer's Settings and switches page is held to this one's lists: linux/install/rs_settings.py)
     "tools/installer/": rule(BOTH, suites=["settings", "update", "mods", "linux"], installer=True),
+    # (the mods both installers offer: the AppImage carries it too, for linux/install/rs_mods.py)
+    "tools/installer/mods.json": rule(ALL, suites=["mods", "linux"], installer=True),
     # (what signs a release's installer, and what an installed one checks it with)
     "tools/release/sign.swift": rule(suites=["release", "update", "mods"]),
     "tools/play-native/": rule(BOTH, suites=["gamefiles", "cache_overlay", "settings"], installer=True),

@@ -196,8 +196,9 @@ and no test of this repository builds or runs them: a change here can break one 
 
 ### What the installer takes of a mod's release
 
-The Mac installer's Third-party mods page (`tools/installer/ThirdPartyMods.swift`) installs and updates the mods listed
-in `tools/installer/mods.json`: rearmed-mods and songbridge (Linux: not yet). Here the dependency runs the other way:
+The Third-party mods page of the Mac installer (`tools/installer/ThirdPartyMods.swift`) and of the Linux one
+(`linux/install/rs_mods.py`) installs and updates the mods listed in `tools/installer/mods.json`: rearmed-mods and
+songbridge. Here the dependency runs the other way:
 the installer rests on what those projects release, from rearmed-mods 0.23.1 and songbridge 0.5.1.
 
 - **`mod.json` and `mod.json.sig`** in each release, made and signed by the mod's own `release/mod_json.py`:
@@ -208,7 +209,9 @@ the installer rests on what those projects release, from rearmed-mods 0.23.1 and
   the same. The private ones are the mods' (a secret of each repository on GitHub), never here. The installers in use
   trust only the key they were built with, so a new key needs a release of this repository.
 - **The app**: its name and bundle id as in `mods.json`, and `--install --home DIR`, which exits with 0 when every
-  installed game has this version or a newer one, else says why on stderr.
+  installed game has this version or a newer one, else says why on stderr. On Linux, an AppImage for each `machine`, with
+  the same `--install --home DIR` (without GTK); `--menu`, which keeps a copy of it at `app_linux` of `mods.json` in the
+  data folder and adds it to the applications menu; and `X-AppImage-Version` in the desktop entry at its root.
 - **The library**: its file name, and the version text in it (`version_tag`).
 
 Installers in use can't be changed: whatever changes here has to keep working with both mods' newest releases, and

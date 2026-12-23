@@ -212,7 +212,7 @@ want "and gets the release, while the newer library and app stay" 0 "" "$(lib on
 home byhand 1.24.0
 has one 2.0.0
 run --mods-status
-want "a mod put there by hand is offered its app" 0 "one [Get the App] 2.0.0 installed, the latest version."
+want "a mod put there by hand is offered its app" 0 "one [Get the App] 2.0.0 installed, but its app is missing."
 
 home oldapp 1.24.0
 has one 2.0.0

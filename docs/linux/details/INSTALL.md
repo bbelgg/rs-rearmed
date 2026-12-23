@@ -54,7 +54,7 @@ instead ([Learn & Play](#learn--play)).
   OpenGL and sound servers.
 - **Python 3**, which the setup and every start run.
 - **`openssl`**. The setup's tools read the game's archives with it: the DLC's AppIDs, the menu overlay and the title
-  logo.
+  logo. The third-party mods page needs OpenSSL 3, to check the mods' signatures.
 - **GTK 3 for Python** (PyGObject), for the installer's window. Without it the setup runs in a terminal, or in a
   progress window of `zenity` where that is installed.
 - **FUSE**, for the AppImage ([What the desktop will ask](#what-the-desktop-will-ask)).
@@ -337,6 +337,7 @@ python3 linux/install/rs_install.py status    # what is set up, and where
 python3 linux/install/rs_install.py run -- --size 1920x1080   # the game, with arguments for rs-rearmed
 python3 linux/install/rs_install.py installer # the installer's window
 python3 linux/install/rs_install.py menu      # RS Re-ARMed in the applications menu
+python3 linux/install/rs_install.py mods      # the third-party mods; `mods --install NAME` installs or updates one
 python3 linux/install/rs_install.py machine   # what this machine has of what the game needs, for a report
 ```
 
@@ -952,6 +953,8 @@ edition runs the Mac game's x86-64 code on a PC. See [the Mac edition's section]
    `~/.local/share/icons/hicolor/scalable/apps/rs-rearmed.svg`. With Learn & Play, delete
    `rs-rearmed-learn-play.desktop` beside the first entry too. To remove Learn & Play alone, delete
    `~/.local/share/rs-rearmed/learn-play` and that entry.
+4. The third-party mods' apps are their own: delete `rearmed-mods` and `rearmed-songbridge` in `~/.local/share`, and the
+   entry and the icon of each, named the same, beside RS Re-ARMed's.
 4. To get the space back, delete Steam's download of the Mac game too. It stays in Steam's download folder:
    `steamapps/content/app_221680`, under the folder Steam's client runs in. The DLC downloads are beside it, a
    `depot_<number>` folder each, in `app_221680` or in an `app_<number>` folder of its own. Where the copy is clones

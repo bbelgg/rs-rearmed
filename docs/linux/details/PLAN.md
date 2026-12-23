@@ -309,17 +309,10 @@ What the edition does today. What has not been tested or done is under [Open iss
 
 To do before a release, and after it, with no promise of when:
 
-- **Third-party mods in the installer.** The Mac installer has the page (not released,
-  [design](../../mac/DESIGN.md#installer-and-build)). Here it needs:
-  - `linux/install/rs_mods.py`, with the same rules and the same list (`tools/installer/mods.json`, which has a
-    `text_linux` where the Mac's text doesn't fit), and the page in `rs_gui.py`;
-  - the AppImage for the PC's processor (`machine` in `mod.json`), kept and put in the menu by its own `--menu`, then
-    `--install --home <home>`;
-  - `needs` compared with this AppImage's version, not each game's;
-  - the signature checked with OpenSSL 3, and a clear message where `openssl` is older;
-  - a mod's AppImage run unpacked where there is no FUSE.
-
-  Both mods' releases already have what it takes, from rearmed-mods 0.23.1 and songbridge 0.5.1.
+- **Third-party mods in the installer** (not released): the page is there, as on the Mac
+  ([design](../DESIGN.md#installer-and-build)). Both mods' published releases were installed with it on arm64 Ubuntu
+  22.04 in a container, with FUSE and without. Still to do: the same on an x86-64 PC, and a game run with mods installed
+  this way.
 - **A third and a fourth player** (new in 1.24.0), a beta, on by default since 2026-12-21.
   [The Mac's plan](../../mac/details/PLAN.md#next-work) says what there is.
   - **All of it is the Mac's**: the code (`tools/ws7/recomp/overrides/mods/players*.c`), the names, the hook points,

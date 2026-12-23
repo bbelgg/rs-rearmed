@@ -211,7 +211,8 @@ The tests by area. "Shared" means Learn & Play uses the same test.
   (`tools/check-shim.sh`).
 - **Linux edition**: `linux.imports` (`linux/test_import_census.py`), `linux.first_run` (`linux/test_first_run.py`),
   `linux.loader` (`linux/test_loader.py`), `linux.install` (`linux/install/test_rs_install.py`), `linux.settings`
-  (`linux/install/test_rs_settings.py`) and `loadscreen.logo` (`tools/loadscreen/test_logo.py`), in this CTest run.
+  (`linux/install/test_rs_settings.py`), `linux.mods` (`linux/install/test_rs_mods.py`) and
+  `loadscreen.logo` (`tools/loadscreen/test_logo.py`), in this CTest run.
   `linux.imports` tests the table of what this game imports from macOS, and what a Linux build does about each. What
   each checks: [Linux testing](../linux/TESTING.md#tests-in-the-repository).
   - The import census checks the table against the decrypted image when there is one, at `RC_IMAGE` or in

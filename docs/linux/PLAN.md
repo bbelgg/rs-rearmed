@@ -57,7 +57,7 @@ With no promise of when:
 - Play the 1.23.0 AppImage as downloaded from the release page.
 - A third and a fourth player (new in 1.24.0): a beta, on by default, from the Mac's code, and played on Linux. What it
   costs a Steam Deck's graphics is still to be measured.
-- Third-party mods in the installer, as on the Mac: install and update rearmed-mods and Song Bridge from it.
+- Try the installer's third-party mods page (not released) on a real PC, and play with the mods it installed.
 - Song Stems on Linux. Its helper is on branches of rearmed-mods' fork, with work left.
 - Try Steam as a Flatpak, and Debian's own package.
 - Measure JACK's delay, and handle its input as PipeWire's is.

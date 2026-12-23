@@ -354,11 +354,12 @@ def game_name(edition=None):
     return "RS Re-ARMed Learn & Play" if edition == "learn-play" else "RS Re-ARMed"
 
 
-def spawn(argv):
-    """ARGV started and left to itself (Steam's program ends at once when Steam runs, and is Steam when not)."""
+def spawn(argv, env=None):
+    """ARGV started and left to itself, with ENV or this program's environment (Steam's program ends at once when Steam
+    runs, and is Steam when not)."""
     try:
         child = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                                 start_new_session=True)
+                                 start_new_session=True, env=env)
     except OSError:
         return False
     threading.Thread(target=child.wait, daemon=True).start()  # its end is taken when it comes
@@ -2301,6 +2302,9 @@ def main(argv=None):
     p.add_argument("--steam", default=argparse.SUPPRESS)
     for name in ("--screenshot", "--page", "--run"):  # a test's: a picture of the window, a page of it, a run at once
         p.add_argument(name, help=argparse.SUPPRESS)
+    p = sub.add_parser("mods")  # the third-party mods (rs_mods.py), without the window
+    p.add_argument("--home", default=argparse.SUPPRESS)
+    p.add_argument("--install", metavar="NAME")
     sub.add_parser("menu")
     sub.add_parser("machine")
     a = ap.parse_args(argv)
@@ -2332,6 +2336,9 @@ def main(argv=None):
             return machine_report()
         if a.cmd == "installer":
             return installer(a)
+        if a.cmd == "mods":
+            import rs_mods
+            return rs_mods.command(a, sys.stdout)
         if a.cmd == "menu":
             import rs_lp
             if runs_as_is() or set_up(home_folder(a.home)):

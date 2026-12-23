@@ -11,7 +11,8 @@
       "library": "rearmed-mods",
       "version_tag": "rearmed-mods-version:",
       "app": "Re-ARMed Mods.app",
-      "bundle_id": "io.github.glebb.rearmed-mods"
+      "bundle_id": "io.github.glebb.rearmed-mods",
+      "app_linux": "rearmed-mods/Re-ARMed_Mods.AppImage"
     },
     {
       "id": "rearmed-songbridge",
@@ -22,7 +23,8 @@
       "library": "songbridge",
       "version_tag": "songbridge-version:",
       "app": "Re-ARMed Song Bridge.app",
-      "bundle_id": "io.github.innuendo486.rearmed-songbridge"
+      "bundle_id": "io.github.innuendo486.rearmed-songbridge",
+      "app_linux": "rearmed-songbridge/Re-ARMed_Song_Bridge.AppImage"
     }
   ]
 }

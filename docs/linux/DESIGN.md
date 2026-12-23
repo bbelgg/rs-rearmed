@@ -1295,9 +1295,9 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
 - **The AppImage.** `make -C linux appdir` lays it out:
   - the program and its libraries in `usr/lib/rs-rearmed`, with the build system's SDL 3, the one library a system may
     lack
-  - the setup in `usr/share/rs-rearmed`: `rs_install.py`, `rs_settings.py`, `rs_gui.py`, `rs_dropdown.py`, the version,
-    the commit built, the licences, and the Mac tools it uses (`gamefiles.py`, `cache_overlay.py`, `bank_players.py`,
-    `psarc_key.py`, `decrypt.py`, `psarc_extract.py`, `psarc_pack.py`, `logo.py` with `tag.png`, `targets.py` with
+  - the setup in `usr/share/rs-rearmed`: `rs_install.py`, `rs_settings.py`, `rs_gui.py`, `rs_dropdown.py`,
+    `rs_mods.py` with the Mac installer's `mods.json`, the version, the commit built, the licences, and the Mac tools it
+    uses (`gamefiles.py`, `cache_overlay.py`, `bank_players.py`, `psarc_key.py`, `decrypt.py`, `psarc_extract.py`, `psarc_pack.py`, `logo.py` with `tag.png`, `targets.py` with
     `mac-x64/target.toml`)
   - `usr/bin/rs-rearmed` as the command: `install/launch.sh`. It runs the setup with the system's Python 3, and says
     so in a window when there is none.
@@ -1305,6 +1305,24 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   `make -C linux appimage` packs it with appimagetool 1.9.1 and the type 2 runtime of 2025-11-08. Each is downloaded
   once, and checked against its SHA-256. The AppImage carries no FFmpeg and nothing of the game's: the videos' library
   comes from the player's copy. The system's C library, libstdc++, OpenGL and sound servers are used, not carried.
+- **Third-party mods…** (`install/rs_mods.py`, and `ModsPage` in `install/rs_gui.py`): the Mac installer's page, with
+  its rules and its list ([Mac design](../mac/DESIGN.md#installer-and-build)). What differs here:
+  - The signature is checked with the `openssl` program. That needs OpenSSL 3; an older one gets a message, and no
+    install.
+  - The mod's app is an AppImage, for the PC's processor. Once its size and SHA-256 are right, it is run from a
+    temporary folder with `--install --home <home>`, then `--menu`. That keeps a copy of it in the data folder
+    (`app_linux` in the list) and puts it in the applications menu. When the first fails, the menu's copy is as it was.
+  - The kept copy's version is the `X-AppImage-Version` of its desktop entry. The AppImage's own runtime takes that out
+    (`--appimage-extract`), and nothing of the app starts.
+  - For those two, the app unpacks itself instead of being mounted, so they need no FUSE. It does so in the download's
+    own folder (`TMPDIR`), never in `/tmp`: the folder it would make there has a name anyone can work out, and it runs
+    the files it finds in it. So another user of the PC could have put theirs there first.
+  - **Open** mounts it where there is FUSE (`/dev/fuse` and `fusermount`), else unpacks it in a folder of its own. It is
+    told this home (`RS_NATIVE_HOME`). The mod's own menu entry opens the usual home.
+  - The mod's app may be open during an update: its file is replaced by a rename, and the open one goes on.
+  - `needs` is compared with this AppImage's version: both games start with it.
+  - An update is offered in the window's box, not in a dialog, once the box says nothing else.
+  - `rs_install.py mods` and `mods --install NAME` do the same from a terminal.
 - **The container build** (`install/container-build.sh`, podman or docker). It uses Ubuntu 22.04, with SDL 3 built
   from its source (checked against its SHA-256), and the headers of ALSA, PipeWire, PulseAudio, JACK, OpenGL and EGL.
   So the AppImage runs on glibc 2.35 and newer. It writes `build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage`,

@@ -39,7 +39,7 @@ Play to the Mac. RS Re-ARMed keeps the game playing, and makes it better:
   restart.
 - **No intro screens.**
 - **Mods** load from a `mods/` folder. [rearmed-mods](https://github.com/glebb/rearmed-mods) has RSMods' features and
-  more, with an app to set them up. On the Mac, the installer can get it for you, under **Third-party mods…**.
+  more, with an app to set them up. The installer can get it for you, under **Third-party mods…**.
 
 Your Steam saves are copied in once and never written. Stored Ubisoft credentials are never copied. You can switch
 off every fix in the installer, under **Settings and switches…**: [Mac](docs/mac/INSTALL.md#settings-and-switches),
@@ -150,7 +150,7 @@ edition. The Linux edition plays the Mac game on the PCs it has been tried on, a
 | Performance | ✅ the display's frame rate, about a sixth less CPU than the original under Rosetta ([details](docs/mac/details/PERFORMANCE.md#measured-runs)) | ✅ the display's frame rate, about the CPU of the original under Rosetta: 7-8 points of a core and 0.1 GB more than the Mac edition ([details](docs/windows/details/PERFORMANCE.md#toward-the-mac-edition)) | ✅ smooth on every x86-64 PC it's been tested on, from a gaming PC to an Intel desktop of 2014, and on a Steam Deck; on arm64 (beta) the Mac game is smooth on an M1, and Learn & Play is slow on a Raspberry Pi 5 at 1920x1080; not measured in detail yet ([details](docs/linux/PERFORMANCE.md)) |
 | **Mods** | | | |
 | Mods (`mods/` folder) | ✅ | ✅ the same dylib | ✅ a mod built for Linux (`.so`) |
-| Optional mods from other projects, installed and updated by the installer (Third-party mods…): [Re-ARMed Mods](https://github.com/glebb/rearmed-mods) and [Re-ARMed Song Bridge](https://github.com/innuendo486/rearmed-songbridge) (not released) | ✅ | ✅ | ❌ not yet: get them from their pages |
+| Optional mods from other projects, installed and updated by the installer (Third-party mods…): [Re-ARMed Mods](https://github.com/glebb/rearmed-mods) and [Re-ARMed Song Bridge](https://github.com/innuendo486/rearmed-songbridge) (not released) | ✅ | ✅ | ✅ |
 | [rearmed-mods](https://github.com/glebb/rearmed-mods) (`rearmed-mods.dylib`) | ✅ | ✅ the same file | ✅ its Linux build (`rearmed-mods.so`, from 0.22.0): all its mods except ToneHost and Song Stems, which are Mac-only for now |
 | Colors of notes, the highway and strings, by mods | ✅ | ✅ | ✅ by rearmed-mods' Linux build |
 | **For mod authors** | | | |

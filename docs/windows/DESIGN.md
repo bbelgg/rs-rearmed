@@ -227,6 +227,18 @@ This happens only in the game's Windowed mode. In its full-screen modes the devi
 shows them (`RS_FULLSCREEN=0`, or Control-Command-F from the borderless full screen) has the layer fit that back
 buffer.
 
+A size asked for while the game mounts its archives, about two seconds after the start, waits (not released).
+
+- **The fault.** For seven frames of that mounting (0.2 s here) the engine doesn't find its shader caches. A Reset
+  makes it load its shaders again from them, and it doesn't try twice. So a Reset in those frames left the whole run
+  without most of its shaders: a menu room without its floor and logo, and a grey highway and amps in a song. The game's
+  own `Videodump.txt`, in the user folder, then has `No shader found for object`.
+- **The original** presumably does the same when F11 is pressed in those frames, which resets the device too. That is
+  inferred from its code, not run on Windows. F11 in those frames isn't covered here either.
+- **The fix** (`w32_pump`): before it applies a size, the game's thread asks the engine whether it finds a shader cache
+  (`engine_file_access`). Until it does, the size waits, for 20 seconds at most, and the log says
+  `lp: the window's size waits`.
+
 **Display sleep.** The screen saver and display sleep stay off while the game is open. `lp_window.m` holds a
 display-sleep assertion from when the window is made until the process ends, as the Mac game's view does. It holds none
 in an offscreen run (`LP_OFFSCREEN=1`).

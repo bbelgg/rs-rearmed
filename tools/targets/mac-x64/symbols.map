@@ -1317,6 +1317,7 @@ num_hash                     unsupported  inlined into num_dtor, num_intern and 
 display_ratio_16_9           unsupported  no such constant: the camera setup takes its render target's width / height (0x101168cdc)
 settings_read                unsupported  inlined: get_resolution and set_resolution are functions here
 settings_apply               unsupported  inlined: get_resolution and set_resolution are functions here
+engine_file_access           unsupported  not looked for: only Learn & Play's Direct3D 9 device is reset, and loads its shaders again
 # --- Adv Display Settings' own options (built in: overrides/mods/menu_options.c)
 menu_current_setting                                             0x1018783a0  data  const char *
 menu_ads_vtable                                                  0x10180c4e8  data  void *[67]

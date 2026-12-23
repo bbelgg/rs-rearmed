@@ -613,6 +613,15 @@ void RC_FN(dlc_worker_flush)(rc_ctx *c) { ov_ret32(c, 0); }
 // device keeps the desktop's or the game's own size whatever the record says (a window showing them, from
 // RS_FULLSCREEN=0 or Control-Command-F, has the layer fit that back buffer), and a client size changed
 // alone would bring the fit's bars back.
+//
+// Not while the game mounts its archives at the start (audio.psarc to video.psarc, one a frame, about two seconds
+// in). For seven of those frames, from the one after audio.psarc's until static.psarc is mounted, the engine doesn't
+// find its shader caches (Data\Shaders\Generated\*.cache). A Reset has the engine drop its materials' shaders and
+// load them again from there, and it never tries a second time: a Reset in one of those frames left the whole run
+// without them, the room, the amps and the highway drawn as grey shapes or not at all ("No shader found for object" in
+// the game's Videodump.txt). It is the game's own: any Reset does it, F11's too, on Windows as well by its code (not
+// run there). But only here does a window's size make one, which a desktop that sizes the window at the start asks
+// for in just those seconds. So a size asked for waits until the engine finds the caches, for RES_WAIT_S at most.
 // ------------------------------------------------------------------------------------------------
 // The game's own: display_ratio_16_9, a double, 1.7777777910232544 (16/9 as a float); settings_read, esi = the
 // record; settings_apply, eax = the record (0x44 bytes: settings_width, settings_height, and settings_mode, the
@@ -648,17 +657,43 @@ void lp_request_resolution(uint32_t hwnd, int w, int h) {
   atomic_store(&res_request, (uint64_t)hwnd << 32 | (uint64_t)w << 16 | (uint64_t)h);
 }
 
+#define RES_WAIT_S 20.0
+// Whether the engine finds its shader caches now. rec: free guest stack below the caller's. c's registers change.
+static int shaders_at_hand(rc_ctx *c, uint32_t rec) {
+  static const char name[] = "Data\\Shaders\\Generated\\NiStandardMaterial_VS_3_0_dx9.cache";
+  uint32_t path = (rec - sizeof name) & ~0xfu;
+  memcpy(RC32_H(path), name, sizeof name);
+  c->r[4] = path;
+  return (rc32_call(c, RC_ADDR(engine_file_access), (uint32_t[]){path, 0}, 2, 0, 0, 0) & 0xff) != 0;
+}
+
 void w32_pump(rc_ctx *c) {
   if (!atomic_load_explicit(&res_request, memory_order_relaxed) || !atomic_load(&shape_thread_set) ||
       !pthread_equal(pthread_self(), shape_thread))
     return;
-  uint64_t q = atomic_exchange(&res_request, 0);  // the apply peeks too: it finds none
-  if (!q) return;
-  uint32_t hwnd = (uint32_t)(q >> 32);
-  int w = (int)(q >> 16 & 0xffff), h = (int)(q & 0xffff);
   uint64_t saved[8];  // PeekMessage's caller sees its registers kept (eax is the shim's)
   memcpy(saved, c->r, sizeof saved);
   uint32_t esp = (uint32_t)c->r[4], rec = (esp - 0x100) & ~0xfu;  // below PeekMessage's arguments
+  static double waiting;  // since when a size waits for the shader caches; 0: none does
+  if (!shaders_at_hand(c, rec)) {
+    double now = now_s();
+    if (!waiting) {
+      waiting = now;
+      fprintf(stderr, "lp: the window's size waits: the game doesn't find its shaders while it mounts its archives\n");
+    }
+    if (now - waiting < RES_WAIT_S) {
+      memcpy(c->r, saved, sizeof saved);
+      return;
+    }
+  }
+  waiting = 0;
+  uint64_t q = atomic_exchange(&res_request, 0);  // the apply peeks too: it finds none
+  if (!q) {
+    memcpy(c->r, saved, sizeof saved);
+    return;
+  }
+  uint32_t hwnd = (uint32_t)(q >> 32);
+  int w = (int)(q >> 16 & 0xffff), h = (int)(q & 0xffff);
   c->r[4] = rec;
   c->r[6] = rec;
   rc32_call(c, RC_ADDR(settings_read), 0, 0, 0, 0, 0);

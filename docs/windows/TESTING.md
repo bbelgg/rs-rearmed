@@ -929,6 +929,10 @@ The Steam face also reads the Mac layer's `RS_STEAM_DLC`, `RS_STEAM_OWNED`, `RS_
 `RS_STEAM_LANGUAGE` and `RS_STEAM_KEEP_CREDENTIALS` ([shims/steam/README.md](../../shims/steam/README.md)).
 libRSOpenGL's other `RS_GL_*`, `RS_MTL_*` and `RS_METAL_*` switches apply as on the Mac.
 
+The game's own renderer log is `Videodump.txt`, beside `Rocksmith.ini` in the user folder. `No shader found for object`
+in it means a run without its shaders: grey or missing shapes for the whole run
+([DESIGN.md](DESIGN.md#screen-and-window)). `Trying to Reset Device` gives the time of each Reset, in milliseconds.
+
 The game's own audio log: `[Audio] DumpAudioLog=1` in `Rocksmith.ini` writes `audiodump.txt` beside it. It lists
 each input with its USB IDs.
 

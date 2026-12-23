@@ -72,6 +72,7 @@ efd_no_free              # u8: nonzero while the allocator's blocks are not free
 display_ratio_16_9       # double: 16/9, the shape the cameras and the display fit draw at
 settings_read            # (record): reads the display settings
 settings_apply           # (record): applies them, resetting the device
+engine_file_access       # (path, mode): whether the engine finds a file to read, in its mounted archives or on the disk
 
 # audio (overrides/src/audio_*.c)
 ak_platform_settings   # Wwise's AkPlatformInitSettings copy

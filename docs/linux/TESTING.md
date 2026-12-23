@@ -45,6 +45,7 @@ make -C linux check-d3d9       # Learn & Play's D3D9 layer on the renderer's Ope
 make -C linux lp-check         # Learn & Play's program with no game: its window, start, sound and names (new in 1.24.0)
 make -C linux check-lp-audio   # Learn & Play's audio layer on the edition's sound (new in 1.24.0; also in check)
 make -C linux check-lp-menu    # Adv Display Settings' rows against the overlay's (also in check and lp-check)
+make -C linux check-lp-resize  # Learn & Play's window size as its resolution, at the start (also in check and lp-check)
 make -C linux check-lp-program # Learn & Play's program linked with no game: its start and names (also in check and lp-check)
 python3 linux/test_loader.py   # the loader's test; the other Python tests below are run the same way
 ```
@@ -197,6 +198,10 @@ What each test checks:
 
   `test_audio --system` runs the shared test on the desktop's sound system. It plays a tone; `--system --list` lists the
   devices alone.
+- **Learn & Play's window size as its resolution** (not released): `make -C linux check-lp-resize`, also in `check` and
+  `lp-check` (`linux/lp/test/lp_resize_test.c`). It has no game: the test stands in for the calls into it. A size asked
+  for while the engine doesn't find its shader caches waits, and is applied once they are there
+  ([Windows design](../windows/DESIGN.md#screen-and-window)).
 - **Adv Display Settings' rows**: `make -C linux check-lp-menu`, also in `check` and `lp-check`. It takes the native
   half's list of RS Re-ARMed's rows on Linux (`menu_options_common.c`, as the built-in fix is compiled for
   Learn & Play's program; `linux/lp/test/lp_menu_list.c`), for Learn & Play (new in 1.24.0) and the Mac game. Each must

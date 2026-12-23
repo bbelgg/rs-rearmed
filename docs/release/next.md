@@ -46,3 +46,6 @@ empties this file. -->
   one among them, the music and the guitar had a gap of a few milliseconds now and then, up to about one a second.
 - **Learn & Play on Linux: a clock set back while you play no longer stops the sound.** With `ExclusiveMode=0`, the game
   could go without sound for as long as the clock had been set back, an hour for a clock that was an hour ahead.
+- **Learn & Play: no more grey highway after resizing the window at the start.** In Windowed mode, a window resized
+  about two seconds after the start could leave the whole run without most of its shaders: a grey highway and amps, and
+  a menu room with parts missing. The new size now waits a moment. On the Mac and on Linux.

@@ -143,8 +143,17 @@ check-lp-menu: $(LPO)/lp_menu_list
 	 done
 check: check-lp-menu
 
+# The window's size as the game's resolution, with no game: win32_overrides.c compiled into the test, which has the calls
+# into the game in its hand. In make check, as it needs no window.
+$(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(LP_H) $(LP_TGT)/rc_target_names.h
+	@mkdir -p $(LPO)
+	$(CC) $(LP_CFLAGS) -w $< $(RUNTIME)/rc32_mem.c -o $@ -Wl,--unresolved-symbols=ignore-all -lm -pthread
+check-lp-resize: $(LPO)/lp_resize_test
+	$(LPO)/lp_resize_test 2>/dev/null || { $(LPO)/lp_resize_test; exit 1; }
+check: check-lp-resize
+
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
-lp-check: $(LPO)/lp_window_test check-lp-program check-lp-menu
+lp-check: $(LPO)/lp_window_test check-lp-program check-lp-menu check-lp-resize
 	$(CC) -Wall -I$(LP)/app $(LP)/test/lp_screen_test.c $(LP)/app/lp_screen.c -o $(LPO)/lp_screen_test -lm && $(LPO)/lp_screen_test
 	@# (its log, a line a frame, in lp_window_test.log, shown when it fails)
 	env -u RS_GL_BACKEND SDL_VIDEODRIVER=offscreen RS_GL_CHECK=1 $(LPO)/lp_window_test 2>$(LPO)/lp_window_test.log \
@@ -214,5 +223,5 @@ check-lp-program: $(LPO)/rs2014_lp lp/test/lp_mod_names.list
 
 check: check-lp-program
 
-.PHONY: lp lp-check check-lp-menu check-lp-program
+.PHONY: lp lp-check check-lp-menu check-lp-program check-lp-resize
 endif

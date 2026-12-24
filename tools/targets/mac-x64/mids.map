@@ -318,3 +318,11 @@ colours_player16      unsupported the hook point string_colour_at
 colours_player17      unsupported the hook point string_colour_at
 colours_player18      unsupported the hook point string_colour_at
 colours_player19      unsupported the hook point string_colour_at
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+loop_sprites          unsupported not looked for: the native loops are Learn & Play's
+loop_strings          unsupported not looked for: the native loops are Learn & Play's
+loop_strings_done     unsupported not looked for: the native loops are Learn & Play's
+loop_peaks            unsupported not looked for: the native loops are Learn & Play's
+loop_peaks_done       unsupported not looked for: the native loops are Learn & Play's
+loop_packs            unsupported not looked for: the native loops are Learn & Play's
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end

@@ -320,3 +320,11 @@ colours_player16      0x013292d3  (int player@ecx)  # Rnd_Gem_GetColorRGB 0x1329
 colours_player17      0x013293d3  (int player@eax)  # Rnd_Gem_GetColorUV 0x13293d0 (seven_cbuv is at its first instruction): its player, before its two places
 colours_player18      0x013735f1  (int player@eax)  # 0x1373520 (called by 0x1363250): the player of [[ebp+8]+8], before its check
 colours_player19      0x013ddb43  (int player@ecx)  # UI_NoteTuner_Initialize 0x13dd9e0 (the Mac's 0x100150f10, which calls string_colour twice): the player of [[esi+0x14]+8], before its two places
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+loop_sprites          0x0138a953  (int sprite@ebx, int kept@[ebp-0x24], const void *crowd@[ebp+8])  # 0x138a930, one pass of insertion over the crowd's sprites: the loop's head
+loop_strings          0x00fe2ba2  (void *strings@[ebp+0x10]) -> done=0x00fe2cda  # in 0xfe2520: the loops up to 0xfe2cd2
+loop_strings_done     0x00fe2cda  (void *strings@[ebp+0x10])  # what follows them
+loop_peaks            0x01096359  (void *channel@edi, const void *sound@edx) -> done=0x010963a1  # in 0x1096280: the loop up to 0x109639f
+loop_peaks_done       0x010963a1  (void *channel@edi)  # what follows it
+loop_packs            0x0145b1db  (void *shop@edi, int offset@ebx, int pack@[ebp-0x2c]) -> done=0x0145b2be  # 0x145b180: the loop's head
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end

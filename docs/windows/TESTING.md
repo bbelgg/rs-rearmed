@@ -168,6 +168,7 @@ The rows marked "below" check this:
   - `scene_compare`: the sums, on numbers of every kind (NaN, infinities, denormals, sums that cancel, results that lie
     over their inputs). Then walks through made-up scenes that change on the way: every call of a method in its order,
     and all of the memory afterwards.
+  - `loops_compare`: each function a loop is in, whole, and all of the memory afterwards.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -1129,6 +1130,7 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_DRAW=0`, `=check` | The engine's drawing of its meshes translated, instead of native ([DESIGN.md](DESIGN.md#native-drawing)). `check` runs both and compares what each asks of Direct3D and writes, with counts in the log (`lp: native drawing: ... compared, ... different`). On the Mac, `=1` runs the native one. |
 | `LP_NATIVE_SCENE=0`, `=1`, `=check` | The walks through the scene (not released): the game's own code translated, the native one, or both compared, with counts in the log (`lp: native scene: ... different`). Native by default on Linux alone ([DESIGN.md](DESIGN.md#libraries)). |
 | `LP_TRAIL=N` | How many places ahead the native walk through the scene fetches (not released; 16). 0: none. |
+| `LP_NATIVE_LOOPS=0`, `=1`, `=check` | The game's long loops, the same way (not released). |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
 | `LP_HOST_DIRECT=0` | Every call of a host method through its cell, instead of straight to the method. |

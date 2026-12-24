@@ -551,10 +551,10 @@ Being looked into, with no promise of if or when:
   `0 different`), then the default set to native in `win32_native.h`. Their zlib is the system's, which nothing here has
   been compared with. The 7-Zip archives' native decoder isn't in those builds: the
   [Mac plan](../../mac/details/PLAN.md#next-work) says what adding it takes.
-- **The engine's walks through its scene, native** (not released), on Linux ([DESIGN.md](../DESIGN.md#libraries)). The
-  Mac and iOS builds have the same code in them, with the game's own running. Owed there: a build, a start and a song
-  with `LP_NATIVE_SCENE=check` (the log says `0 different`), and the processor's time with `=1` and with `=0`. Then the
-  default set to native in `win32_native.h`.
+- **The engine's walks through its scene and four long loops, native** (not released), on Linux
+  ([DESIGN.md](../DESIGN.md#libraries)). The Mac and iOS builds have the same code in them, with the game's own running.
+  Owed there: a build, a start and a song with `LP_NATIVE_SCENE=check` and `LP_NATIVE_LOOPS=check` (the log says `0
+  different`), and the processor's time with `=1` and with `=0`. Then the default set to native in `win32_native.h`.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no

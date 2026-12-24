@@ -705,6 +705,34 @@ gatherer_list                  0xa8    # 0x10b53ae: the places, how many are use
 object_class_slot              0x2     # 0x10b52fa
 object_gathered_slot           0x23    # 0x10b538b
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+crowd_sprites                  0x1e0cc # 0x138a96e
+sprite_size                    0x20    # 0x138a95e
+sprite_far                     0x0     # 0x138aa35
+sprite_material                0xc     # 0x138a9a1
+sprite_picture                 0x10    # 0x138a998
+sprite_flags                   0x1c    # 0x138a98e
+material_order                 0x854   # 0x138a9a8
+picture_order                  0x24    # 0x138a99b
+tree_parent                    0x4     # 0xfe2c5d
+tree_left                      0x8     # 0xfe2c4b
+tree_right                     0xc     # 0xfe2c40
+tree_key                       0x10    # 0xfe2be7
+string_spans                   0x14    # 0xfe2bec
+sound_samples_used             0x50    # 0x1096363
+channel_samples                0x0     # 0x1096368
+channel_peaks                  0x14    # 0x109638c
+shop_packs                     0x18    # 0x145b1db
+shop_waits                     0x24    # 0x145b1f6
+pack_size                      0x3c    # 0x145b2b2
+pack_request                   0x20    # 0x145b1de
+steam_connected                0xc8    # 0x1448363
+steam_requests                 0xa8    # 0x144836c
+requests                       0x18    # 0x1448376
+request_answered               0x4     # 0x145c65a
+steam_request_known_slot       0x1c    # 0x145b1fe
+steam_request_answer_slot      0x1a    # 0x145b227
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        0xc     # 0x1309e8d
 efd_pool_size                    0x44    # 0x1309e83: 17 * 4

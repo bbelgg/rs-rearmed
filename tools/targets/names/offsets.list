@@ -715,6 +715,34 @@ gatherer_list                       # what gathers the meshes to draw: its list
 object_class_slot                   # a scene's object: (object), its class's record
 object_gathered_slot                # a scene's object: (object, view), it will be drawn
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+crowd_sprites                       # the crowd: its sprites in the order they are drawn
+sprite_size                         # one of those
+sprite_far                          # a sprite: how far away it is, a float
+sprite_material                     # a sprite: its material, or null
+sprite_picture                      # a sprite: its picture, where the flags say it has one
+sprite_flags                        # a sprite: its flags; the top four bits its layer
+material_order                      # a sprite's material: its place in the order
+picture_order                       # a sprite's picture: the same
+tree_parent                         # a tree's node (std::map): the one above it
+tree_left                           # a tree's node: the one to its left; of the tree itself the first of all
+tree_right                          # a tree's node: the one to its right
+tree_key                            # a tree's node: its key
+string_spans                        # a string of the tree of the notes' stretches: where they begin and end, twelve bytes each
+sound_samples_used                  # a sound's picture: how many samples each channel has
+channel_samples                     # a channel of it: its samples, floats
+channel_peaks                       # a channel of it: how many of them are peaks, a float
+shop_packs                          # the shop's list: where the packs begin and end
+shop_waits                          # the shop's list: a byte, it waits for an answer
+pack_size                           # one of the packs
+pack_request                        # a pack: the number of what it has asked, 0 none
+steam_connected                     # the connection with Steam: a byte, it is there
+steam_requests                      # the connection with Steam: what was asked on the web
+requests                            # that: where the requests begin and end, pointers
+request_answered                    # a request, whose first word is its number: a byte, its answer has come
+steam_request_known_slot            # the connection with Steam: (it, number) -> bool, there is such a request
+steam_request_answer_slot           # the connection with Steam: (it, number, string) -> bool, its answer has come and is in the string
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                                # the allocator: its pools, one after another by size
 efd_pool_size                            # a pool's size

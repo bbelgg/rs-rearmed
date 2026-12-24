@@ -668,6 +668,11 @@ class_on_screen           # data: of what lies flat on the screen
 class_node                # data: of the nodes
 class_faces_you           # data: of the nodes that turn to the camera
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+steam_connection          # data: the connection with Steam
+steam_request_known       # (connection, number): there is such a request
+steam_request_answer      # (connection, number, string): its answer
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pool_refill           # (pool, thread's list): eight blocks more in the list
 efd_heap                  # data: the allocator's place

@@ -300,3 +300,11 @@ colours_player17       # the same at another place
 colours_player18       # the same at another place
 colours_player19       # the same at another place
 # --- A third and a fourth player: end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+loop_sprites           # the crowd's sprites are put in order: before the next is held against the one in front of it
+loop_strings           # the stretches of the strings' notes: before each string's are held against the others'
+loop_strings_done      # and after
+loop_peaks             # a sound's peaks: before they are counted
+loop_peaks_done        # and after
+loop_packs             # the shop's texts: before the next pack is asked after
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end

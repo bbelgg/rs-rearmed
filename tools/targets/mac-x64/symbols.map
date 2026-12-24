@@ -1636,6 +1636,11 @@ class_on_screen            unsupported  not looked for: the native scene is Lear
 class_node                 unsupported  not looked for: the native scene is Learn & Play's
 class_faces_you            unsupported  not looked for: the native scene is Learn & Play's
 # --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): begin
+steam_connection           unsupported  not looked for: the native loops are Learn & Play's
+steam_request_known        unsupported  not looked for: the native loops are Learn & Play's
+steam_request_answer       unsupported  not looked for: the native loops are Learn & Play's
+# --- The game's loops, natively (win-x86/shims/win32_loops.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             unsupported  not looked for: the native allocator is Learn & Play's
 efd_heap_free              unsupported  not looked for: the native allocator is Learn & Play's

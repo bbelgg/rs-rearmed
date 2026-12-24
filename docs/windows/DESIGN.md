@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,340 of the 1,614 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,343 of the 1,617 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -720,6 +720,19 @@ are still the game's functions. None of the replaced functions is a hook point.
 
 - `LP_NATIVE_SCENE=0` turns the native walks off. `LP_NATIVE_SCENE=check` compares the sums of each call, and the order
   in which the game's own walk comes to the objects.
+
+**The game's long loops** (`win-x86/shims/win32_loops.c`, on Linux, not released). Four of the game's functions go over
+a long list every frame and find next to nothing to do in it. The functions stay the game's. A mid point at the head of
+the loop hands it to the native form, which leaves off at the first thing there is to do.
+
+- The crowd's 2,048 sprites, put in the order they are drawn in.
+- The strings' stretches of notes, each held against those of every other string.
+- The peaks of a sound.
+- The shop's answers. The game asks Steam for the text of each song pack the account has. Every frame it looks for each
+  answer that hasn't come in the list of all it asked for, and offline none ever comes. That work grew with the square
+  of the number of packs.
+
+`LP_NATIVE_LOOPS=0` turns them off, and `=check` compares.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

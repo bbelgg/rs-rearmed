@@ -702,6 +702,52 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
 
   Each set of probes needs one re-translation.
 
+### A build without the dead code
+
+A build that leaves out what the game can't reach ([design](DESIGN.md#what-the-build-leaves-out)) is its own test. Every
+function left out is a trap: when the game gets to one, the log has the line, and the run ends as at an exit.
+
+- **The line to look for**, in `last-run.log` or the program's output:
+  `rc32: the game went to 0x… (its caller returns to 0x…), which this build leaves out: …`. An address on the list
+  (`tools/targets/win-x86/drops.map`) says `a function of the old online services`. Any other says that nothing was found
+  to refer to it. The first has to come off the list, with what it calls. The second is a gap in the discovery
+  (`xlat/x86_32.py`, `find_functions`).
+- **To see it on purpose**, a mod that calls such an address from a hook on `game_frame` (`rc_call_guest`) ends the run
+  with the line and exit status 1. Done with 0x1b252f0.
+- **Before a run**, the generator's own line is worth reading (`logs/translate-game.log`): how many functions are left
+  out, and that none on the list was translated after all.
+
+**The screens to go through.** Each leads into another part of the game, and some ask the old servers for something.
+The run of 2026-12-24 on Linux took 33 minutes with keys from keyfifo, on a profile with some hours of play and 208
+archives. It had a made-up Real Tone Cable with notes played into it
+([how](../linux/TESTING.md#every-screen-of-learn--play-with-a-made-up-cable)). It reached none.
+
+1. The title, the profile, the main menu. Path/Input (Control): INPUT to REAL TONE CABLE.
+2. LEARN A SONG: SORT BY (Tab), a song, the tuner, Skip Tuner. In the song the pause menu's CHORDS and MIXER, Riff
+   Repeater (Space) and a practice round, EXIT.
+3. SESSION MODE: the band, an instrument, a session with notes played, EXIT SESSION.
+4. NONSTOP PLAY: a song, EXIT, the SONG LIST EDITOR.
+5. LESSONS: Attaching Your Strap, then Shifting 101, which has the tuner. The pause menu has EXIT LESSON.
+6. GUITARCADE: Gone Wailin' to its end, with its calibration, its challenges and the high score. SCORE ATTACK: a song
+   to three strikes. `l` there and on an arcade game's page opens the leaderboards, which answer "The Ubisoft servers
+   are not available". LEADERBOARD CHALLENGES.
+7. MULTIPLAYER: a new profile for Player 2, a song with two highways.
+8. TONE DESIGNER: EDIT TONE and a pedal, LOAD TONE from a song, TONE ASSIGNMENT.
+9. ENUMERATE with a new archive in the folder that `dlc_from` names.
+10. Tools (Space): SHOP, STATS with its seven pages, TECHNIQUE GUIDE, CHORD BOOK, OPTIONS and its pages. This was
+    another run's. The CREDITS among them ended it, as they do in 1.24.0 (`rc_fail: jump table at 0x12028b3e`, in the
+    translated Bink DLL), so leave them out or take them last.
+11. The missions, which come up by themselves on the way: MISSION COMPLETE, what it unlocks, NEW MISSION.
+12. EXIT GAME, Return on "Yes, quit": `w32: ExitProcess(0)` and exit status 0.
+
+A second run, with `RS_MODS_OVERLAY=0`, has what the menu overlay takes away. SHOP says "You must enable Steam Community
+In-Game to access the Shop." UPLAY says "The Ubisoft servers are not available." Escape and "Yes, quit" go back to the
+title, where New profile asks its questions. The window's close button ends it, with the same two lines.
+
+A third, from empty saves, has the new player's way in: a name, the questions, the calibration with its videos and the
+tuning. Then ENUMERATE with a custom song put into `dlc` while the game ran, and that song from the list, played in
+Disconnected Mode. A fourth had rearmed-mods 0.23.0 loaded, with a song and EXIT GAME. None of these runs reached one.
+
 ### Measured runs
 
 `tools/perf/run.py` measures this edition and the Mac edition the same way. It uses the same settings file, profile,

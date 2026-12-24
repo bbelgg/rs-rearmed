@@ -1122,6 +1122,36 @@ The profile's first load, with its unlocks, took about 95 s, and the DLC's mount
 are not of the whole window: the lower left 640x360 of a 1024x768 picture shows the upper left of the game's frame. That
 is enough to tell the screens apart.
 
+#### Every screen of Learn & Play, with a made-up cable
+
+[Its list of screens](../windows/TESTING.md#a-build-without-the-dead-code) can be gone through on Linux with no guitar, no
+screen and no sound (2026-12-24, the Bazzite PC and an i7-7700 with Ubuntu 26.04).
+
+1. **A sound server of the run's own**, as for the M1 ([above](#the-game-itself)): a PipeWire with no devices, a null
+   sink, and a `pw-loopback` source described as "Rocksmith USB Guitar Adapter". Keep the path of its `XDG_RUNTIME_DIR`
+   short: a socket's can't be longer than 107 characters.
+2. **The game** with that `XDG_RUNTIME_DIR`, `RS_AUDIO_BACKEND=pipewire`, `RS_AUDIO_OUTPUT_NODE` and
+   `RS_AUDIO_ONLY_INPUT`. `SDL_VIDEODRIVER=offscreen`, `RS_FULLSCREEN=0`, `LP_WINDOW_SCRIPT=3:640x360` and
+   `RS_GL_SNAPSHOT_SECS=2` give whole pictures of 640x360. The keys come from [keyfifo](#unattended-runs).
+3. **Notes**: a WAV of decaying notes, 0.75 s each, from E2 up over the strings, at about -10 dB, played over and over
+   with `pw-play --target` the loopback's sink. Songs, Session Mode and the arcade games hear them.
+
+What was learned on the way:
+
+- **Calibration** (the first arcade game asks for it) wants silence at MUTE THE STRINGS, then the notes at MAKE SOME
+  NOISE, twice over. Stop `pw-play` for ten seconds each time. Gone Wailin' then starts by itself.
+- **The pause menus keep their cursor.** The second time, EXIT or EXIT LESSON is where the cursor already is. Look at a
+  picture before Return.
+- **EXIT LESSON leads to the lesson's page**, not the list, and a Return there plays it again: Escape first.
+- **A letter in the song list** jumps to the artists with that letter, once SORT BY (Tab) is ARTIST. A new profile's is
+  RECOMMENDED, where it does nothing. The search needs Shift first.
+- **A new profile needs a name** (`text NAME`). With none the game says "Unable to create profile." and goes to the
+  title. Its tuning has no Skip Tuner. Escape goes back to the calibration, a second one to the question of the input,
+  and DISCONNECTED there leads to the main menu.
+- **An archive's AppID decides whether Enumerate's song is listed.** A custom song (248750) is. One with an AppID the
+  copy hasn't, or the game's own (221680), is mounted and not listed.
+- **OPTIONS' CREDITS end the game** where Bink's DLL is translated (`rc_fail: jump table at 0x12028b3e`), as in 1.24.0.
+
 **Learn & Play's menus' pauses.** `LP_FRAME_LOG=100` logs each frame over 100 ms with the game thread's CPU.
 `perf record -k CLOCK_MONOTONIC` says what ran in it, by the log's `ends at` times. The route through Learn a Song, the
 profile save and Lessons' technique list is in [Windows testing](../windows/TESTING.md#unattended-runs).

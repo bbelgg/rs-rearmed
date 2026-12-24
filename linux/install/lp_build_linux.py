@@ -657,14 +657,16 @@ class Run:
 def abi_key(lpb, without=()):
     """What the translated libraries were made against that the program they are linked into has to match: the
     translator (the generated C's calls into the runtime), the hook tables (the hook points, edits and mid points by
-    their places), the runtime's headers (rc_ctx and the rest) and the built-in fixes' list (which functions the
-    translation leaves out for the program's own). Not the compiler or the Python: those make the same code. WITHOUT:
-    the DLLs that build left to the program's native code. A key without them is what an earlier version, which has no
-    such code, looks for: it asks for a new build, where it would link a program that lacks them."""
+    their places), the runtime's headers (rc_ctx and the rest), the built-in fixes' list (which functions the
+    translation leaves out for the program's own) and the list of dead code it leaves out (a game that reached some of it
+    is to be built again by the version that has the list put right). Not the compiler or the Python: those make the same
+    code. WITHOUT: the DLLs that build left to the program's native code. A key without them is what an earlier version,
+    which has no such code, looks for: it asks for a new build, where it would link a program that lacks them."""
     overrides = os.path.join(lpb.ROOT, "tools", "targets", "names", "overrides")
     k = {"translator": lpb.translator_hash(), "hooks": lpb.hook_tables_hash(),
          "runtime": lpb.tree_hash(lpb.files_in(os.path.join(lpb.RECOMP, "runtime"), (".h",))),
-         "overrides": lpb.tree_hash(lpb.files_in(overrides, (".list",)))}
+         "overrides": lpb.tree_hash(lpb.files_in(overrides, (".list",))),
+         "drops": lpb.tree_hash([os.path.join(lpb.ROOT, "tools", "targets", lpb.TARGET, "drops.map")])}
     if without:
         k["without"] = sorted(without)
     return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()

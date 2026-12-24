@@ -1241,6 +1241,26 @@ class TranslateKey(unittest.TestCase):
         self.assertEqual(key("linux", "gcc"), key("linux", "gcc"))
         self.assertEqual(key("darwin", "gcc"), key("darwin", "clang"))
 
+    def test_what_is_left_out_is_another_translation(self):
+        d = tempfile.mkdtemp(prefix="lp-key-test-")
+        self.addCleanup(shutil.rmtree, d)
+        src, drop = os.path.join(d, "a.exe"), os.path.join(d, "online_code.skip")
+        write(src, b"MZ")
+        write(drop, b"1000 drop\n")
+
+        def key(**kw):
+            return lp_build.Unit("a", src, None, os.path.join(d, "gen"), os.path.join(d, "obj"), **kw).translate_key()
+        whole, lean, listed = key(), key(lean=True), key(lean=True, drop=drop)
+        write(drop, b"1000 drop\n1010 drop\n")
+        self.assertEqual(len({whole, lean, listed, key(lean=True, drop=drop)}), 4)
+        self.assertEqual(key(), whole)
+
+    def test_who_leaves_it_out(self):
+        for platform, unset in (("linux", True), ("darwin", False)):   # (the Mac's: not built or played without it yet)
+            with mock.patch.object(lp_build.sys, "platform", platform):
+                self.assertEqual([lp_build.leaves_out({"RS_BUILD_ONLINE": v} if v is not None else {})
+                                  for v in (None, "", "0", "1", "yes")], [unset, unset, True, False, unset])
+
 
 class BuildBase(unittest.TestCase):
     def setUp(self):
@@ -1367,6 +1387,31 @@ class TestBuild(BuildBase):
         made = self.lines(skip)
         self.assertIn("1449310", made)        # dlc_update: the native one in its place
         self.assertIn("141c130 wrap", made)   # path_intern: kept translated beside the native one
+
+    def test_the_old_online_code_is_left_out_or_built_in(self):
+        """RS_BUILD_ONLINE: the game's list of it (drops.map) and, for every image, what nothing refers to."""
+        skip = os.path.join(self.work, "game", "target", "skip")
+        dead = os.path.join(skip, "online_code.skip")
+        for said, lean in (("0", True), ("1", False)):
+            with mock.patch.dict(os.environ, {"RS_BUILD_ONLINE": said}):
+                self.builder().run()
+            game, dll = (self.lines(os.path.join(self.work, "logs", "translate-%s.log" % n))[0]
+                         for n in ("game", "msvcr100"))
+            self.assertEqual("--skip %s --no-gaps" % dead in game, lean)
+            self.assertEqual("--no-gaps" in game, lean)
+            self.assertEqual("--no-gaps" in dll, lean)
+            self.assertNotIn("--skip", dll)
+            self.assertEqual([x for x in self.said if "old online code" in x],
+                             ["  the game's old online code, which nothing reaches: " +
+                              ("left out (RS_BUILD_ONLINE=1 builds it in)" if lean else "built in")])
+        n = len(self.lines(self.tlog))   # (each answer another translation, and the same one again none)
+        with mock.patch.dict(os.environ, {"RS_BUILD_ONLINE": "1"}):
+            self.builder().run()
+        self.assertEqual(len(self.lines(self.tlog)), n)
+        made = [x.split() for x in self.lines(dead) if not x.startswith("#")]
+        self.assertEqual({x[1] for x in made}, {"drop", "empty"})
+        hooks = {x.split()[0] for x in self.lines(os.path.join(skip, "hooks.skip")) if " wrap" in x}
+        self.assertFalse(hooks & {x[0] for x in made})
 
     def test_the_corpus_switches_are_the_macs(self):
         given = os.path.join(self.work, "given.bin")

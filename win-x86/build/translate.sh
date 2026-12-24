@@ -13,6 +13,8 @@
 #   LP_IAT       optional: an iat_resolved.json to replace imports.c with (gen_iat_imports.py);
 #                unset, imports.c comes from the image's own import directory
 #   LP_CFLAGS    extra compiler flags for the generated C (the iOS build's target and SDK: ios/build_lp.sh)
+#   RS_BUILD_ONLINE  0: leave out what nothing in the game reaches, 1: translate all of it (default: 0 on Linux, 1 on
+#                the Mac, as the installer's: win-x86/install/lp_build.py, leaves_out)
 #   RC_TARGET_DIR  the game's tables as tools/targets/targets.py gen --target win-x86 writes them; unset, this
 #                script makes them beside GEN_DIR (target/)
 set -eu
@@ -48,6 +50,11 @@ mkdir -p "$gen" "$obj"
 tgt=${RC_TARGET_DIR:-$(dirname "$gen")/target}
 [ -n "${RC_TARGET_DIR:-}" ] || "$py" -I "$root/tools/targets/targets.py" gen --target win-x86 "$tgt" >/dev/null
 skip="--skip $tgt/skip/win32.skip"
+case ${RS_BUILD_ONLINE:-$([ "$(uname -s)" = Darwin ] && echo 1)} in
+  1) ;;
+  # what nothing in the game reaches: the old online services' code (drops.map), and the code nothing refers to
+  *) skip="$skip --skip $tgt/skip/online_code.skip --no-gaps" ;;
+esac
 
 # VMProtect import-call sites at the image's base: lp_image.py writes IMAGE.wrappers.tsv
 wrap=${LP_WRAPPERS:-${img%.exe}.wrappers.tsv}

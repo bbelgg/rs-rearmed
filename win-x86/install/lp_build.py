@@ -49,6 +49,7 @@ ORIGINAL_SHORT_NAME = "Rocksmith 2014 LP"  # RS_REARMED=0: the game's own short 
 BUNDLE_ID = "io.github.bbelgg.rs-rearmed.learn-play"
 EXE = "rs2014_lp"
 TARGET = "win-x86"  # tools/targets
+FALSE_RELOCS = os.path.join(ROOT, "tools", "targets", TARGET, "false_relocs.map")  # (gen_image_pe.py --no-gaps reads it)
 
 
 class BuildError(Exception):
@@ -460,6 +461,16 @@ def find_case(folder, name):
     return None
 
 
+def leaves_out(env=None):
+    """Whether the translation leaves out what nothing in the game reaches: the old online services' code
+    (tools/targets/win-x86/drops.map, `online_code`) and the pieces of code nothing refers to (gen_image_pe.py --no-gaps),
+    a quarter of the C together (docs/windows/DESIGN.md, "What the build leaves out"). RS_BUILD_ONLINE=1 builds all of it
+    in all the same, for developers, and 0 leaves it out. Unset, Linux leaves it out; the Mac's build has all of it until
+    it has been built and played without there (docs/windows/details/PLAN.md)."""
+    said = (os.environ if env is None else env).get("RS_BUILD_ONLINE")
+    return said == "0" if said in ("0", "1") else sys.platform != "darwin"
+
+
 # what translate() passes gen_image_pe.py besides the paths (part of each translation's key). -mno-outline is for
 # clang on arm64, the Mac's (win-x86/build/translate.sh); gcc doesn't take it, so Linux leaves it out.
 TRANSLATE_OPTS = ["--cflags=-w", "--opt=-O2 -mno-outline" if sys.platform == "darwin" else "--opt=-O2"]
@@ -521,11 +532,12 @@ def default_jobs(cores=None, memory=None, compiler=None):
 
 
 class Unit:
-    """One image to translate: the game (module None) or a DLL."""
+    """One image to translate: the game (module None) or a DLL. lean: without what nothing reaches (leaves_out), drop
+    the game's list of it."""
 
-    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None):
+    def __init__(self, name, src, module, gen, obj, wrappers=None, skip=None, lean=False, drop=None):
         self.name, self.src, self.module, self.gen, self.obj = name, src, module, gen, obj
-        self.wrappers, self.skip = wrappers, skip
+        self.wrappers, self.skip, self.lean, self.drop = wrappers, skip, lean, drop
         self.lib = os.path.join(obj, "libgame_rc.a")
         self.record = self.lib + ".made"  # what the library was made from (Builder.made)
 
@@ -535,6 +547,8 @@ class Unit:
              "wrappers": sha256_file(self.wrappers) if self.wrappers else None,
              "skip": sha256_file(self.skip) if self.skip else None, "obj": self.obj,
              "hooks": hook_tables_hash() if self.module is None else None}
+        if self.lean:
+            k["lean"] = [sha256_file(f) for f in (self.drop, FALSE_RELOCS)] if self.drop else True
         if sys.platform != "darwin":
             k["cc"] = host_cc()  # build.ninja names it: another $CC is another translation (on the Mac, always clang)
         return hashlib.sha256(json.dumps(k, sort_keys=True).encode()).hexdigest()
@@ -570,26 +584,28 @@ class Builder:
         self.progress(self.base + self.WEIGHTS[part] * f, "%s… %d%%" % (self.label, int(f * 100)))
 
     def units(self):
-        mods = os.path.join(self.work, "modules")
+        mods, lean = os.path.join(self.work, "modules"), leaves_out()
         out = []
         for name, file, base in modules():
             src = os.path.join(mods, "in", name + ".dll")
-            out.append(Unit(name, src, name, os.path.join(mods, name, "gen"), os.path.join(mods, name, "obj")))
+            out.append(Unit(name, src, name, os.path.join(mods, name, "gen"), os.path.join(mods, name, "obj"), lean=lean))
         wrappers = os.path.splitext(self.image)[0] + ".wrappers.tsv"
+        skip, drop = self.skip_lists()
         out.append(Unit("game", self.image, None, os.path.join(self.work, "game", "gen"),
                         os.path.join(self.work, "game", "obj"),
-                        wrappers if os.path.isfile(wrappers) else None, self.skip_list()))
+                        wrappers if os.path.isfile(wrappers) else None, skip, lean, drop if lean else None))
         return out
 
-    def skip_list(self):
+    def skip_lists(self):
         """The functions the built-in fixes replace (win-x86/shims/win32_overrides.c), which the translation leaves
         out or keeps as W_<addr>: tools/targets/names/overrides/win32.list with this game's addresses, written to
-        WORK/game/target/skip/win32.skip, as win-x86/build/translate.sh does."""
+        WORK/game/target/skip/win32.skip, as win-x86/build/translate.sh does; and beside it online_code.skip, what a lean
+        translation leaves out."""
         sys.path.insert(0, os.path.join(ROOT, "tools", "targets"))
         import targets
         tgt = os.path.join(self.work, "game", "target")
         targets.gen(TARGET, tgt)
-        return os.path.join(tgt, "skip", "win32.skip")
+        return os.path.join(tgt, "skip", "win32.skip"), os.path.join(tgt, "skip", "online_code.skip")
 
     def check_inputs(self):
         if not os.path.isfile(self.image):
@@ -634,6 +650,10 @@ class Builder:
             cmd += ["--wrappers", u.wrappers]
         if u.skip:
             cmd += ["--skip", u.skip]
+        if u.drop:
+            cmd += ["--skip", u.drop]
+        if u.lean:
+            cmd += ["--no-gaps"]
         if not u.module:
             cmd += ["--target", TARGET]
         logp = os.path.join(self.logs, "translate-%s.log" % u.name)
@@ -814,6 +834,8 @@ class Builder:
         os.makedirs(self.work, exist_ok=True)
         self.stage_dlls()
         units = self.units()
+        self.say("  the game's old online code, which nothing reaches: %s" % (
+            "left out (RS_BUILD_ONLINE=1 builds it in)" if units[-1].lean else "built in"))
         t0 = time.time()
         # the DLLs first: a minute or two, and a broken setup shows before the long part
         self.base = 0.0

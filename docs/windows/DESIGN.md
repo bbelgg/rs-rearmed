@@ -98,6 +98,43 @@ and Ninja aren't needed. `win-x86/build/` also has the scripts to do each step b
 The front end, its memory-order fences, the relaxed functions and the stack check are described in the
 [recompiler](../recompiler/README.md#the-32-bit-front-end-windows).
 
+### What the build leaves out
+
+On Linux the build leaves out what the game can't reach (not released): 12,100 of the 61,800 functions it translated
+before, a quarter of the code. The setup takes less time for it, and the program is smaller
+([figures](../linux/details/PERFORMANCE.md#the-build-memory-and-time)). The Mac's build still translates everything, until
+this has been built and played there ([PLAN.md](details/PLAN.md#open-issues)). There are two parts.
+
+**The old online services**: 6,565 functions, 1.1 MB of the game's code. These are Quazal Rendez-Vous and UbiServices,
+the OpenSSL, cURL, zlib and cJSON they bring, and the connection layer's side of them. The online stub answers the
+game's calls before they get there ([Online services](#online-services)).
+
+- **The list** is `tools/targets/win-x86/drops.map`, function by function. Other code lies among them: 185 functions of
+  Scaleform's, and 19 small ones that the linker shares with the rest of the game.
+- **47 start-up functions** of theirs are still called, from the game's list of initializers. An empty function stands in
+  for each.
+- **How it was made.** From every place where the game is entered: its entry point, its list of initializers, its
+  exports, and every function the tables name, for the native code or a mod. From there, by each call, jump and address
+  in the code reached, and each pointer in the data reached. The slots that the online stub fills were left out of it.
+  What only those slots lead to is on the list, with what nothing leads to in the same libraries.
+
+**What nothing refers to**: 5,570 pieces that the translator took for functions.
+
+- 5,075 came from its last pass, which takes what is left between the functions for more of them. In this game that is
+  nearly always the alignment before a loop. The code jumps over a `lea ecx, [ecx]`, and the rest of the function was
+  translated a second time from there.
+- 495 came from words of the rebuilt relocation table that only look like addresses
+  (`tools/targets/win-x86/false_relocs.map`, [the image](#getting-the-game-image)).
+- `gen_image_pe.py --no-gaps` leaves out both, and the last pass in the DLLs too
+  ([recompiler](../recompiler/README.md#pe-images-several-per-process)).
+
+**If the game gets to one all the same**, the run ends, and the log says where it went: `the game went to 0x…, which
+this build leaves out`. Please report that line. A build with everything in it plays on meanwhile.
+
+**`RS_BUILD_ONLINE`** decides when the game is built: `1` builds everything in, `0` leaves it out. Without it, Linux
+leaves it out and the Mac builds it in. It is for developers who want the old code at hand. The code goes nowhere: the
+offline Steam layer, the online stub and the refused network calls are the same either way.
+
 ## Per-game tables
 
 `tools/targets/win-x86` has the Learn & Play image's names:

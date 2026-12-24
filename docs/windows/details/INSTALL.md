@@ -168,6 +168,7 @@ again. Without a seed, the image of an earlier capture is used as it is.
 | `LP_NATIVE_APP` | `~/Applications/RS Re-ARMed Learn & Play.app` | where to install the app |
 | `LP_KEEP_BUILD` | the translated code is kept | `1`: keep all build files; `0`: delete them all, the cache too |
 | `LP_JOBS` | what the cores and the memory allow | parallel jobs |
+| `RS_BUILD_ONLINE` | on | `0`: leave out the code the game can't reach, the old online services above all: a shorter build (not released; not tried on a Mac yet: [the design](../DESIGN.md#what-the-build-leaves-out)) |
 | `RS_WARM_SHADERS` | on | `0`: no "Preparing shaders" at the end. Run `tools/play-native/warm-shaders.sh "<the app>"` later to do it then |
 | `RS_SHADER_CORPUS` | on | `0`: no shader corpus |
 | `RS_MSL_CORPUS_FILE` | none | bundle this `rsmsl-corpus.bin` instead of making one |

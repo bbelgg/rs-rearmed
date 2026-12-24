@@ -263,6 +263,13 @@ the Mac edition" is described there. What has not been tested is under [Open iss
   ([Mac plan](../../mac/details/PLAN.md#open-issues)).
 - **Game files**: the Game files choice and the move of the copy, by hand on this edition. A download from the real
   Steam since the download code moved into `gamefiles.py`.
+- **The Mac's build without the dead code** (not released): Linux's leaves out what the game can't reach, a quarter of
+  the C ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). The Mac's has everything in it, as before. On a Mac,
+  `RS_BUILD_ONLINE=0` does the same for `learn-play.sh`. Somebody has to build it there, run the suites and play every
+  screen of [the run without the dead code](../TESTING.md#a-build-without-the-dead-code). Then `leaves_out` in
+  `win-x86/install/lp_build.py`, and the two build scripts, can do it by default, with **Build the old online code too**
+  in the installer's Advanced settings. The iPhone and iPad app's build takes the same switch
+  (`RS_BUILD_ONLINE=0 ios/build_lp.sh`), and hasn't been tried with it.
 - **Batched DLC mounting**, not run with the new code:
   - a library of thousands of this game's own archives (the large one here is mostly the Mac edition's, through a
     mod);

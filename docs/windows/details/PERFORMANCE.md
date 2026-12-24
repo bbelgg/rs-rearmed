@@ -326,6 +326,10 @@ worked out from the numbers above, not run on one.
   `RC_INLINE_INSNS=0` the second. Alone, they made the menus' pauses 13 to 21% shorter, and the game's compiled code
   89 MB instead of 157. Not measured on a Mac yet. A build doesn't notice that these two or `RC_RELAXED` have changed:
   they count only for a game that is translated again.
+- **`RS_BUILD_ONLINE=0`** (at the build; not released): the code the game can't reach is left out
+  ([design](../DESIGN.md#what-the-build-leaves-out)). On Linux, where that is the default, the build takes a fifth less
+  time and the program is a fifth smaller ([figures](../../linux/details/PERFORMANCE.md#learn--plays-build)). Not
+  measured on a Mac.
 - **`LP_NATIVE_MATH=0`** (at run time): the CRT's math runs translated, `div` and `ldiv` too. Native math saves 30% of
   the note detection thread.
 - **`LP_NATIVE_MEM=0`** (at run time): the CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` run translated.

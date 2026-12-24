@@ -92,10 +92,10 @@ static uint32_t modifiers(void) {
 static char g_search[64];   // the screen whose search may be open
 static int g_search_shift;  // and nothing but Shift opened it: no letter typed yet
 
-// The game's screens with a search box are its song lists (LearnASong_Songs, ScoreAttack_Songs, H2H_Songs, Duet_Songs,
-// NonStopPlay_SongList). Any other list counts as one too: better a hotkey that waits than one that goes off while the
-// player types.
-static int has_search(const char *menu) { return strstr(menu, "Songs") || strstr(menu, "List"); }
+// The game's screens with a search box, those whose movie has its library's song list: LearnASong_Songs,
+// ScoreAttack_Songs, H2H_Songs, Duet_Songs, NonStopPlay_SongList, ShopSongs and ShopPacks. Any other list counts as one
+// too: better a hotkey that waits than one that goes off while the player types.
+static int has_search(const char *menu) { return strstr(menu, "Songs") || strstr(menu, "List") || strstr(menu, "Packs"); }
 
 static int is_shift(int key) { return key == 0x38 || key == 0x3c; }
 static int is_modifier(int key) { return key >= 0x36 && key <= 0x3f; }  // Command to Fn, either side

@@ -317,7 +317,14 @@ static void keys(void) {
   CHECK(!key(0x38, 1) && !key(0x7b, 1) && !key(0x7b, 2) && !key(0x38, 2) && !keyed);
   held = 0;
   CHECK(!key(0x35, 1) && !rc_key_typing());
+  // every screen with a search box, by a click on it
+  static const char *const lists[] = {"ScoreAttack_Songs", "H2H_Songs", "Duet_Songs", "NonStopPlay_SongList", "ShopSongs", "ShopPacks"};
+  for (size_t i = 0; i < sizeof lists / sizeof *lists; i++) {
+    set_menu(lists[i]), frames(1);
+    CHECK(!rc_key_typing() && !key(0, 5) && !key(0, 4) && rc_key_typing());
+  }
   set_menu("MainMenu"), frames(1);
+  CHECK(!key(0, 5) && !key(0, 4) && !rc_key_typing());
   rc_key_send(0x24, '\r');
   CHECK(nsunk == 2 && sunk[0] == 0x24);
 }

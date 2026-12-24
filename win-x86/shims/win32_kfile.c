@@ -519,9 +519,16 @@ static void k_DeviceIoControl(rc_ctx *c) {
 }
 
 // --- attributes, delete, move, directories -----------------------------------------------------
+// An empty path names nothing, though it would map to the current directory: Wine's _stat asks for one as it comes
+static int no_path(rc_ctx *c, const char *win) {
+  if (win && *win) return 0;
+  w32_set_error(c, W32_ERROR_PATH_NOT_FOUND);
+  return 1;
+}
 static uint32_t get_attrs(rc_ctx *c, const char *win) {
   char host[PATH_MAX];
   struct stat st;
+  if (no_path(c, win)) return 0xffffffffu;
   w32_path(win, host, sizeof host);
   if (rc_file_stat(host, &st)) {
     set_open_err(c, host);
@@ -539,6 +546,7 @@ static void k_GetFileAttributesW(rc_ctx *c) {
 static int attr_data(rc_ctx *c, const char *win, uint32_t b) {
   char host[PATH_MAX];
   struct stat st;
+  if (no_path(c, win)) return 0;
   w32_path(win, host, sizeof host);
   if (rc_file_stat(host, &st)) {
     set_open_err(c, host);

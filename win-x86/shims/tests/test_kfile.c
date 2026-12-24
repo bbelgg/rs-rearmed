@@ -242,6 +242,14 @@ int main(void) {
   snprintf(p, sizeof p, "%s/game/moved.txt", user);
   CHECK(!stat(p, &st));
 
+  // 6b. an empty path has no attributes, and is not the current directory
+  uint32_t none[3] = {gstr(""), 0, w32_galloc(36)}, wnone[3] = {gwstr(""), 0, none[2]};
+  CHECK(call(c, "GetFileAttributesA", 1, none) == INVALID && *w32_teb(c, RC32_TEB_LASTERR) == W32_ERROR_PATH_NOT_FOUND);
+  CHECK(call(c, "GetFileAttributesW", 1, wnone) == INVALID);
+  CHECK(!call(c, "GetFileAttributesExA", 3, none) && !call(c, "GetFileAttributesExW", 3, wnone));
+  none[0] = gstr(".");
+  CHECK(call(c, "GetFileAttributesA", 1, none) == 0x10);  // which "." is
+
   // 7. GetFullPathNameW: the file part is the name
   uint32_t buf = w32_galloc(1024), part = w32_galloc(4);
   uint32_t gf[4] = {gwstr("C:\\dir\\file.txt"), 500, buf, part};

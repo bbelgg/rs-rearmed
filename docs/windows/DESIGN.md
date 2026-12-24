@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,321 of the 1,595 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,340 of the 1,614 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -700,6 +700,28 @@ differ). It is for the fixes since 2012: the game has no such picture among its 
 **The game's Lua stays its own**, translated, where the Mac game's is native. It is the same version. Its compiler has
 put pieces of the library's interface into 915 of the game's functions, so those work on Lua's state themselves
 ([PLAN.md](details/PLAN.md#next-work) has what a native one would take). In a song it takes no time worth saving.
+
+**The walks through the scene** (`win-x86/shims/win32_scene.c`, on Linux, not released). Every frame the engine goes
+through its whole scene, some thousands of small objects, each a node with children or a mesh. First it updates them: it
+runs what animates each object and its properties, and works out where the object stands and the sphere that holds it.
+Then, for each picture, it gathers the meshes to draw. In a song that was an eighth of the game thread's time, and most
+of it was waiting. Each object, property and list entry is a block of its own in the heap, and the processor learns
+where the next one is only from the one before. The native walks differ in three things:
+
+- **The sums** (the product of two transforms, a sphere moved, two spheres in one) are done two at a time. They keep the
+  order and the double precision of the translated x87 code, so the results are the same to the last bit.
+- **What comes next is fetched ahead** (`win32_trail.h`). A walk goes the same way every frame, but for a few objects.
+  So it writes down what it comes to, and fetches what came next in the last frame. It still reads the game's own
+  pointers, so a wrong guess costs a fetch and nothing else.
+- **What kind of object a class makes** is worked out once for each class, not three times for each object.
+
+The order of the visits is the game's. What animates an object, what collides, and every class with a method of its own
+are still the game's functions. None of the replaced functions is a hook point.
+
+- `LP_NATIVE_SCENE=0` turns the native walks off. `LP_NATIVE_SCENE=check` compares the sums of each call, and the order
+  in which the game's own walk comes to the objects.
+
+The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 
 ## Audio
 

@@ -41,6 +41,7 @@ are tests of the root CMake build ([Mac testing](../mac/TESTING.md#tests-in-the-
 | Native D3DX against the DLL | `win-x86/d3dx/tests/compare.sh <modules folder> <build/linux> OUT [-m MATRICES] FILE...`, on Linux | The same calls to both, and every answer compared ([below](#d3dx)). |
 | Native libraries | on Linux, `win-x86/test/natives_compare.sh <an install's build/lp> <build/linux> OUT [IMAGE DLLS [GAME_DIR]]` | What stands in the place of the game's own libraries against the game's code, translated, in one process (not released; below). |
 | D3DX | `win-x86/d3dx/tests/build.sh <dir with the DLLs> OUT [<cmake dir>]`, then `OUT/d3dx_probe OUT [-v] [step ...]` | The translated d3dx9_42 and D3DCompiler_42: matrices, buffers, the assembler, the HLSL compiler and constant tables, image info, and an effect against the D3D9 layer. |
+| Native engine code | on Linux, `win-x86/test/engine_compare.sh <an install's build/lp> <build/linux> OUT [IMAGE DLLS [ROUNDS]]` | The native forms of the engine's busiest functions against the game's own code, translated, on made-up inputs (below). |
 | Bink | `win-x86/bink/tests/build.sh <bink2w32.dll> OUT <cmake dir>`, then `OUT/bink_probe OUT/in/bink2w32.dll <file.bk2>... [-n frames] [-png out.png] [-wait]` | The translated Bink on the game's Win32 seam: the header, every frame a picture, and the PCM. On Linux, where the videos are native, the two players side by side (below). |
 | Pictures | on Linux, `win-x86/test/library_compare.sh pictures_compare <an install's build/lp> <build/linux> OUT [IMAGE DLLS]` | The native libpng and libjpeg-turbo against the game's own code, translated, in one process (not released; below). |
 
@@ -160,6 +161,13 @@ The rows marked "below" check this:
   - **7-Zip**: the archives of the game's `cache.psarc` and of its overlay, as the Mac game's on Linux
     ([Linux testing](../linux/TESTING.md#tests-in-the-repository)). On the same PC 1,699 files of 10 archives, and 65
     damaged ones.
+- **Native engine code** (`engine_compare.sh`, not released). Programs with the program's own host part and the player's
+  translated game, without the game's start. They need a translation made with the functions' `wrap` marks
+  (`win32.list`), and the mid points of `names/mids.list`. `COMPARE_SEED=N` gives other inputs. Each also runs the
+  game's own with its check on (`=check`), which has to find nothing.
+  - `scene_compare`: the sums, on numbers of every kind (NaN, infinities, denormals, sums that cancel, results that lie
+    over their inputs). Then walks through made-up scenes that change on the way: every call of a method in its order,
+    and all of the memory afterwards.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).
@@ -1119,6 +1127,8 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `LP_NATIVE_JSON=0`, `=check` | The game's JSON translated, instead of read natively. `check` runs both and compares them, with counts in the log (`lp: native JSON: ... different`). |
 | `LP_NATIVE_ALLOC=0`, `=check` | The game's allocator and small string, the same way. `check` compares the allocator. |
 | `LP_NATIVE_DRAW=0`, `=check` | The engine's drawing of its meshes translated, instead of native ([DESIGN.md](DESIGN.md#native-drawing)). `check` runs both and compares what each asks of Direct3D and writes, with counts in the log (`lp: native drawing: ... compared, ... different`). On the Mac, `=1` runs the native one. |
+| `LP_NATIVE_SCENE=0`, `=1`, `=check` | The walks through the scene (not released): the game's own code translated, the native one, or both compared, with counts in the log (`lp: native scene: ... different`). Native by default on Linux alone ([DESIGN.md](DESIGN.md#libraries)). |
+| `LP_TRAIL=N` | How many places ahead the native walk through the scene fetches (not released; 16). 0: none. |
 | `LP_QOS=0` | The default QoS for the game's threads. |
 | `LP_WAKE_ALL=1` | Every wait woken on every change. |
 | `LP_HOST_DIRECT=0` | Every call of a host method through its cell, instead of straight to the method. |

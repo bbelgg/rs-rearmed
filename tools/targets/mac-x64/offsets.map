@@ -672,6 +672,32 @@ json_bool_value                  unsupported  not looked for: the native JSON is
 profile_members                  unsupported  not looked for: the native JSON is Learn & Play's
 json_list_array                  unsupported  not looked for: the native JSON is Learn & Play's
 # --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+object_flags                   unsupported  not looked for: the native scene is Learn & Play's
+object_parent                  unsupported  not looked for: the native scene is Learn & Play's
+object_local                   unsupported  not looked for: the native scene is Learn & Play's
+object_properties              unsupported  not looked for: the native scene is Learn & Play's
+object_collision               unsupported  not looked for: the native scene is Learn & Play's
+list_item_value                unsupported  not looked for: the native scene is Learn & Play's
+node_children                  unsupported  not looked for: the native scene is Learn & Play's
+node_children_used             unsupported  not looked for: the native scene is Learn & Play's
+mesh_model_sphere              unsupported  not looked for: the native scene is Learn & Play's
+mesh_sphere_fixed              unsupported  not looked for: the native scene is Learn & Play's
+update_time                    unsupported  not looked for: the native scene is Learn & Play's
+update_animate                 unsupported  not looked for: the native scene is Learn & Play's
+object_update_slot             unsupported  not looked for: the native scene is Learn & Play's
+object_place_slot              unsupported  not looked for: the native scene is Learn & Play's
+object_sphere_slot             unsupported  not looked for: the native scene is Learn & Play's
+property_animate_slot          unsupported  not looked for: the native scene is Learn & Play's
+controller_step_slot           unsupported  not looked for: the native scene is Learn & Play's
+collision_follow_slot          unsupported  not looked for: the native scene is Learn & Play's
+object_sphere_tested           unsupported  not looked for: the native scene is Learn & Play's
+class_parent                   unsupported  not looked for: the native scene is Learn & Play's
+gatherer_view                  unsupported  not looked for: the native scene is Learn & Play's
+gatherer_list                  unsupported  not looked for: the native scene is Learn & Play's
+object_class_slot              unsupported  not looked for: the native scene is Learn & Play's
+object_gathered_slot           unsupported  not looked for: the native scene is Learn & Play's
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        unsupported  not looked for: the native allocator is Learn & Play's
 efd_pool_size                    unsupported  not looked for: the native allocator is Learn & Play's

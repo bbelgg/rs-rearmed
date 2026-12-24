@@ -1658,6 +1658,27 @@ json_key_of                0x013fc890  custom    void *(void *text@edi)  # plain
 json_list_has              0x00fb0f20  stdcall   bool(void *owner, const void *text)  # ret 8; the array at owner+0xc, each text made a string and compared (0x1408f40); the song list 0x10f52b0
 song_stats_of              0x010ff820  custom    void **(bool make@ecx, const void *id@edx, void **out, int player)  # ret 8; "Stats" (0x10ffa80), "Songs", the id by "%02X" (0xfa22e0); song_stat_get
 # --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+node_update                0x0155ee30   thiscall  void(void *node, const void *process)  # ret 4; slot 26 of the nodes' vtables (0x1d5ee68): object_animate, object_place, then each child's slot 26 and its sphere with the node's
+object_animate             0x01561fd0   custom    void(void *object@edi, float time, bool properties)  # ret 8; the properties' list (+0xb8), slot 19 of each with controllers; then the object's controllers, slot 20
+object_place               0x01583c10   thiscall  void(void *object)  # slot 31: transform_times of the local and the parent's world, then the collision object's slot 19
+transform_times            0x00ff81e0   custom    float *(float *out@edx, const float *a@ecx, const float *b)  # ret 4; the turn by matrix3_times over memcpy_s, the place, the size
+matrix3_times              0x00ff80f0   custom    float *(float *out@eax, const float *a@ecx, const float *b)  # ret 4
+sphere_moved               0x01560ac0   custom    void(const float *transform@eax, const float *sphere@ecx, float *out)  # ret 4
+sphere_with                0x015f1930   custom    void(float *sphere@esi, const float *other@edi)  # plain ret; 0xf87850 the root
+object_update              0x01561050   thiscall  void(void *object, const void *process)  # ret 4; slot 26 of what is no node and no mesh
+mesh_update                0x016419c0   thiscall  void(void *mesh, const void *process)  # ret 4; slot 26 of the meshes' vtables (0x1d8e6d0)
+mesh_sphere                0x01641c30   thiscall  void(void *mesh)  # slot 32: sphere_moved of the model's sphere
+mesh_modifiers_end         0x016422b0   custom    void(void *mesh@edi)  # plain ret; slot 25 of each modifier in use (+0x11c, +0x145) that has the step 0x8010 or 0x8020
+mesh_modifiers_begin       0x01642110   custom    void(const void *process@eax, void *mesh@edi)  # plain ret; slot 24 of the same
+near_zero                  0x1e65b40    data      float  # 1e-6; 0x15f19c9, 0x10b55c1
+scene_gather               0x010b52d0   thiscall  void(void *gatherer, void *object)  # ret 4; the object's class (slot 2), then into the list at +0xa8 or on to its children
+sphere_outside             0x010b5220   custom    bool(const void *object@eax, const void *gatherer@edi)  # plain ret; 0x10b1050 against the planes at +0x64 and +0x74
+class_drawn                0x1e733fc    data      void *  # NiRenderObject's record: its name, its parent's
+class_on_screen            0x1e74f40    data      void *  # NiMeshScreenElements'; 0x10b5360
+class_node                 0x1e732d4    data      void *  # NiNode's; 0x10b5325
+class_faces_you            0x1e73434    data      void *  # NiBillboardNode's; 0x10b5418
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8
 efd_heap_free              0x01309fc0  thiscall  void(void *heap, void *block, int hint, size_t size)  # slot 2; ret 0xc; a size of -1 is read before the block; 0x1309f50, 0x149e210

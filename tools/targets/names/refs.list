@@ -655,6 +655,19 @@ json_keys                 # data: the table of the interned keys and texts
 json_key_lock             # data: the place of its lock, a critical section with cs_lock_owner and cs_lock_depth
 json_keys_shared          # data: a byte, set once the counts and the table are more threads' than one
 # --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+object_update             # (object, process): the same of an object that is no node and no mesh
+mesh_update               # (mesh, process): and of a mesh
+mesh_sphere               # (mesh): its sphere in the world
+mesh_modifiers_end        # (mesh): what its modifiers (skinning and the like) still have to finish
+mesh_modifiers_begin      # (process, mesh): what they begin
+near_zero                 # data: below it a distance is none
+sphere_outside            # (object, gatherer): its sphere is out of the picture
+class_drawn               # data: the engine's record of the class of all that is drawn
+class_on_screen           # data: of what lies flat on the screen
+class_node                # data: of the nodes
+class_faces_you           # data: of the nodes that turn to the camera
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pool_refill           # (pool, thread's list): eight blocks more in the list
 efd_heap                  # data: the allocator's place

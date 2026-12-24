@@ -101,6 +101,7 @@
 #include "rsp_layer.h"
 #include "win32_native.h"
 #include "win32_shims.h"
+#include "win32_trail.h"
 #ifdef __linux__
 #include "lp_audio.h"
 #include "lp_host.h"
@@ -653,6 +654,7 @@ static void *run_game(void *p) {
   pthread_setname_np("w32 game");  // for sample, Instruments and LP_THREAD_CPU
 #endif
   rc_ctx *c = rc32_thread_ctx();
+  w32_trail_start();  // what this thread comes to in the scene is fetched ahead, once it has been through a frame
   fprintf(stderr, "lp: starting the DLLs (DllMain PROCESS_ATTACH)\n");
   if (rc32_images_init(c)) {
     fprintf(stderr, "lp: a DLL failed to start\n");

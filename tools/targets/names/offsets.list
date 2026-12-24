@@ -689,6 +689,32 @@ json_bool_value                          # JSON bool: the byte
 profile_members                          # the database: the vector of the names of what a profile's save writes
 json_list_array                          # what json_list_has is asked of: its array
 # --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+object_flags                        # a scene's object: its flags, 16 bits
+object_parent                       # a scene's object: the node it is in
+object_local                        # a scene's object: where it stands in its parent, a transform (a turn of nine floats, a place, a size)
+object_properties                   # a scene's object: the first entry of its properties' list, whose first word is the next entry
+object_collision                    # a scene's object: what collides for it
+list_item_value                     # an entry of such a list: the value
+node_children                       # a scene's node: its children, pointers, some null
+node_children_used                  # a scene's node: how many places of those are in use, 16 bits
+mesh_model_sphere                   # a mesh: its sphere before it is placed
+mesh_sphere_fixed                   # a mesh: a byte, its sphere stays as it is
+update_time                         # an update of the scene: its time, a float
+update_animate                      # an update of the scene: a byte, what animates is run
+object_update_slot                  # a scene's object: (object, process), it and all below it
+object_place_slot                   # a scene's object: (object), where it stands in the world
+object_sphere_slot                  # a scene's object: (object), its sphere in the world
+property_animate_slot               # a property: (property, float time), what animates it is run
+controller_step_slot                # what animates something: (it, float time)
+collision_follow_slot               # what collides for an object: (it), the object has moved
+object_sphere_tested                # a scene's object: a byte, whether its sphere is looked at before it is drawn
+class_parent                        # a class's record: the one of the class it is made from
+gatherer_view                       # what gathers the meshes to draw: what each is told of the picture
+gatherer_list                       # what gathers the meshes to draw: its list
+object_class_slot                   # a scene's object: (object), its class's record
+object_gathered_slot                # a scene's object: (object, view), it will be drawn
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                                # the allocator: its pools, one after another by size
 efd_pool_size                            # a pool's size

@@ -82,6 +82,17 @@ efd_malloc wrap
 efd_alloc wrap
 string_assign wrap
 string_make wrap
+# The walks through the scene (win32_scene.c), every frame over every object of it: where each stands, the sphere that
+# holds it, and what of it a picture shows. Native, with the memory the walk comes to next fetched ahead. The original
+# for LP_NATIVE_SCENE=0, and on the Mac and iOS.
+node_update wrap
+object_animate wrap
+object_place wrap
+transform_times wrap
+matrix3_times wrap
+sphere_moved wrap
+sphere_with wrap
+scene_gather wrap
 # The profile save's compression (win32_zlib.c): the game's own zlib at level 9, translated, was two fifths of its pause.
 # The original for LP_NATIVE_ZLIB=0.
 compress2 wrap

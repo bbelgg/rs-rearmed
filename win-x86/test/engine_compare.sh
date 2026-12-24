@@ -1,0 +1,41 @@
+#!/bin/sh
+# Build and run scene_compare on x86-64 or arm64 Linux: what of Learn & Play's engine is native
+# (win-x86/shims/win32_scene.c) against the game's own code, translated, on made-up inputs.
+#
+#   engine_compare.sh BUILD LINUX OUT [IMAGE DLLS [ROUNDS]]
+#     BUILD   an install's build of the game (<home>/learn-play/build/lp): game/obj and modules/*/obj have its libraries
+#     LINUX   build/linux of this tree, after make -C linux gl lp
+#     OUT     a folder for the programs
+#     IMAGE   the game's code image, DLLS the folder of Microsoft's DLLs, if any; default: BUILD/out's
+# env: CC, OBJCOPY; GAME_LIB: another translation of the game (libgame_rc.a); COMPARE_SEED
+#
+# The translation has to have the functions both ways (W_, tools/targets/names/overrides/win32.list): one made before
+# they were in that list doesn't link.
+set -eu
+[ $# -ge 3 ] || { sed -n 2,14p "$0"; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+build=$(cd "$1" && pwd)
+linux=$(cd "$2" && pwd)
+mkdir -p "$3"
+out=$(cd "$3" && pwd)
+image=${4:-$build/out/lp_game.exe}
+dlls=${5:-$build/out/dlls}
+[ $# -le 5 ] && shift $# || shift 5
+cc=${CC:-cc}
+[ "$(uname -m)" != aarch64 ] || cc="$cc -fsigned-char"
+# the program's own host part, its main under another name
+${OBJCOPY:-objcopy} --redefine-sym main=lp_program_main "$linux/learn-play/lp-host.o" "$out/host.o"
+mods=
+for m in "$build"/modules/*/obj/libgame_rc.a; do [ ! -f "$m" ] || mods="$mods $m"; done
+[ -f "$build/modules/msvcr100/obj/libgame_rc.a" ] || mods="$mods $linux/learn-play/lp-crt.o"  # (else the program's, Wine's)
+for p in ${ONLY:-scene_compare}; do
+  $cc -std=gnu11 -O2 -g -fPIE -fno-omit-frame-pointer -Wall -Wno-comment -Wno-unused-function -fno-strict-aliasing \
+    -pthread \
+    -D_GNU_SOURCE -DRC_GUEST32 -I"$root/linux/compat" -include "$root/linux/compat/rs_linux.h" -I"$linux/lp/target" \
+    -I"$root/tools/ws7/recomp/runtime" -I"$root/win-x86/shims" -c "$here/$p.c" -o "$out/$p.o"
+  CC=$cc LP_LIBS=$linux sh "$root/linux/lp/lp-link.sh" "$out/$p" "$out/host.o" "$out/$p.o" \
+    "${GAME_LIB:-$build/game/obj/libgame_rc.a}" $mods "$linux/pictures/lib/libpictures.a" \
+    "$linux/zlib-ng/lib/libz.a" -Wl,-rpath,"$linux"
+done
+for p in ${ONLY:-scene_compare}; do "$out/$p" "$image" "$dlls" "$@"; done

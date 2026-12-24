@@ -679,6 +679,32 @@ json_bool_value                  0x8     # 0x13fbac3
 profile_members                  0x38    # 0x1416bd7: std::vector of 0x18-byte strings
 json_list_array                  0xc     # 0xfb0f2a
 # --- The game's JSON, natively (win-x86/shims/win32_json.c; Learn & Play's alone): end
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): begin
+object_flags                   0x20    # 0x155ee37: bit 9, nothing below it is updated
+object_parent                  0x24    # 0x1583c19
+object_local                   0x4c    # 0x1583c25
+object_properties              0xb8    # 0x1561fda
+object_collision               0xc4    # 0x1583c94
+list_item_value                0x8     # 0x1561fe4
+node_children                  0xd8    # 0x155ee80
+node_children_used             0xde    # 0x155eee4
+mesh_model_sphere              0xf0    # 0x1641c41
+mesh_sphere_fixed              0x144   # 0x1641c32
+update_time                    0xc     # 0x155ee51
+update_animate                 0x10    # 0x155ee4a
+object_update_slot             0x1a    # 0x155ee92
+object_place_slot              0x1f    # 0x155ee63
+object_sphere_slot             0x20    # 0x16419f5
+property_animate_slot          0x13    # 0x1561ffb
+controller_step_slot           0x14    # 0x1562015
+collision_follow_slot          0x13    # 0x1583ca0
+object_sphere_tested           0x28    # 0x10b5220
+class_parent                   0x4     # 0x10b530d
+gatherer_view                  0x28    # 0x10b5393
+gatherer_list                  0xa8    # 0x10b53ae: the places, how many are used, how many there are, how many more to make
+object_class_slot              0x2     # 0x10b52fa
+object_gathered_slot           0x23    # 0x10b538b
+# --- The walks through the scene, natively (win-x86/shims/win32_scene.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        0xc     # 0x1309e8d
 efd_pool_size                    0x44    # 0x1309e83: 17 * 4

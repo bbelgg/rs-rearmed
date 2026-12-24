@@ -422,11 +422,11 @@ OGL_SRC = $(OGL)/src/rsgl.c $(OGL)/src/gltrace.c $(OGL)/src/rs_gfx.c $(OGL)/src/
 $(OUT)/libRSOpenGL.so: $(OGL_SRC) $(wildcard $(OGL)/src/*.h) $(GLDIR)/gl_api.inc $(GLDIR)/gl_enums.inc $(OUT)/shims/compat.o
 	$(CC) -std=gnu11 $(GL_CFLAGS) -shared -o $@ $(OGL_SRC) $(GLDIR)/rsmtl_stubs.c $(OUT)/shims/compat.o -ldl -lm -pthread
 
-# --- videos: Learn & Play's Bink library, libRSBink.so (win-x86/shims/win32_bink.c opens it): the Mac edition's
-# (shims/bink), over the same FFmpeg with the same patches, a library of its own as FFmpeg's licence asks. Its build
-# downloads FFmpeg's source, checked against its SHA-256: under a minute the first time.
-# The Mac game's videos need nothing of it: its own Bink library, RAD's libBink2Macx64.dylib, is loaded beside the image
-# (src/loader.c), and the setup copies it there from the game's folder.
+# --- videos: both games' Bink library, libRSBink.so (src/imports.c binds the Mac game's imports to it, and
+# win-x86/shims/win32_bink.c opens it for Learn & Play): the Mac edition's (shims/bink), over the same FFmpeg with the
+# same patches, a library of its own as FFmpeg's licence asks. Its build downloads FFmpeg's source, checked against its
+# SHA-256: under a minute the first time. (With RS_NATIVE_BINK=0 the Mac game's own library, RAD's, is loaded beside the
+# image in its place: src/loader.c.)
 BINK = ../shims/bink
 FFMPEG = $(OUT)/ffmpeg/linux-$(ARCH)
 FFMPEG_VERSION := $(shell sed -n 's/^version=//p' $(BINK)/build-ffmpeg.sh)
@@ -442,8 +442,9 @@ $(OUT)/libRSBink.so: $(BINK)/bink_shim.c $(BINK)/bink2_abi.h $(FFMPEG)/lib/libav
 	    -I$(FFMPEG)/include -shared -o $@ $< -Wl,--version-script=$(OUT)/ffmpeg/bink.map -Wl,-Bsymbolic -Wl,--exclude-libs,ALL \
 	    $(BINK_LINK)
 bink: $(OUT)/libRSBink.so
-# The library as the Mac game's face of it is used (shims/bink/test/bink_play.c), over videos made of nothing whose
-# pictures RAD's own decoder is known to make (made_up.py). check-lp-bink (lp/lp.mk) is Learn & Play's face
+# The library as the Mac game uses it (shims/bink/test/bink_play.c), over videos made of nothing whose pictures RAD's
+# own decoders are known to make (made_up.py), and as Learn & Play's asks for them. check-lp-bink (lp/lp.mk) is that
+# game's face
 $(OUT)/bink_play: $(BINK)/test/bink_play.c $(BINK)/bink2_abi.h $(OUT)/libRSBink.so
 	$(CC) -std=gnu11 -O2 -g -Wall -D_GNU_SOURCE -Icompat -include compat/rs_linux.h -I$(BINK) -o $@ $< $(OUT)/shims/compat.o \
 	    -L$(OUT) -lRSBink -Wl,-rpath,'$$ORIGIN'

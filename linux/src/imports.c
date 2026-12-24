@@ -43,6 +43,8 @@ static const char *const k_libs[] = {"libm.so.6", "libstdc++.so.6", "libgcc_s.so
 // swap, its call checks). Of what the Cg library asks for, only those names are found in both places.
 // The Steam layer's names are for the whole process, as every library's are on the Mac: the built-in fixes find it there
 // with dlsym(RTLD_DEFAULT, ...), to write the profiles of players 3 and 4 (players.c's storage()).
+// The videos' library (shims/bink) has the Mac library's name: the table's rows for it are the class `game`, as the
+// game's own library answers them where this one is not to (rsl_bink_native).
 static struct {
   const char *library, *file;
   int flags;
@@ -50,9 +52,10 @@ static struct {
   int tried;
 } g_shims[] = {{"libsteam_api", "libsteam_api.so", RTLD_GLOBAL, NULL, 0},
               {"OpenGL", "libRSOpenGL.so", 0, NULL, 0},
-              {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0}};
+              {"Cg", "libCg.so", RTLD_DEEPBIND, NULL, 0},
+              {RSL_BINK, "libRSBink.so", 0, NULL, 0}};
 
-// What the game's calls of its Bink library get when the library is not beside the image: 0. Nothing is
+// What the game's calls of its Bink library get when neither that library nor the project's is there: 0. Nothing is
 // called before BinkOpen, and its NULL is a video that could not be opened: the game says that it "cannot run without a
 // video texture", in an alert this layer has none of, and ends (exit status 3).
 static long no_video(void) { return 0; }
@@ -78,6 +81,15 @@ static void *shim_symbol(const char *library, const char *symbol) {
 }
 
 void *rsl_shim_function(const char *library, const char *name) { return shim_symbol(library, name); }
+
+int rsl_bink_native(void) {
+  static int on = -1;
+  if (on < 0) {
+    const char *e = getenv("RS_NATIVE_BINK");
+    on = !(e && !strcmp(e, "0")) && shim_symbol(RSL_BINK, "_BinkOpen") != NULL;
+  }
+  return on;
+}
 
 // libRSOpenGL's render API for mods (shims/include/rs_render.h), offered by the program as the overlay API is: a mod
 // finds it with dlsym(RTLD_DEFAULT, ...), which on the Mac sees every library's names, and here the renderer's library
@@ -243,6 +255,8 @@ rsl_import *rsl_answer(int who, const char *library, const char *symbol, int laz
     } else if (row && row->cls == RSL_CLASS_SAME && (p = dlsym(RTLD_DEFAULT, symbol + (symbol[0] == '_')))) {
       im->how = RSL_HOST;
     } else if (row && row->cls == RSL_CLASS_SHIM && (p = shim_symbol(library, symbol))) {
+      im->how = RSL_SHIM;
+    } else if (row && row->cls == RSL_CLASS_GAME && rsl_bink_native() && (p = shim_symbol(library, symbol))) {
       im->how = RSL_SHIM;
     } else if (row && row->cls == RSL_CLASS_GAME && (p = rsl_bink_symbol(symbol))) {
       im->how = RSL_GAME;

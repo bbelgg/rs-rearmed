@@ -408,7 +408,7 @@ RULES = {
     "shims/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),
     "shims/steam/": rule([MAC], build=[MAC], run=[MAC], suites=["steam"]),
     "shims/cg/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.cg"]),
-    # (Learn & Play's videos on Linux are this library's too, libRSBink.so: linux/Makefile, whose make check decodes the
+    # (both games' videos on Linux are this library's too, libRSBink.so: linux/Makefile, whose make check decodes the
     # made-up videos with it)
     "shims/bink/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.bink"]),
     "shims/bink/CMakeLists.txt": rule([MAC], build=[MAC], run=[MAC], suites=["ct.bink"]),

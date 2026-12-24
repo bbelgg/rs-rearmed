@@ -70,13 +70,11 @@ What the edition does today. What has not been tested or done is under [Open iss
     is installed).
   - Adv Display Settings lists eleven of the picture switches: the Mac's thirteen without RENDERER and COLOR
     (`tools/play-native/cache_overlay.py`: `LINUX_MENU_OPTIONS`).
-- **Videos** (new in 1.23.0), since 2026-12-10. The game's own Bink library, RAD's `libBink2Macx64.dylib`, plays
-  them. It is loaded beside the image as the image is. The setup copies it beside the image. A start copies it when an
-  older setup left none ([DESIGN.md](../DESIGN.md#video-bink)). Played: a lesson's video with its sound, on the Bazzite
-  PC.
-- **Learn & Play's videos** (not released) are native: the Mac edition's Bink library, over FFmpeg, in the place of the
-  game's `bink2w32.dll`. Every frame of the game's 394 videos is the DLL's, bit for bit. The AppImage carries the
-  library (`libRSBink.so`), and a release FFmpeg's source beside it ([design](../../windows/DESIGN.md#video-bink)).
+- **Videos**. Both games' are native (not released): the Mac edition's Bink library, over FFmpeg, on x86-64 and arm64,
+  in the place of each game's own ([DESIGN.md](../DESIGN.md#video-bink)). Every frame of the 394 videos of each game is
+  its own library's, bit for bit. The AppImage carries the library (`libRSBink.so`), and a release FFmpeg's source
+  beside it. In 1.24.0 the Mac game plays them with its own Bink library, RAD's, loaded beside the image; with
+  `RS_NATIVE_BINK=0` it still does.
 - **Fixes and mods** (new in 1.23.0).
   - The built-in fixes run whole: hook points, mid points, edit groups.
   - The lock on the menus' sound parameters (not released), against a crash of the original's as a menu opens or closes,
@@ -802,10 +800,9 @@ Done when: the tuner hears a string, calibration finishes, and a song is played 
 
 Done when: the documented commands take a fresh Fedora Asahi Remix from a clone to a song.
 
-**The videos** (new in 1.24.0; 2026-12-21): the game's own Bink library is translated with the game and plays them
-([Video](../ARM64.md#video-bink)). Under qemu-user, all 394 of the game's videos decode as RAD's own code decodes them,
-frame by frame. On the M1, 34 of 34 are the same as x86-64's, and a lesson's video was looked at in a run's pictures
-(2026-12-22). Left: its sound heard, its frame rate on a Raspberry Pi 5, and mods loaded beside it.
+**The videos**: native, as on x86-64 (not released; [Video](../ARM64.md#video-bink)). In 1.24.0 the game's own Bink
+library is translated with the game and plays them: on the M1, 34 of 34 were the same as x86-64's (2026-12-22). Left:
+the native ones on a real arm64 PC, with their sound, and their frame rate on a Raspberry Pi 5.
 
 **Where it stands** (a beta, new in 1.24.0; 2026-12-22): the arm64 AppImage sets the Mac game up. It gets the game's
 files as on x86-64, builds the program there with the PC's clang or gcc, and installs it beside the image. At a start

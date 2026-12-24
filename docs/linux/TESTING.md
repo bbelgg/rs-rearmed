@@ -19,7 +19,7 @@ The usual commands, from the repository's root:
 | build an AppImage that sets Learn & Play up (new in 1.24.0; the seed is never in git) | `RS_LP_SEED=FILE linux/install/container-build.sh` (`LP_SYSROOT=1` adds the sysroot for a downloaded clang) | x86-64 Linux, podman or docker |
 | build the arm64 AppImage, a beta with both games (new in 1.24.0) | `linux/install/container-build.sh aarch64` (`MAC_GAME=0` leaves the Mac game out) | arm64 Linux, or x86-64 Linux with qemu-user in binfmt_misc ([ARM64.md](ARM64.md#the-setup-on-arm64)) |
 | build the Mac game's program for arm64, and run its initializers (new in 1.24.0) | `linux/install/mac_build_linux.py build`, then `make -C linux mac-init-check MAC_BUILD=WORK` | arm64 Linux, or x86-64 Linux with a cross compiler and qemu-user ([The recompiler](#the-recompiler)) |
-| compare the game's videos on arm64 with x86-64's (new in 1.24.0) | `make -C linux mac-video-check`, or `python3 linux/video_test.py` | the same, with the game ([The game's videos on arm64](#the-games-videos-on-arm64)) |
+| compare the game's videos with RAD's own (on arm64 new in 1.24.0) | `python3 linux/video_test.py`, or `make -C linux mac-video-check` | x86-64 or arm64 Linux, with the game ([The game's videos](#the-games-videos)) |
 | play the game unattended | `rs-rearmed` with `--frames`, `--keys` and `--picture` | x86-64 Linux ([Unattended runs](#unattended-runs)) |
 | measure the guitar's delay | `python3 linux/latency_test.py` | x86-64 Linux with PipeWire ([PERFORMANCE.md](PERFORMANCE.md#reproducing)) |
 
@@ -104,10 +104,10 @@ What each test checks:
     on the image, with the same report and every initializer run.
   - `mac-libraries-check MAC_BUILD=WORK ANSWERS=FILE` (not released): its libpng, libjpeg-turbo and Lua against the
     game's own, below.
-- **The videos' library** (arm64, new in 1.24.0): `make -C linux check` on arm64.
+- **The videos on arm64** (new in 1.24.0): `make -C linux check` there.
   - `mac-library-check` (`tools/ws7/recomp/library/test_library.py`, also on x86-64 by itself): a made-up library
     translated beside a made-up image and run ([the recompiler's tests](../recompiler/README.md#tests)).
-  - `mac-video-check` (`linux/video_test.py`): [the game's videos](#the-games-videos-on-arm64).
+  - `mac-video-check` (`linux/video_test.py`): [the game's videos](#the-games-videos).
 - **The translated games' SSE**: `make -C linux check` (`make -C linux check-sse` alone;
   `tools/ws7/recomp/test/x86/ssecases.py`). Each SSE helper of the recompiler's runtime has to give what the per-lane C
   gives, and on x86-64 what the processor's instruction gives
@@ -225,9 +225,10 @@ What each test checks:
   anti-aliasing on (`RS_METAL_MSAA=4`): the same exact pixels, and an edge that is smooth only then. It runs twice more
   with the rules for a tile-based chip (`RS_GL_TILES=1` and `poison`, not released). It draws as
   `check-gl` does, on a GPU or Mesa's software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), with no display.
-- **The videos' library** (not released): `make -C linux check-bink check-lp-bink`, also in `check`. They decode nine
-  videos made up on the spot, by the Mac game's functions and by Learn & Play's, and compare every picture's hash with
-  the one RAD's DLL gave ([Windows testing](../windows/TESTING.md#tests-in-the-repository)).
+- **The videos' library** (not released): `make -C linux check-bink check-lp-bink`, also in `check`. They decode videos
+  made up on the spot, one of them cut short, and compare every picture's hash with the one RAD's library gave: 14 by
+  the Mac game's functions, with vectors that point outside the picture, alpha and the newer form KB2j among them, and
+  nine by Learn & Play's ([Windows testing](../windows/TESTING.md#tests-in-the-repository)).
 - **Learn & Play's audio layer** (new in 1.24.0): `make -C linux check-lp-audio`, also in `check`. It is the layer's test
   (`win-x86/shims/audio/tests/test_audio.c`) on its Linux host (`linux/lp/lp_audio.c`).
   - It runs first with no sound system: the output on the layer's clock, and a 44.1 kHz render refused.
@@ -350,8 +351,8 @@ make -C linux all gl mac check IMAGE=IMG   # the runtime (rt64_test), the progra
 make -C linux mac-init-check MAC_BUILD=WORK IMAGE=IMG   # the game's program: its imports and initializers
 ```
 
-- **LIB** is the game's `libBink2Macx64.dylib`. A home's `image/` has it, beside IMG. Without `--bink` the program has
-  no videos.
+- **LIB** is the game's `libBink2Macx64.dylib`. A home's `image/` has it, beside IMG. `--bink` is for comparing with it
+  ([The game's videos](#the-games-videos)), and can be left out.
 - **IMG and WORK** are absolute paths. `make -C linux` reads a relative one from `linux/`, the driver from where it
   runs.
 - **`$CC`** is the compiler for arm64 (`-fsigned-char` is added), **`$NM`** an `nm` for its objects, and **`$PY`** a
@@ -382,27 +383,30 @@ Each runs as the Makefile runs it, the programs in a home of their own (`RS_NATI
 report's lines are compared with `linux/mac/test/imports.expected`. So they ran on an Apple M1 with Fedora Asahi Remix,
 with the filter set ([ARM64.md](ARM64.md#where-the-mac-game-stands)).
 
-#### The game's videos on arm64
+#### The game's videos
 
-`rs-rearmed --video FILE` decodes one of the game's Bink videos and prints a hash of each frame and of its sound. On
-x86-64 that is RAD's own code, on arm64 its translation. `linux/video_test.py` runs both and compares every line:
+`rs-rearmed --video FILE` decodes one of the game's Bink videos and prints a hash of each frame and of its sound. It
+uses the library that plays them, `libRSBink.so`; with `RS_NATIVE_BINK=0`, the game's own, RAD's. `linux/video_test.py`
+runs both and compares every frame's picture and every sample of the sound:
 
 ```sh
-python3 linux/video_test.py --image IMG --game GAME --native build/linux/rs-rearmed --translated WORK/out/rs-rearmed
+python3 linux/video_test.py --image IMG --game GAME --program build/linux/rs-rearmed --rad build/linux/rs-rearmed
 ```
 
 - GAME is the player's game folder or its copy: `video.psarc` and `etudes.psarc` have 394 videos. Each is extracted to a
-  temporary folder and deleted after. Without the game, the image, the library or a program, it says which is missing
-  and skips.
+  temporary folder and deleted after. RAD's library (`libBink2Macx64.dylib`, from the Mac game's
+  `Rocksmith2014.app/Contents/MacOS/`) has to be beside IMG. Without one of these, it says which is missing and skips.
 - It decodes all of them, each read whole first. `--every N` takes each Nth, `--match TEXT` those with TEXT in their
-  names, `--jobs N` runs N at a time.
-- `--stream` plays them as the game plays most: a thread of the library's reads ahead, and the frames come at the
-  video's pace. RAD's own code then loses a frame's data now and then on a loaded PC. So a video that differs is run
-  once more on both sides, and the output says so.
-- An arm64 PC can't run RAD's code. Run it once on the x86-64 PC with `--lines DIR` and no `--translated`. Copy DIR,
-  and give `--lines DIR` in the place of `--native` there. DIR has numbers only.
-- `make -C linux mac-video-check MAC_BUILD=WORK IMAGE=IMG RS_GAME_DIR=GAME NATIVE=PROGRAM` runs it on every 80th
-  (`VIDEO_EVERY`, `VIDEO_MATCH`; `VIDEO_LINES=DIR` in the place of `NATIVE`).
+  names, `--jobs N` runs N at a time. `--stream` plays them as the game plays most, at the video's pace.
+- The pictures have to be the same. A sample of the sound may be 1 off, and how many are is said.
+- **arm64**: `--program` is the arm64 one, on such a PC or through qemu-user. An arm64 PC can't run RAD's code. So run
+  `--rad` once on the x86-64 PC with `--lines DIR` and no `--program`, copy DIR (it has numbers only), and give
+  `--lines DIR` in its place there. `--native-too` compares with `libRSBink.so` on x86-64 instead, the sound to the bit.
+- `--translated` tests RAD's library translated for arm64, in a program built with it (`RS_BUILD_BINK=1`).
+- `make -C linux mac-video-check MAC_BUILD=WORK IMAGE=IMG RS_GAME_DIR=GAME RAD=PROGRAM` runs it on every 80th
+  (`VIDEO_EVERY`, `VIDEO_MATCH`; `VIDEO_LINES=DIR` in the place of `RAD`).
+
+What it gave: [ARM64.md](ARM64.md#video-bink), and on x86-64 394 of 394 (2026-12-24).
 
 **A lesson's video in the game itself, under qemu-user** (2026-12-21). It checks the game's own reader and its upload of
 the frames. The two programs' texture logs are compared, not pictures:
@@ -684,8 +688,8 @@ GDK_BACKEND=x11 xvfb-run -a python3 test_rs_gui.py   # the installer's window: n
   - an x86-64 `mac-host.o` and a build folder with a space, both refused
   - the build's options in the relink's key
   - no compiler, said with what to install, and the command line
-  - the videos' library: its stages and keys, a home without videos that gets them with the game's archive kept, a
-    missing or refused library, and the relink with it
+  - the game's own video library, when it is asked for: its stages and keys, a home without it that gets it with the
+    game's archive kept, one that loses it again, a missing or refused library, and the relink with it
 - **`test_rs_mac.py`** (new in 1.24.0) runs the Mac game's setup and start on arm64, on a made-up game with the build
   driver stood in for (`mac_driver.py`). It checks:
   - the program and its libraries installed beside the image, and what the setup says
@@ -821,9 +825,7 @@ RS_NATIVE_HOME=DIR build/linux/rs-rearmed --image DIR/image/Rocksmith2014_x64_de
   `build/linux/rs-rearmed`, and a packaged one takes its own. So the switch is for a build in another folder
   (`OUT=DIR`, `build/linux-release`), or for the AppImage's setup starting a build of the tree.
 
-  The program finds its libraries beside it: `make -C linux all gl` builds what a run needs. The Mac game's videos'
-  library is the game's own, beside the image. The setup or a start copies it there. For the program alone, copy
-  `libBink2Macx64.dylib` from the Mac game's `Rocksmith2014.app/Contents/MacOS/` into the image's folder.
+  The program finds its libraries beside it: `make -C linux all gl` builds what a run needs.
 - **One game at a time.** `run` holds `logs/running.lock` of its home (Learn & Play's: of `learn-play/`) from its first
   step until the game ends. A second start in that home is refused ("… is already running, or still starting.").
   A setup and a refresh hold `logs/setup.lock` there, so a second one is refused too, and leaves the first one's
@@ -1016,6 +1018,17 @@ copies the game's Bink library beside the image.
 | `1700:down` | the first lesson, Attaching Your Strap |
 | `1900:return` | its page |
 | `2300:return` | plays its video, from about 2500 to 3600, with its subtitles |
+
+Without mods, from saves whose input is DISCONNECTED (2026-12-24, an Ubuntu 26.04 PC, offscreen and silent). That mode
+greys LESSONS out, so the keys choose MICROPHONE first:
+
+`--keys 1300:return,1800:return,2200:ctrl,2400:down,2500:left,2700:escape,3000:return,3300:down,3360:down,3420:down,3480:down,3700:return,4200:down,4400:return,4800:return`
+
+- Escape at 2700 brings a notice that there is no microphone, and Return at 3000 takes it away. The first `down` at 3300
+  has to come after that.
+- The video plays from about 4900. With `5300:escape,5700:return,6100:escape,6400:down,6500:return` more, it is paused,
+  goes on where it was, is paused again and left by EXIT LESSON.
+- `RS_BINK_DEBUG=1` logs its frames, and how many were played as it closes.
 
 With `--count`, the report has `_BinkOpen` once, and `_BinkDoFrame`, `_BinkNextFrame` and `_BinkGetTrackData` once a
 frame of it (960 to frame 4800). The intro's logos aren't Bink: a start without the library has the same pictures, and
@@ -1455,7 +1468,9 @@ set, except the `[darwin]` lines, which are on unless `RS_DARWIN_LOG=0`.
 | `RS_MODS_…=0`, `RS_MODS_BUDGET_MS=N`, the picture and audio options | [INSTALL.md](details/INSTALL.md#settings-and-switches) |
 | `--count` | each import's calls counted, and listed at the end |
 | `--survey` | with `--boot` or `--run`: a function with no answer is noted and returns 0, and the run goes on, to list what a stage asks for. What follows such a call proves nothing. |
-| `--video FILE` | one of the game's videos (a `.bk2` file) decoded through its Bink library, with a hash of each frame and its sound; `--video-preload` reads it whole first ([The game's videos on arm64](#the-games-videos-on-arm64)) |
+| `RS_NATIVE_BINK=0` | the videos by the game's own Bink library, RAD's, not `libRSBink.so` (not released; [The game's videos](#the-games-videos)) |
+| `RS_BINK_DEBUG=1` | `libRSBink.so`'s own log |
+| `--video FILE` | one of the game's videos (a `.bk2` file) decoded, with a hash of each frame and its sound; `--video-preload` reads it whole first, `--video-sound FILE` writes the sound's samples ([The game's videos](#the-games-videos)) |
 | `--bind-only`, `--init-only`, `--boot DIR` | who answers each of the image's imports, then stop; that and the initializers run; that and the game's `GameBootstrap`, with `--frames N` calls of its frame |
 | `--no-overrides` | every game function left as it is, the online services too, and no hook point, mid point or mod. Enter on the title then opens the Uplay sign-in dialog. The network imports are refused all the same. |
 | `--picture`, `--picture-every`, `--picture-frame`, `--keys`, `--frames`, `--size` | [Unattended runs](#unattended-runs) |

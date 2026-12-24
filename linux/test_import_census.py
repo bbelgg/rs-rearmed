@@ -453,7 +453,7 @@ class Docs(unittest.TestCase):
         r, c, where = self.readme, self.classes, "linux/README.md"
         self.says(r, "Of the %d imports, from %d libraries: %d are the system's own"
                   % (self.imports, self.library_count, c["same"]), where)
-        for phrase in ("%d the project's libraries'" % c["shim"], "%d RAD's Bink library's" % c["game"],
+        for phrase in ("%d the project's libraries'" % c["shim"], "%d the videos' library's" % c["game"],
                        "%d the runtime's" % c["runtime"], "%d adapted" % c["adapt"], "%d emulated" % c["emulate"],
                        "%d part of a stand-in" % c["layer"], "%d refused" % c["refuse"], "%d stubs" % c["stub"]):
             self.says(r, phrase, where)

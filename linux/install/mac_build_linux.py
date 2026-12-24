@@ -41,8 +41,9 @@ Each build does:
            (F_<address>; the Mac's are _F_<address>), read from the archive by this file (or $NM);
         5. with --bink, the game's own video library (its libBink2Macx64.dylib, RAD's) translated beside the image
            (tools/ws7/recomp/library/gen_library.py) into WORK/bink and compiled into WORK/obj/libbink_rc.a, with
-           its own key; without the file, or with one that can't be translated whole, the program is built without
-           videos, and says so;
+           its own key: for comparisons, as the project's libRSBink.so plays the videos (a start with
+           RS_NATIVE_BINK=0 has them played by this one). One that isn't there or can't be translated whole is left
+           out, which is said;
         6. the imports' thunks (gen_thunks.py --host linux: the Darwin layer's prototypes, from --host's protos.json
            where it has one, else from clang's AST) into WORK/obj/thunks.o, and the library's into thunks_bink.o;
         7. mac-link.sh: mac-host.o, the thunks and the archives into WORK/out/rs-rearmed, with the project's libraries
@@ -55,7 +56,7 @@ Each build does:
 
 --host: the folder with mac-host.o, mac-link.sh, libz.a, modules.txt and protos.json (make -C linux mac:
 build/linux/mac-game; the AppImage's usr/lib/rs-rearmed/mac-game), whose parent has the libraries the program links
-with and loads (SDL 3 where the system has none, the Steam library, the renderer's and Cg's). --py: a Python with
+with and loads (SDL 3 where the system has none, the Steam library, the renderer's, Cg's and the videos'). --py: a Python with
 capstone, for the translator and the thunks. --tools: where a downloaded compiler is kept (<home>/tools).
 
 The compiler of the setup's build, chosen once and kept while it works (WORK/compiler.json), as Learn & Play's: $RS_CC
@@ -113,9 +114,9 @@ INCLUDES = ("rc_gen.h", "rc_hook.h")
 FLAGS = (("-DRC_ABI_TRUST", "-DRC_MO_TSO"), ("-DRC_ABI_TRUST",))
 # The thunks as the Mac's app compiles them (tools/ws7/recomp/app/build.sh), position independent as the program is
 THUNK_CFLAGS = ["-fPIE", "-O2", "-g", "-fno-strict-aliasing", "-ffp-contract=off", "-w", "-DRC_ABI_TRUST"]
-# What the program loads from its own folder: the Steam library, the renderer's and Cg (src/imports.c), the renderer's
-# OpenGL (libRSOpenGL's), SDL 3 where the system has none, and each sound server's module
-LIBRARIES = ["libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libSDL3.so.0"]
+# What the program loads from its own folder: the Steam library, the renderer's, Cg and the videos' (src/imports.c), the
+# renderer's OpenGL (libRSOpenGL's), SDL 3 where the system has none, and each sound server's module
+LIBRARIES = ["libsteam_api.so", "libRSOpenGL.so", "libRSSystemGL.so", "libCg.so", "libRSBink.so", "libSDL3.so.0"]
 HOST_FILES = ("mac-host.o", "mac-link.sh", "libz.a", "modules.txt")
 PROTOS = "protos.json"  # in --host: the thunks' prototypes (gen_thunks.py --write-protos, made by mac.mk)
 STEPS = ("translation", "thunks", "link")
@@ -705,24 +706,25 @@ class Build:
         """The program has the video library's translation (an earlier step's, or an earlier run's)."""
         return all(os.path.isfile(f) for f in (self.bink_archive, self.bink_archive + ".key.json", self.bink_moved))
 
-    def no_library(self, why):
+    def no_library(self, why=None):
         for f in (self.bink_archive, self.bink_archive + ".key.json", self.bink_moved, self.bink_thunks_o,
                   self.bink_thunks_o + ".key.json"):
             self.lpb().remove(f)
-        self.say("the game's videos: not in this build: " + why)
-        self.say("  without them the game closes when it opens one, as a lesson does")
+        if why:
+            self.say("the game's own video library: not in this build: " + why)
 
     def library(self):
-        """The game's own video library translated and compiled, or the build without it: everything but what has a
-        video plays."""
-        if not (self.bink and os.path.isfile(self.bink)):
-            return self.no_library("there is no %s" % (self.bink or "video library given (--bink)"))
+        """The game's own video library translated and compiled, where the build was asked for it (--bink)."""
+        if not self.bink:
+            return self.no_library()
+        if not os.path.isfile(self.bink):
+            return self.no_library("there is no %s" % self.bink)
         key = self.library_key()
         if self.has_library() and lbl.read_json(self.bink_archive + ".key.json") == {"key": key}:
-            self.say("the game's videos: their library translated and compiled already")
+            self.say("the game's own video library: translated and compiled already")
             return None
         self.lpb().remove(self.bink_archive + ".key.json")
-        label = "Making the game's video library"
+        label = "Making the game's own video library"
         base = W_TRANSLATE + W_COMPILE
         self.progress(base, label + "…")
         obj, tkey = os.path.join(self.bink_gen, "obj"), self.library_translation_key()
@@ -736,8 +738,7 @@ class Build:
             if r.returncode == EXIT_REFUSED:
                 log = os.path.join(self.logs, "bink.log")
                 why = re.search(r": refused: (.*)", tail(log, 400))
-                return self.no_library("%s was refused: %s. Copy the Mac game's folder again (or delete Steam's "
-                                       "download of it) and install again; the log is %s"
+                return self.no_library("%s was refused: %s; the log is %s"
                                        % (self.bink, why.group(1).rstrip(":") if why else "see the log", log))
             self.lpb().write_key(mark, tkey)
         os.makedirs(obj, exist_ok=True)
@@ -753,7 +754,7 @@ class Build:
         shutil.copyfile(os.path.join(obj, os.path.basename(self.bink_archive)), self.bink_archive)
         shutil.copyfile(os.path.join(self.bink_gen, "library.macho"), self.bink_moved)
         lbl.write_json(self.bink_archive + ".key.json", {"key": key})
-        self.say("the game's videos: their library (%s) translated and compiled" % os.path.basename(self.bink))
+        self.say("the game's own video library (%s): translated and compiled" % os.path.basename(self.bink))
 
     # 6
     def thunks(self):
@@ -1076,7 +1077,7 @@ def main(argv=None):
     b.add_argument("workdir", nargs="?", help="the build's folder (the setup's build)")
     b.add_argument("--image", help="the decrypted game (Rocksmith2014_x64_decrypted)")
     b.add_argument("--bink", metavar="FILE",
-                   help="the game's video library (libBink2Macx64.dylib), translated too; without it, no videos")
+                   help="the game's own video library (libBink2Macx64.dylib), translated too, for RS_NATIVE_BINK=0")
     b.add_argument("--host",
                    help="the folder with mac-host.o, mac-link.sh, libz.a, modules.txt and protos.json")
     b.add_argument("--work", help="the build's folder (a developer's build)")

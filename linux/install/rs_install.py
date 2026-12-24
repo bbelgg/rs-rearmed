@@ -40,8 +40,8 @@ laid out as the Mac app's home is:
                  on the Mac): clones where the file system has them (btrfs, XFS), which take no room. A Steam
                  update, an uninstall or a cleared download cannot break it. Custom songs go in game/dlc.
     image/       the game's decrypted code (tools/steamless/decrypt.py), which rs-rearmed loads, and beside it the
-                 game's own Bink library (libBink2Macx64.dylib, RAD's), which it loads to play the videos; on arm64
-                 the program built on the PC and its libraries too (rs_mac.py)
+                 game's own Bink library (libBink2Macx64.dylib, RAD's), which plays the videos with RS_NATIVE_BINK=0;
+                 on arm64 the program built on the PC and its libraries too (rs_mac.py)
     steam/       the saves (the offline Steam library's), started from Steam's own copy of them
     logs/        last-run.log, the game's output (on a terminal as well), and previous-run.log, the run before's;
                  installer.log and previous-installer.log, the setup's and refresh's; netguard.log, seed.log
@@ -841,9 +841,7 @@ def setup(args, run_child=None):
     code = decrypt.main(["--game", game, "--output", image])
     if code:
         raise Failure("the game's program in %s could not be used (see above)" % game, code)
-    if not copy_bink(game, home):  # (arm64: the build translates it with the game's code)
-        say("The game's video library (%s) is not in %s: that folder isn't whole. The game will close when it opens a "
-            "video, as a lesson does. Copy the folder again and install again." % (BINK_LIBRARY, game))
+    copy_bink(game, home)
     # 3. the DLC, then the copy, which takes the Mac archives from Steam's downloads
     dlc = []
     if origin == "folder" and not args.no_dlc and not gamefiles.depot_source(game):
@@ -1544,23 +1542,13 @@ def goes_nowhere(fd):
 
 def copy_bink(game, home):
     """RAD's Bink library, the game's libBink2Macx64.dylib, from the Mac game's folder into image/, where rs-rearmed
-    loads it beside the image to play the videos. Whether it is there."""
+    finds it with RS_NATIVE_BINK=0. Nothing else needs it: the videos are played by libRSBink.so."""
     src = os.path.join(game, os.path.dirname(GAME_BINARY), BINK_LIBRARY)
     dest = os.path.join(home, "image", BINK_LIBRARY)
     if os.path.isfile(src):
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copyfile(src, dest + ".part")
         os.replace(dest + ".part", dest)
-    return os.path.isfile(dest)
-
-
-def bink_source(home):
-    """The Mac game's folder the copy was made from (its source.json), or None."""
-    try:
-        with open(os.path.join(home, "game", ".rearmed", "source.json"), encoding="utf-8") as f:
-            return json.load(f).get("source") or None
-    except (OSError, ValueError, AttributeError):
-        return None
 
 
 def must_be_set_up(home):
@@ -1614,18 +1602,6 @@ def prepare(home, steam, base=None):
         except OSError as e:
             notes.append("[saves] Steam's saves were not copied: %s" % e)
     no_credentials(home)
-    # A home set up before the videos were RAD's library's has none beside the image yet: it comes from the Mac game
-    # the copy was made from. (On arm64 the program is built with it, and says when it wasn't: rs_mac.py.)
-    if not os.path.isfile(os.path.join(home, "image", BINK_LIBRARY)):
-        source = bink_source(home)
-        try:
-            there = bool(source) and copy_bink(source, home)
-        except OSError:
-            there = False
-        if not there:
-            notes.append("[videos] the game's Bink library (%s) is not in %s, nor in the Mac game's folder: the game "
-                         "closes when it opens a video, as a lesson does. Run the setup again."
-                         % (BINK_LIBRARY, os.path.join(home, "image")))
     players = env.get("RS_MODS_PLAYERS", "") in ("", "3", "4")  # (4 when not set, as mods_shared.h has it)
     older = False
     if not runs_as_is() and not os.environ.get("RS_REARMED_BIN"):

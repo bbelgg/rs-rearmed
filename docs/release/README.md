@@ -120,7 +120,7 @@ The Linux edition is an AppImage with none of the game in it. It is built in a c
 system.
 
 - `tools/release/linux.sh` builds it, puts it in `build/release` and writes `linux.txt`: each file's size and SHA-256.
-- **FFmpeg's source goes with it.** Both AppImages carry FFmpeg, in `libRSBink.so` (Learn & Play's videos), and the LGPL
+- **FFmpeg's source goes with it.** Both AppImages carry FFmpeg, in `libRSBink.so` (the games' videos), and the LGPL
   asks for its source where they are offered. So `linux.sh` puts FFmpeg's release (`ffmpeg-7.1.2.tar.xz`) and the two
   patches (`ffmpeg-bink2.patch`, `ffmpeg-bink2-exact.patch`) in `build/release` and in `linux.txt`, and `publish.sh`
   uploads them with the AppImage. They are the same for arm64. The rest of what the library is built from is the

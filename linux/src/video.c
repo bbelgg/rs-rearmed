@@ -1,12 +1,13 @@
-// rs-rearmed --video FILE: one of the game's Bink videos (a .bk2 file) decoded through the game's Bink library as this
-// program loaded it, and a line for each frame with a hash of its planes and of its block of sound. On x86-64 that is
-// RAD's own code, on arm64 its translation: the same lines from both are the same pictures and the same sound
-// (linux/video_test.py compares them). A developer's: nothing of the game runs, and there is no window and no sound.
+// rs-rearmed --video FILE: one of the game's Bink videos (a .bk2 file) decoded through the library that plays them in
+// this program, and a line for each frame with a hash of its planes and of its block of sound: the project's, or with
+// RS_NATIVE_BINK=0 the game's own (on x86-64 RAD's code, on arm64 its translation). The same lines from two are the same
+// pictures and the same sound (linux/video_test.py compares them). A developer's: nothing of the game runs, and there is
+// no window and no sound.
 //
 // The library is called as the game calls it: its open flags, no sound tracks named, reads of 256 KB, a reader of the
 // caller's own (BinkSetIO), a frame's planes in buffers registered with it, the sound asked for frame by frame. The
 // file is streamed, a thread of the library's reading ahead, at the video's own pace; or, with --video-preload, read
-// whole first, with no thread, and decoded as fast as it goes.
+// whole first, with no thread, and decoded as fast as it goes. --video-sound FILE writes the sound's samples too.
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <pthread.h>
@@ -37,13 +38,14 @@ static uint64_t call_at(uint64_t at, uint64_t a, uint64_t b, uint64_t c) {
 #endif
 
 static uint64_t bink(const char *name, uint64_t a, uint64_t b, uint64_t c) {
-  uint64_t at = P(rsl_bink_symbol(name));
+  int native = rsl_bink_native();
+  uint64_t at = P(native ? rsl_shim_function(RSL_BINK, name) : rsl_bink_symbol(name));
   if (!at) {
     printf("video: the Bink library has no %s\n", name);
     fflush(NULL);
     _exit(1);
   }
-  return call_at(at, a, b, c);
+  return native ? ((uint64_t (*)(uint64_t, uint64_t, uint64_t))(uintptr_t)at)(a, b, c) : call_at(at, a, b, c);
 }
 
 static double now(void) {
@@ -110,7 +112,7 @@ static uint64_t hash(uint64_t h, const void *data, size_t n) {
 }
 
 typedef struct {
-  const char *file;
+  const char *file, *samples;
   int preload, status;
 } job;
 
@@ -157,6 +159,7 @@ static void decode(void *arg) {
     sound = malloc(track->MaxSize + 64);
     if (!sound) abort();
   }
+  FILE *samples = track && j->samples ? fopen(j->samples, "wb") : NULL;
   uint64_t bytes = 0, all[2] = {1, 1};
   double spent = 0, worst = 0;
   for (uint32_t f = 1; f <= frames; f++) {
@@ -171,6 +174,7 @@ static void decode(void *arg) {
     for (int k = 0; k < 5; k++)
       if (p[k].Buffer) h[0] = hash(h[0], p[k].Buffer, p[k].BufferPitch * rows_of(&fb, k));
     if (got) h[1] = hash(1, sound, got), bytes += got;
+    if (samples) fwrite(sound, 1, got, samples);
     for (int k = 0; k < 2; k++) all[k] = hash(all[k], &h[k], 8);
     printf("frame %u %016llx sound %u %016llx\n", f, (unsigned long long)h[0], got, (unsigned long long)h[1]);
     bink("_BinkNextFrame", P(b), 0, 0);
@@ -180,14 +184,15 @@ static void decode(void *arg) {
   bink("_BinkClose", P(b), 0, 0);
   printf("video: %u frames %016llx, %llu bytes of sound %016llx%s\n", frames, (unsigned long long)all[0],
          (unsigned long long)bytes, (unsigned long long)all[1], error ? ", with a read error" : "");
-  fprintf(stderr, "video: decoded in %.2f s, %.0f frames a second, the slowest frame %.1f ms\n", spent,
-          spent > 0 ? frames / spent : 0, worst * 1e3);
+  if (samples) fclose(samples);
+  fprintf(stderr, "video: decoded in %.2f s, %.0f frames a second, the slowest frame %.1f ms, by %s library\n", spent,
+          spent > 0 ? frames / spent : 0, worst * 1e3, rsl_bink_native() ? "the project's" : "the game's own");
   j->status = error;
 }
 
-int rsl_video(const char *file, int preload) {
-  job j = {file, preload, 1};
-  if (!rsl_bink_symbol("_BinkOpen")) {
+int rsl_video(const char *file, int preload, const char *samples) {
+  job j = {file, samples, preload, 1};
+  if (!rsl_bink_native() && !rsl_bink_symbol("_BinkOpen")) {
     printf("video: no Bink library, so nothing to decode with\n");
     return 1;
   }

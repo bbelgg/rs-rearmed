@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Linux edition's files of a release: an AppImage for each architecture, built in a container of Ubuntu 22.04
 # (linux/install/container-build.sh) so that it runs there and on every newer system; and the source of the FFmpeg in
-# them (libRSBink.so, which plays Learn & Play's videos), which the LGPL asks to be offered where they are
+# them (libRSBink.so, which plays the games' videos), which the LGPL asks to be offered where they are
 # (THIRD_PARTY_NOTICES.md). It is the same for both, and goes with the x86-64 one.
 #   tools/release/linux.sh        on an x86-64 Linux PC with podman or docker; the Release workflow's Linux job runs it
 #   tools/release/linux.sh aarch64    the arm64 AppImage (a beta): on arm64 Linux, or on x86-64 Linux with qemu-user

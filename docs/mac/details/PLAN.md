@@ -426,9 +426,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - the colours in other modes (they were checked in one song);
   - the stuck tone that the tone change hook is for, a rare bug that has not been met.
 - **The videos' new decoder** (not released): the second FFmpeg patch and the sound's whole first frame
-  ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux. There the Mac game itself played, paused and
-  left a lesson's video with the library in the place of its own (2026-12-24). On an M1 (macOS 26, 2026-12-28) it
-  built, `ctest -R '^bink\.'` passed, and a video in the game looked and sounded right. Still to do: iPhone and iPad.
+  ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux, where the Mac game now plays its videos with
+  this library. All 394 come out as RAD's library for the Mac makes them. On a Mac, still to do: the build,
+  `ctest -R '^bink\.'`, a lesson's video in the game with its sound, and the same on iPhone and iPad.
 - **Screen shape**: full screen on a 16:10 or ultrawide screen.
 - **Hardware**: Macs and GPUs other than the M2 and M1 MacBook Air, 120 Hz ProMotion displays, sleep and wake,
   unplugging a display, the Retina mouse in songs, and a fresh player's first answer to macOS's question about another
@@ -546,11 +546,9 @@ Being looked into, with no promise of if or when:
   - It has the built-in fixes and mods, and an AppImage whose setup takes the game from the player's Steam.
   - On arm64 the setup builds the game on the player's PC, as this edition's does, and Learn & Play too: a beta
     ([its plan](../../linux/PLAN.md)).
-- **The videos by the game's own library**: arm64 Linux translates RAD's `libBink2Macx64.dylib` from the player's game
-  ([Linux](../../linux/ARM64.md#video-bink)), as Learn & Play does `bink2w32.dll`.
-  - The same module could take the place of FFmpeg and its Bink 2 patch, here and on iPhone and iPad. There would be no
-    FFmpeg to build, and none of its source beside a release.
-  - Its loading is under `__linux__` in `rc_image.c` today. Not started. Its speed against FFmpeg's is not measured.
+- **The videos by the game's own library**: RAD's `libBink2Macx64.dylib` can be translated from the player's game, as
+  arm64 Linux did in 1.24.0 ([Linux](../../linux/ARM64.md#video-bink)). FFmpeg's decoder makes the same pictures by now,
+  and took half the time there, under emulation. So this stays undone.
 - **The menus' pauses with a large library**: Learn & Play's opened Learn a Song and Lessons in 0.5 s with about 2,000
   songs on a Linux PC. Most of that was the game's own JSON code, which it now reads natively
   ([Windows design](../../windows/DESIGN.md#libraries)).

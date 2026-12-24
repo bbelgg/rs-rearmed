@@ -680,13 +680,16 @@ class Setup(Base):
         self.assertIn("Steam: %s (the system's Steam; RS_STEAM_DIR names it)" % self.steam, out.getvalue())
         self.assertIn("song archives in game/dlc: 1", out.getvalue())
 
-    def test_a_game_without_its_bink_library_is_set_up_without_videos(self):
+    def test_a_game_without_its_bink_library_is_set_up_all_the_same(self):
+        """(the project's own plays the videos)"""
         self.tools()
         src = self.game(os.path.join(self.tmp, "game"))
         os.remove(os.path.join(src, os.path.dirname(rs_install.GAME_BINARY), rs_install.BINK_LIBRARY))
         self.assertEqual(self.setup("--game", src, "--no-download"), 0)
         self.assertFalse(os.path.exists(os.path.join(self.home, "image", rs_install.BINK_LIBRARY)))
-        self.assertIn("will close when it opens a video", sys.stdout.getvalue())
+        self.assertNotIn("video", sys.stdout.getvalue())
+        _, notes = rs_install.prepare(self.home, self.steam, {})
+        self.assertFalse([n for n in notes if "video" in n], notes)
 
     def test_the_title_logo_is_made_in_the_copy_and_never_fails_a_setup(self):
         self.tools()
@@ -1299,19 +1302,6 @@ class Start(Base):
         self.assertNotIn("RS_STEAM_OWNED", env)
         self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 0 "
                                  "(0 found by the copy, 0 more set by hand)"])
-
-    def test_a_home_without_the_bink_library_gets_it_from_the_mac_game(self):
-        self.made()
-        bink = os.path.join(self.home, "image", rs_install.BINK_LIBRARY)
-        os.remove(bink)  # a home set up before the videos were RAD's library's
-        _, notes = rs_install.prepare(self.home, self.steam, {})
-        self.assertEqual(read(bink), "RAD's library")
-        self.assertFalse([n for n in notes if n.startswith("[videos]")])
-        os.remove(bink)  # and the Mac game's folder gone as well: said, and the start goes on
-        shutil.rmtree(os.path.join(self.tmp, "game"))
-        _, notes = rs_install.prepare(self.home, self.steam, {})
-        self.assertFalse(os.path.exists(bink))
-        self.assertTrue([n for n in notes if n.startswith("[videos]") and "closes when it opens a video" in n], notes)
 
     def test_steady_usb_audio_turns_the_render_in_the_callback_on_with_its_rule(self):
         self.made()

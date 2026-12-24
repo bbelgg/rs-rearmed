@@ -93,7 +93,7 @@ int main(int argc, char **argv, char **envp) {
   }
 #endif
   const char *path = getenv("RC_IMAGE");
-  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL, *video = NULL;
+  const char *boot = NULL, *run = NULL, *picture = NULL, *keys = NULL, *video = NULL, *samples = NULL;
   int width = 0, height = 0;
   long picture_frame = 1, picture_every = 0;
   int bind_only = 0, init_only = 0, count = 0, survey = 0, frames = 0, no_overrides = 0, preload = 0;
@@ -106,6 +106,7 @@ int main(int argc, char **argv, char **envp) {
     else if (!strcmp(argv[i], "--no-overrides")) no_overrides = 1;
     else if (!strcmp(argv[i], "--video") && i + 1 < argc) video = argv[++i];
     else if (!strcmp(argv[i], "--video-preload")) preload = 1;
+    else if (!strcmp(argv[i], "--video-sound") && i + 1 < argc) samples = argv[++i];
     else if (!strcmp(argv[i], "--boot") && i + 1 < argc) boot = argv[++i];
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--run") && i + 1 < argc) run = argv[++i];
@@ -213,7 +214,7 @@ int main(int argc, char **argv, char **envp) {
   rsl_report_binding(stdout);
   if (bind_only) return 0;
   if (video) {
-    int status = rsl_video(video, preload);
+    int status = rsl_video(video, preload, samples);
     fflush(NULL);
     _exit(status);  // (as below: not exit)
   }

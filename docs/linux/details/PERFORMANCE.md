@@ -115,10 +115,12 @@ edition, and a profile would show it:
 - **An import is a call**, with no thunk between. It goes to the host's own function for the C library, libm, libgcc
   and GNU libstdc++ (the `same` rows of `linux/darwin-imports.tsv`). Else it goes to the Darwin layer or one of the
   project's libraries (the renderer's, Cg's, Steam's).
-- **The videos** are decoded by the game's own Bink library: RAD's x86-64 code with its own vector instructions,
-  loaded beside the image. The Mac edition decodes them with FFmpeg's Bink 2 decoder, in C. The Linux speed is not
-  measured. A lesson's video played whole in a run at 60 frames a second (2026-12-10). Learn & Play's are decoded by
-  FFmpeg's here too (not released): [its cost](#learn--plays-route).
+- **The videos** are decoded by FFmpeg's Bink 2 decoder, in C, as the Mac edition's are (not released).
+  - It takes 3.8 ms a frame over the 394 videos, on the Bazzite PC while it was busy with other work (2026-12-24). A
+    video wants a frame each 40 or 42 ms.
+  - RAD's own library, the game's in 1.24.0, takes 1.6 ms there, with its own vector instructions.
+  - Our patch has the decoder's busiest loops in a form that compilers vectorize: one lesson's video decodes at 346
+    frames a second, 155 before.
 - **vDSP's FFT** (`vDSP_fft_zop`), which the game calls, is PFFFT's here (`linux/darwin/dw_accelerate.c` over
   `linux/third_party/pffft`). The Mac edition's calls go to Apple's Accelerate. PFFFT replaced a plain radix-2
   transform in C on 2026-12-08. A call with its copies in and out, measured alone (a benchmark outside the tree, the
@@ -996,9 +998,8 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
     song.
   - What the instructions compute is the same, but for three corner cases that none of the song's calls met
     ([the Log](../LOG.md#log), 2026-12-24).
-- **Its videos** (not released), decoded natively: 4.9 ms a frame with its copy, over the 394 videos of the game, on
-  the Bazzite PC while it was busy with other work. The translated DLL takes 5.8. A video wants a frame each 40 or
-  42 ms.
+- **Its videos** (not released) are decoded natively, by the library the Mac game's have
+  ([Where the CPU goes](#where-the-cpu-goes)).
 - Its audio layer's own delay, between made-up PipeWire devices, is in
   [TESTING.md](../TESTING.md#tests-in-the-repository).
 
@@ -1036,8 +1037,8 @@ no counterpart there. [Learn & Play](#learn--plays-build) is built on the player
 - `make -C linux all` compiles the program (the loader, the Darwin layer, the program's native code, and the shell
   where SDL 3's headers are), the Steam library and the sound modules.
 - `make -C linux gl` compiles the renderer's and Cg's libraries.
-- Nothing is built for the Mac game's videos: their library is the game's own. Learn & Play's (`libRSBink.so`, not
-  released) is part of `make -C linux all`: FFmpeg's few files for Bink, under a minute.
+- The videos' library (`libRSBink.so`, not released) is part of `make -C linux all`: FFmpeg's few files for Bink, under
+  a minute.
 - The AppImage to hand out is built in a container of Ubuntu 22.04 (`linux/install/container-build.sh`). The first
   AppImage was 3.2 MB (LOG.md's X4).
 - The build's time and memory: not measured.

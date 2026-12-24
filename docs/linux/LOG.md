@@ -1949,6 +1949,15 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - The five tests against the games' own code passed on this tree too: `crypto_test` and `libraries_test`,
     `natives_compare` (5.8 million checks), `pictures_compare` (838,458) and `d3dx_compare` (267 million).
   - Not run: either game on an arm64 PC, and anything on a Mac.
+- **2026-12-24, both games' videos by one decoder** (not released). The Mac game's 16 imports of its Bink library are
+  bound to `libRSBink.so`, which plays Learn & Play's videos too: FFmpeg's decoder, as on the Mac. Two weeks before,
+  they had gone to RAD's library, the game's own, as FFmpeg's pictures were not quite RAD's then. They are now.
+  - What still differed, found by decoding made-up videos with both: in KB2g, RAD's 64-bit library moves a vector that
+    points outside the picture inside, where `bink2w32.dll` repeats the edge. KB2j, which two of the Mac game's videos
+    are in, has a rule of its own, and a flag that leaves the residue's edges unsmoothed.
+  - 394 of 394 videos, 301,688 frames, are RAD's to the bit. The library decodes twice as fast as before.
+  - On arm64 the setup no longer translates RAD's library. `RS_NATIVE_BINK=0` plays with it, on arm64 in a home set up
+    with `RS_BUILD_BINK=1`.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

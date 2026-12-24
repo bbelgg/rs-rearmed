@@ -107,10 +107,13 @@ empties this file. -->
 - **Learn & Play's setup on Linux works with clang 14 to 16.** On a PC with one of these, such as Ubuntu 22.04 or Debian
   12 with its own clang, it stopped with an error while it compiled the game.
 
+- **Both games on Linux play their videos with the same open decoder**, FFmpeg's Bink 2 decoder, as the Mac edition does.
+  The pictures are the same as with each game's own library, and the Mac game's setup on arm64 has one less to build.
+
 - **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
 
-- **The Mac game's videos on the Mac look as they were made.** The picture drifted as a video went on, and half a second
-  of the sound near its start was missing.
+- **The Mac game's videos on the Mac look as the game's own library shows them.** The picture drifted as a video went on,
+  and half a second of the sound near its start was missing.
 
 - **On Linux both games have the same current libraries for PNG and JPEG pictures.** libpng 1.6.59 and libjpeg-turbo
   3.2.2 take the place of the copies of 2012 inside both games. Nothing looks or plays differently.

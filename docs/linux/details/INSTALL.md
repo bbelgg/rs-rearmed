@@ -135,8 +135,7 @@ as root, it says so and stops.
    | **One step in Steam, please** | Rare: Steam didn't start the download by itself. Steam's console is open. The command is on the clipboard where `wl-copy`, `xclip` or `xsel` is installed. Click in the box at the bottom of the console window, paste or type the command the box names, and press Enter. |
 
 2. **The game's code** is read from Steam's copy on disk and decrypted into the home folder's `image/`. The game isn't
-   started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops. A copy of the game's own video
-   library (`libBink2Macx64.dylib`) goes beside it. It plays the videos of the lessons and the calibration.
+   started. If it isn't the build RS Re-ARMed is made for, the setup says so and stops.
 3. **Downloading your DLC.** Steam for Linux doesn't install the Mac game, so nothing installs its DLC. The setup has
    Steam fetch each DLC your account owns, each a download of its own, 20 at a time ("12 of 187"). Steam brings its
    window to the front for each 20.
@@ -248,9 +247,8 @@ no **Game** row.)
     (`RS_METAL_ANISO`), and the graphics chip no longer loads and stores pictures nobody reads. That is worth a quarter
     of a song's frame ([Performance](PERFORMANCE.md#a-raspberry-pi-5)). Not timed in play yet.
 - **Sound**: on the Pi 5, **Exclusive mode** couldn't open the output (card 0), and the game played through PipeWire.
-- **The Mac game's videos** (the lessons' and the calibration's) are played by the game's own library, built with it.
-  On the M1, 34 of 34 videos decode as on x86-64, and a lesson's was seen. Its sound hasn't been listened to yet
-  ([Video](../ARM64.md#video-bink)).
+- **The Mac game's videos** (the lessons' and the calibration's): a lesson's was seen on the M1. Its sound hasn't been
+  listened to yet ([Video](../ARM64.md#video-bink)).
 - **Mods**: an arm64 `.so` in `mods/`, or in `learn-play/mods/` for Learn & Play. rearmed-mods has one
   from its 0.23.0.
 
@@ -466,7 +464,7 @@ In the table, `…` is `~/.local/share/rs-rearmed`. Where `$XDG_DATA_HOME` is se
 | `…/game/.rearmed/` | the copy's manifest (written last); where the copy comes from (`source.json`); the Steam facts (`steam.env`: the DLC, the first Rocksmith's DLC found as owned, the language, the account); the first Rocksmith's DLC with their songs (`rs1-dlc.txt`); the setup's `Rocksmith.ini`; and the mark of the version that made the menu overlay (`overlay-tool`) |
 | `…/game/static.psarc` | a link each start sets: to `static.psarc.original`, the game's own, or to `static.psarc.rearmed`, the [title logo](#the-title-logo) |
 | `…/image/Rocksmith2014_x64_decrypted` | the game's code, decrypted, which `rs-rearmed` loads |
-| `…/image/libBink2Macx64.dylib` | a copy of the game's video library (RAD's Bink 2), which `rs-rearmed` loads beside it |
+| `…/image/libBink2Macx64.dylib` | a copy of the game's own video library (RAD's Bink 2). 1.24.0 plays the videos with it; a later version has its own ([Video](../DESIGN.md#video-bink)) |
 | `…/steam/<account>/221680/remote/` | your profiles and progress |
 | `…/logs/` | `last-run.log` and `previous-run.log` (the game's); `installer.log` and `previous-installer.log` (the setup's and the refresh's); `netguard.log` (the network guard's refusals); `seed.log` (the saves copied from Steam's) |
 | `…/mods/` | mods loaded at startup |
@@ -1056,7 +1054,7 @@ audio setup do.
 | `not enough free space for the game files` | The copy can't be clones here, so it is a real copy. (The file system isn't btrfs or XFS, or Steam's folder is on another one.) Free the space it names and run it again; what is copied is kept. Or set another home folder on a drive with room (`--home`, `RS_NATIVE_HOME`). |
 | `note: Steam isn't signed in, so no DLC was downloaded`, `Steam's files don't list this account's DLC yet` | Quit Steam, open it again, and sign in with the account that owns the game. Then click **Refresh Game Files**. |
 | `rs-rearmed is not built (make -C linux all gl)` | From a clone: build first ([3. The build on the system at hand](#3-the-build-on-the-system-at-hand)). |
-| `[videos] the game's Bink library (libBink2Macx64.dylib) is not in …` | The home folder has no copy of the game's video library, and the Mac game's folder it was set up from has gone. The game runs, and closes when it opens a video, as a lesson does. Run the setup again. |
+| `[videos] the game's Bink library (libBink2Macx64.dylib) is not in …` | 1.24.0 and before: the home folder has no copy of the game's video library, and the Mac game's folder it was set up from has gone. The game runs, and closes when it opens a video, as a lesson does. Run the setup again, or a newer version. |
 | `[rs-rearmed] no display` | The game was started outside a desktop session. Start it from the desktop, or from a terminal in it. |
 | `[rs-rearmed] no window with an OpenGL compatibility context` | The OpenGL driver gives no compatibility context through EGL. Open an issue with `last-run.log`, naming the graphics card and driver. |
 | `[audio] no sound server answered (PipeWire, JACK, PulseAudio)` | The game has the sound cards through ALSA, and other programs have no sound on them while it runs. Start the sound server, or choose one under **Sound system**. |

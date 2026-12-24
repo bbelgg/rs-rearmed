@@ -489,8 +489,8 @@ class Resume(Tmp):
 
 
 class Videos(Tmp):
-    """--bink: the game's own video library translated beside it, with a key, thunks and a place in the link of its
-    own; and the build without it."""
+    """--bink (RS_BUILD_BINK=1): the game's own video library translated beside it, with a key, thunks and a place in the
+    link of its own; and the build without it, which is the player's."""
 
     def setUp(self):
         super().setUp()
@@ -525,7 +525,6 @@ class Videos(Tmp):
                                     os.path.join(obj, "libgame_rc.a")])
         self.assertTrue(json.loads(read(os.path.join(self.work, "build.json")))["videos"])
         self.assertNotIn("--any-file", gen)  # (the game's own alone)
-        self.assertFalse([s for s in self.said if "without them the game closes" in s])
 
     def test_a_rerun_makes_nothing_again_and_another_library_itself_alone(self):
         self.run_build()
@@ -538,14 +537,19 @@ class Videos(Tmp):
         self.assertEqual(self.made(self.run_build()), [])
         self.assertEqual(len(FakeNinja.runs), 1)
 
-    def test_a_home_built_without_videos_gets_them_and_keeps_the_game(self):
+    def test_a_home_built_without_it_gets_it_and_keeps_the_game(self):
         tools = self.run_build(bink=False)
         self.assertFalse(json.loads(read(os.path.join(self.work, "build.json")))["videos"])
         self.assertEqual(tools.calls[-1][4:], [os.path.join(self.work, "obj", f) for f in ("thunks.o", "libgame_rc.a")])
-        self.assertIn("the game's videos: not in this build: there is no video library given (--bink)", self.said)
+        self.assertFalse([s for s in self.said if "video" in s], self.said)
         self.assertEqual(self.made(self.run_build()), ["gen_library.py", "gen_thunks.py"])
+        # and one that had it (1.24.0's homes do) is built without it again, with nothing left of it
+        tools = self.run_build(bink=False)
+        self.assertEqual(self.made(tools), [])
+        self.assertNotIn("libbink_rc.a", " ".join(tools.calls[-1]))
+        self.assertFalse([f for f in os.listdir(os.path.join(self.work, "obj")) if "bink" in f])
 
-    def test_without_the_library_the_program_is_built_without_videos(self):
+    def test_without_the_file_the_program_is_built_without_it(self):
         self.run_build()
         os.remove(self.bink)
         tools = self.run_build()
@@ -556,9 +560,8 @@ class Videos(Tmp):
         write(self.bink, "another's")
         tools = self.run_build(refuse=True)
         self.assertNotIn("libbink_rc.a", " ".join(tools.calls[-1]))
-        self.assertTrue(any("%s was refused: 1 of its 9 functions can't be translated. Copy the Mac game's folder "
-                            "again" % self.bink in s for s in self.said), self.said)
-        self.assertIn("  without them the game closes when it opens one, as a lesson does", self.said)
+        self.assertTrue(any("%s was refused: 1 of its 9 functions can't be translated; the log is " % self.bink in s
+                            for s in self.said), self.said)
 
     def test_a_failure_of_its_own_stops_the_build(self):
         with self.assertRaisesRegex(mbl.BuildError, "the video library's translation \\(gen_library.py\\) failed"):
@@ -684,7 +687,7 @@ class SetupRun(Tmp):
         self.assertEqual(mbl.relink(self.work, self.host, self.tools_dir, runner=FakeTools(self.work)),
                          mbl.EXIT_REBUILD)
 
-    def test_relink_keeps_the_videos_or_says_build_again(self):
+    def test_relink_keeps_the_games_own_video_library_or_says_build_again(self):
         self.setup_build(bink=write(os.path.join(self.top, "libBink2Macx64.dylib"), "RAD's"))
         os.remove(os.path.join(self.top, "libBink2Macx64.dylib"))  # (what a relink needs of it is in WORK)
         write(os.path.join(self.host, mbl.PROTOS), "{}")

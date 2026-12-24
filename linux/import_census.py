@@ -49,7 +49,7 @@ CLASSES = collections.OrderedDict([
     ("emulate", "a Darwin-only facility written anew: Mach, OSAtomic, sysctl, the rune tables, vDSP, CoreFoundation"),
     ("runtime", "already the recompiler runtime's own (rc_file, rc_setjmp), which has to build on Linux"),
     ("shim", "one of the project's replacement libraries, built for Linux: the renderer, Cg, Steam"),
-    ("game", "the game's own library beside its code, RAD's Bink, loaded as the image is (its imports: bink-imports.tsv)"),
+    ("game", "the videos': libRSBink.so, or RAD's Bink, the game's own, loaded as the image is (its imports: bink-imports.tsv)"),
     ("layer", "part of a stand-in for a macOS service, over the Linux shell or audio backend"),
     ("refuse", "the network: answered as with no network at all, the offline rule"),
     ("stub", "nothing the app runs calls it (the game's own main, Cocoa shell and ARC support code did): logs and fails"),

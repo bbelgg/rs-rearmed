@@ -11,9 +11,10 @@
 //   - the override modules, the built-in fixes and the hook points are in the translation already (the skip lists the
 //     game's translation was made with, linux/mac/mac.mk's modules.txt), and the edits and mid points too: nothing is
 //     written into the game's code, which is never run, and is made read only once the start is done;
-//   - RAD's Bink library, x86-64 code too, is translated beside the game (tools/ws7/recomp/library) and loaded by the
-//     runtime from the same file as on x86-64, libBink2Macx64.dylib beside the image; in a program built without it, or
-//     with no such file, the game's calls of it get the layer's no_video, as on x86-64 without the library;
+//   - the videos are the project's library's, as on x86-64. The game's own, RAD's, is x86-64 code too: a build that was
+//     asked for it (RS_BUILD_BINK=1) has it translated beside the game (tools/ws7/recomp/library), and with
+//     RS_NATIVE_BINK=0 the runtime loads it from the same file as on x86-64, libBink2Macx64.dylib beside the image; with
+//     neither library the game's calls get the layer's no_video;
 //   - a fault is reported with arm64's registers, and an import with no answer is named as on x86-64.
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE  // (compat/rs_linux.h defines it too)
@@ -68,6 +69,16 @@ static int fail(const char *path, const char *why) {
   return -1;
 }
 
+// BinkSetIO for the project's library. That one calls the function it is given, and the first seven fields of the reader
+// the function fills in (shims/bink/bink2_abi.h): the game's code, so both go through the runtime. (On the Mac this
+// call's thunk does it, gen_thunks.py's HOOKS; here the thunk is rc_slot_call's, whose slot holds this.)
+void *rc_tramp_get_fixfn(uint64_t fn, int nfields);
+static void bink_set_io(uint64_t open) {
+  static void (*set)(void *);
+  if (!set) set = (void (*)(void *))(uintptr_t)rsl_shim_function(RSL_BINK, "_BinkSetIO");
+  set(rc_tramp_get_fixfn(open, 7));
+}
+
 // The runtime's question for each of the image's binds (rc_image.c): DYLIB is the load command's path of the library
 // the bind names, or NULL where it names none (the operators new and delete, weak); NAME the Mach-O name, as the table
 // writes it ("_stat$INODE64"); LAZY whether the slot is a lazy pointer, a call's. RAD's library's binds are asked for
@@ -88,13 +99,16 @@ void *rc_image_bind(const char *dylib, const char *name, int lazy) {
       if (nseen < 64) seen[nseen].path = dylib, seen[nseen++].library = library;
     }
   }
-  return (void *)(uintptr_t)rsl_answer(rc_library_binding ? RSL_BY_BINK : RSL_BY_GAME, library, name, lazy)->at;
+  const rsl_import *im = rsl_answer(rc_library_binding ? RSL_BY_BINK : RSL_BY_GAME, library, name, lazy);
+  if (im->how == RSL_SHIM && !strcmp(name, "_BinkSetIO")) return (void *)bink_set_io;
+  return (void *)(uintptr_t)im->at;
 }
 
 void *rsl_bink_symbol(const char *name) { return (void *)(uintptr_t)rc_library_symbol(name); }  // (its guest address)
 
 // RAD's library, as the runtime left it: where it is, or a line on why the game has no videos.
 static void note_bink(const char *path) {
+  if (rsl_bink_native()) return;
   switch (rc_library_state) {
     case RC_LIBRARY_LOADED:
       g_info.bink_lo = RC_A(rc_library_bink.base), g_info.bink_hi = g_info.bink_lo + rc_library_bink.size;
@@ -347,7 +361,8 @@ int rsl_load(const char *path, int count_calls, rsl_info *info) {
   static char bink[4096];
   const char *slash = strrchr(path, '/');
   int dir = slash ? (int)(slash - path) + 1 : 0;
-  if (snprintf(bink, sizeof bink, "%.*slibBink2Macx64.dylib", dir, path) < (int)sizeof bink) rc_library_path = bink;
+  if (snprintf(bink, sizeof bink, "%.*slibBink2Macx64.dylib", dir, path) < (int)sizeof bink && !rsl_bink_native())
+    rc_library_path = bink;
   rsl_imports_begin(count_calls);
   if (rc_image_load(path)) return fail(path, "cannot be loaded");
   rsl_imports_end();

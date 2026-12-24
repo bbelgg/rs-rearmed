@@ -365,7 +365,8 @@ The build's scripts and switches: [tools/ws7/recomp/build/README.md](../../tools
 
 ### A library beside the image
 
-On arm64 Linux the game's own Bink library is translated too ([Linux](../linux/ARM64.md#video-bink)). This is the
+On arm64 Linux the game's own Bink library can be translated too (`RS_BUILD_BINK=1`,
+[Linux](../linux/ARM64.md#rads-library-translated)): 1.24.0 plays the videos with it. This is the
 counterpart of the 32-bit front end's [several images](#pe-images-several-per-process), for one library.
 
 - `library/gen_library.py LIBRARY OUT --image IMAGE` moves the library, linked at 0, to the first free megabyte after

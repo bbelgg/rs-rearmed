@@ -31,7 +31,7 @@ the Mac game's image, decrypted                          darwin-imports.tsv
    the initializers, then src/shell.c (SDL 3 over EGL)
         |                         |                              |
    libRSOpenGL.so            darwin/dw_audio.c             libsteam_api.so (offline), libCg.so,
-   on libRSSystemGL.so       over src/audio_select.c's     the game's own Bink library (RAD's);
+   on libRSSystemGL.so       over src/audio_select.c's     libRSBink.so (the videos);
    (gl/, OpenGL through EGL) PipeWire, JACK or PulseAudio  mods (.so), behind the network guard
                              module, or ALSA               linked into the program
 ```
@@ -55,8 +55,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
   - `all`: `rs-rearmed`, `libsteam_api.so` and the audio modules
   - `gl`: `libRSSystemGL.so`, `libRSOpenGL.so` and `libCg.so`
   - `check`, `check-steam`, `check-gl`: the tests
-  - `bink`, a part of `all`: `libRSBink.so`, which plays Learn & Play's videos (`shims/bink`, over an FFmpeg it
-    downloads and builds once). The Mac game's own Bink library plays that game's.
+  - `bink`, a part of `all`: `libRSBink.so`, which plays both games' videos (`shims/bink`, over an FFmpeg it
+    downloads and builds once)
   - `appdir`, `appimage`, `clean`
 
   For arm64 it builds Learn & Play's part and the Mac game's program without the game (`mac`). `check` then runs what of
@@ -149,13 +149,13 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
 - `first_run.py`: runs the game's initializers in a Python process, with nothing built. It is the first thing to run
   on a new x86-64 Linux machine. Under Rosetta it also runs on a Mac, for reference.
 - `import_census.py`, `darwin-imports.tsv`: every import of the image, with what the Linux build does about it.
-  `bink-imports.tsv` lists the imports of the game's Bink library that the image lacks. `gen_import_table.py` makes
-  the loader's table from them.
+  `bink-imports.tsv` lists the imports of the game's own Bink library that the image lacks: `RS_NATIVE_BINK=0` plays the
+  videos with it. `gen_import_table.py` makes the loader's table from them.
 - `check_patch_sites.py`, `patch-sites.tsv`, `patch-edits.tsv`: where a jump can be written for each hook point, mid
   point and long edit. `gen_mids.py` and `gen_edits.py` make the build's tables from them.
 - `latency_test.py`: the delay from the guitar input to the output, through a windowless copy of the game.
   [`tools/latency/loop_test.py`](../tools/latency/loop_test.py) measures a player's delay, through a cable loop.
-- `video_test.py`: the game's videos decoded by RAD's code on x86-64 and by its translation, frame by frame
+- `video_test.py`: the game's videos decoded by `libRSBink.so` and by RAD's own code, frame by frame
 - `test_first_run.py`, `test_import_census.py`, `test_loader.py`: the Python tests
 
 The build compiles these from the shared tree, unchanged:
@@ -168,10 +168,7 @@ The build compiles these from the shared tree, unchanged:
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)
 - the Mac shell's C half (`shims/platform`, `tools/ws7/recomp/app`)
 - `shims/steam`, `shims/opengl` and `shims/cg`
-- `shims/bink`, over FFmpeg, for Learn & Play's videos (`libRSBink.so`)
-
-The Mac game's videos are RAD's library's, from the player's copy of the game. x86-64 Linux runs it as it runs the
-game's own code, and arm64 Linux translates it with the game.
+- `shims/bink`, over FFmpeg, for both games' videos (`libRSBink.so`)
 
 ## Build and run
 
@@ -226,7 +223,7 @@ The census reads the Mach-O itself, with no Apple tool, so it runs on Linux and 
 `tools/steamless/decrypt.py` makes (`build/steamless/Rocksmith2014_x64_decrypted`, or `RC_IMAGE`). Without an image,
 it counts the table alone.
 
-Of the 681 imports, from 19 libraries: 241 are the system's own (glibc, libm, libgcc, GNU libstdc++), 146 the
-project's libraries' (OpenGL, Cg, Steam), 16 RAD's Bink library's, 11 the runtime's, 46 adapted (Darwin's prototype
-over the system's function), 77 emulated (a Darwin-only facility written anew), 31 part of a stand-in for a macOS
+Of the 681 imports, from 19 libraries: 243 are the system's own (glibc, libm, libgcc, GNU libstdc++), 146 the
+project's libraries' (OpenGL, Cg, Steam), 16 the videos' library's, 11 the runtime's, 46 adapted (Darwin's prototype
+over the system's function), 75 emulated (a Darwin-only facility written anew), 31 part of a stand-in for a macOS
 service, 15 refused (the network) and 98 stubs, for what nothing the program runs calls.

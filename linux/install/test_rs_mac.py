@@ -86,7 +86,7 @@ class Setup(Base):
         for n in ("libsteam_api.so", "libRSOpenGL.so", "libSDL3.so.0", "libRSAudioPulse.so"):
             self.assertEqual(read(os.path.join(image, n)), n)
         self.assertTrue(os.path.isfile(os.path.join(image, rs_install.IMAGE_NAME)))  # (the image stays)
-        self.assertTrue(os.path.isfile(os.path.join(image, rs_install.BINK_LIBRARY)))  # (translated, and loaded here)
+        self.assertTrue(os.path.isfile(os.path.join(image, rs_install.BINK_LIBRARY)))  # (for RS_BUILD_BINK=1)
         stamp = json.loads(read(os.path.join(image, rs_mac.LINKED)))
         self.assertEqual(stamp["version"], rs_install.version())
         self.assertFalse(rs_mac.relink_needed(self.home, self.host))
@@ -104,7 +104,7 @@ class Setup(Base):
         self.assertEqual(argv[argv.index("--host") + 1], self.host)
         self.assertEqual(argv[argv.index("--tools") + 1], os.path.join(self.home, "tools"))
         self.assertEqual(argv[argv.index("--jobs") + 1], "2")
-        self.assertEqual(argv[argv.index("--bink") + 1], os.path.join(self.home, "image", rs_install.BINK_LIBRARY))
+        self.assertNotIn("--bink", argv)  # (the videos are libRSBink.so's)
         self.assertEqual([w[0] for w in self.pythons[0]["wheels"]], ["capstone"])  # (the translator's alone)
         os.environ["RS_BUILD_DIR"] = os.path.join(self.tmp, "builds")
         self.assertEqual(rs_mac.work_dir(self.home), os.path.join(self.tmp, "builds", "mac-arm64", "mac"))
@@ -127,14 +127,12 @@ class Setup(Base):
         self.assertIn("== Installing\n", said)
         self.assertNotIn("Bink", said)
 
-    def test_a_game_without_its_bink_library_is_built_without_videos(self):
+    def test_the_games_own_video_library_is_built_in_when_asked_for(self):
         self.tools()
-        src = self.game(os.path.join(self.tmp, "game"))
-        os.remove(os.path.join(src, os.path.dirname(rs_install.GAME_BINARY), rs_install.BINK_LIBRARY))
-        self.assertEqual(self.setup("--game", src, "--no-download"), 0)
-        self.assertIn("will close when it opens a video", sys.stdout.getvalue())
-        self.assertNotIn("--bink", self.built[0])
-        self.assertTrue(rs_install.set_up(self.home))
+        os.environ["RS_BUILD_BINK"] = "1"
+        self.assertEqual(self.setup("--game", self.game(os.path.join(self.tmp, "game")), "--no-download"), 0)
+        argv = self.built[0]
+        self.assertEqual(argv[argv.index("--bink") + 1], os.path.join(self.home, "image", rs_install.BINK_LIBRARY))
 
     def test_a_failed_build_installs_nothing_and_keeps_the_copy(self):
         self.tools()
@@ -304,19 +302,6 @@ class Start(Base):
                                 game, "--frames", "5"])
         self.assertEqual((env["RS_NATIVE_HOME"], env["RS_STEAM_DIR"]), (self.home, self.steam))
         self.assertEqual(self.built, [])  # (linked with this host already)
-        self.assertNotIn("[videos]", self.err)
-
-    def test_a_home_without_the_bink_library_gets_it_or_says_so(self):
-        self.installed()
-        bink = os.path.join(self.home, "image", rs_install.BINK_LIBRARY)
-        os.remove(bink)  # a home whose game folder had none when it was set up
-        self.run_()
-        self.assertTrue(os.path.isfile(bink))
-        self.assertNotIn("[videos]", self.err)
-        os.remove(bink)
-        shutil.rmtree(os.path.join(self.tmp, "game"))
-        _, notes = rs_install.prepare(self.home, self.steam)
-        self.assertTrue([n for n in notes if n.startswith("[videos]") and "closes when it opens a video" in n], notes)
 
     def test_rs_rearmed_bin_wins(self):
         self.installed()

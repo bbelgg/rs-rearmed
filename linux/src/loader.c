@@ -1,5 +1,5 @@
-// The image mapped at its own address, bound, and its initializers run; and beside it the game's own Bink library,
-// RAD's, mapped where there is room and bound in the same way. See rsl.h. The form is that of
+// The image mapped at its own address, bound, and its initializers run; and beside it, with RS_NATIVE_BINK=0, the
+// game's own Bink library, RAD's, mapped where there is room and bound in the same way. See rsl.h. The form is that of
 // shims/game/harness/rsimage.c, which does the same in an Intel process on a Mac.
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -547,9 +547,11 @@ static int bind_macho(const macho *m) {
 // RAD's Bink library, the game's libBink2Macx64.dylib, which the setup copies beside the image: mapped, rebased,
 // bound as the image is (its imports have rows in the same tables: linux/bink-imports.tsv) and its segments given
 // the file's protections, as nothing writes into it. Its exported functions answer the game's imports of it. 0 with
-// it loaded or not there; -1 for a file that is there and cannot be.
+// it loaded, not there, or not wanted, as the project's library plays the videos; -1 for a file that is there and cannot
+// be.
 static int load_bink(const char *image) {
   static macho m;
+  if (rsl_bink_native()) return 0;
   char path[4096];
   const char *slash = strrchr(image, '/');
   int dir = slash ? (int)(slash - image) + 1 : 0;

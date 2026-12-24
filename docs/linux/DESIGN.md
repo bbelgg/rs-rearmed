@@ -18,8 +18,8 @@ stands.
 
 The x86-64 code of the Mac game already suits an x86-64 PC, so none of it is translated. A loader maps the game's
 program as it is, and answers the 681 things it imports, from macOS and from the libraries that come with the game
-(Cg, Steam, RAD's Bink). Linux pieces stand in for all of them but the 98 that nothing calls and Bink's 16, which RAD's
-own library answers.
+(Cg, Steam, RAD's Bink). Linux pieces stand in for all of them but the 98 that nothing calls and Bink's 16, which the
+Mac edition's Bink library answers, built for Linux (not released; in 1.24.0 RAD's own does).
 
 In the drawings:
 
@@ -66,11 +66,11 @@ flowchart LR
     shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
     subgraph loader["The loader: linux/src"]
       image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
-      stubs["Patch stubs, past the image<br>179 overrides, 181 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
-      bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
+      stubs["Patch stubs, past the image<br>179 overrides, 185 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
     end
-    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>241 imports"]
-    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>180 imports"]
+    bink["The videos: libRSBink.so,<br>over FFmpeg's decoder<br>16 imports"]
+    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
+    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>178 imports"]
     gl["The renderer: libRSOpenGL.so<br>over libRSSystemGL.so<br>105 imports"]
     cg["The Cg shim: libCg.so<br>29 imports"]
     steam["Offline Steam:<br>libsteam_api.so<br>12 imports"]
@@ -91,8 +91,8 @@ flowchart LR
   classDef sys fill:#e6e6e6,stroke:#b3b3b3,color:#111
   classDef mod fill:#fff,stroke:#111,stroke-width:2px,stroke-dasharray:6 4,color:#111
   classDef none fill:#fff,stroke:#888,stroke-dasharray:2 3,color:#666
-  class image,bink game
-  class stubs,darwin,gl,cg,steam,sound,shell rs
+  class image game
+  class stubs,darwin,gl,cg,steam,bink,sound,shell rs
   class same,egl sys
   class mods mod
   class stub none
@@ -113,9 +113,9 @@ imports, five layers keep the game offline ([Online services](#online-services))
 The boxes:
 
 - **The loader** ([Runtime](#runtime)) does dyld's work. It maps the image at its own address. It binds the image's
-  imports, writes the patches, makes the code read-execute, and runs the game's 3,487 static initializers. RAD's Bink
-  library, the game's own, is read from beside the image file. It is mapped wherever there is room, rebased, and bound
-  through the same table. It plays the lessons' and the menus' videos ([Video](#video-bink)).
+  imports, writes the patches, makes the code read-execute, and runs the game's 3,487 static initializers.
+- **The videos' library** plays the lessons' and the menus' videos, in the place of the game's own, RAD's
+  ([Video](#video-bink)).
 - **The Darwin layer** ([Platform](#platform)) stands in for macOS's own numbers, layouts and services:
   - Darwin's errno numbers, open flags and `struct stat`
   - paths in any letter case
@@ -158,10 +158,9 @@ runs:
 
 1. **Guard.** Once the processor is found to have SSSE3, the network guard's log opens and the seccomp filter is set.
    This is before any library of the game's is loaded.
-2. **Map.** The image goes to 0x100000000, its own address ([Runtime](#runtime)). RAD's Bink library is mapped where
-   there is room, and rebased.
+2. **Map.** The image goes to 0x100000000, its own address ([Runtime](#runtime)).
 3. **Bind.** Each import is bound by name. It takes the Darwin layer's function where there is one. Else, by its row's
-   class, it takes the host's, a library beside the program, or Bink's. Else it gets an address with no access, which
+   class, it takes the host's, or a library's beside the program. Else it gets an address with no access, which
    stops the run if called. The image's unwind tables are registered with the host's unwinder. So a C++ exception the
    game throws (through the host's libstdc++) can unwind the game's own frames.
 4. **Patch.** The overrides and the 181 hook points are written: 5-byte jumps to stubs just past the image. Then come
@@ -231,12 +230,12 @@ with the Mac.
 |---|---|---|
 | CPU | arm64 (Apple silicon) | x86-64 |
 | The game's code | translated to C at build time ([recompiler](../recompiler/README.md)) | the original x86-64 code, mapped and run |
-| The game's imports | thunks to native replacements | bound by name: the host's own, the Darwin layer's, one of RS Re-ARMed's libraries, or RAD's Bink library |
+| The game's imports | thunks to native replacements | bound by name: the host's own, the Darwin layer's, or one of RS Re-ARMed's libraries |
 | Native code at game functions | made while translating | patches written into the loaded code (`linux/src/patch.c`) |
 | Renderer | `libRSOpenGL` on Metal by default, or Apple's OpenGL | `libRSOpenGL` on the system's OpenGL through EGL |
 | Shell | `shims/platform` (Cocoa) | the Mac shell's C half and `linux/src/shell.c` (SDL 3) |
 | Audio | CoreAudio | the Darwin layer's CoreAudio device model, on PipeWire, JACK, PulseAudio or ALSA |
-| Videos | a Bink shim over FFmpeg | RAD's own Bink library, the game's |
+| Videos | a Bink shim over FFmpeg | the same (not released) |
 | Network guard | `libnetguard.dylib`, inserted at launch | linked into the program, with a system-call filter (seccomp) for raw calls and the programs it starts |
 | Mods | `.dylib` files, arm64 | `.so` files, x86-64 |
 | Package | an app built on the player's Mac | an AppImage, built once, with no game code in it |
@@ -337,8 +336,8 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`. The
 | Table | What | Made and checked by |
 |---|---|---|
 | `darwin-imports.tsv` | each of the image's 681 imports (597 called, 84 data): library, symbol, kind, class, and what a Linux build does about it | `import_census.py --check` against the image; `gen_import_table.py` makes the loader's table from it and the next |
-| `bink-imports.tsv` | the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
-| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (373: 181 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
+| `bink-imports.tsv` | for `RS_NATIVE_BINK=0`, the 10 imports of RAD's Bink library (the game's `libBink2Macx64.dylib`, 49 imports) that the image lacks: RAD's own sound output (AudioQueue, 7, which the game doesn't use), `lseek`, `pthread_cond_timedwait_relative_np`, `thread_policy_set`; its other 39 are rows of the table above | `import_census.py --library LIB --check` |
+| `patch-sites.tsv` | each hook point and mid point of the Mac tables and `sng_verify`'s moved start (377: 185 hook points, 1 moved start, 191 mid points), the bytes a 5-byte jump there covers, and whether one can be written | `check_patch_sites.py` |
 | `patch-edits.tsv` | each edit of `edits.map` whose new instructions are longer than its range (153): what a jump there covers, how many instructions hold a distance to correct, and whether one can be written | `check_patch_sites.py` |
 
 The classes of `darwin-imports.tsv`:
@@ -347,7 +346,7 @@ The classes of `darwin-imports.tsv`:
 |---|---|---|---|
 | `same` | 241 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 151, libstdc++ 90 |
 | `shim` | 146 | one of RS Re-ARMed's libraries, built for Linux (Steam, OpenGL, Cg) | OpenGL 105, Cg 29, libsteam_api 12 |
-| `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
+| `game` | 16 | the videos' library, `libRSBink.so`; with `RS_NATIVE_BINK=0` the game's own, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run | libobjc 42, AppKit 14, CoreFoundation 8, ApplicationServices 7, CoreVideo 7, Foundation 6, libSystem 5, IOKit 4, Carbon 2, OpenGL 2, CoreServices 1 |
 | `emulate` | 77 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 38, CoreFoundation 29, Accelerate 5, IOKit 5 |
 | `adapt` | 46 | a function of the layer's with Darwin's prototype over the host's | libSystem 43, libstdc++ 3 |
@@ -388,17 +387,17 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
     written and run. `__DATA` is as before.
   - dyld's bind opcodes are run. The image's `__eh_frame` is registered with the unwinder that the host's libstdc++
     throws through (libgcc's `__register_frame`, looked up at run time).
-  - Before the image's binds, the game's own Bink library is loaded the same way, when it is beside the image. As a
-    library, it needs three more steps: it is mapped where there is room (its file puts it at 0), its pointers are
-    rebased (dyld's rebase opcodes), and its exports are read from its symbol table. Its segments get exactly the file's
-    protections, as nothing writes into it ([Video](#video-bink)).
+  - With `RS_NATIVE_BINK=0`, the game's own Bink library is loaded the same way before the image's binds, when it is
+    beside the image. As a library, it needs three more steps: it is mapped where there is room (its file puts it at 0),
+    its pointers are rebased (dyld's rebase opcodes), and its exports are read from its symbol table. Its segments get
+    exactly the file's protections, as nothing writes into it ([Video](#video-bink)).
 - **The imports** (`imports.c`). An import takes, in this order:
   1. the Darwin layer's, where it has one
   2. for a `same` row, the host's own. It is looked up across the process, with `libm.so.6`, `libstdc++.so.6` and
      `libgcc_s.so.1` loaded first.
   3. for a `shim` row, the library of its name beside the program: `libsteam_api.so`, `libRSOpenGL.so` for OpenGL,
      `libCg.so`
-  4. for a `game` row, the function that RAD's Bink library exports
+  4. for a `game` row, `libRSBink.so`'s function, or the one that RAD's Bink library exports
 
   RAD's library's own imports are answered from the same table, in the same way. The report counts its imports apart
   from the image's. Every other import gets an address of its own in a region with no access. Its first call, or read
@@ -1021,20 +1020,31 @@ game's side would be as on the Mac: the hook point `ak_set_rtpc_name` is written
 
 ## Video (Bink)
 
-The game plays its videos with Bink 2: the lessons' videos, the calibration's, and the menus' help. The intro's logos
-aren't Bink. On Linux it plays them with its own library, RAD's `libBink2Macx64.dylib` from its folder. That is x86-64
-code like the game's. The Mac edition, on arm64, has `shims/bink` over FFmpeg instead.
+The games play their videos with Bink 2: the lessons' videos, the calibration's, the credits, and the menus' help. The
+intro's logos aren't Bink.
 
-**Learn & Play's videos** (not released) are played by that Mac library, built for Linux as `libRSBink.so`, in the place
-of the game's `bink2w32.dll` ([Windows design](../windows/DESIGN.md#video-bink)). The AppImage carries it, for x86-64
-and arm64, and the setup puts it beside the program in `learn-play/image`. It is a library of its own because
-FFmpeg is LGPL: a player can replace it ([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)).
+**Both games' videos are native** (not released), on x86-64 and arm64. `libRSBink.so` plays them. It is the Mac
+edition's Bink library ([Mac design](../mac/DESIGN.md#video-bink)) built for Linux: FFmpeg's Bink 2 decoder with two
+patches.
 
-**The Mac game's**:
+- **The Mac game's** 16 imports of its Bink library are bound to it. On arm64 the library calls the game's own file
+  reader through the recompiler's runtime (`bink_set_io` in `src/translated.c`).
+- **Learn & Play's** 14 imports of `bink2w32.dll` reach it through `win32_bink.c`
+  ([Windows design](../windows/DESIGN.md#video-bink)).
+- **The pictures are each game's own**, bit for bit: every frame of the 394 videos of each game is the one its RAD
+  library makes. The sound has as many samples in each frame, and one in 2,700 is one off (of 32,768).
+- **The two RAD libraries differ** where a vector points outside the picture. The Mac's moves it inside, and the DLL
+  repeats the picture's edge. The library does as the Mac's, or as the DLL's when Learn & Play asks for it
+  (`RSBinkAsDll`).
+- **It is a library of its own** because FFmpeg is LGPL: a player can replace it
+  ([THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)). The AppImage carries it. The setup puts it beside a program
+  built on the PC: in `learn-play/image`, and on arm64 in `image`.
 
-The setup copies the library beside the image (`<home>/image/`). A start copies it there from the Mac game's folder
-when an older setup left none. The loader loads it before the image's binds ([Runtime](#runtime)). Its exported
-functions answer the game's 16 imports of it (class `game`).
+**The Mac game's own library**, RAD's `libBink2Macx64.dylib`, plays its videos in 1.24.0. It still does with
+`RS_NATIVE_BINK=0`, a developer's switch to compare the two. The setup copies the file beside the image
+(`<home>/image/`). The loader loads it before the image's binds ([Runtime](#runtime)), and its exported functions answer
+the 16 imports. On arm64 it has to be translated: `RS_BUILD_BINK=1`, set for the setup
+([ARM64.md](ARM64.md#video-bink)).
 
 What RAD's library asks of macOS is the image's own imports, but for ten (`linux/bink-imports.tsv`):
 
@@ -1044,15 +1054,13 @@ What RAD's library asks of macOS is the image's own imports, but for ten (`linux
   (`BinkSetSoundTrack`, `BinkOpenTrack`, `BinkGetTrackData`) into its own mixer. It reads the files through its own
   I/O (`BinkSetIO`).
 
-The report at the start has a line of its own for them:
-`the Bink library's imports: 49 (48 called), 39 of them the image's too`. Without the library (a home whose game folder
-has gone), the game's calls of it answer 0. The game then runs as far as its first video, a lesson's say. There its
-alert says that it "cannot run without a video texture", and it ends. The setup and the start say so beforehand.
+The report at the start then has a line of its own for them:
+`the Bink library's imports: 49 (48 called), 39 of them the image's too`. With neither library the game's calls answer
+0. The game then runs as far as its first video, a lesson's say. There its alert says that it "cannot run without a
+video texture", and it ends.
 
-On arm64 (new in 1.24.0) the library is translated with the game and loaded from the same file, by the recompiler's
-runtime instead of `loader.c`: [ARM64.md](ARM64.md#video-bink). `rs-rearmed --video FILE` (`src/video.c`) decodes one
-video through the library on either CPU, and prints a hash of each frame, to compare the two
-([TESTING.md](TESTING.md#the-games-videos-on-arm64)).
+`rs-rearmed --video FILE` (`src/video.c`) decodes one video through either library, on either CPU, and prints a hash of
+each frame. `linux/video_test.py` compares them ([TESTING.md](TESTING.md#the-games-videos)).
 
 ## Steam
 
@@ -1408,7 +1416,7 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     Each sound server's module goes in where its headers are.
   - `gl` builds `libRSSystemGL.so`, `libRSOpenGL.so` and `libCg.so`.
   - `check`, `check-steam` and `check-gl` run the tests ([TESTING.md](TESTING.md)).
-  - `bink`, a part of the first, builds `libRSBink.so`, for Learn & Play's videos ([Video](#video-bink)): FFmpeg's
+  - `bink`, a part of the first, builds `libRSBink.so`, for both games' videos ([Video](#video-bink)): FFmpeg's
     source, downloaded once and checked against its SHA-256, with two patches. It takes under a minute.
   - The program is linked with `-rdynamic`, and finds its libraries beside it (`$ORIGIN`).
 - **The AppImage.** `make -C linux appdir` lays it out:
@@ -1422,9 +1430,9 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
     so in a window when there is none.
 
   `make -C linux appimage` packs it with appimagetool 1.9.1 and the type 2 runtime of 2025-11-08. Each is downloaded
-  once, and checked against its SHA-256. The AppImage carries nothing of the game's: the library of the Mac game's
-  videos comes from the player's copy. It carries FFmpeg in `libRSBink.so`, whose source and patches are left beside it
-  for a release to offer. The system's C library, libstdc++, OpenGL and sound servers are used, not carried.
+  once, and checked against its SHA-256. The AppImage carries nothing of the game's. It carries FFmpeg in
+  `libRSBink.so`, whose source and patches are left beside it for a release to offer. The system's C library, libstdc++,
+  OpenGL and sound servers are used, not carried.
 - **The container build** (`install/container-build.sh`, podman or docker). It uses Ubuntu 22.04, with SDL 3 built
   from its source (checked against its SHA-256), and the headers of ALSA, PipeWire, PulseAudio, JACK, OpenGL and EGL.
   So the AppImage runs on glibc 2.35 and newer. It writes `build/linux-release/RS_Re-ARMed-<version>-x86_64.AppImage`,

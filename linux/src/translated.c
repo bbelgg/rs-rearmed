@@ -414,10 +414,10 @@ int rsl_run_initializers(int argc, char **argv, char **envp) {
 
 // --- what the start puts in: all of it is in the translation already --------------------------------------------
 // The game functions the program's override modules stand in for (their skip lists, which the game's translation
-// left those functions out by). x86-64's switches for the game's own copies of the libraries (libraries.c) have nothing
-// to put back here
+// left those functions out by). x86-64's switches for the game's own copies of the libraries (libraries.c, patch.c) have
+// nothing to put back here
 int rsl_install_overrides(void) {
-  static const char *const k_switch[] = {"RS_NATIVE_PNG", "RS_NATIVE_JPEG", "RS_NATIVE_LUA"};
+  static const char *const k_switch[] = {"RS_NATIVE_PNG", "RS_NATIVE_JPEG", "RS_NATIVE_LUA", "RS_NATIVE_VORBIS", "RS_NATIVE_KISSFFT"};
   for (size_t i = 0; i < sizeof k_switch / sizeof *k_switch; i++) {
     const char *off = getenv(k_switch[i]);
     if (off && !strcmp(off, "0")) printf("%s=0: this program has the native one alone (the game's own is not in its translation)\n", k_switch[i]);

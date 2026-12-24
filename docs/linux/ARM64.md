@@ -239,9 +239,10 @@ AppImage without the part, which offers Learn & Play alone.
   5. the compile. A part gcc fails on with an internal error is compiled again at `-O1`.
   6. the thunks, from `protos.json`. The PC needs no clang, headers or `nm` for them.
   7. the link
-- **The videos** need nothing built (not released): `libRSBink.so` is the AppImage's, and a home set up by 1.24.0 gets
-  it at its first start, when the program is linked again. In 1.24.0 the game's own Bink library is a stage of the
-  build, after the game's compile. `RS_BUILD_BINK=1`, set for the setup, still builds it in ([Video](#video-bink)).
+- **The videos** need nothing built (not released): `libRSBink.so` is the AppImage's. A home set up by 1.24.0 gets it
+  with the Install Again that the next version asks for, as other libraries changed too ([Libraries](#libraries)). In
+  1.24.0 the game's own Bink library is a stage of the build, after the game's compile. `RS_BUILD_BINK=1`, set for the
+  setup, still builds it in ([Video](#video-bink)).
 - **The build folder** is `<home>/build/mac`, or `$RS_BUILD_DIR/mac-arm64/mac`. One given with `RS_BUILD_DIR` is
   recorded in `<home>/build-dir`, so starts from the menu and the window's Install Again use it too. (Learn & Play's is
   in `learn-play/build-dir`, by the same code.) Where its disk isn't connected, the setup and the relink ask for it.
@@ -718,15 +719,15 @@ portable C and C++, with no Mach, dispatch, CoreFoundation or blocks. It makes o
 `src/crypto_dsa.c`, a few lines to replace. Its differential harness is another matter ([Tests](#tests)).
 
 Both games have the same open libraries here as on x86-64 (not released): zlib-ng, the crypto of `shims/game` on the
-processor's AES instructions, the LZMA SDK's decoder with its arm64 loop, libpng 1.6 and libjpeg-turbo
-([design](DESIGN.md#libraries)).
+processor's AES instructions, the LZMA SDK's decoder with its arm64 loop, libpng 1.6 and libjpeg-turbo, one Vorbis
+decoder, Kiss FFT, and FFmpeg's Bink 2 decoder ([design](DESIGN.md#libraries)).
 
 The Mac game here has every native module the Mac app has (not released). libpng and libjpeg are x86-64 Linux's, and Lua
 is the Mac app's. They go through the Mac's adapters (`overrides/gen`), and so do `efd`, `efd_qi` (the engine's
 foundation) and `dsp` (the note detection's window).
 
-- 721 of the game's functions are native instead of 40. 742 more, which only those called, are left out of the
-  translation.
+- With Vorbis and Kiss FFT, 727 of the game's functions are native instead of 40. 767 more, which only those called, are
+  left out of the translation.
 - What they replace isn't in the program, so no switch puts it back as the game runs. `make -C linux mac
   MAC_MODULES="zlib crypto online audio mods hooks"` leaves the others to the translation.
 - `efd_ds`, the engine's data stream, stays translated, as in the Mac app. The native one takes its memory from another

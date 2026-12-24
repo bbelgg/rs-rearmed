@@ -824,9 +824,9 @@ both games have one version of each open library, from one source, on x86-64 and
 
 On x86-64 the two sides have one calling convention, so each of the game's functions becomes a jump to the library's
 (`linux/src/libraries.c`). `RS_NATIVE_PNG=0`, `RS_NATIVE_JPEG=0` and `RS_NATIVE_LUA=0` each leave the game's own copy
-running. On arm64 the Mac app's adapters stand between them, and the game's own copies aren't in the translation, so the
-switches do nothing there but say so ([ARM64.md](ARM64.md#libraries)). `linux/test/crypto_test.c` and
-`linux/test/libraries_test.c` hold them against the game's own, and `linux/test/vorbis_test.c` the Vorbis decoder
+running. On arm64 the Mac app's adapters stand between them. The game's own copies aren't in the translation there, so
+these switches, Vorbis's and Kiss FFT's do nothing but say so ([ARM64.md](ARM64.md#libraries)).
+`linux/test/crypto_test.c`, `libraries_test.c`, `vorbis_test.c` and `kissfft_test.c` hold them all against the game's own
 ([TESTING.md](TESTING.md)).
 
 Learn & Play has the same zlib, libpng and libjpeg-turbo, but not the same Lua

@@ -11,6 +11,7 @@ included.
 | libjpeg | IJG 8d (15-Jan-2012) | https://www.ijg.org/files/jpegsrc.v8d.tar.gz | IJG licence | `shims/game/third_party/jpeg-8d` |
 | LZMA SDK (the Linux build only) | 26.06 | https://github.com/ip7z/7zip, release 26.06, `lzma2606.7z` | public domain | `shims/game/third_party/lzma-26.06`: the LZMA and LZMA2 decoders' files, unchanged, and one made from them |
 | FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch`, `shims/bink/third_party/ffmpeg-bink2-exact.patch` |
+| Wine, its C runtime alone (not released: no package has it) | 11.0 | https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz (downloaded by whoever makes it) | LGPL-2.1-or-later; its mathematics is musl's (MIT), and a few helpers are GCC's (GPL-3.0 with the GCC Runtime Library Exception) | `win-x86/crt/wine`, with our patch, `wine-11.0-lp.patch` |
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
 | AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains musl libc (MIT), libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2 (BSD-2-Clause), zstd 1.5.6 (BSD-3-Clause), zlib 1.3.1 (zlib licence) and mimalloc (MIT), each under its own licence | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
 | Tremor, the low-memory branch (altered) | commit `89a7534` (2019-08-09) | https://gitlab.xiph.org/xiph/tremor | BSD-3-Clause | `shims/game/src/ak_vorbis.c`, made from its `codebook.c`, `floor1.c`, `res012.c`, `mapping0.c`, `mdct.c` and `dsp.c`; in the Linux builds only |
@@ -292,6 +293,21 @@ Learn & Play on the Mac doesn't use FFmpeg: that build translates the game's own
 library. On Linux each game's own library plays the videos only when a developer asks for it (`RS_NATIVE_BINK=0`,
 `LP_NATIVE_BINK=0`), from the player's copy of the game. Neither the AppImage nor this repository has RAD's libraries in
 it.
+
+## Wine 11.0's C runtime
+
+(not released) `win-x86/crt/wine/make.sh` makes `msvcr100.dll` and `msvcp100.dll` from Wine's source, for Learn & Play to
+use in place of Microsoft's, and translates them to C. **Nothing uses them yet, and no package has them.** Wine is not
+stored in this repo, but for the lines of it that the patch shows and changes.
+
+Copyright (c) 1993-2026 the Wine project authors. Licence: GNU Lesser General Public License, version 2.1 or later,
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. `wine-11.0-lp.patch` is this project's, under the same licence. Each
+file it changes says so, with the date. The mathematics is musl's, Copyright (c) 2005-2020 Rich Felker, et al., under the
+MIT licence.
+
+The file it makes, `lp-crt.tar.xz`, has these licences' texts in it. Whoever passes it on, or a program with it, also has
+to offer the source: Wine's `wine-11.0.tar.xz` and the folder `win-x86/crt/wine`
+([its page](win-x86/crt/wine/README.md#the-licence)).
 
 ## rs-mac-fixes
 

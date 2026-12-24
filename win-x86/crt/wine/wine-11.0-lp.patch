@@ -1,0 +1,429 @@
+Wine 11.0's msvcr100 and msvcp100, for RS Re-ARMed's Learn & Play. Dated 2026-12-24, as each changed file says too.
+
+Changed by the RS Re-ARMed project. Wine is Copyright (c) 1993-2026 the Wine project authors, under the GNU Lesser General
+Public License, version 2.1 or later, and so are these changes. The export lists are cut by exports.py, not here.
+
+- Critical sections: the Windows layer they run on gives them no debug information to write a name into.
+- except_i386.c: after an exception that leaves a catch block, the function that catches it goes on with its own stack
+  pointer. A catch block that has a try block in it had left its own there.
+- except_i386.c: longjmp runs the destructors of the C++ functions it leaves, as Wine's does on x86-64 and as Microsoft's
+  documentation has it.
+- cpp.c, errno.c: _type_info_dtor_internal_method and _invoke_watson, which are stubs in Wine 11.0.
+- thread.c, main.c: _endthreadex frees the thread's data. The Windows layer doesn't tell a DLL that a thread has ended.
+- msvcrt.h: the names that fopen and its like are given are the bytes the disk has, as they are for the Windows layer's
+  own narrow functions, not text in Windows' code page 1252. 0x1fde9 is the layer's code page for that.
+- file.c: fclose returns EOF when what was left to write did not fit, and not for an error before that, as Microsoft's
+  does.
+- main.c, msvcr100/Makefile.in: no concurrency runtime. Nothing of the game's asks for it.
+- The Makefile.ins: each DLL has a base address of its own, as it is never moved.
+- msvcr100/Makefile.in: advapi32 and user32 are imported as the others are. The code that loads them at the first call has
+  no symbols, which the translator goes by.
+
+--- a/dlls/msvcp100/Makefile.in
++++ b/dlls/msvcp100/Makefile.in
+@@ -1,7 +1,9 @@
++# Changed for RS Re-ARMed on 2026-12-24: a fixed base.
+ MODULE = msvcp100.dll
+ IMPORTS   = msvcr100
+ EXTRADEFS = -D_MSVCP_VER=100
+ PARENTSRC = ../msvcp90
++EXTRADLLFLAGS = -Wl,--image-base,0x78050000
+ 
+ SOURCES = \
+ 	details.c \
+--- a/dlls/msvcp90/misc.c
++++ b/dlls/msvcp90/misc.c
+@@ -16,6 +16,8 @@
+  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+  */
+ 
++/* Changed for RS Re-ARMed on 2026-12-24: the critical sections have no debug information to name them in. */
++
+ #include <stdarg.h>
+ #include <limits.h>
+ #include <errno.h>
+@@ -266,7 +268,6 @@
+ {
+     CRITICAL_SECTION *cs = operator_new(sizeof(*cs));
+     InitializeCriticalSectionEx(cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+-    cs->DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": _Mutex critical section");
+     this->mutex = cs;
+     return this;
+ }
+@@ -276,7 +277,6 @@
+ DEFINE_THISCALL_WRAPPER(mutex_dtor, 4)
+ void __thiscall mutex_dtor(mutex *this)
+ {
+-    ((CRITICAL_SECTION*)this->mutex)->DebugInfo->Spare[0] = 0;
+     DeleteCriticalSection(this->mutex);
+     operator_delete(this->mutex);
+ }
+@@ -349,7 +349,6 @@
+         for(i=0; i<_MAX_LOCK; i++)
+         {
+             InitializeCriticalSectionEx(&lockit_cs[i], 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+-            lockit_cs[i].DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": _Lockit critical section");
+         }
+     }
+     init_locks++;
+@@ -377,7 +376,6 @@
+     {
+         for(i=0; i<_MAX_LOCK; i++)
+         {
+-            lockit_cs[i].DebugInfo->Spare[0] = 0;
+             DeleteCriticalSection(&lockit_cs[i]);
+         }
+     }
+--- a/dlls/msvcr100/Makefile.in
++++ b/dlls/msvcr100/Makefile.in
+@@ -1,12 +1,12 @@
++# Changed for RS Re-ARMed on 2026-12-24: a fixed base, no concurrency runtime, and nothing imported late.
+ EXTRADEFS = -D_CRTIMP=
+ MODULE    = msvcr100.dll
+ IMPORTLIB = msvcr100
+-IMPORTS   = $(MUSL_PE_LIBS) ntdll
+-DELAYIMPORTS = advapi32 user32
++IMPORTS   = $(MUSL_PE_LIBS) advapi32 user32 ntdll
+ PARENTSRC = ../msvcrt
++EXTRADLLFLAGS = -Wl,--image-base,0x78aa0000
+ 
+ SOURCES = \
+-	concurrency.c \
+ 	console.c \
+ 	cpp.c \
+ 	crt_gccmain.c \
+--- a/dlls/msvcrt/cpp.c
++++ b/dlls/msvcrt/cpp.c
+@@ -19,6 +19,8 @@
+  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+  */
+ 
++/* Changed for RS Re-ARMed on 2026-12-24: type_info_dtor_internal_method, which is a stub in Wine 11.0. */
++
+ #include <stdarg.h>
+ #include <stdbool.h>
+ 
+@@ -988,6 +990,19 @@
+     return type_info_name(_this);
+ }
+ 
++#if _MSVCR_VER == 100
++/*********************************************************************
++ * ?_type_info_dtor_internal_method@type_info@@QAEXXZ (MSVCR100.@)
++ */
++DEFINE_THISCALL_WRAPPER(type_info_dtor_internal_method,4)
++void __thiscall type_info_dtor_internal_method(type_info *_this)
++{
++    TRACE("(%p)\n", _this);
++    free(_this->name);
++    _this->name = NULL;
++}
++#endif
++
+ void* __cdecl __AdjustPointer(void *obj, const this_ptr_offsets *off)
+ {
+     return get_this_pointer(off, obj);
+--- a/dlls/msvcrt/errno.c
++++ b/dlls/msvcrt/errno.c
+@@ -18,6 +18,8 @@
+  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+  */
+ 
++/* Changed for RS Re-ARMed on 2026-12-24: _invoke_watson, which is a stub in Wine 11.0. */
++
+ #include <io.h>
+ #include <stdio.h>
+ #include <string.h>
+@@ -500,6 +502,16 @@
+     _exit( STATUS_INVALID_CRUNTIME_PARAMETER );
+ }
+ 
++/*********************************************************************
++ * _invoke_watson (MSVCR80.@)
++ */
++void CDECL _invoke_watson(const wchar_t *expr, const wchar_t *func,
++                          const wchar_t *file, unsigned int line, uintptr_t arg)
++{
++    ERR( "%s:%u %s: %s %Ix\n", debugstr_w(file), line, debugstr_w(func), debugstr_w(expr), arg );
++    _exit( STATUS_INVALID_CRUNTIME_PARAMETER );
++}
++
+ /*********************************************************************
+  * _get_invalid_parameter_handler (MSVCR80.@)
+  */
+--- a/dlls/msvcrt/except_i386.c
++++ b/dlls/msvcrt/except_i386.c
+@@ -25,6 +25,9 @@
+  * www.thecodeproject.com.
+  */
+ 
++/* Changed for RS Re-ARMed on 2026-12-24: the stack pointer is right after an exception that leaves a catch block; longjmp
++ * runs the destructors of the C++ functions it leaves, as it does on x86-64. */
++
+ #ifdef __i386__
+ 
+ #include <stdarg.h>
+@@ -62,6 +65,7 @@
+     const cxx_function_descr     *descr;     /* descriptor of parent exception */
+     int                           trylevel;  /* current try level */
+     cxx_frame_info                frame_info;
++    DWORD                         save_esp;  /* the parent function's stack pointer */
+ } catch_func_nested_frame;
+ 
+ typedef struct
+@@ -186,6 +190,8 @@
+     if (rec->ExceptionFlags & (EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND))
+     {
+         __CxxUnregisterExceptionObject(&nested_frame->frame_info, FALSE);
++        /* a catch block with a try block of its own has put its stack pointer there */
++        ((DWORD*)nested_frame->cxx_frame)[-1] = nested_frame->save_esp;
+         return ExceptionContinueSearch;
+     }
+ 
+@@ -232,7 +238,7 @@
+     void *addr, *handler, *object = (void *)rec->ExceptionInformation[1];
+     catch_func_nested_frame nested_frame;
+     int trylevel = frame->trylevel;
+-    DWORD save_esp = ((DWORD*)frame)[-1];
++    DWORD save_esp;
+     thread_data_t *data = msvcrt_get_thread_data();
+ 
+     data->processing_throw++;
+@@ -256,6 +262,7 @@
+         RtlUnwind( catch_frame ? &catch_frame->frame : &frame->frame, 0, rec, 0 );
+         cxx_local_unwind( frame, descr, tryblock->start_level );
+         frame->trylevel = tryblock->end_level + 1;
++        save_esp = ((DWORD*)frame)[-1];  /* as the unwinding of the catch blocks left it */
+ 
+         nested_frame.frame_info.rec = data->exc_record;
+         nested_frame.frame_info.context = data->ctx_record;
+@@ -271,6 +278,7 @@
+         nested_frame.cxx_frame = frame;
+         nested_frame.descr     = descr;
+         nested_frame.trylevel  = tryblock->end_level + 1;
++        nested_frame.save_esp  = save_esp;
+ 
+         __wine_push_frame( &nested_frame.frame );
+         addr = call_handler( handler, &frame->ebp );
+@@ -336,7 +344,7 @@
+     }
+     if (descr->magic >= CXX_FRAME_MAGIC_VC8 &&
+         (descr->flags & FUNC_DESCR_SYNCHRONOUS) &&
+-        (rec->ExceptionCode != CXX_EXCEPTION))
++        (rec->ExceptionCode != CXX_EXCEPTION && rec->ExceptionCode != STATUS_LONGJUMP))
+         return ExceptionContinueSearch;  /* handle only c++ exceptions */
+ 
+     if (rec->ExceptionFlags & (EXCEPTION_UNWINDING|EXCEPTION_EXIT_UNWIND))
+@@ -814,7 +822,16 @@
+     TRACE("cur_frame=%lx\n",cur_frame);
+ 
+     if (cur_frame != jmp->Registration)
+-        _global_unwind2((EXCEPTION_REGISTRATION_RECORD*)jmp->Registration);
++    {
++        EXCEPTION_RECORD rec;
++
++        rec.ExceptionCode = STATUS_LONGJUMP;
++        rec.ExceptionFlags = 0;
++        rec.ExceptionRecord = NULL;
++        rec.ExceptionAddress = NULL;
++        rec.NumberParameters = 0;
++        RtlUnwind( (void *)jmp->Registration, 0, &rec, 0 );
++    }
+ 
+     if (jmp->Registration)
+     {
+--- a/dlls/msvcrt/file.c
++++ b/dlls/msvcrt/file.c
+@@ -24,6 +24,9 @@
+  *
+  */
+ 
++/* Changed for RS Re-ARMed on 2026-12-24: the critical sections have no debug information to name them in; fclose says
++ * whether the last of the file was written. */
++
+ #include <direct.h>
+ #include <fcntl.h>
+ #include <io.h>
+@@ -634,7 +637,6 @@
+           if (cs)
+           {
+               InitializeCriticalSectionEx(cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+-              cs->DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": file_crit.crit");
+           }
+           MSVCRT_stream_idx++;
+       }
+@@ -825,7 +827,6 @@
+     if (cs)
+     {
+       InitializeCriticalSectionEx(cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+-      cs->DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": file_crit.crit");
+     }
+   }
+   MSVCRT_stream_idx = 3;
+@@ -1416,7 +1417,6 @@
+ 
+         if(cs)
+         {
+-            cs->DebugInfo->Spare[0] = 0;
+             DeleteCriticalSection(cs);
+         }
+     }
+@@ -3774,7 +3774,7 @@
+  */
+ int CDECL _fclose_nolock(FILE* file)
+ {
+-  int r, flag;
++  int r, flush = 0;
+ 
+   if (!MSVCRT_CHECK_PMT(file != NULL)) return EOF;
+ 
+@@ -3784,19 +3784,18 @@
+       return EOF;
+   }
+ 
+-  flag = file->_flag;
+   free(file->_tmpfname);
+   file->_tmpfname = NULL;
+   /* flush stdio buffers */
+   if(file->_flag & _IOWRT)
+-      _fflush_nolock(file);
++      flush = _fflush_nolock(file);
+   if(file->_flag & _IOMYBUF)
+       free(file->_base);
+ 
+   r=_close(file->_file);
+   file->_flag = 0;
+ 
+-  return ((r == -1) || (flag & _IOERR) ? EOF : 0);
++  return ((r == -1) || flush ? EOF : 0);
+ }
+ 
+ /*********************************************************************
+--- a/dlls/msvcrt/lock.c
++++ b/dlls/msvcrt/lock.c
+@@ -16,6 +16,8 @@
+  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+  */
+ 
++/* Changed for RS Re-ARMed on 2026-12-24: the critical sections have no debug information to name them in. */
++
+ #include <stdarg.h>
+ #include <stdbool.h>
+ 
+@@ -45,13 +47,11 @@
+ static inline void msvcrt_initialize_mlock( int locknum )
+ {
+   InitializeCriticalSectionEx( &(lock_table[ locknum ].crit), 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO );
+-  lock_table[ locknum ].crit.DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": LOCKTABLEENTRY.crit");
+   msvcrt_mlock_set_entry_initialized( locknum, TRUE );
+ }
+ 
+ static inline void msvcrt_uninitialize_mlock( int locknum )
+ {
+-  lock_table[ locknum ].crit.DebugInfo->Spare[0] = 0;
+   DeleteCriticalSection( &(lock_table[ locknum ].crit) );
+   msvcrt_mlock_set_entry_initialized( locknum, FALSE );
+ }
+--- a/dlls/msvcrt/main.c
++++ b/dlls/msvcrt/main.c
+@@ -17,6 +17,8 @@
+  * License along with this library; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+  */
++
++/* Changed for RS Re-ARMed on 2026-12-24: msvcrt_free_tls_mem is for thread.c too; msvcr100 has no concurrency runtime. */
+ #include <locale.h>
+ #include "msvcrt.h"
+ #include "winternl.h"
+@@ -62,7 +64,7 @@
+   return TRUE;
+ }
+ 
+-static inline void msvcrt_free_tls_mem(void)
++void msvcrt_free_tls_mem(void)
+ {
+   thread_data_t *tls = TlsGetValue(msvcrt_tls_index);
+ 
+@@ -82,6 +84,7 @@
+     }
+   }
+   HeapFree(GetProcessHeap(), 0, tls);
++  TlsSetValue(msvcrt_tls_index, NULL);
+ }
+ 
+ /*********************************************************************
+@@ -124,7 +127,7 @@
+     msvcrt_init_io();
+     msvcrt_init_args();
+     msvcrt_init_signals();
+-#if _MSVCR_VER >= 100 && _MSVCR_VER <= 120
++#if _MSVCR_VER > 100 && _MSVCR_VER <= 120
+     msvcrt_init_concurrency(hinstDLL);
+ #endif
+ #if _MSVCR_VER == 0
+@@ -157,7 +160,7 @@
+     msvcrt_free_handler4();
+ #endif
+     _free_locale(MSVCRT_locale);
+-#if _MSVCR_VER >= 100 && _MSVCR_VER <= 120
++#if _MSVCR_VER > 100 && _MSVCR_VER <= 120
+     msvcrt_free_scheduler_thread();
+     msvcrt_free_concurrency();
+ #endif
+@@ -166,7 +169,7 @@
+     break;
+   case DLL_THREAD_DETACH:
+     msvcrt_free_tls_mem();
+-#if _MSVCR_VER >= 100 && _MSVCR_VER <= 120
++#if _MSVCR_VER > 100 && _MSVCR_VER <= 120
+     msvcrt_free_scheduler_thread();
+ #endif
+     TRACE("finished thread free\n");
+--- a/dlls/msvcrt/msvcrt.h
++++ b/dlls/msvcrt/msvcrt.h
+@@ -17,6 +17,9 @@
+  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+  */
+ 
++/* Changed for RS Re-ARMed on 2026-12-24: msvcrt_free_tls_mem; the names of files are converted as the Windows layer has
++ * them. */
++
+ #ifndef __WINE_MSVCRT_H
+ #define __WINE_MSVCRT_H
+ 
+@@ -262,6 +265,7 @@
+ extern void msvcrt_init_exception(void*);
+ extern BOOL msvcrt_init_locale(void);
+ extern void msvcrt_init_math(void*);
++extern void msvcrt_free_tls_mem(void);
+ extern void msvcrt_init_io(void);
+ extern void msvcrt_free_io(void);
+ extern void msvcrt_free_console(void);
+@@ -416,7 +420,7 @@
+ #if _MSVCR_VER>=140
+     if (___lc_codepage_func() == CP_UTF8) return CP_UTF8;
+ #endif
+-    return CP_ACP;
++    return 0x1fde9;  /* the Windows layer's own: the bytes that a name has on the disk, there and back */
+ }
+ 
+ static inline int convert_acp_utf8_to_wcs(const char *str, wchar_t *wstr, int len)
+--- a/dlls/msvcrt/thread.c
++++ b/dlls/msvcrt/thread.c
+@@ -17,6 +17,8 @@
+  * License along with this library; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+  */
++
++/* Changed for RS Re-ARMed on 2026-12-24: _endthreadex frees the thread's data. */
+ #include <process.h>
+ #include "msvcrt.h"
+ #include "wine/debug.h"
+@@ -106,6 +108,7 @@
+   }
+ #endif
+ 
++  msvcrt_free_tls_mem();  /* (DllMain is not told that a thread ends) */
+   ExitThread(retval);
+ }
+ 

@@ -570,6 +570,13 @@ Being looked into, with no promise of if or when:
   [docs/linux](../../linux/README.md)). This game plays there too (new in 1.24.0), and on arm64 Linux as a beta
   ([Status](#status)). Left on arm64 ([its plan](../../linux/details/PLAN.md#6-learn--play)): speed on a Raspberry Pi 5
   (about 19 frames a second at 1920x1080), Steam on Fedora Asahi Remix, and mods, which need an arm64 build.
+- **Wine's C runtime in place of Microsoft's** (not released). `win-x86/crt/wine` makes `msvcr100` and `msvcp100` from
+  Wine's source, already translated, and `win-x86/crt/tests/pair.py` compares their answers with Microsoft's
+  ([its page](../../../win-x86/crt/wine/README.md)). Nothing uses them yet. Left:
+  - whether our packages may carry Wine's code, which is under the LGPL: the maintainers' decision;
+  - the builds: the file's checksum in `target.toml`, its C compiled and linked in the place of Microsoft's two, and
+    `LP_MSCRT=1` to build with Microsoft's;
+  - arm64 Linux, the Mac, iPhone and iPad: each keeps Microsoft's pair until somebody has played with Wine's there.
 - **One code base for both games**: what is shared, and what is still written twice, is in the
   [Mac plan](../../mac/details/PLAN.md#next-work).
 

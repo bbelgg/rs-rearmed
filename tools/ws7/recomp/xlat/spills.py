@@ -9,8 +9,8 @@ SPILL...() and FILL...() of every register; narrow() replaces each with the regi
   * a fill loads the registers the function names (the compiler drops the loads nothing reads). A register it never
     names has no local: rc_ctx's own is the one its callees see and leave.
 
-It works on the C of a function, after everything that writes a part of it (the emitters, edits, mid points, the x87
-runs), so there is one place to get right: a register is written by `reg = ...` or `reg op= ...` alone (`reg++` and
+It works on the C of a function, after everything that writes a part of it (the emitters, edits, mid points, x87_locals.py),
+so there is one place to get right: a register is written by `reg = ...` or `reg op= ...` alone (`reg++` and
 `&reg` are refused), and control flow is `if`, `else`, `while`, `switch`, `goto L_...` and `return`. A forward
 may-be-written analysis over the lines, to a fixpoint over the labels; whatever it does not know (a label no `goto`
 names, a statement that is not one of these) counts as written.
@@ -33,8 +33,8 @@ FIELD = {r: ("c->r[%d]" if k < 8 else "c->x[%d]") % (k & 7) for k, r in enumerat
 LOADED = {r: "(uint32_t)" * (k < 8) + FIELD[r] for k, r in enumerate(REGS)}
 MODE = os.environ.get("RC_SPILLS", "")
 # The forms of the 32-bit front end's C that aren't on a Mac, an iPhone or an iPad until a game has been built and run there with
-# them (docs/windows/details/PLAN.md): an address without the wrap (rc32_gen.h: RC_MR). RC_FORMS=old or new in the environment of a
-# translation decides.
+# them (docs/windows/details/PLAN.md): an address without the wrap (rc32_gen.h: RC_MR), and x87 code in locals over a whole function
+# (x87_locals.py). RC_FORMS=old or new in the environment of a translation decides.
 NEW_FORMS = (os.environ.get("RC_FORMS") or ("old" if sys.platform == "darwin" else "new")) != "old"
 
 NAMES = re.compile(r"\b(%s)\b" % "|".join(REGS))

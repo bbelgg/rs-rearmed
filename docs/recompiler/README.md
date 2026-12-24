@@ -524,15 +524,25 @@ Left in C on x86-64:
 
 Values are computed as `double`, which is what MSVC's default precision control gives. MMX maps onto the SSE helpers.
 
-`x87_runs` rewrites a function's generated C afterwards. In a run of x87 code with no label, jump or call, TOP moves
-by a known amount, so `ST(k)` becomes a C local, named after its register relative to TOP at the
-start of the run. `c->fpu` is read at the start of the run and written at the end. Between runs the state is as it
-always was. Only a register the run leaves empty isn't written. Without this, every `ST(k)` is reloaded after each
-guest access, because that access's fence has a memory clobber.
+`xlat/x87_locals.py` rewrites a function's generated C afterwards, so that its x87 state is in C locals. Without this,
+every `ST(k)` is reloaded after each guest access, because that access's fence has a memory clobber.
+
+- Compiled code has the same number of values on the x87 stack each time it comes to an instruction. So a forward
+  analysis over the function, branches and loops with it, knows TOP and the tags, and which local each `ST(k)` is.
+- A compare keeps its two operands. A `test ah, MASK` or `sahf` behind the `fnstsw ax` then asks for them directly.
+- `rc_ctx` has all of it wherever something looks: at every call, return, hook point, mid point, import and exception,
+  and at the instructions that work on `c->fpu` themselves. After a call everything is read again.
+- Two things aren't kept: the value of an empty register, and which registers the tags call empty once the x87 stack has
+  overflowed or run empty.
+- `RC_X87` at the translation: `memory` leaves every instruction on `rc_ctx`, `runs` is the form before (`x87_runs`,
+  straight-line code alone), `locals` is this one.
+
 ### The Mac's forms
 
-A translation made on a Mac, for the iPhone and the iPad too, still has the wrapped address (`RC32_WRAP` in
-`rc32_gen.h`).
+A translation made on a Mac, for the iPhone and the iPad too, still has these:
+
+- the wrapped address (`RC32_WRAP` in `rc32_gen.h`);
+- the x87 `runs`.
 
 That is until a game has been built and run there with the new forms
 ([Windows plan](../windows/details/PLAN.md#next-work)). `RC_FORMS=new` at the translation makes the new ones there, and
@@ -629,6 +639,7 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   - a NaN's sign and payload;
   - values beyond `double`'s exponent range;
   - last-bit rounding in a case that ran a transcendental;
+  - a case whose x87 stack overflows or runs empty, as made-up registers make some do;
   - Unicorn's own results for partial `fprem`, out-of-domain `fsqrt`/`fyl2x`, `f2xm1` of a small number, and
     `ret imm16` from `0x8000` up.
 
@@ -653,6 +664,9 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
 
   The other tests run with `RC_SPILLS=check`. A register that a store leaves out is compared with `rc_ctx` there, and a
   difference ends the case as a mismatch.
+- **x87 code in locals** (`test/x86/x87cases.py`, release suite `x87`). It makes up functions of x87 code with branches,
+  loops, calls and compares. Each has to end as under Unicorn. `rc_ctx` has to be the same at every entry and return
+  as in a translation with every x87 instruction on it (`RC_X87=memory`). The flags after a compare are held to a list.
 - **Exceptions** need the CRT, so the difftest doesn't reach them. `test/x86/ehcases.py` builds a small PE of
   hand-written exception code, with the frames and tables MSVC writes. It has:
   - a catch that only its continuation leaves;

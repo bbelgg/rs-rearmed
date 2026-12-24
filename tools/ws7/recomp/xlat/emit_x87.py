@@ -4,7 +4,8 @@ x87 instructions are decoded from their own bytes (escape opcode D8..DF and the 
 Capstone's operand lists for the register forms differ from form to form, the encoding does
 not. The memory operand, when there is one, still comes from Capstone (ea).
 
-The state lives in rc_ctx (c->fpu, runtime/rc32_x87.h): ST(i), rc87_push / rc87_pop. The
+The state lives in rc_ctx (c->fpu, runtime/rc32_x87.h): ST(i), rc87_push / rc87_pop, and in C
+locals within a function, which x87_locals.py makes of what is written here. The
 semantics, and what is not modelled, are described there. Register moves (fxch, fcmov,
 fst st(i)) move values and leave the tags alone, as the reference (QEMU) does; on code that
 never touches an empty register that is what hardware does.
@@ -46,6 +47,8 @@ def _fp(n):
 
 
 # --- runs of x87 code in C locals -----------------------------------------------------------
+# What x87_locals.py does over a whole function, for a stretch of straight-line code: the form before it, which the Mac still
+# has (spills.NEW_FORMS).
 # A guest load or store is an asm with a memory clobber under RC_MO_TSO, so ST(k), in rc_ctx, is loaded
 # and stored around every one of them, and a push or pop works on TOP and the tag word in memory. In a
 # run, straight-line code with no label, jump or call, TOP moves by a known amount: x87_runs rewrites the
@@ -327,7 +330,7 @@ class X87Mixin:
             return "rc87_cmp(c, ST(0), ST(1)); rc87_pop(c); rc87_pop(c);"   # fucompp
         if op == 0xdb:
             if modrm == 0xe2:
-                return "c->fpu.sw &= 0x7f00;"   # fnclex
+                return "c->fpu.sw = 0;"         # fnclex: the condition bits are in cc
             if modrm == 0xe3:
                 return "rc87_init(c);"
             if modrm in (0xe0, 0xe1, 0xe4):     # fneni / fndisi / fnsetpm: no-ops
@@ -356,7 +359,7 @@ class X87Mixin:
     @staticmethod
     def x87_comi(rm, pop):
         return ("{ double a = ST(0), b = ST(%d); int u = a != a || b != b; zf = u | (a == b); pf = u; "
-                "cf = u | (a < b); of = 0; sf = 0; c->fpu.sw &= ~RC87_C1; }%s" % (rm, " rc87_pop(c);" if pop else ""))
+                "cf = u | (a < b); of = 0; sf = 0; c->fpu.cc &= ~RC87_CC1; }%s" % (rm, " rc87_pop(c);" if pop else ""))
 
     # --- MMX ------------------------------------------------------------------
     def mmx_reg(self, i, op):

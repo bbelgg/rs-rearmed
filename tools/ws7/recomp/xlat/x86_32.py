@@ -52,8 +52,9 @@ from capstone import x86
 
 from . import core, spills
 from .common import COND, CTYPE, MASK, NOPS, REGS, STYPE, Unsupported  # noqa: F401
-from .emit_x87 import X87Mixin, x87_runs
+from .emit_x87 import X87Mixin
 from .pe import SCN_WRITE, Image
+from .x87_locals import x87_locals
 
 M32 = 0xffffffff
 FIELD_LO, FIELD_HI = -0x8000, 0x7fff   # the offsets RC_MR takes: with an operand's size well inside rc32_mem.c's 64 KB on either side
@@ -1200,7 +1201,7 @@ class Translator32(X87Mixin, core.Translator):
         lines = self.inline_calls(self.enter_at(entry, lines))
         if core.TRACE:
             lines = [s.replace("SPILL_RET(); return;", "SPILL_RET(); RC32_LEAVES(0x%xu); return;" % entry) for s in lines]
-        return spills.narrow(x87_runs(lines))
+        return spills.narrow(x87_locals(lines))
 
     @staticmethod
     def enter_at(entry, lines):

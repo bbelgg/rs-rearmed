@@ -564,6 +564,7 @@ cd tools/ws7/recomp
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.spillcases --out DIR
+CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.x87cases --out DIR
 CC=gcc python3 -m test.x86.ssecases --out DIR              # the SSE helpers against the processor's instructions
 CC=gcc "$PY" -m test.x86.dropcases --out DIR     # what the translation leaves out, and test.x64.dropcases the Mac game's
 CC=gcc UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.difftest IMAGE.dll --out DIR --cases 6 --jobs 4

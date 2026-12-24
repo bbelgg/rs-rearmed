@@ -201,14 +201,15 @@ def records(path):
         yield case
 
 
-def compare_image(dll, out, cases, jobs, sample=0, only=None):
-    """(cases, records compared, functions in place, differences) of the two translations of an image."""
+def compare_image(dll, out, cases, jobs, sample=0, only=None, extra=(), env=()):
+    """(cases, records compared, functions in place, differences) of the two translations of an image. extra: more
+    options of the generator's; env: of the runner's environment."""
     from test.x86 import difftest as D
     logs, runs, place = {}, {}, 0
     for side in ("whole", ""):
         d = os.path.join(out, side or "narrow")
         os.makedirs(d, exist_ok=True)
-        exe, man = D.build(dll, d, jobs, "", trace=True, spills=side)
+        exe, man = D.build(dll, d, jobs, "-DRC87_WATCH" if side else "", trace=True, spills=side, extra=extra)
         funcs = sorted(int(a, 16) for a, v in man["per_function"].items() if v[0] == "ok")
         if not side:
             gen = os.path.join(d, "gen-trace")
@@ -219,7 +220,7 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
             funcs = sorted(random.Random(1).sample(funcs, sample))
         tr = D.translator(dll, argparse.Namespace(wrappers=None))
         logs[side] = os.path.join(d, "ctx.bin")
-        runner = D.Runner(exe, dll, dict(os.environ, RC32_RUNNER_CTX=logs[side]))
+        runner = D.Runner(exe, dll, dict(os.environ, RC32_RUNNER_CTX=logs[side], **dict(env)))
         ld = D.Loaded(tr.img, runner.imp_area, tr.import_slots())
         res = []
         for f in funcs:
@@ -228,6 +229,8 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
                 r = runner.run(case)
                 if "dump" in r:
                     r["dump"] = hashlib.sha256(b"".join(r["dump"])).digest()   # (megabytes a function)
+                    f_ = r["fpu"]           # an empty register's value is nobody's (xlat/x87_locals.py)
+                    f_["st"] = [0.0 if f_["tag"] >> n & 1 else float("nan") if v != v else v for n, v in enumerate(f_["st"])]
                 res.append((f, k, r))
                 if r.get("info") == "runner crashed":      # (a new runner starts its file again)
                     raise SystemExit("spillcases: the runner crashed at %x/%d" % (f, k))
@@ -242,6 +245,8 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
         (f, k, ra), (_, _, rb) = ra, rb
         where = "%x/%d" % (f, k)
         ends = "timeout" in (ra["status"], rb["status"]) or "abnormal" in (ra["status"], rb["status"])
+        if ra.get("fpu", {}).get("top") == 0xff:      # an x87 stack that overflowed or ran empty (RC87_WATCH): not modelled
+            ra["fpu"] = rb.get("fpu")
         if ra["status"] != rb["status"] and not ends:
             diffs.append("%s: ends with %s, with whole spills %s" % (where, rb["status"], ra["status"]))
         elif not ends and repr(ra) != repr(rb):    # (repr: a NaN is itself)
@@ -250,6 +255,8 @@ def compare_image(dll, out, cases, jobs, sample=0, only=None):
         if len(ea) != len(eb) and not ends:
             diffs.append("%s: %d entries and returns, with whole spills %d" % (where, len(eb), len(ea)))
         for x, y in zip(ea, eb):
+            if not x[-1]:
+                y = y[:-1] + (0,)
             here = y[0] in (ENTER_HERE, LEAVE_HERE)
             n += not here
             if y[1] != x[1] or (y[0] - 2 if here else y[0]) != x[0] or (not here and x != y):

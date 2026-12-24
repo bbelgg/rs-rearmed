@@ -27,9 +27,11 @@ typedef uint64_t rc_v128 __attribute__((vector_size(16), aligned(8)));
 typedef struct {
   double st[8];     // physical registers; ST(i) is st[(top + i) & 7]
   uint64_t mm[8];
-  uint16_t cw, sw;  // sw: C0..C3 and the exception bits; TOP is kept in top
+  uint16_t cw, sw;  // sw: the exception bits; C0..C3 are kept in cc (rc32_x87.h), TOP in top
   uint8_t top, tag; // tag: bit k set = physical register k empty
+  uint8_t cc;       // in what was padding: a mod's rc_ctx is laid out as it was
 } rc_fpu;
+_Static_assert(sizeof(rc_fpu) == 136, "rc_fpu grew: rc_ctx's layout is the mods' too");
 #endif
 
 typedef struct rc_ctx {

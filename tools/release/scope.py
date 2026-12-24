@@ -70,6 +70,8 @@ SUITES = {
                       "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.handcases --out {out}"),
     "spill32":       ("what rc_ctx holds at the 32-bit front end's calls", "cmd",
                       "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.spillcases --out {out}"),
+    "x87":           ("the 32-bit front end's x87 code in locals", "cmd",
+                      "cd tools/ws7/recomp && UC_IGNORE_REG_BREAK=1 {py} -m test.x86.x87cases --out {out}"),
     "sse":           ("the recompiler's SSE helpers against the per-lane ones, and on x86-64 the processor", "cmd",
                       "cd tools/ws7/recomp && {py} -m test.x86.ssecases --out {out}"),
     "drop64":        ("what the 64-bit generator leaves out", "cmd",
@@ -118,7 +120,7 @@ SUITES = {
     "ios.compile":   ("the iOS builds, without the game (needs Xcode's iOS SDKs)", "cmd", "ios/check.sh"),
 }
 
-RECOMP = ("hooks", "inner64", "inner32", "hand32", "spill32", "sse", "drop64", "drop32")
+RECOMP = ("hooks", "inner64", "inner32", "hand32", "spill32", "x87", "sse", "drop64", "drop32")
 
 # How the Linux edition's build and game run are made: on x86-64 Linux, where neither scope.py nor check.py goes.
 LINUX_BUILD = ("the AppImage's make check, which links both games' programs, on x86-64 Linux (tools/release/linux.sh, "

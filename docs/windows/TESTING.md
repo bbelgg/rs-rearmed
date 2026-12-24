@@ -227,6 +227,7 @@ cd tools/ws7/recomp
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.handcases --out DIR                    # no DLL needed (release suite hand32)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.innercases --out DIR                   # edits and mid points, no DLL (inner32)
 UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.spillcases [IMAGE.dll] --out DIR      # what rc_ctx holds at calls (spill32)
+UC_IGNORE_REG_BREAK=1 "$PY" -m test.x86.x87cases --out DIR [--seed N]         # x87 code in locals, made-up functions (x87)
 python3 -m test.x86.ssecases --out DIR                                        # the SSE helpers, any Python (sse)
 "$PY" -m test.x64.innercases --out DIR                                        # the same for the Mac's front end (ctest recomp.inner64)
 "$PY" -m test.x86.dropcases --out DIR                                         # what the translation leaves out (drop32)
@@ -257,7 +258,7 @@ The app build's checks, the seam unit test and the translation's determinism are
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request, on
 GitHub's Mac. It runs `tools/release/check.py --all`, which has this page's suites (`lp.*`, `hand32`, `inner32`,
-`spill32`, `sse`, `drop32`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so none of
+`spill32`, `x87`, `sse`, `drop32`) beside the Mac edition's and the shared ones. Its venv has Unicorn and pefile, so none of
 the suites skips for want of them. [Mac testing](../mac/TESTING.md#on-github) says how it runs, and how its checks are
 made required.
 

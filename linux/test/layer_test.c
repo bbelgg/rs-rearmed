@@ -430,6 +430,16 @@ static void test_libc(void) {
   struct float2 sc = FN(sincos_fn, "___sincosf_stret")(0.0f);
   CHECK(sc.sin == 0.0f && sc.cos == 1.0f);
   CHECK(FN(double (*)(double), "___exp10")(3.0) == 1000.0 && FN(int (*)(void), "____mb_cur_max")() == 1);
+  typedef int (*mbtowc_fn)(wchar_t *, const char *, size_t);
+  typedef int (*wctomb_fn)(char *, wchar_t);
+  for (int c = 0; c < 256; c++) {  // the C locale's characters are the bytes, all of them
+    char one[2] = {(char)c, 'x'}, back[8] = {0};
+    wchar_t w = -5;
+    CHECK(FN(mbtowc_fn, "_mbtowc")(&w, one, 1) == (c != 0) && w == c);
+    CHECK(FN(wctomb_fn, "_wctomb")(back, c) == 1 && (unsigned char)back[0] == c && !back[1]);
+  }
+  CHECK(FN(mbtowc_fn, "_mbtowc")(NULL, NULL, 0) == 0 && FN(mbtowc_fn, "_mbtowc")(NULL, "a", 0) == -1);
+  CHECK(FN(wctomb_fn, "_wctomb")(NULL, 0x2019) == 0 && FN(wctomb_fn, "_wctomb")((char[8]){0}, 0x2019) == -1);
   CHECK(!strcmp(FN(char *(*)(int, const char *), "_setlocale")(0, ""), "C"));
   CHECK(!strcmp(FN(char *(*)(int), "_strerror")(35), strerror(EAGAIN)));   // Darwin's EAGAIN
   CHECK(!strcmp(FN(char *(*)(int), "_strerror")(60), strerror(ETIMEDOUT)));

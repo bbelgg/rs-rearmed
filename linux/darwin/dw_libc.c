@@ -120,6 +120,24 @@ DW_FUNCTION("___sincosf_stret", dw_sincosf_stret);
 int dw_mb_cur_max(void) { return 1; }
 DW_FUNCTION("____mb_cur_max", dw_mb_cur_max);
 
+// mbtowc, wctomb: a character is its byte in Darwin's C locale, past ASCII too, where glibc's C locale has none there
+// (both answer -1). The game writes a text of its JSON with them and reads it back (0x100105d00, 0x100104e20), a byte
+// past ASCII as \u00C3: with glibc's an accented letter of a player's name, or of a tone's, was left out of the save.
+int dw_mbtowc(wchar_t *w, const char *s, size_t n) {
+  if (!s) return 0;
+  if (!n) return -1;
+  if (w) *w = (unsigned char)*s;
+  return *s != 0;
+}
+DW_FUNCTION("_mbtowc", dw_mbtowc);
+int dw_wctomb(char *s, wchar_t w) {
+  if (!s) return 0;
+  if (w < 0 || w > 255) return -1;
+  *s = (char)w;
+  return 1;
+}
+DW_FUNCTION("_wctomb", dw_wctomb);
+
 // setlocale: the game stays in the C locale whatever it asks for (the rune table of dw_rune.c is that locale's,
 // and numbers are read and written with a point on every machine), so nothing reaches the host's setlocale.
 // The category numbers differ too (LC_ALL is 0 on Darwin and 6 here), which then does not matter.

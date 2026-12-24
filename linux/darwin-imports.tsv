@@ -413,7 +413,7 @@ libSystem	_mach_task_self_	data	emulate	a variable, any port number
 libSystem	_mach_timebase_info	call	emulate	1/1
 libSystem	_malloc	call	adapt	a block of up to 32 KiB zeroed, as macOS's allocator gives one back
 libSystem	_matrix_identity_float4x4	data	emulate	a constant
-libSystem	_mbtowc	call	same	
+libSystem	_mbtowc	call	emulate	the C locale: a character is its byte, past ASCII too
 libSystem	_memchr	call	same	
 libSystem	_memcmp	call	same	
 libSystem	_memcpy	call	adapt	as memmove, as macOS's: the game copies a wide string over itself with it
@@ -549,7 +549,7 @@ libSystem	_usleep	call	same
 libSystem	_vfprintf	call	same	translated: through the v function, rc_va laying the arguments out as the host's va_list; run directly on x86-64: the host's own
 libSystem	_vsnprintf	call	same	translated: through the v function, rc_va laying the arguments out as the host's va_list; run directly on x86-64: the host's own
 libSystem	_vsprintf	call	same	translated: through the v function, rc_va laying the arguments out as the host's va_list; run directly on x86-64: the host's own
-libSystem	_wctomb	call	same	
+libSystem	_wctomb	call	emulate	the C locale: a character is its byte, past ASCII too
 libSystem	_write	call	same	
 libSystem	dyld_stub_binder	data	stub	never called: the stubs are thunks
 libobjc	__objc_empty_cache	data	stub	a placeholder: the image's own class structures point at it

@@ -49,3 +49,5 @@ empties this file. -->
 - **Learn & Play: no more grey highway after resizing the window at the start.** In Windowed mode, a window resized
   about two seconds after the start could leave the whole run without most of its shaders: a grey highway and amps, and
   a menu room with parts missing. The new size now waits a moment. On the Mac and on Linux.
+- **An accented letter in a profile stays (Linux, the Mac game).** A letter past plain English in a player's profile, as in a
+  name or a tone's title, was left out of the save, and out of what was read back from a Mac's save.

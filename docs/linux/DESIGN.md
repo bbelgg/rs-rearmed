@@ -52,7 +52,7 @@ flowchart TB
 ```
 
 Then `rs-rearmed` is one Linux process. Each of the image's imports is drawn once, in the box that answers it:
-243 + 178 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
+241 + 180 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
 
 ```mermaid
 ---
@@ -69,8 +69,8 @@ flowchart LR
       stubs["Patch stubs, past the image<br>37 overrides, 215 hook points,<br>and those in use of<br>191 mid points and<br>153 longer edits"]
       bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
     end
-    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>243 imports"]
-    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>178 imports"]
+    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>241 imports"]
+    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>180 imports"]
     gl["The renderer: libRSOpenGL.so<br>over libRSSystemGL.so<br>105 imports"]
     cg["The Cg shim: libCg.so<br>29 imports"]
     steam["Offline Steam:<br>libsteam_api.so<br>12 imports"]
@@ -333,11 +333,11 @@ The classes of `darwin-imports.tsv`:
 
 | Class | Imports | What answers | From |
 |---|---|---|---|
-| `same` | 243 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 153, libstdc++ 90 |
+| `same` | 241 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 151, libstdc++ 90 |
 | `shim` | 146 | one of RS Re-ARMed's libraries, built for Linux (Steam, OpenGL, Cg) | OpenGL 105, Cg 29, libsteam_api 12 |
 | `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run | libobjc 42, AppKit 14, CoreFoundation 8, ApplicationServices 7, CoreVideo 7, Foundation 6, libSystem 5, IOKit 4, Carbon 2, OpenGL 2, CoreServices 1 |
-| `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 36, CoreFoundation 29, Accelerate 5, IOKit 5 |
+| `emulate` | 77 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 38, CoreFoundation 29, Accelerate 5, IOKit 5 |
 | `adapt` | 46 | a function of the layer's with Darwin's prototype over the host's | libSystem 43, libstdc++ 3 |
 | `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph | AudioToolbox 11, CoreAudio 10, ApplicationServices 6, AudioUnit 4 |
 | `refuse` | 15 | the network, answered as with no network at all | libSystem 15 |

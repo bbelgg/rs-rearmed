@@ -36,6 +36,7 @@
 #include "rc_mid.h"
 #include "rc_rt.h"
 #include "../../tools/ws7/recomp/library/rc_library.h"
+#include "rc_hook.h"
 #include "rsl.h"
 #include "mac_overrides.h"  // RSL_MAC_OVERRIDES: the game functions the program's override modules stand in for
 
@@ -219,12 +220,16 @@ static void say_who(const ucontext_t *uc) {
   }
   say_where("lr", x[30]);
   uint64_t fp = x[29], next, ret;
+  void *pcs[18] = {(void *)(uintptr_t)uc->uc_mcontext.pc, (void *)(uintptr_t)x[30]};
+  int npcs = 2;
   for (int n = 0; n < 16; n++) {
     if (fp & 7 || !peek(fp, &next) || !peek(fp + 8, &ret) || !ret) break;
     say_where(n ? "then from" : "frames: from", ret);
+    pcs[npcs++] = (void *)(uintptr_t)ret;
     if (next <= fp) break;
     fp = next;
   }
+  rc_mods_in_stack(pcs, npcs);
 }
 
 static void on_fault(int sig, siginfo_t *si, void *ctx) {

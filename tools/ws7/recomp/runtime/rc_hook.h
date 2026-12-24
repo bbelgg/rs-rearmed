@@ -43,6 +43,9 @@ typedef void (*rc_hook_post_fn)(rc_ctx *c, void *user);
 // Returns 0, or -1 with a log line if the build has no hook point of that name (this game may have none:
 // `unsupported` in its symbols.map), its hooks are full, or its arguments can't be shown (above).
 int rc_hook_add_name(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user);
+// The same with an order: hooks of one point run from the lowest to the highest, before and after alike; those of the
+// same order as they were added (the mods in name order), and rc_hook_add_name's have 0.
+int rc_hook_add_order(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order);
 // The same by image address (unslid): this target's address of a hook point, or the mac-x64 address of one.
 int rc_hook_add(uint64_t vmaddr, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user);
 // 1 if the build has a hook point at vmaddr
@@ -76,10 +79,23 @@ void *rc_guest_alloc(size_t size);
 // Bytes of a guest pointer: 8, or 4 on a 32-bit guest
 extern const int rc_guest_ptr_size;
 
+// The mod interface's level: one more in each release that adds to it. A mod says which it needs (rc_mod.h:
+// RC_MOD_NEEDS), and an older RS Re-ARMed says so in its log in place of a failed load.
+//   1  up to 1.24.0 (which reads no such word)
+//   2  RC_MOD_NEEDS itself, rc_hook_add_order, rc_mod_dir, rc_asset.h, rc_game.h and what else came with them
+#define RC_MOD_API 2
+#define RC_MOD_NEEDS_MARK "\nrc_mod_needs="
+extern const int rc_mod_api;  // this app's
+
 // The mods folder (rc_mods.c), in the app's main: every .dylib of a folder in name order, or one library,
 // with `[rc] mod loaded: NAME` for each.
 // What to load: RS_MODS_PATH, else dflt; NULL with RS_LOAD_MODS=0.
 const char *rc_mods_where(const char *dflt);
+// A folder of the calling mod's own, made if it isn't there: <home>/mods-data/<its library's name without the suffix>.
+// Its files stay when the mod or the game is installed again. 0, or -1 when there is none (an app run without a home).
+int rc_mod_dir(char *out, size_t n);
+// In a crash handler: names each mod among the pcs of the stack on stderr ("[rc] a mod is in the stack: NAME").
+void rc_mods_in_stack(void *const *pcs, int n);
 int rc_mods_count(const char *where);  // how many rc_mods_load would try
 void rc_mods_load(const char *where);
 
@@ -137,10 +153,11 @@ void rc_hook_call(int index, rc_ctx *c, rc_fn orig);
 #ifdef RC_GUEST32
 // 1 when point `index` has hooks: the generated wrappers call the function directly otherwise
 extern uint8_t rc_hook_on[];
-// RC_HOOK_TRACE=name,name (diagnostics, checking a table): the raw entry and result of those points, the first
-// RC_HOOK_TRACE_CALLS calls of each, refused ones too. Before the game runs.
+#endif
+// Diagnostics, in every app's main once the mods have loaded and before the game runs. RC_HOOK_TRACE=name,name logs
+// the raw entry and result of those points, the first RC_HOOK_TRACE_CALLS calls of each, refused ones too: for
+// checking a table. RS_MODS_TIME=1 logs what each library's hooks take of a frame, every 10 seconds.
 #define RC_HOOK_TRACE_CALLS 8
 void rc_hook_trace_init(void);
-#endif
 
 #endif

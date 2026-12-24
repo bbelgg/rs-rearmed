@@ -32,6 +32,7 @@
 #include <unistd.h>
 
 #include "rc_target_names.h"  // the game's addresses by name: tools/targets/mac-x64, through targets.py
+#include "rc_hook.h"
 #include "rsl.h"
 #ifdef RSL_HAVE_AUDIO
 #include "rsl_audio.h"
@@ -187,6 +188,7 @@ int main(int argc, char **argv, char **envp) {
     // that the image is mapped, from the game's folder, where a mod looks for its settings, and switches its edit
     // groups on, which are written then; the mid points are written after, for the ones that have a hook by then.
     rsl_load_mods(home, run ? run : boot, filter == 0);
+    rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
     int mids = rsl_install_mids();
     printf("hook points: %d; mid points with a hook: %d", hooks, mids);
     if (rsl_mid_breakpoints()) printf(" (%d by a breakpoint)", rsl_mid_breakpoints());

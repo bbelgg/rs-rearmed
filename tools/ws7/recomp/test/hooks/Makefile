@@ -60,7 +60,7 @@ $(OUT)/rt32/%.o: $(runtime)/%.c $(wildcard $(runtime)/rc*.h) | $(OUT)
 	mkdir -p $(OUT)/rt32 && $(CC) $(CFLAGS) -O0 -DRC_GUEST32 -c $< -o $@
 endif
 
-all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/probe_mod.$(SO)
+all: $(OUT)/test_hooks64 $(OUT)/test_hooks32 $(OUT)/test_files $(OUT)/test_framerate $(FFT) $(OUT)/test_quit_tables $(OUT)/test_players_saved $(OUT)/test_players_mixer $(OUT)/test_players_tuner $(OUT)/test_players_song $(OUT)/test_audio_in $(OUT)/test_shared64 $(OUT)/test_shared32 $(OUT)/files_mod.$(SO) $(OUT)/mods/hooks_mod.$(SO) $(OUT)/plain/plain_mod.$(SO) $(OUT)/needs/now_mod.$(SO) $(OUT)/probe_mod.$(SO)
 
 $(OUT)/target/rc_target_names.h: $(root)/tools/targets/targets.py $(root)/tools/targets/win-x86/symbols.map | $(OUT)
 	$(PY) -I $(root)/tools/targets/targets.py gen --target win-x86 $(OUT)/target > /dev/null
@@ -70,6 +70,11 @@ $(OUT)/mods/hooks_mod.$(SO): hooks_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	mkdir -p $(OUT)/mods && $(MOD) $< -o $@
 $(OUT)/plain/plain_mod.$(SO): plain_mod.c | $(OUT)
 	mkdir -p $(OUT)/plain && $(MOD) $< -o $@
+# The mods of the loader's rules: what a library needs, one that is off, a folder of its own (needs_mod.c)
+$(OUT)/needs/now_mod.$(SO): needs_mod.c plain_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
+	mkdir -p $(OUT)/needs $(OUT)/home/mods && $(MOD) -DNEEDS_LATER needs_mod.c -o $(OUT)/needs/later_mod.$(SO)
+	$(MOD) plain_mod.c -o $(OUT)/needs/off_mod.$(SO)
+	$(MOD) needs_mod.c -o $@
 $(OUT)/probe_mod.$(SO): probe_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)
 	$(MOD) $< -o $@
 $(OUT)/files_mod.$(SO): files_mod.c $(wildcard $(runtime)/rc_*.h) | $(OUT)

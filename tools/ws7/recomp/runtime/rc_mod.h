@@ -40,6 +40,13 @@
 // Marks this library as built for every target (rc_mods.c): Learn & Play loads no other
 __attribute__((weak, used, visibility("default"))) const int rc_mod_abi = 1;
 
+// The mod needs this level of the interface (rc_hook.h: RC_MOD_API) and the release that brought it, a string:
+//   RC_MOD_NEEDS(2, "1.25.0");
+// at file level. An RS Re-ARMed from 1.25.0 on that is older than that doesn't load the mod, and says which it needs.
+#define RC_MOD_NEEDS(level, release) RC_MOD_NEEDS_(level, release)
+#define RC_MOD_NEEDS_(level, release) \
+  __attribute__((used)) static const char rc_mod_needs_text[] = RC_MOD_NEEDS_MARK #level " " release "\n"
+
 // The guest pointer at host address p, as a host pointer (null stays null)
 static inline void *rc_mod_ptr(const void *p) {
   if (rc_guest_ptr_size == 8) return (void *)(uintptr_t)RC_LD(uint64_t, p);

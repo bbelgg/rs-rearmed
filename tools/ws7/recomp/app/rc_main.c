@@ -123,6 +123,7 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
   void *bt[64];
   int nb = backtrace(bt, 64);
   backtrace_symbols_fd(bt, nb, 2);
+  rc_mods_in_stack(bt, nb);
   signal(sig, SIG_DFL);  // the system crash report still follows
 }
 static void install_crash_handler(void) {
@@ -379,6 +380,7 @@ int main(int argc, char **argv, char **envp, char **apple) {
     if (chdir(img)) fprintf(stderr, "[rc] cannot go to the game folder %s: %s\n", img, strerror(errno));
   }
   if (mods) rc_mods_load(mods);
+  rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
 
   // 4. initializers, translated, on the main thread's guest context. The
   // x86 initializers take (argc, argv, envp, apple).

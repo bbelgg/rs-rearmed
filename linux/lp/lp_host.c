@@ -21,6 +21,8 @@
 #include <ucontext.h>
 #include <unistd.h>
 
+#include "rc_hook.h"
+
 void rs_netguard_start(const char *default_log);  // netguard_linux.c
 int rs_netguard_filter(void);
 
@@ -198,13 +200,21 @@ void lp_host_fault(int sig, siginfo_t *si, void *uc, const uint8_t *mem) {
   // is above its callee's, so a chain that doesn't go up is not one, and reading on would fault here
   const uint64_t *fp = (const uint64_t *)(uintptr_t)g[REG_RBP];
 #endif
+#if defined(__aarch64__)
+  void *pcs[50] = {(void *)(uintptr_t)u->uc_mcontext.pc, (void *)(uintptr_t)u->uc_mcontext.regs[30]};
+#else
+  void *pcs[50] = {(void *)(uintptr_t)g[REG_RIP], sp && !((uintptr_t)sp & 7) ? (void *)(uintptr_t)sp[0] : NULL};
+#endif
+  int npcs = 2;
   for (int k = 0; k < 48 && fp && !((uintptr_t)fp & 7) && fp[1]; k++) {
     n = snprintf(m, sizeof m, " %llx", OFF(fp[1]));
     if (write(2, m, (size_t)n) < 0) return;
+    pcs[npcs++] = (void *)(uintptr_t)fp[1];
     const uint64_t *up = (const uint64_t *)(uintptr_t)fp[0];
     if (up <= fp) break;
     fp = up;
   }
 #undef OFF
   if (write(2, "\n", 1) < 0) return;
+  rc_mods_in_stack(pcs, npcs);
 }

@@ -560,16 +560,20 @@ static void on_fault(int sig, siginfo_t *si, void *uc) {
     n = snprintf(m, sizeof m, "lp: stack (atos -l %p): %llx %llx", self.dli_fbase,
                  (unsigned long long)u->uc_mcontext->__ss.__pc, (unsigned long long)u->uc_mcontext->__ss.__lr);
     write(2, m, (size_t)n);
+    void *pcs[50] = {(void *)u->uc_mcontext->__ss.__pc, (void *)u->uc_mcontext->__ss.__lr};
+    int npcs = 2;
     // a caller's frame is above its callee's: a chain that doesn't go up is not one (a register the fault left
     // as something else), and reading on would fault here
     for (int k = 0; k < 48 && fp && !((uintptr_t)fp & 7) && fp[1]; k++) {
       n = snprintf(m, sizeof m, " %llx", (unsigned long long)fp[1]);
       write(2, m, (size_t)n);
+      pcs[npcs++] = (void *)fp[1];
       const uint64_t *up = (const uint64_t *)fp[0];
       if (up <= fp) break;
       fp = up;
     }
     write(2, "\n", 1);
+    rc_mods_in_stack(pcs, npcs);
   }
   signal(sig, SIG_DFL);
 #endif
@@ -732,7 +736,7 @@ int main(int argc, char **argv) {
   if (mods_folder && installed && chdir(getenv("LP_GAME_DIR")))
     fprintf(stderr, "lp: cannot go to the game folder %s: %s\n", getenv("LP_GAME_DIR"), strerror(errno));
   if (mods_folder) rc_mods_load(mods_folder);
-  rc_hook_trace_init();
+  rc_hook_trace_init();  // RC_HOOK_TRACE, RS_MODS_TIME
   uint32_t base = rc32_image_base(0);
   uint32_t lfanew = *(uint32_t *)RC32_H(base + 0x3c), entry = base + *(uint32_t *)RC32_H(base + lfanew + 40);
   fprintf(stderr, "lp: mapped the game at 0x%x (%d functions, %d imports), entry 0x%x\n", base, rc32_table_len,

@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "rc_who.h"
+
 #ifdef RC_GUEST32
 #include "rc32.h"
 #define PTR_SIZE 4
@@ -28,7 +30,7 @@ int rc_edit_enable(const char *group) {
   for (const rc_edit_name *e = rc_target_edits; group && e->name && k < RC_EDIT_GROUPS; e++, k++) {
     if (strcmp(e->name, group)) continue;
     if (!e->nedits) {
-      fprintf(stderr, "[rc] edits %s: not on this game (%s): %s\n", group, target(), e->why);
+      fprintf(stderr, "[rc] edits %s: not on this game (%s), asked for by %s: %s\n", group, target(), RC_CALLER(), e->why);
       return -1;
     }
     if (g_fixed && !rc_edit_on[k]) {
@@ -40,7 +42,8 @@ int rc_edit_enable(const char *group) {
     rc_edit_on[k] = 1;
     return 0;
   }
-  fprintf(stderr, "[rc] edits %s: no group of that name (%s)\n", group ? group : "(null)", target());
+  fprintf(stderr, "[rc] edits %s: no group of that name (%s), asked for by %s\n", group ? group : "(null)", target(),
+          RC_CALLER());
   return -1;
 }
 
@@ -60,7 +63,7 @@ void rc_edits_fix(void) { g_fixed = 1; }
 void rc_mids_fix(void) { __atomic_store_n(&g_mids_fixed, 1, __ATOMIC_RELEASE); }
 
 // --- mid points ------------------------------------------------------------------------------------------------
-#define MAX_MID_HOOKS 4
+#define MAX_MID_HOOKS 16
 typedef struct {
   rc_mid_fn fn[MAX_MID_HOOKS];
   void *user[MAX_MID_HOOKS];
@@ -94,7 +97,8 @@ int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) {
       return k;
     }
     if (!m->vmaddr) {
-      fprintf(stderr, "[rc] mid point %s: not on this game (%s): %s\n", name, target(), m->why);
+      fprintf(stderr, "[rc] mid point %s: not on this game (%s), asked for by %s: %s\n", name, target(), RC_CALLER(),
+              m->why);
       return -1;
     }
     if (__atomic_load_n(&g_mids_fixed, __ATOMIC_ACQUIRE)) {
@@ -103,7 +107,7 @@ int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) {
       return -1;
     }
     if (k >= RC_MID_POINTS || g_mid[k].n == MAX_MID_HOOKS) {
-      fprintf(stderr, "[rc] mid point %s: its %d hooks are taken\n", name, MAX_MID_HOOKS);
+      fprintf(stderr, "[rc] mid point %s: its %d hooks are taken, none left for %s\n", name, MAX_MID_HOOKS, RC_CALLER());
       return -1;
     }
     if (!fn) {
@@ -115,7 +119,8 @@ int rc_mid_add_name(const char *name, rc_mid_fn fn, void *user) {
     rc_mid_on[k] = 1;
     return k;
   }
-  fprintf(stderr, "[rc] mid point %s: no point of that name (%s)\n", name ? name : "(null)", target());
+  fprintf(stderr, "[rc] mid point %s: no point of that name (%s), asked for by %s\n", name ? name : "(null)", target(),
+          RC_CALLER());
   return -1;
 }
 

@@ -104,3 +104,22 @@ empties this file. -->
 
 - **On Linux both games have the same current libraries for PNG and JPEG pictures.** libpng 1.6.59 and libjpeg-turbo
   3.2.2 take the place of the copies of 2012 inside both games. Nothing looks or plays differently.
+
+- **The game no longer crashes now and then as a menu opens or closes**, for example after a song: a fault the original
+  game has too.
+- **Learn & Play has to be built again this time** (Learn & Play). On the Mac, click **Build & Install** as usual and
+  allow about 25 minutes. On Linux, click **Install Again**, for the Mac game on arm64 too. Your saves are kept.
+- **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
+  `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.
+
+- **Linux: both games run at full speed on GNOME 48 (Debian 13).** With vertical sync on, they ran at half the
+  display's rate there on some graphics, about 30 frames a second at 60 Hz.
+
+- **Learn & Play: no more grey highway after resizing the window at the start.** In Windowed mode, a window resized
+  about two seconds after the start could leave the whole run without most of its shaders: a grey highway and amps, and
+  a menu room with parts missing. The new size now waits a moment. On the Mac and on Linux.
+
+- **Linux on a Raspberry Pi: a song's picture takes about a quarter less time.** The graphics chip no longer loads and
+  stores pictures that nobody looks at, and textures have the game's own filtering there by default. **Texture filtering**
+  in Settings and switches brings the sharper 16x back. Choose 1280x720 in the game's Visual Settings: a Raspberry Pi
+  5's graphics then draw a song in Learn & Play at about 40 frames a second.

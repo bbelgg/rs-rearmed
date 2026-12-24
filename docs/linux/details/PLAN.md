@@ -146,7 +146,9 @@ What the edition does today. What has not been tested or done is under [Open iss
     Fedora Asahi Remix.
   - On the Pi 5 (V3D 7.1, Mesa 24.2.8) a song plays at about 19 frames a second at 1920x1080, with the dynamic
     buffers' uploads unsynchronized ([DESIGN.md](../../windows/DESIGN.md#direct3d-9)). The GPU is the limit
-    ([step 6](#6-learn--play)).
+    ([step 6](#6-learn--play)). A frame of a song takes its graphics a quarter less time since (not released): the
+    game's own texture filtering by default, and no picture loaded or stored that nobody reads
+    ([Performance](PERFORMANCE.md#a-raspberry-pi-5)).
 - **arm64, the Mac game**, a beta (new in 1.24.0): translated, compiled and linked for arm64 Linux on the x86-64 PC, and
   run there under qemu-user. Its imports are bound as on x86-64, and its 3,487 initializers run, translated
   ([step 1](#1-the-tree-builds-on-linux-and-the-games-initializers-run)).
@@ -843,9 +845,11 @@ and its program builds for arm64.
   screen. `container-build.sh aarch64` makes an arm64 AppImage, which a release builds as a beta (new in 1.24.0).
 - **On a Raspberry Pi 5** (64-bit Raspberry Pi OS, V3D 7.1, Mesa 24.2.8): that AppImage set the game up with the Steam
   snap, run by FEX. A song plays at about 19 frames a second at 1920x1080, the menus at about 31. The GPU is the limit.
+  What is lighter there since (not released), and what is left to win:
+  [Performance](PERFORMANCE.md#a-raspberry-pi-5).
 - **On an M1 MacBook Air** with Fedora Asahi Remix (16 KB pages): the setup and the game work, with the Real Tone Cable.
-- **Left**: the Pi 5's speed; Steam under muvm on Fedora Asahi Remix; a song with mods on arm64; and other arm64 PCs,
-  such as an ARM laptop.
+- **Left**: a song on the Pi 5 timed in play since; the last two full-screen steps there as one; Steam under muvm on
+  Fedora Asahi Remix; a song with mods on arm64; and other arm64 PCs, such as an ARM laptop.
 - **The Tests workflow** has an arm64 job (GitHub's arm64 runners, a real kernel, so the filter's check runs), not run
   yet.
 

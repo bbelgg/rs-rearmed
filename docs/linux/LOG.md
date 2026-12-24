@@ -1895,6 +1895,29 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - Learn & Play's translation had no code for the start of its own JPEG decoder, on every edition. No JPEG ever came by
     to show it. Linux's has it since the build leaves out the dead code
     ([Windows plan](../windows/details/PLAN.md#open-issues)).
+- **2026-12-24, a crash as a menu opens or closes** (not released). A test build crashed on the sound thread under load,
+  16 seconds after a song's end. The fault is the original game's, in both games: the menus change a list of sound
+  parameters on the game thread while the sound thread reads it, and nothing keeps the two apart.
+  - The crash comes when the list becomes empty in the middle of a read. With a test mod that filled and emptied it all
+    the time, each game crashed within two minutes, the Mac game in its own code, untranslated.
+  - A lock is now between the two, in the fixes every edition shares ([Mac
+    design](../mac/DESIGN.md#a-lock-on-the-menus-sound-parameters)). The sound thread only tries it. With it, neither
+    game crashed ([TESTING.md](TESTING.md#unattended-runs)).
+  - Four new hook points, so Learn & Play, and the Mac game on arm64, have to be built again. Not run on a Mac or on arm64
+    hardware.
+- **2026-12-24, a Raspberry Pi 5's graphics** (not released). Recorded frames of both games were drawn there without a
+  window. Shading is the limit, not memory. The largest single thing was a setting of ours, 16x texture filtering.
+  - The default filtering is now the game's own on that chip, which the driver calls V3D. Adv Display Settings and the
+    installer's page show it.
+  - `linux/gl/tile_gl.c` leaves out loading and storing that nobody needs: a depth about to be cleared, and a target
+    about to be covered whole. That a draw covers its target is measured on the chip, not guessed.
+  - Mesa's v3d has a trap: a depth given up in the middle of a pass and then cleared there is cleared ahead of the pass's
+    earlier draws. So a depth is given up only as another picture's pass begins. A draw or a clear that comes to
+    nothing (one that a mod hides, one with its writes off) begins none. A PC doesn't show that mistake: the recordings,
+    and 800 made-up scenes, went through a model of the driver's passes, which found none.
+  - The depth of the stage and of the highway can't be left out: in a few frames at the start both games read what the
+    pass before left in it.
+  - The figures: [Performance](details/PERFORMANCE.md#a-raspberry-pi-5). Not timed in play yet.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

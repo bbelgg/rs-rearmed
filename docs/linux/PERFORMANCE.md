@@ -4,13 +4,14 @@ How soon you hear the guitar, what the picture costs the graphics card, and how 
 figure, with how it was measured, is in [the measurements in full](details/PERFORMANCE.md). The other editions:
 [Mac](../mac/PERFORMANCE.md), [Windows](../windows/PERFORMANCE.md).
 
-The figures come from four machines:
+The figures come from these machines:
 
 - **The Bazzite PC**, for most of them: an AMD Ryzen 5 PRO 4650GE with its Radeon graphics, 16 GB of RAM and Bazzite
   45, on PipeWire, with a 12-channel USB mixer as its audio interface.
 - **A Steam Deck**, through the same mixer.
 - **The Linux Mint PC**, for PulseAudio: an Intel Core i7-4790S with its HD Graphics 4600, with the Real Tone cable.
 - **An Intel Core i7-7700** with Ubuntu 26.04, for Learn & Play's use of the processor.
+- **A Raspberry Pi 5**, for its graphics alone: 64-bit Raspberry Pi OS 12, Mesa 24.2.8.
 
 Another PC, interface or sound system will give other figures.
 
@@ -78,6 +79,23 @@ Anti-aliasing (MSAA) is off by default. Its cost in the Mac game hasn't been mea
 graphics card has room. In Learn & Play, 4x took a four-player song on the Linux Mint PC from about 53
 frames a second to 36, at 1280x720.
 [More](details/PERFORMANCE.md#renderer).
+
+### A Raspberry Pi 5
+
+The graphics chip is the limit, so the resolution decides. Choose 1280x720. What its graphics alone make of one recorded
+moment of a song in Learn & Play, without the game's own work:
+
+| Resolution | 1.24.0 | Now (not released) |
+|---|---|---|
+| 1920x1080 | 17 frames a second | 21 |
+| 1280x720 | 30 | 42 |
+| 960x540 | 44 | 65 |
+
+A busier moment is slower: 38 at 1280x720. The Mac game's are about the same: 39 at 1280x720.
+
+The gain needs no setting. Most of it is the texture filtering, which is the game's own there by default. **Texture
+filtering** in Settings and switches brings the sharper 16x back, for about a fifth of the frame rate. Leave
+**Anti-aliasing** off. [More](details/PERFORMANCE.md#a-raspberry-pi-5).
 
 ## CPU and memory
 

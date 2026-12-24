@@ -225,11 +225,54 @@ switches are in [INSTALL.md](INSTALL.md#settings-and-switches).
   for it, and Apple's doesn't (`linux/gl/picture_gl.c`). In Learn & Play at 1280x720 on the Linux Mint
   PC (HD Graphics 4600), 4x takes a four-player song from about 53 frames a second to 36.
 - **Anisotropic filtering** (`RS_METAL_ANISO`) is 16x by default, as on the Mac. It is the least a texture gets that
-  the game filters between mipmaps (`linux/gl/picture_gl.c`).
+  the game filters between mipmaps (`linux/gl/picture_gl.c`). On a Raspberry Pi's graphics the default is the game's own
+  ([below](#a-raspberry-pi-5), not released).
 - **Mesa's multithreaded OpenGL** (`RS_GL_MTENGINE=1`) is off by default, as on the Mac. It carries out the game's
   drawing calls on a thread of the driver's (`mesa_glthread`). NVIDIA's driver doesn't take the switch.
 - **Low-latency presentation** (`RS_METAL_DRAWABLES=2`): with vertical sync, after each swap the shell waits for the
   GPU to finish that frame before it starts the next (`linux/src/upscale.c`).
+
+### A Raspberry Pi 5
+
+Measured on 2026-12-24 (64-bit Raspberry Pi OS 12, V3D 7.1, Mesa 24.2.8), with no game running. One recorded frame was
+drawn over and over through the arm64 `libRSSystemGL.so`, without a window. The recordings are 1280x720. For the other
+sizes the pictures as large as the window, and their halves, were scaled. So these are the graphics chip's times alone.
+They leave out the game's own work, the desktop and vertical sync.
+
+| Milliseconds a frame | 1920x1080: 1.24.0 | now (not released) | 1280x720: 1.24.0 | now |
+|---|---|---|---|---|
+| Learn & Play, a song's highway | 60.5 | 47.5 | 33.0 | 23.8 |
+| The Mac game, a song's highway | 63.0 | 50.1 | 34.3 | 25.5 |
+| Learn & Play, a busier one\* | 70.0 | 52.5 | 37.6 | 26.5 |
+| Learn & Play, the song list\* | 62.5 | 54.0 | 31.4 | 26.6 |
+
+\* Now: with every texture at 1x, as these recordings don't have the game's own filtering. In the first row, where it
+is known, it took 1.6 ms more than 1x at 1920x1080.
+
+- **Shading is the limit.** Moving pictures between the chip and memory, and all vertices, are at most 10.5 of a frame's
+  70 ms at 1920x1080. 720p takes a little over half of 1080p's time.
+- **Texture filtering at 16x** took 10 to 15 ms of a song's frame at 1920x1080. So the default there is the game's own
+  (`RS_METAL_ANISO=1`): 1x for most textures, and 2x or 4x for one in eight in Learn & Play, one in four in the Mac
+  game.
+- **What nobody reads** is neither loaded nor stored (`RS_GL_TILES`, [DESIGN.md](../DESIGN.md#renderer)). It takes 3 ms off
+  Learn & Play's frame at 1920x1080 and 1.5 ms off the Mac game's.
+  - By the chip's counters no picture is read back into it any more. Pictures loaded and stored went from 115 to 80 MB a
+    frame in Learn & Play's song, 143 to 95 in its song list, and 80 to 61 in the Mac game.
+  - The picture is the same byte for byte on the Pi, in every frame measured. On the Bazzite PC, with what is given up
+    filled with magenta, 6,500 pictures from seven recordings of both games are the same too. Both games were run there
+    to a song's highway that way, with no magenta in their pictures.
+  - A frame costs 120,000 to 170,000 more processor instructions, 3 to 7% of what the drawing calls take. So it is off on
+    a PC, where it wins nothing.
+- **The game's depth of field** blurs the stage behind the highway. Off, both games leave out five passes a frame
+  (Learn & Play 17 instead of 22, the Mac game 16 instead of 21, run on the Bazzite PC). The stage stays sharp, and the
+  highway, notes and texts look the same. Without those passes Learn & Play's frame took 10.5 ms less of 55 at
+  1920x1080.
+  - `EnableDepthOfField=0` in `Rocksmith.ini` counts only with `VisualQuality=3` (custom). The Low quality has it off
+    too, with smaller textures.
+- **Left**, at 1920x1080:
+  - Learn & Play's last two full-screen steps as one: 2.1 ms.
+  - The depth of the stage and of the highway, written for nothing: 0.7 ms each. The games never say that they are done
+    with them, and in a few frames at the start both do read them.
 
 ### zlib, AES and 7-Zip
 

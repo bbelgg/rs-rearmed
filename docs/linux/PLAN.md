@@ -45,7 +45,7 @@ Songs have been played on each. Details: [Status](details/PLAN.md#status).
 | A sound server restarted while the game runs. | Predicted from the code: no sound until the game is restarted. |
 | One player sees their DLC's songs but not the game's own (issue 18). | Not seen here. Waiting for their answer. |
 | No renderer choice, no COLOR option, no ToneHost. | These need macOS or the Metal renderer. |
-| arm64 (new in 1.24.0): on a Raspberry Pi 5, about 19 frames a second at 1920x1080. | The Pi's GPU is the limit. A lower resolution is faster. |
+| arm64 (new in 1.24.0): on a Raspberry Pi 5, about 20 frames a second at 1920x1080. | The Pi's GPU is the limit. 1280x720 is about twice as fast. |
 
 Not tried yet: a standalone JACK server (jackd), Steam as a Flatpak or Debian's package, a second screen on GNOME, two
 players with **Players** at 2, the mouse pointer with **Full resolution** on a real scaled desktop, the main menu's

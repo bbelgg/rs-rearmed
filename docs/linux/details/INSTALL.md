@@ -242,8 +242,11 @@ no **Game** row.)
   - On a Raspberry Pi 5 Learn & Play's whole setup took about 4 hours, the download included (2026-12-19).
   - Raspberry Pi OS's default kernel for the Pi 5 has 16 KB pages, and the Steam snap's emulator needs 4 KB. So the Pi
     ran `kernel=kernel8.img` (in `/boot/firmware/config.txt`).
-- **Speed**: on the Pi 5 a song in Learn & Play plays at about 19 frames a second at 1920x1080, and the menus
-  at about 31. The GPU is the limit ([the plan](PLAN.md#status)). A lower resolution is faster.
+- **Speed**: on the Pi 5 a song in Learn & Play played at about 19 frames a second at 1920x1080 with 1.24.0, and the
+  menus at about 31. The GPU is the limit. 1280x720 is about twice as fast.
+  - Two things are lighter there since (not released): textures have the game's own filtering by default
+    (`RS_METAL_ANISO`), and the graphics chip no longer loads and stores pictures nobody reads. That is worth a quarter
+    of a song's frame ([Performance](PERFORMANCE.md#a-raspberry-pi-5)). Not timed in play yet.
 - **Sound**: on the Pi 5, **Exclusive mode** couldn't open the output (card 0), and the game played through PipeWire.
 - **The Mac game's videos** (the lessons' and the calibration's) are played by the game's own library, built with it.
   On the M1, 34 of 34 videos decode as on x86-64, and a lesson's was seen. Its sound hasn't been listened to yet

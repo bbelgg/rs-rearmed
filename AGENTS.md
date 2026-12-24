@@ -153,7 +153,7 @@ and no test of this repository builds or runs them: a change here can break one 
 ### What they hold us to
 
 - **The mod interface.** The headers a mod includes (`rc.h`, `rc_rt.h`, `rc_call.h`, `rc_hook.h`, `rc_abi.h`, `rc_cc.h`,
-  `rc_mod.h`, `rc_mid.h`, `rc_file.h` in `tools/ws7/recomp/runtime`, `tools/ws7/recomp/overrides/rc_ov.h`,
+  `rc_mod.h`, `rc_mid.h`, `rc_file.h`, `rc_asset.h` in `tools/ws7/recomp/runtime`, `tools/ws7/recomp/overrides/rc_ov.h`,
   `shims/include/rs_overlay.h`, `rs_render.h`) and everything the executables export to mods. Adding is safe.
   Removing or renaming something, changing a prototype or a struct's layout (`rc_ctx`, the mid point frame,
   `rc_file_info`), or which libraries the loader takes (`rc_mod_abi`) is a break. The mods players have are binaries

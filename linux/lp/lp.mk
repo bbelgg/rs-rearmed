@@ -37,11 +37,12 @@ LP_SEAM_SRC = $(sort $(wildcard $(LP)/shims/win32_*.c)) $(sort $(wildcard $(LP)/
 # (players*.c: a third and a fourth player, RS_MODS_PLAYERS, every one of them, as build_shims.sh has them on the Mac)
 LP_FIXES = mods_shared framerate menu_options_common game_state song_chart mod_keys mod_settings feed \
     $(patsubst $(OVERRIDES)/mods/%.c,%,$(sort $(wildcard $(OVERRIDES)/mods/players*.c)))
-LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file
+LP_RT = rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
+    rc_asset rc_7z rc_psarc
 LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_SEAM_SRC))) \
     $(LP_FIXES:%=$(LPO)/fix_%.o) $(LP_RT:%=$(LPO)/rt_%.o) $(LPO)/rt_rc_target.o \
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
-    $(OUT)/native/netguard.o $(OUT)/shims/compat.o
+    $(OUT)/native/netguard.o $(OUT)/native/crypto_aes.o $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
 
 vpath %.c $(LP)/app lp src $(PLATFORM)/src $(LP)/shims $(LP)/shims/d3d9 $(LP)/online
@@ -70,7 +71,11 @@ $(LPO)/rt_rc_hook.o $(LPO)/rt_rc_mid.o: LP_RT_OPT = -O0
 $(LPO)/rt_%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/*.h) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
 	$(CC) -std=gnu11 $(or $(LP_RT_OPT),-O2) -g -fPIE -fno-omit-frame-pointer -w -pthread -D_GNU_SOURCE -DRC_GUEST32 -Icompat \
-	    -include compat/rs_linux.h -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
+	    -include compat/rs_linux.h $(LP_RT_INC) -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
+# (what reads the game's archives for the edits mods make of its files, rc_asset.h: over zlib-ng, and with the AES of the
+# Mac game's program, crypto_aes.o)
+$(LPO)/rt_rc_7z.o $(LPO)/rt_rc_psarc.o: LP_RT_INC = -I$(ZLIBNG)/include -I../shims/game/include
+$(LPO)/rt_rc_7z.o $(LPO)/rt_rc_psarc.o: $(ZLIBNG)/lib/libz.a
 $(LPO)/rt_rc_target.o: $(LP_TGT)/rc_target.c
 	$(CC) -std=gnu11 -O2 -g -fPIE -w -DRC_GUEST32 -I$(RUNTIME) -I$(LP_TGT) -c -o $@ $<
 # the 32-bit Steam face (win-x86/shims/steam: its own Makefile, with the host's compilers; one run of it makes all three)

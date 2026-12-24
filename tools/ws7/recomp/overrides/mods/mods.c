@@ -785,7 +785,8 @@ const int OV_MODS_COUNT = (int)(sizeof ov_mods_entries / sizeof ov_mods_entries[
 // there is no overlay). cache.psarc and static.psarc are never changed. The pre hook calls the hook point again,
 // which passes the patch path through unchanged. With a third and a fourth player (RS_MODS_PLAYERS) the overlay's
 // players/ folder comes before both for the files it has (rs_mods_players_name): the sound banks and the tone
-// manager's settings with those players in them.
+// manager's settings with those players in them. The choice is rs_mods_open_file's, one with Learn & Play, and the
+// file made of the mods' edits comes before the rest (runtime/rc_asset.h).
 // ------------------------------------------------------------------------------------------------
 
 // Two players on any input. A player's input mode and input live in their profile, but the Multiplayer screens
@@ -805,29 +806,19 @@ static int before_is_cable(rc_ctx *c, void *user) {
   return 1;
 }
 
+// out: the caller's DataStream *, which the open sets, or leaves null
+static int open_named(void *out, const char *name) {
+  OV_GUEST(frontend_open_file, (uint64_t)(uintptr_t)out, (uint64_t)(uintptr_t)name);
+  return *(uint64_t *)out != 0;
+}
+
 static int before_open_file(rc_ctx *c, void *user) {
   (void)user;
   OV_ARGS(a, c);
-  uint64_t out = OV_U64(a);
+  uint64_t *out = OV_PTR(a, uint64_t);
   const char *path = OV_PTR(a, const char);
-  char alt[160];
-  if (!rs_mods_cfg.overlay || !out || !path) return 0;
-  if (rs_mods_cfg.players && rs_mods_players_name(path, alt, sizeof alt)) {
-    OV_GUEST(frontend_open_file, out, (uint64_t)(uintptr_t)alt);
-    if (*(uint64_t *)(uintptr_t)out) {
-      COUNT(g_overlaid);
-      rs_mods_logf("players: %s from Update/patcharchives.psarc", path);
-      ov_ret_u64(c, out);
-      return 1;
-    }
-    if (!rs_mods_overlay_name(path, alt, sizeof alt))  // a bank: the game's own, with two players' sound
-      rs_mods_logf("players: no %s in Update/patcharchives.psarc (made without RS_MODS_PLAYERS)", alt + 12);
-  }
-  if (!rs_mods_overlay_name(path, alt, sizeof alt)) return 0;
-  OV_GUEST(frontend_open_file, out, (uint64_t)(uintptr_t)alt);
-  if (!*(uint64_t *)(uintptr_t)out) return 0;  // not in the overlay: the original opens it from the game's archive
+  if (!out || !path || !rs_mods_open_file(path, open_named, out)) return 0;
   COUNT(g_overlaid);
-  rs_mods_logf("cache overlay: %s from Update/patcharchives.psarc", path);
-  ov_ret_u64(c, out);
+  ov_ret_u64(c, (uint64_t)(uintptr_t)out);
   return 1;
 }

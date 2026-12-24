@@ -1117,7 +1117,9 @@ every record in one column: about nine in the panel, and the rest below it, focu
 - The tools read and write the archives' tables with the game's own key, found in the game's program
   (`tools/play-native/psarc_key.py`).
 - The engine's patch layer takes only its own `.new` and `.delta` archives from the container. So a pre hook on
-  `frontend_open_file` opens `PatchUpdate/cacheN.7z` first, and the `cache.psarc` one when the overlay has none.
+  `frontend_open_file` opens `PatchUpdate/cacheN.7z` first, and the `cache.psarc` one when the overlay has none. When
+  mods have edits of its files, the archive with those edits comes before both
+  ([Built-in fixes and mods](#built-in-fixes-and-mods)).
 - `cache.psarc` is never changed, so a modded cache still works. One that already has the entries gets no overlay.
 
 ### Exit Game
@@ -1298,6 +1300,10 @@ What a mod has:
   the runtime's `rc_file_*`, which ask the mod's provider first. They are `open`, `close`, `read`, `fstat`, `stat`,
   `fopen`, `opendir`, `readdir` and `closedir`: every import it has that reads a file or a folder. The interface is the
   same as Learn & Play's. The build reports it if the game imports another (`gen_thunks.py`).
+- **Edits of the game's files** (`rc_asset_edit`, `rc_asset.h`): a mod can change a file inside a `cacheN.7z` of
+  `cache.psarc`, or a movie of `static.psarc`. Every mod's edits go into one file, written to `mod-edits/` in the game's
+  folder. The pre hook on `frontend_open_file` opens it before the overlay's and the game's own
+  ([how it works](../recompiler/README.md#edits-of-the-games-files)).
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`) works on both renderers. A mod that changes a game texture
   uses the render API (`shims/include/rs_render.h`, Metal only). Both: [METAL.md](METAL.md).
 

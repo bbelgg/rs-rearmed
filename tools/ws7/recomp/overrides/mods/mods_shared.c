@@ -16,6 +16,7 @@
 #endif
 
 #include "feed.h"
+#include "rc_asset_int.h"
 #include "rc_game.h"
 #include "rc_keys.h"
 #include "rc_mod.h"
@@ -150,6 +151,37 @@ int rs_mods_players_name(const char *path, char *alt, size_t n) {
   if (pn + k + 1 > n) return 0;
   memcpy(alt, pre, pn);
   for (size_t i = 0; i <= k; i++) alt[pn + i] = m[i] == '\\' ? '/' : (char)tolower((unsigned char)m[i]);
+  return 1;
+}
+
+#define OVERLAY_ARCHIVE "Update/patcharchives.psarc"
+#define IN_OVERLAY(name) ((name) + sizeof "patchupdate/" - 1)
+
+int rs_mods_open_file(const char *path, int (*open)(void *ctx, const char *name), void *ctx) {
+  char players[512], overlay[512];
+  const int p = rs_mods_cfg.overlay && rs_mods_cfg.players && rs_mods_players_name(path, players, sizeof players);
+  const int o = rs_mods_cfg.overlay && rs_mods_overlay_name(path, overlay, sizeof overlay);
+  if (rc_asset_nedits) {
+    rc_asset_source before[2];
+    int n = 0;
+    if (p) before[n++] = (rc_asset_source){OVERLAY_ARCHIVE, IN_OVERLAY(players)};
+    if (o) before[n++] = (rc_asset_source){OVERLAY_ARCHIVE, IN_OVERLAY(overlay)};
+    const char *file = rc_asset_file(path, before, n);
+    if (file) {
+      if (open(ctx, file)) return 1;
+      rc_asset_unopened(file);
+    }
+  }
+  if (p) {
+    if (open(ctx, players)) {
+      rs_mods_logf("players: %s from " OVERLAY_ARCHIVE, path);
+      return 1;
+    }
+    if (!o)  // a bank: the game's own, with two players' sound
+      rs_mods_logf("players: no %s in " OVERLAY_ARCHIVE " (made without RS_MODS_PLAYERS)", IN_OVERLAY(players));
+  }
+  if (!o || !open(ctx, overlay)) return 0;  // not in the overlay: from the game's archive
+  rs_mods_logf("cache overlay: %s from " OVERLAY_ARCHIVE, path);
   return 1;
 }
 

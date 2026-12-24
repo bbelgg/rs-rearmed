@@ -161,6 +161,58 @@ A name a provider adds to a folder is listed once, whatever its letter case. A s
 is (4 KB). A provider's `close` runs with no lock of the runtime's or the seam's held. `RS_FILE_LOG=1` logs each
 served open, and each listing a provider added to.
 
+### Edits of the game's files
+
+The header is `runtime/rc_asset.h`, which `rc_mod.h` includes, and the code is `runtime/rc_asset.c`.
+
+Many of the game's data files are inside its archives. A mod that replaces a whole archive undoes another mod's change
+to it. So a mod registers an edit of the one file with `rc_asset_edit`, in its constructor. The runtime makes every
+mod's edits in one new file, and the game opens that.
+
+Two kinds of file can be edited:
+
+- a file in one of the `cacheN.7z` archives of `cache.psarc`, by its name there. The runtime finds the archive;
+- a movie of `static.psarc`: a name that ends in `.gfx`.
+
+What happens, and when:
+
+- The first time the game opens such an archive or movie, the runtime reads the version the game would have had: the
+  overlay's for players 3 and 4, then the overlay's, then the game's own.
+- It gives each edit the file, in the order the edits were registered. Each gets what the last one made.
+- It writes the result to a `.part` file and renames it. Later opens in the run get the same file.
+- An archive is written again with the other files' packed bytes as they were. The new version of a file is packed
+  without matches (`rc_lzma_encode_literals`), so the archive grows.
+- One edit runs at a time. Another thread that opens the same file waits for it. An edit that opens the file through
+  the game gets the game's own.
+- With no edit registered, a file opens as before, for one test of a counter.
+
+Where the files are written, by the name the game opens them by:
+
+| Runtime | On disk, in the game's folder | The game's name for it |
+|---|---|---|
+| 64-bit | `mod-edits/cache7.7z`, `mod-edits/gfxassets-views-ge_game.gfx` | the same |
+| 32-bit | `Update/mod-edits-cache7.7z`, ... | `c:\rocksmith2014\update\mod-edits-cache7.7z`, ... |
+
+The game's archives are never written. Files of an earlier run are removed when the first one is made. A run without
+edits leaves them there, and nothing reads them.
+
+When something goes wrong, there is a log line and the game still gets a file:
+
+- An edit that fails, or gives nothing, is left out. The others are made.
+- An edit registered after the game opened its first file with edits is refused.
+- When an archive is damaged, or the new file can't be written or opened, the game opens the one it would have.
+- An edit of a name that no archive has gives no line. The archives are read only when the game opens them.
+
+Each edit's line has the mod's library, the file and its sizes before and after. All start with `[rc] file edit`.
+
+A mod may still take a whole archive over with its own hook on `frontend_open_file`. If no edit is for that archive,
+this works as before. If one is, the two don't combine. On the Mac and on Linux with the Mac game, the file with the
+edits wins. In Learn & Play the mod's hook runs first, and its file wins.
+
+`overrides/mods/mods_shared.c` chooses the file for both editions (`rs_mods_open_file`). `runtime/rc_psarc.c` and
+`runtime/rc_7z.c` read the archives, with the key in the game's image. They and `rc_asset_int.h` are the runtime's own:
+a mod can't link to them, and may have its own copies.
+
 ### Native code on the guest's own context
 
 The overrides run on the guest's own context.
@@ -494,7 +546,10 @@ How to run them: [Mac testing](../mac/TESTING.md#the-recompiler),
   group, none on this game, too late), the hook's values, flags and continuation, and a point that is `none`. It
   checks that registers the hook changed without setting them are put back.
 
-  `test_files` checks the file provider. `test_framerate` checks the arithmetic of the built-in frame rate fixes
+  `test_files` checks the file provider. `test_assets64` and `test_assets32` check the edits of the game's files, on
+  archives the test makes. They cover two mods' edits of one file, edits that fail, a movie, which archive the file
+  comes from, threads, and archives cut short or with any byte changed. `test_7z` checks the 7z reader and writer.
+  `test_framerate` checks the arithmetic of the built-in frame rate fixes
   (`overrides/mods/framerate.h`), with the game's whole-millisecond frame times. `test_shared64` and `test_shared32`
   link the built-in fixes both editions share (`overrides/mods/mods_shared.c`, one object built as a mod is) with each
   runtime, and with tables of that game's kind.

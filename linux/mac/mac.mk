@@ -18,7 +18,7 @@
 #
 # mac-host.o is one `ld -r` of x86-64's program with its loader swapped (src/main.c, src/imports.c, the Darwin layer,
 # the shell and its seam, the sound, the network guard, compat; src/translated.c in the place of loader.c, patch.c and
-# direct.c), the recompiler's 64-bit runtime (RT64, with rc_hook, rc_mid, rc_mods, rc_file, the target's tables, and
+# direct.c), the recompiler's 64-bit runtime (RT64, with rc_hook, rc_mid, rc_mods, rc_file, rc_asset, the target's tables, and
 # rc_ov.c, the override modules' own runtime: the Mac's `rt`), and the override modules modules.txt names: the skip
 # lists (tools/targets: targets.py gen) the game's translation is made with, which leave out the functions those
 # modules stand in for, in the Mac's order (tools/ws7/recomp/app/build-m4.sh). Not an archive: a member only mods call
@@ -41,7 +41,7 @@ MAC_OV_OBJ = $(ZLIB_OBJ) $(CRYPTO_OBJ) $(OUT)/native/online.o $(OUT)/native/onli
 MAC_OBJ = $(OUT)/src/main.o $(OUT)/native/translated.o $(OUT)/src/imports.o $(OUT)/src/video.o $(OUT)/native/mods.o \
     $(OUT)/native/native_common.o $(LAYER_OBJ) $(SHELL_OBJ) $(OUT)/native/netguard.o $(OUT)/native/compat.o $(RT64_OBJ) \
     $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_mods.o $(OUT)/native/rc_file.o \
-    $(OUT)/native/rc_target.o $(OUT)/native/rc_ov.o $(MAC_OV_OBJ)
+    $(ASSET_OBJ) $(OUT)/native/rc_target.o $(OUT)/native/rc_ov.o $(MAC_OV_OBJ)
 
 # How many game functions the modules stand in for: their skip lists' plain addresses (a `drop` is left out of the
 # translation as no one's, a `wrap` is a hook point), each once

@@ -55,7 +55,7 @@ NATIVE_OBJ = $(OUT)/native/direct.o $(OUT)/native/patch.o $(OUT)/native/online_g
     $(OUT)/native/online_stub.o $(OUT)/native/rc_hook.o $(OUT)/native/rc_mid.o $(OUT)/native/rc_target.o $(OUT)/native/compat.o \
     $(OUT)/native/audio_in.o $(OUT)/native/audio_ring.o $(OUT)/native/audio_glue.o $(OUT)/native/rc_mods.o \
     $(OUT)/native/rc_file.o $(OUT)/native/netguard.o $(OUT)/native/mods.o $(OUT)/native/native_common.o $(ZLIB_OBJ) \
-    $(CRYPTO_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
+    $(ASSET_OBJ) $(CRYPTO_OBJ) $(MODS_SRC:$(OVERRIDES)/mods/%.c=$(OUT)/native/mods_%.o)
 # The built-in fixes (overrides/mods), compiled as they are, with the runtime's hook points (rc_hook.c) and the
 # target's tables by name (rc_target.c, which targets.py writes beside rc_target_names.h).
 MODS_SRC = $(sort $(wildcard $(OVERRIDES)/mods/*.c))
@@ -115,6 +115,12 @@ ZLIBNG = $(OUT)/zlib-ng
 $(ZLIBNG)/lib/libz.a: zlib/build-zlib-ng.sh
 	CC="$(CC)" zlib/build-zlib-ng.sh $(ZLIBNG)
 ZLIB_OBJ = $(OUT)/native/zlib.o
+# The edits mods make of the game's files (rc_asset.h), with what reads its archives: over zlib-ng, and crypto_aes.c's AES
+ASSET_OBJ = $(OUT)/native/rc_asset.o $(OUT)/native/rc_7z.o $(OUT)/native/rc_psarc.o
+$(ASSET_OBJ): $(OUT)/native/%.o: $(RUNTIME)/%.c $(wildcard $(RUNTIME)/rc_*.h) $(GAME)/include/rs_crypto.h $(ZLIBNG)/lib/libz.a \
+    $(OUT)/target/rc_target_names.h
+	@mkdir -p $(OUT)/native
+	$(CC) -I$(ZLIBNG)/include $(NATIVE_CFLAGS) -c -o $@ $<
 CRYPTO_OBJ = $(OUT)/native/crypto.o $(OUT)/native/crypto_glue.o $(OUT)/native/crypto_aes.o $(OUT)/native/crypto_bn.o \
     $(OUT)/native/crypto_dsa.o $(OUT)/native/crypto_game.o
 $(OUT)/target/overrides_zlib.inc: $(TARGET)/names/overrides/zlib.list

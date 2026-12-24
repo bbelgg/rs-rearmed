@@ -1,0 +1,57 @@
+// Edits of the game's own data files, the same in both editions. A mod that changes a file inside the game's archives
+// registers an edit of that file alone; the runtime puts every mod's edits into one file and has the game open that. So
+// two mods may change the same archive, or the same file in it, and both changes are there. The game's archives are
+// never written.
+//
+//   static int edit(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {
+//     size_t len;
+//     char *text = with_my_line((const char *)in, n, &len);  // `in` has a NUL after its n bytes
+//     if (!text) return -1;                                  // not as expected: skipped, with a log line
+//     rc_asset_set(out, text, len);
+//     free(text);
+//     return 1;
+//   }
+//   __attribute__((constructor)) static void init(void) {
+//     rc_asset_edit("manifests/tuning.database.json", edit, NULL);
+//   }
+//
+// A name is the file's in the game's data, in any case, with '/' or '\'. Two kinds of file can be edited:
+//   - a file in one of cache.psarc's cacheN.7z archives: "manifests/tuning.database.json", "localization/maingame.csv".
+//     The mod needn't know which archive;
+//   - a movie of static.psarc, a name that ends in .gfx: "gfxassets/views/ge_game.gfx", "gfxassets/libs/commonlib.gfx".
+//     (Some movies are in a cacheN.7z too. That copy is not edited.)
+//
+// An edit runs when the game first opens the file, or the archive it is in: on whichever thread of the game does, once
+// in a run, and never two edits at the same time. Edits of one file run in the order they were registered, which is the
+// order the mods load in and so the libraries' names', each on what the one before it made; edits of different files
+// run in no promised order. The first is given the file the game would have opened: the menu overlay's where it has one
+// (tools/play-native/cache_overlay.py; for three and four players its players/ copy), else the game's. An edit must not
+// open a file through the game: that file is opened as if no edit of it were there.
+//
+// What it did is in the log, a line for each edit with the library's name. One that fails is left out and the others
+// stay. If the new file can't be made, the game opens the one it would have. A name the game's archives don't have
+// gives no line and does nothing: the archives are read only as the game opens them, so there is no moment to say it.
+//
+// A mod that takes a whole archive over instead (a hook on frontend_open_file) is not seen here: see
+// docs/recompiler/README.md, "Edits of the game's files".
+#ifndef RC_ASSET_H
+#define RC_ASSET_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+// Where an edit puts the file's new version. Its layout is the runtime's.
+typedef struct rc_asset_out rc_asset_out;
+
+// in: the file as it is so far, n bytes and a NUL after them, the runtime's: not to be kept, freed or written. 1 with a
+// new version given by rc_asset_set, 0 to leave the file as it is, -1 when the edit can't be made.
+typedef int (*rc_asset_fn)(void *user, const uint8_t *in, size_t n, rc_asset_out *out);
+
+// Registers an edit of the file `name`, in a mod's constructor. 0, or -1 with a log line: no name or no function, a
+// name too long to be a file of the game's, or the game has begun to open files with edits, when it is too late for
+// another.
+int rc_asset_edit(const char *name, rc_asset_fn fn, void *user);
+// The file's new version, n bytes at data, copied. A second call takes the first one's place.
+void rc_asset_set(rc_asset_out *out, const void *data, size_t n);
+
+#endif

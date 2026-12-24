@@ -251,7 +251,7 @@ One source serves both editions for:
 - the mod interface
 - libRSOpenGL and the Cg shim
 - the offline Steam layer
-- `rc_file`
+- `rc_file`, and `rc_asset` with its archive readers
 - the Mac shell's C half
 - the guitar input policy
 - the network guard's rules
@@ -438,8 +438,8 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
     read and run only, as the game's code is. Nothing more is written into either. A write asked for after is refused,
     with a log line. None is asked: an edit group and a mid point's hook come from a mod's constructor, and the hook
     points and overrides are written before.
-- **Runtime files compiled as they are**: `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c` and the target's
-  `rc_target.c`. `rc_hook.c` and `rc_mid.c` are compiled at `-O0`: gcc reads a weak constant's default where it is used,
+- **Runtime files compiled as they are**: `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`, `rc_asset.c` with its
+  `rc_7z.c` and `rc_psarc.c`, and the target's `rc_target.c`. `rc_hook.c` and `rc_mid.c` are compiled at `-O0`: gcc reads a weak constant's default where it is used,
   and the tables would be empty.
 - **Faults.** A fault in the game's code is reported with its address. One outside it is reported with its library and
   function (exit status 4). Either way, the report goes on with:
@@ -1208,6 +1208,10 @@ What a mod has:
 - **Files** (`rc_file_provide`, `rc_file.h`). The Darwin layer's `open`, `close`, `read`, `fstat`, `stat`, `fopen`,
   `opendir`, `readdir` and `closedir` call `rc_file_*`, which ask a mod's provider first. `rc_file.c` uses glibc's
   `fopencookie` where macOS has `funopen`. `RS_FILE_LOG=1` logs each served open.
+- **Edits of the game's files** (`rc_asset_edit`, `rc_asset.h`), the Mac's code. The file with every mod's edits is
+  written to `mod-edits/` in the game's folder. In Learn & Play it is `Update/mod-edits-<name>`, as on the Mac
+  ([how it works](../recompiler/README.md#edits-of-the-games-files)). The archives are read with zlib-ng and
+  `shims/game/src/crypto_aes.c`, where the Mac uses the system's zlib and AES.
 - **Drawing.** The overlay API (`shims/include/rs_overlay.h`, the Mac shell's `rsp_overlay.c`) draws over each frame
   with the system's OpenGL, in the window's context. The render API (`rs_render.h`) is libRSSystemGL's
   ([Renderer](#renderer)), offered by the program, with the Mac edition's hashes.

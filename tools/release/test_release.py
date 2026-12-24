@@ -121,7 +121,8 @@ class Scope(unittest.TestCase):
 
     def test_what_the_linux_program_compiles_of_the_others_reaches_linux(self):
         for path in ("tools/ws7/recomp/overrides/src/audio_in.c", "tools/ws7/recomp/runtime/rc_file.c",
-                     "tools/ws7/recomp/runtime/rc_mods.c", "tools/ws7/recomp/runtime/rc_mid.h",
+                     "tools/ws7/recomp/runtime/rc_asset.c", "tools/ws7/recomp/runtime/rc_mods.c",
+                     "tools/ws7/recomp/runtime/rc_mid.h",
                      "tools/ws7/recomp/overrides/mods/mods_shared.c", "tools/ws7/recomp/overrides/mods/game_state.c",
                      "tools/ws7/recomp/runtime/rc_game.h", "tools/targets/names/hooks.list",
                      "shims/opengl/src/rs_gfx.c", "shims/platform/src/rsp_engine.c", "shims/coreaudio/rs_audio_input.c",

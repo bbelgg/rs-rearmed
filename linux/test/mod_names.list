@@ -3,7 +3,9 @@
 # that SDL_GetModState is found too. rearmed-mods' Linux build looks up every one of these (AGENTS.md, "On Linux");
 # renaming one, or making it static, would break that mod at run time with nothing else failing. One name a line.
 #
-# The runtime's (tools/ws7/recomp/runtime: rc_file.h, rc_mid.h, rc_call.h, the edits)
+# The runtime's (tools/ws7/recomp/runtime: rc_asset.h, rc_file.h, rc_mid.h, rc_call.h, the edits)
+rc_asset_edit
+rc_asset_set
 rc_call_name_regs
 rc_edit_enable
 rc_edit_is_on

@@ -704,7 +704,8 @@ What differs, fix by fix:
   - The archives' key comes from the unpacked code image. The build step hands it to the copy
     (`gamefiles.key_from_image`).
   - `frontend_open_file` is a native function here, as the original's lower-casing of the path is behind a packer
-    stub. For a `cacheN.7z` it opens `PatchUpdate/<name>` first, then does what the original does.
+    stub. For a `cacheN.7z` it opens `PatchUpdate/<name>` first, then does what the original does. The choice of file is
+    the Mac's (`rs_mods_open_file` in `mods_shared.c`).
 - **Exit Game**: the same entry and the same edit as the Mac edition's. The game has the action.
 - **Enumerate**: the same entry and the same code as the Mac edition's. These are the overlay's two edits, and
   `shims/steam/src/enumerate.h`, compiled in through `interfaces.cpp`. `steam32.c` answers `IsOverlayEnabled` and
@@ -914,6 +915,12 @@ The list has 164 more, for a third and a fourth player (new in 1.24.0). 125 of t
 reading, reads, seeks, sizes, attributes, finds and mapped views (`win32_kfile.c`, `win32_ksync.c`) go through the
 runtime's `rc_file_*`. These ask the mod's provider first. The provider sees host paths, after the seam has mapped
 `C:\Rocksmith2014` and looked the path up without case.
+
+**Edits of the game's files** (`rc_asset_edit`, `rc_asset.h`) have the same interface as the Mac edition's. The file with
+every mod's edits is written to the game's `Update/` folder, as `mod-edits-<name>`. The native `frontend_open_file` opens
+it by its `c:\rocksmith2014\update\` name, before the overlay's and the game's own
+([how it works](../recompiler/README.md#edits-of-the-games-files)). A mod's own hook on `frontend_open_file` runs before
+that. So if a mod replaces a whole archive there, its file wins over the edits.
 
 **Drawing.** The render API (`rs_render.h`, [METAL.md](../mac/METAL.md#render-api-shimsincluders_renderh)) is in
 libRSOpenGL, under the D3D9 layer. The overlay API is the Mac edition's `rsp_overlay.c`. It runs in

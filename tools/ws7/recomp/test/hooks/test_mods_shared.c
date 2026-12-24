@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -14,10 +15,12 @@
 #include "rc32.h"
 #include "rc32_hook.h"
 #endif
+#include "rc_asset.h"
 #include "rc_cc.h"
 #include "rc_hook.h"
 #include "rc_mid.h"
 
+#include "archives.h"
 #include "mods_shared.h"
 #include "players.h"
 #include "players_song.h"
@@ -2227,6 +2230,85 @@ static void overlay_names(void) {
   CHECK(!rs_mods_overlay_name(NULL, alt, sizeof alt));
   CHECK(!rs_mods_overlay_name("data\\gfxassets\\views\\a_name_too_long_for_the_buffer.gfx", alt, 40));
   CHECK(!rs_mods_overlay_name("cache8.7z", alt, 21) && rs_mods_overlay_name("cache8.7z", alt, 22));
+}
+
+// The file opened for a path (rs_mods_open_file): the players' and then the overlay's, as the switches say, and before
+// both the one made of the mods' edits of it (runtime/rc_asset.h; test_assets.c has the edits). `opens`, the names tried,
+// a line each; open_nth, the one that is there.
+static char opens[512];
+static int open_nth;
+static int open_try(void *ctx, const char *name) {
+  CHECK(ctx == opens);
+  snprintf(opens + strlen(opens), sizeof opens - strlen(opens), "%s\n", name);
+  return !--open_nth;
+}
+static int opened(const char *path, int nth, const char *tried) {
+  opens[0] = 0;
+  open_nth = nth;
+  const int r = rs_mods_open_file(path, open_try, opens);
+  CHECK_EQ(r, nth > 0);
+  if (strcmp(opens, tried)) fprintf(stderr, "%s: tried\n%s", path, opens);
+  return !strcmp(opens, tried);
+}
+static int movie_edit(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {
+  rc_asset_set(out, "edited", 6);
+  return 1;
+}
+static void open_file(void) {
+#ifdef RC_GUEST32
+#define EDITED "c:\\rocksmith2014\\update\\mod-edits-gfxassets-views-x.gfx\n"
+#else
+#define EDITED "mod-edits/gfxassets-views-x.gfx\n"
+#endif
+  static const char movie[] = "data\\gfxassets\\views\\x.gfx", bank[] = "data/audio/mac/init.bnk";
+  no_switches();
+  setenv("RS_MODS_PLAYERS", "4", 1);
+  setenv("RS_MODS_LOG", "1", 1);
+  rs_mods_reload_config();
+  log_start();
+  CHECK(opened("cache8.7z", 1, "patchupdate/players/cache8.7z\n"));
+  CHECK(opened("cache8.7z", 2, "patchupdate/players/cache8.7z\npatchupdate/cache8.7z\n"));
+  CHECK(opened("cache8.7z", 0, "patchupdate/players/cache8.7z\npatchupdate/cache8.7z\n"));
+  CHECK(opened(bank, 0, "patchupdate/players/audio/mac/init.bnk\n"));
+  CHECK(opened(movie, 1, "patchupdate/gfxassets/views/x.gfx\n"));
+  CHECK(opened("dlc/x_m.psarc", 0, "") && opened("patchupdate/cache8.7z", 0, ""));
+  log_stop();
+  CHECK_EQ(logged_lines("[rs-mods] players: cache8.7z from Update/patcharchives.psarc"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] cache overlay: cache8.7z from Update/patcharchives.psarc"), 1);
+  CHECK_EQ(logged_lines("[rs-mods] players: no players/audio/mac/init.bnk in Update/patcharchives.psarc (made without "
+                        "RS_MODS_PLAYERS)"), 1);
+  setenv("RS_MODS_PLAYERS", "2", 1);
+  rs_mods_reload_config();
+  CHECK(opened("cache8.7z", 0, "patchupdate/cache8.7z\n") && opened(bank, 0, ""));
+  setenv("RS_MODS_OVERLAY", "0", 1);
+  rs_mods_reload_config();
+  CHECK(opened("cache8.7z", 0, "") && opened(movie, 0, ""));
+
+  // an edit of the movie: the file made of it first, with the overlay on or off
+  char was[1024], dir[] = "/tmp/rs-mods-shared-XXXXXX";
+  CHECK(getcwd(was, sizeof was) && mkdtemp(dir) && !chdir(dir) && !mkdir("Update", 0755));
+  buf s = make_psarc((member[]){{"gfxassets/views/x.gfx", "movie", 5}}, 1, NULL);
+  CHECK(write_all("static.psarc", s.b, s.n));
+  free(s.b);
+  CHECK(!rc_asset_edit("gfxassets/views/x.gfx", movie_edit, NULL));
+  log_start();
+  CHECK(opened(movie, 1, EDITED) && opened("cache8.7z", 0, ""));
+  unsetenv("RS_MODS_OVERLAY");
+  rs_mods_reload_config();
+  CHECK(opened(movie, 1, EDITED) && opened("cache8.7z", 1, "patchupdate/cache8.7z\n"));
+  // and when the game can't open it: as without, and not tried again
+  CHECK(opened(movie, 2, EDITED "patchupdate/gfxassets/views/x.gfx\n"));
+  CHECK(opened(movie, 0, "patchupdate/gfxassets/views/x.gfx\n"));
+  log_stop();
+  CHECK(strstr(logged, "gfxassets/views/x.gfx in static.psarc, 5 -> 6 bytes\n"));
+#ifdef RC_GUEST32
+  CHECK(!unlink("Update/mod-edits-gfxassets-views-x.gfx"));
+#else
+  CHECK(!unlink("mod-edits/gfxassets-views-x.gfx") && !rmdir("mod-edits"));
+#endif
+  CHECK(!unlink("static.psarc") && !rmdir("Update") && !chdir(was) && !rmdir(dir));
+  no_switches();
+  rs_mods_reload_config();
 }
 
 // A third and a fourth player (RS_MODS_PLAYERS): 4 by default, 3 or 4, and any other value the game's two; on in either
@@ -4984,6 +5066,7 @@ int main(void) {
   mounting_edges();
   file_questions();
   overlay_names();
+  open_file();
   players();
   players_scene();
   players_results();

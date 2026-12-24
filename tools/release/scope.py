@@ -264,10 +264,12 @@ RULES = {
                                                suites=RECOMP + ("targets", "macho", "thunks")),
     "tools/ws7/vtables/test_macho.py": rule(suites=["macho"]),
     **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
-       for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
-                 "runtime/rc_file.h", "runtime/rc_game.h", "runtime/rc_keys.h", "runtime/rc_settings.h",
-                 "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",
-                 "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h", "runtime/rc_rt.h", "runtime/rc_who.h",
+       for f in ("runtime/rc.h", "runtime/rc_7z.c", "runtime/rc_7z.h", "runtime/rc_abi.h", "runtime/rc_asset.c",
+                 "runtime/rc_asset.h", "runtime/rc_asset_int.h", "runtime/rc_call.h", "runtime/rc_cc.h",
+                 "runtime/rc_file.c", "runtime/rc_file.h", "runtime/rc_game.h", "runtime/rc_hook.c", "runtime/rc_hook.h",
+                 "runtime/rc_keys.h", "runtime/rc_mid.c", "runtime/rc_mid.h", "runtime/rc_mod.h", "runtime/rc_mods.c",
+                 "runtime/rc_nofile.h", "runtime/rc_psarc.c", "runtime/rc_psarc.h", "runtime/rc_rt.h",
+                 "runtime/rc_settings.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
                  "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
@@ -379,9 +381,12 @@ RULES = {
     "shims/cg/src/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.cg"]),
     "shims/cg/tests/render_test.c": rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.cg"]),
     **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game"])
-       for f in ("include/rs_crypto.h", "include/rs_names.h", "include/rs_online.h", "src/crypto_aes.c",
-                 "src/crypto_bn.c", "src/crypto_dsa.c", "src/crypto_game.c", "src/crypto_internal.h",
-                 "src/online_stub.cpp")},
+       for f in ("include/rs_names.h", "include/rs_online.h", "src/crypto_bn.c", "src/crypto_dsa.c",
+                 "src/crypto_game.c", "src/online_stub.cpp")},
+    # (the AES, which reads the game's archives for the mods' edits of its files too, runtime/rc_psarc.c: in both of
+    # Linux's programs, and in the hook points' tests)
+    **{"shims/game/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["ct.game", "hooks"])
+       for f in ("include/rs_crypto.h", "src/crypto_aes.c", "src/crypto_internal.h")},
     **{"shims/game/test/" + f: rule([MAC], build=MAC_GAME, run=[MAC], suites=["ct.game"])
        for f in ("crypto_cases.h", "efd_fakes.h")},
     "shims/libstdcxx/": rule([MAC], build=[MAC], run=[MAC], suites=["ct.shims"]),

@@ -6,7 +6,9 @@
 # after "libRSOpenGL.so:" is held to that library instead, which the program loads (it links with it), so that a
 # dlsym with RTLD_DEFAULT finds it there.
 #
-# The runtime's (tools/ws7/recomp/runtime: rc_hook.h, rc_file.h, rc_mid.h, rc_call.h, the edits, rc_rt.h)
+# The runtime's (tools/ws7/recomp/runtime: rc_asset.h, rc_hook.h, rc_file.h, rc_mid.h, rc_call.h, the edits, rc_rt.h)
+rc_asset_edit
+rc_asset_set
 rc_call_name_regs
 rc_edit_enable
 rc_edit_is_on

@@ -117,7 +117,8 @@ step_runtime() {
   tgt=$obj/target
   mkdir -p "$obj/rt"
   RT="$CC -O2 -g -DRC_GUEST32 -I$runtime"
-  for m in rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file; do
+  for m in rc32_mem rc32_image rc32_main rc32_teb rc32_seh rc32_wrappers rc32_hook rc_hook rc_mods rc_mid rc_file \
+      rc_asset rc_7z rc_psarc; do
     $RT -w -c "$runtime/$m.c" -o "$obj/rt/$m.o"
   done
   $RT -w -c "$tgt/rc_target.c" -o "$obj/rt/rc_target.o"

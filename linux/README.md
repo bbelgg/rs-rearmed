@@ -152,8 +152,8 @@ the import (exit status 3). `install/rs_install.py` does the setup and starts th
 
 The build compiles these from the shared tree, unchanged:
 
-- the runtime's `rc_hook.c`, `rc_mid.c`, `rc_mods.c` and `rc_file.c`, and the Mac target's tables
-  (`tools/targets/mac-x64`)
+- the runtime's `rc_hook.c`, `rc_mid.c`, `rc_mods.c`, `rc_file.c`, `rc_asset.c`, `rc_7z.c` and `rc_psarc.c`, and the
+  Mac target's tables (`tools/targets/mac-x64`)
 - the built-in fixes (`tools/ws7/recomp/overrides/mods`)
 - the `online` override module, the `zlib` module, and the AES of `crypto` with `shims/game`'s crypto
 - the `audio` module's input queue and ring, and the guitar input's policy (`shims/coreaudio/rs_audio_input.c`)

@@ -94,6 +94,11 @@ The tests by area. "Shared" means Learn & Play uses the same test.
     hook reads, changes, sets and calls; adapted calls; refusals; names by run-time lookup; the mods folder; the cost
     of a point without hooks.
   - `test_files`: the files a mod serves (`rc_file.h`), as descriptors, as a `FILE` and in a folder's listing.
+  - `test_assets64`, `test_assets32`: the edits mods make of files in the game's archives (`rc_asset.h`), as this edition
+    and as Learn & Play have them, on archives the test makes. Two mods' edits of one file; edits that fail; a movie;
+    which archive the file comes from; threads; a file that can't be written; archives cut short, and with each byte
+    changed. `test_assets32` takes the AES of the Linux programs.
+  - `test_7z`: the reader and writer of those archives (`rc_7z.c`), on data made by liblzma.
   - `test_framerate`: the arithmetic of the frame rate fixes (`overrides/mods/framerate.h`), with the game's
     whole-millisecond frame times from 30 to 360 Hz.
   - `test_fftsetup`: this edition's FFT setups (`overrides/mods/fftsetup.c`). One of each size is made and handed out

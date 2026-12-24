@@ -108,6 +108,12 @@ int rs_mods_players_asked(void);
 // case. 0 for any other file, a bank in a language's folder and a patchupdate/ path.
 int rs_mods_players_name(const char *path, char *alt, size_t n);
 
+// The file FrontEnd_OpenFile opens for `path`, the one choice of both editions' hooks: the one made of the mods' edits
+// when there is one (runtime/rc_asset.h), else the players' and then the overlay's, as the switches say. Each is tried
+// with open(ctx, name), which opens it by that name and says whether it is there. 1 when one opened, 0 when the path
+// itself is to be opened.
+int rs_mods_open_file(const char *path, int (*open)(void *ctx, const char *name), void *ctx);
+
 // The start of the built-in fixes, once the edition's environment is final and before the game runs: the Mac's
 // from a constructor (the launcher has set it), Learn & Play's from lp_mods_init (after settings.env). Reads the
 // switches, raises the open-file limit, adds the hooks of the fixes that are here and of the frame rate fixes

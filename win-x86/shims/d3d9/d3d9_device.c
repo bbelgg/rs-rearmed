@@ -14,6 +14,7 @@
 
 #include "d3d9_ffp_gen.h"
 #include "d3d9_internal.h"
+#include "d3d9_minmax.h"
 #include "rs_gfx.h"
 #include "rsp_fps.h"
 #include "win32_shims.h"
@@ -639,38 +640,50 @@ static int velem_gl(uint8_t type, GLint *size, GLenum *gtype, GLboolean *norm) {
 }
 
 // The vertices [lo, hi) of a draw (base vertex included), for d3d9_buffer_sync; all = 1 when they
-// are not known (then a stream's whole pending range is uploaded).
-typedef struct { int64_t lo, hi; int all; } vrange;
+// are not known (then a stream's whole pending range is uploaded). ib: an indexed draw's index buffer
+// while its range has not been asked for yet: n indices from start, and base (index_range).
+typedef struct { int64_t lo, hi; int all; d3d9_buffer *ib; uint32_t start, n; int32_t base; } vrange;
 
-// The vertex range an indexed draw reads: the smallest and largest index of its n indices from
-// startIndex, read from the guest copy of the index buffer, plus the base vertex. Only computed
-// when a stream of the draw has bytes pending upload.
-static vrange index_range(d3d9_buffer *ib, uint32_t start, uint32_t n, int32_t base) {
-    vrange r = {0, 0, 1};
-    uint32_t isz = ib->format == FMT_INDEX32 ? 4 : 2;
-    if ((uint64_t)start * isz + (uint64_t)n * isz > ib->size || !n) return r;
-    uint32_t mn = UINT32_MAX, mx = 0;
-    if (isz == 2) {
-        const uint16_t *p = RC32_H(ib->mem + start * 2);
-        for (uint32_t k = 0; k < n; k++) {
-            uint16_t v;
-            memcpy(&v, p + k, 2);
-            mn = v < mn ? v : mn;
-            mx = v > mx ? v : mx;
-        }
-    } else {
-        const uint32_t *p = RC32_H(ib->mem + start * 4);
-        for (uint32_t k = 0; k < n; k++) {
-            uint32_t v;
-            memcpy(&v, p + k, 4);
-            mn = v < mn ? v : mn;
-            mx = v > mx ? v : mx;
-        }
+// The smallest and the largest index of ranges of an index buffer that were looked for since it was last
+// written (forgotten at its Unlock: d3d9_resource.c). The game writes an index buffer once and draws the
+// same parts of it in every frame.
+#define SEEN 32
+struct d3d9_index_seen { uint32_t start, n, mn, mx; };
+
+// The vertex range an indexed draw reads: the smallest and largest index of its indices, read from the
+// guest copy of the index buffer, plus the base vertex. Only computed when a stream of the draw that
+// goes by vertices has bytes pending upload.
+static void index_range(vrange *r) {
+    d3d9_buffer *ib = r->ib;
+    uint32_t start = r->start, n = r->n, isz = ib->format == FMT_INDEX32 ? 4 : 2;
+    r->ib = 0;
+    r->all = 1;
+    if ((uint64_t)start * isz + (uint64_t)n * isz > ib->size || !n) return;
+    struct d3d9_index_seen *e = 0;
+    if (!ib->locks) {  // (while it is locked its indices may change)
+        if (!ib->seen) ib->seen = calloc(SEEN, sizeof *ib->seen);
+        if (ib->seen) e = &ib->seen[(start * 2654435761u ^ n * 40503u) >> 16 & (SEEN - 1)];
     }
-    r.lo = (int64_t)base + mn;
-    r.hi = (int64_t)base + mx + 1;
-    r.all = 0;
-    return r;
+    uint32_t mn, mx;
+    if (e && e->n == n && e->start == start) {  // (n is not 0, so an empty entry is no hit)
+        mn = e->mn;
+        mx = e->mx;
+    } else {
+        if (isz == 2) {
+            d3d9_minmax16(RC32_H(ib->mem + start * 2), n, &mn, &mx);
+        } else {
+            const uint32_t *p = RC32_H(ib->mem + start * 4);
+            mn = UINT32_MAX, mx = 0;
+            for (uint32_t k = 0; k < n; k++) {
+                mn = p[k] < mn ? p[k] : mn;
+                mx = p[k] > mx ? p[k] : mx;
+            }
+        }
+        if (e) *e = (struct d3d9_index_seen){start, n, mn, mx};
+    }
+    r->lo = (int64_t)r->base + mn;
+    r->hi = (int64_t)r->base + mx + 1;
+    r->all = 0;
 }
 
 // Set up program, constants, textures and attributes for a draw. base: base vertex index;
@@ -773,6 +786,7 @@ static int draw_prep(d3d9_device *d, int32_t base, uint32_t up_stride, int *inst
                     if (d3d9_buffer_pending(vb)) {
                         // to the end of the last element read (an element may reach past the stride)
                         uint64_t so = s->vb_off[e->stream], tail = e->offset + 16u;
+                        if (vr.ib && !divisor) index_range(&vr);
                         if (vr.all || !stride) {
                             d3d9_buffer_sync(vb, 0, vb->size);
                         } else if (divisor) {  // per instance: ceil(instances / divisor) elements
@@ -1520,7 +1534,7 @@ static uint64_t m_draw(rc_ctx *c, uint32_t self, const uint32_t *a) {
     GLsizei n;
     GLenum mode = gl_prim(a[1], a[3], &n);
     int inst;
-    vrange vr = {(int64_t)a[2], (int64_t)a[2] + n, 0};
+    vrange vr = {.lo = (int64_t)a[2], .hi = (int64_t)a[2] + n};
     if (!n || !draw_prep(d, 0, 0, &inst, vr)) DONE(D3D_OK);
     if (inst > 1) glDrawArraysInstancedARB(mode, (GLint)a[2], n, inst);
     else glDrawArrays(mode, (GLint)a[2], n);
@@ -1539,13 +1553,7 @@ static uint64_t m_draw_indexed(rc_ctx *c, uint32_t self, const uint32_t *a) {
     }
     int inst;
     uint32_t isz = ib->format == FMT_INDEX32 ? 4 : 2;
-    // the vertices it reads, from the indices, only when a stream has bytes to upload
-    vrange vr = {0, 0, 1};
-    for (int k = 0; k < D3D9_MAX_STREAMS; k++)
-        if (d3d9_buffer_pending(d->st.vb[k])) {
-            vr = index_range(ib, a[5], (uint32_t)n, (int32_t)a[2]);
-            break;
-        }
+    vrange vr = {.ib = ib, .start = a[5], .n = (uint32_t)n, .base = (int32_t)a[2]};
     if (!n || !draw_prep(d, (int32_t)a[2], 0, &inst, vr)) DONE(D3D_OK);
     if (d3d9_buffer_pending(ib)) d3d9_buffer_sync(ib, (uint64_t)a[5] * isz, ((uint64_t)a[5] + (uint32_t)n) * isz);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib->buf);
@@ -1569,7 +1577,7 @@ static uint64_t m_draw_up(rc_ctx *c, uint32_t self, const uint32_t *a) {
     glBindBuffer(GL_ARRAY_BUFFER, d->up_buf);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * a[4], RC32_H(a[3]), GL_STREAM_DRAW);
     int inst;
-    if (!draw_prep(d, 0, a[4], &inst, (vrange){0, 0, 1})) DONE(D3D_OK);
+    if (!draw_prep(d, 0, a[4], &inst, (vrange){.all = 1})) DONE(D3D_OK);
     glDrawArrays(mode, 0, n);
     END;
 }
@@ -1591,7 +1599,7 @@ static uint64_t m_draw_indexed_up(rc_ctx *c, uint32_t self, const uint32_t *a) {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, d->up_ibuf);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)n * isz, RC32_H(a[5]), GL_STREAM_DRAW);
     int inst;
-    if (!draw_prep(d, 0, a[8], &inst, (vrange){0, 0, 1})) DONE(D3D_OK);
+    if (!draw_prep(d, 0, a[8], &inst, (vrange){.all = 1})) DONE(D3D_OK);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, d->up_ibuf);
     glDrawElements(mode, n, isz == 4 ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, 0);
     END;

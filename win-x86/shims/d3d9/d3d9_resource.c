@@ -832,6 +832,10 @@ static uint64_t b_unlock(rc_ctx *c, uint32_t self, const uint32_t *a) {
     d3d9_buffer *b = buf_of(a[0]);
     if (!b) return D3DERR_INVALIDCALL;
     d3d9_dev_lock(b->dev);
+    if (b->seen && b->dirty_hi > b->dirty_lo) {  // written: the vertex ranges of its draws are no longer known
+        free(b->seen);
+        b->seen = 0;
+    }
     if (b->locks > 0 && --b->locks == 0 && b->dirty_hi > b->dirty_lo && (b->usage & USAGE_DYNAMIC) && lazy_on()) {
         if (b->discard) {  // new storage; the old contents are undefined
             GLenum tg = b->is_index ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
@@ -903,6 +907,7 @@ static void buffer_destroy(d3d9_obj *o) {
     d3d9_buffer *b = (d3d9_buffer *)o;
     if (b->buf) glDeleteBuffers(1, &b->buf);
     w32_gfree(b->mem, b->size);
+    free(b->seen);
     free(b);
 }
 

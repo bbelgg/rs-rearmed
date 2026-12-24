@@ -352,7 +352,9 @@ The D3D9 tests use it, on both backends.
   context is the lock ([Linux design](../linux/DESIGN.md#screen-and-window)).
 - **Dynamic buffers.** An `Unlock` of a dynamic buffer only marks the range. A draw uploads the part it reads
   (`LP_D3D9_EAGER=1` uploads at `Unlock`). The game locks its 1 MB dynamic vertex buffer whole about 2,900 times a
-  second.
+  second. The part an indexed draw reads comes from its smallest and largest index. The layer keeps those for the last
+  ranges drawn of each index buffer until that buffer is written again, and looks for new ones with SSE2 or NEON
+  (`d3d9_minmax.h`).
 - **Dynamic buffers on Linux** (new in 1.24.0):
   - The upload is written without waiting for the GPU, through an unsynchronized map, while every lock since the
     buffer's last `DISCARD` had `NOOVERWRITE`. That is the game's promise that it writes nothing a draw already made

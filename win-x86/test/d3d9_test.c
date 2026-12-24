@@ -13,8 +13,9 @@
 //                             fogged, and mixed with shaders), no OpenGL error left; on Linux a
 //                             second thread's textures and draws while the first presents and waits
 //                             (the context passed between them), a thread that ends holding the
-//                             device, and which way each upload of a dynamic buffer at a draw goes; prints
-//                             "N passed, 0 failed"
+//                             device, and which way each upload of a dynamic buffer at a draw goes;
+//                             the vertices of indexed draws from a dynamic buffer, with the indices
+//                             changed between draws; prints "N passed, 0 failed"
 //   d3d9_test --corpus DIR    also create every shader blob in DIR (vs_*.bin / ps_*.bin, e.g. the
 //                             ones embedded in the game image) and link each in a draw
 #include <dirent.h>
@@ -27,6 +28,7 @@
 #include <time.h>
 
 #include "d3d9_internal.h"
+#include "d3d9_minmax.h"
 #include "rs_gfx.h"
 #ifdef __linux__
 #include <sched.h>
@@ -212,6 +214,8 @@ static void corpus(uint32_t dev, const char *dir);
 static void two_threads(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
 static void lock_passed(uint32_t dev);
 #endif
+static void minmax(void);
+static void index_ranges(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps);
 static void formats(uint32_t dev, uint32_t bb, uint32_t rt, uint32_t vb, uint32_t decl, uint32_t vs, uint32_t ps);
 static void fixed_function(uint32_t dev, uint32_t bb, uint32_t tex, uint32_t vb, uint32_t vs, uint32_t ps);
 #ifdef __linux__
@@ -562,6 +566,8 @@ int main(int argc, char **argv) {
         check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer again");
     }
 
+    minmax();
+    index_ranges(dev, bb, rts, decl2, vs3, ps3);
 #ifdef __linux__
     antialiasing(dev, bb, rts, decl2, vs3, ps3);
 #endif
@@ -595,6 +601,90 @@ done:
     printf("%d passed, %d failed\n", passed, failed);
     return failed != 0;
 }
+
+// --- the vertex ranges of indexed draws --------------------------------------------------------------
+// The vector form of the smallest and largest index against the plain one: every length and alignment, with the
+// values an ordering by a sign would get wrong
+static void minmax(void) {
+    static uint16_t v[256];
+    uint32_t r = 1;
+    int bad = 0;
+    for (int round = 0; round < 400; round++) {
+        for (int k = 0; k < 256; k++) {
+            static const uint16_t edge[6] = {0, 1, 0x7fff, 0x8000, 0x8001, 0xffff};
+            r = r * 1664525u + 1013904223u;
+            v[k] = round & 1 ? edge[(r >> 16) % 6] : round & 2 ? (uint16_t)(0x7f80 + (r >> 24)) : (uint16_t)(r >> 16);
+        }
+        for (uint32_t n = 1; n <= 200; n++) {
+            uint32_t mn, mx, pmn, pmx, at = (r >> 8) % 8;
+            d3d9_minmax16(v + at, n, &mn, &mx);
+            d3d9_minmax16_plain(v + at, n, &pmn, &pmx);
+            bad += mn != pmn || mx != pmx;
+        }
+    }
+    check(bad == 0, "smallest and largest index, eight at a time and one by one (%d differ)", bad);
+}
+
+// Quads from a dynamic vertex buffer, whose vertices go to the GPU at the draw that reads them (d3d9_buffer_sync), by an
+// index buffer drawn in parts. A quarter of the target each: all its pixels only when the draw found the range of its
+// own indices, asked for the first time or again, after the index buffer was written anew (the same part, other
+// vertices) and after a draw made while it was locked.
+static void index_ranges(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps) {
+    uint32_t out = galloc(4), px[W * H];
+    check(com(dev, DEV_SetRenderTarget, 2, 0, rts) == D3D_OK, "SetRenderTarget (index ranges)");
+    check(com(dev, DEV_CreateVertexBuffer, 6, 64 * 16, USAGE_DYNAMIC | USAGE_WRITEONLY, 0, POOL_DEFAULT, out, 0) == D3D_OK, "VB 4");
+    uint32_t vb = gptr(out);
+    enum { NIDX = 3 * 40 };
+    check(com(dev, DEV_CreateIndexBuffer, 6, 2 * NIDX * 2, USAGE_WRITEONLY, FMT_INDEX16, POOL_DEFAULT, out, 0) == D3D_OK, "IB 2");
+    uint32_t ib = gptr(out);
+    com(dev, DEV_SetVertexDeclaration, 1, decl);
+    com(dev, DEV_SetStreamSource, 4, 0, vb, 0, 16);
+    com(dev, DEV_SetIndices, 1, ib);
+    com(dev, DEV_SetVertexShader, 1, vs);
+    com(dev, DEV_SetPixelShader, 1, ps);
+    com(dev, DEV_BeginScene, 0);
+    static const uint16_t quad[6] = {0, 1, 2, 2, 1, 3};
+    for (int step = 0; step < 6; step++) {
+        // the vertices of quads 0..7, all new, those that this step doesn't draw outside the target
+        int part = step & 1, first = step < 2 ? 4 * step : step < 4 ? 16 + 4 * step : 4 * (step - 3), q = step & 3;
+        if (step != 4) {  // step 4: the indices are written, a draw comes before the Unlock, then step 5's after it
+            com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET, 0xFF102030u, fbits(1.0f), 0);
+            check(com(vb, BUF_Lock, 4, 0, 0, out, step ? LOCK_NOOVERWRITE : LOCK_DISCARD) == D3D_OK, "VB 4 lock %d", step);
+            float *v = RC32_H(gptr(out));
+            for (int k = 0; k < 64; k++) memcpy(v + 4 * k, (float[4]){9, 9, 9, 1}, 16);
+            float x0 = -1 + 0.5f * (float)q, x1 = x0 + 0.5f;
+            float w[4][4] = {{x0, 1, 0.5f, 1}, {x1, 1, 0.5f, 1}, {x0, -1, 0.5f, 1}, {x1, -1, 0.5f, 1}};
+            memcpy(v + 4 * first, w, sizeof w);
+            com(vb, BUF_Unlock, 0);
+        }
+        if (step == 0 || step == 2 || step == 4) {  // both parts: this step's quad and the next one's, NIDX indices each
+            int next = step < 2 ? 4 * (step + 1) : step < 4 ? 16 + 4 * (step + 1) : 4 * (step + 1 - 3);
+            check(com(ib, BUF_Lock, 4, 0, 0, out, 0) == D3D_OK, "IB 2 lock %d", step);
+            uint16_t *i = RC32_H(gptr(out));
+            for (int k = 0; k < NIDX; k++) i[k] = (uint16_t)(first + quad[k % 6]), i[NIDX + k] = (uint16_t)(next + quad[k % 6]);
+            if (step == 4) {  // (a draw D3D9 has no answer for; what it leaves behind is what counts)
+                com(dev, DEV_DrawIndexedPrimitive, 6, PT_TRIANGLELIST, 0, 0, 64, NIDX, NIDX / 3);
+                com(ib, BUF_Unlock, 0);
+                continue;
+            }
+            com(ib, BUF_Unlock, 0);
+        }
+        for (int again = 0; again < 2; again++)
+            check(com(dev, DEV_DrawIndexedPrimitive, 6, PT_TRIANGLELIST, 0, 0, 64, part ? NIDX : 0, NIDX / 3) == D3D_OK, "indexed draw %d", step);
+        read_target(dev, rts, W, H, px);
+        int bad = 0;
+        for (int k = 0; k < W * H; k++) bad += (k % W) * 4 / W == q ? !near(px[k], 0xFF4080BFu, 1) : px[k] != 0xFF102030u;
+        check(bad == 0, "an indexed draw's vertices, step %d (%d wrong)", step, bad);
+    }
+    com(dev, DEV_EndScene, 0);
+    com(dev, DEV_SetIndices, 1, 0);
+    com(ib, RES_Release, 0);
+    com(vb, RES_Release, 0);
+    check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer (index ranges)");
+}
+
+#undef FILL
+#undef DRAWN
 
 // --- texture formats -----------------------------------------------------------------------------
 // Each format the layer maps for textures (d3d9_tex_format), filled through LockRect and drawn 1:1 by the ps_2_0

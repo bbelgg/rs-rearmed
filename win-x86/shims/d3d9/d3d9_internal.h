@@ -89,6 +89,7 @@ typedef struct {
     uint32_t pend_lo, pend_hi;
     uint32_t clean_lo[8], clean_hi[8];
     int nclean;
+    struct d3d9_index_seen *seen;  // an index buffer's: the vertex ranges of its draws (d3d9_device.c, index_range)
 #ifdef __linux__
     // that upload is written without waiting for the GPU (d3d9_resource.c, LP_D3D9_UNSYNC) unless waits: set at the
     // Unlock of a lock that wrote with neither NOOVERWRITE nor DISCARD (plain), cleared by a DISCARD's new storage

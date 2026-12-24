@@ -389,7 +389,7 @@ thread's time. These are native now, and call the layer's functions where the en
 | `pass_textures_set` | a pass's textures, stage and sampler states | the same, and looking at each of 47 states a stage for the few it has |
 | `pass_programs_set`, `constants_set` | the two programs and their constants | the camera's and the mesh's matrices: each product is made once, not for every constant that wants it |
 | `constants_send` | the constants gathered for a draw, to Direct3D | the calls |
-| `mesh_streams_set` | the vertices and indices, written to their buffers when they have changed | one of two copies: the bytes go from the mesh to OpenGL, not through the buffer's copy in the game's memory |
+| `mesh_streams_set` | the vertices and indices, written to their buffers when they have changed | one of two copies: the bytes go from the mesh to OpenGL, not through the buffer's copy in the game's memory. And the vertices that no draw reads (below) |
 
 - They read and write the engine's own records as the originals do, and ask Direct3D for the same in the same order. A
   matrix product is still D3DX's.
@@ -399,8 +399,17 @@ thread's time. These are native now, and call the layer's functions where the en
   original: a texture that isn't made yet, a light, a buffer that is locked.
 - None of them is a hook point. A mod that puts its own method into the device's table wouldn't see these calls. No mod
   is known to do that.
-- A `Lock` of a buffer that was filled this way brings its bytes back from OpenGL first. That happens where a mesh has a
-  stream without a buffer: the original takes the mesh, and locks the buffer that its other streams share.
+- **Only the vertices that the draws read are copied.** From the start through 45 s of a song, the game sent 23.9 GB of
+  vertices, and its draws read 1.5 GB of them. It keeps room for many more than it has, and sends the room.
+  - A stream that the engine writes for every draw: the draw's indices and its number of instances say what it reads
+    (`d3d9_buffer_fill`). The rest is not copied, as the stream is written again before the next draw.
+  - A large static buffer that is written again (`d3d9_buffer_from`): each draw copies what it reads that isn't copied
+    yet, from the stream's own memory. That stays as it is until then: whoever writes into a stream marks it, and it is
+    sent again before the next draw. The engine frees a stream's memory early only when it is written once, and those
+    are copied whole.
+- A `Lock` of a buffer that was filled this way brings its bytes back first, from the stream or from OpenGL. That happens
+  where a mesh has a stream without a buffer: the original takes the mesh, and locks the buffer that its other streams
+  share.
 - `LP_NATIVE_DRAW=0` runs the game's own functions. `LP_NATIVE_DRAW=check` runs both: the native one only says what it
   would write and ask for, the original does it, and the two are compared.
 - On the Mac the game's own functions run, until somebody has run the native ones there

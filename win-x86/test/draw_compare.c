@@ -26,7 +26,7 @@
 typedef struct {
   uint32_t what, a[4], data, words;
 } said;  // (data: where in the words beside)
-enum { MOST_SAID = 60000, MOST_WORDS = 4 << 20, T_STEP = 100, T_TRANSFORM };
+enum { MOST_SAID = 60000, MOST_WORDS = 4 << 20, T_STEP = 100, T_TRANSFORM, STREAM_SLOTS = 16 };
 static said (*book)[MOST_SAID];
 static uint32_t (*beside)[MOST_WORDS];
 static int lines[3], side, depth;
@@ -61,21 +61,106 @@ static void t_const(DEV, int what, int ps, uint32_t at, uint32_t g, uint32_t n) 
 static void t_stream_g(uint32_t k, uint32_t g, uint32_t off, uint32_t stride) {
   say(D3D9W_STREAM, k, g, off, stride, 0, 0);
 }
+// What a fill leaves out of a stream, the draws may not read of it: each stream as it is set, with the fill it got just
+// before, and each draw's reads worked out from what Direct3D is asked. (The stream is written whole all the same, to be
+// compared with the engine's.)
+typedef struct {
+  d3d9_buffer *b;
+  uint32_t off, n, lo, hi;
+} filled;
+static struct {
+  d3d9_buffer *b;
+  uint32_t off, stride, freq;
+  filled f;
+} set_now[STREAM_SLOTS];
+static filled last_fill;
+static d3d9_buffer *indices_now;
+static uint64_t reads_, missed_, left_, owed_, wrapped_;
+static void drawn_reads_(uint32_t type, uint32_t start, uint32_t prims, int indexed) {
+  static const uint8_t each[7] = {0, 1, 2, 1, 3, 1, 1}, more[7] = {0, 0, 0, 1, 0, 2, 2};
+  uint32_t n = type < 7 ? prims * each[type] + more[type] : 0, lo = start, hi = start + n;
+  if (indexed) {
+    if (!indices_now) return;
+    lo = 0xffffffffu, hi = 0;
+    for (uint32_t k = start; k < start + n && 2 * k + 2 <= indices_now->size; k++) {
+      uint16_t v;
+      memcpy(&v, RC32_H(indices_now->mem + 2 * k), 2);
+      if (v < lo) lo = v;
+      if (v + 1u > hi) hi = v + 1u;
+    }
+  }
+  uint32_t many = !(set_now[0].freq & STREAMSOURCE_INDEXEDDATA) ? 0 : set_now[0].freq & 0x3fffffffu;
+  if (prims >> 28) {  // (a part with fewer elements than one primitive has: the engine's count of them has wrapped)
+    wrapped_++;
+    return;
+  }
+  for (int k = 0; k < STREAM_SLOTS && hi > lo; k++) {
+    const filled *f = &set_now[k].f;
+    if (!set_now[k].b || !f->b || !set_now[k].stride) continue;
+    int by_instance = many && set_now[k].freq & STREAMSOURCE_INSTANCEDATA;
+    uint64_t a = set_now[k].off + (uint64_t)(by_instance ? 0 : lo) * set_now[k].stride,
+             z = set_now[k].off + (uint64_t)(by_instance ? many : hi) * set_now[k].stride, end = f->off + f->n;
+    if (a < f->off) a = f->off;
+    if (z > end) z = end;
+    reads_++;
+    if (a < z && (a < f->off + f->lo || z > f->off + f->hi)) missed_++;
+  }
+}
+static void drawn_reads(uint32_t type, uint32_t start, uint32_t prims, int indexed) {
+  drawn_reads_(type, start, prims, indexed);
+  memset(set_now, 0, sizeof set_now);  // (each draw has its own set, and none reads one that a mesh before it had)
+}
 static void t_stream(DEV, uint32_t k, d3d9_buffer *b, uint32_t off, uint32_t stride) {
   (void)d, t_stream_g(k, D3D9_GUEST(b), off, stride);
+  if (k >= STREAM_SLOTS) return;
+  set_now[k].b = b, set_now[k].off = off, set_now[k].stride = stride;
+  set_now[k].f = last_fill.b == b ? last_fill : (filled){0};
+  last_fill.b = 0;
 }
-static void t_freq(DEV, uint32_t k, uint32_t f) { (void)d, say(D3D9W_FREQ, k, f, 0, 0, 0, 0); }
-static void t_indices(DEV, d3d9_buffer *b) { (void)d, say(D3D9W_INDICES, D3D9_GUEST(b), 0, 0, 0, 0, 0); }
+static void t_freq_g(uint32_t k, uint32_t f) { say(D3D9W_FREQ, k, f, 0, 0, 0, 0); }
+static void t_freq(DEV, uint32_t k, uint32_t f) {
+  (void)d, t_freq_g(k, f);
+  if (k < STREAM_SLOTS) set_now[k].freq = f;
+}
+static void t_indices(DEV, d3d9_buffer *b) {
+  (void)d, say(D3D9W_INDICES, D3D9_GUEST(b), 0, 0, 0, 0, 0);
+  indices_now = b;
+}
+static void t_draw_g(uint32_t type, uint32_t start, uint32_t n) { say(D3D9W_DRAW, type, start, n, 0, 0, 0); }
 static void t_draw(DEV, uint32_t type, uint32_t start, uint32_t n) {
-  (void)d, say(D3D9W_DRAW, type, start, n, 0, 0, 0);
+  (void)d, t_draw_g(type, start, n);
+  drawn_reads(type, start, n, 0);
+}
+static void t_draw_indexed_g(uint32_t type, int32_t base, uint32_t start, uint32_t n) {
+  say(D3D9W_DRAW_INDEXED, type, (uint32_t)base, start, n, 0, 0);
 }
 static void t_draw_indexed(DEV, uint32_t type, int32_t base, uint32_t start, uint32_t n) {
-  (void)d, say(D3D9W_DRAW_INDEXED, type, (uint32_t)base, start, n, 0, 0);
+  (void)d, t_draw_indexed_g(type, base, start, n);
+  drawn_reads(type, start, n, 1);
 }
-static int t_fill(d3d9_buffer *b, uint32_t off, const void *src, uint32_t n, uint32_t flags) {
+static int t_fill(d3d9_buffer *b, uint32_t off, const void *src, uint32_t n, uint32_t flags, uint32_t lo, uint32_t hi) {
   say(D3D9W_LOCK, b->o.guest, flags, 0, 0, 0, 0);
   memcpy(RC32_H(b->mem + off), src, n);
   say(D3D9W_UNLOCK, b->o.guest, 0, 0, 0, 0, 0);
+  last_fill = (filled){b, off, n, lo, hi};
+  left_ += n - (hi - lo);
+  return 1;
+}
+// (the layer takes it for a whole buffer alone, and not the first time; which one that is, the stream's size says here)
+static int t_from(d3d9_buffer *b, const void *src, uint32_t n) {
+  if (n & 16) return 0;
+  owed_++;
+  return t_fill(b, 0, src, n, 0, 0, n);
+}
+static int t_index_range(d3d9_buffer *ib, uint32_t start, uint32_t n, uint32_t *mn, uint32_t *mx) {
+  if (!n || 2 * ((uint64_t)start + n) > ib->size) return 0;
+  *mn = 0xffffffffu, *mx = 0;
+  for (uint32_t k = start; k < start + n; k++) {
+    uint16_t v;
+    memcpy(&v, RC32_H(ib->mem + 2 * k), 2);
+    if (v < *mn) *mn = v;
+    if (v > *mx) *mx = v;
+  }
   return 1;
 }
 
@@ -92,8 +177,8 @@ M(rs, t_rs(0, a[1], a[2]))
 M(texture, t_texture(0, a[1], a[2]))
 M(tss, t_tss(0, a[1], a[2], a[3]))
 M(ss, t_ss(0, a[1], a[2], a[3]))
-M(draw, t_draw(0, a[1], a[2], a[3]))
-M(draw_indexed, t_draw_indexed(0, a[1], (int32_t)a[2], a[5], a[6]))
+M(draw, t_draw_g(a[1], a[2], a[3]))
+M(draw_indexed, t_draw_indexed_g(a[1], (int32_t)a[2], a[5], a[6]))
 M(decl, t_decl(0, a[1]))
 M(vs, t_shader(0, 0, a[1]))
 M(ps, t_shader(0, 1, a[1]))
@@ -104,7 +189,7 @@ M(psf, t_const(0, D3D9W_CONST_F, 1, a[1], a[2], a[3]))
 M(psi, t_const(0, D3D9W_CONST_I, 1, a[1], a[2], a[3]))
 M(psb, t_const(0, D3D9W_CONST_B, 1, a[1], a[2], a[3]))
 M(stream, t_stream_g(a[1], a[2], a[3], a[4]))
-M(freq, t_freq(0, a[1], a[2]))
+M(freq, t_freq_g(a[1], a[2]))
 M(indices, say(D3D9W_INDICES, a[1], 0, 0, 0, 0, 0))
 M(lock, d3d9_obj *b = d3d9_obj_get(a[0], D3D9K_VB); if (!b) b = d3d9_obj_get(a[0], D3D9K_IB);
   say(D3D9W_LOCK, a[0], a[4], 0, 0, 0, 0); w32_wr32(a[3], ((d3d9_buffer *)b)->mem + a[1]))
@@ -148,6 +233,8 @@ static w32_slot buffer_slots[14] = {[11] = {"Lock", 5, 0, m_lock, 0}, [12] = {"U
 #define d3d9_dev_draw t_draw
 #define d3d9_dev_draw_indexed t_draw_indexed
 #define d3d9_buffer_fill t_fill
+#define d3d9_buffer_from t_from
+#define d3d9_index_range t_index_range
 #define w32_native_draw native_draw
 #undef RC_FN
 #define RC_FN(name) native_##name
@@ -394,12 +481,14 @@ static uint32_t made_stream(int indices) {
                                : pick(8),
            stride = 4 * (1 + pick(8));
   uint32_t dynamic = pick(2), size = 4 * (1 + pick(200)), data = al(size),
-           access = ACCESS_DRAWN | (seldom() ? ACCESS_REWRITTEN : 0) | (rnd() & 7);
+           access = ACCESS_DRAWN | (pick(3) == 0 ? ACCESS_REWRITTEN : 0) | (rnd() & 7);
   w32_wr32(s + RC_OFF(stream_layout), LAYOUT_TABLE);
   w32_wr32(s + RC_OFF(stream_layout) + RC_OFF(layout_stride), stride);
   for (uint32_t j = 0; j < 8; j++)
     w32_wr32(regions + 8 * j, pick(20)), w32_wr32(regions + 8 * j + 4, seldom() ? pick(3) : pick(300));
-  for (uint32_t j = 0; j < size; j += 4) w32_wr32(data + j, rnd());
+  uint32_t vertices = 1 + pick(60);  // (an index is a small number, so that a draw leaves some vertices out)
+  for (uint32_t j = 0; j < size; j += 4)
+    w32_wr32(data + j, indices && often() ? pick(vertices) << 16 | pick(vertices) : rnd());
   W(s, stream_regions, regions);
   W(s, stream_size, size);
   W(s, stream_usage, indices ? USAGE_INDICES : USAGE_VERTICES);
@@ -501,7 +590,9 @@ static uint32_t section[6];  // a critical section nobody is in
 static void world(void) {
   memset(RC32_H(arena), 0, used);
   used = 0;
-  for (int k = 0; k < BUFFERS; k++) buffers[k]->mem = al(BUFFER_ROOM + 1024);
+  for (int k = 0; k < BUFFERS; k++) buffers[k]->mem = al(BUFFER_ROOM + 1024), buffers[k]->size = BUFFER_ROOM + 1024;
+  for (int k = 8; k < BUFFERS; k++)
+    for (uint32_t j = 0; j < 1024; j += 4) w32_wr32(buffers[k]->mem + j, pick(60) << 16 | pick(60));
   for (int k = 0; k < 24; k++) names[k] = al(16);
   for (uint32_t k = 24; k--;) extras[k] = made_extra(k);
   stages = pick(2) ? 8 : 1 + pick(8), samplers = pick(2) ? 16 : 1 + pick(16);
@@ -652,6 +743,7 @@ static void one(void) {
   for (side = 0; side < sides; side++) {
     if (side) bring(0);
     lines[side] = 0, words[side] = 0;
+    memset(set_now, 0, sizeof set_now), last_fill.b = 0, indices_now = 0;
     native_draw.mode = side == 2 ? W32_BOTH : W32_NATIVE;
     answer[side] = call_one(side ? what[f].native : what[f].own, regs, a, n, what[f].name);
     d3d9_watch = 0;
@@ -783,14 +875,17 @@ static void *guest(void *arg) {
   memcpy(section, RC32_H(arena), sizeof section);
   used = ROOM;
   for (cases_ = 0; cases_ < cases; cases_++) one();
-  fails += native_draw.bad;
+  fails += native_draw.bad + missed_;
   printf(
       "draw_compare: %llu cases from seed %llu, %llu things asked of Direct3D, %llu differences; of the check's calls "
       "%llu compared, %llu left\n ",
       (unsigned long long)cases, (unsigned long long)first, (unsigned long long)asked_, (unsigned long long)fails,
       (unsigned long long)native_draw.calls, (unsigned long long)check.left);
   for (int k = 0; k < FUNCTIONS; k++) printf(" %s %llu", what[k].name, (unsigned long long)counts[k]);
-  printf("\n");
+  printf("\n  %llu streams read by draws after a fill, %llu of them where it had left bytes out; %llu KB left out; %llu "
+         "fills owed; %llu draws of too little\n",
+         (unsigned long long)reads_, (unsigned long long)missed_, (unsigned long long)left_ / 1024,
+         (unsigned long long)owed_, (unsigned long long)wrapped_);
   exit(fails != 0);
 }
 

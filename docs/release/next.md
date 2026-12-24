@@ -150,5 +150,5 @@ empties this file. -->
   wide-colour screen, on a Wayland desktop with colour management.
 
 - **Learn & Play on Linux needs less of the processor for its picture.**
-  In a song the game's main thread is done in about a sixth less time, measured on a PC with an Intel Core i7-4790S. The
-  same **Install Again** brings this.
+  In a song the game's main thread is done in about a quarter less time, measured on a PC with an Intel Core i7-4790S.
+  The same **Install Again** brings this.

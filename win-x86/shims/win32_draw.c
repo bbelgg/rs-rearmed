@@ -738,9 +738,14 @@ typedef struct {
   uint32_t usage, data, size, stride;
   d3d9_buffer *d3d;
   int always;  // rewritten for every draw
+  int again;   // written now and then, and its memory stays the stream's
 } stream;
 
 enum { USAGE_INDICES, USAGE_VERTICES, USAGE_NONE = 3 };
+// (The engine frees a stream's own memory once Direct3D has it only when it has the first of these: 0x1764158. Whoever
+// writes into one says so as it is done, and it is sent again before the next draw.)
+#define ACCESS_WRITTEN_ONCE 2u
+#define ACCESS_WRITTEN 4u
 #define ACCESS_REWRITTEN 8u
 #define ACCESS_DRAWN 16u
 
@@ -751,8 +756,10 @@ static inline int stream_read(stream *s, int kind) {
   s->usage = access & ACCESS_DRAWN ? rd(s->g + RC_OFF(stream_usage)) : USAGE_NONE;
   s->buf = rd(s->g + RC_OFF(stream_buffer));
   s->always = (access & ACCESS_REWRITTEN) != 0;
+  s->again = (access & (ACCESS_WRITTEN | ACCESS_WRITTEN_ONCE)) == ACCESS_WRITTEN;
   int send = s->always || rd8(s->g + RC_OFF(stream_changed));
   s->d3d = 0;
+  s->size = 0;
   if (!s->buf || s->usage != (uint32_t)kind) return !send;  // (bound as none)
   s->d3d = (d3d9_buffer *)d3d9_obj_get(rd(s->buf + RC_OFF(stream_buffer_d3d)),
                                        kind == USAGE_INDICES ? D3D9K_IB : D3D9K_VB);
@@ -764,7 +771,9 @@ static inline int stream_read(stream *s, int kind) {
 }
 
 // A stream to its place, if it has to go. The engine locks the whole buffer, copies the stream into it and unlocks it.
-static void stream_send(run *r, const stream *s, uint32_t frame) {
+// Here only what the coming draw reads of it is copied ([LO, HI) in bytes), if it is written again for the next one, and
+// what any draw reads of a large one that is static and written now and then (d3d9_buffer_from).
+static void stream_send(run *r, const stream *s, uint32_t frame, uint32_t lo, uint32_t hi) {
   if (!s->always && !rd8_own(r, s->g + RC_OFF(stream_changed)))
     return;  // (asked again: a mesh may have a stream twice)
   uint32_t flags = 0, dynamic = rd(s->g + RC_OFF(stream_d3d_usage)) & USAGE_DYNAMIC;
@@ -791,8 +800,10 @@ static void stream_send(run *r, const stream *s, uint32_t frame) {
     note(p, D3D9W_LOCK, s->d3d->o.guest, flags, 0, 0, 0, 0);
     note(p, D3D9W_UNLOCK, s->d3d->o.guest, 0, 0, 0, 0, 0);
     p->sent[p->nsent].to = s->d3d->mem + place, p->sent[p->nsent].from = s->data, p->sent[p->nsent++].size = s->size;
-  } else {
-    d3d9_buffer_fill(s->d3d, place, RC32_H(s->data), s->size, flags);
+  } else if (s->always) {
+    d3d9_buffer_fill(s->d3d, place, RC32_H(s->data), s->size, flags, lo, hi);
+  } else if (!s->again || dynamic || place || !d3d9_buffer_from(s->d3d, RC32_H(s->data), s->size)) {
+    d3d9_buffer_fill(s->d3d, place, RC32_H(s->data), s->size, flags, 0, s->size);
   }
   wr(r, s->buf + RC_OFF(stream_buffer_at), 0);
   wr8(r, s->g + RC_OFF(stream_changed), 0);
@@ -807,6 +818,11 @@ static uint32_t instances(uint32_t mesh, int parts_alone) {
     sum += parts_alone ? many != 0 : many;
   }
   return sum;
+}
+
+// The first element of a part of a mesh in one of its streams, and how many it has there
+static inline uint32_t region_of(uint32_t g, uint32_t ref, uint32_t part) {
+  return rd(g + RC_OFF(stream_regions)) + 8 * rd16(rd(ref + RC_OFF(stream_ref_parts)) + 2 * part);
 }
 
 // The streams and indices of one part of a mesh, as CALL (the record the engine's shaders are called with) has it;
@@ -842,16 +858,35 @@ static int streams_set(run *r, uint32_t call) {
   plan *p = r->p;
   uint32_t frame = rd(rd(RC_ADDR(renderer)) + RC_OFF(renderer_frame));
   if (iref) {
-    stream_send(r, ix, frame);
+    stream_send(r, ix, frame, 0, ix->size);
     if (p) note(p, D3D9W_INDICES, D3D9_GUEST(ix->d3d), 0, 0, 0, 0, 0);
     else d3d9_dev_set_indices(r->d, ix->d3d);
   }
   uint32_t many = rd8(mesh + RC_OFF(mesh_instanced)) ? instances(mesh, 0) | STREAMSOURCE_INDEXEDDATA : 0;
+  // the elements of its streams that the draw of this part reads, counted from the part's first in each (batch below
+  // draws by the same record): [FIRST, END), and as many as there are instances of a stream that has one for each
+  // All of them when the first stream has one for each instance: Direct3D has their number from that one.
+  uint32_t first = 0, end = 0xffffffffu, part_alone = 0;
+  for (uint32_t k = 0; k < n; k++) part_alone |= (uint32_t)s[k].always;
+  if (p || (part_alone && many && rd8(s[0].ref + RC_OFF(stream_ref_instances)))) part_alone = 0;
+  if (part_alone) {
+    uint32_t of = iref ? region_of(ix->g, iref, part) : region_of(s[0].g, s[0].ref, part);
+    if (!iref) end = rd(of + 4);
+    else if (ix->d3d && d3d9_index_range(ix->d3d, rd(of), rd(of + 4), &first, &end)) end++;
+    else first = 0, end = 0xffffffffu;
+  }
   for (uint32_t k = 0; k < n; k++) {
-    stream_send(r, &s[k], frame);
-    uint32_t region = rd(s[k].g + RC_OFF(stream_regions)) +
-                      8 * rd16(rd(s[k].ref + RC_OFF(stream_ref_parts)) + 2 * part);
-    uint32_t freq = !many ? 1 : rd8(s[k].ref + RC_OFF(stream_ref_instances)) ? STREAMSOURCE_INSTANCEDATA | 1 : many;
+    uint32_t region = region_of(s[k].g, s[k].ref, part), each = many && rd8(s[k].ref + RC_OFF(stream_ref_instances));
+    uint32_t freq = !many ? 1 : each ? STREAMSOURCE_INSTANCEDATA | 1 : many;
+    uint64_t lo = 0, hi = s[k].size;
+    if (part_alone && s[k].always && s[k].stride) {
+      enum { PAST = 16 };  // (an element may reach past the stride)
+      lo = ((uint64_t)rd(region) + (each ? 0 : first)) * s[k].stride;
+      hi = ((uint64_t)rd(region) + (each ? many & ~STREAMSOURCE_INDEXEDDATA : end)) * s[k].stride + PAST;
+    }
+    if (hi > s[k].size) hi = s[k].size;
+    if (lo > hi) lo = hi;
+    stream_send(r, &s[k], frame, (uint32_t)lo, (uint32_t)hi);
     uint32_t off = rd_own(r, s[k].g + RC_OFF(stream_place)) + rd(region) * s[k].stride;
     if (p) {
       note(p, D3D9W_FREQ, k, freq, 0, 0, 0, 0);

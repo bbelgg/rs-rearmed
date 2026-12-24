@@ -695,8 +695,8 @@ static void quad_at(float *v, int q) {
     float w[4][4] = {{x0, 1, 0.5f, 1}, {x1, 1, 0.5f, 1}, {x0, -1, 0.5f, 1}, {x1, -1, 0.5f, 1}};
     memcpy(v, w, sizeof w);
 }
-// the quads of MASK drawn from vertices 4 * k on, and the target looked at: their quarters and no others
-static void draw_quads(uint32_t dev, uint32_t rts, int mask, const char *what) {
+// the quads of MASK drawn from vertices 4 * k on, and the target looked at: the quarters of SHOWN and no others
+static void draw_quads(uint32_t dev, uint32_t rts, int mask, int shown, const char *what) {
     uint32_t px[W * H];
     com(dev, DEV_Clear, 6, 0, 0, CLEAR_TARGET, 0xFF102030u, fbits(1.0f), 0);
     com(dev, DEV_BeginScene, 0);
@@ -705,9 +705,10 @@ static void draw_quads(uint32_t dev, uint32_t rts, int mask, const char *what) {
     com(dev, DEV_EndScene, 0);
     read_target(dev, rts, W, H, px);
     int bad = 0;
-    for (int k = 0; k < W * H; k++) bad += mask >> ((k % W) * 4 / W) & 1 ? !near(px[k], 0xFF4080BFu, 1) : px[k] != 0xFF102030u;
+    for (int k = 0; k < W * H; k++) bad += shown >> ((k % W) * 4 / W) & 1 ? !near(px[k], 0xFF4080BFu, 1) : px[k] != 0xFF102030u;
     check(bad == 0, "filled buffers: %s (%d wrong)", what, bad);
 }
+static void owed(uint32_t dev, uint32_t rts);
 static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32_t vs, uint32_t ps) {
     uint32_t out = galloc(4);
     check(com(dev, DEV_SetRenderTarget, 2, 0, rts) == D3D_OK, "SetRenderTarget (fills)");
@@ -724,8 +725,8 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
         com(dev, DEV_SetStreamSource, 4, 0, vb, 0, 16);
         float q[16];
         char what[80];
-#define FILL(k, flags) (quad_at(q, k), d3d9_dev_lock(b->dev), d3d9_buffer_fill(b, 64 * (k), q, 64, flags))
-#define DRAWN(mask, ...) (snprintf(what, sizeof what, __VA_ARGS__), draw_quads(dev, rts, mask, what))
+#define FILL(k, flags) (quad_at(q, k), d3d9_dev_lock(b->dev), d3d9_buffer_fill(b, 64 * (k), q, 64, flags, 0, 64))
+#define DRAWN(mask, ...) (snprintf(what, sizeof what, __VA_ARGS__), draw_quads(dev, rts, mask, mask, what))
         int did = FILL(0, dynamic ? LOCK_DISCARD : 0);
         d3d9_dev_unlock(b->dev);
         check(did, "%s: filled", kind);
@@ -738,7 +739,7 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
             check(com(vb, BUF_Lock, 4, 0, 0, out, dynamic && k == 2 ? LOCK_NOOVERWRITE : 0) == D3D_OK, "%s: a lock after fills", kind);
             quad_at(q, k);
             memcpy(RC32_H(gptr(out) + 64 * (uint32_t)k), q, 64);
-            check(!d3d9_buffer_fill(b, 0, q, 64, 0), "%s: a locked buffer isn't filled", kind);
+            check(!d3d9_buffer_fill(b, 0, q, 64, 0, 0, 64), "%s: a locked buffer isn't filled", kind);
             com(vb, BUF_Unlock, 0);
             DRAWN((2 << k) - 1, "%s, lock %d after fills", kind, k - 1);
         }
@@ -755,7 +756,26 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
         com(vb, BUF_Unlock, 0);
         check(bad == 0, "%s: a read lock after fills sees them (%d quads don't)", kind, bad);
         DRAWN(15, "%s, after a read lock", kind);
-        check(!d3d9_buffer_fill(b, SIZE - 32, q, 64, 0) && !d3d9_buffer_fill(b, SIZE + 1, q, 0, 0), "%s: no fill past the end", kind);
+        check(!d3d9_buffer_fill(b, SIZE - 32, q, 64, 0, 0, 64) && !d3d9_buffer_fill(b, SIZE + 1, q, 0, 0, 0, 0),
+              "%s: no fill past the end", kind);
+        // fills of which the draws read a part: the second quad alone, then the third and fourth, each with the others'
+        // vertices somewhere else
+        for (int r = 0; r < 2; r++) {
+            float four[64], *at = r ? four + 32 : four + 16;
+            for (int k = 0; k < 4; k++) quad_at(four + 16 * k, 3 - k);
+            d3d9_dev_lock(b->dev);
+            d3d9_buffer_fill(b, 0, four, 256, dynamic ? LOCK_DISCARD : 0, 0, 256);
+            quad_at(at, r ? 2 : 1);
+            if (r) quad_at(at + 16, 3);
+            did = d3d9_buffer_fill(b, 0, four, 256, 0, r ? 128 : 64, r ? 256 : 128);
+            d3d9_dev_unlock(b->dev);
+            check(did, "%s: a part filled", kind);
+            DRAWN(r ? 12 : 2, "%s, a fill of what is read, %d", kind, r);
+        }
+        d3d9_dev_lock(b->dev);
+        did = d3d9_buffer_fill(b, 0, q, 64, dynamic ? LOCK_DISCARD : 0, 64, 64) && d3d9_buffer_fill(b, 0, q, 64, 0, 90, 70);
+        d3d9_dev_unlock(b->dev);
+        check(did, "%s: a fill of nothing", kind);
         if (dynamic) {
             did = FILL(3, LOCK_DISCARD);
             d3d9_dev_unlock(b->dev);
@@ -790,7 +810,7 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
         uint32_t vb = gptr(out);
         d3d9_buffer *b = (d3d9_buffer *)d3d9_obj_get(vb, D3D9K_VB);
         d3d9_dev_lock(b->dev);
-        d3d9_buffer_fill(b, 64, quad, 64, 0);
+        d3d9_buffer_fill(b, 64, quad, 64, 0, 0, 64);
         b->aside_lo = 0, b->aside_hi = ROOM;  // (so that a lock brings all of it back, on Linux)
         d3d9_dev_unlock(b->dev);
         check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_READONLY) == D3D_OK, "a filled buffer locked to be read");
@@ -800,10 +820,141 @@ static void fills(uint32_t dev, uint32_t bb, uint32_t rts, uint32_t decl, uint32
         com(vb, RES_Release, 0);
     }
     check(stale == 0, "a new buffer's bytes that nobody wrote are zeros (%d aren't)", stale);
+    owed(dev, rts);
     check(com(dev, DEV_SetRenderTarget, 2, 0, bb) == D3D_OK, "SetRenderTarget back buffer (fills)");
 }
 #undef FILL
 #undef DRAWN
+
+// A static buffer written again and again (d3d9_buffer_from): on Linux each draw copies what it reads that isn't copied
+// yet, from where the game has it. In SRC every PLACE has four quads, turned round with each new writing, so that a draw
+// that meets the last one's bytes shows other quarters.
+enum { OWED = 65536, PLACES = 16, APART = OWED / PLACES };
+static float *owed_src;
+static int owed_turn;
+static void owed_new(void) {
+    owed_turn++;
+    for (int p = 0; p < PLACES; p++)
+        for (int k = 0; k < 4; k++) quad_at(owed_src + (p * APART + 64 * k) / 4, (k + owed_turn + p) & 3);
+}
+static int owed_shown(int p, int mask) {
+    int shown = 0;
+    for (int k = 0; k < 4; k++)
+        if (mask >> k & 1) shown |= 1 << ((k + owed_turn + p) & 3);
+    return shown;
+}
+static void owed(uint32_t dev, uint32_t rts) {
+    uint32_t out = galloc(4);
+    check(com(dev, DEV_CreateVertexBuffer, 6, OWED, USAGE_WRITEONLY, 0, POOL_MANAGED, out, 0) == D3D_OK, "VB 6 (owed)");
+    uint32_t vb = gptr(out);
+    d3d9_buffer *b = (d3d9_buffer *)d3d9_obj_get(vb, D3D9K_VB);
+    owed_src = calloc(1, OWED);
+    char what[80];
+    int took = 0;
+#define SENT() (owed_new(), d3d9_dev_lock(b->dev), took = d3d9_buffer_from(b, owed_src, OWED), \
+                took || d3d9_buffer_fill(b, 0, owed_src, OWED, 0, 0, OWED), d3d9_dev_unlock(b->dev))
+#define AT(p, mask, ...) (com(dev, DEV_SetStreamSource, 4, 0, vb, (p) * APART, 16), snprintf(what, sizeof what, __VA_ARGS__), \
+                          draw_quads(dev, rts, mask, owed_shown(p, mask), what))
+    SENT();
+    check(!took, "written for the first time: all of it goes");
+    AT(0, 15, "owed: the first");
+    SENT();
+#ifdef __linux__
+    const char *f = getenv("LP_D3D9_FILL"), *e = getenv("LP_D3D9_EAGER");
+    int owing = !(f && (*f == '0' || *f == 'a')) && !(e && *e == '1');
+    check(took == owing, "written again: %s", owing ? "what draws read goes" : "all of it goes");
+    uint64_t bytes = d3d9_buffer_uploads[0][1] + d3d9_buffer_uploads[1][1];
+#endif
+    AT(0, 1, "owed: a quad");
+    AT(0, 1, "owed: the same again");
+    AT(0, 6, "owed: more of it");
+    AT(3, 8, "owed: far off");
+    AT(0, 15, "owed: all of the first place");
+#ifdef __linux__
+    bytes = d3d9_buffer_uploads[0][1] + d3d9_buffer_uploads[1][1] - bytes;
+    check(!owing || (bytes >= 256 && bytes < 2048), "owed: %u bytes copied of %u", (uint32_t)bytes, OWED);
+#endif
+    for (int r = 0; r < 4; r++) {  // (one place alone, another the next time, and the first again)
+        SENT();
+        AT(r & 1 ? 9 : 5, 15, "owed: one place or the other, %d", r);
+    }
+    for (int r = 0; r < 3; r++) {  // (what was read the last time goes first, and is not what is read now)
+        SENT();
+        AT(r, 15, "owed: place %d", r);
+        AT(0, 9, "owed: place 0 after %d", r);
+        for (int k = 0; k < 2 * PLACES; k++) AT((k * 7 + r) % PLACES, 1 + (k & 7), "owed: many places, %d of %d", k, r);
+    }
+    SENT();
+    AT(2, 3, "owed: before a read lock");
+    check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_READONLY) == D3D_OK, "owed: a read lock");
+    check(!memcmp(RC32_H(gptr(out)), owed_src, OWED), "owed: a read lock sees all of it");
+    com(vb, BUF_Unlock, 0);
+    float *kept = malloc(OWED);  // (from here on the game may do with its own as it likes)
+    memcpy(kept, owed_src, OWED);
+    memset(owed_src, 0, OWED);
+    AT(2, 15, "owed: after a read lock");
+    AT(5, 15, "owed: another place after a read lock");
+    memcpy(owed_src, kept, OWED);
+    SENT();
+    AT(1, 1, "owed: before a lock that writes");
+    check(com(vb, BUF_Lock, 4, APART, 64, out, 0) == D3D_OK, "owed: a lock that writes");
+    quad_at((float *)RC32_H(gptr(out)), (owed_turn + 1 + 3) & 3);  // (the first quad of place 1, where its fourth is)
+    com(vb, BUF_Unlock, 0);
+    memset(owed_src, 0, OWED);
+    com(dev, DEV_SetStreamSource, 4, 0, vb, APART, 16);
+    draw_quads(dev, rts, 1, owed_shown(1, 8), "owed: what the lock wrote");
+    draw_quads(dev, rts, 14, owed_shown(1, 14), "owed: beside what the lock wrote");
+    AT(9, 15, "owed: another place after a lock that wrote");
+    SENT();
+    AT(4, 1, "owed: before a fill of a part");
+    float q[16];
+    quad_at(q, (owed_turn + 4 + 1) & 3);
+    d3d9_dev_lock(b->dev);
+    check(d3d9_buffer_fill(b, 4 * APART, q, 64, 0, 0, 64), "owed: a fill of a part");
+    d3d9_dev_unlock(b->dev);
+    memset(owed_src, 0, OWED);
+    com(dev, DEV_SetStreamSource, 4, 0, vb, 4 * APART, 16);
+    draw_quads(dev, rts, 1, owed_shown(4, 2), "owed: what the fill wrote");
+    AT(4, 14, "owed: beside what the fill wrote");
+    AT(11, 15, "owed: another place after a fill");
+    check(com(vb, BUF_Lock, 4, 0, 0, out, LOCK_READONLY) == D3D_OK, "owed: a read lock after a fill");
+    check(!memcmp(RC32_H(gptr(out) + 4 * APART), q, 64), "owed: a read lock sees the fill");
+    quad_at(q, (owed_turn + 11) & 3);
+    check(!memcmp(RC32_H(gptr(out) + 11 * APART), q, 64), "owed: and what was there before it");
+    com(vb, BUF_Unlock, 0);
+    SENT();
+    d3d9_dev_lock(b->dev);
+    owed_new();
+    check(d3d9_buffer_fill(b, 0, owed_src, OWED, 0, 0, OWED), "owed: a fill of all of it");
+    d3d9_dev_unlock(b->dev);
+    AT(6, 15, "owed: after a fill of all of it");
+#ifdef __linux__
+    if (f && *f == 'c') {  // the check itself: it has seen nothing wrong so far, and does see it
+        check(d3d9_buffer_checks[0] > 100 && !d3d9_buffer_checks[1] && !d3d9_buffer_checks[2],
+              "fills checked: %u reads, %u, %u", (uint32_t)d3d9_buffer_checks[0], (uint32_t)d3d9_buffer_checks[1],
+              (uint32_t)d3d9_buffer_checks[2]);
+        d3d9_dev_lock(b->dev);
+        d3d9_buffer_fill(b, 0, owed_src, OWED, 0, 16, OWED);
+        d3d9_dev_unlock(b->dev);
+        com(dev, DEV_SetStreamSource, 4, 0, vb, 0, 16);
+        com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, 1, 2);
+        check(!d3d9_buffer_checks[1], "a draw beside what a fill left out");
+        com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, 0, 2);
+        check(d3d9_buffer_checks[1] == 1, "a draw of what a fill left out is noticed");
+        SENT();
+        owed_src[13 * APART / 4] += 1;
+        com(dev, DEV_SetStreamSource, 4, 0, vb, 13 * APART, 16);
+        com(dev, DEV_DrawPrimitive, 3, PT_TRIANGLESTRIP, 0, 2);
+        check(d3d9_buffer_checks[2] == 1, "a byte that changed before it was copied is noticed");
+    }
+#endif
+    SENT();  // (and gone while most of it is owed)
+    com(dev, DEV_SetStreamSource, 4, 0, 0, 0, 0);
+    com(vb, RES_Release, 0);
+    free(owed_src), free(kept);
+#undef SENT
+#undef AT
+}
 
 // --- texture formats -----------------------------------------------------------------------------
 // Each format the layer maps for textures (d3d9_tex_format), filled through LockRect and drawn 1:1 by the ps_2_0

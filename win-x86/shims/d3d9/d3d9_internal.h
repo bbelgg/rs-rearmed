@@ -95,6 +95,10 @@ typedef struct {
     // Unlock of a lock that wrote with neither NOOVERWRITE nor DISCARD (plain), cleared by a DISCARD's new storage
     int plain, waits;
     uint32_t aside_lo, aside_hi;  // bytes a fill wrote into the GPU's copy alone lie in [aside_lo, aside_hi)
+    const uint8_t *src;           // d3d9_buffer_from: what is pending is there, not in mem
+    uint32_t took_lo, took_hi;    // and what draws read of it lies in [took_lo, took_hi)
+    int from_before;              // it was asked for before
+    uint8_t *sent;                // LP_D3D9_FILL=check: for each byte whether a fill left it out
 #endif
 } d3d9_buffer;
 
@@ -103,16 +107,29 @@ typedef struct {
 void d3d9_buffer_sync(d3d9_buffer *b, uint64_t lo, uint64_t hi);
 static inline int d3d9_buffer_pending(const d3d9_buffer *b) { return b && b->pend_hi > b->pend_lo; }
 // For native callers, under the device lock: a Lock of the whole buffer with FLAGS, N bytes from SRC written at OFF and
-// the Unlock, in one. On Linux a vertex buffer's bytes are copied once, from SRC to the GPU's copy. 0: not done, as the
-// buffer is locked or too small.
-int d3d9_buffer_fill(d3d9_buffer *b, uint32_t off, const void *src, uint32_t n, uint32_t flags);
+// the Unlock, in one. On Linux a vertex buffer's bytes are copied once, from SRC to the GPU's copy. Of the N the draws
+// until they are written again read [LO, HI) alone: what the buffer has where the others go is undefined afterwards. 0:
+// not done, as the buffer is locked or too small.
+int d3d9_buffer_fill(d3d9_buffer *b, uint32_t off, const void *src, uint32_t n, uint32_t flags, uint32_t lo,
+                     uint32_t hi);
+// The same for a static vertex buffer that is written again and again, all of its N bytes: each draw copies what it
+// reads that isn't copied yet, so SRC has to stay, and stay as it is, until the next of these, a Lock or the buffer's
+// end. 0: not done, as for one that is written for the first time, a small one, and everywhere but on Linux.
+int d3d9_buffer_from(d3d9_buffer *b, const void *src, uint32_t n);
+// The smallest and the largest of N indices from START, for native callers; 0: the buffer hasn't so many
+int d3d9_index_range(d3d9_buffer *ib, uint32_t start, uint32_t n, uint32_t *mn, uint32_t *mx);
 #ifdef __linux__
 // Those uploads so far, by kind: [0] written without waiting for the GPU, [1] with glBufferSubData; count and bytes.
 // The tests read them; the device's release logs them. d3d9_buffer_unsync (the tests'): whether they may be [0],
 // decided at the first with the context made. d3d9_events: event queries that waited for the GPU, [0] issued, [1]
 // GetData's answers of not yet.
-// d3d9_buffer_fills: d3d9_buffer_fill's, the same way.
-extern uint64_t d3d9_buffer_uploads[2][2], d3d9_buffer_fills[2][2];
+// d3d9_buffer_fills: d3d9_buffer_fill's, the same way. d3d9_buffer_left: how many fills left bytes out, and the bytes;
+// how many were d3d9_buffer_from's, and their bytes, before any draw took some.
+extern uint64_t d3d9_buffer_uploads[2][2], d3d9_buffer_fills[2][2], d3d9_buffer_left[2][2];
+// LP_D3D9_FILL=check: a draw is about to read [LO, HI) of B, which has a map of what it was sent. d3d9_buffer_checks:
+// such reads, those that met a byte no fill had sent, and pieces copied late that had changed since d3d9_buffer_from.
+void d3d9_buffer_read(d3d9_buffer *b, uint64_t lo, uint64_t hi);
+extern uint64_t d3d9_buffer_checks[3];
 extern uint64_t d3d9_events[2];
 void d3d9_buffer_log_uploads(void);
 int d3d9_buffer_unsync(void);

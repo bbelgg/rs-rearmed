@@ -379,7 +379,9 @@ Being looked into, with no promise of if or when:
   [DESIGN.md](../DESIGN.md#native-drawing)). It is compiled there and off, as nobody has run it there. What is owed:
   - a song and the menus with `LP_NATIVE_DRAW=check`, which has to log `0 different`;
   - the same with `LP_NATIVE_DRAW=1`, and its pictures;
-  - the game thread's time with each.
+  - the game thread's time with each;
+  - the large static buffers, which are uploaded whole there, 2.4 MB a frame in a song, of which the draws read a tenth.
+    On Linux `d3d9_buffer_from` leaves the rest out.
 - **More of the engine's drawing, native** (not started): the lights of a mesh (0x1759150), a mesh's place
   (0x174f880), and the steps that three classes of shader have of their own (0x17bb150, 0x17be840, 0x1768e10). A light,
   a bone and a value worked out from two others still go through the engine's own functions, one by one.

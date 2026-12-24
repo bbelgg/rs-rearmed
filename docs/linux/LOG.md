@@ -2059,9 +2059,11 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   | | The game's thread, % of a core | Its instructions a frame | All threads |
   |---|---|---|---|
   | Before (with the SSE change above) | 73.4 (71.9 to 75.6) | 36.2 million | 117.2 |
-  | After | **61.7** (59.4 to 62.8) | 28.4 million | 104.0 |
+  | After | 61.7 (59.4 to 62.8) | 28.4 million | 104.0 |
+  | And only the vertices that the draws read copied | **55.6** (54.3 to 58.1) | 27.1 million | 97.4 |
 
-  Four runs of 45 s each, in turn. The parts, switched on one after another within three runs of 140 s, every half
+  Four runs of 45 s each, in turn. The last row was measured later, in turn with the program of the row above it, which
+  came out at 60.9 then (58.8 to 63.2). The parts, switched on one after another within three runs of 140 s, every half
   second another one, so that all see the same song:
 
   | | Points of a core |
@@ -2071,17 +2073,22 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   | the shader program in use no longer tracked | -1.1 |
   | the engine's drawing native | -3.9 |
   | the vertices copied once | -2.6 |
+  | only those that the draws read | -3.7 |
 
   - Each figure is good to about half a point. The same code measured against itself in those runs came out 0.6 higher,
     0.7 lower and 0.7 higher, 0.2 in the mean.
   - Two parts have no switch. One is how the layer finds its objects. The other is that it looks for the vertices a draw
     reads only when there is something to upload: for 27 of 293 indexed draws a frame, not for all of them. To keep what
     it found, and to look with vectors, saved too little to see here.
+  - Most vertices that the game sends are of no use: 23.9 GB from the start through those 45 s of the song, of which the
+    draws read 1.5. Of the 3.7 points, 2.6 are for the streams that are written for every draw, and 1.1 for six large
+    static buffers.
   - The layer alone, with the recorded calls of that song, four runs each, in turn: 3.30 ms a frame of the thread before
     and 2.24 ms after. The search for the vertices is 0.6 ms of that, the largest step.
   - The pictures of the recorded start, menus and song are the same to the byte before and after, on that PC and on the
     Bazzite PC. In the game, 8.4 million calls of the drawing were compared (`LP_NATIVE_DRAW=check`), with no
-    difference, and as many again with rearmed-mods 0.23.0 loaded.
+    difference, and as many again with rearmed-mods 0.23.0 loaded. Half a million times what a draw reads was held to
+    what its buffers had been sent (`LP_D3D9_FILL=check`): nothing was missing.
   - Not run on arm64 hardware. Its tests pass under qemu.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.

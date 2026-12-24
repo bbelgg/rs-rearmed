@@ -653,12 +653,9 @@ struct d3d9_index_seen { uint32_t start, n, mn, mx; };
 // The vertex range an indexed draw reads: the smallest and largest index of its indices, read from the
 // guest copy of the index buffer, plus the base vertex. Only computed when a stream of the draw that
 // goes by vertices has bytes pending upload.
-static void index_range(vrange *r) {
-    d3d9_buffer *ib = r->ib;
-    uint32_t start = r->start, n = r->n, isz = ib->format == FMT_INDEX32 ? 4 : 2;
-    r->ib = 0;
-    r->all = 1;
-    if ((uint64_t)start * isz + (uint64_t)n * isz > ib->size || !n) return;
+int d3d9_index_range(d3d9_buffer *ib, uint32_t start, uint32_t n, uint32_t *smallest, uint32_t *largest) {
+    uint32_t isz = ib->format == FMT_INDEX32 ? 4 : 2;
+    if ((uint64_t)start * isz + (uint64_t)n * isz > ib->size || !n) return 0;
     struct d3d9_index_seen *e = 0;
     if (!ib->locks) {  // (while it is locked its indices may change)
         if (!ib->seen) ib->seen = calloc(SEEN, sizeof *ib->seen);
@@ -681,9 +678,17 @@ static void index_range(vrange *r) {
         }
         if (e) *e = (struct d3d9_index_seen){start, n, mn, mx};
     }
+    *smallest = mn;
+    *largest = mx;
+    return 1;
+}
+static void index_range(vrange *r) {
+    uint32_t mn, mx;
+    r->all = !d3d9_index_range(r->ib, r->start, r->n, &mn, &mx);
+    r->ib = 0;
+    if (r->all) return;
     r->lo = (int64_t)r->base + mn;
     r->hi = (int64_t)r->base + mx + 1;
-    r->all = 0;
 }
 
 // Set up program, constants, textures and attributes for a draw. base: base vertex index;
@@ -783,6 +788,20 @@ static int draw_prep(d3d9_device *d, int32_t base, uint32_t up_stride, int *inst
                     } else {
                         off = s->vb_off[e->stream] + e->offset + (uintptr_t)((int64_t)base * stride);
                     }
+#ifdef __linux__
+                    if (__builtin_expect(vb->sent != 0, 0)) {  // LP_D3D9_FILL=check
+                        uint64_t so = s->vb_off[e->stream];
+                        uint32_t end = e->offset + (uint32_t)size * (type == GL_FLOAT           ? 4
+                                                                     : type == GL_UNSIGNED_BYTE ? 1
+                                                                                                : 2);
+                        uint32_t n = divisor ? (inst_count + divisor - 1) / divisor : 1;
+                        if (vr.ib && !divisor) index_range(&vr);
+                        if (divisor && n) d3d9_buffer_read(vb, so + e->offset, so + (uint64_t)(n - 1) * stride + end);
+                        else if (!divisor && !vr.all && vr.lo >= 0 && vr.hi > vr.lo)
+                            d3d9_buffer_read(vb, so + (uint64_t)vr.lo * stride + e->offset,
+                                             so + (uint64_t)(vr.hi - 1) * stride + end);
+                    }
+#endif
                     if (d3d9_buffer_pending(vb)) {
                         // to the end of the last element read (an element may reach past the stride)
                         uint64_t so = s->vb_off[e->stream], tail = e->offset + 16u;

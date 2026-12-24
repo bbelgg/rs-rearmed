@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "rc_abi.h"
 
@@ -247,24 +248,55 @@ static jv jv_song_stats(jv entry, const uint8_t *id, const char *part) {
   }
   return v;
 }
-// The "Attributes" of the first of a list's songs whose "SongKey" is KEY: the value, 0 for none, or JV_NOT_KNOWN
+// One of a list's songs: its "Attributes", and their "SongKey" into *KEY (0: it has none). 0 for one that is no song, or
+// JV_NOT_KNOWN
+static jv jv_song_at(jv_each *e, jv k, const jv_name *at, const jv_name *sk, const char **key) {
+  *key = 0;
+  e->k = k;
+  jv v = jv_each_next(e);
+  if (!v || v == JV_NOT_KNOWN) return v;  // (a reference to nothing is not in the original's list)
+  if (!(v = jv_object(v)) || v == JV_NOT_KNOWN) return v;
+  if (!(v = jv_find(v, at)) || v == JV_NOT_KNOWN) return v;
+  if (!(v = jv_object(v)) || v == JV_NOT_KNOWN) return v;
+  return jv_text(v, sk, key) < 0 ? JV_NOT_KNOWN : v;
+}
+// The "Attributes" of the first of a list's songs whose "SongKey" is KEY, a text of the game's: the value, 0 for none, or
+// JV_NOT_KNOWN. Lessons asks for all of its lessons in one go, so the places of the keys passed on the way are kept that
+// long (a text is there once, and its place says which it is). They only say where to look first: what is there is read
+// again, and for a key that isn't among them the rest of the songs are looked through.
 static jv jv_song_of_key(jv list, const char *key) {
-  jv_name at = jv_name_of("Attributes"), sk = jv_name_of("SongKey");
-  const char *k;
+  enum { KEPT_MS = 250 };
+  static struct { jv list, at, first, n, upto; size_t room; const char **key; int64_t since; char busy; } seen;
   jv_each e;
   if (!jv_each_of(list, &e)) return JV_NOT_KNOWN;
-  while (e.k < e.n) {
-    jv v = jv_each_next(&e);
-    if (!v) continue;  // a reference to nothing is not in the original's list
-    if (v == JV_NOT_KNOWN || (v = jv_object(v)) == JV_NOT_KNOWN) return JV_NOT_KNOWN;
-    if (!v) continue;
-    if ((v = jv_find(v, &at)) == JV_NOT_KNOWN || (v && (v = jv_object(v)) == JV_NOT_KNOWN)) return JV_NOT_KNOWN;
-    if (!v) continue;
-    int r = jv_text(v, &sk, &k);
-    if (r < 0) return JV_NOT_KNOWN;
-    if (r && !strcmp(k, key)) return v;
+  const jv at = e.items ? e.items : e.m.map, first = e.items ? 0 : e.m.first;
+  const int mine = !__atomic_test_and_set(&seen.busy, __ATOMIC_ACQUIRE);  // (one thread's at a time)
+  const jv_name an = jv_name_of("Attributes"), sn = jv_name_of("SongKey");
+  const char *its;
+  jv v = 0, k = 0;
+  if (mine) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    const int64_t now = (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+    if (seen.list != list || seen.at != at || seen.first != first || seen.n != e.n || now - seen.since > KEPT_MS) {
+      if (seen.room < e.n) free(seen.key), seen.key = malloc((seen.room = e.n + 1000) * sizeof *seen.key);
+      if (!seen.key) seen.room = 0;
+      seen.list = list, seen.at = at, seen.first = first, seen.n = e.n, seen.upto = 0, seen.since = now;
+    }
+    while (k < seen.upto && seen.key[k] != key) k++;
+    if (k < seen.upto) {
+      v = jv_song_at(&e, k, &an, &sn, &its);
+      if (!v || v == JV_NOT_KNOWN || its != key) seen.upto = k = 0, v = 0;
+    }
   }
-  return 0;
+  for (; !v && k < e.n; k++) {
+    v = jv_song_at(&e, k, &an, &sn, &its);
+    if (v == JV_NOT_KNOWN) break;
+    if (mine && k < seen.room) seen.key[k] = its, seen.upto = k + 1;
+    if (!v || !its || (its != key && strcmp(its, key))) v = 0;
+  }
+  if (mine) __atomic_clear(&seen.busy, __ATOMIC_RELEASE);
+  return v;
 }
 // v's number of that name into *n, left as it is where there is none, as the games truncate it: 0 not known
 static int jv_whole(jv v, const jv_name *nm, int32_t *n) {

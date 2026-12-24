@@ -668,6 +668,8 @@ These of the game's functions now read the same values in place:
 | the interned keys, a text by name, a text in a list, a printf into a string | the same in many more steps |
 | a new member of an object (not released) | swapped it past all the others, one by one, with six counts a swap, most of them under a lock |
 
+- Lessons asks for the song of each lesson in one go. The places of the keys passed on the way are kept that long, so
+  the songs are looked through once (not released).
 - A native one that meets something it doesn't know (a path, another kind of value) hands the untouched call to the
   game's own function. So does the tuning's name while a mod has a hook on a mid point inside it. Seven-String Guitar
   has two.

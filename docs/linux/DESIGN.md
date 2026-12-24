@@ -904,6 +904,8 @@ that reads them. These of the game's functions now read the same values in place
 | the profile as text | copied the whole tree, printed the copy token by token and destroyed it |
 | the interned keys, a printf into a string | the same in many more steps |
 
+- Lessons asks for the song of each lesson in one go. The places of the keys passed on the way are kept that long, so
+  the songs are looked through once.
 - How a value is read is one source for both games (`overrides/mods/json_values.h`), for 32 and 64 bits.
 - A native one that meets something it doesn't know (a path, a name twice in an object, another kind of value) hands
   the untouched call to the game's own function. So does the tuning's name while a mod has a hook on a mid point

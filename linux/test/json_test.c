@@ -333,17 +333,23 @@ static double keys(void) {
 }
 
 // --- an object that gets members, and loses some --------------------------------------------------------------------
+typedef struct { uint8_t *at[4], *end; } pairs;  // its pairs in turn: the pair, its block, the block's end, the map
+static pairs walk(uint64_t *o) {
+  pairs w;
+  memcpy(w.at, (uint8_t *)o + RC_OFF(json_object_members) + 0x10, sizeof w.at);
+  memcpy(&w.end, (uint8_t *)o + RC_OFF(json_object_members) + 0x30, 8);
+  return w;
+}
+static void walk_on(pairs *w) {
+  if ((w->at[0] += 16) == w->at[2]) memcpy(&w->at[1], w->at[3] += 8, 8), w->at[0] = w->at[1], w->at[2] = w->at[1] + 0x200;
+}
 // What it holds, written down: each member's name, the count of its key, its value's count and place in the text
 static void members_put(uint64_t *o) {
-  uint8_t *at[4], *end;
-  memcpy(at, (uint8_t *)o + RC_OFF(json_object_members) + 0x10, sizeof at);  // (the pair, its block, the block's end, the map)
-  memcpy(&end, (uint8_t *)o + RC_OFF(json_object_members) + 0x30, 8);
-  while (at[0] != end) {
-    uint64_t *pair = (uint64_t *)at[0], *v = (uint64_t *)pair[1];
+  for (pairs w = walk(o); w.at[0] != w.end; walk_on(&w)) {
+    uint64_t *pair = (uint64_t *)w.at[0], *v = (uint64_t *)pair[1];
     PUT("%s %d %d ", gstr_begin((const gstr *)pair[0]), *(int32_t *)(pair[0] + 0x28), v ? *(int32_t *)(v + 1) : -1);
     uint64_t *in = v ? object_in(v) : NULL, *n = in ? member(in, "n") : NULL;
     if (n) PUT("%.0f\n", *(double *)((uint8_t *)n + RC_OFF(json_number_value)));
-    if ((at[0] += 16) == at[2]) memcpy(&at[1], at[3] += 8, 8), at[0] = at[1], at[2] = at[1] + 0x200;
   }
   PUT(";\n");
 }
@@ -473,6 +479,34 @@ static size_t menus_ask(uint64_t *got, char *texts, double took[3]) {
   }
   took[0] = (t1 - t0) / (4 * m.nid), took[1] = (t2 - t1) / m.nl, took[2] = (now() - t2) / m.nt;
   return n;
+}
+
+// Songs that go and come between a lesson's questions, both ways compared for each (RS_NATIVE_JSON=check's mode)
+static void songs_come_and_go(void) {
+  uint64_t *headers = member(manifests, "Songs.Headers");
+  for (int k = 0; k < 400; k++) {
+    uint64_t *v = NULL, *lesson = m.lesson[rnd((uint64_t)m.nl)], *key = NULL;
+    OV_GUEST(record_by_etude, A(&v), 0, A(&lesson));
+    if (v) let_go(v);
+    if (k % 3) continue;
+    char t[128];
+    if (k % 2) {  // the first with a key goes, or its key is another; else one more comes, to any place
+      pairs first = walk(headers);
+      for (uint64_t n = rnd(1000); n && first.at[0] != first.end; n--) walk_on(&first);
+      OV_GUEST(json_key_make, A(&key), A(gstr_begin((const gstr *)((uint64_t *)first.at[0])[0])));
+      OV_GUEST(json_object_remove, A(headers), A(&key));
+    } else {
+      snprintf(t, sizeof t, "%016llX", (unsigned long long)rnd(0));
+      OV_GUEST(json_key_make, A(&key), A(t));
+    }
+    if (k % 4) {
+      snprintf(t, sizeof t, "{\"Attributes\" : {\"SongKey\" : \"key%d\"}}", (int)rnd(900));
+      v = parse(t);
+      OV_GUEST(json_object_set, A(headers), A(&key), A(&v));
+      let_go(v);
+    }
+    OV_GUEST(json_key_free, A(&key));
+  }
 }
 
 static char *read_file(const char *path, size_t *n) {
@@ -634,6 +668,8 @@ int main(int argc, char **argv, char **envp) {
   if (real)
     printf("a save's text: the profile given, %.2f MB: the game's %.2f ms, the native %.2f\n",
            (double)docs[0].want_n / 1e6, docs[0].game * 1e3, docs[0].mine * 1e3);
+  rs_json_set_mode(2);
+  songs_come_and_go();
   for (int k = 0; k < n; k++) let_go(docs[k].document);
   CHECK(!rs_json_different(), "the two ways differ (RS_NATIVE_JSON=check)");
   if (failures) printf("json test: %d of %d checks failed\n", failures, checks);

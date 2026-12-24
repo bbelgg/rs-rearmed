@@ -36,7 +36,7 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 // Written by PostEvent's hooks on any thread, read by the frame, under g_lock
 #define NPOSTED 16
 static struct { char selected[128]; uint32_t selects, posts; struct { char song[128]; uint32_t id; } at[NPOSTED]; } g_posted;
-static rc_game_state g_now;  // the last frame's, under g_lock
+static rc_game_state g_now = {.hits = -1, .misses = -1, .time = -1};  // the last frame's, under g_lock
 static int g_known;          // hooks taken: 1, refused: -1
 static __thread char t_song[128];  // the PostEvent running on this thread is this song's
 

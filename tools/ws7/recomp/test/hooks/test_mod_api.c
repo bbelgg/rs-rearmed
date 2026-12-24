@@ -338,6 +338,7 @@ static void feed(void) {
   CHECK(!rs_feed_line(&e, line, 40));
   e.kind = RC_GAME_NOTE, e.note = &note;
   CHECK(rs_feed_line(&e, line, sizeof line) && strstr(line, "\"player\":1,\"hit\":false,\"counted\":false,\"at\":2.000"));
+  CHECK(strstr(line, "\"chord\":\"\",\"string\":2,\"fret\":0,\"frets\":[-1,-1,0,-1,-1,-1]}"));
   struct stat st;
   CHECK(!rs_feed_open(dir));
   snprintf(line, sizeof line, "%s/feed.sock", dir);

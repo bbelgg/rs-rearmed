@@ -121,11 +121,12 @@ Each line is a JSON object. `event` says what it is:
 | `end` | The song is over, was left or started over | `finished`: true if it played to its end |
 | `time` | Ten times a second while a song plays | |
 | `tone` | A player's tone changes | `player`, `tone` |
-| `note` | A note or chord was hit or missed | `player`, `hit`, `counted`, `at`, `played`, `chord`, `frets` |
+| `note` | A note or chord was hit or missed | `player`, `hit`, `counted`, `at`, `played`, `chord`, `string`, `fret`, `frets` |
 | `notes` | The counts of hits and misses went up | |
 
 All but `hello` also have `menu`, `song` (the song's key), `time` (seconds, -1 without a song), `hits` and `misses` (-1
-where the game keeps none). Players and tones are counted from 0. `frets` has six numbers from the lowest string, -1 for
-one that isn't played. `at` is the note's time, and `played` when it was hit (for a miss, the note's time). `counted` is
+where the game keeps none). Players and tones are counted from 0. `string` is counted from 0, the lowest of the six, and
+is -1 for a chord. On a guitar with more, the seventh is 6 and the eighth 7. `frets` has six numbers from the lowest
+string, -1 for one that isn't played. `at` is the note's time, and `played` when it was hit (for a miss, the note's time). `counted` is
 false for a note the game leaves out of its counts. `tone` is the tone's slot. Skip an event or a field you don't know:
 later releases may add some.

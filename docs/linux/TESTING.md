@@ -938,7 +938,7 @@ showed with one copy and not with another ([LOG.md](LOG.md), 2026-12-08).
 **To Learn & Play's ADV DISPLAY SETTINGS** (2026-12-19), with `RS_STEAM_LOG=1 RS_MODS_LOG=1`:
 `@callback 1101,40:24,50:24,@DLC:,25:31,30:7d,33:7d,36:7d,40:24,48:7d,51:7d,54:7d,58:24`, then Down, 3 s apart, through
 the game's rows to RS Re-ARMed's. The menu's first opening logs how many those are. In that run it was
-`menu options: 10 in Adv Display Settings`. It is 11 since ANTI-ALIASING was added.
+`menu options: 10 in Adv Display Settings`. It is 12 since MOD SETTINGS was added.
 
 **To a song's note highway in Learn & Play with no cable** (2026-12-20). On the Bazzite PC's GPU, with
 `SDL_VIDEODRIVER=offscreen`, `RS_FULLSCREEN=0`, `RS_AUDIO=silent`, `RS_MODS_LOG=1`, `LP_INPUT_WAIT=300` and no mods.

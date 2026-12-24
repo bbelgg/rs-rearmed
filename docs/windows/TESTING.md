@@ -448,8 +448,9 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - Each change is a `[rs-mods] menu options:` line in the log, with the switch and its value. SHARPENING,
     ANTI-ALIASING, TEXTURE FILTERING and COLOR change the picture as soon as Edit Setting closes. Their lines add
     `, at once`, and the renderer logs an `[rs-mtl]` line.
-  - The menu's first opening logs `menu options: 11 in Adv Display Settings`. It is 11 on Linux too, of
+  - The menu's first opening logs `menu options: 12 in Adv Display Settings`. It is 12 on Linux too, of
     [its own list](../linux/DESIGN.md#built-in-fixes-and-mods), whose ANTI-ALIASING is Down fourteen times.
+  - MOD SETTINGS is the last row: Down 26 times, then as in the Mac edition.
   - A build started without the app writes `options.env` to `LP_HOME` only when `LP_HOME` is set.
   - With the mouse, as in the Mac edition ([its page](../mac/TESTING.md)): the scroll bar is at x 686, and a row at
     x 250 (a press opens it). Esc while the button is held leaves no drag behind.
@@ -560,6 +561,14 @@ test runs showed. Wait for the `menu:` line, or look at a snapshot, rather than 
   - **No mod without the guard.** A copy of the app without `Contents/MacOS/libnetguard.dylib` logs
     `[rc] mods not loaded: no libnetguard.dylib beside the app`. With `LP_MODS_GUARD=1` (a restart that lost the
     guard) it logs `the network guard did not load`. Neither has a `[probe]` line.
+- **What a mod hears of a song** (both editions). With `tools/mod-template`'s mod and `RS_FEED=1`, connect
+  `nc -U <home>/feed.sock` before the song and follow the lines.
+  - A song played to its end says `"finished":true`. One left by the pause menu, before or after the first note, says
+    false. RESTART gives an `end` and a `start`, also a few seconds into the song.
+  - In a song of single notes with nothing to ignore, such as Brannan Street Blues, the `end` line's hits and misses add
+    up to its notes (284).
+  - The feed needs a home. A Learn & Play build outside an app has none, and says so in the log. Its `rs2014_lp` and
+    libraries in `ANY.app/Contents/MacOS`, with `LP_HOME`, `LP_IMAGE` and `LP_DLL_DIR` set, has one.
 - **The rearmed-mods library.** Hotkeys must stay quiet in the song search and in a text entry dialog (a new
   profile's name), and fire again after Esc. Try `lpshift`, then `i`, `l`, `5`, `f`. Then `lpshift`, `qq`, Return
   (no match: the box stays open), `i`. Then a click, `i`. Firing shows as `song timer`, `volume:`, `lyrics` and

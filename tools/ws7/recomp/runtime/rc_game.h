@@ -37,7 +37,7 @@ enum {
 typedef struct rc_note {
   float time, sustain;  // seconds
   uint32_t mask;        // the chart's flags, as the game has them (a SNG note's NoteMask)
-  int8_t string, fret;  // string 0 is the lowest; of a chord -1
+  int8_t string, fret;  // string 0 is the lowest of the six, 6 and 7 a mod's seventh and eighth; of a chord -1
   int8_t frets[6];      // a chord's, by string: -1 not played; of a single note all -1 but its own
   char chord[32];       // a chord's name ("Em7"), "" for none
 } rc_note;

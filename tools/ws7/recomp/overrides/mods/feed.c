@@ -87,9 +87,10 @@ int rs_feed_line(const rc_game_event *e, char *out, size_t n) {
     char chord[200];
     const rc_note *t = &e->note->note;
     len += snprintf(out + len, n - (size_t)len,
-                    ",\"player\":%d,\"hit\":%s,\"counted\":%s,\"at\":%.3f,\"played\":%.3f,\"chord\":%s,\"frets\":[%d,%d,%d,%d,%d,%d]",
+                    ",\"player\":%d,\"hit\":%s,\"counted\":%s,\"at\":%.3f,\"played\":%.3f,\"chord\":%s,\"string\":%d,\"fret\":%d,"
+                    "\"frets\":[%d,%d,%d,%d,%d,%d]",
                     e->note->player, e->note->hit ? "true" : "false", e->note->counted ? "true" : "false", t->time,
-                    e->note->hit_time, quoted(t->chord, chord, sizeof chord), t->frets[0], t->frets[1], t->frets[2],
+                    e->note->hit_time, quoted(t->chord, chord, sizeof chord), t->string, t->fret, t->frets[0], t->frets[1], t->frets[2],
                     t->frets[3], t->frets[4], t->frets[5]);
   }
   if (len < 0 || (size_t)len + 3 > n) return 0;

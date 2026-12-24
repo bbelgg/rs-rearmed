@@ -634,6 +634,9 @@ runs showed. Wait for the `menu:` line, or look at a snapshot, rather than count
   - Each change is a `menu options:` line in the log, with the switch and its value.
   - A switch set with `launchctl setenv` to another value than `options.env`'s greys its row (for the renderer,
     `RS_GL_BACKEND`). The row shows the value and SET FOR THIS SESSION, with a `menu options:` line at the start.
+  - MOD SETTINGS is the last row, and Up at the top doesn't wrap, so press Down 26 times. Return opens the mods' page
+    over the list: arrows choose and change, Escape closes the page alone. It lists a mod only when that mod has
+    settings, as `tools/mod-template` has.
   - With the mouse, in a 1280x720 window (engine pixels, as the movie's): the list's scroll bar is at x 686, from y 40
     to 680. A press there and a move drag the focus along it. A press on a row (x 250) opens it.
   - Esc while the button is held, then the release, then Return on ADV DISPLAY SETTINGS: the reopened list doesn't

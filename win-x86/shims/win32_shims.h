@@ -88,6 +88,10 @@ void w32_host_root(const char *dir);
 const char *w32_game_dir_win(void);
 
 // --- strings
+// The host's strings and names of files are UTF-8, and a byte in them that isn't a part of any is one of U+DC80 to
+// U+DCFF in UTF-16. MultiByteToWideChar and WideCharToMultiByte have that too, as a code page of this layer's own: Wine's
+// C runtime converts the names it is given with it (win-x86/crt/wine). 65001, UTF-8, is as Windows has it.
+#define W32_CP_NAMES 0x1fde9u
 // UTF-16 guest string -> UTF-8 host buffer (n bytes, NUL-terminated). Returns out.
 char *w32_wstr(uint32_t g, char *out, size_t n);
 // UTF-8 -> UTF-16 into guest memory at g (cap code units, NUL-terminated when it fits); returns

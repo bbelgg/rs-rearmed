@@ -510,6 +510,29 @@ static void k_GetFileInformationByHandle(rc_ctx *c) {
   w32_wr32(b + 48, (uint32_t)st.st_ino);
   w32_ret(c, 1, 2);
 }
+// ntdll's NtQueryInformationFile (handle, status block, buffer, its size, class), for the two classes Wine's _fstat asks
+static void n_NtQueryInformationFile(rc_ctx *c) {
+  struct stat st;
+  w32_obj *o = w32_handle_get(w32_arg(c, 0), H_FILE);
+  uint32_t b = w32_arg(c, 2), n = w32_arg(c, 3), class = w32_arg(c, 4), status = 0;
+  if (!o || rc_file_fstat(o->u.file.fd, &st)) {
+    status = 0xc0000008u;  // STATUS_INVALID_HANDLE
+  } else if (class == 4 && n >= 40) {  // FileBasicInformation: the times, and the attributes
+    w32_wr64(b, filetime(ST_CREATED(st)));
+    w32_wr64(b + 8, filetime(ST_READ(st)));
+    w32_wr64(b + 16, filetime(ST_WRITTEN(st)));
+    w32_wr64(b + 24, filetime(ST_WRITTEN(st)));
+    w32_wr64(b + 32, attrs(&st, o->u.file.path ? o->u.file.path : ""));
+  } else if (class == 5 && n >= 24) {  // FileStandardInformation: the size (as allocated, and its own), and the links
+    w32_wr64(b, ((uint64_t)st.st_size + 4095) & ~4095ull);
+    w32_wr64(b + 8, (uint64_t)st.st_size);
+    w32_wr32(b + 16, (uint32_t)st.st_nlink);
+    w32_wr32(b + 20, S_ISDIR(st.st_mode) ? 0x100 : 0);
+  } else {
+    status = 0xc0000003u;  // STATUS_INVALID_INFO_CLASS
+  }
+  w32_ret(c, status, 5);
+}
 static void k_LockFile(rc_ctx *c) { w32_ret(c, 1, 5); }
 static void k_UnlockFile(rc_ctx *c) { w32_ret(c, 1, 5); }
 static void k_DeviceIoControl(rc_ctx *c) {
@@ -595,21 +618,25 @@ static void k_RemoveDirectoryA(rc_ctx *c) { w32_ret(c, do_path(c, w32_cstr(w32_a
 static void k_RemoveDirectoryW(rc_ctx *c) { char n[1024]; w32_ret(c, do_path(c, w32_wstr(w32_arg(c, 0), n, sizeof n), rmdir, "rmdir"), 1); }
 static void k_CreateDirectoryA(rc_ctx *c) { w32_ret(c, do_path(c, w32_cstr(w32_arg(c, 0)), mkdir1, "mkdir"), 2); }
 static void k_CreateDirectoryW(rc_ctx *c) { char n[1024]; w32_ret(c, do_path(c, w32_wstr(w32_arg(c, 0), n, sizeof n), mkdir1, "mkdir"), 2); }
-static int move(rc_ctx *c, const char *a, const char *b) {
+static int move(rc_ctx *c, const char *a, const char *b, int replace) {
   char ha[PATH_MAX], hb[PATH_MAX];
   struct stat st;
   // the game folder is read-only here too: a file only there is copied to the overlay and that copy moves
   path_w(a, ha, sizeof ha, 2);
   path_w(b, hb, sizeof hb, 1);
-  if (!stat(hb, &st)) { w32_set_error(c, W32_ERROR_ALREADY_EXISTS); return 0; }  // MoveFile does not replace
+  if (!replace && !stat(hb, &st)) { w32_set_error(c, W32_ERROR_ALREADY_EXISTS); return 0; }
   int ok = rename(ha, hb) == 0;
   if (!ok) set_errno_err(c);
   return ok;
 }
-static void k_MoveFileA(rc_ctx *c) { w32_ret(c, move(c, w32_cstr(w32_arg(c, 0)), w32_cstr(w32_arg(c, 1))), 2); }
+static void k_MoveFileA(rc_ctx *c) { w32_ret(c, move(c, w32_cstr(w32_arg(c, 0)), w32_cstr(w32_arg(c, 1)), 0), 2); }
 static void k_MoveFileW(rc_ctx *c) {
   char a[1024], b[1024];
-  w32_ret(c, move(c, w32_wstr(w32_arg(c, 0), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b)), 2);
+  w32_ret(c, move(c, w32_wstr(w32_arg(c, 0), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b), 0), 2);
+}
+static void k_MoveFileExW(rc_ctx *c) {  // MOVEFILE_REPLACE_EXISTING is 1
+  char a[1024], b[1024];
+  w32_ret(c, move(c, w32_wstr(w32_arg(c, 0), a, sizeof a), w32_wstr(w32_arg(c, 1), b, sizeof b), w32_arg(c, 2) & 1), 3);
 }
 
 // --- current directory, full paths, temp, drives -----------------------------------------------
@@ -904,6 +931,7 @@ static const w32_export fns[] = {
     E(GetFileAttributesA), E(GetFileAttributesW), E(GetFileAttributesExA), E(GetFileAttributesExW),
     E(SetFileAttributesA), E(SetFileAttributesW), E(DeleteFileA), E(DeleteFileW), E(RemoveDirectoryA),
     E(RemoveDirectoryW), E(CreateDirectoryA), E(CreateDirectoryW), E(MoveFileA), E(MoveFileW),
+    E(MoveFileExW),
     E(GetCurrentDirectoryA), E(GetCurrentDirectoryW), E(SetCurrentDirectoryA), E(SetCurrentDirectoryW),
     E(GetWindowsDirectoryA), E(GetSystemDirectoryA),
     E(GetFullPathNameA), E(GetFullPathNameW), E(GetTempPathA), E(GetTempPathW), E(GetTempFileNameA),
@@ -913,3 +941,5 @@ static const w32_export fns[] = {
 };
 extern const w32_dll w32_dll_kernel32_sync;
 W32_DLL(w32_dll_kernel32_file, "kernel32.dll", fns, &w32_dll_kernel32_sync);
+static const w32_export nt_fns[] = {{"NtQueryInformationFile", n_NtQueryInformationFile}};
+W32_DLL(w32_dll_ntdll_file, "ntdll.dll", nt_fns, 0);

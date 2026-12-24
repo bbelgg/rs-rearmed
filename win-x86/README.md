@@ -53,7 +53,7 @@ in).
   - `build.sh`: all of them, then the link.
 - `shims/`: the Win32 seam.
   - `win32_dispatch.c`: imports by name.
-  - `win32_kernel32.c`, `win32_kfile.c`, `win32_ksync.c`: kernel32.
+  - `win32_kernel32.c`, `win32_kfile.c`, `win32_ksync.c`: kernel32. `win32_ntdll.c`: ntdll.
   - `win32_heap.c`: the guest's heap. `win32_heap_old.c` is 1.24.0's, kept for one release.
   - `win32_user32.c`: user32.
   - `win32_input.c`: keyboard and mouse from the host window.

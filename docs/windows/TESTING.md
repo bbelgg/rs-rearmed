@@ -77,6 +77,7 @@ The rows marked "below" check this:
   - The heap (`test_heap`, not released): the edges of each call, every block's contents and bounds against a record, eight
     threads that free each other's blocks, and that freed memory is used again. It runs once more with `LP_HEAP=old`.
   - The host frames that `RC32_LOG_RAISE` and `LP_PROF_IMPORTS` print (`test_frames`).
+  - What only a C runtime asks of kernel32 and ntdll (`test_kernel32`): locales by name, the clock, scanf's bit sets.
 - **Audio layer.**
   - The faces: endpoints and names, formats, rings, exclusive event mode and trimming.
   - A shared stream filled from a thread that sleeps and looks for room, as PortAudio fills the game's, with

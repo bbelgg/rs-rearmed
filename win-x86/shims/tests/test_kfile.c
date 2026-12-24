@@ -20,15 +20,15 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
 #define INVALID 0xffffffffu
 
-extern const w32_dll w32_dll_kernel32_file;
+extern const w32_dll w32_dll_kernel32_file, w32_dll_ntdll_file;
 static rc_fn fn(const char *name) {
-  for (const w32_dll *d = &w32_dll_kernel32_file; d; d = d->more)
+  for (const w32_dll *d = name[0] == 'N' ? &w32_dll_ntdll_file : &w32_dll_kernel32_file; d; d = d->more)
     for (int k = 0; k < d->n; k++)
       if (!strcmp(d->fns[k].name, name)) return d->fns[k].fn;
   fprintf(stderr, "FAIL: no %s\n", name);
   exit(1);
 }
-// a kernel32 call in the import convention: arguments at esp, no return address
+// a call in the import convention: arguments at esp, no return address
 static uint32_t call(rc_ctx *c, const char *f, int n, const uint32_t *a) {
   uint32_t esp0 = (uint32_t)c->r[4];
   c->r[4] -= 4u * (uint32_t)n;
@@ -175,6 +175,18 @@ int main(void) {
   CHECK(h && o);  // the table did not fill
   w32_handle_close(h);
 
+  // 2b. what is known of an open file: ntdll's answer (Wine's _fstat asks it) is kernel32's
+  uint32_t of[7] = {gstr("C:\\Rocksmith2014\\one.txt"), 0x80000000u, 0, 0, 3, 0x80, 0};  // GENERIC_READ, OPEN_EXISTING
+  uint32_t open = call(c, "CreateFileA", 7, of), known = w32_galloc(52), basic = w32_galloc(40), standard = w32_galloc(24);
+  CHECK(call(c, "GetFileInformationByHandle", 2, (uint32_t[]){open, known}));
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, basic, 40, 4}) == 0);
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, standard, 24, 5}) == 0);
+  CHECK(!memcmp(RC32_H(basic), RC32_H(known + 4), 24) && w32_rd32(basic + 32) == w32_rd32(known));
+  CHECK(w32_rd32(standard + 8) == w32_rd32(known + 36) && w32_rd32(standard + 16) == 1 && !w32_rd32(standard + 20));
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, standard, 24, 99}) == 0xc0000003u);
+  CHECK(call(c, "CloseHandle", 1, &open));
+  CHECK(call(c, "NtQueryInformationFile", 5, (uint32_t[]){open, basic, standard, 24, 5}) == 0xc0000008u);
+
   // 3. [ is a character
   char out[1024];
   snprintf(p, sizeof p, "%s/[Band] Song_p.psarc", game); put(p);
@@ -242,7 +254,14 @@ int main(void) {
   snprintf(p, sizeof p, "%s/game/moved.txt", user);
   CHECK(!stat(p, &st));
 
-  // 6b. an empty path has no attributes, and is not the current directory
+  // 6b. MoveFileExW replaces a file only when it is asked to (1)
+  snprintf(p, sizeof p, "%s/again.txt", game); put(p);
+  uint32_t mx[3] = {gwstr("C:\\Rocksmith2014\\again.txt"), gwstr("C:\\Rocksmith2014\\moved.txt"), 2};
+  CHECK(!call(c, "MoveFileExW", 3, mx) && *w32_teb(c, RC32_TEB_LASTERR) == W32_ERROR_ALREADY_EXISTS);
+  mx[2] = 1;
+  CHECK(call(c, "MoveFileExW", 3, mx));
+
+  // 6c. an empty path has no attributes, and is not the current directory
   uint32_t none[3] = {gstr(""), 0, w32_galloc(36)}, wnone[3] = {gwstr(""), 0, none[2]};
   CHECK(call(c, "GetFileAttributesA", 1, none) == INVALID && *w32_teb(c, RC32_TEB_LASTERR) == W32_ERROR_PATH_NOT_FOUND);
   CHECK(call(c, "GetFileAttributesW", 1, wnone) == INVALID);

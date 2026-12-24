@@ -138,6 +138,7 @@ static void k_VirtualQuery(rc_ctx *c) {
 static void k_IsBadReadPtr(rc_ctx *c) { w32_ret(c, w32_arg(c, 0) < 0x10000 && w32_arg(c, 1), 2); }
 static void k_IsBadWritePtr(rc_ctx *c) { w32_ret(c, w32_arg(c, 0) < 0x10000 && w32_arg(c, 1), 2); }
 static void k_IsBadCodePtr(rc_ctx *c) { w32_ret(c, w32_arg(c, 0) < 0x10000, 1); }
+static void k_IsBadStringPtrW(rc_ctx *c) { w32_ret(c, w32_arg(c, 0) < 0x10000 && w32_arg(c, 1), 2); }
 
 // --- modules -----------------------------------------------------------------------------------
 // A DLL the host provides gets a handle: a small guest block with MZ and PE signatures.
@@ -549,13 +550,18 @@ static void k_GetTimeZoneInformation(rc_ctx *c) {  // the host's offset, no dayl
   w32_put_wstr(b + 4, 32, "Local Standard Time");
   w32_ret(c, 0, 1);  // TIME_ZONE_ID_UNKNOWN
 }
+// Wine's msvcr100 asks it whether a zone's daylight rules move a time, for a zone that has some: none does here
+static void k_SystemTimeToTzSpecificLocalTime(rc_ctx *c) { w32_set_error(c, W32_ERROR_NOT_SUPPORTED); w32_ret(c, 0, 3); }
 
 // --- strings and code pages --------------------------------------------------------------------
 // The ANSI code page is 1252; CP_UTF8 (65001) is UTF-8; OEM 437 is read as 1252 (ASCII matters).
 static const uint16_t cp1252_hi[32] = {
     0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
     0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178};
-static int is_utf8(uint32_t cp) { return cp == 65001; }
+// W32_CP_NAMES is the names of files, which the narrow functions take and give as the disk has them: UTF-8, and a byte
+// that isn't a part of any as one of U+DC80 to U+DCFF, which comes back as that byte (an archive unpacked with Windows'
+// names in it leaves such a file, and Linux keeps it).
+static int is_utf8(uint32_t cp) { return cp == 65001 || cp == W32_CP_NAMES; }
 // one code unit sequence: decode at s (n bytes left) into *u; bytes used
 static int utf8_dec(const uint8_t *s, int n, uint32_t *u) {
   if (s[0] < 0x80) { *u = s[0]; return 1; }
@@ -569,11 +575,18 @@ static int utf8_dec(const uint8_t *s, int n, uint32_t *u) {
   *u = v;
   return k + 1;
 }
+static int name_dec(const uint8_t *s, int n, uint32_t *u) {
+  static const uint32_t least[] = {0, 0, 0x80, 0x800, 0x10000};
+  int k = utf8_dec(s, n, u);
+  if (s[0] < 0x80 || (k > 1 && *u >= least[k] && *u < 0x110000 && (*u & 0xfffff800) != 0xd800)) return k;
+  *u = 0xdc00 | s[0];
+  return 1;
+}
 static uint32_t mb2wc(uint32_t cp, const uint8_t *s, int n, uint16_t *out, uint32_t cap) {
   uint32_t o = 0;
   for (int i = 0; i < n;) {
     uint32_t u;
-    if (is_utf8(cp)) i += utf8_dec(s + i, n - i, &u);
+    if (is_utf8(cp)) i += (cp == W32_CP_NAMES ? name_dec : utf8_dec)(s + i, n - i, &u);
     else { u = s[i] >= 0x80 && s[i] < 0xa0 ? cp1252_hi[s[i] - 0x80] : s[i]; i++; }
     if (u >= 0x10000) {
       if (out && o + 1 < cap) { out[o] = (uint16_t)(0xd800 + ((u - 0x10000) >> 10)); out[o + 1] = (uint16_t)(0xdc00 + (u & 0x3ff)); }
@@ -596,7 +609,7 @@ static uint32_t wc2mb(uint32_t cp, const uint16_t *s, int n, uint8_t *out, uint3
     uint8_t b[4];
     int k = 0;
     if (is_utf8(cp)) {
-      if (u < 0x80) b[k++] = (uint8_t)u;
+      if (u < 0x80 || (cp == W32_CP_NAMES && u >= 0xdc80 && u < 0xdd00)) b[k++] = (uint8_t)u;
       else if (u < 0x800) { b[k++] = (uint8_t)(0xc0 | u >> 6); b[k++] = (uint8_t)(0x80 | (u & 0x3f)); }
       else if (u < 0x10000) { b[k++] = (uint8_t)(0xe0 | u >> 12); b[k++] = (uint8_t)(0x80 | (u >> 6 & 0x3f)); b[k++] = (uint8_t)(0x80 | (u & 0x3f)); }
       else { b[k++] = (uint8_t)(0xf0 | u >> 18); b[k++] = (uint8_t)(0x80 | (u >> 12 & 0x3f)); b[k++] = (uint8_t)(0x80 | (u >> 6 & 0x3f)); b[k++] = (uint8_t)(0x80 | (u & 0x3f)); }
@@ -616,13 +629,13 @@ static uint32_t wlen(uint32_t g) { uint32_t n = 0; while (((uint16_t *)RC32_H(g)
 
 char *w32_wstr(uint32_t g, char *out, size_t n) {
   if (!g) { out[0] = 0; return out; }
-  uint32_t k = wc2mb(65001, (const uint16_t *)RC32_H(g), (int)wlen(g), (uint8_t *)out, (uint32_t)n - 1, 0);
+  uint32_t k = wc2mb(W32_CP_NAMES, (const uint16_t *)RC32_H(g), (int)wlen(g), (uint8_t *)out, (uint32_t)n - 1, 0);
   out[k < n - 1 ? k : n - 1] = 0;
   return out;
 }
 uint32_t w32_put_wstr(uint32_t g, uint32_t cap, const char *s) {
   int n = (int)strlen(s);
-  uint32_t k = mb2wc(65001, (const uint8_t *)s, n, g ? (uint16_t *)RC32_H(g) : 0, cap);
+  uint32_t k = mb2wc(W32_CP_NAMES, (const uint8_t *)s, n, g ? (uint16_t *)RC32_H(g) : 0, cap);
   if (g && cap) ((uint16_t *)RC32_H(g))[k < cap ? k : cap - 1] = 0;
   return g && k >= cap ? (cap ? cap - 1 : 0) : k;
 }
@@ -783,6 +796,11 @@ static const char *locale_info(uint32_t t) {
   case 0x10: return "3;0";           // LOCALE_SGROUPING
   case 0x11: return "2";             // LOCALE_IDIGITS
   case 0x14: return "$";             // LOCALE_SCURRENCY
+  case 0x15: return "USD";           // LOCALE_SINTLSYMBOL
+  case 0x16: return ".";             // LOCALE_SMONDECIMALSEP
+  case 0x17: return ",";             // LOCALE_SMONTHOUSANDSEP
+  case 0x18: return "3;0";           // LOCALE_SMONGROUPING
+  case 0x19: case 0x1a: return "2";  // LOCALE_ICURRDIGITS, LOCALE_IINTLCURRDIGITS
   case 0x1d: return "/";             // LOCALE_SDATE
   case 0x1e: return ":";             // LOCALE_STIME
   case 0x1f: return "M/d/yyyy";      // LOCALE_SSHORTDATE
@@ -797,8 +815,20 @@ static const char *locale_info(uint32_t t) {
   case 0x5c: return "en-US";         // LOCALE_SNAME
   case 0x28: return "AM";
   case 0x29: return "PM";
+  case 0x50: return "";              // LOCALE_SPOSITIVESIGN
+  case 0x51: return "-";             // LOCALE_SNEGATIVESIGN
+  case 0x52: return "3";             // LOCALE_IPOSSIGNPOSN: right before the symbol
+  case 0x53: return "0";             // LOCALE_INEGSIGNPOSN: parentheses
+  case 0x54: case 0x56: return "1";  // LOCALE_IPOSSYMPRECEDES, LOCALE_INEGSYMPRECEDES
+  case 0x55: case 0x57: return "0";  // LOCALE_IPOSSEPBYSPACE, LOCALE_INEGSEPBYSPACE
   }
-  return 0;
+  static const char *const names[] = {  // LOCALE_SDAYNAME1 (0x2a), SABBREVDAYNAME1, SMONTHNAME1, SABBREVMONTHNAME1
+      "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+      "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+      "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  t = (t & 0xffff) - 0x2a;
+  return t < sizeof names / sizeof names[0] ? names[t] : 0;
 }
 static uint32_t locale_get(rc_ctx *c, uint32_t type, uint32_t buf, uint32_t cap, int wide) {
   const char *v = locale_info(type);
@@ -825,6 +855,30 @@ static void k_EnumSystemLocalesA(rc_ctx *c) {
   uint32_t cb = w32_arg(c, 0), s = w32_gstr("00000409");
   w32_guest_call(c, cb, W32_STDCALL, 0, &s, 1, 0);
   w32_ret(c, 1, 2);
+}
+// Locales by name, as Wine's msvcr100 has them. It gets the names here: en-US, or an empty one for the invariant locale
+static uint32_t lcid_of(rc_ctx *c, uint32_t name) {  // 0: not known
+  char n[32];
+  if (!name) return 0x409;  // LOCALE_NAME_USER_DEFAULT
+  w32_wstr(name, n, sizeof n);
+  if (!*n) return 0x7f;     // LOCALE_INVARIANT
+  if (!strcasecmp(n, "en-US")) return 0x409;
+  w32_set_error(c, W32_ERROR_INVALID_PARAMETER);
+  return 0;
+}
+static void k_LocaleNameToLCID(rc_ctx *c) { w32_ret(c, lcid_of(c, w32_arg(c, 0)), 2); }
+static void k_IsValidLocaleName(rc_ctx *c) { w32_ret(c, lcid_of(c, w32_arg(c, 0)) != 0, 1); }
+static void k_LCIDToLocaleName(rc_ctx *c) { w32_ret(c, locale_get(c, 0x5c, w32_arg(c, 1), w32_arg(c, 2), 1), 4); }
+static void k_GetUserDefaultLocaleName(rc_ctx *c) { w32_ret(c, locale_get(c, 0x5c, w32_arg(c, 0), w32_arg(c, 1), 1), 2); }
+static void k_GetLocaleInfoEx(rc_ctx *c) {
+  w32_ret(c, lcid_of(c, w32_arg(c, 0)) ? locale_get(c, w32_arg(c, 1), w32_arg(c, 2), w32_arg(c, 3), 1) : 0, 4);
+}
+static void k_EnumSystemLocalesEx(rc_ctx *c) {  // (proc, flags, parameter, 0); proc(name, flags, parameter)
+  uint32_t name = w32_heap_alloc(12), a[3] = {name, 0x2, w32_arg(c, 2)};  // LOCALE_WINDOWS
+  w32_put_wstr(name, 6, "en-US");
+  w32_guest_call(c, w32_arg(c, 0), W32_STDCALL, 0, a, 3, 0);
+  w32_heap_free(name);
+  w32_ret(c, 1, 4);
 }
 
 // --- environment, command line, console --------------------------------------------------------
@@ -976,7 +1030,9 @@ static void k_GetStartupInfoW(rc_ctx *c) { memset(RC32_H(w32_arg(c, 0)), 0, 68);
 static void k_GetStartupInfoA(rc_ctx *c) { memset(RC32_H(w32_arg(c, 0)), 0, 68); w32_wr32(w32_arg(c, 0), 68); w32_ret(c, 0, 1); }
 static void k_SetHandleCount(rc_ctx *c) { w32_ret(c, w32_arg(c, 0), 1); }
 static void k_GetConsoleMode(rc_ctx *c) { w32_set_error(c, W32_ERROR_INVALID_HANDLE); w32_ret(c, 0, 2); }  // not a console: the CRT writes bytes
+static void k_VerifyConsoleIoHandle(rc_ctx *c) { w32_ret(c, 0, 1); }                                     // (Wine's asks so)
 static void k_SetConsoleMode(rc_ctx *c) { w32_ret(c, 0, 2); }
+static void k_ReadConsoleInputA(rc_ctx *c) { w32_set_error(c, W32_ERROR_INVALID_HANDLE); w32_ret(c, 0, 4); }
 static void k_GetConsoleCP(rc_ctx *c) { w32_ret(c, 437, 0); }
 static void k_GetConsoleOutputCP(rc_ctx *c) { w32_ret(c, 437, 0); }
 static void k_SetConsoleCtrlHandler(rc_ctx *c) { w32_ret(c, 1, 2); }
@@ -990,6 +1046,11 @@ static void k_WriteConsoleW(rc_ctx *c) {
   if (w32_arg(c, 3)) w32_wr32(w32_arg(c, 3), n);
   w32_ret(c, 1, 5);
 }
+static void k_WriteConsoleA(rc_ctx *c) {
+  fwrite(RC32_H(w32_arg(c, 1)), 1, w32_arg(c, 2), stderr);
+  if (w32_arg(c, 3)) w32_wr32(w32_arg(c, 3), w32_arg(c, 2));
+  w32_ret(c, 1, 5);
+}
 
 #define E(n) {#n, k_##n}
 static const w32_export fns[] = {
@@ -997,7 +1058,7 @@ static const w32_export fns[] = {
     E(HeapValidate), E(HeapCompact), E(HeapWalk), E(HeapSetInformation), E(HeapQueryInformation),
     E(GlobalAlloc), E(GlobalFree), E(GlobalLock), E(GlobalUnlock), E(GlobalUnWire), E(GlobalSize),
     E(LocalAlloc), E(LocalFree), E(VirtualAlloc), E(VirtualFree), E(VirtualProtect), E(VirtualQuery),
-    E(IsBadReadPtr), E(IsBadWritePtr), E(IsBadCodePtr), E(GetModuleHandleA), E(GetModuleHandleW),
+    E(IsBadReadPtr), E(IsBadWritePtr), E(IsBadCodePtr), E(IsBadStringPtrW), E(GetModuleHandleA), E(GetModuleHandleW),
     E(LoadLibraryA), E(LoadLibraryW), E(LoadLibraryExA), E(LoadLibraryExW), E(FreeLibrary),
     E(DisableThreadLibraryCalls), E(GetProcAddress), E(GetModuleFileNameA), E(GetModuleFileNameW),
     E(GetCurrentProcess), E(GetCurrentProcessId), E(ExitProcess), E(TerminateProcess), E(GetExitCodeProcess),
@@ -1011,21 +1072,21 @@ static const w32_export fns[] = {
     {"RtlUnwind", k_RtlUnwind_}, E(GetTickCount), E(GetTickCount64), E(QueryPerformanceCounter),
     E(QueryPerformanceFrequency), E(GetSystemTimeAsFileTime), E(GetLocalTime), E(GetSystemTime), E(SetLocalTime),
     E(FileTimeToSystemTime), E(SystemTimeToFileTime), E(FileTimeToLocalFileTime), E(LocalFileTimeToFileTime),
-    E(GetTimeZoneInformation), E(MultiByteToWideChar), E(WideCharToMultiByte), E(GetACP), E(GetOEMCP),
-    E(IsValidCodePage), E(GetCPInfo), E(IsDBCSLeadByte), E(GetStringTypeW), E(GetStringTypeA), E(LCMapStringW),
+    E(GetTimeZoneInformation), E(SystemTimeToTzSpecificLocalTime), E(MultiByteToWideChar), E(WideCharToMultiByte), E(GetACP), E(GetOEMCP),
+    E(IsValidCodePage), E(GetCPInfo), E(IsDBCSLeadByte), E(GetStringTypeW), E(GetStringTypeA),
+    {"GetStringTypeExA", k_GetStringTypeA}, E(LCMapStringW),
     E(CompareStringW), E(CompareStringA), E(lstrcmpW), E(lstrcmpiA), E(lstrlenA), E(lstrlenW),
     {"lstrlen", k_lstrlenA}, E(GetUserDefaultLCID), E(GetSystemDefaultLCID), E(GetThreadLocale),
     E(GetUserDefaultLangID), E(GetUserDefaultUILanguage), E(GetSystemDefaultUILanguage), E(IsValidLocale),
-    E(GetLocaleInfoA), E(GetLocaleInfoW), E(EnumSystemLocalesA), E(GetCommandLineA), E(GetCommandLineW),
-    E(GetEnvironmentStringsW), E(GetEnvironmentStrings), E(FreeEnvironmentStringsW), E(FreeEnvironmentStringsA),
+    E(GetLocaleInfoA), E(GetLocaleInfoW), E(EnumSystemLocalesA), E(LocaleNameToLCID), E(IsValidLocaleName),
+    E(LCIDToLocaleName), E(GetUserDefaultLocaleName), E(GetLocaleInfoEx), E(EnumSystemLocalesEx), E(GetCommandLineA),
+    E(GetCommandLineW), E(GetEnvironmentStringsW), E(GetEnvironmentStrings),
+    {"GetEnvironmentStringsA", k_GetEnvironmentStrings}, E(FreeEnvironmentStringsW), E(FreeEnvironmentStringsA),
     E(GetEnvironmentVariableA), E(GetEnvironmentVariableW), E(SetEnvironmentVariableA),
     E(SetEnvironmentVariableW), E(ExpandEnvironmentStringsA), E(GetStartupInfoW), E(GetStartupInfoA),
-    E(SetHandleCount), E(GetConsoleMode), E(SetConsoleMode), E(GetConsoleCP), E(GetConsoleOutputCP),
-    E(SetConsoleCtrlHandler), E(FlushConsoleInputBuffer), E(GetNumberOfConsoleInputEvents), E(WriteConsoleW),
+    E(SetHandleCount), E(GetConsoleMode), E(SetConsoleMode), E(VerifyConsoleIoHandle), E(GetConsoleCP),
+    E(GetConsoleOutputCP), E(SetConsoleCtrlHandler), E(FlushConsoleInputBuffer), E(GetNumberOfConsoleInputEvents),
+    E(ReadConsoleInputA), E(WriteConsoleW), E(WriteConsoleA),
 };
 extern const w32_dll w32_dll_kernel32_file;
 W32_DLL(w32_dll_kernel32, "kernel32.dll", fns, &w32_dll_kernel32_file);
-
-// ntdll: what the DLLs import from it directly
-static const w32_export ntdll_fns[] = {{"RtlUnwind", k_RtlUnwind_}};
-W32_DLL(w32_dll_ntdll, "ntdll.dll", ntdll_fns, 0);

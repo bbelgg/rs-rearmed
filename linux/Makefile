@@ -576,6 +576,8 @@ $(OUT)/target/rc_target_names.h: $(TARGET)/targets.py $(wildcard $(TARGET)/mac-x
 	$(PYTHON) $(TARGET)/targets.py gen --target mac-x64 $(OUT)/target >/dev/null
 
 $(OUT)/src/main.o: $(OUT)/target/rc_target_names.h
+# (the runtime's own header, rc_hook.h: the mods' home, their names in a crash report, the hook points' trace)
+$(OUT)/src/main.o $(OUT)/src/loader.o: ALL_CFLAGS += -I$(RUNTIME)
 
 $(OUT)/%.o: %.c
 	@mkdir -p $(dir $@)

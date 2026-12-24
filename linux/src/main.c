@@ -38,6 +38,8 @@
 #include "rsl_audio.h"
 #endif
 
+void rs_feed_start(const char *home);  // tools/ws7/recomp/overrides/mods/feed.c
+
 #if defined(__x86_64__)
 // A game function by its address, called as it is, and a word of the game's at its own address
 #define GAME_AT(name) ((uintptr_t)RC_ADDR_##name)

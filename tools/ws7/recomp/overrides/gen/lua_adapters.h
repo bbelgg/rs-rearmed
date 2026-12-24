@@ -5,7 +5,7 @@
 #include "rc_ov.h"
 void RC_FN(lua_checkstack)(rc_ctx *c);
 void RC_FN(lua_xmove)(rc_ctx *c);
-void RC_FN(lua_atpanic)(rc_ctx *c);
+void RC_FN(lua_setlevel)(rc_ctx *c);
 void RC_FN(lua_newthread)(rc_ctx *c);
 void RC_FN(lua_gettop)(rc_ctx *c);
 void RC_FN(lua_settop)(rc_ctx *c);
@@ -89,7 +89,7 @@ void RC_FN(luaL_register)(rc_ctx *c);
 void RC_FN(luaL_findtable)(rc_ctx *c);
 void RC_FN(luaL_gsub)(rc_ctx *c);
 void RC_FN(luaL_buffinit)(rc_ctx *c);
-void RC_FN(luaL_addstring)(rc_ctx *c);
+void RC_FN(luaL_addlstring)(rc_ctx *c);
 void RC_FN(luaL_pushresult)(rc_ctx *c);
 void RC_FN(luaL_prepbuffer)(rc_ctx *c);
 void RC_FN(luaL_addvalue)(rc_ctx *c);
@@ -112,7 +112,7 @@ void RC_FN(lua_close)(rc_ctx *c);
 static const ov_entry ov_lua_entries[] = {
   {RC_ADDR(lua_checkstack), "lua_checkstack", RC_FN(lua_checkstack)},
   {RC_ADDR(lua_xmove), "lua_xmove", RC_FN(lua_xmove)},
-  {RC_ADDR(lua_atpanic), "lua_atpanic", RC_FN(lua_atpanic)},
+  {RC_ADDR(lua_setlevel), "lua_setlevel", RC_FN(lua_setlevel)},
   {RC_ADDR(lua_newthread), "lua_newthread", RC_FN(lua_newthread)},
   {RC_ADDR(lua_gettop), "lua_gettop", RC_FN(lua_gettop)},
   {RC_ADDR(lua_settop), "lua_settop", RC_FN(lua_settop)},
@@ -196,7 +196,7 @@ static const ov_entry ov_lua_entries[] = {
   {RC_ADDR(luaL_findtable), "luaL_findtable", RC_FN(luaL_findtable)},
   {RC_ADDR(luaL_gsub), "luaL_gsub", RC_FN(luaL_gsub)},
   {RC_ADDR(luaL_buffinit), "luaL_buffinit", RC_FN(luaL_buffinit)},
-  {RC_ADDR(luaL_addstring), "luaL_addstring", RC_FN(luaL_addstring)},
+  {RC_ADDR(luaL_addlstring), "luaL_addlstring", RC_FN(luaL_addlstring)},
   {RC_ADDR(luaL_pushresult), "luaL_pushresult", RC_FN(luaL_pushresult)},
   {RC_ADDR(luaL_prepbuffer), "luaL_prepbuffer", RC_FN(luaL_prepbuffer)},
   {RC_ADDR(luaL_addvalue), "luaL_addvalue", RC_FN(luaL_addvalue)},

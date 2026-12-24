@@ -282,6 +282,15 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - Only the first GPU gets a disk cache.
   - A draw keeps its pipeline key while nothing it is made of has changed. But the game sets vertex state or the
     program before every draw, so no draw keeps one until the marks compare values.
+- **Two of Lua's functions had the wrong names** (right in the tables now, not released; a build and a run on the Mac,
+  the iPhone and the iPad are owed). The list of Lua's interface had 0x100e0fc90 as `lua_atpanic` and 0x100e142d0 as
+  `luaL_addstring`. They are `lua_setlevel` and `luaL_addlstring`, by what they do and who calls them.
+  - So in the released app, a text added by its length goes on to its end mark: the whole match, `%0`, in `gsub`, a
+    text with a zero byte in it, a compiled chunk of `string.dump`. And a coroutine's start sets the thread it came from
+    as the function for a fatal error, in the place of counting its depth.
+  - A player is unlikely to have met it. None of the game's 473 scripts uses any of these, and with the wrong names all of
+    them, driven by the test on Linux, do the same (`linux/test/libraries_test.c`). Found by calling each of the 106
+    functions there, where the game's own code can be asked (`shims/game/test/lua_api_cases.h`).
 - **Song archives per platform**: this game reads the Mac archives (`*_m.psarc`), Learn & Play the PC ones
   (`*_p.psarc`). Official DLC has both. A custom song, or a 7-string chart, often exists for one platform only. The
   song files are encrypted with a key per platform, which the other game doesn't have. Nothing from the game may be in

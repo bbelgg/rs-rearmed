@@ -1036,7 +1036,7 @@ jpeg_std_error                                                   0x199a1a0  cdec
 # --- names/overrides/lua.list
 lua_checkstack                                                   0x014fb5d0  custom    int(lua_State *, int)
 lua_xmove                                                        0x014fb640  custom    void(lua_State *, lua_State *, int)
-lua_atpanic                                                      unsupported  no standalone copy: LTCG inlines the Lua API into its callers
+lua_setlevel                                                     unsupported  no standalone copy: LTCG inlines the Lua API into its callers
 lua_newthread                                                    unsupported  no standalone copy: LTCG inlines the Lua API into its callers
 lua_gettop                                                       unsupported  no standalone copy: LTCG inlines the Lua API into its callers
 lua_settop                                                       0x014fb690  custom    void(lua_State *, int)
@@ -1120,7 +1120,7 @@ luaL_register                                                    0x014fcd30  cus
 luaL_findtable                                                   0x014fd040  custom    const char *(lua_State *, int, const char *, int)  # medium confidence
 luaL_gsub                                                        0x014fcee0  custom    const char *(lua_State *, const char *, const char *, const char *)
 luaL_buffinit                                                    unsupported  no standalone copy: LTCG inlines the Lua API into its callers
-luaL_addstring                                                   unsupported  no standalone copy: LTCG inlines the Lua API into its callers
+luaL_addlstring                                                  unsupported  no standalone copy: LTCG inlines the Lua API into its callers
 luaL_pushresult                                                  unsupported  no standalone copy: LTCG inlines the Lua API into its callers
 luaL_prepbuffer                                                  unsupported  no standalone copy: LTCG inlines the Lua API into its callers
 luaL_addvalue                                                    0x014fd4b0  custom    void(luaL_Buffer *)

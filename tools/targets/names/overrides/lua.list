@@ -3,7 +3,7 @@
 # drops.map adds the dead code of a library the module replaces wholesale.
 lua_checkstack
 lua_xmove
-lua_atpanic
+lua_setlevel
 lua_newthread
 lua_gettop
 lua_settop
@@ -87,7 +87,7 @@ luaL_register
 luaL_findtable
 luaL_gsub
 luaL_buffinit
-luaL_addstring
+luaL_addlstring
 luaL_pushresult
 luaL_prepbuffer
 luaL_addvalue

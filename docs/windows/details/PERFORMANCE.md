@@ -349,8 +349,10 @@ worked out from the numbers above, not run on one.
 - **`RS_NATIVE_7Z=0`** (at run time, on Linux, not released): the game's own decoder unpacks the 7-Zip archives. Native, a
   start's 1,428 files take 0.80 s of CPU time in the place of 1.43
   ([Linux](../../linux/details/PERFORMANCE.md#zlib-aes-and-7-zip)).
-- **`LP_NATIVE_PNG=0`**, **`LP_NATIVE_JPEG=0`** (at run time, on Linux, not released): no difference, as the game reads
-  no such picture.
+- **`LP_NATIVE_VORBIS=0`** (at run time, on Linux, not released): the game's own decoder of songs and sounds. A second of
+  a song then takes 3.9 ms of CPU time in the place of 1.4 ([Linux](../../linux/details/PERFORMANCE.md#vorbis)).
+- **`LP_NATIVE_PNG=0`**, **`LP_NATIVE_JPEG=0`**, **`LP_NATIVE_KISSFFT=0`** (at run time, on Linux, not released): no
+  difference. The game reads no such picture, and its own FFT is as fast.
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the first runs the game's JSON translated, the second
   its allocator and small string. The menus' pauses are then three to five times as long
   ([DESIGN.md](../DESIGN.md#libraries)).

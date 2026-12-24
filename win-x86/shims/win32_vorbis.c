@@ -1,6 +1,6 @@
 // Wwise's Vorbis decoder in Learn & Play, by the one both games share (shims/game: rs_vorbis.h; its doors and the
 // engine's structures rs_vorbis_game.h). Every song goes through it, and most of the game's own sounds: translated it
-// took five times as long. The samples are the game's own to the bit.
+// takes 2.8 times as long. The samples are the game's own to the bit.
 //
 // LP_NATIVE_VORBIS=0: the game's own, translated. =check: both, on two copies of a sound's state; what they give is
 // compared, and the game's own is what is heard. The Mac, iOS and iPadOS have the game's own for now

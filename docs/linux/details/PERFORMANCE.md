@@ -317,19 +317,21 @@ doesn't; not released). `make -C linux check` holds it to the reference code and
 ### Vorbis
 
 The sound engine's Vorbis decoder, one for both games (not released), against each game's own. CPU time for one second
-of a song's sound (48,000 frames, stereo), measured on the Bazzite PC on 2026-12-24 while it was busy with other work:
+of a song's sound (48,000 frames, stereo), measured on the Bazzite PC on 2026-12-24 while it was busy with other work,
+busier for the first row:
 
 | | The game's own | The one both share |
 |---|---|---|
 | The Mac game, on x86-64 | 2.7 ms | 2.0 ms |
-| Learn & Play, translated | 12.5 ms | 2.5 ms |
+| Learn & Play, translated | 3.9 ms | 1.4 ms |
 
-A song plays one such stream, and a menu a few. So Learn & Play has about 1% of a core more to itself. On arm64 it isn't
-measured: there the Mac game's own decoder was translated too.
+A song plays one such stream, and a menu a few, so neither game's player notices it. Learn & Play's own took 9.5 ms
+before its SSE instructions were the processor's ([the recompiler's SSE](../../recompiler/README.md#sse)). On arm64 it
+isn't measured: there the Mac game's own decoder was translated too.
 
-Kiss FFT, the sound engine's FFT (not released), took 0.2% of a core in Learn & Play when it was translated, and is 8
-times as fast now. In the Mac game on x86-64 the game's own copy, built with its own shortcuts, is twice as fast as the
-release both games have now. Both are too little to notice.
+Kiss FFT, the sound engine's FFT (not released), gains no time. A transform of 4,096 numbers takes 37 us in the release
+both games have now. Learn & Play's own, translated, took 27 to 30. In the Mac game on x86-64 the game's own copy, built
+with its own shortcuts, is twice as fast. All of them are too little to notice: 0.2% of a core at most.
 
 ### Shader preparation
 

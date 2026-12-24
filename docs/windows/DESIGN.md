@@ -449,6 +449,10 @@ reported CPU is GenuineIntel without 3DNow!.
 
 ## Libraries
 
+**The open libraries inside the game** are the Mac game's on Linux, one version of each from one source
+([the list](../linux/DESIGN.md#libraries)). What each does in this game is below. The log's line `lp: the game's
+libraries:` says which run natively, and `[rs-mods] the 7-Zip archives:` that part (both not released).
+
 The game needs msvcr100 and msvcp100 (VC++ 2010 SP1 x86). Where D3DX isn't native it needs d3dx9_42 and D3DCompiler_42
 too (DirectX June 2010) ([D3DX](#d3dx)).
 
@@ -558,12 +562,12 @@ own decoder, `check` both. The Mac and iOS apps don't have it yet ([PLAN.md](det
 
 **Native Vorbis** (`win-x86/shims/win32_vorbis.c`, not released, Linux only). Every song is decoded inside the game's
 sound engine. On Linux the decoder is the one the Mac game has there too (`shims/game/src/ak_vorbis.c`, [Linux
-design](../linux/DESIGN.md#libraries)), and it gives the game's own samples, bit for bit. Translated, the game's took
-five times as long. `LP_NATIVE_VORBIS=0` turns it off; `check` runs both and compares them.
+design](../linux/DESIGN.md#libraries)), and it gives the game's own samples, bit for bit. The game's own, translated,
+takes 2.8 times as long. `LP_NATIVE_VORBIS=0` turns it off; `check` runs both and compares them.
 
 **Native Kiss FFT** (`win-x86/shims/win32_kissfft.c`, not released, Linux only). The sound engine's convolution reverb
-and phase vocoder run on Kiss FFT. On Linux that is the release the Mac game has there too. A transform of 4,096 numbers
-takes 50 us in the place of 390. `LP_NATIVE_KISSFFT=0` turns it off; `check` compares the two.
+and phase vocoder run on Kiss FFT. On Linux that is the release the Mac game has there too. It is there for one version
+in both games: the game's own, translated, is as fast. `LP_NATIVE_KISSFFT=0` turns it off; `check` compares the two.
 
 **Native JSON** (`win-x86/shims/win32_json.c`, new in 1.24.0). The songs' manifests, the profile and the menus' data are
 JSON values in the game's memory. Most of what was left of the menus' pauses was the translated code that reads them.

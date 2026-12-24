@@ -1964,7 +1964,8 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   (`tools/targets/names/overrides/vorbis.list`, `win32.list`).
   - It was held to the Mac game's own code, called where it is in the image, and to Learn & Play's, translated: no
     sample differs ([TESTING.md](TESTING.md#vorbis)).
-  - Learn & Play's translated decoder took five times as long. The Mac game's own is x86-64 code, and took a third more.
+  - Learn & Play's translated decoder takes 2.8 times as long, and took six times as long before the recompiler's new SSE.
+    The Mac game's own is x86-64 code, and took a third more.
   - Wwise's Kiss FFT went the same way, by its project's release 131.2.0 (`kissfft.list`). PortAudio, TLSF and TinyXML
     were looked at and left: PortAudio is Learn & Play's alone; TLSF shares out memory in place, with 32-bit words
     there; the engine uses TinyXML's objects directly, by 64 and 109 functions.

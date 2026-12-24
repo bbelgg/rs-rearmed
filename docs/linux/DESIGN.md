@@ -765,9 +765,26 @@ the driver compiles the game's programs as it loads them.
 
 ## Libraries
 
-The game has its libraries inside it, and as nothing is translated they could run as they are: zlib, libpng, libjpeg,
-Lua, its crypto, `efd`, and the DSP code. The first three here are replaced for speed. The others are replaced so that
-both games have one version of each open library, from one source, on x86-64 and on arm64:
+Both games have the open libraries they use inside them, in versions of 2012 and before. On Linux they have one version
+of each instead, from one source, on x86-64 and on arm64:
+
+| Library | In the games | On Linux, both games | Gains |
+|---|---|---|---|
+| zlib, unpacking | 1.2.3 (the Mac game), 1.2.7 (Learn & Play) | zlib-ng 2.3.3 | time |
+| Encryption | Crypto++, the Rijndael reference code | `shims/game`'s, on the processor's AES instructions | time |
+| 7-Zip | LZMA SDK 9.20 | LZMA SDK 26.06 | time |
+| Vorbis | Tremor, changed by Audiokinetic | Tremor, changed the same way | one version, a little time |
+| Kiss FFT | an old copy | 131.2.0 | one version |
+| libpng | 1.5.13 | 1.6.59 | the fixes since 2012 |
+| libjpeg | 8d | libjpeg-turbo 3.2.2 | the fixes since 2012 |
+| Bink 2 | RAD's own library | FFmpeg 7.1.2 ([Video](#video-bink)) | time in the setup |
+| Lua | 5.1.4 with LNUM | the same, in the Mac game alone | one version |
+
+Released in 1.24.0 are the Mac game's zlib and its AES, and Learn & Play's packing of the profile. The rest is not
+released. Learn & Play keeps its own Lua, translated ([why](../windows/DESIGN.md#libraries)). Both games keep their own
+TLSF, TinyXML and Scaleform, whose insides their other code uses directly, and Learn & Play its PortAudio.
+
+On x86-64 the Mac game's own copies could run as they are, as nothing is translated there. One by one, for that game:
 
 - **zlib.** The Mac app's `zlib` override module answers all eight functions, over zlib-ng
   (`linux/zlib/build-zlib-ng.sh`). zlib-ng is 2.3.3, downloaded and checked, static, with its SIMD chosen as it runs.

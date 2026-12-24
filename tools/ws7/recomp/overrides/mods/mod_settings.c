@@ -63,16 +63,18 @@ static int save(const setting *s) {
   char part[1100], line[512];
   snprintf(part, sizeof part, "%s.part", s->file);
   FILE *in = fopen(s->file, "r"), *out = fopen(part, "w");
+  int ended = 1;  // the last line kept has its end (a file edited by hand may lack it)
   while (out && in && fgets(line, sizeof line, in)) {
     char copy[sizeof line], *id, *text;
     memcpy(copy, line, sizeof line);
     int known = 0;
     if (parse(copy, &id, &text))
       for (int k = 0; k < g_n; k++) known |= g_s[k].file && !strcmp(g_s[k].file, s->file) && !strcmp(g_s[k].id, id);
-    if (!known) fputs(line, out);
+    if (!known) fputs(line, out), ended = strchr(line, '\n') != NULL;
   }
   if (in) fclose(in);
   if (!out) return -1;
+  if (!ended) fputc('\n', out);
   for (int k = 0; k < g_n; k++)
     if (g_s[k].file && !strcmp(g_s[k].file, s->file)) fprintf(out, "%s = %s\n", g_s[k].id, g_s[k].choice[g_s[k].value]);
   int bad = ferror(out);
@@ -88,11 +90,25 @@ static int save(const setting *s) {
 static struct {
   int (*fill)(rs_overlay_frame *, float, float, float, float, uint32_t);
   int (*text)(rs_overlay_frame *, const char *, float, float, float, int, uint32_t);
+  int (*size)(rs_overlay_frame *, const char *, float, float *, float *);
 } ov;
+static int g_page;  // 0 not looked at, 1 the page can be shown, -1 it can't
+
+static void no_page(void) {
+  __atomic_store_n(&g_page, -1, __ATOMIC_RELEASE);
+  fprintf(stderr, "[rc] settings: no page here (nothing to draw it with): settings.txt has them\n");
+}
 
 static void draw(rs_overlay_frame *f, void *user) {
   (void)user;
   if (!rs_settings_is_open()) return;
+  static int texts;  // text has been drawn. Whether it can be is known only here: on Linux without FreeType it can't
+  if (!texts && ov.size(f, "MOD SETTINGS", 30, NULL, NULL)) {
+    __atomic_store_n(&g_open, 0, __ATOMIC_RELEASE);
+    no_page();
+    return;
+  }
+  texts = 1;
   pthread_mutex_lock(&g_lock);
   // in units of a 720th of the height, on a panel in the middle
   float u = (float)f->height / 720, w = 760 * u, h = 600 * u;
@@ -122,19 +138,26 @@ static void draw(rs_overlay_frame *f, void *user) {
 
 // 1 when the page can be shown: the overlay API is there, with its text
 static int page_ready(void) {
-  static int state;
+  int state = __atomic_load_n(&g_page, __ATOMIC_ACQUIRE);
   if (state) return state > 0;
   int (*version)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "rs_overlay_api_version");
   int (*reg)(rs_overlay_fn, void *) = (int (*)(rs_overlay_fn, void *))dlsym(RTLD_DEFAULT, "rs_overlay_register");
   *(void **)&ov.fill = dlsym(RTLD_DEFAULT, "rs_overlay_fill_rect");
   *(void **)&ov.text = dlsym(RTLD_DEFAULT, "rs_overlay_draw_text");
-  state = version && version() >= 2 && reg && ov.fill && ov.text && !reg(draw, NULL) ? 1 : -1;
-  if (state < 0) fprintf(stderr, "[rc] settings: no page here (nothing to draw it with): settings.txt has them\n");
-  return state > 0;
+  *(void **)&ov.size = dlsym(RTLD_DEFAULT, "rs_overlay_text_size");
+  if (!version || version() < 2 || !reg || !ov.fill || !ov.text || !ov.size || reg(draw, NULL)) return no_page(), 0;
+  __atomic_store_n(&g_page, 1, __ATOMIC_RELEASE);
+  return 1;
 }
 
 int rc_settings_open(void) {
-  if (!g_n || !page_ready()) return -1;
+  if (!g_n) return -1;
+  if (!rs_keys_ready()) {
+    static int said;
+    if (!said++) fprintf(stderr, "[rc] settings: no page here (no keys to change it with): settings.txt has them\n");
+    return -1;
+  }
+  if (!page_ready()) return -1;
   __atomic_store_n(&g_open, 1, __ATOMIC_RELEASE);
   return 0;
 }
@@ -175,9 +198,19 @@ static int id_ok(const char *id) {
   return *id && strlen(id) < 64;
 }
 
+// The mod a setting is of, by an address in it: what it gave is its own. The return address is the last to ask, as a
+// call that ends a function is made as a jump, and returns to that function's caller (the loader, from a constructor).
+static const void *mod_of(const rc_setting *a, const void *caller) {
+  const void *own[] = {(const void *)a->changed, a, a->id, a->page, a->label};
+  Dl_info d;
+  for (size_t k = 0; k < sizeof own / sizeof *own; k++) if (own[k] && dladdr(own[k], &d) && d.dli_fbase) return own[k];
+  return caller;
+}
+
 int rc_setting_add(const rc_setting *a) {
   static const char *const off_on[] = {"OFF", "ON", NULL};
   const void *caller = __builtin_return_address(0);
+  if (a && a->size >= sizeof *a) caller = mod_of(a, caller);
   const char *who = rc_who(caller);
   if (!a || a->size < sizeof *a || !a->page || !a->id || !id_ok(a->id) || !a->label) {
     fprintf(stderr, "[rc] settings: one %s asked for has no page, id or label\n", who);

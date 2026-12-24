@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <objc/runtime.h>
@@ -34,9 +35,10 @@ const int rc_guest_ptr_size = 8;
 const char *rc_target(void) { return "test"; }
 void *rc_guest_alloc(size_t n) { return calloc(1, n); }
 static struct { const char *name; rc_hook_pre_fn pre; rc_hook_post_fn post; } hooks[16];
-static int nhooks;
+static int nhooks, no_keys;
 int rc_hook_add_order(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user, int order) {
   (void)user, (void)order;
+  if (no_keys && !strcmp(name, "input_sink")) return -1;
   hooks[nhooks].name = name, hooks[nhooks].pre = pre, hooks[nhooks++].post = post;
   return 0;
 }
@@ -62,7 +64,8 @@ int rc_mid_is_none(int point) { (void)point; return 0; }
 static uint64_t loaded_song;
 uint64_t rc_mid_get(const rc_mid_frame *f, int v) { (void)f, (void)v; return loaded_song; }
 static char dir[900];
-int rc_mod_dir_for(const void *caller, char *out, size_t n) { (void)caller; snprintf(out, n, "%s", dir); return 0; }
+static const void *dir_for;
+int rc_mod_dir_for(const void *caller, char *out, size_t n) { dir_for = caller; snprintf(out, n, "%s", dir); return 0; }
 int rs_mods_env_on(const char *name, int dflt) { const char *v = getenv(name); return v ? *v == '1' : dflt; }
 
 // --- the game: the menu's name, the sounds and where each is ------------------------------------------------------
@@ -322,6 +325,11 @@ static void keys(void) {
 // --- the settings ----------------------------------------------------------------------------------------------------
 static int changed = -1, drawn;
 static void on_change(int v, void *user) { (void)user; changed = v; }
+static int no_text;  // as on Linux without FreeType
+int rs_overlay_text_size(rs_overlay_frame *f, const char *s, float size, float *w, float *h) {
+  (void)f, (void)s, (void)size, (void)w, (void)h;
+  return no_text ? -1 : 0;
+}
 static rs_overlay_fn page;
 int rs_overlay_api_version(void) { return 2; }
 int rs_overlay_register(rs_overlay_fn fn, void *user) { (void)user; page = fn; return 0; }
@@ -331,16 +339,35 @@ int rs_overlay_draw_text(rs_overlay_frame *f, const char *s, float x, float y, f
   drawn += !strcmp(s, "My mod:  Speed") || !strcmp(s, "FAST");
   return 0;
 }
+static void in_a_child(void (*run_)(void)) {  // for what is settled once in a run
+  int st = 1;
+  pid_t p = fork();
+  if (!p) run_(), _exit(0);
+  CHECK(p > 0 && waitpid(p, &st, 0) == p && !st);
+}
+static const rc_setting one = {sizeof one, "My mod", "one", "One", NULL, NULL, 0, NULL, NULL};
+static void without_keys(void) {  // nothing would close the page: it doesn't open
+  no_keys = 1;
+  CHECK(!rc_setting_add(&one) && rc_settings_open() == -1 && !rs_settings_is_open());
+}
+static void without_text(void) {  // the page goes as it is first drawn, and the game has its keys again
+  no_text = 1;
+  CHECK(!rc_setting_add(&one) && !rc_settings_open() && rs_settings_is_open() && page);
+  CHECK(dir_for == (const void *)&one);  // (no function to go by)
+  page(&(rs_overlay_frame){.width = 1280, .height = 720}, NULL);
+  CHECK(!drawn && !rs_settings_is_open() && !key(0x7c, 1) && rc_settings_open() == -1);
+}
 static void settings(void) {
   char path[1000], line[100] = "";
   snprintf(path, sizeof path, "%s/settings.txt", dir);
   FILE *f = fopen(path, "w");
-  fprintf(f, "# mine\nspeed = fast\nolder = 7\n");
+  fprintf(f, "# mine\nspeed = fast\nolder = 7");  // (its last line without an end, as an editor may leave it)
   fclose(f);
   static const char *const speeds[] = {"SLOW", "FAST", "FASTEST", NULL};
   rc_setting s = {sizeof s, "My mod", "speed", "Speed", NULL, speeds, 0, on_change, NULL}, bad = s;
   int h = rc_setting_add(&s);
   CHECK(h >= 0 && rc_setting_get(h) == 1 && rs_settings_count() == 1);
+  CHECK(dir_for == (const void *)on_change);  // the mod is found by what it gave, not by who called
   bad.id = "a b";
   CHECK(rc_setting_add(&bad) == -1 && rc_setting_get(5) == -1);
   s.id = "on", s.choices = NULL, s.changed = NULL, s.label = "On";
@@ -409,8 +436,10 @@ int main(int argc, char **argv) {
   CHECK(!rc_game_on(~(uint32_t)RC_GAME_FRAME, on_event, NULL));
   songs();
   chart();
+  in_a_child(without_keys);
   modifiers_here();
   keys();
+  in_a_child(without_text);
   settings();
   feed();
   puts("test_mod_api: ok");

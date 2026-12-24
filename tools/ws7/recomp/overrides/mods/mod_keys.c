@@ -175,6 +175,8 @@ static int on_input(rc_ctx *c, void *user) {
   return 1;
 }
 
+int rs_keys_ready(void) { return g_known > 0; }
+
 int rc_key_on(const char *key, rc_key_fn fn, void *user) {
   const char *who = rc_who(RC_CALLER());
   uint32_t mods = 0;

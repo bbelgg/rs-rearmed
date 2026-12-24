@@ -28,8 +28,9 @@ void rc32_mem_guard(uint32_t g, uint32_t size);  // no access: a page-aligned ra
 // never freed; it steps over the ranges of mapped images). 0 when the arena is full. The block
 // reads as zero: it is pages nothing has written, not cleared here.
 uint32_t rc32_alloc(uint32_t size);
-// Replace [g, g + size), whole pages of a block, with fresh pages: they read as zero and the old
-// ones leave memory. 0 on success.
+uint32_t rc32_alloc_stack(uint32_t size);  // the same for a thread's stack, of which most stays untouched
+// Replace [g, g + size), whole pages of a thread's stack, with fresh pages: they read as zero and the
+// old ones leave memory. 0 on success.
 int rc32_mem_fresh(uint32_t g, uint32_t size);
 extern uint64_t rc_img_lo, rc_img_hi;  // the game's image, host addresses: what a mod reads as on the Mac (rc_rt.h)
 uint32_t rc32_arena_used(void);  // bytes of the arena handed out so far (it never shrinks)

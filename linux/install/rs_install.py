@@ -1565,6 +1565,16 @@ def must_be_set_up(home):
                       "installer's window, or setup)." % home, 3)
 
 
+def huge_heap(env):
+    """The Mac game's memory is glibc's heap. It is asked for on huge pages, where the system has them for a program that
+    asks, as the program asks for its image's (rs_huge_page, linux/compat/compat.c). glibc reads this before the program
+    runs. With pages of more than 4 KB a huge one is 32 MB or more, so not there. RS_HUGE_PAGES=0 turns both off, and a
+    GLIBC_TUNABLES with an answer of its own stays."""
+    now = env.get("GLIBC_TUNABLES", "")
+    if not env.get("RS_HUGE_PAGES", "").startswith("0") and "glibc.malloc.hugetlb=" not in now and os.sysconf("SC_PAGE_SIZE") == 4096:
+        env["GLIBC_TUNABLES"] = ":".join(filter(None, (now, "glibc.malloc.hugetlb=1")))
+
+
 def prepare(home, steam, base=None):
     """Everything a start does before the game's program is run; the environment for it."""
     must_be_set_up(home)
@@ -1615,6 +1625,7 @@ def prepare(home, steam, base=None):
         notes.append("[menus] no files of players 3 and 4 in the copy: the game is for two players")
     title_logo(game, env)
     write_ini(game, env)
+    huge_heap(env)
     return env, notes
 
 

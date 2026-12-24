@@ -130,6 +130,9 @@ def rc_cpuid(leaf):
 
 
 # --- the image, as both sides load it -------------------------------------------------------
+os.environ["RS_HUGE_PAGES"] = "0"      # the runner's arena in steps of 1 MB, as Unicorn has it below (rc32_mem.c)
+
+
 class Loaded:
     def __init__(self, img, imp_area, slots=None):
         self.img = img

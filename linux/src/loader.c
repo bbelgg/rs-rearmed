@@ -19,6 +19,8 @@
 #include "rc_hook.h"
 #include "rsl.h"
 
+size_t rs_huge_page(void);  // linux/compat/compat.c (rs_linux.h)
+
 #ifndef MAP_FIXED_NOREPLACE
 #define MAP_FIXED_NOREPLACE 0x100000
 #endif
@@ -524,6 +526,10 @@ static int map_macho(macho *m, int own_address) {
     return -1;
   }
   if (at == MAP_FAILED) return fail(m->path, "no room for it");
+  // On huge pages where the system has them (rs_linux.h): the copy below touches every byte of it anyway, and 28 MB of
+  // code and data in 4 KB pages are more than the processor's address caches hold.
+  size_t huge = rs_huge_page();
+  if (huge && len >= huge) madvise(at, len, MADV_HUGEPAGE);
   m->slide = (uint64_t)at - m->lo;
   for (int i = 0; i < m->nsegs; i++) m->segs[i] += m->slide;
   m->lo += m->slide, m->hi += m->slide;

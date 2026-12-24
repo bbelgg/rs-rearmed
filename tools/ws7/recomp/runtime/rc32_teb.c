@@ -73,7 +73,7 @@ rc_ctx *rc32_thread_ctx(void) {
     // (the guard a page at least: with pages larger than it, 64 KB on some arm64 systems, mprotect would take the
     // stack's first page with it)
     uint32_t page = (uint32_t)getpagesize(), gsize = page > STACK_GUARD ? page : STACK_GUARD;
-    uint32_t blk = rc32_alloc(size + gsize + page);
+    uint32_t blk = rc32_alloc_stack(size + gsize + page);
     teb = rc32_alloc(RC32_TEB_SIZE);
     if (!blk || !teb) rc_fail("rc32: no room for a thread in the guest window", 0);
     uint32_t guard = (blk + page - 1) & ~(page - 1);

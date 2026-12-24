@@ -30,6 +30,7 @@
 #include "rc_rt.h"
 #ifdef __linux__
 #include "../library/rc_library.h"
+size_t rs_huge_page(void);  // linux/compat/compat.c (rs_linux.h)
 #endif
 
 uint64_t rc_slide;
@@ -605,6 +606,9 @@ int rc_image_load(const char *path) {
   rc_img_lo = (uint64_t)base;
   rc_img_hi = (uint64_t)base + (hi - lo);
 #ifdef __linux__
+  // on huge pages where the system has them (linux/compat): the copy below touches every byte of it anyway
+  size_t huge = rs_huge_page();
+  if (huge) madvise(base, hi - lo, MADV_HUGEPAGE);
   if (library) library_load();
 #endif
   uint64_t segs[16] = {0};

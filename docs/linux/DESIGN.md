@@ -474,6 +474,22 @@ program's mid point and edit tables from them and the Mac tables (`gen_mids.py`,
   Only an image of the game's size is patched, so the tests' made-up images run plain. The switches and exit statuses
   are listed at the top of `linux/src/main.c`.
 
+### Huge pages
+
+Both games go from object to object all over their memory. The processor has to look up the address of each page it
+hasn't used lately, some 20,000 times a frame. So the games' memory is asked for in pages of 2 MB instead of 4 KB, where
+the system gives them to a program that asks (`madvise`; `rs_huge_page` in `linux/compat/compat.c`). Most do.
+
+- **The Mac game**: its image (`loader.c`, and `rc_image.c` on arm64) and its heap. The heap is glibc's, which takes
+  the wish from the environment before the program runs. So the start sets `glibc.malloc.hugetlb=1` in `GLIBC_TUNABLES`
+  (`huge_heap` in `rs_install.py`).
+- **Learn & Play**: the guest's window (`rc32_mem.c`), whose arena is handed out in whole huge pages. The threads'
+  stacks, of which little is ever touched, lie together on ordinary ones.
+- **What it saves and costs** is in [PERFORMANCE](details/PERFORMANCE.md#huge-pages).
+- **With pages of 16 or 64 KB**, as on some arm64 systems, nothing is asked for. A huge page is 32 MB or more there, and
+  each ordinary one covers as much as four or sixteen here.
+- `RS_HUGE_PAGES=0` in the environment turns it off, for both games.
+
 ## Platform
 
 `linux/darwin` is the Darwin layer. It holds the functions and objects that answer the game's `adapt`, `emulate`,

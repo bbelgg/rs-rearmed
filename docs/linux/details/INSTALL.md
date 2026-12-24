@@ -857,6 +857,7 @@ Each row below is a switch set away from its default, and what that does on Linu
 | `RS_AUDIO_INPUT…`, `RS_AUDIO_CHANNEL_ENTRIES=N` | | The guitar input's channel, gain, level and list: [Guitar input](#guitar-input). |
 | `RS_AUDIO_WAKE=0` | on | Learn & Play with `ExclusiveMode=0` (not released): the game's sound thread looks for room every millisecond, as in the original, and not as the output takes its sound. The notes then move less evenly ([DESIGN.md](../DESIGN.md#audio)). |
 | `RS_AUDIO_STABLE_UIDS=0` | on | The game's own device scan, which opens each input again whenever a device comes or goes. |
+| `RS_HUGE_PAGES=0` | on | The game's memory stays on ordinary pages ([DESIGN.md](../DESIGN.md#huge-pages)). In the environment only, for both games. |
 | `RS_AUDIO_LOG=1` | off | Log the audio setup to `logs/last-run.log`. |
 | `RS_BUILD_ONLINE=1` | off | For developers, on arm64 and for Learn & Play: the setup also builds the code the game can't reach, the old online services above all ([DESIGN.md](../DESIGN.md#what-the-build-leaves-out)). It takes effect at the next Install Again. The build then takes longer, and the game plays the same, offline (not released). |
 | `RS_STEAM_LOG=1`, `RS_FILE_LOG=1` | off | Log the offline Steam layer's calls, and the files a mod serves, to `logs/last-run.log`. |

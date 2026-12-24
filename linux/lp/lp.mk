@@ -213,9 +213,9 @@ check: check-lp-menu
 
 # The window's size as the game's resolution, with no game: win32_overrides.c compiled into the test, which has the calls
 # into the game in its hand. In make check, as it needs no window.
-$(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(LP_H) $(LP_TGT)/rc_target_names.h
+$(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(OUT)/shims/compat.o $(LP_H) $(LP_TGT)/rc_target_names.h
 	@mkdir -p $(LPO)
-	$(CC) $(LP_CFLAGS) -w $< $(RUNTIME)/rc32_mem.c -o $@ -Wl,--unresolved-symbols=ignore-all -lm -pthread
+	$(CC) $(LP_CFLAGS) -w $< $(RUNTIME)/rc32_mem.c $(OUT)/shims/compat.o -o $@ -Wl,--unresolved-symbols=ignore-all -lm -pthread
 check-lp-resize: $(LPO)/lp_resize_test
 	$(LPO)/lp_resize_test 2>/dev/null || { $(LPO)/lp_resize_test; exit 1; }
 check: check-lp-resize

@@ -33,6 +33,9 @@ const int rc_table_len = 1;
 // The library's import, _getpid, as gen_thunks.py makes a thunk: what the slot holds, called.
 void LIBRARY_THUNK(rc_ctx *c) { c->r[0] = (uint64_t)((pid_t (*)(void))RC_LD(uint64_t, RC_A(LIBRARY_SLOT)))(); }
 
+// linux/compat's: the made-up image is on ordinary pages
+size_t rs_huge_page(void) { return 0; }
+
 // rc_native.c's bridge, for functions of one argument
 void rc_native_generic(rc_ctx *c, uint64_t fn, unsigned stack_off) {
   (void)stack_off;

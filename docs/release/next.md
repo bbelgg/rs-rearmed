@@ -102,8 +102,11 @@ empties this file. -->
   nothing in the game reaches any more, isn't built either, and the Mac game on arm64 Linux is built without it too. For
   developers, **Build the old online code too** under Advanced builds all of it.
 
-- **Learn & Play on an x86-64 Linux PC needs about a quarter less of the processor.** Its sound and its note detection use
-  the processor's vector instructions, as on arm64.
+- **Learn & Play on an x86-64 Linux PC needs a third less of the processor.** Its sound and its note detection use the
+  processor's vector instructions, as on arm64, and the rest of the game is translated into faster code.
+
+- **The Mac game needs a little less of the processor on Linux.** Its memory is in larger pieces, which the processor
+  finds its way in sooner. It takes effect with the next start.
 
 - **Learn & Play's setup on Linux works with clang 14 to 16.** On a PC with one of these, such as Ubuntu 22.04 or Debian
   12 with its own clang, it stopped with an error while it compiled the game.

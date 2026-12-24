@@ -2032,6 +2032,24 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **arm64**, under qemu-user alone: every check in the release's container, and the Mac game, translated and linked with
     all its native modules, through the menus to the end of a lesson.
   - Not run: a real arm64 PC, a Mac, and a guitar's tone heard by anybody.
+- **2026-12-24, Learn & Play's own thread takes a tenth less, and both games' memory is on huge pages** (not released).
+  - **The recompiler's C for the 32-bit game** has four new forms ([the recompiler](../recompiler/README.md)): a register
+    plus an offset as one addressing mode, x87 values in locals over a whole function, the busiest calls through a
+    pointer compared with what they mostly reach (`tools/targets/win-x86/likely.map`), and two switches of the
+    compiler's.
+  - **Its results are the same**:
+    - the recompiler's suites, with gcc and clang, and for arm64 under qemu-user. A new one, `x87cases`, makes up x87
+      functions and holds them to Unicorn and to the form with every instruction on `rc_ctx`;
+    - the differential test of the game's seven DLLs: 9 mismatched cases in 19,418 functions, each of which the
+      translator before gave too;
+    - in the game, on an i7-7700: each function that doesn't call the system ran twice from the same state, as it was
+      translated before and as it is now. That was 10 million calls of 3,219 functions, in the menus and a song, and
+      1.07 billion writes. 93 calls differed, by one or two in a count that other threads change too;
+    - a whole build by the setup's own steps, with clang 21, played a song with rearmed-mods 0.23.0 loaded, and went
+      through the menus.
+  - **What it saves** is in [Performance](details/PERFORMANCE.md#learn--plays-route), and huge pages
+    [beside it](details/PERFORMANCE.md#huge-pages).
+  - **For the player** all of it is one translation, the same one that the SSE form above needs.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

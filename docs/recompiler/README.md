@@ -458,7 +458,8 @@ an override is `N_<addr>` in the override module, and the hooks run around that.
   `rc32_wrapper_unresolved`, which logs the site and fails.
 - `runtime/rc32_mem.c` reserves the 4 GB window at start, as `PROT_NONE`, and commits it in pieces. The first 64 KB
   stay unmapped, so a null pointer faults. It hands out guest stacks, TEBs and heap from an arena that steps over the
-  images.
+  images. On Linux the window is on huge pages where the system has them, all but the stacks
+  ([Linux design](../linux/DESIGN.md#huge-pages)).
 - A thread's stack is what `CreateThread` asked for, but at least the main image's `SizeOfStackReserve` and at least
   1 MB, with a guard below it. A thread that ends gives its stack and TEB to the next one (`rc32_thread_end`).
 

@@ -1031,6 +1031,28 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
     song.
   - What the instructions compute is the same, but for three corner cases that none of the song's calls met
     ([the Log](../LOG.md#log), 2026-12-24).
+- **Its own thread, since then** (2026-12-24, not released). The recompiler writes other C for the same results
+  ([decode and memory](../../recompiler/README.md#decode-and-memory), [x87](../../recompiler/README.md#x87-and-mmx)). In
+  points of one core on the i7-4790S at 3.2 GHz, against the form above, where the thread takes 75:
+
+  | | Points less |
+  |---|---|
+  | A register plus an offset is one addressing mode | 2.2 |
+  | x87 values stay in locals over a whole function | 3.8 |
+  | Calls through a pointer: compared with what they mostly reach, and no look-up at the rare ones | 1.3 |
+  | gcc's vectorizer (SLP) and the marks for branch tracking off | 1.0 |
+  | **All of it** | **8.9** |
+  | The same, compiled by clang 20 | 9.9 |
+
+  - One program had each build's 90 busiest files of the game's 254, and went on to the next build every 30 frames. So all
+    of them ran in the same song, the thread's own time counted for each. The figures are of six runs of 45 s in the
+    venue, the middle ones of eight in an earlier series. The standard error is 0.2 to 0.4.
+  - gcc 13 where nothing else is said. The new C also compiles in about a fifth less of the processor's time (57 s instead
+    of 69 for three large files), and its translation takes a twelfth more.
+  - Tried, and left out, as nothing showed: three registers passed to a function in the processor's own (0.4 points
+    more), functions of up to 32 instructions in place instead of 16 (0.0), and the functions that run often put
+    together by the compiler (0.3).
+  - x87 in single precision, as Windows does it on this thread: 0.9 points more, with other last digits. Not taken.
 - **Its C runtime makes no difference to its speed** (not released). The same song was measured with Wine's and with
   Microsoft's in turns, three times each: a PC with an Intel Core i7-4790S and its HD Graphics 4600, Ubuntu 24.04,
   800x600, the clock held at 3.2 GHz, 45 seconds in the venue.
@@ -1042,6 +1064,27 @@ Learn & Play on Linux plays, translated and built on the player's PC ([PLAN.md](
   ([Where the CPU goes](#where-the-cpu-goes)).
 - Its audio layer's own delay, between made-up PipeWire devices, is in
   [TESTING.md](../TESTING.md#tests-in-the-repository).
+
+## Huge pages
+
+Both games' memory is on pages of 2 MB where the system gives them ([DESIGN.md](../DESIGN.md#huge-pages); 2026-12-24, not
+released).
+
+| In a song, on the i7-4790S at 3.2 GHz | The Mac game | Learn & Play |
+|---|---|---|
+| Its own thread on ordinary pages | 47.3% of a core | 67.8% |
+| On huge pages | **3.7 points less** (±0.4) | **1.3 points less** (±0.6) |
+| Memory in all | 767 MB, 663 before | 43 MB more |
+| The first picture after the start | 0.23 s, 0.24 before | 0.41 s, as before |
+
+- The first two rows: three runs of each game, its memory moved between the two kinds of pages every 4 seconds.
+- **The Mac game as its start makes it**, in four runs of each, taking turns: 42.8 to 44.0% of a core for its own thread
+  instead of 45.6 to 47.6, and 74.3 for the whole game instead of 77.8.
+- **On a PC with 4 GB** the cost is small. In a virtual machine of that size, 434 MB were touched for the first time, as
+  Learn & Play does over its start and its loading:
+  - with the memory full of files, in 253 to 448 ms on huge pages, and 279 to 401 on ordinary ones;
+  - with the memory in pieces as well, in 509 to 871 ms against 371 to 547. The longest single wait was 42 to 121 ms,
+    and 21 to 72 on ordinary pages. The system then found huge pages for a quarter of it at most.
 
 ## Hook points
 

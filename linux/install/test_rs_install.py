@@ -1327,6 +1327,21 @@ class Start(Base):
         env, _ = rs_install.prepare(self.home, self.steam, {"RS_STEAM_DIR": "/elsewhere"})
         self.assertEqual(env["RS_STEAM_DIR"], self.steam)  # (the Steam layer's: the account's name, the library)
 
+    def test_the_games_heap_is_asked_for_on_huge_pages(self):
+        self.made()
+        with mock.patch.object(rs_install.os, "sysconf", lambda name: 4096):
+            env, _ = rs_install.prepare(self.home, self.steam, {})
+            self.assertEqual(env["GLIBC_TUNABLES"], "glibc.malloc.hugetlb=1")
+            for given, is_ in (("glibc.malloc.tcache_count=4", "glibc.malloc.tcache_count=4:glibc.malloc.hugetlb=1"),
+                               ("glibc.malloc.hugetlb=0", "glibc.malloc.hugetlb=0")):
+                env, _ = rs_install.prepare(self.home, self.steam, {"GLIBC_TUNABLES": given})
+                self.assertEqual(env["GLIBC_TUNABLES"], is_)
+            env, _ = rs_install.prepare(self.home, self.steam, {"RS_HUGE_PAGES": "0"})
+            self.assertNotIn("GLIBC_TUNABLES", env)
+        with mock.patch.object(rs_install.os, "sysconf", lambda name: 16384):
+            env, _ = rs_install.prepare(self.home, self.steam, {})
+            self.assertNotIn("GLIBC_TUNABLES", env)
+
     def test_an_empty_steam_data_dir_is_the_homes(self):
         self.made()
         env, _ = rs_install.prepare(self.home, self.steam, {"RS_STEAM_DATA_DIR": ""})

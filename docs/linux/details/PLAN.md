@@ -146,6 +146,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   - **Its SSE** on x86-64 is the processor's own (not released), which takes a quarter to a third off its use of the
     processor in a song ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). An update that changes the runtime's
     headers alone compiles only the files it reaches ([DESIGN](../DESIGN.md#installer-and-build)).
+  - **Its own thread** takes about a tenth less since (not released): the recompiler writes other C for it
+    ([PERFORMANCE](PERFORMANCE.md#learn--plays-route)). Not measured on arm64, where the recompiler's suites pass.
+- **Both games' memory is on huge pages** where the system has them (not released, [DESIGN](../DESIGN.md#huge-pages)). It
+  takes 3 points of a core off the Mac game, for about 100 MB. Not measured on arm64.
 - **arm64, Learn & Play**, a beta (new in 1.24.0): the arm64 AppImage (`container-build.sh aarch64`) sets it up, built on
   the player's PC as on x86-64.
   - Tested on a Raspberry Pi 5, with Steam as the snap (its x86-64 client run by FEX), and on an M1 MacBook Air with

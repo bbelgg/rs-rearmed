@@ -1605,6 +1605,7 @@ manifest_document          unsupported  not looked for: the native JSON is Learn
 text_custom_tuning         unsupported  not looked for: the native JSON is Learn & Play's
 json_object_find           unsupported  not looked for: the native JSON is Learn & Play's
 json_object_member         unsupported  not looked for: the native JSON is Learn & Play's
+json_members_turn          unsupported  not looked for: the native JSON is Learn & Play's
 string_format              unsupported  not looked for: the native JSON is Learn & Play's
 record_by_etude            unsupported  not looked for: the native JSON is Learn & Play's
 tuning_name                unsupported  not looked for: the native JSON is Learn & Play's

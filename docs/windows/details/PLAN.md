@@ -556,6 +556,8 @@ Being looked into, with no promise of if or when:
   game's own running. Owed there: a build, a start and a song with `LP_NATIVE_SCENE=check` and `LP_NATIVE_LOOPS=check`
   (the log says `0 different`), and the processor's time with `=1` and with `=0`. Then the default set to native in
   `win32_native.h`. For the spectra they have no native form. Apple's vDSP could do there what PFFFT does on Linux.
+  - Owed for a JSON object's new member put in its place: a sign-in with `LP_NATIVE_JSON=1` against one without, and
+    `=check`. That one alone of the native JSON is off there.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no

@@ -3,9 +3,10 @@
 // that: a member looked up by name makes an interned key (an allocation, a lock and a hash table), searches with it and
 // frees it again; the Learn a Song list asks some sixty times for each song; Lessons looks for each of its records in
 // the whole list of songs, over a copy of that list with a reference to every one of them; a profile's save copies the
-// whole tree, prints the copy a token at a time and destroys it. Here the same answers are read from the game's own
-// values, in place. The functions are the built-in fixes' (tools/targets/names/overrides/win32.list): each native one
-// is F_, and what it doesn't know goes, untouched, to the game's own (W_).
+// whole tree, prints the copy a token at a time and destroys it; and each member an object gets is brought to its place
+// past all the others by swaps. Here the same answers are read from the game's own values, in place, and a member goes
+// to its place in one move. The functions are the built-in fixes' (tools/targets/names/overrides/win32.list): each
+// native one is F_, and what it doesn't know goes, untouched, to the game's own (W_).
 //
 // LP_NATIVE_JSON=0: the game's own, all of them. =check: both, compared; what differs is logged and counted.
 //
@@ -36,11 +37,12 @@ static inline uint32_t rd(uint32_t g) { return w32_rd32(g); }
 static inline const char *text_at(uint32_t g) { return (const char *)RC32_H(g); }
 
 // --- LP_NATIVE_JSON -------------------------------------------------------------------------------
-enum { N_MEMBER, N_RECORD, N_TUNING, N_PROFILE, N_FORMAT, N_KEY, N_TEXT, N_LIST, N_STATS, N_KINDS };
+enum { N_MEMBER, N_RECORD, N_TUNING, N_PROFILE, N_FORMAT, N_KEY, N_TEXT, N_LIST, N_STATS, N_PLACE, N_KINDS };
 static const char *const kind_name[N_KINDS] = {"members", "records by id", "tuning names", "profile texts", "formats",
-                                                 "keys", "texts", "lists", "song records"};
+                                                 "keys", "texts", "lists", "song records", "members put in place"};
 static struct { uint64_t native, own, bad; } count[N_KINDS];
 static int mode_ = -1;  // 0 the game's own, 1 native, 2 both, compared
+static int asked_;      // the switch is set, to anything
 static void counts(void) {
   for (int k = 0; k < N_KINDS; k++)
     if (count[k].native + count[k].own)
@@ -52,7 +54,7 @@ static __attribute__((noinline)) int mode_set(void) {
   int m = !e || !*e ? 1 : !strcmp(e, "0") ? 0 : !strcmp(e, "check") ? 2 : 1;
   if (mode_ < 0 && m != 1)
     fprintf(stderr, "lp: the game's JSON runs %s (LP_NATIVE_JSON=%s)\n", m ? "twice, compared" : "translated", e);
-  mode_ = m;
+  asked_ = e && *e, mode_ = m;
   return m;
 }
 static inline int mode(void) { return __builtin_expect(mode_ < 0, 0) ? mode_set() : mode_; }
@@ -213,6 +215,58 @@ void RC_WFN(json_object_find)(rc_ctx *c);
 void RC_WFN(json_object_member)(rc_ctx *c);
 void RC_FN(json_object_find)(rc_ctx *c) { get(c, RC_WFN(json_object_find)); }
 void RC_FN(json_object_member)(rc_ctx *c) { get(c, RC_WFN(json_object_member)); }
+
+// --- a member put in its place ----------------------------------------------------------------------
+// cdecl (deque, first, deque, middle, deque, last): MSVC's std::rotate over the pairs of an object's deque, from the
+// first up to the last: those from the middle on come to the front. A new member goes in at one end of the deque and is
+// brought to its place by it, one pair past all between. The original swaps the pairs one by one through a copy, with
+// three counts up and three down for each, most of them under a lock, so a profile of thousands of members was read in
+// a second. A swap leaves every count as it was: here the pairs are moved as they are. Any other turn than that of one
+// pair is the game's own. So is every turn on the Mac and iOS without the switch, until somebody has run this there.
+void RC_WFN(json_members_turn)(rc_ctx *c);
+static inline uint64_t *pair_at(const members *m, uint32_t k) { return (uint64_t *)RC32_H(member_at(m, k)); }
+static void turn(const members *m, uint32_t middle) {
+  uint64_t *to, one;
+  if (middle == 1) {  // the first to the end
+    for (one = *(to = pair_at(m, 0)), middle = 1; middle < m->n; middle++) {
+      uint64_t *from = pair_at(m, middle);
+      *to = *from, to = from;
+    }
+  } else {  // the last to the front
+    for (one = *(to = pair_at(m, middle)); middle--;) {
+      uint64_t *from = pair_at(m, middle);
+      *to = *from, to = from;
+    }
+  }
+  *to = one;
+}
+void RC_FN(json_members_turn)(rc_ctx *c) {
+  uint32_t sp = (uint32_t)c->r[4], d = rd(sp + 4), first = rd(sp + 8), middle = rd(sp + 0x10) - first;
+  members m = {rd(d + 4), rd(d + 8), first, rd(sp + 0x18) - first};
+  int md = mode();
+#ifndef __linux__
+  if (!asked_) md = 0;
+#endif
+  int known = m.n > 1 && m.n <= 2 * m.blocks && (middle == 1 || middle == m.n - 1);
+  if (__builtin_expect(md == 2, 0)) {
+    uint64_t *want = known ? malloc((size_t)m.n * sizeof *want) : 0;
+    for (uint32_t k = 0; want && k < m.n; k++) want[k] = *pair_at(&m, k + middle < m.n ? k + middle : k + middle - m.n);
+    RC_WFN(json_members_turn)(c);
+    int same = 1;
+    for (uint32_t k = 0; want && k < m.n; k++) same &= want[k] == *pair_at(&m, k);
+    checked(N_PLACE, want != 0, same);
+    free(want);
+    return;
+  }
+  if (!md || !known) {
+    RC_WFN(json_members_turn)(c);
+    return;
+  }
+  w32_fence_write();
+  turn(&m, middle);
+  w32_fence_read();
+  w32_guest_ret(c, 0, 0);
+}
 
 // --- an object's text of a name -------------------------------------------------------------------
 // json_get_text: ecx = the object, eax = the name, cdecl (string *out): out is that text and al 1; or al 0

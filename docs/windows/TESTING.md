@@ -171,6 +171,8 @@ The rows marked "below" check this:
   - `loops_compare`: each function a loop is in, whole, and all of the memory afterwards.
   - `spectra_compare`: the window, to the last bit. The spectra are held to the same sums in double precision. The
     native ones may be no more than twice as far from those as the game's own, or a few millionths of the most there is.
+  - `json_compare`: a member of a JSON object put in its place, over deques of every size and shape, with the counts of
+    the keys and values.
 - **Bink.**
   - The `.bk2` files come from the game's `video.psarc` and `etudes.psarc`
     (`tools/psarc_extract.py <psarc> <dir> --match .bk2`).

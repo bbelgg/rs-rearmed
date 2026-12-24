@@ -1648,6 +1648,7 @@ manifest_document          0x01414260  custom    void *(void **out, void *manife
 text_custom_tuning         0x1d2ab88   data      const char []  # 0x10ee6e4
 json_object_find           0x01401270  thiscall  void *(void *object, const char *name)  # slot 5 of 0x1d5a1c0; a name with a dot is a path; ret 4
 json_object_member         0x014011b0  thiscall  void *(void *object, const char *name)  # slot 6: the same
+json_members_turn          0x01405b80  cdecl     void(void *deque, int first, void *same, int middle, void *same2, int last)  # plain ret; std::rotate over an object's {key, value} pairs, two a block; 0x14059ac
 string_format              0x0147d150  custom    int(void *out, void *args, const char *format@ecx)  # _vscprintf, room, vsprintf, string_assign; the length; ret 8; 0x147d110 is the one with ...
 record_by_etude            0x0119a9d0  stdcall   void **(void **out, void *lesson)  # the "Attributes" of the song whose "SongKey" is the lesson's "EtudeKey", counted; the lesson let go; 0x1197640 asks for each lesson
 tuning_name                0x010ee100  custom    void(void *out@ecx, void *again@edx, void *tuning, int cents)  # plain ret; "TuningDefinitions", "Strings" / "string%d", "UIName"; the tuning let go

@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,346 of the 1,620 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,347 of the 1,621 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -665,11 +665,14 @@ These of the game's functions now read the same values in place:
 | a player's record of a song | built the song's id as text and looked up three names |
 | the profile as text | copied the whole tree, printed the copy token by token and destroyed it |
 | the interned keys, a text by name, a text in a list, a printf into a string | the same in many more steps |
+| a new member of an object (not released) | swapped it past all the others, one by one, with six counts a swap, most of them under a lock |
 
 - A native one that meets something it doesn't know (a path, another kind of value) hands the untouched call to the
   game's own function. So does the tuning's name while a mod has a hook on a mid point inside it. Seven-String Guitar
   has two.
 - A hook point the original called (`profile_of_player`) is still called.
+- The last one is native on Linux alone, until it has been run elsewhere. `LP_NATIVE_JSON=1` turns it on there. What it
+  took grew with the square of an object's members: reading the profile after the sign-in stood still for a second.
 - `LP_NATIVE_JSON=0` turns them off. `LP_NATIVE_JSON=check` runs both and logs any difference.
 
 **Native allocator** (`win-x86/shims/win32_efd.c`, new in 1.24.0).

@@ -734,6 +734,12 @@ dsp_re_count                   unsupported  not looked for: the native spectra a
 dsp_re_now                     unsupported  not looked for: the native spectra are Learn & Play's
 dsp_im_now                     unsupported  not looked for: the native spectra are Learn & Play's
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+path_obj_md5                   unsupported  not looked for: the native look-ups in archives are Learn & Play's
+archive_contents               unsupported  not looked for: the native look-ups in archives are Learn & Play's
+archive_flags                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
+archive_files                  unsupported  not looked for: the native look-ups in archives are Learn & Play's
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        unsupported  not looked for: the native allocator is Learn & Play's
 efd_pool_size                    unsupported  not looked for: the native allocator is Learn & Play's

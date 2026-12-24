@@ -150,7 +150,7 @@ the refused network calls are the same either way.
 
 `tools/targets/win-x86` has the Learn & Play image's names:
 
-- `symbols.map`: 1,347 of the 1,621 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
+- `symbols.map`: 1,349 of the 1,623 symbols read. Each of the rest has an `unsupported` line with the reason: inlined,
   folded or specialised by LTCG, or no counterpart.
 - `offsets.map`, `edits.map`, `mids.map`, `relaxed.map` and `likely.map`.
 - `target.toml`: the pins (the depot, the manifest, the exe and DLL hashes, the build figures).
@@ -747,6 +747,12 @@ spectrum, as the other half is its mirror image.
 - The spectra aren't: PFFFT adds the same numbers in another order. Each of the two is less than a millionth of the
   highest place away from the exact sums.
 - `LP_NATIVE_SPECTRUM=0` turns it off. `=check` runs both, and logs a difference of more than a hundred-thousandth.
+
+**A file looked up in the archives** (`win-x86/shims/win32_archive.c`, on Linux, not released). When the game looks for
+a file it asks every mounted archive in turn, and there is one for each song. Each copied the path, folded its case,
+took its MD5 from the table of paths and looked that up in its list. But they are all asked for the same path. So a
+thread now keeps the MD5 of the path it asked for last, made by the game's own code, and each archive only looks into
+its list. `LP_NATIVE_ARCHIVES=0` turns it off, and `=check` compares.
 
 The builds for the Mac, iPhone and iPad run the game's own code for all of this ([PLAN.md](details/PLAN.md#next-work)).
 

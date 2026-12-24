@@ -741,6 +741,12 @@ dsp_re_count                   0x28    # 0x13f3725, 0x13f3adc
 dsp_re_now                     0xb0    # 0x13f36e7
 dsp_im_now                     0xb4    # 0x13f36f6
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+path_obj_md5                   0xc     # 0x1423d86
+archive_contents               0x58    # 0x1423d24
+archive_flags                  0x1c    # 0x1423d64
+archive_files                  0x74    # 0x1423da3
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                        0xc     # 0x1309e8d
 efd_pool_size                    0x44    # 0x1309e83: 17 * 4

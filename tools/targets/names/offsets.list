@@ -751,6 +751,12 @@ dsp_re_count                        # the note detection's spectra: how many wen
 dsp_re_now                          # the note detection's spectra: where the last one's real part is
 dsp_im_now                          # the note detection's spectra: and its imaginary part
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+path_obj_md5                             # interned path object: the path's MD5
+archive_contents                         # a mounted archive: its table of contents, 0: none
+archive_flags                            # an archive's table of contents: its flags, the first: paths in small letters
+archive_files                            # a mounted archive: its files by their paths' MD5, a stdext::hash_map
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_pools                                # the allocator: its pools, one after another by size
 efd_pool_size                            # a pool's size

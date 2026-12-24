@@ -558,6 +558,11 @@ Being looked into, with no promise of if or when:
   `win32_native.h`. For the spectra they have no native form. Apple's vDSP could do there what PFFFT does on Linux.
   - Owed for a JSON object's new member put in its place: a sign-in with `LP_NATIVE_JSON=1` against one without, and
     `=check`. That one alone of the native JSON is off there.
+  - Owed for the look-ups in archives: the mounting of a large library with `LP_NATIVE_ARCHIVES=1` and with `=0`, and
+    with `=check`.
+- **What still grows with the number of songs while they are mounted.** For each file the game looks for, it copies its
+  set of all mounted archives, puts the copy in a list and sorts that by priority (0x141c980), only to ask them in turn.
+  A list kept until an archive is mounted or unmounted would save that.
 - **The guitar input's crossfade and Lower guitar latency**, as the Mac edition has them
   ([Mac plan](../../mac/details/PLAN.md#status)). Here the capture stream's trim (`wa_capture_available`,
   `win-x86/shims/audio/wa_engine.c`) drops stale input at once, without the fade, down to one period. There is no

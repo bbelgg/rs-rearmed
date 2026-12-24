@@ -1690,6 +1690,10 @@ dsp_spectrum               0x013f3690   custom    void(void *self@edi, const voi
 dsp_end_spectrum           0x013f3ab0   custom    void(void *self@edi, const void *sound@edx, void *re, void *im)  # ret 8; the end of the block, no window; 0x105fa7b
 dsp_third                  0x1e78c20    data      float  # 1/3; 0x13f37b1
 # --- The note detection's spectra, natively (win-x86/shims/win32_spectrum.c; Learn & Play's alone): end
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): begin
+archive_find               0x01423d10  custom    void *(const char *path@ecx, void *archive)  # ret 4; a copy on the stack, path_fold, path_intern, archive_files (0x141c5f0); 0x1423858, 0x1423907
+path_fold                  0x01424100  custom    void(char *path@eax, bool small)  # plain ret; 0x1426ec0 the small letters
+# --- The look-ups in archives, natively (win-x86/shims/win32_archive.c; Learn & Play's alone): end
 # --- The game's allocator, natively (win-x86/shims/win32_efd.c; Learn & Play's alone): begin
 efd_heap_alloc             0x01309ea0  thiscall  void *(void *heap, size_t *size, size_t *align, unsigned flags, ...)  # slot 1 of 0x1d4c7c4; ret 0x1c; up to 0x200 bytes a pool (0x1309e30), else the heap at +8
 efd_heap_free              0x01309fc0  thiscall  void(void *heap, void *block, int hint, size_t size)  # slot 2; ret 0xc; a size of -1 is read before the block; 0x1309f50, 0x149e210

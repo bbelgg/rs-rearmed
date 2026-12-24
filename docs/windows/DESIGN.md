@@ -440,9 +440,8 @@ the caller gave. The game looks at the errors' text after a failure, and never c
 - An inverse matrix differs in its last bits: at most 2 units in the last place for a game's matrices. The native one is
   the nearer to the exact inverse.
 
-**The switches.** `LP_BUILD_D3DX=1` at a Linux setup puts Microsoft's two DLLs in the program, and one that an earlier
-version set up keeps them. In a program that has them, `LP_NATIVE_D3DX=0` or `1` picks. The log's `lp: D3DX:` line says
-which runs.
+**The switches.** `LP_BUILD_D3DX=1` at a Linux setup puts Microsoft's two DLLs in the program. In a program that has
+them, `LP_NATIVE_D3DX=0` or `1` picks. The log's `lp: D3DX:` line says which runs.
 
 **The translated DLLs**: d3dx9 loads D3DCompiler_42 at run time, for compiling. Their `msvcrt.dll` imports are served by
 the translated msvcr100. Device calls go through the vtable to the D3D9 layer. d3dx9's SSE2 math table is what runs: the
@@ -717,7 +716,7 @@ with two patches. The DLL is neither translated nor loaded.
 - **A file cut short** plays as far as it goes, and the rest is passed over, as with the DLL.
 - **Timing** is the DLL's: a video more than four frames late goes on from there, and doesn't race.
 - `LP_NATIVE_BINK=0` plays the videos with the translated DLL, in a program that has it: one set up with
-  `LP_BUILD_BINK=1`, or by an earlier version. The log's `lp: videos:` line says which player runs.
+  `LP_BUILD_BINK=1`. The log's `lp: videos:` line says which player runs.
 
 **On the Mac, iPhone and iPad** the DLL from the game folder is rebased to `0x12000000` and translated as a fifth
 module. The native player is the same source, and hasn't been run there.

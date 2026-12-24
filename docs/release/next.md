@@ -92,23 +92,32 @@ empties this file. -->
   takes it at its next start.
   and the game's video library are no longer translated and compiled on your PC: open code does their work, this
   project's own and FFmpeg's. A game that is set up already takes it at its next start.
+- **Learn & Play has to be built again this time**, and so has the Mac game on arm64 Linux. On the Mac, click **Build &
+  Install** as usual and allow about 25 minutes. On Linux a window says so at the first start: open the installer,
+  choose the game and click **Install Again**. Until then the version you had still starts. Your saves are kept.
+
+- **Learn & Play on Linux is set up in less time.** On an i7-7700 the build took 21 minutes, and 32 before.
+  Microsoft's D3DX, the game's video library and its encryption library are no longer downloaded or built: open code does
+  their work. Nor is the game's old online code, which nothing in the game reaches any more. The Mac game on arm64 Linux
+  is built without that code too. For developers, **Build the old online code too** under Advanced builds all of it.
+
+- **Learn & Play on an x86-64 Linux PC needs about a quarter less of the processor.** Its sound and its note detection use
+  the processor's vector instructions, as on arm64.
+
+- **Learn & Play's setup on Linux works with clang 14 to 16.** On a PC with one of these, such as Ubuntu 22.04 or Debian
+  12 with its own clang, it stopped with an error while it compiled the game.
+
 - **Learn & Play's credits no longer close the game on Linux**, nor does one of its lessons' videos.
+
 - **The Mac game's videos on the Mac look as they were made.** The picture drifted as a video went on, and half a second
   of the sound near its start was missing.
-
-- **Learn & Play on Linux, and the Mac game on arm64 Linux, are set up sooner.** The setup no longer builds the game's
-  old online code, which nothing in the game reaches any more. That is a quarter of Learn & Play's code and a tenth of
-  the Mac game's. On an i7-7700, Learn & Play's build took 25 minutes in place of 32. Both have to be built again
-  once: a window says so at the first start, and **Install Again** does it. For developers, **Build the old online
-  code too** under Advanced builds all of it.
 
 - **On Linux both games have the same current libraries for PNG and JPEG pictures.** libpng 1.6.59 and libjpeg-turbo
   3.2.2 take the place of the copies of 2012 inside both games. Nothing looks or plays differently.
 
 - **The game no longer crashes now and then as a menu opens or closes**, for example after a song: a fault the original
   game has too.
-- **Learn & Play has to be built again this time** (Learn & Play). On the Mac, click **Build & Install** as usual and
-  allow about 25 minutes. On Linux, click **Install Again**, for the Mac game on arm64 too. Your saves are kept.
+
 - **For mod authors: four more hook points**, `rtpc_cache_add`, `rtpc_cache_drop`, `rtpc_cache_update` and
   `audio_service_end`, in both games. A hook there has to leave the call to the game, as a lock is held around it.
 
@@ -123,3 +132,12 @@ empties this file. -->
   stores pictures that nobody looks at, and textures have the game's own filtering there by default. **Texture filtering**
   in Settings and switches brings the sharper 16x back. Choose 1280x720 in the game's Visual Settings: a Raspberry Pi
   5's graphics then draw a song in Learn & Play at about 40 frames a second.
+
+- **HDR on Linux, in both games.** On an HDR screen or projector, stage lamps and other lights can be brighter than
+  white, while text and menus stay as they were. It is off by default: set **HDR** to **Auto HDR** or **Real glow** in
+  **Settings and switches**, with HDR turned on in a Wayland desktop. The command `hdr-test` opens a test picture to
+  set the brightness by eye. So far it has been checked by measuring the picture, not on an HDR screen: tell us how it
+  looks.
+
+- **Vivid colours on Linux.** The same **HDR** setting has the Mac's **Vivid**: a more saturated picture on a
+  wide-colour screen, on a Wayland desktop with colour management.

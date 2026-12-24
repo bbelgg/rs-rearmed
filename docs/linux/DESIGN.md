@@ -1588,10 +1588,8 @@ start → settings, steam.env, saves, Rocksmith.ini → rs-rearmed --image <home
   - **The DLLs with native code in their place** (`NATIVE` in `win-x86/install/lp_build.py`; new, not released) are not
     downloaded, translated or linked: D3DX's two ([Windows design](../windows/DESIGN.md#d3dx)) and `bink2w32.dll`
     ([Video](#video-bink)). `LP_BUILD_D3DX=1` and `LP_BUILD_BINK=1`, set for the setup, put them in, to compare the two.
-    - A program that an earlier version built keeps its DLLs when it is linked again. So `LP_NATIVE_D3DX=0` and
-      `LP_NATIVE_BINK=0` work there, and so does going back to that version.
-    - **Install Again** deletes them. An earlier version then asks for a build of its own (the build's key says so:
-      `abi_key`).
+    The build's key says which are left out (`abi_key`). An earlier version, whose program has no native code for them,
+    then asks for a build of its own.
   - **The driver** compiles with `$LP_CC`, else the system's clang, else gcc, with its jobs by the free memory. Else it
     downloads clang 23.1.8 into `learn-play/tools`, with the sysroot an `LP_SYSROOT=1` AppImage carries. It links with
     the AppImage's `lp-host.o`.

@@ -750,8 +750,8 @@ archives. It had a made-up Real Tone Cable with notes played into it
 8. TONE DESIGNER: EDIT TONE and a pedal, LOAD TONE from a song, TONE ASSIGNMENT.
 9. ENUMERATE with a new archive in the folder that `dlc_from` names.
 10. Tools (Space): SHOP, STATS with its seven pages, TECHNIQUE GUIDE, CHORD BOOK, OPTIONS and its pages. This was
-    another run's. The CREDITS among them ended it, as they do in 1.24.0 (`rc_fail: jump table at 0x12028b3e`, in the
-    translated Bink DLL), so leave them out or take them last.
+    another run's. The CREDITS among them ended it, as they do in 1.24.0 and wherever the Bink DLL is translated
+    (`rc_fail: jump table at 0x12028b3e`): there, take them last. With the native videos they play.
 11. The missions, which come up by themselves on the way: MISSION COMPLETE, what it unlocks, NEW MISSION.
 12. EXIT GAME, Return on "Yes, quit": `w32: ExitProcess(0)` and exit status 0.
 
@@ -1063,8 +1063,8 @@ edition's table, in its order ([Mac testing](../mac/TESTING.md#diagnostics)).
 | `RS_AUDIO_RS_NAMES=0` | Keeps CoreAudio's device names. |
 | `RS_AUDIO_FRAMES`, `RS_AUDIO_RT`, `RS_AUDIO_INPUT_TRIM`, `RS_AUDIO_SET_RATE` | The audio policy ([INSTALL.md](details/INSTALL.md#settings-and-switches)). |
 | `RS_REARMED=0` | The game's own title logo ([INSTALL.md](details/INSTALL.md#the-title-logo)). |
-| `LP_NATIVE_D3DX=0\|1` | In a program that has Microsoft's D3DX (the Mac's; Linux's, set up with `LP_BUILD_D3DX=1` or by an earlier version), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
-| `LP_NATIVE_BINK=0` | In a program that has both (Linux's, set up with `LP_BUILD_BINK=1` or by an earlier version): the videos by the translated `bink2w32.dll`, instead of `libRSBink` ([DESIGN.md](DESIGN.md#video-bink)). New, not released. |
+| `LP_NATIVE_D3DX=0\|1` | In a program that has Microsoft's D3DX (the Mac's; Linux's, set up with `LP_BUILD_D3DX=1`), which one runs: 0 Microsoft's, translated; 1 the native one ([DESIGN.md](DESIGN.md#d3dx)). New, not released. |
+| `LP_NATIVE_BINK=0` | In a program that has both (Linux's, set up with `LP_BUILD_BINK=1`): the videos by the translated `bink2w32.dll`, instead of `libRSBink` ([DESIGN.md](DESIGN.md#video-bink)). New, not released. |
 | `LP_NATIVE_MATH=0` | The CRT's math translated, instead of libm, and its `div` and `ldiv`. |
 | `LP_NATIVE_MEM=0` | The CRT's `memcpy`, `memmove`, `memset`, `memcpy_s` and `strchr` translated, instead of the host's. |
 | `LP_NATIVE_FMT=0` | The CRT's `_vsnprintf`, `_snprintf`, `vsprintf`, `sprintf`, `_vscprintf` and `_scprintf` translated, instead of the host's. Its `_s` ones and the two wide ones too (not released; `LP_NATIVE_CRT=0` turns those off as well). |

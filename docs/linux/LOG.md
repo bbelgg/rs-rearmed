@@ -1918,6 +1918,37 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - The depth of the stage and of the highway can't be left out: in a few frames at the start both games read what the
     pass before left in it.
   - The figures: [Performance](details/PERFORMANCE.md#a-raspberry-pi-5). Not timed in play yet.
+- **2026-12-24, all of it together** (not released). The day's changes above were made and checked each on its own. They
+  are in one tree now, with the frame's hand-over on GNOME 48 and HDR.
+  - **What the entries above say of an update holds for each change alone.** Together they have six new hook points and
+    leave out code by a list, so Learn & Play is built again, whole, and the Mac game on arm64 too: linking what 1.24.0
+    built is refused, with the window that says so.
+  - **Crypto++ is left out as well.** Its three calls are native, and its other 2,033 functions were dead. The first list
+    of them was made from the old translation. Today's finds nine small functions more that led back to 23 of them. The
+    game has 47,609 functions now, and 61,770 in 1.24.0 ([Windows
+    design](../windows/DESIGN.md#what-the-build-leaves-out)).
+  - **The setup's build** of Learn & Play took 21 minutes on the i7-7700, twice, where 1.24.0's took 32 and 33
+    ([figures](details/PERFORMANCE.md#learn--plays-build)).
+  - **In a song** on an i7-4790S, four runs each: Learn & Play takes 117% of a core, 159 in 1.24.0. The Mac game takes 79,
+    and 78 in 1.24.0, which is the same within the runs' spread ([figures](details/PERFORMANCE.md#learn--plays-route)).
+  - **HDR and the rules for a tile-based chip** both work around the game's drawing calls. HDR's test passes with those
+    rules on, too, and with what they give up filled with magenta. Seven recordings of both games' OpenGL calls, 6,500
+    pictures, are the same byte for byte as before any of it.
+  - The Mac game's program for arm64 was translated too, not compiled: 55,309 functions with code of their own, and none
+    of them calls one that was left out.
+  - A test nobody had run found that the Mac game's video library no longer compiled for x86-64 after the change of the
+    SSE. It does again.
+  - **Played** on the Bazzite PC, offscreen and silent, with the pictures looked at: the title, the main menu, a minute of
+    a song, a lesson's video and the credits in each game, in two runs. The second had rearmed-mods 0.23.0 loaded. One
+    run ended by EXIT GAME and one by the window's button, all with exit status 0. Each game's song was played once
+    more with Real glow and the rules for a tile-based chip together, Learn & Play's with the mods' displays over it.
+  - **Compared as they played**: a song in each game, with every part that has a `check` switched to it. In Learn & Play
+    that was 65,536 calls of the encryption, 8,192 of the inflate, 8 million of the C runtime, 15.7 million of the
+    allocator, 31,821 of the song records and 4,096 of the 7-Zip archives; in the Mac game 8,192 of the archives. None
+    differed. Then a song in each with the parts switched off, HDR on, and the settings from their files.
+  - The five tests against the games' own code passed on this tree too: `crypto_test` and `libraries_test`,
+    `natives_compare` (5.8 million checks), `pictures_compare` (838,458) and `d3dx_compare` (267 million).
+  - Not run: either game on an arm64 PC, and anything on a Mac.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

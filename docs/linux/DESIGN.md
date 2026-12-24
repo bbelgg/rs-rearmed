@@ -925,7 +925,11 @@ backends, switches, levels, the hand-over and the watch of devices are the Mac g
 - **Output**: one graph for the process. Each render stream is a bus of it, rendered on the output's thread at 48 kHz,
   at most half the stream's ring a call. Another rate is refused, as nothing converts it. The output may ask for more
   than the ring has (PulseAudio's three buffers at once, a forced quantum). Each piece is then waited for, three
-  quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio).
+  quarters of the request's time at most (`RS_AUDIO_ONE_CALLBACK`; Automatic: on with PulseAudio, and with ALSA and its
+  exclusive mode, not released).
+  - A sound card can say too late that it has played a period, and then takes two at once. An Intel HD Audio chip did so
+    once or twice a second with periods of 128 frames. The game had one piece ready then, and a gap of 2.7 ms went out.
+    The output's own thread asks a period before the card needs the piece, so the wait costs nothing.
 - **The sound thread in shared mode** (`ExclusiveMode=0`; not released). The game fills a shared stream from a thread
   that sleeps a millisecond and looks for room. Its sleeps end in step with the output here
   ([Learn & Play's design](../windows/DESIGN.md#audio)). It looks once a piece, every 2.7 ms. `RS_AUDIO_WAKE=0` is the

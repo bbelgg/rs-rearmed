@@ -443,8 +443,9 @@ LP_DETAIL = {
                             + OPTION["RS_AUDIO_MIN_QUANTUM"].detail,
     "RS_AUDIO_ONE_CALLBACK": "When the sound system asks for more sound than the game has ready, the game is asked for "
                              "the rest and waited for, for up to three quarters of the time asked for, instead of the "
-                             "gap playing as silence. Automatic: on with PulseAudio, which can ask for several blocks "
-                             "at once; otherwise off. A trial: if the guitar ticks or drops out, choose Off.",
+                             "gap playing as silence. Automatic: on with PulseAudio and in exclusive mode, which can "
+                             "ask for several blocks at once; otherwise off. A trial: if the guitar ticks or drops "
+                             "out, choose Off.",
 }
 LP_BRIEF = {
     "RS_AUDIO_FRAMES": "Smaller for less delay, larger if the sound crackles: 32 to 4096. Empty: 256 or less.",

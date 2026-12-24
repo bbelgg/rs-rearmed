@@ -42,3 +42,5 @@ empties this file. -->
   desktop's settings, the game was mostly held at about 60 frames a second until you started it again.
 - **Learn & Play on Linux: an even note highway with `ExclusiveMode=0`.** With that line in the game's `Rocksmith.ini`,
   one frame in six showed the notes a little too far or too short.
+- **Learn & Play on Linux: no more small gaps in the sound in exclusive mode.** With some sound cards, a PC's built-in
+  one among them, the music and the guitar had a gap of a few milliseconds now and then, up to about one a second.

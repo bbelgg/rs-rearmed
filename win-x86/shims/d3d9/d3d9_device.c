@@ -1996,6 +1996,7 @@ uint32_t d3d9_device_create(uint32_t d3d, const uint32_t *a, uint32_t pp_guest, 
     }
 #ifdef __linux__
     d3d9_ctx_owner(d);  // the thread that makes the device presents, until another does
+    rs_gl_untrack_programs();  // (this layer knows which program is in use)
 #endif
     uint32_t vt = d3d9_vtable(dev_slots, 119);
     if (!vt || !d3d9_obj_publish(&d->o, vt)) {

@@ -461,8 +461,10 @@ void rs_gl_ctx_created(void *ctx, int new_group) {
 }
 void rs_gl_ctx_destroyed(void *ctx) { rs_pt_forget(ctx); }
 
+static int rs_pt_off;  // nothing in this process asks (rs_gl_untrack_programs)
+
 __attribute__((visibility("default"))) int rs_gl_current_program(void) {
-    void *c = rs_pt_current_ctx();
+    void *c = rs_pt_off ? NULL : rs_pt_current_ctx();
     struct rs_pt_ctx *s = c ? rs_pt_slot(c, 0) : NULL;
     return s ? atomic_load_explicit(&s->prog, memory_order_relaxed) : -1;
 }
@@ -483,6 +485,11 @@ static void rs_glUseProgram(GLuint p) {
             v = (int)p;
     }
     atomic_store_explicit(&s->prog, v, memory_order_relaxed);
+}
+
+__attribute__((visibility("default"))) void rs_gl_untrack_programs(void) {
+    rs_pt_off = 1;
+    rs_impl_glUseProgram = rs_real_glUseProgram;
 }
 
 static GLuint rs_glCreateProgram(void) {

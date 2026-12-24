@@ -101,6 +101,10 @@ CGLContextObj rs_gfx_cgl(rs_gfx_context *ctx);
 // through the shim, or the bound program was deleted or relinked since. Never
 // stale. For the Cg shim (skip a redundant glUseProgram).
 int rs_gl_current_program(void);
+// For a process that never asks (Learn & Play, whose D3D9 layer keeps track of its own programs): from now on
+// glUseProgram goes to the backend with nothing beside it, and the answer is -1. Finding the current context for each
+// one costs more than the call itself on Linux.
+void rs_gl_untrack_programs(void);
 
 #ifdef __cplusplus
 }

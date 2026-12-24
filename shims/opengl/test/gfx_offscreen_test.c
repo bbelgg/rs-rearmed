@@ -863,6 +863,16 @@ int main(void) {
     own_target_core(ctx);
     own_target();
 
+    // Untracked: bound all the same, and nobody is told which.
+    rs_gl_untrack_programs();
+    rs_gfx_make_current(ctx);
+    glUseProgram(prog);
+    GLint now = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &now);
+    check((GLuint)now == prog, "untracked program: bound");
+    check(rs_gl_current_program() == -1, "untracked program: unknown");
+    glUseProgram(0);
+
     glDeleteBuffers(1, &vbo);
     glDeleteProgram(prog);
     glDeleteShader(vs);

@@ -1,13 +1,16 @@
 // Drives the Bink shim the way a game does: open, register frame buffers, then
 // DoFrame / GetTrackData / NextFrame for every frame.
 //
-//   bink_play [--io] [--realtime N] [--dump DIR] file.bk2
+//   bink_play [--io] [--realtime N] [--dump DIR] [--hash] file.bk2
 //
 //   --io          open through BinkSetIO + BINKIOPROCESSOR with stdio callbacks
 //                 (Rocksmith reads its videos out of video.psarc this way)
 //   --realtime N  pace N frames with BinkWait and check the wall-clock time
 //   --dump DIR    write frames at 10/50/90% as BMP (YUV -> RGB, BT.601) and the
 //                 audio of track 0 as WAV
+//   --hash        a line with the frames, a hash of their pictures as
+//                 BinkCopyToBuffer gives them, the sound's bytes and a hash of
+//                 them (made_up.py compares it)
 //
 // Prints "OK" when every frame decoded and the pictures aren't blank.
 #include "bink2_abi.h"
@@ -98,6 +101,20 @@ static void write_wav(const char *path, const uint8_t *pcm, uint32_t len, uint32
     fclose(f);
 }
 
+// Not cryptography: any byte that differs gives another number (as win-x86/bink/tests/bink_probe.c's).
+static uint64_t hash(uint64_t h, const void *data, size_t n) {
+    const uint8_t *p = data;
+    size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        uint64_t v;
+        memcpy(&v, p + i, 8);
+        h = (h ^ v) * 0x9E3779B97F4A7C15ull;
+        h ^= h >> 29;
+    }
+    for (; i < n; i++) h = (h ^ p[i]) * 0x100000001b3ull;
+    return h;
+}
+
 static double seconds(void) {
     static mach_timebase_info_data_t tb;
     if (!tb.denom) mach_timebase_info(&tb);
@@ -105,16 +122,17 @@ static double seconds(void) {
 }
 
 int main(int argc, char **argv) {
-    int use_io = 0, realtime = 0;
+    int use_io = 0, realtime = 0, hashing = 0;
     const char *dump = NULL, *path = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--io")) use_io = 1;
+        else if (!strcmp(argv[i], "--hash")) hashing = 1;
         else if (!strcmp(argv[i], "--realtime") && i + 1 < argc) realtime = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--dump") && i + 1 < argc) dump = argv[++i];
         else path = argv[i];
     }
     if (!path) {
-        fprintf(stderr, "usage: %s [--io] [--realtime N] [--dump DIR] file.bk2\n", argv[0]);
+        fprintf(stderr, "usage: %s [--io] [--realtime N] [--dump DIR] [--hash] file.bk2\n", argv[0]);
         return 2;
     }
 
@@ -130,10 +148,6 @@ int main(int argc, char **argv) {
     }
     printf("%ux%u, %u frames @ %u/%u fps, %u audio track(s), codec %.4s\n", b->Width, b->Height, b->Frames,
            b->FrameRate, b->FrameRateDiv, b->NumTracks, (const char *)&b->Codec);
-    if (use_io && io_closes != 1) {
-        printf("FAIL: expected the game I/O to be closed once after loading (got %d)\n", io_closes);
-        return 1;
-    }
 
     static BINKFRAMEBUFFERS fb;
     BinkGetFrameBuffersInfo(b, &fb);
@@ -155,12 +169,13 @@ int main(int argc, char **argv) {
 
     HBINKTRACK tr = b->NumTracks ? BinkOpenTrack(b, 0) : NULL;
     uint8_t *audio = NULL;
-    size_t audio_len = 0;
+    size_t audio_len = 0, audio_cap = 0;
     if (tr) {
         printf("track 0: id %u, %u Hz, %u ch, max %u bytes/frame\n", BinkGetTrackID(b, 0), tr->Frequency,
                tr->Channels, tr->MaxSize);
-        audio = malloc((size_t)tr->MaxSize * (b->Frames + 1));
     }
+    uint32_t *pixels = hashing ? malloc((size_t)b->Width * b->Height * 4) : NULL;
+    uint64_t pictures_hash = 1, sound_hash = 1;
 
     uint32_t frames = realtime ? realtime : b->Frames, decoded = 0, blank = 0;
     uint32_t snap[3] = {b->Frames / 10, b->Frames / 2, b->Frames * 9 / 10};
@@ -182,7 +197,19 @@ int main(int argc, char **argv) {
             }
         decoded++;
         if (hi - lo < 4) blank++;
-        if (tr) audio_len += BinkGetTrackData(tr, audio + audio_len, tr->MaxSize);
+        if (tr) {
+            if (audio_len + tr->MaxSize > audio_cap) audio = realloc(audio, audio_cap = 2 * (audio_len + tr->MaxSize));
+            uint32_t got = BinkGetTrackData(tr, audio + audio_len, tr->MaxSize);
+            sound_hash = hash(sound_hash, audio + audio_len, got);
+            audio_len += got;
+        }
+        if (hashing) {
+            if (BinkCopyToBuffer(b, pixels, (int32_t)b->Width * 4, b->Height, 0, 0, BINKSURFACE32)) {
+                printf("FAIL: BinkCopyToBuffer\n");
+                return 1;
+            }
+            pictures_hash = hash(pictures_hash, pixels, (size_t)b->Width * b->Height * 4);
+        }
         if (dump)
             for (int k = 0; k < 3; k++)
                 if (cur == snap[k] + 1) {
@@ -230,6 +257,13 @@ int main(int argc, char **argv) {
         BinkCloseTrack(tr);
     }
     BinkClose(b);
+    if (use_io && io_closes != 1) {
+        printf("FAIL: the game's file was closed %d times\n", io_closes);
+        ok = 0;
+    }
+    if (hashing)
+        printf("%u frames %016llx sound %zu %016llx\n", decoded, (unsigned long long)pictures_hash, audio_len,
+               (unsigned long long)sound_hash);
     printf("%s\n", ok ? "OK" : "FAIL");
     return ok ? 0 : 1;
 }

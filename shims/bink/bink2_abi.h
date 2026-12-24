@@ -20,6 +20,10 @@
 #define BINKIOPROCESSOR   0x02000000u  // use the BINKIOOPEN set with BinkSetIO
 #define BINKFROMMEMORY    0x04000000u  // "name" points at the whole file in memory
 
+// --- BinkCopyToBuffer flags: the surface's format
+#define BINKSURFACEMASK   0x0000000fu
+#define BINKSURFACE32     3u           // B, G, R and a zero byte
+
 #define BINK_MAX_FRAMEBUFFERS 3
 
 // --- Custom I/O (BinkSetIO) -------------------------------------------------------
@@ -187,5 +191,8 @@ RADEXPORT HBINKTRACK BinkOpenTrack(HBINK bink, uint32_t trackindex);
 RADEXPORT void     BinkCloseTrack(HBINKTRACK track);
 RADEXPORT uint32_t BinkGetTrackData(HBINKTRACK track, void *dest, uint32_t destsize);
 RADEXPORT uint32_t BinkGetTrackID(HBINK bink, uint32_t trackindex);
-// Not imported by the game; handy for tests and diagnostics.
+// Not imported by this game. Learn & Play's calls it (win-x86/shims/win32_bink.c). 0: copied.
+RADEXPORT int32_t  BinkCopyToBuffer(HBINK bink, void *dest, int32_t pitch, uint32_t destheight, uint32_t destx, uint32_t desty,
+                                    uint32_t flags);
+// Not imported by either; handy for tests and diagnostics.
 RADEXPORT const char *BinkGetError(void);

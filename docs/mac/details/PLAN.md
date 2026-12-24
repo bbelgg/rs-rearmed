@@ -399,6 +399,10 @@ What the edition does today. What has not been tested is under [Open issues](#op
   - the tuner's reading of a 7-string chart's low B, and a seven-row chord diagram;
   - the colours in other modes (they were checked in one song);
   - the stuck tone that the tone change hook is for, a rare bug that has not been met.
+- **The videos' new decoder** (not released): the second FFmpeg patch and the sound's whole first frame
+  ([DESIGN.md](../DESIGN.md#video-bink)) were made and tested on Linux. There the Mac game itself played, paused and
+  left a lesson's video with the library in the place of its own (2026-12-24). On a Mac, still to do: the build,
+  `ctest -R '^bink\.'`, a lesson's video in the game with its sound, and the same on iPhone and iPad.
 - **Screen shape**: full screen on a 16:10 or ultrawide screen.
 - **Hardware**: Macs and GPUs other than the M2 and M1 MacBook Air, 120 Hz ProMotion displays, sleep and wake,
   unplugging a display, the Retina mouse in songs, and a fresh player's first answer to macOS's question about another

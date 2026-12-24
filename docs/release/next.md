@@ -60,3 +60,5 @@ empties this file. -->
 - **The Linux installer offers a new version when it opens**, as the Mac's does, with what is new in it. **Update Now**
   replaces the AppImage with the new one, once its signature checks out. Before, only a small link beside the title told
   you. This version itself you still download from its page: the first update it can make is the one after it.
+- **The Mac game's videos on the Mac look as they were made.** The picture drifted as a video went on, and half a second
+  of the sound near its start was missing.

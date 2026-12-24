@@ -1,16 +1,20 @@
 // libBink2Macx64.dylib replacement: the 16 Bink 2 entry points Rocksmith 2014
 // imports, decoding with FFmpeg's bink demuxer and the (out-of-tree) bink2
-// video / binkaudio decoders, statically linked.
+// video / binkaudio decoders, statically linked. On Linux it is libRSBink.so,
+// which Learn & Play's 32-bit bink2w32.dll face calls (win-x86/shims/win32_bink.c),
+// with BinkCopyToBuffer, which that game uses in the place of the frame buffers.
 //
-// The whole .bk2 is loaded into memory at BinkOpen (through the game's BINKIO
-// callbacks when it supplies them, like the original's BINKPRELOADALL path), and
-// FFmpeg reads from that buffer. Frames are decoded strictly in order, as Bink 2
+// FFmpeg reads from memory. A .bk2 the game reads itself (its BINKIO callbacks) comes
+// there a little ahead of the frames, on the threads that call this API; with
+// BINKPRELOADALL, as from a file or from memory, the whole of it at BinkOpen.
+// Frames are decoded strictly in order, as Bink 2
 // inter frames need the previous one; skipping a frame (BinkNextFrame without
 // BinkDoFrame) still decodes it, only the copy into the game's buffers is saved.
 #include "bink2_abi.h"
 
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <mach/mach_time.h>
 #include <pthread.h>
 #include <sched.h>
@@ -27,6 +31,8 @@
 
 #define BINK_HEADER_SIZE 0x2c
 #define BINK_MAX_TRACKS  32
+#define READ_AHEAD       (1u << 20)   // of the video's file; the game's take about 200 KB a second
+#define READ_STEP        (64u << 10)
 
 // ---------------------------------------------------------------------------
 // Globals set before BinkOpen (the original consumes and resets most of them).
@@ -77,8 +83,9 @@ typedef struct Shim {
     BINK            pub;     // must be first: HBINK points here
     pthread_mutex_t lock;
 
-    uint8_t        *file;    // whole .bk2
-    size_t          file_size;
+    uint8_t        *file;    // the .bk2, its first file_have bytes read
+    size_t          file_size, file_have;
+    int             reading; // the game's BINKIO is open, for the rest of it
     int64_t         avio_pos;
 
     AVFormatContext *fmt;
@@ -104,6 +111,7 @@ typedef struct Shim {
     uint32_t clock_start_frame;
     uint32_t played_frames;
     uint32_t audio_bytes;       // BinkGetTrackData total, for the debug log
+    int16_t *offsets;           // BinkCopyToBuffer: what Cb and Cr add to a line's B, G and R
 } Shim;
 
 static Shim *shim_of(HBINK b) { return (Shim *)b; }
@@ -117,8 +125,32 @@ static uint32_t io_timer_ms(void) { return (uint32_t)(now_ns() / 1000000); }
 static int64_t io_atomic_add(volatile int64_t *p, int64_t v) { return __atomic_fetch_add(p, v, __ATOMIC_SEQ_CST); }
 static void io_copy(void *d, const void *s, uint64_t n) { memcpy(d, s, n); }
 
-// Game-supplied BINKIO: open, read the header for the size, read everything
-// in one go (as the original does for BINKPRELOADALL) and close.
+static void close_bink_io(Shim *s) {
+    if (s->reading && s->pub.io.Close) s->pub.io.Close(&s->pub.io);
+    s->reading = 0;
+}
+
+// Reads on through the game's BINKIO until the file's first `end` bytes are here. A file that ends before its header
+// says so ends there: the frames before it play, and the first one missing is the read error (load_frame).
+static int read_to(Shim *s, size_t end) {
+    BINKIO *io = &s->pub.io;
+    if (end > s->file_size) end = s->file_size;
+    while (s->reading && s->file_have < end) {
+        size_t n = s->file_size - s->file_have;
+        if (n > READ_STEP) n = READ_STEP;
+        size_t got = io->ReadHeader(io, (int64_t)s->file_have, s->file + s->file_have, n);
+        s->file_have += got < n ? got : n;
+        if (got < n || io->ReadError) {
+            dbg("read error at %zu of %zu", s->file_have, s->file_size);
+            s->file_size = s->file_have;
+        }
+        if (s->file_have == s->file_size) close_bink_io(s);
+    }
+    return s->file_have >= end;
+}
+
+// Game-supplied BINKIO: open, read the header for the size, then the start of the file, or all of it for
+// BINKPRELOADALL. The rest is read as it is needed (mem_read) and while BinkWait waits.
 static int load_via_bink_io(Shim *s, BINKIOOPEN open_fn, const char *name, uint32_t flags) {
     BINKIO *io = &s->pub.io;
     memset(io, 0, sizeof *io);
@@ -130,20 +162,20 @@ static int load_via_bink_io(Shim *s, BINKIOOPEN open_fn, const char *name, uint3
         return 0;
     }
     io->bink = &s->pub;
+    s->reading = 1;
     uint8_t hdr[BINK_HEADER_SIZE];
-    int ok = 0;
     if (io->ReadHeader && io->ReadHeader(io, 0, hdr, sizeof hdr) == sizeof hdr && !io->ReadError) {
         size_t size = (size_t)rd32(hdr + 4) + 8;
         if (io->SetInfo) io->SetInfo(io, NULL, 0, size, 0);
         s->file = malloc(size);
-        if (s->file && io->ReadHeader(io, 0, s->file, size) == size && !io->ReadError) {
+        if (s->file) {
             s->file_size = size;
-            ok = 1;
+            read_to(s, (flags & BINKPRELOADALL) ? size : 4 * READ_STEP);
+            return 1;  // (what is there of a file cut short: open_demuxer refuses one without its table of frames)
         }
     }
-    if (!ok) set_error("Error reading Bink header.");
-    if (io->Close) io->Close(io);
-    return ok;
+    set_error("Error reading Bink header.");
+    return 0;
 }
 
 static int load_from_fd(Shim *s, int fd) {
@@ -160,7 +192,7 @@ static int load_from_fd(Shim *s, int fd) {
         if (r <= 0) break;
         got += (size_t)r;
     }
-    s->file_size = got;
+    s->file_size = s->file_have = got;
     return got >= BINK_HEADER_SIZE;
 }
 
@@ -172,7 +204,7 @@ static int load_file(Shim *s, const char *name, uint32_t flags, BINKIOOPEN io_op
         s->file = malloc(size);
         if (!s->file) return 0;
         memcpy(s->file, name, size);
-        s->file_size = size;
+        s->file_size = s->file_have = size;
         return 1;
     }
     if (flags & BINKFILEHANDLE)
@@ -193,8 +225,9 @@ static int load_file(Shim *s, const char *name, uint32_t flags, BINKIOOPEN io_op
 static int mem_read(void *opaque, uint8_t *buf, int size) {
     Shim *s = opaque;
     int64_t left = (int64_t)s->file_size - s->avio_pos;
-    if (left <= 0) return AVERROR_EOF;
-    if (size > left) size = (int)left;
+    if (size > left) size = (int)(left > 0 ? left : 0);
+    if (!read_to(s, (size_t)(s->avio_pos + size))) size = (int)((int64_t)s->file_size - s->avio_pos);
+    if (size <= 0) return AVERROR_EOF;
     memcpy(buf, s->file + s->avio_pos, (size_t)size);
     s->avio_pos += size;
     return size;
@@ -256,28 +289,32 @@ static AVCodecContext *open_decoder(AVStream *st) {
     return c;
 }
 
-static void append_audio(TrackState *t, const AVFrame *f) {
+// Adds a decoded block's samples, at most `left` bytes of them; returns how many it added.
+static size_t append_audio(TrackState *t, const AVFrame *f, size_t left) {
     int ch = f->ch_layout.nb_channels;
-    size_t bytes = (size_t)f->nb_samples * ch * 2;
+    size_t samples = (size_t)f->nb_samples;
+    if (samples > left / (ch * 2)) samples = left / (ch * 2);
+    size_t bytes = samples * ch * 2;
     if (t->pcm_len + bytes > t->pcm_cap) {
         size_t cap = (t->pcm_len + bytes) * 2;
         uint8_t *p = realloc(t->pcm, cap);
-        if (!p) return;
+        if (!p) return 0;
         t->pcm = p;
         t->pcm_cap = cap;
     }
     int16_t *out = (int16_t *)(t->pcm + t->pcm_len);
-    for (int i = 0; i < f->nb_samples; i++) {
+    for (size_t i = 0; i < samples; i++) {
         for (int c = 0; c < ch; c++) {
             float v;
             if (f->format == AV_SAMPLE_FMT_FLTP) v = ((const float *)f->extended_data[c])[i];
             else if (f->format == AV_SAMPLE_FMT_FLT) v = ((const float *)f->extended_data[0])[i * ch + c];
             else v = 0;
-            int x = (int)(v * 32768.0f);
+            int x = (int)lrintf(v * 32768.0f);
             *out++ = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
         }
     }
     t->pcm_len += bytes;
+    return bytes;
 }
 
 // Reads the packets of frame n (must be loaded_frame + 1, or 1 to restart).
@@ -302,9 +339,11 @@ static int load_frame(Shim *s, uint32_t n) {
         for (uint32_t i = 0; i < s->pub.NumTracks; i++) {
             TrackState *t = &s->tracks[i];
             if (t->stream != si || !t->open_count || !t->dec) continue;
+            // The packet starts with the bytes of sound in it: a video's last one ends inside a block.
+            size_t left = s->pkt->size >= 4 ? rd32(s->pkt->data) : 0;
             if (avcodec_send_packet(t->dec, s->pkt) >= 0)
                 while (avcodec_receive_frame(t->dec, s->frame) >= 0) {
-                    append_audio(t, s->frame);
+                    left -= append_audio(t, s->frame, left);
                     av_frame_unref(s->frame);
                 }
         }
@@ -369,7 +408,7 @@ BINK *BinkOpen(const char *name, uint32_t flags) {
     uint64_t io_size = g_io_size;
     g_io_open = NULL;
     g_io_size = UINT64_MAX;
-    (void)io_size;  // whole file is buffered; the I/O buffer size hint is irrelevant
+    (void)io_size;  // (READ_AHEAD)
     g_error[0] = 0;
     if (!name) {
         set_error("Error opening file.");
@@ -480,6 +519,7 @@ void BinkClose(BINK *b) {
     dbg("close: %u of %u frames played, %u audio bytes handed out", s->played_frames, b->Frames,
         s->audio_bytes);
     close_demuxer(s);
+    close_bink_io(s);
     avcodec_free_context(&s->vdec);
     for (int i = 0; i < BINK_MAX_TRACKS; i++) {
         avcodec_free_context(&s->tracks[i].dec);
@@ -490,6 +530,7 @@ void BinkClose(BINK *b) {
     av_frame_free(&s->frame);
     av_frame_free(&s->vframe);
     free(s->file);
+    free(s->offsets);
     pthread_mutex_destroy(&s->lock);
     free(s);
 }
@@ -571,11 +612,12 @@ int32_t BinkWait(BINK *b) {
         s->clock_start_frame = b->FrameNum;
     }
     int64_t late = lateness_ns(s);
-    if (late > 1000000000ll) {  // stalled for over a second: resync instead of racing
+    if (late > (int64_t)(4 * frame_ns(b))) {  // behind by more than four frames: go on from here, as Bink does, not race
         s->clock_start_ns = now_ns();
         s->clock_start_frame = b->FrameNum;
         late = 0;
     }
+    if (late < 0 && s->file_have < (size_t)s->avio_pos + READ_AHEAD) read_to(s, s->file_have + READ_STEP);
     pthread_mutex_unlock(&s->lock);
     static unsigned calls;
     if (++calls <= 5 || calls % 600 == 0)
@@ -614,6 +656,45 @@ void BinkRegisterFrameBuffers(BINK *b, BINKFRAMEBUFFERS *fb) {
     b->FrameBuffers = fb;
 }
 
+// What Cb and Cr (less 128) add to B, G and R, Y and all three using 0 to 255 (BT.601), rounded as Bink rounds it.
+static inline int chroma_offset(int cb, int cb_weight, int cr, int cr_weight) {
+    return ((cb * cb_weight >> 8) + (cr * cr_weight >> 8) + 31) >> 6;
+}
+static inline uint32_t clip8(int v) { return v < 0 ? 0 : v > 255 ? 255 : (uint32_t)v; }
+
+int32_t BinkCopyToBuffer(BINK *b, void *dest, int32_t pitch, uint32_t height, uint32_t x, uint32_t y, uint32_t flags) {
+    if (!b || !dest) return 1;
+    Shim *s = shim_of(b);
+    if ((flags & BINKSURFACEMASK) != BINKSURFACE32) {
+        fprintf(stderr, "[bink-shim] BinkCopyToBuffer: no surface format %u (flags 0x%x)\n", flags & BINKSURFACEMASK, flags);
+        return 1;
+    }
+    pthread_mutex_lock(&s->lock);
+    const AVFrame *f = s->vframe;
+    uint32_t w = b->Width, h = y >= height ? 0 : b->Height < height - y ? b->Height : height - y;
+    if (!s->offsets) s->offsets = malloc(3 * (w + 1) * sizeof *s->offsets);
+    int ok = s->decoded_frame && s->offsets && f->data[0];
+    for (uint32_t row = 0; ok && row < h; row++) {
+        int16_t *restrict ob = s->offsets, *restrict og = ob + w + 1, *restrict or = og + w + 1;
+        if (!(row & 1)) {   // each Cb and Cr for two pixels of two lines
+            const uint8_t *cb = f->data[1] + (size_t)(row / 2) * f->linesize[1];
+            const uint8_t *cr = f->data[2] + (size_t)(row / 2) * f->linesize[2];
+            for (uint32_t i = 0; i < (w + 1) / 2; i++) {
+                int u = cb[i] - 128, v = cr[i] - 128;
+                ob[2 * i] = ob[2 * i + 1] = (int16_t)chroma_offset(u, 29032, 0, 0);
+                og[2 * i] = og[2 * i + 1] = (int16_t)chroma_offset(u, -5638, v, -11700);
+                or[2 * i] = or[2 * i + 1] = (int16_t)chroma_offset(0, 0, v, 22970);
+            }
+        }
+        const uint8_t *restrict luma = f->data[0] + (size_t)row * f->linesize[0];
+        uint32_t *restrict out = (uint32_t *)((uint8_t *)dest + (ptrdiff_t)(y + row) * pitch) + x;
+        for (uint32_t i = 0; i < w; i++)
+            out[i] = clip8(luma[i] + ob[i]) | clip8(luma[i] + og[i]) << 8 | clip8(luma[i] + or[i]) << 16;
+    }
+    pthread_mutex_unlock(&s->lock);
+    return !ok;
+}
+
 void BinkGetSummary(BINK *b, BINKSUMMARY *sum) {
     if (!b || !sum) return;
     Shim *s = shim_of(b);
@@ -642,9 +723,11 @@ BINKTRACK *BinkOpenTrack(BINK *b, uint32_t index) {
     if (!tr) return NULL;
     tr->Frequency = type & 0xffff;
     tr->Channels = ((type >> 29) & 1) + 1;
-    // One video frame of audio plus two decoder blocks of slack, 16-bit samples.
-    uint64_t per_frame = (uint64_t)tr->Frequency * b->FrameRateDiv / b->FrameRate;
-    tr->MaxSize = (uint32_t)(((per_frame + 2 * 4096) * tr->Channels * 2 + 3) & ~3ull);
+    // The largest frame's sound as the file has it (the first one's: three quarters of a second in the game's
+    // videos, as Bink reads ahead), or one video frame's where that is more, plus two decoder blocks of slack.
+    uint64_t per_frame = (uint64_t)tr->Frequency * b->FrameRateDiv / b->FrameRate * tr->Channels * 2;
+    uint64_t most = s->track_max_sizes[index] > per_frame ? s->track_max_sizes[index] : per_frame;
+    tr->MaxSize = (uint32_t)((most + 2 * 4096 * tr->Channels * 2 + 3) & ~3ull);
     tr->bink = b;
     tr->sndcomp = t;
     tr->trackindex = (int32_t)index;
@@ -669,7 +752,7 @@ uint32_t BinkGetTrackData(BINKTRACK *tr, void *dest, uint32_t destsize) {
     size_t cap = destsize ? destsize : tr->MaxSize;
     size_t n = avail < cap ? avail : cap;
     n &= ~(size_t)(tr->Channels * 2 - 1);
-    memcpy(dest, t->pcm + t->pcm_pos, n);
+    if (n) memcpy(dest, t->pcm + t->pcm_pos, n);
     t->pcm_pos += n;
     s->audio_bytes += (uint32_t)n;
     pthread_mutex_unlock(&s->lock);

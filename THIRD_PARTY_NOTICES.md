@@ -9,7 +9,7 @@ included.
 | Lua + LNUM patch | Lua 5.1.4, LNUM `lua514-lnum-20090417` | https://www.lua.org/ftp/lua-5.1.4.tar.gz, http://lua-users.org/wiki/LnumPatch | MIT | `shims/game/third_party/lua-5.1.4-lnum` |
 | libpng | 1.5.13 (altered) | https://github.com/pnggroup/libpng, tag v1.5.13 | libpng licence | `shims/game/third_party/libpng-1.5.13` |
 | libjpeg | IJG 8d (15-Jan-2012) | https://www.ijg.org/files/jpegsrc.v8d.tar.gz | IJG licence | `shims/game/third_party/jpeg-8d` |
-| FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch` |
+| FFmpeg + Bink 2 decoder patch | FFmpeg 7.1.2 | https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz (downloaded at build time) | LGPL-2.1-or-later | `shims/bink/build-ffmpeg.sh`, `shims/bink/third_party/ffmpeg-bink2.patch`, `shims/bink/third_party/ffmpeg-bink2-exact.patch` |
 | SDL 3 (the Linux package only) | 3.4.20 in the AppImage's build container, the build system's elsewhere | https://libsdl.org | zlib licence | not in this repo: `linux/install/Containerfile` builds it from its release source (checked against its SHA-256), and `make -C linux appdir` copies `libSDL3.so.0` into the packaged Linux build, unchanged |
 | AppImage runtime (the Linux AppImage only) | type2-runtime release `20251108` | https://github.com/AppImage/type2-runtime | MIT; it contains musl libc (MIT), libfuse 3.15.0 (LGPL-2.1), squashfuse 0.5.2 (BSD-2-Clause), zstd 1.5.6 (BSD-3-Clause), zlib 1.3.1 (zlib licence) and mimalloc (MIT), each under its own licence | not in this repo: `linux/install/appimage.sh` downloads it (checked against its SHA-256) and puts it in front of the AppImage, unchanged |
 | PFFFT (the Linux build only) | commit `67a4a6a` (2026-10-16) | https://bitbucket.org/jpommier/pffft | FFTPACK licence (BSD-style) | `linux/third_party/pffft`, unchanged |
@@ -155,11 +155,13 @@ freely, subject to the following restrictions:
 ## FFmpeg 7.1.2 + Bink 2 decoder
 
 FFmpeg is not stored in this repo. `shims/bink/build-ffmpeg.sh` downloads the 7.1.2 release tarball
-(SHA-256 pinned in the script) and applies `shims/bink/third_party/ffmpeg-bink2.patch`. It then builds a
+(SHA-256 pinned in the script) and applies two patches from `shims/bink/third_party`. It then builds a
 minimal static FFmpeg: the Bink demuxer and the Bink and Bink 2 decoders only, with no GPL or non-free parts enabled.
-The patch is the unmerged ffmpeg-devel Bink 2 decoder (Copyright (c) 2014 Konstantin Shishkov,
-(c) 2019 Paul B Mahol), in the revision pinned by https://github.com/procrastinine/maclauncher for
-FFmpeg 7.1.2.
+
+- `ffmpeg-bink2.patch` is the unmerged ffmpeg-devel Bink 2 decoder (Copyright (c) 2014 Konstantin Shishkov,
+  (c) 2019 Paul B Mahol), in the revision pinned by https://github.com/procrastinine/maclauncher for FFmpeg 7.1.2. Its
+  code tables are also in `shims/bink/test/make_bk2.py`, which makes videos for the tests and is in no package.
+- `ffmpeg-bink2-exact.patch` is this project's, under FFmpeg's licence too.
 
 Licence: GNU Lesser General Public License, version 2.1 or later,
 https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.

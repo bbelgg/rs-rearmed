@@ -1,5 +1,5 @@
 # libBink2Macx64.dylib replacement backed by a static, minimal FFmpeg
-# 7.1.2 + the unmerged Bink 2 decoder (third_party/ffmpeg-bink2.patch).
+# 7.1.2 + the unmerged Bink 2 decoder (third_party/ffmpeg-bink2.patch) + our changes to it (ffmpeg-bink2-exact.patch).
 
 set(ffmpeg_prefix "${CMAKE_BINARY_DIR}/ffmpeg-bink2")
 set(ffmpeg_libs avformat avcodec avutil)
@@ -13,7 +13,7 @@ endforeach()
 add_custom_command(
   OUTPUT ${ffmpeg_outputs}
   COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/build-ffmpeg.sh" "${ffmpeg_prefix}" ${CMAKE_OSX_ARCHITECTURES}
-  DEPENDS build-ffmpeg.sh third_party/ffmpeg-bink2.patch
+  DEPENDS build-ffmpeg.sh third_party/ffmpeg-bink2.patch third_party/ffmpeg-bink2-exact.patch
   COMMENT "Building FFmpeg with Bink 2 (${CMAKE_OSX_ARCHITECTURES})"
   USES_TERMINAL
   VERBATIM)
@@ -64,5 +64,11 @@ if(EXISTS "${bink_test_dir}/credits/cr_video_1a.bk2")
     COMMAND bink_play --realtime 25 "${bink_test_dir}/firstencounter/beginner_33_tuner/ge_video_84b.bk2")
   set_tests_properties(bink.decode.kb2j bink.decode.kb2g bink.realtime PROPERTIES PASS_REGULAR_EXPRESSION "OK")
 endif()
+# Videos made of nothing, whose pictures RAD's own decoder is known to make
+if(NOT Python3_EXECUTABLE)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+endif()
+add_test(NAME bink.made_up
+  COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_CURRENT_SOURCE_DIR}/test/made_up.py" $<TARGET_FILE:bink_play> --io --hash)
 add_test(NAME bink.exports
   COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/test/check-exports.sh" "$<TARGET_FILE:bink2>" "${RS_GAME_APP}/Contents/MacOS/Rocksmith2014")

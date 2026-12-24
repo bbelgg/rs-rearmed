@@ -229,7 +229,15 @@ don't get faster: Wwise's 256-frame blocks set their latency.
 ## Video (Bink)
 
 The game plays its videos with Bink 2 (`libBink2Macx64.dylib`). `shims/bink` replaces it with a decoder built on a
-minimal static FFmpeg 7.1.2. The build downloads FFmpeg and checks its checksum.
+minimal static FFmpeg 7.1.2. The build downloads FFmpeg, checks its checksum, and applies two patches:
+
+- `ffmpeg-bink2.patch`, FFmpeg's unmerged Bink 2 decoder;
+- `ffmpeg-bink2-exact.patch` (not released), ours. The decoder left out some smoothing, and its pictures drifted from
+  Bink's own as a video went on. With it, they are those of Learn & Play's `bink2w32.dll`, bit for bit
+  ([Windows design](../windows/DESIGN.md#video-bink)). RAD's library for the Mac makes slightly different ones: over
+  20 of the game's videos these are 41 to 55 dB from its own, and without this patch 37 to 43.
+
+Learn & Play on Linux plays its videos with this library too (not released), as `libRSBink.so`.
 
 ## Steam
 

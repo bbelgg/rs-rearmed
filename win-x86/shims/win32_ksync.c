@@ -1012,7 +1012,9 @@ static pthread_mutex_t *cs_mutex(uint32_t cs) {
     pthread_mutex_lock(&cs_mu);
     k = w32_rd32(cs);
     if (!k || k > cs_n) {  // still not: this thread initialises it (another may have meanwhile)
-      fprintf(stderr, "w32: critical section 0x%x used before InitializeCriticalSection\n", cs);
+      // (A program may initialise one in its data, as Wine's do: {debug information, a LockCount of -1, 0, 0, 0, 0})
+      if (w32_rd32(cs + 4) != 0xffffffffu)
+        fprintf(stderr, "w32: critical section 0x%x used before InitializeCriticalSection\n", cs);
       cs_init_locked(cs);
       k = w32_rd32(cs);
     }

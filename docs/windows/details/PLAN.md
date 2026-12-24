@@ -187,6 +187,14 @@ the Mac edition" is described there. What has not been tested is under [Open iss
     index that is masked and then added to.
   - The fix is one line, and with it both videos decode to their ends. It isn't on `main`, as a change in `xlat/` has
     every player's game translated again: it can go in with the next change there.
+- **A window resized while the game loads can lose shaders.** Each resize resets the Direct3D device. One in the first
+  seconds, on a busy PC, left the game with "No shader found for object" for its stage and rooms (its `Videodump.txt`),
+  drawn in grey for the rest of the run. Seen on Linux in 3 of 10 test runs with a resize at 3 s, with and without the
+  native CRT functions. Not looked into.
+- **The white loading screen can still stay**, when the game's loading threads are much slower than the rest. With 10
+  microseconds added to each `tolower`, 2 of 2 test starts on Linux never reached the title. The log had no
+  `menu load:` line, so the built-in fix for that screen did not come into it. Starts pinned to one core were fine, and
+  no normal start has shown it. Seen without the native CRT functions, and not looked into further.
 - winmm's device names stop at 31 characters. On that fallback path, a long interface name can lose its channel.
 - **A JPEG picture ended the program**, on every edition of 1.24.0. The translator read one word too many of a jump table
   in the start of the game's Huffman decoder (0x199eba0: the switch at 0x199ef56), and left the function out. The table
@@ -356,6 +364,11 @@ Being looked into, with no promise of if or when:
   known:
   - the function's address;
   - its entry's layout: `input_list_entry`, `_index`, `_cable`, and the 32-bit string's.
+- **The CRT's native strings, numbers and calendar on Apple's systems** (not released). They are on by default on Linux,
+  and off on the Mac, iPhone and iPad, where nobody has run them yet ([DESIGN.md](../DESIGN.md#libraries)). What is
+  owed there: `crt_probe` (it must say `0 functions with differences`), a run through the menus and a song with
+  `LP_NATIVE_CRT=check` (it must say `0 differ`), and one with `LP_NATIVE_CRT=1`. Then `w32_crt_register` in
+  `win-x86/shims/win32_crt.c` can turn them on there too.
 - **A third and a fourth player** (new in 1.24.0): a beta, on by default since 2026-12-21. The setting is **Players** in
   Settings and switches, `RS_MODS_PLAYERS`: 4 by default, and at 2 nothing of this is read or run. It is the Mac
   edition's, from the same code. [The Mac's plan](../../mac/details/PLAN.md#next-work) says what each part does and how
@@ -543,9 +556,10 @@ Being looked into, with no promise of if or when:
 - **A 32-bit guest in a reserved 4 GB window.**
 - **Microsoft's DLLs translated, or replaced by the little the game uses of them.** The C and C++ libraries are
   translated, as the game relies on their data's layout. There, native overrides are only for functions with plain
-  contracts: the CRT's math, its memory functions and `strchr`, and its string formatting
-  ([DESIGN.md](../DESIGN.md#libraries)). D3DX has a plain contract throughout, and the game uses 12 of its functions. So
-  it is native on Linux (new, not released) ([DESIGN.md](../DESIGN.md#d3dx)).
+  contracts: the CRT's math, its memory functions and `strchr`, its string formatting, and (not released) its strings,
+  numbers from text, calendar, sorting and paths ([DESIGN.md](../DESIGN.md#libraries)). What shares state inside
+  msvcr100 stays translated. D3DX has a plain contract throughout, and the game uses 12 of its functions. So it is
+  native on Linux (new, not released) ([DESIGN.md](../DESIGN.md#d3dx)).
 - **Direct3D 9 implemented on `libRSOpenGL`**, so the Metal core and its caches are shared.
 - **Metal only**: every Mac this edition runs on has Metal, so no OpenGL renderer or fallback is planned here.
 - **One pinned Windows build** (depot 221683, manifest 8918188356915973501), downloaded by the Mac Steam client. No

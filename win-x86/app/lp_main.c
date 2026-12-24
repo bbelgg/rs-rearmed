@@ -768,6 +768,7 @@ int main(int argc, char **argv) {
   fprintf(stderr, "lp: %d native msvcr100 math overrides\n", w32_crtmath_register());
   fprintf(stderr, "lp: %d native msvcr100 memory overrides\n", w32_crtmem_register());
   fprintf(stderr, "lp: %d native msvcr100 formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
+  fprintf(stderr, "lp: %d native msvcr100 string, number and calendar overrides\n", w32_crt_register(&msvcr100_rc32_mod));
   if (rc32_images_bind()) {
     fprintf(stderr, "lp: cannot bind the imports\n");
     return 1;

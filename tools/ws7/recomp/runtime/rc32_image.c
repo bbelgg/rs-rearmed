@@ -35,7 +35,7 @@ static int ntls;
 
 // Native overrides of exports (rc32_override_add): by DLL and export name; resolved to guest
 // addresses by rc32_images_bind, sorted by address there (ovr_at).
-#define MAX_OVERRIDES 128
+#define MAX_OVERRIDES 512
 static struct { char dll[64]; const char *name; rc_fn fn; uint32_t addr; } ovr[MAX_OVERRIDES];
 static int novr;
 

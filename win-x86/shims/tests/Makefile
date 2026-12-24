@@ -4,6 +4,7 @@
 #                other handle calls, under the address sanitizer), tests/test_kfile (paths and finds),
 #                tests/test_input (input_sink and set_app_focus, the hook points of the input layer, and
 #                si_io handed on to the audio layer), tests/test_digits ("%f"'s digits, win32_crtfmt.c),
+#                tests/test_crt (the native msvcr100 functions by msvcr100's rules, win32_crt*.c) and
 #                tests/test_d3dx (the native D3DX on a made-up compiled effect, whole and damaged, under the
 #                address sanitizer)
 #
@@ -45,8 +46,11 @@ $(OUT)/test_input: test_input.c ../win32_input.c ../win32_shims.h $(RT:%=$(OUT)/
 	$(CC) $(CFLAGS) -w test_input.c ../win32_input.c $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -o $@
 $(OUT)/test_nofile: test_nofile.c $(runtime)/rc_nofile.h $(COMPAT) | $(OUT)
 	$(CC) $(CFLAGS) $< $(COMPAT) -o $@
-$(OUT)/test_digits: test_digits.c ../win32_crtfmt.c ../win32_shims.h $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
-	$(CC) $(CFLAGS) $< $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -lm -o $@
+CRT      := $(filter-out ../win32_crtfmt.c ../win32_crtmath.c,$(wildcard ../win32_crt*.c))
+$(OUT)/test_digits: test_digits.c ../win32_crtfmt.c $(CRT) ../win32_crt.h ../win32_shims.h $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
+	$(CC) $(CFLAGS) $< $(CRT) $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -lm -o $@
+$(OUT)/test_crt: test_crt.c $(CRT) ../win32_crt.h ../win32_shims.h $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT)
+	$(CC) $(CFLAGS) $< $(CRT) $(OUT)/win32_guestobj.o $(RT:%=$(OUT)/rt_%.o) $(COMPAT) -lm -o $@
 # (the D3DX files with the test's guest memory in the seam's place: its blocks end at a page nobody may read)
 D3DX := ../d3d9/d3d9_thunk.c ../win32_guestobj.c $(runtime)/rc32_mem.c
 D3DX_O := $(OUT)/asan_win32_d3dx.o $(OUT)/asan_win32_d3dx_effect.o
@@ -61,7 +65,7 @@ endif
 $(OUT):
 	mkdir -p $@
 
-test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits $(OUT)/test_d3dx
+test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $(OUT)/test_input $(OUT)/test_digits $(OUT)/test_crt $(OUT)/test_d3dx
 	$(OUT)/test_ksync
 	$(OUT)/test_ksync herd
 	$(OUT)/test_nofile
@@ -69,6 +73,7 @@ test: $(OUT)/test_ksync $(OUT)/test_nofile $(OUT)/test_close $(OUT)/test_kfile $
 	$(OUT)/test_kfile
 	$(OUT)/test_input
 	$(OUT)/test_digits
+	$(OUT)/test_crt
 	$(OUT)/test_d3dx
 
 clean:

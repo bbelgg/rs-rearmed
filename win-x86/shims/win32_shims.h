@@ -130,6 +130,9 @@ int w32_crtmem_register(void);   // memcpy, memmove, memset, memcpy_s; LP_NATIVE
 // _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf, _scprintf (win32_crtfmt.c), with msvcr100's translated tree for
 // what they leave to the CRT; LP_NATIVE_FMT=0 leaves them out
 int w32_crtfmt_register(const rc32_module *msvcr100);
+// strings, characters, numbers from text, the calendar, sorting (win32_crt.c and win32_crtstr.c, num, time, misc);
+// LP_NATIVE_CRT=0 leaves them out, =check runs both and compares
+int w32_crt_register(const rc32_module *msvcr100);
 rc_fn w32_crtmath_fn(const char *name);
 // The same texts for the built-in fixes that make them natively (win32_json.c): each -1 when the CRT is to make it
 int w32_crt_plain(void);  // 1: the formatting is native, in the "C" locale

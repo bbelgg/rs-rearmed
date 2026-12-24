@@ -1841,6 +1841,16 @@ With the numbers they had in the plan, whose [open questions](details/PLAN.md#op
   - **With all three DLLs out**, D3DX's two and this one, the whole setup ran from the AppImage in a copy of a home
     ([how long](details/PERFORMANCE.md#learn--plays-route)). On an install of 1.24.0 the new AppImage started, then with
     the DLLs switched on again, then 1.24.0 once more: each linked its own program in 2 seconds.
+- **2026-12-24, more of Learn & Play's C runtime is native** (not released). 84 more of msvcr100's functions are this
+  project's code: strings, numbers from text, the calendar, sorting, paths, and `sprintf`'s `_s` forms. With those of
+  1.24.0 that is 117 of the 220 the game imports ([design](../windows/DESIGN.md#libraries)).
+  - msvcr100 is still translated, for the heap, files, exceptions and the start. The setup is not shorter.
+  - Each was compared with the translated one: 3 million made-up calls of each on x86-64, and 100,000 on arm64 under
+    qemu-user. (The `sprintf` forms had a million together, and those that answer with the present time one.) None
+    differs. In 22 game runs with `LP_NATIVE_CRT=check`, 55 of them were called, 109 million times. None differed.
+    Those runs were the menus, a song with its venue, one with a guitar's signal, a video lesson, the tuner, the Tone
+    Designer, a Guitarcade game, Session Mode's band, the shop's place, two players' options and a new profile.
+  - Not played: a two-player song, and anything on an arm64 PC or a Mac.
 - **2026-12-29, the controller buttons for mods in the Mac game** (not released). Run twice on x86-64, unattended, with
   no keyboard: a build of rearmed-mods that reads a controller, and a script in the controller's place.
   - The edit of `ui_inputactions` went in. These worked: select and back, Path/Input, Tools, filter, reverse sort, next

@@ -9,7 +9,7 @@
 // import it does not have stops the run with its name, so a run lists the kernel32 the
 // runtime needs, in the order it needs it.
 //
-// usage: crt_probe msvcr100.dll [msvcp100.dll] [-v] [-bench] [-eh eh.dll]   (the DLLs are build
+// usage: crt_probe msvcr100.dll [msvcp100.dll] [-v] [-bench] [-times N] [-eh eh.dll]   (the DLLs are build
 // inputs; never committed). The native math overrides are bound as in the game
 // (w32_crtmath_register) and compared with the translated exports (math_probe.c); -bench also
 // times both. eh.dll: hand-written exception code (build.sh makes it), run on the real CRT.
@@ -38,6 +38,9 @@ void crt_math_probe_setup(void);
 int crt_fmt_probe(rc_ctx *c, const rc32_module *crt, int verbose, int bench);
 // lib_probe.c: the native div, ldiv and strchr (win32_crtmath.c) against the translated exports
 int crt_lib_probe(rc_ctx *c, const rc32_module *crt, int verbose, int bench);
+
+// api_probe.c: the native strings, numbers and calendar (win32_crt*.c) against the translated exports
+int crt_api_probe(rc_ctx *c, int verbose, int bench, long times);
 
 static uint32_t arg(rc_ctx *c, int k) { return w32_rd32((uint32_t)(c->r[4] + 4 * k)); }
 static void ret(rc_ctx *c, uint32_t v, int nargs) { c->r[0] = v; c->r[4] = (uint32_t)(c->r[4] + 4 * nargs); }
@@ -235,6 +238,11 @@ K(GetSystemTimeAsFileTime, 1) {
   w32_wr64(arg(c, 0), ((uint64_t)tv.tv_sec + 11644473600ull) * 10000000ull + (uint64_t)tv.tv_usec * 10);
   ret(c, 0, 1);
 }
+K(GetTimeZoneInformation, 1) {  // an hour east, with no rule for summer time, as the seam's
+  memset(RC32_H(arg(c, 0)), 0, 172);
+  w32_wr32(arg(c, 0), (uint32_t)-60);
+  ret(c, 0, 1);
+}
 K(SetUnhandledExceptionFilter, 1) { ret(c, 0, 1); }
 K(UnhandledExceptionFilter, 1) { ret(c, 0, 1); }
 K(Sleep, 1) { usleep(arg(c, 0) * 1000); ret(c, 0, 1); }
@@ -348,7 +356,7 @@ static const struct { const char *name; rc_fn fn; } k32[] = {
     E(GetStdHandle), E(GetFileType), E(SetHandleCount), E(GetACP), E(GetOEMCP), E(IsValidCodePage),
     E(GetCPInfo), E(GetVersionExW), E(IsProcessorFeaturePresent), E(IsDebuggerPresent),
     E(GetCurrentProcessId), E(GetCurrentThreadId), E(GetCurrentProcess), E(GetCurrentThread),
-    E(GetTickCount), E(QueryPerformanceCounter), E(GetSystemTimeAsFileTime),
+    E(GetTickCount), E(QueryPerformanceCounter), E(GetSystemTimeAsFileTime), E(GetTimeZoneInformation),
     E(SetUnhandledExceptionFilter), E(UnhandledExceptionFilter), E(Sleep), E(InitializeSListHead),
     E(GetSystemInfo), E(GetThreadTimes), E(GetProcessAffinityMask), E(WriteFile), E(GetConsoleMode), E(GetConsoleCP),
     E(FlushFileBuffers), E(SetFilePointer), E(MultiByteToWideChar), E(WideCharToMultiByte),
@@ -421,12 +429,19 @@ extern rc32_module eh_rc32_mod;
 static void probe_eh(void);
 #endif
 
+static uint64_t on_invalid(rc_ctx *c, uint32_t self, const uint32_t *a) {
+  (void)c, (void)self, (void)a;
+  return 0;
+}
+
 int main(int argc, char **argv) {
   const char *dll[2] = {0, 0}, *eh = 0;
   int ndll = 0, bench = 0;
+  long times = 1;
   for (int k = 1; k < argc; k++) {
     if (!strcmp(argv[k], "-v")) verbose = 1;
     else if (!strcmp(argv[k], "-bench")) bench = 1;
+    else if (!strcmp(argv[k], "-times") && k + 1 < argc) times = atol(argv[++k]);
     else if (!strcmp(argv[k], "-eh") && k + 1 < argc) eh = argv[++k];
     else if (ndll < 2) dll[ndll++] = argv[k];
   }
@@ -446,6 +461,7 @@ int main(int argc, char **argv) {
   fprintf(stderr, "%d native math overrides\n", w32_crtmath_register());  // as lp_main does
   fprintf(stderr, "%d native memory overrides\n", w32_crtmem_register());
   fprintf(stderr, "%d native formatting overrides\n", w32_crtfmt_register(&msvcr100_rc32_mod));
+  fprintf(stderr, "%d native string, number and calendar overrides\n", w32_crt_register(&msvcr100_rc32_mod));
   crt_math_probe_setup();
   if (rc32_images_bind()) { fprintf(stderr, "cannot bind the imports\n"); return 2; }
   crt_base = rc32_image_base("msvcr100.dll");
@@ -469,6 +485,9 @@ int main(int argc, char **argv) {
   int st = rc32_images_init(C);  // DllMain(PROCESS_ATTACH): msvcr100, then msvcp100
   fprintf(stderr, "DllMain(PROCESS_ATTACH) of %d image(s) -> %s\n", ndll, st ? "FAILED" : "ok");
   if (st) return 1;
+
+  // the invalid parameter handler returns, so that a call the CRT refuses doesn't end the run
+  call("_set_invalid_parameter_handler", 1, w32_hostfn_new("invalid parameter", W32_CDECL, 5, on_invalid, 0));
 
   // heap, strings, memory
   uint32_t p = call("malloc", 1, 100);
@@ -546,6 +565,7 @@ int main(int argc, char **argv) {
 #endif
   fails += crt_fmt_probe(C, &msvcr100_rc32_mod, verbose, bench);
   fails += crt_lib_probe(C, &msvcr100_rc32_mod, verbose, bench);
+  fails += crt_api_probe(C, verbose, bench, times);
 #ifdef WITH_EH
   if (eh) probe_eh();
 #endif

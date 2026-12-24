@@ -333,6 +333,11 @@ worked out from the numbers above, not run on one.
   translated. Native formatting takes about a third off the pause of a profile save.
 - **`LP_NATIVE_BINK=0`** (at run time, on Linux, in a program that has the DLL): the videos by the translated
   `bink2w32.dll` ([DESIGN.md](../DESIGN.md#video-bink)).
+- **`LP_NATIVE_CRT=0`** (at run time, not released): the CRT's strings, numbers from text, calendar, sorting and paths
+  run translated. Native, they make no difference a player could see. In a run of four minutes on x86-64 Linux, through
+  Learn a Song twice and into a song, their 6 million calls took 0.17 s of a 3.3 GHz core instead of 0.72. Three
+  quarters of what is saved is `_splitpath_s`, called 100,000 times, mostly at the start: 14,000 cycles a call before
+  and 480 now.
 - **`LP_NATIVE_ZLIB=0`** (at run time): the game's `compress2` runs translated.
 - **`LP_NATIVE_JSON=0`**, **`LP_NATIVE_ALLOC=0`** (at run time): the first runs the game's JSON translated, the second
   its allocator and small string. The menus' pauses are then three to five times as long

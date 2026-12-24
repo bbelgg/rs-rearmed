@@ -433,6 +433,41 @@ the one into Learn a Song.
   numbers for everyday sizes (`test_digits`).
 - Anything else goes to the translated export. So does every call once the game sets a locale other than "C".
 - `crt_probe` checks them against the translated export. `LP_NATIVE_FMT=0` turns them off.
+- `_vsnprintf_s`, `_snprintf_s` and `sprintf_s` are native too, and `_vswprintf` and `_snwprintf` for numbers (not
+  released; where the functions below are).
+
+**Native strings, numbers and calendar** (`win-x86/shims/win32_crt*.c`, not released; on by default on Linux). The game
+imports 220 names from msvcr100. 117 of them now run this project's code: the 33 above, five more of the formatting's,
+and these 79, which work on their arguments alone.
+
+| File | Functions |
+|---|---|
+| `win32_crtstr.c` | characters (`isalpha`, `tolower`), strings, narrow and wide, with the `_s` and `_mbs` ones |
+| `win32_crtnum.c` | `atoi`, `strtol`, `strtod` and their like, `_itoa_s`, `sscanf` and `sscanf_s` |
+| `win32_crttime.c` | the time and the calendar |
+| `win32_crtmisc.c` | `qsort`, `bsearch`, `rand`, `_splitpath`, the x87's precision |
+| `win32_crt.c` | how a call reaches one, and the check |
+
+- **They answer as msvcr100 does, not as C says.** For example `strcmp` answers 1 and `_stricmp` a difference, `strtod`
+  rounds a tie down, and `sscanf`'s numbers wrap round. The rules were found by asking the translated DLL, and the
+  code is this project's own. `errno` is msvcr100's own, for both sides.
+- **What one doesn't handle goes to the translated export, untouched**: a call msvcr100 would refuse (its invalid
+  parameter handler), a value of `strtod` close to a tie, elements `qsort` finds equal (their order is msvcr100's own
+  algorithm's), an unusual format, and every call once the game sets a locale other than "C". It never does.
+- **`LP_NATIVE_CRT=0`** turns them off. **`LP_NATIVE_CRT=check`** runs both on each call, and logs any difference in
+  the result, `errno` or the memory written.
+- **On the Mac, iPhone and iPad they are off** until somebody has run them there. `LP_NATIVE_CRT=1` turns them on.
+
+msvcr100 is still translated: of the 220 names, 103 are its own. They share state with the rest of it:
+
+| Left to msvcr100 | Names | What native ones would take |
+|---|---|---|
+| the heap (`malloc`, `new`, `_aligned_malloc`, `_strdup`) | 12 | all of them at once, with msvcp100's and D3DX's, as each frees what another made |
+| files by handle (`FILE`: `fopen` to `printf`) | 27 | the whole of stdio at once, as msvcp100's file streams use it too |
+| files by name (`_stat64`, `_mkdir`, `rename`) | 8 | Windows' error codes made into `errno` and `_doserrno` |
+| exceptions, `setjmp`, C++ type names | 21 | an unwinder for the game's own tables |
+| the start, the exit lists, threads, locks | 23 | the CRT's start-up and its data for each thread |
+| the locale, `errno`, the environment, `strerror`, the rest | 12 | little each, and nothing gained while the rest stays |
 
 **Native zlib** (`win-x86/shims/win32_zlib.c`, new in 1.24.0). The profile save compresses the JSON with the game's own
 `compress2`, at level 9. Translated, deflate's match search was about 40% of that pause. A built-in fix gives it to the

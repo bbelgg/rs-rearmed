@@ -1,4 +1,5 @@
-// Native overrides of msvcr100's string formatting: _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf and _scprintf
+// Native overrides of msvcr100's string formatting: _vsnprintf, _snprintf, vsprintf, sprintf, _vscprintf, _scprintf,
+// the _s ones of them (_vsnprintf_s, _snprintf_s, sprintf_s) and two wide ones for numbers (_vswprintf, _snwprintf)
 // (docs/windows/DESIGN.md "Libraries"), bound as the math ones are (win32_crtmath.c, rc32_override_add).
 //
 // The game writes its profile as JSON one token at a time through vsprintf and _vsnprintf: about 270,000 calls for a
@@ -22,46 +23,27 @@
 // point would be another) runs the translated export, which is still there: the call is handed to it as it came.
 // The outcome is the CRT's: at most count characters; the terminating 0 when the output is shorter than count; the
 // length, or -1 when it did not fit; with no buffer and a count of 0, the length (the game sizes its buffers so).
-// errno is not touched, as the CRT's doesn't on these paths. crt_probe (win-x86/crt/tests) holds them to the CRT.
+// Without room for the 0, errno is ERANGE; else it is left as it was. crt_probe (win-x86/crt/tests) holds them to the CRT.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "rc32.h"
+#include "win32_crt.h"
 #include "win32_shims.h"
 
-// the translated exports, for what is left to them: looked up in msvcr100's own table, past the overrides
-static const rc32_module *crt_mod;
-static int fmt_off;  // the locale is not "C" any more: everything goes to the CRT
+static int native;  // set once the overrides are there (w32_crtfmt_register)
 
-static rc_fn translated(const char *name) {
-  uint32_t g = rc32_image_export(rc32_image_base("msvcr100.dll"), name);
-  if (!g || !crt_mod) return 0;
-  int lo = 0, hi = *crt_mod->table_len - 1;
-  while (lo <= hi) {
-    int mid = (lo + hi) / 2;
-    if (crt_mod->table[mid].addr == g) return crt_mod->table[mid].fn;
-    if (crt_mod->table[mid].addr < g) lo = mid + 1;
-    else hi = mid - 1;
-  }
-  return 0;
-}
+enum {  // from _vsnprintf_s on: where the strings and numbers are native (w32_crt_on)
+  X_VSNPRINTF, X_SNPRINTF, X_VSPRINTF, X_SPRINTF, X_VSCPRINTF, X_SCPRINTF, X_VSNPRINTF_S, X_SNPRINTF_S, X_SPRINTF_S,
+  X_VSWPRINTF, X_SNWPRINTF, X_N
+};
+static w32_crt_fn x_crt[X_N] = {{.name = "_vsnprintf"}, {.name = "_snprintf"},  {.name = "vsprintf"},
+                                {.name = "sprintf"},    {.name = "_vscprintf"}, {.name = "_scprintf"},
+                                {.name = "_vsnprintf_s"}, {.name = "_snprintf_s"}, {.name = "sprintf_s"},
+                                {.name = "_vswprintf"}, {.name = "_snwprintf"}};
 
-enum { X_VSNPRINTF, X_SNPRINTF, X_VSPRINTF, X_SPRINTF, X_VSCPRINTF, X_SCPRINTF, X_SETLOCALE, X_WSETLOCALE, X_N };
-static const char *const x_name[X_N] = {"_vsnprintf", "_snprintf", "vsprintf", "sprintf", "_vscprintf", "_scprintf",
-                                        "setlocale", "_wsetlocale"};
-static rc_fn x_fn[X_N];
-
-// the call as it came, to the translated export (it pops its own return address)
-static void to_crt(rc_ctx *c, int x) {
-  rc_fn f = __atomic_load_n(&x_fn[x], __ATOMIC_ACQUIRE);
-  if (!f) {
-    f = translated(x_name[x]);
-    if (!f) rc_fail("w32: a translated msvcr100 export is missing", 0);
-    __atomic_store_n(&x_fn[x], f, __ATOMIC_RELEASE);
-  }
-  f(c);
-}
+static void to_crt(rc_ctx *c, int x) { w32_crt_translated(c, &x_crt[x]); }
 
 // --- the output ----------------------------------------------------------------------------------
 typedef struct {
@@ -215,8 +197,7 @@ enum { FL_SIGN = 1, FL_SIGNSP = 2, FL_LEFT = 4, FL_LEADZERO = 8, FL_ALTERNATE = 
 #define MAXPRECISION 512
 
 // The output of fmt with the arguments at ap (a guest address) into o: 0, or -1 for what the CRT is to do
-static int format(out *o, uint32_t fmt, uint32_t ap) {
-  const char *f = (const char *)RC32_H(fmt);
+static int format(out *o, const char *f, uint32_t ap) {
   for (;;) {
     const char *lit = f;
     while (*f && *f != '%') f++;
@@ -364,32 +345,86 @@ static int format(out *o, uint32_t fmt, uint32_t ap) {
 // didn't fit (msvcr100's _vsnprintf; vsprintf has no count). With no buf (and a count of 0), or count_only, the length
 // alone (_vscprintf). 0 when the CRT is to do the call.
 static int run(rc_ctx *c, uint32_t buf, uint32_t count, uint32_t fmt, uint32_t ap, int count_only) {
-  if (__atomic_load_n(&fmt_off, __ATOMIC_RELAXED) || !fmt || (!buf && count)) return 0;
+  if (!w32_crt_c_locale() || !fmt || (!buf && count)) return 0;
   if (!buf) count_only = 1;  // _vsnprintf(0, 0, ...): the length, as the CRT's (the game sizes its buffers so)
   if (count > 0x7fffffff) count = 0x7fffffff;
   out o;
   o.p = o.small;
   o.n = 0;
   o.cap = sizeof o.small;
-  __atomic_thread_fence(__ATOMIC_ACQUIRE);  // (the guest's stores before the call, as win32_crtmath.c's copies)
-  int r = format(&o, fmt, ap);
+  W32_CRT_IN();
+  int r = format(&o, w32_crt_s(fmt), ap);
   if (!r && count_only) {
     c->r[0] = (uint32_t)o.n;
   } else if (!r) {
     size_t n = o.n < count ? o.n : count;
     memcpy(RC32_H(buf), o.p, n);
     if (o.n < count) *(char *)RC32_H(buf + (uint32_t)n) = 0;
-    __atomic_thread_fence(__ATOMIC_RELEASE);
+    else w32_crt_errno(c, W32_ERANGE);
     c->r[0] = o.n <= count ? (uint32_t)o.n : 0xffffffffu;
   }
-  if (!r) {  // cdecl: the return address popped, the caller pops the rest
-    memcpy(&c->ret_to, RC32_H((uint32_t)c->r[4]), 4);
-    c->r[4] = (uint32_t)(c->r[4] + 4);
+  if (!r) {
+    W32_CRT_OUT();
+    w32_crt_ret(c);
   }
   if (o.p != o.small) free(o.p);
   return !r;
 }
-static uint32_t arg(rc_ctx *c, int k) { return w32_rd32((uint32_t)c->r[4] + 4 + 4 * (uint32_t)k); }
+// The _s functions: a buffer of `size`, and at most `count` characters (0xffffffff: _TRUNCATE, as many as fit). What
+// fits, with its 0; anything else is the CRT's, whose invalid parameter handler may end the program
+static int run_s(rc_ctx *c, uint32_t buf, uint32_t size, uint32_t count, int count_given, uint32_t fmt,
+                 uint32_t ap) {
+  if (!w32_crt_c_locale() || !buf || !size || size > 0x7fffffff || !fmt) return 0;
+  out o;
+  o.p = o.small;
+  o.n = 0;
+  o.cap = sizeof o.small;
+  W32_CRT_IN();
+  int r = !format(&o, w32_crt_s(fmt), ap) && o.n < size && o.n <= count;
+  if (r) {
+    memcpy(RC32_H(buf), o.p, o.n);
+    *w32_crt_s(buf + (uint32_t)o.n) = 0;
+    if (count >= size && count_given) *w32_crt_s(buf + size - 1) = 0;  // (the CRT ends the whole buffer too)
+    W32_CRT_OUT();
+    c->r[0] = (uint32_t)o.n;
+    w32_crt_ret(c);
+  }
+  if (o.p != o.small) free(o.p);
+  return r;
+}
+// The wide ones: a format of ASCII with whole numbers and %f alone (the game's are "%u.wem"), made narrow and widened.
+// More than count characters is the CRT's
+static int run_wide(rc_ctx *c, uint32_t buf, uint32_t count, uint32_t fmt, uint32_t ap) {
+  char f[256];
+  if (!w32_crt_c_locale() || !buf || !fmt) return 0;
+  const uint16_t *w = w32_crt_w(fmt);
+  int k = 0, in = 0;  // in: a conversion, up to its letter
+  for (; w[k]; k++) {
+    if (k == sizeof f - 1 || w[k] > 127) return 0;
+    char ch = f[k] = (char)w[k];
+    if (!in) in = ch == '%';
+    else if (strchr("diouxXf%", ch)) in = 0;
+    else if (!strchr("-+ #0123456789.*hlI", ch)) return 0;
+  }
+  f[k] = 0;
+  out o;
+  o.p = o.small;
+  o.n = 0;
+  o.cap = sizeof o.small;
+  W32_CRT_IN();
+  int r = !format(&o, f, ap) && o.n < count;
+  if (r) {
+    uint16_t *d = w32_crt_w(buf);
+    for (size_t j = 0; j < o.n; j++) d[j] = (uint8_t)o.p[j];
+    d[o.n] = 0;
+    W32_CRT_OUT();
+    c->r[0] = (uint32_t)o.n;
+    w32_crt_ret(c);
+  }
+  if (o.p != o.small) free(o.p);
+  return r;
+}
+static uint32_t arg(rc_ctx *c, int k) { return w32_crt_arg(c, k); }
 // _vsnprintf(buf, count, fmt, ap), _snprintf(buf, count, fmt, ...), vsprintf(buf, fmt, ap), sprintf(buf, fmt, ...),
 // _vscprintf(fmt, ap), _scprintf(fmt, ...)
 static void x_vsnprintf(rc_ctx *c) {
@@ -410,26 +445,27 @@ static void x_vscprintf(rc_ctx *c) {
 static void x_scprintf(rc_ctx *c) {
   if (!run(c, 0, 0, arg(c, 0), (uint32_t)c->r[4] + 8, 1)) to_crt(c, X_SCPRINTF);
 }
-// setlocale(category, locale) and _wsetlocale: the CRT's, and from a locale other than "C" (a query is a null locale)
-// on, every call formats in the CRT
-static void locale_set(int category, const char *name) {
-  if (!__atomic_exchange_n(&fmt_off, 1, __ATOMIC_RELAXED))
-    fprintf(stderr, "lp: setlocale(%d, \"%s\"): msvcr100 formats in its own code from now on\n", category, name);
+// _vsnprintf_s(buf, size, count, fmt, ap), _snprintf_s(buf, size, count, fmt, ...), sprintf_s(buf, size, fmt, ...)
+static void x_vsnprintf_s(rc_ctx *c) {
+  if (!run_s(c, arg(c, 0), arg(c, 1), arg(c, 2), 1, arg(c, 3), arg(c, 4))) to_crt(c, X_VSNPRINTF_S);
 }
-static void x_setlocale(rc_ctx *c) {
-  uint32_t l = arg(c, 1);
-  if (l && strcmp((const char *)RC32_H(l), "C")) locale_set((int)arg(c, 0), (const char *)RC32_H(l));
-  to_crt(c, X_SETLOCALE);
+static void x_snprintf_s(rc_ctx *c) {
+  if (!run_s(c, arg(c, 0), arg(c, 1), arg(c, 2), 1, arg(c, 3), (uint32_t)c->r[4] + 20)) to_crt(c, X_SNPRINTF_S);
 }
-static void x_wsetlocale(rc_ctx *c) {
-  uint32_t l = arg(c, 1);
-  if (l && w32_rd32(l) != 'C') locale_set((int)arg(c, 0), "(wide)");  // L"C": 'C', then a 0
-  to_crt(c, X_WSETLOCALE);
+static void x_sprintf_s(rc_ctx *c) {
+  if (!run_s(c, arg(c, 0), arg(c, 1), 0xffffffffu, 0, arg(c, 2), (uint32_t)c->r[4] + 16)) to_crt(c, X_SPRINTF_S);
+}
+// _vswprintf(buf, fmt, ap), which has no count; _snwprintf(buf, count, fmt, ...)
+static void x_vswprintf(rc_ctx *c) {
+  if (!run_wide(c, arg(c, 0), 0x3fffffff, arg(c, 1), arg(c, 2))) to_crt(c, X_VSWPRINTF);
+}
+static void x_snwprintf(rc_ctx *c) {
+  if (!run_wide(c, arg(c, 0), arg(c, 1), arg(c, 2), (uint32_t)c->r[4] + 16)) to_crt(c, X_SNWPRINTF);
 }
 
 // --- the same texts for the game's own functions (win32_json.c) --------------------------------------
 // 1 while a text made here is the one msvcr100 would make: the formatting is native, in the "C" locale
-int w32_crt_plain(void) { return crt_mod && !__atomic_load_n(&fmt_off, __ATOMIC_RELAXED); }
+int w32_crt_plain(void) { return native && w32_crt_c_locale(); }
 // The output of fmt with the arguments at ap, without a terminating 0, into t: its length, or -1 when the CRT is to
 // make it or it is longer than n
 int w32_crt_format(char *t, size_t n, uint32_t fmt, uint32_t ap) {
@@ -438,7 +474,7 @@ int w32_crt_format(char *t, size_t n, uint32_t fmt, uint32_t ap) {
   o.p = o.small;
   o.n = 0;
   o.cap = sizeof o.small;
-  int r = format(&o, fmt, ap);
+  int r = format(&o, w32_crt_s(fmt), ap);
   if (!r && o.n <= n) memcpy(t, o.p, o.n);
   else r = -1;
   if (o.p != o.small) free(o.p);
@@ -459,10 +495,12 @@ int w32_crtfmt_register(const rc32_module *msvcr100) {
     fprintf(stderr, "lp: msvcr100 formatting runs translated (LP_NATIVE_FMT=0)\n");
     return 0;
   }
-  crt_mod = msvcr100;
-  static const rc_fn fn[X_N] = {x_vsnprintf, x_snprintf, x_vsprintf, x_sprintf, x_vscprintf, x_scprintf, x_setlocale,
-                                x_wsetlocale};
+  w32_crt_watch(msvcr100);
+  native = 1;
+  static const rc_fn fn[X_N] = {x_vsnprintf, x_snprintf, x_vsprintf, x_sprintf, x_vscprintf, x_scprintf, x_vsnprintf_s,
+                                x_snprintf_s, x_sprintf_s, x_vswprintf, x_snwprintf};
   int n = 0;
-  for (int k = 0; k < X_N; k++) n += !rc32_override_add("msvcr100.dll", x_name[k], fn[k]);
+  int all = w32_crt_on() ? X_N : X_VSNPRINTF_S;
+  for (int k = 0; k < all; k++) n += !rc32_override_add("msvcr100.dll", x_crt[k].name, fn[k]);
   return n;
 }

@@ -65,7 +65,10 @@ in).
   - `win32_overrides.c`: native replacements of game functions. These are the built-in fixes only this edition
     has. The fixes both editions share are in `tools/ws7/recomp/overrides/mods/`: `mods_shared.c`, `framerate.c`, and
     the `players*.c` files of a third and a fourth player.
-  - `win32_crtmath.c`: msvcr100's math, native.
+  - `win32_crtmath.c`: msvcr100's math and `memcpy`, native.
+  - `win32_crtfmt.c`: its `sprintf` and the like.
+  - `win32_crt.c`, `win32_crtstr.c`, `win32_crtnum.c`, `win32_crttime.c`, `win32_crtmisc.c`: its strings, numbers from
+    text, calendar, sorting and paths, and the check beside the translated ones.
   - `win32_frame.c`: the frame log.
   - `steam/`: the offline steam_api.
   - `audio/`: WASAPI and winmm on CoreAudio.

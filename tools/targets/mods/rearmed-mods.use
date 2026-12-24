@@ -1,0 +1,668 @@
+# What rearmed-mods 0.23.0 uses: made by mod_use.py --read from its released library.
+# KIND, NAME and what each game had then, a tab between; not by hand.
+hook	ak_post_event_name	mac-x64=uint32_t(const char *event, uint64_t game_object, ...)	win-x86=uint32_t(const char *event, uint32_t game_object, ...)
+hook	ak_set_rtpc_name	mac-x64=int(const char *, float, uint64_t, int, int)	win-x86=int(const char *, float, uint32_t, int, int)
+hook	ak_src_submit	mac-x64=void(void *src, int16_t *samples, uint16_t frames, uint32_t rate, uint32_t channel_mask, void *state)	win-x86=void(void *src, int16_t *samples, uint16_t frames, uint32_t rate, uint32_t channel_mask, void *state)
+hook	camera_set_frustum	mac-x64=void(void *camera, const void *frustum)	win-x86=void(void *camera, const void *frustum)
+hook	frontend_open_file	mac-x64=void **(void **out, const char *path)	win-x86=void **(void **out, const char *path)
+hook	game_frame	mac-x64=bool(void)	win-x86=bool<service_manager_state=7>(void *service_manager=hidden)
+hook	input_sink	mac-x64=void(int code, int a, int b)
+hook	play_detect_input	mac-x64=void *(int input)
+hook	rr_speed_ratio	mac-x64=float(float slider_percent)	win-x86=float<100/x>(float slider_percent)
+hook	set_app_focus	mac-x64=void(bool)
+hook	si_io	mac-x64=bool(void *self, uint32_t device, const AudioBufferList *input)
+hook	song_list_name	mac-x64=bool(void *lists, void *out, int id)	win-x86=bool(void *lists, void *out, int id)
+hook	tone_change	mac-x64=void(void *self, int player, int tone)	win-x86=void(void *self, int player, int tone)
+hook	too_many_inputs	mac-x64=bool(void *input_manager)	win-x86=bool(void *input_manager)
+hook	ui_event	mac-x64=void(void *menu, int event, int arg)	win-x86=void(void *menu, int event=0x98, int arg=0)
+offset	ak_pbi_src_info	mac-x64=yes	win-x86=yes
+offset	ak_src_info_file_id	mac-x64=yes	win-x86=yes
+offset	ak_src_pbi	mac-x64=yes	win-x86=yes
+offset	ak_src_position	mac-x64=yes	win-x86=yes
+offset	ak_vorbis_codebook_count	mac-x64=yes	win-x86=yes
+offset	component_entry_component	mac-x64=yes
+offset	component_entry_size	mac-x64=yes
+offset	component_type	mac-x64=yes
+offset	components_list	mac-x64=yes
+offset	connect_dlc_service	mac-x64=yes	win-x86=yes
+offset	detect_target_fret	mac-x64=yes	win-x86=yes
+offset	detect_target_string	mac-x64=yes	win-x86=yes
+offset	detection_detector	win-x86=yes
+offset	detection_floor	mac-x64=yes	win-x86=yes
+offset	detection_frame_capacity	mac-x64=yes	win-x86=yes
+offset	detection_frame_count	mac-x64=yes	win-x86=yes
+offset	detection_frame_size	mac-x64=yes	win-x86=yes
+offset	detection_frame_write	mac-x64=yes	win-x86=yes
+offset	detection_frames	mac-x64=yes	win-x86=yes
+offset	detection_instrument	mac-x64=yes	win-x86=yes
+offset	detection_lowest_open	mac-x64=yes	win-x86=yes
+offset	detection_note	mac-x64=yes	win-x86=yes
+offset	detection_note_bass	mac-x64=yes	win-x86=yes
+offset	detection_open6	mac-x64=yes	win-x86=yes
+offset	detection_service_detector	mac-x64=yes	win-x86=yes
+offset	detection_tuning	mac-x64=yes	win-x86=yes
+offset	detector_detection	mac-x64=yes	win-x86=yes
+offset	detector_matcher	mac-x64=yes	win-x86=yes
+offset	dlc_check_on	mac-x64=yes	win-x86=yes
+offset	dlc_pending	mac-x64=yes	win-x86=yes
+offset	efd_str_inline	mac-x64=yes	win-x86=yes
+offset	efd_str_size	mac-x64=yes	win-x86=yes
+offset	entity_flags	mac-x64=yes	win-x86=yes
+offset	entity_root_node	mac-x64=yes	win-x86=yes
+offset	eval_children	mac-x64=yes	win-x86=yes
+offset	eval_is_chord	mac-x64=yes	win-x86=yes
+offset	eval_judge_a	mac-x64=yes	win-x86=yes
+offset	eval_judge_a_on	mac-x64=yes	win-x86=yes
+offset	eval_judge_b	mac-x64=yes	win-x86=yes
+offset	eval_judge_b_on	mac-x64=yes	win-x86=yes
+offset	eval_size	mac-x64=yes	win-x86=yes
+offset	eval_slide_to	mac-x64=yes	win-x86=yes
+offset	eval_string_masks	mac-x64=yes	win-x86=yes
+offset	eval_whole	mac-x64=yes	win-x86=yes
+offset	frame_level	mac-x64=yes	win-x86=yes
+offset	frame_peak_count	mac-x64=yes	win-x86=yes
+offset	frame_peak_size	mac-x64=yes	win-x86=yes
+offset	frame_peak_strength	mac-x64=yes	win-x86=yes
+offset	frame_peaks	mac-x64=yes	win-x86=yes
+offset	fretbar_a_local	mac-x64=yes	win-x86=yes
+offset	fretbar_b_local	mac-x64=yes	win-x86=yes
+offset	fretbar_b_world	mac-x64=yes	win-x86=yes
+offset	fretbar_size	mac-x64=yes	win-x86=yes
+offset	fretbar_valid	mac-x64=yes	win-x86=yes
+offset	fretgrid_bars	mac-x64=yes	win-x86=yes
+offset	fretgrid_guitar	mac-x64=yes	win-x86=yes
+offset	fxpiece_entity	mac-x64=yes	win-x86=yes
+offset	fxpiece_hash	mac-x64=yes	win-x86=yes
+offset	game_color_mode	mac-x64=yes	win-x86=yes
+offset	game_color_table	mac-x64=yes	win-x86=yes
+offset	game_color_uv	mac-x64=yes	win-x86=yes
+offset	game_components	mac-x64=yes
+offset	game_root_state	mac-x64=yes
+offset	game_state_current	mac-x64=yes
+offset	gem_lane_y	win-x86=yes
+offset	guitar_fretgrid	mac-x64=yes	win-x86=yes
+offset	guitar_head_frame	mac-x64=yes	win-x86=yes
+offset	guitar_headstock	mac-x64=yes	win-x86=yes
+offset	guitar_holder_guitar	mac-x64=yes	win-x86=yes
+offset	guitar_holder_profile	mac-x64=yes	win-x86=yes
+offset	guitar_info	mac-x64=yes	win-x86=yes
+offset	guitar_manager_holders	mac-x64=yes	win-x86=yes
+offset	guitar_offset	mac-x64=yes	win-x86=yes
+offset	guitar_profile_strings	mac-x64=yes	win-x86=yes
+offset	guitar_profile_type	mac-x64=yes	win-x86=yes
+offset	guitar_string_attach	mac-x64=yes	win-x86=yes
+offset	guitar_string_dim	mac-x64=yes	win-x86=yes
+offset	guitar_string_entity	mac-x64=yes	win-x86=yes
+offset	guitar_string_loaded	mac-x64=yes	win-x86=yes
+offset	guitar_string_shader	mac-x64=yes	win-x86=yes
+offset	guitar_string_size	mac-x64=yes	win-x86=yes
+offset	guitar_strings	mac-x64=yes	win-x86=yes
+offset	guitar_strings_ghost	mac-x64=yes	win-x86=yes
+offset	guitar_strings_string	mac-x64=yes	win-x86=yes
+offset	headstock_pegs	mac-x64=yes	win-x86=yes
+offset	headstock_seg_loaded	mac-x64=yes	win-x86=yes
+offset	headstock_seg_params	mac-x64=yes	win-x86=yes
+offset	headstock_seg_values	mac-x64=yes	win-x86=yes
+offset	inlays_entity	mac-x64=yes	win-x86=yes
+offset	instrument_fret_bars	mac-x64=yes	win-x86=yes
+offset	instrument_frets	mac-x64=yes	win-x86=yes
+offset	instrument_inline	mac-x64=yes	win-x86=yes
+offset	instrument_inverted	mac-x64=yes	win-x86=yes
+offset	instrument_lefty	mac-x64=yes	win-x86=yes
+offset	instrument_size	mac-x64=yes	win-x86=yes
+offset	instrument_string_mode	mac-x64=yes	win-x86=yes
+offset	instrument_strings	mac-x64=yes	win-x86=yes
+offset	instrument_type	mac-x64=yes	win-x86=yes
+offset	json_array_items	mac-x64=yes	win-x86=yes
+offset	json_node_add_ref_slot	mac-x64=yes	win-x86=yes
+offset	json_node_member_slot	mac-x64=yes	win-x86=yes
+offset	json_node_number_slot	mac-x64=yes	win-x86=yes
+offset	json_node_object_slot	mac-x64=yes	win-x86=yes
+offset	json_node_release_slot	mac-x64=yes	win-x86=yes
+offset	json_node_string_slot	mac-x64=yes	win-x86=yes
+offset	json_node_unwrap_slot	mac-x64=yes	win-x86=yes
+offset	json_number_refs	mac-x64=yes	win-x86=yes
+offset	json_number_size	mac-x64=yes	win-x86=yes
+offset	json_number_value	mac-x64=yes	win-x86=yes
+offset	json_ref_node	mac-x64=yes	win-x86=yes
+offset	json_string_text	mac-x64=yes	win-x86=yes
+offset	json_value_find_slot	mac-x64=yes	win-x86=yes
+offset	json_value_number_slot	mac-x64=yes	win-x86=yes
+offset	json_wrapped_node	mac-x64=yes	win-x86=yes
+offset	json_wrapped_ref	mac-x64=yes	win-x86=yes
+offset	matcher_candidate_bin	mac-x64=yes	win-x86=yes
+offset	matcher_candidate_size	mac-x64=yes	win-x86=yes
+offset	matcher_candidate_strength	mac-x64=yes	win-x86=yes
+offset	matcher_detection	mac-x64=yes	win-x86=yes
+offset	matcher_detector	mac-x64=yes	win-x86=yes
+offset	matcher_octave_dyads	mac-x64=yes	win-x86=yes
+offset	matcher_tuning	mac-x64=yes	win-x86=yes
+offset	mem_blob_data	mac-x64=yes	win-x86=yes
+offset	mem_blob_size	mac-x64=yes	win-x86=yes
+offset	mem_blob_size64	mac-x64=yes	win-x86=yes
+offset	mem_blob_size_bytes	mac-x64=yes	win-x86=yes
+offset	mem_file_blob	mac-x64=yes	win-x86=yes
+offset	mem_file_size	mac-x64=yes	win-x86=yes
+offset	menu_name	mac-x64=yes	win-x86=yes
+offset	nf_adapter_file	mac-x64=yes	win-x86=yes
+offset	nf_adapter_good	mac-x64=yes	win-x86=yes
+offset	nf_adapter_read	mac-x64=yes	win-x86=yes
+offset	nf_adapter_size	mac-x64=yes	win-x86=yes
+offset	nf_adapter_write	mac-x64=yes	win-x86=yes
+offset	ni_av_properties	mac-x64=yes	win-x86=yes
+offset	ni_camera_far	mac-x64=yes	win-x86=yes
+offset	ni_camera_frustum	mac-x64=yes	win-x86=yes
+offset	ni_extra_value	mac-x64=yes	win-x86=yes
+offset	ni_flags	mac-x64=yes	win-x86=yes
+offset	ni_get_rtti_slot	mac-x64=yes	win-x86=yes
+offset	ni_local_rotate	mac-x64=yes	win-x86=yes
+offset	ni_local_scale	mac-x64=yes	win-x86=yes
+offset	ni_name	mac-x64=yes	win-x86=yes
+offset	ni_node_attach_slot	mac-x64=yes	win-x86=yes
+offset	ni_node_child_slots	mac-x64=yes	win-x86=yes
+offset	ni_node_children	mac-x64=yes	win-x86=yes
+offset	ni_parent	mac-x64=yes	win-x86=yes
+offset	ni_property_node_item	mac-x64=yes	win-x86=yes
+offset	ni_property_node_next	mac-x64=yes	win-x86=yes
+offset	ni_property_type_slot	mac-x64=yes	win-x86=yes
+offset	ni_ref_count	mac-x64=yes	win-x86=yes
+offset	ni_step_active	mac-x64=yes	win-x86=yes
+offset	ni_step_name	mac-x64=yes	win-x86=yes
+offset	ni_stream_top	mac-x64=yes	win-x86=yes
+offset	ni_stream_top_count	mac-x64=yes	win-x86=yes
+offset	ni_world_scale	mac-x64=yes	win-x86=yes
+offset	ni_world_translate	mac-x64=yes	win-x86=yes
+offset	nif_resource_stream	mac-x64=yes	win-x86=yes
+offset	note_head_lane_z	win-x86=yes
+offset	note_lane_pos	win-x86=yes
+offset	note_stats_hits	mac-x64=yes	win-x86=yes
+offset	note_stats_misses	mac-x64=yes	win-x86=yes
+offset	note_stats_track	mac-x64=yes	win-x86=yes
+offset	noteway_layer_type	mac-x64=yes	win-x86=yes
+offset	noteway_layer_value	mac-x64=yes	win-x86=yes
+offset	peg_colour_size	mac-x64=yes	win-x86=yes
+offset	peg_slot_entity	mac-x64=yes	win-x86=yes
+offset	peg_slot_locator	mac-x64=yes	win-x86=yes
+offset	peg_slot_named	mac-x64=yes	win-x86=yes
+offset	peg_slot_rgb	mac-x64=yes	win-x86=yes
+offset	peg_slot_size	mac-x64=yes	win-x86=yes
+offset	pegs_colours	mac-x64=yes	win-x86=yes
+offset	pegs_count	mac-x64=yes	win-x86=yes
+offset	pegs_loaded	mac-x64=yes	win-x86=yes
+offset	pegs_slots	mac-x64=yes	win-x86=yes
+offset	player_tuner_guitar	mac-x64=yes	win-x86=yes
+offset	player_tuner_input	mac-x64=yes	win-x86=yes
+offset	player_tuner_note_tuner	mac-x64=yes	win-x86=yes
+offset	player_tuner_offset	mac-x64=yes	win-x86=yes
+offset	player_tuner_open	mac-x64=yes	win-x86=yes
+offset	player_tuner_player	mac-x64=yes	win-x86=yes
+offset	player_tuner_string	mac-x64=yes	win-x86=yes
+offset	rangefx_end	mac-x64=yes	win-x86=yes
+offset	rangefx_pieces	mac-x64=yes	win-x86=yes
+offset	render_world_scene	mac-x64=yes	win-x86=yes
+offset	score_attack_hits	win-x86=yes
+offset	score_attack_misses	win-x86=yes
+offset	session_guitar	mac-x64=yes	win-x86=yes
+offset	seven_c8_bends	mac-x64=yes	win-x86=yes
+offset	seven_c8_mask	mac-x64=yes	win-x86=yes
+offset	seven_c8_size	mac-x64=yes	win-x86=yes
+offset	seven_c8_slide_to	mac-x64=yes	win-x86=yes
+offset	seven_c8_slide_unpitch_to	mac-x64=yes	win-x86=yes
+offset	seven_c8_vibrato	mac-x64=yes	win-x86=yes
+offset	seven_color_table	mac-x64=yes	win-x86=yes
+offset	seven_color_uv	mac-x64=yes	win-x86=yes
+offset	seven_detection_count	mac-x64=yes	win-x86=yes
+offset	seven_detection_magic	mac-x64=yes	win-x86=yes
+offset	seven_detection_open8	mac-x64=yes	win-x86=yes
+offset	seven_detection_tuning8	mac-x64=yes	win-x86=yes
+offset	seven_eval_child67	mac-x64=yes	win-x86=yes
+offset	seven_eval_midi8	mac-x64=yes	win-x86=yes
+offset	seven_eval_tail_finger	mac-x64=yes	win-x86=yes
+offset	seven_eval_tail_fret	mac-x64=yes	win-x86=yes
+offset	seven_eval_tail_mask	mac-x64=yes	win-x86=yes
+offset	seven_eval_tail_midi	mac-x64=yes	win-x86=yes
+offset	seven_eval_tail_slide	mac-x64=yes	win-x86=yes
+offset	seven_eval_tail_unpitch	mac-x64=yes	win-x86=yes
+offset	seven_eval_tail_vibrato	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_cell	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_cell_local	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_cell_world	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_cells	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_row	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_rows	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_wire_head	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_wire_rec	mac-x64=yes	win-x86=yes
+offset	seven_fretgrid_wire_state	mac-x64=yes	win-x86=yes
+offset	seven_gs_ghost	mac-x64=yes	win-x86=yes
+offset	seven_gs_glow	mac-x64=yes	win-x86=yes
+offset	seven_gs_guitar	mac-x64=yes	win-x86=yes
+offset	seven_gs_info	mac-x64=yes	win-x86=yes
+offset	seven_gs_main	mac-x64=yes	win-x86=yes
+offset	seven_gs_tail	mac-x64=yes	win-x86=yes
+offset	seven_info_active	mac-x64=yes	win-x86=yes
+offset	seven_info_loaded	mac-x64=yes	win-x86=yes
+offset	seven_info_size	mac-x64=yes	win-x86=yes
+offset	seven_marker_player	mac-x64=yes	win-x86=yes
+offset	seven_matcher_magic	mac-x64=yes	win-x86=yes
+offset	seven_matcher_tuning8	mac-x64=yes	win-x86=yes
+offset	seven_pegs_colour_player	mac-x64=yes	win-x86=yes
+offset	seven_pegs_colours	mac-x64=yes	win-x86=yes
+offset	seven_pegs_tail	mac-x64=yes	win-x86=yes
+offset	seven_profile_pegs	mac-x64=yes	win-x86=yes
+offset	seven_t8_fingers	mac-x64=yes	win-x86=yes
+offset	seven_t8_frets	mac-x64=yes	win-x86=yes
+offset	seven_t8_midi	mac-x64=yes	win-x86=yes
+offset	seven_t8_size	mac-x64=yes	win-x86=yes
+offset	seven_t8_slots	mac-x64=yes	win-x86=yes
+offset	seven_t8_used	mac-x64=yes	win-x86=yes
+offset	seven_tuner_count	mac-x64=yes	win-x86=yes
+offset	seven_tuner_edge	mac-x64=yes	win-x86=yes
+offset	seven_tuner_last_pick	mac-x64=yes	win-x86=yes
+offset	seven_tuner_letters	mac-x64=yes	win-x86=yes
+offset	seven_tuner_offset	mac-x64=yes	win-x86=yes
+offset	seven_tuner_open	mac-x64=yes	win-x86=yes
+offset	seven_tuner_order	mac-x64=yes	win-x86=yes
+offset	seven_tuner_peak	mac-x64=yes	win-x86=yes
+offset	seven_tuner_picks	mac-x64=yes	win-x86=yes
+offset	seven_tuner_size	mac-x64=yes	win-x86=yes
+offset	seven_tuner_tail	mac-x64=yes	win-x86=yes
+offset	seven_tuner_target	mac-x64=yes	win-x86=yes
+offset	sng_bend_data_size	mac-x64=yes	win-x86=yes
+offset	sng_bend_data_used	mac-x64=yes	win-x86=yes
+offset	sng_chord_notes_bends	mac-x64=yes	win-x86=yes
+offset	sng_chord_notes_mask	mac-x64=yes	win-x86=yes
+offset	sng_chord_notes_size	mac-x64=yes	win-x86=yes
+offset	sng_chord_notes_slide_to	mac-x64=yes	win-x86=yes
+offset	sng_chord_notes_slide_unpitch_to	mac-x64=yes	win-x86=yes
+offset	sng_chord_notes_vibrato	mac-x64=yes	win-x86=yes
+offset	sng_level_notes	mac-x64=yes	win-x86=yes
+offset	sng_level_size	mac-x64=yes	win-x86=yes
+offset	sng_note_chord	mac-x64=yes	win-x86=yes
+offset	sng_note_chord_notes	mac-x64=yes	win-x86=yes
+offset	sng_note_mask	mac-x64=yes	win-x86=yes
+offset	sng_note_size	mac-x64=yes	win-x86=yes
+offset	sng_note_string	mac-x64=yes	win-x86=yes
+offset	sng_note_sustain	mac-x64=yes	win-x86=yes
+offset	sng_note_time	mac-x64=yes	win-x86=yes
+offset	sng_song_capo	mac-x64=yes	win-x86=yes
+offset	sng_song_chord_notes	mac-x64=yes	win-x86=yes
+offset	sng_song_levels	mac-x64=yes	win-x86=yes
+offset	sng_song_templates	mac-x64=yes	win-x86=yes
+offset	sng_song_tones	mac-x64=yes	win-x86=yes
+offset	sng_song_tuning	mac-x64=yes	win-x86=yes
+offset	sng_template_fingers	mac-x64=yes	win-x86=yes
+offset	sng_template_frets	mac-x64=yes	win-x86=yes
+offset	sng_template_midi	mac-x64=yes	win-x86=yes
+offset	sng_template_name	mac-x64=yes	win-x86=yes
+offset	sng_template_size	mac-x64=yes	win-x86=yes
+offset	song_search_key	mac-x64=yes	win-x86=yes
+offset	song_search_key2	mac-x64=yes	win-x86=yes
+offset	std_vector_begin	mac-x64=yes	win-x86=yes
+offset	std_vector_end	mac-x64=yes	win-x86=yes
+offset	string_renderer_strings	mac-x64=yes	win-x86=yes
+offset	string_shader_v	mac-x64=yes	win-x86=yes
+offset	tone_change_busy	mac-x64=yes	win-x86=yes
+offset	tone_context_profiles	mac-x64=yes	win-x86=yes
+offset	tone_manager_store	mac-x64=yes	win-x86=yes
+offset	tone_profiles_root	mac-x64=yes	win-x86=yes
+offset	tone_session_arrangement	mac-x64=yes	win-x86=yes
+offset	tone_session_defs	mac-x64=yes	win-x86=yes
+offset	tone_session_keys	mac-x64=yes	win-x86=yes
+offset	tone_session_player	mac-x64=yes	win-x86=yes
+offset	tone_session_song	mac-x64=yes	win-x86=yes
+offset	tone_session_time	mac-x64=yes	win-x86=yes
+offset	tone_store_records	mac-x64=yes	win-x86=yes
+offset	track_grey_time	mac-x64=yes	win-x86=yes
+offset	track_song_time	mac-x64=yes	win-x86=yes
+offset	tracked_note_fret	mac-x64=yes	win-x86=yes
+offset	tracked_note_played_fret	mac-x64=yes	win-x86=yes
+offset	tracked_note_played_string	mac-x64=yes	win-x86=yes
+offset	tracked_note_string	mac-x64=yes	win-x86=yes
+offset	tracker_detector	mac-x64=yes	win-x86=yes
+offset	tracker_evals	mac-x64=yes	win-x86=yes
+offset	tuner_entity_release_slot	mac-x64=yes	win-x86=yes
+offset	tuner_manager_tuners	mac-x64=yes	win-x86=yes
+offset	ui_current_menu	mac-x64=yes	win-x86=yes
+offset	ui_note_stats_0	win-x86=yes
+offset	ui_note_stats_1	win-x86=yes
+offset	ui_note_stats_2	win-x86=yes
+offset	ui_note_stats_3	win-x86=yes
+offset	ui_score_attack_stats	win-x86=yes
+symbol	ak_get_rtpc_name	mac-x64=yes	win-x86=yes
+symbol	ak_initialized	mac-x64=yes	win-x86=yes
+symbol	ak_query_objects_name	mac-x64=yes	win-x86=yes
+symbol	ak_seek_on_event_name	mac-x64=yes	win-x86=yes
+symbol	ak_set_actor_mixer_effect	mac-x64=yes	win-x86=yes
+symbol	ak_source_play_position	mac-x64=yes	win-x86=yes
+symbol	ak_vorbis_codebooks	mac-x64=yes	win-x86=yes
+symbol	app_focus	mac-x64=yes
+symbol	chord_slide_head	mac-x64=yes
+symbol	dds_stream_handler	mac-x64=yes	win-x86=yes
+symbol	detection_service	mac-x64=yes	win-x86=yes
+symbol	efd_alloc	mac-x64=yes	win-x86=yes
+symbol	efd_delete	mac-x64=yes
+symbol	efd_str_destroy	mac-x64=yes	win-x86=yes
+symbol	entity_model_root	mac-x64=yes
+symbol	entity_set_scale	mac-x64=yes	win-x86=yes
+symbol	entity_set_translation	mac-x64=yes	win-x86=yes
+symbol	fixed_string_create	mac-x64=yes	win-x86=yes
+symbol	fretgrid_cell_ctor	mac-x64=yes
+symbol	fretgrid_wire_ctor	mac-x64=yes
+symbol	fretgrid_wire_flush	mac-x64=yes
+symbol	fretgrid_wire_reset	mac-x64=yes
+symbol	game_color_manager	mac-x64=yes	win-x86=yes
+symbol	game_root	mac-x64=yes
+symbol	gemgeom_build_span_ret	mac-x64=yes	win-x86=yes
+symbol	guitar_rebuild_player0	mac-x64=yes	win-x86=yes
+symbol	guitar_string_attach_point	mac-x64=yes	win-x86=yes
+symbol	guitar_string_ctor	mac-x64=yes
+symbol	guitar_string_dtor	mac-x64=yes
+symbol	guitar_strings_pluck	mac-x64=yes
+symbol	json_key_intern	win-x86=yes
+symbol	json_key_make	mac-x64=yes
+symbol	json_number_vtable	mac-x64=yes	win-x86=yes
+symbol	json_object_set	mac-x64=yes	win-x86=yes
+symbol	key_profile	mac-x64=yes	win-x86=yes
+symbol	key_psarc_hex	mac-x64=yes	win-x86=yes
+symbol	localize_texts	mac-x64=yes	win-x86=yes
+symbol	matcher_candidate_less	mac-x64=yes	win-x86=yes
+symbol	matcher_sort	mac-x64=yes	win-x86=yes
+symbol	matcher_subharmonics	mac-x64=yes	win-x86=yes
+symbol	mem_file_vtable	mac-x64=yes	win-x86=yes
+symbol	mesh_colour_extra	win-x86=yes
+symbol	mesh_colour_extra_named	mac-x64=yes
+symbol	mesh_float_extra	mac-x64=yes	win-x86=yes
+symbol	nf_adapter_ctor	mac-x64=yes
+symbol	nf_adapter_dtor	mac-x64=yes	win-x86=yes
+symbol	nf_adapter_read_fn	win-x86=yes
+symbol	nf_adapter_vtable	mac-x64=yes	win-x86=yes
+symbol	nf_adapter_write_fn	win-x86=yes
+symbol	nicamera_vtable	mac-x64=yes	win-x86=yes
+symbol	nif_mem_handler	mac-x64=yes	win-x86=yes
+symbol	note_stats_type	mac-x64=yes
+symbol	peg_slot_dtor	mac-x64=yes
+symbol	pegs_apply_transforms	mac-x64=yes	win-x86=yes
+symbol	play_get_detection	win-x86=yes
+symbol	player_tuner_low_note_limit	mac-x64=yes	win-x86=yes
+symbol	ref_release	mac-x64=yes
+symbol	render_world	win-x86=yes
+symbol	rs_connect_service	mac-x64=yes	win-x86=yes
+symbol	section_string_bit	mac-x64=yes
+symbol	service_holder	mac-x64=yes	win-x86=yes
+symbol	standard_tuning	mac-x64=yes	win-x86=yes
+symbol	tone_apply_def	mac-x64=yes	win-x86=yes
+symbol	tone_context	mac-x64=yes	win-x86=yes
+symbol	tone_manager	mac-x64=yes	win-x86=yes
+symbol	tone_record_free	mac-x64=yes
+symbol	tone_register_def	mac-x64=yes	win-x86=yes
+symbol	tone_resources_free	win-x86=yes
+symbol	tracker_eval_release	mac-x64=yes	win-x86=yes
+symbol	tuner_bass_open_midi	mac-x64=yes	win-x86=yes
+symbol	tuner_manager	mac-x64=yes	win-x86=yes
+symbol	tuner_peg_names	mac-x64=yes	win-x86=yes
+symbol	tuning_apply_detection_ret	mac-x64=yes	win-x86=yes
+symbol	tuning_apply_matcher_ret	mac-x64=yes	win-x86=yes
+symbol	tuning_store_guitarcade	mac-x64=yes	win-x86=yes
+symbol	tuning_store_guitarcade2	mac-x64=yes	win-x86=yes
+symbol	tuning_store_guitarcade3	mac-x64=yes	win-x86=yes
+symbol	tuning_store_lessons	mac-x64=yes	win-x86=yes
+symbol	tuning_store_session_start	mac-x64=yes	win-x86=yes
+symbol	tuning_store_session_start2	mac-x64=yes	win-x86=yes
+symbol	tuning_store_session_tuner	mac-x64=yes	win-x86=yes
+symbol	tuning_store_session_tuner2	mac-x64=yes	win-x86=yes
+symbol	tuning_store_song_select	mac-x64=yes	win-x86=yes
+symbol	tuning_store_song_select2	mac-x64=yes	win-x86=yes
+symbol	tuning_store_song_select3	mac-x64=yes	win-x86=yes
+symbol	tuning_store_technique_hub	mac-x64=yes	win-x86=yes
+symbol	tuning_store_tuner_menu	mac-x64=yes	win-x86=yes
+symbol	tuning_store_tuner_menu2	mac-x64=yes	win-x86=yes
+symbol	ui_manager	mac-x64=yes	win-x86=yes
+symbol	world_entity_root	win-x86=yes
+edit	plain_packages	mac-x64=yes	win-x86=yes
+edit	seven_barre	win-x86=yes
+edit	seven_glow	win-x86=yes
+edit	seven_line	mac-x64=yes	win-x86=yes
+edit	seven_string	mac-x64=yes	win-x86=yes
+mid	plain_pp_sngd	mac-x64=yes	win-x86=yes
+mid	seven_ag1	mac-x64=yes	win-x86=yes
+mid	seven_ag2	mac-x64=yes	win-x86=yes
+mid	seven_ag3	mac-x64=yes	win-x86=yes
+mid	seven_al1	mac-x64=yes	win-x86=yes
+mid	seven_am1	mac-x64=yes	win-x86=yes
+mid	seven_am1_b	mac-x64=yes	win-x86=none
+mid	seven_b1	mac-x64=yes	win-x86=yes
+mid	seven_b2	mac-x64=yes	win-x86=yes
+mid	seven_bt1	mac-x64=yes	win-x86=yes
+mid	seven_cam	mac-x64=yes	win-x86=yes
+mid	seven_cbget	mac-x64=yes	win-x86=none
+mid	seven_cbgetv	mac-x64=yes	win-x86=none
+mid	seven_cbrgb	mac-x64=none	win-x86=yes
+mid	seven_cbstr	mac-x64=none	win-x86=yes
+mid	seven_cbuv	mac-x64=none	win-x86=yes
+mid	seven_ch3	mac-x64=none	win-x86=yes
+mid	seven_cmbuild	mac-x64=yes	win-x86=yes
+mid	seven_cmfall	mac-x64=none	win-x86=yes
+mid	seven_cminit	mac-x64=yes	win-x86=yes
+mid	seven_cmix	mac-x64=none	win-x86=yes
+mid	seven_cmuv	mac-x64=none	win-x86=yes
+mid	seven_cp1	mac-x64=yes	win-x86=yes
+mid	seven_cp2	mac-x64=yes	win-x86=yes
+mid	seven_cs1	mac-x64=yes	win-x86=yes
+mid	seven_cs1_build	mac-x64=yes	win-x86=none
+mid	seven_cs1_ctor	mac-x64=yes	win-x86=none
+mid	seven_dgb	mac-x64=yes	win-x86=yes
+mid	seven_dgm	mac-x64=yes	win-x86=yes
+mid	seven_dgs	mac-x64=yes	win-x86=yes
+mid	seven_ds1	mac-x64=none	win-x86=yes
+mid	seven_ds1_count	mac-x64=yes	win-x86=none
+mid	seven_e8	mac-x64=yes	win-x86=yes
+mid	seven_f1	mac-x64=yes	win-x86=yes
+mid	seven_f1_bar	mac-x64=yes	win-x86=yes
+mid	seven_f1_floor	mac-x64=yes	win-x86=yes
+mid	seven_f1_scale	mac-x64=none	win-x86=yes
+mid	seven_f1_setscale	mac-x64=yes	win-x86=none
+mid	seven_frg1	mac-x64=yes	win-x86=yes
+mid	seven_frg2_scale	mac-x64=none	win-x86=yes
+mid	seven_frg2_setscale	mac-x64=yes	win-x86=none
+mid	seven_frg2b_scale	mac-x64=none	win-x86=yes
+mid	seven_frg2b_setscale	mac-x64=yes	win-x86=none
+mid	seven_frg3_scale	mac-x64=none	win-x86=yes
+mid	seven_frg3_setscale	mac-x64=yes	win-x86=none
+mid	seven_gia1	mac-x64=yes	win-x86=yes
+mid	seven_gkb	mac-x64=none	win-x86=yes
+mid	seven_gkc	mac-x64=yes	win-x86=yes
+mid	seven_gke	mac-x64=yes	win-x86=yes
+mid	seven_gkh1	mac-x64=yes	win-x86=yes
+mid	seven_gkh2	mac-x64=yes	win-x86=yes
+mid	seven_gkl	mac-x64=yes	win-x86=yes
+mid	seven_gkm	mac-x64=yes	win-x86=yes
+mid	seven_gkp	mac-x64=yes	win-x86=yes
+mid	seven_gkr	mac-x64=none	win-x86=yes
+mid	seven_gkt	mac-x64=yes	win-x86=yes
+mid	seven_grid_cellrow_ctor	mac-x64=yes	win-x86=none
+mid	seven_grid_wirerow_ctor	mac-x64=yes	win-x86=none
+mid	seven_grid_wirerow_flush	mac-x64=yes	win-x86=none
+mid	seven_grid_wirerow_mark	mac-x64=yes	win-x86=none
+mid	seven_grid_wirerow_reset	mac-x64=yes	win-x86=none
+mid	seven_grid_wires_dtor	mac-x64=yes	win-x86=none
+mid	seven_grm1	mac-x64=none	win-x86=yes
+mid	seven_grm3	mac-x64=none	win-x86=yes
+mid	seven_gsc1	mac-x64=yes	win-x86=yes
+mid	seven_gsc_tail	mac-x64=yes	win-x86=none
+mid	seven_gsfr_tail	mac-x64=yes	win-x86=none
+mid	seven_gshc_loaded	mac-x64=yes	win-x86=yes
+mid	seven_gshc_segment	mac-x64=yes	win-x86=yes
+mid	seven_gsld_shape1	mac-x64=none	win-x86=yes
+mid	seven_gsld_shape2	mac-x64=none	win-x86=yes
+mid	seven_gsld_shape3	mac-x64=none	win-x86=yes
+mid	seven_i1	mac-x64=yes	win-x86=yes
+mid	seven_in1	mac-x64=yes	win-x86=yes
+mid	seven_info_counts	mac-x64=yes	win-x86=yes
+mid	seven_lt0	mac-x64=yes	win-x86=yes
+mid	seven_lt1	mac-x64=yes	win-x86=yes
+mid	seven_md1	mac-x64=yes	win-x86=yes
+mid	seven_n5	mac-x64=yes	win-x86=yes
+mid	seven_native_json	mac-x64=yes	win-x86=yes
+mid	seven_native_psarc	mac-x64=yes	win-x86=yes
+mid	seven_native_sng	mac-x64=yes	win-x86=yes
+mid	seven_pbh	mac-x64=yes	win-x86=yes
+mid	seven_pd2	mac-x64=none	win-x86=yes
+mid	seven_pd2_chord	mac-x64=yes	win-x86=none
+mid	seven_pd2_update	mac-x64=yes	win-x86=none
+mid	seven_pd3	mac-x64=none	win-x86=yes
+mid	seven_pd3_update	mac-x64=yes	win-x86=none
+mid	seven_pd4	mac-x64=none	win-x86=yes
+mid	seven_pd4_sustain	mac-x64=yes	win-x86=none
+mid	seven_pd4_update	mac-x64=yes	win-x86=none
+mid	seven_pd5	mac-x64=none	win-x86=yes
+mid	seven_pd5_eval	mac-x64=yes	win-x86=none
+mid	seven_pgh1	mac-x64=yes	win-x86=yes
+mid	seven_pl7	mac-x64=yes	win-x86=none
+mid	seven_pm0	mac-x64=yes	win-x86=yes
+mid	seven_pm1	mac-x64=yes	win-x86=yes
+mid	seven_pp1	mac-x64=yes	win-x86=yes
+mid	seven_pr0	mac-x64=yes	win-x86=yes
+mid	seven_psc1	mac-x64=yes	win-x86=yes
+mid	seven_psd_tail	mac-x64=yes	win-x86=none
+mid	seven_psl1	mac-x64=yes	win-x86=yes
+mid	seven_psn1	mac-x64=yes	win-x86=yes
+mid	seven_psn2	mac-x64=yes	win-x86=yes
+mid	seven_psn2_after	mac-x64=yes	win-x86=yes
+mid	seven_psn3	mac-x64=none	win-x86=yes
+mid	seven_pt1	mac-x64=none	win-x86=yes
+mid	seven_puban	mac-x64=yes	win-x86=none
+mid	seven_pubbc_clip	mac-x64=yes	win-x86=yes
+mid	seven_pubbc_scale	mac-x64=none	win-x86=yes
+mid	seven_pubbc_setscale	mac-x64=yes	win-x86=none
+mid	seven_pubcl	mac-x64=yes	win-x86=yes
+mid	seven_pubcl_base	mac-x64=yes	win-x86=yes
+mid	seven_pubedge	mac-x64=yes	win-x86=yes
+mid	seven_pubfa	mac-x64=yes	win-x86=yes
+mid	seven_pubga	mac-x64=yes	win-x86=yes
+mid	seven_pubgb	mac-x64=yes	win-x86=yes
+mid	seven_pubgf	mac-x64=none	win-x86=yes
+mid	seven_pubgf_span	mac-x64=yes	win-x86=none
+mid	seven_pubnl_count	mac-x64=yes	win-x86=none
+mid	seven_pubnl_open	mac-x64=yes	win-x86=none
+mid	seven_pubwu	mac-x64=yes	win-x86=yes
+mid	seven_r2	mac-x64=none	win-x86=yes
+mid	seven_r3a	mac-x64=none	win-x86=yes
+mid	seven_r3b	mac-x64=none	win-x86=yes
+mid	seven_r3c	mac-x64=none	win-x86=yes
+mid	seven_r4	mac-x64=none	win-x86=yes
+mid	seven_r6	mac-x64=none	win-x86=yes
+mid	seven_rl1	mac-x64=yes	win-x86=yes
+mid	seven_rl2	mac-x64=yes	win-x86=yes
+mid	seven_s1	mac-x64=yes	win-x86=yes
+mid	seven_s1_bass	mac-x64=yes	win-x86=none
+mid	seven_s1b	mac-x64=yes	win-x86=none
+mid	seven_s1b_bass	mac-x64=yes	win-x86=none
+mid	seven_s3	mac-x64=yes	win-x86=yes
+mid	seven_s4	mac-x64=none	win-x86=yes
+mid	seven_s4_input	mac-x64=yes	win-x86=none
+mid	seven_sf1	mac-x64=yes	win-x86=yes
+mid	seven_sh7	mac-x64=yes	win-x86=none
+mid	seven_sm7	mac-x64=yes	win-x86=none
+mid	seven_tf2	mac-x64=yes	win-x86=yes
+mid	seven_tflt	mac-x64=yes	win-x86=yes
+mid	seven_tj	mac-x64=yes	win-x86=yes
+mid	seven_tj_ret	mac-x64=yes	win-x86=yes
+mid	seven_tk	mac-x64=yes	win-x86=yes
+mid	seven_tn_ret	mac-x64=yes	win-x86=yes
+mid	seven_tn_ret_custom	mac-x64=none	win-x86=yes
+mid	seven_tone_auto	mac-x64=yes	win-x86=yes
+mid	seven_tone_load	mac-x64=yes	win-x86=yes
+mid	seven_tone_override	mac-x64=none	win-x86=yes
+mid	seven_tone_refresh	mac-x64=yes	win-x86=yes
+mid	seven_tone_refresh_ret	mac-x64=yes	win-x86=yes
+mid	seven_tone_register	mac-x64=yes	win-x86=yes
+mid	seven_tone_resume	mac-x64=none	win-x86=yes
+mid	seven_tone_seek	mac-x64=yes	win-x86=yes
+mid	seven_tone_setup	mac-x64=none	win-x86=yes
+mid	seven_tp1	mac-x64=yes	win-x86=yes
+mid	seven_tp11	mac-x64=none	win-x86=yes
+mid	seven_tp12	mac-x64=none	win-x86=yes
+mid	seven_tp13	mac-x64=yes	win-x86=yes
+mid	seven_tp2	mac-x64=yes	win-x86=yes
+mid	seven_tp3	mac-x64=none	win-x86=yes
+mid	seven_tp4	mac-x64=none	win-x86=yes
+mid	seven_tp5	mac-x64=none	win-x86=yes
+mid	seven_tp6	mac-x64=none	win-x86=yes
+mid	seven_tp7	mac-x64=none	win-x86=yes
+mid	seven_tp8	mac-x64=none	win-x86=yes
+mid	seven_ts	mac-x64=yes	win-x86=yes
+mid	seven_ts8bind	mac-x64=yes	win-x86=yes
+mid	seven_ts8f1	mac-x64=yes	win-x86=yes
+mid	seven_ts8f2	mac-x64=yes	win-x86=yes
+mid	seven_ts8f3	mac-x64=yes	win-x86=yes
+mid	seven_ts8fin_letter	mac-x64=none	win-x86=yes
+mid	seven_ts8m2e	mac-x64=yes	win-x86=yes
+mid	seven_ts8md0	mac-x64=yes	win-x86=yes
+mid	seven_ts8md1	mac-x64=yes	win-x86=yes
+mid	seven_ts8md2_next	mac-x64=yes	win-x86=yes
+mid	seven_ts8md2_prev	mac-x64=yes	win-x86=yes
+mid	seven_ts8md3_next	mac-x64=yes	win-x86=yes
+mid	seven_ts8md3_prev	mac-x64=yes	win-x86=yes
+mid	seven_ts8nti_label	mac-x64=yes	win-x86=yes
+mid	seven_ts8nti_label2	mac-x64=none	win-x86=yes
+mid	seven_ts8rs	mac-x64=yes	win-x86=yes
+mid	seven_ts8sel	mac-x64=yes	win-x86=yes
+mid	seven_ts8sn1	mac-x64=yes	win-x86=yes
+mid	seven_ts8sn2	mac-x64=yes	win-x86=yes
+mid	seven_ts8sta_next	mac-x64=yes	win-x86=yes
+mid	seven_ts8sta_prev	mac-x64=yes	win-x86=yes
+mid	seven_ts8stb_next	mac-x64=yes	win-x86=yes
+mid	seven_ts8stb_prev	mac-x64=yes	win-x86=yes
+mid	seven_tsum	mac-x64=yes	win-x86=yes
+mid	seven_tsum_ret	mac-x64=yes	win-x86=yes
+mid	seven_tu8dt	mac-x64=yes	win-x86=none
+mid	seven_tu8init	mac-x64=yes	win-x86=yes
+mid	seven_tu_ret	mac-x64=yes	win-x86=yes
+mid	seven_tut	mac-x64=yes	win-x86=yes
+mid	seven_up1	mac-x64=yes	win-x86=yes
+mid	seven_up2	mac-x64=yes	win-x86=yes
+mid	seven_up3	mac-x64=yes	win-x86=yes
+mid	seven_w	mac-x64=yes	win-x86=yes
+mid	seven_xb1	mac-x64=yes	win-x86=yes
+call	ov_vcall_n
+call	rc_addr
+call	rc_call_name
+call	rc_call_name_f
+call	rc_call_name_regs
+call	rc_edit_enable
+call	rc_edit_is_on
+call	rc_file_close
+call	rc_file_closedir
+call	rc_file_open
+call	rc_file_opendir
+call	rc_file_pread
+call	rc_file_readdir
+call	rc_file_stat
+call	rc_guest_alloc
+call	rc_guest_ptr_size
+call	rc_hook_add_name
+call	rc_img_hi
+call	rc_img_lo
+call	rc_mid_add_name
+call	rc_mid_cont
+call	rc_mid_get
+call	rc_mid_get_f
+call	rc_mid_is_none
+call	rc_mid_set
+call	rc_mid_set_f
+call	rc_mid_value
+call	rc_mod_abi
+call	rc_off
+call	rc_slide
+call	rc_target
+call	rs_overlay_api_version
+call	rs_overlay_draw_image
+call	rs_overlay_image_create
+call	rs_overlay_image_destroy
+call	rs_overlay_image_update
+call	rs_overlay_read_pixels
+call	rs_overlay_register
+call	rs_render_api_version
+call	rs_render_hash
+call	rs_render_match
+call	rs_render_replace

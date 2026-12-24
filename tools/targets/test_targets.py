@@ -13,6 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check  # noqa: E402
+import mod_use  # noqa: E402
 import targets  # noqa: E402
 
 
@@ -80,6 +81,33 @@ class Repo(unittest.TestCase):
             self.assertRegex(c, r"\{\"si_open\", 0x17c50a0ull, 0x10133bee0ull, 0, 5, 'z', ")
         finally:
             shutil.rmtree(d)
+
+
+class ModUse(unittest.TestCase):
+    """The names released mods use (mods/*.use) are all there, and a break of one is caught."""
+
+    def test_released_mods(self):
+        have, known = mod_use.tables(), mod_use.declared()
+        files = sorted(os.listdir(mod_use.USE))
+        self.assertEqual(files, ["rearmed-mods.use", "rs-companion.use", "songbridge.use"])
+        for f in files:
+            rows = mod_use.read(os.path.join(mod_use.USE, f))
+            self.assertTrue(rows, f)
+            self.assertEqual(mod_use.check(rows, have, known), [], f)
+
+    def test_breaks_are_caught(self):
+        have = {k: {} for k in mod_use.KINDS}
+        have["hook"] = {"frame": {"mac-x64": "bool()", "win-x86": None}, "open": {"mac-x64": "int(int a)"}}
+        rows = [("hook", "frame", {"mac-x64": "bool()", "win-x86": "bool()"}), ("hook", "open", {"mac-x64": "int()"}),
+                ("offset", "gone", {"mac-x64": "yes"}), ("call", "rc_gone", {}), ("call", "rc_off", {})]
+        bad = mod_use.check(rows, have, {"rc_off"}, [("/x/app", {"rc_gone"})])
+        self.assertEqual(len(bad), 5, bad)
+        for text in ("win-x86 had it", "hook open: on mac-x64 it was int(), now int(int a)", "offset gone: gone",
+                     "rc_gone: no header", "rc_off: not exported by app"):
+            self.assertTrue(any(text in b for b in bad), text)
+
+    def test_register_is_not_the_mods(self):
+        self.assertEqual(mod_use.shown("void **(void **out, const char *path@ecx)"), "void **(void **out, const char *path)")
 
 
 class HookAbi(unittest.TestCase):

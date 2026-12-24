@@ -1,0 +1,8 @@
+# What rs-companion 1.13.0 uses: made by mod_use.py --read from its released library.
+# KIND, NAME and what each game had then, a tab between; not by hand.
+hook	ak_post_event_name	mac-x64=uint32_t(const char *event, uint64_t game_object, ...)	win-x86=uint32_t(const char *event, uint32_t game_object, ...)
+hook	frontend_open_file	mac-x64=void **(void **out, const char *path)	win-x86=void **(void **out, const char *path)
+call	rc_hook_add_name
+call	rc_mod_abi
+call	rc_slide
+call	rc_target

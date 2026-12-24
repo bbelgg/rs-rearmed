@@ -57,7 +57,7 @@ SUITES = {
     "library":       ("a library translated beside the Mac game's image: the generator, and on Linux the runtime's "
                       "loading of it", "cmd", "{py} tools/ws7/recomp/library/test_library.py"),
     "targets":       ("the per-game tables", "cmd",
-                      "{py} tools/targets/check.py && {py} tools/targets/test_targets.py"),
+                      "{py} tools/targets/check.py && {py} tools/targets/mod_use.py && {py} tools/targets/test_targets.py"),
     "hooks":         ("hook points and mods, both runtimes", "cmd",
                       "make -C tools/ws7/recomp/test/hooks test OUT={out}"),
     "inner64":       ("edits and mid points, 64-bit", "cmd",
@@ -266,7 +266,7 @@ RULES = {
     **{"tools/ws7/recomp/" + f: rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets",))
        for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
                  "runtime/rc_file.h", "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",
-                 "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h", "runtime/rc_rt.h",
+                 "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h", "runtime/rc_rt.h", "runtime/rc_who.h",
                  "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
                  "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",

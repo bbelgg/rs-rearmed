@@ -197,6 +197,10 @@ and no test of this repository builds or runs them: a change here can break one 
 ### When a change touches any of that
 
 1. **Prefer not to break.** Keep the old name, call or file working beside the new one.
+   `tools/targets/mod_use.py` (in the `targets` suite) holds the tables and the headers to every name each project's
+   newest release uses (`tools/targets/mods/*.use`): a name gone, a game that no longer has one, a hook point's call
+   changed. With `--program FILE` it also asks a built program for the functions. After a release of one of them, make
+   its file again: `mod_use.py --read NAME VERSION LIBRARY`.
 2. **Check each project that has a checkout** (usually beside this one: `../rearmed-mods`, `../rearmed-songbridge`;
    RS Companion's is `rs-mac-companion`). With `RS` set to this checkout:
    - rearmed-mods, from its folder, its sources against this tree's headers (its own build uses its copies, so it

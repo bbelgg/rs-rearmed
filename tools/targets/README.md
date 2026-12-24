@@ -29,6 +29,8 @@ tools/targets/
     edits.list       edit groups (rc_edit_enable), mids.list mid points (rc_mid_add_name)
   targets.py         reads the tables; `gen` writes what one build needs, `addr NAME...` prints addresses
   check.py           the lists, the maps and the code agree (below)
+  mod_use.py         what the released mods of other projects use is still there: mods/*.use, one file a mod,
+                     made from its library with --read
   test_targets.py    check.py on the committed tables, and that it catches what it should (ctest: targets.check)
 ```
 

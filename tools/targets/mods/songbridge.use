@@ -1,0 +1,11 @@
+# What songbridge 0.5.0 uses: made by mod_use.py --read from its released library.
+# KIND, NAME and what each game had then, a tab between; not by hand.
+offset	ak_vorbis_codebook_count	mac-x64=yes	win-x86=yes
+symbol	ak_vorbis_codebooks	mac-x64=yes	win-x86=yes
+call	rc_addr
+call	rc_file_provide
+call	rc_guest_ptr_size
+call	rc_mod_abi
+call	rc_off
+call	rc_slide
+call	rc_target

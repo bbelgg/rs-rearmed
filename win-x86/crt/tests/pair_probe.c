@@ -5,7 +5,8 @@
 //   pair_probe CRT [cases.dll] [-native]
 //   pair_probe CRT -purecall
 //
-// CRT: a folder with msvcr100.dll and msvcp100.dll, the ones whose translations are linked in. cases.dll: the C++ cases
+// CRT: a folder with msvcr100.dll and msvcp100.dll, the ones whose translations are linked in; with lp-crt.o the two that
+// are in it are taken (win-x86/crt/wine/lp_crt.c), as in the game. cases.dll: the C++ cases
 // (pair_cases.cpp), when their translation is. -native: the native functions on top, as in the game. They mustn't change a
 // line, and heap_probe.c has blocks go back and forth between them and the pair's own. -purecall: a call of a pure virtual
 // function, which ends a program with a message box.
@@ -496,6 +497,18 @@ static int imports_missing(const char *dir) {
   return missing;
 }
 
+// lp-crt.o's own files (win-x86/crt/wine/lp_crt.c), when it is linked in
+__attribute__((weak)) const unsigned char *lp_crt_file(const char *dll, size_t *n) { return 0; }
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
+static rc32_image *pair_add(rc32_module *m, const char *dir, const char *dll) {
+  char p[1200];
+  size_t n;
+  const unsigned char *own = lp_crt_file(dll, &n);
+  snprintf(p, sizeof p, "%s/%s", dir, dll);
+  fprintf(stderr, "pair_probe: %s: %s\n", dll, own ? "the one in lp-crt.o" : p);
+  return own ? rc32_image_add_data(m, dll, own, n) : rc32_image_add(m, p);
+}
+
 int main(int argc, char **argv) {
   const char *dir = 0, *cases_dll = 0;
   int native = 0, heap_fns = 0, purecall = 0;
@@ -520,10 +533,7 @@ int main(int argc, char **argv) {
   if (rc32_mem_init()) return 2;
   w32_init();
   int missing = imports_missing(dir);
-  snprintf(p, sizeof p, "%s/msvcr100.dll", dir);
-  if (!rc32_image_add(&msvcr100_rc32_mod, p)) return 2;
-  snprintf(p, sizeof p, "%s/msvcp100.dll", dir);
-  if (!rc32_image_add(&msvcp100_rc32_mod, p)) return 2;
+  if (!pair_add(&msvcr100_rc32_mod, dir, "msvcr100.dll") || !pair_add(&msvcp100_rc32_mod, dir, "msvcp100.dll")) return 2;
 #ifdef WITH_CASES
   if (cases_dll && !rc32_image_add(&cases_rc32_mod, cases_dll)) return 2;
 #endif

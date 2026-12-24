@@ -48,38 +48,33 @@ int rc32_tls_images(const rc32_tls_image **out) {
   return ntls;
 }
 
-rc32_image *rc32_image_add(rc32_module *m, const char *path) {
+// rc32_image_add of a PE file that is in memory, d[0..len); path is a name for it. For a program with a DLL of its own in
+// it (win-x86/app/lp_main.c). Not declared in rc32.h, as rc32_import_direct below.
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len) {
   if (rc32_mem_init()) return 0;
   if (nimages == MAX_IMAGES) { fprintf(stderr, "rc32: too many images\n"); return 0; }
-  FILE *f = fopen(path, "rb");
-  if (!f) { perror(path); return 0; }
-  fseek(f, 0, SEEK_END);
-  long n = ftell(f);
-  fseek(f, 0, SEEK_SET);
-  uint8_t *d = malloc((size_t)n);
-  if (!d || fread(d, 1, (size_t)n, f) != (size_t)n) { fclose(f); free(d); return 0; }
-  fclose(f);
-  rc32_image *im = 0;
-  if (n < 0x40 || d[0] != 'M' || d[1] != 'Z') goto out;
+  long n = (long)len;
+  if (n < 0x40 || d[0] != 'M' || d[1] != 'Z') return 0;
   uint32_t o = rd32(d + 0x3c);
-  if ((long)o + 0xf8 > n || memcmp(d + o, "PE\0\0", 4) || rd16(d + o + 4) != 0x14c) goto out;
+  if ((long)o + 0xf8 > n || memcmp(d + o, "PE\0\0", 4) || rd16(d + o + 4) != 0x14c) return 0;
   uint16_t nsect = rd16(d + o + 6), optsz = rd16(d + o + 20), chars = rd16(d + o + 22);
   const uint8_t *opt = d + o + 24;
   uint32_t base = rd32(opt + 28), size = rd32(opt + 56), hdrs = rd32(opt + 60), ndirs = rd32(opt + 92);
   if (rc32_mem_reserve(base, size)) {
     fprintf(stderr, "rc32: %s at 0x%x..0x%x overlaps another image or guest memory in use\n", path, base, base + size);
-    goto out;
+    return 0;
   }
-  if (rc32_mem_commit(base, size)) { fprintf(stderr, "rc32: cannot map %s at 0x%x\n", path, base); goto out; }
+  if (rc32_mem_commit(base, size)) { fprintf(stderr, "rc32: cannot map %s at 0x%x\n", path, base); return 0; }
   memcpy(rc_mem + base, d, hdrs < (uint32_t)n ? hdrs : (uint32_t)n);
   const uint8_t *s = opt + optsz;
   for (int k = 0; k < nsect; k++, s += 40) {
     uint32_t vs = rd32(s + 8), va = rd32(s + 12), rs = rd32(s + 16), ro = rd32(s + 20);
     uint32_t cp = rs < vs || !vs ? rs : vs;
-    if ((uint64_t)ro + cp > (uint64_t)n) goto out;
+    if ((uint64_t)ro + cp > (uint64_t)n) return 0;
     memcpy(rc_mem + base + va, d + ro, cp);
   }
-  im = &images[nimages];
+  rc32_image *im = &images[nimages];
   memset(im, 0, sizeof *im);
   im->mod = m;
   im->base = base;
@@ -114,7 +109,18 @@ rc32_image *rc32_image_add(rc32_module *m, const char *path) {
   im->imp_count = (uint32_t)*m->imports_len;
   m->image = im;
   nimages++;
-out:
+  return im;
+}
+
+rc32_image *rc32_image_add(rc32_module *m, const char *path) {
+  FILE *f = fopen(path, "rb");
+  if (!f) { perror(path); return 0; }
+  fseek(f, 0, SEEK_END);
+  long n = ftell(f);
+  fseek(f, 0, SEEK_SET);
+  uint8_t *d = malloc((size_t)n);
+  rc32_image *im = d && fread(d, 1, (size_t)n, f) == (size_t)n ? rc32_image_add_data(m, path, d, (size_t)n) : 0;
+  fclose(f);
   free(d);
   return im;
 }

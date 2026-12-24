@@ -13,7 +13,8 @@ const rc32_import rc32_imports[1];
 const int rc32_imports_len = 0;
 rc32_module rc32_mod = {"", rc32_table, &rc32_table_len, rc32_imports, &rc32_imports_len, rc32_import_call, NULL};
 
-#define NO_DLL(m) rc32_module m##_rc32_mod = {#m, rc32_table, &rc32_table_len, rc32_imports, &rc32_imports_len, 0, NULL};
+// (weak: lp-crt.o has the two, where the build has it)
+#define NO_DLL(m) __attribute__((weak)) rc32_module m##_rc32_mod = {#m, rc32_table, &rc32_table_len, rc32_imports, &rc32_imports_len, 0, NULL};
 NO_DLL(msvcr100)
 NO_DLL(msvcp100)
 

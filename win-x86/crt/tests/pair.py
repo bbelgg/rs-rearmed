@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Whether a pair of C runtime DLLs answers the game as Microsoft's does (pair_probe.c, pair_cases.cpp).
 
-  pair.py CRT OUT                 builds the probe with the pair CRT into OUT, runs it, and compares its lines
+  pair.py [--built lp-crt.o] CRT OUT
+                                  builds the probe with the pair CRT into OUT, runs it, and compares its lines. --built:
+                                  CRT compiled already, with its two files in it (linux/lp/lp.mk): what a game links
   pair.py --record MS.txt WINE.txt > pair_answers.txt
 
 CRT is lp-crt.tar.xz (win-x86/crt/wine/make.sh), or a folder laid out as it is inside: msvcr100.dll and msvcp100.dll, and
@@ -117,14 +119,14 @@ def cases(out):
     return dll, None
 
 
-def build(folder, out):
+def build(folder, out, built=None):
     os.makedirs(os.path.join(out, "obj"), exist_ok=True)
     cc = [*os.environ.get("CC", "clang" if MAC else "cc").split(), "-fsigned-char", "-DRC_GUEST32", "-pthread", "-I" + RUNTIME,
           "-I" + SHIMS, *([] if MAC else ["-I" + COMPAT])]
     first = [] if MAC else ["-include", os.path.join(COMPAT, "rs_linux.h")]
     dll, why = cases(out)
-    modules, jobs = [], []
-    for name in ("msvcr100", "msvcp100"):
+    modules, jobs = [os.path.abspath(built)] if built else [], []
+    for name in () if built else ("msvcr100", "msvcp100"):
         o, j = module(folder, name)
         modules, jobs = modules + o, jobs + j
     if dll:
@@ -221,6 +223,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--pair", choices=("wine", "ms"), default="wine")
+    ap.add_argument("--built", metavar="lp-crt.o")
     ap.add_argument("crt")
     ap.add_argument("out")
     args = ap.parse_args()
@@ -229,7 +232,7 @@ def main():
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     folder = unpack(args.crt, out)
-    probe, dll, why = build(folder, out)
+    probe, dll, why = build(folder, out, args.built)
     wanted = answers(args.pair)
     if not dll:
         wanted = {k: v for k, v in wanted.items() if k[3:] in NO_CXX}

@@ -2,8 +2,9 @@
 // their imports, start the DLLs, and run the game's entry point.
 //
 // The images (gen_image_pe.py trees linked into this binary):
-//   msvcr100        also answers the msvcrt.dll imports of d3dx9_42 and D3DCompiler_42
-//   msvcp100
+//   msvcr100        the C runtime; also answers the msvcrt.dll imports of d3dx9_42 and D3DCompiler_42
+//   msvcp100        and the C++ one: Wine's two, whose files are in the program (win-x86/crt/wine/lp_crt.c), on Linux;
+//                   Microsoft's, from LP_DLL_DIR, on Apple's systems and in a build set up with LP_MSCRT=1
 //   d3dx9_42        in a build that has it (the Mac's; Linux's set up with LP_BUILD_D3DX=1), and not mapped where the
 //                   seam's native one serves instead (native_d3dx below)
 //   d3dcompiler_42  with it; rebased to 0x11000000; deferred: d3dx loads it with LoadLibraryA
@@ -14,7 +15,7 @@
 //
 // env (defaults beside the executable; in an app bundle, see "installed app" below):
 //   LP_IMAGE     the game image (lp_image.py)            default <exe dir>/lp_game.exe
-//   LP_DLL_DIR   the DLL images, msvcr100.dll, ...        default <exe dir>/dlls
+//   LP_DLL_DIR   the DLL images that aren't in the program default <exe dir>/dlls
 //   LP_GAME_DIR  the Windows game folder ("C:\Rocksmith2014" to the game; read-only: its writes
 //                go to LP_USER_DIR/game)                  default <exe dir>/game
 //   LP_USER_DIR  every other Windows path                 default <exe dir>/userdata
@@ -113,6 +114,11 @@ rc_fn rc_lookup(uint64_t addr) { return rc32_lookup((uint32_t)addr); }
 extern rc32_module msvcr100_rc32_mod, msvcp100_rc32_mod;
 void rs_feed_start(const char *home);  // overrides/mods/feed.c
 void rs_mods_rest(void);  // overrides/mods/mods_shared.c
+// The file of a DLL that the program has in it, and what the log calls the pair: win-x86/crt/wine/lp_crt.c's, linked in with
+// Wine's C runtime. These answer in a program without it, whose C runtime is Microsoft's
+__attribute__((weak)) const unsigned char *lp_crt_file(const char *dll, size_t *n) { return 0; }
+__attribute__((weak)) const char *lp_crt_name(void) { return "Microsoft's, translated"; }
+rc32_image *rc32_image_add_data(rc32_module *m, const char *path, const uint8_t *d, size_t len);  // rc32_image.c
 // optional: without them the game's D3DX and Bink imports go to the seam's native ones (win32_d3dx.c, win32_bink.c)
 extern rc32_module d3dx9_42_rc32_mod __attribute__((weak)), d3dcompiler_42_rc32_mod __attribute__((weak));
 extern rc32_module bink2w32_rc32_mod __attribute__((weak));
@@ -760,6 +766,7 @@ int main(int argc, char **argv) {
       {&bink2w32_rc32_mod, "bink2w32.dll", 0},
   };
   int d3dx = native_d3dx(), bink = native_bink();
+  fprintf(stderr, "lp: C runtime: %s\n", lp_crt_name());
   fprintf(stderr, "lp: D3DX: %s\n", d3dx ? "native" : "Microsoft's, translated");
   for (size_t k = 0; k < sizeof dll / sizeof dll[0]; k++) {
     if (d3dx && !strncmp(dll[k].file, "d3d", 3)) continue;
@@ -769,8 +776,10 @@ int main(int argc, char **argv) {
       continue;
     }
     char p[PATH_MAX];
-    snprintf(p, sizeof p, "%s/%s", dlls, dll[k].file);
-    rc32_image *im = rc32_image_add(dll[k].m, p);
+    size_t n;
+    const unsigned char *own = lp_crt_file(dll[k].file, &n);
+    snprintf(p, sizeof p, "%s/%s", own ? "the program's own" : dlls, dll[k].file);
+    rc32_image *im = own ? rc32_image_add_data(dll[k].m, p, own, n) : rc32_image_add(dll[k].m, p);
     if (!im) {
       fprintf(stderr, "lp: cannot map %s\n", p);
       return 1;

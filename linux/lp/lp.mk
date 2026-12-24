@@ -1,15 +1,15 @@
 # Learn & Play's program on Linux (x86-64 and arm64), included by linux/Makefile: everything of it but the game,
 # built here without the game, as one relocatable object the setup links with the translated game (stage 3).
 #
-#   make -C linux lp        build/linux/learn-play/lp-host.o and lp-link.sh beside it
+#   make -C linux lp        build/linux/learn-play/lp-host.o, its C runtime lp-crt.o and lp-link.sh beside it
 #   make -C linux check-lp-d3dx     the native D3DX (win32_d3dx*.c) on a made-up effect. make check runs it too
 #   make -C linux check-lp-program  the program linked with no game (lp/test/lp_nogame.c): its start, the network guard
 #                           and its filter first; and the names a mod looks up in it. make check runs it
 #   make -C linux check-lp-bink  the videos, played through the game's bink2w32 imports. make check runs it
 #   make -C linux check-lp-menu     Adv Display Settings' rows, the native half's against the overlay's. make check runs
 #                           it too
-#   make -C linux check-lp-crt      Wine's C runtime for it (win-x86/crt/wine), when one is made: its answers against
-#                           Microsoft's. make check runs it too
+#   make -C linux check-lp-crt      its C runtime, lp-crt.o, where the build has it: what it answers against what
+#                           Microsoft's did. make check runs it too
 #   make -C linux lp-check  check-lp-program, check-lp-menu and the window's test, which needs a graphics driver
 #
 # lp-host.o is one `ld -r` of the app (win-x86/app: lp_main.c, lp_screen.c, lp_settings.c; lp/: its window, its start
@@ -52,6 +52,20 @@ LP_OBJ = $(patsubst %.c,$(LPO)/%.o,$(notdir $(LP_APP_SRC) $(LP_SHARED_SRC) $(LP_
     $(LPO)/steam/steam32.o $(LPO)/steam/steam32_host.o $(LPO)/steam/macstub_shim.o \
     $(OUT)/native/netguard.o $(OUT)/native/ak_vorbis.o $(KISSFFT_LIB) $(OUT)/shims/compat.o
 LP_SOUND_OBJ ?=
+
+# Its C runtime, lp-crt.o: Wine's msvcr100 and msvcp100 (win-x86/crt/wine), their translated code compiled and their two
+# files in it (lp_crt.c). The setup links it in the place of Microsoft's two, which it then needn't get. It is made from
+# lp-crt.tar.xz: the one in build/crt, which has to be the one target.toml names, or any with LP_CRT=FILE. With LP_CRT= or
+# without the file there is no lp-crt.o, and the setup gets Microsoft's, as with its LP_MSCRT=1.
+LP_CRT ?= $(wildcard ../build/crt/lp-crt.tar.xz)
+ifneq ($(LP_CRT),)
+LP_CRT_O = $(LPDIR)/lp-crt.o
+LP_CRT_SUM := $(firstword $(shell sha256sum "$(LP_CRT)"))
+LP_CRT_WANT := $(if $(filter file,$(origin LP_CRT)),$(shell sed -n 's/^lp_crt_sha256 = "\(.*\)"/\1/p' $(TARGET)/win-x86/target.toml))
+LP_CRT_ID := $(shell echo $(LP_CRT_SUM) | cut -c1-12)
+LP_CRT_DIR = $(LPO)/crt-$(LP_CRT_ID)
+LP_CRT_OBJ := $(patsubst lp-crt/%.c,$(LP_CRT_DIR)/lp-crt/%.o,$(filter %.c,$(shell tar -tf "$(LP_CRT)")))
+endif
 
 vpath %.c $(LP)/app lp src $(PLATFORM)/src $(LP)/shims $(LP)/shims/d3d9 $(LP)/online
 
@@ -120,21 +134,49 @@ $(LPDIR)/lp-link.sh: lp/lp-link.sh
 $(LPDIR)/sysroot/.made: lp/lp-sysroot.sh
 	CC="$(CC)" sh lp/lp-sysroot.sh $(LPDIR)/sysroot
 	touch $@
-lp: $(LPDIR)/lp-host.o $(LPDIR)/lp-link.sh $(LPDIR)/sysroot/.made
+ifneq ($(LP_CRT),)
+$(LP_CRT_DIR)/.made: | $(LPO)/crt.sum
+	mkdir -p $(LP_CRT_DIR)
+	tar -xf "$(LP_CRT)" --no-same-owner -C $(LP_CRT_DIR)
+	touch $@
+# (as the setup compiles the game's, gen_image.py's write_ninja: x86's order of memory accesses among them)
+$(LP_CRT_OBJ): %.o: $(LP_CRT_DIR)/.made $(wildcard $(RUNTIME)/*.h)
+	$(CC) -O2 -w -fPIE -fno-strict-aliasing -ffp-contract=off -DRC_GUEST32 -DRC_MO_TSO -I$(RUNTIME) -I$(@D) -c -o $@ $*.c
+$(LP_CRT_DIR)/lp_crt.o: $(LP)/crt/wine/lp_crt.c $(LP_CRT_DIR)/.made
+	wine=$$(sed -n 's/.* built from \(Wine [0-9.]*[0-9]\).*/\1/p' $(LP_CRT_DIR)/lp-crt/README.txt) && $(CC) -O2 -Wall -fPIE \
+	    -DLP_CRT_DIR='"$(LP_CRT_DIR)/lp-crt"' -DLP_CRT_NAME="\"$$wine's (lp-crt.tar.xz $(LP_CRT_ID))\"" -c -o $@ $<
+$(LP_CRT_O): $(LP_CRT_OBJ) $(LP_CRT_DIR)/lp_crt.o $(LPO)/crt.sum
+	@mkdir -p $(LPDIR)
+	$(LD) -r -o $@ $(LP_CRT_OBJ) $(LP_CRT_DIR)/lp_crt.o
+else
+lp: no-lp-crt
+no-lp-crt:
+	@echo "no lp-crt.tar.xz (win-x86/crt/wine/make.sh): Learn & Play's setup will get Microsoft's C runtime"
+	@if [ -e $(LPDIR)/lp-crt.o ]; then echo "($(LPDIR)/lp-crt.o is an earlier build's: a setup from this folder takes it, an AppImage doesn't)"; fi
+endif
+# (another file, or none, is another program, whatever the files' dates; and at each build the file has to be the one of
+# target.toml, which an update may have changed)
+$(LPO)/crt.sum: FORCE
+	@[ -z "$(LP_CRT_WANT)" ] || [ "$(LP_CRT_WANT)" = "$(LP_CRT_SUM)" ] || { \
+	  echo "$(LP_CRT) is not the one of tools/targets/win-x86/target.toml (SHA-256 $(LP_CRT_SUM), not $(LP_CRT_WANT)):"; \
+	  echo "make that one with win-x86/crt/wine/make.sh, or take this one all the same with LP_CRT=$(LP_CRT)"; exit 1; }
+	@mkdir -p $(LPO); echo "$(LP_CRT_SUM)" | cmp -s - $@ || echo "$(LP_CRT_SUM)" > $@
+FORCE:
+lp: $(LPDIR)/lp-host.o $(LP_CRT_O) $(LPDIR)/lp-link.sh $(LPDIR)/sysroot/.made
 
 # --- lp-check -----------------------------------------------------------------------------------------------------
 # The program linked as lp-link.sh links it, with no game: lp_nogame.c's empty modules in the game's place, a stand-in
-# for each of the game's functions lp-host.o calls by name (its W_ names: they abort). Beside the sound servers'
-# modules, as the program is in the AppImage's folder.
+# for each of the game's functions lp-host.o calls by name (its W_ names: they abort), and lp-crt.o. Beside the sound
+# servers' modules, as the program is in the AppImage's folder.
 $(LPO)/nogame_calls.c: $(LPDIR)/lp-host.o
 	nm -u $< | awk 'BEGIN {print "void lp_nogame_call(const char *name);"} \
 	  $$2 ~ /^[WF]_[0-9a-f]+$$/ {print "void " $$2 "(void *c) { (void)c; lp_nogame_call(\"" $$2 "\"); }"}' > $@
-LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o
+LP_NOGAME_OBJ = $(LPO)/test_lp_nogame.o $(LPO)/nogame_calls.o $(LP_CRT_O)
 $(LPO)/test_%.o: lp/test/%.c $(LP_H)
 	$(CC) $(LP_CFLAGS) -c -o $@ $<
 $(LPO)/nogame_calls.o: $(LPO)/nogame_calls.c
 	$(CC) -fPIE -c -o $@ $<
-$(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) lp/lp-link.sh $(LP_TEST_MODULES) | gl
+$(LPO)/rs2014_lp: $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ) $(LPO)/crt.sum lp/lp-link.sh $(LP_TEST_MODULES) | gl
 	CC="$(CC)" LP_LIBS=$(abspath $(OUT)) LP_SOUND_LIBS="$(if $(LP_SOUND_OBJ),-l:libasound.so.2)" \
 	    sh lp/lp-link.sh $@ $(LPDIR)/lp-host.o $(LP_NOGAME_OBJ)
 	cp $(OUT)/libRSOpenGL.so $(OUT)/libRSSystemGL.so $(LPO)/
@@ -177,13 +219,15 @@ $(LPO)/lp_resize_test: lp/test/lp_resize_test.c $(LP)/shims/win32_overrides.c $(
 check-lp-resize: $(LPO)/lp_resize_test
 	$(LPO)/lp_resize_test 2>/dev/null || { $(LPO)/lp_resize_test; exit 1; }
 check: check-lp-resize
-# Wine's C runtime for Learn & Play (win-x86/crt/wine), when there is a made one: build/crt/lp-crt.tar.xz, or LP_CRT=FILE.
-# Its answers have to be Microsoft's, which the test has written down (win-x86/crt/tests/pair_answers.txt). Nothing uses
-# it yet
-LP_CRT ?= $(wildcard ../build/crt/lp-crt.tar.xz)
+# The C runtime, lp-crt.o: its answers have to be Microsoft's, which the test has written down
+# (win-x86/crt/tests/pair_answers.txt)
+ifneq ($(LP_CRT),)
+check-lp-crt: $(LP_CRT_O)
+	CC="$(CC)" $(PYTHON) $(LP)/crt/tests/pair.py --built $(LP_CRT_O) "$(LP_CRT)" $(LPO)/crt
+else
 check-lp-crt:
-	@if [ -n "$(LP_CRT)" ]; then CC="$(CC)" $(PYTHON) $(LP)/crt/tests/pair.py "$(LP_CRT)" $(LPO)/crt; \
-	 else echo "Wine's C runtime for Learn & Play: not checked, there is none here (win-x86/crt/wine/make.sh)"; fi
+	@echo "Learn & Play's C runtime: not checked, there is no lp-crt.tar.xz (win-x86/crt/wine/make.sh)"
+endif
 check: check-lp-crt
 
 LP_CHECK_HOME = $(abspath $(LPO))/check-home
@@ -223,6 +267,7 @@ check-lp-program: $(LPO)/rs2014_lp lp/test/lp_mod_names.list
 	 echo "$$out" | grep -q 'network guard' || { echo "no line of the network guard's"; exit 1; }; \
 	 g=$$(echo "$$out" | grep -n -m1 'network guard' | cut -d: -f1); a=$$(echo "$$out" | grep -n -m1 '^\[audio\]' | cut -d: -f1); \
 	 [ -n "$$a" ] && [ "$$a" -gt "$$g" ] || { echo "no line of the sound's after the network guard's"; exit 1; }; \
+	 echo "$$out" | grep -q "C runtime: $(if $(LP_CRT),Wine,Microsoft)" || { echo "no line of the C runtime's, or another's"; exit 1; }; \
 	 echo "$$out" | grep -q 'cannot map' || { echo "no 'cannot map'"; exit 1; }; \
 	 [ -f $(LP_CHECK_HOME)/learn-play/logs/netguard.log ] || { echo "no logs/netguard.log in the home"; exit 1; }; \
 	 echo "the start without a game: the guard first, its log in the home, the sound after it, exit 1 at the image"
@@ -269,7 +314,7 @@ check: check-lp-d3dx
 # its own main; with the DLL's translation too it compares the two players (win-x86/bink/tests/build.sh)
 $(LPO)/lp-host-nomain.o: $(LPDIR)/lp-host.o
 	$(OBJCOPY) --redefine-sym main=lp_program_main $< $@
-$(LPO)/bink_probe $(LPO)/bink_probe_dll: $(LP)/bink/tests/bink_probe.c $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(OUT)/libRSBink.so | gl
+$(LPO)/bink_probe $(LPO)/bink_probe_dll: $(LP)/bink/tests/bink_probe.c $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(LPO)/crt.sum $(OUT)/libRSBink.so | gl
 	$(CC) $(LP_CFLAGS) -pie -rdynamic -o $@ $< $(LPO)/lp-host-nomain.o $(LP_NOGAME_OBJ) $(BINK_PROBE_DLL) -L$(OUT) -lRSOpenGL \
 	    -l:libSDL3.so.0 $(if $(LP_SOUND_OBJ),-l:libasound.so.2) -l:libstdc++.so.6 -lz -ldl -lm -pthread -Wl,-rpath,'$$ORIGIN/..'
 check-lp-bink: $(LPO)/bink_probe
